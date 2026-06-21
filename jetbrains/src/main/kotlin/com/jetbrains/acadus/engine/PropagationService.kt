@@ -156,7 +156,7 @@ class PropagationService(private val project: Project) {
             val oldValue = match.groupValues[3]
             if (oldValue == newValue) continue
 
-            val originalSentence = extractSentence(text, match.range.first, match.range.last + 1)
+            val preSentence = extractSentence(text, match.range.first, match.range.last + 1)
             val valueReplaceStart = match.groups[3]!!.range.first
             val valueReplaceEnd = match.groups[3]!!.range.last + 1
 
@@ -168,15 +168,30 @@ class PropagationService(private val project: Project) {
             }
 
             val aiService = project.service<AiRewriteService>()
-            val proposedSentence = aiService.proposeRewrite(originalSentence, oldValue, newValue)
+            val proposedSentence = aiService.proposeRewrite(preSentence, oldValue, newValue)
 
-            rewrites.add(
-                ProposedRewrite(
-                    binding = binding.copy(renderedText = newValue),
-                    originalSentence = originalSentence,
-                    proposedSentence = proposedSentence
+            // Re-read the sentence from the updated document so originalSentence
+            // reflects what the document currently says (new value, old wording).
+            // The diff then shows only wording changes, not the value swap.
+            val updatedText = document.text
+            val updatedMatch = VALUE_BINDING_PATTERN.findAll(updatedText).firstOrNull { m ->
+                m.groupValues[2] == artifactId
+            }
+            val currentSentence = if (updatedMatch != null) {
+                extractSentence(updatedText, updatedMatch.range.first, updatedMatch.range.last + 1)
+            } else {
+                preSentence.replace(oldValue, newValue)
+            }
+
+            if (currentSentence != proposedSentence) {
+                rewrites.add(
+                    ProposedRewrite(
+                        binding = binding.copy(renderedText = newValue),
+                        originalSentence = currentSentence,
+                        proposedSentence = proposedSentence
+                    )
                 )
-            )
+            }
         }
 
         return rewrites

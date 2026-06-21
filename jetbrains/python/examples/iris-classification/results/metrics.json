@@ -1,0 +1,15 @@
+{
+  "accuracy": 0.8444,
+  "precision_macro": 0.8654,
+  "recall_macro": 0.8566,
+  "f1_macro": 0.8565,
+  "best_hidden_size": 8,
+  "best_learning_rate": 0.05,
+  "best_alpha": 0.0001,
+  "n_train": 105,
+  "n_test": 45,
+  "n_features": 4,
+  "n_classes": 3,
+  "n_configs_searched": 27,
+  "max_epochs": 200
+}

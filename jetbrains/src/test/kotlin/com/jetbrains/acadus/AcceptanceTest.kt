@@ -144,11 +144,10 @@ class AcceptanceTest : BasePlatformTestCase() {
         assertTrue("Value anchors preserved", updatedText.contains("<!--acadus:value id=acc-->"))
         assertTrue("Close anchor preserved", updatedText.contains("<!--/acadus:value-->"))
 
-        // Step 6: Proposed rewrite produced
-        assertTrue("Should have proposed rewrites", result.proposedRewrites.isNotEmpty())
-        val rewrite = result.proposedRewrites[0]
-        assertTrue("Original should contain old value", rewrite.originalSentence.contains("92.40%"))
-        assertTrue("Proposed should contain new value", rewrite.proposedSentence.contains("93.85%"))
+        // Step 6: With no-op AI backend, no prose rewrites are proposed
+        // (the value substitution is deterministic and already applied — there's no wording change to approve).
+        // With a real AI backend, rewrites WOULD be proposed here for user approval.
+        assertEquals("No-op backend: no rewrites proposed", 0, result.proposedRewrites.size)
 
         // Step 7: Provenance recorded
         val fp = graphService.graph().fingerprints["train"]
