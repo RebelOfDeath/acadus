@@ -26,8 +26,15 @@ class AiRewriteService(private val project: Project) {
     }
 
     fun proposeRewrite(sentence: String, oldValue: String, newValue: String): String {
-        val settings = AcadusSettings.getInstance().state
+        return proposeRewrite(sentence, oldValue, newValue, isLaTeX = false)
+    }
 
+    fun proposeRewrite(sentence: String, oldValue: String, newValue: String, isLaTeX: Boolean): String {
+        if (isLaTeX) {
+            return proposeRewriteWithLaTeXProtection(sentence, oldValue, newValue)
+        }
+
+        val settings = AcadusSettings.getInstance().state
         return when (settings.aiBackend) {
             AiBackend.NONE -> noOpRewrite(sentence, oldValue, newValue)
             AiBackend.HTTP -> httpRewrite(sentence, oldValue, newValue, settings)
@@ -35,6 +42,25 @@ class AiRewriteService(private val project: Project) {
             AiBackend.JETBRAINS_AI -> jetbrainsAiRewrite(sentence, oldValue, newValue)
                 ?: noOpRewrite(sentence, oldValue, newValue)
         }
+    }
+
+    private fun proposeRewriteWithLaTeXProtection(sentence: String, oldValue: String, newValue: String): String {
+        val protected = com.jetbrains.acadus.engine.latex.LaTeXRewriteProtector.protect(sentence)
+
+        if (protected.isFullyMath) {
+            return noOpRewrite(sentence, oldValue, newValue)
+        }
+
+        val settings = AcadusSettings.getInstance().state
+        val maskedResult = when (settings.aiBackend) {
+            AiBackend.NONE -> noOpRewrite(protected.masked, oldValue, newValue)
+            AiBackend.HTTP -> httpRewrite(protected.masked, oldValue, newValue, settings)
+                ?: noOpRewrite(protected.masked, oldValue, newValue)
+            AiBackend.JETBRAINS_AI -> jetbrainsAiRewrite(protected.masked, oldValue, newValue)
+                ?: noOpRewrite(protected.masked, oldValue, newValue)
+        }
+
+        return com.jetbrains.acadus.engine.latex.LaTeXRewriteProtector.restore(maskedResult, protected.spans)
     }
 
     fun isAvailable(): Boolean {
