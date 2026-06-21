@@ -2,10 +2,21 @@ package com.jetbrains.acadus.actions
 
 import com.intellij.openapi.actionSystem.AnAction
 import com.intellij.openapi.actionSystem.AnActionEvent
+import com.intellij.openapi.components.service
+import com.intellij.openapi.progress.ProgressIndicator
+import com.intellij.openapi.progress.Task
 import com.jetbrains.acadus.AcadusBundle
+import com.jetbrains.acadus.engine.PropagationService
 
 class RegenerateAllStaleAction : AnAction(AcadusBundle.message("action.regenerateAll")) {
     override fun actionPerformed(e: AnActionEvent) {
-        // Will be wired to PropagationService in M5
+        val project = e.project ?: return
+        val propagation = project.service<PropagationService>()
+
+        object : Task.Backgroundable(project, AcadusBundle.message("action.regenerateAll"), true) {
+            override fun run(indicator: ProgressIndicator) {
+                propagation.regenerateAllStale(indicator)
+            }
+        }.queue()
     }
 }

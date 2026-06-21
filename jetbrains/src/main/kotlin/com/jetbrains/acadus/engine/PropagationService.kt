@@ -1,0 +1,176 @@
+package com.jetbrains.acadus.engine
+
+import com.intellij.openapi.application.ApplicationManager
+import com.intellij.openapi.application.WriteAction
+import com.intellij.openapi.command.WriteCommandAction
+import com.intellij.openapi.components.Service
+import com.intellij.openapi.components.service
+import com.intellij.openapi.editor.Document
+import com.intellij.openapi.fileEditor.FileDocumentManager
+import com.intellij.openapi.progress.ProgressIndicator
+import com.intellij.openapi.project.Project
+import com.intellij.openapi.project.guessProjectDir
+import com.intellij.openapi.vfs.LocalFileSystem
+import com.intellij.openapi.vfs.VirtualFile
+import com.jetbrains.acadus.adapters.ExecutionService
+import com.jetbrains.acadus.adapters.VcsProvenanceService
+import com.jetbrains.acadus.model.*
+import java.time.Instant
+
+@Service(Service.Level.PROJECT)
+class PropagationService(private val project: Project) {
+
+    companion object {
+        private val VALUE_BINDING_PATTERN =
+            Regex("""(<!--\s*acadus:value\s+id=([A-Za-z0-9_]+)\s*-->)(.*?)(<!--\s*/acadus:value\s*-->)""", RegexOption.DOT_MATCHES_ALL)
+    }
+
+    fun regenerateProducer(producerId: String, indicator: ProgressIndicator): PropagationResult {
+        val graphService = project.service<ProvenanceGraphService>()
+        val producer = graphService.graph().producers.firstOrNull { it.id == producerId }
+            ?: return failedResult(producerId, "Unknown producer: $producerId")
+
+        indicator.text = "Running ${producer.script}..."
+        val executionService = project.service<ExecutionService>()
+        val executed = executionService.runScript(producer.script, indicator)
+
+        if (executed.exitCode != 0) {
+            return PropagationResult(producerId, executed, emptyList(), emptyList())
+        }
+
+        refreshOutputFiles(producer)
+
+        val fingerprintService = FingerprintService(project)
+        fingerprintService.invalidateCache()
+
+        val updatedArtifacts = mutableListOf<ArtifactUpdate>()
+        val proposedRewrites = mutableListOf<ProposedRewrite>()
+
+        for (artifact in producer.artifacts) {
+            val oldHash = graphService.graph().fingerprints[producerId]?.outputsHash?.get(artifact.id)
+            val newHash = fingerprintService.outputHash(artifact)
+            val changed = oldHash != newHash
+
+            updatedArtifacts.add(ArtifactUpdate(artifact.id, oldHash, newHash, changed))
+
+            if (changed && artifact.kind == ArtifactKind.VALUE) {
+                val newValue = fingerprintService.extractFormattedValue(artifact) ?: continue
+                val rewrites = propagateValueBinding(artifact.id, newValue, graphService)
+                proposedRewrites.addAll(rewrites)
+            }
+        }
+
+        val vcsService = project.service<VcsProvenanceService>()
+        val fingerprint = Fingerprint(
+            producerId = producerId,
+            inputsHash = fingerprintService.inputsHash(producer),
+            outputsHash = updatedArtifacts.associate { it.artifactId to it.newHash },
+            producedAtCommit = vcsService.currentCommit(),
+            producedAtIso = Instant.now().toString()
+        )
+        graphService.updateFingerprint(producerId, fingerprint)
+
+        graphService.rebuild()
+        project.messageBus.syncPublisher(AcadusEvents.TOPIC).propagationCompleted()
+
+        return PropagationResult(producerId, executed, updatedArtifacts, proposedRewrites)
+    }
+
+    fun regenerateAllStale(indicator: ProgressIndicator): List<PropagationResult> {
+        val graphService = project.service<ProvenanceGraphService>()
+        val detector = project.service<StalenessDetector>()
+        val stale = detector.allStale()
+
+        val staleProducerIds = stale.mapNotNull { status ->
+            graphService.producerForArtifact(status.artifactId)?.id
+        }.toSet()
+
+        return staleProducerIds.map { producerId ->
+            regenerateProducer(producerId, indicator)
+        }
+    }
+
+    private fun propagateValueBinding(
+        artifactId: String,
+        newValue: String,
+        graphService: ProvenanceGraphService
+    ): List<ProposedRewrite> {
+        val baseDir = project.guessProjectDir() ?: return emptyList()
+        val bindings = graphService.bindingsForArtifact(artifactId)
+        val rewrites = mutableListOf<ProposedRewrite>()
+
+        for (binding in bindings) {
+            val file = baseDir.findFileByRelativePath(binding.manuscriptPath) ?: continue
+            val document = FileDocumentManager.getInstance().getDocument(file) ?: continue
+            val text = document.text
+
+            val match = VALUE_BINDING_PATTERN.findAll(text).firstOrNull { m ->
+                m.groupValues[2] == artifactId
+            } ?: continue
+
+            val oldValue = match.groupValues[3]
+            if (oldValue == newValue) continue
+
+            val originalSentence = extractSentence(text, match.range.first, match.range.last + 1)
+            val valueReplaceStart = match.groups[3]!!.range.first
+            val valueReplaceEnd = match.groups[3]!!.range.last + 1
+
+            ApplicationManager.getApplication().invokeAndWait {
+                WriteCommandAction.runWriteCommandAction(project) {
+                    document.replaceString(valueReplaceStart, valueReplaceEnd, newValue)
+                }
+            }
+
+            val proposedSentence = originalSentence.replace(oldValue, newValue)
+
+            rewrites.add(
+                ProposedRewrite(
+                    binding = binding.copy(renderedText = newValue),
+                    originalSentence = originalSentence,
+                    proposedSentence = proposedSentence
+                )
+            )
+        }
+
+        return rewrites
+    }
+
+    private fun extractSentence(text: String, anchorStart: Int, anchorEnd: Int): String {
+        var sentenceStart = anchorStart
+        while (sentenceStart > 0 && text[sentenceStart - 1] != '\n') {
+            if (sentenceStart > 1 && text[sentenceStart - 1] in ".!?" && text[sentenceStart] == ' ') {
+                break
+            }
+            sentenceStart--
+        }
+
+        var sentenceEnd = anchorEnd
+        while (sentenceEnd < text.length && text[sentenceEnd] != '\n') {
+            if (text[sentenceEnd] in ".!?") {
+                sentenceEnd++
+                break
+            }
+            sentenceEnd++
+        }
+
+        return text.substring(sentenceStart, sentenceEnd).trim()
+    }
+
+    private fun refreshOutputFiles(producer: Producer) {
+        val basePath = project.basePath ?: return
+        val fs = LocalFileSystem.getInstance()
+        for (artifact in producer.artifacts) {
+            val file = fs.refreshAndFindFileByPath("$basePath/${artifact.path}")
+            file?.refresh(false, false)
+        }
+    }
+
+    private fun failedResult(producerId: String, error: String): PropagationResult {
+        return PropagationResult(
+            producerId,
+            ExecutionResult(1, "", error, 0),
+            emptyList(),
+            emptyList()
+        )
+    }
+}

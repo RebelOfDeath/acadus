@@ -23,7 +23,10 @@
                     icon="/icons/acadusToolWindow.svg"/>
 
         <projectService serviceImplementation="com.jetbrains.acadus.engine.ProvenanceGraphService"/>
+        <projectService serviceImplementation="com.jetbrains.acadus.engine.PropagationService"/>
         <projectService serviceImplementation="com.jetbrains.acadus.engine.StalenessDetector"/>
+        <projectService serviceImplementation="com.jetbrains.acadus.adapters.ExecutionService"/>
+        <projectService serviceImplementation="com.jetbrains.acadus.adapters.VcsProvenanceService"/>
 
         <localInspection language="Markdown"
                          implementationClass="com.jetbrains.acadus.inspection.StaleArtifactInspection"
