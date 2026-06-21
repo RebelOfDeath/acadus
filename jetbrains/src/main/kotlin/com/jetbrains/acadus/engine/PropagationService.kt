@@ -5,16 +5,15 @@ import com.intellij.openapi.application.WriteAction
 import com.intellij.openapi.command.WriteCommandAction
 import com.intellij.openapi.components.Service
 import com.intellij.openapi.components.service
-import com.intellij.openapi.editor.Document
 import com.intellij.openapi.fileEditor.FileDocumentManager
 import com.intellij.openapi.progress.ProgressIndicator
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.project.guessProjectDir
 import com.intellij.openapi.vfs.LocalFileSystem
-import com.intellij.openapi.vfs.VirtualFile
 import com.jetbrains.acadus.adapters.AiRewriteService
 import com.jetbrains.acadus.adapters.ExecutionService
 import com.jetbrains.acadus.adapters.VcsProvenanceService
+import com.jetbrains.acadus.engine.latex.LaTeXValuePropagator
 import com.jetbrains.acadus.model.*
 import java.time.Instant
 
@@ -46,6 +45,7 @@ class PropagationService(private val project: Project) {
 
         val updatedArtifacts = mutableListOf<ArtifactUpdate>()
         val proposedRewrites = mutableListOf<ProposedRewrite>()
+        val changedValueArtifacts = mutableListOf<Pair<ArtifactDecl, String>>()
 
         for (artifact in producer.artifacts) {
             val oldHash = graphService.graph().fingerprints[producerId]?.outputsHash?.get(artifact.id)
@@ -56,8 +56,30 @@ class PropagationService(private val project: Project) {
 
             if (changed && artifact.kind == ArtifactKind.VALUE) {
                 val newValue = fingerprintService.extractFormattedValue(artifact) ?: continue
-                val rewrites = propagateValueBinding(artifact.id, newValue, graphService)
-                proposedRewrites.addAll(rewrites)
+                changedValueArtifacts.add(artifact to newValue)
+            }
+        }
+
+        // Propagate values through format-specific paths
+        for ((artifact, newValue) in changedValueArtifacts) {
+            val bindings = graphService.bindingsForArtifact(artifact.id)
+            val (mdBindings, texBindings) = bindings.partition { isMarkdownBinding(it) }
+
+            if (mdBindings.isNotEmpty()) {
+                val mdRewrites = propagateMarkdownValue(artifact.id, newValue, mdBindings)
+                proposedRewrites.addAll(mdRewrites)
+            }
+
+            if (texBindings.isNotEmpty()) {
+                // LaTeX values are propagated via the generated values file below
+            }
+        }
+
+        // Write the LaTeX generated values file if any LaTeX bindings exist
+        if (hasLaTeXBindings(graphService)) {
+            val propagator = LaTeXValuePropagator(project)
+            propagator.writeGeneratedValuesFile(graphService.graph().producers) { artifact ->
+                fingerprintService.extractFormattedValue(artifact)
             }
         }
 
@@ -91,13 +113,23 @@ class PropagationService(private val project: Project) {
         }
     }
 
-    private fun propagateValueBinding(
+    private fun isMarkdownBinding(binding: Binding): Boolean {
+        val ext = binding.manuscriptPath.substringAfterLast('.', "").lowercase()
+        return ext == "md" || ext == "qmd"
+    }
+
+    private fun hasLaTeXBindings(graphService: ProvenanceGraphService): Boolean {
+        return graphService.graph().bindings.any { binding ->
+            binding.manuscriptPath.substringAfterLast('.', "").lowercase() == "tex"
+        }
+    }
+
+    private fun propagateMarkdownValue(
         artifactId: String,
         newValue: String,
-        graphService: ProvenanceGraphService
+        bindings: List<Binding>
     ): List<ProposedRewrite> {
         val baseDir = project.guessProjectDir() ?: return emptyList()
-        val bindings = graphService.bindingsForArtifact(artifactId)
         val rewrites = mutableListOf<ProposedRewrite>()
 
         for (binding in bindings) {
