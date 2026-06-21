@@ -2,16 +2,25 @@ import org.jetbrains.intellij.platform.gradle.TestFrameworkType
 
 plugins {
     id("org.jetbrains.kotlin.jvm")
+    id("org.jetbrains.kotlin.plugin.serialization")
     id("org.jetbrains.intellij.platform")
     id("org.jetbrains.changelog")
 }
 
 dependencies {
-    testImplementation("junit:junit:4.13.2")
+    implementation(libs.snakeyaml)
+    implementation(libs.commonmark)
+    implementation(libs.kotlinxSerializationJson)
 
-    // IntelliJ Platform Gradle Plugin Dependencies Extension - read more: https://plugins.jetbrains.com/docs/intellij/tools-intellij-platform-gradle-plugin-dependencies-extension.html
+    testImplementation(libs.junit)
+
     intellijPlatform {
-        intellijIdea("2025.2.6.2")
+        pycharmCommunity("2024.2")
+
+        bundledPlugin("PythonCore")
+        bundledPlugin("org.intellij.plugins.markdown")
+        bundledPlugin("Git4Idea")
+
         testFramework(TestFrameworkType.Platform)
     }
 }
