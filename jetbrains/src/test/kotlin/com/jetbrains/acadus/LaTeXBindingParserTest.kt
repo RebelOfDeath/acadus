@@ -206,7 +206,7 @@ class LaTeXBindingParserTest : BasePlatformTestCase() {
         val valueBindings = result.bindings.filter { it.kind == ArtifactKind.VALUE }
         assertEquals(1, valueBindings.size)
         assertEquals("acc", valueBindings[0].artifactId)
-        assertEquals("93.85\\%", valueBindings[0].renderedText)
+        assertEquals("93.85%", valueBindings[0].renderedText)
     }
 
     fun testParseGeneratedValuesContentCsname() {

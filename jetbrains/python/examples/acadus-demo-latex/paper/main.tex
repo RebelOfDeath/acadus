@@ -1,0 +1,24 @@
+\documentclass{article}
+\usepackage{graphicx}
+\usepackage{acadus}
+
+\title{Acadus LaTeX Demo}
+\author{Researcher}
+
+\begin{document}
+\maketitle
+
+\section{Results}
+
+\begin{figure}[h]
+\centering
+% acadus:figure id=fig_loss
+\includegraphics[width=0.8\textwidth]{figures/loss.pdf}
+\caption{Training loss over epochs.}
+\label{fig:loss}
+\end{figure}
+
+The model reached an accuracy of \acadusvalue{acc} on the held-out set,
+as shown in Figure~\ref{fig:loss}.
+
+\end{document}

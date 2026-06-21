@@ -115,10 +115,24 @@ This document is a step-by-step script for demonstrating Acadus in a live pitch.
 
 ---
 
+## LaTeX demo variant
+
+If your audience uses LaTeX, demo with `acadus-demo-latex` instead. The beats are the same except:
+
+- **Beat 2**: Show `\acadusvalue{acc}` in the `.tex` source and `acadus.sty` loaded via `\usepackage{acadus}`.
+- **Beat 4**: After regeneration, show `acadus-values.tex` updated with the new value. Point out: "The author's `.tex` was never touched — only the generated file changed."
+- **Beat 5**: The AI rewrite (if shown) protects math, citations, and commands. Show the masking: "The model only sees prose — `$\epsilon$` and `\cite{...}` are replaced with tokens, rewritten, then restored verbatim."
+- **Beat 7**: Claim grounding works through the macro expansion chain: `\acadusvalue{acc}` → `acadus-values.tex` → source artifact.
+
+> "LaTeX gives us an even cleaner model than Markdown. Instead of editing prose in place, values live in a generated include file. The author's document references them by macro. Regeneration writes the file, never the prose. The paper compiles normally — with or without Acadus installed."
+
+---
+
 ## Key talking points for Q&A
 
 - **"Why not a notebook?"** — Notebooks mix code and output but don't track provenance to the manuscript. Acadus connects the last mile: from output to published prose.
 - **"Why PyCharm?"** — Researchers already use it. A plugin is zero-friction adoption vs. asking them to switch tools.
-- **"What about LaTeX?"** — The propagation engine works on text ranges and bindings, not on Markdown specifically. A LaTeX binding parser is the natural next addition; the engine is format-agnostic by design.
-- **"Is the AI rewrite safe?"** — The deterministic value substitution always happens regardless of AI. The AI only touches the surrounding wording, and only on explicit approval. The model never changes facts — it adjusts phrasing.
+- **"What about LaTeX?"** — LaTeX is fully supported. Values propagate through a generated include file, figures through `\includegraphics` bindings, and the AI rewrite protects math, commands, and citations. It's a cleaner model than Markdown — the author's `.tex` is never modified.
+- **"Is the AI rewrite safe?"** — The deterministic value substitution always happens regardless of AI. The AI only touches the surrounding wording, and only on explicit approval. In LaTeX, math and commands are masked before the model sees them — the model can't drop a `\cite` or mangle an equation.
 - **"What about ARS licensing?"** — ARS is CC-BY-NC 4.0. Acadus never bundles, vendors, or downloads it. It's invoked as an external tool the user installed themselves. The core demo works fully without ARS.
+- **"Does the document compile without Acadus?"** — Yes. `acadus.sty` defines fallback macros (`\acadusvalue{acc}` prints `[acadus:acc]` if the generated file is absent). The document always compiles.

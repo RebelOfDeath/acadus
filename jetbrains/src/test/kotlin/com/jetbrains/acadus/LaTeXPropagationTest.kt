@@ -219,12 +219,11 @@ class LaTeXPropagationTest : BasePlatformTestCase() {
         val graphService = project.service<ProvenanceGraphService>()
         graphService.rebuild()
 
-        // The binding parser reads the generated values file and populates renderedText.
-        // Since the metric is 0.924 -> "92.40%" and the generated file says "92.40\%",
-        // the renderedText should be "92.40\%" (the LaTeX-escaped version).
+        // The binding parser reads the generated values file, unescapes LaTeX,
+        // and populates renderedText with the display form.
         val bindings = graphService.bindingsForArtifact("acc")
         val texBindings = bindings.filter { it.manuscriptPath.endsWith(".tex") }
         assertTrue("Should have LaTeX bindings", texBindings.isNotEmpty())
-        assertEquals("92.40\\%", texBindings[0].renderedText)
+        assertEquals("92.40%", texBindings[0].renderedText)
     }
 }

@@ -13,11 +13,23 @@ Acadus ensures that figures and numeric results in a manuscript can never silent
 5. **Claim grounding** — Verifies that every inline number in the manuscript matches the source artifact. If you hand-edit a number, an inspection warns and offers a quick fix to resync.
 6. **Citation checking (optional)** — If you have the [ARS](https://github.com/RebelOfDeath/academic-research-skills) Claude Code plugin installed, Acadus can check citation existence against bibliographic indexes.
 
+## Supported manuscript formats
+
+### Markdown (`.md`, `.qmd`)
+Values are bound inline with HTML comment anchors: `<!--acadus:value id=acc-->92.40%<!--/acadus:value-->`. Propagation replaces the text between anchors directly.
+
+### LaTeX (`.tex`)
+Values live in a generated `acadus-values.tex` file and are referenced by `\acadusvalue{acc}` macros. Propagation rewrites only the generated file — the author's `.tex` is never modified. Figures bind via `% acadus:figure id=X` comments before `\includegraphics`. Requires the `acadus.sty` companion package (shipped with the plugin). LaTeX IDE integration (gutter markers, inspections) requires [TeXiFy IDEA](https://plugins.jetbrains.com/plugin/9473-texify-idea).
+
+Vector figures (PDF, PGF, EPS) are first-class. AI rewrites in LaTeX protect math, commands, citations, and references — the model only touches prose.
+
 ## Requirements
 
 - **PyCharm** Community or Professional, 2024.2 or newer
 - **Python** interpreter configured in your project (for running producing scripts)
 - **Git** (for provenance commit tracking)
+- **TeXiFy IDEA** (optional, for LaTeX IDE integration)
+- **TeX distribution** (optional, for LaTeX compilation — TeX Live, MacTeX, or MiKTeX with latexmk)
 
 ## Installation
 
@@ -77,6 +89,25 @@ Acadus indexes the manifest and bindings automatically. The Acadus tool window (
 ### 4. Edit and regenerate
 
 Change a script or data file. Acadus marks dependent artifacts as stale. Click **Regenerate All Stale** in the tool window or use **Alt+Enter** on a stale gutter marker.
+
+### LaTeX quick start
+
+For LaTeX projects, use `\acadusvalue{}` macros instead of inline anchors:
+
+```latex
+\documentclass{article}
+\usepackage{graphicx}
+\usepackage{acadus}   % provides \acadusvalue, loads acadus-values.tex
+
+\begin{document}
+% acadus:figure id=fig_loss
+\includegraphics{figures/loss.pdf}
+
+The accuracy is \acadusvalue{acc} on the held-out set.
+\end{document}
+```
+
+When you regenerate, Acadus writes `acadus-values.tex` with the current values. Your `.tex` files are never modified. Configure the LaTeX engine under **Settings > Tools > Acadus**.
 
 ## Project structure
 

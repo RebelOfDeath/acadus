@@ -2,6 +2,30 @@
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-06-21
+
+### Added — LaTeX Support (P0)
+
+- LaTeX binding parser: `% acadus:figure id=X` comments, `\includegraphics[acadus=X]` optional-arg keys, `\acadusvalue{id}` macros
+- Generated values file: `acadus-values.tex` with `\def\csname acadus@id\endcsname{value}` — propagation rewrites only this file, never the author's `.tex`
+- `acadus.sty` companion package: `\acadusvalue`, `\acadusfigure` macros; documents compile with or without the plugin
+- Multi-file support: `\input`/`\include` resolution with cycle detection
+- Root document detection: `% !TEX root` magic comment and `\documentclass` search
+- Vector figure support: PDF, PGF, EPS content hashing and staleness detection alongside PNG
+- LaTeX compilation integration: latexmk/pdflatex/xelatex/lualatex via configurable engine
+- LaTeX log parser: extracts errors, undefined references/citations, overfull boxes
+- Compile-after-propagate option
+- LaTeX toolchain in provenance fingerprint
+- AI rewrite LaTeX protection: masks math (`$...$`, `\(...\)`, `\[...\]`, environments), commands, citations (`\cite`, `\parencite`, `\textcite`), references (`\ref`, `\cref`), and `\acadusvalue` macros before sending to AI; restores verbatim after
+- Math-mode exclusion: never requests rewrite of fully-math sentences
+- LaTeX gutter markers and stale artifact inspection (requires TeXiFy IDEA)
+- Optional TeXiFy IDEA dependency with split config (`acadus-texify.xml`)
+- LaTeX settings: engine selection, root document, generated values path, compile-after-propagate toggle
+- Mixed-format support: same provenance graph backs both `.md` and `.tex` manuscripts
+- Example LaTeX project (`acadus-demo-latex`)
+- LaTeX golden path acceptance test
+- 113 total tests (64 new for LaTeX)
+
 ## [0.1.0] - 2026-06-21
 
 ### Added

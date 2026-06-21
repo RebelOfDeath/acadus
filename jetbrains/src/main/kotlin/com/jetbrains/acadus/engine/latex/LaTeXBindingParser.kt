@@ -85,10 +85,11 @@ class LaTeXBindingParser(private val project: Project) : BindingParser {
         val generatedValues = readGeneratedValues()
         for (binding in bindings) {
             if (binding.kind == ArtifactKind.VALUE && binding.renderedText == null) {
-                val value = generatedValues[binding.artifactId]
-                if (value != null) {
+                val latexValue = generatedValues[binding.artifactId]
+                if (latexValue != null) {
+                    val displayValue = LaTeXValuePropagator.unescapeFromLaTeX(latexValue)
                     val idx = bindings.indexOf(binding)
-                    bindings[idx] = binding.copy(renderedText = value)
+                    bindings[idx] = binding.copy(renderedText = displayValue)
                 }
             }
         }
