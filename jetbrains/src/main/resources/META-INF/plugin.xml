@@ -13,6 +13,7 @@
     <depends>com.intellij.modules.python</depends>
     <depends>org.intellij.plugins.markdown</depends>
     <depends>Git4Idea</depends>
+    <depends optional="true" config-file="acadus-texify.xml">nl.rubensten.texifyidea</depends>
 
     <resource-bundle>messages.AcadusBundle</resource-bundle>
 
@@ -30,6 +31,7 @@
         <projectService serviceImplementation="com.jetbrains.acadus.adapters.AiRewriteService"/>
         <projectService serviceImplementation="com.jetbrains.acadus.engine.ClaimGroundingService"/>
         <projectService serviceImplementation="com.jetbrains.acadus.adapters.ArsAdapter"/>
+        <projectService serviceImplementation="com.jetbrains.acadus.engine.latex.LaTeXProjectService"/>
 
         <projectConfigurable parentId="tools"
                          instance="com.jetbrains.acadus.settings.AcadusConfigurable"

@@ -8,6 +8,7 @@ import com.intellij.openapi.components.Storage
 
 enum class AiBackend { NONE, JETBRAINS_AI, HTTP }
 enum class ArsMode { OFF, CLAUDE_CLI, LOCAL_SCRIPTS }
+enum class LaTeXEngine { LATEXMK, PDFLATEX, XELATEX, LUALATEX }
 
 @State(name = "AcadusSettings", storages = [Storage("acadus.xml")])
 @Service(Service.Level.APP)
@@ -21,7 +22,11 @@ class AcadusSettings : PersistentStateComponent<AcadusSettings.State> {
         var httpModelName: String = "",
         var arsMode: ArsMode = ArsMode.OFF,
         var arsExecutablePath: String = "",
-        var arsCheckoutPath: String = ""
+        var arsCheckoutPath: String = "",
+        var latexEngine: LaTeXEngine = LaTeXEngine.LATEXMK,
+        var compileAfterPropagate: Boolean = false,
+        var latexRootDocument: String = "",
+        var generatedValuesPath: String = "acadus-values.tex"
     )
 
     private var myState = State()

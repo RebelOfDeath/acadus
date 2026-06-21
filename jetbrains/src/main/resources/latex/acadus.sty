@@ -1,0 +1,40 @@
+%% acadus.sty — Acadus provenance companion for LaTeX
+%% Version 0.1.0, 2026-06-21
+%%
+%% This package defines macros used by the Acadus PyCharm plugin for
+%% provenance-tracked code-to-paper artifact propagation. Documents
+%% using these macros compile correctly with or without the plugin
+%% installed.
+%%
+%% Usage:
+%%   \usepackage{acadus}
+%%   \acadusvalue{acc}          % expands to the generated value for artifact "acc"
+%%   \acadusfigure{fig_loss}    % no-op marker for provenance tracking
+
+\NeedsTeXFormat{LaTeX2e}
+\ProvidesPackage{acadus}[2026/06/21 v0.1.0 Acadus provenance companion]
+
+%% Load the generated values file if it exists.
+%% This file is written by the Acadus plugin during propagation and
+%% contains \def\csname acadus@<id>\endcsname{<formatted value>} entries.
+\InputIfFileExists{acadus-values.tex}{}{}
+
+%% \acadusvalue{<id>}
+%% Expands to the generated value for the given artifact id.
+%% If the value is not defined (e.g., values file not yet generated),
+%% prints a placeholder "[acadus:<id>]" so the document still compiles.
+\newcommand{\acadusvalue}[1]{%
+  \ifcsname acadus@#1\endcsname
+    \csname acadus@#1\endcsname
+  \else
+    {[acadus:#1]}%
+  \fi
+}
+
+%% \acadusfigure{<id>}
+%% No-op provenance marker. The plugin uses the comment-based binding
+%% syntax (% acadus:figure id=<id>) for figure tracking; this macro
+%% exists so documents can use either convention.
+\newcommand{\acadusfigure}[1]{}
+
+\endinput

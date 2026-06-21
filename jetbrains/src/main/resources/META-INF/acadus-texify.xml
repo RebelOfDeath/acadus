@@ -1,0 +1,8 @@
+<idea-plugin>
+    <!-- Extensions loaded only when TeXiFy IDEA is installed -->
+    <!-- LaTeX gutter markers, inspections, and intentions are registered here (LM6) -->
+
+    <extensions defaultExtensionNs="com.intellij">
+        <!-- Placeholder: LaTeX-specific UI extensions will be added in LM6 -->
+    </extensions>
+</idea-plugin>

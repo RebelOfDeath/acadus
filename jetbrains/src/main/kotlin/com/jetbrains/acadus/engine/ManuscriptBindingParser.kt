@@ -7,7 +7,7 @@ import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.openapi.vfs.VfsUtilCore
 import com.jetbrains.acadus.model.*
 
-class ManuscriptBindingParser(private val project: Project) {
+class ManuscriptBindingParser(private val project: Project) : BindingParser {
 
     companion object {
         private val FIGURE_ANCHOR = Regex("""<!--\s*acadus:figure\s+id=([A-Za-z0-9_]+)\s*-->""")
@@ -15,7 +15,7 @@ class ManuscriptBindingParser(private val project: Project) {
         private val VALUE_CLOSE = Regex("""<!--\s*/acadus:value\s*-->""")
     }
 
-    fun parseFile(file: VirtualFile): BindingParseResult {
+    override fun parseFile(file: VirtualFile): BindingParseResult {
         val content = try {
             String(file.contentsToByteArray(), Charsets.UTF_8)
         } catch (e: Exception) {
@@ -25,7 +25,7 @@ class ManuscriptBindingParser(private val project: Project) {
         return parseContent(content, relativePath(file))
     }
 
-    fun parseAll(): BindingParseResult {
+    override fun parseAll(): BindingParseResult {
         val baseDir = project.guessProjectDir() ?: return BindingParseResult(emptyList(), emptyList())
         val bindings = mutableListOf<Binding>()
         val problems = mutableListOf<BindingProblem>()
@@ -44,7 +44,12 @@ class ManuscriptBindingParser(private val project: Project) {
         return BindingParseResult(bindings, problems)
     }
 
-    fun rangeFor(binding: Binding, file: VirtualFile): TextRange? {
+    override fun acceptsFile(file: VirtualFile): Boolean {
+        val ext = file.extension?.lowercase()
+        return ext == "md" || ext == "qmd"
+    }
+
+    override fun rangeFor(binding: Binding, file: VirtualFile): TextRange? {
         if (binding.startOffset >= 0 && binding.endOffset > binding.startOffset) {
             return TextRange(binding.startOffset, binding.endOffset)
         }

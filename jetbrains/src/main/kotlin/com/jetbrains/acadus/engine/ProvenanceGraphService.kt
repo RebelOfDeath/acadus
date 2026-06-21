@@ -5,6 +5,7 @@ import com.intellij.openapi.project.Project
 import com.intellij.openapi.project.guessProjectDir
 import com.intellij.openapi.vfs.LocalFileSystem
 import com.jetbrains.acadus.model.*
+import com.jetbrains.acadus.engine.latex.LaTeXBindingParser
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import java.io.File
@@ -18,19 +19,31 @@ class ProvenanceGraphService(private val project: Project) {
 
     fun graph(): ProvenanceGraph = currentGraph
 
+    fun bindingParsers(): List<BindingParser> = buildList {
+        add(ManuscriptBindingParser(project))
+        val latexParser = LaTeXBindingParser.createIfAvailable(project)
+        if (latexParser != null) add(latexParser)
+    }
+
     fun rebuild(): ProvenanceGraph {
         val manifestParser = ArtifactManifestParser(project)
-        val bindingParser = ManuscriptBindingParser(project)
 
         val manifestResult = manifestParser.parse()
-        val bindingResult = bindingParser.parseAll()
+
+        val allBindings = mutableListOf<Binding>()
+        val allProblems = mutableListOf<BindingProblem>()
+        for (parser in bindingParsers()) {
+            val result = parser.parseAll()
+            allBindings.addAll(result.bindings)
+            allProblems.addAll(result.problems)
+        }
 
         val cachedGraph = loadCache()
         val fingerprints = cachedGraph?.fingerprints ?: emptyMap()
 
         currentGraph = ProvenanceGraph(
             producers = manifestResult.producers,
-            bindings = bindingResult.bindings,
+            bindings = allBindings,
             fingerprints = fingerprints
         )
 

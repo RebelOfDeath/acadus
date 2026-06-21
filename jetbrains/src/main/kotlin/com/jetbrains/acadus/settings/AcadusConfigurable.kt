@@ -15,19 +15,15 @@ class AcadusConfigurable : Configurable {
     private var arsMode = ArsMode.OFF
     private var arsExecutablePath = ""
     private var arsCheckoutPath = ""
+    private var latexEngine = LaTeXEngine.LATEXMK
+    private var compileAfterPropagate = false
+    private var latexRootDocument = ""
+    private var generatedValuesPath = "acadus-values.tex"
 
     override fun getDisplayName() = AcadusBundle.message("settings.displayName")
 
     override fun createComponent(): JComponent {
-        val settings = AcadusSettings.getInstance().state
-        manuscriptRoot = settings.manuscriptRoot
-        executionTimeout = settings.executionTimeoutSeconds
-        aiBackend = settings.aiBackend
-        httpEndpoint = settings.httpEndpointBaseUrl
-        httpModel = settings.httpModelName
-        arsMode = settings.arsMode
-        arsExecutablePath = settings.arsExecutablePath
-        arsCheckoutPath = settings.arsCheckoutPath
+        loadFromSettings()
 
         return panel {
             group("Manuscript") {
@@ -54,6 +50,23 @@ class AcadusConfigurable : Configurable {
                 }
             }
 
+            group(AcadusBundle.message("settings.latex.group")) {
+                row(AcadusBundle.message("settings.latex.engine")) {
+                    comboBox(LaTeXEngine.entries).bindItem(::latexEngine.toNullableProperty())
+                }
+                row(AcadusBundle.message("settings.latex.rootDocument")) {
+                    textField().bindText(::latexRootDocument)
+                        .comment(AcadusBundle.message("settings.latex.rootDocumentHint"))
+                }
+                row(AcadusBundle.message("settings.latex.generatedValues")) {
+                    textField().bindText(::generatedValuesPath)
+                }
+                row {
+                    checkBox(AcadusBundle.message("settings.latex.compileAfterPropagate"))
+                        .bindSelected(::compileAfterPropagate)
+                }
+            }
+
             group("Citation Checking (ARS)") {
                 row(AcadusBundle.message("settings.arsMode")) {
                     comboBox(ArsMode.entries).bindItem(::arsMode.toNullableProperty())
@@ -72,20 +85,23 @@ class AcadusConfigurable : Configurable {
     }
 
     override fun isModified(): Boolean {
-        val settings = AcadusSettings.getInstance().state
-        return manuscriptRoot != settings.manuscriptRoot ||
-            executionTimeout != settings.executionTimeoutSeconds ||
-            aiBackend != settings.aiBackend ||
-            httpEndpoint != settings.httpEndpointBaseUrl ||
-            httpModel != settings.httpModelName ||
-            arsMode != settings.arsMode ||
-            arsExecutablePath != settings.arsExecutablePath ||
-            arsCheckoutPath != settings.arsCheckoutPath
+        val s = AcadusSettings.getInstance().state
+        return manuscriptRoot != s.manuscriptRoot ||
+            executionTimeout != s.executionTimeoutSeconds ||
+            aiBackend != s.aiBackend ||
+            httpEndpoint != s.httpEndpointBaseUrl ||
+            httpModel != s.httpModelName ||
+            arsMode != s.arsMode ||
+            arsExecutablePath != s.arsExecutablePath ||
+            arsCheckoutPath != s.arsCheckoutPath ||
+            latexEngine != s.latexEngine ||
+            compileAfterPropagate != s.compileAfterPropagate ||
+            latexRootDocument != s.latexRootDocument ||
+            generatedValuesPath != s.generatedValuesPath
     }
 
     override fun apply() {
-        val settings = AcadusSettings.getInstance()
-        settings.loadState(AcadusSettings.State(
+        AcadusSettings.getInstance().loadState(AcadusSettings.State(
             manuscriptRoot = manuscriptRoot,
             executionTimeoutSeconds = executionTimeout,
             aiBackend = aiBackend,
@@ -93,19 +109,31 @@ class AcadusConfigurable : Configurable {
             httpModelName = httpModel,
             arsMode = arsMode,
             arsExecutablePath = arsExecutablePath,
-            arsCheckoutPath = arsCheckoutPath
+            arsCheckoutPath = arsCheckoutPath,
+            latexEngine = latexEngine,
+            compileAfterPropagate = compileAfterPropagate,
+            latexRootDocument = latexRootDocument,
+            generatedValuesPath = generatedValuesPath
         ))
     }
 
     override fun reset() {
-        val settings = AcadusSettings.getInstance().state
-        manuscriptRoot = settings.manuscriptRoot
-        executionTimeout = settings.executionTimeoutSeconds
-        aiBackend = settings.aiBackend
-        httpEndpoint = settings.httpEndpointBaseUrl
-        httpModel = settings.httpModelName
-        arsMode = settings.arsMode
-        arsExecutablePath = settings.arsExecutablePath
-        arsCheckoutPath = settings.arsCheckoutPath
+        loadFromSettings()
+    }
+
+    private fun loadFromSettings() {
+        val s = AcadusSettings.getInstance().state
+        manuscriptRoot = s.manuscriptRoot
+        executionTimeout = s.executionTimeoutSeconds
+        aiBackend = s.aiBackend
+        httpEndpoint = s.httpEndpointBaseUrl
+        httpModel = s.httpModelName
+        arsMode = s.arsMode
+        arsExecutablePath = s.arsExecutablePath
+        arsCheckoutPath = s.arsCheckoutPath
+        latexEngine = s.latexEngine
+        compileAfterPropagate = s.compileAfterPropagate
+        latexRootDocument = s.latexRootDocument
+        generatedValuesPath = s.generatedValuesPath
     }
 }
