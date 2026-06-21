@@ -24,5 +24,37 @@
 
         <projectService serviceImplementation="com.jetbrains.acadus.engine.ProvenanceGraphService"/>
         <projectService serviceImplementation="com.jetbrains.acadus.engine.StalenessDetector"/>
+
+        <localInspection language="Markdown"
+                         implementationClass="com.jetbrains.acadus.inspection.StaleArtifactInspection"
+                         displayName="Acadus: stale or mismatched managed element"
+                         groupName="Acadus" enabledByDefault="true" level="WARNING"/>
+
+        <codeInsight.lineMarkerProvider language="Markdown"
+                         implementationClass="com.jetbrains.acadus.ui.ProvenanceLineMarkerProvider"/>
+
+        <postStartupActivity implementation="com.jetbrains.acadus.startup.AcadusStartupActivity"/>
+
+        <intentionAction>
+            <className>com.jetbrains.acadus.intention.RegenerateIntention</className>
+            <category>Acadus</category>
+        </intentionAction>
     </extensions>
+
+    <actions>
+        <group id="Acadus.Actions" text="Acadus" popup="true">
+            <action id="Acadus.RegenerateAllStale"
+                    class="com.jetbrains.acadus.actions.RegenerateAllStaleAction"
+                    text="Regenerate All Stale Artifacts"/>
+            <action id="Acadus.RegenerateElement"
+                    class="com.jetbrains.acadus.actions.RegenerateElementAction"
+                    text="Regenerate and Propagate"/>
+            <action id="Acadus.CheckCitations"
+                    class="com.jetbrains.acadus.actions.CheckCitationsAction"
+                    text="Check Citations (ARS)"/>
+            <action id="Acadus.ReindexProject"
+                    class="com.jetbrains.acadus.actions.ReindexAction"
+                    text="Reindex Provenance Graph"/>
+        </group>
+    </actions>
 </idea-plugin>

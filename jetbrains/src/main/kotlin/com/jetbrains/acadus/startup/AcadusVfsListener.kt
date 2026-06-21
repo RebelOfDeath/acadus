@@ -1,0 +1,91 @@
+package com.jetbrains.acadus.startup
+
+import com.intellij.openapi.application.ApplicationManager
+import com.intellij.openapi.components.service
+import com.intellij.openapi.project.Project
+import com.intellij.openapi.vfs.newvfs.BulkFileListener
+import com.intellij.openapi.vfs.newvfs.events.VFileContentChangeEvent
+import com.intellij.openapi.vfs.newvfs.events.VFileCreateEvent
+import com.intellij.openapi.vfs.newvfs.events.VFileDeleteEvent
+import com.intellij.openapi.vfs.newvfs.events.VFileEvent
+import com.intellij.util.Alarm
+import com.jetbrains.acadus.engine.AcadusEvents
+import com.jetbrains.acadus.engine.ProvenanceGraphService
+import com.jetbrains.acadus.engine.StalenessDetector
+
+class AcadusVfsListener(private val project: Project) : BulkFileListener {
+
+    private val alarm = Alarm(Alarm.ThreadToUse.POOLED_THREAD, project)
+    private val pendingPaths = mutableSetOf<String>()
+
+    override fun after(events: List<VFileEvent>) {
+        if (project.isDisposed) return
+
+        val basePath = project.basePath ?: return
+        val changedPaths = mutableSetOf<String>()
+
+        for (event in events) {
+            val path = when (event) {
+                is VFileContentChangeEvent -> event.file.path
+                is VFileCreateEvent -> event.path
+                is VFileDeleteEvent -> event.file.path
+                else -> continue
+            }
+
+            if (!path.startsWith(basePath)) continue
+            if (path.contains("/.acadus/")) continue
+
+            val relativePath = path.removePrefix(basePath).removePrefix("/")
+            changedPaths.add(relativePath)
+        }
+
+        if (changedPaths.isEmpty()) return
+
+        synchronized(pendingPaths) {
+            pendingPaths.addAll(changedPaths)
+        }
+
+        alarm.cancelAllRequests()
+        alarm.addRequest({
+            processChanges()
+        }, 300)
+    }
+
+    private fun processChanges() {
+        if (project.isDisposed) return
+
+        val paths: Set<String>
+        synchronized(pendingPaths) {
+            paths = pendingPaths.toSet()
+            pendingPaths.clear()
+        }
+
+        if (paths.isEmpty()) return
+
+        val graphService = project.service<ProvenanceGraphService>()
+        val affectedProducerIds = paths.flatMap { graphService.dependentsOf(it) }.toSet()
+
+        val hasManuscriptChange = paths.any { it.endsWith(".md") || it.endsWith(".qmd") }
+        val hasManifestChange = paths.any { it.startsWith(".acadus/") }
+
+        if (hasManuscriptChange || hasManifestChange) {
+            graphService.rebuild()
+            ApplicationManager.getApplication().invokeLater {
+                if (!project.isDisposed) {
+                    project.messageBus.syncPublisher(AcadusEvents.TOPIC).graphRebuilt()
+                }
+            }
+        }
+
+        if (affectedProducerIds.isNotEmpty()) {
+            val detector = project.service<StalenessDetector>()
+            val stale = detector.recomputeAfterChange(paths)
+
+            ApplicationManager.getApplication().invokeLater {
+                if (!project.isDisposed) {
+                    project.messageBus.syncPublisher(AcadusEvents.TOPIC).stalenessChanged(stale)
+                }
+            }
+        }
+    }
+}
