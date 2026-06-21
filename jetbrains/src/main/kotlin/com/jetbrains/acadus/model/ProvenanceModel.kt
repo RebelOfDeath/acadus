@@ -1,0 +1,58 @@
+package com.jetbrains.acadus.model
+
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+
+@Serializable
+enum class ArtifactKind {
+    @SerialName("figure") FIGURE,
+    @SerialName("value") VALUE
+}
+
+@Serializable
+data class Producer(
+    val id: String,
+    val script: String,
+    val interpreter: String = "project",
+    val inputs: List<String> = emptyList(),
+    val artifacts: List<ArtifactDecl>
+)
+
+@Serializable
+data class ArtifactDecl(
+    val id: String,
+    val kind: ArtifactKind,
+    val path: String,
+    val selector: String? = null,
+    val format: String? = null
+)
+
+@Serializable
+data class Binding(
+    val artifactId: String,
+    val manuscriptPath: String,
+    val startOffset: Int,
+    val endOffset: Int,
+    val kind: ArtifactKind,
+    val renderedText: String? = null
+)
+
+@Serializable
+data class Fingerprint(
+    val producerId: String,
+    val inputsHash: String,
+    val outputsHash: Map<String, String>,
+    val producedAtCommit: String?,
+    val producedAtIso: String?
+)
+
+@Serializable
+data class ProvenanceGraph(
+    val producers: List<Producer>,
+    val bindings: List<Binding>,
+    val fingerprints: Map<String, Fingerprint>
+)
+
+enum class StaleReason { NONE, INPUT_CHANGED, OUTPUT_MISSING, NEVER_PRODUCED, VALUE_MISMATCH }
+
+data class StaleStatus(val artifactId: String, val reason: StaleReason)

@@ -13,6 +13,7 @@ dependencies {
     implementation(libs.kotlinxSerializationJson)
 
     testImplementation(libs.junit)
+    testImplementation(libs.opentest4j)
 
     intellijPlatform {
         pycharmCommunity("2024.2")

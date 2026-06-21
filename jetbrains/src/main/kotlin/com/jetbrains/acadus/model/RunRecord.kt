@@ -1,0 +1,22 @@
+package com.jetbrains.acadus.model
+
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+
+@Serializable
+data class RunRecord(
+    @SerialName("producer_id") val producerId: String,
+    val script: String? = null,
+    val inputs: List<String> = emptyList(),
+    val artifacts: List<ArtifactDecl> = emptyList(),
+    @SerialName("exit_code") val exitCode: Int = 0,
+    @SerialName("env_signature") val envSignature: EnvSignature? = null,
+    val timestamp: String? = null
+)
+
+@Serializable
+data class EnvSignature(
+    @SerialName("python_version") val pythonVersion: String? = null,
+    @SerialName("interpreter_path") val interpreterPath: String? = null,
+    @SerialName("deps_hash") val depsHash: String? = null
+)
