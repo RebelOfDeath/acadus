@@ -13,8 +13,10 @@ import com.intellij.openapi.vfs.LocalFileSystem
 import com.jetbrains.acadus.adapters.AiRewriteService
 import com.jetbrains.acadus.adapters.ExecutionService
 import com.jetbrains.acadus.adapters.VcsProvenanceService
+import com.jetbrains.acadus.engine.latex.LaTeXCompilationService
 import com.jetbrains.acadus.engine.latex.LaTeXValuePropagator
 import com.jetbrains.acadus.model.*
+import com.jetbrains.acadus.settings.AcadusSettings
 import java.time.Instant
 
 @Service(Service.Level.PROJECT)
@@ -95,6 +97,16 @@ class PropagationService(private val project: Project) {
 
         graphService.rebuild()
         project.messageBus.syncPublisher(AcadusEvents.TOPIC).propagationCompleted()
+
+        if (hasLaTeXBindings(graphService) && AcadusSettings.getInstance().state.compileAfterPropagate) {
+            indicator.text = "Compiling LaTeX..."
+            try {
+                val compilationService = project.service<LaTeXCompilationService>()
+                compilationService.compile(indicator)
+            } catch (_: Exception) {
+                // Compilation is optional; don't fail propagation
+            }
+        }
 
         return PropagationResult(producerId, executed, updatedArtifacts, proposedRewrites)
     }

@@ -63,7 +63,14 @@ class FingerprintService(private val project: Project) {
     }
 
     fun envSignature(): String {
-        return "project-interpreter"
+        val pythonSig = "project-interpreter"
+        return try {
+            val latexService = com.jetbrains.acadus.engine.latex.LaTeXCompilationService(project)
+            val latexSig = latexService.resolveToolchainSignature()
+            "$pythonSig;$latexSig"
+        } catch (_: Exception) {
+            pythonSig
+        }
     }
 
     fun contentHash(file: VirtualFile): String {

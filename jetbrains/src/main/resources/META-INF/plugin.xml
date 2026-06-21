@@ -32,6 +32,7 @@
         <projectService serviceImplementation="com.jetbrains.acadus.engine.ClaimGroundingService"/>
         <projectService serviceImplementation="com.jetbrains.acadus.adapters.ArsAdapter"/>
         <projectService serviceImplementation="com.jetbrains.acadus.engine.latex.LaTeXProjectService"/>
+        <projectService serviceImplementation="com.jetbrains.acadus.engine.latex.LaTeXCompilationService"/>
 
         <projectConfigurable parentId="tools"
                          instance="com.jetbrains.acadus.settings.AcadusConfigurable"

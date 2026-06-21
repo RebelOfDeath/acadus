@@ -1,0 +1,140 @@
+package com.jetbrains.acadus.engine.latex
+
+import com.intellij.execution.configurations.GeneralCommandLine
+import com.intellij.execution.process.CapturingProcessHandler
+import com.intellij.openapi.components.Service
+import com.intellij.openapi.components.service
+import com.intellij.openapi.diagnostic.thisLogger
+import com.intellij.openapi.progress.ProgressIndicator
+import com.intellij.openapi.project.Project
+import com.intellij.openapi.vfs.LocalFileSystem
+import com.jetbrains.acadus.settings.AcadusSettings
+import com.jetbrains.acadus.settings.LaTeXEngine
+import java.io.File
+
+data class CompilationResult(
+    val exitCode: Int,
+    val logEntries: List<LaTeXLogEntry>,
+    val stdout: String,
+    val stderr: String,
+    val durationMs: Long
+) {
+    val success get() = exitCode == 0
+    val errors get() = logEntries.filter { it.severity == LaTeXLogEntry.Severity.ERROR }
+    val warnings get() = logEntries.filter { it.severity == LaTeXLogEntry.Severity.WARNING }
+}
+
+@Service(Service.Level.PROJECT)
+class LaTeXCompilationService(private val project: Project) {
+
+    fun compile(indicator: ProgressIndicator): CompilationResult {
+        val latexProject = project.service<LaTeXProjectService>()
+        val rootDoc = latexProject.findRootDocument()
+            ?: return failedResult("No root document found")
+
+        val rootName = rootDoc.name
+        val workDir = rootDoc.parent?.path ?: project.basePath
+            ?: return failedResult("No working directory")
+
+        return compile(rootName, workDir, indicator)
+    }
+
+    fun compile(rootFileName: String, workDir: String, indicator: ProgressIndicator): CompilationResult {
+        val settings = AcadusSettings.getInstance().state
+        val commandLine = buildCommandLine(settings.latexEngine, rootFileName, workDir)
+            ?: return failedResult("LaTeX engine not found")
+
+        indicator.text = "Compiling $rootFileName..."
+
+        val startTime = System.currentTimeMillis()
+        return try {
+            val handler = CapturingProcessHandler(commandLine)
+            val output = handler.runProcessWithProgressIndicator(
+                indicator, settings.executionTimeoutSeconds * 1000, true
+            )
+            val duration = System.currentTimeMillis() - startTime
+
+            val logContent = readLogFile(workDir, rootFileName)
+            val logEntries = if (logContent != null) LaTeXLogParser.parse(logContent) else emptyList()
+
+            refreshOutputs(workDir, rootFileName)
+
+            CompilationResult(output.exitCode, logEntries, output.stdout, output.stderr, duration)
+        } catch (e: Exception) {
+            thisLogger().warn("LaTeX compilation failed", e)
+            CompilationResult(1, emptyList(), "", "Compilation failed: ${e.message}",
+                System.currentTimeMillis() - startTime)
+        }
+    }
+
+    fun resolveToolchainSignature(): String {
+        val settings = AcadusSettings.getInstance().state
+        val engineName = settings.latexEngine.name.lowercase()
+
+        val version = try {
+            val cmd = when (settings.latexEngine) {
+                LaTeXEngine.LATEXMK -> GeneralCommandLine("latexmk", "--version")
+                LaTeXEngine.PDFLATEX -> GeneralCommandLine("pdflatex", "--version")
+                LaTeXEngine.XELATEX -> GeneralCommandLine("xelatex", "--version")
+                LaTeXEngine.LUALATEX -> GeneralCommandLine("lualatex", "--version")
+            }
+            val handler = CapturingProcessHandler(cmd)
+            val output = handler.runProcess(5000)
+            if (output.exitCode == 0) {
+                output.stdout.lines().firstOrNull()?.trim() ?: "unknown"
+            } else {
+                "unavailable"
+            }
+        } catch (_: Exception) {
+            "unavailable"
+        }
+
+        return "$engineName:$version"
+    }
+
+    internal fun buildCommandLine(engine: LaTeXEngine, rootFileName: String, workDir: String): GeneralCommandLine? {
+        val args = when (engine) {
+            LaTeXEngine.LATEXMK -> listOf("latexmk", "-pdf", "-interaction=nonstopmode", rootFileName)
+            LaTeXEngine.PDFLATEX -> listOf("pdflatex", "-interaction=nonstopmode", rootFileName)
+            LaTeXEngine.XELATEX -> listOf("xelatex", "-interaction=nonstopmode", rootFileName)
+            LaTeXEngine.LUALATEX -> listOf("lualatex", "-interaction=nonstopmode", rootFileName)
+        }
+
+        val executable = args[0]
+        if (!isExecutableAvailable(executable)) return null
+
+        return GeneralCommandLine(args)
+            .withWorkDirectory(workDir)
+            .withParentEnvironmentType(GeneralCommandLine.ParentEnvironmentType.CONSOLE)
+    }
+
+    private fun isExecutableAvailable(name: String): Boolean {
+        return try {
+            ProcessBuilder(name, "--version")
+                .redirectErrorStream(true)
+                .start()
+                .waitFor()
+            true
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    private fun readLogFile(workDir: String, rootFileName: String): String? {
+        val baseName = rootFileName.removeSuffix(".tex")
+        val logFile = File(workDir, "$baseName.log")
+        return if (logFile.exists()) logFile.readText() else null
+    }
+
+    private fun refreshOutputs(workDir: String, rootFileName: String) {
+        val baseName = rootFileName.removeSuffix(".tex")
+        val fs = LocalFileSystem.getInstance()
+        for (ext in listOf("pdf", "aux", "log", "bbl", "blg")) {
+            fs.refreshAndFindFileByPath("$workDir/$baseName.$ext")
+        }
+    }
+
+    private fun failedResult(error: String): CompilationResult {
+        return CompilationResult(1, emptyList(), "", error, 0)
+    }
+}
