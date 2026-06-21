@@ -120,6 +120,7 @@ class PropagationService(private val project: Project) {
                 WriteCommandAction.runWriteCommandAction(project) {
                     document.replaceString(valueReplaceStart, valueReplaceEnd, newValue)
                 }
+                FileDocumentManager.getInstance().saveDocument(document)
             }
 
             val aiService = project.service<AiRewriteService>()
