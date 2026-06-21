@@ -28,6 +28,7 @@
         <projectService serviceImplementation="com.jetbrains.acadus.adapters.ExecutionService"/>
         <projectService serviceImplementation="com.jetbrains.acadus.adapters.VcsProvenanceService"/>
         <projectService serviceImplementation="com.jetbrains.acadus.adapters.AiRewriteService"/>
+        <projectService serviceImplementation="com.jetbrains.acadus.engine.ClaimGroundingService"/>
         <applicationService serviceImplementation="com.jetbrains.acadus.settings.AcadusSettings"/>
 
         <localInspection language="Markdown"
