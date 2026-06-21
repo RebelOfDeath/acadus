@@ -2,10 +2,49 @@ package com.jetbrains.acadus.actions
 
 import com.intellij.openapi.actionSystem.AnAction
 import com.intellij.openapi.actionSystem.AnActionEvent
+import com.intellij.openapi.components.service
+import com.intellij.openapi.progress.ProgressIndicator
+import com.intellij.openapi.progress.Task
+import com.intellij.openapi.ui.Messages
 import com.jetbrains.acadus.AcadusBundle
+import com.jetbrains.acadus.adapters.ArsAdapter
 
 class CheckCitationsAction : AnAction(AcadusBundle.message("action.checkCitations")) {
+
+    override fun update(e: AnActionEvent) {
+        val project = e.project
+        e.presentation.isEnabled = project != null &&
+            project.service<ArsAdapter>().isConfigured()
+    }
+
     override fun actionPerformed(e: AnActionEvent) {
-        // Will be wired to ArsAdapter in M8
+        val project = e.project ?: return
+        val adapter = project.service<ArsAdapter>()
+
+        if (!adapter.isConfigured()) {
+            Messages.showInfoMessage(
+                project,
+                AcadusBundle.message("settings.arsLicenseNotice"),
+                AcadusBundle.message("action.checkCitations")
+            )
+            return
+        }
+
+        object : Task.Backgroundable(project, AcadusBundle.message("action.checkCitations"), true) {
+            override fun run(indicator: ProgressIndicator) {
+                val report = adapter.checkCitations("", indicator)
+
+                com.intellij.openapi.application.ApplicationManager.getApplication().invokeLater {
+                    val message = if (report.unresolved.isEmpty()) {
+                        "All ${report.checked} citations resolved successfully."
+                    } else {
+                        "Checked ${report.checked} citations.\n" +
+                        "Unresolved (${report.unresolved.size}):\n" +
+                        report.unresolved.joinToString("\n") { "  - $it" }
+                    }
+                    Messages.showInfoMessage(project, message, AcadusBundle.message("action.checkCitations"))
+                }
+            }
+        }.queue()
     }
 }

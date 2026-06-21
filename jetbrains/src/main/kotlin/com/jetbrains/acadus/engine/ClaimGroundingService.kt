@@ -4,6 +4,7 @@ import com.intellij.openapi.components.Service
 import com.intellij.openapi.components.service
 import com.intellij.openapi.progress.ProgressIndicator
 import com.intellij.openapi.project.Project
+import com.jetbrains.acadus.adapters.ArsAdapter
 import com.jetbrains.acadus.model.*
 
 @Service(Service.Level.PROJECT)
@@ -34,6 +35,10 @@ class ClaimGroundingService(private val project: Project) {
     }
 
     fun checkCitations(indicator: ProgressIndicator): CitationReport {
-        return CitationReport(0, emptyList(), "")
+        val arsAdapter = project.service<ArsAdapter>()
+        if (!arsAdapter.isConfigured()) {
+            return CitationReport(0, emptyList(), "ARS is not configured")
+        }
+        return arsAdapter.checkCitations("", indicator)
     }
 }
