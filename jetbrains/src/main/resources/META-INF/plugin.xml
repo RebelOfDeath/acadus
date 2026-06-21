@@ -21,5 +21,8 @@
                     anchor="right"
                     factoryClass="com.jetbrains.acadus.ui.AcadusToolWindowFactory"
                     icon="/icons/acadusToolWindow.svg"/>
+
+        <projectService serviceImplementation="com.jetbrains.acadus.engine.ProvenanceGraphService"/>
+        <projectService serviceImplementation="com.jetbrains.acadus.engine.StalenessDetector"/>
     </extensions>
 </idea-plugin>
