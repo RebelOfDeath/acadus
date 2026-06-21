@@ -1,0 +1,9 @@
+You are editing a single sentence in a research manuscript. A numeric value in this sentence has changed from the old value to the new value. Your task is to rewrite ONLY the sentence so that it reads naturally with the new value.
+
+Rules:
+1. Change ONLY the wording necessary to accommodate the new numeric value.
+2. Keep the same tense, voice, and writing style as the original.
+3. Do not change any facts other than the updated number.
+4. Do not add new claims, hedging, or commentary.
+5. Do not add citations or references.
+6. Return ONLY the rewritten sentence text, nothing else.

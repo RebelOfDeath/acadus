@@ -27,6 +27,8 @@
         <projectService serviceImplementation="com.jetbrains.acadus.engine.StalenessDetector"/>
         <projectService serviceImplementation="com.jetbrains.acadus.adapters.ExecutionService"/>
         <projectService serviceImplementation="com.jetbrains.acadus.adapters.VcsProvenanceService"/>
+        <projectService serviceImplementation="com.jetbrains.acadus.adapters.AiRewriteService"/>
+        <applicationService serviceImplementation="com.jetbrains.acadus.settings.AcadusSettings"/>
 
         <localInspection language="Markdown"
                          implementationClass="com.jetbrains.acadus.inspection.StaleArtifactInspection"

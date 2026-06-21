@@ -1,0 +1,36 @@
+package com.jetbrains.acadus.settings
+
+import com.intellij.openapi.application.ApplicationManager
+import com.intellij.openapi.components.PersistentStateComponent
+import com.intellij.openapi.components.Service
+import com.intellij.openapi.components.State
+import com.intellij.openapi.components.Storage
+
+enum class AiBackend { NONE, JETBRAINS_AI, HTTP }
+enum class ArsMode { OFF, CLAUDE_CLI, LOCAL_SCRIPTS }
+
+@State(name = "AcadusSettings", storages = [Storage("acadus.xml")])
+@Service(Service.Level.APP)
+class AcadusSettings : PersistentStateComponent<AcadusSettings.State> {
+
+    data class State(
+        var manuscriptRoot: String = "paper/",
+        var executionTimeoutSeconds: Int = 300,
+        var aiBackend: AiBackend = AiBackend.NONE,
+        var httpEndpointBaseUrl: String = "",
+        var httpModelName: String = "",
+        var arsMode: ArsMode = ArsMode.OFF,
+        var arsExecutablePath: String = "",
+        var arsCheckoutPath: String = ""
+    )
+
+    private var myState = State()
+
+    override fun getState(): State = myState
+    override fun loadState(state: State) { myState = state }
+
+    companion object {
+        fun getInstance(): AcadusSettings =
+            ApplicationManager.getApplication().getService(AcadusSettings::class.java)
+    }
+}

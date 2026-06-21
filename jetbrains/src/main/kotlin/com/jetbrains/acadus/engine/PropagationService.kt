@@ -12,6 +12,7 @@ import com.intellij.openapi.project.Project
 import com.intellij.openapi.project.guessProjectDir
 import com.intellij.openapi.vfs.LocalFileSystem
 import com.intellij.openapi.vfs.VirtualFile
+import com.jetbrains.acadus.adapters.AiRewriteService
 import com.jetbrains.acadus.adapters.ExecutionService
 import com.jetbrains.acadus.adapters.VcsProvenanceService
 import com.jetbrains.acadus.model.*
@@ -121,7 +122,8 @@ class PropagationService(private val project: Project) {
                 }
             }
 
-            val proposedSentence = originalSentence.replace(oldValue, newValue)
+            val aiService = project.service<AiRewriteService>()
+            val proposedSentence = aiService.proposeRewrite(originalSentence, oldValue, newValue)
 
             rewrites.add(
                 ProposedRewrite(
