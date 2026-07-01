@@ -15,6 +15,7 @@ class AcadusStartupActivity : ProjectActivity {
         graphService.rebuild()
 
         val detector = project.service<StalenessDetector>()
+        detector.recomputeAll()
         val stale = detector.allStale()
 
         project.messageBus.syncPublisher(AcadusEvents.TOPIC).graphRebuilt()

@@ -11,7 +11,10 @@ data class RunRecord(
     val artifacts: List<ArtifactDecl> = emptyList(),
     @SerialName("exit_code") val exitCode: Int = 0,
     @SerialName("env_signature") val envSignature: EnvSignature? = null,
-    val timestamp: String? = null
+    val timestamp: String? = null,
+    @SerialName("duration_ms") val durationMs: Long? = null,
+    @SerialName("stdout_file") val stdoutFile: String? = null,
+    @SerialName("stderr_file") val stderrFile: String? = null
 )
 
 @Serializable

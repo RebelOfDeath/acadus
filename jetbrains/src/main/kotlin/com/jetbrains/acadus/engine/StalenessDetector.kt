@@ -6,12 +6,73 @@ import com.intellij.openapi.project.Project
 import com.intellij.openapi.project.guessProjectDir
 import com.jetbrains.acadus.model.*
 
+/**
+ * Central staleness detector (S3).
+ *
+ * [statusFor] always computes fresh from disk — this is the safe, test-compatible behaviour.
+ * [allStale] reads from a volatile snapshot that is refreshed on events (graph rebuild,
+ * VFS batch, propagation completion), so the tool window and inspection see consistent state
+ * without triggering repeated heavy fingerprint recomputation.
+ */
 @Service(Service.Level.PROJECT)
 class StalenessDetector(private val project: Project) {
 
     private val fingerprintService by lazy { FingerprintService(project) }
 
+    @Volatile
+    private var snapshot: Map<String, StaleStatus> = emptyMap()
+
+    /** Always computes from the current disk state — never reads from snapshot. */
     fun statusFor(artifactId: String): StaleStatus {
+        return computeStatus(artifactId)
+    }
+
+    /**
+     * Returns the last snapshot for quick reads (tool window, inspection).
+     * Falls back to live compute if the snapshot is empty (first open, or pre-event).
+     */
+    fun allStale(): List<StaleStatus> {
+        val snap = snapshot
+        if (snap.isNotEmpty()) {
+            return snap.values.filter { it.reason != StaleReason.NONE }
+        }
+        // Snapshot not yet populated: compute live and cache.
+        return computeAndSnapshot().filter { it.reason != StaleReason.NONE }
+    }
+
+    /** Recomputes the full snapshot. Called by the VFS listener and startup activity. */
+    fun recomputeAll() {
+        fingerprintService.invalidateCache()
+        computeAndSnapshot()
+    }
+
+    fun recomputeAfterChange(changedPaths: Set<String>): List<StaleStatus> {
+        fingerprintService.invalidateCache()
+        val graphService = project.service<ProvenanceGraphService>()
+        val affectedProducerIds = changedPaths.flatMap { graphService.dependentsOf(it) }.toSet()
+
+        val updated = affectedProducerIds.flatMap { producerId ->
+            val producer = graphService.graph().producers.firstOrNull { it.id == producerId }
+            producer?.artifacts?.map { computeStatus(it.id) } ?: emptyList()
+        }
+
+        val newSnapshot = snapshot.toMutableMap()
+        for (s in updated) newSnapshot[s.artifactId] = s
+        snapshot = newSnapshot
+
+        return updated
+    }
+
+    private fun computeAndSnapshot(): List<StaleStatus> {
+        val graphService = project.service<ProvenanceGraphService>()
+        val all = graphService.graph().producers
+            .flatMap { it.artifacts }
+            .map { computeStatus(it.id) }
+        snapshot = all.associateBy { it.artifactId }
+        return all
+    }
+
+    internal fun computeStatus(artifactId: String): StaleStatus {
         val graphService = project.service<ProvenanceGraphService>()
         val producer = graphService.producerForArtifact(artifactId)
             ?: return StaleStatus(artifactId, StaleReason.NEVER_PRODUCED)
@@ -40,7 +101,8 @@ class StalenessDetector(private val project: Project) {
             val currentValue = fingerprintService.extractFormattedValue(artifact)
             if (currentValue != null) {
                 for (binding in bindings) {
-                    if (binding.renderedText != null && binding.renderedText != currentValue) {
+                    // S5: trim whitespace before comparing to avoid spurious mismatches.
+                    if (binding.renderedText != null && binding.renderedText.trim() != currentValue.trim()) {
                         return StaleStatus(artifactId, StaleReason.VALUE_MISMATCH)
                     }
                 }
@@ -48,24 +110,5 @@ class StalenessDetector(private val project: Project) {
         }
 
         return StaleStatus(artifactId, StaleReason.NONE)
-    }
-
-    fun allStale(): List<StaleStatus> {
-        val graphService = project.service<ProvenanceGraphService>()
-        return graphService.graph().producers
-            .flatMap { it.artifacts }
-            .map { statusFor(it.id) }
-            .filter { it.reason != StaleReason.NONE }
-    }
-
-    fun recomputeAfterChange(changedPaths: Set<String>): List<StaleStatus> {
-        fingerprintService.invalidateCache()
-        val graphService = project.service<ProvenanceGraphService>()
-        val affectedProducerIds = changedPaths.flatMap { graphService.dependentsOf(it) }.toSet()
-
-        return affectedProducerIds.flatMap { producerId ->
-            val producer = graphService.graph().producers.firstOrNull { it.id == producerId }
-            producer?.artifacts?.map { statusFor(it.id) } ?: emptyList()
-        }
     }
 }

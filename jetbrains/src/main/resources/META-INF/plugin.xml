@@ -18,6 +18,7 @@
     <resource-bundle>messages.AcadusBundle</resource-bundle>
 
     <extensions defaultExtensionNs="com.intellij">
+        <notificationGroup id="Acadus" displayType="BALLOON" isLogByDefault="true"/>
         <toolWindow id="Acadus"
                     anchor="right"
                     factoryClass="com.jetbrains.acadus.ui.AcadusToolWindowFactory"

@@ -3,12 +3,14 @@ package com.jetbrains.acadus.actions
 import com.intellij.openapi.actionSystem.AnAction
 import com.intellij.openapi.actionSystem.AnActionEvent
 import com.intellij.openapi.actionSystem.CommonDataKeys
+import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.components.service
 import com.intellij.openapi.progress.ProgressIndicator
 import com.intellij.openapi.progress.Task
 import com.jetbrains.acadus.AcadusBundle
 import com.jetbrains.acadus.engine.ProvenanceGraphService
 import com.jetbrains.acadus.engine.PropagationService
+import com.jetbrains.acadus.ui.RewriteApprovalFlow
 
 class RegenerateElementAction : AnAction(AcadusBundle.message("action.regenerateElement")) {
 
@@ -36,7 +38,10 @@ class RegenerateElementAction : AnAction(AcadusBundle.message("action.regenerate
 
         object : Task.Backgroundable(project, AcadusBundle.message("action.regenerateElement"), true) {
             override fun run(indicator: ProgressIndicator) {
-                propagation.regenerateProducer(producer.id, indicator)
+                val result = propagation.regenerateProducer(producer.id, indicator)
+                ApplicationManager.getApplication().invokeLater {
+                    RewriteApprovalFlow.run(project, listOf(result))
+                }
             }
         }.queue()
     }

@@ -23,8 +23,8 @@ import java.time.Instant
 class PropagationService(private val project: Project) {
 
     companion object {
-        private val VALUE_BINDING_PATTERN =
-            Regex("""(<!--\s*acadus:value\s+id=([A-Za-z0-9_]+)\s*-->)(.*?)(<!--\s*/acadus:value\s*-->)""", RegexOption.DOT_MATCHES_ALL)
+        val VALUE_BINDING_PATTERN =
+            Regex("""(<!--\s*acadus:value\s+id=([A-Za-z0-9_]+)\s*-->)((?:(?!<!--\s*acadus:value)[\s\S])*?)(<!--\s*/acadus:value\s*-->)""")
     }
 
     fun regenerateProducer(producerId: String, indicator: ProgressIndicator): PropagationResult {
@@ -177,10 +177,11 @@ class PropagationService(private val project: Project) {
             val updatedMatch = VALUE_BINDING_PATTERN.findAll(updatedText).firstOrNull { m ->
                 m.groupValues[2] == artifactId
             }
-            val currentSentence = if (updatedMatch != null) {
-                extractSentence(updatedText, updatedMatch.range.first, updatedMatch.range.last + 1)
+            val (currentSentence, sentStart, sentEnd) = if (updatedMatch != null) {
+                val (s, e) = extractSentenceRange(updatedText, updatedMatch.range.first, updatedMatch.range.last + 1)
+                Triple(updatedText.substring(s, e).trim(), s, e)
             } else {
-                preSentence.replace(oldValue, newValue)
+                Triple(preSentence.replace(oldValue, newValue), -1, -1)
             }
 
             if (currentSentence != proposedSentence) {
@@ -188,7 +189,10 @@ class PropagationService(private val project: Project) {
                     ProposedRewrite(
                         binding = binding.copy(renderedText = newValue),
                         originalSentence = currentSentence,
-                        proposedSentence = proposedSentence
+                        proposedSentence = proposedSentence,
+                        manuscriptPath = binding.manuscriptPath,
+                        sentenceStartOffset = sentStart,
+                        sentenceEndOffset = sentEnd
                     )
                 )
             }
@@ -197,7 +201,7 @@ class PropagationService(private val project: Project) {
         return rewrites
     }
 
-    private fun extractSentence(text: String, anchorStart: Int, anchorEnd: Int): String {
+    internal fun extractSentenceRange(text: String, anchorStart: Int, anchorEnd: Int): Pair<Int, Int> {
         var sentenceStart = anchorStart
         while (sentenceStart > 0 && text[sentenceStart - 1] != '\n') {
             if (sentenceStart > 1 && text[sentenceStart - 1] in ".!?" && text[sentenceStart] == ' ') {
@@ -215,7 +219,14 @@ class PropagationService(private val project: Project) {
             sentenceEnd++
         }
 
-        return text.substring(sentenceStart, sentenceEnd).trim()
+        val trimStart = text.indexOf(text.substring(sentenceStart, sentenceEnd).trimStart(), sentenceStart)
+        val trimEnd = sentenceStart + text.substring(sentenceStart, sentenceEnd).trimEnd().length
+        return Pair(trimStart.coerceAtLeast(sentenceStart), trimEnd)
+    }
+
+    private fun extractSentence(text: String, anchorStart: Int, anchorEnd: Int): String {
+        val (s, e) = extractSentenceRange(text, anchorStart, anchorEnd)
+        return text.substring(s, e)
     }
 
     private fun refreshOutputFiles(producer: Producer) {

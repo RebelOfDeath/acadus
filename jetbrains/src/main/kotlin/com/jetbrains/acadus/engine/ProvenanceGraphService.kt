@@ -1,6 +1,7 @@
 package com.jetbrains.acadus.engine
 
 import com.intellij.openapi.components.Service
+import com.intellij.openapi.components.service
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.project.guessProjectDir
 import com.intellij.openapi.vfs.LocalFileSystem
@@ -17,6 +18,11 @@ class ProvenanceGraphService(private val project: Project) {
     @Volatile
     private var currentGraph: ProvenanceGraph = ProvenanceGraph(emptyList(), emptyList(), emptyMap())
 
+    /** Cached once per rebuild — stable for all fingerprints in this generation. */
+    @Volatile
+    var cachedEnvSignature: String = "env:pending"
+        private set
+
     fun graph(): ProvenanceGraph = currentGraph
 
     fun bindingParsers(): List<BindingParser> = buildList {
@@ -26,6 +32,10 @@ class ProvenanceGraphService(private val project: Project) {
     }
 
     fun rebuild(): ProvenanceGraph {
+        // Compute and cache the environment signature once per rebuild so all fingerprints
+        // in this generation use a stable, identical value (S1).
+        cachedEnvSignature = computeEnvSignature()
+
         val manifestParser = ArtifactManifestParser(project)
 
         val manifestResult = manifestParser.parse()
@@ -83,6 +93,27 @@ class ProvenanceGraphService(private val project: Project) {
         newFingerprints[producerId] = fingerprint
         currentGraph = currentGraph.copy(fingerprints = newFingerprints)
         saveCache(currentGraph)
+    }
+
+    private fun computeEnvSignature(): String {
+        // Interpreter path component (D7/S1): switching interpreters marks everything stale — correct provenance.
+        // pip-freeze is intentionally excluded for MVP performance; rely on run-record env_signature instead.
+        val interpreterPath = try {
+            val sdk = com.intellij.openapi.roots.ProjectRootManager.getInstance(project).projectSdk
+            sdk?.homePath ?: "python:path-unknown"
+        } catch (_: Exception) {
+            "python:error"
+        }
+
+        // LaTeX engine setting (not a subprocess probe — those are non-deterministic across threads).
+        // Using only the configured engine name keeps this stable per rebuild.
+        val latexEngine = try {
+            com.jetbrains.acadus.settings.AcadusSettings.getInstance().state.latexEngine.name.lowercase()
+        } catch (_: Exception) {
+            "latex:unknown"
+        }
+
+        return "interpreter:$interpreterPath;latex-engine:$latexEngine"
     }
 
     fun loadCache(): ProvenanceGraph? {

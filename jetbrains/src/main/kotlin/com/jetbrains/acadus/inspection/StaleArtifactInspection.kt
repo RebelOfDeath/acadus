@@ -18,7 +18,7 @@ class StaleArtifactInspection : LocalInspectionTool() {
     companion object {
         private val ANCHOR_PATTERN = Regex("""<!--\s*acadus:(figure|value)\s+id=([A-Za-z0-9_]+)\s*-->""")
         private val VALUE_BINDING_PATTERN =
-            Regex("""(<!--\s*acadus:value\s+id=([A-Za-z0-9_]+)\s*-->)(.*?)(<!--\s*/acadus:value\s*-->)""", RegexOption.DOT_MATCHES_ALL)
+            Regex("""(<!--\s*acadus:value\s+id=([A-Za-z0-9_]+)\s*-->)((?:(?!<!--\s*acadus:value)[\s\S])*?)(<!--\s*/acadus:value\s*-->)""")
     }
 
     override fun buildVisitor(holder: ProblemsHolder, isOnTheFly: Boolean): PsiElementVisitor {
@@ -86,8 +86,7 @@ private class ResyncValueQuickFix(private val artifactId: String) : LocalQuickFi
         val docText = document.text
 
         val pattern = Regex(
-            """(<!--\s*acadus:value\s+id=${Regex.escape(artifactId)}\s*-->)(.*?)(<!--\s*/acadus:value\s*-->)""",
-            RegexOption.DOT_MATCHES_ALL
+            """(<!--\s*acadus:value\s+id=${Regex.escape(artifactId)}\s*-->)((?:(?!<!--\s*acadus:value)[\s\S])*?)(<!--\s*/acadus:value\s*-->)"""
         )
         val match = pattern.find(docText) ?: return
         val valueStart = match.groups[2]!!.range.first

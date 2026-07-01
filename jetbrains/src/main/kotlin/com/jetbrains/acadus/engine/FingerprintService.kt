@@ -1,5 +1,6 @@
 package com.jetbrains.acadus.engine
 
+import com.intellij.openapi.components.service
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.project.guessProjectDir
 import com.intellij.openapi.vfs.VirtualFile
@@ -63,14 +64,9 @@ class FingerprintService(private val project: Project) {
     }
 
     fun envSignature(): String {
-        val pythonSig = "project-interpreter"
-        return try {
-            val latexService = com.jetbrains.acadus.engine.latex.LaTeXCompilationService(project)
-            val latexSig = latexService.resolveToolchainSignature()
-            "$pythonSig;$latexSig"
-        } catch (_: Exception) {
-            pythonSig
-        }
+        // Delegate to the per-rebuild cached value (S1) so all fingerprints in one
+        // generation are identical regardless of transient failures.
+        return project.service<ProvenanceGraphService>().cachedEnvSignature
     }
 
     fun contentHash(file: VirtualFile): String {

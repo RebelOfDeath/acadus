@@ -1,5 +1,7 @@
 package com.jetbrains.acadus.ui
 
+import com.intellij.openapi.actionSystem.ActionManager
+import com.intellij.openapi.actionSystem.DefaultActionGroup
 import com.intellij.openapi.components.service
 import com.intellij.openapi.fileEditor.FileEditorManager
 import com.intellij.openapi.fileEditor.OpenFileDescriptor
@@ -7,8 +9,6 @@ import com.intellij.openapi.project.Project
 import com.intellij.openapi.vfs.LocalFileSystem
 import com.intellij.openapi.wm.ToolWindow
 import com.intellij.openapi.wm.ToolWindowFactory
-import com.intellij.ui.components.JBLabel
-import com.intellij.ui.components.JBList
 import com.intellij.ui.components.JBScrollPane
 import com.intellij.ui.content.ContentFactory
 import com.intellij.ui.treeStructure.Tree
@@ -16,14 +16,23 @@ import com.jetbrains.acadus.AcadusBundle
 import com.jetbrains.acadus.engine.AcadusEvents
 import com.jetbrains.acadus.engine.ProvenanceGraphService
 import com.jetbrains.acadus.engine.StalenessDetector
-import com.jetbrains.acadus.model.StaleReason
-import com.jetbrains.acadus.model.StaleStatus
+import com.jetbrains.acadus.model.*
 import java.awt.BorderLayout
 import java.awt.event.MouseAdapter
 import java.awt.event.MouseEvent
 import javax.swing.*
 import javax.swing.tree.DefaultMutableTreeNode
 import javax.swing.tree.DefaultTreeModel
+
+// Typed node objects for accurate navigation.
+sealed class AcadusNode(val label: String) {
+    class ProducerNode(val producer: Producer) : AcadusNode("${producer.id}: ${producer.script}")
+    class InputNode(val path: String) : AcadusNode(path)
+    class ArtifactNode(val artifact: ArtifactDecl) :
+        AcadusNode("${artifact.id} (${artifact.kind.name.lowercase()}) → ${artifact.path}")
+    class BindingNode(val binding: Binding) : AcadusNode("→ ${binding.manuscriptPath}")
+    override fun toString() = label
+}
 
 class AcadusToolWindowFactory : ToolWindowFactory {
 
@@ -54,9 +63,19 @@ private class AcadusToolWindowPanel(private val project: Project) : JPanel(Borde
     private val treeModel = DefaultTreeModel(DefaultMutableTreeNode("Provenance"))
     private val tree = Tree(treeModel)
     private val staleListModel = DefaultListModel<String>()
-    private val staleList = JBList(staleListModel)
+    private val staleList = JList(staleListModel)
 
     init {
+        // Toolbar with Regenerate All and Reindex actions.
+        val am = ActionManager.getInstance()
+        val toolbarGroup = DefaultActionGroup().apply {
+            am.getAction("Acadus.RegenerateAllStale")?.let { add(it) }
+            am.getAction("Acadus.ReindexProject")?.let { add(it) }
+        }
+        val toolbar = am.createActionToolbar("AcadusToolWindow", toolbarGroup, true)
+        toolbar.targetComponent = this
+        add(toolbar.component, BorderLayout.NORTH)
+
         val tabbedPane = JTabbedPane()
 
         val graphPanel = JPanel(BorderLayout()).apply {
@@ -70,7 +89,7 @@ private class AcadusToolWindowPanel(private val project: Project) : JPanel(Borde
         tabbedPane.addTab(AcadusBundle.message("toolWindow.staleList"), stalePanel)
 
         val runsPanel = JPanel(BorderLayout()).apply {
-            add(JBLabel(AcadusBundle.message("toolWindow.runs")), BorderLayout.NORTH)
+            add(JLabel(AcadusBundle.message("toolWindow.runs")), BorderLayout.NORTH)
         }
         tabbedPane.addTab(AcadusBundle.message("toolWindow.runs"), runsPanel)
 
@@ -78,9 +97,7 @@ private class AcadusToolWindowPanel(private val project: Project) : JPanel(Borde
 
         tree.addMouseListener(object : MouseAdapter() {
             override fun mouseClicked(e: MouseEvent) {
-                if (e.clickCount == 2) {
-                    navigateToSelected()
-                }
+                if (e.clickCount == 2) navigateToSelected()
             }
         })
 
@@ -98,22 +115,20 @@ private class AcadusToolWindowPanel(private val project: Project) : JPanel(Borde
         val root = DefaultMutableTreeNode("Provenance Graph")
 
         for (producer in graph.producers) {
-            val producerNode = DefaultMutableTreeNode("${producer.id}: ${producer.script}")
+            val producerNode = DefaultMutableTreeNode(AcadusNode.ProducerNode(producer))
 
             val inputsNode = DefaultMutableTreeNode("Inputs")
             for (input in producer.inputs) {
-                inputsNode.add(DefaultMutableTreeNode(input))
+                inputsNode.add(DefaultMutableTreeNode(AcadusNode.InputNode(input)))
             }
             if (inputsNode.childCount > 0) producerNode.add(inputsNode)
 
             val artifactsNode = DefaultMutableTreeNode("Artifacts")
             for (artifact in producer.artifacts) {
-                val label = "${artifact.id} (${artifact.kind.name.lowercase()}) → ${artifact.path}"
-                val artifactNode = DefaultMutableTreeNode(label)
-
+                val artifactNode = DefaultMutableTreeNode(AcadusNode.ArtifactNode(artifact))
                 val bindings = graphService.bindingsForArtifact(artifact.id)
                 for (binding in bindings) {
-                    artifactNode.add(DefaultMutableTreeNode("→ ${binding.manuscriptPath}"))
+                    artifactNode.add(DefaultMutableTreeNode(AcadusNode.BindingNode(binding)))
                 }
                 artifactsNode.add(artifactNode)
             }
@@ -149,14 +164,38 @@ private class AcadusToolWindowPanel(private val project: Project) : JPanel(Borde
     }
 
     private fun navigateToSelected() {
-        val node = tree.lastSelectedPathComponent as? DefaultMutableTreeNode ?: return
-        val text = node.userObject as? String ?: return
-
+        val treeNode = tree.lastSelectedPathComponent as? DefaultMutableTreeNode ?: return
+        val acadusNode = treeNode.userObject as? AcadusNode ?: return
         val basePath = project.basePath ?: return
-        val file = LocalFileSystem.getInstance().findFileByPath("$basePath/$text") ?: return
-        FileEditorManager.getInstance(project).openTextEditor(
-            OpenFileDescriptor(project, file), true
-        )
+        val lfs = LocalFileSystem.getInstance()
+
+        when (acadusNode) {
+            is AcadusNode.ProducerNode -> {
+                val file = lfs.findFileByPath("$basePath/${acadusNode.producer.script}") ?: return
+                FileEditorManager.getInstance(project).openTextEditor(
+                    OpenFileDescriptor(project, file), true
+                )
+            }
+            is AcadusNode.InputNode -> {
+                val file = lfs.findFileByPath("$basePath/${acadusNode.path}") ?: return
+                FileEditorManager.getInstance(project).openTextEditor(
+                    OpenFileDescriptor(project, file), true
+                )
+            }
+            is AcadusNode.ArtifactNode -> {
+                val file = lfs.findFileByPath("$basePath/${acadusNode.artifact.path}") ?: return
+                FileEditorManager.getInstance(project).openTextEditor(
+                    OpenFileDescriptor(project, file), true
+                )
+            }
+            is AcadusNode.BindingNode -> {
+                val binding = acadusNode.binding
+                val file = lfs.findFileByPath("$basePath/${binding.manuscriptPath}") ?: return
+                FileEditorManager.getInstance(project).openTextEditor(
+                    OpenFileDescriptor(project, file, binding.startOffset), true
+                )
+            }
+        }
     }
 
     private fun expandAll() {

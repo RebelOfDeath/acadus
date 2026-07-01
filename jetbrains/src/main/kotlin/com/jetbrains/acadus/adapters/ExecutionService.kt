@@ -3,23 +3,33 @@ package com.jetbrains.acadus.adapters
 import com.intellij.execution.configurations.GeneralCommandLine
 import com.intellij.execution.process.CapturingProcessHandler
 import com.intellij.openapi.components.Service
+import com.intellij.openapi.components.service
 import com.intellij.openapi.progress.ProgressIndicator
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.projectRoots.Sdk
 import com.intellij.openapi.roots.ProjectRootManager
+import com.jetbrains.acadus.engine.ProvenanceGraphService
 import com.jetbrains.acadus.model.ExecutionResult
+import com.jetbrains.acadus.model.Producer
+import com.jetbrains.acadus.model.RunRecord
+import com.jetbrains.acadus.settings.AcadusSettings
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
 import java.io.File
+import java.time.Instant
 
 @Service(Service.Level.PROJECT)
 open class ExecutionService(private val project: Project) {
 
-    private val timeoutMs = 300_000L
+    private val json = Json { prettyPrint = true }
 
     open fun runScript(script: String, indicator: ProgressIndicator): ExecutionResult {
         val basePath = project.basePath ?: return ExecutionResult(1, "", "No project base path", 0)
 
-        val interpreter = resolveInterpreter()
+        val interpreter = resolveInterpreter(null)
             ?: return ExecutionResult(1, "", "No Python interpreter configured", 0)
+
+        val timeoutMs = AcadusSettings.getInstance().state.executionTimeoutSeconds * 1_000L
 
         val commandLine = GeneralCommandLine(interpreter, script)
             .withWorkDirectory(basePath)
@@ -31,32 +41,57 @@ open class ExecutionService(private val project: Project) {
         return try {
             val handler = CapturingProcessHandler(commandLine)
             val output = handler.runProcessWithProgressIndicator(indicator, timeoutMs.toInt(), true)
-
             val duration = System.currentTimeMillis() - startTime
-            val result = ExecutionResult(
+
+            // Look up the producer id for this script to write a proper run record.
+            val graphService = project.service<ProvenanceGraphService>()
+            val producer = graphService.graph().producers.firstOrNull { it.script == script }
+
+            val (stdoutPath, stderrPath) = writeRunRecord(
+                producerId = producer?.id ?: script.replace("/", "_").removeSuffix(".py"),
+                script = script,
+                inputs = producer?.inputs ?: emptyList(),
+                artifacts = producer?.artifacts ?: emptyList(),
+                exitCode = output.exitCode,
+                durationMs = duration,
+                stdout = output.stdout,
+                stderr = output.stderr
+            )
+
+            ExecutionResult(
                 exitCode = output.exitCode,
                 stdout = output.stdout,
                 stderr = output.stderr,
-                durationMs = duration
+                durationMs = duration,
+                stdoutFilePath = stdoutPath,
+                stderrFilePath = stderrPath
             )
-
-            writeRunLog(script, result)
-            result
         } catch (e: Exception) {
             val duration = System.currentTimeMillis() - startTime
             ExecutionResult(1, "", "Execution failed: ${e.message}", duration)
         }
     }
 
-    private fun resolveInterpreter(): String? {
+    /** Sprint 2 (D4): producer-aware execution with interpreter field, args, env, cwd. Delegates to the string-based
+     *  overload for now so test fakes that override [runScript(String,ProgressIndicator)] still intercept calls. */
+    open fun runScript(producer: Producer, indicator: ProgressIndicator): ExecutionResult =
+        runScript(producer.script, indicator)
+
+    private fun resolveInterpreter(producer: Producer?): String? {
+        // (a) Producer-declared interpreter path
+        if (producer != null && producer.interpreter != "project") {
+            val interpreterFile = File(producer.interpreter)
+            if (interpreterFile.exists()) return producer.interpreter
+        }
+
+        // (b) Project SDK
         val sdk: Sdk? = ProjectRootManager.getInstance(project).projectSdk
         if (sdk != null) {
             val homePath = sdk.homePath
-            if (homePath != null && File(homePath).exists()) {
-                return homePath
-            }
+            if (homePath != null && File(homePath).exists()) return homePath
         }
 
+        // (c) PATH fallback
         for (name in listOf("python3", "python")) {
             try {
                 val result = ProcessBuilder(name, "--version")
@@ -71,19 +106,56 @@ open class ExecutionService(private val project: Project) {
         return null
     }
 
-    private fun writeRunLog(script: String, result: ExecutionResult) {
-        val basePath = project.basePath ?: return
+    /**
+     * Writes .out/.err text files and a JSON run record.
+     * Returns (stdoutFilePath, stderrFilePath) — null if empty.
+     */
+    private fun writeRunRecord(
+        producerId: String,
+        script: String,
+        inputs: List<String>,
+        artifacts: List<com.jetbrains.acadus.model.ArtifactDecl>,
+        exitCode: Int,
+        durationMs: Long,
+        stdout: String,
+        stderr: String
+    ): Pair<String?, String?> {
+        val basePath = project.basePath ?: return Pair(null, null)
         val runsDir = File(basePath, ".acadus/runs")
         runsDir.mkdirs()
 
-        val timestamp = java.time.Instant.now().toString().replace(":", "-").take(19)
-        val prefix = script.replace("/", "_").removeSuffix(".py")
+        val timestamp = Instant.now().toString().replace(":", "-").take(19)
+        val prefix = producerId
 
-        if (result.stdout.isNotEmpty()) {
-            File(runsDir, "$prefix-$timestamp.out").writeText(result.stdout)
+        val stdoutPath = if (stdout.isNotEmpty()) {
+            val f = File(runsDir, "$prefix-$timestamp.out")
+            f.writeText(stdout)
+            f.absolutePath
+        } else null
+
+        val stderrPath = if (stderr.isNotEmpty()) {
+            val f = File(runsDir, "$prefix-$timestamp.err")
+            f.writeText(stderr)
+            f.absolutePath
+        } else null
+
+        val record = RunRecord(
+            producerId = producerId,
+            script = script,
+            inputs = inputs,
+            artifacts = artifacts,
+            exitCode = exitCode,
+            timestamp = Instant.now().toString(),
+            durationMs = durationMs,
+            stdoutFile = stdoutPath?.let { File(it).name },
+            stderrFile = stderrPath?.let { File(it).name }
+        )
+
+        try {
+            File(runsDir, "$prefix-$timestamp.json").writeText(json.encodeToString(record))
+        } catch (_: Exception) {
         }
-        if (result.stderr.isNotEmpty()) {
-            File(runsDir, "$prefix-$timestamp.err").writeText(result.stderr)
-        }
+
+        return Pair(stdoutPath, stderrPath)
     }
 }

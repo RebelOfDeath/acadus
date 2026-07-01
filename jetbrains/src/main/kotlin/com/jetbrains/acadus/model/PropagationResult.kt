@@ -5,7 +5,9 @@ data class PropagationResult(
     val executed: ExecutionResult,
     val updatedArtifacts: List<ArtifactUpdate>,
     val proposedRewrites: List<ProposedRewrite>
-)
+) {
+    val stderrFilePath: String? get() = executed.stderrFilePath
+}
 
 data class ArtifactUpdate(
     val artifactId: String,
@@ -17,5 +19,8 @@ data class ArtifactUpdate(
 data class ProposedRewrite(
     val binding: Binding,
     val originalSentence: String,
-    val proposedSentence: String
+    val proposedSentence: String,
+    val manuscriptPath: String = binding.manuscriptPath,
+    val sentenceStartOffset: Int = -1,
+    val sentenceEndOffset: Int = -1
 )

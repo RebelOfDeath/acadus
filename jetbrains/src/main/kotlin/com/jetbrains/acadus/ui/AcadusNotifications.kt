@@ -1,0 +1,50 @@
+package com.jetbrains.acadus.ui
+
+import com.intellij.notification.NotificationGroupManager
+import com.intellij.notification.NotificationType
+import com.intellij.openapi.actionSystem.AnAction
+import com.intellij.openapi.actionSystem.AnActionEvent
+import com.intellij.openapi.fileEditor.FileEditorManager
+import com.intellij.openapi.fileEditor.OpenFileDescriptor
+import com.intellij.openapi.project.Project
+import com.intellij.openapi.vfs.LocalFileSystem
+
+object AcadusNotifications {
+
+    fun notifyRunFailure(project: Project, producerId: String, exitCode: Int, stderrFile: String?) {
+        val group = NotificationGroupManager.getInstance().getNotificationGroup("Acadus") ?: return
+        val notification = group.createNotification(
+            "$producerId failed (exit $exitCode)",
+            stderrFile?.let { "See stderr for details" } ?: "",
+            NotificationType.ERROR
+        )
+        if (stderrFile != null) {
+            notification.addAction(object : AnAction("Open stderr") {
+                override fun actionPerformed(e: AnActionEvent) {
+                    val file = LocalFileSystem.getInstance().findFileByPath(stderrFile) ?: return
+                    FileEditorManager.getInstance(project).openTextEditor(
+                        OpenFileDescriptor(project, file), true
+                    )
+                }
+            })
+        }
+        notification.notify(project)
+    }
+
+    fun notifyRunSuccess(project: Project, producerCount: Int, artifactCount: Int, rewriteCount: Int) {
+        val group = NotificationGroupManager.getInstance().getNotificationGroup("Acadus") ?: return
+        val parts = buildList {
+            add("Regenerated $producerCount producer${if (producerCount != 1) "s" else ""}")
+            add("$artifactCount artifact${if (artifactCount != 1) "s" else ""} updated")
+            if (rewriteCount > 0) add("$rewriteCount rewrite${if (rewriteCount != 1) "s" else ""} proposed")
+        }
+        group.createNotification(parts.joinToString(", "), NotificationType.INFORMATION)
+            .notify(project)
+    }
+
+    fun notifyRewriteSkipped(project: Project, reason: String) {
+        val group = NotificationGroupManager.getInstance().getNotificationGroup("Acadus") ?: return
+        group.createNotification("Rewrite skipped: $reason", NotificationType.WARNING)
+            .notify(project)
+    }
+}

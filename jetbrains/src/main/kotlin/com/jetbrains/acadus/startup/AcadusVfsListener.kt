@@ -33,10 +33,15 @@ class AcadusVfsListener(private val project: Project) : BulkFileListener {
             }
 
             if (!path.startsWith(basePath)) continue
-            if (path.contains("/.acadus/")) continue
+            // Skip plugin-owned churn files that should never trigger staleness recomputation.
+            // manifest.yaml and acadus.conf are deliberately allowed through so edits rebuild the graph.
+            val rel = path.removePrefix(basePath).removePrefix("/")
+            if (rel == ".acadus/graph.json" ||
+                rel == ".acadus/latex-state.json" ||
+                rel.startsWith(".acadus/runs/")
+            ) continue
 
-            val relativePath = path.removePrefix(basePath).removePrefix("/")
-            changedPaths.add(relativePath)
+            changedPaths.add(rel)
         }
 
         if (changedPaths.isEmpty()) return
