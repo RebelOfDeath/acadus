@@ -726,14 +726,57 @@ The release is done when, on a fresh clone of your real project: (1) every produ
 
 | Item | Status | Notes |
 |------|--------|-------|
-| **D1** — Rewrite approval (offset-based) | ✅ Done | `ProposedRewrite` carries `sentenceStartOffset/EndOffset`; `RewriteApprovalFlow` applies rewrites at stored offsets. |
-| **D2** — Wire `RegenerateIntention.invoke()` | ✅ Done | Delegates to shared `RewriteApprovalFlow` via background task. |
-| **D3** — `RegenerateElementAction` shows rewrites | ✅ Done | Uses shared `RewriteApprovalFlow` after propagation. |
-| **D5** — JSON run records in ExecutionService | ✅ Done | `RunRecord` extended with `durationMs`, `stdoutFile`, `stderrFile`; JSON written to `.acadus/runs/`. |
-| **D6** — Typed tree nodes for navigation | ✅ Done | Sealed `AcadusNode` class; double-click navigates to correct file/offset for all node types. |
-| **U1** — Toolbar with Regenerate All button | ✅ Done | `ActionManager` toolbar with Regenerate All + Reindex added to tool window. |
-| **U3** — Notifications for failures and summaries | ✅ Done | `notificationGroup id="Acadus"` in plugin.xml; `AcadusNotifications.kt` covers run failure/success/skip. |
-| **S1** — Deterministic env signature | ✅ Done | `cachedEnvSignature` computed once per `rebuild()` in `ProvenanceGraphService`; no subprocesses (interpreter path + engine name). |
-| **S2** — Fix VFS listener path filter | ✅ Done | Only `graph.json`, `latex-state.json`, `runs/` filtered; `manifest.yaml` and `acadus.conf` pass through. |
-| **S3** — Central staleness snapshot | ✅ Done | `StalenessDetector` volatile snapshot refreshed by `recomputeAll()`; `statusFor` always computes fresh for correctness. |
-| **S5** — Normalize value comparison | ✅ Done | `VALUE_BINDING_PATTERN` uses bounded lookahead; comparison trims whitespace both sides. |
+| **Sprint** | **Item** | **Status** | **Notes** |
+|---|---|---|---|
+| **1** | **D1** — Rewrite approval (offset-based) | ✅ Done | `ProposedRewrite` carries `sentenceStartOffset/EndOffset`; `RewriteApprovalFlow` applies rewrites at stored offsets. |
+| 1 | **D2** — Wire `RegenerateIntention.invoke()` | ✅ Done | Delegates to shared `RewriteApprovalFlow` via background task. |
+| 1 | **D3** — `RegenerateElementAction` shows rewrites | ✅ Done | Uses shared `RewriteApprovalFlow` after propagation. |
+| 1 | **D5** — JSON run records in ExecutionService | ✅ Done | `RunRecord` extended with `durationMs`, `stdoutFile`, `stderrFile`; JSON written to `.acadus/runs/`. |
+| 1 | **D6** — Typed tree nodes for navigation | ✅ Done | Sealed `AcadusNode` class; double-click navigates to correct file/offset for all node types. |
+| 1 | **U1** — Toolbar with Regenerate All button | ✅ Done | `ActionManager` toolbar with Regenerate All + Reindex added to tool window. |
+| 1 | **U3** — Notifications for failures and summaries | ✅ Done | `notificationGroup id="Acadus"` in plugin.xml; `AcadusNotifications.kt` covers run failure/success/skip. |
+| 1 | **S1** — Deterministic env signature | ✅ Done | `cachedEnvSignature` computed once per `rebuild()` in `ProvenanceGraphService`; no subprocesses (interpreter path + engine name). |
+| 1 | **S2** — Fix VFS listener path filter | ✅ Done | Only `graph.json`, `latex-state.json`, `runs/` filtered; `manifest.yaml` and `acadus.conf` pass through. |
+| 1 | **S3** — Central staleness snapshot | ✅ Done | `StalenessDetector` volatile snapshot refreshed by `recomputeAll()`; `statusFor` always computes fresh for correctness. |
+| 1 | **S5** — Normalize value comparison | ✅ Done | `VALUE_BINDING_PATTERN` uses bounded lookahead; comparison trims whitespace both sides. |
+| **2** | **R1** — OpenRouter backend as default | ⬜ Todo | New `adapters/ai/` package: `RewriteBackend` interface, `OpenRouterBackend`, `CustomHttpBackend`, `SubstitutionBackend`. Typed kotlinx-serialization DTOs, `java.net.http.HttpClient`, output contract validation. Default backend changes to `OPENROUTER`. |
+| 2 | **R2** — Layered HOCON configuration | ⬜ Todo | Typesafe Config dependency; `settings/AcadusConfig.kt` project service; three-layer merge (reference.conf → ~/.acadus/acadus.conf → .acadus/acadus.conf); api-key blocked from project file. |
+| 2 | **R3** — Prompt pipeline hardening | ⬜ Todo | Tighten `rewrite_system.txt` contract; optional paragraph context; anchor+LaTeX masking applied before every backend call. |
+| 2 | **D9** — Hide dead JetBrains AI setting | ⬜ Todo | Remove `JETBRAINS_AI` from settings UI (keep enum value); absorbed by R1 backend restructure. |
+| 2 | **A0** — ManifestWriteService | ⬜ Todo | New `engine/ManifestWriteService.kt` project service: atomic merging writes to `manifest.yaml`, id-collision suffix, unknown-key preservation, triggers rebuild. |
+| 2 | **A1** — "Declare artifact" intention on Python code | ⬜ Todo | `intention/DeclareArtifactIntention.kt` + `ui/DeclareArtifactDialog.kt`; heuristics for savefig/to_csv/json.dump; writes via ManifestWriteService; copies anchor to clipboard. |
+| 2 | **A2** — "Register script as producer" Project View action | ⬜ Todo | `actions/RegisterProducerAction.kt` + `ui/RegisterProducerDialog.kt`; static PSI scan shared with A1 via `engine/PythonArtifactHeuristics.kt`. |
+| 2 | **D10** — Manuscript root setting honoured | ⬜ Todo | `ManuscriptBindingParser.parseAll` iterates only under `manuscriptRoot`; falls back to project root when blank/missing. |
+| 2 | **D4** — ExecutionService respects interpreter field and timeout | ⬜ Todo | `runScript(producer, indicator)` reads `producer.interpreter`, honours `executionTimeoutSeconds`, resolves module SDK via `PythonSdkUtil`. |
+| **3** | **P1** — Cascading DAG regeneration | ⬜ Todo | `ProvenanceGraphService.producerDag()` + `topologicalOrder()`; `regenerateAllStale` expands stale set downstream, runs in topo order, skips on identical output hash. |
+| 3 | **P2** — Producer args, env, cwd | ⬜ Todo | Add `args`, `env`, `cwd` to `Producer` model; parse in `ArtifactManifestParser`; feed into `GeneralCommandLine`; include in `inputsHash`. |
+| 3 | **P3** — Glob and directory inputs | ⬜ Todo | Glob-pattern detection in `FingerprintService.inputsHash`; `PathMatcher` against per-rebuild VFS index; `dependentsOf` checks glob matchers. |
+| 3 | **S4** — VFS refresh before evaluate + on frame activation | ⬜ Todo | `VfsUtil.markDirtyAndRefresh` before snapshot recompute; new `startup/AcadusActivationListener.kt` on `ApplicationActivationListener`. |
+| 3 | **S6** — OUTPUT_DRIFTED + propagate-without-execute | ⬜ Todo | New `StaleReason.OUTPUT_DRIFTED`; `PropagationService.propagateOnly()`; `actions/PropagateFromOutputsAction.kt`. |
+| 3 | **S7** — Freshness explainability dialog | ⬜ Todo | `ui/ExplainFreshnessDialog.kt` showing per-input hash table; wired to tool window rows and gutter menu. |
+| 3 | **W3** — Project-level settings | ⬜ Todo | New `AcadusProjectSettings` (`Service.Level.PROJECT`, stored in `.idea/acadus.xml`); migrate `manuscriptRoot`, `latexRootDocument`, `generatedValuesPath`, `latexPdfSync` out of app-level settings. |
+| 3 | **T1** — LaTeX compile-state tracking | ⬜ Todo | Persist `.acadus/latex-state.json` with `compileInputsHash`; written after successful compile. |
+| 3 | **T2** — PDF-out-of-date detection and behaviour | ⬜ Todo | Trigger on propagation + VFS + project open; NOTIFY/AUTO modes; sticky balloon with Compile now action. |
+| 3 | **T3** — LaTeXPdfSyncService wiring | ⬜ Todo | New `engine/latex/LaTeXPdfSyncService.kt`; replaces bare `compileAfterPropagate` boolean in `PropagationService`. |
+| 3 | **W2** — "Initialize research project" convert action | ⬜ Todo | `actions/InitializeAcadusProjectAction.kt` + `ui/InitializeProjectDialog.kt` + `engine/ProjectScaffolder.kt`; idempotent, dry-run preview, never overwrites. |
+| 3 | **U2** — Runs tab with history | ⬜ Todo | `TableView<RunRecord>` in Runs tab; sorted by timestamp desc; double-click opens .out/.err; cap at 200 records. |
+| 3 | **U4** — Gutter marker click menu | ⬜ Todo | `GutterIconNavigationHandler` in `ProvenanceLineMarkerProvider`; popup with "Regenerate and propagate" + "Go to producing script". |
+| 3 | **A3** — Markdown "Bind as value/figure" actions | ⬜ Todo | `actions/BindValueAction.kt` + `BindFigureAction.kt`; selection → anchor wrap via `WriteCommandAction`; artifact chooser popup. |
+| **4** | **W1** — New Project wizard entry (timeboxed) | ⬜ Todo | `DirectoryProjectGeneratorBase` implementation in `newproject/`; calls `ProjectScaffolder`; if wizard API fights, skip and ship W2 only. |
+| 4 | **W4** — Detection banner for unconverted projects | ⬜ Todo | Non-sticky notification on project open when `.py` + `.md`/`.tex` exist but no `.acadus/`; "Don't ask again" flag in W3 state. |
+| 4 | **P4** — Multi-value declaration shorthand | ⬜ Todo | `kind: values` with `entries` map expanded at parse time in `ArtifactManifestParser`; no engine changes. |
+| 4 | **A4** — Completion for anchor ids and manifest paths | ⬜ Todo | `completion/AnchorCompletionContributor.kt` (Markdown) + `completion/ManifestCompletionContributor.kt` (YAML). |
+| 4 | **U5** — Line markers on producing Python scripts | ⬜ Todo | New `ui/ProducerLineMarkerProvider.kt` for `language="Python"`; tooltip lists artifacts + staleness; click opens Regenerate/tool-window menu. |
+| 4 | **P5** — CSV value selectors | ⬜ Todo | New `engine/CsvSelector.kt`; `csv:col=X,row=Y` selector syntax; dispatched by file extension in `FingerprintService`. |
+| 4 | **P6** — Dirty working tree in provenance | ⬜ Todo | `producedDirty: Boolean` in `Fingerprint`; set in `PropagationService`; rendered in line marker tooltip. |
+| 4 | **D7** — envSignature interpreter version | ⬜ Todo | Extend `cachedEnvSignature` with interpreter version (run `python --version` once per interpreter path, cache result). |
+| 4 | **D8** — ReadAction wrapping for VFS/PSI reads | ⬜ Todo | Wrap VFS traversal and `contentsToByteArray` calls in `ReadAction.compute` in `ProvenanceGraphService`, `ManuscriptBindingParser`, `FingerprintService`. |
+| **5** | **Q1** — Value hover preview (inlay hint) | ⬜ Todo | `documentationProvider` or inlay hint showing source path, selector, raw value on hover. |
+| 5 | **Q2** — "Show unbound artifacts" panel section | ⬜ Todo | Surface zero-binding artifacts and unknown anchor ids in tool window; parser already produces the problems. |
+| 5 | **Q3** — Regenerate on save (opt-in) | ⬜ Todo | Settings toggle; gated to producers whose last run took under N seconds from run records. |
+| 5 | **Q4** — Windows path normalization | ⬜ Todo | Normalize `/`-based string ops in VFS listener and path helpers via `FileUtil.toSystemIndependentName`. |
+| 5 | **Q5** — Fix `emit_manifest` docstring or implement AST scan | ⬜ Todo | Either implement `ast` walk in Python helper's `runner.py` or fix the lying docstring. |
+| 5 | **Q6** — Fix `pyproject.toml` build backend | ⬜ Todo | Change `setuptools.backends._legacy:_Backend` to `setuptools.build_meta` in Python helper. |
+| 5 | **Q7** — Settings verification pass | ⬜ Todo | Confirm `AcadusConfigurable` renders/persists every field touched by D4/D9; add `PasswordSafe`-backed API key field if absent. |
+| 5 | **A5** — Manifest JSON Schema (optional) | ⬜ Todo | Schema at `schemas/acadus-manifest.schema.json`; `JsonSchemaProviderFactory`; verify EP namespace for target platform version first. |
+| 5 | **A6** — Live templates and file template | ⬜ Todo | `acv`/`acf` live templates for Markdown; "New > Acadus Manifest" file template. |
