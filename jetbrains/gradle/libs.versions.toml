@@ -2,6 +2,7 @@
 snakeyaml = "2.2"
 commonmark = "0.22.0"
 kotlinxSerializationJson = "1.7.3"
+typesafeConfig = "1.4.3"
 junit = "4.13.2"
 opentest4j = "1.3.0"
 
@@ -9,5 +10,6 @@ opentest4j = "1.3.0"
 snakeyaml = { module = "org.yaml:snakeyaml", version.ref = "snakeyaml" }
 commonmark = { module = "org.commonmark:commonmark", version.ref = "commonmark" }
 kotlinxSerializationJson = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "kotlinxSerializationJson" }
+typesafeConfig = { module = "com.typesafe:config", version.ref = "typesafeConfig" }
 junit = { module = "junit:junit", version.ref = "junit" }
 opentest4j = { module = "org.opentest4j:opentest4j", version.ref = "opentest4j" }

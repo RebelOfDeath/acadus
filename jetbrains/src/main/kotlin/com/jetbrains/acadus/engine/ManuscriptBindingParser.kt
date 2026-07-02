@@ -30,8 +30,16 @@ class ManuscriptBindingParser(private val project: Project) : BindingParser {
         val bindings = mutableListOf<Binding>()
         val problems = mutableListOf<BindingProblem>()
 
-        VfsUtilCore.iterateChildrenRecursively(baseDir, { vf ->
-            !vf.name.startsWith(".") || vf == baseDir
+        // D10: honour manuscriptRoot setting — only scan under that directory.
+        val manuscriptRoot = com.jetbrains.acadus.settings.AcadusSettings.getInstance().state.manuscriptRoot
+        val scanRoot = if (manuscriptRoot.isNotBlank()) {
+            baseDir.findFileByRelativePath(manuscriptRoot.trimEnd('/')) ?: baseDir
+        } else {
+            baseDir
+        }
+
+        VfsUtilCore.iterateChildrenRecursively(scanRoot, { vf ->
+            !vf.name.startsWith(".") || vf == scanRoot
         }) { vf ->
             if (!vf.isDirectory && (vf.extension == "md" || vf.extension == "qmd")) {
                 val result = parseFile(vf)

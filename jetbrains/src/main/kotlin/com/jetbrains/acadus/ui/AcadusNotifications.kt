@@ -6,8 +6,10 @@ import com.intellij.openapi.actionSystem.AnAction
 import com.intellij.openapi.actionSystem.AnActionEvent
 import com.intellij.openapi.fileEditor.FileEditorManager
 import com.intellij.openapi.fileEditor.OpenFileDescriptor
+import com.intellij.openapi.options.ShowSettingsUtil
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.vfs.LocalFileSystem
+import com.jetbrains.acadus.settings.AcadusConfigurable
 
 object AcadusNotifications {
 
@@ -46,5 +48,21 @@ object AcadusNotifications {
         val group = NotificationGroupManager.getInstance().getNotificationGroup("Acadus") ?: return
         group.createNotification("Rewrite skipped: $reason", NotificationType.WARNING)
             .notify(project)
+    }
+
+    fun notifyAiDegraded(project: Project, reason: String) {
+        val group = NotificationGroupManager.getInstance().getNotificationGroup("Acadus") ?: return
+        val notification = group.createNotification(
+            "Acadus AI rewrite degraded to substitution",
+            reason,
+            NotificationType.WARNING
+        )
+        notification.addAction(object : AnAction("Open Acadus Settings") {
+            override fun actionPerformed(e: AnActionEvent) {
+                ShowSettingsUtil.getInstance()
+                    .showSettingsDialog(project, AcadusConfigurable::class.java)
+            }
+        })
+        notification.notify(project)
     }
 }

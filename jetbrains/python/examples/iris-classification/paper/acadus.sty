@@ -17,7 +17,8 @@
 %% Load the generated values file if it exists.
 %% This file is written by the Acadus plugin during propagation and
 %% contains \def\csname acadus@<id>\endcsname{<formatted value>} entries.
-\InputIfFileExists{acadus-values.tex}{}{}
+\InputIfFileExists{acadus-values.tex}{}{%
+  \InputIfFileExists{../acadus-values.tex}{}{}}
 
 %% \acadusvalue{<id>}
 %% Expands to the generated value for the given artifact id.

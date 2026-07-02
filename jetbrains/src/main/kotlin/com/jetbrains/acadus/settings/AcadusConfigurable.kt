@@ -1,15 +1,19 @@
 package com.jetbrains.acadus.settings
 
 import com.intellij.openapi.options.Configurable
+import com.intellij.openapi.project.ProjectManager
 import com.intellij.ui.dsl.builder.*
 import com.jetbrains.acadus.AcadusBundle
 import javax.swing.JComponent
+import javax.swing.JPasswordField
 
 class AcadusConfigurable : Configurable {
 
     private var manuscriptRoot = ""
     private var executionTimeout = 300
-    private var aiBackend = AiBackend.NONE
+    // Only two visible choices: HTTP (OpenAI-compatible) and None.
+    // JETBRAINS_AI kept in enum for serialization compatibility but hidden here.
+    private var useHttp = true
     private var httpEndpoint = ""
     private var httpModel = ""
     private var arsMode = ArsMode.OFF
@@ -19,6 +23,9 @@ class AcadusConfigurable : Configurable {
     private var compileAfterPropagate = false
     private var latexRootDocument = ""
     private var generatedValuesPath = "acadus-values.tex"
+
+    private val apiKeyField = JPasswordField(30)
+    private var apiKeyChanged = false
 
     override fun getDisplayName() = AcadusBundle.message("settings.displayName")
 
@@ -39,14 +46,32 @@ class AcadusConfigurable : Configurable {
             }
 
             group("AI Rewrite") {
-                row(AcadusBundle.message("settings.aiBackend")) {
-                    comboBox(AiBackend.entries).bindItem(::aiBackend.toNullableProperty())
+                row("Backend") {
+                    checkBox("Enable AI rewrite (OpenAI-compatible HTTP)")
+                        .bindSelected(::useHttp)
                 }
                 row(AcadusBundle.message("settings.httpEndpoint")) {
                     textField().bindText(::httpEndpoint)
+                        .comment("Base URL, e.g. https://openrouter.ai/api/v1 or https://api.openai.com/v1")
                 }
                 row(AcadusBundle.message("settings.httpModel")) {
                     textField().bindText(::httpModel)
+                        .comment("Model id, e.g. openai/gpt-4o-mini or gpt-4o")
+                }
+                row("API Key") {
+                    cell(apiKeyField)
+                        .comment("Stored in system keychain. Overridden by ACADUS_API_KEY or OPENAI_API_KEY env vars.")
+                    apiKeyField.document.addDocumentListener(object : javax.swing.event.DocumentListener {
+                        override fun insertUpdate(e: javax.swing.event.DocumentEvent?) { apiKeyChanged = true }
+                        override fun removeUpdate(e: javax.swing.event.DocumentEvent?) { apiKeyChanged = true }
+                        override fun changedUpdate(e: javax.swing.event.DocumentEvent?) { apiKeyChanged = true }
+                    })
+                }
+                row("") {
+                    button("Test connection") {
+                        testConnection()
+                    }
+                    comment("Sends a minimal request to verify the base URL, model, and key.")
                 }
             }
 
@@ -86,9 +111,10 @@ class AcadusConfigurable : Configurable {
 
     override fun isModified(): Boolean {
         val s = AcadusSettings.getInstance().state
+        val currentUseHttp = s.aiBackend == AiBackend.HTTP
         return manuscriptRoot != s.manuscriptRoot ||
             executionTimeout != s.executionTimeoutSeconds ||
-            aiBackend != s.aiBackend ||
+            useHttp != currentUseHttp ||
             httpEndpoint != s.httpEndpointBaseUrl ||
             httpModel != s.httpModelName ||
             arsMode != s.arsMode ||
@@ -97,14 +123,16 @@ class AcadusConfigurable : Configurable {
             latexEngine != s.latexEngine ||
             compileAfterPropagate != s.compileAfterPropagate ||
             latexRootDocument != s.latexRootDocument ||
-            generatedValuesPath != s.generatedValuesPath
+            generatedValuesPath != s.generatedValuesPath ||
+            apiKeyChanged
     }
 
     override fun apply() {
+        val backend = if (useHttp) AiBackend.HTTP else AiBackend.NONE
         AcadusSettings.getInstance().loadState(AcadusSettings.State(
             manuscriptRoot = manuscriptRoot,
             executionTimeoutSeconds = executionTimeout,
-            aiBackend = aiBackend,
+            aiBackend = backend,
             httpEndpointBaseUrl = httpEndpoint,
             httpModelName = httpModel,
             arsMode = arsMode,
@@ -115,17 +143,27 @@ class AcadusConfigurable : Configurable {
             latexRootDocument = latexRootDocument,
             generatedValuesPath = generatedValuesPath
         ))
+
+        if (apiKeyChanged) {
+            val enteredKey = String(apiKeyField.password).trim()
+            val project = ProjectManager.getInstance().openProjects.firstOrNull()
+            if (project != null) {
+                com.jetbrains.acadus.settings.AcadusConfig.getInstance(project).storeApiKey(enteredKey.ifBlank { null })
+            }
+            apiKeyChanged = false
+        }
     }
 
     override fun reset() {
         loadFromSettings()
+        apiKeyChanged = false
     }
 
     private fun loadFromSettings() {
         val s = AcadusSettings.getInstance().state
         manuscriptRoot = s.manuscriptRoot
         executionTimeout = s.executionTimeoutSeconds
-        aiBackend = s.aiBackend
+        useHttp = s.aiBackend == AiBackend.HTTP
         httpEndpoint = s.httpEndpointBaseUrl
         httpModel = s.httpModelName
         arsMode = s.arsMode
@@ -135,5 +173,67 @@ class AcadusConfigurable : Configurable {
         compileAfterPropagate = s.compileAfterPropagate
         latexRootDocument = s.latexRootDocument
         generatedValuesPath = s.generatedValuesPath
+
+        // Load masked API key display.
+        val project = ProjectManager.getInstance().openProjects.firstOrNull()
+        if (project != null) {
+            val existing = AcadusConfig.getInstance(project).resolveApiKey()
+            if (!existing.isNullOrBlank()) {
+                apiKeyField.text = existing
+            }
+        }
+    }
+
+    private fun testConnection() {
+        val project = ProjectManager.getInstance().openProjects.firstOrNull() ?: return
+        val config = AcadusConfig.getInstance(project)
+
+        val baseUrl = httpEndpoint.ifBlank { runCatching { config.aiBaseUrl() }.getOrDefault("") }
+        val model = httpModel.ifBlank { runCatching { config.aiModel() }.getOrDefault("") }
+        val enteredKey = String(apiKeyField.password).trim()
+        val apiKey = enteredKey.ifBlank { config.resolveApiKey() ?: "" }
+
+        if (baseUrl.isBlank() || model.isBlank() || apiKey.isBlank()) {
+            javax.swing.JOptionPane.showMessageDialog(
+                apiKeyField,
+                "Please fill in the base URL, model, and API key first.",
+                "Acadus — test connection",
+                javax.swing.JOptionPane.WARNING_MESSAGE
+            )
+            return
+        }
+
+        // Fire test request off the EDT.
+        com.intellij.openapi.application.ApplicationManager.getApplication().executeOnPooledThread {
+            val result = testRequest(baseUrl, model, apiKey)
+            com.intellij.openapi.application.ApplicationManager.getApplication().invokeLater {
+                javax.swing.JOptionPane.showMessageDialog(
+                    apiKeyField,
+                    result,
+                    "Acadus — test connection",
+                    if (result.startsWith("OK")) javax.swing.JOptionPane.INFORMATION_MESSAGE
+                    else javax.swing.JOptionPane.ERROR_MESSAGE
+                )
+            }
+        }
+    }
+
+    private fun testRequest(baseUrl: String, model: String, apiKey: String): String {
+        return try {
+            val url = java.net.URI(baseUrl.trimEnd('/') + "/chat/completions").toURL()
+            val conn = url.openConnection() as java.net.HttpURLConnection
+            conn.requestMethod = "POST"
+            conn.setRequestProperty("Content-Type", "application/json")
+            conn.setRequestProperty("Authorization", "Bearer $apiKey")
+            conn.doOutput = true
+            conn.connectTimeout = 10_000
+            conn.readTimeout = 15_000
+            val body = """{"model":"$model","messages":[{"role":"user","content":"ping"}],"max_tokens":1}"""
+            conn.outputStream.use { it.write(body.toByteArray()) }
+            val code = conn.responseCode
+            if (code in 200..299) "OK — HTTP $code" else "Error — HTTP $code"
+        } catch (e: Exception) {
+            "Error — ${e.message}"
+        }
     }
 }

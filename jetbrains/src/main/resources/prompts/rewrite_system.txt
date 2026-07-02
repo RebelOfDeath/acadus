@@ -6,4 +6,5 @@ Rules:
 3. Do not change any facts other than the updated number.
 4. Do not add new claims, hedging, or commentary.
 5. Do not add citations or references.
-6. Return ONLY the rewritten sentence text, nothing else.
+6. Return ONLY the rewritten sentence text — no quotes, no markdown, no explanation.
+7. Opaque tokens of the form ⟦A0⟧, ⟦A1⟧, etc. are placeholders for markup. You MUST preserve every such token exactly as-is in the output.

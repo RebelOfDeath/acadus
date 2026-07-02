@@ -34,6 +34,8 @@
         <projectService serviceImplementation="com.jetbrains.acadus.adapters.ArsAdapter"/>
         <projectService serviceImplementation="com.jetbrains.acadus.engine.latex.LaTeXProjectService"/>
         <projectService serviceImplementation="com.jetbrains.acadus.engine.latex.LaTeXCompilationService"/>
+        <projectService serviceImplementation="com.jetbrains.acadus.settings.AcadusConfig"/>
+        <projectService serviceImplementation="com.jetbrains.acadus.engine.ManifestWriteService"/>
 
         <projectConfigurable parentId="tools"
                          instance="com.jetbrains.acadus.settings.AcadusConfigurable"
@@ -55,6 +57,11 @@
             <className>com.jetbrains.acadus.intention.RegenerateIntention</className>
             <category>Acadus</category>
         </intentionAction>
+        <intentionAction>
+            <language>Python</language>
+            <className>com.jetbrains.acadus.intention.DeclareArtifactIntention</className>
+            <category>Acadus</category>
+        </intentionAction>
     </extensions>
 
     <actions>
@@ -71,6 +78,13 @@
             <action id="Acadus.ReindexProject"
                     class="com.jetbrains.acadus.actions.ReindexAction"
                     text="Reindex Provenance Graph"/>
+            <action id="Acadus.RegisterProducer"
+                    class="com.jetbrains.acadus.actions.RegisterProducerAction"
+                    text="Register as Producer"/>
+        </group>
+        <group id="Acadus.ProjectViewGroup" popup="false">
+            <reference ref="Acadus.RegisterProducer"/>
+            <add-to-group group-id="ProjectViewPopupMenu" anchor="last"/>
         </group>
     </actions>
 </idea-plugin>

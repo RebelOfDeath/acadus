@@ -6,6 +6,7 @@ import com.intellij.openapi.components.Service
 import com.intellij.openapi.components.State
 import com.intellij.openapi.components.Storage
 
+/** Kept for serialization compatibility; JETBRAINS_AI is hidden from the settings UI. */
 enum class AiBackend { NONE, JETBRAINS_AI, HTTP }
 enum class ArsMode { OFF, CLAUDE_CLI, LOCAL_SCRIPTS }
 enum class LaTeXEngine { LATEXMK, PDFLATEX, XELATEX, LUALATEX }
@@ -17,7 +18,8 @@ class AcadusSettings : PersistentStateComponent<AcadusSettings.State> {
     data class State(
         var manuscriptRoot: String = "paper/",
         var executionTimeoutSeconds: Int = 300,
-        var aiBackend: AiBackend = AiBackend.NONE,
+        // Default to HTTP so a fresh install tries the AI backend when a key is available.
+        var aiBackend: AiBackend = AiBackend.HTTP,
         var httpEndpointBaseUrl: String = "",
         var httpModelName: String = "",
         var arsMode: ArsMode = ArsMode.OFF,

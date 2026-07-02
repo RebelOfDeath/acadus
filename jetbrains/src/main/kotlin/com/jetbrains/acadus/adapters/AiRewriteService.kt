@@ -1,23 +1,23 @@
 package com.jetbrains.acadus.adapters
 
-import com.intellij.credentialStore.CredentialAttributes
-import com.intellij.credentialStore.generateServiceName
-import com.intellij.ide.passwordSafe.PasswordSafe
 import com.intellij.openapi.components.Service
-import com.intellij.openapi.diagnostic.thisLogger
+import com.intellij.openapi.components.service
 import com.intellij.openapi.project.Project
+import com.jetbrains.acadus.adapters.ai.OpenAiHttpBackend
+import com.jetbrains.acadus.adapters.ai.RewriteBackend
+import com.jetbrains.acadus.adapters.ai.RewriteOutcome
+import com.jetbrains.acadus.adapters.ai.SubstitutionBackend
+import com.jetbrains.acadus.engine.AnchorProtector
+import com.jetbrains.acadus.engine.latex.LaTeXRewriteProtector
+import com.jetbrains.acadus.settings.AcadusConfig
 import com.jetbrains.acadus.settings.AcadusSettings
 import com.jetbrains.acadus.settings.AiBackend
-import java.io.OutputStreamWriter
-import java.net.HttpURLConnection
-import java.net.URI
+import com.jetbrains.acadus.ui.AcadusNotifications
 
 @Service(Service.Level.PROJECT)
 class AiRewriteService(private val project: Project) {
 
     companion object {
-        private const val CREDENTIAL_KEY = "acadus.ai.apiKey"
-
         private val systemPrompt: String by lazy {
             AiRewriteService::class.java.getResourceAsStream("/prompts/rewrite_system.txt")
                 ?.bufferedReader()?.readText()
@@ -25,155 +25,90 @@ class AiRewriteService(private val project: Project) {
         }
     }
 
-    fun proposeRewrite(sentence: String, oldValue: String, newValue: String): String {
-        return proposeRewrite(sentence, oldValue, newValue, isLaTeX = false)
-    }
+    // Tracks degradation reasons we've already notified about to avoid repeated balloons.
+    private val notifiedReasons = mutableSetOf<String>()
+
+    fun proposeRewrite(sentence: String, oldValue: String, newValue: String): String =
+        proposeRewrite(sentence, oldValue, newValue, isLaTeX = false)
 
     fun proposeRewrite(sentence: String, oldValue: String, newValue: String, isLaTeX: Boolean): String {
-        if (isLaTeX) {
-            return proposeRewriteWithLaTeXProtection(sentence, oldValue, newValue)
-        }
+        // Mask LaTeX commands when in a .tex context.
+        val latexProtected = if (isLaTeX) LaTeXRewriteProtector.protect(sentence) else null
+        if (latexProtected?.isFullyMath == true) return sentence.replace(oldValue, newValue)
 
-        val settings = AcadusSettings.getInstance().state
-        return when (settings.aiBackend) {
-            AiBackend.NONE -> noOpRewrite(sentence, oldValue, newValue)
-            AiBackend.HTTP -> httpRewrite(sentence, oldValue, newValue, settings)
-                ?: noOpRewrite(sentence, oldValue, newValue)
-            AiBackend.JETBRAINS_AI -> jetbrainsAiRewrite(sentence, oldValue, newValue)
-                ?: noOpRewrite(sentence, oldValue, newValue)
-        }
-    }
+        val textToMask = latexProtected?.masked ?: sentence
 
-    private fun proposeRewriteWithLaTeXProtection(sentence: String, oldValue: String, newValue: String): String {
-        val protected = com.jetbrains.acadus.engine.latex.LaTeXRewriteProtector.protect(sentence)
+        // Mask Acadus anchor comments so the model sees opaque sentinel tokens.
+        val anchored = AnchorProtector.protect(textToMask)
 
-        if (protected.isFullyMath) {
-            return noOpRewrite(sentence, oldValue, newValue)
-        }
+        val outcome = resolvedBackend().propose(anchored.masked, oldValue, newValue)
 
-        val settings = AcadusSettings.getInstance().state
-        val maskedResult = when (settings.aiBackend) {
-            AiBackend.NONE -> noOpRewrite(protected.masked, oldValue, newValue)
-            AiBackend.HTTP -> httpRewrite(protected.masked, oldValue, newValue, settings)
-                ?: noOpRewrite(protected.masked, oldValue, newValue)
-            AiBackend.JETBRAINS_AI -> jetbrainsAiRewrite(protected.masked, oldValue, newValue)
-                ?: noOpRewrite(protected.masked, oldValue, newValue)
-        }
-
-        return com.jetbrains.acadus.engine.latex.LaTeXRewriteProtector.restore(maskedResult, protected.spans)
-    }
-
-    fun isAvailable(): Boolean {
-        val settings = AcadusSettings.getInstance().state
-        return when (settings.aiBackend) {
-            AiBackend.NONE -> true
-            AiBackend.HTTP -> settings.httpEndpointBaseUrl.isNotBlank()
-            AiBackend.JETBRAINS_AI -> isJetBrainsAiAvailable()
-        }
-    }
-
-    private fun noOpRewrite(sentence: String, oldValue: String, newValue: String): String {
-        return sentence.replace(oldValue, newValue)
-    }
-
-    private fun httpRewrite(
-        sentence: String,
-        oldValue: String,
-        newValue: String,
-        settings: AcadusSettings.State
-    ): String? {
-        val baseUrl = settings.httpEndpointBaseUrl.trimEnd('/')
-        if (baseUrl.isBlank()) return null
-
-        val apiKey = retrieveApiKey() ?: return null
-        val model = settings.httpModelName.ifBlank { "default" }
-
-        val userPrompt = buildString {
-            append("Original sentence: $sentence\n")
-            append("Old value: $oldValue\n")
-            append("New value: $newValue\n")
-            append("Rewrite the sentence.")
-        }
-
-        val requestBody = """
-            {
-                "model": "$model",
-                "messages": [
-                    {"role": "system", "content": ${escapeJson(systemPrompt)}},
-                    {"role": "user", "content": ${escapeJson(userPrompt)}}
-                ],
-                "max_tokens": 256,
-                "temperature": 0.3
+        val rewritten = when (outcome) {
+            is RewriteOutcome.Proposed -> outcome.sentence
+            is RewriteOutcome.Degraded -> {
+                notifyDegradedOnce(outcome.reason)
+                outcome.sentence // substitution fallback already applied inside the backend
             }
-        """.trimIndent()
-
-        return try {
-            val url = URI("$baseUrl/v1/chat/completions").toURL()
-            val conn = url.openConnection() as HttpURLConnection
-            conn.requestMethod = "POST"
-            conn.setRequestProperty("Content-Type", "application/json")
-            conn.setRequestProperty("Authorization", "Bearer $apiKey")
-            conn.doOutput = true
-            conn.connectTimeout = 30_000
-            conn.readTimeout = 60_000
-
-            OutputStreamWriter(conn.outputStream, Charsets.UTF_8).use { it.write(requestBody) }
-
-            if (conn.responseCode == 200) {
-                val response = conn.inputStream.bufferedReader().readText()
-                extractContent(response)
-            } else {
-                thisLogger().warn("AI rewrite HTTP error: ${conn.responseCode}")
-                null
-            }
-        } catch (e: Exception) {
-            thisLogger().warn("AI rewrite failed", e)
-            null
         }
-    }
 
-    private fun jetbrainsAiRewrite(sentence: String, oldValue: String, newValue: String): String? {
-        return if (isJetBrainsAiAvailable()) {
-            null
+        // Restore anchor sentinels.
+        val anchorRestored = AnchorProtector.restore(rewritten, anchored.spans)
+
+        // Restore LaTeX sentinels if applicable.
+        return if (latexProtected != null) {
+            LaTeXRewriteProtector.restore(anchorRestored, latexProtected.spans)
         } else {
-            null
+            anchorRestored
         }
     }
 
-    private fun isJetBrainsAiAvailable(): Boolean {
-        return try {
-            Class.forName("com.intellij.ai.AIManager")
-            true
-        } catch (_: ClassNotFoundException) {
-            false
+    fun isAvailable(): Boolean = resolvedBackend().isAvailable()
+
+    /**
+     * Resolves the backend to use. Priority:
+     *  1. HOCON config provider setting (per-project or user-level file)
+     *  2. IDE settings AiBackend enum (for users who haven't created a HOCON file)
+     */
+    private fun resolvedBackend(): RewriteBackend {
+        val config = project.service<AcadusConfig>()
+
+        // HOCON provider overrides the IDE settings enum.
+        val provider = runCatching { config.aiProvider() }.getOrNull()
+
+        val useHttp = when {
+            provider == "none" -> false
+            provider == "http" -> true
+            // Fall back to IDE settings enum.
+            else -> AcadusSettings.getInstance().state.aiBackend == AiBackend.HTTP
         }
+
+        if (!useHttp) return SubstitutionBackend()
+
+        val apiKey = config.resolveApiKey()
+        if (apiKey.isNullOrBlank()) {
+            // No key → degrade loudly the first time.
+            notifyDegradedOnce("no API key configured (set ACADUS_API_KEY, OPENAI_API_KEY, or enter key in Settings > Tools > Acadus)")
+            return SubstitutionBackend()
+        }
+
+        // Let HOCON win over IDE settings fields; fall back to IDE settings if HOCON has defaults.
+        val baseUrl = config.aiBaseUrl().ifBlank { AcadusSettings.getInstance().state.httpEndpointBaseUrl }
+        val model = config.aiModel().ifBlank { AcadusSettings.getInstance().state.httpModelName }
+        val timeout = runCatching { config.aiRequestTimeoutSeconds() }.getOrDefault(60)
+        val temperature = runCatching { config.aiTemperature() }.getOrDefault(0.2)
+        val maxTokens = runCatching { config.aiMaxTokens() }.getOrDefault(400)
+
+        if (baseUrl.isBlank() || model.isBlank()) {
+            notifyDegradedOnce("base URL or model not configured (check Settings > Tools > Acadus or .acadus/acadus.conf)")
+            return SubstitutionBackend()
+        }
+
+        return OpenAiHttpBackend(baseUrl, model, apiKey, systemPrompt, timeout, temperature, maxTokens)
     }
 
-    private fun retrieveApiKey(): String? {
-        val attributes = CredentialAttributes(generateServiceName("Acadus", CREDENTIAL_KEY))
-        return PasswordSafe.instance.getPassword(attributes)
-    }
-
-    private fun escapeJson(s: String): String {
-        val escaped = s.replace("\\", "\\\\")
-            .replace("\"", "\\\"")
-            .replace("\n", "\\n")
-            .replace("\r", "\\r")
-            .replace("\t", "\\t")
-        return "\"$escaped\""
-    }
-
-    private fun extractContent(jsonResponse: String): String? {
-        return try {
-            val contentRegex = """"content"\s*:\s*"((?:[^"\\]|\\.)*)"""".toRegex()
-            val match = contentRegex.findAll(jsonResponse).lastOrNull()
-            match?.groupValues?.get(1)
-                ?.replace("\\n", "\n")
-                ?.replace("\\\"", "\"")
-                ?.replace("\\\\", "\\")
-                ?.trim()
-        } catch (_: Exception) {
-            null
+    private fun notifyDegradedOnce(reason: String) {
+        if (notifiedReasons.add(reason)) {
+            AcadusNotifications.notifyAiDegraded(project, reason)
         }
     }
 }

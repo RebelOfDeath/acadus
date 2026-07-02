@@ -1,0 +1,392 @@
+{
+    "producers": [
+        {
+            "id": "train",
+            "script": "scripts/train.py",
+            "inputs": [
+                "data/iris.csv",
+                "scripts/train.py"
+            ],
+            "artifacts": [
+                {
+                    "id": "fig_loss",
+                    "kind": "figure",
+                    "path": "figures/training_loss.pdf"
+                },
+                {
+                    "id": "fig_confusion",
+                    "kind": "figure",
+                    "path": "figures/confusion_matrix.pdf"
+                },
+                {
+                    "id": "fig_hparam",
+                    "kind": "figure",
+                    "path": "figures/hparam_search.pdf"
+                },
+                {
+                    "id": "acc",
+                    "kind": "value",
+                    "path": "results/metrics.json",
+                    "selector": "$.accuracy",
+                    "format": ".2%"
+                },
+                {
+                    "id": "f1",
+                    "kind": "value",
+                    "path": "results/metrics.json",
+                    "selector": "$.f1_macro",
+                    "format": ".4f"
+                },
+                {
+                    "id": "precision",
+                    "kind": "value",
+                    "path": "results/metrics.json",
+                    "selector": "$.precision_macro",
+                    "format": ".4f"
+                },
+                {
+                    "id": "recall",
+                    "kind": "value",
+                    "path": "results/metrics.json",
+                    "selector": "$.recall_macro",
+                    "format": ".4f"
+                },
+                {
+                    "id": "best_hidden",
+                    "kind": "value",
+                    "path": "results/metrics.json",
+                    "selector": "$.best_hidden_size"
+                },
+                {
+                    "id": "best_lr",
+                    "kind": "value",
+                    "path": "results/metrics.json",
+                    "selector": "$.best_learning_rate"
+                },
+                {
+                    "id": "best_alpha",
+                    "kind": "value",
+                    "path": "results/metrics.json",
+                    "selector": "$.best_alpha"
+                },
+                {
+                    "id": "n_train",
+                    "kind": "value",
+                    "path": "results/metrics.json",
+                    "selector": "$.n_train"
+                },
+                {
+                    "id": "n_test",
+                    "kind": "value",
+                    "path": "results/metrics.json",
+                    "selector": "$.n_test"
+                },
+                {
+                    "id": "n_features",
+                    "kind": "value",
+                    "path": "results/metrics.json",
+                    "selector": "$.n_features"
+                },
+                {
+                    "id": "n_classes",
+                    "kind": "value",
+                    "path": "results/metrics.json",
+                    "selector": "$.n_classes"
+                },
+                {
+                    "id": "n_configs",
+                    "kind": "value",
+                    "path": "results/metrics.json",
+                    "selector": "$.n_configs_searched"
+                },
+                {
+                    "id": "max_epochs",
+                    "kind": "value",
+                    "path": "results/metrics.json",
+                    "selector": "$.max_epochs"
+                }
+            ]
+        }
+    ],
+    "bindings": [
+        {
+            "artifactId": "fig_hparam",
+            "manuscriptPath": "paper/main.tex",
+            "startOffset": 3944,
+            "endOffset": 4035,
+            "kind": "figure"
+        },
+        {
+            "artifactId": "fig_loss",
+            "manuscriptPath": "paper/main.tex",
+            "startOffset": 4535,
+            "endOffset": 4627,
+            "kind": "figure"
+        },
+        {
+            "artifactId": "fig_confusion",
+            "manuscriptPath": "paper/main.tex",
+            "startOffset": 5702,
+            "endOffset": 5802,
+            "kind": "figure"
+        },
+        {
+            "artifactId": "n_configs",
+            "manuscriptPath": "paper/main.tex",
+            "startOffset": 549,
+            "endOffset": 572,
+            "kind": "value",
+            "renderedText": "27"
+        },
+        {
+            "artifactId": "acc",
+            "manuscriptPath": "paper/main.tex",
+            "startOffset": 703,
+            "endOffset": 720,
+            "kind": "value",
+            "renderedText": "84.44%"
+        },
+        {
+            "artifactId": "f1",
+            "manuscriptPath": "paper/main.tex",
+            "startOffset": 755,
+            "endOffset": 771,
+            "kind": "value",
+            "renderedText": "0.8565"
+        },
+        {
+            "artifactId": "n_classes",
+            "manuscriptPath": "paper/main.tex",
+            "startOffset": 1107,
+            "endOffset": 1130,
+            "kind": "value",
+            "renderedText": "3"
+        },
+        {
+            "artifactId": "n_features",
+            "manuscriptPath": "paper/main.tex",
+            "startOffset": 1181,
+            "endOffset": 1205,
+            "kind": "value",
+            "renderedText": "4"
+        },
+        {
+            "artifactId": "n_classes",
+            "manuscriptPath": "paper/main.tex",
+            "startOffset": 1936,
+            "endOffset": 1959,
+            "kind": "value",
+            "renderedText": "3"
+        },
+        {
+            "artifactId": "n_features",
+            "manuscriptPath": "paper/main.tex",
+            "startOffset": 2065,
+            "endOffset": 2089,
+            "kind": "value",
+            "renderedText": "4"
+        },
+        {
+            "artifactId": "n_train",
+            "manuscriptPath": "paper/main.tex",
+            "startOffset": 2203,
+            "endOffset": 2224,
+            "kind": "value",
+            "renderedText": "105"
+        },
+        {
+            "artifactId": "n_test",
+            "manuscriptPath": "paper/main.tex",
+            "startOffset": 2246,
+            "endOffset": 2266,
+            "kind": "value",
+            "renderedText": "45"
+        },
+        {
+            "artifactId": "n_configs",
+            "manuscriptPath": "paper/main.tex",
+            "startOffset": 3144,
+            "endOffset": 3167,
+            "kind": "value",
+            "renderedText": "27"
+        },
+        {
+            "artifactId": "max_epochs",
+            "manuscriptPath": "paper/main.tex",
+            "startOffset": 3458,
+            "endOffset": 3482,
+            "kind": "value",
+            "renderedText": "200"
+        },
+        {
+            "artifactId": "best_hidden",
+            "manuscriptPath": "paper/main.tex",
+            "startOffset": 3629,
+            "endOffset": 3654,
+            "kind": "value",
+            "renderedText": "8"
+        },
+        {
+            "artifactId": "best_lr",
+            "manuscriptPath": "paper/main.tex",
+            "startOffset": 3679,
+            "endOffset": 3700,
+            "kind": "value",
+            "renderedText": "0.05"
+        },
+        {
+            "artifactId": "best_alpha",
+            "manuscriptPath": "paper/main.tex",
+            "startOffset": 3732,
+            "endOffset": 3756,
+            "kind": "value",
+            "renderedText": "0.0001"
+        },
+        {
+            "artifactId": "max_epochs",
+            "manuscriptPath": "paper/main.tex",
+            "startOffset": 4672,
+            "endOffset": 4696,
+            "kind": "value",
+            "renderedText": "200"
+        },
+        {
+            "artifactId": "acc",
+            "manuscriptPath": "paper/main.tex",
+            "startOffset": 4865,
+            "endOffset": 4882,
+            "kind": "value",
+            "renderedText": "84.44%"
+        },
+        {
+            "artifactId": "n_test",
+            "manuscriptPath": "paper/main.tex",
+            "startOffset": 4906,
+            "endOffset": 4926,
+            "kind": "value",
+            "renderedText": "45"
+        },
+        {
+            "artifactId": "acc",
+            "manuscriptPath": "paper/main.tex",
+            "startOffset": 5207,
+            "endOffset": 5224,
+            "kind": "value",
+            "renderedText": "84.44%"
+        },
+        {
+            "artifactId": "precision",
+            "manuscriptPath": "paper/main.tex",
+            "startOffset": 5248,
+            "endOffset": 5271,
+            "kind": "value",
+            "renderedText": "0.8654"
+        },
+        {
+            "artifactId": "recall",
+            "manuscriptPath": "paper/main.tex",
+            "startOffset": 5295,
+            "endOffset": 5315,
+            "kind": "value",
+            "renderedText": "0.8566"
+        },
+        {
+            "artifactId": "f1",
+            "manuscriptPath": "paper/main.tex",
+            "startOffset": 5339,
+            "endOffset": 5355,
+            "kind": "value",
+            "renderedText": "0.8565"
+        },
+        {
+            "artifactId": "best_hidden",
+            "manuscriptPath": "paper/main.tex",
+            "startOffset": 5975,
+            "endOffset": 6000,
+            "kind": "value",
+            "renderedText": "8"
+        },
+        {
+            "artifactId": "best_lr",
+            "manuscriptPath": "paper/main.tex",
+            "startOffset": 6029,
+            "endOffset": 6050,
+            "kind": "value",
+            "renderedText": "0.05"
+        },
+        {
+            "artifactId": "best_alpha",
+            "manuscriptPath": "paper/main.tex",
+            "startOffset": 6081,
+            "endOffset": 6105,
+            "kind": "value",
+            "renderedText": "0.0001"
+        },
+        {
+            "artifactId": "n_configs",
+            "manuscriptPath": "paper/main.tex",
+            "startOffset": 6147,
+            "endOffset": 6170,
+            "kind": "value",
+            "renderedText": "27"
+        },
+        {
+            "artifactId": "acc",
+            "manuscriptPath": "paper/main.tex",
+            "startOffset": 7554,
+            "endOffset": 7571,
+            "kind": "value",
+            "renderedText": "84.44%"
+        },
+        {
+            "artifactId": "n_configs",
+            "manuscriptPath": "paper/main.tex",
+            "startOffset": 7613,
+            "endOffset": 7636,
+            "kind": "value",
+            "renderedText": "27"
+        },
+        {
+            "artifactId": "best_hidden",
+            "manuscriptPath": "paper/main.tex",
+            "startOffset": 7716,
+            "endOffset": 7741,
+            "kind": "value",
+            "renderedText": "8"
+        },
+        {
+            "artifactId": "best_lr",
+            "manuscriptPath": "paper/main.tex",
+            "startOffset": 7774,
+            "endOffset": 7795,
+            "kind": "value",
+            "renderedText": "0.05"
+        }
+    ],
+    "fingerprints": {
+        "train": {
+            "producerId": "train",
+            "inputsHash": "sha256:bca154825289c035f8a84693d61fcf4963d85d4a728b34c50239c411b4f468af",
+            "outputsHash": {
+                "fig_loss": "sha256:317d1413f9c1f2579219e1b32ed6a42370a54b02cb2e0d98a1022762d289497e",
+                "fig_confusion": "sha256:a881ea2682994cb8468026f9d7a870c4ff6d3338538e7274b79edcc8b97228b5",
+                "fig_hparam": "sha256:351baf7a6d00a246900b4fe9f32c773e42b8ef57050faaac71c3fce6e140192a",
+                "acc": "sha256:cd579498779b8a0d93aa56aaf9c8e7148f07fd68470c944a922c7757db099fc9",
+                "f1": "sha256:033c0e801b7ab8b2f6da4aedbea7cb8b659ce57fbf72f77bacc5138795e4842c",
+                "precision": "sha256:050b418d536ea42594d5a1c035db88cfcf27dadb7892e5f412109dbe4ae343d3",
+                "recall": "sha256:4b5dbdb0e5943c827789ff073902abf74b2689461f3d9fe4e11b523df21a6200",
+                "best_hidden": "sha256:2c624232cdd221771294dfbb310aca000a0df6ac8b66b696d90ef06fdefb64a3",
+                "best_lr": "sha256:0602d7c813c1f6e7351a5832730f29daf739674976caba8d9dd955be838d46ea",
+                "best_alpha": "sha256:e539aebac7fd2ed8aba8854fedeaa65436962f8ee1c82341b394698f085b6496",
+                "n_train": "sha256:1253e9373e781b7500266caa55150e08e210bc8cd8cc70d89985e3600155e860",
+                "n_test": "sha256:811786ad1ae74adfdd20dd0372abaaebc6246e343aebd01da0bfc4c02bf0106c",
+                "n_features": "sha256:4b227777d4dd1fc61c6f884f48641d02b4d121d3fd328cb08b5531fcacdabf8a",
+                "n_classes": "sha256:4e07408562bedb8b60ce05c1decfe3ad16b72230967de01f640b7e4729b49fce",
+                "n_configs": "sha256:670671cd97404156226e507973f2ab8330d3022ca96e0c93bdbdb320c41adcaf",
+                "max_epochs": "sha256:27badc983df1780b60c2b3fa9d3a19a00e46aac798451f0febdca52920faaddf"
+            },
+            "producedAtCommit": "d703b98",
+            "producedAtIso": "2026-06-21T18:01:16.957252Z"
+        }
+    }
+}

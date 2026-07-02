@@ -1,0 +1,141 @@
+package com.jetbrains.acadus.settings
+
+import com.intellij.credentialStore.CredentialAttributes
+import com.intellij.credentialStore.generateServiceName
+import com.intellij.ide.passwordSafe.PasswordSafe
+import com.intellij.notification.NotificationGroupManager
+import com.intellij.notification.NotificationType
+import com.intellij.openapi.components.Service
+import com.intellij.openapi.components.service
+import com.intellij.openapi.project.Project
+import com.intellij.openapi.project.guessProjectDir
+import com.typesafe.config.Config
+import com.typesafe.config.ConfigFactory
+import java.io.File
+
+/**
+ * Layered HOCON configuration (R2).
+ *
+ * Precedence (highest wins):
+ *   .acadus/acadus.conf (project-level, committed — non-secret settings only)
+ *   ~/.acadus/acadus.conf (user-level, machine-wide)
+ *   reference.conf (shipped defaults)
+ *
+ * API key is NEVER read from the project-level file (it lives in git).
+ * Key resolution: ACADUS_API_KEY env → OPENAI_API_KEY env → PasswordSafe.
+ */
+@Service(Service.Level.PROJECT)
+class AcadusConfig(private val project: Project) {
+
+    companion object {
+        private const val CREDENTIAL_SERVICE = "Acadus"
+        private const val CREDENTIAL_KEY = "acadus.ai.apiKey"
+
+        fun getInstance(project: Project): AcadusConfig = project.service()
+    }
+
+    @Volatile
+    private var cachedConfig: Config? = null
+    @Volatile
+    private var projectFileMtime: Long = -1
+    @Volatile
+    private var userFileMtime: Long = -1
+
+    private val effectiveConfig: Config
+        get() {
+            val projectFile = projectConfFile()
+            val userFile = userConfFile()
+            val pMtime = projectFile?.lastModified() ?: 0L
+            val uMtime = userFile?.lastModified() ?: 0L
+
+            if (cachedConfig == null || pMtime != projectFileMtime || uMtime != userFileMtime) {
+                cachedConfig = buildConfig(projectFile, userFile)
+                projectFileMtime = pMtime
+                userFileMtime = uMtime
+            }
+            return cachedConfig!!
+        }
+
+    private fun buildConfig(projectFile: File?, userFile: File?): Config {
+        val reference = ConfigFactory.defaultReference(AcadusConfig::class.java.classLoader)
+
+        val userConf = if (userFile?.exists() == true) {
+            runCatching { ConfigFactory.parseFile(userFile) }.getOrElse { ConfigFactory.empty() }
+        } else ConfigFactory.empty()
+
+        val projectConf = if (projectFile?.exists() == true) {
+            val parsed = runCatching { ConfigFactory.parseFile(projectFile) }.getOrElse { ConfigFactory.empty() }
+            // Hard rule: block api-key in the project-level file so it never ends up in git.
+            if (parsed.hasPath("acadus.ai.http.api-key")) {
+                warnApiKeyInProjectFile()
+                parsed.withoutPath("acadus.ai.http.api-key")
+            } else parsed
+        } else ConfigFactory.empty()
+
+        return projectConf.withFallback(userConf).withFallback(reference).resolve()
+    }
+
+    // --- Typed accessors ---
+
+    fun aiProvider(): String = effectiveConfig.getString("acadus.ai.provider")
+    fun aiBaseUrl(): String = effectiveConfig.getString("acadus.ai.http.base-url")
+    fun aiModel(): String = effectiveConfig.getString("acadus.ai.http.model")
+    fun aiTemperature(): Double = effectiveConfig.getDouble("acadus.ai.http.temperature")
+    fun aiMaxTokens(): Int = effectiveConfig.getInt("acadus.ai.http.max-tokens")
+    fun aiRequestTimeoutSeconds(): Int = effectiveConfig.getInt("acadus.ai.http.request-timeout-seconds")
+
+    /**
+     * Returns the resolved API key, or null if none is configured.
+     * Resolution order: ACADUS_API_KEY env → OPENAI_API_KEY env → PasswordSafe.
+     * Never reads from the project-level HOCON file.
+     */
+    fun resolveApiKey(): String? {
+        System.getenv("ACADUS_API_KEY")?.takeIf { it.isNotBlank() }?.let { return it }
+        System.getenv("OPENAI_API_KEY")?.takeIf { it.isNotBlank() }?.let { return it }
+
+        // User-level HOCON only (never project-level — that's blocked in buildConfig).
+        val userFile = userConfFile()
+        if (userFile?.exists() == true) {
+            val userConf = runCatching { ConfigFactory.parseFile(userFile) }.getOrNull()
+            val keyFromFile = runCatching { userConf?.getString("acadus.ai.http.api-key") }.getOrNull()
+            if (!keyFromFile.isNullOrBlank()) return keyFromFile
+        }
+
+        val attrs = CredentialAttributes(generateServiceName(CREDENTIAL_SERVICE, CREDENTIAL_KEY))
+        return PasswordSafe.instance.getPassword(attrs)?.takeIf { it.isNotBlank() }
+    }
+
+    /** Stores the API key in PasswordSafe (called from the settings UI). */
+    fun storeApiKey(key: String?) {
+        val attrs = CredentialAttributes(generateServiceName(CREDENTIAL_SERVICE, CREDENTIAL_KEY))
+        if (key.isNullOrBlank()) {
+            PasswordSafe.instance.set(attrs, null)
+        } else {
+            PasswordSafe.instance.setPassword(attrs, key)
+        }
+    }
+
+    /** Invalidate the config cache (called when .acadus/acadus.conf changes). */
+    fun invalidate() {
+        cachedConfig = null
+    }
+
+    private fun projectConfFile(): File? {
+        val base = project.guessProjectDir()?.path ?: return null
+        return File(base, ".acadus/acadus.conf")
+    }
+
+    private fun userConfFile(): File =
+        File(System.getProperty("user.home"), ".acadus/acadus.conf")
+
+    private fun warnApiKeyInProjectFile() {
+        val group = runCatching {
+            NotificationGroupManager.getInstance().getNotificationGroup("Acadus")
+        }.getOrNull() ?: return
+        group.createNotification(
+            "Acadus: api-key found in .acadus/acadus.conf",
+            "Move the api-key to ~/.acadus/acadus.conf or use the ACADUS_API_KEY environment variable — the project file is committed to git.",
+            NotificationType.WARNING
+        ).notify(project)
+    }
+}

@@ -72,10 +72,59 @@ open class ExecutionService(private val project: Project) {
         }
     }
 
-    /** Sprint 2 (D4): producer-aware execution with interpreter field, args, env, cwd. Delegates to the string-based
-     *  overload for now so test fakes that override [runScript(String,ProgressIndicator)] still intercept calls. */
-    open fun runScript(producer: Producer, indicator: ProgressIndicator): ExecutionResult =
-        runScript(producer.script, indicator)
+    /**
+     * D4: producer-aware execution. Uses the producer's declared interpreter if set,
+     * honours the configured timeout, and passes script as the only argument.
+     * Falls back to the string overload when interpreter is "project" (default) so that
+     * test fakes that override [runScript(String, ProgressIndicator)] still intercept calls.
+     */
+    open fun runScript(producer: Producer, indicator: ProgressIndicator): ExecutionResult {
+        if (producer.interpreter == "project") {
+            return runScript(producer.script, indicator)
+        }
+
+        val basePath = project.basePath ?: return ExecutionResult(1, "", "No project base path", 0)
+        val interpreterPath = producer.interpreter
+        if (!java.io.File(interpreterPath).exists()) {
+            return ExecutionResult(1, "", "Interpreter not found: $interpreterPath", 0)
+        }
+
+        val timeoutMs = AcadusSettings.getInstance().state.executionTimeoutSeconds * 1_000L
+        val commandLine = GeneralCommandLine(interpreterPath, producer.script)
+            .withWorkDirectory(basePath)
+            .withParentEnvironmentType(GeneralCommandLine.ParentEnvironmentType.CONSOLE)
+
+        indicator.text = "Running ${producer.script}..."
+
+        val startTime = System.currentTimeMillis()
+        return try {
+            val handler = CapturingProcessHandler(commandLine)
+            val output = handler.runProcessWithProgressIndicator(indicator, timeoutMs.toInt(), true)
+            val duration = System.currentTimeMillis() - startTime
+
+            val (stdoutPath, stderrPath) = writeRunRecord(
+                producerId = producer.id,
+                script = producer.script,
+                inputs = producer.inputs,
+                artifacts = producer.artifacts,
+                exitCode = output.exitCode,
+                durationMs = duration,
+                stdout = output.stdout,
+                stderr = output.stderr
+            )
+
+            ExecutionResult(
+                exitCode = output.exitCode,
+                stdout = output.stdout,
+                stderr = output.stderr,
+                durationMs = duration,
+                stdoutFilePath = stdoutPath,
+                stderrFilePath = stderrPath
+            )
+        } catch (e: Exception) {
+            ExecutionResult(1, "", "Execution failed: ${e.message}", System.currentTimeMillis() - startTime)
+        }
+    }
 
     private fun resolveInterpreter(producer: Producer?): String? {
         // (a) Producer-declared interpreter path
