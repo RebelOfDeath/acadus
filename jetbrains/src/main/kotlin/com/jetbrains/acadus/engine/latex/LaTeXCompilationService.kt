@@ -44,6 +44,10 @@ class LaTeXCompilationService(private val project: Project) {
         val commandLine = buildCommandLine(settings.latexEngine, rootFileName, workDir)
             ?: return failedResult("LaTeX engine not found")
 
+        // Ensure acadus.sty is in the working directory before the engine runs.
+        // The file is bundled in plugin resources; users just need \usepackage{acadus}.
+        ensureAcadusStyPresent(workDir)
+
         indicator.text = "Compiling $rootFileName..."
 
         val startTime = System.currentTimeMillis()
@@ -133,6 +137,39 @@ class LaTeXCompilationService(private val project: Project) {
         for (ext in listOf("pdf", "aux", "log", "bbl", "blg")) {
             fs.refreshAndFindFileByPath("$workDir/$baseName.$ext")
         }
+    }
+
+    /**
+     * Extracts acadus.sty from plugin resources into [workDir] if it is absent or outdated.
+     *
+     * This lets users write \usepackage{acadus} without manually copying the file.
+     * The version comment in the first 10 lines is used to detect stale copies.
+     */
+    private fun ensureAcadusStyPresent(workDir: String) {
+        try {
+            val resourceBytes = LaTeXCompilationService::class.java
+                .getResourceAsStream("/latex/acadus.sty")
+                ?.readBytes() ?: return
+            val resourceContent = resourceBytes.toString(Charsets.UTF_8)
+            val resourceVersion = extractStyVersion(resourceContent)
+
+            val targetFile = File(workDir, "acadus.sty")
+            if (targetFile.exists()) {
+                val diskVersion = extractStyVersion(targetFile.readText())
+                if (diskVersion == resourceVersion) return  // already current
+            }
+
+            targetFile.writeBytes(resourceBytes)
+            LocalFileSystem.getInstance().refreshAndFindFileByPath(targetFile.absolutePath)
+        } catch (e: Exception) {
+            thisLogger().warn("Could not ensure acadus.sty is present in $workDir", e)
+        }
+    }
+
+    private fun extractStyVersion(content: String): String {
+        return content.lines().take(10)
+            .firstOrNull { it.contains("ProvidesPackage") || it.contains("Version") }
+            ?: ""
     }
 
     private fun failedResult(error: String): CompilationResult {
