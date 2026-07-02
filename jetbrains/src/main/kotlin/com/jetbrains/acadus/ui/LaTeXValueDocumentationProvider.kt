@@ -35,20 +35,23 @@ class LaTeXValueDocumentationProvider : AbstractDocumentationProvider() {
         val vFile = ctx.containingFile?.virtualFile ?: return null
         if (vFile.extension?.lowercase() != "tex") return null
 
-        val fileText = ctx.containingFile?.text
-            ?: ctx.containingFile?.viewProvider?.document?.text
-            ?: return null
-        val offset = ctx.textOffset
-        if (offset < 0 || offset > fileText.length) return null
-
-        // Search a window around the cursor offset for \acadusvalue{id}
-        val searchStart = maxOf(0, offset - 50)
-
-        for (match in VALUE_MACRO.findAll(fileText, searchStart)) {
-            if (match.range.first > offset + 50) break
-            if (offset in match.range.first..match.range.last) {
-                return buildDoc(match.groupValues[1], ctx)
+        // Walk up the PSI tree from the element under the cursor.
+        // The TeXiFy LatexCommands node's text IS the full "\acadusvalue{id}" string,
+        // so we find it quickly without relying on file-text offset arithmetic.
+        var el: PsiElement? = ctx
+        while (el != null) {
+            val text = el.text ?: break
+            val ctxRel = ctx.textOffset - el.textOffset
+            if (ctxRel >= 0) {
+                for (match in VALUE_MACRO.findAll(text)) {
+                    if (match.range.first > ctxRel) break   // past the cursor
+                    if (ctxRel in match.range) {
+                        return buildDoc(match.groupValues[1], ctx)
+                    }
+                }
             }
+            if (el is com.intellij.psi.PsiFile) break
+            el = el.parent
         }
         return null
     }

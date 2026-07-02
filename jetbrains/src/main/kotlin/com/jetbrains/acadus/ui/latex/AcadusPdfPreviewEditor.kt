@@ -117,6 +117,9 @@ class AcadusPdfPreviewEditor(
         ApplicationManager.getApplication().invokeLater {
             panel.loadPdf(pdfFile)
             panel.showStaleBanner(stale)
+            // Fit to width on first open. Nested invokeLater lets the panel lay out
+            // before fitWidth() reads the viewport dimensions.
+            javax.swing.SwingUtilities.invokeLater { panel.fitWidth() }
         }
     }
 
