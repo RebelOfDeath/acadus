@@ -25,6 +25,10 @@ dependencies {
         bundledPlugin("Git4Idea")
         bundledPlugin("com.intellij.modules.json")
 
+        // Pre-install TeXiFy IDEA in the sandbox so \acadusvalue hover, gutter markers,
+        // and inspections work in runIde without a manual install-restart cycle.
+        plugin("nl.rubensten.texifyidea", "1.0.0")
+
         testFramework(TestFrameworkType.Platform)
     }
 }
