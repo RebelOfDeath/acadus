@@ -50,24 +50,47 @@ class LaTeXCompilationService(private val project: Project) {
 
         indicator.text = "Compiling $rootFileName..."
 
+        val result = runCompile(commandLine, settings.executionTimeoutSeconds)
+
+        // latexmk caches the error state from a previous failed run in .fdb_latexmk.
+        // On the next invocation it says "Nothing to do / all targets up-to-date" and
+        // replays the cached error without re-running pdflatex (exit code 12).
+        // Detection: stdout contains the "previous invocation" phrase latexmk prints in that case.
+        // Fix: wipe the cached state and retry once so the engine actually runs.
+        if (result.exitCode != 0 && result.stdout.contains("gave an error in previous invocation")) {
+            indicator.text = "Clearing stale build cache and recompiling…"
+            clearLatexmkCache(workDir, rootFileName)
+            val retry = runCompile(commandLine, settings.executionTimeoutSeconds)
+            val retryLog = readLogFile(workDir, rootFileName)
+            val retryEntries = if (retryLog != null) LaTeXLogParser.parse(retryLog) else emptyList()
+            refreshOutputs(workDir, rootFileName)
+            return CompilationResult(retry.exitCode, retryEntries, retry.stdout, retry.stderr, retry.durationMs)
+        }
+
+        val logContent = readLogFile(workDir, rootFileName)
+        val logEntries = if (logContent != null) LaTeXLogParser.parse(logContent) else emptyList()
+        refreshOutputs(workDir, rootFileName)
+        return CompilationResult(result.exitCode, logEntries, result.stdout, result.stderr, result.durationMs)
+    }
+
+    private data class RawCompileOutput(val exitCode: Int, val stdout: String, val stderr: String, val durationMs: Long)
+
+    private fun runCompile(commandLine: GeneralCommandLine, timeoutSeconds: Int): RawCompileOutput {
         val startTime = System.currentTimeMillis()
         return try {
             val handler = CapturingProcessHandler(commandLine)
-            val output = handler.runProcessWithProgressIndicator(
-                indicator, settings.executionTimeoutSeconds * 1000, true
-            )
-            val duration = System.currentTimeMillis() - startTime
-
-            val logContent = readLogFile(workDir, rootFileName)
-            val logEntries = if (logContent != null) LaTeXLogParser.parse(logContent) else emptyList()
-
-            refreshOutputs(workDir, rootFileName)
-
-            CompilationResult(output.exitCode, logEntries, output.stdout, output.stderr, duration)
+            val output = handler.runProcess(timeoutSeconds * 1000)
+            RawCompileOutput(output.exitCode, output.stdout, output.stderr, System.currentTimeMillis() - startTime)
         } catch (e: Exception) {
             thisLogger().warn("LaTeX compilation failed", e)
-            CompilationResult(1, emptyList(), "", "Compilation failed: ${e.message}",
-                System.currentTimeMillis() - startTime)
+            RawCompileOutput(1, "", "Compilation failed: ${e.message}", System.currentTimeMillis() - startTime)
+        }
+    }
+
+    private fun clearLatexmkCache(workDir: String, rootFileName: String) {
+        val baseName = rootFileName.removeSuffix(".tex")
+        for (ext in listOf("fdb_latexmk", "fls")) {
+            File(workDir, "$baseName.$ext").delete()
         }
     }
 
