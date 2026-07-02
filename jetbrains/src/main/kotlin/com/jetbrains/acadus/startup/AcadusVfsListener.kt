@@ -8,6 +8,7 @@ import com.intellij.openapi.vfs.newvfs.events.VFileContentChangeEvent
 import com.intellij.openapi.vfs.newvfs.events.VFileCreateEvent
 import com.intellij.openapi.vfs.newvfs.events.VFileDeleteEvent
 import com.intellij.openapi.vfs.newvfs.events.VFileEvent
+import com.intellij.openapi.util.io.FileUtil
 import com.intellij.util.Alarm
 import com.jetbrains.acadus.engine.AcadusEvents
 import com.jetbrains.acadus.engine.ProvenanceGraphService
@@ -32,10 +33,13 @@ class AcadusVfsListener(private val project: Project) : BulkFileListener {
                 else -> continue
             }
 
-            if (!path.startsWith(basePath)) continue
+            // Q4: normalize to forward slashes so comparisons work on Windows too.
+            val normalPath = FileUtil.toSystemIndependentName(path)
+            val normalBase = FileUtil.toSystemIndependentName(basePath)
+            if (!normalPath.startsWith(normalBase)) continue
             // Skip plugin-owned churn files that should never trigger staleness recomputation.
             // manifest.yaml and acadus.conf are deliberately allowed through so edits rebuild the graph.
-            val rel = path.removePrefix(basePath).removePrefix("/")
+            val rel = normalPath.removePrefix(normalBase).removePrefix("/")
             if (rel == ".acadus/graph.json" ||
                 rel == ".acadus/latex-state.json" ||
                 rel.startsWith(".acadus/runs/")

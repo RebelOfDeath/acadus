@@ -181,11 +181,13 @@ class ManuscriptBindingParser(private val project: Project) : BindingParser {
 
     private fun relativePath(file: VirtualFile): String {
         val baseDir = project.guessProjectDir() ?: return file.path
-        val basePath = baseDir.path
-        return if (file.path.startsWith(basePath)) {
-            file.path.removePrefix(basePath).removePrefix("/")
+        // Q4: normalize separators so comparisons work on Windows.
+        val basePath = com.intellij.openapi.util.io.FileUtil.toSystemIndependentName(baseDir.path)
+        val filePath = com.intellij.openapi.util.io.FileUtil.toSystemIndependentName(file.path)
+        return if (filePath.startsWith(basePath)) {
+            filePath.removePrefix(basePath).removePrefix("/")
         } else {
-            file.path
+            filePath
         }
     }
 }

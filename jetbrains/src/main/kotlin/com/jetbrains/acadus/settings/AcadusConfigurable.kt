@@ -20,10 +20,11 @@ class AcadusConfigurable : Configurable {
     private var arsExecutablePath = ""
     private var arsCheckoutPath = ""
     private var latexEngine = LaTeXEngine.LATEXMK
-    private var compileAfterPropagate = false
     private var latexRootDocument = ""
     private var generatedValuesPath = "acadus-values.tex"
     private var latexPdfSync = LatexPdfSync.NOTIFY
+    private var autoRegenOnSave = false
+    private var autoRegenMaxSeconds = 30
 
     private val apiKeyField = JPasswordField(30)
     private var apiKeyChanged = false
@@ -43,6 +44,14 @@ class AcadusConfigurable : Configurable {
             group("Execution") {
                 row(AcadusBundle.message("settings.executionTimeout")) {
                     intTextField(1..3600).bindIntText(::executionTimeout)
+                }
+                row {
+                    checkBox("Regenerate on save (opt-in, default off)")
+                        .bindSelected(::autoRegenOnSave)
+                        .comment("Only fires for producers whose last run took under N seconds.")
+                }
+                row("Max run time for auto-regen (s)") {
+                    intTextField(1..300).bindIntText(::autoRegenMaxSeconds)
                 }
             }
 
@@ -124,6 +133,8 @@ class AcadusConfigurable : Configurable {
             arsExecutablePath != s.arsExecutablePath ||
             arsCheckoutPath != s.arsCheckoutPath ||
             latexEngine != s.latexEngine ||
+            autoRegenOnSave != s.autoRegenOnSave ||
+            autoRegenMaxSeconds != s.autoRegenMaxSeconds ||
             latexPdfSync != (ps?.latexPdfSync ?: LatexPdfSync.NOTIFY) ||
             latexRootDocument != (ps?.latexRootDocument ?: s.latexRootDocument) ||
             generatedValuesPath != (ps?.generatedValuesPath ?: s.generatedValuesPath) ||
@@ -143,7 +154,9 @@ class AcadusConfigurable : Configurable {
             arsCheckoutPath = arsCheckoutPath,
             latexEngine = latexEngine,
             latexRootDocument = latexRootDocument,
-            generatedValuesPath = generatedValuesPath
+            generatedValuesPath = generatedValuesPath,
+            autoRegenOnSave = autoRegenOnSave,
+            autoRegenMaxSeconds = autoRegenMaxSeconds
         ))
 
         val project = ProjectManager.getInstance().openProjects.firstOrNull()
@@ -183,6 +196,8 @@ class AcadusConfigurable : Configurable {
         arsExecutablePath = s.arsExecutablePath
         arsCheckoutPath = s.arsCheckoutPath
         latexEngine = s.latexEngine
+        autoRegenOnSave = s.autoRegenOnSave
+        autoRegenMaxSeconds = s.autoRegenMaxSeconds
         latexPdfSync = ps?.latexPdfSync ?: LatexPdfSync.NOTIFY
         latexRootDocument = ps?.latexRootDocument ?: s.latexRootDocument
         generatedValuesPath = ps?.generatedValuesPath ?: s.generatedValuesPath

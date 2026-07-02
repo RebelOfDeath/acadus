@@ -28,7 +28,10 @@ class AcadusSettings : PersistentStateComponent<AcadusSettings.State> {
         var latexEngine: LaTeXEngine = LaTeXEngine.LATEXMK,
         var compileAfterPropagate: Boolean = false,
         var latexRootDocument: String = "",
-        var generatedValuesPath: String = "acadus-values.tex"
+        var generatedValuesPath: String = "acadus-values.tex",
+        // Q3: auto-regenerate on save; only for fast producers (< autoRegenMaxSeconds).
+        var autoRegenOnSave: Boolean = false,
+        var autoRegenMaxSeconds: Int = 30
     )
 
     private var myState = State()

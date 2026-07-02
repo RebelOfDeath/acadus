@@ -13,8 +13,13 @@ import yaml
 
 def emit_manifest(project_root="."):
     """
-    Statically scan Python files for acadus.figure() and acadus.value() calls,
-    merge with existing manifest.yaml, and write the result.
+    Merge the most recent successful run records from .acadus/runs/ into
+    .acadus/manifest.yaml, then write the result.
+
+    This does NOT perform a static AST scan — it relies on run records written
+    by the acadus.artifact module during script execution.  To declare artifacts
+    without running the script, use the IDE's 'Acadus: Declare as artifact'
+    Alt+Enter intention on the producing call site.
     """
     manifest_path = os.path.join(project_root, ".acadus", "manifest.yaml")
     existing = {}

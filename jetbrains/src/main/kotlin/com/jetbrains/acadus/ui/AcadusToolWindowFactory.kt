@@ -74,6 +74,7 @@ private class AcadusToolWindowPanel(private val project: Project) : JPanel(Borde
     private val tree = Tree(treeModel)
     private val staleListModel = DefaultListModel<String>()
     private val staleList = JList(staleListModel)
+    private val unboundListModel = DefaultListModel<String>()
 
     init {
         // Toolbar with Regenerate All and Reindex actions.
@@ -98,6 +99,13 @@ private class AcadusToolWindowPanel(private val project: Project) : JPanel(Borde
         }
         tabbedPane.addTab(AcadusBundle.message("toolWindow.staleList"), stalePanel)
 
+        // Q2: unbound artifacts panel — declared but zero bindings, and unknown anchor ids.
+        val unboundList = JList(unboundListModel)
+        val unboundPanel = JPanel(BorderLayout()).apply {
+            add(JBScrollPane(unboundList), BorderLayout.CENTER)
+        }
+        tabbedPane.addTab("Unbound", unboundPanel)
+
         val runsPanel = RunsPanel(project)
         tabbedPane.addTab(AcadusBundle.message("toolWindow.runs"), runsPanel)
 
@@ -115,6 +123,35 @@ private class AcadusToolWindowPanel(private val project: Project) : JPanel(Borde
     fun refresh() {
         refreshTree()
         refreshStaleList()
+        refreshUnboundList()
+    }
+
+    private fun refreshUnboundList() {
+        unboundListModel.clear()
+        val graphService = project.service<ProvenanceGraphService>()
+        val graph = graphService.graph()
+
+        // Artifacts declared in manifest with zero manuscript bindings.
+        for (producer in graph.producers) {
+            for (artifact in producer.artifacts) {
+                val bindings = graphService.bindingsForArtifact(artifact.id)
+                if (bindings.isEmpty()) {
+                    unboundListModel.addElement("${artifact.id}: no manuscript binding (${artifact.path})")
+                }
+            }
+        }
+
+        // Bindings that reference an artifact id not in the graph.
+        val knownIds = graph.producers.flatMap { it.artifacts }.map { it.id }.toSet()
+        for (binding in graph.bindings) {
+            if (binding.artifactId !in knownIds) {
+                unboundListModel.addElement("${binding.artifactId}: unknown id in ${binding.manuscriptPath}")
+            }
+        }
+
+        if (unboundListModel.isEmpty) {
+            unboundListModel.addElement("All artifact ids are bound and declared")
+        }
     }
 
     private fun refreshTree() {

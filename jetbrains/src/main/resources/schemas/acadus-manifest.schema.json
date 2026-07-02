@@ -1,0 +1,106 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Acadus manifest",
+  "description": "Provenance manifest for an Acadus research project",
+  "type": "object",
+  "required": ["version", "producers"],
+  "properties": {
+    "version": {
+      "type": "integer",
+      "enum": [1],
+      "description": "Manifest format version. Must be 1."
+    },
+    "producers": {
+      "type": "array",
+      "description": "Scripts that produce artifacts.",
+      "items": {
+        "type": "object",
+        "required": ["id", "script", "artifacts"],
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Unique producer identifier (alphanumeric and underscores).",
+            "pattern": "^[A-Za-z0-9_]+$"
+          },
+          "script": {
+            "type": "string",
+            "description": "Project-relative path to the Python script."
+          },
+          "interpreter": {
+            "type": "string",
+            "description": "Path to the Python interpreter, or 'project' to use the project SDK.",
+            "default": "project"
+          },
+          "inputs": {
+            "type": "array",
+            "description": "Project-relative file paths or glob patterns that this script reads.",
+            "items": { "type": "string" }
+          },
+          "args": {
+            "type": "array",
+            "description": "CLI arguments passed to the script.",
+            "items": { "type": "string" }
+          },
+          "env": {
+            "type": "object",
+            "description": "Environment variables set for this run.",
+            "additionalProperties": { "type": "string" }
+          },
+          "cwd": {
+            "type": "string",
+            "description": "Working directory (project-relative). Defaults to project root."
+          },
+          "artifacts": {
+            "type": "array",
+            "description": "Artifacts produced by this script.",
+            "items": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "required": ["id", "kind", "path"],
+                  "properties": {
+                    "id": { "type": "string", "pattern": "^[A-Za-z0-9_]+$" },
+                    "kind": { "type": "string", "enum": ["figure", "value"] },
+                    "path": { "type": "string" },
+                    "selector": {
+                      "type": "string",
+                      "description": "JSONPath ($.key) or CSV selector (csv:col=X,row=Y)"
+                    },
+                    "format": {
+                      "type": "string",
+                      "description": "Python format spec, e.g. .2% or .3f"
+                    }
+                  },
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "required": ["kind", "path", "entries"],
+                  "properties": {
+                    "kind": { "type": "string", "enum": ["values"] },
+                    "path": { "type": "string" },
+                    "prefix": { "type": "string", "description": "Optional artifact id prefix." },
+                    "entries": {
+                      "type": "object",
+                      "description": "Map of artifact id suffix → {selector, format}",
+                      "additionalProperties": {
+                        "type": "object",
+                        "properties": {
+                          "selector": { "type": "string" },
+                          "format": { "type": "string" }
+                        }
+                      }
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              ]
+            }
+          }
+        },
+        "additionalProperties": false
+      }
+    }
+  },
+  "additionalProperties": false
+}

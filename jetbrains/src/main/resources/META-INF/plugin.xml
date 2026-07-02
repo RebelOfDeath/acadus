@@ -52,6 +52,8 @@
 
         <codeInsight.lineMarkerProvider language="Markdown"
                          implementationClass="com.jetbrains.acadus.ui.ProvenanceLineMarkerProvider"/>
+        <codeInsight.inlayProvider language="Markdown"
+                         implementationClass="com.jetbrains.acadus.ui.ValueBindingInlayHintsProvider"/>
         <codeInsight.lineMarkerProvider language="Python"
                          implementationClass="com.jetbrains.acadus.ui.ProducerLineMarkerProvider"/>
 
@@ -59,6 +61,16 @@
 
         <directoryProjectGenerator
             implementation="com.jetbrains.acadus.newproject.AcadusProjectGenerator"/>
+
+        <defaultLiveTemplates file="/liveTemplates/Acadus"/>
+    </extensions>
+
+    <!-- A5: JSON Schema for manifest.yaml. EP namespace verified against PyCharm 2024.2. -->
+    <extensions defaultExtensionNs="JavaScript.JsonSchema">
+        <ProviderFactory implementation="com.jetbrains.acadus.settings.AcadusManifestSchemaProviderFactory"/>
+    </extensions>
+
+    <extensions defaultExtensionNs="com.intellij">
 
         <completion.contributor language="Markdown"
             implementationClass="com.jetbrains.acadus.completion.AnchorCompletionContributor"/>
@@ -69,6 +81,8 @@
     <applicationListeners>
         <listener class="com.jetbrains.acadus.startup.AcadusActivationListener"
                   topic="com.intellij.openapi.application.ApplicationActivationListener"/>
+        <listener class="com.jetbrains.acadus.startup.AutoRegenOnSaveListener"
+                  topic="com.intellij.openapi.fileEditor.FileDocumentManagerListener"/>
     </applicationListeners>
 
     <extensions defaultExtensionNs="com.intellij">

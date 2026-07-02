@@ -771,12 +771,12 @@ The release is done when, on a fresh clone of your real project: (1) every produ
 | 4 | **P6** — Dirty working tree in provenance | ✅ Done | `producedDirty: Boolean` in `Fingerprint`; set in `PropagationService`; `VcsProvenanceService.isDirty()` checks staged + unstaged; rendered in line marker tooltip. |
 | 4 | **D7** — envSignature interpreter version | ✅ Done | `python --version` probed once per unique interpreter path, cached in `interpreterVersionCache`; folded into `cachedEnvSignature`. |
 | 4 | **D8** — ReadAction wrapping for VFS/PSI reads | ✅ Done | `ProvenanceGraphService.rebuild()` wraps manifest + binding parse in `ReadAction.compute`; `FingerprintService.contentHash()` and content reads wrapped. |
-| **5** | **Q1** — Value hover preview (inlay hint) | ⬜ Todo | `documentationProvider` or inlay hint showing source path, selector, raw value on hover. |
-| 5 | **Q2** — "Show unbound artifacts" panel section | ⬜ Todo | Surface zero-binding artifacts and unknown anchor ids in tool window; parser already produces the problems. |
-| 5 | **Q3** — Regenerate on save (opt-in) | ⬜ Todo | Settings toggle; gated to producers whose last run took under N seconds from run records. |
-| 5 | **Q4** — Windows path normalization | ⬜ Todo | Normalize `/`-based string ops in VFS listener and path helpers via `FileUtil.toSystemIndependentName`. |
-| 5 | **Q5** — Fix `emit_manifest` docstring or implement AST scan | ⬜ Todo | Either implement `ast` walk in Python helper's `runner.py` or fix the lying docstring. |
-| 5 | **Q6** — Fix `pyproject.toml` build backend | ⬜ Todo | Change `setuptools.backends._legacy:_Backend` to `setuptools.build_meta` in Python helper. |
-| 5 | **Q7** — Settings verification pass | ⬜ Todo | Confirm `AcadusConfigurable` renders/persists every field touched by D4/D9; add `PasswordSafe`-backed API key field if absent. |
-| 5 | **A5** — Manifest JSON Schema (optional) | ⬜ Todo | Schema at `schemas/acadus-manifest.schema.json`; `JsonSchemaProviderFactory`; verify EP namespace for target platform version first. |
-| 5 | **A6** — Live templates and file template | ⬜ Todo | `acv`/`acf` live templates for Markdown; "New > Acadus Manifest" file template. |
+| **5** | **Q1** — Value hover preview (inlay hint) | ✅ Done | `ValueBindingInlayHintsProvider` shows `← artifactId: path = value` inline after anchor open tag. |
+| 5 | **Q2** — "Show unbound artifacts" panel section | ✅ Done | New "Unbound" tab in tool window; lists zero-binding artifacts and unknown anchor ids. |
+| 5 | **Q3** — Regenerate on save (opt-in) | ✅ Done | `AutoRegenOnSaveListener`; toggle + max-seconds threshold in Settings > Execution; uses run-record `durationMs`. |
+| 5 | **Q4** — Windows path normalization | ✅ Done | `FileUtil.toSystemIndependentName` applied in `AcadusVfsListener` and `ManuscriptBindingParser.relativePath`. |
+| 5 | **Q5** — Fix `emit_manifest` docstring | ✅ Done | `runner.py` docstring corrected: merges run records, does not do static AST scan. |
+| 5 | **Q6** — Fix `pyproject.toml` build backend | ✅ Done | `setuptools.build_meta` (was `setuptools.backends._legacy:_Backend`). |
+| 5 | **Q7** — Settings verification pass | ✅ Done | Removed orphaned `compileAfterPropagate` from configurable; `autoRegenOnSave`/`autoRegenMaxSeconds` added and wired. |
+| 5 | **A5** — Manifest JSON Schema | ✅ Done | `schemas/acadus-manifest.schema.json` (Draft-07, full field coverage); `AcadusManifestSchemaProviderFactory` registered under `JavaScript.JsonSchema` EP (verified on 2024.2). |
+| 5 | **A6** — Live templates | ✅ Done | `liveTemplates/Acadus.xml`: `acv` (value anchor pair) and `acf` (figure anchor + image line) for Markdown. |
