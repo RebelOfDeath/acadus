@@ -5,6 +5,10 @@
         <codeInsight.lineMarkerProvider language="Latex"
                          implementationClass="com.jetbrains.acadus.ui.LaTeXProvenanceLineMarkerProvider"/>
 
+        <!-- Hover tooltip: shows current value when mouse hovers over \acadusvalue{id} -->
+        <annotator language="Latex"
+                   implementationClass="com.jetbrains.acadus.ui.LaTeXValueAnnotator"/>
+
         <codeInsight.inlayProvider language="Latex"
                          implementationClass="com.jetbrains.acadus.ui.LaTeXValueInlayHintsProvider"/>
 
