@@ -94,10 +94,11 @@ class LaTeXCompilationService(private val project: Project) {
 
     internal fun buildCommandLine(engine: LaTeXEngine, rootFileName: String, workDir: String): GeneralCommandLine? {
         val args = when (engine) {
-            LaTeXEngine.LATEXMK -> listOf("latexmk", "-pdf", "-interaction=nonstopmode", rootFileName)
-            LaTeXEngine.PDFLATEX -> listOf("pdflatex", "-interaction=nonstopmode", rootFileName)
-            LaTeXEngine.XELATEX -> listOf("xelatex", "-interaction=nonstopmode", rootFileName)
-            LaTeXEngine.LUALATEX -> listOf("lualatex", "-interaction=nonstopmode", rootFileName)
+            // V0: -synctex=1 for SyncTeX support; latexmk forwards it to the underlying engine
+            LaTeXEngine.LATEXMK -> listOf("latexmk", "-pdf", "-interaction=nonstopmode", "-synctex=1", rootFileName)
+            LaTeXEngine.PDFLATEX -> listOf("pdflatex", "-interaction=nonstopmode", "-synctex=1", "-file-line-error", rootFileName)
+            LaTeXEngine.XELATEX -> listOf("xelatex", "-interaction=nonstopmode", "-synctex=1", "-file-line-error", rootFileName)
+            LaTeXEngine.LUALATEX -> listOf("lualatex", "-interaction=nonstopmode", "-synctex=1", "-file-line-error", rootFileName)
         }
 
         val executable = args[0]

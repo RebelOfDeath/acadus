@@ -3,15 +3,16 @@ package com.jetbrains.acadus.engine.latex
 import com.intellij.notification.NotificationGroupManager
 import com.intellij.notification.NotificationType
 import com.intellij.openapi.application.ApplicationManager
+import com.intellij.openapi.application.ReadAction
 import com.intellij.openapi.components.Service
 import com.intellij.openapi.components.service
 import com.intellij.openapi.fileEditor.FileEditorManager
-import com.intellij.openapi.fileEditor.OpenFileDescriptor
 import com.intellij.openapi.progress.ProgressIndicator
 import com.intellij.openapi.progress.Task
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.project.guessProjectDir
 import com.intellij.openapi.vfs.LocalFileSystem
+import com.intellij.openapi.vfs.VirtualFile
 import com.jetbrains.acadus.settings.AcadusProjectSettings
 import com.jetbrains.acadus.settings.LatexPdfSync
 import kotlinx.serialization.SerialName
@@ -114,6 +115,7 @@ class LaTeXPdfSyncService(private val project: Project) {
                         saveState(computeCompileInputsHash() ?: return)
                         refreshPdf()
                         notifySuccess()
+                        project.messageBus.syncPublisher(com.jetbrains.acadus.engine.AcadusEvents.TOPIC).pdfStateChanged()
                     } else {
                         val firstError = result.errors.firstOrNull()?.message ?: result.stderr.lines().firstOrNull() ?: "Unknown error"
                         notifyFailure(firstError)
@@ -145,23 +147,36 @@ class LaTeXPdfSyncService(private val project: Project) {
         f.writeText(json.encodeToString(LatexState(hash, java.time.Instant.now().toString(), pdfPath)))
     }
 
+    fun isPdfCurrent(): Boolean {
+        val currentHash = computeCompileInputsHash() ?: return true
+        val state = loadState()
+        return state != null && state.compileInputsHash == currentHash
+    }
+
+    fun compileNow() {
+        compileIfIdle(null)
+    }
+
     private fun computeCompileInputsHash(): String? {
         val latexProject = project.service<LaTeXProjectService>()
         val rootDoc = latexProject.findRootDocument() ?: return null
-        val workDir = rootDoc.parent ?: return null
 
         val digest = MessageDigest.getInstance("SHA-256")
-        // Hash the root doc and siblings.
-        for (child in workDir.children) {
-            if (child.extension?.lowercase() == "tex" || child.name.endsWith(".tex")) {
-                digest.update(child.contentsToByteArray())
-            }
+        // N3: Hash the full include closure instead of just siblings in the root dir.
+        val includedFiles: List<VirtualFile> = ReadAction.compute<List<VirtualFile>, Exception> {
+            latexProject.resolveIncludedFiles(rootDoc)
+        }
+        for (file in includedFiles) {
+            val bytes = ReadAction.compute<ByteArray, Exception> { file.contentsToByteArray() }
+            digest.update(bytes)
         }
         // Hash the generated values file.
         val valuesPath = AcadusProjectSettings.getInstance(project).state.generatedValuesPath
         val valuesFile = project.guessProjectDir()?.findFileByRelativePath(valuesPath)
-        if (valuesFile != null) digest.update(valuesFile.contentsToByteArray())
-
+        if (valuesFile != null) {
+            val bytes = ReadAction.compute<ByteArray, Exception> { valuesFile.contentsToByteArray() }
+            digest.update(bytes)
+        }
         return "sha256:" + digest.digest().joinToString("") { "%02x".format(it) }
     }
 
@@ -193,9 +208,7 @@ class LaTeXPdfSyncService(private val project: Project) {
                 override fun actionPerformed(e: com.intellij.openapi.actionSystem.AnActionEvent) {
                     val basePath = project.basePath ?: return
                     val vf = LocalFileSystem.getInstance().findFileByPath("$basePath/$pdfPath") ?: return
-                    FileEditorManager.getInstance(project).openTextEditor(
-                        OpenFileDescriptor(project, vf), true
-                    )
+                    FileEditorManager.getInstance(project).openFile(vf, true)
                 }
             })
         }

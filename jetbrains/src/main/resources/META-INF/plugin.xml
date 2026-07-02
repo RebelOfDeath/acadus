@@ -36,6 +36,10 @@
         <projectService serviceImplementation="com.jetbrains.acadus.engine.latex.LaTeXProjectService"/>
         <projectService serviceImplementation="com.jetbrains.acadus.engine.latex.LaTeXCompilationService"/>
         <projectService serviceImplementation="com.jetbrains.acadus.engine.latex.LaTeXPdfSyncService"/>
+        <projectService serviceImplementation="com.jetbrains.acadus.engine.latex.SyncTeXService"/>
+
+        <!-- V2: native split editor for .tex files — works without TeXiFy -->
+        <fileEditorProvider implementation="com.jetbrains.acadus.ui.latex.LaTeXPreviewFileEditorProvider"/>
         <projectService serviceImplementation="com.jetbrains.acadus.settings.AcadusConfig"/>
         <projectService serviceImplementation="com.jetbrains.acadus.settings.AcadusProjectSettings"/>
         <projectService serviceImplementation="com.jetbrains.acadus.engine.ManifestWriteService"/>
@@ -89,6 +93,7 @@
     <extensions defaultExtensionNs="com.intellij">
 
         <intentionAction>
+            <language>Markdown</language>
             <className>com.jetbrains.acadus.intention.RegenerateIntention</className>
             <category>Acadus</category>
         </intentionAction>

@@ -113,21 +113,21 @@
             "artifactId": "fig_hparam",
             "manuscriptPath": "paper/main.tex",
             "startOffset": 3944,
-            "endOffset": 4035,
+            "endOffset": 4038,
             "kind": "figure"
         },
         {
             "artifactId": "fig_loss",
             "manuscriptPath": "paper/main.tex",
-            "startOffset": 4535,
-            "endOffset": 4627,
+            "startOffset": 4538,
+            "endOffset": 4633,
             "kind": "figure"
         },
         {
             "artifactId": "fig_confusion",
             "manuscriptPath": "paper/main.tex",
-            "startOffset": 5702,
-            "endOffset": 5802,
+            "startOffset": 5708,
+            "endOffset": 5811,
             "kind": "figure"
         },
         {
@@ -245,120 +245,120 @@
         {
             "artifactId": "max_epochs",
             "manuscriptPath": "paper/main.tex",
-            "startOffset": 4672,
-            "endOffset": 4696,
+            "startOffset": 4678,
+            "endOffset": 4702,
             "kind": "value",
             "renderedText": "200"
         },
         {
             "artifactId": "acc",
             "manuscriptPath": "paper/main.tex",
-            "startOffset": 4865,
-            "endOffset": 4882,
+            "startOffset": 4871,
+            "endOffset": 4888,
             "kind": "value",
             "renderedText": "84.44%"
         },
         {
             "artifactId": "n_test",
             "manuscriptPath": "paper/main.tex",
-            "startOffset": 4906,
-            "endOffset": 4926,
+            "startOffset": 4912,
+            "endOffset": 4932,
             "kind": "value",
             "renderedText": "45"
         },
         {
             "artifactId": "acc",
             "manuscriptPath": "paper/main.tex",
-            "startOffset": 5207,
-            "endOffset": 5224,
+            "startOffset": 5213,
+            "endOffset": 5230,
             "kind": "value",
             "renderedText": "84.44%"
         },
         {
             "artifactId": "precision",
             "manuscriptPath": "paper/main.tex",
-            "startOffset": 5248,
-            "endOffset": 5271,
+            "startOffset": 5254,
+            "endOffset": 5277,
             "kind": "value",
             "renderedText": "0.8654"
         },
         {
             "artifactId": "recall",
             "manuscriptPath": "paper/main.tex",
-            "startOffset": 5295,
-            "endOffset": 5315,
+            "startOffset": 5301,
+            "endOffset": 5321,
             "kind": "value",
             "renderedText": "0.8566"
         },
         {
             "artifactId": "f1",
             "manuscriptPath": "paper/main.tex",
-            "startOffset": 5339,
-            "endOffset": 5355,
+            "startOffset": 5345,
+            "endOffset": 5361,
             "kind": "value",
             "renderedText": "0.8565"
         },
         {
             "artifactId": "best_hidden",
             "manuscriptPath": "paper/main.tex",
-            "startOffset": 5975,
-            "endOffset": 6000,
+            "startOffset": 5984,
+            "endOffset": 6009,
             "kind": "value",
             "renderedText": "8"
         },
         {
             "artifactId": "best_lr",
             "manuscriptPath": "paper/main.tex",
-            "startOffset": 6029,
-            "endOffset": 6050,
+            "startOffset": 6038,
+            "endOffset": 6059,
             "kind": "value",
             "renderedText": "0.05"
         },
         {
             "artifactId": "best_alpha",
             "manuscriptPath": "paper/main.tex",
-            "startOffset": 6081,
-            "endOffset": 6105,
+            "startOffset": 6090,
+            "endOffset": 6114,
             "kind": "value",
             "renderedText": "0.0001"
         },
         {
             "artifactId": "n_configs",
             "manuscriptPath": "paper/main.tex",
-            "startOffset": 6147,
-            "endOffset": 6170,
+            "startOffset": 6156,
+            "endOffset": 6179,
             "kind": "value",
             "renderedText": "27"
         },
         {
             "artifactId": "acc",
             "manuscriptPath": "paper/main.tex",
-            "startOffset": 7554,
-            "endOffset": 7571,
+            "startOffset": 7563,
+            "endOffset": 7580,
             "kind": "value",
             "renderedText": "84.44%"
         },
         {
             "artifactId": "n_configs",
             "manuscriptPath": "paper/main.tex",
-            "startOffset": 7613,
-            "endOffset": 7636,
+            "startOffset": 7622,
+            "endOffset": 7645,
             "kind": "value",
             "renderedText": "27"
         },
         {
             "artifactId": "best_hidden",
             "manuscriptPath": "paper/main.tex",
-            "startOffset": 7716,
-            "endOffset": 7741,
+            "startOffset": 7725,
+            "endOffset": 7750,
             "kind": "value",
             "renderedText": "8"
         },
         {
             "artifactId": "best_lr",
             "manuscriptPath": "paper/main.tex",
-            "startOffset": 7774,
-            "endOffset": 7795,
+            "startOffset": 7783,
+            "endOffset": 7804,
             "kind": "value",
             "renderedText": "0.05"
         }
@@ -366,11 +366,11 @@
     "fingerprints": {
         "train": {
             "producerId": "train",
-            "inputsHash": "sha256:bca154825289c035f8a84693d61fcf4963d85d4a728b34c50239c411b4f468af",
+            "inputsHash": "sha256:f8d3091b3531ec6ca8eb2852c04944af27970b6c7e74b148edabaabc8e645c9b",
             "outputsHash": {
-                "fig_loss": "sha256:317d1413f9c1f2579219e1b32ed6a42370a54b02cb2e0d98a1022762d289497e",
-                "fig_confusion": "sha256:a881ea2682994cb8468026f9d7a870c4ff6d3338538e7274b79edcc8b97228b5",
-                "fig_hparam": "sha256:351baf7a6d00a246900b4fe9f32c773e42b8ef57050faaac71c3fce6e140192a",
+                "fig_loss": "sha256:5ab8c9651e77ab65780f3fc27beaaabd9011fa8110ee0fd1038cb7fdab4ac0f9",
+                "fig_confusion": "sha256:847b35767e0c92dfda3374b65ac618ab98a4aae6b9f24702fc1032fde8bd4cc9",
+                "fig_hparam": "sha256:ebbdf26c4072818bfc350cb348821d98d32cf0e46656ad31164c5e1d723f6c0b",
                 "acc": "sha256:cd579498779b8a0d93aa56aaf9c8e7148f07fd68470c944a922c7757db099fc9",
                 "f1": "sha256:033c0e801b7ab8b2f6da4aedbea7cb8b659ce57fbf72f77bacc5138795e4842c",
                 "precision": "sha256:050b418d536ea42594d5a1c035db88cfcf27dadb7892e5f412109dbe4ae343d3",
@@ -385,8 +385,9 @@
                 "n_configs": "sha256:670671cd97404156226e507973f2ab8330d3022ca96e0c93bdbdb320c41adcaf",
                 "max_epochs": "sha256:27badc983df1780b60c2b3fa9d3a19a00e46aac798451f0febdca52920faaddf"
             },
-            "producedAtCommit": "d703b98",
-            "producedAtIso": "2026-06-21T18:01:16.957252Z"
+            "producedAtCommit": "eef9a1b",
+            "producedAtIso": "2026-07-02T09:37:09.665476Z",
+            "producedDirty": true
         }
     }
 }

@@ -1,4 +1,4 @@
-This is pdfTeX, Version 3.141592653-2.6-1.40.29 (TeX Live 2026) (preloaded format=pdflatex 2026.5.24)  21 JUN 2026 20:21
+This is pdfTeX, Version 3.141592653-2.6-1.40.29 (TeX Live 2026) (preloaded format=pdflatex 2026.5.24)  2 JUL 2026 11:37
 entering extended mode
  restricted \write18 enabled.
  %&-line parsing enabled.
@@ -384,15 +384,30 @@ Package hyperref Info: Link coloring OFF on input line 16.
 ! Undefined control sequence.
 l.73 where $X \in \mathbb
                          {R}^{n \times 4}$ is the input matrix,
-? 
+The control sequence at the end of the top line
+of your error message was never \def'ed. If you have
+misspelled it (e.g., `\hobx'), type `I' and the correct
+spelling (e.g., `I\hbox'). Otherwise just continue,
+and I'll forget about whatever was undefined.
+
 ! Undefined control sequence.
 l.74 $W_1 \in \mathbb
                      {R}^{4 \times h}$ and $W_2 \in \mathbb{R}^{h \times 3}$
-? 
+The control sequence at the end of the top line
+of your error message was never \def'ed. If you have
+misspelled it (e.g., `\hobx'), type `I' and the correct
+spelling (e.g., `I\hbox'). Otherwise just continue,
+and I'll forget about whatever was undefined.
+
 ! Undefined control sequence.
 l.74 ...thbb{R}^{4 \times h}$ and $W_2 \in \mathbb
                                                   {R}^{h \times 3}$
-? 
+The control sequence at the end of the top line
+of your error message was never \def'ed. If you have
+misspelled it (e.g., `\hobx'), type `I' and the correct
+spelling (e.g., `I\hbox'). Otherwise just continue,
+and I'll forget about whatever was undefined.
+
 [1
 
 {/usr/local/texlive/2026/texmf-var/fonts/map/pdftex/updmap/pdftex.map}{/usr/loc
@@ -456,10 +471,10 @@ e/2026/texmf-dist/fonts/type1/public/cm-super/sfrm1000.pfb></usr/local/texlive/
 /texmf-dist/fonts/type1/public/cm-super/sfrm1728.pfb></usr/local/texlive/2026/t
 exmf-dist/fonts/type1/public/cm-super/sfti1095.pfb></usr/local/texlive/2026/tex
 mf-dist/fonts/type1/public/cm-super/sftt1095.pfb>
-Output written on main.pdf (4 pages, 309139 bytes).
+Output written on main.pdf (4 pages, 311844 bytes).
 PDF statistics:
- 305 PDF objects out of 1000 (max. 8388607)
- 156 compressed objects within 2 object streams
+ 314 PDF objects out of 1000 (max. 8388607)
+ 160 compressed objects within 2 object streams
  22 named destinations out of 1000 (max. 500000)
  104 words of extra memory for PDF output out of 10000 (max. 10000000)
 

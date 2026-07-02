@@ -12,4 +12,5 @@ interface AcadusEvents {
     fun graphRebuilt() {}
     fun stalenessChanged(staleStatuses: List<StaleStatus>) {}
     fun propagationCompleted() {}
+    fun pdfStateChanged() {}
 }

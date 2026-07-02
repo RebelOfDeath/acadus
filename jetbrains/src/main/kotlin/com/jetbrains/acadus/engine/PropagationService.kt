@@ -34,7 +34,7 @@ class PropagationService(private val project: Project) {
 
         indicator.text = "Running ${producer.script}..."
         val executionService = project.service<ExecutionService>()
-        val executed = executionService.runScript(producer.script, indicator)
+        val executed = executionService.runScript(producer, indicator)
 
         if (executed.exitCode != 0) {
             return PropagationResult(producerId, executed, emptyList(), emptyList())

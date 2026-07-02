@@ -12,6 +12,7 @@ dependencies {
     implementation(libs.commonmark)
     implementation(libs.kotlinxSerializationJson)
     implementation(libs.typesafeConfig)
+    implementation(libs.pdfbox)
 
     testImplementation(libs.junit)
     testImplementation(libs.opentest4j)

@@ -1,10 +1,13 @@
 package com.jetbrains.acadus.engine.latex
 
+import com.intellij.openapi.application.ReadAction
 import com.intellij.openapi.components.Service
+import com.intellij.openapi.components.service
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.project.guessProjectDir
 import com.intellij.openapi.vfs.VfsUtilCore
 import com.intellij.openapi.vfs.VirtualFile
+import com.jetbrains.acadus.settings.AcadusProjectSettings
 
 @Service(Service.Level.PROJECT)
 class LaTeXProjectService(private val project: Project) {
@@ -38,6 +41,67 @@ class LaTeXProjectService(private val project: Project) {
         return found
     }
 
+    /**
+     * V1: Resolve the root document for a given .tex file.
+     *
+     * Precedence:
+     * 1. File's own % !TEX root magic comment.
+     * 2. Project setting latexRootDocument when set.
+     * 3. Reverse include-closure: find the root whose closure contains this file.
+     * 4. The file itself if it contains \documentclass; otherwise null.
+     */
+    fun resolveRootFor(file: VirtualFile): VirtualFile? {
+        val content = ReadAction.compute<String, Exception> {
+            try { String(file.contentsToByteArray(), Charsets.UTF_8) } catch (_: Exception) { "" }
+        }
+
+        // 1. File's own magic comment
+        val magicMatch = TEX_ROOT_MAGIC.find(content)
+        if (magicMatch != null) {
+            val rootPath = magicMatch.groupValues[1].trim()
+            val resolved = file.parent?.findFileByRelativePath(rootPath)
+                ?: project.guessProjectDir()?.findFileByRelativePath(rootPath)
+            if (resolved != null) return resolved
+        }
+
+        // 2. Project setting
+        val latexRootDoc = AcadusProjectSettings.getInstance(project).state.latexRootDocument
+        if (latexRootDoc.isNotBlank()) {
+            val resolved = project.guessProjectDir()?.findFileByRelativePath(latexRootDoc)
+            if (resolved != null) return resolved
+        }
+
+        // 3. Reverse include-closure
+        val rootFiles = findAllRootFiles()
+        for (rootFile in rootFiles) {
+            if (rootFile.path == file.path) continue
+            val closure = resolveIncludedFiles(rootFile)
+            if (closure.any { it.path == file.path }) return rootFile
+        }
+
+        // 4. File itself if it has \documentclass
+        if (DOCUMENT_CLASS.containsMatchIn(content)) return file
+
+        return null
+    }
+
+    private fun findAllRootFiles(): List<VirtualFile> {
+        val baseDir = project.guessProjectDir() ?: return emptyList()
+        val result = mutableListOf<VirtualFile>()
+        VfsUtilCore.iterateChildrenRecursively(baseDir, { vf ->
+            !vf.name.startsWith(".") || vf == baseDir
+        }) { vf ->
+            if (!vf.isDirectory && vf.extension?.lowercase() == "tex") {
+                val c = ReadAction.compute<String, Exception> {
+                    try { String(vf.contentsToByteArray(), Charsets.UTF_8) } catch (_: Exception) { "" }
+                }
+                if (DOCUMENT_CLASS.containsMatchIn(c)) result.add(vf)
+            }
+            true
+        }
+        return result
+    }
+
     fun resolveIncludedFiles(rootFile: VirtualFile): List<VirtualFile> {
         val result = mutableListOf<VirtualFile>()
         val visited = mutableSetOf<String>()
@@ -51,18 +115,34 @@ class LaTeXProjectService(private val project: Project) {
         result.add(file)
 
         val content = try {
-            String(file.contentsToByteArray(), Charsets.UTF_8)
+            ReadAction.compute<String, Exception> {
+                String(file.contentsToByteArray(), Charsets.UTF_8)
+            }
         } catch (_: Exception) {
             return
         }
 
-        val inputPattern = Regex("""\\(?:input|include)\s*\{([^}]+)\}""")
+        // V1: extended to cover \subfile{} in addition to \input{}/\include{}
+        val inputPattern = Regex("""\\(?:input|include|subfile)\s*\{([^}]+)\}""")
+        // V1: \import{dir}{file} and \subimport{dir}{file}
+        val importPattern = Regex("""\\(?:import|subimport)\s*\{([^}]*)\}\s*\{([^}]+)\}""")
         val parentDir = file.parent ?: return
 
         for (match in inputPattern.findAll(content)) {
             var path = match.groupValues[1].trim()
             if (!path.endsWith(".tex")) path += ".tex"
+            val included = parentDir.findFileByRelativePath(path)
+                ?: project.guessProjectDir()?.findFileByRelativePath(path)
+            if (included != null && !included.isDirectory) {
+                collectIncludes(included, result, visited)
+            }
+        }
 
+        for (match in importPattern.findAll(content)) {
+            val dir = match.groupValues[1].trim()
+            var name = match.groupValues[2].trim()
+            if (!name.endsWith(".tex")) name += ".tex"
+            val path = if (dir.isBlank()) name else "$dir/$name"
             val included = parentDir.findFileByRelativePath(path)
                 ?: project.guessProjectDir()?.findFileByRelativePath(path)
             if (included != null && !included.isDirectory) {
@@ -77,10 +157,9 @@ class LaTeXProjectService(private val project: Project) {
             result == null && (!vf.name.startsWith(".") || vf == baseDir)
         }) { vf ->
             if (!vf.isDirectory && vf.extension?.lowercase() == "tex") {
-                val content = try {
-                    String(vf.contentsToByteArray(), Charsets.UTF_8)
-                } catch (_: Exception) { "" }
-
+                val content = ReadAction.compute<String, Exception> {
+                    try { String(vf.contentsToByteArray(), Charsets.UTF_8) } catch (_: Exception) { "" }
+                }
                 val match = TEX_ROOT_MAGIC.find(content)
                 if (match != null) {
                     val rootPath = match.groupValues[1].trim()
@@ -100,10 +179,9 @@ class LaTeXProjectService(private val project: Project) {
             result == null && (!vf.name.startsWith(".") || vf == baseDir)
         }) { vf ->
             if (!vf.isDirectory && vf.extension?.lowercase() == "tex") {
-                val content = try {
-                    String(vf.contentsToByteArray(), Charsets.UTF_8)
-                } catch (_: Exception) { "" }
-
+                val content = ReadAction.compute<String, Exception> {
+                    try { String(vf.contentsToByteArray(), Charsets.UTF_8) } catch (_: Exception) { "" }
+                }
                 if (DOCUMENT_CLASS.containsMatchIn(content)) {
                     result = vf
                     return@iterateChildrenRecursively false
