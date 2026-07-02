@@ -30,8 +30,11 @@ class ManuscriptBindingParser(private val project: Project) : BindingParser {
         val bindings = mutableListOf<Binding>()
         val problems = mutableListOf<BindingProblem>()
 
-        // D10: honour manuscriptRoot setting — only scan under that directory.
-        val manuscriptRoot = com.jetbrains.acadus.settings.AcadusSettings.getInstance().state.manuscriptRoot
+        // D10/W3: honour per-project manuscriptRoot — only scan under that directory.
+        val projectSettings = com.jetbrains.acadus.settings.AcadusProjectSettings.getInstance(project).also { it.ensureSeeded() }
+        val manuscriptRoot = projectSettings.state.manuscriptRoot.ifBlank {
+            com.jetbrains.acadus.settings.AcadusSettings.getInstance().state.manuscriptRoot
+        }
         val scanRoot = if (manuscriptRoot.isNotBlank()) {
             baseDir.findFileByRelativePath(manuscriptRoot.trimEnd('/')) ?: baseDir
         } else {

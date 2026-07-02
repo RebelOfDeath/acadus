@@ -96,6 +96,13 @@ class StalenessDetector(private val project: Project) {
             return StaleStatus(artifactId, StaleReason.INPUT_CHANGED)
         }
 
+        // S6: OUTPUT_DRIFTED — inputs unchanged but output hash changed (external run / nondeterminism).
+        val currentOutputHash = fingerprintService.outputHash(artifact)
+        val recordedOutputHash = fingerprint.outputsHash[artifactId]
+        if (recordedOutputHash != null && currentOutputHash != recordedOutputHash) {
+            return StaleStatus(artifactId, StaleReason.OUTPUT_DRIFTED)
+        }
+
         if (artifact.kind == ArtifactKind.VALUE) {
             val bindings = graphService.bindingsForArtifact(artifactId)
             val currentValue = fingerprintService.extractFormattedValue(artifact)

@@ -34,7 +34,9 @@
         <projectService serviceImplementation="com.jetbrains.acadus.adapters.ArsAdapter"/>
         <projectService serviceImplementation="com.jetbrains.acadus.engine.latex.LaTeXProjectService"/>
         <projectService serviceImplementation="com.jetbrains.acadus.engine.latex.LaTeXCompilationService"/>
+        <projectService serviceImplementation="com.jetbrains.acadus.engine.latex.LaTeXPdfSyncService"/>
         <projectService serviceImplementation="com.jetbrains.acadus.settings.AcadusConfig"/>
+        <projectService serviceImplementation="com.jetbrains.acadus.settings.AcadusProjectSettings"/>
         <projectService serviceImplementation="com.jetbrains.acadus.engine.ManifestWriteService"/>
 
         <projectConfigurable parentId="tools"
@@ -52,6 +54,14 @@
                          implementationClass="com.jetbrains.acadus.ui.ProvenanceLineMarkerProvider"/>
 
         <postStartupActivity implementation="com.jetbrains.acadus.startup.AcadusStartupActivity"/>
+    </extensions>
+
+    <applicationListeners>
+        <listener class="com.jetbrains.acadus.startup.AcadusActivationListener"
+                  topic="com.intellij.openapi.application.ApplicationActivationListener"/>
+    </applicationListeners>
+
+    <extensions defaultExtensionNs="com.intellij">
 
         <intentionAction>
             <className>com.jetbrains.acadus.intention.RegenerateIntention</className>
@@ -81,6 +91,27 @@
             <action id="Acadus.RegisterProducer"
                     class="com.jetbrains.acadus.actions.RegisterProducerAction"
                     text="Register as Producer"/>
+            <action id="Acadus.PropagateFromOutputs"
+                    class="com.jetbrains.acadus.actions.PropagateFromOutputsAction"
+                    text="Propagate from Current Outputs"/>
+            <action id="Acadus.InitializeProject"
+                    class="com.jetbrains.acadus.actions.InitializeAcadusProjectAction"
+                    text="Initialize Research Project…"/>
+            <action id="Acadus.BindValue"
+                    class="com.jetbrains.acadus.actions.BindValueAction"
+                    text="Acadus: Bind as Value"/>
+            <action id="Acadus.BindFigure"
+                    class="com.jetbrains.acadus.actions.BindFigureAction"
+                    text="Acadus: Bind as Figure"/>
+        </group>
+        <group id="Acadus.EditorPopupGroup" popup="false">
+            <reference ref="Acadus.BindValue"/>
+            <reference ref="Acadus.BindFigure"/>
+            <add-to-group group-id="EditorPopupMenu" anchor="last"/>
+        </group>
+        <group id="Acadus.ToolsMenu" popup="false">
+            <reference ref="Acadus.InitializeProject"/>
+            <add-to-group group-id="ToolsMenu" anchor="last"/>
         </group>
         <group id="Acadus.ProjectViewGroup" popup="false">
             <reference ref="Acadus.RegisterProducer"/>

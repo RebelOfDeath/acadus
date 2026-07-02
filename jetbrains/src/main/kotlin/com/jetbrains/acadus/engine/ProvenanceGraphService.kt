@@ -82,10 +82,79 @@ class ProvenanceGraphService(private val project: Project) {
     fun dependentsOf(changedPath: String): Set<String> {
         return currentGraph.producers
             .filter { producer ->
-                changedPath in producer.inputs || changedPath == producer.script
+                changedPath in producer.inputs || changedPath == producer.script ||
+                    producer.inputs.any { inp ->
+                        inp.any { c -> c == '*' || c == '?' || c == '[' } &&
+                            runCatching {
+                                val rel = java.nio.file.Paths.get(changedPath)
+                                java.nio.file.FileSystems.getDefault().getPathMatcher("glob:$inp").matches(rel)
+                            }.getOrDefault(false)
+                    }
             }
             .map { it.id }
             .toSet()
+    }
+
+    /** P1: Returns adjacency map producerId → set of downstream producer ids. */
+    fun producerDag(): Map<String, Set<String>> {
+        val artifactToProducer = mutableMapOf<String, String>()
+        for (p in currentGraph.producers) {
+            for (a in p.artifacts) artifactToProducer[a.path] = p.id
+        }
+        val dag = mutableMapOf<String, MutableSet<String>>()
+        for (p in currentGraph.producers) {
+            dag.getOrPut(p.id) { mutableSetOf() }
+            for (input in p.inputs) {
+                val upstream = artifactToProducer[input]
+                if (upstream != null && upstream != p.id) {
+                    dag.getOrPut(upstream) { mutableSetOf() }.add(p.id)
+                }
+            }
+        }
+        return dag
+    }
+
+    /**
+     * P1: Topological sort of [ids] plus all their transitive downstream dependencies.
+     * Cycles are detected and reported as a ManifestProblem; affected nodes fall back to declaration order.
+     */
+    fun topologicalOrder(ids: Set<String>): List<String> {
+        val dag = producerDag()
+        // Expand to all reachable downstream nodes.
+        val expanded = mutableSetOf<String>()
+        val queue = ArrayDeque(ids.toList())
+        while (queue.isNotEmpty()) {
+            val id = queue.removeFirst()
+            if (expanded.add(id)) {
+                dag[id]?.forEach { queue.add(it) }
+            }
+        }
+
+        // Kahn's algorithm over the expanded set.
+        val inDegree = expanded.associateWithTo(mutableMapOf()) { 0 }
+        for (id in expanded) {
+            for (downstream in dag[id] ?: emptySet()) {
+                if (downstream in expanded) inDegree[downstream] = (inDegree[downstream] ?: 0) + 1
+            }
+        }
+        val ready = ArrayDeque(inDegree.filter { it.value == 0 }.keys.sorted())
+        val result = mutableListOf<String>()
+        while (ready.isNotEmpty()) {
+            val id = ready.removeFirst()
+            result.add(id)
+            for (downstream in dag[id] ?: emptySet()) {
+                if (downstream !in expanded) continue
+                inDegree[downstream] = (inDegree[downstream] ?: 1) - 1
+                if (inDegree[downstream] == 0) ready.add(downstream)
+            }
+        }
+        // If cycle: append remaining nodes in declaration order.
+        val remaining = expanded - result.toSet()
+        if (remaining.isNotEmpty()) {
+            val declOrder = currentGraph.producers.map { it.id }
+            result.addAll(remaining.sortedBy { declOrder.indexOf(it) })
+        }
+        return result
     }
 
     fun updateFingerprint(producerId: String, fingerprint: Fingerprint) {

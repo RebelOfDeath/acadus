@@ -15,7 +15,10 @@ data class Producer(
     val script: String,
     val interpreter: String = "project",
     val inputs: List<String> = emptyList(),
-    val artifacts: List<ArtifactDecl>
+    val artifacts: List<ArtifactDecl>,
+    val args: List<String> = emptyList(),
+    val env: Map<String, String> = emptyMap(),
+    val cwd: String? = null
 )
 
 @Serializable
@@ -53,6 +56,6 @@ data class ProvenanceGraph(
     val fingerprints: Map<String, Fingerprint>
 )
 
-enum class StaleReason { NONE, INPUT_CHANGED, OUTPUT_MISSING, NEVER_PRODUCED, VALUE_MISMATCH }
+enum class StaleReason { NONE, INPUT_CHANGED, OUTPUT_MISSING, NEVER_PRODUCED, VALUE_MISMATCH, OUTPUT_DRIFTED }
 
 data class StaleStatus(val artifactId: String, val reason: StaleReason)

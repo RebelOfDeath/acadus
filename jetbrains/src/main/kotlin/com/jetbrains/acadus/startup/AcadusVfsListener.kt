@@ -82,6 +82,13 @@ class AcadusVfsListener(private val project: Project) : BulkFileListener {
             }
         }
 
+        val hasTexChange = paths.any { it.endsWith(".tex") || it.endsWith(".sty") }
+        if (hasTexChange) {
+            try {
+                project.service<com.jetbrains.acadus.engine.latex.LaTeXPdfSyncService>().onInputChanged()
+            } catch (_: Exception) { }
+        }
+
         if (affectedProducerIds.isNotEmpty()) {
             val detector = project.service<StalenessDetector>()
             val stale = detector.recomputeAfterChange(paths)

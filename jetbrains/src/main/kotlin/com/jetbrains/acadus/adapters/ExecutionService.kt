@@ -90,8 +90,12 @@ open class ExecutionService(private val project: Project) {
         }
 
         val timeoutMs = AcadusSettings.getInstance().state.executionTimeoutSeconds * 1_000L
-        val commandLine = GeneralCommandLine(interpreterPath, producer.script)
-            .withWorkDirectory(basePath)
+        val workDir = if (!producer.cwd.isNullOrBlank()) "$basePath/${producer.cwd}" else basePath
+        val commandLine = GeneralCommandLine(
+            listOf(interpreterPath, producer.script) + producer.args
+        )
+            .withWorkDirectory(workDir)
+            .withEnvironment(producer.env)
             .withParentEnvironmentType(GeneralCommandLine.ParentEnvironmentType.CONSOLE)
 
         indicator.text = "Running ${producer.script}..."

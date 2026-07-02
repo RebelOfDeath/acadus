@@ -61,6 +61,7 @@ class LaTeXProvenanceLineMarkerProvider : LineMarkerProvider {
                     StaleReason.OUTPUT_MISSING -> AcadusBundle.message("stale.outputMissing")
                     StaleReason.NEVER_PRODUCED -> AcadusBundle.message("stale.neverProduced")
                     StaleReason.VALUE_MISMATCH -> AcadusBundle.message("stale.valueMismatch")
+                    StaleReason.OUTPUT_DRIFTED -> AcadusBundle.message("stale.outputDrifted")
                     StaleReason.NONE -> ""
                 })
             }

@@ -63,6 +63,13 @@ class StaleArtifactInspection : LocalInspectionTool() {
                             ResyncValueQuickFix(artifactId)
                         )
                     }
+                    StaleReason.OUTPUT_DRIFTED -> {
+                        holder.registerProblem(
+                            element,
+                            AcadusBundle.message("stale.outputDrifted"),
+                            ProblemHighlightType.WARNING
+                        )
+                    }
                     StaleReason.NONE -> {}
                 }
             }

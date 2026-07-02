@@ -11,16 +11,21 @@ import com.intellij.openapi.wm.ToolWindow
 import com.intellij.openapi.wm.ToolWindowFactory
 import com.intellij.ui.components.JBScrollPane
 import com.intellij.ui.content.ContentFactory
+import com.intellij.ui.table.JBTable
 import com.intellij.ui.treeStructure.Tree
 import com.jetbrains.acadus.AcadusBundle
 import com.jetbrains.acadus.engine.AcadusEvents
 import com.jetbrains.acadus.engine.ProvenanceGraphService
 import com.jetbrains.acadus.engine.StalenessDetector
 import com.jetbrains.acadus.model.*
+import kotlinx.serialization.json.Json
 import java.awt.BorderLayout
 import java.awt.event.MouseAdapter
 import java.awt.event.MouseEvent
+import java.io.File
+import java.time.Instant
 import javax.swing.*
+import javax.swing.table.AbstractTableModel
 import javax.swing.tree.DefaultMutableTreeNode
 import javax.swing.tree.DefaultTreeModel
 
@@ -50,7 +55,12 @@ class AcadusToolWindowFactory : ToolWindowFactory {
                 SwingUtilities.invokeLater { panel.refresh() }
             }
             override fun propagationCompleted() {
-                SwingUtilities.invokeLater { panel.refresh() }
+                SwingUtilities.invokeLater {
+                    panel.refresh()
+                    (panel.components.filterIsInstance<JTabbedPane>().firstOrNull()
+                        ?.components?.filterIsInstance<RunsPanel>()?.firstOrNull()
+                        ?: panel.findRunsPanel())?.reload()
+                }
             }
         })
     }
@@ -88,9 +98,7 @@ private class AcadusToolWindowPanel(private val project: Project) : JPanel(Borde
         }
         tabbedPane.addTab(AcadusBundle.message("toolWindow.staleList"), stalePanel)
 
-        val runsPanel = JPanel(BorderLayout()).apply {
-            add(JLabel(AcadusBundle.message("toolWindow.runs")), BorderLayout.NORTH)
-        }
+        val runsPanel = RunsPanel(project)
         tabbedPane.addTab(AcadusBundle.message("toolWindow.runs"), runsPanel)
 
         add(tabbedPane, BorderLayout.CENTER)
@@ -156,6 +164,7 @@ private class AcadusToolWindowPanel(private val project: Project) : JPanel(Borde
                     StaleReason.OUTPUT_MISSING -> AcadusBundle.message("stale.outputMissing")
                     StaleReason.NEVER_PRODUCED -> AcadusBundle.message("stale.neverProduced")
                     StaleReason.VALUE_MISMATCH -> AcadusBundle.message("stale.valueMismatch")
+                    StaleReason.OUTPUT_DRIFTED -> AcadusBundle.message("stale.outputDrifted")
                     StaleReason.NONE -> ""
                 }
                 staleListModel.addElement("${status.artifactId}: $reasonText")
@@ -203,6 +212,85 @@ private class AcadusToolWindowPanel(private val project: Project) : JPanel(Borde
         while (row < tree.rowCount) {
             tree.expandRow(row)
             row++
+        }
+    }
+
+    fun findRunsPanel(): RunsPanel? {
+        for (comp in components) {
+            if (comp is JTabbedPane) {
+                for (i in 0 until comp.tabCount) {
+                    val c = comp.getComponentAt(i)
+                    if (c is RunsPanel) return c
+                }
+            }
+        }
+        return null
+    }
+}
+
+/** U2: Runs history table. Shows up to 200 most recent run records. */
+private class RunsPanel(private val project: Project) : JPanel(BorderLayout()) {
+
+    private val json = Json { ignoreUnknownKeys = true; prettyPrint = false }
+    private var records: List<RunRecord> = emptyList()
+
+    private val tableModel = object : AbstractTableModel() {
+        val cols = listOf("Producer", "Timestamp", "Exit code", "Duration (ms)")
+        override fun getRowCount() = records.size
+        override fun getColumnCount() = cols.size
+        override fun getColumnName(col: Int) = cols[col]
+        override fun getValueAt(row: Int, col: Int): Any = when (col) {
+            0 -> records[row].producerId
+            1 -> records[row].timestamp ?: ""
+            2 -> records[row].exitCode
+            3 -> records[row].durationMs?.toString() ?: ""
+            else -> ""
+        }
+    }
+
+    private val table = JBTable(tableModel)
+
+    init {
+        add(JBScrollPane(table), BorderLayout.CENTER)
+        table.addMouseListener(object : MouseAdapter() {
+            override fun mouseClicked(e: MouseEvent) {
+                if (e.clickCount == 2) openSelectedRecord()
+            }
+        })
+        reload()
+    }
+
+    fun reload() {
+        val basePath = project.basePath ?: return
+        val runsDir = File(basePath, ".acadus/runs")
+        if (!runsDir.exists()) return
+
+        records = runsDir.listFiles { f -> f.extension == "json" }
+            ?.mapNotNull { f -> runCatching { json.decodeFromString<RunRecord>(f.readText()) }.getOrNull() }
+            ?.sortedByDescending { it.timestamp ?: "" }
+            ?.take(200)
+            ?: emptyList()
+
+        tableModel.fireTableDataChanged()
+    }
+
+    private fun openSelectedRecord() {
+        val row = table.selectedRow.takeIf { it >= 0 } ?: return
+        val record = records.getOrNull(row) ?: return
+        val basePath = project.basePath ?: return
+        val runsDir = File(basePath, ".acadus/runs")
+
+        // Try stderr first (more useful for debugging), then stdout.
+        val filePath = when {
+            record.stderrFile != null -> File(runsDir, record.stderrFile).path
+            record.stdoutFile != null -> File(runsDir, record.stdoutFile).path
+            else -> null
+        }
+        if (filePath != null) {
+            val vf = LocalFileSystem.getInstance().findFileByPath(filePath) ?: return
+            FileEditorManager.getInstance(project).openTextEditor(
+                OpenFileDescriptor(project, vf), true
+            )
         }
     }
 }

@@ -103,8 +103,15 @@ class ArtifactManifestParser(private val project: Project) {
             val interpreter = (map["interpreter"] as? String) ?: "project"
             val inputs = parseStringList(map["inputs"])
             val artifacts = parseArtifacts(map["artifacts"], id, sourcePath, problems)
+            val args = parseStringList(map["args"])
+            @Suppress("UNCHECKED_CAST")
+            val env = (map["env"] as? Map<*, *>)
+                ?.entries
+                ?.associate { (k, v) -> k.toString() to v.toString() }
+                ?: emptyMap()
+            val cwd = map["cwd"] as? String
 
-            producers.add(Producer(id, script, interpreter, inputs, artifacts))
+            producers.add(Producer(id, script, interpreter, inputs, artifacts, args, env, cwd))
         }
 
         return ManifestParseResult(producers, problems)

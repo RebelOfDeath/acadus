@@ -1,0 +1,211 @@
+package com.jetbrains.acadus.engine.latex
+
+import com.intellij.notification.NotificationGroupManager
+import com.intellij.notification.NotificationType
+import com.intellij.openapi.application.ApplicationManager
+import com.intellij.openapi.components.Service
+import com.intellij.openapi.components.service
+import com.intellij.openapi.fileEditor.FileEditorManager
+import com.intellij.openapi.fileEditor.OpenFileDescriptor
+import com.intellij.openapi.progress.ProgressIndicator
+import com.intellij.openapi.progress.Task
+import com.intellij.openapi.project.Project
+import com.intellij.openapi.project.guessProjectDir
+import com.intellij.openapi.vfs.LocalFileSystem
+import com.jetbrains.acadus.settings.AcadusProjectSettings
+import com.jetbrains.acadus.settings.LatexPdfSync
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
+import java.io.File
+import java.security.MessageDigest
+import java.util.concurrent.atomic.AtomicBoolean
+
+/**
+ * T1/T2/T3: Tracks whether the manuscript PDF is up-to-date with propagated values.
+ *
+ * Persists `.acadus/latex-state.json` (T1). On trigger (T2): NOTIFY shows a sticky
+ * balloon; AUTO queues a compile. Replaces the bare `compileAfterPropagate` flag (T3).
+ *
+ * Honest limitation: compile-inputs hash covers the values file + root .tex + siblings,
+ * not the full `\include` closure. Approximation errs toward over-notifying (safe).
+ */
+@Service(Service.Level.PROJECT)
+class LaTeXPdfSyncService(private val project: Project) {
+
+    @Serializable
+    private data class LatexState(
+        @SerialName("compile_inputs_hash") val compileInputsHash: String,
+        @SerialName("compiled_at_iso") val compiledAtIso: String,
+        @SerialName("pdf_path") val pdfPath: String
+    )
+
+    private val json = Json { ignoreUnknownKeys = true; prettyPrint = true }
+    private val compiling = AtomicBoolean(false)
+    private var lastNotifiedHash: String? = null
+
+    /** Called by PropagationService after writing the values file (T3 entry point). */
+    fun onValuesWritten(indicator: ProgressIndicator? = null) {
+        ApplicationManager.getApplication().executeOnPooledThread { checkAndAct(indicator) }
+    }
+
+    /** Called by VFS listener when a compile input changes. */
+    fun onInputChanged() {
+        ApplicationManager.getApplication().executeOnPooledThread { checkAndAct(null) }
+    }
+
+    private fun checkAndAct(indicator: ProgressIndicator?) {
+        val settings = AcadusProjectSettings.getInstance(project).also { it.ensureSeeded() }.state
+        val mode = settings.latexPdfSync
+        if (mode == LatexPdfSync.OFF) return
+
+        val currentHash = computeCompileInputsHash() ?: return
+        val state = loadState()
+
+        if (state != null && state.compileInputsHash == currentHash) return  // already current
+
+        when (mode) {
+            LatexPdfSync.NOTIFY -> notifyOutOfDate(currentHash)
+            LatexPdfSync.AUTO -> compileIfIdle(indicator)
+            LatexPdfSync.OFF -> { /* unreachable */ }
+        }
+    }
+
+    private fun notifyOutOfDate(currentHash: String) {
+        if (lastNotifiedHash == currentHash) return  // don't spam for the same digest
+        lastNotifiedHash = currentHash
+
+        val group = runCatching {
+            NotificationGroupManager.getInstance().getNotificationGroup("Acadus")
+        }.getOrNull() ?: return
+
+        val notification = group.createNotification(
+            "Manuscript PDF is out of date with propagated values",
+            "Run LaTeX to get the updated numbers in the PDF.",
+            NotificationType.INFORMATION
+        )
+        notification.addAction(object : com.intellij.openapi.actionSystem.AnAction("Compile now") {
+            override fun actionPerformed(e: com.intellij.openapi.actionSystem.AnActionEvent) {
+                compileIfIdle(null)
+                notification.expire()
+            }
+        })
+        notification.addAction(object : com.intellij.openapi.actionSystem.AnAction("Always compile automatically") {
+            override fun actionPerformed(e: com.intellij.openapi.actionSystem.AnActionEvent) {
+                AcadusProjectSettings.getInstance(project).state.latexPdfSync = LatexPdfSync.AUTO
+                compileIfIdle(null)
+                notification.expire()
+            }
+        })
+        notification.notify(project)
+    }
+
+    private fun compileIfIdle(indicator: ProgressIndicator?) {
+        if (!compiling.compareAndSet(false, true)) return  // single-flight guard
+
+        object : Task.Backgroundable(project, "Compiling LaTeX manuscript…", false) {
+            override fun run(ind: ProgressIndicator) {
+                try {
+                    val compilationService = project.service<LaTeXCompilationService>()
+                    val result = compilationService.compile(indicator ?: ind)
+
+                    if (result.success) {
+                        saveState(computeCompileInputsHash() ?: return)
+                        refreshPdf()
+                        notifySuccess()
+                    } else {
+                        val firstError = result.errors.firstOrNull()?.message ?: result.stderr.lines().firstOrNull() ?: "Unknown error"
+                        notifyFailure(firstError)
+                    }
+                } finally {
+                    compiling.set(false)
+                }
+            }
+        }.queue()
+    }
+
+    // --- T1: compile-state persistence ---
+
+    private fun stateFile(): File {
+        val base = project.basePath ?: return File("/dev/null")
+        return File(base, ".acadus/latex-state.json")
+    }
+
+    private fun loadState(): LatexState? {
+        val f = stateFile()
+        if (!f.exists()) return null
+        return runCatching { json.decodeFromString<LatexState>(f.readText()) }.getOrNull()
+    }
+
+    private fun saveState(hash: String) {
+        val f = stateFile()
+        f.parentFile.mkdirs()
+        val pdfPath = findPdfPath() ?: ""
+        f.writeText(json.encodeToString(LatexState(hash, java.time.Instant.now().toString(), pdfPath)))
+    }
+
+    private fun computeCompileInputsHash(): String? {
+        val latexProject = project.service<LaTeXProjectService>()
+        val rootDoc = latexProject.findRootDocument() ?: return null
+        val workDir = rootDoc.parent ?: return null
+
+        val digest = MessageDigest.getInstance("SHA-256")
+        // Hash the root doc and siblings.
+        for (child in workDir.children) {
+            if (child.extension?.lowercase() == "tex" || child.name.endsWith(".tex")) {
+                digest.update(child.contentsToByteArray())
+            }
+        }
+        // Hash the generated values file.
+        val valuesPath = AcadusProjectSettings.getInstance(project).state.generatedValuesPath
+        val valuesFile = project.guessProjectDir()?.findFileByRelativePath(valuesPath)
+        if (valuesFile != null) digest.update(valuesFile.contentsToByteArray())
+
+        return "sha256:" + digest.digest().joinToString("") { "%02x".format(it) }
+    }
+
+    private fun findPdfPath(): String? {
+        val latexProject = project.service<LaTeXProjectService>()
+        val rootDoc = latexProject.findRootDocument() ?: return null
+        val baseName = rootDoc.name.removeSuffix(".tex")
+        val pdfFile = rootDoc.parent?.findChild("$baseName.pdf") ?: return null
+        val base = project.basePath ?: return null
+        return if (pdfFile.path.startsWith(base)) pdfFile.path.removePrefix(base).removePrefix("/") else pdfFile.path
+    }
+
+    private fun refreshPdf() {
+        val pdfPath = findPdfPath() ?: return
+        val basePath = project.basePath ?: return
+        ApplicationManager.getApplication().invokeLater {
+            LocalFileSystem.getInstance().refreshAndFindFileByPath("$basePath/$pdfPath")
+        }
+    }
+
+    private fun notifySuccess() {
+        val group = runCatching {
+            NotificationGroupManager.getInstance().getNotificationGroup("Acadus")
+        }.getOrNull() ?: return
+        val pdfPath = findPdfPath()
+        val n = group.createNotification("LaTeX compiled successfully", NotificationType.INFORMATION)
+        if (pdfPath != null) {
+            n.addAction(object : com.intellij.openapi.actionSystem.AnAction("Open PDF") {
+                override fun actionPerformed(e: com.intellij.openapi.actionSystem.AnActionEvent) {
+                    val basePath = project.basePath ?: return
+                    val vf = LocalFileSystem.getInstance().findFileByPath("$basePath/$pdfPath") ?: return
+                    FileEditorManager.getInstance(project).openTextEditor(
+                        OpenFileDescriptor(project, vf), true
+                    )
+                }
+            })
+        }
+        n.notify(project)
+    }
+
+    private fun notifyFailure(error: String) {
+        val group = runCatching {
+            NotificationGroupManager.getInstance().getNotificationGroup("Acadus")
+        }.getOrNull() ?: return
+        group.createNotification("LaTeX compilation failed", error, NotificationType.ERROR).notify(project)
+    }
+}

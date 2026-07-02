@@ -23,6 +23,7 @@ class AcadusConfigurable : Configurable {
     private var compileAfterPropagate = false
     private var latexRootDocument = ""
     private var generatedValuesPath = "acadus-values.tex"
+    private var latexPdfSync = LatexPdfSync.NOTIFY
 
     private val apiKeyField = JPasswordField(30)
     private var apiKeyChanged = false
@@ -86,9 +87,9 @@ class AcadusConfigurable : Configurable {
                 row(AcadusBundle.message("settings.latex.generatedValues")) {
                     textField().bindText(::generatedValuesPath)
                 }
-                row {
-                    checkBox(AcadusBundle.message("settings.latex.compileAfterPropagate"))
-                        .bindSelected(::compileAfterPropagate)
+                row("PDF sync") {
+                    comboBox(LatexPdfSync.entries).bindItem(::latexPdfSync.toNullableProperty())
+                        .comment("OFF: never, NOTIFY: show balloon, AUTO: compile automatically")
                 }
             }
 
@@ -111,8 +112,10 @@ class AcadusConfigurable : Configurable {
 
     override fun isModified(): Boolean {
         val s = AcadusSettings.getInstance().state
+        val project = ProjectManager.getInstance().openProjects.firstOrNull()
+        val ps = project?.let { AcadusProjectSettings.getInstance(it).also { p -> p.ensureSeeded() }.state }
         val currentUseHttp = s.aiBackend == AiBackend.HTTP
-        return manuscriptRoot != s.manuscriptRoot ||
+        return manuscriptRoot != (ps?.manuscriptRoot ?: s.manuscriptRoot) ||
             executionTimeout != s.executionTimeoutSeconds ||
             useHttp != currentUseHttp ||
             httpEndpoint != s.httpEndpointBaseUrl ||
@@ -121,9 +124,9 @@ class AcadusConfigurable : Configurable {
             arsExecutablePath != s.arsExecutablePath ||
             arsCheckoutPath != s.arsCheckoutPath ||
             latexEngine != s.latexEngine ||
-            compileAfterPropagate != s.compileAfterPropagate ||
-            latexRootDocument != s.latexRootDocument ||
-            generatedValuesPath != s.generatedValuesPath ||
+            latexPdfSync != (ps?.latexPdfSync ?: LatexPdfSync.NOTIFY) ||
+            latexRootDocument != (ps?.latexRootDocument ?: s.latexRootDocument) ||
+            generatedValuesPath != (ps?.generatedValuesPath ?: s.generatedValuesPath) ||
             apiKeyChanged
     }
 
@@ -139,16 +142,23 @@ class AcadusConfigurable : Configurable {
             arsExecutablePath = arsExecutablePath,
             arsCheckoutPath = arsCheckoutPath,
             latexEngine = latexEngine,
-            compileAfterPropagate = compileAfterPropagate,
             latexRootDocument = latexRootDocument,
             generatedValuesPath = generatedValuesPath
         ))
 
+        val project = ProjectManager.getInstance().openProjects.firstOrNull()
+        if (project != null) {
+            val ps = AcadusProjectSettings.getInstance(project).also { it.ensureSeeded() }.state
+            ps.manuscriptRoot = manuscriptRoot
+            ps.latexRootDocument = latexRootDocument
+            ps.generatedValuesPath = generatedValuesPath
+            ps.latexPdfSync = latexPdfSync
+        }
+
         if (apiKeyChanged) {
             val enteredKey = String(apiKeyField.password).trim()
-            val project = ProjectManager.getInstance().openProjects.firstOrNull()
             if (project != null) {
-                com.jetbrains.acadus.settings.AcadusConfig.getInstance(project).storeApiKey(enteredKey.ifBlank { null })
+                AcadusConfig.getInstance(project).storeApiKey(enteredKey.ifBlank { null })
             }
             apiKeyChanged = false
         }
@@ -161,7 +171,10 @@ class AcadusConfigurable : Configurable {
 
     private fun loadFromSettings() {
         val s = AcadusSettings.getInstance().state
-        manuscriptRoot = s.manuscriptRoot
+        val project = ProjectManager.getInstance().openProjects.firstOrNull()
+        val ps = project?.let { AcadusProjectSettings.getInstance(it).also { p -> p.ensureSeeded() }.state }
+
+        manuscriptRoot = ps?.manuscriptRoot ?: s.manuscriptRoot
         executionTimeout = s.executionTimeoutSeconds
         useHttp = s.aiBackend == AiBackend.HTTP
         httpEndpoint = s.httpEndpointBaseUrl
@@ -170,17 +183,13 @@ class AcadusConfigurable : Configurable {
         arsExecutablePath = s.arsExecutablePath
         arsCheckoutPath = s.arsCheckoutPath
         latexEngine = s.latexEngine
-        compileAfterPropagate = s.compileAfterPropagate
-        latexRootDocument = s.latexRootDocument
-        generatedValuesPath = s.generatedValuesPath
+        latexPdfSync = ps?.latexPdfSync ?: LatexPdfSync.NOTIFY
+        latexRootDocument = ps?.latexRootDocument ?: s.latexRootDocument
+        generatedValuesPath = ps?.generatedValuesPath ?: s.generatedValuesPath
 
-        // Load masked API key display.
-        val project = ProjectManager.getInstance().openProjects.firstOrNull()
         if (project != null) {
             val existing = AcadusConfig.getInstance(project).resolveApiKey()
-            if (!existing.isNullOrBlank()) {
-                apiKeyField.text = existing
-            }
+            if (!existing.isNullOrBlank()) apiKeyField.text = existing
         }
     }
 

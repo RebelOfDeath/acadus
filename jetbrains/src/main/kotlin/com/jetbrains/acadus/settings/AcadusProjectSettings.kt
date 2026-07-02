@@ -1,0 +1,53 @@
+package com.jetbrains.acadus.settings
+
+import com.intellij.openapi.components.*
+import com.intellij.openapi.project.Project
+
+enum class LatexPdfSync { OFF, NOTIFY, AUTO }
+
+/**
+ * Per-project settings (W3). Stored in .idea/acadus.xml so each project has its own
+ * manuscript root, LaTeX document, etc. Seeded from app-level settings on first access
+ * so existing users lose nothing when upgrading.
+ */
+@State(name = "AcadusProjectSettings", storages = [Storage("acadus.xml")])
+@Service(Service.Level.PROJECT)
+class AcadusProjectSettings(private val project: Project) :
+    PersistentStateComponent<AcadusProjectSettings.State> {
+
+    data class State(
+        var manuscriptRoot: String = "",
+        var latexRootDocument: String = "",
+        var generatedValuesPath: String = "acadus-values.tex",
+        var latexPdfSync: LatexPdfSync = LatexPdfSync.NOTIFY,
+        var compileAfterPropagate: Boolean = false,
+        var seededFromAppSettings: Boolean = false,
+        var doNotAskAboutInit: Boolean = false
+    )
+
+    private var myState = State()
+
+    override fun getState(): State = myState
+    override fun loadState(state: State) { myState = state }
+
+    /** Lazily seeds from app-level settings the first time this project accesses settings. */
+    fun ensureSeeded() {
+        if (myState.seededFromAppSettings) return
+        val app = AcadusSettings.getInstance().state
+        if (myState.manuscriptRoot.isBlank() && app.manuscriptRoot.isNotBlank()) {
+            myState.manuscriptRoot = app.manuscriptRoot
+        }
+        if (myState.latexRootDocument.isBlank() && app.latexRootDocument.isNotBlank()) {
+            myState.latexRootDocument = app.latexRootDocument
+        }
+        if (myState.generatedValuesPath == "acadus-values.tex" && app.generatedValuesPath.isNotBlank()) {
+            myState.generatedValuesPath = app.generatedValuesPath
+        }
+        myState.compileAfterPropagate = app.compileAfterPropagate
+        myState.seededFromAppSettings = true
+    }
+
+    companion object {
+        fun getInstance(project: Project): AcadusProjectSettings = project.service()
+    }
+}

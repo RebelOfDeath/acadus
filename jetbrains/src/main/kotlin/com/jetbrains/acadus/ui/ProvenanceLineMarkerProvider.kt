@@ -2,14 +2,23 @@ package com.jetbrains.acadus.ui
 
 import com.intellij.codeInsight.daemon.LineMarkerInfo
 import com.intellij.codeInsight.daemon.LineMarkerProvider
+import com.intellij.openapi.actionSystem.AnAction
+import com.intellij.openapi.actionSystem.AnActionEvent
+import com.intellij.openapi.actionSystem.DefaultActionGroup
 import com.intellij.openapi.components.service
 import com.intellij.openapi.editor.markup.GutterIconRenderer
+import com.intellij.openapi.fileEditor.FileEditorManager
+import com.intellij.openapi.fileEditor.OpenFileDescriptor
+import com.intellij.openapi.ui.popup.JBPopupFactory
+import com.intellij.openapi.vfs.LocalFileSystem
 import com.intellij.psi.PsiElement
 import com.jetbrains.acadus.AcadusBundle
 import com.jetbrains.acadus.AcadusIcons
+import com.jetbrains.acadus.engine.PropagationService
 import com.jetbrains.acadus.engine.ProvenanceGraphService
 import com.jetbrains.acadus.engine.StalenessDetector
 import com.jetbrains.acadus.model.StaleReason
+import java.awt.event.MouseEvent
 
 class ProvenanceLineMarkerProvider : LineMarkerProvider {
 
@@ -60,9 +69,15 @@ class ProvenanceLineMarkerProvider : LineMarkerProvider {
                     StaleReason.OUTPUT_MISSING -> AcadusBundle.message("stale.outputMissing")
                     StaleReason.NEVER_PRODUCED -> AcadusBundle.message("stale.neverProduced")
                     StaleReason.VALUE_MISMATCH -> AcadusBundle.message("stale.valueMismatch")
+                    StaleReason.OUTPUT_DRIFTED -> AcadusBundle.message("stale.outputDrifted")
                     StaleReason.NONE -> ""
                 })
             }
+        }
+
+        // U4: navigation handler shows a popup menu on gutter icon click.
+        val navHandler = com.intellij.codeInsight.daemon.GutterIconNavigationHandler<PsiElement> { mouseEvent, _ ->
+            showGutterMenu(mouseEvent, artifactId, producer.id, producer.script, project)
         }
 
         return LineMarkerInfo(
@@ -70,9 +85,55 @@ class ProvenanceLineMarkerProvider : LineMarkerProvider {
             element.textRange,
             icon,
             { tooltip },
-            null,
+            navHandler,
             GutterIconRenderer.Alignment.LEFT,
             { tooltip }
         )
+    }
+
+    private fun showGutterMenu(
+        mouseEvent: MouseEvent,
+        artifactId: String,
+        producerId: String,
+        scriptPath: String,
+        project: com.intellij.openapi.project.Project
+    ) {
+        val group = DefaultActionGroup()
+
+        group.add(object : AnAction("Regenerate and Propagate") {
+            override fun actionPerformed(e: AnActionEvent) {
+                object : com.intellij.openapi.progress.Task.Backgroundable(project, "Regenerate", true) {
+                    override fun run(indicator: com.intellij.openapi.progress.ProgressIndicator) {
+                        val result = project.service<PropagationService>().regenerateProducer(producerId, indicator)
+                        com.intellij.openapi.application.ApplicationManager.getApplication().invokeLater {
+                            RewriteApprovalFlow.run(project, listOf(result))
+                        }
+                    }
+                }.queue()
+            }
+        })
+
+        group.add(object : AnAction("Go to Producing Script") {
+            override fun actionPerformed(e: AnActionEvent) {
+                val basePath = project.basePath ?: return
+                val vf = LocalFileSystem.getInstance().findFileByPath("$basePath/$scriptPath") ?: return
+                FileEditorManager.getInstance(project).openTextEditor(
+                    OpenFileDescriptor(project, vf), true
+                )
+            }
+        })
+
+        group.add(object : AnAction("Explain Freshness…") {
+            override fun actionPerformed(e: AnActionEvent) {
+                ExplainFreshnessDialog(project, producerId).show()
+            }
+        })
+
+        val popup = JBPopupFactory.getInstance().createActionGroupPopup(
+            "Acadus: $artifactId", group,
+            com.intellij.openapi.actionSystem.DataContext.EMPTY_CONTEXT,
+            JBPopupFactory.ActionSelectionAid.SPEEDSEARCH, false
+        )
+        popup.show(com.intellij.ui.awt.RelativePoint(mouseEvent))
     }
 }

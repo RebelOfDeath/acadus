@@ -98,31 +98,104 @@ class PropagationService(private val project: Project) {
         graphService.rebuild()
         project.messageBus.syncPublisher(AcadusEvents.TOPIC).propagationCompleted()
 
-        if (hasLaTeXBindings(graphService) && AcadusSettings.getInstance().state.compileAfterPropagate) {
-            indicator.text = "Compiling LaTeX..."
+        // T3: delegate LaTeX PDF sync to LaTeXPdfSyncService (NOTIFY/AUTO modes).
+        if (hasLaTeXBindings(graphService)) {
             try {
-                val compilationService = project.service<LaTeXCompilationService>()
-                compilationService.compile(indicator)
+                project.service<com.jetbrains.acadus.engine.latex.LaTeXPdfSyncService>()
+                    .onValuesWritten(indicator)
             } catch (_: Exception) {
-                // Compilation is optional; don't fail propagation
+                // Optional; never fail propagation over PDF sync.
             }
         }
 
         return PropagationResult(producerId, executed, updatedArtifacts, proposedRewrites)
     }
 
+    /**
+     * S6: Propagate values from current on-disk outputs without re-running the script.
+     * Used when results were produced externally (cluster, CI) and copied into the project.
+     */
+    fun propagateOnly(producerId: String, indicator: ProgressIndicator): PropagationResult {
+        val graphService = project.service<ProvenanceGraphService>()
+        val producer = graphService.graph().producers.firstOrNull { it.id == producerId }
+            ?: return failedResult(producerId, "Unknown producer: $producerId")
+
+        indicator.text = "Propagating from current outputs for ${producer.script}..."
+
+        refreshOutputFiles(producer)
+        val fingerprintService = FingerprintService(project)
+        fingerprintService.invalidateCache()
+
+        val updatedArtifacts = mutableListOf<ArtifactUpdate>()
+        val proposedRewrites = mutableListOf<ProposedRewrite>()
+        val changedValueArtifacts = mutableListOf<Pair<ArtifactDecl, String>>()
+
+        for (artifact in producer.artifacts) {
+            val oldHash = graphService.graph().fingerprints[producerId]?.outputsHash?.get(artifact.id)
+            val newHash = fingerprintService.outputHash(artifact)
+            val changed = oldHash != newHash
+            updatedArtifacts.add(ArtifactUpdate(artifact.id, oldHash, newHash, changed))
+            if (changed && artifact.kind == ArtifactKind.VALUE) {
+                val newValue = fingerprintService.extractFormattedValue(artifact) ?: continue
+                changedValueArtifacts.add(artifact to newValue)
+            }
+        }
+
+        for ((artifact, newValue) in changedValueArtifacts) {
+            val bindings = graphService.bindingsForArtifact(artifact.id)
+            val (mdBindings, _) = bindings.partition { isMarkdownBinding(it) }
+            if (mdBindings.isNotEmpty()) {
+                proposedRewrites.addAll(propagateMarkdownValue(artifact.id, newValue, mdBindings))
+            }
+        }
+
+        if (hasLaTeXBindings(graphService)) {
+            val propagator = com.jetbrains.acadus.engine.latex.LaTeXValuePropagator(project)
+            propagator.writeGeneratedValuesFile(graphService.graph().producers) { artifact ->
+                fingerprintService.extractFormattedValue(artifact)
+            }
+        }
+
+        val vcsService = project.service<com.jetbrains.acadus.adapters.VcsProvenanceService>()
+        val fingerprint = Fingerprint(
+            producerId = producerId,
+            inputsHash = fingerprintService.inputsHash(producer),
+            outputsHash = updatedArtifacts.associate { it.artifactId to it.newHash },
+            producedAtCommit = vcsService.currentCommit(),
+            producedAtIso = java.time.Instant.now().toString()
+        )
+        graphService.updateFingerprint(producerId, fingerprint)
+        graphService.rebuild()
+        project.messageBus.syncPublisher(AcadusEvents.TOPIC).propagationCompleted()
+
+        // Re-use the ExecutionResult shape with exitCode=0 and no stdout/stderr.
+        return PropagationResult(producerId, ExecutionResult(0, "", "", 0), updatedArtifacts, proposedRewrites)
+    }
+
     fun regenerateAllStale(indicator: ProgressIndicator): List<PropagationResult> {
         val graphService = project.service<ProvenanceGraphService>()
         val detector = project.service<StalenessDetector>()
-        val stale = detector.allStale()
 
-        val staleProducerIds = stale.mapNotNull { status ->
+        val initialStale = detector.allStale()
+        val initialStaleProducerIds = initialStale.mapNotNull { status ->
             graphService.producerForArtifact(status.artifactId)?.id
         }.toSet()
 
-        return staleProducerIds.map { producerId ->
-            regenerateProducer(producerId, indicator)
+        // P1: expand to all downstream producers and sort in DAG order.
+        val orderedIds = graphService.topologicalOrder(initialStaleProducerIds)
+
+        val results = mutableListOf<PropagationResult>()
+        for (producerId in orderedIds) {
+            // Re-check staleness after each run — a producer whose inputs turned out
+            // byte-identical after an upstream run can be skipped.
+            val stillStale = detector.allStale().mapNotNull { s ->
+                graphService.producerForArtifact(s.artifactId)?.id
+            }.toSet()
+            if (producerId !in initialStaleProducerIds && producerId !in stillStale) continue
+
+            results.add(regenerateProducer(producerId, indicator))
         }
+        return results
     }
 
     private fun isMarkdownBinding(binding: Binding): Boolean {

@@ -58,6 +58,13 @@ class LaTeXStaleArtifactInspection : LocalInspectionTool() {
                             ProblemHighlightType.WARNING
                         )
                     }
+                    StaleReason.OUTPUT_DRIFTED -> {
+                        holder.registerProblem(
+                            element,
+                            AcadusBundle.message("stale.outputDrifted"),
+                            ProblemHighlightType.WARNING
+                        )
+                    }
                     StaleReason.NONE -> {}
                 }
             }

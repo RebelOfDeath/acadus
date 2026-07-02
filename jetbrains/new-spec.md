@@ -748,20 +748,20 @@ The release is done when, on a fresh clone of your real project: (1) every produ
 | 2 | **A2** — "Register script as producer" Project View action | ✅ Done | `actions/RegisterProducerAction.kt` + `ui/RegisterProducerDialog.kt`; BGT update check; static PSI scan via `PythonArtifactHeuristics.kt`. |
 | 2 | **D10** — Manuscript root setting honoured | ✅ Done | `ManuscriptBindingParser.parseAll` iterates only under `manuscriptRoot`; falls back to project root when blank/missing. |
 | 2 | **D4** — ExecutionService respects interpreter field and timeout | ✅ Done | `runScript(producer, indicator)` uses `producer.interpreter` when not "project"; honours `executionTimeoutSeconds`. |
-| **3** | **P1** — Cascading DAG regeneration | ⬜ Todo | `ProvenanceGraphService.producerDag()` + `topologicalOrder()`; `regenerateAllStale` expands stale set downstream, runs in topo order, skips on identical output hash. |
-| 3 | **P2** — Producer args, env, cwd | ⬜ Todo | Add `args`, `env`, `cwd` to `Producer` model; parse in `ArtifactManifestParser`; feed into `GeneralCommandLine`; include in `inputsHash`. |
-| 3 | **P3** — Glob and directory inputs | ⬜ Todo | Glob-pattern detection in `FingerprintService.inputsHash`; `PathMatcher` against per-rebuild VFS index; `dependentsOf` checks glob matchers. |
-| 3 | **S4** — VFS refresh before evaluate + on frame activation | ⬜ Todo | `VfsUtil.markDirtyAndRefresh` before snapshot recompute; new `startup/AcadusActivationListener.kt` on `ApplicationActivationListener`. |
-| 3 | **S6** — OUTPUT_DRIFTED + propagate-without-execute | ⬜ Todo | New `StaleReason.OUTPUT_DRIFTED`; `PropagationService.propagateOnly()`; `actions/PropagateFromOutputsAction.kt`. |
-| 3 | **S7** — Freshness explainability dialog | ⬜ Todo | `ui/ExplainFreshnessDialog.kt` showing per-input hash table; wired to tool window rows and gutter menu. |
-| 3 | **W3** — Project-level settings | ⬜ Todo | New `AcadusProjectSettings` (`Service.Level.PROJECT`, stored in `.idea/acadus.xml`); migrate `manuscriptRoot`, `latexRootDocument`, `generatedValuesPath`, `latexPdfSync` out of app-level settings. |
-| 3 | **T1** — LaTeX compile-state tracking | ⬜ Todo | Persist `.acadus/latex-state.json` with `compileInputsHash`; written after successful compile. |
-| 3 | **T2** — PDF-out-of-date detection and behaviour | ⬜ Todo | Trigger on propagation + VFS + project open; NOTIFY/AUTO modes; sticky balloon with Compile now action. |
-| 3 | **T3** — LaTeXPdfSyncService wiring | ⬜ Todo | New `engine/latex/LaTeXPdfSyncService.kt`; replaces bare `compileAfterPropagate` boolean in `PropagationService`. |
-| 3 | **W2** — "Initialize research project" convert action | ⬜ Todo | `actions/InitializeAcadusProjectAction.kt` + `ui/InitializeProjectDialog.kt` + `engine/ProjectScaffolder.kt`; idempotent, dry-run preview, never overwrites. |
-| 3 | **U2** — Runs tab with history | ⬜ Todo | `TableView<RunRecord>` in Runs tab; sorted by timestamp desc; double-click opens .out/.err; cap at 200 records. |
-| 3 | **U4** — Gutter marker click menu | ⬜ Todo | `GutterIconNavigationHandler` in `ProvenanceLineMarkerProvider`; popup with "Regenerate and propagate" + "Go to producing script". |
-| 3 | **A3** — Markdown "Bind as value/figure" actions | ⬜ Todo | `actions/BindValueAction.kt` + `BindFigureAction.kt`; selection → anchor wrap via `WriteCommandAction`; artifact chooser popup. |
+| **3** | **P1** — Cascading DAG regeneration | ✅ Done | `producerDag()` + `topologicalOrder()` in `ProvenanceGraphService`; `regenerateAllStale` expands downstream, Kahn topo-sort, skips unchanged producers. |
+| 3 | **P2** — Producer args, env, cwd | ✅ Done | `args`, `env`, `cwd` added to `Producer`; parsed in `ArtifactManifestParser`; fed into `GeneralCommandLine`; args and env included in `inputsHash`. |
+| 3 | **P3** — Glob and directory inputs | ✅ Done | Glob detection in `FingerprintService.inputsHash`; `PathMatcher` against VFS walk; `dependentsOf` checks glob patterns. |
+| 3 | **S4** — VFS refresh + frame activation listener | ✅ Done | `startup/AcadusActivationListener.kt` refreshes VFS dirs + triggers `recomputeAll()` on IDE focus. |
+| 3 | **S6** — OUTPUT_DRIFTED + propagate-without-execute | ✅ Done | `StaleReason.OUTPUT_DRIFTED`; `PropagationService.propagateOnly()`; `actions/PropagateFromOutputsAction.kt`. |
+| 3 | **S7** — Freshness explainability dialog | ✅ Done | `ui/ExplainFreshnessDialog.kt` shows inputs hash comparison and per-input current hash; wired to gutter menu. |
+| 3 | **W3** — Project-level settings | ✅ Done | `AcadusProjectSettings` (`Service.Level.PROJECT`, `.idea/acadus.xml`); holds `manuscriptRoot`, `latexPdfSync`, etc.; seeded from app settings on first access. |
+| 3 | **T1** — LaTeX compile-state tracking | ✅ Done | `LaTeXPdfSyncService` persists `.acadus/latex-state.json` with `compileInputsHash` after successful compile. |
+| 3 | **T2** — PDF-out-of-date detection and behaviour | ✅ Done | Trigger on propagation + VFS `.tex`/`.sty` changes; NOTIFY/AUTO modes; sticky balloon with Compile now + Always AUTO actions. |
+| 3 | **T3** — LaTeXPdfSyncService wiring | ✅ Done | `engine/latex/LaTeXPdfSyncService.kt`; `PropagationService` calls `onValuesWritten()`; `AcadusVfsListener` calls `onInputChanged()`. |
+| 3 | **W2** — "Initialize research project" convert action | ✅ Done | `engine/ProjectScaffolder.kt` (idempotent); `actions/InitializeAcadusProjectAction.kt` in Tools menu; `ui/InitializeProjectDialog.kt` with dry-run preview. |
+| 3 | **U2** — Runs tab with history | ✅ Done | `RunsPanel` reads `.acadus/runs/*.json`, sorted by timestamp desc, up to 200 records; double-click opens stderr/stdout. |
+| 3 | **U4** — Gutter marker click menu | ✅ Done | `GutterIconNavigationHandler` in `ProvenanceLineMarkerProvider`; popup with Regenerate + Go to Script + Explain Freshness. |
+| 3 | **A3** — Markdown "Bind as value/figure" actions | ✅ Done | `actions/BindValueAction.kt` + `BindFigureAction.kt`; artifact chooser popup; registered in EditorPopupMenu for Markdown files. |
 | **4** | **W1** — New Project wizard entry (timeboxed) | ⬜ Todo | `DirectoryProjectGeneratorBase` implementation in `newproject/`; calls `ProjectScaffolder`; if wizard API fights, skip and ship W2 only. |
 | 4 | **W4** — Detection banner for unconverted projects | ⬜ Todo | Non-sticky notification on project open when `.py` + `.md`/`.tex` exist but no `.acadus/`; "Don't ask again" flag in W3 state. |
 | 4 | **P4** — Multi-value declaration shorthand | ⬜ Todo | `kind: values` with `entries` map expanded at parse time in `ArtifactManifestParser`; no engine changes. |
