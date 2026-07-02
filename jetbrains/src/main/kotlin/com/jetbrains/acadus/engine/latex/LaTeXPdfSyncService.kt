@@ -114,7 +114,14 @@ class LaTeXPdfSyncService(private val project: Project) {
                     if (result.success) {
                         saveState(computeCompileInputsHash() ?: return)
                         refreshPdf()
-                        notifySuccess()
+                        // If pdflatex produced a PDF but also had errors, report as
+                        // "compiled with errors" rather than silent success.
+                        if (result.exitCode == 0) {
+                            notifySuccess()
+                        } else {
+                            val firstError = result.errors.firstOrNull()?.message ?: "LaTeX errors (PDF still produced)"
+                            notifySuccessWithWarnings(firstError, result.errors.size)
+                        }
                         // ONB1: mark first successful compile
                         com.jetbrains.acadus.settings.AcadusProjectSettings.getInstance(project).state.onboardingCompiled = true
                         project.messageBus.syncPublisher(com.jetbrains.acadus.engine.AcadusEvents.TOPIC).pdfStateChanged()
@@ -205,6 +212,29 @@ class LaTeXPdfSyncService(private val project: Project) {
         }.getOrNull() ?: return
         val pdfPath = findPdfPath()
         val n = group.createNotification("LaTeX compiled successfully", NotificationType.INFORMATION)
+        if (pdfPath != null) {
+            n.addAction(object : com.intellij.openapi.actionSystem.AnAction("Open PDF") {
+                override fun actionPerformed(e: com.intellij.openapi.actionSystem.AnActionEvent) {
+                    val basePath = project.basePath ?: return
+                    val vf = LocalFileSystem.getInstance().findFileByPath("$basePath/$pdfPath") ?: return
+                    FileEditorManager.getInstance(project).openFile(vf, true)
+                }
+            })
+        }
+        n.notify(project)
+    }
+
+    private fun notifySuccessWithWarnings(firstError: String, errorCount: Int) {
+        val group = runCatching {
+            NotificationGroupManager.getInstance().getNotificationGroup("Acadus")
+        }.getOrNull() ?: return
+        val count = if (errorCount > 1) " ($errorCount errors)" else ""
+        val n = group.createNotification(
+            "LaTeX compiled with errors$count — PDF updated",
+            firstError,
+            NotificationType.WARNING
+        )
+        val pdfPath = findPdfPath()
         if (pdfPath != null) {
             n.addAction(object : com.intellij.openapi.actionSystem.AnAction("Open PDF") {
                 override fun actionPerformed(e: com.intellij.openapi.actionSystem.AnActionEvent) {
