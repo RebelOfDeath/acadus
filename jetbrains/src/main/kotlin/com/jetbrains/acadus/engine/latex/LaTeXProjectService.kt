@@ -86,20 +86,20 @@ class LaTeXProjectService(private val project: Project) {
     }
 
     private fun findAllRootFiles(): List<VirtualFile> {
-        val baseDir = project.guessProjectDir() ?: return emptyList()
-        val result = mutableListOf<VirtualFile>()
-        VfsUtilCore.iterateChildrenRecursively(baseDir, { vf ->
-            !vf.name.startsWith(".") || vf == baseDir
-        }) { vf ->
-            if (!vf.isDirectory && vf.extension?.lowercase() == "tex") {
-                val c = ReadAction.compute<String, Exception> {
-                    try { String(vf.contentsToByteArray(), Charsets.UTF_8) } catch (_: Exception) { "" }
+        return ReadAction.compute<List<VirtualFile>, Exception> {
+            val baseDir = project.guessProjectDir() ?: return@compute emptyList()
+            val result = mutableListOf<VirtualFile>()
+            VfsUtilCore.iterateChildrenRecursively(baseDir, { vf ->
+                !vf.name.startsWith(".") || vf == baseDir
+            }) { vf ->
+                if (!vf.isDirectory && vf.extension?.lowercase() == "tex") {
+                    val c = try { String(vf.contentsToByteArray(), Charsets.UTF_8) } catch (_: Exception) { "" }
+                    if (DOCUMENT_CLASS.containsMatchIn(c)) result.add(vf)
                 }
-                if (DOCUMENT_CLASS.containsMatchIn(c)) result.add(vf)
+                true
             }
-            true
+            result
         }
-        return result
     }
 
     fun resolveIncludedFiles(rootFile: VirtualFile): List<VirtualFile> {
@@ -152,43 +152,43 @@ class LaTeXProjectService(private val project: Project) {
     }
 
     private fun findByMagicComment(baseDir: VirtualFile): VirtualFile? {
-        var result: VirtualFile? = null
-        VfsUtilCore.iterateChildrenRecursively(baseDir, { vf ->
-            result == null && (!vf.name.startsWith(".") || vf == baseDir)
-        }) { vf ->
-            if (!vf.isDirectory && vf.extension?.lowercase() == "tex") {
-                val content = ReadAction.compute<String, Exception> {
-                    try { String(vf.contentsToByteArray(), Charsets.UTF_8) } catch (_: Exception) { "" }
+        return ReadAction.compute<VirtualFile?, Exception> {
+            var result: VirtualFile? = null
+            VfsUtilCore.iterateChildrenRecursively(baseDir, { vf ->
+                result == null && (!vf.name.startsWith(".") || vf == baseDir)
+            }) { vf ->
+                if (!vf.isDirectory && vf.extension?.lowercase() == "tex") {
+                    val content = try { String(vf.contentsToByteArray(), Charsets.UTF_8) } catch (_: Exception) { "" }
+                    val match = TEX_ROOT_MAGIC.find(content)
+                    if (match != null) {
+                        val rootPath = match.groupValues[1].trim()
+                        result = vf.parent?.findFileByRelativePath(rootPath)
+                            ?: baseDir.findFileByRelativePath(rootPath)
+                        return@iterateChildrenRecursively false
+                    }
                 }
-                val match = TEX_ROOT_MAGIC.find(content)
-                if (match != null) {
-                    val rootPath = match.groupValues[1].trim()
-                    result = vf.parent?.findFileByRelativePath(rootPath)
-                        ?: baseDir.findFileByRelativePath(rootPath)
-                    return@iterateChildrenRecursively false
-                }
+                true
             }
-            true
+            result
         }
-        return result
     }
 
     private fun findByDocumentClass(baseDir: VirtualFile): VirtualFile? {
-        var result: VirtualFile? = null
-        VfsUtilCore.iterateChildrenRecursively(baseDir, { vf ->
-            result == null && (!vf.name.startsWith(".") || vf == baseDir)
-        }) { vf ->
-            if (!vf.isDirectory && vf.extension?.lowercase() == "tex") {
-                val content = ReadAction.compute<String, Exception> {
-                    try { String(vf.contentsToByteArray(), Charsets.UTF_8) } catch (_: Exception) { "" }
+        return ReadAction.compute<VirtualFile?, Exception> {
+            var result: VirtualFile? = null
+            VfsUtilCore.iterateChildrenRecursively(baseDir, { vf ->
+                result == null && (!vf.name.startsWith(".") || vf == baseDir)
+            }) { vf ->
+                if (!vf.isDirectory && vf.extension?.lowercase() == "tex") {
+                    val content = try { String(vf.contentsToByteArray(), Charsets.UTF_8) } catch (_: Exception) { "" }
+                    if (DOCUMENT_CLASS.containsMatchIn(content)) {
+                        result = vf
+                        return@iterateChildrenRecursively false
+                    }
                 }
-                if (DOCUMENT_CLASS.containsMatchIn(content)) {
-                    result = vf
-                    return@iterateChildrenRecursively false
-                }
+                true
             }
-            true
+            result
         }
-        return result
     }
 }

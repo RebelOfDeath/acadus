@@ -1,6 +1,7 @@
 package com.jetbrains.acadus.ui.latex
 
 import com.intellij.openapi.application.ApplicationManager
+import com.intellij.openapi.application.ReadAction
 import com.intellij.openapi.components.service
 import com.intellij.openapi.fileEditor.FileEditor
 import com.intellij.openapi.fileEditor.FileEditorState
@@ -11,12 +12,11 @@ import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.openapi.vfs.VirtualFileManager
 import com.intellij.openapi.vfs.newvfs.BulkFileListener
 import com.intellij.openapi.vfs.newvfs.events.VFileEvent
-import com.intellij.openapi.ui.popup.Balloon
 import com.intellij.ui.GotItTooltip
 import com.jetbrains.acadus.engine.AcadusEvents
-import java.awt.Point as AwtPoint
 import com.jetbrains.acadus.engine.latex.LaTeXPdfSyncService
 import com.jetbrains.acadus.engine.latex.LaTeXProjectService
+import java.awt.Point as AwtPoint
 import java.beans.PropertyChangeListener
 import java.beans.PropertyChangeSupport
 import java.io.File
@@ -29,10 +29,14 @@ class AcadusPdfPreviewEditor(
 
     val panel = PdfPreviewPanel()
     private val pcs = PropertyChangeSupport(this)
-    private var resolvedPdfFile: File? = null
+    @Volatile var resolvedPdfFile: File? = null
 
     init {
-        resolvePdfAndLoad()
+        // Show placeholder immediately on EDT, then do VFS work on a pooled thread
+        panel.showStatus("Resolving PDF…")
+        ApplicationManager.getApplication().executeOnPooledThread {
+            resolvePdfAndLoad()
+        }
         subscribeToVfsChanges()
         subscribeToAcadusEvents()
     }
@@ -49,32 +53,6 @@ class AcadusPdfPreviewEditor(
 
     // --- FileEditor implementation ---
 
-    override fun getPreferredFocusedComponent(): JComponent = panel.scrollPane
-
-    override fun getName(): String = "PDF Preview"
-
-    override fun getState(level: FileEditorStateLevel): FileEditorState = FileEditorState.INSTANCE
-
-    override fun setState(state: FileEditorState) {}
-
-    override fun isModified(): Boolean = false
-
-    override fun isValid(): Boolean = resolvedPdfFile?.exists() == true
-
-    override fun addPropertyChangeListener(listener: PropertyChangeListener) {
-        pcs.addPropertyChangeListener(listener)
-    }
-
-    override fun removePropertyChangeListener(listener: PropertyChangeListener) {
-        pcs.removePropertyChangeListener(listener)
-    }
-
-    override fun getFile(): VirtualFile = texFile
-
-    override fun dispose() {
-        panel.dispose()
-    }
-
     // ONB2: show the preview Got It tooltip the first time this editor opens
     private var previewTooltipShown = false
 
@@ -82,34 +60,64 @@ class AcadusPdfPreviewEditor(
         if (!previewTooltipShown) {
             previewTooltipShown = true
             ApplicationManager.getApplication().invokeLater {
-                GotItTooltip("acadus.gotit.latexpreview",
-                    "Double-click the PDF to jump to the source line. The caret follows into the PDF automatically.")
-                    .show(panel.scrollPane) { _, _ -> AwtPoint(panel.scrollPane.width / 2, 0) }
+                GotItTooltip(
+                    "acadus.gotit.latexpreview",
+                    "Double-click the PDF to jump to the source line. The caret follows into the PDF automatically."
+                ).show(panel.scrollPane) { _, _ -> AwtPoint(panel.scrollPane.width / 2, 0) }
             }
         }
         return panel
     }
 
+    override fun getPreferredFocusedComponent(): JComponent = panel.scrollPane
+    override fun getName(): String = "PDF Preview"
+    override fun getState(level: FileEditorStateLevel): FileEditorState = FileEditorState.INSTANCE
+    override fun setState(state: FileEditorState) {}
+    override fun isModified(): Boolean = false
+    override fun isValid(): Boolean = resolvedPdfFile?.exists() == true
+    override fun addPropertyChangeListener(listener: PropertyChangeListener) { pcs.addPropertyChangeListener(listener) }
+    override fun removePropertyChangeListener(listener: PropertyChangeListener) { pcs.removePropertyChangeListener(listener) }
+    override fun getFile(): VirtualFile = texFile
+    override fun dispose() { panel.dispose() }
+
+    // All VFS work runs on a pooled thread; UI updates are dispatched via invokeLater
     private fun resolvePdfAndLoad() {
+        ApplicationManager.getApplication().assertIsNonDispatchThread()
+
         val latexProject = project.service<LaTeXProjectService>()
-        val rootDoc = latexProject.resolveRootFor(texFile) ?: latexProject.findRootDocument()
+        val rootDoc = ReadAction.compute<VirtualFile?, Exception> {
+            latexProject.resolveRootFor(texFile) ?: latexProject.findRootDocument()
+        }
+
         if (rootDoc == null) {
-            panel.showStatus("No root document found. Add a % !TEX root comment or a \\documentclass.")
+            ApplicationManager.getApplication().invokeLater {
+                panel.showStatus("No root document found. Add a % !TEX root comment or a \\documentclass.")
+            }
             return
         }
 
         val baseName = rootDoc.name.removeSuffix(".tex")
-        val pdfVf = rootDoc.parent?.findChild("$baseName.pdf")
+        val pdfVf = ReadAction.compute<VirtualFile?, Exception> {
+            rootDoc.parent?.findChild("$baseName.pdf")
+        }
+
         if (pdfVf == null) {
-            panel.showStatus("No PDF yet. Compile to preview.")
+            ApplicationManager.getApplication().invokeLater {
+                panel.showStatus("No PDF yet. Compile to preview.")
+            }
             return
         }
 
         resolvedPdfFile = File(pdfVf.path)
-        panel.loadPdf(resolvedPdfFile!!)
+        val pdfFile = resolvedPdfFile!!
 
-        val syncService = project.service<LaTeXPdfSyncService>()
-        panel.showStaleBanner(!syncService.isPdfCurrent())
+        // isPdfCurrent() reads the state file and hashes source files — do it off EDT
+        val stale = !project.service<LaTeXPdfSyncService>().isPdfCurrent()
+
+        ApplicationManager.getApplication().invokeLater {
+            panel.loadPdf(pdfFile)
+            panel.showStaleBanner(stale)
+        }
     }
 
     private fun subscribeToVfsChanges() {
@@ -117,10 +125,13 @@ class AcadusPdfPreviewEditor(
             override fun after(events: List<VFileEvent>) {
                 val pdfPath = resolvedPdfFile?.absolutePath ?: return
                 if (events.any { it.path == pdfPath }) {
-                    ApplicationManager.getApplication().invokeLater {
-                        panel.reload(preserveScroll = true)
-                        val syncService = project.service<LaTeXPdfSyncService>()
-                        panel.showStaleBanner(!syncService.isPdfCurrent())
+                    // Reload on pooled thread, then update UI
+                    ApplicationManager.getApplication().executeOnPooledThread {
+                        val stale = !project.service<LaTeXPdfSyncService>().isPdfCurrent()
+                        ApplicationManager.getApplication().invokeLater {
+                            panel.reload(preserveScroll = true)
+                            panel.showStaleBanner(stale)
+                        }
                     }
                 }
             }
@@ -130,16 +141,16 @@ class AcadusPdfPreviewEditor(
     private fun subscribeToAcadusEvents() {
         project.messageBus.connect(this).subscribe(AcadusEvents.TOPIC, object : AcadusEvents {
             override fun propagationCompleted() {
-                ApplicationManager.getApplication().invokeLater {
-                    val syncService = project.service<LaTeXPdfSyncService>()
-                    panel.showStaleBanner(!syncService.isPdfCurrent())
+                ApplicationManager.getApplication().executeOnPooledThread {
+                    val stale = !project.service<LaTeXPdfSyncService>().isPdfCurrent()
+                    ApplicationManager.getApplication().invokeLater { panel.showStaleBanner(stale) }
                 }
             }
 
             override fun pdfStateChanged() {
-                ApplicationManager.getApplication().invokeLater {
-                    val syncService = project.service<LaTeXPdfSyncService>()
-                    panel.showStaleBanner(!syncService.isPdfCurrent())
+                ApplicationManager.getApplication().executeOnPooledThread {
+                    val stale = !project.service<LaTeXPdfSyncService>().isPdfCurrent()
+                    ApplicationManager.getApplication().invokeLater { panel.showStaleBanner(stale) }
                 }
             }
         })
