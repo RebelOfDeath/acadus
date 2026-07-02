@@ -1,10 +1,12 @@
 package com.jetbrains.acadus.startup
 
+import com.intellij.ide.plugins.PluginManagerCore
 import com.intellij.notification.NotificationGroupManager
 import com.intellij.notification.NotificationType
 import com.intellij.openapi.actionSystem.AnAction
 import com.intellij.openapi.actionSystem.AnActionEvent
 import com.intellij.openapi.components.service
+import com.intellij.openapi.extensions.PluginId
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.startup.ProjectActivity
 import com.intellij.openapi.vfs.VirtualFileManager
@@ -36,6 +38,9 @@ class AcadusStartupActivity : ProjectActivity {
 
         // W4: suggest Acadus initialisation for projects that look like research repos.
         maybePromptInit(project)
+
+        // Suggest TeXiFy if the project has .tex files but TeXiFy is not installed.
+        maybeSuggestTexify(project)
     }
 
     /**
@@ -74,6 +79,48 @@ class AcadusStartupActivity : ProjectActivity {
         notification.addAction(object : AnAction("Don't ask for this project") {
             override fun actionPerformed(e: AnActionEvent) {
                 ps.doNotAskAboutInit = true
+                notification.expire()
+            }
+        })
+        notification.notify(project)
+    }
+
+    /**
+     * If the project has .tex files and TeXiFy IDEA is not installed, show a one-time
+     * suggestion. TeXiFy adds gutter markers, inspections, and inlay hints in .tex editors;
+     * the PDF preview and SyncTeX work without it.
+     *
+     * We suggest but never require — Acadus is fully functional for Markdown-only workflows.
+     */
+    private fun maybeSuggestTexify(project: Project) {
+        val texifyId = PluginId.getId("nl.rubensten.texifyidea")
+        if (PluginManagerCore.isPluginInstalled(texifyId)) return
+
+        val ps = AcadusProjectSettings.getInstance(project).state
+        if (ps.texifySuggestionDismissed) return
+
+        val basePath = project.basePath ?: return
+        val hasTexFiles = File(basePath).walkTopDown().maxDepth(4).any { it.extension == "tex" }
+        if (!hasTexFiles) return
+
+        val group = runCatching {
+            NotificationGroupManager.getInstance().getNotificationGroup("Acadus")
+        }.getOrNull() ?: return
+
+        val notification = group.createNotification(
+            "Install TeXiFy IDEA for full LaTeX support",
+            "TeXiFy adds gutter markers, inspections, and value hints in .tex editors. The PDF preview works without it.",
+            NotificationType.INFORMATION
+        )
+        notification.addAction(object : AnAction("Install TeXiFy IDEA") {
+            override fun actionPerformed(e: AnActionEvent) {
+                notification.expire()
+                com.intellij.ide.BrowserUtil.browse("https://plugins.jetbrains.com/plugin/9473-texify-idea")
+            }
+        })
+        notification.addAction(object : AnAction("Don't show again") {
+            override fun actionPerformed(e: AnActionEvent) {
+                ps.texifySuggestionDismissed = true
                 notification.expire()
             }
         })

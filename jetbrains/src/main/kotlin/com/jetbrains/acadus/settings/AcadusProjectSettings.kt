@@ -27,7 +27,8 @@ class AcadusProjectSettings(private val project: Project) :
         var onboardingDismissed: Boolean = false,
         var onboardingPropagated: Boolean = false,
         var onboardingApproved: Boolean = false,
-        var onboardingCompiled: Boolean = false
+        var onboardingCompiled: Boolean = false,
+        var texifySuggestionDismissed: Boolean = false
     )
 
     private var myState = State()
