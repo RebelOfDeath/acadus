@@ -1,28 +1,26 @@
 package com.jetbrains.acadus.ui.latex
 
-import com.intellij.openapi.application.AppExecutorUtil
+import com.intellij.openapi.Disposable
+import com.intellij.openapi.components.service
 import com.intellij.openapi.diagnostic.thisLogger
 import com.intellij.ui.JBColor
 import com.intellij.ui.components.JBScrollPane
-import com.intellij.util.ui.JBUIScale
 import org.apache.pdfbox.Loader
 import org.apache.pdfbox.pdmodel.PDDocument
 import org.apache.pdfbox.rendering.PDFRenderer
 import java.awt.*
 import java.awt.event.MouseAdapter
 import java.awt.event.MouseEvent
-import java.awt.geom.Rectangle2D
 import java.awt.image.BufferedImage
 import java.io.File
+import java.util.concurrent.Executors
 import java.util.concurrent.Future
-import java.util.concurrent.atomic.AtomicBoolean
 import javax.swing.*
-import javax.swing.event.ChangeEvent
-import javax.swing.event.ChangeListener
+import javax.swing.border.CompoundBorder
 
 typealias ClickListener = (page: Int, xPt: Double, yPt: Double) -> Unit
 
-class PdfPreviewPanel : JPanel(BorderLayout()), com.intellij.openapi.Disposable {
+class PdfPreviewPanel : JPanel(BorderLayout()), Disposable {
 
     // --- State ---
 
@@ -43,11 +41,13 @@ class PdfPreviewPanel : JPanel(BorderLayout()), com.intellij.openapi.Disposable 
     private val cards = JPanel(cardLayout)
 
     private val staleBanner = StaleBanner()
+
+    // LRU cache: (pageIndex, zoomBucket) -> BufferedImage, max 12 entries
     private val renderCache = object : LinkedHashMap<Pair<Int, Float>, BufferedImage>(12, 0.75f, true) {
         override fun removeEldestEntry(e: Map.Entry<Pair<Int, Float>, BufferedImage>) = size > 12
     }
     private val pendingRenders = mutableMapOf<Int, Future<*>>()
-    private val executor = AppExecutorUtil.createBoundedApplicationPoolExecutor("AcadusPdfRender", 2)
+    private val executor = Executors.newFixedThreadPool(2)
 
     var clickListener: ClickListener? = null
 
@@ -123,28 +123,30 @@ class PdfPreviewPanel : JPanel(BorderLayout()), com.intellij.openapi.Disposable 
         if (page < 1 || page > doc.numberOfPages) return
 
         val pageBounds = pagePanel.getPageBounds(page - 1) ?: return
-        val scale = effectiveScale()
         val pageHeightPt = doc.getPage(page - 1).mediaBox.height.toDouble()
-        // synctex y is from top in PDF point space; convert to screen y within the page
-        val yScreen = (yPt / pageHeightPt) * pageBounds.height
+        val yFrac = (yPt / pageHeightPt).coerceIn(0.0, 1.0)
+        val yScreen = yFrac * pageBounds.height
 
         val targetY = (pageBounds.y + yScreen - scrollPane.viewport.height / 3).toInt().coerceAtLeast(0)
         scrollPane.viewport.viewPosition = Point(0, targetY)
 
         if (highlight) {
             highlightPage = page - 1
-            highlightYFrac = yPt / pageHeightPt
+            highlightYFrac = yFrac
             highlightAlpha = 0.35f
             highlightFadeTimer?.stop()
-            highlightFadeTimer = Timer(50) { _ ->
+            val timer = Timer(50, null)
+            timer.addActionListener {
                 highlightAlpha -= 0.035f
                 if (highlightAlpha <= 0f) {
                     highlightAlpha = 0f
                     highlightPage = -1
-                    (highlightFadeTimer as? Timer)?.stop()
+                    timer.stop()
                 }
                 pagePanel.repaint()
-            }.also { it.start() }
+            }
+            timer.start()
+            highlightFadeTimer = timer
         }
     }
 
@@ -154,12 +156,11 @@ class PdfPreviewPanel : JPanel(BorderLayout()), com.intellij.openapi.Disposable 
         for (i in 0 until doc.numberOfPages) {
             val bounds = pagePanel.getPageBounds(i) ?: continue
             if (bounds.contains(pt)) {
-                val scale = effectiveScale()
                 val page = doc.getPage(i)
                 val pageWidthPt = page.mediaBox.width.toDouble()
                 val pageHeightPt = page.mediaBox.height.toDouble()
-                val xPt = (pt.x - bounds.x) / scale * (pageWidthPt / bounds.width)
-                val yPt = (pt.y - bounds.y) / bounds.height * pageHeightPt
+                val xPt = (pt.x - bounds.x).toDouble() / bounds.width * pageWidthPt
+                val yPt = (pt.y - bounds.y).toDouble() / bounds.height * pageHeightPt
                 clickListener?.invoke(i + 1, xPt, yPt)
                 return
             }
@@ -167,7 +168,17 @@ class PdfPreviewPanel : JPanel(BorderLayout()), com.intellij.openapi.Disposable 
     }
 
     private fun effectiveScale(): Float {
-        return zoom * JBUIScale.sysScale(this)
+        return zoom * deviceScale()
+    }
+
+    private fun deviceScale(): Float {
+        return try {
+            val transform = java.awt.GraphicsEnvironment.getLocalGraphicsEnvironment()
+                .defaultScreenDevice.defaultConfiguration.defaultTransform
+            transform.scaleX.toFloat()
+        } catch (_: Exception) {
+            1.0f
+        }
     }
 
     private fun clearCache() {
@@ -185,7 +196,7 @@ class PdfPreviewPanel : JPanel(BorderLayout()), com.intellij.openapi.Disposable 
 
     override fun dispose() {
         closeDocument()
-        executor.shutdown()
+        executor.shutdownNow()
     }
 
     // Inner panel that renders the pages
@@ -207,7 +218,8 @@ class PdfPreviewPanel : JPanel(BorderLayout()), com.intellij.openapi.Disposable 
             val page = doc.getPage(pageIndex)
             val w = (page.mediaBox.width * scale).toInt()
             val h = (page.mediaBox.height * scale).toInt()
-            val x = (parent?.width?.let { (it - w) / 2 } ?: 0).coerceAtLeast(PAGE_GAP)
+            val parentWidth = parent?.width ?: (w + PAGE_GAP * 2)
+            val x = ((parentWidth - w) / 2).coerceAtLeast(PAGE_GAP)
             return Rectangle(x, y, w, h)
         }
 
@@ -229,8 +241,7 @@ class PdfPreviewPanel : JPanel(BorderLayout()), com.intellij.openapi.Disposable 
             g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON)
 
             val doc = document ?: return
-            val clip = g2.clipBounds
-            val viewport = scrollPane.viewport.viewRect
+            val clip = g2.clipBounds ?: return
 
             for (i in 0 until doc.numberOfPages) {
                 val bounds = getPageBounds(i) ?: continue
@@ -244,15 +255,13 @@ class PdfPreviewPanel : JPanel(BorderLayout()), com.intellij.openapi.Disposable 
                 g2.color = JBColor.WHITE
                 g2.fillRect(bounds.x, bounds.y, bounds.width, bounds.height)
 
-                val scale = effectiveScale()
-                val dpi = 72f * scale
                 val zoomBucket = (zoom * 10).toInt() / 10f
+                val dpi = 72f * zoom * deviceScale()
 
                 val image = synchronized(renderCache) { renderCache[Pair(i, zoomBucket)] }
                 if (image != null) {
                     g2.drawImage(image, bounds.x, bounds.y, bounds.width, bounds.height, null)
                 } else {
-                    // Placeholder
                     g2.color = JBColor(Color(240, 240, 240), Color(70, 70, 70))
                     g2.fillRect(bounds.x, bounds.y, bounds.width, bounds.height)
                     scheduleRender(i, dpi, zoomBucket)
@@ -261,10 +270,11 @@ class PdfPreviewPanel : JPanel(BorderLayout()), com.intellij.openapi.Disposable 
                 // Highlight band
                 if (highlightPage == i && highlightAlpha > 0f) {
                     val bandH = (bounds.height * 0.025).toInt().coerceAtLeast(4)
-                    val bandY = bounds.y + (highlightYFrac * bounds.height).toInt() - bandH / 2
+                    val rawBandY = bounds.y + (highlightYFrac * bounds.height).toInt() - bandH / 2
+                    val bandY = rawBandY.coerceIn(bounds.y, bounds.y + bounds.height - bandH)
                     g2.composite = AlphaComposite.getInstance(AlphaComposite.SRC_OVER, highlightAlpha)
                     g2.color = Color(255, 200, 0)
-                    g2.fillRect(bounds.x, bandY.coerceIn(bounds.y, bounds.y + bounds.height - bandH), bounds.width, bandH)
+                    g2.fillRect(bounds.x, bandY, bounds.width, bandH)
                     g2.composite = AlphaComposite.getInstance(AlphaComposite.SRC_OVER, 1f)
                 }
 
@@ -279,7 +289,7 @@ class PdfPreviewPanel : JPanel(BorderLayout()), com.intellij.openapi.Disposable 
             val r = renderer ?: return
             val future = executor.submit {
                 try {
-                    val img = r.renderImageWithDPI(pageIndex, dpi)
+                    val img: BufferedImage = r.renderImageWithDPI(pageIndex, dpi)
                     synchronized(renderCache) { renderCache[Pair(pageIndex, zoomBucket)] = img }
                     SwingUtilities.invokeLater { repaint() }
                 } catch (_: Exception) {
@@ -309,11 +319,9 @@ class PdfPreviewPanel : JPanel(BorderLayout()), com.intellij.openapi.Disposable 
         }
 
         private fun compileLinkClicked() {
-            pdfFile?.let { f ->
-                val project = com.intellij.openapi.project.ProjectManager.getInstance().openProjects
-                    .firstOrNull() ?: return
-                project.service<com.jetbrains.acadus.engine.latex.LaTeXPdfSyncService>().compileNow()
-            }
+            val project = com.intellij.openapi.project.ProjectManager.getInstance().openProjects
+                .firstOrNull() ?: return
+            project.service<com.jetbrains.acadus.engine.latex.LaTeXPdfSyncService>().compileNow()
         }
     }
 }

@@ -29,19 +29,31 @@ class AiRewriteService(private val project: Project) {
     private val notifiedReasons = mutableSetOf<String>()
 
     fun proposeRewrite(sentence: String, oldValue: String, newValue: String): String =
-        proposeRewrite(sentence, oldValue, newValue, isLaTeX = false)
+        proposeRewrite(sentence, oldValue, newValue, isLaTeX = false, paragraph = null)
 
-    fun proposeRewrite(sentence: String, oldValue: String, newValue: String, isLaTeX: Boolean): String {
+    fun proposeRewrite(sentence: String, oldValue: String, newValue: String, isLaTeX: Boolean): String =
+        proposeRewrite(sentence, oldValue, newValue, isLaTeX = isLaTeX, paragraph = null)
+
+    fun proposeRewrite(
+        sentence: String, oldValue: String, newValue: String,
+        isLaTeX: Boolean, paragraph: String?
+    ): String {
         // Mask LaTeX commands when in a .tex context.
         val latexProtected = if (isLaTeX) LaTeXRewriteProtector.protect(sentence) else null
-        if (latexProtected?.isFullyMath == true) return sentence.replace(oldValue, newValue)
+        if (latexProtected?.isFullyMath == true) return sentence.replaceFirst(oldValue, newValue)
 
         val textToMask = latexProtected?.masked ?: sentence
 
         // Mask Acadus anchor comments so the model sees opaque sentinel tokens.
         val anchored = AnchorProtector.protect(textToMask)
 
-        val outcome = resolvedBackend().propose(anchored.masked, oldValue, newValue)
+        // R3: pass paragraph context when config requests it
+        val config = project.service<AcadusConfig>()
+        val context = if (paragraph != null && runCatching { config.aiContext() }.getOrDefault("sentence") == "paragraph") {
+            paragraph
+        } else null
+
+        val outcome = resolvedBackend().propose(anchored.masked, oldValue, newValue, context)
 
         val rewritten = when (outcome) {
             is RewriteOutcome.Proposed -> outcome.sentence

@@ -9,22 +9,26 @@ import com.intellij.openapi.editor.event.VisibleAreaListener
 import com.intellij.openapi.fileEditor.TextEditor
 import com.intellij.openapi.fileEditor.TextEditorWithPreview
 import com.intellij.openapi.project.Project
-import com.intellij.openapi.util.Alarm
 import com.intellij.openapi.vfs.VirtualFile
-import com.jetbrains.acadus.engine.latex.LaTeXPdfSyncService
 import com.jetbrains.acadus.engine.latex.LaTeXProjectService
 import com.jetbrains.acadus.engine.latex.SyncTeXService
 import java.io.File
+import java.util.concurrent.ScheduledFuture
+import java.util.concurrent.ScheduledThreadPoolExecutor
+import java.util.concurrent.TimeUnit
 
 class AcadusLaTeXEditorWithPreview(
     private val project: Project,
-    val textEditor: TextEditor,
-    val previewEditor: AcadusPdfPreviewEditor,
+    srcTextEditor: TextEditor,
+    private val pdfPreviewEditor: AcadusPdfPreviewEditor,
     private val texFile: VirtualFile
-) : TextEditorWithPreview(textEditor, previewEditor, "LaTeX Preview") {
+) : TextEditorWithPreview(srcTextEditor, pdfPreviewEditor, "LaTeX Preview") {
 
-    // V4: debounce alarm for caret/scroll events
-    private val syncAlarm = Alarm(Alarm.ThreadToUse.POOLED_THREAD, this)
+    // V4: debounce for caret/scroll events
+    private val debounceExecutor = ScheduledThreadPoolExecutor(1).also {
+        it.setRemoveOnCancelPolicy(true)
+    }
+    private var pendingSync: ScheduledFuture<*>? = null
     private var lastEventWasCaret = false
 
     init {
@@ -53,7 +57,7 @@ class AcadusLaTeXEditorWithPreview(
 
     // V5: wire double-click inverse sync listener
     private fun wireInverseSync() {
-        previewEditor.addClickListener { page, xPt, yPt ->
+        pdfPreviewEditor.addClickListener { page, xPt, yPt ->
             ApplicationManager.getApplication().executeOnPooledThread {
                 performInverseSync(page, xPt, yPt)
             }
@@ -61,16 +65,15 @@ class AcadusLaTeXEditorWithPreview(
     }
 
     private fun scheduleSync() {
-        syncAlarm.cancelAllRequests()
-        syncAlarm.addRequest({ performForwardSync() }, 200)
+        pendingSync?.cancel(false)
+        pendingSync = debounceExecutor.schedule({
+            performForwardSync()
+        }, 200, TimeUnit.MILLISECONDS)
     }
 
     private fun performForwardSync() {
         val syncService = project.service<SyncTeXService>()
         if (!syncService.isAvailable()) return
-
-        val layout = layout
-        if (layout == Layout.SHOW_EDITOR_ONLY) return
 
         val editor = textEditor.editor
         val line = editor.caretModel.logicalPosition.line + 1
@@ -82,8 +85,9 @@ class AcadusLaTeXEditorWithPreview(
         val pdf = File(pdfVf.path)
 
         val location = syncService.forward(texFile, line, pdf) ?: return
-        previewEditor.scrollTo(location.page, location.y, highlight = lastEventWasCaret)
+        val isCaret = lastEventWasCaret
         lastEventWasCaret = false
+        pdfPreviewEditor.scrollTo(location.page, location.y, highlight = isCaret)
     }
 
     private fun performInverseSync(page: Int, xPt: Double, yPt: Double) {
@@ -108,12 +112,9 @@ class AcadusLaTeXEditorWithPreview(
             // Flash target line for ~1 second
             val fileEditorManager = com.intellij.openapi.fileEditor.FileEditorManager.getInstance(project)
             val targetEditor = (fileEditorManager.getSelectedEditor(vf) as? TextEditor)?.editor ?: return@invokeLater
-            val startOffset = targetEditor.document.getLineStartOffset(
-                (location.line - 1).coerceIn(0, targetEditor.document.lineCount - 1)
-            )
-            val endOffset = targetEditor.document.getLineEndOffset(
-                (location.line - 1).coerceIn(0, targetEditor.document.lineCount - 1)
-            )
+            val lineIdx = (location.line - 1).coerceIn(0, targetEditor.document.lineCount - 1)
+            val startOffset = targetEditor.document.getLineStartOffset(lineIdx)
+            val endOffset = targetEditor.document.getLineEndOffset(lineIdx)
             val attr = com.intellij.openapi.editor.markup.TextAttributes().also {
                 it.backgroundColor = java.awt.Color(255, 215, 0, 120)
             }
@@ -128,5 +129,10 @@ class AcadusLaTeXEditorWithPreview(
                 it.start()
             }
         }
+    }
+
+    override fun dispose() {
+        super.dispose()
+        debounceExecutor.shutdownNow()
     }
 }

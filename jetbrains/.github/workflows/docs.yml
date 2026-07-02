@@ -1,0 +1,71 @@
+name: Docs
+
+on:
+  push:
+    branches: [ main ]
+    paths: [ 'Writerside/**', '.github/workflows/docs.yml' ]
+  pull_request:
+    paths: [ 'Writerside/**' ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+env:
+  INSTANCE: Writerside/acadus
+  DOCKER_VERSION: 243.22562
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build docs
+        uses: JetBrains/writerside-github-action@v4
+        with:
+          instance: ${{ env.INSTANCE }}
+          docker-version: ${{ env.DOCKER_VERSION }}
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: docs
+          path: |
+            artifacts/webHelpACADUS2-all.zip
+            artifacts/report.json
+          retention-days: 7
+
+  test:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: docs
+          path: artifacts
+      - name: Check docs quality
+        uses: JetBrains/writerside-checker-action@v1
+        with:
+          instance: ${{ env.INSTANCE }}
+
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    needs: [ build, test ]
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: docs
+          path: artifacts
+      - name: Unzip artifact
+        run: unzip -O UTF-8 -qq artifacts/webHelpACADUS2-all.zip -d dir
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dir
+      - id: deployment
+        uses: actions/deploy-pages@v4

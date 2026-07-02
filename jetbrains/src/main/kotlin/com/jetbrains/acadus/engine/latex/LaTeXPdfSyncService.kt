@@ -115,6 +115,8 @@ class LaTeXPdfSyncService(private val project: Project) {
                         saveState(computeCompileInputsHash() ?: return)
                         refreshPdf()
                         notifySuccess()
+                        // ONB1: mark first successful compile
+                        com.jetbrains.acadus.settings.AcadusProjectSettings.getInstance(project).state.onboardingCompiled = true
                         project.messageBus.syncPublisher(com.jetbrains.acadus.engine.AcadusEvents.TOPIC).pdfStateChanged()
                     } else {
                         val firstError = result.errors.firstOrNull()?.message ?: result.stderr.lines().firstOrNull() ?: "Unknown error"

@@ -780,3 +780,36 @@ The release is done when, on a fresh clone of your real project: (1) every produ
 | 5 | **Q7** — Settings verification pass | ✅ Done | Removed orphaned `compileAfterPropagate` from configurable; `autoRegenOnSave`/`autoRegenMaxSeconds` added and wired. |
 | 5 | **A5** — Manifest JSON Schema | ✅ Done | `schemas/acadus-manifest.schema.json` (Draft-07, full field coverage); `AcadusManifestSchemaProviderFactory` registered under `JavaScript.JsonSchema` EP (verified on 2024.2). |
 | 5 | **A6** — Live templates | ✅ Done | `liveTemplates/Acadus.xml`: `acv` (value anchor pair) and `acf` (figure anchor + image line) for Markdown. |
+
+---
+
+# Wave 3: LaTeX PDF Preview, SyncTeX, Writerside Docs, Onboarding, Reinspection Fixes
+
+## Progress Tracking Table
+
+| Sprint | Item | Status | Notes |
+|--------|------|--------|-------|
+| A | **N1** — PropagationService producer-aware execution | ✅ Done | `runScript(producer, indicator)` instead of `runScript(producer.script, indicator)` |
+| A | **N3** — Compile-inputs hash uses include closure | ✅ Done | `resolveIncludedFiles(root)` + `ReadAction.compute` wrapping |
+| A | **N4** — "Open PDF" opens binary in text editor | ✅ Done | `openFile(vf, true)` instead of `openTextEditor(...)` |
+| A | **N8** — RegenerateIntention has no language filter | ✅ Done | Added `<language>Markdown</language>` to `plugin.xml` |
+| A | **V0** — SyncTeX-enabled compilation and SyncTeXService | ✅ Done | `SyncTeXService.kt` with LRU cache; `-synctex=1 -file-line-error` in all engine command lines |
+| A | **V1** — Per-file root-document resolution | ✅ Done | `resolveRootFor(file)` in `LaTeXProjectService`; `\subfile`/`\import` in `collectIncludes`; `ReadAction` wrapping |
+| A | **V2** — Split editor for .tex files | ✅ Done | `LaTeXPreviewFileEditorProvider` + `AcadusLaTeXEditorWithPreview` (TextEditorWithPreview) |
+| A | **V3** — PDF rendering panel | ✅ Done | `PdfPreviewPanel` (PDFBox 3.0.3, background render, LRU cache 12 pages, stale banner) |
+| A | **V4** — Forward sync (editor → PDF) | ✅ Done | Caret + scroll listeners, 200ms debounce, `SyncTeXService.forward()`, highlight band |
+| A | **V5** — Inverse sync (PDF → source) | ✅ Done | Double-click → `SyncTeXService.inverse()` → `OpenFileDescriptor.navigate()` + 1s highlight |
+| B | **N2** — Mid-loop staleness re-check races snapshot | ✅ Done | `detector.statusFor(it.id, fresh=true)` instead of reading snapshot |
+| B | **N5** — statusFor recomputes on every call | ✅ Done | `fresh: Boolean = false` parameter; snapshot-first for daemon consumers |
+| B | **N6** — OpenAiHttpBackend hardening | ✅ Done | 5xx retry; code-fence regex strip; `degrade()` replaceFirst; R3 paragraph context; OpenRouter headers |
+| C | **ONB1** — Get Started checklist panel | ✅ Done | `GetStartedPanel.kt`; 6 steps; live checkmarks; dismiss; wired into tool window |
+| C | **DOC1** — Writerside documentation | ✅ Done | 14 topic files covering all shipped features |
+| C | **DOC2** — CI/CD docs workflow | ✅ Done | `.github/workflows/docs.yml` (build + test + deploy to GitHub Pages) |
+| D | **N7** — AutoRegenOnSaveListener registration | N/A | Already correct: parameterless class, iterates open projects |
+| D | **V6** — Standalone .pdf editor registration | Deferred (P2) | After V5 stabilizes |
+| D | **ONB2** — Got It tooltips | Deferred (P1) | `GotItTooltip` at three moments |
+| D | **ONB3** — IDE Features Trainer course | Deferred (P2, timeboxed) | Trainer API is unstable; timeboxed to 2 days |
+| D | **DOC3** — In-IDE help wired to docs | Deferred (P1) | `WebHelpProvider` + help ids in dialogs |
+| D | **DOC4** — Repository hygiene | Deferred (P1) | Delete template-cleanup workflows, update README |
+| D | **N9** — Module-SDK resolution | Deferred (P2) | `PythonSdkUtil.findPythonSdk(module)` step |
+| D | **N10** — ARS output contract | Deferred (P2) | `--json` protocol + kotlinx-serialization |

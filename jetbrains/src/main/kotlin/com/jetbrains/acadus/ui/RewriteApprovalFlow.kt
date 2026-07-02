@@ -6,6 +6,7 @@ import com.intellij.openapi.project.Project
 import com.intellij.openapi.project.guessProjectDir
 import com.jetbrains.acadus.model.PropagationResult
 import com.jetbrains.acadus.model.ProposedRewrite
+import com.jetbrains.acadus.settings.AcadusProjectSettings
 
 object RewriteApprovalFlow {
 
@@ -37,7 +38,11 @@ object RewriteApprovalFlow {
             if (rewrite.originalSentence == rewrite.proposedSentence) continue
             val dialog = RewriteApprovalDialog(project, rewrite)
             if (dialog.showAndGet()) {
-                if (applyRewrite(project, rewrite)) approved++ else skipped++
+                if (applyRewrite(project, rewrite)) {
+                    approved++
+                    // ONB1: mark first approval
+                    AcadusProjectSettings.getInstance(project).state.onboardingApproved = true
+                } else skipped++
             } else {
                 skipped++
             }

@@ -13,5 +13,9 @@ interface RewriteBackend {
      * [maskedSentence] has anchor and LaTeX sentinels replaced with opaque tokens.
      * The returned sentence must preserve every token present in the input.
      */
-    fun propose(maskedSentence: String, oldValue: String, newValue: String): RewriteOutcome
+    /**
+     * R3: [context] is the surrounding paragraph text when acadus.ai.context = "paragraph".
+     * Implementations may ignore it; the default is null (sentence-only).
+     */
+    fun propose(maskedSentence: String, oldValue: String, newValue: String, context: String? = null): RewriteOutcome
 }

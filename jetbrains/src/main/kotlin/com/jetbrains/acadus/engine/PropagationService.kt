@@ -190,12 +190,14 @@ class PropagationService(private val project: Project) {
 
         val results = mutableListOf<PropagationResult>()
         for (producerId in orderedIds) {
-            // Re-check staleness after each run — a producer whose inputs turned out
-            // byte-identical after an upstream run can be skipped.
-            val stillStale = detector.allStale().mapNotNull { s ->
-                graphService.producerForArtifact(s.artifactId)?.id
-            }.toSet()
-            if (producerId !in initialStaleProducerIds && producerId !in stillStale) continue
+            // N2: Use live statusFor (fresh=true) to avoid racing the debounced VFS snapshot.
+            // A downstream producer whose inputs turned out byte-identical after an upstream
+            // run should be skipped rather than re-run with stale data.
+            val producer = graphService.graph().producers.firstOrNull { it.id == producerId }
+            val isLiveStale = producer?.artifacts?.any {
+                detector.statusFor(it.id, fresh = true).reason != com.jetbrains.acadus.model.StaleReason.NONE
+            } ?: false
+            if (producerId !in initialStaleProducerIds && !isLiveStale) continue
 
             results.add(regenerateProducer(producerId, indicator))
         }

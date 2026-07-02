@@ -37,6 +37,10 @@ private data class ApiError(val error: ApiErrorDetail? = null)
 @Serializable
 private data class ApiErrorDetail(val message: String? = null)
 
+// Matches a leading code fence: optional language tag, optional newline
+private val FENCE_LEADING = Regex("""^```[a-zA-Z]*\n?""")
+private val FENCE_TRAILING = Regex("""```\s*$""")
+
 /**
  * Generic OpenAI-compatible HTTP backend.
  *
@@ -63,10 +67,15 @@ class OpenAiHttpBackend(
 
     override fun isAvailable(): Boolean = baseUrl.isNotBlank() && model.isNotBlank() && apiKey.isNotBlank()
 
-    override fun propose(maskedSentence: String, oldValue: String, newValue: String): RewriteOutcome {
+    override fun propose(maskedSentence: String, oldValue: String, newValue: String, context: String?): RewriteOutcome {
         ApplicationManager.getApplication().assertIsNonDispatchThread()
 
         val userMessage = buildString {
+            // R3: include paragraph context read-only when provided
+            if (!context.isNullOrBlank()) {
+                appendLine("Surrounding paragraph (read-only context): $context")
+                appendLine()
+            }
             appendLine("Original sentence: $maskedSentence")
             appendLine("Old value: $oldValue")
             appendLine("New value: $newValue")
@@ -86,25 +95,32 @@ class OpenAiHttpBackend(
         )
 
         val url = baseUrl.trimEnd('/') + "/chat/completions"
+        val isOpenRouter = baseUrl.contains("openrouter.ai")
 
         return try {
-            val request = HttpRequest.newBuilder(URI(url))
+            val requestBuilder = HttpRequest.newBuilder(URI(url))
                 .POST(HttpRequest.BodyPublishers.ofString(requestBody))
                 .header("Content-Type", "application/json")
                 .header("Authorization", "Bearer $apiKey")
                 .timeout(Duration.ofSeconds(timeoutSeconds.toLong()))
-                .build()
 
+            // OpenRouter recommends these attribution headers
+            if (isOpenRouter) {
+                requestBuilder.header("HTTP-Referer", "https://github.com/jetbrains/acadus")
+                requestBuilder.header("X-Title", "Acadus")
+            }
+
+            val request = requestBuilder.build()
             val response = client.send(request, HttpResponse.BodyHandlers.ofString())
 
             when {
                 response.statusCode() == 200 -> parseAndValidate(response.body(), maskedSentence, newValue)
-                response.statusCode() == 429 -> {
-                    // One retry after a brief back-off
+                // N6: retry 429 (rate limit) and 5xx (server errors) with jittered back-off
+                response.statusCode() == 429 || response.statusCode() in 500..599 -> {
                     Thread.sleep(2000 + (Math.random() * 1000).toLong())
                     val retry = client.send(request, HttpResponse.BodyHandlers.ofString())
                     if (retry.statusCode() == 200) parseAndValidate(retry.body(), maskedSentence, newValue)
-                    else degrade(maskedSentence, oldValue, newValue, "HTTP ${retry.statusCode()} (rate limited)")
+                    else degrade(maskedSentence, oldValue, newValue, "HTTP ${retry.statusCode()}")
                 }
                 else -> {
                     val errorMsg = runCatching {
@@ -120,23 +136,26 @@ class OpenAiHttpBackend(
     }
 
     private fun parseAndValidate(body: String, maskedSentence: String, newValue: String): RewriteOutcome {
-        val reply = runCatching {
+        val raw = runCatching {
             json.decodeFromString<ChatResponse>(body)
                 .choices.firstOrNull()?.message?.content
         }.getOrNull()?.trim()
-            ?.removePrefix("\"")?.removeSuffix("\"")  // strip surrounding quotes the model sometimes adds
-            ?.removePrefix("```")?.removeSuffix("```") // strip accidental code fences
+
+        // N6: strip surrounding quotes and code fences properly with regex
+        val reply = raw
+            ?.removePrefix("\"")?.removeSuffix("\"")
+            ?.let { FENCE_LEADING.replace(it, "") }
+            ?.let { FENCE_TRAILING.replace(it, "") }
+            ?.trim()
 
         if (reply.isNullOrBlank()) {
             return RewriteOutcome.Degraded(maskedSentence, "model returned empty reply")
         }
 
-        // Must contain the new value verbatim.
         if (!reply.contains(newValue)) {
             return RewriteOutcome.Degraded(maskedSentence, "model omitted the new value")
         }
 
-        // Must preserve every sentinel token from the input.
         val sentinelPattern = Regex("""⟦[A-Z]\d+⟧""")
         val inputSentinels = sentinelPattern.findAll(maskedSentence).map { it.value }.toSet()
         val outputSentinels = sentinelPattern.findAll(reply).map { it.value }.toSet()
@@ -148,7 +167,13 @@ class OpenAiHttpBackend(
         return RewriteOutcome.Proposed(reply)
     }
 
+    // N6: degrade replaces only the first occurrence; when absent returns sentence unchanged
     private fun degrade(maskedSentence: String, oldValue: String, newValue: String, reason: String): RewriteOutcome {
-        return RewriteOutcome.Degraded(maskedSentence.replace(oldValue, newValue), reason)
+        val replaced = if (maskedSentence.contains(oldValue)) {
+            maskedSentence.replaceFirst(oldValue, newValue)
+        } else {
+            maskedSentence
+        }
+        return RewriteOutcome.Degraded(replaced, reason)
     }
 }

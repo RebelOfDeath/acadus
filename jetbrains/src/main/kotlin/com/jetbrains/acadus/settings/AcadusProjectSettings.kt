@@ -22,7 +22,12 @@ class AcadusProjectSettings(private val project: Project) :
         var latexPdfSync: LatexPdfSync = LatexPdfSync.NOTIFY,
         var compileAfterPropagate: Boolean = false,
         var seededFromAppSettings: Boolean = false,
-        var doNotAskAboutInit: Boolean = false
+        var doNotAskAboutInit: Boolean = false,
+        // ONB1: onboarding state
+        var onboardingDismissed: Boolean = false,
+        var onboardingPropagated: Boolean = false,
+        var onboardingApproved: Boolean = false,
+        var onboardingCompiled: Boolean = false
     )
 
     private var myState = State()

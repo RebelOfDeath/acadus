@@ -84,6 +84,9 @@ class AcadusConfig(private val project: Project) {
     fun aiMaxTokens(): Int = effectiveConfig.getInt("acadus.ai.http.max-tokens")
     fun aiRequestTimeoutSeconds(): Int = effectiveConfig.getInt("acadus.ai.http.request-timeout-seconds")
 
+    /** R3: "sentence" (default) or "paragraph" — controls how much surrounding text the model sees. */
+    fun aiContext(): String = runCatching { effectiveConfig.getString("acadus.ai.context") }.getOrDefault("sentence")
+
     /**
      * Returns the resolved API key, or null if none is configured.
      * Resolution order: ACADUS_API_KEY env → OPENAI_API_KEY env → PasswordSafe.

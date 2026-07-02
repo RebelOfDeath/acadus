@@ -4,8 +4,9 @@ import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.components.service
 import com.intellij.openapi.fileEditor.FileEditor
 import com.intellij.openapi.fileEditor.FileEditorState
+import com.intellij.openapi.fileEditor.FileEditorStateLevel
 import com.intellij.openapi.project.Project
-import com.intellij.openapi.util.Key
+import com.intellij.openapi.util.UserDataHolderBase
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.openapi.vfs.VirtualFileManager
 import com.intellij.openapi.vfs.newvfs.BulkFileListener
@@ -21,7 +22,7 @@ import javax.swing.JComponent
 class AcadusPdfPreviewEditor(
     private val project: Project,
     private val texFile: VirtualFile
-) : FileEditor {
+) : UserDataHolderBase(), FileEditor {
 
     val panel = PdfPreviewPanel()
     private val pcs = PropertyChangeSupport(this)
@@ -51,7 +52,7 @@ class AcadusPdfPreviewEditor(
 
     override fun getName(): String = "PDF Preview"
 
-    override fun getState(level: FileEditorState.Level): FileEditorState = FileEditorState.INSTANCE
+    override fun getState(level: FileEditorStateLevel): FileEditorState = FileEditorState.INSTANCE
 
     override fun setState(state: FileEditorState) {}
 

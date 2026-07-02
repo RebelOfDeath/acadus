@@ -22,8 +22,19 @@ class StalenessDetector(private val project: Project) {
     @Volatile
     private var snapshot: Map<String, StaleStatus> = emptyMap()
 
-    /** Always computes from the current disk state — never reads from snapshot. */
-    fun statusFor(artifactId: String): StaleStatus {
+    /**
+     * Returns the staleness status for a single artifact.
+     *
+     * [fresh] = false (default): returns the snapshot value when available, falling back to a live
+     * compute. Suitable for daemon passes (line markers, inspections) — reads are cheap and
+     * consistent with the snapshot the tool window shows.
+     * [fresh] = true: always computes live from disk. Use for regeneration loops (N2) and
+     * Explain Freshness where the caller needs the ground truth.
+     */
+    fun statusFor(artifactId: String, fresh: Boolean = false): StaleStatus {
+        if (!fresh) {
+            snapshot[artifactId]?.let { return it }
+        }
         return computeStatus(artifactId)
     }
 

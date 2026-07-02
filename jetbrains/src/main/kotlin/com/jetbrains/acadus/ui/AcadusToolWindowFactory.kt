@@ -109,7 +109,12 @@ private class AcadusToolWindowPanel(private val project: Project) : JPanel(Borde
         val runsPanel = RunsPanel(project)
         tabbedPane.addTab(AcadusBundle.message("toolWindow.runs"), runsPanel)
 
-        add(tabbedPane, BorderLayout.CENTER)
+        // ONB1: Get Started checklist above the tabbed pane
+        val getStartedPanel = GetStartedPanel(project)
+        val centerWrapper = JPanel(BorderLayout())
+        centerWrapper.add(getStartedPanel, BorderLayout.NORTH)
+        centerWrapper.add(tabbedPane, BorderLayout.CENTER)
+        add(centerWrapper, BorderLayout.CENTER)
 
         tree.addMouseListener(object : MouseAdapter() {
             override fun mouseClicked(e: MouseEvent) {

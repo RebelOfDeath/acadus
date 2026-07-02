@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE instance-profile SYSTEM "https://resources.jetbrains.com/writerside/1.0/product-profile.dtd">
+<instance-profile id="acadus" name="Acadus" start-page="overview.md">
+    <toc-element topic="overview.md"/>
+    <toc-element topic="installation.md"/>
+    <toc-element topic="quickstart.md"/>
+    <toc-element topic="concepts.md"/>
+    <toc-element topic="declaring-artifacts.md"/>
+    <toc-element topic="manifest-reference.md"/>
+    <toc-element topic="binding-manuscript.md"/>
+    <toc-element topic="latex-guide.md"/>
+    <toc-element topic="ai-configuration.md"/>
+    <toc-element topic="external-runs.md"/>
+    <toc-element topic="citations.md"/>
+    <toc-element topic="settings-reference.md"/>
+    <toc-element topic="troubleshooting.md"/>
+    <toc-element topic="faq.md"/>
+</instance-profile>
