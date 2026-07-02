@@ -1,3 +1,7 @@
+---
+title: Installation and Requirements
+---
+
 # Installation and Requirements
 
 ## Requirements

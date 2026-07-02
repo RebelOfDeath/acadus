@@ -1,3 +1,7 @@
+---
+title: Binding the Manuscript
+---
+
 # Binding the Manuscript
 
 ## Markdown

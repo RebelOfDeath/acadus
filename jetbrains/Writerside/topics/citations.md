@@ -1,3 +1,7 @@
+---
+title: Citations via ARS
+---
+
 # Citations via ARS
 
 Acadus integrates with the Automated Reference Seeker (ARS) to check that citations in your manuscript are reachable.

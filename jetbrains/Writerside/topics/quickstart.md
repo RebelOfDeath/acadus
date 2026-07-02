@@ -1,3 +1,7 @@
+---
+title: Quickstart
+---
+
 # Quickstart
 
 This walkthrough takes you from a bare Python + Markdown project to an approved rewrite in about ten minutes.

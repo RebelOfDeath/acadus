@@ -1,3 +1,7 @@
+---
+title: Manifest Reference
+---
+
 # Manifest Reference
 
 Full specification of `.acadus/manifest.yaml`.

@@ -1,3 +1,7 @@
+---
+title: Acadus Overview
+---
+
 # Acadus Overview
 
 Acadus is a PyCharm plugin that tracks provenance between your Python scripts and your research manuscript.

@@ -1,3 +1,7 @@
+---
+title: LaTeX Guide
+---
+
 # LaTeX Guide
 
 ## acadus.sty and the generated values file

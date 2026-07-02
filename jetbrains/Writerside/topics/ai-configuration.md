@@ -1,3 +1,7 @@
+---
+title: AI Configuration
+---
+
 # AI Configuration
 
 Acadus uses an OpenAI-compatible API to propose prose rewrites when a bound value changes.

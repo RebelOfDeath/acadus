@@ -1,3 +1,7 @@
+---
+title: Settings Reference
+---
+
 # Settings Reference
 
 Open **Settings → Tools → Acadus** to configure the plugin.

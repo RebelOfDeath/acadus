@@ -1,3 +1,7 @@
+---
+title: Declaring Artifacts
+---
+
 # Declaring Artifacts
 
 ## Using the UI
