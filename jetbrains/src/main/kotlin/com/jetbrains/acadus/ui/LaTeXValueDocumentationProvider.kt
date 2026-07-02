@@ -11,9 +11,13 @@ import com.jetbrains.acadus.model.ArtifactKind
 /**
  * Hover documentation for \acadusvalue{id} macros in .tex files.
  *
- * Shows a rich popup when the user hovers over (or presses Ctrl+Q on) a
- * \acadusvalue{id} command. Registered for both "PLAIN_TEXT" (no TeXiFy)
- * and "Latex" (with TeXiFy) so it works in either environment.
+ * Registered for "PLAIN_TEXT" (no TeXiFy) and "Latex" (with TeXiFy).
+ *
+ * Key: always use `originalElement` (the actual leaf under the cursor in the .tex
+ * file) rather than `element` (the resolved target). When TeXiFy resolves
+ * \acadusvalue to its definition in acadus.sty, `element` points into a .sty file
+ * and the extension check would bail out. `originalElement` always stays in the
+ * .tex file the user is editing.
  */
 class LaTeXValueDocumentationProvider : AbstractDocumentationProvider() {
 
@@ -22,32 +26,35 @@ class LaTeXValueDocumentationProvider : AbstractDocumentationProvider() {
     }
 
     override fun generateHoverDoc(element: PsiElement, originalElement: PsiElement?): String? =
-        docFor(element)
+        docForContext(originalElement ?: element)
 
     override fun generateDoc(element: PsiElement, originalElement: PsiElement?): String? =
-        docFor(element)
+        docForContext(originalElement ?: element)
 
-    private fun docFor(element: PsiElement): String? {
-        val vFile = element.containingFile?.virtualFile ?: return null
+    private fun docForContext(ctx: PsiElement): String? {
+        val vFile = ctx.containingFile?.virtualFile ?: return null
         if (vFile.extension?.lowercase() != "tex") return null
 
-        val fileText = element.containingFile?.text ?: return null
-        val offset = element.textOffset
-        // Search a window around the element offset to catch any part of the macro
-        val searchStart = maxOf(0, offset - 30)
-        val searchEnd = minOf(fileText.length, offset + element.textLength + 30)
+        val fileText = ctx.containingFile?.text
+            ?: ctx.containingFile?.viewProvider?.document?.text
+            ?: return null
+        val offset = ctx.textOffset
+        if (offset < 0 || offset > fileText.length) return null
+
+        // Search a window around the cursor offset for \acadusvalue{id}
+        val searchStart = maxOf(0, offset - 50)
 
         for (match in VALUE_MACRO.findAll(fileText, searchStart)) {
-            if (match.range.first >= searchEnd) break
-            if (offset >= match.range.first && offset <= match.range.last) {
-                return buildDoc(match.groupValues[1], element)
+            if (match.range.first > offset + 50) break
+            if (offset in match.range.first..match.range.last) {
+                return buildDoc(match.groupValues[1], ctx)
             }
         }
         return null
     }
 
-    private fun buildDoc(artifactId: String, element: PsiElement): String {
-        val project = element.project
+    private fun buildDoc(artifactId: String, ctx: PsiElement): String {
+        val project = ctx.project
         val graphService = project.service<ProvenanceGraphService>()
         val producer = graphService.producerForArtifact(artifactId)
         val artifact = producer?.artifacts?.firstOrNull { it.id == artifactId && it.kind == ArtifactKind.VALUE }
