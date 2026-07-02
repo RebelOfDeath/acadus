@@ -41,6 +41,7 @@ class PdfPreviewPanel : JPanel(BorderLayout()), Disposable {
     private val cards = JPanel(cardLayout)
 
     private val staleBanner = StaleBanner()
+    private val zoomToolbar = ZoomToolbar()
 
     // LRU cache: (pageIndex, zoomBucket) -> BufferedImage, max 12 entries
     private val renderCache = object : LinkedHashMap<Pair<Int, Float>, BufferedImage>(12, 0.75f, true) {
@@ -60,7 +61,10 @@ class PdfPreviewPanel : JPanel(BorderLayout()), Disposable {
     init {
         cards.add(statusLabel, CARD_STATUS)
         val pdfArea = JPanel(BorderLayout())
-        pdfArea.add(staleBanner, BorderLayout.NORTH)
+        val northArea = JPanel(BorderLayout())
+        northArea.add(staleBanner, BorderLayout.NORTH)
+        northArea.add(zoomToolbar, BorderLayout.SOUTH)
+        pdfArea.add(northArea, BorderLayout.NORTH)
         pdfArea.add(scrollPane, BorderLayout.CENTER)
         cards.add(pdfArea, CARD_PDF)
 
@@ -109,9 +113,21 @@ class PdfPreviewPanel : JPanel(BorderLayout()), Disposable {
 
     fun setZoom(z: Float) {
         zoom = z.coerceIn(0.25f, 4.0f)
+        zoomToolbar.updateLabel()
         clearCache()
         pagePanel.revalidate()
         pagePanel.repaint()
+    }
+
+    fun fitWidth() {
+        val doc = document ?: return
+        if (doc.numberOfPages == 0) return
+        val page = doc.getPage(0)
+        val viewWidth = scrollPane.viewport.width - PAGE_GAP * 2
+        if (viewWidth <= 0) return
+        val pageWidthPt = page.mediaBox.width * deviceScale()
+        val newZoom = if (pageWidthPt > 0) viewWidth / pageWidthPt else 1.0f
+        setZoom(newZoom)
     }
 
     fun showStaleBanner(show: Boolean) {
@@ -322,6 +338,44 @@ class PdfPreviewPanel : JPanel(BorderLayout()), Disposable {
             val project = com.intellij.openapi.project.ProjectManager.getInstance().openProjects
                 .firstOrNull() ?: return
             project.service<com.jetbrains.acadus.engine.latex.LaTeXPdfSyncService>().compileNow()
+        }
+    }
+
+    private inner class ZoomToolbar : JPanel(FlowLayout(FlowLayout.CENTER, 4, 2)) {
+
+        private val zoomLabel = JLabel("100%").also { it.preferredSize = Dimension(42, 20) }
+
+        init {
+            isOpaque = false
+            border = BorderFactory.createMatteBorder(0, 0, 1, 0,
+                JBColor(Color(200, 200, 200), Color(80, 80, 80)))
+
+            val zoomOut = makeButton("−") { setZoom(zoom - 0.1f) }
+            val zoomIn  = makeButton("+") { setZoom(zoom + 0.1f) }
+            val fitBtn  = makeButton("Fit") { fitWidth() }
+
+            add(zoomOut)
+            add(zoomLabel)
+            add(zoomIn)
+            add(JSeparator(JSeparator.VERTICAL).also { it.preferredSize = Dimension(1, 16) })
+            add(fitBtn)
+            updateLabel()
+        }
+
+        fun updateLabel() {
+            zoomLabel.text = "${(zoom * 100).toInt()}%"
+            zoomLabel.horizontalAlignment = SwingConstants.CENTER
+        }
+
+        private fun makeButton(text: String, action: () -> Unit): JButton {
+            return JButton(text).also {
+                it.isBorderPainted = false
+                it.isContentAreaFilled = false
+                it.isFocusPainted = false
+                it.font = it.font.deriveFont(12f)
+                it.cursor = Cursor.getPredefinedCursor(Cursor.HAND_CURSOR)
+                it.addActionListener { action() }
+            }
         }
     }
 }

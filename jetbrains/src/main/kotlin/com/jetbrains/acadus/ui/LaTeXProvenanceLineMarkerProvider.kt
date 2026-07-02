@@ -7,8 +7,10 @@ import com.intellij.openapi.editor.markup.GutterIconRenderer
 import com.intellij.psi.PsiElement
 import com.jetbrains.acadus.AcadusBundle
 import com.jetbrains.acadus.AcadusIcons
+import com.jetbrains.acadus.engine.FingerprintService
 import com.jetbrains.acadus.engine.ProvenanceGraphService
 import com.jetbrains.acadus.engine.StalenessDetector
+import com.jetbrains.acadus.model.ArtifactKind
 import com.jetbrains.acadus.model.StaleReason
 
 class LaTeXProvenanceLineMarkerProvider : LineMarkerProvider {
@@ -37,11 +39,18 @@ class LaTeXProvenanceLineMarkerProvider : LineMarkerProvider {
         val icon = if (isStale) AcadusIcons.GutterStale else AcadusIcons.GutterFresh
 
         val fingerprint = graphService.graph().fingerprints[producer.id]
+        val artifact = producer.artifacts.firstOrNull { it.id == artifactId }
+        val currentValue = if (artifact?.kind == ArtifactKind.VALUE) {
+            runCatching { FingerprintService(element.project).extractFormattedValue(artifact) }.getOrNull()
+        } else null
+
         val tooltip = buildString {
+            if (currentValue != null) {
+                append("$artifactId = $currentValue\n\n")
+            }
             append(AcadusBundle.message("provenance.producedBy", producer.script))
             append("\n")
             append(AcadusBundle.message("provenance.inputs", producer.inputs.joinToString(", ")))
-            val artifact = producer.artifacts.firstOrNull { it.id == artifactId }
             if (artifact != null) {
                 append("\n")
                 append(AcadusBundle.message("provenance.output", artifact.path))

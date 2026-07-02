@@ -5,6 +5,9 @@
         <codeInsight.lineMarkerProvider language="Latex"
                          implementationClass="com.jetbrains.acadus.ui.LaTeXProvenanceLineMarkerProvider"/>
 
+        <codeInsight.inlayProvider language="Latex"
+                         implementationClass="com.jetbrains.acadus.ui.LaTeXValueInlayHintsProvider"/>
+
         <localInspection language="Latex"
                          implementationClass="com.jetbrains.acadus.inspection.LaTeXStaleArtifactInspection"
                          displayName="Acadus: stale or mismatched LaTeX managed element"
