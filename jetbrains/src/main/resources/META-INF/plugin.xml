@@ -75,6 +75,10 @@
             implementation="com.jetbrains.acadus.newproject.AcadusProjectGenerator"/>
 
         <defaultLiveTemplates file="/liveTemplates/Acadus"/>
+
+        <!-- Hover documentation for \acadusvalue{id} in .tex files (no TeXiFy fallback) -->
+        <lang.documentationProvider language="PLAIN_TEXT"
+            implementationClass="com.jetbrains.acadus.ui.LaTeXValueDocumentationProvider"/>
     </extensions>
 
     <!-- A5: JSON Schema for manifest.yaml. EP namespace verified against PyCharm 2024.2. -->

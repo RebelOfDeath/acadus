@@ -9,6 +9,10 @@
         <annotator language="Latex"
                    implementationClass="com.jetbrains.acadus.ui.LaTeXValueAnnotator"/>
 
+        <!-- Documentation popup (hover / Ctrl+Q) for \acadusvalue{id} with TeXiFy PSI -->
+        <lang.documentationProvider language="Latex"
+            implementationClass="com.jetbrains.acadus.ui.LaTeXValueDocumentationProvider"/>
+
         <codeInsight.inlayProvider language="Latex"
                          implementationClass="com.jetbrains.acadus.ui.LaTeXValueInlayHintsProvider"/>
 
