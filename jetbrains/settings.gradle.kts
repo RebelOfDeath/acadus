@@ -4,8 +4,8 @@ rootProject.name = "Acadus"
 
 pluginManagement {
     plugins {
-        id("org.jetbrains.kotlin.jvm") version "2.1.20"
-        id("org.jetbrains.kotlin.plugin.serialization") version "2.1.20"
+        id("org.jetbrains.kotlin.jvm") version "2.2.0"
+        id("org.jetbrains.kotlin.plugin.serialization") version "2.2.0"
         id("org.jetbrains.changelog") version "2.5.0"
     }
 }

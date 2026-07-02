@@ -37,8 +37,9 @@ dependencies {
 
         // Pre-install TeXiFy IDEA in the sandbox so \acadusvalue hover, gutter markers,
         // and inspections work in runIde without a manual install-restart cycle.
-        // Compiled with Kotlin 2.3.x; -Xskip-metadata-version-check lets us coexist.
-        plugin("nl.rubensten.texifyidea", "1.0.0")
+        // 0.11.8 is the last release compatible with build 253 (2025.3).
+        // 1.0.0 requires build 262+ (2026.2) and would fail to load at runtime.
+        plugin("nl.rubensten.texifyidea", "0.11.8")
 
         testFramework(TestFrameworkType.Platform)
     }
