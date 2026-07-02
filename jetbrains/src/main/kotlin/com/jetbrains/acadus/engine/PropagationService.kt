@@ -91,7 +91,8 @@ class PropagationService(private val project: Project) {
             inputsHash = fingerprintService.inputsHash(producer),
             outputsHash = updatedArtifacts.associate { it.artifactId to it.newHash },
             producedAtCommit = vcsService.currentCommit(),
-            producedAtIso = Instant.now().toString()
+            producedAtIso = Instant.now().toString(),
+            producedDirty = vcsService.isDirty()  // P6
         )
         graphService.updateFingerprint(producerId, fingerprint)
 

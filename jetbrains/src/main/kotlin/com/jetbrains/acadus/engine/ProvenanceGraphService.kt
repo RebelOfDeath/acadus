@@ -1,5 +1,6 @@
 package com.jetbrains.acadus.engine
 
+import com.intellij.openapi.application.ReadAction
 import com.intellij.openapi.components.Service
 import com.intellij.openapi.components.service
 import com.intellij.openapi.project.Project
@@ -23,6 +24,11 @@ class ProvenanceGraphService(private val project: Project) {
     var cachedEnvSignature: String = "env:pending"
         private set
 
+    companion object {
+        // D7: python --version output keyed by interpreter path so the probe runs once per unique interpreter.
+        private val interpreterVersionCache = java.util.concurrent.ConcurrentHashMap<String, String>()
+    }
+
     fun graph(): ProvenanceGraph = currentGraph
 
     fun bindingParsers(): List<BindingParser> = buildList {
@@ -36,16 +42,18 @@ class ProvenanceGraphService(private val project: Project) {
         // in this generation use a stable, identical value (S1).
         cachedEnvSignature = computeEnvSignature()
 
-        val manifestParser = ArtifactManifestParser(project)
-
-        val manifestResult = manifestParser.parse()
-
-        val allBindings = mutableListOf<Binding>()
-        val allProblems = mutableListOf<BindingProblem>()
-        for (parser in bindingParsers()) {
-            val result = parser.parseAll()
-            allBindings.addAll(result.bindings)
-            allProblems.addAll(result.problems)
+        // D8: all VFS reads must happen inside a read action.
+        val (manifestResult, allBindings, allProblems) = ReadAction.compute<Triple<ManifestParseResult, List<Binding>, List<BindingProblem>>, Throwable> {
+            val manifestParser = ArtifactManifestParser(project)
+            val mResult = manifestParser.parse()
+            val bindings = mutableListOf<Binding>()
+            val problems = mutableListOf<BindingProblem>()
+            for (parser in bindingParsers()) {
+                val result = parser.parseAll()
+                bindings.addAll(result.bindings)
+                problems.addAll(result.problems)
+            }
+            Triple(mResult, bindings.toList(), problems.toList())
         }
 
         val cachedGraph = loadCache()
@@ -165,8 +173,7 @@ class ProvenanceGraphService(private val project: Project) {
     }
 
     private fun computeEnvSignature(): String {
-        // Interpreter path component (D7/S1): switching interpreters marks everything stale — correct provenance.
-        // pip-freeze is intentionally excluded for MVP performance; rely on run-record env_signature instead.
+        // Interpreter path (D7/S1): switching interpreters marks everything stale — correct provenance.
         val interpreterPath = try {
             val sdk = com.intellij.openapi.roots.ProjectRootManager.getInstance(project).projectSdk
             sdk?.homePath ?: "python:path-unknown"
@@ -174,15 +181,31 @@ class ProvenanceGraphService(private val project: Project) {
             "python:error"
         }
 
-        // LaTeX engine setting (not a subprocess probe — those are non-deterministic across threads).
-        // Using only the configured engine name keeps this stable per rebuild.
+        // D7: Interpreter version — probed once per unique path and cached for the lifetime of the IDE process.
+        // Run on the calling (background) thread; never on EDT.
+        val interpreterVersion = if (interpreterPath.startsWith("python:")) "unknown" else {
+            interpreterVersionCache.getOrPut(interpreterPath) {
+                try {
+                    val proc = ProcessBuilder(interpreterPath, "--version")
+                        .redirectErrorStream(true)
+                        .start()
+                    val out = proc.inputStream.bufferedReader().readText().trim()
+                    proc.waitFor()
+                    if (out.isNotBlank()) out else "unknown"
+                } catch (_: Exception) {
+                    "unavailable"
+                }
+            }
+        }
+
+        // LaTeX engine setting (no subprocess; stable per settings change).
         val latexEngine = try {
             com.jetbrains.acadus.settings.AcadusSettings.getInstance().state.latexEngine.name.lowercase()
         } catch (_: Exception) {
             "latex:unknown"
         }
 
-        return "interpreter:$interpreterPath;latex-engine:$latexEngine"
+        return "interpreter:$interpreterPath;version:$interpreterVersion;latex-engine:$latexEngine"
     }
 
     fun loadCache(): ProvenanceGraph? {

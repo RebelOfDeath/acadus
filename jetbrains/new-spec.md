@@ -762,15 +762,15 @@ The release is done when, on a fresh clone of your real project: (1) every produ
 | 3 | **U2** — Runs tab with history | ✅ Done | `RunsPanel` reads `.acadus/runs/*.json`, sorted by timestamp desc, up to 200 records; double-click opens stderr/stdout. |
 | 3 | **U4** — Gutter marker click menu | ✅ Done | `GutterIconNavigationHandler` in `ProvenanceLineMarkerProvider`; popup with Regenerate + Go to Script + Explain Freshness. |
 | 3 | **A3** — Markdown "Bind as value/figure" actions | ✅ Done | `actions/BindValueAction.kt` + `BindFigureAction.kt`; artifact chooser popup; registered in EditorPopupMenu for Markdown files. |
-| **4** | **W1** — New Project wizard entry (timeboxed) | ⬜ Todo | `DirectoryProjectGeneratorBase` implementation in `newproject/`; calls `ProjectScaffolder`; if wizard API fights, skip and ship W2 only. |
-| 4 | **W4** — Detection banner for unconverted projects | ⬜ Todo | Non-sticky notification on project open when `.py` + `.md`/`.tex` exist but no `.acadus/`; "Don't ask again" flag in W3 state. |
-| 4 | **P4** — Multi-value declaration shorthand | ⬜ Todo | `kind: values` with `entries` map expanded at parse time in `ArtifactManifestParser`; no engine changes. |
-| 4 | **A4** — Completion for anchor ids and manifest paths | ⬜ Todo | `completion/AnchorCompletionContributor.kt` (Markdown) + `completion/ManifestCompletionContributor.kt` (YAML). |
-| 4 | **U5** — Line markers on producing Python scripts | ⬜ Todo | New `ui/ProducerLineMarkerProvider.kt` for `language="Python"`; tooltip lists artifacts + staleness; click opens Regenerate/tool-window menu. |
-| 4 | **P5** — CSV value selectors | ⬜ Todo | New `engine/CsvSelector.kt`; `csv:col=X,row=Y` selector syntax; dispatched by file extension in `FingerprintService`. |
-| 4 | **P6** — Dirty working tree in provenance | ⬜ Todo | `producedDirty: Boolean` in `Fingerprint`; set in `PropagationService`; rendered in line marker tooltip. |
-| 4 | **D7** — envSignature interpreter version | ⬜ Todo | Extend `cachedEnvSignature` with interpreter version (run `python --version` once per interpreter path, cache result). |
-| 4 | **D8** — ReadAction wrapping for VFS/PSI reads | ⬜ Todo | Wrap VFS traversal and `contentsToByteArray` calls in `ReadAction.compute` in `ProvenanceGraphService`, `ManuscriptBindingParser`, `FingerprintService`. |
+| **4** | **W1** — New Project wizard entry | ✅ Done | `AcadusProjectGenerator` extends `DirectoryProjectGeneratorBase`; registered via `directoryProjectGenerator` EP; calls `ProjectScaffolder`. |
+| 4 | **W4** — Detection banner for unconverted projects | ✅ Done | `AcadusStartupActivity` checks for `.py`+`.md`/`.tex` without `.acadus/`; non-sticky INFORMATION balloon with Initialize and Don't Ask buttons. |
+| 4 | **P4** — Multi-value declaration shorthand | ✅ Done | `kind: values` with `entries` map expanded at parse time in `ArtifactManifestParser.parseValuesShorthand()`; no engine changes needed. |
+| 4 | **A4** — Completion for anchor ids and manifest paths | ✅ Done | `completion/AnchorCompletionContributor.kt` completes artifact ids in Markdown anchors; `completion/ManifestCompletionContributor.kt` completes `kind:`, `script:`, `path:`, `inputs:` in manifest YAML. |
+| 4 | **U5** — Line markers on producing Python scripts | ✅ Done | `ui/ProducerLineMarkerProvider.kt` for Python; tooltip lists artifacts + staleness; click popup with Regenerate + Explain Freshness. |
+| 4 | **P5** — CSV value selectors | ✅ Done | `engine/CsvSelector.kt`; `csv:col=X,row=Y` syntax; dispatched in `FingerprintService.extractValue()` by selector prefix. |
+| 4 | **P6** — Dirty working tree in provenance | ✅ Done | `producedDirty: Boolean` in `Fingerprint`; set in `PropagationService`; `VcsProvenanceService.isDirty()` checks staged + unstaged; rendered in line marker tooltip. |
+| 4 | **D7** — envSignature interpreter version | ✅ Done | `python --version` probed once per unique interpreter path, cached in `interpreterVersionCache`; folded into `cachedEnvSignature`. |
+| 4 | **D8** — ReadAction wrapping for VFS/PSI reads | ✅ Done | `ProvenanceGraphService.rebuild()` wraps manifest + binding parse in `ReadAction.compute`; `FingerprintService.contentHash()` and content reads wrapped. |
 | **5** | **Q1** — Value hover preview (inlay hint) | ⬜ Todo | `documentationProvider` or inlay hint showing source path, selector, raw value on hover. |
 | 5 | **Q2** — "Show unbound artifacts" panel section | ⬜ Todo | Surface zero-binding artifacts and unknown anchor ids in tool window; parser already produces the problems. |
 | 5 | **Q3** — Regenerate on save (opt-in) | ⬜ Todo | Settings toggle; gated to producers whose last run took under N seconds from run records. |

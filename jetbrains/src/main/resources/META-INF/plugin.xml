@@ -52,8 +52,18 @@
 
         <codeInsight.lineMarkerProvider language="Markdown"
                          implementationClass="com.jetbrains.acadus.ui.ProvenanceLineMarkerProvider"/>
+        <codeInsight.lineMarkerProvider language="Python"
+                         implementationClass="com.jetbrains.acadus.ui.ProducerLineMarkerProvider"/>
 
         <postStartupActivity implementation="com.jetbrains.acadus.startup.AcadusStartupActivity"/>
+
+        <directoryProjectGenerator
+            implementation="com.jetbrains.acadus.newproject.AcadusProjectGenerator"/>
+
+        <completion.contributor language="Markdown"
+            implementationClass="com.jetbrains.acadus.completion.AnchorCompletionContributor"/>
+        <completion.contributor language="yaml"
+            implementationClass="com.jetbrains.acadus.completion.ManifestCompletionContributor"/>
     </extensions>
 
     <applicationListeners>

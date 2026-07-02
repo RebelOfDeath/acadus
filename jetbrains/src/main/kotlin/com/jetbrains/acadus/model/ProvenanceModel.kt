@@ -46,7 +46,8 @@ data class Fingerprint(
     val inputsHash: String,
     val outputsHash: Map<String, String>,
     val producedAtCommit: String?,
-    val producedAtIso: String?
+    val producedAtIso: String?,
+    val producedDirty: Boolean = false  // P6: true if working tree was dirty at production time
 )
 
 @Serializable

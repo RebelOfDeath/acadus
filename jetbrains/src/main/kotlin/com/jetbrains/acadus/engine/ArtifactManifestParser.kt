@@ -128,15 +128,22 @@ class ArtifactManifestParser(private val project: Project) {
 
         for (entry in list) {
             val map = entry as? Map<*, *> ?: continue
+            val kindStr = (map["kind"] as? String)?.lowercase()
+
+            // P4: multi-value shorthand — expand at parse time into individual VALUE artifacts.
+            if (kindStr == "values") {
+                artifacts.addAll(parseValuesShorthand(map, producerId, sourcePath, problems))
+                continue
+            }
+
             val id = map["id"] as? String
             if (id == null) {
                 problems.add(ManifestProblem("Artifact in producer '$producerId' missing 'id'", sourcePath))
                 continue
             }
 
-            val kindStr = (map["kind"] as? String)?.uppercase()
             val kind = try {
-                kindStr?.let { ArtifactKind.valueOf(it) }
+                kindStr?.uppercase()?.let { ArtifactKind.valueOf(it) }
             } catch (_: IllegalArgumentException) {
                 null
             }
@@ -151,13 +158,52 @@ class ArtifactManifestParser(private val project: Project) {
                 continue
             }
 
-            val selector = map["selector"] as? String
-            val format = map["format"] as? String
-
-            artifacts.add(ArtifactDecl(id, kind, path, selector, format))
+            artifacts.add(ArtifactDecl(id, kind, path, map["selector"] as? String, map["format"] as? String))
         }
 
         return artifacts
+    }
+
+    /**
+     * P4: Expands a `kind: values` block into individual VALUE [ArtifactDecl]s.
+     * ```yaml
+     * - kind: values
+     *   path: results/metrics.json
+     *   prefix: m_          # optional
+     *   entries:
+     *     acc:  {selector: $.accuracy, format: ".2%"}
+     *     f1:   {selector: $.f1, format: ".3f"}
+     * ```
+     */
+    @Suppress("UNCHECKED_CAST")
+    private fun parseValuesShorthand(
+        map: Map<*, *>,
+        producerId: String,
+        sourcePath: String,
+        problems: MutableList<ManifestProblem>
+    ): List<ArtifactDecl> {
+        val path = map["path"] as? String
+        if (path == null) {
+            problems.add(ManifestProblem("'values' shorthand in producer '$producerId' missing 'path'", sourcePath))
+            return emptyList()
+        }
+        val prefix = (map["prefix"] as? String) ?: ""
+        val entries = map["entries"] as? Map<*, *>
+        if (entries == null) {
+            problems.add(ManifestProblem("'values' shorthand in producer '$producerId' missing 'entries'", sourcePath))
+            return emptyList()
+        }
+        return entries.entries.mapNotNull { (k, v) ->
+            val key = k?.toString() ?: return@mapNotNull null
+            val entryMap = v as? Map<*, *> ?: return@mapNotNull null
+            ArtifactDecl(
+                id = "$prefix$key",
+                kind = ArtifactKind.VALUE,
+                path = path,
+                selector = entryMap["selector"] as? String,
+                format = entryMap["format"] as? String
+            )
+        }
     }
 
     private fun parseStringList(raw: Any?): List<String> = when (raw) {

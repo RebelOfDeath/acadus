@@ -22,7 +22,10 @@ open class VcsProvenanceService(private val project: Project) {
         return try {
             val repos = GitRepositoryManager.getInstance(project).repositories
             val repo = repos.firstOrNull() ?: return false
-            !repo.stagingAreaHolder.allRecords.isEmpty()
+            // P6: check both staged and unstaged modifications.
+            !repo.stagingAreaHolder.allRecords.isEmpty() ||
+                com.intellij.openapi.vcs.changes.ChangeListManager.getInstance(project)
+                    .allChanges.isNotEmpty()
         } catch (_: Exception) {
             false
         }

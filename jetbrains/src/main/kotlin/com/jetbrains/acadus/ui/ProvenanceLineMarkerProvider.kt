@@ -55,8 +55,9 @@ class ProvenanceLineMarkerProvider : LineMarkerProvider {
             }
             if (fingerprint != null) {
                 val commit = fingerprint.producedAtCommit ?: "unknown"
+                val dirtyMarker = if (fingerprint.producedDirty) " ${AcadusBundle.message("provenance.dirtyTree")}" else ""
                 append("\n")
-                append(AcadusBundle.message("provenance.commit", commit))
+                append(AcadusBundle.message("provenance.commit", commit + dirtyMarker))
                 if (fingerprint.producedAtIso != null) {
                     append("\n")
                     append(AcadusBundle.message("provenance.timestamp", fingerprint.producedAtIso))
