@@ -170,6 +170,8 @@ class ProvenanceGraphService(private val project: Project) {
         newFingerprints[producerId] = fingerprint
         currentGraph = currentGraph.copy(fingerprints = newFingerprints)
         saveCache(currentGraph)
+        // Invalidate stale snapshot entries so statusFor falls back to live for these artifacts.
+        project.service<StalenessDetector>().invalidateSnapshotForProducer(producerId)
     }
 
     private fun computeEnvSignature(): String {

@@ -58,6 +58,21 @@ class StalenessDetector(private val project: Project) {
         computeAndSnapshot()
     }
 
+    /**
+     * Drops snapshot entries for a producer's artifacts when its fingerprint is updated.
+     *
+     * Without this, the async startup activity can write a stale snapshot (NEVER_PRODUCED)
+     * before a test records a fingerprint, and statusFor would read that stale entry instead
+     * of computing live. Invalidating on fingerprint write guarantees a live fallback.
+     */
+    fun invalidateSnapshotForProducer(producerId: String) {
+        val graphService = project.service<ProvenanceGraphService>()
+        val producer = graphService.graph().producers.firstOrNull { it.id == producerId } ?: return
+        val newSnapshot = snapshot.toMutableMap()
+        producer.artifacts.forEach { newSnapshot.remove(it.id) }
+        snapshot = newSnapshot
+    }
+
     fun recomputeAfterChange(changedPaths: Set<String>): List<StaleStatus> {
         fingerprintService.invalidateCache()
         val graphService = project.service<ProvenanceGraphService>()
