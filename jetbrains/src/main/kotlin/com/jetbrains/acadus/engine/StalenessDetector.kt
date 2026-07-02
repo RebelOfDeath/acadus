@@ -28,15 +28,16 @@ class StalenessDetector(private val project: Project) {
     }
 
     /**
-     * Returns the last snapshot for quick reads (tool window, inspection).
-     * Falls back to live compute if the snapshot is empty (first open, or pre-event).
+     * Always computes live — same contract as [statusFor].
+     *
+     * The snapshot is written by [recomputeAll] and consumed by the VFS listener and
+     * startup activity to push stalenessChanged events; it is NOT used here.  Using the
+     * snapshot in allStale() caused test failures because the async ProjectActivity
+     * (AcadusStartupActivity) can write the snapshot with stale data at unpredictable
+     * times relative to test setup.
      */
     fun allStale(): List<StaleStatus> {
-        val snap = snapshot
-        if (snap.isNotEmpty()) {
-            return snap.values.filter { it.reason != StaleReason.NONE }
-        }
-        // Snapshot not yet populated: compute live and cache.
+        fingerprintService.invalidateCache()
         return computeAndSnapshot().filter { it.reason != StaleReason.NONE }
     }
 

@@ -97,6 +97,8 @@ class PropagationService(private val project: Project) {
         graphService.updateFingerprint(producerId, fingerprint)
 
         graphService.rebuild()
+        // Refresh the staleness snapshot immediately so allStale() reflects the new fingerprint.
+        project.service<StalenessDetector>().recomputeAll()
         project.messageBus.syncPublisher(AcadusEvents.TOPIC).propagationCompleted()
 
         // T3: delegate LaTeX PDF sync to LaTeXPdfSyncService (NOTIFY/AUTO modes).
@@ -167,6 +169,7 @@ class PropagationService(private val project: Project) {
         )
         graphService.updateFingerprint(producerId, fingerprint)
         graphService.rebuild()
+        project.service<StalenessDetector>().recomputeAll()
         project.messageBus.syncPublisher(AcadusEvents.TOPIC).propagationCompleted()
 
         // Re-use the ExecutionResult shape with exitCode=0 and no stdout/stderr.
