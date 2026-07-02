@@ -15,6 +15,8 @@
     <depends>Git4Idea</depends>
     <depends>com.intellij.modules.json</depends>
     <depends optional="true" config-file="acadus-texify.xml">nl.rubensten.texifyidea</depends>
+    <!-- ONB3: IDE Features Trainer course; EP registration is commented-out until training plugin dep is wired -->
+    <depends optional="true" config-file="acadus-ift.xml">training</depends>
 
     <resource-bundle>messages.AcadusBundle</resource-bundle>
 
@@ -40,9 +42,14 @@
 
         <!-- V2: native split editor for .tex files — works without TeXiFy -->
         <fileEditorProvider implementation="com.jetbrains.acadus.ui.latex.LaTeXPreviewFileEditorProvider"/>
+        <!-- V6: standalone PDF viewer; yields to marketplace PDF Viewer plugin when installed -->
+        <fileEditorProvider implementation="com.jetbrains.acadus.ui.latex.AcadusPdfFileEditorProvider"/>
         <projectService serviceImplementation="com.jetbrains.acadus.settings.AcadusConfig"/>
         <projectService serviceImplementation="com.jetbrains.acadus.settings.AcadusProjectSettings"/>
         <projectService serviceImplementation="com.jetbrains.acadus.engine.ManifestWriteService"/>
+
+        <!-- DOC3: in-IDE help mapped to published Writerside docs -->
+        <webHelpProvider implementation="com.jetbrains.acadus.settings.AcadusWebHelpProvider"/>
 
         <projectConfigurable parentId="tools"
                          instance="com.jetbrains.acadus.settings.AcadusConfigurable"

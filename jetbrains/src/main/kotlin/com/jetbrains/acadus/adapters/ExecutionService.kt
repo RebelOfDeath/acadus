@@ -2,12 +2,15 @@ package com.jetbrains.acadus.adapters
 
 import com.intellij.execution.configurations.GeneralCommandLine
 import com.intellij.execution.process.CapturingProcessHandler
+import com.intellij.openapi.application.ReadAction
 import com.intellij.openapi.components.Service
 import com.intellij.openapi.components.service
+import com.intellij.openapi.module.ModuleUtil
 import com.intellij.openapi.progress.ProgressIndicator
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.projectRoots.Sdk
 import com.intellij.openapi.roots.ProjectRootManager
+import com.intellij.openapi.vfs.LocalFileSystem
 import com.jetbrains.acadus.engine.ProvenanceGraphService
 import com.jetbrains.acadus.model.ExecutionResult
 import com.jetbrains.acadus.model.Producer
@@ -137,7 +140,25 @@ open class ExecutionService(private val project: Project) {
             if (interpreterFile.exists()) return producer.interpreter
         }
 
-        // (b) Project SDK
+        // (b) N9: Module-level Python SDK — matters in multi-module projects
+        if (producer != null) {
+            val scriptPath = "${project.basePath}/${producer.script}"
+            val scriptVf = LocalFileSystem.getInstance().findFileByPath(scriptPath)
+            if (scriptVf != null) {
+                val module = ReadAction.compute<com.intellij.openapi.module.Module?, Exception> {
+                    ModuleUtil.findModuleForFile(scriptVf, project)
+                }
+                if (module != null) {
+                    val moduleSdk = runCatching {
+                        com.jetbrains.python.sdk.PythonSdkUtil.findPythonSdk(module)
+                    }.getOrNull()
+                    val home = moduleSdk?.homePath
+                    if (home != null && File(home).exists()) return home
+                }
+            }
+        }
+
+        // (c) Project SDK
         val sdk: Sdk? = ProjectRootManager.getInstance(project).projectSdk
         if (sdk != null) {
             val homePath = sdk.homePath

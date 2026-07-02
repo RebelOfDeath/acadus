@@ -1,6 +1,10 @@
 # Acadus
 
+[![Docs](https://img.shields.io/badge/docs-published-blue)](https://jetbrains.github.io/acadus)
+
 A PyCharm plugin for provenance-tracked code-to-paper artifact propagation in research projects.
+
+**[Documentation](https://jetbrains.github.io/acadus)** · **[Quickstart](https://jetbrains.github.io/acadus/quickstart.html)** · **[Changelog](CHANGELOG.md)**
 
 Acadus ensures that figures and numeric results in a manuscript can never silently go stale. It knows which code produced each artifact, detects when that code or its inputs change, regenerates the artifact, propagates it into the manuscript, and proposes an approved prose rewrite — with every element traceable back to the exact code and data version that produced it.
 

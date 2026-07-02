@@ -66,6 +66,8 @@ class RegisterProducerDialog(
         }
     }
 
+    override fun getHelpId(): String = com.jetbrains.acadus.settings.AcadusWebHelpProvider.TOPIC_REGISTER_PRODUCER
+
     init {
         title = "Acadus: Register Script as Producer"
         init()

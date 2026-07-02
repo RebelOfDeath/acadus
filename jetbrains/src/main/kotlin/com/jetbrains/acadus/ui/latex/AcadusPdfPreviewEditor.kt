@@ -11,7 +11,10 @@ import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.openapi.vfs.VirtualFileManager
 import com.intellij.openapi.vfs.newvfs.BulkFileListener
 import com.intellij.openapi.vfs.newvfs.events.VFileEvent
+import com.intellij.openapi.ui.popup.Balloon
+import com.intellij.ui.GotItTooltip
 import com.jetbrains.acadus.engine.AcadusEvents
+import java.awt.Point as AwtPoint
 import com.jetbrains.acadus.engine.latex.LaTeXPdfSyncService
 import com.jetbrains.acadus.engine.latex.LaTeXProjectService
 import java.beans.PropertyChangeListener
@@ -46,8 +49,6 @@ class AcadusPdfPreviewEditor(
 
     // --- FileEditor implementation ---
 
-    override fun getComponent(): JComponent = panel
-
     override fun getPreferredFocusedComponent(): JComponent = panel.scrollPane
 
     override fun getName(): String = "PDF Preview"
@@ -72,6 +73,21 @@ class AcadusPdfPreviewEditor(
 
     override fun dispose() {
         panel.dispose()
+    }
+
+    // ONB2: show the preview Got It tooltip the first time this editor opens
+    private var previewTooltipShown = false
+
+    override fun getComponent(): JComponent {
+        if (!previewTooltipShown) {
+            previewTooltipShown = true
+            ApplicationManager.getApplication().invokeLater {
+                GotItTooltip("acadus.gotit.latexpreview",
+                    "Double-click the PDF to jump to the source line. The caret follows into the PDF automatically.")
+                    .show(panel.scrollPane) { _, _ -> AwtPoint(panel.scrollPane.width / 2, 0) }
+            }
+        }
+        return panel
     }
 
     private fun resolvePdfAndLoad() {

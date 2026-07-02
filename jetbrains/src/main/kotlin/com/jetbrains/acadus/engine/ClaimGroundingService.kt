@@ -37,7 +37,7 @@ class ClaimGroundingService(private val project: Project) {
     fun checkCitations(indicator: ProgressIndicator): CitationReport {
         val arsAdapter = project.service<ArsAdapter>()
         if (!arsAdapter.isConfigured()) {
-            return CitationReport(0, emptyList(), "ARS is not configured")
+            return CitationReport(0, emptyList(), raw = "ARS is not configured")
         }
         return arsAdapter.checkCitations("", indicator)
     }

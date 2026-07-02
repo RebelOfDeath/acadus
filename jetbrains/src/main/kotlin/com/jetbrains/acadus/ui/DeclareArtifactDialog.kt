@@ -25,6 +25,8 @@ class DeclareArtifactDialog(
     var format: String = ""
     var extraInputs: String = ""
 
+    override fun getHelpId(): String = com.jetbrains.acadus.settings.AcadusWebHelpProvider.TOPIC_DECLARE_ARTIFACT
+
     init {
         title = "Acadus: Declare Artifact"
         init()

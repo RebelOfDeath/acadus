@@ -26,6 +26,8 @@ class InitializeProjectDialog(
         font = java.awt.Font(java.awt.Font.MONOSPACED, java.awt.Font.PLAIN, 12)
     }
 
+    override fun getHelpId(): String = com.jetbrains.acadus.settings.AcadusWebHelpProvider.TOPIC_INITIALIZE
+
     init {
         title = "Acadus: Initialize Research Project"
         init()

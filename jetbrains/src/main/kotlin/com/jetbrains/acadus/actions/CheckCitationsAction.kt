@@ -36,11 +36,17 @@ class CheckCitationsAction : AnAction(AcadusBundle.message("action.checkCitation
 
                 com.intellij.openapi.application.ApplicationManager.getApplication().invokeLater {
                     val message = if (report.unresolved.isEmpty()) {
-                        "All ${report.checked} citations resolved successfully."
+                        "All ${report.checked} citations resolved successfully." +
+                            if (report.warnings.isNotEmpty()) "\n\nWarnings:\n" + report.warnings.joinToString("\n") { "  ! $it" } else ""
                     } else {
+                        // N10: use structured details when available, else fall back to raw keys
+                        val lines = if (report.unresolvedDetails.isNotEmpty()) {
+                            report.unresolvedDetails.joinToString("\n") { "  - ${it.key}: ${it.reason}" }
+                        } else {
+                            report.unresolved.joinToString("\n") { "  - $it" }
+                        }
                         "Checked ${report.checked} citations.\n" +
-                        "Unresolved (${report.unresolved.size}):\n" +
-                        report.unresolved.joinToString("\n") { "  - $it" }
+                        "Unresolved (${report.unresolved.size}):\n$lines"
                     }
                     Messages.showInfoMessage(project, message, AcadusBundle.message("action.checkCitations"))
                 }

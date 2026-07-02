@@ -22,6 +22,8 @@ class RewriteApprovalDialog(
     var approved = false
         private set
 
+    override fun getHelpId(): String = com.jetbrains.acadus.settings.AcadusWebHelpProvider.TOPIC_REWRITE_APPROVAL
+
     init {
         title = AcadusBundle.message("rewrite.title")
         setOKButtonText(AcadusBundle.message("rewrite.approve"))

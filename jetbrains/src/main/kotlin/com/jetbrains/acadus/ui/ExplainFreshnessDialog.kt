@@ -26,6 +26,8 @@ class ExplainFreshnessDialog(
     private val rows: List<InputRow>
     private val hashSummary: String
 
+    override fun getHelpId(): String = com.jetbrains.acadus.settings.AcadusWebHelpProvider.TOPIC_EXPLAIN_FRESHNESS
+
     init {
         title = "Acadus: Freshness for '$producerId'"
         isModal = false

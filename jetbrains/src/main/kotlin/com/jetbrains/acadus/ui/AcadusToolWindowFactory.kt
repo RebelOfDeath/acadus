@@ -9,10 +9,14 @@ import com.intellij.openapi.project.Project
 import com.intellij.openapi.vfs.LocalFileSystem
 import com.intellij.openapi.wm.ToolWindow
 import com.intellij.openapi.wm.ToolWindowFactory
+import com.intellij.openapi.ui.popup.Balloon
+import com.intellij.ui.GotItTooltip
 import com.intellij.ui.components.JBScrollPane
+import java.awt.Point as AwtPoint
 import com.intellij.ui.content.ContentFactory
 import com.intellij.ui.table.JBTable
 import com.intellij.ui.treeStructure.Tree
+import java.awt.Point
 import com.jetbrains.acadus.AcadusBundle
 import com.jetbrains.acadus.engine.AcadusEvents
 import com.jetbrains.acadus.engine.ProvenanceGraphService
@@ -211,6 +215,12 @@ private class AcadusToolWindowPanel(private val project: Project) : JPanel(Borde
                 }
                 staleListModel.addElement("${status.artifactId}: $reasonText")
             }
+            // ONB2: show the stale-list Got It tooltip the first time the list becomes non-empty
+            SwingUtilities.invokeLater {
+                GotItTooltip("acadus.gotit.stale",
+                    "Artifacts whose code or data changed. Double-click a row to navigate; use Regenerate All in the toolbar.")
+                    .show(staleList) { _, _ -> AwtPoint(staleList.width / 2, staleList.height) }
+            }
         }
     }
 
@@ -307,13 +317,24 @@ private class RunsPanel(private val project: Project) : JPanel(BorderLayout()) {
         val runsDir = File(basePath, ".acadus/runs")
         if (!runsDir.exists()) return
 
-        records = runsDir.listFiles { f -> f.extension == "json" }
+        val loaded = runsDir.listFiles { f -> f.extension == "json" }
             ?.mapNotNull { f -> runCatching { json.decodeFromString<RunRecord>(f.readText()) }.getOrNull() }
             ?.sortedByDescending { it.timestamp ?: "" }
             ?.take(200)
             ?: emptyList()
 
+        val hadFailedBefore = records.any { it.exitCode != 0 }
+        records = loaded
         tableModel.fireTableDataChanged()
+
+        // ONB2: show the failed-run Got It tooltip the first time a failure appears
+        if (!hadFailedBefore && records.any { it.exitCode != 0 }) {
+            SwingUtilities.invokeLater {
+                GotItTooltip("acadus.gotit.failedrun",
+                    "Every run is recorded here. Double-click a failed run to open its stderr.")
+                    .show(table) { _, _ -> AwtPoint(table.width / 2, table.height) }
+            }
+        }
     }
 
     private fun openSelectedRecord() {

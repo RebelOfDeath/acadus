@@ -9,6 +9,9 @@ import javax.swing.JPasswordField
 
 class AcadusConfigurable : Configurable {
 
+    override fun getHelpTopic(): String = AcadusWebHelpProvider.TOPIC_SETTINGS
+
+
     private var manuscriptRoot = ""
     private var executionTimeout = 300
     // Only two visible choices: HTTP (OpenAI-compatible) and None.

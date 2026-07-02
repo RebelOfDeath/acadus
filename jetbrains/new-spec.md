@@ -813,3 +813,16 @@ The release is done when, on a fresh clone of your real project: (1) every produ
 | D | **DOC4** — Repository hygiene | Deferred (P1) | Delete template-cleanup workflows, update README |
 | D | **N9** — Module-SDK resolution | Deferred (P2) | `PythonSdkUtil.findPythonSdk(module)` step |
 | D | **N10** — ARS output contract | Deferred (P2) | `--json` protocol + kotlinx-serialization |
+
+## Sprint D Progress (all done)
+
+| Item | Status | Notes |
+|------|--------|-------|
+| **V6** — Standalone .pdf editor | ✅ Done | `AcadusPdfFileEditorProvider` + `AcadusPdfFileEditor`; skips when PDF Viewer marketplace plugin installed |
+| **DOC3** — WebHelpProvider + help IDs | ✅ Done | `AcadusWebHelpProvider` maps 14 topic IDs; `getHelpId()` in 5 dialogs; `getHelpTopic()` in AcadusConfigurable |
+| **DOC4** — Repository hygiene | ✅ Done | Deleted template-cleanup.yml, template-verify.yml, .github/readme/, .github/template-cleanup/; README updated with docs badge |
+| **ONB2** — GotItTooltip at 3 moments | ✅ Done | Stale list first non-empty → tooltip on staleList; first failed run → tooltip on runs table; LaTeX preview first open → tooltip on scrollPane |
+| **ONB3** — Features Trainer skeleton | ✅ Done | `acadus-ift.xml` optional descriptor + `AcadusLearningCourse.kt` skeleton (EP commented out pending training dep) |
+| **N7** — AutoRegenOnSaveListener | ✅ N/A | Already correct (parameterless, iterates open projects) |
+| **N9** — Module-SDK resolution | ✅ Done | `PythonSdkUtil.findPythonSdk(module)` step inserted between producer-interpreter and project-SDK in `resolveInterpreter` |
+| **N10** — ARS --json protocol | ✅ Done | Versioned `ArsJsonReport` DTO; try `--json` first, fall back to grep; `UnresolvedCitation(key, reason)` in `CitationReport`; `CheckCitationsAction` renders structured details |
