@@ -17,11 +17,12 @@ dependencies {
     testImplementation(libs.opentest4j)
 
     intellijPlatform {
-        pycharmCommunity("2024.2")
+        pycharmProfessional("2025.3.6")
 
-        bundledPlugin("PythonCore")
+        bundledPlugin("Pythonid")
         bundledPlugin("org.intellij.plugins.markdown")
         bundledPlugin("Git4Idea")
+        bundledPlugin("com.intellij.modules.json")
 
         testFramework(TestFrameworkType.Platform)
     }

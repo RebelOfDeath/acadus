@@ -13,6 +13,7 @@
     <depends>com.intellij.modules.python</depends>
     <depends>org.intellij.plugins.markdown</depends>
     <depends>Git4Idea</depends>
+    <depends>com.intellij.modules.json</depends>
     <depends optional="true" config-file="acadus-texify.xml">nl.rubensten.texifyidea</depends>
 
     <resource-bundle>messages.AcadusBundle</resource-bundle>
