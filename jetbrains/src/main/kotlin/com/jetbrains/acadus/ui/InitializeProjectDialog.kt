@@ -15,7 +15,6 @@ class InitializeProjectDialog(
 ) : DialogWrapper(project, true) {
 
     var manuscriptRoot: String = "paper"
-    var format: ProjectScaffolder.Format = ProjectScaffolder.Format.MARKDOWN
     var createExampleProducer: Boolean = false
     var initGit: Boolean = false
     var appendRequirements: Boolean = true
@@ -40,9 +39,6 @@ class InitializeProjectDialog(
                 manuscriptRoot = field.text
             }
         }
-        row("Format") {
-            comboBox(ProjectScaffolder.Format.entries).bindItem(::format.toNullableProperty())
-        }
         row { checkBox("Create example producer script").bindSelected(::createExampleProducer) }
         row { checkBox("Initialize git if absent").bindSelected(::initGit) }
         row { checkBox("Append acadus-provenance to requirements.txt").bindSelected(::appendRequirements) }
@@ -54,7 +50,7 @@ class InitializeProjectDialog(
     }.also { it.preferredSize = Dimension(580, 450) }
 
     private fun updatePreview(baseDir: java.io.File) {
-        val opts = ProjectScaffolder.ScaffoldOptions(format, createExampleProducer, initGit, appendRequirements, gitignoreArtifacts)
+        val opts = ProjectScaffolder.ScaffoldOptions(createExampleProducer, initGit, appendRequirements, gitignoreArtifacts)
         val dryRun = runCatching {
             // Dry run against a temp dir to show preview without touching the real project.
             val tmp = createTempDir()

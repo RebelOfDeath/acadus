@@ -128,6 +128,8 @@ class LaTeXPdfSyncService(private val project: Project) {
                     } else {
                         val firstError = result.errors.firstOrNull()?.message ?: result.stderr.lines().firstOrNull() ?: "Unknown error"
                         notifyFailure(firstError)
+                        project.messageBus.syncPublisher(com.jetbrains.acadus.engine.AcadusEvents.TOPIC)
+                            .compilationFailed(formatFailureLog(result))
                     }
                 } finally {
                     compiling.set(false)
@@ -245,6 +247,23 @@ class LaTeXPdfSyncService(private val project: Project) {
             })
         }
         n.notify(project)
+    }
+
+    private fun formatFailureLog(result: CompilationResult): String = buildString {
+        if (result.errors.isNotEmpty()) {
+            appendLine("Errors:")
+            for (e in result.errors) {
+                appendLine("Line ${e.line}: ${e.message}")
+            }
+            appendLine()
+        }
+        appendLine("--- stdout ---")
+        appendLine(result.stdout.ifBlank { "(empty)" })
+        if (result.stderr.isNotBlank()) {
+            appendLine()
+            appendLine("--- stderr ---")
+            appendLine(result.stderr)
+        }
     }
 
     private fun notifyFailure(error: String) {

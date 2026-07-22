@@ -74,7 +74,7 @@ class AcadusVfsListener(private val project: Project) : BulkFileListener {
         val graphService = project.service<ProvenanceGraphService>()
         val affectedProducerIds = paths.flatMap { graphService.dependentsOf(it) }.toSet()
 
-        val hasManuscriptChange = paths.any { it.endsWith(".md") || it.endsWith(".qmd") }
+        val hasManuscriptChange = paths.any { it.endsWith(".tex") }
         val hasManifestChange = paths.any { it.startsWith(".acadus/") }
 
         if (hasManuscriptChange || hasManifestChange) {

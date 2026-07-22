@@ -13,4 +13,5 @@ interface AcadusEvents {
     fun stalenessChanged(staleStatuses: List<StaleStatus>) {}
     fun propagationCompleted() {}
     fun pdfStateChanged() {}
+    fun compilationFailed(log: String) {}
 }

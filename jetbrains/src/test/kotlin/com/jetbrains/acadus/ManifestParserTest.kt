@@ -148,6 +148,44 @@ class ManifestParserTest : BasePlatformTestCase() {
         assertEquals(0, result.problems.size)
     }
 
+    fun testValuesShorthandBlock() {
+        val parser = ArtifactManifestParser(project)
+        val yaml = """
+            version: 1
+            producers:
+              - id: eda
+                script: scripts/eda.py
+                inputs: [data/iris.csv]
+                artifacts:
+                  - id: fig_eda
+                    kind: figure
+                    path: figures/eda.png
+                values:
+                  path: results/eda_summary.json
+                  artifacts:
+                    - id: eda_n_samples
+                      selector: "json:.n_samples"
+                      format: "%d"
+                    - id: eda_n_features
+                      selector: "json:.n_features"
+                      format: "%d"
+        """.trimIndent()
+
+        val result = parser.parseYamlContent(yaml, "test.yaml")
+
+        assertEquals(0, result.problems.size)
+        assertEquals(1, result.producers.size)
+
+        val eda = result.producers[0]
+        assertEquals(3, eda.artifacts.size)
+
+        val nSamples = eda.artifacts.first { it.id == "eda_n_samples" }
+        assertEquals(ArtifactKind.VALUE, nSamples.kind)
+        assertEquals("results/eda_summary.json", nSamples.path)
+        assertEquals("json:.n_samples", nSamples.selector)
+        assertEquals("%d", nSamples.format)
+    }
+
     fun testYamlParsingDirectly() {
         val parser = ArtifactManifestParser(project)
         val yaml = """

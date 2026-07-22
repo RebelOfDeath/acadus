@@ -4,7 +4,11 @@ import kotlinx.serialization.json.*
 
 /**
  * Restricted JSONPath evaluator: supports only dotted keys and array indexes.
- * Example selectors: "$.accuracy", "$.results[0].value", "$.nested.key"
+ * Example selectors: "$.accuracy", "$.results[0].value", "json:.nested.key"
+ *
+ * Accepts both the "$" JSONPath prefix and the "json:" prefix used in the
+ * manifest docs/scaffolder templates — they're the same syntax, just two
+ * conventions that grew independently.
  */
 object JsonSelector {
 
@@ -62,8 +66,11 @@ object JsonSelector {
 
     private fun parseSelector(selector: String): List<SelectorPart>? {
         var s = selector.trim()
-        if (!s.startsWith("$")) return null
-        s = s.removePrefix("$")
+        s = when {
+            s.startsWith("json:") -> s.removePrefix("json:")
+            s.startsWith("$") -> s.removePrefix("$")
+            else -> return null
+        }
         if (s.isEmpty()) return emptyList()
 
         val parts = mutableListOf<SelectorPart>()

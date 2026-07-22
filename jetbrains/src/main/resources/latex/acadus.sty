@@ -12,7 +12,7 @@
 %%   \acadusfigure{fig_loss}    % no-op marker for provenance tracking
 
 \NeedsTeXFormat{LaTeX2e}
-\ProvidesPackage{acadus}[2026/06/22 v0.1.1 Acadus provenance companion]
+\ProvidesPackage{acadus}[2026/07/22 v0.1.3 Acadus provenance companion]
 
 %% Load the generated values file if it exists.
 %% Try the document directory first, then one level up (covers the common
@@ -24,18 +24,32 @@
 %% Expands to the generated value for the given artifact id.
 %% If the value is not defined (e.g., values file not yet generated),
 %% prints a placeholder "[acadus:<id>]" so the document still compiles.
-\newcommand{\acadusvalue}[1]{%
-  \ifcsname acadus@#1\endcsname
-    \csname acadus@#1\endcsname
-  \else
-    {[acadus:#1]}%
-  \fi
-}
+%%
+%% Artifact ids are conventionally snake_case (e.g. "eda_n_samples"), but "_"
+%% is a subscript catcode character and is illegal outside math mode. As with
+%% \verb, we flip its catcode to "other" just while the argument is scanned.
+\begingroup
+  \catcode`\_=12
+  \gdef\acadus@value@grab#1{%
+    \endgroup
+    \ifcsname acadus@#1\endcsname
+      \csname acadus@#1\endcsname
+    \else
+      {[acadus:#1]}%
+    \fi
+  }%
+\endgroup
+\newcommand{\acadusvalue}{\begingroup\catcode`\_=12 \acadus@value@grab}
 
 %% \acadusfigure{<id>}
 %% No-op provenance marker. The plugin uses the comment-based binding
 %% syntax (% acadus:figure id=<id>) for figure tracking; this macro
-%% exists so documents can use either convention.
-\newcommand{\acadusfigure}[1]{}
+%% exists so documents can use either convention. Same underscore-catcode
+%% handling as \acadusvalue applies to its argument.
+\begingroup
+  \catcode`\_=12
+  \gdef\acadus@figure@grab#1{\endgroup}%
+\endgroup
+\newcommand{\acadusfigure}{\begingroup\catcode`\_=12 \acadus@figure@grab}
 
 \endinput

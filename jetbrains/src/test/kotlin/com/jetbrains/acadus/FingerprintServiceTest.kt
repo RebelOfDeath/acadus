@@ -157,6 +157,28 @@ class FingerprintServiceTest : BasePlatformTestCase() {
         assertNull(JsonSelector.extract("""{"accuracy": 0.924}""", "$.missing"))
     }
 
+    fun testJsonSelectorExtractAcceptsJsonPrefix() {
+        // "json:" is the prefix used by docs/declaring-artifacts.md, manifest-reference.md,
+        // and the project scaffolder's generated manifest — must resolve the same as "$.".
+        assertEquals("0.924", JsonSelector.extract("""{"accuracy": 0.924}""", "json:.accuracy"))
+        assertEquals("hello", JsonSelector.extract("""{"a": {"b": "hello"}}""", "json:.a.b"))
+        assertEquals("42", JsonSelector.extract("""{"items": [42, 43]}""", "json:.items[0]"))
+    }
+
+    fun testValueArtifactExtractsWithJsonPrefixSelector() {
+        myFixture.addFileToProject("results/metrics.json", """{"accuracy": 0.924}""")
+
+        val artifact = ArtifactDecl(
+            id = "acc", kind = ArtifactKind.VALUE,
+            path = "results/metrics.json", selector = "json:.accuracy", format = ".2%"
+        )
+
+        val service = FingerprintService(project)
+
+        assertEquals("92.40%", service.extractFormattedValue(artifact))
+        assertTrue(service.outputHash(artifact).startsWith("sha256:"))
+    }
+
     fun testJsonSelectorFormat() {
         assertEquals("92.40%", JsonSelector.formatValue("0.924", ".2%"))
         assertEquals("93.85%", JsonSelector.formatValue("0.9385", ".2%"))

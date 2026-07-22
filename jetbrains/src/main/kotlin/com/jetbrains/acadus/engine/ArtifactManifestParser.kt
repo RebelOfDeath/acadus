@@ -102,7 +102,8 @@ class ArtifactManifestParser(private val project: Project) {
 
             val interpreter = (map["interpreter"] as? String) ?: "project"
             val inputs = parseStringList(map["inputs"])
-            val artifacts = parseArtifacts(map["artifacts"], id, sourcePath, problems)
+            val artifacts = parseArtifacts(map["artifacts"], id, sourcePath, problems) +
+                parseValuesBlock(map["values"], id, sourcePath, problems)
             val args = parseStringList(map["args"])
             @Suppress("UNCHECKED_CAST")
             val env = (map["env"] as? Map<*, *>)
@@ -198,6 +199,49 @@ class ArtifactManifestParser(private val project: Project) {
             val entryMap = v as? Map<*, *> ?: return@mapNotNull null
             ArtifactDecl(
                 id = "$prefix$key",
+                kind = ArtifactKind.VALUE,
+                path = path,
+                selector = entryMap["selector"] as? String,
+                format = entryMap["format"] as? String
+            )
+        }
+    }
+
+    /**
+     * Parses the documented `values` shorthand (docs/manifest-reference.md), a producer-level
+     * sibling of `artifacts` for producers that write a single values file:
+     * ```yaml
+     * values:
+     *   path: out/metrics.json
+     *   artifacts:
+     *     - id: f1
+     *       selector: "json:.f1"
+     *       format: "%.3f"
+     * ```
+     */
+    private fun parseValuesBlock(
+        raw: Any?,
+        producerId: String,
+        sourcePath: String,
+        problems: MutableList<ManifestProblem>
+    ): List<ArtifactDecl> {
+        val map = raw as? Map<*, *> ?: return emptyList()
+        val path = map["path"] as? String
+        if (path == null) {
+            problems.add(ManifestProblem("'values' block in producer '$producerId' missing 'path'", sourcePath))
+            return emptyList()
+        }
+        val entries = map["artifacts"] as? List<*> ?: return emptyList()
+
+        return entries.mapNotNull { entry ->
+            val entryMap = entry as? Map<*, *> ?: return@mapNotNull null
+            val entryId = entryMap["id"] as? String
+            if (entryId == null) {
+                problems.add(ManifestProblem("Artifact in 'values' block of producer '$producerId' missing 'id'", sourcePath))
+                return@mapNotNull null
+            }
+            ArtifactDecl(
+                id = entryId,
                 kind = ArtifactKind.VALUE,
                 path = path,
                 selector = entryMap["selector"] as? String,

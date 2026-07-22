@@ -8,12 +8,15 @@ import com.intellij.openapi.actionSystem.AnActionEvent
 import com.intellij.openapi.components.service
 import com.intellij.openapi.extensions.PluginId
 import com.intellij.openapi.project.Project
+import com.intellij.openapi.project.guessProjectDir
 import com.intellij.openapi.startup.ProjectActivity
 import com.intellij.openapi.vfs.VirtualFileManager
 import com.jetbrains.acadus.engine.AcadusEvents
+import com.jetbrains.acadus.engine.AcadusProjectDetector
 import com.jetbrains.acadus.engine.ProvenanceGraphService
 import com.jetbrains.acadus.engine.StalenessDetector
 import com.jetbrains.acadus.settings.AcadusProjectSettings
+import com.jetbrains.acadus.settings.AcadusSettings
 import java.io.File
 
 class AcadusStartupActivity : ProjectActivity {
@@ -41,10 +44,14 @@ class AcadusStartupActivity : ProjectActivity {
 
         // Suggest TeXiFy if the project has .tex files but TeXiFy is not installed.
         maybeSuggestTexify(project)
+
+        // Hint that propagation needs to run if the manuscript references \acadusvalue
+        // but the generated values file has never been written.
+        maybePromptMissingValuesFile(project, graphService)
     }
 
     /**
-     * W4: Non-sticky notification when the project has Python + Markdown/LaTeX but no .acadus directory.
+     * W4: Non-sticky notification when the project has Python + LaTeX but no .acadus directory.
      * Respects the "don't ask" flag stored in AcadusProjectSettings.
      */
     private fun maybePromptInit(project: Project) {
@@ -53,10 +60,10 @@ class AcadusStartupActivity : ProjectActivity {
 
         val basePath = project.basePath ?: return
         val baseDir = File(basePath)
-        if (File(baseDir, ".acadus").exists()) return  // already initialised
+        if (AcadusProjectDetector.isEnabled(baseDir)) return  // already initialised
 
         val hasPy = baseDir.walkTopDown().maxDepth(3).any { it.extension == "py" }
-        val hasMsDoc = baseDir.walkTopDown().maxDepth(3).any { it.extension == "md" || it.extension == "tex" }
+        val hasMsDoc = baseDir.walkTopDown().maxDepth(3).any { it.extension == "tex" }
         if (!hasPy || !hasMsDoc) return
 
         val group = runCatching {
@@ -90,7 +97,7 @@ class AcadusStartupActivity : ProjectActivity {
      * suggestion. TeXiFy adds gutter markers, inspections, and inlay hints in .tex editors;
      * the PDF preview and SyncTeX work without it.
      *
-     * We suggest but never require — Acadus is fully functional for Markdown-only workflows.
+     * We suggest but never require — the PDF preview and SyncTeX work without TeXiFy installed.
      */
     private fun maybeSuggestTexify(project: Project) {
         val texifyId = PluginId.getId("nl.rubensten.texifyidea")
@@ -121,6 +128,55 @@ class AcadusStartupActivity : ProjectActivity {
         notification.addAction(object : AnAction("Don't show again") {
             override fun actionPerformed(e: AnActionEvent) {
                 ps.texifySuggestionDismissed = true
+                notification.expire()
+            }
+        })
+        notification.notify(project)
+    }
+
+    /**
+     * Hint for the common "just initialised, never propagated" state: the manuscript already
+     * has LaTeX bindings and the graph has producers, but the generated values file (e.g.
+     * acadus-values.tex) doesn't exist yet, so every \acadusvalue{...} reference resolves to
+     * an unresolved placeholder. Offers a one-click fix via the existing regenerate action.
+     */
+    private fun maybePromptMissingValuesFile(project: Project, graphService: ProvenanceGraphService) {
+        val ps = AcadusProjectSettings.getInstance(project).state
+        if (ps.missingValuesFileDismissed) return
+
+        val graph = graphService.graph()
+        val hasLatexBindings = graph.bindings.any {
+            it.manuscriptPath.substringAfterLast('.', "").lowercase() == "tex"
+        }
+        if (!hasLatexBindings || graph.producers.isEmpty()) return
+
+        // Matches the path LaTeXValuePropagator/PropagationService.ensureValuesFileWritten
+        // actually write to (the global setting, not the per-project one).
+        val valuesPath = AcadusSettings.getInstance().state.generatedValuesPath
+        val baseDir = project.guessProjectDir() ?: return
+        if (baseDir.findFileByRelativePath(valuesPath) != null) return
+
+        val group = runCatching {
+            NotificationGroupManager.getInstance().getNotificationGroup("Acadus")
+        }.getOrNull() ?: return
+
+        val notification = group.createNotification(
+            "Acadus values file not generated yet",
+            "Your manuscript references \\acadusvalue{...}, but $valuesPath " +
+                "doesn't exist, so those references show as placeholders. Run propagation to generate it.",
+            NotificationType.WARNING
+        )
+        notification.addAction(object : AnAction("Generate Now") {
+            override fun actionPerformed(e: AnActionEvent) {
+                notification.expire()
+                com.intellij.openapi.actionSystem.ActionManager.getInstance()
+                    .getAction("Acadus.RegenerateAllStale")
+                    ?.actionPerformed(e)
+            }
+        })
+        notification.addAction(object : AnAction("Don't ask for this project") {
+            override fun actionPerformed(e: AnActionEvent) {
+                ps.missingValuesFileDismissed = true
                 notification.expire()
             }
         })

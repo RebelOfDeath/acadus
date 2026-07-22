@@ -5,6 +5,7 @@ import com.intellij.openapi.components.Service
 import com.intellij.openapi.components.service
 import com.intellij.openapi.progress.ProgressIndicator
 import com.intellij.openapi.project.Project
+import com.intellij.openapi.project.guessProjectDir
 import com.intellij.openapi.vfs.LocalFileSystem
 import com.jetbrains.acadus.adapters.ExecutionService
 import com.jetbrains.acadus.adapters.VcsProvenanceService
@@ -157,6 +158,32 @@ class PropagationService(private val project: Project) {
             results.add(regenerateProducer(producerId, indicator))
         }
         return results
+    }
+
+    /**
+     * Writes the LaTeX generated values file from whatever artifact outputs already exist
+     * on disk, without running any producer scripts. Called before LaTeX compilation so a
+     * project whose scripts already produced outputs — but where propagation has never
+     * run — still gets its \acadusvalue{...} references resolved instead of the whole
+     * document falling back to unresolved placeholders.
+     *
+     * No-ops if there are no LaTeX bindings, the values file already exists, or there's
+     * nothing on disk yet to extract values from (writeGeneratedValuesFile itself no-ops
+     * when every extractor call returns null).
+     */
+    fun ensureValuesFileWritten() {
+        val graphService = project.service<ProvenanceGraphService>()
+        if (!hasLaTeXBindings(graphService)) return
+
+        val baseDir = project.guessProjectDir() ?: return
+        val valuesPath = AcadusSettings.getInstance().state.generatedValuesPath
+        if (baseDir.findFileByRelativePath(valuesPath) != null) return
+
+        val fingerprintService = FingerprintService(project)
+        val propagator = LaTeXValuePropagator(project)
+        propagator.writeGeneratedValuesFile(graphService.graph().producers) { artifact ->
+            fingerprintService.extractFormattedValue(artifact)
+        }
     }
 
     private fun hasLaTeXBindings(graphService: ProvenanceGraphService): Boolean {

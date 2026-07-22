@@ -2,6 +2,38 @@
 
 ## [Unreleased]
 
+### Added — Failure log shown in the PDF preview when compilation fails
+
+- `PdfPreviewPanel` now shows a scrollable failure log in place of the PDF when a compile fails, instead of leaving the reader on a bare "No PDF yet" placeholder with only a transient notification balloon for detail
+- Added `AcadusEvents.compilationFailed(log)`; `LaTeXPdfSyncService` publishes the full error list + stdout/stderr on compile failure, and `AcadusPdfPreviewEditor` renders it
+- Fixed a latent bug where `AcadusPdfPreviewEditor` never picked up a manuscript's first-ever successfully compiled PDF: `pdfStateChanged` now re-resolves and loads the PDF when none had loaded yet, instead of only refreshing the stale banner
+
+### Fixed — value bindings silently never propagated (root cause of `acadus-values.sty' not found`)
+
+- `ArtifactManifestParser` never parsed the documented producer-level `values:` shorthand (`values: {path, artifacts: [...]}` — see `docs/manifest-reference.md` and the agent-facing `SKILL.md`); every value artifact declared this way was silently dropped, so `PropagationService` never had anything to write to `acadus-values.tex`, and `\acadusvalue{id}` fell back to its `[acadus:id]` placeholder — which breaks compilation whenever `id` contains an underscore, since raw `_` is illegal in LaTeX text mode. Added `parseValuesBlock` to actually parse this shorthand
+- Note: projects that already ran producers before this fix have `.acadus/runs/*.json` records missing the value artifacts (run records only ever captured what `ExecutionService` observed from the then-broken producer parse); since run records override the manifest for a given producer, re-run the affected producers once the plugin is updated so a fresh run record captures the value artifacts
+
+### Fixed — `acadus-values.sty' not found` on older scaffolded manuscripts
+
+- Added `acadus-values.sty`, a one-line back-compat shim (`\RequirePackage{acadus}`) for manuscripts scaffolded by pre-fix `ProjectScaffolder` versions that used `\usepackage{acadus-values}` (the package was renamed to `acadus`); `LaTeXCompilationService` now self-heals both `acadus.sty` and `acadus-values.sty` into the working directory before every compile, so those documents compile without hand-editing the manuscript source
+
+### Fixed — acadus.sty missing from scaffolded projects
+
+- `ProjectScaffolder` now copies `acadus.sty` from plugin resources into the manuscript root alongside `main.tex`, so `\usepackage{acadus}` resolves immediately instead of only after a successful IDE-triggered compile (which still self-heals it via `LaTeXCompilationService.ensureAcadusStyPresent` for projects scaffolded before this fix)
+
+### Fixed — Markdown leftovers from the LaTeX-only pivot
+
+- Removed `ProjectScaffolder.Format`/`MARKDOWN`: the New Project wizard and "Initialize Research Project" convert dialog no longer offer a manuscript-format picker (LaTeX is the only supported format); both always scaffold `main.tex`
+- Fixed the scaffolded `main.tex` template to `\usepackage{acadus}` (it previously referenced a nonexistent `acadus-values` package)
+- `AcadusVfsListener`'s manuscript-change detection now watches `.tex` instead of the no-longer-parsed `.md`/`.qmd`, so editing manuscript bindings actually triggers a graph rebuild again
+- `AcadusStartupActivity`'s "set up Acadus?" heuristic now looks for `.tex` files instead of `.md`
+
+### Added — Agent-facing skill for Acadus-enabled projects
+
+- `ProjectScaffolder` now writes a `.claude/skills/acadus/SKILL.md` for every scaffolded project (new project wizard and the "Initialize Project" convert action alike), documenting `manifest.yaml`'s schema and the `\acadusvalue{id}` / `% acadus:figure id=X` binding syntax so AI coding agents keep provenance tracking coherent instead of breaking it
+- `ProjectScaffolder` appends an "Acadus" section to the project's `CLAUDE.md` pointing agents at that skill
+- Added `AcadusProjectDetector`, a single source of truth for whether a directory is an "Acadus-enabled" project (presence of `.acadus/`); `AcadusStartupActivity`'s init-prompt notification now uses it instead of its own inline check
+
 ### Added — ARS bundled out of the box, Claude CLI AI backend
 
 - Bundled [academic-research-skills](https://github.com/Imbad0202/academic-research-skills) (ARS) out of the box now that Acadus is used as an internal tool only: `ProjectScaffolder` registers the plugin's marketplace in `.claude/settings.json`, and `Citation checking (ARS)` now defaults to **Claude Code CLI** (CC-BY-NC-4.0, noncommercial use only)

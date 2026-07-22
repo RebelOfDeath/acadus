@@ -8,6 +8,7 @@ import com.intellij.openapi.diagnostic.thisLogger
 import com.intellij.openapi.progress.ProgressIndicator
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.vfs.LocalFileSystem
+import com.jetbrains.acadus.engine.PropagationService
 import com.jetbrains.acadus.settings.AcadusSettings
 import com.jetbrains.acadus.settings.LaTeXEngine
 import java.io.File
@@ -52,9 +53,17 @@ class LaTeXCompilationService(private val project: Project) {
         val commandLine = buildCommandLine(settings.latexEngine, rootFileName, workDir)
             ?: return failedResult("LaTeX engine not found")
 
-        // Ensure acadus.sty is in the working directory before the engine runs.
-        // The file is bundled in plugin resources; users just need \usepackage{acadus}.
-        ensureAcadusStyPresent(workDir)
+        // Ensure acadus.sty (and its acadus-values.sty back-compat alias) are in the
+        // working directory before the engine runs. Both are bundled in plugin resources;
+        // users just need \usepackage{acadus} (or the older \usepackage{acadus-values}).
+        ensureStyPresent(workDir, "acadus.sty")
+        ensureStyPresent(workDir, "acadus-values.sty")
+
+        // Ensure the generated values file exists before compiling. Covers the case where
+        // producer outputs already exist on disk (e.g. scripts were run outside Acadus)
+        // but propagation has never written acadus-values.tex, which would otherwise leave
+        // every \acadusvalue{...} reference unresolved for the whole compile.
+        project.service<PropagationService>().ensureValuesFileWritten()
 
         indicator.text = "Compiling $rootFileName..."
 
@@ -171,20 +180,21 @@ class LaTeXCompilationService(private val project: Project) {
     }
 
     /**
-     * Extracts acadus.sty from plugin resources into [workDir] if it is absent or outdated.
+     * Extracts [styFileName] from plugin resources into [workDir] if it is absent or outdated.
      *
-     * This lets users write \usepackage{acadus} without manually copying the file.
-     * The version comment in the first 10 lines is used to detect stale copies.
+     * This lets users write \usepackage{acadus} (or the older \usepackage{acadus-values}
+     * alias) without manually copying the file. The version comment in the first 10 lines
+     * is used to detect stale copies.
      */
-    private fun ensureAcadusStyPresent(workDir: String) {
+    private fun ensureStyPresent(workDir: String, styFileName: String) {
         try {
             val resourceBytes = LaTeXCompilationService::class.java
-                .getResourceAsStream("/latex/acadus.sty")
+                .getResourceAsStream("/latex/$styFileName")
                 ?.readBytes() ?: return
             val resourceContent = resourceBytes.toString(Charsets.UTF_8)
             val resourceVersion = extractStyVersion(resourceContent)
 
-            val targetFile = File(workDir, "acadus.sty")
+            val targetFile = File(workDir, styFileName)
             if (targetFile.exists()) {
                 val diskVersion = extractStyVersion(targetFile.readText())
                 if (diskVersion == resourceVersion) return  // already current
@@ -193,7 +203,7 @@ class LaTeXCompilationService(private val project: Project) {
             targetFile.writeBytes(resourceBytes)
             LocalFileSystem.getInstance().refreshAndFindFileByPath(targetFile.absolutePath)
         } catch (e: Exception) {
-            thisLogger().warn("Could not ensure acadus.sty is present in $workDir", e)
+            thisLogger().warn("Could not ensure $styFileName is present in $workDir", e)
         }
     }
 

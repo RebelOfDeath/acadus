@@ -26,7 +26,6 @@ class InitializeAcadusProjectAction : AnAction("Initialize Research Project…")
         if (!dialog.showAndGet()) return
 
         val opts = ProjectScaffolder.ScaffoldOptions(
-            manuscriptFormat = dialog.format,
             createExampleProducer = dialog.createExampleProducer,
             initGitIfAbsent = dialog.initGit,
             appendRequirements = dialog.appendRequirements,

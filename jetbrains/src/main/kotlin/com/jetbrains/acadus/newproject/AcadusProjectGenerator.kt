@@ -22,7 +22,6 @@ import javax.swing.JComponent
 class AcadusProjectGenerator : DirectoryProjectGeneratorBase<AcadusProjectGenerator.Settings>() {
 
     data class Settings(
-        var manuscriptFormat: ProjectScaffolder.Format = ProjectScaffolder.Format.MARKDOWN,
         var createExampleProducer: Boolean = true,
         var initGit: Boolean = true,
         var appendRequirements: Boolean = true
@@ -34,10 +33,6 @@ class AcadusProjectGenerator : DirectoryProjectGeneratorBase<AcadusProjectGenera
     override fun createPeer(): com.intellij.platform.GeneratorPeerImpl<Settings> {
         val settings = Settings()
         val panel = panel {
-            row("Manuscript format") {
-                comboBox(ProjectScaffolder.Format.entries)
-                    .bindItem(settings::manuscriptFormat.toNullableProperty())
-            }
             row { checkBox("Create example producer script").bindSelected(settings::createExampleProducer) }
             row { checkBox("Initialize git").bindSelected(settings::initGit) }
             row { checkBox("Add acadus-provenance to requirements.txt").bindSelected(settings::appendRequirements) }
@@ -47,7 +42,6 @@ class AcadusProjectGenerator : DirectoryProjectGeneratorBase<AcadusProjectGenera
 
     override fun generateProject(project: Project, baseDir: VirtualFile, settings: Settings, module: Module) {
         val opts = ProjectScaffolder.ScaffoldOptions(
-            manuscriptFormat = settings.manuscriptFormat,
             createExampleProducer = settings.createExampleProducer,
             initGitIfAbsent = settings.initGit,
             appendRequirements = settings.appendRequirements

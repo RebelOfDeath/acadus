@@ -40,6 +40,11 @@ class PdfPreviewPanel : JPanel(BorderLayout()), Disposable {
     private val cardLayout = CardLayout()
     private val cards = JPanel(cardLayout)
 
+    private val errorTextArea = JTextArea().apply {
+        isEditable = false
+        font = Font(Font.MONOSPACED, Font.PLAIN, 12)
+    }
+
     private val staleBanner = StaleBanner()
     private val zoomToolbar = ZoomToolbar()
 
@@ -55,7 +60,11 @@ class PdfPreviewPanel : JPanel(BorderLayout()), Disposable {
     companion object {
         private const val CARD_STATUS = "status"
         private const val CARD_PDF = "pdf"
+        private const val CARD_ERROR = "error"
         private const val PAGE_GAP = 8
+        // Rasterize slightly above display density so thin glyph strokes (e.g. the "fi" ligature)
+        // survive PDFBox's antialiasing instead of being sampled right at the edge of visibility.
+        private const val RENDER_SUPERSAMPLE = 2.5f
     }
 
     init {
@@ -67,6 +76,16 @@ class PdfPreviewPanel : JPanel(BorderLayout()), Disposable {
         pdfArea.add(northArea, BorderLayout.NORTH)
         pdfArea.add(scrollPane, BorderLayout.CENTER)
         cards.add(pdfArea, CARD_PDF)
+
+        val errorPanel = JPanel(BorderLayout())
+        val errorHeader = JLabel("LaTeX compilation failed").apply {
+            border = BorderFactory.createEmptyBorder(8, 8, 8, 8)
+            font = font.deriveFont(Font.BOLD)
+            foreground = JBColor(Color(180, 0, 0), Color(255, 120, 120))
+        }
+        errorPanel.add(errorHeader, BorderLayout.NORTH)
+        errorPanel.add(JBScrollPane(errorTextArea), BorderLayout.CENTER)
+        cards.add(errorPanel, CARD_ERROR)
 
         add(cards, BorderLayout.CENTER)
         cardLayout.show(cards, CARD_STATUS)
@@ -109,6 +128,12 @@ class PdfPreviewPanel : JPanel(BorderLayout()), Disposable {
     fun showStatus(message: String) {
         statusLabel.text = message
         cardLayout.show(cards, CARD_STATUS)
+    }
+
+    fun showCompileError(log: String) {
+        errorTextArea.text = log
+        errorTextArea.caretPosition = 0
+        cardLayout.show(cards, CARD_ERROR)
     }
 
     fun setZoom(z: Float) {
@@ -255,6 +280,8 @@ class PdfPreviewPanel : JPanel(BorderLayout()), Disposable {
         override fun paintComponent(g: Graphics) {
             val g2 = g as Graphics2D
             g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON)
+            g2.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR)
+            g2.setRenderingHint(RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_QUALITY)
 
             val doc = document ?: return
             val clip = g2.clipBounds ?: return
@@ -272,7 +299,7 @@ class PdfPreviewPanel : JPanel(BorderLayout()), Disposable {
                 g2.fillRect(bounds.x, bounds.y, bounds.width, bounds.height)
 
                 val zoomBucket = (zoom * 10).toInt() / 10f
-                val dpi = 72f * zoom * deviceScale()
+                val dpi = 72f * zoom * deviceScale() * RENDER_SUPERSAMPLE
 
                 val image = synchronized(renderCache) { renderCache[Pair(i, zoomBucket)] }
                 if (image != null) {

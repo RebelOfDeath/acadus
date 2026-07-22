@@ -7,6 +7,7 @@ import com.intellij.openapi.fileEditor.FileEditor
 import com.intellij.openapi.fileEditor.FileEditorState
 import com.intellij.openapi.fileEditor.FileEditorStateLevel
 import com.intellij.openapi.project.Project
+import com.intellij.openapi.startup.StartupManager
 import com.intellij.openapi.util.UserDataHolderBase
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.openapi.vfs.VirtualFileManager
@@ -32,19 +33,34 @@ class AcadusPdfPreviewEditor(
     @Volatile var resolvedPdfFile: File? = null
 
     init {
-        // Show placeholder immediately on EDT, then do VFS work on a pooled thread
-        panel.showStatus("Resolving PDF…")
-        ApplicationManager.getApplication().executeOnPooledThread {
-            resolvePdfAndLoad()
+        ApplicationManager.getApplication().invokeLater {
+            if (!project.isDisposed) {
+                panel.showStatus("Resolving PDF…")
+            }
         }
-        subscribeToVfsChanges()
-        subscribeToAcadusEvents()
+
+        StartupManager.getInstance(project).runAfterOpened {
+            if (project.isDisposed) return@runAfterOpened
+
+            subscribeToVfsChanges()
+            subscribeToAcadusEvents()
+
+            ApplicationManager.getApplication().executeOnPooledThread {
+                if (!project.isDisposed) {
+                    resolvePdfAndLoad()
+                }
+            }
+        }
     }
 
     // --- V4/V5 pass-throughs ---
 
     fun scrollTo(page: Int, yPt: Double, highlight: Boolean) {
-        ApplicationManager.getApplication().invokeLater { panel.scrollTo(page, yPt, highlight) }
+        ApplicationManager.getApplication().invokeLater {
+            if (!project.isDisposed) {
+                panel.scrollTo(page, yPt, highlight)
+            }
+        }
     }
 
     fun addClickListener(listener: ClickListener) {
@@ -60,10 +76,12 @@ class AcadusPdfPreviewEditor(
         if (!previewTooltipShown) {
             previewTooltipShown = true
             ApplicationManager.getApplication().invokeLater {
-                GotItTooltip(
-                    "acadus.gotit.latexpreview",
-                    "Double-click the PDF to jump to the source line. The caret follows into the PDF automatically."
-                ).show(panel.scrollPane) { _, _ -> AwtPoint(panel.scrollPane.width / 2, 0) }
+                if (!project.isDisposed) {
+                    GotItTooltip(
+                        "acadus.gotit.latexpreview",
+                        "Double-click the PDF to jump to the source line. The caret follows into the PDF automatically."
+                    ).show(panel.scrollPane) { _, _ -> AwtPoint(panel.scrollPane.width / 2, 0) }
+                }
             }
         }
         return panel
@@ -74,7 +92,7 @@ class AcadusPdfPreviewEditor(
     override fun getState(level: FileEditorStateLevel): FileEditorState = FileEditorState.INSTANCE
     override fun setState(state: FileEditorState) {}
     override fun isModified(): Boolean = false
-    override fun isValid(): Boolean = resolvedPdfFile?.exists() == true
+    override fun isValid(): Boolean = !project.isDisposed && resolvedPdfFile?.exists() == true
     override fun addPropertyChangeListener(listener: PropertyChangeListener) { pcs.addPropertyChangeListener(listener) }
     override fun removePropertyChangeListener(listener: PropertyChangeListener) { pcs.removePropertyChangeListener(listener) }
     override fun getFile(): VirtualFile = texFile
@@ -82,28 +100,36 @@ class AcadusPdfPreviewEditor(
 
     // All VFS work runs on a pooled thread; UI updates are dispatched via invokeLater
     private fun resolvePdfAndLoad() {
+        if (project.isDisposed) return
+
         ApplicationManager.getApplication().assertIsNonDispatchThread()
 
         val latexProject = project.service<LaTeXProjectService>()
         val rootDoc = ReadAction.compute<VirtualFile?, Exception> {
-            latexProject.resolveRootFor(texFile) ?: latexProject.findRootDocument()
+            if (project.isDisposed) null
+            else latexProject.resolveRootFor(texFile) ?: latexProject.findRootDocument()
         }
 
         if (rootDoc == null) {
             ApplicationManager.getApplication().invokeLater {
-                panel.showStatus("No root document found. Add a % !TEX root comment or a \\documentclass.")
+                if (!project.isDisposed) {
+                    panel.showStatus("No root document found. Add a % !TEX root comment or a \\documentclass.")
+                }
             }
             return
         }
 
         val baseName = rootDoc.name.removeSuffix(".tex")
         val pdfVf = ReadAction.compute<VirtualFile?, Exception> {
-            rootDoc.parent?.findChild("$baseName.pdf")
+            if (project.isDisposed) null
+            else rootDoc.parent?.findChild("$baseName.pdf")
         }
 
         if (pdfVf == null) {
             ApplicationManager.getApplication().invokeLater {
-                panel.showStatus("No PDF yet. Compile to preview.")
+                if (!project.isDisposed) {
+                    panel.showStatus("No PDF yet. Compile to preview.")
+                }
             }
             return
         }
@@ -115,25 +141,37 @@ class AcadusPdfPreviewEditor(
         val stale = !project.service<LaTeXPdfSyncService>().isPdfCurrent()
 
         ApplicationManager.getApplication().invokeLater {
-            panel.loadPdf(pdfFile)
-            panel.showStaleBanner(stale)
-            // Fit to width on first open. Nested invokeLater lets the panel lay out
-            // before fitWidth() reads the viewport dimensions.
-            javax.swing.SwingUtilities.invokeLater { panel.fitWidth() }
+            if (!project.isDisposed) {
+                panel.loadPdf(pdfFile)
+                panel.showStaleBanner(stale)
+                // Fit to width on first open. Nested invokeLater lets the panel lay out
+                // before fitWidth() reads the viewport dimensions.
+                javax.swing.SwingUtilities.invokeLater {
+                    if (!project.isDisposed) {
+                        panel.fitWidth()
+                    }
+                }
+            }
         }
     }
 
     private fun subscribeToVfsChanges() {
         project.messageBus.connect(this).subscribe(VirtualFileManager.VFS_CHANGES, object : BulkFileListener {
             override fun after(events: List<VFileEvent>) {
+                if (project.isDisposed) return
+
                 val pdfPath = resolvedPdfFile?.absolutePath ?: return
                 if (events.any { it.path == pdfPath }) {
                     // Reload on pooled thread, then update UI
                     ApplicationManager.getApplication().executeOnPooledThread {
+                        if (project.isDisposed) return@executeOnPooledThread
+
                         val stale = !project.service<LaTeXPdfSyncService>().isPdfCurrent()
                         ApplicationManager.getApplication().invokeLater {
-                            panel.reload(preserveScroll = true)
-                            panel.showStaleBanner(stale)
+                            if (!project.isDisposed) {
+                                panel.reload(preserveScroll = true)
+                                panel.showStaleBanner(stale)
+                            }
                         }
                     }
                 }
@@ -145,15 +183,48 @@ class AcadusPdfPreviewEditor(
         project.messageBus.connect(this).subscribe(AcadusEvents.TOPIC, object : AcadusEvents {
             override fun propagationCompleted() {
                 ApplicationManager.getApplication().executeOnPooledThread {
+                    if (project.isDisposed) return@executeOnPooledThread
+
                     val stale = !project.service<LaTeXPdfSyncService>().isPdfCurrent()
-                    ApplicationManager.getApplication().invokeLater { panel.showStaleBanner(stale) }
+                    ApplicationManager.getApplication().invokeLater {
+                        if (!project.isDisposed) {
+                            panel.showStaleBanner(stale)
+                        }
+                    }
                 }
             }
 
             override fun pdfStateChanged() {
+                if (project.isDisposed) return
+
+                if (resolvedPdfFile == null) {
+                    // No PDF has ever loaded in this editor (e.g. the first compile just
+                    // succeeded after earlier failures) — try to resolve and load it now.
+                    ApplicationManager.getApplication().executeOnPooledThread {
+                        if (!project.isDisposed) {
+                            resolvePdfAndLoad()
+                        }
+                    }
+                    return
+                }
+
                 ApplicationManager.getApplication().executeOnPooledThread {
+                    if (project.isDisposed) return@executeOnPooledThread
+
                     val stale = !project.service<LaTeXPdfSyncService>().isPdfCurrent()
-                    ApplicationManager.getApplication().invokeLater { panel.showStaleBanner(stale) }
+                    ApplicationManager.getApplication().invokeLater {
+                        if (!project.isDisposed) {
+                            panel.showStaleBanner(stale)
+                        }
+                    }
+                }
+            }
+
+            override fun compilationFailed(log: String) {
+                ApplicationManager.getApplication().invokeLater {
+                    if (!project.isDisposed) {
+                        panel.showCompileError(log)
+                    }
                 }
             }
         })

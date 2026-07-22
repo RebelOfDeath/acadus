@@ -23,6 +23,7 @@ class AcadusProjectSettings(private val project: Project) :
         var compileAfterPropagate: Boolean = false,
         var seededFromAppSettings: Boolean = false,
         var doNotAskAboutInit: Boolean = false,
+        var missingValuesFileDismissed: Boolean = false,
         // ONB1: onboarding state
         var onboardingDismissed: Boolean = false,
         var onboardingPropagated: Boolean = false,
