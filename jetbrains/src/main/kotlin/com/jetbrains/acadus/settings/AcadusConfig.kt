@@ -84,6 +84,10 @@ class AcadusConfig(private val project: Project) {
     fun aiMaxTokens(): Int = effectiveConfig.getInt("acadus.ai.http.max-tokens")
     fun aiRequestTimeoutSeconds(): Int = effectiveConfig.getInt("acadus.ai.http.request-timeout-seconds")
 
+    fun aiClaudeCliPath(): String = effectiveConfig.getString("acadus.ai.claude-cli.executable-path")
+    fun aiClaudeCliModel(): String = effectiveConfig.getString("acadus.ai.claude-cli.model")
+    fun aiClaudeCliTimeoutSeconds(): Int = effectiveConfig.getInt("acadus.ai.claude-cli.request-timeout-seconds")
+
     /** R3: "sentence" (default) or "paragraph" — controls how much surrounding text the model sees. */
     fun aiContext(): String = runCatching { effectiveConfig.getString("acadus.ai.context") }.getOrDefault("sentence")
 

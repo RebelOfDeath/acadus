@@ -14,11 +14,12 @@ class AcadusConfigurable : Configurable {
 
     private var manuscriptRoot = ""
     private var executionTimeout = 300
-    // Only two visible choices: HTTP (OpenAI-compatible) and None.
-    // JETBRAINS_AI kept in enum for serialization compatibility but hidden here.
-    private var useHttp = true
+    // JETBRAINS_AI kept in enum for serialization compatibility but hidden from this combo box.
+    private var aiBackend = AiBackend.HTTP
     private var httpEndpoint = ""
     private var httpModel = ""
+    private var claudeCliExecutablePath = "claude"
+    private var claudeCliModel = ""
     private var arsMode = ArsMode.OFF
     private var arsExecutablePath = ""
     private var arsCheckoutPath = ""
@@ -60,8 +61,9 @@ class AcadusConfigurable : Configurable {
 
             group("AI Rewrite") {
                 row("Backend") {
-                    checkBox("Enable AI rewrite (OpenAI-compatible HTTP)")
-                        .bindSelected(::useHttp)
+                    comboBox(listOf(AiBackend.NONE, AiBackend.HTTP, AiBackend.CLAUDE_CLI))
+                        .bindItem(::aiBackend.toNullableProperty())
+                        .comment("NONE: substitution only. HTTP: OpenAI-compatible endpoint. CLAUDE_CLI: shell out to the claude CLI.")
                 }
                 row(AcadusBundle.message("settings.httpEndpoint")) {
                     textField().bindText(::httpEndpoint)
@@ -85,6 +87,14 @@ class AcadusConfigurable : Configurable {
                         testConnection()
                     }
                     comment("Sends a minimal request to verify the base URL, model, and key.")
+                }
+                row("Claude CLI path") {
+                    textField().bindText(::claudeCliExecutablePath)
+                        .comment("Path to the claude binary; \"claude\" relies on it being on PATH.")
+                }
+                row("Claude CLI model") {
+                    textField().bindText(::claudeCliModel)
+                        .comment("Model alias/id, e.g. sonnet or opus. Blank uses the CLI's own default.")
                 }
             }
 
@@ -126,12 +136,13 @@ class AcadusConfigurable : Configurable {
         val s = AcadusSettings.getInstance().state
         val project = ProjectManager.getInstance().openProjects.firstOrNull()
         val ps = project?.let { AcadusProjectSettings.getInstance(it).also { p -> p.ensureSeeded() }.state }
-        val currentUseHttp = s.aiBackend == AiBackend.HTTP
         return manuscriptRoot != (ps?.manuscriptRoot ?: s.manuscriptRoot) ||
             executionTimeout != s.executionTimeoutSeconds ||
-            useHttp != currentUseHttp ||
+            aiBackend != s.aiBackend ||
             httpEndpoint != s.httpEndpointBaseUrl ||
             httpModel != s.httpModelName ||
+            claudeCliExecutablePath != s.claudeCliExecutablePath ||
+            claudeCliModel != s.claudeCliModel ||
             arsMode != s.arsMode ||
             arsExecutablePath != s.arsExecutablePath ||
             arsCheckoutPath != s.arsCheckoutPath ||
@@ -145,13 +156,14 @@ class AcadusConfigurable : Configurable {
     }
 
     override fun apply() {
-        val backend = if (useHttp) AiBackend.HTTP else AiBackend.NONE
         AcadusSettings.getInstance().loadState(AcadusSettings.State(
             manuscriptRoot = manuscriptRoot,
             executionTimeoutSeconds = executionTimeout,
-            aiBackend = backend,
+            aiBackend = aiBackend,
             httpEndpointBaseUrl = httpEndpoint,
             httpModelName = httpModel,
+            claudeCliExecutablePath = claudeCliExecutablePath,
+            claudeCliModel = claudeCliModel,
             arsMode = arsMode,
             arsExecutablePath = arsExecutablePath,
             arsCheckoutPath = arsCheckoutPath,
@@ -192,9 +204,11 @@ class AcadusConfigurable : Configurable {
 
         manuscriptRoot = ps?.manuscriptRoot ?: s.manuscriptRoot
         executionTimeout = s.executionTimeoutSeconds
-        useHttp = s.aiBackend == AiBackend.HTTP
+        aiBackend = s.aiBackend
         httpEndpoint = s.httpEndpointBaseUrl
         httpModel = s.httpModelName
+        claudeCliExecutablePath = s.claudeCliExecutablePath
+        claudeCliModel = s.claudeCliModel
         arsMode = s.arsMode
         arsExecutablePath = s.arsExecutablePath
         arsCheckoutPath = s.arsCheckoutPath

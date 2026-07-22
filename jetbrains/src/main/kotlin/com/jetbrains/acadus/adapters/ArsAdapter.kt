@@ -10,7 +10,6 @@ import com.jetbrains.acadus.model.CitationReport
 import com.jetbrains.acadus.model.UnresolvedCitation
 import com.jetbrains.acadus.settings.AcadusSettings
 import com.jetbrains.acadus.settings.ArsMode
-import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
@@ -56,19 +55,23 @@ class ArsAdapter(private val project: Project) {
         val basePath = project.basePath ?: return CitationReport(0, emptyList(), raw = "No project path")
         indicator.text = "Checking citations via ARS..."
         return try {
-            // N10: try --json first; fall back to text parsing if the flag is not supported
-            val cmdJson = GeneralCommandLine(cliPath, "/ars-citation-check", "--json", bibPath)
-                .withWorkDirectory(basePath)
-                .withParentEnvironmentType(GeneralCommandLine.ParentEnvironmentType.CONSOLE)
-            val outJson = CapturingProcessHandler(cmdJson).runProcessWithProgressIndicator(indicator, 120_000, true)
-            val parsed = tryParseJson(outJson.stdout)
-            if (parsed != null) return parsed
-
-            val cmd = GeneralCommandLine(cliPath, "/ars-citation-check", bibPath)
-                .withWorkDirectory(basePath)
-                .withParentEnvironmentType(GeneralCommandLine.ParentEnvironmentType.CONSOLE)
+            // /ars-citation-check triggers the academic-paper skill in citation-check mode; it takes no
+            // formal arguments, so the bib path and desired output shape are spelled out in plain language.
+            // Invoked headlessly via `claude -p` — without -p this launches an interactive session instead.
+            val prompt = "/ars-citation-check\n\n" +
+                "Check citations against the bibliography at $bibPath. " +
+                "Reply with only a single JSON object matching " +
+                "{\"version\":1,\"checked\":<int>,\"unresolved\":[{\"key\":\"...\",\"reason\":\"...\"}],\"warnings\":[...]}."
+            val cmd = ClaudeCli.buildCommand(cliPath, prompt, workDirectory = basePath)
             val out = CapturingProcessHandler(cmd).runProcessWithProgressIndicator(indicator, 120_000, true)
-            parseCitationOutputLegacy(out.stdout, out.stderr)
+
+            val envelope = ClaudeCli.parse(out)
+            if (envelope == null || envelope.isError) {
+                val detail = envelope?.result?.ifBlank { null } ?: out.stderr.ifBlank { out.stdout }
+                return CitationReport(0, emptyList(), raw = "ARS check failed: $detail")
+            }
+
+            tryParseJson(envelope.result) ?: parseCitationOutputLegacy(envelope.result, "")
         } catch (e: Exception) {
             thisLogger().warn("ARS CLI check failed", e)
             CitationReport(0, emptyList(), raw = "ARS check failed: ${e.message}")

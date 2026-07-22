@@ -2,6 +2,18 @@
 
 ## [Unreleased]
 
+### Added — ARS bundled out of the box, Claude CLI AI backend
+
+- Bundled [academic-research-skills](https://github.com/Imbad0202/academic-research-skills) (ARS) out of the box now that Acadus is used as an internal tool only: `ProjectScaffolder` registers the plugin's marketplace in `.claude/settings.json`, and `Citation checking (ARS)` now defaults to **Claude Code CLI** (CC-BY-NC-4.0, noncommercial use only)
+- Fixed `ArsAdapter`'s citation-check invocation to run the `claude` CLI headlessly (`-p`/`--print`); it previously omitted this flag and would have launched an interactive session
+- Added `ClaudeCliBackend`, a `RewriteBackend` that shells out to the `claude` CLI (`--output-format json`, `--tools ""`) as an alternative to the OpenAI-compatible HTTP backend for AI rewrite proposals; configurable via `acadus.ai.claude-cli.*` in `.acadus/acadus.conf` or Settings > Tools > Acadus
+- Extracted `ClaudeCli` (shared CLI invocation/parsing) and `RewriteReplyValidator` (shared sentinel-preservation/value-inclusion validation) so both AI rewrite backends and the ARS adapter follow the same contract
+
+### Changed — Docs migration off Writerside
+
+- Replaced the Writerside documentation site with a flat, link-structured `docs/` vault (Obsidian-compatible); removed `Writerside/` (tree, config, topics) and the Writerside-based `docs.yml` CI/publish workflow now that Writerside is sunset
+- `AcadusWebHelpProvider` now links in-IDE help to the Markdown pages under `docs/` rendered on GitHub, instead of the previously built GitHub Pages site
+
 ### Removed — Markdown deprecation
 
 - Removed Markdown manuscript support entirely: `ManuscriptBindingParser`, Markdown-specific gutter markers, inlay hints, inspection, bind-value/bind-figure actions, anchor completion, Markdown live templates, and the Markdown propagation path in `PropagationService`

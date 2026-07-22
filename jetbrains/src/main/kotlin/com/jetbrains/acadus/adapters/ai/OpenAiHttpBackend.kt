@@ -37,10 +37,6 @@ private data class ApiError(val error: ApiErrorDetail? = null)
 @Serializable
 private data class ApiErrorDetail(val message: String? = null)
 
-// Matches a leading code fence: optional language tag, optional newline
-private val FENCE_LEADING = Regex("""^```[a-zA-Z]*\n?""")
-private val FENCE_TRAILING = Regex("""```\s*$""")
-
 /**
  * Generic OpenAI-compatible HTTP backend.
  *
@@ -120,18 +116,18 @@ class OpenAiHttpBackend(
                     Thread.sleep(2000 + (Math.random() * 1000).toLong())
                     val retry = client.send(request, HttpResponse.BodyHandlers.ofString())
                     if (retry.statusCode() == 200) parseAndValidate(retry.body(), maskedSentence, newValue)
-                    else degrade(maskedSentence, oldValue, newValue, "HTTP ${retry.statusCode()}")
+                    else RewriteReplyValidator.degrade(maskedSentence, oldValue, newValue, "HTTP ${retry.statusCode()}")
                 }
                 else -> {
                     val errorMsg = runCatching {
                         json.decodeFromString<ApiError>(response.body()).error?.message
                     }.getOrNull() ?: "HTTP ${response.statusCode()}"
-                    degrade(maskedSentence, oldValue, newValue, errorMsg)
+                    RewriteReplyValidator.degrade(maskedSentence, oldValue, newValue, errorMsg)
                 }
             }
         } catch (e: Exception) {
             thisLogger().warn("OpenAI-compatible backend request failed", e)
-            degrade(maskedSentence, oldValue, newValue, e.message ?: "request failed")
+            RewriteReplyValidator.degrade(maskedSentence, oldValue, newValue, e.message ?: "request failed")
         }
     }
 
@@ -139,41 +135,7 @@ class OpenAiHttpBackend(
         val raw = runCatching {
             json.decodeFromString<ChatResponse>(body)
                 .choices.firstOrNull()?.message?.content
-        }.getOrNull()?.trim()
-
-        // N6: strip surrounding quotes and code fences properly with regex
-        val reply = raw
-            ?.removePrefix("\"")?.removeSuffix("\"")
-            ?.let { FENCE_LEADING.replace(it, "") }
-            ?.let { FENCE_TRAILING.replace(it, "") }
-            ?.trim()
-
-        if (reply.isNullOrBlank()) {
-            return RewriteOutcome.Degraded(maskedSentence, "model returned empty reply")
-        }
-
-        if (!reply.contains(newValue)) {
-            return RewriteOutcome.Degraded(maskedSentence, "model omitted the new value")
-        }
-
-        val sentinelPattern = Regex("""⟦[A-Z]\d+⟧""")
-        val inputSentinels = sentinelPattern.findAll(maskedSentence).map { it.value }.toSet()
-        val outputSentinels = sentinelPattern.findAll(reply).map { it.value }.toSet()
-        val missing = inputSentinels - outputSentinels
-        if (missing.isNotEmpty()) {
-            return RewriteOutcome.Degraded(maskedSentence, "model dropped sentinels: ${missing.joinToString()}")
-        }
-
-        return RewriteOutcome.Proposed(reply)
-    }
-
-    // N6: degrade replaces only the first occurrence; when absent returns sentence unchanged
-    private fun degrade(maskedSentence: String, oldValue: String, newValue: String, reason: String): RewriteOutcome {
-        val replaced = if (maskedSentence.contains(oldValue)) {
-            maskedSentence.replaceFirst(oldValue, newValue)
-        } else {
-            maskedSentence
-        }
-        return RewriteOutcome.Degraded(replaced, reason)
+        }.getOrNull()
+        return RewriteReplyValidator.validate(raw, maskedSentence, newValue)
     }
 }

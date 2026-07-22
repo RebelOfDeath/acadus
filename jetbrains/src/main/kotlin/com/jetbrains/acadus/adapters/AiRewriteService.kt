@@ -3,6 +3,7 @@ package com.jetbrains.acadus.adapters
 import com.intellij.openapi.components.Service
 import com.intellij.openapi.components.service
 import com.intellij.openapi.project.Project
+import com.jetbrains.acadus.adapters.ai.ClaudeCliBackend
 import com.jetbrains.acadus.adapters.ai.OpenAiHttpBackend
 import com.jetbrains.acadus.adapters.ai.RewriteBackend
 import com.jetbrains.acadus.adapters.ai.RewriteOutcome
@@ -87,15 +88,22 @@ class AiRewriteService(private val project: Project) {
         // HOCON provider overrides the IDE settings enum.
         val provider = runCatching { config.aiProvider() }.getOrNull()
 
-        val useHttp = when {
-            provider == "none" -> false
-            provider == "http" -> true
+        val backend = when (provider) {
+            "none" -> AiBackend.NONE
+            "http" -> AiBackend.HTTP
+            "claude-cli" -> AiBackend.CLAUDE_CLI
             // Fall back to IDE settings enum.
-            else -> AcadusSettings.getInstance().state.aiBackend == AiBackend.HTTP
+            else -> AcadusSettings.getInstance().state.aiBackend
         }
 
-        if (!useHttp) return SubstitutionBackend()
+        return when (backend) {
+            AiBackend.HTTP -> resolveHttpBackend(config)
+            AiBackend.CLAUDE_CLI -> resolveClaudeCliBackend(config)
+            else -> SubstitutionBackend()
+        }
+    }
 
+    private fun resolveHttpBackend(config: AcadusConfig): RewriteBackend {
         val apiKey = config.resolveApiKey()
         if (apiKey.isNullOrBlank()) {
             // No key → degrade loudly the first time.
@@ -116,6 +124,21 @@ class AiRewriteService(private val project: Project) {
         }
 
         return OpenAiHttpBackend(baseUrl, model, apiKey, systemPrompt, timeout, temperature, maxTokens)
+    }
+
+    private fun resolveClaudeCliBackend(config: AcadusConfig): RewriteBackend {
+        val cliPath = runCatching { config.aiClaudeCliPath() }.getOrDefault("claude")
+            .ifBlank { AcadusSettings.getInstance().state.claudeCliExecutablePath }
+        val model = runCatching { config.aiClaudeCliModel() }.getOrDefault("")
+            .ifBlank { AcadusSettings.getInstance().state.claudeCliModel }
+        val timeout = runCatching { config.aiClaudeCliTimeoutSeconds() }.getOrDefault(60)
+
+        if (cliPath.isBlank()) {
+            notifyDegradedOnce("claude CLI path not configured (check Settings > Tools > Acadus)")
+            return SubstitutionBackend()
+        }
+
+        return ClaudeCliBackend(cliPath, model, systemPrompt, timeout)
     }
 
     private fun notifyDegradedOnce(reason: String) {

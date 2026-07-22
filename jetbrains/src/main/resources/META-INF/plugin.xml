@@ -47,7 +47,7 @@
         <projectService serviceImplementation="com.jetbrains.acadus.settings.AcadusProjectSettings"/>
         <projectService serviceImplementation="com.jetbrains.acadus.engine.ManifestWriteService"/>
 
-        <!-- DOC3: in-IDE help mapped to published Writerside docs -->
+        <!-- DOC3: in-IDE help mapped to docs/ vault pages, rendered on GitHub -->
         <webHelpProvider implementation="com.jetbrains.acadus.settings.AcadusWebHelpProvider"/>
 
         <projectConfigurable parentId="tools"
