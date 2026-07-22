@@ -15,7 +15,8 @@ import com.jetbrains.acadus.ui.RewriteApprovalFlow
 class RegenerateElementAction : AnAction(AcadusBundle.message("action.regenerateElement")) {
 
     companion object {
-        private val ANCHOR_PATTERN = Regex("""<!--\s*acadus:(figure|value)\s+id=([A-Za-z0-9_]+)\s*-->""")
+        private val FIGURE_COMMENT = Regex("""%\s*acadus:figure\s+id=([A-Za-z0-9_]+)""")
+        private val VALUE_MACRO = Regex("""\\acadusvalue\s*\{([A-Za-z0-9_]+)\}""")
     }
 
     override fun actionPerformed(e: AnActionEvent) {
@@ -29,8 +30,9 @@ class RegenerateElementAction : AnAction(AcadusBundle.message("action.regenerate
         val lineEnd = document.getLineEndOffset(lineNumber)
         val lineText = document.getText(com.intellij.openapi.util.TextRange(lineStart, lineEnd))
 
-        val match = ANCHOR_PATTERN.find(lineText) ?: return
-        val artifactId = match.groupValues[2]
+        val artifactId = FIGURE_COMMENT.find(lineText)?.groupValues?.get(1)
+            ?: VALUE_MACRO.find(lineText)?.groupValues?.get(1)
+            ?: return
 
         val graphService = project.service<ProvenanceGraphService>()
         val producer = graphService.producerForArtifact(artifactId) ?: return

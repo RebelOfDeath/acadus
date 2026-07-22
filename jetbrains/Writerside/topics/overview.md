@@ -13,7 +13,7 @@ When your code changes, Acadus detects which figures and numbers in the manuscri
 ```
 Python script → artifact (figure / value)
                          ↓
-               manuscript binding (Markdown / LaTeX)
+               manuscript binding (LaTeX)
                          ↓
                stale detection → regenerate → rewrite proposal
 ```
@@ -23,7 +23,7 @@ Python script → artifact (figure / value)
 Acadus supports:
 - **Producers**: Python scripts that write output files
 - **Artifacts**: figures (PDF/PNG/SVG) and scalar values (numbers, strings from CSV or JSON)
-- **Manuscripts**: Markdown (`.md`, `.qmd`) and LaTeX (`.tex`)
+- **Manuscripts**: LaTeX (`.tex`)
 
 ## Key concepts
 

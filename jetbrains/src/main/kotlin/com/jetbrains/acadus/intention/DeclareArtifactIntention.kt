@@ -67,8 +67,8 @@ class DeclareArtifactIntention : PsiElementBaseIntentionAction() {
     private fun buildAnchor(artifact: com.jetbrains.acadus.model.ArtifactDecl): String =
         when (artifact.kind) {
             ArtifactKind.FIGURE ->
-                "<!-- acadus:figure id=${artifact.id} -->\n![Figure](${artifact.path})"
+                "% acadus:figure id=${artifact.id}\n\\includegraphics{${artifact.path}}"
             ArtifactKind.VALUE ->
-                "<!--acadus:value id=${artifact.id}-->0<!--/acadus:value-->"
+                "\\acadusvalue{${artifact.id}}"
         }
 }

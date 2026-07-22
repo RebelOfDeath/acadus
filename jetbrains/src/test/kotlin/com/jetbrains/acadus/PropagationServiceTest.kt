@@ -2,7 +2,6 @@ package com.jetbrains.acadus
 
 import com.intellij.openapi.application.WriteAction
 import com.intellij.openapi.components.service
-import com.intellij.openapi.fileEditor.FileDocumentManager
 import com.intellij.openapi.project.guessProjectDir
 import com.intellij.openapi.progress.EmptyProgressIndicator
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
@@ -45,11 +44,20 @@ class PropagationServiceTest : BasePlatformTestCase() {
         myFixture.addFileToProject("data/raw.csv", "x,y\n1,2")
         myFixture.addFileToProject("figures/loss.png", "old-image-data")
         myFixture.addFileToProject("results/metrics.json", """{"accuracy": 0.924}""")
-        myFixture.addFileToProject("paper/manuscript.md",
-            "<!-- acadus:figure id=fig_loss -->\n" +
-            "![Loss](../figures/loss.png)\n\n" +
-            "The model reached an accuracy of <!--acadus:value id=acc-->92.40%<!--/acadus:value--> on the held-out set.\n"
-        )
+        myFixture.addFileToProject("paper/main.tex", """
+            \documentclass{article}
+            \usepackage{graphicx}
+            \usepackage{acadus}
+            \begin{document}
+            \begin{figure}
+            % acadus:figure id=fig_loss
+            \includegraphics{figures/loss.png}
+            \caption{Training loss}
+            \end{figure}
+
+            The model reached an accuracy of \acadusvalue{acc} on the held-out set.
+            \end{document}
+        """.trimIndent())
     }
 
     private fun installFakes() {
@@ -101,19 +109,21 @@ class PropagationServiceTest : BasePlatformTestCase() {
         assertEquals(0, result.executed.exitCode)
         assertEquals(2, result.updatedArtifacts.size)
 
-        // Check the manuscript was updated
-        val manuscriptFile = myFixture.findFileInTempDir("paper/manuscript.md")!!
-        val document = FileDocumentManager.getInstance().getDocument(manuscriptFile)!!
-        val updatedText = document.text
+        // Check the generated LaTeX values file was updated
+        val valuesFile = myFixture.findFileInTempDir("acadus-values.tex")!!
+        val updatedText = String(valuesFile.contentsToByteArray())
 
-        assertTrue("Manuscript should contain new value 93.85%",
-            updatedText.contains("93.85%"))
-        assertFalse("Manuscript should not contain old value 92.40%",
-            updatedText.contains("92.40%"))
-        assertTrue("Value anchors should be preserved",
-            updatedText.contains("<!--acadus:value id=acc-->"))
-        assertTrue("Close anchor should be preserved",
-            updatedText.contains("<!--/acadus:value-->"))
+        assertTrue("Values file should contain new value 93.85",
+            updatedText.contains("93.85"))
+        assertFalse("Values file should not contain old value 92.40",
+            updatedText.contains("92.40"))
+        assertTrue("Values file should define acadus@acc",
+            updatedText.contains("acadus@acc"))
+
+        // Manuscript itself should remain untouched
+        val mainTex = String(myFixture.findFileInTempDir("paper/main.tex")!!.contentsToByteArray())
+        assertTrue("Manuscript should still reference \\acadusvalue{acc}",
+            mainTex.contains("\\acadusvalue{acc}"))
     }
 
     fun testPropagationRecordsFingerprint() {
@@ -206,8 +216,10 @@ class PropagationServiceTest : BasePlatformTestCase() {
         assertEquals(1, result.executed.exitCode)
         assertTrue(result.updatedArtifacts.isEmpty())
 
-        val manuscriptFile = myFixture.findFileInTempDir("paper/manuscript.md")!!
-        val doc = FileDocumentManager.getInstance().getDocument(manuscriptFile)!!
-        assertTrue("Manuscript should still have old value", doc.text.contains("92.40%"))
+        val mainTex = String(myFixture.findFileInTempDir("paper/main.tex")!!.contentsToByteArray())
+        assertTrue("Manuscript should still reference \\acadusvalue{acc}",
+            mainTex.contains("\\acadusvalue{acc}"))
+        assertNull("No values file should be generated on failure",
+            myFixture.findFileInTempDir("acadus-values.tex"))
     }
 }

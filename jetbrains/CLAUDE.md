@@ -42,10 +42,12 @@ Acadus is a PyCharm plugin (Kotlin, IntelliJ Platform Gradle Plugin v2.x) that p
 - All file reads/PSI access run in `ReadAction`. All document mutations run in `WriteCommandAction`.
 - Script execution, hashing, and network calls run on background threads via `Task.Backgroundable`.
 
-**Target IDE:** PyCharm Community 2024.2+ (configured in `build.gradle.kts`). Bundled plugins: `PythonCore`, `org.intellij.plugins.markdown`, `Git4Idea`.
+**Target IDE:** PyCharm Community 2024.2+ (configured in `build.gradle.kts`). Bundled plugins: `PythonCore`, `Git4Idea`. Optional dependency: TeXiFy IDEA (LaTeX PSI, gated via `acadus-texify.xml`).
 
-**Dependencies** (in `gradle/libs.versions.toml`): SnakeYAML (manifest parsing), commonmark (fallback Markdown parsing), kotlinx-serialization-json (provenance model serialization).
+**Dependencies** (in `gradle/libs.versions.toml`): SnakeYAML (manifest parsing), kotlinx-serialization-json (provenance model serialization), Typesafe Config (AI HOCON config), PDFBox (LaTeX PDF preview).
 
-**Plugin metadata:** `gradle.properties` has `group = com.jetbrains.acadus`, `version = 0.1.0`. `plugin.xml` is the descriptor.
+**Format support:** LaTeX only. Markdown manuscript support was removed — Acadus binds values/figures via `\acadusvalue{id}` macros and `% acadus:figure id=X` comments in `.tex` files exclusively.
 
-**Design spec:** See `Acadus_MVP_PyCharm_Plugin_Spec.md` for the full specification.
+**Plugin metadata:** `gradle.properties` has `group = com.jetbrains.acadus`, `version = 0.4.0`. `plugin.xml` is the descriptor.
+
+**History:** See `CHANGELOG.md` for what's shipped in each version; the original design specs were removed once fully implemented.

@@ -154,55 +154,6 @@ class LaTeXPropagationTest : BasePlatformTestCase() {
             mainTexBefore, mainTexAfter)
     }
 
-    fun testMarkdownStillWorksAfterRefactor() {
-        myFixture.addFileToProject(".acadus/manifest.yaml", """
-            version: 1
-            producers:
-              - id: train
-                script: scripts/train.py
-                inputs: [data/raw.csv, scripts/train.py]
-                artifacts:
-                  - id: acc
-                    kind: value
-                    path: results/metrics.json
-                    selector: $.accuracy
-                    format: ".2%"
-        """.trimIndent())
-        myFixture.addFileToProject("scripts/train.py", "LR = 0.05")
-        myFixture.addFileToProject("data/raw.csv", "x,y")
-        myFixture.addFileToProject("results/metrics.json", """{"accuracy": 0.924}""")
-        myFixture.addFileToProject("paper/manuscript.md",
-            "Accuracy is <!--acadus:value id=acc-->92.40%<!--/acadus:value-->.\n")
-
-        val fakeExec = object : ExecutionService(project) {
-            override fun runScript(script: String, indicator: com.intellij.openapi.progress.ProgressIndicator): ExecutionResult {
-                val baseDir = project.guessProjectDir()!!
-                WriteAction.runAndWait<Exception> {
-                    baseDir.findFileByRelativePath("results/metrics.json")!!
-                        .setBinaryContent("""{"accuracy": 0.9385}""".toByteArray())
-                }
-                return ExecutionResult(0, "done", "", 100)
-            }
-        }
-        val fakeVcs = object : VcsProvenanceService(project) {
-            override fun currentCommit(): String? = "xyz"
-            override fun isDirty(): Boolean = false
-        }
-        project.replaceService(ExecutionService::class.java, fakeExec, testRootDisposable)
-        project.replaceService(VcsProvenanceService::class.java, fakeVcs, testRootDisposable)
-
-        val graphService = project.service<ProvenanceGraphService>()
-        graphService.rebuild()
-
-        val propagation = project.service<PropagationService>()
-        propagation.regenerateProducer("train", EmptyProgressIndicator())
-
-        val mdFile = myFixture.findFileInTempDir("paper/manuscript.md")!!
-        val doc = com.intellij.openapi.fileEditor.FileDocumentManager.getInstance().getDocument(mdFile)!!
-        assertTrue("Markdown value should be updated to 93.85%",
-            doc.text.contains("93.85%"))
-    }
-
     fun testLaTeXEscaping() {
         assertEquals("93.85\\%", LaTeXValuePropagator.escapeForLaTeX("93.85%"))
         assertEquals("0.924", LaTeXValuePropagator.escapeForLaTeX("0.924"))

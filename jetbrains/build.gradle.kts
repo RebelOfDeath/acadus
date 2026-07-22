@@ -19,7 +19,6 @@ tasks.withType<KotlinCompile>().configureEach {
 
 dependencies {
     implementation(libs.snakeyaml)
-    implementation(libs.commonmark)
     implementation(libs.kotlinxSerializationJson)
     implementation(libs.typesafeConfig)
     implementation(libs.pdfbox)
@@ -31,7 +30,6 @@ dependencies {
         pycharmProfessional("2025.3.6")
 
         bundledPlugin("Pythonid")
-        bundledPlugin("org.intellij.plugins.markdown")
         bundledPlugin("Git4Idea")
         bundledPlugin("com.intellij.modules.json")
 

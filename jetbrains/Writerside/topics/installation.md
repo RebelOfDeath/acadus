@@ -20,7 +20,7 @@ title: Installation and Requirements
 
 ## Verify installation
 
-Open a project with Python and Markdown or LaTeX files. The **Acadus** tool window should appear on the right side of the IDE.
+Open a project with Python and LaTeX files. The **Acadus** tool window should appear on the right side of the IDE.
 
 ## LaTeX feature verification
 

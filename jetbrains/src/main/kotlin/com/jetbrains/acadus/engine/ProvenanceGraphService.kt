@@ -32,7 +32,6 @@ class ProvenanceGraphService(private val project: Project) {
     fun graph(): ProvenanceGraph = currentGraph
 
     fun bindingParsers(): List<BindingParser> = buildList {
-        add(ManuscriptBindingParser(project))
         val latexParser = LaTeXBindingParser.createIfAvailable(project)
         if (latexParser != null) add(latexParser)
     }

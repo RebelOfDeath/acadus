@@ -20,9 +20,6 @@ title: FAQ and Known Limitations
 **Can I use Acadus without an AI API key?**
 : Yes. The AI rewrite step degrades to a plain value substitution (old number replaced with new number, no prose rewrite). The rest of the provenance tracking works fully without a key.
 
-**Does Acadus work with Quarto?**
-: Markdown binding works with `.qmd` files. The LaTeX output of a Quarto render is not yet supported.
-
 **Can I use a local model?**
 : Yes. Point `acadus.ai.http.base-url` at your local Ollama or LM Studio endpoint and set `model` to the local model name.
 

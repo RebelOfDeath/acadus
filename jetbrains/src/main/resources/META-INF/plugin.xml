@@ -11,7 +11,6 @@
 
     <depends>com.intellij.modules.platform</depends>
     <depends>com.intellij.modules.python</depends>
-    <depends>org.intellij.plugins.markdown</depends>
     <depends>Git4Idea</depends>
     <depends>com.intellij.modules.json</depends>
     <depends optional="true" config-file="acadus-texify.xml">nl.rubensten.texifyidea</depends>
@@ -57,15 +56,6 @@
                          displayName="Acadus"/>
         <applicationService serviceImplementation="com.jetbrains.acadus.settings.AcadusSettings"/>
 
-        <localInspection language="Markdown"
-                         implementationClass="com.jetbrains.acadus.inspection.StaleArtifactInspection"
-                         displayName="Acadus: stale or mismatched managed element"
-                         groupName="Acadus" enabledByDefault="true" level="WARNING"/>
-
-        <codeInsight.lineMarkerProvider language="Markdown"
-                         implementationClass="com.jetbrains.acadus.ui.ProvenanceLineMarkerProvider"/>
-        <codeInsight.inlayProvider language="Markdown"
-                         implementationClass="com.jetbrains.acadus.ui.ValueBindingInlayHintsProvider"/>
         <codeInsight.lineMarkerProvider language="Python"
                          implementationClass="com.jetbrains.acadus.ui.ProducerLineMarkerProvider"/>
 
@@ -73,8 +63,6 @@
 
         <directoryProjectGenerator
             implementation="com.jetbrains.acadus.newproject.AcadusProjectGenerator"/>
-
-        <defaultLiveTemplates file="/liveTemplates/Acadus"/>
 
         <!-- Hover documentation for \acadusvalue{id} in .tex files (no TeXiFy fallback) -->
         <lang.documentationProvider language="PLAIN_TEXT"
@@ -88,8 +76,6 @@
 
     <extensions defaultExtensionNs="com.intellij">
 
-        <completion.contributor language="Markdown"
-            implementationClass="com.jetbrains.acadus.completion.AnchorCompletionContributor"/>
         <completion.contributor language="yaml"
             implementationClass="com.jetbrains.acadus.completion.ManifestCompletionContributor"/>
     </extensions>
@@ -103,11 +89,6 @@
 
     <extensions defaultExtensionNs="com.intellij">
 
-        <intentionAction>
-            <language>Markdown</language>
-            <className>com.jetbrains.acadus.intention.RegenerateIntention</className>
-            <category>Acadus</category>
-        </intentionAction>
         <intentionAction>
             <language>Python</language>
             <className>com.jetbrains.acadus.intention.DeclareArtifactIntention</className>
@@ -138,15 +119,11 @@
             <action id="Acadus.InitializeProject"
                     class="com.jetbrains.acadus.actions.InitializeAcadusProjectAction"
                     text="Initialize Research Project…"/>
-            <action id="Acadus.BindValue"
-                    class="com.jetbrains.acadus.actions.BindValueAction"
-                    text="Acadus: Bind as Value"/>
             <action id="Acadus.BindFigure"
                     class="com.jetbrains.acadus.actions.BindFigureAction"
                     text="Acadus: Bind as Figure"/>
         </group>
         <group id="Acadus.EditorPopupGroup" popup="false">
-            <reference ref="Acadus.BindValue"/>
             <reference ref="Acadus.BindFigure"/>
             <add-to-group group-id="EditorPopupMenu" anchor="last"/>
         </group>

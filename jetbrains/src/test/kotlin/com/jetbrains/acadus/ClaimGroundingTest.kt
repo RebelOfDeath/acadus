@@ -14,7 +14,7 @@ class ClaimGroundingTest : BasePlatformTestCase() {
         }
     }
 
-    private fun setupProject(manuscriptValueText: String) {
+    private fun setupProject(generatedValueText: String) {
         myFixture.addFileToProject(".acadus/manifest.yaml", """
             version: 1
             producers:
@@ -31,10 +31,22 @@ class ClaimGroundingTest : BasePlatformTestCase() {
         myFixture.addFileToProject("scripts/train.py", "print('train')")
         myFixture.addFileToProject("data/raw.csv", "x,y\n1,2")
         myFixture.addFileToProject("results/metrics.json", """{"accuracy": 0.924}""")
-        myFixture.addFileToProject("paper/manuscript.md",
-            "The accuracy is <!--acadus:value id=acc-->${manuscriptValueText}<!--/acadus:value--> on the test set.\n"
+        myFixture.addFileToProject("paper/main.tex", """
+            \documentclass{article}
+            \usepackage{acadus}
+            \begin{document}
+            The accuracy is \acadusvalue{acc} on the test set.
+            \end{document}
+        """.trimIndent())
+        // renderedText for a LaTeX value binding is only populated from the generated
+        // values file, so it stands in for the "rendered in the manuscript" text here.
+        myFixture.addFileToProject(
+            "acadus-values.tex",
+            "\\expandafter\\def\\csname acadus@acc\\endcsname{${escapeGeneratedValue(generatedValueText)}}\n"
         )
     }
+
+    private fun escapeGeneratedValue(value: String): String = value.replace("%", "\\%")
 
     fun testValueMatchesSourceNoProblems() {
         setupProject("92.40%")
@@ -70,12 +82,13 @@ class ClaimGroundingTest : BasePlatformTestCase() {
         val graphService = project.service<ProvenanceGraphService>()
         graphService.rebuild()
 
-        // Simulate user hand-editing the number
-        val manuscriptFile = myFixture.findFileInTempDir("paper/manuscript.md")!!
+        // Simulate user hand-editing the generated values file (the only place a LaTeX
+        // value binding's rendered text lives).
+        val valuesFile = myFixture.findFileInTempDir("acadus-values.tex")!!
         com.intellij.openapi.application.WriteAction.runAndWait<Exception> {
-            val content = String(manuscriptFile.contentsToByteArray())
-            val newContent = content.replace("92.40%", "95.00%")
-            manuscriptFile.setBinaryContent(newContent.toByteArray())
+            val content = String(valuesFile.contentsToByteArray())
+            val newContent = content.replace("92.40", "95.00")
+            valuesFile.setBinaryContent(newContent.toByteArray())
         }
 
         // Rebuild to pick up the changed binding text
@@ -111,10 +124,17 @@ class ClaimGroundingTest : BasePlatformTestCase() {
         myFixture.addFileToProject("scripts/train.py", "print('train')")
         myFixture.addFileToProject("data/raw.csv", "x,y")
         myFixture.addFileToProject("results/metrics.json", """{"accuracy": 0.924, "loss": 0.150}""")
-        myFixture.addFileToProject("paper/manuscript.md",
-            "Accuracy: <!--acadus:value id=acc-->92.40%<!--/acadus:value-->, " +
-            "loss: <!--acadus:value id=loss_val-->0.150<!--/acadus:value-->.\n"
-        )
+        myFixture.addFileToProject("paper/main.tex", """
+            \documentclass{article}
+            \usepackage{acadus}
+            \begin{document}
+            Accuracy: \acadusvalue{acc}, loss: \acadusvalue{loss_val}.
+            \end{document}
+        """.trimIndent())
+        myFixture.addFileToProject("acadus-values.tex", """
+            \expandafter\def\csname acadus@acc\endcsname{92.40\%}
+            \expandafter\def\csname acadus@loss_val\endcsname{0.150}
+        """.trimIndent())
 
         val graphService = project.service<ProvenanceGraphService>()
         graphService.rebuild()

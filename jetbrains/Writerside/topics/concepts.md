@@ -23,7 +23,7 @@ An artifact is a specific output of a producer. Two kinds:
 
 ### Bindings
 
-A binding is a link between an artifact and a location in the manuscript. Acadus inserts HTML comment anchors in Markdown and `\acadusval{}` commands in LaTeX to mark binding points.
+A binding is a link between an artifact and a location in the manuscript. Acadus uses `\acadusvalue{}` macros for values and `% acadus:figure id=` comments for figures to mark binding points.
 
 ### Fingerprints
 

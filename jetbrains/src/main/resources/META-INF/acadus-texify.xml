@@ -20,5 +20,11 @@
                          implementationClass="com.jetbrains.acadus.inspection.LaTeXStaleArtifactInspection"
                          displayName="Acadus: stale or mismatched LaTeX managed element"
                          groupName="Acadus" enabledByDefault="true" level="WARNING"/>
+
+        <intentionAction>
+            <language>Latex</language>
+            <className>com.jetbrains.acadus.intention.RegenerateIntention</className>
+            <category>Acadus</category>
+        </intentionAction>
     </extensions>
 </idea-plugin>

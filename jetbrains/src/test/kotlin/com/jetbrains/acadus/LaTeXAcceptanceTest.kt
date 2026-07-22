@@ -169,56 +169,30 @@ class LaTeXAcceptanceTest : BasePlatformTestCase() {
         assertEquals("Values should match after propagation", 0, groundingProblems.size)
     }
 
-    fun testLaTeXAndMarkdownCoexist() {
+    fun testGraphQueriesWork() {
         setupProject()
-        myFixture.addFileToProject("paper/manuscript.md",
-            "Accuracy is <!--acadus:value id=acc-->92.40%<!--/acadus:value-->.\n")
-
-        val fakeExec = object : ExecutionService(project) {
-            override fun runScript(script: String, indicator: com.intellij.openapi.progress.ProgressIndicator): ExecutionResult {
-                val baseDir = project.guessProjectDir()!!
-                WriteAction.runAndWait<Exception> {
-                    baseDir.findFileByRelativePath("figures/loss.pdf")!!
-                        .setBinaryContent("new-pdf".toByteArray())
-                    baseDir.findFileByRelativePath("results/metrics.json")!!
-                        .setBinaryContent("""{"accuracy": 0.9385}""".toByteArray())
-                }
-                return ExecutionResult(0, "", "", 50)
-            }
-        }
-        val fakeVcs = object : VcsProvenanceService(project) {
-            override fun currentCommit(): String? = "mix123"
-            override fun isDirty(): Boolean = false
-        }
-        project.replaceService(ExecutionService::class.java, fakeExec, testRootDisposable)
-        project.replaceService(VcsProvenanceService::class.java, fakeVcs, testRootDisposable)
 
         val graphService = project.service<ProvenanceGraphService>()
         graphService.rebuild()
 
-        // Should have bindings from both formats
-        val graph = graphService.graph()
-        val texBindings = graph.bindings.filter { it.manuscriptPath.endsWith(".tex") }
-        val mdBindings = graph.bindings.filter { it.manuscriptPath.endsWith(".md") }
-        assertTrue("Should have LaTeX bindings", texBindings.isNotEmpty())
-        assertTrue("Should have Markdown bindings", mdBindings.isNotEmpty())
+        assertNotNull(graphService.producerForArtifact("fig_loss"))
+        assertNotNull(graphService.producerForArtifact("acc"))
+        assertNull(graphService.producerForArtifact("nonexistent"))
 
-        // Propagate
-        val propagation = project.service<PropagationService>()
-        propagation.regenerateProducer("train", EmptyProgressIndicator())
+        assertNotNull(graphService.artifactDecl("fig_loss"))
+        assertEquals(ArtifactKind.FIGURE, graphService.artifactDecl("fig_loss")!!.kind)
+        assertEquals(ArtifactKind.VALUE, graphService.artifactDecl("acc")!!.kind)
 
-        // Markdown should be updated inline
-        val mdFile = myFixture.findFileInTempDir("paper/manuscript.md")!!
-        val mdContent = String(mdFile.contentsToByteArray())
-        assertTrue("Markdown should have 93.85%", mdContent.contains("93.85%"))
+        assertEquals(setOf("train"), graphService.dependentsOf("scripts/train.py"))
+        assertEquals(setOf("train"), graphService.dependentsOf("data/raw.csv"))
+        assertTrue(graphService.dependentsOf("unrelated.txt").isEmpty())
 
-        // LaTeX should get generated values file
-        val valuesFile = myFixture.findFileInTempDir("acadus-values.tex")!!
-        val valuesContent = String(valuesFile.contentsToByteArray())
-        assertTrue("Values file should have 93.85", valuesContent.contains("93.85"))
+        val figBindings = graphService.bindingsForArtifact("fig_loss")
+        assertEquals(1, figBindings.size)
+        assertEquals(ArtifactKind.FIGURE, figBindings[0].kind)
 
-        // LaTeX manuscript untouched
-        val texContent = String(myFixture.findFileInTempDir("paper/main.tex")!!.contentsToByteArray())
-        assertTrue("LaTeX should still have \\acadusvalue", texContent.contains("\\acadusvalue{acc}"))
+        val valBindings = graphService.bindingsForArtifact("acc")
+        assertEquals(1, valBindings.size)
+        assertEquals(ArtifactKind.VALUE, valBindings[0].kind)
     }
 }

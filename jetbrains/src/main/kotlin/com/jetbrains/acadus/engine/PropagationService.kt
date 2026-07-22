@@ -1,16 +1,11 @@
 package com.jetbrains.acadus.engine
 
-import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.application.WriteAction
-import com.intellij.openapi.command.WriteCommandAction
 import com.intellij.openapi.components.Service
 import com.intellij.openapi.components.service
-import com.intellij.openapi.fileEditor.FileDocumentManager
 import com.intellij.openapi.progress.ProgressIndicator
 import com.intellij.openapi.project.Project
-import com.intellij.openapi.project.guessProjectDir
 import com.intellij.openapi.vfs.LocalFileSystem
-import com.jetbrains.acadus.adapters.AiRewriteService
 import com.jetbrains.acadus.adapters.ExecutionService
 import com.jetbrains.acadus.adapters.VcsProvenanceService
 import com.jetbrains.acadus.engine.latex.LaTeXCompilationService
@@ -21,11 +16,6 @@ import java.time.Instant
 
 @Service(Service.Level.PROJECT)
 class PropagationService(private val project: Project) {
-
-    companion object {
-        val VALUE_BINDING_PATTERN =
-            Regex("""(<!--\s*acadus:value\s+id=([A-Za-z0-9_]+)\s*-->)((?:(?!<!--\s*acadus:value)[\s\S])*?)(<!--\s*/acadus:value\s*-->)""")
-    }
 
     fun regenerateProducer(producerId: String, indicator: ProgressIndicator): PropagationResult {
         val graphService = project.service<ProvenanceGraphService>()
@@ -47,34 +37,12 @@ class PropagationService(private val project: Project) {
 
         val updatedArtifacts = mutableListOf<ArtifactUpdate>()
         val proposedRewrites = mutableListOf<ProposedRewrite>()
-        val changedValueArtifacts = mutableListOf<Pair<ArtifactDecl, String>>()
 
         for (artifact in producer.artifacts) {
             val oldHash = graphService.graph().fingerprints[producerId]?.outputsHash?.get(artifact.id)
             val newHash = fingerprintService.outputHash(artifact)
             val changed = oldHash != newHash
-
             updatedArtifacts.add(ArtifactUpdate(artifact.id, oldHash, newHash, changed))
-
-            if (changed && artifact.kind == ArtifactKind.VALUE) {
-                val newValue = fingerprintService.extractFormattedValue(artifact) ?: continue
-                changedValueArtifacts.add(artifact to newValue)
-            }
-        }
-
-        // Propagate values through format-specific paths
-        for ((artifact, newValue) in changedValueArtifacts) {
-            val bindings = graphService.bindingsForArtifact(artifact.id)
-            val (mdBindings, texBindings) = bindings.partition { isMarkdownBinding(it) }
-
-            if (mdBindings.isNotEmpty()) {
-                val mdRewrites = propagateMarkdownValue(artifact.id, newValue, mdBindings)
-                proposedRewrites.addAll(mdRewrites)
-            }
-
-            if (texBindings.isNotEmpty()) {
-                // LaTeX values are propagated via the generated values file below
-            }
         }
 
         // Write the LaTeX generated values file if any LaTeX bindings exist
@@ -131,25 +99,12 @@ class PropagationService(private val project: Project) {
 
         val updatedArtifacts = mutableListOf<ArtifactUpdate>()
         val proposedRewrites = mutableListOf<ProposedRewrite>()
-        val changedValueArtifacts = mutableListOf<Pair<ArtifactDecl, String>>()
 
         for (artifact in producer.artifacts) {
             val oldHash = graphService.graph().fingerprints[producerId]?.outputsHash?.get(artifact.id)
             val newHash = fingerprintService.outputHash(artifact)
             val changed = oldHash != newHash
             updatedArtifacts.add(ArtifactUpdate(artifact.id, oldHash, newHash, changed))
-            if (changed && artifact.kind == ArtifactKind.VALUE) {
-                val newValue = fingerprintService.extractFormattedValue(artifact) ?: continue
-                changedValueArtifacts.add(artifact to newValue)
-            }
-        }
-
-        for ((artifact, newValue) in changedValueArtifacts) {
-            val bindings = graphService.bindingsForArtifact(artifact.id)
-            val (mdBindings, _) = bindings.partition { isMarkdownBinding(it) }
-            if (mdBindings.isNotEmpty()) {
-                proposedRewrites.addAll(propagateMarkdownValue(artifact.id, newValue, mdBindings))
-            }
         }
 
         if (hasLaTeXBindings(graphService)) {
@@ -204,108 +159,10 @@ class PropagationService(private val project: Project) {
         return results
     }
 
-    private fun isMarkdownBinding(binding: Binding): Boolean {
-        val ext = binding.manuscriptPath.substringAfterLast('.', "").lowercase()
-        return ext == "md" || ext == "qmd"
-    }
-
     private fun hasLaTeXBindings(graphService: ProvenanceGraphService): Boolean {
         return graphService.graph().bindings.any { binding ->
             binding.manuscriptPath.substringAfterLast('.', "").lowercase() == "tex"
         }
-    }
-
-    private fun propagateMarkdownValue(
-        artifactId: String,
-        newValue: String,
-        bindings: List<Binding>
-    ): List<ProposedRewrite> {
-        val baseDir = project.guessProjectDir() ?: return emptyList()
-        val rewrites = mutableListOf<ProposedRewrite>()
-
-        for (binding in bindings) {
-            val file = baseDir.findFileByRelativePath(binding.manuscriptPath) ?: continue
-            val document = FileDocumentManager.getInstance().getDocument(file) ?: continue
-            val text = document.text
-
-            val match = VALUE_BINDING_PATTERN.findAll(text).firstOrNull { m ->
-                m.groupValues[2] == artifactId
-            } ?: continue
-
-            val oldValue = match.groupValues[3]
-            if (oldValue == newValue) continue
-
-            val preSentence = extractSentence(text, match.range.first, match.range.last + 1)
-            val valueReplaceStart = match.groups[3]!!.range.first
-            val valueReplaceEnd = match.groups[3]!!.range.last + 1
-
-            ApplicationManager.getApplication().invokeAndWait {
-                WriteCommandAction.runWriteCommandAction(project) {
-                    document.replaceString(valueReplaceStart, valueReplaceEnd, newValue)
-                }
-                FileDocumentManager.getInstance().saveDocument(document)
-            }
-
-            val aiService = project.service<AiRewriteService>()
-            val proposedSentence = aiService.proposeRewrite(preSentence, oldValue, newValue)
-
-            // Re-read the sentence from the updated document so originalSentence
-            // reflects what the document currently says (new value, old wording).
-            // The diff then shows only wording changes, not the value swap.
-            val updatedText = document.text
-            val updatedMatch = VALUE_BINDING_PATTERN.findAll(updatedText).firstOrNull { m ->
-                m.groupValues[2] == artifactId
-            }
-            val (currentSentence, sentStart, sentEnd) = if (updatedMatch != null) {
-                val (s, e) = extractSentenceRange(updatedText, updatedMatch.range.first, updatedMatch.range.last + 1)
-                Triple(updatedText.substring(s, e).trim(), s, e)
-            } else {
-                Triple(preSentence.replace(oldValue, newValue), -1, -1)
-            }
-
-            if (currentSentence != proposedSentence) {
-                rewrites.add(
-                    ProposedRewrite(
-                        binding = binding.copy(renderedText = newValue),
-                        originalSentence = currentSentence,
-                        proposedSentence = proposedSentence,
-                        manuscriptPath = binding.manuscriptPath,
-                        sentenceStartOffset = sentStart,
-                        sentenceEndOffset = sentEnd
-                    )
-                )
-            }
-        }
-
-        return rewrites
-    }
-
-    internal fun extractSentenceRange(text: String, anchorStart: Int, anchorEnd: Int): Pair<Int, Int> {
-        var sentenceStart = anchorStart
-        while (sentenceStart > 0 && text[sentenceStart - 1] != '\n') {
-            if (sentenceStart > 1 && text[sentenceStart - 1] in ".!?" && text[sentenceStart] == ' ') {
-                break
-            }
-            sentenceStart--
-        }
-
-        var sentenceEnd = anchorEnd
-        while (sentenceEnd < text.length && text[sentenceEnd] != '\n') {
-            if (text[sentenceEnd] in ".!?") {
-                sentenceEnd++
-                break
-            }
-            sentenceEnd++
-        }
-
-        val trimStart = text.indexOf(text.substring(sentenceStart, sentenceEnd).trimStart(), sentenceStart)
-        val trimEnd = sentenceStart + text.substring(sentenceStart, sentenceEnd).trimEnd().length
-        return Pair(trimStart.coerceAtLeast(sentenceStart), trimEnd)
-    }
-
-    private fun extractSentence(text: String, anchorStart: Int, anchorEnd: Int): String {
-        val (s, e) = extractSentenceRange(text, anchorStart, anchorEnd)
-        return text.substring(s, e)
     }
 
     private fun refreshOutputFiles(producer: Producer) {

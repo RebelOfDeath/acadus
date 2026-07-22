@@ -20,7 +20,8 @@ class PropagateFromOutputsAction(
 ) : AnAction("Propagate from Current Outputs") {
 
     companion object {
-        private val ANCHOR_PATTERN = Regex("""<!--\s*acadus:(figure|value)\s+id=([A-Za-z0-9_]+)\s*-->""")
+        private val FIGURE_COMMENT = Regex("""%\s*acadus:figure\s+id=([A-Za-z0-9_]+)""")
+        private val VALUE_MACRO = Regex("""\\acadusvalue\s*\{([A-Za-z0-9_]+)\}""")
     }
 
     override fun actionPerformed(e: AnActionEvent) {
@@ -37,7 +38,9 @@ class PropagateFromOutputsAction(
                     document.getLineEndOffset(lineNum)
                 )
             )
-            val artifactId = ANCHOR_PATTERN.find(lineText)?.groupValues?.get(2) ?: return
+            val artifactId = FIGURE_COMMENT.find(lineText)?.groupValues?.get(1)
+                ?: VALUE_MACRO.find(lineText)?.groupValues?.get(1)
+                ?: return
             project.service<ProvenanceGraphService>().producerForArtifact(artifactId)?.id ?: return
         }
 

@@ -4,42 +4,33 @@ title: Binding the Manuscript
 
 # Binding the Manuscript
 
-## Markdown
+## Values
 
-Use the **Acadus: Bind as Value** context menu action to insert an anchor at the cursor position. Acadus inserts:
+Acadus generates a values file (default: `acadus-values.tex`) with `\acadusvalue{}` entries. Load it through the `acadus` package in your preamble:
 
-```markdown
-<!-- acadus:value id=accuracy -->0.9234<!-- /acadus:value -->
+```latex
+\usepackage{acadus}
 ```
 
-The text between the anchor tags is the rendered value. Acadus updates it when the artifact changes.
+The package automatically loads `acadus-values.tex` if it exists. Reference a value with:
 
-### Live templates
+```latex
+The model achieved accuracy of \acadusvalue{accuracy}.
+```
 
-Type `av` and press Tab to expand the anchor template. Fill in the artifact id.
+Value bindings are updated by rewriting the generated `acadus-values.tex` file; the manuscript source itself is not modified. If the generated file is absent, `\acadusvalue{accuracy}` falls back to printing `[acadus:accuracy]` so the document still compiles.
 
 ### Completion
 
-Inside `<!-- acadus:value id=` Acadus provides completions for all declared artifact ids.
+Inside `\acadusvalue{` Acadus provides completions for all declared artifact ids.
 
-## LaTeX
+## Figures
 
-In `.tex` files, Acadus generates a values file (default: `acadus-values.tex`) with `\newcommand` definitions:
-
-```latex
-\newcommand{\AcadusAccuracy}{0.9234}
-```
-
-Include it in your preamble:
+Use the **Acadus: Bind as Figure** context menu action on an `\includegraphics` call to insert a binding comment above it:
 
 ```latex
-\input{acadus-values}
+% acadus:figure id=fig_loss
+\includegraphics{figures/loss.pdf}
 ```
 
-Then reference values with:
-
-```latex
-The model achieved accuracy of \AcadusAccuracy{}.
-```
-
-LaTeX bindings are updated by rewriting the generated file; the manuscript source itself is not modified.
+Acadus tracks the figure through the `% acadus:figure id=` comment; regeneration replaces the target file on disk without modifying the `.tex` source.

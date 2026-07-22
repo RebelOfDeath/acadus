@@ -2,6 +2,92 @@
 
 ## [Unreleased]
 
+### Removed — Markdown deprecation
+
+- Removed Markdown manuscript support entirely: `ManuscriptBindingParser`, Markdown-specific gutter markers, inlay hints, inspection, bind-value/bind-figure actions, anchor completion, Markdown live templates, and the Markdown propagation path in `PropagationService`
+- Dropped the hard dependency on the bundled Markdown plugin
+- Removed the Markdown example project (`acadus-demo`); LaTeX (`acadus-demo-latex`, `iris-classification`) is now the only supported manuscript format
+- Acadus is LaTeX-only going forward; Markdown binding syntax is no longer parsed, propagated, or displayed
+
+## [0.4.0] - 2026-07-02
+
+### Added — Wave 3: LaTeX PDF Preview, SyncTeX, Docs, Onboarding
+
+- `SyncTeXService` with LRU cache; `-synctex=1 -file-line-error` added to all LaTeX engine command lines
+- Per-file root-document resolution (`resolveRootFor`), including `\subfile`/`\import` support
+- Split editor for `.tex` files (`LaTeXPreviewFileEditorProvider`, `TextEditorWithPreview`)
+- PDF rendering panel (PDFBox 3, background rendering, 12-page LRU cache, stale banner)
+- Forward sync (caret/scroll → PDF highlight) and inverse sync (double-click PDF → source, with highlight)
+- Standalone `.pdf` file editor (skips registration when the PDF Viewer plugin is installed)
+- Get Started checklist panel (6 steps, live checkmarks, dismissible) and "Got It" onboarding tooltips at first stale-list, first failed run, and first LaTeX preview
+- Writerside documentation site (14 topics) with CI/CD publish to GitHub Pages, and in-IDE help wired to it from every dialog and the settings page
+- Reinspection fixes: producer-aware script execution, include-closure-based compile hash, "Open PDF" opens as binary, module-SDK interpreter resolution, hardened `OpenAiHttpBackend` (5xx retry, code-fence stripping, paragraph context), ARS `--json` output protocol
+
+### Fixed
+
+- Mid-loop staleness re-checks now recompute instead of racing the cached snapshot
+- `statusFor` recomputes on every call by default, with an opt-in snapshot-first fast path for daemon consumers
+
+## [0.3.0] - 2026-07-02
+
+### Fixed — P0 defects
+
+- Rewrite approval now applies at stored sentence offsets instead of re-searching text, fixing silent no-op approvals
+- `RegenerateIntention` and `RegenerateElementAction` wired to a shared rewrite-approval flow
+- Run records persisted as JSON with duration and stdout/stderr file paths
+- Typed provenance tree nodes so double-click navigation always lands on the correct file/offset
+- `ExecutionService` honors a producer's configured interpreter and execution timeout
+- Deterministic environment signature (interpreter path + version, cached per rebuild) instead of a subprocess call per staleness check
+- Fixed VFS listener path filter so manifest/config edits are no longer dropped as noise
+- Central staleness snapshot so gutter markers, inspections, and the tool window can no longer disagree
+- Value comparison normalized (whitespace-trimmed, bounded anchor pairing)
+- Manuscript root setting honored when scanning for bindings
+- Dead JetBrains AI backend setting hidden from Settings UI
+
+### Added — Authoring ergonomics
+
+- `ManifestWriteService`: atomic, non-destructive YAML merge writes with id-collision suffixing and unknown-key preservation
+- "Declare artifact" intention (Alt+Enter) on Python producer code
+- "Register script as producer" Project View action with static PSI heuristics
+- Markdown "Bind as value/figure" editor actions
+- Completion for anchor ids and manifest YAML keys
+- Manifest JSON Schema (Draft-07) and live templates (`acv`, `acf`)
+
+### Added — AI rewrite overhaul
+
+- Generic OpenAI-compatible HTTP backend (OpenRouter by default), replacing the no-op/JetBrains-AI paths
+- Layered HOCON configuration (`reference.conf` → `~/.acadus/acadus.conf` → `.acadus/acadus.conf`); API key excluded from the project-level file
+- Prompt hardening and anchor/math masking before any prose is sent to the model
+
+### Added — Pipeline realism
+
+- Producer DAG with topological cascading regeneration; unchanged producers are skipped
+- Producer `args`, `env`, `cwd`; glob and directory inputs
+- CSV value selectors (`csv:col=X,row=Y`)
+- Multi-value declaration shorthand (`kind: values`)
+- Dirty-working-tree flag folded into provenance fingerprints
+
+### Added — Staleness reliability & external runs
+
+- Frame-activation listener to catch changes made outside the IDE
+- `OUTPUT_DRIFTED` staleness reason plus "Propagate from current outputs" to resync without re-running the script
+- Freshness-explainability dialog with per-input hash comparison
+
+### Added — LaTeX PDF sync & scaffolding
+
+- `LaTeXPdfSyncService`: tracks compile-inputs hash, raises PDF-out-of-date notifications (NOTIFY/AUTO modes)
+- Project-level settings (`.idea/acadus.xml`)
+- Project scaffolder, "Initialize research project" convert action, and New Project wizard entry
+- Detection banner for unconverted Python + manuscript projects
+
+### Added — UI polish
+
+- Toolbar with Regenerate All / Reindex
+- Runs tab with history and stdout/stderr navigation
+- Gutter marker click menu (Regenerate / Go to Script / Explain Freshness)
+- Value-binding inlay hints; "Show unbound artifacts" panel
+- Opt-in regenerate-on-save
+
 ## [0.2.0] - 2026-06-21
 
 ### Added — LaTeX Support (P0)
@@ -53,5 +139,8 @@
 - Example project (`acadus-demo`) for development and pitch demos
 - 49 functional tests including golden path integration test
 
-[Unreleased]: https://github.com/RebelOfDeath/acadus-plugin/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/RebelOfDeath/acadus-plugin/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/RebelOfDeath/acadus-plugin/compare/v0.3.0...v0.4.0
+[0.3.0]: https://github.com/RebelOfDeath/acadus-plugin/compare/v0.2.0...v0.3.0
+[0.2.0]: https://github.com/RebelOfDeath/acadus-plugin/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/RebelOfDeath/acadus-plugin/commits/v0.1.0

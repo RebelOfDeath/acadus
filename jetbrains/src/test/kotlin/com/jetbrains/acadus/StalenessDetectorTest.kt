@@ -37,11 +37,19 @@ class StalenessDetectorTest : BasePlatformTestCase() {
         myFixture.addFileToProject("data/raw.csv", "x,y\n1,2")
         myFixture.addFileToProject("figures/loss.png", "fake-image")
         myFixture.addFileToProject("results/metrics.json", """{"accuracy": 0.924}""")
-        myFixture.addFileToProject("paper/manuscript.md", """
-            <!-- acadus:figure id=fig_loss -->
-            ![Loss](../figures/loss.png)
+        myFixture.addFileToProject("paper/main.tex", """
+            \documentclass{article}
+            \usepackage{graphicx}
+            \usepackage{acadus}
+            \begin{document}
+            \begin{figure}
+            % acadus:figure id=fig_loss
+            \includegraphics{figures/loss.png}
+            \caption{Loss}
+            \end{figure}
 
-            Accuracy is <!--acadus:value id=acc-->92.40%<!--/acadus:value--> on the test set.
+            Accuracy is \acadusvalue{acc} on the test set.
+            \end{document}
         """.trimIndent())
     }
 
@@ -162,18 +170,13 @@ class StalenessDetectorTest : BasePlatformTestCase() {
         )
         graphService.updateFingerprint("train", fingerprint)
 
-        // The manuscript says 92.40% but let's change the source to a different value
-        // while keeping inputs hash the same (simulate: output changed externally)
-        // Actually: change the manuscript binding text to mismatch
-        // Rebuild to pick up new binding text
-        com.intellij.openapi.application.WriteAction.run<Exception> {
-            myFixture.findFileInTempDir("paper/manuscript.md")!!.setBinaryContent("""
-                <!-- acadus:figure id=fig_loss -->
-                ![Loss](../figures/loss.png)
-
-                Accuracy is <!--acadus:value id=acc-->99.99%<!--/acadus:value--> on the test set.
-            """.trimIndent().toByteArray())
-        }
+        // The generated values file says 99.99% but the source (metrics.json) still says 92.40%.
+        // A LaTeX value binding's renderedText comes only from acadus-values.tex, so we
+        // simulate a hand-edited/out-of-sync generated file to trigger VALUE_MISMATCH.
+        myFixture.addFileToProject(
+            "acadus-values.tex",
+            "\\expandafter\\def\\csname acadus@acc\\endcsname{99.99\\%}\n"
+        )
         graphService.rebuild()
 
         val detector = project.service<StalenessDetector>()
