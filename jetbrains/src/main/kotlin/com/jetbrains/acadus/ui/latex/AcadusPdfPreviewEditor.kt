@@ -208,12 +208,17 @@ class AcadusPdfPreviewEditor(
                     return
                 }
 
+                // A compile just finished and rewrote the PDF on disk — reload it directly instead
+                // of waiting on subscribeToVfsChanges()'s VFS_CHANGES listener, which depends on the
+                // platform's refresh firing a matching content-change event for this exact path and
+                // can lag or miss it, leaving the stale render on screen until the tab is reopened.
                 ApplicationManager.getApplication().executeOnPooledThread {
                     if (project.isDisposed) return@executeOnPooledThread
 
                     val stale = !project.service<LaTeXPdfSyncService>().isPdfCurrent()
                     ApplicationManager.getApplication().invokeLater {
                         if (!project.isDisposed) {
+                            panel.reload(preserveScroll = true)
                             panel.showStaleBanner(stale)
                         }
                     }

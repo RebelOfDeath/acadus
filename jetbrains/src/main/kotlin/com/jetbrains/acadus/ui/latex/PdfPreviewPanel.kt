@@ -27,6 +27,10 @@ class PdfPreviewPanel : JPanel(BorderLayout()), Disposable {
     private var document: PDDocument? = null
     private var renderer: PDFRenderer? = null
     private var pdfFile: File? = null
+    // (length, lastModified) of the file backing `document`/`renderer` — lets loadPdf() skip the
+    // parse+rasterize pass when called again for a file that hasn't actually changed on disk
+    // (e.g. a pdfStateChanged reload racing an in-flight initial load of the same PDF).
+    private var loadedFileStamp: Pair<Long, Long>? = null
     private var zoom = 1.0f
     private var highlightPage: Int = -1
     private var highlightYFrac: Double = 0.0
@@ -98,6 +102,12 @@ class PdfPreviewPanel : JPanel(BorderLayout()), Disposable {
     }
 
     fun loadPdf(file: File, preserveScroll: Boolean = false) {
+        val stamp = file.length() to file.lastModified()
+        if (document != null && pdfFile?.absolutePath == file.absolutePath && stamp == loadedFileStamp) {
+            cardLayout.show(cards, CARD_PDF) // e.g. recovering from the error/status card
+            return
+        }
+
         val savedViewport = if (preserveScroll) scrollPane.viewport.viewPosition else null
 
         closeDocument()
@@ -106,6 +116,7 @@ class PdfPreviewPanel : JPanel(BorderLayout()), Disposable {
         try {
             document = Loader.loadPDF(file)
             renderer = PDFRenderer(document)
+            loadedFileStamp = stamp
             clearCache()
             pagePanel.revalidate()
             pagePanel.repaint()
@@ -233,6 +244,7 @@ class PdfPreviewPanel : JPanel(BorderLayout()), Disposable {
         try { document?.close() } catch (_: Exception) {}
         document = null
         renderer = null
+        loadedFileStamp = null
     }
 
     override fun dispose() {
