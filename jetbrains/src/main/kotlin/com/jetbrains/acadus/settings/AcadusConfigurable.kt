@@ -1,5 +1,6 @@
 package com.jetbrains.acadus.settings
 
+import com.intellij.openapi.components.service
 import com.intellij.openapi.options.Configurable
 import com.intellij.openapi.project.ProjectManager
 import com.intellij.ui.dsl.builder.*
@@ -29,9 +30,13 @@ class AcadusConfigurable : Configurable {
     private var latexPdfSync = LatexPdfSync.NOTIFY
     private var autoRegenOnSave = false
     private var autoRegenMaxSeconds = 30
+    private var overleafRemoteUrl = ""
+    private var overleafAutoPullMinutes = 0
 
     private val apiKeyField = JPasswordField(30)
     private var apiKeyChanged = false
+    private val overleafTokenField = JPasswordField(30)
+    private var overleafTokenChanged = false
 
     override fun getDisplayName() = AcadusBundle.message("settings.displayName")
 
@@ -129,6 +134,31 @@ class AcadusConfigurable : Configurable {
                     comment(AcadusBundle.message("settings.arsLicenseNotice"))
                 }
             }
+
+            group(AcadusBundle.message("settings.overleaf.group")) {
+                row(AcadusBundle.message("settings.overleaf.remoteUrl")) {
+                    textField().bindText(::overleafRemoteUrl)
+                        .comment("From the Overleaf project menu → Git, e.g. https://git.overleaf.com/6512abcburner")
+                }
+                row(AcadusBundle.message("settings.overleaf.token")) {
+                    cell(overleafTokenField)
+                        .comment("Stored in system keychain, never written to a project file.")
+                    overleafTokenField.document.addDocumentListener(object : javax.swing.event.DocumentListener {
+                        override fun insertUpdate(e: javax.swing.event.DocumentEvent?) { overleafTokenChanged = true }
+                        override fun removeUpdate(e: javax.swing.event.DocumentEvent?) { overleafTokenChanged = true }
+                        override fun changedUpdate(e: javax.swing.event.DocumentEvent?) { overleafTokenChanged = true }
+                    })
+                }
+                row(AcadusBundle.message("settings.overleaf.autoPull")) {
+                    intTextField(0..1440).bindIntText(::overleafAutoPullMinutes)
+                }
+                row("") {
+                    button("Sync now") {
+                        syncNow()
+                    }
+                    comment("Pulls from Overleaf immediately; review any conflicts found.")
+                }
+            }
         }
     }
 
@@ -152,7 +182,10 @@ class AcadusConfigurable : Configurable {
             latexPdfSync != (ps?.latexPdfSync ?: LatexPdfSync.NOTIFY) ||
             latexRootDocument != (ps?.latexRootDocument ?: s.latexRootDocument) ||
             generatedValuesPath != (ps?.generatedValuesPath ?: s.generatedValuesPath) ||
-            apiKeyChanged
+            overleafRemoteUrl != (ps?.overleafRemoteUrl ?: "") ||
+            overleafAutoPullMinutes != (ps?.overleafAutoPullMinutes ?: 0) ||
+            apiKeyChanged ||
+            overleafTokenChanged
     }
 
     override fun apply() {
@@ -181,6 +214,8 @@ class AcadusConfigurable : Configurable {
             ps.latexRootDocument = latexRootDocument
             ps.generatedValuesPath = generatedValuesPath
             ps.latexPdfSync = latexPdfSync
+            ps.overleafRemoteUrl = overleafRemoteUrl
+            ps.overleafAutoPullMinutes = overleafAutoPullMinutes
         }
 
         if (apiKeyChanged) {
@@ -190,11 +225,20 @@ class AcadusConfigurable : Configurable {
             }
             apiKeyChanged = false
         }
+
+        if (overleafTokenChanged) {
+            val enteredToken = String(overleafTokenField.password).trim()
+            if (overleafRemoteUrl.isNotBlank()) {
+                OverleafCredentials.storeToken(overleafRemoteUrl, enteredToken.ifBlank { null })
+            }
+            overleafTokenChanged = false
+        }
     }
 
     override fun reset() {
         loadFromSettings()
         apiKeyChanged = false
+        overleafTokenChanged = false
     }
 
     private fun loadFromSettings() {
@@ -218,10 +262,36 @@ class AcadusConfigurable : Configurable {
         latexPdfSync = ps?.latexPdfSync ?: LatexPdfSync.NOTIFY
         latexRootDocument = ps?.latexRootDocument ?: s.latexRootDocument
         generatedValuesPath = ps?.generatedValuesPath ?: s.generatedValuesPath
+        overleafRemoteUrl = ps?.overleafRemoteUrl ?: ""
+        overleafAutoPullMinutes = ps?.overleafAutoPullMinutes ?: 0
 
         if (project != null) {
             val existing = AcadusConfig.getInstance(project).resolveApiKey()
             if (!existing.isNullOrBlank()) apiKeyField.text = existing
+            if (overleafRemoteUrl.isNotBlank()) {
+                val existingToken = OverleafCredentials.resolveToken(overleafRemoteUrl)
+                if (!existingToken.isNullOrBlank()) overleafTokenField.text = existingToken
+            }
+        }
+    }
+
+    private fun syncNow() {
+        val project = ProjectManager.getInstance().openProjects.firstOrNull() ?: return
+        if (overleafRemoteUrl.isBlank()) {
+            javax.swing.JOptionPane.showMessageDialog(
+                overleafTokenField,
+                "Enter an Overleaf git URL first.",
+                "Acadus — Overleaf sync",
+                javax.swing.JOptionPane.WARNING_MESSAGE
+            )
+            return
+        }
+        com.intellij.openapi.application.ApplicationManager.getApplication().executeOnPooledThread {
+            val result = project.service<com.jetbrains.acadus.adapters.OverleafSyncAdapter>()
+                .pull(com.intellij.openapi.progress.EmptyProgressIndicator())
+            com.intellij.openapi.application.ApplicationManager.getApplication().invokeLater {
+                com.jetbrains.acadus.ui.OverleafConflictFlow.run(project, result)
+            }
         }
     }
 

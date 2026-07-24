@@ -19,6 +19,7 @@ class InitializeProjectDialog(
     var initGit: Boolean = false
     var appendRequirements: Boolean = true
     var gitignoreArtifacts: Boolean = false
+    var connectOverleaf: Boolean = false
 
     private val previewArea = JTextArea(10, 50).apply {
         isEditable = false
@@ -44,6 +45,9 @@ class InitializeProjectDialog(
         row { checkBox("Append acadus-provenance to requirements.txt").bindSelected(::appendRequirements) }
         row { checkBox("Gitignore results/ and figures/ (not recommended — see help)").bindSelected(::gitignoreArtifacts)
             .comment("Committing produced artifacts preserves the provenance commit hash.")
+        }
+        row { checkBox("Connect to Overleaf").bindSelected(::connectOverleaf)
+            .comment("Keep the manuscript root in sync with an Overleaf project's git remote.")
         }
         row { label("Files that will be created or skipped:") }
         row { cell(JBScrollPane(previewArea)).align(AlignX.FILL) }

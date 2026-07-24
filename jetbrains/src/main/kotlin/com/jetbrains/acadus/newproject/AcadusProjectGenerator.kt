@@ -6,9 +6,12 @@ import com.intellij.openapi.project.Project
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.platform.DirectoryProjectGeneratorBase
 import com.intellij.ui.dsl.builder.*
+import com.jetbrains.acadus.adapters.OverleafSyncAdapter
 import com.jetbrains.acadus.engine.ProjectScaffolder
 import com.jetbrains.acadus.engine.ProvenanceGraphService
 import com.jetbrains.acadus.settings.AcadusProjectSettings
+import com.jetbrains.acadus.settings.OverleafCredentials
+import com.jetbrains.acadus.ui.OverleafConnectDialog
 import java.io.File
 import javax.swing.Icon
 import javax.swing.JComponent
@@ -24,7 +27,8 @@ class AcadusProjectGenerator : DirectoryProjectGeneratorBase<AcadusProjectGenera
     data class Settings(
         var createExampleProducer: Boolean = true,
         var initGit: Boolean = true,
-        var appendRequirements: Boolean = true
+        var appendRequirements: Boolean = true,
+        var connectOverleaf: Boolean = false
     )
 
     override fun getName() = "Acadus Research Project"
@@ -36,6 +40,9 @@ class AcadusProjectGenerator : DirectoryProjectGeneratorBase<AcadusProjectGenera
             row { checkBox("Create example producer script").bindSelected(settings::createExampleProducer) }
             row { checkBox("Initialize git").bindSelected(settings::initGit) }
             row { checkBox("Add acadus-provenance to requirements.txt").bindSelected(settings::appendRequirements) }
+            row { checkBox("Connect to Overleaf").bindSelected(settings::connectOverleaf)
+                .comment("Keep the manuscript root in sync with an Overleaf project's git remote.")
+            }
         }
         return com.intellij.platform.GeneratorPeerImpl(settings, panel)
     }
@@ -50,6 +57,15 @@ class AcadusProjectGenerator : DirectoryProjectGeneratorBase<AcadusProjectGenera
 
         val ps = AcadusProjectSettings.getInstance(project).also { it.ensureSeeded() }.state
         ps.manuscriptRoot = "paper/"
+
+        if (settings.connectOverleaf) {
+            val overleafDialog = OverleafConnectDialog(project)
+            if (overleafDialog.showAndGet() && overleafDialog.remoteUrl.isNotBlank()) {
+                ps.overleafRemoteUrl = overleafDialog.remoteUrl.trim()
+                OverleafCredentials.storeToken(ps.overleafRemoteUrl, overleafDialog.token().ifBlank { null })
+                project.service<OverleafSyncAdapter>().ensureShadowIgnored()
+            }
+        }
 
         project.service<ProvenanceGraphService>().rebuild()
     }

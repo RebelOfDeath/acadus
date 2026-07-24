@@ -29,7 +29,12 @@ class AcadusProjectSettings(private val project: Project) :
         var onboardingPropagated: Boolean = false,
         var onboardingApproved: Boolean = false,
         var onboardingCompiled: Boolean = false,
-        var texifySuggestionDismissed: Boolean = false
+        var texifySuggestionDismissed: Boolean = false,
+        // Overleaf sync: remote is the git-token URL from Overleaf's project menu;
+        // lastSyncedCommit is the shadow clone's HEAD as of the last conflict-free sync.
+        var overleafRemoteUrl: String = "",
+        var overleafLastSyncedCommit: String = "",
+        var overleafAutoPullMinutes: Int = 0
     )
 
     private var myState = State()

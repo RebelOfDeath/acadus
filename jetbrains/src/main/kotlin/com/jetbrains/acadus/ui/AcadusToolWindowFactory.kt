@@ -16,12 +16,14 @@ import java.awt.Point as AwtPoint
 import com.intellij.ui.content.ContentFactory
 import com.intellij.ui.table.JBTable
 import com.intellij.ui.treeStructure.Tree
+import com.intellij.util.ui.JBUI
 import java.awt.Point
 import com.jetbrains.acadus.AcadusBundle
 import com.jetbrains.acadus.engine.AcadusEvents
 import com.jetbrains.acadus.engine.ProvenanceGraphService
 import com.jetbrains.acadus.engine.StalenessDetector
 import com.jetbrains.acadus.model.*
+import com.jetbrains.acadus.settings.AcadusProjectSettings
 import kotlinx.serialization.json.Json
 import java.awt.BorderLayout
 import java.awt.event.MouseAdapter
@@ -79,6 +81,7 @@ private class AcadusToolWindowPanel(private val project: Project) : JPanel(Borde
     private val staleListModel = DefaultListModel<String>()
     private val staleList = JList(staleListModel)
     private val unboundListModel = DefaultListModel<String>()
+    private val overleafPanel = OverleafPanel(project)
 
     init {
         // Toolbar with Regenerate All and Reindex actions.
@@ -113,6 +116,8 @@ private class AcadusToolWindowPanel(private val project: Project) : JPanel(Borde
         val runsPanel = RunsPanel(project)
         tabbedPane.addTab(AcadusBundle.message("toolWindow.runs"), runsPanel)
 
+        tabbedPane.addTab("Overleaf", overleafPanel)
+
         // ONB1: Get Started checklist above the tabbed pane
         val getStartedPanel = GetStartedPanel(project)
         val centerWrapper = JPanel(BorderLayout())
@@ -133,6 +138,7 @@ private class AcadusToolWindowPanel(private val project: Project) : JPanel(Borde
         refreshTree()
         refreshStaleList()
         refreshUnboundList()
+        overleafPanel.refresh()
     }
 
     private fun refreshUnboundList() {
@@ -354,6 +360,57 @@ private class RunsPanel(private val project: Project) : JPanel(BorderLayout()) {
             FileEditorManager.getInstance(project).openTextEditor(
                 OpenFileDescriptor(project, vf), true
             )
+        }
+    }
+}
+
+/** Overleaf connection status and Connect/Pull/Push actions, next to the other tool window tabs. */
+private class OverleafPanel(private val project: Project) : JPanel(BorderLayout()) {
+
+    private val statusLabel = JLabel().apply { font = font.deriveFont(java.awt.Font.BOLD) }
+    private val detailArea = JTextArea(6, 40).apply {
+        isEditable = false
+        isOpaque = false
+        lineWrap = true
+        wrapStyleWord = true
+    }
+
+    init {
+        val am = ActionManager.getInstance()
+        val toolbarGroup = DefaultActionGroup().apply {
+            am.getAction("Acadus.ConnectOverleaf")?.let { add(it) }
+            am.getAction("Acadus.PullFromOverleaf")?.let { add(it) }
+            am.getAction("Acadus.PushToOverleaf")?.let { add(it) }
+        }
+        val toolbar = am.createActionToolbar("AcadusOverleafToolWindow", toolbarGroup, true)
+        toolbar.targetComponent = this
+        add(toolbar.component, BorderLayout.NORTH)
+
+        val content = JPanel(BorderLayout())
+        content.border = JBUI.Borders.empty(8)
+        content.add(statusLabel, BorderLayout.NORTH)
+        content.add(JBScrollPane(detailArea), BorderLayout.CENTER)
+        add(content, BorderLayout.CENTER)
+
+        refresh()
+    }
+
+    fun refresh() {
+        val ps = AcadusProjectSettings.getInstance(project).also { it.ensureSeeded() }.state
+        if (ps.overleafRemoteUrl.isBlank()) {
+            statusLabel.text = "Not connected to Overleaf"
+            detailArea.text = "Connect this project's manuscript to an Overleaf project's git remote to keep " +
+                "them in sync without leaving the IDE. Use Connect above, right-click the manuscript folder, " +
+                "or Tools > Acadus > Connect to Overleaf…"
+        } else {
+            statusLabel.text = "Connected to ${ps.overleafRemoteUrl}"
+            detailArea.text = buildString {
+                appendLine("Last synced commit: ${ps.overleafLastSyncedCommit.ifBlank { "never synced yet" }}")
+                appendLine(
+                    if (ps.overleafAutoPullMinutes > 0) "Auto-pull every ${ps.overleafAutoPullMinutes} minute(s)."
+                    else "Auto-pull is off — pull manually above, or enable it in Settings > Tools > Acadus."
+                )
+            }
         }
     }
 }

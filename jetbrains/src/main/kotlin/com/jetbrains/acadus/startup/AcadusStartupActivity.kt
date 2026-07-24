@@ -48,6 +48,15 @@ class AcadusStartupActivity : ProjectActivity {
         // Hint that propagation needs to run if the manuscript references \acadusvalue
         // but the generated values file has never been written.
         maybePromptMissingValuesFile(project, graphService)
+
+        maybeScheduleOverleafAutoPull(project)
+    }
+
+    /** Arms a periodic background pull if the project is connected to Overleaf and opted in. */
+    private fun maybeScheduleOverleafAutoPull(project: Project) {
+        val ps = AcadusProjectSettings.getInstance(project).also { it.ensureSeeded() }.state
+        if (ps.overleafRemoteUrl.isBlank() || ps.overleafAutoPullMinutes <= 0) return
+        OverleafAutoPullScheduler(project, ps.overleafAutoPullMinutes).start()
     }
 
     /**

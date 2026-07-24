@@ -1,19 +1,23 @@
 package com.jetbrains.acadus.actions
 
+import com.intellij.icons.AllIcons
 import com.intellij.openapi.actionSystem.ActionUpdateThread
 import com.intellij.openapi.actionSystem.AnAction
 import com.intellij.openapi.actionSystem.AnActionEvent
 import com.intellij.openapi.components.service
 import com.intellij.openapi.project.guessProjectDir
+import com.jetbrains.acadus.adapters.OverleafSyncAdapter
 import com.jetbrains.acadus.engine.ProjectScaffolder
 import com.jetbrains.acadus.engine.ProvenanceGraphService
 import com.jetbrains.acadus.settings.AcadusProjectSettings
+import com.jetbrains.acadus.settings.OverleafCredentials
 import com.jetbrains.acadus.ui.AcadusNotifications
 import com.jetbrains.acadus.ui.InitializeProjectDialog
+import com.jetbrains.acadus.ui.OverleafConnectDialog
 import java.io.File
 
 /** W2: Initialize an existing repository as an Acadus research project. */
-class InitializeAcadusProjectAction : AnAction("Initialize Research Project…") {
+class InitializeAcadusProjectAction : AnAction("Initialize Research Project…", "", AllIcons.Actions.New) {
 
     override fun getActionUpdateThread() = ActionUpdateThread.BGT
 
@@ -37,6 +41,15 @@ class InitializeAcadusProjectAction : AnAction("Initialize Research Project…")
         // Apply manuscript root to project settings.
         val ps = AcadusProjectSettings.getInstance(project).also { it.ensureSeeded() }.state
         ps.manuscriptRoot = "$manuscriptRoot/"
+
+        if (dialog.connectOverleaf) {
+            val overleafDialog = OverleafConnectDialog(project)
+            if (overleafDialog.showAndGet() && overleafDialog.remoteUrl.isNotBlank()) {
+                ps.overleafRemoteUrl = overleafDialog.remoteUrl.trim()
+                OverleafCredentials.storeToken(ps.overleafRemoteUrl, overleafDialog.token().ifBlank { null })
+                project.service<OverleafSyncAdapter>().ensureShadowIgnored()
+            }
+        }
 
         // Rebuild graph.
         project.service<ProvenanceGraphService>().rebuild()

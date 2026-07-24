@@ -34,6 +34,7 @@
         <projectService serviceImplementation="com.jetbrains.acadus.adapters.AiRewriteService"/>
         <projectService serviceImplementation="com.jetbrains.acadus.engine.ClaimGroundingService"/>
         <projectService serviceImplementation="com.jetbrains.acadus.adapters.ArsAdapter"/>
+        <projectService serviceImplementation="com.jetbrains.acadus.adapters.OverleafSyncAdapter"/>
         <projectService serviceImplementation="com.jetbrains.acadus.engine.latex.LaTeXProjectService"/>
         <projectService serviceImplementation="com.jetbrains.acadus.engine.latex.LaTeXCompilationService"/>
         <projectService serviceImplementation="com.jetbrains.acadus.engine.latex.LaTeXPdfSyncService"/>
@@ -122,6 +123,15 @@
             <action id="Acadus.BindFigure"
                     class="com.jetbrains.acadus.actions.BindFigureAction"
                     text="Acadus: Bind as Figure"/>
+            <action id="Acadus.ConnectOverleaf"
+                    class="com.jetbrains.acadus.actions.ConnectOverleafAction"
+                    text="Connect to Overleaf…"/>
+            <action id="Acadus.PullFromOverleaf"
+                    class="com.jetbrains.acadus.actions.PullFromOverleafAction"
+                    text="Pull from Overleaf"/>
+            <action id="Acadus.PushToOverleaf"
+                    class="com.jetbrains.acadus.actions.PushToOverleafAction"
+                    text="Push to Overleaf"/>
         </group>
         <group id="Acadus.EditorPopupGroup" popup="false">
             <reference ref="Acadus.BindFigure"/>
@@ -129,10 +139,25 @@
         </group>
         <group id="Acadus.ToolsMenu" popup="false">
             <reference ref="Acadus.InitializeProject"/>
+            <reference ref="Acadus.ConnectOverleaf"/>
+            <reference ref="Acadus.PullFromOverleaf"/>
+            <reference ref="Acadus.PushToOverleaf"/>
             <add-to-group group-id="ToolsMenu" anchor="last"/>
         </group>
         <group id="Acadus.ProjectViewGroup" popup="false">
             <reference ref="Acadus.RegisterProducer"/>
+            <add-to-group group-id="ProjectViewPopupMenu" anchor="last"/>
+        </group>
+        <group id="Acadus.ManuscriptFolderGroup"
+               class="com.jetbrains.acadus.actions.ManuscriptFolderActionGroup"
+               text="Acadus"
+               popup="true">
+            <reference ref="Acadus.ConnectOverleaf"/>
+            <reference ref="Acadus.PullFromOverleaf"/>
+            <reference ref="Acadus.PushToOverleaf"/>
+            <separator/>
+            <reference ref="Acadus.RegenerateAllStale"/>
+            <reference ref="Acadus.CheckCitations"/>
             <add-to-group group-id="ProjectViewPopupMenu" anchor="last"/>
         </group>
     </actions>
