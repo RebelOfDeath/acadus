@@ -89,6 +89,8 @@ private class AcadusToolWindowPanel(private val project: Project) : JPanel(Borde
         val toolbarGroup = DefaultActionGroup().apply {
             am.getAction("Acadus.RegenerateAllStale")?.let { add(it) }
             am.getAction("Acadus.ReindexProject")?.let { add(it) }
+            addSeparator()
+            am.getAction("Acadus.OpenSettings")?.let { add(it) }
         }
         val toolbar = am.createActionToolbar("AcadusToolWindow", toolbarGroup, true)
         toolbar.targetComponent = this
@@ -408,7 +410,7 @@ private class OverleafPanel(private val project: Project) : JPanel(BorderLayout(
                 appendLine("Last synced commit: ${ps.overleafLastSyncedCommit.ifBlank { "never synced yet" }}")
                 appendLine(
                     if (ps.overleafAutoPullMinutes > 0) "Auto-pull every ${ps.overleafAutoPullMinutes} minute(s)."
-                    else "Auto-pull is off — pull manually above, or enable it in Settings > Tools > Acadus."
+                    else "Auto-pull is off. Pull manually above, or enable it in Settings > Tools > Acadus."
                 )
             }
         }

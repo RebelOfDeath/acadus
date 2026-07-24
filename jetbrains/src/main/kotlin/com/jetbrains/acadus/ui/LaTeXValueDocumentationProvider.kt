@@ -74,9 +74,9 @@ class LaTeXValueDocumentationProvider : AbstractDocumentationProvider() {
 
             append(DocumentationMarkup.CONTENT_START)
             when {
-                artifact == null -> append("Unknown artifact — check manifest.yaml")
+                artifact == null -> append("Unknown artifact, check manifest.yaml")
                 currentValue != null -> append("Value from <code>${artifact.path}</code>")
-                else -> append("Not yet computed — run <b>Regenerate All Stale</b>")
+                else -> append("Not yet computed, run <b>Regenerate All Stale</b>")
             }
             append(DocumentationMarkup.CONTENT_END)
         }

@@ -41,11 +41,11 @@ class DeclareArtifactDialog(
         row("Output path") { textField().bindText(::path) }
         row("Selector") {
             textField().bindText(::selector)
-                .comment("JSON path, e.g. $.accuracy — leave blank for figure artifacts")
+                .comment("JSON path, e.g. $.accuracy. Leave blank for figure artifacts")
         }
         row("Format") {
             textField().bindText(::format)
-                .comment("Python format spec, e.g. .2% — leave blank for figures")
+                .comment("Python format spec, e.g. .2%. Leave blank for figures")
         }
         row("Extra inputs") {
             textField().bindText(::extraInputs)

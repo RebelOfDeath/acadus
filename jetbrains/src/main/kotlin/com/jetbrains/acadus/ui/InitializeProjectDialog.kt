@@ -43,7 +43,7 @@ class InitializeProjectDialog(
         row { checkBox("Create example producer script").bindSelected(::createExampleProducer) }
         row { checkBox("Initialize git if absent").bindSelected(::initGit) }
         row { checkBox("Append acadus-provenance to requirements.txt").bindSelected(::appendRequirements) }
-        row { checkBox("Gitignore results/ and figures/ (not recommended — see help)").bindSelected(::gitignoreArtifacts)
+        row { checkBox("Gitignore results/ and figures/ (not recommended, see help)").bindSelected(::gitignoreArtifacts)
             .comment("Committing produced artifacts preserves the provenance commit hash.")
         }
         row { checkBox("Connect to Overleaf").bindSelected(::connectOverleaf)

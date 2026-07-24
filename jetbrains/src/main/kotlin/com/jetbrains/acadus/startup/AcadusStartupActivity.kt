@@ -50,6 +50,27 @@ class AcadusStartupActivity : ProjectActivity {
         maybePromptMissingValuesFile(project, graphService)
 
         maybeScheduleOverleafAutoPull(project)
+
+        maybeShowSetupWizard(project)
+    }
+
+    /**
+     * Shows the first-run setup wizard at most once per install (app-level flag, not per-project)
+     * so re-opening or switching projects never re-prompts.
+     */
+    private fun maybeShowSetupWizard(project: Project) {
+        val application = com.intellij.openapi.application.ApplicationManager.getApplication()
+        if (application.isUnitTestMode || application.isHeadlessEnvironment) return
+
+        val settings = AcadusSettings.getInstance()
+        if (settings.state.setupWizardShown) return
+        settings.state.setupWizardShown = true
+
+        application.invokeLater {
+            if (!project.isDisposed) {
+                com.jetbrains.acadus.ui.AcadusSetupWizardDialog(project).show()
+            }
+        }
     }
 
     /** Arms a periodic background pull if the project is connected to Overleaf and opted in. */

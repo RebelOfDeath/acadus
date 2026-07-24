@@ -232,7 +232,7 @@ class LaTeXPdfSyncService(private val project: Project) {
         }.getOrNull() ?: return
         val count = if (errorCount > 1) " ($errorCount errors)" else ""
         val n = group.createNotification(
-            "LaTeX compiled with errors$count — PDF updated",
+            "LaTeX compiled with errors$count, PDF updated",
             firstError,
             NotificationType.WARNING
         )

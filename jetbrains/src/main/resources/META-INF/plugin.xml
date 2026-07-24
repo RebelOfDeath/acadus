@@ -132,6 +132,9 @@
             <action id="Acadus.PushToOverleaf"
                     class="com.jetbrains.acadus.actions.PushToOverleafAction"
                     text="Push to Overleaf"/>
+            <action id="Acadus.OpenSettings"
+                    class="com.jetbrains.acadus.actions.OpenAcadusSettingsAction"
+                    text="Open Acadus Settings…"/>
         </group>
         <group id="Acadus.EditorPopupGroup" popup="false">
             <reference ref="Acadus.BindFigure"/>

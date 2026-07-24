@@ -16,11 +16,11 @@ class AcadusConfigurable : Configurable {
     private var manuscriptRoot = ""
     private var executionTimeout = 300
     // JETBRAINS_AI kept in enum for serialization compatibility but hidden from this combo box.
-    private var aiBackend = AiBackend.HTTP
+    private var aiBackend = AiBackend.CLAUDE_CLI
     private var httpEndpoint = ""
     private var httpModel = ""
     private var claudeCliExecutablePath = "claude"
-    private var claudeCliModel = ""
+    private var claudeCliModel = "claude-sonnet-5"
     private var arsMode = ArsMode.OFF
     private var arsExecutablePath = ""
     private var arsCheckoutPath = ""
@@ -64,49 +64,27 @@ class AcadusConfigurable : Configurable {
                 }
             }
 
-            group("AI Rewrite") {
-                row("Backend") {
-                    comboBox(listOf(AiBackend.NONE, AiBackend.HTTP, AiBackend.CLAUDE_CLI))
-                        .bindItem(::aiBackend.toNullableProperty())
-                        .comment("NONE: substitution only. HTTP: OpenAI-compatible endpoint. CLAUDE_CLI: shell out to the claude CLI.")
-                }
-                row(AcadusBundle.message("settings.httpEndpoint")) {
-                    textField().bindText(::httpEndpoint)
-                        .comment("Base URL, e.g. https://openrouter.ai/api/v1 or https://api.openai.com/v1")
-                }
-                row(AcadusBundle.message("settings.httpModel")) {
-                    textField().bindText(::httpModel)
-                        .comment("Model id, e.g. openai/gpt-4o-mini or gpt-4o")
-                }
-                row("API Key") {
-                    cell(apiKeyField)
-                        .comment("Stored in system keychain. Overridden by ACADUS_API_KEY or OPENAI_API_KEY env vars.")
-                    apiKeyField.document.addDocumentListener(object : javax.swing.event.DocumentListener {
-                        override fun insertUpdate(e: javax.swing.event.DocumentEvent?) { apiKeyChanged = true }
-                        override fun removeUpdate(e: javax.swing.event.DocumentEvent?) { apiKeyChanged = true }
-                        override fun changedUpdate(e: javax.swing.event.DocumentEvent?) { apiKeyChanged = true }
-                    })
-                }
-                row("") {
-                    button("Test connection") {
-                        testConnection()
-                    }
-                    comment("Sends a minimal request to verify the base URL, model, and key.")
-                }
-                row("Claude CLI path") {
-                    textField().bindText(::claudeCliExecutablePath)
-                        .comment("Path to the claude binary; \"claude\" relies on it being on PATH.")
-                }
-                row("Claude CLI model") {
-                    textField().bindText(::claudeCliModel)
-                        .comment("Model alias/id, e.g. sonnet or opus. Blank uses the CLI's own default.")
-                }
-            }
+            apiKeyField.document.addDocumentListener(object : javax.swing.event.DocumentListener {
+                override fun insertUpdate(e: javax.swing.event.DocumentEvent?) { apiKeyChanged = true }
+                override fun removeUpdate(e: javax.swing.event.DocumentEvent?) { apiKeyChanged = true }
+                override fun changedUpdate(e: javax.swing.event.DocumentEvent?) { apiKeyChanged = true }
+            })
+            acadusAiRewriteGroup(
+                aiBackend = ::aiBackend,
+                httpEndpoint = ::httpEndpoint,
+                httpModel = ::httpModel,
+                apiKeyField = apiKeyField,
+                claudeCliExecutablePath = ::claudeCliExecutablePath,
+                claudeCliModel = ::claudeCliModel,
+                onTestConnection = { testConnection() }
+            )
 
             group(AcadusBundle.message("settings.latex.group")) {
-                row(AcadusBundle.message("settings.latex.engine")) {
-                    comboBox(LaTeXEngine.entries).bindItem(::latexEngine.toNullableProperty())
-                }
+                acadusLatexEngineRow(
+                    latexEngine = ::latexEngine,
+                    onValidate = { engine -> validateLatexEngine(engine) },
+                    onInstall = { com.intellij.ide.BrowserUtil.browse(com.jetbrains.acadus.engine.latex.LaTeXToolchainCheck.installUrl()) }
+                )
                 row(AcadusBundle.message("settings.latex.rootDocument")) {
                     textField().bindText(::latexRootDocument)
                         .comment(AcadusBundle.message("settings.latex.rootDocumentHint"))
@@ -138,7 +116,10 @@ class AcadusConfigurable : Configurable {
             group(AcadusBundle.message("settings.overleaf.group")) {
                 row(AcadusBundle.message("settings.overleaf.remoteUrl")) {
                     textField().bindText(::overleafRemoteUrl)
-                        .comment("From the Overleaf project menu → Git, e.g. https://git.overleaf.com/6512abcburner")
+                        .comment(
+                            "Paste the git URL from the Overleaf project menu (Git), just the project id, " +
+                                "or https://git@git.overleaf.com/&lt;project id&gt;. All three work."
+                        )
                 }
                 row(AcadusBundle.message("settings.overleaf.token")) {
                     cell(overleafTokenField)
@@ -189,6 +170,8 @@ class AcadusConfigurable : Configurable {
     }
 
     override fun apply() {
+        overleafRemoteUrl = com.jetbrains.acadus.adapters.OverleafUrlNormalizer.normalize(overleafRemoteUrl)
+
         AcadusSettings.getInstance().loadState(AcadusSettings.State(
             manuscriptRoot = manuscriptRoot,
             executionTimeoutSeconds = executionTimeout,
@@ -268,9 +251,22 @@ class AcadusConfigurable : Configurable {
         if (project != null) {
             val existing = AcadusConfig.getInstance(project).resolveApiKey()
             if (!existing.isNullOrBlank()) apiKeyField.text = existing
-            if (overleafRemoteUrl.isNotBlank()) {
-                val existingToken = OverleafCredentials.resolveToken(overleafRemoteUrl)
-                if (!existingToken.isNullOrBlank()) overleafTokenField.text = existingToken
+            val existingToken = if (overleafRemoteUrl.isNotBlank()) OverleafCredentials.resolveToken(overleafRemoteUrl) else null
+            val tokenToShow = existingToken ?: OverleafCredentials.resolveDefaultToken()
+            if (!tokenToShow.isNullOrBlank()) overleafTokenField.text = tokenToShow
+        }
+    }
+
+    private fun validateLatexEngine(engine: LaTeXEngine) {
+        com.intellij.openapi.application.ApplicationManager.getApplication().executeOnPooledThread {
+            val result = com.jetbrains.acadus.engine.latex.LaTeXToolchainCheck.validate(engine)
+            com.intellij.openapi.application.ApplicationManager.getApplication().invokeLater {
+                javax.swing.JOptionPane.showMessageDialog(
+                    apiKeyField,
+                    if (result.found) "Found: ${result.detail}" else "Not found on PATH. ${result.detail}",
+                    "Acadus: LaTeX toolchain check",
+                    if (result.found) javax.swing.JOptionPane.INFORMATION_MESSAGE else javax.swing.JOptionPane.WARNING_MESSAGE
+                )
             }
         }
     }
@@ -281,7 +277,7 @@ class AcadusConfigurable : Configurable {
             javax.swing.JOptionPane.showMessageDialog(
                 overleafTokenField,
                 "Enter an Overleaf git URL first.",
-                "Acadus — Overleaf sync",
+                "Acadus: Overleaf sync",
                 javax.swing.JOptionPane.WARNING_MESSAGE
             )
             return
@@ -308,7 +304,7 @@ class AcadusConfigurable : Configurable {
             javax.swing.JOptionPane.showMessageDialog(
                 apiKeyField,
                 "Please fill in the base URL, model, and API key first.",
-                "Acadus — test connection",
+                "Acadus: test connection",
                 javax.swing.JOptionPane.WARNING_MESSAGE
             )
             return
@@ -321,7 +317,7 @@ class AcadusConfigurable : Configurable {
                 javax.swing.JOptionPane.showMessageDialog(
                     apiKeyField,
                     result,
-                    "Acadus — test connection",
+                    "Acadus: test connection",
                     if (result.startsWith("OK")) javax.swing.JOptionPane.INFORMATION_MESSAGE
                     else javax.swing.JOptionPane.ERROR_MESSAGE
                 )
@@ -342,9 +338,9 @@ class AcadusConfigurable : Configurable {
             val body = """{"model":"$model","messages":[{"role":"user","content":"ping"}],"max_tokens":1}"""
             conn.outputStream.use { it.write(body.toByteArray()) }
             val code = conn.responseCode
-            if (code in 200..299) "OK — HTTP $code" else "Error — HTTP $code"
+            if (code in 200..299) "OK: HTTP $code" else "Error: HTTP $code"
         } catch (e: Exception) {
-            "Error — ${e.message}"
+            "Error: ${e.message}"
         }
     }
 }

@@ -18,12 +18,13 @@ class AcadusSettings : PersistentStateComponent<AcadusSettings.State> {
     data class State(
         var manuscriptRoot: String = "paper/",
         var executionTimeoutSeconds: Int = 300,
-        // Default to HTTP so a fresh install tries the AI backend when a key is available.
-        var aiBackend: AiBackend = AiBackend.HTTP,
+        // Default to CLAUDE_CLI: Acadus is internal-tool-only, and every dev machine already has
+        // the claude CLI, so a fresh install can rewrite prose out of the box with no API key.
+        var aiBackend: AiBackend = AiBackend.CLAUDE_CLI,
         var httpEndpointBaseUrl: String = "",
         var httpModelName: String = "",
         var claudeCliExecutablePath: String = "claude",
-        var claudeCliModel: String = "",
+        var claudeCliModel: String = "claude-sonnet-5",
         // Bundled out of the box now that Acadus is internal-tool-only; relies on `claude` being on PATH.
         var arsMode: ArsMode = ArsMode.CLAUDE_CLI,
         var arsExecutablePath: String = "claude",
@@ -34,7 +35,9 @@ class AcadusSettings : PersistentStateComponent<AcadusSettings.State> {
         var generatedValuesPath: String = "acadus-values.tex",
         // Q3: auto-regenerate on save; only for fast producers (< autoRegenMaxSeconds).
         var autoRegenOnSave: Boolean = false,
-        var autoRegenMaxSeconds: Int = 30
+        var autoRegenMaxSeconds: Int = 30,
+        // First-install setup wizard; app-level so it only ever fires once, not once per project.
+        var setupWizardShown: Boolean = false
     )
 
     private var myState = State()

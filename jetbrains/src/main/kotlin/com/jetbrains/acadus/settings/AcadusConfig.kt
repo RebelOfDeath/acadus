@@ -141,7 +141,7 @@ class AcadusConfig(private val project: Project) {
         }.getOrNull() ?: return
         group.createNotification(
             "Acadus: api-key found in .acadus/acadus.conf",
-            "Move the api-key to ~/.acadus/acadus.conf or use the ACADUS_API_KEY environment variable — the project file is committed to git.",
+            "Move the api-key to ~/.acadus/acadus.conf or use the ACADUS_API_KEY environment variable. The project file is committed to git.",
             NotificationType.WARNING
         ).notify(project)
     }

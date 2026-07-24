@@ -54,7 +54,7 @@ class LaTeXValueAnnotator : Annotator {
         val tooltipHtml = if (currentValue != null) {
             "<html><b>$artifactId</b> = $currentValue<br/><small>${artifact.path}</small></html>"
         } else {
-            "<html><b>$artifactId</b> — value not yet computed." +
+            "<html><b>$artifactId</b>: value not yet computed." +
                 "<br/><small>Run <b>Regenerate All</b> to compute it.</small></html>"
         }
 

@@ -51,8 +51,8 @@ class ExplainFreshnessDialog(
             }
         } else emptyList()
 
-        val currentInputsHash = if (producer != null) fingerprintService.inputsHash(producer) else "—"
-        val recordedInputsHash = fingerprint?.inputsHash ?: "—"
+        val currentInputsHash = if (producer != null) fingerprintService.inputsHash(producer) else "N/A"
+        val recordedInputsHash = fingerprint?.inputsHash ?: "N/A"
         hashSummary = if (currentInputsHash == recordedInputsHash)
             "Inputs hash: MATCH"
         else
