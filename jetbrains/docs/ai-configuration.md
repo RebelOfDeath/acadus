@@ -4,7 +4,17 @@ title: AI Configuration
 
 # AI Configuration
 
-Acadus uses an OpenAI-compatible API to propose prose rewrites when a bound value changes.
+Acadus proposes a prose rewrite whenever a bound value changes enough that the surrounding
+sentence or paragraph might no longer be accurate. There are two backends:
+
+- **Claude Code CLI** (default) — shells out to the `claude` CLI headlessly. No API key needed;
+  uses whatever Claude Code session/subscription is already authenticated on the machine.
+- **HTTP** — any OpenAI-compatible chat-completions endpoint (OpenRouter, OpenAI, a local Ollama,
+  etc.), requiring an API key.
+
+Selecting between them is normally done in **Settings → Tools → Acadus**, but a project can
+override it via HOCON (see below). A third option, **None**, disables AI rewrites entirely and
+falls back to a plain value substitution.
 
 ## Configuration layers (HOCON)
 
@@ -12,14 +22,30 @@ Settings are read from three sources in order of precedence (highest first):
 
 1. `.acadus/acadus.conf` — project-level, committed to git. **Never** put your API key here.
 2. `~/.acadus/acadus.conf` — user-level, machine-wide.
-3. Built-in defaults (OpenRouter, `openai/gpt-4o-mini`).
+3. Built-in defaults (Claude CLI provider; `openai/gpt-4o-mini` if you switch to HTTP).
 
-### Example user-level config
+### Example project-level config (`.acadus/acadus.conf`)
 
 ```
 acadus {
   ai {
-    context = "paragraph"   # "sentence" or "paragraph"
+    provider = "claude-cli"   # "claude-cli" (default), "http", or "none"
+    context = "paragraph"     # "sentence" (default) or "paragraph" — extra read-only context
+    claude-cli {
+      executable-path = "claude"   # or an absolute path
+      model = "claude-sonnet-5"
+      request-timeout-seconds = 60
+    }
+  }
+}
+```
+
+### Example user-level config (`~/.acadus/acadus.conf`), switching to HTTP
+
+```
+acadus {
+  ai {
+    provider = "http"
     http {
       base-url = "https://openrouter.ai/api/v1"
       model = "openai/gpt-4o-mini"
@@ -30,6 +56,8 @@ acadus {
 ```
 
 ## API key resolution
+
+Only relevant when the backend is `http` — the Claude CLI backend needs no API key.
 
 Acadus looks for the API key in this order:
 

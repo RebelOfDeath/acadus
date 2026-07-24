@@ -8,9 +8,10 @@ This walkthrough takes you from a bare Python + LaTeX project to an approved rew
 
 ## 1. Initialize the project
 
-Right-click the project root in the **Project** view and choose **Acadus → Initialize Research Project…**, or open **Tools → Initialize Research Project…**.
+Open **Tools → Initialize Research Project…**.
 
-This creates `.acadus/manifest.yaml`.
+This creates `.acadus/manifest.yaml`, a `CLAUDE.md` snippet and `.claude/skills/acadus/SKILL.md`
+(so AI coding agents learn the binding conventions too), and a manuscript skeleton.
 
 ## 2. Register a producer
 
@@ -30,4 +31,6 @@ A dialog appears showing the old and new sentence. Review and approve.
 
 ## 6. Compile
 
-Acadus automatically compiles the PDF after propagation (depending on your sync mode in **Settings → Tools → Acadus**).
+By default, Acadus shows a notification that the PDF is out of date after propagation — click
+**Compile** on it, or switch **LaTeX PDF sync** to **AUTO** in **Settings → Tools → Acadus** to
+compile automatically every time.

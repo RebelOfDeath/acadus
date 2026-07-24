@@ -18,7 +18,11 @@ ARS is bundled out of the box: initializing a project registers the plugin's mar
 
 ## Configuration
 
-ARS is configured in `.acadus/manifest.yaml` under the `ars` section (see the [Manifest Reference](manifest-reference.md) for details).
+ARS is configured entirely in **Settings → Tools → Acadus → Citation Checking (ARS)** — not in
+`manifest.yaml`:
+
+- **Mode** — `OFF` (default), `CLAUDE_CLI` (used automatically once a project is initialized), or `LOCAL_SCRIPTS`
+- **ARS executable path** / **ARS checkout path** — only needed for `LOCAL_SCRIPTS` mode
 
 ## Output
 

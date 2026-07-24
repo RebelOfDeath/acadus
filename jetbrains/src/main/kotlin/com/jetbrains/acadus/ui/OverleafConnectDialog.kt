@@ -10,6 +10,8 @@ class OverleafConnectDialog(project: Project) : DialogWrapper(project, true) {
     private val connectPanel = OverleafConnectPanel()
     val remoteUrl: String get() = connectPanel.normalizedRemoteUrl()
 
+    override fun getHelpId(): String = com.jetbrains.acadus.settings.AcadusWebHelpProvider.TOPIC_OVERLEAF_SYNC
+
     init {
         title = "Connect to Overleaf"
         init()

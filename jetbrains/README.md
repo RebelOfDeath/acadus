@@ -1,10 +1,10 @@
 # Acadus
 
-[![Docs](https://img.shields.io/badge/docs-published-blue)](https://jetbrains.github.io/acadus)
+[![Docs](https://img.shields.io/badge/docs-published-blue)](docs/README.md)
 
 A PyCharm plugin for provenance-tracked code-to-paper artifact propagation in research projects.
 
-**[Documentation](https://jetbrains.github.io/acadus)** · **[Quickstart](https://jetbrains.github.io/acadus/quickstart.html)** · **[Changelog](CHANGELOG.md)**
+**[Documentation](docs/README.md)** · **[Quickstart](docs/quickstart.md)** · **[Changelog](CHANGELOG.md)**
 
 Acadus ensures that figures and numeric results in a manuscript can never silently go stale. It knows which code produced each artifact, detects when that code or its inputs change, regenerates the artifact, propagates it into the manuscript, and proposes an approved prose rewrite — with every element traceable back to the exact code and data version that produced it.
 
@@ -15,7 +15,8 @@ Acadus ensures that figures and numeric results in a manuscript can never silent
 3. **Regeneration and propagation** — One click re-runs the producing script, updates the figure on disk, replaces the inline number in the manuscript, and records the producing git commit.
 4. **Reviewable prose rewrite** — When a number changes, Acadus proposes a prose rewrite for the surrounding sentence, presented as an approve/reject diff. The number is always synced deterministically; only the wording is optional.
 5. **Claim grounding** — Verifies that every inline number in the manuscript matches the source artifact. If you hand-edit a number, an inspection warns and offers a quick fix to resync.
-6. **Citation checking (optional)** — If you have the [ARS](https://github.com/RebelOfDeath/academic-research-skills) Claude Code plugin installed, Acadus can check citation existence against bibliographic indexes.
+6. **Citation checking** — Bundled out of the box via the [academic-research-skills](https://github.com/Imbad0202/academic-research-skills) (ARS) Claude Code plugin (CC-BY-NC-4.0, noncommercial use only), which Acadus registers automatically when you initialize a project.
+7. **Overleaf sync** — Optional git-based sync (pull/push) between the manuscript root and an Overleaf project's git remote, with conflict resolution.
 
 ## Supported manuscript format
 
@@ -26,17 +27,18 @@ Vector figures (PDF, PGF, EPS) are first-class. AI rewrites in LaTeX protect mat
 
 ## Requirements
 
-- **PyCharm** Community or Professional, 2024.2 or newer
+- **PyCharm** Professional 2025.3.x (see `plugin.xml`'s `since-build`/`until-build` for the exact supported range)
 - **Python** interpreter configured in your project (for running producing scripts)
 - **Git** (for provenance commit tracking)
 - **TeXiFy IDEA** (optional, for LaTeX IDE integration)
 - **TeX distribution** (optional, for LaTeX compilation — TeX Live, MacTeX, or MiKTeX with latexmk)
+- **Claude Code CLI** (optional, for AI prose rewrites and ARS citation checking — see [AI Configuration](docs/ai-configuration.md))
 
 ## Installation
 
 ### From archive
 
-1. Download `Acadus-0.1.0.zip` from the [Releases](https://github.com/RebelOfDeath/acadus-plugin/releases) page
+1. Download the latest `Acadus-*.zip` from the [Releases](https://github.com/RebelOfDeath/acadus-plugin/releases) page
 2. In PyCharm: **Settings > Plugins > Gear icon > Install Plugin from Disk...**
 3. Select the zip file and restart
 
@@ -46,7 +48,7 @@ Vector figures (PDF, PGF, EPS) are first-class. AI rewrites in LaTeX protect mat
 git clone https://github.com/RebelOfDeath/acadus-plugin.git
 cd acadus-plugin
 ./gradlew buildPlugin
-# Install build/distributions/Acadus-0.1.0.zip via PyCharm settings
+# Install build/distributions/Acadus-<version>.zip via PyCharm settings
 ```
 
 ## Quick start
@@ -136,8 +138,8 @@ pip install ./python
 
 - **Manuscript root** — Directory to scan for LaTeX files (default: `paper/`)
 - **Execution timeout** — Max seconds per script run (default: 300)
-- **AI rewrite backend** — None (textual substitution), HTTP endpoint, or JetBrains AI Assistant
-- **Citation checking (ARS)** — Optional, requires user-installed ARS. ARS is a separate tool under a noncommercial license; Acadus does not include it.
+- **AI rewrite backend** — None (textual substitution), Claude Code CLI (default), or an OpenAI-compatible HTTP endpoint (e.g. OpenRouter)
+- **Citation checking (ARS)** — Bundled by default via the Claude Code CLI; see [Citations via ARS](docs/citations.md)
 
 ## Architecture
 
@@ -150,10 +152,11 @@ Three layers:
 ## Development
 
 ```bash
-./gradlew runIde          # Launch PyCharm with the plugin
-./gradlew test            # Run all tests (49 tests)
-./gradlew buildPlugin     # Build distributable zip
-./gradlew verifyPlugin    # Verify against multiple PyCharm versions
+./gradlew runIde              # Launch PyCharm with the plugin
+./gradlew test                # Run all tests
+./gradlew buildPlugin         # Build distributable zip
+./gradlew verifyPlugin        # Verify plugin structure and API compatibility
+./gradlew agentIntegrationTest # Opt-in: real end-to-end Claude Code agent test (see CLAUDE.md)
 ```
 
 ## License

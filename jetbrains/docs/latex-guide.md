@@ -6,14 +6,14 @@ title: LaTeX Guide
 
 ## acadus.sty and the generated values file
 
-Acadus generates `acadus-values.tex` (path configurable in **Settings → Tools → Acadus**). Each bound value becomes a `\newcommand`:
+Acadus generates `acadus-values.tex` (path configurable in **Settings → Tools → Acadus**). Each bound value becomes a `\csname` definition, not a `\newcommand`:
 
 ```latex
-\newcommand{\AcadusAccuracy}{0.9234}
-\newcommand{\AcadusF1Score}{0.891}
+\expandafter\def\csname acadus@accuracy\endcsname{92.34\%}
+\expandafter\def\csname acadus@f1_score\endcsname{0.891}
 ```
 
-Add `\input{acadus-values}` to your preamble before first use.
+Add `\usepackage{acadus}` to your preamble — it automatically loads `acadus-values.tex` if present (from the document's directory, or one level up, covering the common `paper/` subdirectory layout) and defines `\acadusvalue{id}`, which looks up `\acadus@<id>` and falls back to printing `[acadus:id]` if the values file hasn't been generated yet. See [Binding the Manuscript](binding-manuscript.md) for the reference syntax.
 
 ## Root document resolution
 

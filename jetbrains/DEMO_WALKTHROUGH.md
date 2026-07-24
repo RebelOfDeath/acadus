@@ -6,7 +6,7 @@ This document is a step-by-step script for demonstrating Acadus in a live pitch.
 
 ## Setup (before the pitch)
 
-1. Install the plugin into PyCharm (Settings > Plugins > Install from Disk > `Acadus-0.1.0.zip`).
+1. Install the plugin into PyCharm (Settings > Plugins > Install from Disk > the latest `Acadus-*.zip`).
 2. Open the `acadus-demo-latex` project in PyCharm. Make sure a Python interpreter with `matplotlib` is configured, and that a TeX distribution with `latexmk` is installed for compiling the manuscript.
 3. Run `scripts/train.py` once manually to generate the initial `figures/loss.pdf` and `results/metrics.json`.
 4. Open `paper/main.tex` in the editor.
@@ -92,10 +92,10 @@ This document is a step-by-step script for demonstrating Acadus in a live pitch.
 
 ### Beat 8 (optional): "Citation checking" (20 seconds)
 
-> "If you have the ARS citation verification tool installed, Acadus can also check that every citation in the manuscript resolves against Semantic Scholar, OpenAlex, Crossref, or arXiv."
+> "Acadus also checks that every citation in the manuscript resolves — against Semantic Scholar, OpenAlex, Crossref, or arXiv — via the ARS Claude Code plugin, which Acadus registers automatically when the project is initialized."
 
 - Show the Settings > Tools > Acadus page, point out the citation checking section and the license notice.
-- (Only demo if ARS is actually installed; skip otherwise.)
+- (Only demo if the `claude` CLI is installed and authenticated; skip otherwise.)
 
 ---
 
@@ -112,7 +112,7 @@ This document is a step-by-step script for demonstrating Acadus in a live pitch.
 | No gutter icons appear | Run **Acadus > Reindex Provenance Graph** from the menu. Ensure `.acadus/manifest.yaml` exists and the manuscript is in the `paper/` directory. |
 | Script execution fails | Check that a Python interpreter with `matplotlib` is configured in Project Settings > Python Interpreter. |
 | "Never produced" after regeneration | The script may have failed silently. Check the Runs tab in the tool window or `.acadus/runs/` for stderr output. |
-| No rewrite dialog | The AI backend defaults to "None" (textual substitution). The diff only shows if the proposed wording differs from a straight value swap. Configure an HTTP endpoint in Settings > Tools > Acadus for richer rewrites. |
+| No rewrite dialog | The AI backend defaults to the Claude Code CLI — make sure `claude` is on PATH and authenticated. The diff only shows if the proposed wording actually differs from the original. Falls back to "None" (textual substitution, no dialog) if no backend is configured. |
 | Manuscript doesn't compile | Check that a TeX distribution with `latexmk` is installed and configured under Settings > Tools > Acadus. |
 
 ---
@@ -123,5 +123,5 @@ This document is a step-by-step script for demonstrating Acadus in a live pitch.
 - **"Why PyCharm?"** — Researchers already use it. A plugin is zero-friction adoption vs. asking them to switch tools.
 - **"Why LaTeX only?"** — Values propagate through a generated include file (`acadus-values.tex`), figures through `\includegraphics` bindings, and the AI rewrite protects math, commands, and citations. Instead of editing prose in place, values live in a generated file that the author's document references by macro — the author's `.tex` is never modified, and the paper compiles normally with or without Acadus installed.
 - **"Is the AI rewrite safe?"** — The deterministic value substitution always happens regardless of AI. The AI only touches the surrounding wording, and only on explicit approval. Math and commands are masked before the model sees them — the model can't drop a `\cite` or mangle an equation.
-- **"What about ARS licensing?"** — ARS is CC-BY-NC 4.0. Acadus never bundles, vendors, or downloads it. It's invoked as an external tool the user installed themselves. The core demo works fully without ARS.
+- **"What about ARS licensing?"** — ARS is CC-BY-NC 4.0 (noncommercial use only), which is why Acadus is internal-tool-only rather than a commercial product. Acadus registers ARS's marketplace automatically via `.claude/settings.json` when a project is initialized; the core demo works fully without it too.
 - **"Does the document compile without Acadus?"** — Yes. `acadus.sty` defines fallback macros (`\acadusvalue{acc}` prints `[acadus:acc]` if the generated file is absent). The document always compiles.

@@ -6,11 +6,12 @@ title: Installation and Requirements
 
 ## Requirements
 
-- **PyCharm** 2024.2 or later (Community or Professional)
+- **PyCharm Professional** 2025.3.x (see `plugin.xml`'s `since-build`/`until-build` for the exact supported range)
 - **Python** 3.8+
 - For LaTeX features: **TeX Live** (2022+) or **MiKTeX** with:
-  - `latexmk` or a direct engine (`pdflatex`, `xelatex`, `lualatex`)
+  - `latexmk` (default engine) or a direct engine (`pdflatex`, `xelatex`, `lualatex`)
   - `synctex` (ships with TeX Live / MiKTeX)
+- For AI rewrites and citation checking: the **Claude Code CLI** (`claude`), authenticated — both default to this backend
 
 ## Install from the Marketplace
 
