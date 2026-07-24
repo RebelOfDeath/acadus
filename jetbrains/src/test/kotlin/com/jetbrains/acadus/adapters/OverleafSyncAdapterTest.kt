@@ -245,6 +245,7 @@ class OverleafSyncAdapterTest : BasePlatformTestCase() {
         val seed = Files.createTempDirectory("acadus-overleaf-seed").toFile()
         try {
             runGit(seed, "clone", bareRepo.absolutePath, ".")
+            checkoutMain(seed, fromOrigin = false)
             File(seed, "main.tex").writeText(mainTexContent)
             runGit(seed, "add", "-A")
             runGit(seed, "-c", "user.email=seed@test.com", "-c", "user.name=Seed", "commit", "-m", "seed")
@@ -258,6 +259,7 @@ class OverleafSyncAdapterTest : BasePlatformTestCase() {
         val edit = Files.createTempDirectory("acadus-overleaf-edit").toFile()
         try {
             runGit(edit, "clone", bareRepo.absolutePath, ".")
+            checkoutMain(edit, fromOrigin = true)
             File(edit, rel).apply {
                 parentFile.mkdirs()
                 writeText(content)
@@ -274,6 +276,7 @@ class OverleafSyncAdapterTest : BasePlatformTestCase() {
         val verify = Files.createTempDirectory("acadus-overleaf-verify").toFile()
         try {
             runGit(verify, "clone", bareRepo.absolutePath, ".")
+            checkoutMain(verify, fromOrigin = true)
             return File(verify, rel).readText()
         } finally {
             verify.deleteRecursively()
@@ -284,9 +287,27 @@ class OverleafSyncAdapterTest : BasePlatformTestCase() {
         val verify = Files.createTempDirectory("acadus-overleaf-verify").toFile()
         try {
             runGit(verify, "clone", bareRepo.absolutePath, ".")
+            checkoutMain(verify, fromOrigin = true)
             assertFalse("expected $rel not to be pushed to Overleaf", File(verify, rel).exists())
         } finally {
             verify.deleteRecursively()
+        }
+    }
+
+    /**
+     * Explicitly checks out a local branch literally named "main" after cloning. A plain `git
+     * clone` checks out whatever the bare repo's symbolic HEAD points to, which defaults to
+     * "master" unless `init.defaultBranch` is configured — but every commit in these tests is
+     * pushed to "main" via an explicit `HEAD:main` refspec, so a clone can land on a dangling,
+     * unborn "master" with an empty working tree (silent `NoSuchFileException` later) and, if
+     * something then commits on top of that empty branch and pushes `HEAD:main`, a spurious
+     * non-fast-forward rejection (the new commit shares no history with "main"'s real tip).
+     */
+    private fun checkoutMain(dir: File, fromOrigin: Boolean) {
+        if (fromOrigin) {
+            runGit(dir, "checkout", "-B", "main", "origin/main")
+        } else {
+            runGit(dir, "checkout", "-B", "main")
         }
     }
 

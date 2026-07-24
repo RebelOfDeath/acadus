@@ -4,6 +4,7 @@ import com.intellij.testFramework.fixtures.BasePlatformTestCase
 import com.jetbrains.acadus.engine.latex.LaTeXCompilationService
 import com.jetbrains.acadus.engine.latex.LaTeXLogParser
 import com.jetbrains.acadus.engine.latex.LaTeXLogEntry
+import com.jetbrains.acadus.engine.latex.LaTeXToolchainCheck
 import com.jetbrains.acadus.settings.LaTeXEngine
 
 class LaTeXCompilationTest : BasePlatformTestCase() {
@@ -108,6 +109,13 @@ class LaTeXCompilationTest : BasePlatformTestCase() {
     }
 
     fun testBuildCommandLineLatexmk() {
+        // Skip (rather than fail) when latexmk isn't on PATH, e.g. on a CI runner with no LaTeX
+        // toolchain installed — buildCommandLine() intentionally returns null in that case (it's
+        // the real "engine not found" contract PropagationService relies on), so there's nothing
+        // for this test to verify. AssumptionViolatedException isn't usable here: these tests run
+        // via JUnit38ClassRunner (JUnit3-style TestCase), which has no concept of a skipped test
+        // and reports it as a failure.
+        if (!LaTeXToolchainCheck.validate(LaTeXEngine.LATEXMK).found) return
         val service = LaTeXCompilationService(project)
         val cmd = service.buildCommandLine(LaTeXEngine.LATEXMK, "main.tex", "/tmp/project")
 
@@ -120,6 +128,7 @@ class LaTeXCompilationTest : BasePlatformTestCase() {
     }
 
     fun testBuildCommandLinePdflatex() {
+        if (!LaTeXToolchainCheck.validate(LaTeXEngine.PDFLATEX).found) return
         val service = LaTeXCompilationService(project)
         val cmd = service.buildCommandLine(LaTeXEngine.PDFLATEX, "paper.tex", "/tmp/project")
 
@@ -130,6 +139,7 @@ class LaTeXCompilationTest : BasePlatformTestCase() {
     }
 
     fun testBuildCommandLineXelatex() {
+        if (!LaTeXToolchainCheck.validate(LaTeXEngine.XELATEX).found) return
         val service = LaTeXCompilationService(project)
         val cmd = service.buildCommandLine(LaTeXEngine.XELATEX, "main.tex", "/tmp")
 
@@ -138,6 +148,7 @@ class LaTeXCompilationTest : BasePlatformTestCase() {
     }
 
     fun testBuildCommandLineLualatex() {
+        if (!LaTeXToolchainCheck.validate(LaTeXEngine.LUALATEX).found) return
         val service = LaTeXCompilationService(project)
         val cmd = service.buildCommandLine(LaTeXEngine.LUALATEX, "main.tex", "/tmp")
 
