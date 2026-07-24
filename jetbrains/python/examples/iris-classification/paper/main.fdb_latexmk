@@ -1,9 +1,9 @@
 # Fdb version 4
-["pdflatex"] 1782985035.47408 "main.tex" "main.pdf" "main" 1782985035.91094 2
+["pdflatex"] 1784720980.00133 "main.tex" "main.pdf" "main" 1784720980.40075 2
   "../acadus-values.tex" 1782985029.6648 813 1e6f5e1d57bc6eb429df1ec486d94063 ""
-  "../figures/confusion_matrix.pdf" 1782985029.37561 14460 d92404aedab8b9aa76f5796cdebd13ef ""
-  "../figures/hparam_search.pdf" 1782985029.61699 20598 364d129ed2eff855f32150deca840503 ""
-  "../figures/training_loss.pdf" 1782985029.30597 13167 94570aa7b600e6b3c113d3b5a60ea05e ""
+  "../figures/confusion_matrix.pdf" 1783001738.37293 14460 d92404aedab8b9aa76f5796cdebd13ef ""
+  "../figures/hparam_search.pdf" 1783001738.3733 20598 364d129ed2eff855f32150deca840503 ""
+  "../figures/training_loss.pdf" 1783001738.37372 13167 94570aa7b600e6b3c113d3b5a60ea05e ""
   "/usr/local/texlive/2026/texmf-dist/fonts/enc/dvips/cm-super/cm-super-t1.enc" 1136849721 2971 def0b6c1f0b107b3b936def894055589 ""
   "/usr/local/texlive/2026/texmf-dist/fonts/enc/dvips/cm-super/cm-super-ts1.enc" 1136849721 2900 1537cc8184ad1792082cd229ecc269f4 ""
   "/usr/local/texlive/2026/texmf-dist/fonts/map/fontname/texfonts.map" 1577235249 3524 cb3e574dea2d1052e39280babc910dc8 ""
@@ -101,9 +101,9 @@
   "/usr/local/texlive/2026/texmf-var/web2c/pdftex/pdflatex.fmt" 1779631498 3636769 6a7057d94793ba48ba92e188278cd5e3 ""
   "/usr/local/texlive/2026/texmf.cnf" 1774209515 577 648cd9f92f9c0eac486f4c71c85cfbbe ""
   "acadus.sty" 1782065991.92627 1489 f2b6e388cc7b19078cb4f0263bfb30cc ""
-  "main.aux" 1782985035.83239 2887 55d9508f8840240ee65b917dda5a933d "pdflatex"
-  "main.out" 1782985035.83269 1400 b20b46ae07eb39850c6fa2edbd61ec39 "pdflatex"
-  "main.tex" 1782066009.29488 8010 c3856cf9620f8f2d86855bbcc6807a9d ""
+  "main.aux" 1784720980.33669 2887 55d9508f8840240ee65b917dda5a933d "pdflatex"
+  "main.out" 1784720980.33709 1400 b20b46ae07eb39850c6fa2edbd61ec39 "pdflatex"
+  "main.tex" 1784720979.47779 7999 0ee7feccbc65d28749da77fd35998ab6 ""
   (generated)
   "main.aux"
   "main.log"
