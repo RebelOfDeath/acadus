@@ -7,7 +7,6 @@ import com.intellij.openapi.fileEditor.FileEditor
 import com.intellij.openapi.fileEditor.FileEditorState
 import com.intellij.openapi.fileEditor.FileEditorStateLevel
 import com.intellij.openapi.project.Project
-import com.intellij.openapi.startup.StartupManager
 import com.intellij.openapi.util.UserDataHolderBase
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.openapi.vfs.VirtualFileManager
@@ -39,9 +38,9 @@ class AcadusPdfPreviewEditor(
             }
         }
 
-        StartupManager.getInstance(project).runAfterOpened {
-            if (project.isDisposed) return@runAfterOpened
-
+        // A FileEditor is only ever constructed by a FileEditorProvider once a project has
+        // already finished opening, so there's no need to defer this past project startup.
+        if (!project.isDisposed) {
             subscribeToVfsChanges()
             subscribeToAcadusEvents()
 

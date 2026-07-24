@@ -3,6 +3,7 @@ package com.jetbrains.acadus.ui
 import com.intellij.openapi.actionSystem.ActionManager
 import com.intellij.openapi.actionSystem.AnActionEvent
 import com.intellij.openapi.actionSystem.DataContext
+import com.intellij.openapi.actionSystem.ex.ActionUtil
 import com.intellij.openapi.components.service
 import com.intellij.openapi.project.Project
 import com.intellij.ui.components.ActionLink
@@ -116,9 +117,8 @@ class GetStartedPanel(private val project: Project) : JPanel() {
                 val link = ActionLink(step.actionLabel) {
                     val action = ActionManager.getInstance().getAction(capturedActionId) ?: return@ActionLink
                     @Suppress("DEPRECATION")
-                    action.actionPerformed(
-                        AnActionEvent.createFromDataContext("", action.templatePresentation.clone(), DataContext.EMPTY_CONTEXT)
-                    )
+                    val event = AnActionEvent.createFromDataContext("", action.templatePresentation.clone(), DataContext.EMPTY_CONTEXT)
+                    ActionUtil.performAction(action, event)
                 }
                 row.add(link)
             }

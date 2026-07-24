@@ -2,6 +2,57 @@
 
 ## [Unreleased]
 
+### Added — End-to-end Claude Code agent integration test
+
+- Added an opt-in `agentIntegrationTest` Gradle task (excluded from `test`/`check` by classname
+  pattern, since JUnit4 `@Category` filtering doesn't reliably apply to this codebase's
+  JUnit3-style `TestCase` tests): drives a real `claude` CLI session to generate a full
+  numpy-MLP research project end to end, then exercises the real provenance/staleness/
+  propagation/LaTeX-compile pipeline against it, corrupts the tracked input data, and verifies
+  a real AI-generated rewrite is proposed and can be applied
+- `ClaudeCli.buildCommand` gained an optional `--permission-mode` argument (e.g.
+  `bypassPermissions`) so a full agentic session can run unattended
+
+### Fixed — Rewrite-proposal pipeline was entirely dead code
+
+- `PropagationService.regenerateProducer()` declared `proposedRewrites` but never populated it,
+  so a changed bound value never actually produced a rewrite suggestion in practice — the whole
+  feature (`AiRewriteService`, `ProposedRewrite`, `RewriteApprovalFlow`/`RewriteApprovalDialog`,
+  wired via `RegenerateElementAction`) was fully built but never fed any input
+- `RewriteReplyValidator` required the model's reply to literally contain the new value, which
+  is impossible for `\acadusvalue{}`-masked sentences — the number lives behind a macro
+  placeholder, never as literal text — so every macro-bound rewrite silently degraded to a
+  no-op substitution. Now only enforced when the old value was itself literal text in the input
+- Broadened the sentinel-preservation check to also cover LaTeX-style `«P0»` placeholders
+  (`LaTeXRewriteProtector`), not just the anchor-style `⟦A0⟧` ones
+- Widened the rewritten span from a single sentence to a full paragraph
+  (`LaTeXBindingParser.paragraphAround`, renamed from `sentenceAround`): a qualitative claim
+  often sits in a sentence adjacent to the one holding the macro, within the same paragraph
+- Each rewrite call now receives full value context — old→new for every other artifact that
+  also changed in the same run, or the current value for ones that didn't, for every
+  `\acadusvalue{}` referenced in the same paragraph — so relational claims ("test accuracy
+  closely matches validation accuracy") can be judged correctly instead of left unchanged for
+  lack of information about the sibling value
+- Added `PropagationRewriteTest` and `RewriteReplyValidatorTest` as fast, offline unit coverage
+  for this wiring (the agent integration test above exercises the real `claude` CLI path)
+
+### Fixed — CI: `test`/`verifyPlugin` jobs failing, no distribution produced
+
+- `verifyPlugin` had no `until-build` cap, so its default IDE selection reached into untested
+  2026.1/2026.2 EAP builds where the bundled Python plugin's classpath doesn't resolve cleanly
+  for the verifier; added `pluginConfiguration.ideaVersion { sinceBuild = "253"; untilBuild =
+  "253.*" }` to scope verification to the branch this plugin is actually built and tested against
+- Even for the correct build, the Plugin Verifier's downloaded PyCharm Professional artifact
+  doesn't fully bundle Python's PSI/SDK implementation classes, so `com.jetbrains.python.*`
+  reports as unresolved — confirmed harmless (compiles, runs, and is exercised end-to-end by the
+  new agent integration test); excluded via `pluginVerification.externalPrefixes`
+- Fixed three real override-only API violations: `AnAction.actionPerformed()` was being invoked
+  directly instead of through `ActionUtil.performAction()` in `AcadusStartupActivity` (two
+  notification actions) and `GetStartedPanel` (checklist action links)
+- Removed an internal API usage (`StartupManager.runAfterOpened`) in `AcadusPdfPreviewEditor`
+  that was unnecessary: a `FileEditor` is only ever constructed after its project has already
+  finished opening
+
 ### Added — Failure log shown in the PDF preview when compilation fails
 
 - `PdfPreviewPanel` now shows a scrollable failure log in place of the PDF when a compile fails, instead of leaving the reader on a bare "No PDF yet" placeholder with only a transient notification balloon for detail

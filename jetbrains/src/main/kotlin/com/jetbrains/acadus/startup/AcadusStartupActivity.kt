@@ -5,6 +5,7 @@ import com.intellij.notification.NotificationGroupManager
 import com.intellij.notification.NotificationType
 import com.intellij.openapi.actionSystem.AnAction
 import com.intellij.openapi.actionSystem.AnActionEvent
+import com.intellij.openapi.actionSystem.ex.ActionUtil
 import com.intellij.openapi.components.service
 import com.intellij.openapi.extensions.PluginId
 import com.intellij.openapi.project.Project
@@ -110,7 +111,7 @@ class AcadusStartupActivity : ProjectActivity {
                 notification.expire()
                 com.intellij.openapi.actionSystem.ActionManager.getInstance()
                     .getAction("Acadus.InitializeProject")
-                    ?.actionPerformed(e)
+                    ?.let { ActionUtil.performAction(it, e) }
             }
         })
         notification.addAction(object : AnAction("Don't ask for this project") {
@@ -201,7 +202,7 @@ class AcadusStartupActivity : ProjectActivity {
                 notification.expire()
                 com.intellij.openapi.actionSystem.ActionManager.getInstance()
                     .getAction("Acadus.RegenerateAllStale")
-                    ?.actionPerformed(e)
+                    ?.let { ActionUtil.performAction(it, e) }
             }
         })
         notification.addAction(object : AnAction("Don't ask for this project") {

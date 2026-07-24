@@ -17,6 +17,28 @@ tasks.withType<KotlinCompile>().configureEach {
     }
 }
 
+intellijPlatform {
+    pluginConfiguration {
+        // No upper bound here left verifyPlugin's default IDE selection free to reach into
+        // future EAP builds (2026.1/2026.2) that this plugin was never built or tested against
+        // — the Python plugin's classpath doesn't resolve cleanly for the verifier there,
+        // failing CI's "Verify plugin" job. Cap to the 2025.3.x branch we actually target.
+        ideaVersion {
+            sinceBuild = "253"
+            untilBuild = "253.*"
+        }
+    }
+
+    pluginVerification {
+        // The Plugin Verifier's downloaded PyCharm Professional artifact doesn't fully bundle
+        // the Python plugin's PSI/SDK implementation classes, so it reports com.jetbrains.python
+        // as unresolved even for the exact version we build against. Confirmed harmless: this
+        // code compiles, runs, and is exercised end-to-end (ExecutionService.resolveInterpreter,
+        // PythonArtifactHeuristics) by the real agentIntegrationTest against a live IDE.
+        externalPrefixes = listOf("com.jetbrains.python")
+    }
+}
+
 dependencies {
     implementation(libs.snakeyaml)
     implementation(libs.kotlinxSerializationJson)
