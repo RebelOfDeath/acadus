@@ -79,8 +79,17 @@ class LaTeXAcceptanceTest : BasePlatformTestCase() {
             override fun currentCommit(): String? = "latex123"
             override fun isDirty(): Boolean = false
         }
+        // The "acc" value changes across the two regenerates below, which now triggers a rewrite
+        // proposal — fake this out so the test never depends on a real `claude` CLI/network call.
+        val fakeRewrite = object : com.jetbrains.acadus.adapters.AiRewriteService(project) {
+            override fun proposeRewrite(
+                sentence: String, oldValue: String, newValue: String,
+                isLaTeX: Boolean, paragraph: String?, valueContext: String?
+            ): String = sentence.replace(oldValue, newValue)
+        }
         project.replaceService(ExecutionService::class.java, fakeExec, testRootDisposable)
         project.replaceService(VcsProvenanceService::class.java, fakeVcs, testRootDisposable)
+        project.replaceService(com.jetbrains.acadus.adapters.AiRewriteService::class.java, fakeRewrite, testRootDisposable)
     }
 
     fun testLaTeXGoldenPath() {

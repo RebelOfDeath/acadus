@@ -23,6 +23,8 @@ import com.jetbrains.acadus.model.*
  * The generated values file (acadus-values.tex) is read to populate renderedText
  * for value bindings when available.
  */
+data class SentenceSpan(val text: String, val startOffset: Int, val endOffset: Int)
+
 class LaTeXBindingParser(private val project: Project) : BindingParser {
 
     companion object {
@@ -184,6 +186,48 @@ class LaTeXBindingParser(private val project: Project) : BindingParser {
             ))
         }
     }
+
+    /**
+     * Best-effort paragraph boundaries around [binding]'s macro span, so a changed value can be
+     * handed to an AI rewrite backend together with all the prose that references it. A single
+     * sentence is often not enough: a qualitative claim ("this confirms strong performance")
+     * frequently sits in a sentence adjacent to the one holding the macro itself, within the
+     * same paragraph. Heuristic only: a blank line is the only paragraph boundary recognized —
+     * it does not special-case LaTeX environment boundaries (\begin{}/\end{}) that aren't
+     * themselves separated by a blank line.
+     */
+    fun paragraphAround(file: VirtualFile, binding: Binding): SentenceSpan? {
+        val content = try {
+            String(file.contentsToByteArray(), Charsets.UTF_8)
+        } catch (_: Exception) {
+            return null
+        }
+        return paragraphAround(content, binding.startOffset, binding.endOffset)
+    }
+
+    internal fun paragraphAround(content: String, macroStart: Int, macroEnd: Int): SentenceSpan? {
+        if (macroStart < 0 || macroEnd > content.length || macroStart >= macroEnd) return null
+
+        var start = macroStart
+        while (start > 0) {
+            if (content[start - 1] == '\n' && start >= 2 && content[start - 2] == '\n') break
+            start--
+        }
+        while (start < macroStart && content[start].isWhitespace()) start++
+
+        var end = macroEnd
+        while (end < content.length) {
+            if (content[end] == '\n' && end + 1 < content.length && content[end + 1] == '\n') break
+            end++
+        }
+
+        if (end <= start) return null
+        return SentenceSpan(content.substring(start, end), start, end)
+    }
+
+    /** Every distinct `\acadusvalue{id}` id referenced anywhere within [content]. */
+    fun valueMacroIdsIn(content: String): List<String> =
+        VALUE_MACRO.findAll(content).map { it.groupValues[1] }.distinct().toList()
 
     private fun readGeneratedValues(): Map<String, String> {
         val baseDir = project.guessProjectDir() ?: return emptyMap()

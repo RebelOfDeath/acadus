@@ -16,6 +16,16 @@ interface RewriteBackend {
     /**
      * R3: [context] is the surrounding paragraph text when acadus.ai.context = "paragraph".
      * Implementations may ignore it; the default is null (sentence-only).
+     *
+     * [valueContext], when present, describes every other \acadusvalue{} referenced within
+     * [maskedSentence] besides the one this call is about — old->new for ids that also changed
+     * in this run, or just the current value for ids that didn't — so the model can correctly
+     * judge relational claims ("X closely matches Y") instead of leaving them unchanged for lack
+     * of information. Unlike [context] this is not gated by a style preference: it's needed for
+     * correctness, not verbosity.
      */
-    fun propose(maskedSentence: String, oldValue: String, newValue: String, context: String? = null): RewriteOutcome
+    fun propose(
+        maskedSentence: String, oldValue: String, newValue: String,
+        context: String? = null, valueContext: String? = null
+    ): RewriteOutcome
 }

@@ -28,7 +28,8 @@ object ClaudeCli {
         systemPrompt: String? = null,
         model: String? = null,
         tools: String? = null,
-        workDirectory: String? = null
+        workDirectory: String? = null,
+        permissionMode: String? = null
     ): GeneralCommandLine {
         val args = mutableListOf(
             cliPath, "-p", prompt,
@@ -37,6 +38,8 @@ object ClaudeCli {
         if (!systemPrompt.isNullOrBlank()) args += listOf("--system-prompt", systemPrompt)
         if (!model.isNullOrBlank()) args += listOf("--model", model)
         if (tools != null) args += listOf("--tools", tools)
+        // e.g. "bypassPermissions" for a full agentic session (edits/bash/skills) with no prompts.
+        if (!permissionMode.isNullOrBlank()) args += listOf("--permission-mode", permissionMode)
 
         val cmd = GeneralCommandLine(args).withParentEnvironmentType(GeneralCommandLine.ParentEnvironmentType.CONSOLE)
         if (workDirectory != null) cmd.withWorkDirectory(workDirectory)

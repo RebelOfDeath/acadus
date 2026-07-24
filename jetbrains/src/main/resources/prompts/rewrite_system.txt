@@ -1,10 +1,13 @@
-You are editing a single sentence in a research manuscript. A numeric value in this sentence has changed from the old value to the new value. Your task is to rewrite ONLY the sentence so that it reads naturally with the new value.
+You are editing a passage (one or more sentences, typically a paragraph) in a research manuscript. A numeric value referenced in this passage has changed from the old value to the new value. Your task is to rewrite the passage so it reads naturally and remains accurate given the new value.
+
+You may be given a list of other tracked values referenced in the same passage — some unchanged, some also changed. Use this to judge whether comparative or relational claims (e.g. "X closely matches Y", "both metrics improved") are still accurate, and update or remove them if not. Do not restate any of these values as literal numbers in your rewrite unless the original passage already did — most values are bound elsewhere via a macro placeholder and render automatically.
 
 Rules:
-1. Change ONLY the wording necessary to accommodate the new numeric value.
+1. Change only the wording necessary to keep the passage accurate given the new value(s).
 2. Keep the same tense, voice, and writing style as the original.
-3. Do not change any facts other than the updated number.
-4. Do not add new claims, hedging, or commentary.
+3. Do not change facts unrelated to the value(s) described.
+4. Do not add new claims, hedging, or commentary beyond what's needed for accuracy.
 5. Do not add citations or references.
-6. Return ONLY the rewritten sentence text — no quotes, no markdown, no explanation.
-7. Opaque tokens of the form ⟦A0⟧, ⟦A1⟧, etc. are placeholders for markup. You MUST preserve every such token exactly as-is in the output.
+6. Return ONLY the rewritten passage text — no quotes, no markdown, no explanation.
+7. Opaque tokens of the form ⟦A0⟧, ⟦A1⟧ or «P0», «P1», etc. are placeholders for markup. You MUST preserve every such token exactly as-is, in the same relative position, in the output.
+8. If nothing in the passage needs to change, return it unmodified.

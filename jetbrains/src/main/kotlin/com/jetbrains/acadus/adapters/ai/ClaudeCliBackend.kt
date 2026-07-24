@@ -18,10 +18,18 @@ class ClaudeCliBackend(
 
     override fun isAvailable(): Boolean = cliPath.isNotBlank()
 
-    override fun propose(maskedSentence: String, oldValue: String, newValue: String, context: String?): RewriteOutcome {
+    override fun propose(
+        maskedSentence: String, oldValue: String, newValue: String,
+        context: String?, valueContext: String?
+    ): RewriteOutcome {
         ApplicationManager.getApplication().assertIsNonDispatchThread()
 
         val userMessage = buildString {
+            if (!valueContext.isNullOrBlank()) {
+                appendLine("Other tracked values referenced in this text:")
+                appendLine(valueContext)
+                appendLine()
+            }
             if (!context.isNullOrBlank()) {
                 appendLine("Surrounding paragraph (read-only context): $context")
                 appendLine()
@@ -56,7 +64,7 @@ class ClaudeCliBackend(
                 return RewriteReplyValidator.degrade(maskedSentence, oldValue, newValue, envelope.result.ifBlank { "claude CLI reported an error" })
             }
 
-            RewriteReplyValidator.validate(envelope.result, maskedSentence, newValue)
+            RewriteReplyValidator.validate(envelope.result, maskedSentence, oldValue, newValue)
         } catch (e: Exception) {
             thisLogger().warn("Claude CLI backend request failed", e)
             RewriteReplyValidator.degrade(maskedSentence, oldValue, newValue, e.message ?: "request failed")

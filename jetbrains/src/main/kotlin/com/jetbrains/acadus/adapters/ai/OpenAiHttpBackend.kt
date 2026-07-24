@@ -63,10 +63,18 @@ class OpenAiHttpBackend(
 
     override fun isAvailable(): Boolean = baseUrl.isNotBlank() && model.isNotBlank() && apiKey.isNotBlank()
 
-    override fun propose(maskedSentence: String, oldValue: String, newValue: String, context: String?): RewriteOutcome {
+    override fun propose(
+        maskedSentence: String, oldValue: String, newValue: String,
+        context: String?, valueContext: String?
+    ): RewriteOutcome {
         ApplicationManager.getApplication().assertIsNonDispatchThread()
 
         val userMessage = buildString {
+            if (!valueContext.isNullOrBlank()) {
+                appendLine("Other tracked values referenced in this text:")
+                appendLine(valueContext)
+                appendLine()
+            }
             // R3: include paragraph context read-only when provided
             if (!context.isNullOrBlank()) {
                 appendLine("Surrounding paragraph (read-only context): $context")
@@ -110,12 +118,12 @@ class OpenAiHttpBackend(
             val response = client.send(request, HttpResponse.BodyHandlers.ofString())
 
             when {
-                response.statusCode() == 200 -> parseAndValidate(response.body(), maskedSentence, newValue)
+                response.statusCode() == 200 -> parseAndValidate(response.body(), maskedSentence, oldValue, newValue)
                 // N6: retry 429 (rate limit) and 5xx (server errors) with jittered back-off
                 response.statusCode() == 429 || response.statusCode() in 500..599 -> {
                     Thread.sleep(2000 + (Math.random() * 1000).toLong())
                     val retry = client.send(request, HttpResponse.BodyHandlers.ofString())
-                    if (retry.statusCode() == 200) parseAndValidate(retry.body(), maskedSentence, newValue)
+                    if (retry.statusCode() == 200) parseAndValidate(retry.body(), maskedSentence, oldValue, newValue)
                     else RewriteReplyValidator.degrade(maskedSentence, oldValue, newValue, "HTTP ${retry.statusCode()}")
                 }
                 else -> {
@@ -131,11 +139,11 @@ class OpenAiHttpBackend(
         }
     }
 
-    private fun parseAndValidate(body: String, maskedSentence: String, newValue: String): RewriteOutcome {
+    private fun parseAndValidate(body: String, maskedSentence: String, oldValue: String, newValue: String): RewriteOutcome {
         val raw = runCatching {
             json.decodeFromString<ChatResponse>(body)
                 .choices.firstOrNull()?.message?.content
         }.getOrNull()
-        return RewriteReplyValidator.validate(raw, maskedSentence, newValue)
+        return RewriteReplyValidator.validate(raw, maskedSentence, oldValue, newValue)
     }
 }

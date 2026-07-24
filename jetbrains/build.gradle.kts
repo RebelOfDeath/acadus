@@ -42,3 +42,39 @@ dependencies {
         testFramework(TestFrameworkType.Platform)
     }
 }
+
+// Tests in this codebase are plain BasePlatformTestCase (JUnit3-style TestCase) classes with no
+// @Test/@RunWith annotations, so JUnit4 @Category filtering wouldn't reliably apply to them.
+// Filtering by compiled classname pattern instead works regardless of the underlying runner.
+val agentIntegrationTestPattern = "**/*AgentIntegrationTest.class"
+
+// A separate Test task can't just borrow testClassesDirs/classpath from the source set: the
+// IntelliJ Platform Gradle Plugin also wires JVM args (e.g. required --add-opens flags) onto
+// the `test` task specifically, which a fresh task wouldn't inherit ("Required --add-opens
+// options are missing... Make sure Plugin DevKit is installed and enabled" at runtime).
+// Reusing the *same* `test` task object and just swapping its include/exclude filter avoids
+// re-deriving all of that.
+val runningAgentIntegrationTest = gradle.startParameter.taskNames.any {
+    it == "agentIntegrationTest" || it.endsWith(":agentIntegrationTest")
+}
+
+tasks.test {
+    if (runningAgentIntegrationTest) {
+        setIncludes(listOf(agentIntegrationTestPattern))
+        setExcludes(emptyList())
+        outputs.upToDateWhen { false } // depends on live external state; never cache
+    } else {
+        // Agent-integration tests shell out to a real `claude` CLI, Python, and LaTeX
+        // toolchain — they must never run as part of the regular test suite.
+        exclude(agentIntegrationTestPattern)
+    }
+}
+
+tasks.register("agentIntegrationTest") {
+    group = "verification"
+    description = "Runs the end-to-end Claude Code agent integration test. Not part of " +
+        "check/build: it shells out to a real `claude` CLI (real Anthropic usage), and needs " +
+        "python3+numpy and a LaTeX toolchain (latexmk) on PATH. Skips gracefully if any of " +
+        "those are unavailable. Can take several minutes."
+    dependsOn(tasks.test)
+}

@@ -60,7 +60,7 @@ object RewriteApprovalFlow {
      * Applies a single approved rewrite using stored offsets for reliable placement.
      * Returns false if the document changed since the rewrite was proposed.
      */
-    private fun applyRewrite(project: Project, rewrite: ProposedRewrite): Boolean {
+    internal fun applyRewrite(project: Project, rewrite: ProposedRewrite): Boolean {
         val baseDir = project.guessProjectDir() ?: return false
         val file = baseDir.findFileByRelativePath(rewrite.manuscriptPath) ?: return false
         val document = FileDocumentManager.getInstance().getDocument(file) ?: return false

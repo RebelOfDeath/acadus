@@ -7,8 +7,10 @@ import com.intellij.openapi.progress.ProgressIndicator
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.project.guessProjectDir
 import com.intellij.openapi.vfs.LocalFileSystem
+import com.jetbrains.acadus.adapters.AiRewriteService
 import com.jetbrains.acadus.adapters.ExecutionService
 import com.jetbrains.acadus.adapters.VcsProvenanceService
+import com.jetbrains.acadus.engine.latex.LaTeXBindingParser
 import com.jetbrains.acadus.engine.latex.LaTeXCompilationService
 import com.jetbrains.acadus.engine.latex.LaTeXValuePropagator
 import com.jetbrains.acadus.model.*
@@ -22,6 +24,10 @@ class PropagationService(private val project: Project) {
         val graphService = project.service<ProvenanceGraphService>()
         val producer = graphService.graph().producers.firstOrNull { it.id == producerId }
             ?: return failedResult(producerId, "Unknown producer: $producerId")
+
+        // Snapshot of bindings as rendered *before* this run, so a changed VALUE artifact can be
+        // matched against the sentence that quoted its previous value.
+        val bindingsBeforeRun = graphService.graph().bindings
 
         indicator.text = "Running ${producer.script}..."
         val executionService = project.service<ExecutionService>()
@@ -37,13 +43,36 @@ class PropagationService(private val project: Project) {
         fingerprintService.invalidateCache()
 
         val updatedArtifacts = mutableListOf<ArtifactUpdate>()
-        val proposedRewrites = mutableListOf<ProposedRewrite>()
+        // old->new for VALUE artifacts that actually changed and had a prior rendered value.
+        val changedValues = linkedMapOf<String, Pair<String, String>>()
+        // current formatted value for every VALUE artifact of this producer, changed or not —
+        // lets a rewrite call describe sibling values referenced in the same paragraph.
+        val currentValues = mutableMapOf<String, String>()
 
         for (artifact in producer.artifacts) {
             val oldHash = graphService.graph().fingerprints[producerId]?.outputsHash?.get(artifact.id)
             val newHash = fingerprintService.outputHash(artifact)
             val changed = oldHash != newHash
             updatedArtifacts.add(ArtifactUpdate(artifact.id, oldHash, newHash, changed))
+
+            if (artifact.kind == ArtifactKind.VALUE) {
+                val newValue = fingerprintService.extractFormattedValue(artifact)
+                if (newValue != null) {
+                    currentValues[artifact.id] = newValue
+                    if (changed) {
+                        val oldRendered = bindingsBeforeRun.firstOrNull { it.artifactId == artifact.id }?.renderedText
+                        if (oldRendered != null && oldRendered != newValue) {
+                            changedValues[artifact.id] = oldRendered to newValue
+                        }
+                    }
+                }
+            }
+        }
+
+        val proposedRewrites = if (changedValues.isEmpty()) {
+            emptyList()
+        } else {
+            rewritesForChangedValues(bindingsBeforeRun, changedValues, currentValues)
         }
 
         // Write the LaTeX generated values file if any LaTeX bindings exist
@@ -183,6 +212,72 @@ class PropagationService(private val project: Project) {
         val propagator = LaTeXValuePropagator(project)
         propagator.writeGeneratedValuesFile(graphService.graph().producers) { artifact ->
             fingerprintService.extractFormattedValue(artifact)
+        }
+    }
+
+    /**
+     * For each pre-run binding of a changed VALUE artifact, asks AiRewriteService to reword the
+     * paragraph around it (the value itself always stays behind the \acadusvalue{} macro — only
+     * the surrounding prose commentary can drift). [changedValues] carries old->new per changed
+     * artifact id; [currentValues] carries the current value for every VALUE artifact of this
+     * producer, changed or not, so a sibling artifact referenced in the same paragraph (e.g. "test
+     * accuracy closely matches validation accuracy") can be described to the model instead of
+     * silently omitted — a relational claim like that can't be judged from one value alone.
+     */
+    private fun rewritesForChangedValues(
+        bindingsBeforeRun: List<Binding>,
+        changedValues: Map<String, Pair<String, String>>,
+        currentValues: Map<String, String>
+    ): List<ProposedRewrite> {
+        val baseDir = project.guessProjectDir() ?: return emptyList()
+        val parser = LaTeXBindingParser(project)
+        val rewriteService = project.service<AiRewriteService>()
+        // Two changed artifacts can share a paragraph (and thus the same span) — propose once.
+        val seenSpans = mutableSetOf<Pair<String, Int>>()
+
+        return changedValues.keys.flatMap { artifactId ->
+            val (oldValue, newValue) = changedValues.getValue(artifactId)
+
+            bindingsBeforeRun
+                .filter { it.artifactId == artifactId && it.kind == ArtifactKind.VALUE }
+                .mapNotNull { binding ->
+                    val isLatex = binding.manuscriptPath.substringAfterLast('.', "").lowercase() == "tex"
+                    if (!isLatex) return@mapNotNull null // format support is LaTeX-only
+
+                    val file = baseDir.findFileByRelativePath(binding.manuscriptPath) ?: return@mapNotNull null
+                    val paragraph = parser.paragraphAround(file, binding) ?: return@mapNotNull null
+
+                    if (!seenSpans.add(binding.manuscriptPath to paragraph.startOffset)) return@mapNotNull null
+
+                    val valueContext = parser.valueMacroIdsIn(paragraph.text)
+                        .filter { it != artifactId }
+                        .mapNotNull { id ->
+                            when {
+                                changedValues.containsKey(id) -> {
+                                    val (old, new) = changedValues.getValue(id)
+                                    "- $id: was $old, now $new"
+                                }
+                                currentValues.containsKey(id) -> "- $id: ${currentValues.getValue(id)} (unchanged)"
+                                else -> null
+                            }
+                        }
+                        .takeIf { it.isNotEmpty() }
+                        ?.joinToString("\n")
+
+                    val rewritten = rewriteService.proposeRewrite(
+                        paragraph.text, oldValue, newValue, isLaTeX = true, paragraph = null, valueContext = valueContext
+                    )
+                    if (rewritten == paragraph.text) return@mapNotNull null // no wording change for the user to approve
+
+                    ProposedRewrite(
+                        binding = binding,
+                        originalSentence = paragraph.text,
+                        proposedSentence = rewritten,
+                        manuscriptPath = binding.manuscriptPath,
+                        sentenceStartOffset = paragraph.startOffset,
+                        sentenceEndOffset = paragraph.endOffset
+                    )
+                }
         }
     }
 

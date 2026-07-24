@@ -16,7 +16,7 @@ import com.jetbrains.acadus.settings.AiBackend
 import com.jetbrains.acadus.ui.AcadusNotifications
 
 @Service(Service.Level.PROJECT)
-class AiRewriteService(private val project: Project) {
+open class AiRewriteService(private val project: Project) {
 
     companion object {
         private val systemPrompt: String by lazy {
@@ -35,9 +35,9 @@ class AiRewriteService(private val project: Project) {
     fun proposeRewrite(sentence: String, oldValue: String, newValue: String, isLaTeX: Boolean): String =
         proposeRewrite(sentence, oldValue, newValue, isLaTeX = isLaTeX, paragraph = null)
 
-    fun proposeRewrite(
+    open fun proposeRewrite(
         sentence: String, oldValue: String, newValue: String,
-        isLaTeX: Boolean, paragraph: String?
+        isLaTeX: Boolean, paragraph: String?, valueContext: String? = null
     ): String {
         // Mask LaTeX commands when in a .tex context.
         val latexProtected = if (isLaTeX) LaTeXRewriteProtector.protect(sentence) else null
@@ -54,7 +54,7 @@ class AiRewriteService(private val project: Project) {
             paragraph
         } else null
 
-        val outcome = resolvedBackend().propose(anchored.masked, oldValue, newValue, context)
+        val outcome = resolvedBackend().propose(anchored.masked, oldValue, newValue, context, valueContext)
 
         val rewritten = when (outcome) {
             is RewriteOutcome.Proposed -> outcome.sentence
