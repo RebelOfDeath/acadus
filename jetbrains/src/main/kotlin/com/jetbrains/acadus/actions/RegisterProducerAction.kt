@@ -1,5 +1,6 @@
 package com.jetbrains.acadus.actions
 
+import com.intellij.icons.AllIcons
 import com.intellij.openapi.actionSystem.ActionUpdateThread
 import com.intellij.openapi.actionSystem.AnAction
 import com.intellij.openapi.actionSystem.AnActionEvent
@@ -19,7 +20,7 @@ import com.jetbrains.python.psi.PyFile
  * Project View right-click: Acadus > Register as Producer (A2).
  * Scans the selected .py file for artifact-producing calls and lets the user pick which to declare.
  */
-class RegisterProducerAction : AnAction("Register as Producer") {
+class RegisterProducerAction : AnAction("Register as Producer", "", AllIcons.General.Add) {
 
     override fun getActionUpdateThread() = ActionUpdateThread.BGT
 

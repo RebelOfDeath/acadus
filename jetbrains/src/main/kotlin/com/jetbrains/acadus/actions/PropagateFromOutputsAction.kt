@@ -1,5 +1,6 @@
 package com.jetbrains.acadus.actions
 
+import com.intellij.icons.AllIcons
 import com.intellij.openapi.actionSystem.AnAction
 import com.intellij.openapi.actionSystem.AnActionEvent
 import com.intellij.openapi.actionSystem.CommonDataKeys
@@ -17,7 +18,7 @@ import com.jetbrains.acadus.ui.RewriteApprovalFlow
  */
 class PropagateFromOutputsAction(
     private val producerIdOverride: String? = null
-) : AnAction("Propagate from Current Outputs") {
+) : AnAction("Propagate from Current Outputs", "", AllIcons.Actions.Upload) {
 
     companion object {
         private val FIGURE_COMMENT = Regex("""%\s*acadus:figure\s+id=([A-Za-z0-9_]+)""")

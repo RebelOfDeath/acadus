@@ -1,5 +1,6 @@
 package com.jetbrains.acadus.actions
 
+import com.intellij.icons.AllIcons
 import com.intellij.openapi.actionSystem.AnAction
 import com.intellij.openapi.actionSystem.AnActionEvent
 import com.intellij.openapi.components.service
@@ -9,7 +10,7 @@ import com.intellij.openapi.ui.Messages
 import com.jetbrains.acadus.AcadusBundle
 import com.jetbrains.acadus.adapters.ArsAdapter
 
-class CheckCitationsAction : AnAction(AcadusBundle.message("action.checkCitations")) {
+class CheckCitationsAction : AnAction(AcadusBundle.message("action.checkCitations"), "", AllIcons.Actions.Checked) {
 
     override fun update(e: AnActionEvent) {
         val project = e.project

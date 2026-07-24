@@ -1,5 +1,6 @@
 package com.jetbrains.acadus.actions
 
+import com.intellij.icons.AllIcons
 import com.intellij.openapi.actionSystem.AnAction
 import com.intellij.openapi.actionSystem.AnActionEvent
 import com.intellij.openapi.actionSystem.CommonDataKeys
@@ -12,7 +13,7 @@ import com.jetbrains.acadus.engine.ProvenanceGraphService
 import com.jetbrains.acadus.engine.PropagationService
 import com.jetbrains.acadus.ui.RewriteApprovalFlow
 
-class RegenerateElementAction : AnAction(AcadusBundle.message("action.regenerateElement")) {
+class RegenerateElementAction : AnAction(AcadusBundle.message("action.regenerateElement"), "", AllIcons.Actions.Forward) {
 
     companion object {
         private val FIGURE_COMMENT = Regex("""%\s*acadus:figure\s+id=([A-Za-z0-9_]+)""")

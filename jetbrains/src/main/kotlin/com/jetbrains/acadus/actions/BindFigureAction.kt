@@ -1,5 +1,6 @@
 package com.jetbrains.acadus.actions
 
+import com.intellij.icons.AllIcons
 import com.intellij.openapi.actionSystem.AnAction
 import com.intellij.openapi.actionSystem.AnActionEvent
 import com.intellij.openapi.actionSystem.CommonDataKeys
@@ -13,7 +14,7 @@ import com.jetbrains.acadus.model.ArtifactKind
  * A3: LaTeX editor action — inserts an Acadus figure anchor comment above the
  * current `\includegraphics{...}` line.
  */
-class BindFigureAction : AnAction("Acadus: Bind as Figure") {
+class BindFigureAction : AnAction("Acadus: Bind as Figure", "", AllIcons.Actions.Attach) {
 
     private val INCLUDEGRAPHICS_LINE = Regex("""\\includegraphics(\[.*?])?\{.*?}""")
 
