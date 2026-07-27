@@ -35,7 +35,7 @@ class AcadusProjectGenerator : DirectoryProjectGeneratorBase<AcadusProjectGenera
     )
 
     override fun getName() = "Acadus Research Project"
-    override fun getLogo(): Icon? = null  // no custom icon for now
+    override fun getLogo(): Icon = com.jetbrains.acadus.AcadusIcons.ToolWindow
 
     override fun createPeer(): com.intellij.platform.GeneratorPeerImpl<Settings> {
         val settings = Settings()

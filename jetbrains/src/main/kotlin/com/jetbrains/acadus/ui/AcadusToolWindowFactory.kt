@@ -91,6 +91,7 @@ private class AcadusToolWindowPanel(private val project: Project) : JPanel(Borde
             am.getAction("Acadus.ReindexProject")?.let { add(it) }
             addSeparator()
             am.getAction("Acadus.OpenSettings")?.let { add(it) }
+            am.getAction("Acadus.About")?.let { add(it) }
         }
         val toolbar = am.createActionToolbar("AcadusToolWindow", toolbarGroup, true)
         toolbar.targetComponent = this

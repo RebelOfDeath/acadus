@@ -7,6 +7,13 @@
         <p><b>Acadus</b> is a provenance-tracked code-to-paper artifact propagation plugin for research projects.
         It detects when producing code or data changes, marks dependent figures and numbers as stale,
         regenerates artifacts, propagates them into the manuscript, and proposes reviewable prose rewrites.</p>
+        <p>This is an internal passion project for JetBrains Research, maintained on the side. It is not an
+        officially supported product, and there is no dedicated support team behind it.</p>
+        <p>Found an issue, or have a request? Post it in
+        <a href="https://jetbrains.enterprise.slack.com/archives/C0BL62HUXB6">#acadus-plugin-support</a>
+        on JetBrains Slack.</p>
+        <p>Everyone is welcome to contribute: open an issue or a pull request at
+        <a href="https://github.com/JetBrains-Research/acadus">github.com/JetBrains-Research/acadus</a>.</p>
     ]]></description>
 
     <depends>com.intellij.modules.platform</depends>
@@ -56,9 +63,6 @@
                          id="com.jetbrains.acadus.settings.AcadusConfigurable"
                          displayName="Acadus"/>
         <applicationService serviceImplementation="com.jetbrains.acadus.settings.AcadusSettings"/>
-
-        <codeInsight.lineMarkerProvider language="Python"
-                         implementationClass="com.jetbrains.acadus.ui.ProducerLineMarkerProvider"/>
 
         <postStartupActivity implementation="com.jetbrains.acadus.startup.AcadusStartupActivity"/>
 
@@ -138,6 +142,9 @@
             <action id="Acadus.OpenSettings"
                     class="com.jetbrains.acadus.actions.OpenAcadusSettingsAction"
                     text="Open Acadus Settings…"/>
+            <action id="Acadus.About"
+                    class="com.jetbrains.acadus.actions.AboutAcadusAction"
+                    text="About Acadus…"/>
         </group>
         <group id="Acadus.EditorPopupGroup" popup="false">
             <reference ref="Acadus.BindFigure"/>
@@ -149,6 +156,8 @@
             <reference ref="Acadus.ConnectOverleaf"/>
             <reference ref="Acadus.PullFromOverleaf"/>
             <reference ref="Acadus.PushToOverleaf"/>
+            <separator/>
+            <reference ref="Acadus.About"/>
             <add-to-group group-id="ToolsMenu" anchor="last"/>
         </group>
         <group id="Acadus.ProjectViewGroup" popup="false">

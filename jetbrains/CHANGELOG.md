@@ -2,6 +2,21 @@
 
 ## [Unreleased]
 
+### Added — About Acadus info page and dogfooding polish
+
+- New **About Acadus…** dialog (`AboutAcadusAction`/`AboutAcadusDialog`), reachable from the tool
+  window toolbar and Tools > Acadus, explaining that Acadus is an unofficial JetBrains Research
+  side project with no dedicated support team, and linking to the `#acadus-plugin-support` Slack
+  channel for issues/requests and the `JetBrains-Research/acadus` GitHub repo for contributions.
+  The same information is now also in the plugin's marketplace/Settings > Plugins description
+- `AcadusProjectGenerator.getLogo()` now returns the Acadus icon instead of `null`, so the "Acadus
+  Research Project" entry in the New Project wizard shows a logo like the built-in Flask/Django
+  entries do, instead of appearing blank
+- Removed `ProducerLineMarkerProvider`, the gutter icon shown on the first line of every Python
+  script registered as an Acadus producer. It cluttered producer scripts with an icon most users
+  didn't recognize and couldn't act on more usefully than the existing tool window/regenerate
+  actions already provide; the equivalent LaTeX manuscript gutter markers are unaffected
+
 ### Fixed — Dogfooding-readiness gaps for multiple researchers sharing projects
 
 - `OverleafSyncAdapter.push()` now retries automatically (up to 3 attempts) when the final `git
