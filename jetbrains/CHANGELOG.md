@@ -336,8 +336,8 @@
 - Example project (`acadus-demo`) for development and pitch demos
 - 49 functional tests including golden path integration test
 
-[Unreleased]: https://github.com/RebelOfDeath/acadus-plugin/compare/v0.4.0...HEAD
-[0.4.0]: https://github.com/RebelOfDeath/acadus-plugin/compare/v0.3.0...v0.4.0
-[0.3.0]: https://github.com/RebelOfDeath/acadus-plugin/compare/v0.2.0...v0.3.0
-[0.2.0]: https://github.com/RebelOfDeath/acadus-plugin/compare/v0.1.0...v0.2.0
-[0.1.0]: https://github.com/RebelOfDeath/acadus-plugin/commits/v0.1.0
+[Unreleased]: https://github.com/JetBrains-Research/acadus/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/JetBrains-Research/acadus/compare/v0.3.0...v0.4.0
+[0.3.0]: https://github.com/JetBrains-Research/acadus/compare/v0.2.0...v0.3.0
+[0.2.0]: https://github.com/JetBrains-Research/acadus/compare/v0.1.0...v0.2.0
+[0.1.0]: https://github.com/JetBrains-Research/acadus/commits/v0.1.0

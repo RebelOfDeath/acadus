@@ -1,6 +1,9 @@
-# GitHub Actions Workflow created for handling the release process based on the draft release prepared with the Build workflow.
-# Running the publishPlugin task requires all the following secrets to be provided: PUBLISH_TOKEN, PRIVATE_KEY, PRIVATE_KEY_PASSWORD, CERTIFICATE_CHAIN.
-# See https://plugins.jetbrains.com/docs/intellij/plugin-signing.html for more information.
+# GitHub Actions Workflow for finalizing the release process started by the draft release
+# prepared by the Build workflow: builds the plugin, attaches the ZIP to the GitHub release,
+# patches the changelog, and opens a PR with that changelog update.
+#
+# Acadus is an internal tool, not distributed via JetBrains Marketplace, so this workflow does
+# not run `publishPlugin` and needs no signing secrets.
 
 name: Release
 on:
@@ -9,9 +12,9 @@ on:
 
 jobs:
 
-  # Prepare and publish the plugin to JetBrains Marketplace repository
+  # Attach the built plugin to the GitHub release and patch the changelog
   release:
-    name: Publish Plugin
+    name: Finalize Release
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -56,14 +59,9 @@ jobs:
 
           ./gradlew patchChangelog --release-note-file=$RELEASE_NOTE
 
-      # Publish the plugin to JetBrains Marketplace
-      - name: Publish Plugin
-        env:
-          PUBLISH_TOKEN: ${{ secrets.PUBLISH_TOKEN }}
-          CERTIFICATE_CHAIN: ${{ secrets.CERTIFICATE_CHAIN }}
-          PRIVATE_KEY: ${{ secrets.PRIVATE_KEY }}
-          PRIVATE_KEY_PASSWORD: ${{ secrets.PRIVATE_KEY_PASSWORD }}
-        run: ./gradlew publishPlugin
+      # Build the plugin distribution ZIP
+      - name: Build Plugin
+        run: ./gradlew buildPlugin
 
       # Upload an artifact as a release asset
       - name: Upload Release Asset

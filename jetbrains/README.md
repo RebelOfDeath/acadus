@@ -39,15 +39,15 @@ Vector figures (PDF, PGF, EPS) are first-class. AI rewrites in LaTeX protect mat
 
 ### From archive
 
-1. Download the latest `Acadus-*.zip` from the [Releases](https://github.com/RebelOfDeath/acadus-plugin/releases) page
+1. Download the latest `Acadus-*.zip` from the [Releases](https://github.com/JetBrains-Research/acadus/releases) page
 2. In PyCharm: **Settings > Plugins > Gear icon > Install Plugin from Disk...**
 3. Select the zip file and restart
 
 ### From source
 
 ```bash
-git clone https://github.com/RebelOfDeath/acadus-plugin.git
-cd acadus-plugin
+git clone https://github.com/JetBrains-Research/acadus.git
+cd acadus
 ./gradlew buildPlugin
 # Install build/distributions/Acadus-<version>.zip via PyCharm settings
 ```

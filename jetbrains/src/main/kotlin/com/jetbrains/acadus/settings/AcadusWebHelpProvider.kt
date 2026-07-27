@@ -10,7 +10,7 @@ import com.intellij.openapi.help.WebHelpProvider
 class AcadusWebHelpProvider : WebHelpProvider() {
 
     companion object {
-        private const val BASE_URL = "https://github.com/RebelOfDeath/acadus-plugin/blob/main/docs"
+        private const val BASE_URL = "https://github.com/JetBrains-Research/acadus/blob/main/docs"
 
         // Stable help topic IDs — used by getHelpId() / getHelpTopic() in dialogs and settings
         const val TOPIC_DECLARE_ARTIFACT = "com.jetbrains.acadus.declaring-artifacts"
