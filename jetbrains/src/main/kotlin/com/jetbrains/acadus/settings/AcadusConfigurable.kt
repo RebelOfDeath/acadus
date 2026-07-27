@@ -1,5 +1,6 @@
 package com.jetbrains.acadus.settings
 
+import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.components.service
 import com.intellij.openapi.options.Configurable
 import com.intellij.openapi.project.ProjectManager
@@ -249,18 +250,27 @@ class AcadusConfigurable : Configurable {
         overleafAutoPullMinutes = ps?.overleafAutoPullMinutes ?: 0
 
         if (project != null) {
-            val existing = AcadusConfig.getInstance(project).resolveApiKey()
-            if (!existing.isNullOrBlank()) apiKeyField.text = existing
-            val existingToken = if (overleafRemoteUrl.isNotBlank()) OverleafCredentials.resolveToken(overleafRemoteUrl) else null
-            val tokenToShow = existingToken ?: OverleafCredentials.resolveDefaultToken()
-            if (!tokenToShow.isNullOrBlank()) overleafTokenField.text = tokenToShow
+            // PasswordSafe access can hit the native keychain and is a "slow operation" the
+            // platform asserts against on EDT -- reset() runs inside a ReadAction the Settings
+            // dialog drives on EDT, so credential lookups must happen on a background thread and
+            // populate the fields once they're back, rather than blocking reset() itself.
+            val remoteUrl = overleafRemoteUrl
+            ApplicationManager.getApplication().executeOnPooledThread {
+                val existingKey = AcadusConfig.getInstance(project).resolveApiKey()
+                val existingToken = if (remoteUrl.isNotBlank()) OverleafCredentials.resolveToken(remoteUrl) else null
+                val tokenToShow = existingToken ?: OverleafCredentials.resolveDefaultToken()
+                ApplicationManager.getApplication().invokeLater {
+                    if (!existingKey.isNullOrBlank()) apiKeyField.text = existingKey
+                    if (!tokenToShow.isNullOrBlank()) overleafTokenField.text = tokenToShow
+                }
+            }
         }
     }
 
     private fun validateLatexEngine(engine: LaTeXEngine) {
-        com.intellij.openapi.application.ApplicationManager.getApplication().executeOnPooledThread {
+        ApplicationManager.getApplication().executeOnPooledThread {
             val result = com.jetbrains.acadus.engine.latex.LaTeXToolchainCheck.validate(engine)
-            com.intellij.openapi.application.ApplicationManager.getApplication().invokeLater {
+            ApplicationManager.getApplication().invokeLater {
                 javax.swing.JOptionPane.showMessageDialog(
                     apiKeyField,
                     if (result.found) "Found: ${result.detail}" else "Not found on PATH. ${result.detail}",
@@ -282,10 +292,10 @@ class AcadusConfigurable : Configurable {
             )
             return
         }
-        com.intellij.openapi.application.ApplicationManager.getApplication().executeOnPooledThread {
+        ApplicationManager.getApplication().executeOnPooledThread {
             val result = project.service<com.jetbrains.acadus.adapters.OverleafSyncAdapter>()
                 .pull(com.intellij.openapi.progress.EmptyProgressIndicator())
-            com.intellij.openapi.application.ApplicationManager.getApplication().invokeLater {
+            ApplicationManager.getApplication().invokeLater {
                 com.jetbrains.acadus.ui.OverleafConflictFlow.run(project, result)
             }
         }
@@ -311,9 +321,9 @@ class AcadusConfigurable : Configurable {
         }
 
         // Fire test request off the EDT.
-        com.intellij.openapi.application.ApplicationManager.getApplication().executeOnPooledThread {
+        ApplicationManager.getApplication().executeOnPooledThread {
             val result = testRequest(baseUrl, model, apiKey)
-            com.intellij.openapi.application.ApplicationManager.getApplication().invokeLater {
+            ApplicationManager.getApplication().invokeLater {
                 javax.swing.JOptionPane.showMessageDialog(
                     apiKeyField,
                     result,
