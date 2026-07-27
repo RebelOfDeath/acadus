@@ -30,6 +30,7 @@ These apply to all projects (stored in the IDE's own `acadus.xml`, not per-proje
 | Setting | Description |
 |---------|-------------|
 | **Manuscript root** | Directory containing the manuscript files (default `paper/`) |
+| **Paper template** | Which bundled venue template (see [Paper Templates](paper-templates.md)) this project was scaffolded with, or last migrated to — set via the wizard/migration action, not a Settings field |
 | **LaTeX root document** | Overrides root-document resolution |
 | **Generated values path** | Path for the generated `acadus-values.tex` file |
 | **LaTeX PDF sync** | `OFF`, `NOTIFY` (default), or `AUTO` |

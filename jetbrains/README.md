@@ -17,6 +17,7 @@ Acadus ensures that figures and numeric results in a manuscript can never silent
 5. **Claim grounding** — Verifies that every inline number in the manuscript matches the source artifact. If you hand-edit a number, an inspection warns and offers a quick fix to resync.
 6. **Citation checking** — Bundled out of the box via the [academic-research-skills](https://github.com/Imbad0202/academic-research-skills) (ARS) Claude Code plugin (CC-BY-NC-4.0, noncommercial use only), which Acadus registers automatically when you initialize a project.
 7. **Overleaf sync** — Optional git-based sync (pull/push) between the manuscript root and an Overleaf project's git remote, with conflict resolution.
+8. **Paper templates** — Start from a real, unmodified venue template (ACM, IEEE, NeurIPS, ICML, ICLR, AAAI) instead of a bare skeleton, each with its own style-adherence skill for AI coding agents. Resubmitting elsewhere later? **Change Paper Template…** migrates the manuscript to a different venue with an AI-reconciled, hunk-by-hunk reviewable diff. See [Paper Templates](docs/paper-templates.md).
 
 ## Supported manuscript format
 

@@ -53,6 +53,8 @@ Acadus is a PyCharm plugin (Kotlin, IntelliJ Platform Gradle Plugin v2.x) that p
 
 **Format support:** LaTeX only. Markdown manuscript support was removed — Acadus binds values/figures via `\acadusvalue{id}` macros and `% acadus:figure id=X` comments in `.tex` files exclusively.
 
+**Paper templates:** `src/main/resources/templates/<id>/` bundles real, unmodified venue class/style files (ACM, IEEE, NeurIPS, ICML, ICLR, AAAI — `PaperTemplate` enum in `ProjectScaffolder`), each with a `guidelines.md` (research notes), `SKILL.md` (style-adherence checklist, scaffolded to `.claude/skills/style-<id>/`), and `claude-md-snippet.md` (appended to the project's `CLAUDE.md`). `TemplateMigrationService` migrates a project between templates via a shadow copy + Claude Code reconciliation, reviewed through the shared partial-accept diff UI (`PartialAcceptDiffPanel`) that Overleaf conflict resolution also uses.
+
 **Plugin metadata:** `gradle.properties` has `group = com.jetbrains.acadus`, `version = 0.4.0`. `plugin.xml` is the descriptor.
 
 **User docs:** `docs/` is a flat, link-structured Markdown vault (rendered on GitHub, linked from in-IDE help via `AcadusWebHelpProvider`) — not Writerside, which was removed.

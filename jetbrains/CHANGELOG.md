@@ -2,6 +2,71 @@
 
 ## [Unreleased]
 
+### Added — Bundled paper templates for the setup wizard
+
+- The New Project wizard and **Initialize Research Project…** dialog now offer a template picker
+  (`PaperTemplate` enum in `ProjectScaffolder`) alongside the existing plain skeleton: **ACM**
+  (`acmart`/`sigconf`), **IEEE** (`IEEEtran`/conference), **NeurIPS**, **ICML**, **ICLR**
+  (`iclr2026_conference`), and **AAAI** (`aaai2026`) — each with the venue's real, unmodified
+  class/style/bibliography files under `src/main/resources/templates/<id>/`, sourced from the
+  official author kits and verified by test-compiling every template end to end
+- Each bundled template ships a `SKILL.md` style-adherence checklist (installed to
+  `.claude/skills/style-<id>/`) and a `CLAUDE.md` snippet covering that venue's real formatting
+  rules — caption placement, forbidden packages/commands, anonymization mechanics, page limits —
+  distilled from the official author instructions and corrected against a few cases where the
+  instructions' own prose was misleading (e.g. NeurIPS/ICLR/AAAI all auto-anonymize the author
+  block via a class option despite prose suggesting it's manual; AAAI is the outlier that puts
+  both table and figure captions under the illustration instead of the usual above/below split)
+- A `paperTemplate` field on `AcadusProjectSettings` now tracks which template a project uses
+
+### Added — Change Paper Template (resubmit to a different venue)
+
+- New **Change Paper Template…** action (`MigrateTemplateAction`/`TemplateMigrationService`) for
+  resubmitting a manuscript to a different venue after a rejection. Never touches the real
+  manuscript directly: builds a throwaway shadow copy under `.acadus/migration-shadow/`, swaps the
+  venue's class/style files mechanically (disk-driven — scans for *any* other bundled template's
+  files actually present rather than trusting a possibly-stale `paperTemplate` setting, so cleanup
+  is correct even for projects scaffolded before that setting existed), has Claude Code reconcile
+  `main.tex` against the new venue's conventions (`--permission-mode bypassPermissions`, same
+  invocation shape validated by `ClaudeAgentIntegrationTest`), and compile-checks the result before
+  anything is reviewed
+- Requires a clean git working tree before running (with an explicit "proceed anyway" override),
+  since an LLM is about to rewrite real manuscript content
+- The review step never applies changes wholesale: see "partial-accept diff review" below
+
+### Added — Partial-accept diff review, shared by template migration and Overleaf sync
+
+- New shared UI (`DiffCandidate`, `PartialAcceptDiffPanel`, `PartialAcceptDiffDialog`) for
+  reviewing incoming changes file by file: the current content is an *editable* diff side against
+  a read-only incoming reference, so IntelliJ's own diff viewer's per-block transfer arrows let you
+  pull in exactly the hunks you want rather than accepting a whole file. Pure adds/deletes get a
+  plain per-file checkbox since there's no hunk to merge
+- Template migration (`TemplateMigrationReviewDialog`) embeds this for content files Claude Code
+  touched (`main.tex`); venue infrastructure files apply automatically regardless, since they're a
+  deterministic consequence of the template choice, not something to accept per file
+- Overleaf pull conflict resolution (`OverleafConflictFlow`) now reviews all conflicts in one
+  batched pass through the same panel, replacing the old one-dialog-per-file whole-file
+  accept/reject (`OverleafConflictDialog`, removed)
+
+### Added — Always-compiled manuscript PDF
+
+- `LaTeXPdfSyncService` gained `openManuscriptAndCompile()` (opens `main.tex` and compiles
+  immediately after scaffolding a new or re-initialized project) and `compileIfPdfMissing()`
+  (silently compiles on every project open if a LaTeX root document exists but no PDF does yet —
+  e.g. a teammate cloning the repo fresh), wired into `InitializeAcadusProjectAction`,
+  `AcadusProjectGenerator`, and `AcadusStartupActivity`
+
+### Fixed — Settings dialog crashed opening credential fields on some platform builds
+
+- `AcadusConfigurable.reset()` read `PasswordSafe` credentials synchronously while running inside
+  a `ReadAction` the Settings dialog drives on the EDT, tripping the platform's
+  `SlowOperations.assertSlowOperationsAreAllowed` guard (native keychain access is a "slow
+  operation"). Moved the API key / Overleaf token lookups to a background thread, populating the
+  fields via `invokeLater` once resolved, instead of blocking `reset()`
+- `DeclareArtifactIntention` was registered without the `intentionDescriptions/` resource the
+  platform requires for every intention, throwing a `PluginException` when the searchable-options
+  indexer scanned it; added the missing `description.html`
+
 ### Added — End-to-end Claude Code agent integration test
 
 - Added an opt-in `agentIntegrationTest` Gradle task (excluded from `test`/`check` by classname

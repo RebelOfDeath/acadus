@@ -25,6 +25,7 @@ links below rather than nested folders.
 
 - [Binding the Manuscript](binding-manuscript.md)
 - [LaTeX Guide](latex-guide.md)
+- [Paper Templates](paper-templates.md)
 - [Overleaf Sync](overleaf-sync.md)
 
 ## AI & citations

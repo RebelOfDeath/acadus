@@ -38,14 +38,19 @@ group pulls immediately.
 
 ## Conflict resolution
 
-If both sides changed the same file since the last sync, Acadus shows a per-file dialog with the
-local and remote content side by side:
+If both sides changed the same file since the last sync, Acadus shows every conflicting file in
+one batched review: the local content is an editable diff side against the remote content as a
+read-only reference, so you use the diff viewer's own transfer arrows to pull in exactly the hunks
+you want per file — not just a whole-file "keep mine" or "keep theirs" choice. Files with no
+meaningful hunk to merge (added or removed entirely on one side) get a plain accept/reject
+checkbox instead.
 
-- **Accept** — overwrites the local file with the remote version.
-- **Cancel** — keeps the local version; it goes out on your next push, and the conflict won't
-  resurface for that file until it changes again on either side.
+- **Apply Selected Changes** — writes whatever you assembled for each file.
+- **Discard** — keeps every file exactly as it is locally; conflicts go out on your next push, and
+  won't resurface for a file until it changes again on either side.
 
-Files that are new locally, or changed only remotely, sync automatically without a prompt.
+Files that are new locally, or changed only remotely, sync automatically without a prompt. See
+[Paper Templates](paper-templates.md) for the other pipeline that uses this same review UI.
 
 ## Tool window
 

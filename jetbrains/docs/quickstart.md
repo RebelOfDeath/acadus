@@ -11,7 +11,9 @@ This walkthrough takes you from a bare Python + LaTeX project to an approved rew
 Open **Tools → Initialize Research Project…**.
 
 This creates `.acadus/manifest.yaml`, a `CLAUDE.md` snippet and `.claude/skills/acadus/SKILL.md`
-(so AI coding agents learn the binding conventions too), and a manuscript skeleton.
+(so AI coding agents learn the binding conventions too), and a manuscript skeleton — optionally
+starting from a real venue template (ACM, IEEE, NeurIPS, ICML, ICLR, AAAI) instead of a bare
+skeleton; see [Paper Templates](paper-templates.md).
 
 ## 2. Register a producer
 
