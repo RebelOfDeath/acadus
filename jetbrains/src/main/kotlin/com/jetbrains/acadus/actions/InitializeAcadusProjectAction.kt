@@ -9,6 +9,7 @@ import com.intellij.openapi.project.guessProjectDir
 import com.jetbrains.acadus.adapters.OverleafSyncAdapter
 import com.jetbrains.acadus.engine.ProjectScaffolder
 import com.jetbrains.acadus.engine.ProvenanceGraphService
+import com.jetbrains.acadus.engine.latex.LaTeXPdfSyncService
 import com.jetbrains.acadus.settings.AcadusProjectSettings
 import com.jetbrains.acadus.settings.OverleafCredentials
 import com.jetbrains.acadus.ui.AcadusNotifications
@@ -33,7 +34,8 @@ class InitializeAcadusProjectAction : AnAction("Initialize Research Project…",
             createExampleProducer = dialog.createExampleProducer,
             initGitIfAbsent = dialog.initGit,
             appendRequirements = dialog.appendRequirements,
-            gitignoreArtifacts = dialog.gitignoreArtifacts
+            gitignoreArtifacts = dialog.gitignoreArtifacts,
+            paperTemplate = dialog.paperTemplate.id
         )
         val manuscriptRoot = dialog.manuscriptRoot.ifBlank { "paper" }
         val result = ProjectScaffolder.scaffold(baseDir, manuscriptRoot, opts)
@@ -41,6 +43,7 @@ class InitializeAcadusProjectAction : AnAction("Initialize Research Project…",
         // Apply manuscript root to project settings.
         val ps = AcadusProjectSettings.getInstance(project).also { it.ensureSeeded() }.state
         ps.manuscriptRoot = "$manuscriptRoot/"
+        ps.paperTemplate = dialog.paperTemplate.id
 
         if (dialog.connectOverleaf) {
             val overleafDialog = OverleafConnectDialog(project)
@@ -53,6 +56,9 @@ class InitializeAcadusProjectAction : AnAction("Initialize Research Project…",
 
         // Rebuild graph.
         project.service<ProvenanceGraphService>().rebuild()
+
+        // First load of the (re-)initialized manuscript: open it and get a PDF compiling right away.
+        project.service<LaTeXPdfSyncService>().openManuscriptAndCompile()
 
         val summary = buildString {
             if (result.created.isNotEmpty()) append("Created ${result.created.size} item(s). ")

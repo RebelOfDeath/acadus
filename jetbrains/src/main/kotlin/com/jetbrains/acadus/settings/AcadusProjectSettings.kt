@@ -18,6 +18,9 @@ class AcadusProjectSettings(private val project: Project) :
     data class State(
         var manuscriptRoot: String = "",
         var latexRootDocument: String = "",
+        // Id of the PaperTemplate (engine.PaperTemplate) the manuscript was scaffolded with —
+        // "plain" if none. Read/written by the wizard and the template migration feature.
+        var paperTemplate: String = "plain",
         var generatedValuesPath: String = "acadus-values.tex",
         var latexPdfSync: LatexPdfSync = LatexPdfSync.NOTIFY,
         var compileAfterPropagate: Boolean = false,

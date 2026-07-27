@@ -53,6 +53,18 @@ class AcadusStartupActivity : ProjectActivity {
         maybeScheduleOverleafAutoPull(project)
 
         maybeShowSetupWizard(project)
+
+        // Invariant: a project with a LaTeX manuscript should always have a compiled PDF next to
+        // it (e.g. a teammate cloning the repo fresh, where the PDF was gitignored or never built
+        // locally). Silent — no dialog, no dismissible flag, just keeps the invariant true.
+        maybeCompileIfNoPdf(project)
+    }
+
+    private fun maybeCompileIfNoPdf(project: Project) {
+        val application = com.intellij.openapi.application.ApplicationManager.getApplication()
+        if (application.isUnitTestMode || application.isHeadlessEnvironment) return
+
+        project.service<com.jetbrains.acadus.engine.latex.LaTeXPdfSyncService>().compileIfPdfMissing()
     }
 
     /**

@@ -168,6 +168,25 @@ class LaTeXPdfSyncService(private val project: Project) {
         compileIfIdle(null)
     }
 
+    /** True if the root document has a same-named .pdf sibling, or there's no LaTeX manuscript at all. */
+    fun hasCompiledPdf(): Boolean {
+        val rootDoc = project.service<LaTeXProjectService>().findRootDocument() ?: return true
+        val baseName = rootDoc.name.removeSuffix(".tex")
+        return rootDoc.parent?.findChild("$baseName.pdf") != null
+    }
+
+    /** Invariant: a project with a LaTeX root document should always have a compiled PDF alongside it. */
+    fun compileIfPdfMissing() {
+        if (!hasCompiledPdf()) compileIfIdle(null)
+    }
+
+    /** Opens the manuscript's root document and kicks off a compile — used right after scaffolding. */
+    fun openManuscriptAndCompile() {
+        val rootDoc = project.service<LaTeXProjectService>().findRootDocument() ?: return
+        FileEditorManager.getInstance(project).openFile(rootDoc, true)
+        compileIfIdle(null)
+    }
+
     private fun computeCompileInputsHash(): String? {
         val latexProject = project.service<LaTeXProjectService>()
         val rootDoc = latexProject.findRootDocument() ?: return null

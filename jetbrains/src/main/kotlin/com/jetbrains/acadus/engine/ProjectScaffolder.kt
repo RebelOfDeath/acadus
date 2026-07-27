@@ -13,7 +13,38 @@ import java.io.File
  * W2: Idempotent project scaffolder. Creates only what is missing, never overwrites.
  * Both the New Project wizard (W1) and the Convert action (W2) call this.
  */
+/**
+ * A bundled paper template. [manuscriptFiles] lists the files (relative to
+ * `resources/templates/<id>/`) copied verbatim into the manuscript root; each template
+ * directory also carries a `claude-md-snippet.md` and `SKILL.md` used by [ProjectScaffolder]
+ * for the do's/don'ts snippet and style-adherence skill, plus internal-only `guidelines.md` /
+ * `NOTICE.md` files that are never copied into a scaffolded project.
+ */
+enum class PaperTemplate(val id: String, val displayName: String, val manuscriptFiles: List<String>) {
+    PLAIN("plain", "Plain (no venue template)", emptyList()),
+    ACM("acm", "ACM (acmart, sigconf)", listOf("main.tex", "acmart.cls", "ACM-Reference-Format.bst", "references.bib")),
+    IEEE("ieee", "IEEE (IEEEtran, conference)", listOf("main.tex", "IEEEtran.cls", "IEEEtran.bst", "references.bib")),
+    NEURIPS("neurips", "NeurIPS", listOf("main.tex", "neurips_2026.sty", "checklist.tex", "references.bib")),
+    ICML(
+        "icml", "ICML",
+        listOf("main.tex", "icml2026.sty", "icml2026.bst", "algorithm.sty", "algorithmic.sty", "fancyhdr.sty", "references.bib")
+    ),
+    ICLR(
+        "iclr", "ICLR (iclr2026_conference)",
+        listOf("main.tex", "iclr2026_conference.sty", "iclr2026_conference.bst", "fancyhdr.sty", "natbib.sty", "references.bib")
+    ),
+    AAAI("aaai", "AAAI (aaai2026)", listOf("main.tex", "aaai2026.sty", "aaai2026.bst", "references.bib"));
+
+    override fun toString(): String = displayName
+
+    companion object {
+        fun fromId(id: String): PaperTemplate = entries.firstOrNull { it.id == id } ?: PLAIN
+    }
+}
+
 object ProjectScaffolder {
+
+    private val PRETTY_JSON = Json { prettyPrint = true }
 
     // Teaches AI coding agents (Claude Code) the annotation syntax and manifest schema so
     // agent-driven edits keep provenance tracking coherent instead of silently breaking it.
@@ -181,11 +212,19 @@ follow the `acadus` skill (`.claude/skills/acadus/SKILL.md`) when creating or ed
             ?.readBytes()?.toString(Charsets.UTF_8)
     }.getOrNull()
 
+    // Paper-template files (LaTeX class/style sources, the do's/don'ts CLAUDE.md snippet, and
+    // the style-adherence SKILL.md) live under resources/templates/<id>/ — see [PaperTemplate].
+    private fun templateResource(templateId: String, file: String): String? = runCatching {
+        ProjectScaffolder::class.java.getResourceAsStream("/templates/$templateId/$file")
+            ?.readBytes()?.toString(Charsets.UTF_8)
+    }.getOrNull()
+
     data class ScaffoldOptions(
         val createExampleProducer: Boolean = false,
         val initGitIfAbsent: Boolean = false,
         val appendRequirements: Boolean = true,
-        val gitignoreArtifacts: Boolean = false   // produced artifacts committed by default
+        val gitignoreArtifacts: Boolean = false,   // produced artifacts committed by default
+        val paperTemplate: String = PaperTemplate.PLAIN.id
     )
 
     data class ScaffoldResult(
@@ -256,7 +295,7 @@ follow the `acadus` skill (`.claude/skills/acadus/SKILL.md`) when creating or ed
 
             f.parentFile.mkdirs()
             val tmp = File(f.parentFile, "${f.name}.tmp")
-            tmp.writeText(Json { prettyPrint = true }.encodeToString(JsonObject.serializer(), merged))
+            tmp.writeText(PRETTY_JSON.encodeToString(JsonObject.serializer(), merged))
             tmp.renameTo(f)
 
             created.add(if (existing == null) rel else "$rel (merged ARS plugin config)")
@@ -311,8 +350,18 @@ acadus {
         createFile(".claude/skills/acadus/SKILL.md", ACADUS_SKILL_MD)
         appendFile("CLAUDE.md", ACADUS_CLAUDE_MD_SNIPPET)
 
-        // Manuscript file
-        createFile("$manuscriptRoot/main.tex", "\\documentclass{article}\n\\usepackage{acadus}\n\\begin{document}\n\\title{My Paper}\n\\maketitle\n\\end{document}\n")
+        // Manuscript file(s) — either the plain skeleton or a bundled venue template.
+        val template = PaperTemplate.fromId(options.paperTemplate)
+        if (template == PaperTemplate.PLAIN) {
+            createFile("$manuscriptRoot/main.tex", "\\documentclass{article}\n\\usepackage{acadus}\n\\begin{document}\n\\title{My Paper}\n\\maketitle\n\\end{document}\n")
+        } else {
+            template.manuscriptFiles.forEach { file ->
+                templateResource(template.id, file)?.let { createFile("$manuscriptRoot/$file", it) }
+            }
+            // CLAUDE.md do's/don'ts snippet and the style-adherence skill for this template.
+            templateResource(template.id, "claude-md-snippet.md")?.let { appendFile("CLAUDE.md", it) }
+            templateResource(template.id, "SKILL.md")?.let { createFile(".claude/skills/style-${template.id}/SKILL.md", it) }
+        }
 
         // acadus.sty — copied from plugin resources so `\usepackage{acadus}` resolves even
         // before the first IDE-triggered compile (which also self-heals it into the workdir).

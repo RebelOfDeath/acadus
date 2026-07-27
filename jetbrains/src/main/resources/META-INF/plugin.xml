@@ -120,6 +120,9 @@
             <action id="Acadus.InitializeProject"
                     class="com.jetbrains.acadus.actions.InitializeAcadusProjectAction"
                     text="Initialize Research Project…"/>
+            <action id="Acadus.MigrateTemplate"
+                    class="com.jetbrains.acadus.actions.MigrateTemplateAction"
+                    text="Change Paper Template…"/>
             <action id="Acadus.BindFigure"
                     class="com.jetbrains.acadus.actions.BindFigureAction"
                     text="Acadus: Bind as Figure"/>
@@ -142,6 +145,7 @@
         </group>
         <group id="Acadus.ToolsMenu" popup="false">
             <reference ref="Acadus.InitializeProject"/>
+            <reference ref="Acadus.MigrateTemplate"/>
             <reference ref="Acadus.ConnectOverleaf"/>
             <reference ref="Acadus.PullFromOverleaf"/>
             <reference ref="Acadus.PushToOverleaf"/>
