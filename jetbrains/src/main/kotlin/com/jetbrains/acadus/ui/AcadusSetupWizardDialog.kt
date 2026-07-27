@@ -143,7 +143,8 @@ class AcadusSetupWizardDialog(private val project: Project) : DialogWrapper(proj
             httpModel = ::httpModel,
             apiKeyField = apiKeyField,
             claudeCliExecutablePath = ::claudeCliExecutablePath,
-            claudeCliModel = ::claudeCliModel
+            claudeCliModel = ::claudeCliModel,
+            onValidateClaudeCli = { path -> validateClaudeCli(path) }
         )
         group("LaTeX") {
             acadusLatexEngineRow(
@@ -172,6 +173,20 @@ class AcadusSetupWizardDialog(private val project: Project) : DialogWrapper(proj
                     if (result.found) "Found: ${result.detail}" else "Not found on PATH. ${result.detail}",
                     "Acadus: LaTeX toolchain check",
                     if (result.found) JOptionPane.INFORMATION_MESSAGE else JOptionPane.WARNING_MESSAGE
+                )
+            }
+        }
+    }
+
+    private fun validateClaudeCli(executablePath: String) {
+        ApplicationManager.getApplication().executeOnPooledThread {
+            val result = com.jetbrains.acadus.adapters.ClaudeCliCheck.validate(executablePath)
+            ApplicationManager.getApplication().invokeLater {
+                JOptionPane.showMessageDialog(
+                    cardsHolder,
+                    result.detail,
+                    "Acadus: Claude CLI check",
+                    if (result.ok) JOptionPane.INFORMATION_MESSAGE else JOptionPane.WARNING_MESSAGE
                 )
             }
         }

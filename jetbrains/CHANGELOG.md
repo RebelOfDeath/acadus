@@ -2,6 +2,28 @@
 
 ## [Unreleased]
 
+### Fixed — Dogfooding-readiness gaps for multiple researchers sharing projects
+
+- `OverleafSyncAdapter.push()` now retries automatically (up to 3 attempts) when the final `git
+  push` is rejected as non-fast-forward — i.e. a collaborator pushed to the same Overleaf project
+  in the narrow window between this push's own fetch/merge and its push. Each retry re-fetches and
+  re-merges the new remote tip, which resolves cleanly unless there's an actual content conflict
+  (still surfaced through the normal conflict-review path, unaffected by this change). If retries
+  are exhausted the error message now explains what happened and to just try Push again, instead of
+  showing a raw `! [rejected] ... (non-fast-forward)` git stderr dump
+- Added `ClaudeCliCheck`, a preflight check for the `claude` CLI (mirroring the existing
+  `LaTeXToolchainCheck`) wired to a new **Validate** button next to "Claude CLI path" in both the
+  first-run setup wizard and Settings > Tools > Acadus. Since AI rewrite and ARS citation checking
+  both default to the Claude CLI backend, and a missing/unauthenticated CLI previously only
+  surfaced as a silently-degraded rewrite the first time a researcher tried the feature, the check
+  now does a real headless round trip (not just `--version`) to confirm the CLI is both installed
+  and actually able to respond
+- `.acadus/migration-shadow/` (the throwaway shadow copy `TemplateMigrationService` builds for
+  **Change Paper Template…**) is now added to the scaffolded `.gitignore`, matching
+  `.acadus/overleaf-shadow/`; `TemplateMigrationService.prepareMigration` also self-heals this
+  entry into `.gitignore` for projects scaffolded before this fix, so a `git add .` right after a
+  migration preview can no longer accidentally commit a full duplicate manuscript + venue files
+
 ### Added — Bundled paper templates for the setup wizard
 
 - The New Project wizard and **Initialize Research Project…** dialog now offer a template picker

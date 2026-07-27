@@ -2,8 +2,10 @@ package com.jetbrains.acadus.adapters
 
 import com.intellij.execution.configurations.GeneralCommandLine
 import com.intellij.execution.process.CapturingProcessHandler
+import com.intellij.execution.process.ProcessOutput
 import com.intellij.openapi.components.service
 import com.intellij.openapi.progress.EmptyProgressIndicator
+import com.intellij.openapi.progress.ProgressIndicator
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
 import com.jetbrains.acadus.engine.ProvenanceGraphService
 import com.jetbrains.acadus.settings.AcadusProjectSettings
@@ -143,6 +145,35 @@ class OverleafSyncAdapterTest : BasePlatformTestCase() {
         assertTrue(second.success)
         assertTrue(second.conflicts.isEmpty())
         assertEquals("local change", readFileFromRemote("main.tex"))
+    }
+
+    fun testPushRetriesAfterConcurrentCollaboratorPush() {
+        val adapter = newAdapter()
+        adapter.pull(EmptyProgressIndicator())
+        manuscriptFile("main.tex").writeText("local edit")
+
+        var raceInjected = false
+        val racyAdapter = object : OverleafSyncAdapter(project) {
+            override fun projectBaseDir(): File = realBaseDir
+            override fun runGit(workDir: File, indicator: ProgressIndicator, vararg args: String): ProcessOutput {
+                // Land a collaborator's push on the remote right as our own push is about to run,
+                // so the real `git push` below is rejected as non-fast-forward — a faithful
+                // reproduction of two people pushing to the same Overleaf project at once.
+                if (!raceInjected && args.getOrNull(0) == "push" && args.getOrNull(2) == "HEAD:main") {
+                    raceInjected = true
+                    commitDirectlyToRemote("sections/other.tex", "collaborator addition")
+                }
+                return super.runGit(workDir, indicator, *args)
+            }
+        }
+
+        val result = racyAdapter.push(EmptyProgressIndicator())
+
+        assertTrue("push should recover by retrying after the race", result.success)
+        assertTrue(result.conflicts.isEmpty())
+        assertTrue("the race must actually have been injected for this test to be meaningful", raceInjected)
+        assertEquals("local edit", readFileFromRemote("main.tex"))
+        assertEquals("collaborator addition", readFileFromRemote("sections/other.tex"))
     }
 
     fun testPullAppliesRemoteOnlyChangeWithoutTouchingUnrelatedLocalEdit() {

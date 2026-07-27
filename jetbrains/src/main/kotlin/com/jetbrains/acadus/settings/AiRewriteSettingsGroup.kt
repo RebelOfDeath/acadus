@@ -20,7 +20,8 @@ fun Panel.acadusAiRewriteGroup(
     apiKeyField: JPasswordField,
     claudeCliExecutablePath: KMutableProperty0<String>,
     claudeCliModel: KMutableProperty0<String>,
-    onTestConnection: (() -> Unit)? = null
+    onTestConnection: (() -> Unit)? = null,
+    onValidateClaudeCli: ((String) -> Unit)? = null
 ) {
     group("AI Rewrite") {
         lateinit var backendCombo: ComboBox<AiBackend>
@@ -58,6 +59,12 @@ fun Panel.acadusAiRewriteGroup(
             textField().bindText(claudeCliExecutablePath)
                 .comment("Path to the claude binary. \"claude\" relies on it being on PATH.")
         }.visibleIf(isClaudeCli)
+        if (onValidateClaudeCli != null) {
+            row("") {
+                button("Validate") { onValidateClaudeCli(claudeCliExecutablePath.get()) }
+                comment("Checks the CLI is installed and runs a real headless prompt to confirm it's logged in and working.")
+            }.visibleIf(isClaudeCli)
+        }
         row("Claude CLI model") {
             textField().bindText(claudeCliModel)
                 .comment("Model alias or id. Defaults to claude-sonnet-5.")

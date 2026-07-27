@@ -71,34 +71,65 @@ open class OverleafSyncAdapter(private val project: Project) {
         val shadowDir = shadowCloneDir(baseDir)
         val authUrl = authenticatedUrl(ps.overleafRemoteUrl)
 
-        return try {
-            indicator.text = "Pushing to Overleaf..."
-            // Bring in any pure remote-side changes first: pushing blind could otherwise silently
-            // clobber a collaborator's Overleaf-only edit that was never pulled locally.
-            val merge = mergeRemoteIntoLocal(shadowDir, syncRoot, localSyncEntries(manuscriptDir, extras), ps, indicator)
-            LocalFileSystem.getInstance().refreshIoFiles(listOf(syncRoot))
-            if (merge.conflicts.isNotEmpty()) {
-                return OverleafSyncResult(success = true, changedFiles = merge.changedFiles, conflicts = merge.conflicts)
-            }
+        repeat(MAX_PUSH_ATTEMPTS) { attempt ->
+            try {
+                indicator.text = if (attempt == 0) "Pushing to Overleaf..." else "Retrying push (a collaborator pushed first)..."
+                // Bring in any pure remote-side changes first: pushing blind could otherwise silently
+                // clobber a collaborator's Overleaf-only edit that was never pulled locally.
+                val merge = mergeRemoteIntoLocal(shadowDir, syncRoot, localSyncEntries(manuscriptDir, extras), ps, indicator)
+                LocalFileSystem.getInstance().refreshIoFiles(listOf(syncRoot))
+                if (merge.conflicts.isNotEmpty()) {
+                    return OverleafSyncResult(success = true, changedFiles = merge.changedFiles, conflicts = merge.conflicts)
+                }
 
-            // Re-scan: the merge above may have just written remote-only changes onto disk
-            // (new/updated files under syncRoot), so mirror the post-merge state, not the
-            // pre-merge one.
-            copyEntriesToShadow(syncRoot, localSyncEntries(manuscriptDir, extraDependencyFiles(baseDir, ps)), shadowDir)
-            runGit(shadowDir, indicator, "add", "-A")
-            val status = runGit(shadowDir, indicator, "status", "--porcelain").stdout
-            if (status.isBlank()) {
-                return OverleafSyncResult(success = true, changedFiles = merge.changedFiles)
+                // Re-scan: the merge above may have just written remote-only changes onto disk
+                // (new/updated files under syncRoot), so mirror the post-merge state, not the
+                // pre-merge one.
+                copyEntriesToShadow(syncRoot, localSyncEntries(manuscriptDir, extraDependencyFiles(baseDir, ps)), shadowDir)
+                runGit(shadowDir, indicator, "add", "-A")
+                val status = runGit(shadowDir, indicator, "status", "--porcelain").stdout
+                if (status.isBlank()) {
+                    return OverleafSyncResult(success = true, changedFiles = merge.changedFiles)
+                }
+                val changedByPush = status.lines().filter { it.isNotBlank() }.map { it.trim().substringAfter(' ').trim() }
+                runGit(shadowDir, indicator, "-c", "user.email=acadus@local", "-c", "user.name=Acadus", "commit", "-m", "Acadus sync")
+                runGit(shadowDir, indicator, "push", authUrl, "HEAD:main")
+                ps.overleafLastSyncedCommit = runGit(shadowDir, indicator, "rev-parse", "HEAD").stdout.trim()
+                return OverleafSyncResult(success = true, changedFiles = (merge.changedFiles + changedByPush).distinct())
+            } catch (e: OverleafSyncException) {
+                // Someone else's push landed between our fetch/merge and our own push, so our
+                // shadow clone's "main" tip is already stale by the time we tried to push it.
+                // Re-running from the top re-fetches and re-merges against the new remote tip,
+                // which resolves cleanly unless there's an actual content conflict — in which
+                // case the merge step above will surface it through the normal conflict-review
+                // path instead of this catch block.
+                if (isRejectedNonFastForwardPush(e) && attempt < MAX_PUSH_ATTEMPTS - 1) {
+                    thisLogger().info("Overleaf push rejected (non-fast-forward), retrying: ${e.message}")
+                    return@repeat
+                }
+                thisLogger().warn("Overleaf push failed", e)
+                val message = if (isRejectedNonFastForwardPush(e)) {
+                    "A collaborator pushed to Overleaf while this push was in progress, and retrying " +
+                        "didn't resolve it. Please try Push again."
+                } else e.message
+                return OverleafSyncResult(success = false, error = message)
+            } catch (e: Exception) {
+                thisLogger().warn("Overleaf push failed", e)
+                return OverleafSyncResult(success = false, error = e.message)
             }
-            val changedByPush = status.lines().filter { it.isNotBlank() }.map { it.trim().substringAfter(' ').trim() }
-            runGit(shadowDir, indicator, "-c", "user.email=acadus@local", "-c", "user.name=Acadus", "commit", "-m", "Acadus sync")
-            runGit(shadowDir, indicator, "push", authUrl, "HEAD:main")
-            ps.overleafLastSyncedCommit = runGit(shadowDir, indicator, "rev-parse", "HEAD").stdout.trim()
-            OverleafSyncResult(success = true, changedFiles = (merge.changedFiles + changedByPush).distinct())
-        } catch (e: Exception) {
-            thisLogger().warn("Overleaf push failed", e)
-            OverleafSyncResult(success = false, error = e.message)
         }
+        return OverleafSyncResult(
+            success = false,
+            error = "A collaborator kept pushing to Overleaf while this push was retrying. Please try Push again."
+        )
+    }
+
+    private fun isRejectedNonFastForwardPush(e: OverleafSyncException): Boolean {
+        val message = e.message ?: return false
+        if (!message.startsWith("git push")) return false
+        return message.contains("non-fast-forward") ||
+            message.contains("[rejected]") ||
+            message.contains("failed to push some refs")
     }
 
     /**
@@ -335,7 +366,7 @@ open class OverleafSyncAdapter(private val project: Project) {
     private fun sha256(bytes: ByteArray): String =
         MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
 
-    private fun runGit(workDir: File, indicator: ProgressIndicator, vararg args: String): ProcessOutput {
+    protected open fun runGit(workDir: File, indicator: ProgressIndicator, vararg args: String): ProcessOutput {
         val cmd = GeneralCommandLine(listOf("git") + args.toList()).withWorkDirectory(workDir)
         val output = CapturingProcessHandler(cmd).runProcessWithProgressIndicator(indicator, GIT_TIMEOUT_MS, true)
         if (output.exitCode != 0) {
@@ -346,5 +377,6 @@ open class OverleafSyncAdapter(private val project: Project) {
 
     companion object {
         private const val GIT_TIMEOUT_MS = 60_000
+        private const val MAX_PUSH_ATTEMPTS = 3
     }
 }

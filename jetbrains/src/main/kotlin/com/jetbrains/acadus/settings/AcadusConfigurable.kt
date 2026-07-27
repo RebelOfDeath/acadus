@@ -77,7 +77,8 @@ class AcadusConfigurable : Configurable {
                 apiKeyField = apiKeyField,
                 claudeCliExecutablePath = ::claudeCliExecutablePath,
                 claudeCliModel = ::claudeCliModel,
-                onTestConnection = { testConnection() }
+                onTestConnection = { testConnection() },
+                onValidateClaudeCli = { path -> validateClaudeCli(path) }
             )
 
             group(AcadusBundle.message("settings.latex.group")) {
@@ -276,6 +277,20 @@ class AcadusConfigurable : Configurable {
                     if (result.found) "Found: ${result.detail}" else "Not found on PATH. ${result.detail}",
                     "Acadus: LaTeX toolchain check",
                     if (result.found) javax.swing.JOptionPane.INFORMATION_MESSAGE else javax.swing.JOptionPane.WARNING_MESSAGE
+                )
+            }
+        }
+    }
+
+    private fun validateClaudeCli(executablePath: String) {
+        ApplicationManager.getApplication().executeOnPooledThread {
+            val result = com.jetbrains.acadus.adapters.ClaudeCliCheck.validate(executablePath)
+            ApplicationManager.getApplication().invokeLater {
+                javax.swing.JOptionPane.showMessageDialog(
+                    apiKeyField,
+                    result.detail,
+                    "Acadus: Claude CLI check",
+                    if (result.ok) javax.swing.JOptionPane.INFORMATION_MESSAGE else javax.swing.JOptionPane.WARNING_MESSAGE
                 )
             }
         }

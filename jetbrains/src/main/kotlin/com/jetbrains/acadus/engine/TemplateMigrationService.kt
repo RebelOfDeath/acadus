@@ -59,6 +59,21 @@ class TemplateMigrationService(private val project: Project) {
     private fun shadowRoot(baseDir: File) = File(baseDir, ".acadus/migration-shadow")
 
     /**
+     * Appends the shadow dir to .gitignore so it never lands in a commit, mirroring
+     * [com.jetbrains.acadus.adapters.OverleafSyncAdapter.ensureShadowIgnored]. `ProjectScaffolder`
+     * writes this entry for newly scaffolded projects, but a project scaffolded before that fix
+     * shipped would otherwise have no `.gitignore` entry for it at all, so this self-heals here too.
+     */
+    private fun ensureShadowIgnored(baseDir: File) {
+        val entry = ".acadus/migration-shadow/"
+        val gitignore = File(baseDir, ".gitignore")
+        val existing = if (gitignore.exists()) gitignore.readText() else ""
+        if (existing.contains(entry)) return
+        gitignore.writeText(if (existing.isBlank()) "$entry\n" else "$existing\n$entry\n")
+        VfsUtil.markDirtyAndRefresh(false, false, false, gitignore)
+    }
+
+    /**
      * Builds and reconciles a shadow copy of the manuscript. Nothing in [baseDir] outside
      * `.acadus/migration-shadow/` is modified. Runs on a background thread — pass a real
      * [indicator] so progress text reaches the user.
@@ -70,6 +85,7 @@ class TemplateMigrationService(private val project: Project) {
         toTemplate: PaperTemplate,
         indicator: ProgressIndicator
     ): Result<MigrationPreview> = runCatching {
+        ensureShadowIgnored(baseDir)
         val realDir = File(baseDir, manuscriptRoot)
         val shadowParent = shadowRoot(baseDir)
         shadowParent.deleteRecursively() // only one migration preview in flight at a time

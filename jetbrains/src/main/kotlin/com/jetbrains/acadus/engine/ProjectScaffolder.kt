@@ -392,6 +392,7 @@ print("Done.")
 .acadus/runs/
 .acadus/graph.json
 .acadus/latex-state.json
+.acadus/migration-shadow/
 """.trimIndent())
 
         if (options.gitignoreArtifacts) {
