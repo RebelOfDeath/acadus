@@ -116,12 +116,9 @@ class LaTeXCompilationService(private val project: Project) {
         val engineName = settings.latexEngine.name.lowercase()
 
         val version = try {
-            val cmd = when (settings.latexEngine) {
-                LaTeXEngine.LATEXMK -> GeneralCommandLine("latexmk", "--version")
-                LaTeXEngine.PDFLATEX -> GeneralCommandLine("pdflatex", "--version")
-                LaTeXEngine.XELATEX -> GeneralCommandLine("xelatex", "--version")
-                LaTeXEngine.LUALATEX -> GeneralCommandLine("lualatex", "--version")
-            }
+            val executable = LaTeXToolchainCheck.executableName(settings.latexEngine)
+            val cmd = GeneralCommandLine(executable, "--version")
+                .withParentEnvironmentType(GeneralCommandLine.ParentEnvironmentType.CONSOLE)
             val handler = CapturingProcessHandler(cmd)
             val output = handler.runProcess(5000)
             if (output.exitCode == 0) {
@@ -145,24 +142,11 @@ class LaTeXCompilationService(private val project: Project) {
             LaTeXEngine.LUALATEX -> listOf("lualatex", "-interaction=nonstopmode", "-synctex=1", "-file-line-error", rootFileName)
         }
 
-        val executable = args[0]
-        if (!isExecutableAvailable(executable)) return null
+        if (!LaTeXToolchainCheck.validate(engine).found) return null
 
         return GeneralCommandLine(args)
             .withWorkDirectory(workDir)
             .withParentEnvironmentType(GeneralCommandLine.ParentEnvironmentType.CONSOLE)
-    }
-
-    private fun isExecutableAvailable(name: String): Boolean {
-        return try {
-            ProcessBuilder(name, "--version")
-                .redirectErrorStream(true)
-                .start()
-                .waitFor()
-            true
-        } catch (_: Exception) {
-            false
-        }
     }
 
     private fun readLogFile(workDir: String, rootFileName: String): String? {

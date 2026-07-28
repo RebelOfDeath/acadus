@@ -20,12 +20,12 @@ tasks.withType<KotlinCompile>().configureEach {
 intellijPlatform {
     pluginConfiguration {
         // No upper bound here left verifyPlugin's default IDE selection free to reach into
-        // future EAP builds (2026.1/2026.2) that this plugin was never built or tested against
-        // — the Python plugin's classpath doesn't resolve cleanly for the verifier there,
-        // failing CI's "Verify plugin" job. Cap to the 2025.3.x branch we actually target.
+        // future EAP builds that this plugin was never built or tested against — the Python
+        // plugin's classpath doesn't resolve cleanly for the verifier there, failing CI's
+        // "Verify plugin" job. Cap to the 2025.3.x/2026.2.x branches we actually target.
         ideaVersion {
             sinceBuild = "253"
-            untilBuild = "253.*"
+            untilBuild = "262.*"
         }
     }
 
