@@ -37,26 +37,44 @@ class AcadusConfig(private val project: Project) {
     @Volatile
     private var cachedConfig: Config? = null
     @Volatile
+    private var cachedOverrideConfig: Config? = null
+    @Volatile
     private var projectFileMtime: Long = -1
     @Volatile
     private var userFileMtime: Long = -1
 
     private val effectiveConfig: Config
         get() {
-            val projectFile = projectConfFile()
-            val userFile = userConfFile()
-            val pMtime = projectFile?.lastModified() ?: 0L
-            val uMtime = userFile?.lastModified() ?: 0L
-
-            if (cachedConfig == null || pMtime != projectFileMtime || uMtime != userFileMtime) {
-                cachedConfig = buildConfig(projectFile, userFile)
-                projectFileMtime = pMtime
-                userFileMtime = uMtime
-            }
+            ensureConfigCached()
             return cachedConfig!!
         }
 
-    private fun buildConfig(projectFile: File?, userFile: File?): Config {
+    // Project+user layers only, without the shipped reference.conf fallback -- lets callers tell
+    // "the user explicitly configured this in a .acadus/acadus.conf file" apart from "this is just
+    // the bundled default", which effectiveConfig can't distinguish since it always resolves to
+    // something.
+    private val overrideOnlyConfig: Config
+        get() {
+            ensureConfigCached()
+            return cachedOverrideConfig!!
+        }
+
+    private fun ensureConfigCached() {
+        val projectFile = projectConfFile()
+        val userFile = userConfFile()
+        val pMtime = projectFile?.lastModified() ?: 0L
+        val uMtime = userFile?.lastModified() ?: 0L
+
+        if (cachedConfig == null || pMtime != projectFileMtime || uMtime != userFileMtime) {
+            val (full, overrideOnly) = buildConfig(projectFile, userFile)
+            cachedConfig = full
+            cachedOverrideConfig = overrideOnly
+            projectFileMtime = pMtime
+            userFileMtime = uMtime
+        }
+    }
+
+    private fun buildConfig(projectFile: File?, userFile: File?): Pair<Config, Config> {
         val reference = ConfigFactory.defaultReference(AcadusConfig::class.java.classLoader)
 
         val userConf = if (userFile?.exists() == true) {
@@ -72,12 +90,18 @@ class AcadusConfig(private val project: Project) {
             } else parsed
         } else ConfigFactory.empty()
 
-        return projectConf.withFallback(userConf).withFallback(reference).resolve()
+        val overrideOnly = projectConf.withFallback(userConf)
+        val full = overrideOnly.withFallback(reference).resolve()
+        return full to overrideOnly
     }
 
     // --- Typed accessors ---
 
     fun aiProvider(): String = effectiveConfig.getString("acadus.ai.provider")
+
+    /** Null unless a .acadus/acadus.conf or ~/.acadus/acadus.conf file explicitly sets this. */
+    fun aiProviderOverride(): String? =
+        if (overrideOnlyConfig.hasPath("acadus.ai.provider")) overrideOnlyConfig.getString("acadus.ai.provider") else null
     fun aiBaseUrl(): String = effectiveConfig.getString("acadus.ai.http.base-url")
     fun aiModel(): String = effectiveConfig.getString("acadus.ai.http.model")
     fun aiTemperature(): Double = effectiveConfig.getDouble("acadus.ai.http.temperature")

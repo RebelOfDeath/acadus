@@ -4,7 +4,11 @@ data class PropagationResult(
     val producerId: String,
     val executed: ExecutionResult,
     val updatedArtifacts: List<ArtifactUpdate>,
-    val proposedRewrites: List<ProposedRewrite>
+    val proposedRewrites: List<ProposedRewrite>,
+    // How many passages the AI rewrite backend was actually asked about, regardless of whether it
+    // proposed a change -- lets the UI tell "backend ran but had nothing to change" apart from
+    // "backend never ran" instead of both looking like silent no-ops.
+    val rewriteAttempts: Int = 0
 ) {
     val stderrFilePath: String? get() = executed.stderrFilePath
 }

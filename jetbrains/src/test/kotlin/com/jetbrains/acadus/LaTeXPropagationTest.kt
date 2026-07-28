@@ -14,15 +14,31 @@ import com.jetbrains.acadus.engine.ProvenanceGraphService
 import com.jetbrains.acadus.engine.latex.LaTeXValuePropagator
 import com.jetbrains.acadus.model.ExecutionResult
 import com.jetbrains.acadus.model.Fingerprint
+import com.jetbrains.acadus.settings.AcadusSettings
+import com.jetbrains.acadus.settings.AiBackend
 
 class LaTeXPropagationTest : BasePlatformTestCase() {
 
     private var runCounter = 0
+    private var previousBackend: AiBackend = AiBackend.CLAUDE_CLI
 
     override fun setUp() {
         super.setUp()
         runCounter = 0
         project.basePath?.let { java.io.File(it, ".acadus/graph.json").delete() }
+        // This test exercises propagation/regeneration, not AI rewrite backend selection -- pin
+        // NONE so it doesn't shell out to a real `claude` CLI on machines that have one on PATH.
+        val state = AcadusSettings.getInstance().state
+        previousBackend = state.aiBackend
+        state.aiBackend = AiBackend.NONE
+    }
+
+    override fun tearDown() {
+        try {
+            AcadusSettings.getInstance().state.aiBackend = previousBackend
+        } finally {
+            super.tearDown()
+        }
     }
 
     private fun setupLaTeXProject() {

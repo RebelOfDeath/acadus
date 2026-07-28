@@ -69,8 +69,8 @@ class PropagationService(private val project: Project) {
             }
         }
 
-        val proposedRewrites = if (changedValues.isEmpty()) {
-            emptyList()
+        val rewriteOutcome = if (changedValues.isEmpty()) {
+            RewriteAttemptOutcome(0, emptyList())
         } else {
             rewritesForChangedValues(bindingsBeforeRun, changedValues, currentValues)
         }
@@ -109,7 +109,7 @@ class PropagationService(private val project: Project) {
             }
         }
 
-        return PropagationResult(producerId, executed, updatedArtifacts, proposedRewrites)
+        return PropagationResult(producerId, executed, updatedArtifacts, rewriteOutcome.rewrites, rewriteOutcome.attempted)
     }
 
     /**
@@ -228,14 +228,15 @@ class PropagationService(private val project: Project) {
         bindingsBeforeRun: List<Binding>,
         changedValues: Map<String, Pair<String, String>>,
         currentValues: Map<String, String>
-    ): List<ProposedRewrite> {
-        val baseDir = project.guessProjectDir() ?: return emptyList()
+    ): RewriteAttemptOutcome {
+        val baseDir = project.guessProjectDir() ?: return RewriteAttemptOutcome(0, emptyList())
         val parser = LaTeXBindingParser(project)
         val rewriteService = project.service<AiRewriteService>()
         // Two changed artifacts can share a paragraph (and thus the same span) — propose once.
         val seenSpans = mutableSetOf<Pair<String, Int>>()
+        var attempted = 0
 
-        return changedValues.keys.flatMap { artifactId ->
+        val rewrites = changedValues.keys.flatMap { artifactId ->
             val (oldValue, newValue) = changedValues.getValue(artifactId)
 
             bindingsBeforeRun
@@ -264,6 +265,7 @@ class PropagationService(private val project: Project) {
                         .takeIf { it.isNotEmpty() }
                         ?.joinToString("\n")
 
+                    attempted++
                     val rewritten = rewriteService.proposeRewrite(
                         paragraph.text, oldValue, newValue, isLaTeX = true, paragraph = null, valueContext = valueContext
                     )
@@ -279,7 +281,10 @@ class PropagationService(private val project: Project) {
                     )
                 }
         }
+        return RewriteAttemptOutcome(attempted, rewrites)
     }
+
+    private data class RewriteAttemptOutcome(val attempted: Int, val rewrites: List<ProposedRewrite>)
 
     private fun hasLaTeXBindings(graphService: ProvenanceGraphService): Boolean {
         return graphService.graph().bindings.any { binding ->

@@ -2,8 +2,30 @@ package com.jetbrains.acadus
 
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
 import com.jetbrains.acadus.adapters.AiRewriteService
+import com.jetbrains.acadus.settings.AcadusSettings
+import com.jetbrains.acadus.settings.AiBackend
 
 class AiRewriteFallbackTest : BasePlatformTestCase() {
+
+    private var previousBackend: AiBackend = AiBackend.CLAUDE_CLI
+
+    override fun setUp() {
+        super.setUp()
+        // These tests exercise the substitution-only fallback specifically, not whatever backend
+        // happens to be configured on the machine running the suite -- pin it explicitly so a
+        // real `claude` CLI on PATH is never invoked by a plain `./gradlew test` run.
+        val state = AcadusSettings.getInstance().state
+        previousBackend = state.aiBackend
+        state.aiBackend = AiBackend.NONE
+    }
+
+    override fun tearDown() {
+        try {
+            AcadusSettings.getInstance().state.aiBackend = previousBackend
+        } finally {
+            super.tearDown()
+        }
+    }
 
     fun testNoOpRewriteSubstitutesValue() {
         val service = AiRewriteService(project)

@@ -33,12 +33,20 @@ object AcadusNotifications {
         notification.notify(project)
     }
 
-    fun notifyRunSuccess(project: Project, producerCount: Int, artifactCount: Int, rewriteCount: Int) {
+    fun notifyRunSuccess(project: Project, producerCount: Int, artifactCount: Int, rewriteCount: Int, rewriteAttempts: Int = 0) {
         val group = NotificationGroupManager.getInstance().getNotificationGroup("Acadus") ?: return
         val parts = buildList {
             add("Regenerated $producerCount producer${if (producerCount != 1) "s" else ""}")
             add("$artifactCount artifact${if (artifactCount != 1) "s" else ""} updated")
-            if (rewriteCount > 0) add("$rewriteCount rewrite${if (rewriteCount != 1) "s" else ""} proposed")
+            when {
+                // Distinguishes "the AI backend ran and had nothing to change" from "it never ran
+                // at all" -- both looked identical before, which made a misconfigured backend
+                // indistinguishable from a correctly-working one that just had no wording to fix.
+                rewriteCount > 0 -> add("$rewriteCount rewrite${if (rewriteCount != 1) "s" else ""} proposed")
+                rewriteAttempts > 0 -> add(
+                    "AI rewrite checked $rewriteAttempts passage${if (rewriteAttempts != 1) "s" else ""}, no wording change needed"
+                )
+            }
         }
         group.createNotification(parts.joinToString(", "), NotificationType.INFORMATION)
             .notify(project)

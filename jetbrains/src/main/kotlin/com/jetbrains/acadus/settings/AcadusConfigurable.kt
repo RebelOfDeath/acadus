@@ -4,6 +4,7 @@ import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.components.service
 import com.intellij.openapi.options.Configurable
 import com.intellij.openapi.project.ProjectManager
+import com.intellij.openapi.ui.DialogPanel
 import com.intellij.ui.dsl.builder.*
 import com.jetbrains.acadus.AcadusBundle
 import javax.swing.JComponent
@@ -12,6 +13,8 @@ import javax.swing.JPasswordField
 class AcadusConfigurable : Configurable {
 
     override fun getHelpTopic(): String = AcadusWebHelpProvider.TOPIC_SETTINGS
+
+    private lateinit var panel: DialogPanel
 
 
     private var manuscriptRoot = ""
@@ -44,7 +47,7 @@ class AcadusConfigurable : Configurable {
     override fun createComponent(): JComponent {
         loadFromSettings()
 
-        return panel {
+        panel = panel {
             group("Manuscript") {
                 row(AcadusBundle.message("settings.manuscriptRoot")) {
                     textField().bindText(::manuscriptRoot)
@@ -143,38 +146,16 @@ class AcadusConfigurable : Configurable {
                 }
             }
         }
+        return panel
     }
 
-    override fun isModified(): Boolean {
-        val s = AcadusSettings.getInstance().state
-        val project = ProjectManager.getInstance().openProjects.firstOrNull()
-        val ps = project?.let { AcadusProjectSettings.getInstance(it).also { p -> p.ensureSeeded() }.state }
-        return manuscriptRoot != (ps?.manuscriptRoot ?: s.manuscriptRoot) ||
-            executionTimeout != s.executionTimeoutSeconds ||
-            aiBackend != s.aiBackend ||
-            httpEndpoint != s.httpEndpointBaseUrl ||
-            httpModel != s.httpModelName ||
-            claudeCliExecutablePath != s.claudeCliExecutablePath ||
-            claudeCliModel != s.claudeCliModel ||
-            arsMode != s.arsMode ||
-            arsExecutablePath != s.arsExecutablePath ||
-            arsCheckoutPath != s.arsCheckoutPath ||
-            latexEngine != s.latexEngine ||
-            autoRegenOnSave != s.autoRegenOnSave ||
-            autoRegenMaxSeconds != s.autoRegenMaxSeconds ||
-            latexPdfSync != (ps?.latexPdfSync ?: LatexPdfSync.NOTIFY) ||
-            latexRootDocument != (ps?.latexRootDocument ?: s.latexRootDocument) ||
-            generatedValuesPath != (ps?.generatedValuesPath ?: s.generatedValuesPath) ||
-            overleafRemoteUrl != (ps?.overleafRemoteUrl ?: "") ||
-            overleafAutoPullMinutes != (ps?.overleafAutoPullMinutes ?: 0) ||
-            apiKeyChanged ||
-            overleafTokenChanged
-    }
+    override fun isModified(): Boolean = panel.isModified() || apiKeyChanged || overleafTokenChanged
 
     override fun apply() {
+        panel.apply()
         overleafRemoteUrl = com.jetbrains.acadus.adapters.OverleafUrlNormalizer.normalize(overleafRemoteUrl)
 
-        AcadusSettings.getInstance().loadState(AcadusSettings.State(
+        AcadusSettings.getInstance().loadState(AcadusSettings.getInstance().state.copy(
             manuscriptRoot = manuscriptRoot,
             executionTimeoutSeconds = executionTimeout,
             aiBackend = aiBackend,
@@ -222,6 +203,7 @@ class AcadusConfigurable : Configurable {
 
     override fun reset() {
         loadFromSettings()
+        panel.reset()
         apiKeyChanged = false
         overleafTokenChanged = false
     }
@@ -272,12 +254,11 @@ class AcadusConfigurable : Configurable {
         ApplicationManager.getApplication().executeOnPooledThread {
             val result = com.jetbrains.acadus.engine.latex.LaTeXToolchainCheck.validate(engine)
             ApplicationManager.getApplication().invokeLater {
-                javax.swing.JOptionPane.showMessageDialog(
-                    apiKeyField,
-                    if (result.found) "Found: ${result.detail}" else "Not found on PATH. ${result.detail}",
-                    "Acadus: LaTeX toolchain check",
-                    if (result.found) javax.swing.JOptionPane.INFORMATION_MESSAGE else javax.swing.JOptionPane.WARNING_MESSAGE
-                )
+                if (result.found) {
+                    com.intellij.openapi.ui.Messages.showInfoMessage(apiKeyField, "Found: ${result.detail}", "Acadus: LaTeX toolchain check")
+                } else {
+                    com.intellij.openapi.ui.Messages.showWarningDialog(apiKeyField, "Not found on PATH. ${result.detail}", "Acadus: LaTeX toolchain check")
+                }
             }
         }
     }
@@ -286,12 +267,11 @@ class AcadusConfigurable : Configurable {
         ApplicationManager.getApplication().executeOnPooledThread {
             val result = com.jetbrains.acadus.adapters.ClaudeCliCheck.validate(executablePath)
             ApplicationManager.getApplication().invokeLater {
-                javax.swing.JOptionPane.showMessageDialog(
-                    apiKeyField,
-                    result.detail,
-                    "Acadus: Claude CLI check",
-                    if (result.ok) javax.swing.JOptionPane.INFORMATION_MESSAGE else javax.swing.JOptionPane.WARNING_MESSAGE
-                )
+                if (result.ok) {
+                    com.intellij.openapi.ui.Messages.showInfoMessage(apiKeyField, result.detail, "Acadus: Claude CLI check")
+                } else {
+                    com.intellij.openapi.ui.Messages.showWarningDialog(apiKeyField, result.detail, "Acadus: Claude CLI check")
+                }
             }
         }
     }
@@ -299,12 +279,7 @@ class AcadusConfigurable : Configurable {
     private fun syncNow() {
         val project = ProjectManager.getInstance().openProjects.firstOrNull() ?: return
         if (overleafRemoteUrl.isBlank()) {
-            javax.swing.JOptionPane.showMessageDialog(
-                overleafTokenField,
-                "Enter an Overleaf git URL first.",
-                "Acadus: Overleaf sync",
-                javax.swing.JOptionPane.WARNING_MESSAGE
-            )
+            com.intellij.openapi.ui.Messages.showWarningDialog(overleafTokenField, "Enter an Overleaf git URL first.", "Acadus: Overleaf sync")
             return
         }
         ApplicationManager.getApplication().executeOnPooledThread {
@@ -326,12 +301,7 @@ class AcadusConfigurable : Configurable {
         val apiKey = enteredKey.ifBlank { config.resolveApiKey() ?: "" }
 
         if (baseUrl.isBlank() || model.isBlank() || apiKey.isBlank()) {
-            javax.swing.JOptionPane.showMessageDialog(
-                apiKeyField,
-                "Please fill in the base URL, model, and API key first.",
-                "Acadus: test connection",
-                javax.swing.JOptionPane.WARNING_MESSAGE
-            )
+            com.intellij.openapi.ui.Messages.showWarningDialog(apiKeyField, "Please fill in the base URL, model, and API key first.", "Acadus: test connection")
             return
         }
 
@@ -339,13 +309,11 @@ class AcadusConfigurable : Configurable {
         ApplicationManager.getApplication().executeOnPooledThread {
             val result = testRequest(baseUrl, model, apiKey)
             ApplicationManager.getApplication().invokeLater {
-                javax.swing.JOptionPane.showMessageDialog(
-                    apiKeyField,
-                    result,
-                    "Acadus: test connection",
-                    if (result.startsWith("OK")) javax.swing.JOptionPane.INFORMATION_MESSAGE
-                    else javax.swing.JOptionPane.ERROR_MESSAGE
-                )
+                if (result.startsWith("OK")) {
+                    com.intellij.openapi.ui.Messages.showInfoMessage(apiKeyField, result, "Acadus: test connection")
+                } else {
+                    com.intellij.openapi.ui.Messages.showErrorDialog(apiKeyField, result, "Acadus: test connection")
+                }
             }
         }
     }

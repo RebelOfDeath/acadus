@@ -5,6 +5,7 @@ import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.ui.DialogPanel
 import com.intellij.openapi.ui.DialogWrapper
+import com.intellij.openapi.ui.Messages
 import com.intellij.ui.components.JBScrollPane
 import com.intellij.util.IconUtil
 import com.intellij.util.ui.JBUI
@@ -23,11 +24,10 @@ import java.awt.event.ActionEvent
 import javax.swing.Action
 import javax.swing.BoxLayout
 import javax.swing.JComponent
+import javax.swing.JEditorPane
 import javax.swing.JLabel
-import javax.swing.JOptionPane
 import javax.swing.JPanel
 import javax.swing.JPasswordField
-import javax.swing.JTextArea
 
 /**
  * First-run setup wizard (W-ONB4): introduces Acadus's main features, then collects the global
@@ -86,20 +86,6 @@ class AcadusSetupWizardDialog(private val project: Project) : DialogWrapper(proj
     /** Fixed to a width comfortably inside the dialog so nothing needs to scroll horizontally. */
     private val contentWidth = 520
 
-    private fun wrappingText(text: String): JComponent {
-        val area = JTextArea(text)
-        area.isEditable = false
-        area.isOpaque = false
-        area.lineWrap = true
-        area.wrapStyleWord = true
-        area.alignmentX = Component.LEFT_ALIGNMENT
-        area.size = Dimension(contentWidth, Short.MAX_VALUE.toInt())
-        val wrappedHeight = area.preferredSize.height
-        area.preferredSize = Dimension(contentWidth, wrappedHeight)
-        area.maximumSize = Dimension(contentWidth, wrappedHeight)
-        return area
-    }
-
     private fun buildWelcomePage(): JComponent = JPanel().apply {
         layout = BoxLayout(this, BoxLayout.Y_AXIS)
         border = JBUI.Borders.empty(12)
@@ -113,11 +99,6 @@ class AcadusSetupWizardDialog(private val project: Project) : DialogWrapper(proj
             border = JBUI.Borders.empty(8, 0, 14, 0)
         })
 
-        add(wrappingText(
-            "Acadus keeps your manuscript in sync with the code and data that produced it. " +
-                "Here is a quick tour of what it does:"
-        ))
-
         val features = listOf(
             "Provenance graph: tracks which producer script created each figure or value.",
             "Staleness detection: flags figures and numbers whose inputs changed since the last run.",
@@ -126,14 +107,24 @@ class AcadusSetupWizardDialog(private val project: Project) : DialogWrapper(proj
             "Citation checking (ARS): verifies citations against the literature.",
             "Overleaf sync: keeps a connected Overleaf project's git remote up to date."
         )
-        features.forEach { feature ->
-            add(wrappingText("• $feature").apply { border = JBUI.Borders.emptyTop(6) })
-        }
 
-        add(wrappingText(
-            "Next, set a few defaults. Every new project starts from these, and you can " +
-                "override any of it per project later in Settings > Tools > Acadus."
-        ).apply { border = JBUI.Borders.emptyTop(16) })
+        // JEditorPane + HTML wraps reliably at construction time; a raw JTextArea's preferred-size
+        // trick (setSize then read preferredSize) can compute a zero height before the component is
+        // ever realized, collapsing the whole welcome page to just the icon and title.
+        val html = """
+            <html><body style="width: ${contentWidth}px;">
+            <p>Acadus keeps your manuscript in sync with the code and data that produced it.
+            Here is a quick tour of what it does:</p>
+            <ul>${features.joinToString("") { "<li>$it</li>" }}</ul>
+            <p>Next, set a few defaults. Every new project starts from these, and you can
+            override any of it per project later in Settings &gt; Tools &gt; Acadus.</p>
+            </body></html>
+        """.trimIndent()
+        add(JEditorPane("text/html", html).apply {
+            isEditable = false
+            isOpaque = false
+            alignmentX = Component.LEFT_ALIGNMENT
+        })
     }
 
     private fun buildConfigurePage(): DialogPanel = com.intellij.ui.dsl.builder.panel {
@@ -168,12 +159,11 @@ class AcadusSetupWizardDialog(private val project: Project) : DialogWrapper(proj
         ApplicationManager.getApplication().executeOnPooledThread {
             val result = LaTeXToolchainCheck.validate(engine)
             ApplicationManager.getApplication().invokeLater {
-                JOptionPane.showMessageDialog(
-                    cardsHolder,
-                    if (result.found) "Found: ${result.detail}" else "Not found on PATH. ${result.detail}",
-                    "Acadus: LaTeX toolchain check",
-                    if (result.found) JOptionPane.INFORMATION_MESSAGE else JOptionPane.WARNING_MESSAGE
-                )
+                if (result.found) {
+                    Messages.showInfoMessage(cardsHolder, "Found: ${result.detail}", "Acadus: LaTeX toolchain check")
+                } else {
+                    Messages.showWarningDialog(cardsHolder, "Not found on PATH. ${result.detail}", "Acadus: LaTeX toolchain check")
+                }
             }
         }
     }
@@ -182,12 +172,11 @@ class AcadusSetupWizardDialog(private val project: Project) : DialogWrapper(proj
         ApplicationManager.getApplication().executeOnPooledThread {
             val result = com.jetbrains.acadus.adapters.ClaudeCliCheck.validate(executablePath)
             ApplicationManager.getApplication().invokeLater {
-                JOptionPane.showMessageDialog(
-                    cardsHolder,
-                    result.detail,
-                    "Acadus: Claude CLI check",
-                    if (result.ok) JOptionPane.INFORMATION_MESSAGE else JOptionPane.WARNING_MESSAGE
-                )
+                if (result.ok) {
+                    Messages.showInfoMessage(cardsHolder, result.detail, "Acadus: Claude CLI check")
+                } else {
+                    Messages.showWarningDialog(cardsHolder, result.detail, "Acadus: Claude CLI check")
+                }
             }
         }
     }

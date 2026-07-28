@@ -3,8 +3,29 @@ package com.jetbrains.acadus
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
 import com.jetbrains.acadus.adapters.AiRewriteService
 import com.jetbrains.acadus.engine.latex.LaTeXRewriteProtector
+import com.jetbrains.acadus.settings.AcadusSettings
+import com.jetbrains.acadus.settings.AiBackend
 
 class LaTeXRewriteProtectorTest : BasePlatformTestCase() {
+
+    private var previousBackend: AiBackend = AiBackend.CLAUDE_CLI
+
+    override fun setUp() {
+        super.setUp()
+        // This test exercises LaTeX masking around a rewrite, not AI backend selection -- pin
+        // NONE so it doesn't shell out to a real `claude` CLI on machines that have one on PATH.
+        val state = AcadusSettings.getInstance().state
+        previousBackend = state.aiBackend
+        state.aiBackend = AiBackend.NONE
+    }
+
+    override fun tearDown() {
+        try {
+            AcadusSettings.getInstance().state.aiBackend = previousBackend
+        } finally {
+            super.tearDown()
+        }
+    }
 
     fun testInlineMathProtected() {
         val sentence = "The loss converges to \$\\epsilon = 0.05\$ after 20 epochs with accuracy 92.40%."

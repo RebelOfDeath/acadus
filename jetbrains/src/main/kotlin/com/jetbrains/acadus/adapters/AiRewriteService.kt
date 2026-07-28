@@ -2,6 +2,7 @@ package com.jetbrains.acadus.adapters
 
 import com.intellij.openapi.components.Service
 import com.intellij.openapi.components.service
+import com.intellij.openapi.diagnostic.thisLogger
 import com.intellij.openapi.project.Project
 import com.jetbrains.acadus.adapters.ai.ClaudeCliBackend
 import com.jetbrains.acadus.adapters.ai.OpenAiHttpBackend
@@ -54,11 +55,16 @@ open class AiRewriteService(private val project: Project) {
             paragraph
         } else null
 
-        val outcome = resolvedBackend().propose(anchored.masked, oldValue, newValue, context, valueContext)
+        val backend = resolvedBackend()
+        val outcome = backend.propose(anchored.masked, oldValue, newValue, context, valueContext)
 
         val rewritten = when (outcome) {
-            is RewriteOutcome.Proposed -> outcome.sentence
+            is RewriteOutcome.Proposed -> {
+                thisLogger().info("AI rewrite: ${backend.javaClass.simpleName} proposed a change ($oldValue -> $newValue)")
+                outcome.sentence
+            }
             is RewriteOutcome.Degraded -> {
+                thisLogger().info("AI rewrite: ${backend.javaClass.simpleName} degraded to substitution: ${outcome.reason}")
                 notifyDegradedOnce(outcome.reason)
                 outcome.sentence // substitution fallback already applied inside the backend
             }
@@ -85,8 +91,10 @@ open class AiRewriteService(private val project: Project) {
     private fun resolvedBackend(): RewriteBackend {
         val config = project.service<AcadusConfig>()
 
-        // HOCON provider overrides the IDE settings enum.
-        val provider = runCatching { config.aiProvider() }.getOrNull()
+        // Only a provider explicitly set in a .acadus/acadus.conf file overrides the IDE settings
+        // enum -- the bundled reference.conf default ("http") must not silently win over whatever
+        // backend the user picked in Settings > Tools > Acadus.
+        val provider = runCatching { config.aiProviderOverride() }.getOrNull()
 
         val backend = when (provider) {
             "none" -> AiBackend.NONE
