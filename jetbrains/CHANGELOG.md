@@ -2,6 +2,46 @@
 
 ## [Unreleased]
 
+## [0.0.1-alpha.2] - 2026-07-28
+
+### Fixed — AI rewrite backend silently ignored, settings dialog regressions
+
+- `AiRewriteService.resolvedBackend()` treated the bundled `reference.conf` default
+  (`acadus.ai.provider = "http"`) as if it were an explicit HOCON override, so it always won over
+  whatever backend was picked in Settings > Tools > Acadus — selecting **Claude CLI** had no effect
+  unless a `.acadus/acadus.conf` file happened to also say `provider = "http"`. Added
+  `AcadusConfig.aiProviderOverride()`, which only returns non-null when a project/user HOCON file
+  explicitly sets `provider`, and pointed `resolvedBackend()` at that instead
+- `AcadusConfigurable` (Settings > Tools > Acadus) implemented `Configurable` directly without ever
+  calling the underlying Kotlin UI DSL panel's own `apply()`/`reset()`/`isModified()`, so none of
+  its bound fields — the AI backend combo box included — actually picked up UI edits before being
+  persisted; every setting silently reverted to its last-saved value. Now stores the panel and
+  delegates to it, matching the pattern the first-run setup wizard already used correctly
+- `AcadusConfigurable.apply()` rebuilt `AcadusSettings.State` from scratch instead of `.copy()`-ing
+  the existing state, silently resetting `compileAfterPropagate` and `setupWizardShown` to their
+  defaults on every Apply (the latter would have made the first-run wizard reappear every restart)
+- The first-run setup wizard's welcome page rendered blank below the title: `wrappingText()`'s
+  manual `JTextArea` sizing trick (`setSize` then read `preferredSize`) could compute a zero height
+  before the component was ever realized. Replaced with a single HTML `JEditorPane`, the same
+  pattern already used and proven in `AboutAcadusDialog`
+- The Settings/wizard "Validate" buttons (LaTeX toolchain, Claude CLI) and the HTTP "Test
+  connection"/Overleaf "Sync now" warnings used raw `javax.swing.JOptionPane`, which isn't part of
+  IntelliJ's modal-dialog stack — the popup was created behind the active Settings/wizard dialog and
+  only became visible after closing it. Replaced every call site with
+  `com.intellij.openapi.ui.Messages`, already used elsewhere in the codebase for this reason
+- The AI rewrite pipeline gave no indication of whether it ran at all: a value change whose prose
+  didn't need rewording looked identical to a backend that never ran. `PropagationResult` now
+  carries a `rewriteAttempts` count (regardless of whether a change was proposed), surfaced through
+  `notifyRunSuccess` as "AI rewrite checked N passage(s), no wording change needed" when nothing was
+  proposed but the backend did run; `AiRewriteService` also logs the backend used and outcome on
+  every attempt, not just failures
+
+### Removed
+
+- `DEMO_WALKTHROUGH.md`
+
+## [0.0.1-alpha.1] - 2026-07-27
+
 ### Added — About Acadus info page and dogfooding polish
 
 - New **About Acadus…** dialog (`AboutAcadusAction`/`AboutAcadusDialog`), reachable from the tool
@@ -336,7 +376,9 @@
 - Example project (`acadus-demo`) for development and pitch demos
 - 49 functional tests including golden path integration test
 
-[Unreleased]: https://github.com/JetBrains-Research/acadus/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/JetBrains-Research/acadus/compare/0.0.1-alpha.2...HEAD
+[0.0.1-alpha.2]: https://github.com/JetBrains-Research/acadus/compare/0.0.1-alpha.1...0.0.1-alpha.2
+[0.0.1-alpha.1]: https://github.com/JetBrains-Research/acadus/compare/v0.4.0...0.0.1-alpha.1
 [0.4.0]: https://github.com/JetBrains-Research/acadus/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/JetBrains-Research/acadus/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/JetBrains-Research/acadus/compare/v0.1.0...v0.2.0
