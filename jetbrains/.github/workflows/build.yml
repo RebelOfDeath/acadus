@@ -20,7 +20,11 @@ on:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
+  # Only cancel in-progress PR runs. Push-to-main runs are the only ones that write to the
+  # Gradle Actions cache (v6 only writes from the default branch); cancelling one mid-download
+  # can persist a corrupted/partial cache entry that every subsequent run (main and PRs) then
+  # restores, causing ClosedFileSystemException during dependency resolution.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
 
@@ -51,6 +55,13 @@ jobs:
       # Setup Gradle
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v6
+        with:
+          # The default "enhanced" provider is a closed-source caching backend that isn't
+          # reachable via `gh cache`/actions/cache — a corrupted entry there (e.g. transforms-4,
+          # see https://github.com/gradle/gradle/issues/28974) can't be cleared through the
+          # normal Actions cache UI/CLI and silently keeps failing every run. "basic" is a thin,
+          # open-source wrapper over the standard actions/cache so cache issues stay clearable.
+          cache-provider: basic
 
       # Build plugin
       - name: Build plugin
@@ -93,6 +104,7 @@ jobs:
         uses: gradle/actions/setup-gradle@v6
         with:
           cache-read-only: true
+          cache-provider: basic
 
       # Run tests
       - name: Run Tests
@@ -136,6 +148,7 @@ jobs:
         uses: gradle/actions/setup-gradle@v6
         with:
           cache-read-only: true
+          cache-provider: basic
 
       # Run Verify Plugin task and IntelliJ Plugin Verifier tool
       - name: Run Plugin Verification tasks
@@ -176,6 +189,7 @@ jobs:
         uses: gradle/actions/setup-gradle@v6
         with:
           cache-read-only: true
+          cache-provider: basic
 
       # Remove old release drafts by using the curl request for the available releases with a draft flag
       - name: Remove Old Release Drafts
