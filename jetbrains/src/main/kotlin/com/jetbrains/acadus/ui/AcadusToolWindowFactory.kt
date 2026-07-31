@@ -82,6 +82,7 @@ private class AcadusToolWindowPanel(private val project: Project) : JPanel(Borde
     private val staleList = JList(staleListModel)
     private val unboundListModel = DefaultListModel<String>()
     private val overleafPanel = OverleafPanel(project)
+    private val skillRegistryPanel = SkillRegistryPanel(project)
 
     init {
         // Toolbar with Regenerate All and Reindex actions.
@@ -121,6 +122,8 @@ private class AcadusToolWindowPanel(private val project: Project) : JPanel(Borde
 
         tabbedPane.addTab("Overleaf", overleafPanel)
 
+        tabbedPane.addTab(AcadusBundle.message("toolWindow.skillRegistry"), skillRegistryPanel)
+
         // ONB1: Get Started checklist above the tabbed pane
         val getStartedPanel = GetStartedPanel(project)
         val centerWrapper = JPanel(BorderLayout())
@@ -142,6 +145,7 @@ private class AcadusToolWindowPanel(private val project: Project) : JPanel(Borde
         refreshStaleList()
         refreshUnboundList()
         overleafPanel.refresh()
+        skillRegistryPanel.reload()
     }
 
     private fun refreshUnboundList() {

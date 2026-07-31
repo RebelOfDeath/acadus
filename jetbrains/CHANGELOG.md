@@ -2,6 +2,18 @@
 
 ## [Unreleased]
 
+### Added — Skill Registry
+
+- New Skill Registry: a curated, searchable set of Claude Code skills users can install into a
+  project's `.claude/skills/` with one click, so the coding agent picks them up immediately.
+  Configurable from the tool window's new "Skill Registry" tab, from Settings > Tools > Acadus >
+  Skill Registry, and from Tools > Acadus > Open Skill Registry…
+  (`SkillRegistryService`, `SkillRegistryPanel`).
+- First bundled skill: **LaTeX Writing Advice**, condensed and adapted with attribution from
+  Diomidis Spinellis's [latex-advice](https://github.com/dspinellis/latex-advice) guide
+  (CC BY-SA 4.0). Covers source hygiene, build/CI, bibliography management, math/table/figure
+  formatting, typography, and scientific writing style.
+
 ## [0.0.1-alpha.2] - 2026-07-28
 
 ### Fixed — AI rewrite backend silently ignored, settings dialog regressions
