@@ -3,6 +3,8 @@ package com.jetbrains.acadus.adapters
 import com.intellij.openapi.components.Service
 import com.intellij.openapi.diagnostic.thisLogger
 import com.intellij.openapi.project.Project
+import com.jetbrains.acadus.model.ZoteroCollection
+import com.jetbrains.acadus.model.ZoteroCollectionItemsResult
 import com.jetbrains.acadus.model.ZoteroConnectionResult
 import com.jetbrains.acadus.model.ZoteroSearchResult
 import com.jetbrains.acadus.settings.AcadusProjectSettings
@@ -101,6 +103,67 @@ open class ZoteroAdapter(private val project: Project) {
             thisLogger().warn("Zotero BibTeX export failed for item $itemKey", e)
             null
         }
+    }
+
+    /**
+     * Fetches the whole collection tree (all levels), breadth-first, capped at [maxCollections] to
+     * bound worst-case cost against very large libraries. Each node's `parentKey` is the collection
+     * it was fetched under, so callers don't need to parse the API's `parentCollection` field
+     * (which is either a key string or the literal `false` for top-level collections).
+     */
+    fun fetchCollections(maxCollections: Int = 500): List<ZoteroCollection> {
+        if (!isConfigured()) return emptyList()
+        val result = mutableListOf<ZoteroCollection>()
+        val queue = ArrayDeque<String?>()
+        queue.add(null)
+        while (queue.isNotEmpty() && result.size < maxCollections) {
+            val parent = queue.removeFirst()
+            val path = if (parent == null) "/collections" else "/collections/$parent/collections"
+            val url = "${apiBaseUrl()}/api${libraryPath()}$path?format=json&limit=100"
+            val response = try {
+                send(url)
+            } catch (e: Exception) {
+                thisLogger().warn("Zotero collection fetch failed", e)
+                break
+            }
+            if (response.statusCode !in 200..299) break
+
+            for ((key, name) in ZoteroCollectionParser.parse(response.body)) {
+                if (result.size >= maxCollections) break
+                result.add(ZoteroCollection(key, name, parent))
+                queue.add(key)
+            }
+        }
+        return result
+    }
+
+    /** Fetches every top-level item directly in [collectionKey] (excludes child notes/attachments), paginated up to [maxItems]. */
+    fun fetchCollectionItems(collectionKey: String, maxItems: Int = 500): ZoteroCollectionItemsResult {
+        if (!isConfigured()) {
+            return ZoteroCollectionItemsResult(error = "Group library id is required when Library type is Group.")
+        }
+        val items = mutableListOf<com.jetbrains.acadus.model.ZoteroItem>()
+        val pageSize = 100
+        var start = 0
+        while (items.size < maxItems) {
+            val url = "${apiBaseUrl()}/api${libraryPath()}/collections/$collectionKey/items/top" +
+                "?format=json&limit=$pageSize&start=$start"
+            val response = try {
+                send(url)
+            } catch (e: Exception) {
+                thisLogger().warn("Zotero collection item fetch failed", e)
+                return ZoteroCollectionItemsResult(items = items, error = "Fetch failed: ${e.message}")
+            }
+            if (response.statusCode !in 200..299) {
+                return ZoteroCollectionItemsResult(items = items, error = "Zotero responded with HTTP ${response.statusCode}.")
+            }
+            val page = ZoteroItemParser.parse(response.body)
+            if (page.isEmpty()) break
+            items.addAll(page)
+            if (page.size < pageSize) break
+            start += pageSize
+        }
+        return ZoteroCollectionItemsResult(items = items.take(maxItems), truncated = items.size > maxItems)
     }
 
     /** Deep link back into the Zotero desktop client for a given item key. */

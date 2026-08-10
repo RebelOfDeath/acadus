@@ -22,6 +22,22 @@ data class ZoteroConnectionResult(
     val detail: String
 )
 
+/** One node in the Zotero collection tree. [parentKey] is null for a top-level collection. */
+data class ZoteroCollection(
+    val key: String,
+    val name: String,
+    val parentKey: String?
+) {
+    /** Lets a plain [javax.swing.tree.DefaultMutableTreeNode] wrapping this render as just its name. */
+    override fun toString(): String = name
+}
+
+data class ZoteroCollectionItemsResult(
+    val items: List<ZoteroItem> = emptyList(),
+    val truncated: Boolean = false,
+    val error: String? = null
+)
+
 /** One `@type{key, ...}` block found in a `.bib` file, kept as an opaque raw block so untouched entries round-trip byte-for-byte. */
 data class BibEntry(
     val type: String,

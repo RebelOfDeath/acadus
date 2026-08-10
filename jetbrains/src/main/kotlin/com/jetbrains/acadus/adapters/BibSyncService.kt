@@ -67,33 +67,80 @@ open class BibSyncService(private val project: Project) {
         }
     }
 
-    /** Fetches [item]'s BibTeX from Zotero and appends it to the `.bib` file, tracking it for future sync. */
-    fun addReference(item: ZoteroItem): BibSyncOutcome {
-        val tracked = trackedReferences()
+    private data class AddAttempt(val outcome: BibSyncOutcome, val bibText: String, val tracked: List<TrackedReference>)
+
+    /** Pure decision step shared by [addReference] and [addReferences] — no I/O beyond the BibTeX fetch. */
+    private fun tryAddReference(item: ZoteroItem, bibText: String, tracked: List<TrackedReference>): AddAttempt {
         if (tracked.any { it.zoteroKey == item.key }) {
-            return BibSyncOutcome(success = true, message = "${item.title} is already tracked.")
+            return AddAttempt(BibSyncOutcome(success = true, message = "${item.title} is already tracked."), bibText, tracked)
         }
 
-        val bibText = fetchBibTexFor(item.key)
-            ?: return BibSyncOutcome(success = false, message = "Could not fetch a BibTeX export for ${item.title} from Zotero.")
+        val fetched = fetchBibTexFor(item.key)
+            ?: return AddAttempt(
+                BibSyncOutcome(success = false, message = "Could not fetch a BibTeX export for ${item.title} from Zotero."),
+                bibText, tracked
+            )
 
-        val parsedEntries = BibFileParser.parse(bibText)
-        val newEntry = parsedEntries.firstOrNull()
-            ?: return BibSyncOutcome(success = false, message = "Zotero returned an empty or unparseable BibTeX entry for ${item.title}.")
+        val newEntry = BibFileParser.parse(fetched).firstOrNull()
+            ?: return AddAttempt(
+                BibSyncOutcome(success = false, message = "Zotero returned an empty or unparseable BibTeX entry for ${item.title}."),
+                bibText, tracked
+            )
 
-        val currentText = readBibText()
-        val existingEntry = BibFileParser.parse(currentText).firstOrNull { it.citeKey == newEntry.citeKey }
-        if (existingEntry != null) {
-            return BibSyncOutcome(
-                success = false,
-                message = "Citation key '${newEntry.citeKey}' already exists in ${bibFile().name} and isn't tracked by Acadus. " +
-                    "Resolve the key collision in Zotero (or the .bib file) before adding this item."
+        if (BibFileParser.parse(bibText).any { it.citeKey == newEntry.citeKey }) {
+            return AddAttempt(
+                BibSyncOutcome(
+                    success = false,
+                    message = "Citation key '${newEntry.citeKey}' already exists in ${bibFile().name} and isn't tracked by Acadus. " +
+                        "Resolve the key collision in Zotero (or the .bib file) before adding this item."
+                ),
+                bibText, tracked
             )
         }
 
-        writeBibText(BibFileParser.insertEntry(currentText, newEntry.rawText))
-        saveTrackedReferences(tracked + TrackedReference(item.key, newEntry.citeKey, newEntry.rawText))
-        return BibSyncOutcome(success = true, message = "Added ${newEntry.citeKey} to ${bibFile().name}.")
+        return AddAttempt(
+            BibSyncOutcome(success = true, message = "Added ${newEntry.citeKey} to ${bibFile().name}."),
+            BibFileParser.insertEntry(bibText, newEntry.rawText),
+            tracked + TrackedReference(item.key, newEntry.citeKey, newEntry.rawText)
+        )
+    }
+
+    /** Fetches [item]'s BibTeX from Zotero and appends it to the `.bib` file, tracking it for future sync. */
+    fun addReference(item: ZoteroItem): BibSyncOutcome {
+        val attempt = tryAddReference(item, readBibText(), trackedReferences())
+        if (attempt.outcome.success) {
+            writeBibText(attempt.bibText)
+            saveTrackedReferences(attempt.tracked)
+        }
+        return attempt.outcome
+    }
+
+    /**
+     * Adds every item in [items] — e.g. everything in a Zotero collection — writing the `.bib`
+     * file and the tracked-reference sidecar once at the end rather than per item. Per-item
+     * outcomes are returned in the same order as [items] so the caller can report what happened
+     * to each one (added, already tracked, or failed with why).
+     */
+    fun addReferences(items: List<ZoteroItem>): List<BibSyncOutcome> {
+        var bibText = readBibText()
+        var tracked = trackedReferences()
+        var changed = false
+
+        val outcomes = items.map { item ->
+            val attempt = tryAddReference(item, bibText, tracked)
+            if (attempt.outcome.success) {
+                bibText = attempt.bibText
+                tracked = attempt.tracked
+                changed = true
+            }
+            attempt.outcome
+        }
+
+        if (changed) {
+            writeBibText(bibText)
+            saveTrackedReferences(tracked)
+        }
+        return outcomes
     }
 
     /**

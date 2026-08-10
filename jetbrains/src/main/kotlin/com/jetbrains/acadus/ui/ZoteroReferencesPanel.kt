@@ -9,11 +9,13 @@ import com.intellij.ui.components.JBLabel
 import com.intellij.ui.components.JBList
 import com.intellij.ui.components.JBScrollPane
 import com.intellij.ui.components.JBTextField
+import com.intellij.ui.treeStructure.Tree
 import com.intellij.util.ui.JBUI
 import com.jetbrains.acadus.adapters.BibSyncService
 import com.jetbrains.acadus.adapters.ZoteroAdapter
 import com.jetbrains.acadus.model.BibConflictKind
 import com.jetbrains.acadus.model.TrackedReference
+import com.jetbrains.acadus.model.ZoteroCollection
 import com.jetbrains.acadus.model.ZoteroItem
 import java.awt.BorderLayout
 import java.awt.Component
@@ -29,12 +31,16 @@ import javax.swing.JLabel
 import javax.swing.JList
 import javax.swing.JPanel
 import javax.swing.JSplitPane
+import javax.swing.JTabbedPane
 import javax.swing.ListSelectionModel
+import javax.swing.tree.DefaultMutableTreeNode
+import javax.swing.tree.DefaultTreeModel
 
 /**
- * Searches the connected Zotero library, adds/removes items as tracked references, and keeps the
- * project's `.bib` file in sync with them — shared by the Acadus tool window's Zotero tab and
- * [ZoteroSearchDialog], the same way [SkillRegistryPanel] backs both its tool window tab and dialog.
+ * Searches or browses the connected Zotero library, adds/removes items as tracked references, and
+ * keeps the project's `.bib` file in sync with them — shared by the Acadus tool window's Zotero
+ * tab and [ZoteroSearchDialog], the same way [SkillRegistryPanel] backs both its tool window tab
+ * and dialog.
  */
 class ZoteroReferencesPanel(private val project: Project) : JPanel(BorderLayout()) {
 
@@ -49,6 +55,17 @@ class ZoteroReferencesPanel(private val project: Project) : JPanel(BorderLayout(
     private val openButton = JButton("Open in Zotero")
     private val searchStatusLabel = JBLabel(" ")
 
+    private val collectionsTreeRoot = DefaultMutableTreeNode("Library")
+    private val collectionsTreeModel = DefaultTreeModel(collectionsTreeRoot)
+    private val collectionsTree = Tree(collectionsTreeModel)
+    private val refreshCollectionsButton = JButton("Refresh")
+    private val collectionItemsModel = DefaultListModel<ZoteroItem>()
+    private val collectionItemsList = JBList(collectionItemsModel)
+    private val addSelectedInCollectionButton = JButton("Add Selected")
+    private val addAllInCollectionButton = JButton("Add All in Collection")
+    private val browseStatusLabel = JBLabel(" ")
+    private var currentCollectionName = ""
+
     private val trackedModel = DefaultListModel<TrackedReference>()
     private val trackedList = JBList(trackedModel)
     private val removeButton = JButton("Remove")
@@ -57,16 +74,13 @@ class ZoteroReferencesPanel(private val project: Project) : JPanel(BorderLayout(
 
     init {
         searchResultsList.selectionMode = ListSelectionModel.SINGLE_SELECTION
-        searchResultsList.cellRenderer = object : DefaultListCellRenderer() {
-            override fun getListCellRendererComponent(
-                list: JList<*>?, value: Any?, index: Int, isSelected: Boolean, cellHasFocus: Boolean
-            ): Component {
-                val label = super.getListCellRendererComponent(list, value, index, isSelected, cellHasFocus) as JLabel
-                val item = value as? ZoteroItem ?: return label
-                label.text = "${item.title} - ${item.creatorSummary} (${item.date.take(4)})".trim()
-                return label
-            }
-        }
+        searchResultsList.cellRenderer = zoteroItemRenderer()
+        collectionItemsList.selectionMode = ListSelectionModel.SINGLE_SELECTION
+        collectionItemsList.cellRenderer = zoteroItemRenderer()
+        collectionsTree.isRootVisible = false
+        collectionsTree.showsRootHandles = true
+        collectionsTree.selectionModel.selectionMode = javax.swing.tree.TreeSelectionModel.SINGLE_TREE_SELECTION
+
         trackedList.selectionMode = ListSelectionModel.SINGLE_SELECTION
         trackedList.cellRenderer = object : DefaultListCellRenderer() {
             override fun getListCellRendererComponent(
@@ -79,7 +93,11 @@ class ZoteroReferencesPanel(private val project: Project) : JPanel(BorderLayout(
             }
         }
 
-        add(JSplitPane(JSplitPane.VERTICAL_SPLIT, searchPanel(), trackedPanel()).apply {
+        val topTabs = JTabbedPane().apply {
+            addTab("Search", searchPanel())
+            addTab("Browse", browsePanel())
+        }
+        add(JSplitPane(JSplitPane.VERTICAL_SPLIT, topTabs, trackedPanel()).apply {
             resizeWeight = 0.5
         }, BorderLayout.CENTER)
 
@@ -104,12 +122,47 @@ class ZoteroReferencesPanel(private val project: Project) : JPanel(BorderLayout(
             }
         })
 
+        collectionsTree.addTreeSelectionListener {
+            val node = collectionsTree.lastSelectedPathComponent as? DefaultMutableTreeNode
+            val collection = node?.userObject as? ZoteroCollection
+            if (collection != null) loadCollectionItems(collection) else {
+                collectionItemsModel.clear()
+                addAllInCollectionButton.isEnabled = false
+                browseStatusLabel.text = " "
+            }
+        }
+        refreshCollectionsButton.addActionListener { reloadCollections() }
+        addSelectedInCollectionButton.addActionListener { addSelectedInCollectionToBibliography() }
+        addAllInCollectionButton.addActionListener { addAllInCollectionToBibliography() }
+        addSelectedInCollectionButton.isEnabled = false
+        addAllInCollectionButton.isEnabled = false
+        collectionItemsList.addListSelectionListener {
+            addSelectedInCollectionButton.isEnabled = collectionItemsList.selectedValue != null
+        }
+        collectionItemsList.addMouseListener(object : MouseAdapter() {
+            override fun mouseClicked(e: MouseEvent) {
+                if (e.clickCount == 2) BrowserUtil.browse(adapter.itemLink(collectionItemsList.selectedValue?.key ?: return))
+            }
+        })
+
         removeButton.addActionListener { removeSelectedReference() }
         removeButton.isEnabled = false
         trackedList.addListSelectionListener { removeButton.isEnabled = trackedList.selectedValue != null }
         resolveConflictsButton.addActionListener { resolveConflicts() }
 
+        reloadCollections()
         reloadTrackedReferences()
+    }
+
+    private fun zoteroItemRenderer(): DefaultListCellRenderer = object : DefaultListCellRenderer() {
+        override fun getListCellRendererComponent(
+            list: JList<*>?, value: Any?, index: Int, isSelected: Boolean, cellHasFocus: Boolean
+        ): Component {
+            val label = super.getListCellRendererComponent(list, value, index, isSelected, cellHasFocus) as JLabel
+            val item = value as? ZoteroItem ?: return label
+            label.text = "${item.title} - ${item.creatorSummary} (${item.date.take(4)})".trim()
+            return label
+        }
     }
 
     private fun searchPanel(): JComponent = JPanel(BorderLayout()).apply {
@@ -126,6 +179,25 @@ class ZoteroReferencesPanel(private val project: Project) : JPanel(BorderLayout(
             add(searchStatusLabel, BorderLayout.WEST)
             add(JPanel().apply { add(addButton); add(openButton) }, BorderLayout.EAST)
         }, BorderLayout.SOUTH)
+    }
+
+    private fun browsePanel(): JComponent = JPanel(BorderLayout()).apply {
+        val treePanel = JPanel(BorderLayout()).apply {
+            add(JBScrollPane(collectionsTree), BorderLayout.CENTER)
+            add(JPanel(BorderLayout()).apply {
+                border = JBUI.Borders.empty(4)
+                add(refreshCollectionsButton, BorderLayout.EAST)
+            }, BorderLayout.SOUTH)
+        }
+        val itemsPanel = JPanel(BorderLayout()).apply {
+            add(JBScrollPane(collectionItemsList), BorderLayout.CENTER)
+            add(JPanel(BorderLayout()).apply {
+                border = JBUI.Borders.empty(4)
+                add(browseStatusLabel, BorderLayout.WEST)
+                add(JPanel().apply { add(addSelectedInCollectionButton); add(addAllInCollectionButton) }, BorderLayout.EAST)
+            }, BorderLayout.SOUTH)
+        }
+        add(JSplitPane(JSplitPane.HORIZONTAL_SPLIT, treePanel, itemsPanel).apply { dividerLocation = 220 }, BorderLayout.CENTER)
     }
 
     private fun trackedPanel(): JComponent = JPanel(BorderLayout()).apply {
@@ -172,6 +244,91 @@ class ZoteroReferencesPanel(private val project: Project) : JPanel(BorderLayout(
                 addButton.isEnabled = true
                 searchStatusLabel.text = outcome.message
                 if (outcome.success) reloadTrackedReferences()
+            }
+        }
+    }
+
+    /** Fetches the whole collection tree in the background and rebuilds the tree model on the EDT. */
+    private fun reloadCollections() {
+        refreshCollectionsButton.isEnabled = false
+        ApplicationManager.getApplication().executeOnPooledThread {
+            val collections = adapter.fetchCollections()
+            ApplicationManager.getApplication().invokeLater {
+                refreshCollectionsButton.isEnabled = true
+                collectionsTreeRoot.removeAllChildren()
+                val nodesByKey = collections.associateWith { DefaultMutableTreeNode(it) }
+                    .mapKeys { (collection, _) -> collection.key }
+                collections.forEach { collection ->
+                    val node = nodesByKey.getValue(collection.key)
+                    val parentNode = collection.parentKey?.let { nodesByKey[it] } ?: collectionsTreeRoot
+                    parentNode.add(node)
+                }
+                collectionsTreeModel.reload()
+            }
+        }
+    }
+
+    private fun loadCollectionItems(collection: ZoteroCollection) {
+        currentCollectionName = collection.name
+        browseStatusLabel.text = "Loading..."
+        addAllInCollectionButton.isEnabled = false
+        ApplicationManager.getApplication().executeOnPooledThread {
+            val result = adapter.fetchCollectionItems(collection.key)
+            ApplicationManager.getApplication().invokeLater {
+                collectionItemsModel.clear()
+                if (result.error != null && result.items.isEmpty()) {
+                    browseStatusLabel.text = result.error
+                } else {
+                    result.items.forEach { collectionItemsModel.addElement(it) }
+                    addAllInCollectionButton.isEnabled = result.items.isNotEmpty()
+                    browseStatusLabel.text = "${result.items.size} item(s)." + if (result.truncated) " (list truncated)" else ""
+                }
+            }
+        }
+    }
+
+    private fun addSelectedInCollectionToBibliography() {
+        val selected = collectionItemsList.selectedValue ?: return
+        addSelectedInCollectionButton.isEnabled = false
+        browseStatusLabel.text = "Adding to bibliography..."
+        ApplicationManager.getApplication().executeOnPooledThread {
+            val outcome = bibSync.addReference(selected)
+            ApplicationManager.getApplication().invokeLater {
+                addSelectedInCollectionButton.isEnabled = true
+                browseStatusLabel.text = outcome.message
+                if (outcome.success) reloadTrackedReferences()
+            }
+        }
+    }
+
+    private fun addAllInCollectionToBibliography() {
+        val items = (0 until collectionItemsModel.size()).map { collectionItemsModel.getElementAt(it) }
+        if (items.isEmpty()) return
+        val confirmed = Messages.showYesNoDialog(
+            project,
+            "Add all ${items.size} reference(s) from '$currentCollectionName' to the bibliography?",
+            "Acadus: Zotero References",
+            Messages.getQuestionIcon()
+        ) == Messages.YES
+        if (!confirmed) return
+
+        addAllInCollectionButton.isEnabled = false
+        browseStatusLabel.text = "Adding ${items.size} reference(s)..."
+        ApplicationManager.getApplication().executeOnPooledThread {
+            val outcomes = bibSync.addReferences(items)
+            ApplicationManager.getApplication().invokeLater {
+                addAllInCollectionButton.isEnabled = true
+                val addedCount = outcomes.count { it.success }
+                val failedOutcomes = outcomes.filterNot { it.success }
+                browseStatusLabel.text = if (failedOutcomes.isEmpty()) {
+                    "$addedCount reference(s) added."
+                } else {
+                    "$addedCount added, ${failedOutcomes.size} failed."
+                }
+                if (failedOutcomes.isNotEmpty()) {
+                    Messages.showWarningDialog(project, failedOutcomes.joinToString("\n") { it.message }, "Acadus: Zotero References")
+                }
+                reloadTrackedReferences()
             }
         }
     }
