@@ -37,8 +37,7 @@ class AcadusConfigurable : Configurable {
     private var overleafRemoteUrl = ""
     private var overleafAutoPullMinutes = 0
     private var zoteroLocalApiBaseUrl = "http://127.0.0.1:23119"
-    private var zoteroLibraryType = ZoteroLibraryType.USER
-    private var zoteroGroupId = ""
+    private var zoteroAdditionalGroupIds = ""
     private var zoteroBibPath = "references.bib"
 
     private val apiKeyField = JPasswordField(30)
@@ -155,12 +154,15 @@ class AcadusConfigurable : Configurable {
                     textField().bindText(::zoteroLocalApiBaseUrl)
                         .comment("Reachable while Zotero is running with Settings > Advanced > \"Allow other applications\" enabled.")
                 }
-                row(AcadusBundle.message("settings.zotero.libraryType")) {
-                    comboBox(ZoteroLibraryType.entries).bindItem(::zoteroLibraryType.toNullableProperty())
+                row {
+                    comment(
+                        "Your personal library and every group library you belong to are discovered " +
+                            "automatically and browsable side by side in the Zotero tool window tab."
+                    )
                 }
-                row(AcadusBundle.message("settings.zotero.groupId")) {
-                    textField().bindText(::zoteroGroupId)
-                        .comment("Only used when Library type is Group. Read-only until write-back is designed.")
+                row(AcadusBundle.message("settings.zotero.additionalGroupIds")) {
+                    textField().bindText(::zoteroAdditionalGroupIds)
+                        .comment("Comma-separated group ids. Only needed if a group you belong to doesn't show up on its own.")
                 }
                 row(AcadusBundle.message("settings.zotero.bibPath")) {
                     textField().bindText(::zoteroBibPath)
@@ -210,8 +212,7 @@ class AcadusConfigurable : Configurable {
             ps.overleafRemoteUrl = overleafRemoteUrl
             ps.overleafAutoPullMinutes = overleafAutoPullMinutes
             ps.zoteroLocalApiBaseUrl = zoteroLocalApiBaseUrl
-            ps.zoteroLibraryType = zoteroLibraryType
-            ps.zoteroGroupId = zoteroGroupId
+            ps.zoteroAdditionalGroupIds = zoteroAdditionalGroupIds
             ps.zoteroBibPath = zoteroBibPath
         }
 
@@ -263,8 +264,7 @@ class AcadusConfigurable : Configurable {
         overleafRemoteUrl = ps?.overleafRemoteUrl ?: ""
         overleafAutoPullMinutes = ps?.overleafAutoPullMinutes ?: 0
         zoteroLocalApiBaseUrl = ps?.zoteroLocalApiBaseUrl ?: "http://127.0.0.1:23119"
-        zoteroLibraryType = ps?.zoteroLibraryType ?: ZoteroLibraryType.USER
-        zoteroGroupId = ps?.zoteroGroupId ?: ""
+        zoteroAdditionalGroupIds = ps?.zoteroAdditionalGroupIds ?: ""
         zoteroBibPath = ps?.zoteroBibPath ?: "references.bib"
 
         if (project != null) {

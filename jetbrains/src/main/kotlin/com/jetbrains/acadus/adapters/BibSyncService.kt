@@ -29,7 +29,8 @@ open class BibSyncService(private val project: Project) {
 
     protected open fun projectBase(): File = File(project.guessProjectDir()?.path ?: project.basePath ?: ".")
 
-    protected open fun fetchBibTexFor(itemKey: String): String? = project.service<ZoteroAdapter>().fetchBibTex(itemKey)
+    protected open fun fetchBibTexFor(item: ZoteroItem): String? =
+        project.service<ZoteroAdapter>().fetchBibTex(item.library, item.key)
 
     private fun bibFile(): File {
         val settings = com.jetbrains.acadus.settings.AcadusProjectSettings.getInstance(project)
@@ -75,7 +76,7 @@ open class BibSyncService(private val project: Project) {
             return AddAttempt(BibSyncOutcome(success = true, message = "${item.title} is already tracked."), bibText, tracked)
         }
 
-        val fetched = fetchBibTexFor(item.key)
+        val fetched = fetchBibTexFor(item)
             ?: return AddAttempt(
                 BibSyncOutcome(success = false, message = "Could not fetch a BibTeX export for ${item.title} from Zotero."),
                 bibText, tracked
@@ -101,7 +102,14 @@ open class BibSyncService(private val project: Project) {
         return AddAttempt(
             BibSyncOutcome(success = true, message = "Added ${newEntry.citeKey} to ${bibFile().name}."),
             BibFileParser.insertEntry(bibText, newEntry.rawText),
-            tracked + TrackedReference(item.key, newEntry.citeKey, newEntry.rawText)
+            tracked + TrackedReference(
+                zoteroKey = item.key,
+                citeKey = newEntry.citeKey,
+                lastSyncedEntryText = newEntry.rawText,
+                libraryId = item.library.id,
+                libraryIsGroup = item.library.isGroup,
+                libraryName = item.library.name
+            )
         )
     }
 

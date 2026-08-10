@@ -2,6 +2,20 @@ package com.jetbrains.acadus.model
 
 import kotlinx.serialization.Serializable
 
+/** A library the connected Zotero account can see: the personal library, or one group library. */
+data class ZoteroLibrary(
+    val id: String,
+    val name: String,
+    val isGroup: Boolean
+) {
+    /** Lets a plain [javax.swing.tree.DefaultMutableTreeNode] wrapping this render as just its name. */
+    override fun toString(): String = name
+
+    companion object {
+        fun personal(): ZoteroLibrary = ZoteroLibrary(id = "0", name = "My Library", isGroup = false)
+    }
+}
+
 /** One search result item, mapped from the Zotero API's item JSON. */
 data class ZoteroItem(
     val key: String,
@@ -9,7 +23,8 @@ data class ZoteroItem(
     val title: String,
     val creatorSummary: String,
     val date: String,
-    val doi: String
+    val doi: String,
+    val library: ZoteroLibrary
 )
 
 data class ZoteroSearchResult(
@@ -26,7 +41,8 @@ data class ZoteroConnectionResult(
 data class ZoteroCollection(
     val key: String,
     val name: String,
-    val parentKey: String?
+    val parentKey: String?,
+    val library: ZoteroLibrary
 ) {
     /** Lets a plain [javax.swing.tree.DefaultMutableTreeNode] wrapping this render as just its name. */
     override fun toString(): String = name
@@ -48,13 +64,17 @@ data class BibEntry(
 /**
  * A Zotero item Acadus has added to the project's `.bib` file. [lastSyncedEntryText] is the raw
  * entry text as of the last clean sync — the fingerprint used to detect that the `.bib` file
- * changed underneath Acadus (hand edits, an Overleaf pull, a teammate's commit).
+ * changed underneath Acadus (hand edits, an Overleaf pull, a teammate's commit). The library
+ * fields are a display-only snapshot of where the item came from, taken at add time.
  */
 @Serializable
 data class TrackedReference(
     val zoteroKey: String,
     val citeKey: String,
-    val lastSyncedEntryText: String
+    val lastSyncedEntryText: String,
+    val libraryId: String = "0",
+    val libraryIsGroup: Boolean = false,
+    val libraryName: String = "My Library"
 )
 
 enum class BibConflictKind { MODIFIED_EXTERNALLY, DELETED_EXTERNALLY }

@@ -1,6 +1,7 @@
 package com.jetbrains.acadus.adapters
 
 import com.jetbrains.acadus.model.ZoteroItem
+import com.jetbrains.acadus.model.ZoteroLibrary
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -36,7 +37,7 @@ object ZoteroItemParser {
 
     private val json = Json { ignoreUnknownKeys = true }
 
-    fun parse(body: String): List<ZoteroItem> {
+    fun parse(body: String, library: ZoteroLibrary): List<ZoteroItem> {
         val entries = json.decodeFromString<List<ZoteroApiEntry>>(body)
         return entries
             .filter { it.key.isNotBlank() }
@@ -47,7 +48,8 @@ object ZoteroItemParser {
                     title = it.data.title,
                     creatorSummary = it.meta.creatorSummary.ifBlank { summarizeCreators(it.data.creators) },
                     date = it.data.date,
-                    doi = it.data.doi
+                    doi = it.data.doi,
+                    library = library
                 )
             }
     }
