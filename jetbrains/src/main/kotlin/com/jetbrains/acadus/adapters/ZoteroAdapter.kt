@@ -14,6 +14,9 @@ import java.net.http.HttpRequest
 import java.net.http.HttpResponse
 import java.time.Duration
 
+/** Minimal HTTP result shape — keeps the overridable seam below trivial to fake in tests. */
+data class ZoteroHttpResult(val statusCode: Int, val body: String)
+
 /**
  * Connects to Zotero's local HTTP API (M03.01) — the desktop client exposes a read API on
  * 127.0.0.1 with no key required once "Allow other applications on this computer to communicate
@@ -54,10 +57,10 @@ open class ZoteroAdapter(private val project: Project) {
         val url = "${apiBaseUrl()}/api${libraryPath()}/items?limit=1&format=json"
         return try {
             val response = send(url)
-            if (response.statusCode() in 200..299) {
-                ZoteroConnectionResult(true, "Connected to Zotero (HTTP ${response.statusCode()}).")
+            if (response.statusCode in 200..299) {
+                ZoteroConnectionResult(true, "Connected to Zotero (HTTP ${response.statusCode}).")
             } else {
-                ZoteroConnectionResult(false, "Zotero responded with HTTP ${response.statusCode()}.")
+                ZoteroConnectionResult(false, "Zotero responded with HTTP ${response.statusCode}.")
             }
         } catch (e: Exception) {
             thisLogger().info("Zotero local API connection check failed", e)
@@ -77,10 +80,10 @@ open class ZoteroAdapter(private val project: Project) {
         val url = "${apiBaseUrl()}/api${libraryPath()}/items?q=$encodedQuery&qmode=titleCreatorYear&limit=$limit&format=json"
         return try {
             val response = send(url)
-            if (response.statusCode() !in 200..299) {
-                return ZoteroSearchResult(error = "Zotero responded with HTTP ${response.statusCode()}.")
+            if (response.statusCode !in 200..299) {
+                return ZoteroSearchResult(error = "Zotero responded with HTTP ${response.statusCode}.")
             }
-            ZoteroSearchResult(items = ZoteroItemParser.parse(response.body()))
+            ZoteroSearchResult(items = ZoteroItemParser.parse(response.body))
         } catch (e: Exception) {
             thisLogger().warn("Zotero library search failed", e)
             ZoteroSearchResult(error = "Search failed: ${e.message}")
@@ -96,11 +99,12 @@ open class ZoteroAdapter(private val project: Project) {
         }
     }
 
-    protected open fun send(url: String): HttpResponse<String> {
+    protected open fun send(url: String): ZoteroHttpResult {
         val request = HttpRequest.newBuilder(URI(url))
             .GET()
             .timeout(Duration.ofSeconds(10))
             .build()
-        return client.send(request, HttpResponse.BodyHandlers.ofString())
+        val response = client.send(request, HttpResponse.BodyHandlers.ofString())
+        return ZoteroHttpResult(response.statusCode(), response.body())
     }
 }
