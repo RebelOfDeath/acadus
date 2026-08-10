@@ -170,4 +170,42 @@ class BibSyncServiceTest : BasePlatformTestCase() {
         assertTrue(BibFileParser.parse(bibFile().readText()).isEmpty())
         assertTrue(service.trackedReferences().isEmpty())
     }
+
+    fun testAddReferencesBulkImportsAWholeCollectionInOneWrite() {
+        val itemB = ZoteroItem("BBBB", "book", "Another Thing", "Doe", "2019", "")
+        val itemC = ZoteroItem("CCCC", "article", "Unfetchable", "Nobody", "2018", "")
+        val service = newService(
+            bibTexByKey = mapOf(
+                item.key to fetchedBibTex,
+                itemB.key to "@book{doe2019another,\n  title = {Another Thing}\n}"
+                // itemC deliberately has no BibTeX export available.
+            )
+        )
+        service.addReference(itemB) // Already tracked before the bulk call.
+
+        val outcomes = service.addReferences(listOf(item, itemB, itemC))
+
+        assertEquals(3, outcomes.size)
+        assertTrue(outcomes[0].success)
+        assertTrue(outcomes[1].success)
+        assertTrue(outcomes[1].message.contains("already tracked"))
+        assertFalse(outcomes[2].success)
+
+        val tracked = service.trackedReferences()
+        assertEquals(2, tracked.size)
+        assertTrue(tracked.any { it.citeKey == "smith2020study" })
+        assertTrue(tracked.any { it.citeKey == "doe2019another" })
+
+        val bibEntries = BibFileParser.parse(bibFile().readText())
+        assertEquals(2, bibEntries.size)
+    }
+
+    fun testAddReferencesWithNoSuccessfulItemsDoesNotWriteFiles() {
+        val service = newService(bibTexByKey = emptyMap())
+
+        val outcomes = service.addReferences(listOf(item))
+
+        assertFalse(outcomes[0].success)
+        assertFalse(bibFile().exists())
+    }
 }
