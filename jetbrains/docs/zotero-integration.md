@@ -25,16 +25,37 @@ anywhere since the local API doesn't require them.
 
 ## The Zotero tool window tab
 
-The Acadus tool window (right-hand sidebar) has a **Zotero** tab with a search box on top and your
-tracked references below. The same UI is also available as a quick-access dialog from **Tools →
-Zotero Library…** (or the **Acadus** action menu).
+The Acadus tool window (right-hand sidebar) has a **Zotero** tab with a **Search**/**Browse** pair
+of tabs on top and your tracked references below. The same UI is also available as a quick-access
+dialog from **Tools → Zotero Library…** (or the **Acadus** action menu).
 
-- **Search** the connected library and select a result. **Open in Zotero** (or double-click)
-  jumps to that item in the desktop client; **Add to Bibliography** fetches Zotero's own BibTeX
-  export for the item and appends it to the project's `.bib` file.
-- The **tracked references** list shows every item Acadus has added. Select one and click
-  **Remove** to drop it — Acadus deletes its `.bib` entry only if that entry hasn't changed since
-  Acadus last wrote it (see Conflicts below).
+### Search
+
+**Search** the connected library and select a result. **Open in Zotero** (or double-click) jumps
+to that item in the desktop client; **Add to Bibliography** fetches Zotero's own BibTeX export for
+the item and appends it to the project's `.bib` file.
+
+### Browse
+
+**Browse** shows your library's actual collection tree (folders and sub-folders), fetched live
+from Zotero — not a separate copy Acadus maintains. Select a collection to list the items directly
+in it (not items in its sub-collections) on the right:
+
+- **Add Selected** adds just the highlighted item, the same as Search's **Add to Bibliography**.
+- **Add All in Collection** adds every item currently listed in one batch, after a confirmation
+  showing how many references will be added. Items already tracked, or whose citation key
+  collides with an existing untracked `.bib` entry, are reported rather than silently skipped —
+  the batch still applies everything else and writes the `.bib` file once at the end.
+- **Refresh** re-fetches the collection tree, e.g. after creating a folder in Zotero itself.
+
+Very large libraries are capped (500 collections, 500 items per collection) so browsing stays
+responsive; the item list says so if a collection was truncated.
+
+### Tracked references
+
+The **tracked references** list shows every item Acadus has added, from either tab. Select one and
+click **Remove** to drop it — Acadus deletes its `.bib` entry only if that entry hasn't changed
+since Acadus last wrote it (see Conflicts below).
 
 Acadus never touches an entry it didn't add itself, so hand-written `.bib` entries and ones from
 other tools are left alone.
