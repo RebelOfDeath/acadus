@@ -26,8 +26,11 @@ class BibSyncServiceTest : BasePlatformTestCase() {
     override fun setUp() {
         super.setUp()
         realBaseDir = Files.createTempDirectory("acadus-bibsync").toFile()
+        // BasePlatformTestCase reuses one light project across test methods in this class, so a
+        // setting a prior test mutated would otherwise leak into later tests depending on run order.
         val ps = AcadusProjectSettings.getInstance(project).also { it.ensureSeeded() }.state
         ps.zoteroBibPath = "references.bib"
+        ps.manuscriptRoot = ""
     }
 
     override fun tearDown() {
@@ -38,10 +41,16 @@ class BibSyncServiceTest : BasePlatformTestCase() {
         }
     }
 
-    private fun newService(bibTexByKey: Map<String, String> = mapOf(item.key to fetchedBibTex)): BibSyncService =
+    private fun newService(
+        bibTexByKey: Map<String, String> = mapOf(item.key to fetchedBibTex),
+        rootDocumentDir: File? = null,
+        manuscriptSources: List<String> = emptyList()
+    ): BibSyncService =
         object : BibSyncService(project) {
             override fun projectBase(): File = realBaseDir
             override fun fetchBibTexFor(item: ZoteroItem): String? = bibTexByKey[item.key]
+            override fun rootDocumentDir(): File? = rootDocumentDir
+            override fun manuscriptSources(): List<String> = manuscriptSources
         }
 
     private fun bibFile(): File = File(realBaseDir, "references.bib")
@@ -221,5 +230,47 @@ class BibSyncServiceTest : BasePlatformTestCase() {
 
         assertFalse(outcomes[0].success)
         assertFalse(bibFile().exists())
+    }
+
+    fun testBibFileIsWrittenUnderTheRootDocumentsDirectoryWhenOneExists() {
+        val manuscriptDir = File(realBaseDir, "paper").also { it.mkdirs() }
+        val service = newService(rootDocumentDir = manuscriptDir)
+
+        service.addReference(item)
+
+        assertFalse(bibFile().exists())
+        assertTrue(File(manuscriptDir, "references.bib").exists())
+    }
+
+    fun testBibFileFallsBackToManuscriptRootWhenNoRootDocumentExists() {
+        val ps = AcadusProjectSettings.getInstance(project).also { it.ensureSeeded() }.state
+        ps.manuscriptRoot = "paper"
+        val service = newService(rootDocumentDir = null)
+
+        service.addReference(item)
+
+        assertTrue(File(realBaseDir, "paper/references.bib").exists())
+    }
+
+    fun testBibFileFallsBackToProjectRootWhenNeitherRootDocumentNorManuscriptRootExist() {
+        val service = newService(rootDocumentDir = null)
+
+        service.addReference(item)
+
+        assertTrue(bibFile().exists())
+    }
+
+    fun testIsBibliographyDeclaredIsUndeterminedWhenNoRootDocumentIsFound() {
+        val service = newService(manuscriptSources = emptyList())
+
+        assertTrue(service.isBibliographyDeclared())
+    }
+
+    fun testIsBibliographyDeclaredReflectsTheManuscriptSources() {
+        val declared = newService(manuscriptSources = listOf("\\bibliography{references}"))
+        val notDeclared = newService(manuscriptSources = listOf("\\documentclass{article}"))
+
+        assertTrue(declared.isBibliographyDeclared())
+        assertFalse(notDeclared.isBibliographyDeclared())
     }
 }
