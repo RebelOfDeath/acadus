@@ -3,6 +3,7 @@ package com.jetbrains.acadus.adapters
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
 import com.jetbrains.acadus.model.BibConflictKind
 import com.jetbrains.acadus.model.ZoteroItem
+import com.jetbrains.acadus.model.ZoteroLibrary
 import com.jetbrains.acadus.settings.AcadusProjectSettings
 import java.io.File
 import java.nio.file.Files
@@ -17,7 +18,8 @@ class BibSyncServiceTest : BasePlatformTestCase() {
         title = "A Study of Things",
         creatorSummary = "Smith",
         date = "2020",
-        doi = ""
+        doi = "",
+        library = ZoteroLibrary.personal()
     )
     private val fetchedBibTex = "@article{smith2020study,\n  title = {A Study of Things}\n}"
 
@@ -39,7 +41,7 @@ class BibSyncServiceTest : BasePlatformTestCase() {
     private fun newService(bibTexByKey: Map<String, String> = mapOf(item.key to fetchedBibTex)): BibSyncService =
         object : BibSyncService(project) {
             override fun projectBase(): File = realBaseDir
-            override fun fetchBibTexFor(itemKey: String): String? = bibTexByKey[itemKey]
+            override fun fetchBibTexFor(item: ZoteroItem): String? = bibTexByKey[item.key]
         }
 
     private fun bibFile(): File = File(realBaseDir, "references.bib")
@@ -53,6 +55,18 @@ class BibSyncServiceTest : BasePlatformTestCase() {
         assertEquals(1, tracked.size)
         assertEquals(item.key, tracked[0].zoteroKey)
         assertEquals("smith2020study", tracked[0].citeKey)
+    }
+
+    fun testAddReferenceRecordsTheItemsLibraryForDisplay() {
+        val groupItem = item.copy(library = ZoteroLibrary("42", "Some Group", isGroup = true))
+        val service = newService(bibTexByKey = mapOf(groupItem.key to fetchedBibTex))
+
+        service.addReference(groupItem)
+
+        val tracked = service.trackedReferences().single()
+        assertEquals("42", tracked.libraryId)
+        assertTrue(tracked.libraryIsGroup)
+        assertEquals("Some Group", tracked.libraryName)
     }
 
     fun testAddReferenceIsIdempotentForAnAlreadyTrackedItem() {
@@ -172,8 +186,8 @@ class BibSyncServiceTest : BasePlatformTestCase() {
     }
 
     fun testAddReferencesBulkImportsAWholeCollectionInOneWrite() {
-        val itemB = ZoteroItem("BBBB", "book", "Another Thing", "Doe", "2019", "")
-        val itemC = ZoteroItem("CCCC", "article", "Unfetchable", "Nobody", "2018", "")
+        val itemB = ZoteroItem("BBBB", "book", "Another Thing", "Doe", "2019", "", ZoteroLibrary.personal())
+        val itemC = ZoteroItem("CCCC", "article", "Unfetchable", "Nobody", "2018", "", ZoteroLibrary.personal())
         val service = newService(
             bibTexByKey = mapOf(
                 item.key to fetchedBibTex,

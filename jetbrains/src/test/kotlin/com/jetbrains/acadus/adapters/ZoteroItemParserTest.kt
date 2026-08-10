@@ -1,10 +1,13 @@
 package com.jetbrains.acadus.adapters
 
+import com.jetbrains.acadus.model.ZoteroLibrary
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ZoteroItemParserTest {
+
+    private val library = ZoteroLibrary.personal()
 
     @Test
     fun `parses items using the meta creatorSummary when present`() {
@@ -24,7 +27,7 @@ class ZoteroItemParserTest {
             ]
         """.trimIndent()
 
-        val items = ZoteroItemParser.parse(body)
+        val items = ZoteroItemParser.parse(body, library)
 
         assertEquals(1, items.size)
         val item = items[0]
@@ -56,7 +59,7 @@ class ZoteroItemParserTest {
             ]
         """.trimIndent()
 
-        val items = ZoteroItemParser.parse(body)
+        val items = ZoteroItemParser.parse(body, library)
 
         assertEquals(1, items.size)
         assertEquals("Jane Smith, John Doe", items[0].creatorSummary)
@@ -66,13 +69,13 @@ class ZoteroItemParserTest {
     fun `ignores entries with a blank key`() {
         val body = """[{"key": "", "data": {"title": "No key"}}]"""
 
-        val items = ZoteroItemParser.parse(body)
+        val items = ZoteroItemParser.parse(body, library)
 
         assertTrue(items.isEmpty())
     }
 
     @Test
     fun `parses an empty result list`() {
-        assertTrue(ZoteroItemParser.parse("[]").isEmpty())
+        assertTrue(ZoteroItemParser.parse("[]", library).isEmpty())
     }
 }
