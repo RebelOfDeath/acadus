@@ -14,12 +14,20 @@ client's local HTTP API — no Zotero account or API key required.
 2. In PyCharm, open **Settings → Tools → Acadus → Zotero Library**.
 3. Leave **Local API base URL** at its default (`http://127.0.0.1:23119`) unless Zotero is
    configured to listen elsewhere.
-4. Set **.bib file path** to where the project's bibliography lives (relative to the project
-   root; defaults to `references.bib`).
+4. Leave **.bib file path** at its default (`references.bib`) unless your manuscript's
+   bibliography already has a different name.
 5. Click **Test connection** to confirm Zotero is reachable.
 
 The connection settings are stored per project in `.idea/acadus.xml`; no credentials are written
 anywhere since the local API doesn't require them.
+
+**Where the `.bib` file actually goes:** the path above is resolved relative to your LaTeX root
+document's own directory — not the project root — because that's where a plain relative
+`\bibliography{references}` or `\addbibresource{references.bib}` command looks, and it's the
+working directory `latexmk` compiles from. If no root document can be found yet (e.g. before any
+`.tex` file exists), it falls back to the **manuscript root** setting, then the project root. This
+matters for the common `paper/` subdirectory layout the bundled templates use: the `.bib` file
+lands in `paper/`, alongside `main.tex`, not at the top of the project.
 
 ### Group libraries
 
@@ -70,6 +78,16 @@ Conflicts below).
 
 Acadus never touches an entry it didn't add itself, so hand-written `.bib` entries and ones from
 other tools are left alone.
+
+### "Warning: no \bibliography{} or \addbibresource{} found"
+
+Writing the `.bib` file is only half of what LaTeX needs — the root document (or something it
+`\input`s/`\include`s) also has to actually reference it, typically via
+`\bibliography{references}` (BibTeX) or `\addbibresource{references.bib}` (biblatex). Every
+bundled paper template already includes this, but a manuscript built from scratch might not. If
+Acadus can't find either command anywhere in your manuscript after adding a reference, it warns
+you in the status line instead of failing silently at compile time — add the appropriate command
+once and the warning goes away.
 
 ## Conflicts
 
