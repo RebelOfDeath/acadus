@@ -90,6 +90,19 @@ open class ZoteroAdapter(private val project: Project) {
         }
     }
 
+    /** Fetches the BibTeX export Zotero itself generates for [itemKey], or null on any failure. */
+    fun fetchBibTex(itemKey: String): String? {
+        if (!isConfigured()) return null
+        val url = "${apiBaseUrl()}/api${libraryPath()}/items/$itemKey?format=bibtex"
+        return try {
+            val response = send(url)
+            if (response.statusCode in 200..299 && response.body.isNotBlank()) response.body else null
+        } catch (e: Exception) {
+            thisLogger().warn("Zotero BibTeX export failed for item $itemKey", e)
+            null
+        }
+    }
+
     /** Deep link back into the Zotero desktop client for a given item key. */
     fun itemLink(key: String): String {
         val state = state()

@@ -39,6 +39,7 @@ class AcadusConfigurable : Configurable {
     private var zoteroLocalApiBaseUrl = "http://127.0.0.1:23119"
     private var zoteroLibraryType = ZoteroLibraryType.USER
     private var zoteroGroupId = ""
+    private var zoteroBibPath = "references.bib"
 
     private val apiKeyField = JPasswordField(30)
     private var apiKeyChanged = false
@@ -161,6 +162,10 @@ class AcadusConfigurable : Configurable {
                     textField().bindText(::zoteroGroupId)
                         .comment("Only used when Library type is Group. Read-only until write-back is designed.")
                 }
+                row(AcadusBundle.message("settings.zotero.bibPath")) {
+                    textField().bindText(::zoteroBibPath)
+                        .comment("Relative to the project root. Acadus only touches the entries it added here.")
+                }
                 row("") {
                     button("Test connection") {
                         testZoteroConnection()
@@ -207,6 +212,7 @@ class AcadusConfigurable : Configurable {
             ps.zoteroLocalApiBaseUrl = zoteroLocalApiBaseUrl
             ps.zoteroLibraryType = zoteroLibraryType
             ps.zoteroGroupId = zoteroGroupId
+            ps.zoteroBibPath = zoteroBibPath
         }
 
         if (apiKeyChanged) {
@@ -259,6 +265,7 @@ class AcadusConfigurable : Configurable {
         zoteroLocalApiBaseUrl = ps?.zoteroLocalApiBaseUrl ?: "http://127.0.0.1:23119"
         zoteroLibraryType = ps?.zoteroLibraryType ?: ZoteroLibraryType.USER
         zoteroGroupId = ps?.zoteroGroupId ?: ""
+        zoteroBibPath = ps?.zoteroBibPath ?: "references.bib"
 
         if (project != null) {
             // PasswordSafe access can hit the native keychain and is a "slow operation" the

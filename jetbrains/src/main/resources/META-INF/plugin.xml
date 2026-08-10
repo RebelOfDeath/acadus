@@ -43,6 +43,7 @@
         <projectService serviceImplementation="com.jetbrains.acadus.adapters.ArsAdapter"/>
         <projectService serviceImplementation="com.jetbrains.acadus.adapters.OverleafSyncAdapter"/>
         <projectService serviceImplementation="com.jetbrains.acadus.adapters.ZoteroAdapter"/>
+        <projectService serviceImplementation="com.jetbrains.acadus.adapters.BibSyncService"/>
         <projectService serviceImplementation="com.jetbrains.acadus.engine.latex.LaTeXProjectService"/>
         <projectService serviceImplementation="com.jetbrains.acadus.engine.latex.LaTeXCompilationService"/>
         <projectService serviceImplementation="com.jetbrains.acadus.engine.latex.LaTeXPdfSyncService"/>
@@ -147,7 +148,7 @@
                     text="Push to Overleaf"/>
             <action id="Acadus.SearchZoteroLibrary"
                     class="com.jetbrains.acadus.actions.SearchZoteroLibraryAction"
-                    text="Search Zotero Library…"/>
+                    text="Zotero Library…"/>
             <action id="Acadus.OpenSettings"
                     class="com.jetbrains.acadus.actions.OpenAcadusSettingsAction"
                     text="Open Acadus Settings…"/>

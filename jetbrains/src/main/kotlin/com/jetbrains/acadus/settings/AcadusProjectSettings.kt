@@ -44,7 +44,9 @@ class AcadusProjectSettings(private val project: Project) :
         // required. Group libraries are read-only until write-back is designed.
         var zoteroLocalApiBaseUrl: String = "http://127.0.0.1:23119",
         var zoteroLibraryType: ZoteroLibraryType = ZoteroLibraryType.USER,
-        var zoteroGroupId: String = ""
+        var zoteroGroupId: String = "",
+        // .bib file Acadus propagates tracked references into, relative to the project root.
+        var zoteroBibPath: String = "references.bib"
     )
 
     private var myState = State()
