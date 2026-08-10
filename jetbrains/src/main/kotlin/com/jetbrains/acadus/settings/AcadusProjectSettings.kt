@@ -4,6 +4,7 @@ import com.intellij.openapi.components.*
 import com.intellij.openapi.project.Project
 
 enum class LatexPdfSync { OFF, NOTIFY, AUTO }
+enum class ZoteroLibraryType { USER, GROUP }
 
 /**
  * Per-project settings (W3). Stored in .idea/acadus.xml so each project has its own
@@ -37,7 +38,13 @@ class AcadusProjectSettings(private val project: Project) :
         // lastSyncedCommit is the shadow clone's HEAD as of the last conflict-free sync.
         var overleafRemoteUrl: String = "",
         var overleafLastSyncedCommit: String = "",
-        var overleafAutoPullMinutes: Int = 0
+        var overleafAutoPullMinutes: Int = 0,
+        // Zotero: local API first (M03.01) — reachable while the desktop Zotero client is
+        // running with Settings > Advanced > "Allow other applications" enabled, no API key
+        // required. Group libraries are read-only until write-back is designed.
+        var zoteroLocalApiBaseUrl: String = "http://127.0.0.1:23119",
+        var zoteroLibraryType: ZoteroLibraryType = ZoteroLibraryType.USER,
+        var zoteroGroupId: String = ""
     )
 
     private var myState = State()

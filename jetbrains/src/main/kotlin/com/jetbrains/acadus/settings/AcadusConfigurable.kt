@@ -36,6 +36,9 @@ class AcadusConfigurable : Configurable {
     private var autoRegenMaxSeconds = 30
     private var overleafRemoteUrl = ""
     private var overleafAutoPullMinutes = 0
+    private var zoteroLocalApiBaseUrl = "http://127.0.0.1:23119"
+    private var zoteroLibraryType = ZoteroLibraryType.USER
+    private var zoteroGroupId = ""
 
     private val apiKeyField = JPasswordField(30)
     private var apiKeyChanged = false
@@ -145,6 +148,25 @@ class AcadusConfigurable : Configurable {
                     comment("Pulls from Overleaf immediately; review any conflicts found.")
                 }
             }
+
+            group(AcadusBundle.message("settings.zotero.group")) {
+                row(AcadusBundle.message("settings.zotero.localApiBaseUrl")) {
+                    textField().bindText(::zoteroLocalApiBaseUrl)
+                        .comment("Reachable while Zotero is running with Settings > Advanced > \"Allow other applications\" enabled.")
+                }
+                row(AcadusBundle.message("settings.zotero.libraryType")) {
+                    comboBox(ZoteroLibraryType.entries).bindItem(::zoteroLibraryType.toNullableProperty())
+                }
+                row(AcadusBundle.message("settings.zotero.groupId")) {
+                    textField().bindText(::zoteroGroupId)
+                        .comment("Only used when Library type is Group. Read-only until write-back is designed.")
+                }
+                row("") {
+                    button("Test connection") {
+                        testZoteroConnection()
+                    }
+                }
+            }
         }
         return panel
     }
@@ -182,6 +204,9 @@ class AcadusConfigurable : Configurable {
             ps.latexPdfSync = latexPdfSync
             ps.overleafRemoteUrl = overleafRemoteUrl
             ps.overleafAutoPullMinutes = overleafAutoPullMinutes
+            ps.zoteroLocalApiBaseUrl = zoteroLocalApiBaseUrl
+            ps.zoteroLibraryType = zoteroLibraryType
+            ps.zoteroGroupId = zoteroGroupId
         }
 
         if (apiKeyChanged) {
@@ -231,6 +256,9 @@ class AcadusConfigurable : Configurable {
         generatedValuesPath = ps?.generatedValuesPath ?: s.generatedValuesPath
         overleafRemoteUrl = ps?.overleafRemoteUrl ?: ""
         overleafAutoPullMinutes = ps?.overleafAutoPullMinutes ?: 0
+        zoteroLocalApiBaseUrl = ps?.zoteroLocalApiBaseUrl ?: "http://127.0.0.1:23119"
+        zoteroLibraryType = ps?.zoteroLibraryType ?: ZoteroLibraryType.USER
+        zoteroGroupId = ps?.zoteroGroupId ?: ""
 
         if (project != null) {
             // PasswordSafe access can hit the native keychain and is a "slow operation" the
@@ -271,6 +299,20 @@ class AcadusConfigurable : Configurable {
                     com.intellij.openapi.ui.Messages.showInfoMessage(apiKeyField, result.detail, "Acadus: Claude CLI check")
                 } else {
                     com.intellij.openapi.ui.Messages.showWarningDialog(apiKeyField, result.detail, "Acadus: Claude CLI check")
+                }
+            }
+        }
+    }
+
+    private fun testZoteroConnection() {
+        val project = ProjectManager.getInstance().openProjects.firstOrNull() ?: return
+        ApplicationManager.getApplication().executeOnPooledThread {
+            val result = project.service<com.jetbrains.acadus.adapters.ZoteroAdapter>().testConnection()
+            ApplicationManager.getApplication().invokeLater {
+                if (result.connected) {
+                    com.intellij.openapi.ui.Messages.showInfoMessage(apiKeyField, result.detail, "Acadus: Zotero connection")
+                } else {
+                    com.intellij.openapi.ui.Messages.showWarningDialog(apiKeyField, result.detail, "Acadus: Zotero connection")
                 }
             }
         }
