@@ -16,21 +16,48 @@ client's local HTTP API — no Zotero account or API key required.
    configured to listen elsewhere.
 4. Set **Library type** to **My Library**, or to **Group** and fill in the **Group id** for a
    shared group library. Group libraries are read-only for now.
-5. Click **Test connection** to confirm Zotero is reachable.
+5. Set **.bib file path** to where the project's bibliography lives (relative to the project
+   root; defaults to `references.bib`).
+6. Click **Test connection** to confirm Zotero is reachable.
 
 The connection settings are stored per project in `.idea/acadus.xml`; no credentials are written
 anywhere since the local API doesn't require them.
 
-## Searching your library
+## The Zotero tool window tab
 
-**Tools → Search Zotero Library…** (or the same entry in the **Acadus** action menu) opens a
-search dialog against the connected library. Matches are ranked the same way Zotero's own
-quick-search box ranks title/creator/year matches. Double-click a result, or select it and click
-**Open in Zotero**, to jump to that item in the Zotero desktop client.
+The Acadus tool window (right-hand sidebar) has a **Zotero** tab with a search box on top and your
+tracked references below. The same UI is also available as a quick-access dialog from **Tools →
+Zotero Library…** (or the **Acadus** action menu).
+
+- **Search** the connected library and select a result. **Open in Zotero** (or double-click)
+  jumps to that item in the desktop client; **Add to Bibliography** fetches Zotero's own BibTeX
+  export for the item and appends it to the project's `.bib` file.
+- The **tracked references** list shows every item Acadus has added. Select one and click
+  **Remove** to drop it — Acadus deletes its `.bib` entry only if that entry hasn't changed since
+  Acadus last wrote it (see Conflicts below).
+
+Acadus never touches an entry it didn't add itself, so hand-written `.bib` entries and ones from
+other tools are left alone.
+
+## Conflicts
+
+Acadus records the exact text of each entry it writes. If the `.bib` file changes outside Acadus
+— a hand edit, a pull from Overleaf, a teammate's commit — the next time the tab refreshes (or you
+click **Resolve Conflicts…**) it compares the file against what it last wrote and flags two kinds
+of drift per tracked reference:
+
+- **Modified externally** — the entry is still there but its text no longer matches.
+- **Deleted externally** — the entry is gone.
+
+**Resolve Conflicts…** opens the same hunk-level review used for Overleaf pulls: the current `.bib`
+text is shown editable on one side, what Acadus expects on the other, so you can keep the local
+edit, accept Acadus's version, or hand-merge before applying. For a deleted entry, checking the box
+restores it; leaving it unchecked stops tracking it (Acadus assumes the deletion was intentional).
+Nothing is written to the `.bib` file until you click **Apply Selected Changes**.
 
 ## What's next
 
-Cite-key insertion into LaTeX, non-destructive `.bib` synchronization, duplicate/metadata-drift
-diagnostics, deep links to PDF pages and notes, and annotation-to-evidence import are later
-increments of M03.01 and aren't implemented yet. Web API sync (for libraries not open locally) is
-also a future increment; the local API is the only supported connection today.
+Cite-key completion and insertion into LaTeX `\cite{}` commands, duplicate-item detection, deep
+links to PDF pages and notes, and annotation-to-evidence import are later increments of M03.01 and
+aren't implemented yet. Web API sync (for libraries not open locally) is also a future increment;
+the local API is the only supported connection today.
