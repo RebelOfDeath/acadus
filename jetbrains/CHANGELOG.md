@@ -2,6 +2,36 @@
 
 ## [Unreleased]
 
+## [0.0.1-alpha.3] - 2026-08-10
+
+### Added — Zotero integration (M03.01)
+
+- Connect a project to Zotero's local desktop API — no account or API key needed. The personal
+  library plus every group library the account belongs to are discovered automatically
+  (`ZoteroAdapter.fetchLibraries()`) and browsable side by side, the way Zotero's own sidebar shows
+  them, instead of one library chosen exclusively up front. Configurable from Settings > Tools >
+  Acadus > Zotero Library
+- New **Zotero** tab in the Acadus tool window (also reachable from Tools > Acadus > Zotero
+  Library…), with **Search** (library picker plus query, add to bibliography, open in Zotero) and
+  **Browse** (the real collection tree per library — folders and sub-folders, fetched live; select
+  one to list its items, **Add Selected** or **Add All in Collection** to bulk-import a whole
+  folder) sub-tabs, plus a tracked-references list with removal and conflict review
+  (`ZoteroReferencesPanel`)
+- Non-destructive `.bib` synchronization: Acadus only ever touches the exact entry it wrote for a
+  tracked reference, so hand-written entries and ones from other tools round-trip untouched
+  (`BibFileParser`, `BibSyncService`). The `.bib` file resolves relative to the LaTeX root
+  document's own directory (falling back to the manuscript root, then the project root), matching
+  where a relative `\bibliography{}`/`\addbibresource{}` command and `latexmk`'s own working
+  directory actually look for it
+- Conflict detection and resolution: each tracked reference is fingerprinted against the exact text
+  Acadus last wrote, so a hand edit, an Overleaf pull, or a teammate's commit is surfaced as a
+  reviewable conflict instead of being silently overwritten or silently accepted while Acadus's
+  record quietly goes stale. **Resolve Conflicts…** reuses the same hunk-level review built for
+  Overleaf pull conflicts, at whole-entry granularity
+- A status warning when the manuscript never actually declares `\bibliography{}` or
+  `\addbibresource{}` for the synced `.bib` file, so a missing declaration doesn't fail silently at
+  compile time (`LaTeXBibliographyCheck`)
+
 ### Added — Skill Registry
 
 - New Skill Registry: a curated, searchable set of Claude Code skills users can install into a
