@@ -1,17 +1,21 @@
 package com.jetbrains.acadus.adapters
 
 import com.intellij.openapi.application.ApplicationManager
+import com.intellij.openapi.application.ReadAction
 import com.intellij.openapi.components.Service
 import com.intellij.openapi.components.service
 import com.intellij.openapi.diagnostic.thisLogger
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.project.guessProjectDir
 import com.intellij.openapi.vfs.LocalFileSystem
+import com.jetbrains.acadus.engine.latex.LaTeXBibliographyCheck
+import com.jetbrains.acadus.engine.latex.LaTeXProjectService
 import com.jetbrains.acadus.model.BibConflict
 import com.jetbrains.acadus.model.BibConflictKind
 import com.jetbrains.acadus.model.BibSyncOutcome
 import com.jetbrains.acadus.model.TrackedReference
 import com.jetbrains.acadus.model.ZoteroItem
+import com.jetbrains.acadus.settings.AcadusProjectSettings
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.encodeToString
 import java.io.File
@@ -32,10 +36,53 @@ open class BibSyncService(private val project: Project) {
     protected open fun fetchBibTexFor(item: ZoteroItem): String? =
         project.service<ZoteroAdapter>().fetchBibTex(item.library, item.key)
 
+    /**
+     * The root LaTeX document's own directory, if one can be resolved — `\bibliography{}`/
+     * `\addbibresource{}` paths are relative to that document, and latexmk compiles with it as the
+     * working directory, so that's where a `.bib` file actually needs to live to be found. Null
+     * when no root document exists yet (e.g. a project that hasn't been scaffolded with LaTeX
+     * files), in which case [bibFile] falls back to the manuscript root or the project root.
+     */
+    protected open fun rootDocumentDir(): File? {
+        val rootDocument = project.service<LaTeXProjectService>().findRootDocument() ?: return null
+        return rootDocument.parent?.path?.let { File(it) }
+    }
+
+    private fun manuscriptDir(): File {
+        rootDocumentDir()?.let { return it }
+        val manuscriptRoot = AcadusProjectSettings.getInstance(project).also { it.ensureSeeded() }.state.manuscriptRoot
+        return if (manuscriptRoot.isNotBlank()) File(projectBase(), manuscriptRoot) else projectBase()
+    }
+
     private fun bibFile(): File {
-        val settings = com.jetbrains.acadus.settings.AcadusProjectSettings.getInstance(project)
-            .also { it.ensureSeeded() }.state
-        return File(projectBase(), settings.zoteroBibPath.ifBlank { "references.bib" })
+        val settings = AcadusProjectSettings.getInstance(project).also { it.ensureSeeded() }.state
+        return File(manuscriptDir(), settings.zoteroBibPath.ifBlank { "references.bib" })
+    }
+
+    /**
+     * The full text of the root document and everything it `\input`s/`\include`s — used to check
+     * whether the `.bib` file is actually wired in via `\bibliography{}`/`\addbibresource{}}`.
+     * Empty (rather than throwing) when no root document can be resolved.
+     */
+    protected open fun manuscriptSources(): List<String> {
+        val latexProjectService = project.service<LaTeXProjectService>()
+        val rootDocument = latexProjectService.findRootDocument() ?: return emptyList()
+        return latexProjectService.resolveIncludedFiles(rootDocument).map { file ->
+            ReadAction.compute<String, Exception> {
+                runCatching { String(file.contentsToByteArray(), Charsets.UTF_8) }.getOrDefault("")
+            }
+        }
+    }
+
+    /**
+     * Whether the manuscript actually references the tracked `.bib` file, so LaTeX will render the
+     * bibliography rather than silently omitting it. Undetermined cases (no root document found
+     * yet) return true to avoid warning before there's anything to warn about.
+     */
+    fun isBibliographyDeclared(): Boolean {
+        val sources = manuscriptSources()
+        if (sources.isEmpty()) return true
+        return LaTeXBibliographyCheck.isDeclared(sources, bibFile().name)
     }
 
     private fun trackedFile(): File = File(projectBase(), ".acadus/zotero-references.json")

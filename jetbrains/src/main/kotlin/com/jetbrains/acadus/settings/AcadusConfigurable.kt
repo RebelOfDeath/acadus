@@ -166,7 +166,7 @@ class AcadusConfigurable : Configurable {
                 }
                 row(AcadusBundle.message("settings.zotero.bibPath")) {
                     textField().bindText(::zoteroBibPath)
-                        .comment("Relative to the project root. Acadus only touches the entries it added here.")
+                        .comment("Relative to the LaTeX root document's folder (or the manuscript root/project root if none exists yet). Acadus only touches the entries it added here.")
                 }
                 row("") {
                     button("Test connection") {

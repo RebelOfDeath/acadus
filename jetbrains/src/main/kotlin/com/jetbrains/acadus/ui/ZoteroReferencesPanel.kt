@@ -14,6 +14,7 @@ import com.intellij.util.ui.JBUI
 import com.jetbrains.acadus.adapters.BibSyncService
 import com.jetbrains.acadus.adapters.ZoteroAdapter
 import com.jetbrains.acadus.model.BibConflictKind
+import com.jetbrains.acadus.model.BibSyncOutcome
 import com.jetbrains.acadus.model.TrackedReference
 import com.jetbrains.acadus.model.ZoteroCollection
 import com.jetbrains.acadus.model.ZoteroItem
@@ -282,12 +283,20 @@ class ZoteroReferencesPanel(private val project: Project) : JPanel(BorderLayout(
         searchStatusLabel.text = "Adding to bibliography..."
         ApplicationManager.getApplication().executeOnPooledThread {
             val outcome = bibSync.addReference(selected)
+            val message = withBibliographyWarning(outcome)
             ApplicationManager.getApplication().invokeLater {
                 addButton.isEnabled = true
-                searchStatusLabel.text = outcome.message
+                searchStatusLabel.text = message
                 if (outcome.success) reloadTrackedReferences()
             }
         }
+    }
+
+    /** Appends a warning to a successful outcome's message when the manuscript never wires the .bib file in. Call off the EDT. */
+    private fun withBibliographyWarning(outcome: BibSyncOutcome): String {
+        if (!outcome.success || bibSync.isBibliographyDeclared()) return outcome.message
+        return "${outcome.message} Warning: no \\bibliography{} or \\addbibresource{} found for it in your manuscript " +
+            "yet, so LaTeX won't render it until you add one."
     }
 
     /**
@@ -362,9 +371,10 @@ class ZoteroReferencesPanel(private val project: Project) : JPanel(BorderLayout(
         browseStatusLabel.text = "Adding to bibliography..."
         ApplicationManager.getApplication().executeOnPooledThread {
             val outcome = bibSync.addReference(selected)
+            val message = withBibliographyWarning(outcome)
             ApplicationManager.getApplication().invokeLater {
                 addSelectedInCollectionButton.isEnabled = true
-                browseStatusLabel.text = outcome.message
+                browseStatusLabel.text = message
                 if (outcome.success) reloadTrackedReferences()
             }
         }
@@ -386,14 +396,16 @@ class ZoteroReferencesPanel(private val project: Project) : JPanel(BorderLayout(
         browseStatusLabel.text = "Adding ${items.size} reference(s)..."
         ApplicationManager.getApplication().executeOnPooledThread {
             val outcomes = bibSync.addReferences(items)
+            val bibliographyDeclared = bibSync.isBibliographyDeclared()
             ApplicationManager.getApplication().invokeLater {
                 addAllInCollectionButton.isEnabled = true
                 val addedCount = outcomes.count { it.success }
                 val failedOutcomes = outcomes.filterNot { it.success }
-                browseStatusLabel.text = if (failedOutcomes.isEmpty()) {
-                    "$addedCount reference(s) added."
+                val summary = if (failedOutcomes.isEmpty()) "$addedCount reference(s) added." else "$addedCount added, ${failedOutcomes.size} failed."
+                browseStatusLabel.text = if (addedCount > 0 && !bibliographyDeclared) {
+                    "$summary Warning: no \\bibliography{} or \\addbibresource{} found in your manuscript yet."
                 } else {
-                    "$addedCount added, ${failedOutcomes.size} failed."
+                    summary
                 }
                 if (failedOutcomes.isNotEmpty()) {
                     Messages.showWarningDialog(project, failedOutcomes.joinToString("\n") { it.message }, "Acadus: Zotero References")
