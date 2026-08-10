@@ -33,6 +33,10 @@ links below rather than nested folders.
 - [AI Configuration](ai-configuration.md)
 - [Citations via ARS](citations.md)
 
+## Literature
+
+- [Zotero Integration](zotero-integration.md)
+
 ## Reference
 
 - [Settings Reference](settings-reference.md)
