@@ -38,8 +38,7 @@ These apply to all projects (stored in the IDE's own `acadus.xml`, not per-proje
 | **Overleaf git token** | Stored in the system keychain, never written to a project file |
 | **Overleaf auto-pull minutes** | 0–1440; 0 disables periodic background pulling |
 | **Zotero local API base URL** | Base URL of the desktop client's local API (default `http://127.0.0.1:23119`) |
-| **Zotero library type** | `USER` (default) or `GROUP` |
-| **Zotero group id** | Only used when library type is `GROUP`; read-only until write-back is designed |
+| **Zotero additional group ids** | Comma-separated fallback for a group library that doesn't show up via automatic discovery; usually left blank |
 | **Zotero .bib file path** | Where tracked references are propagated, relative to the project root (default `references.bib`) |
 
 See [Overleaf Sync](overleaf-sync.md) for the Overleaf settings, [Zotero Integration](zotero-integration.md)

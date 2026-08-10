@@ -14,14 +14,21 @@ client's local HTTP API — no Zotero account or API key required.
 2. In PyCharm, open **Settings → Tools → Acadus → Zotero Library**.
 3. Leave **Local API base URL** at its default (`http://127.0.0.1:23119`) unless Zotero is
    configured to listen elsewhere.
-4. Set **Library type** to **My Library**, or to **Group** and fill in the **Group id** for a
-   shared group library. Group libraries are read-only for now.
-5. Set **.bib file path** to where the project's bibliography lives (relative to the project
+4. Set **.bib file path** to where the project's bibliography lives (relative to the project
    root; defaults to `references.bib`).
-6. Click **Test connection** to confirm Zotero is reachable.
+5. Click **Test connection** to confirm Zotero is reachable.
 
 The connection settings are stored per project in `.idea/acadus.xml`; no credentials are written
 anywhere since the local API doesn't require them.
+
+### Group libraries
+
+Your personal library and every group library you belong to are discovered automatically (via
+Zotero's own group list) and are all browsable side by side, the same way the desktop client's own
+sidebar shows them — there's nothing to configure to see them. If a group you're a member of
+doesn't show up (older Zotero versions, or a group that hasn't synced locally yet), add its numeric
+group id under **Additional group ids** in Settings as a fallback; find the id in the group's URL
+on zotero.org (`zotero.org/groups/<id>/<name>`).
 
 ## The Zotero tool window tab
 
@@ -31,31 +38,35 @@ dialog from **Tools → Zotero Library…** (or the **Acadus** action menu).
 
 ### Search
 
-**Search** the connected library and select a result. **Open in Zotero** (or double-click) jumps
-to that item in the desktop client; **Add to Bibliography** fetches Zotero's own BibTeX export for
-the item and appends it to the project's `.bib` file.
+Pick a library from the dropdown (My Library or any group), then search it. **Open in Zotero** (or
+double-click) jumps to that item in the desktop client; **Add to Bibliography** fetches Zotero's
+own BibTeX export for the item and appends it to the project's `.bib` file.
 
 ### Browse
 
-**Browse** shows your library's actual collection tree (folders and sub-folders), fetched live
-from Zotero — not a separate copy Acadus maintains. Select a collection to list the items directly
-in it (not items in its sub-collections) on the right:
+**Browse** shows every library's actual collection tree (folders and sub-folders), fetched live
+from Zotero — not a separate copy Acadus maintains — with each library as a top-level entry, just
+like Zotero's own sidebar. Select a collection to list the items directly in it (not items in its
+sub-collections) on the right:
 
 - **Add Selected** adds just the highlighted item, the same as Search's **Add to Bibliography**.
 - **Add All in Collection** adds every item currently listed in one batch, after a confirmation
-  showing how many references will be added. Items already tracked, or whose citation key
-  collides with an existing untracked `.bib` entry, are reported rather than silently skipped —
-  the batch still applies everything else and writes the `.bib` file once at the end.
-- **Refresh** re-fetches the collection tree, e.g. after creating a folder in Zotero itself.
+  showing how many references will be added and from which library. Items already tracked, or
+  whose citation key collides with an existing untracked `.bib` entry, are reported rather than
+  silently skipped — the batch still applies everything else and writes the `.bib` file once at
+  the end.
+- **Refresh** re-fetches every library's collection tree, e.g. after creating a folder in Zotero
+  itself or joining a new group.
 
-Very large libraries are capped (500 collections, 500 items per collection) so browsing stays
-responsive; the item list says so if a collection was truncated.
+Very large libraries are capped (500 collections, 500 items per collection, per library) so
+browsing stays responsive; the item list says so if a collection was truncated.
 
 ### Tracked references
 
-The **tracked references** list shows every item Acadus has added, from either tab. Select one and
-click **Remove** to drop it — Acadus deletes its `.bib` entry only if that entry hasn't changed
-since Acadus last wrote it (see Conflicts below).
+The **tracked references** list shows every item Acadus has added, from either tab and either
+library, labeled with which library it came from. Select one and click **Remove** to drop it —
+Acadus deletes its `.bib` entry only if that entry hasn't changed since Acadus last wrote it (see
+Conflicts below).
 
 Acadus never touches an entry it didn't add itself, so hand-written `.bib` entries and ones from
 other tools are left alone.
@@ -81,4 +92,5 @@ Nothing is written to the `.bib` file until you click **Apply Selected Changes**
 Cite-key completion and insertion into LaTeX `\cite{}` commands, duplicate-item detection, deep
 links to PDF pages and notes, and annotation-to-evidence import are later increments of M03.01 and
 aren't implemented yet. Web API sync (for libraries not open locally) is also a future increment;
-the local API is the only supported connection today.
+the local API is the only supported connection today. Group libraries are read-only until
+write-back is designed.
