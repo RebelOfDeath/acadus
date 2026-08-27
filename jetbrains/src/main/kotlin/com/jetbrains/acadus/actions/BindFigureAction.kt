@@ -20,9 +20,9 @@ class BindFigureAction : AnAction("Acadus: Bind as Figure", "", AllIcons.Actions
 
     override fun update(e: AnActionEvent) {
         val editor = e.getData(CommonDataKeys.EDITOR)
-        val file = e.getData(CommonDataKeys.PSI_FILE)
+        val file = e.getData(CommonDataKeys.VIRTUAL_FILE)
         if (editor == null || file == null) { e.presentation.isEnabledAndVisible = false; return }
-        if (file.virtualFile?.extension?.lowercase() != "tex") { e.presentation.isEnabledAndVisible = false; return }
+        if (file.extension?.lowercase() != "tex") { e.presentation.isEnabledAndVisible = false; return }
 
         val doc = editor.document
         val line = doc.getLineNumber(editor.caretModel.offset)
@@ -31,6 +31,8 @@ class BindFigureAction : AnAction("Acadus: Bind as Figure", "", AllIcons.Actions
         )
         e.presentation.isEnabledAndVisible = INCLUDEGRAPHICS_LINE.containsMatchIn(lineText)
     }
+
+    override fun getActionUpdateThread() = com.intellij.openapi.actionSystem.ActionUpdateThread.BGT
 
     override fun actionPerformed(e: AnActionEvent) {
         val project = e.project ?: return

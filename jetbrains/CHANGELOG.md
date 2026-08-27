@@ -2,6 +2,23 @@
 
 ## [Unreleased]
 
+## [0.0.1-alpha.4] - 2026-08-27
+
+### Added — LaTeX editor formatting shortcuts
+
+- Keyboard shortcuts for inline text styling in `.tex` files: Ctrl/Cmd+Shift+B for bold
+  (`\textbf{}`), Ctrl/Cmd+I for italics (`\textit{}`), Ctrl/Cmd+U for underline
+  (`\underline{}`), and Ctrl/Cmd+Alt+Shift+R for links (`\href{url}{}`). Bold and Link
+  aren't on the plain letter shortcut because every combination on B and K is already
+  claimed by an always-enabled built-in action (Go to Declaration on B; Commit, Push, and
+  Bookmarks on every modifier combination of K), which would otherwise silently win over
+  the Acadus action every time. Running the same shortcut again anywhere inside an
+  already-wrapped span — whether or not anything is still selected — reverts it back to
+  plain text instead of nesting another wrap around it, by scanning outward with balanced
+  brace matching rather than requiring an exact-boundary reselection
+  (`LatexInlineStyleAction`, `LinkToggleAction`). Also available from the editor's
+  right-click menu.
+
 ## [0.0.1-alpha.3] - 2026-08-10
 
 ### Added — Zotero integration (M03.01)
