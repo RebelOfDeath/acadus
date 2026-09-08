@@ -26,8 +26,19 @@ import java.io.File
 @Service(Service.Level.PROJECT)
 class TemplateMigrationService(private val project: Project) {
 
-    /** Files that carry real user content and must never be deleted or overwritten wholesale. */
-    private val contentFiles = setOf("main.tex", "references.bib")
+    /**
+     * Filenames any bundled template provides as venue infrastructure (class/style/bst files,
+     * template-authored boilerplate like NeurIPS's `checklist.tex`) — deterministic byproducts of
+     * the template choice, safe to swap and apply without review. `main.tex` and `references.bib`
+     * are excluded even though every template lists them: they carry real user content.
+     *
+     * Deliberately NOT "everything except main.tex/references.bib": a paper split across multiple
+     * `.tex` files (sections included via `\input`/`\include`) has real user content in those
+     * files too, and they must go through the same content review as main.tex rather than being
+     * silently auto-applied as if they were deterministic template output.
+     */
+    private val infraFiles: Set<String> =
+        PaperTemplate.entries.flatMap { it.manuscriptFiles }.toSet() - setOf("main.tex", "references.bib")
 
     private val claudeTimeoutMs = 300_000
 
@@ -125,18 +136,18 @@ class TemplateMigrationService(private val project: Project) {
     /**
      * Removes any OTHER bundled template's venue files actually present in [shadowDir] (not just
      * the recorded "from" template's — see [swapStyleSkillAndClaudeSnippet] for why trusting that
-     * alone is unreliable) and drops in [to]'s, leaving [contentFiles] alone.
+     * alone is unreliable) and drops in [to]'s, leaving user content files alone.
      */
     private fun swapInfraFiles(shadowDir: File, to: PaperTemplate) {
         for (template in PaperTemplate.entries) {
             if (template == to) continue
             for (file in template.manuscriptFiles) {
-                if (file in contentFiles) continue
+                if (file !in infraFiles) continue
                 File(shadowDir, file).delete()
             }
         }
         for (file in to.manuscriptFiles) {
-            if (file in contentFiles) continue
+            if (file !in infraFiles) continue
             templateResourceBytes(to.id, file)?.let { File(shadowDir, file).writeBytes(it) }
         }
     }
@@ -160,15 +171,19 @@ class TemplateMigrationService(private val project: Project) {
         val referenceMainTex = templateResourceBytes(toTemplate.id, "main.tex")?.toString(Charsets.UTF_8).orEmpty()
 
         val prompt = buildString {
-            appendLine("This LaTeX manuscript (main.tex in the current directory) is being migrated to the ${toTemplate.displayName} template.")
+            appendLine("This LaTeX manuscript is being migrated to the ${toTemplate.displayName} template.")
+            appendLine("main.tex (in the current directory) is the root document. It may \\input or \\include")
+            appendLine("other .tex files in this directory or its subdirectories (e.g. one file per section) —")
+            appendLine("check for those and reconcile them too wherever the new venue's conventions apply to")
+            appendLine("their content, not just main.tex.")
             appendLine("The venue's class/style files in this directory have already been swapped in.")
-            appendLine("Reconcile main.tex against the venue's conventions below, making the MINIMUM changes")
-            appendLine("necessary for compliance. Preserve all real author-written content exactly: title,")
-            appendLine("author names/affiliations if present, abstract, section text, tables, figures, and")
-            appendLine("citations. Only adjust what the new venue actually requires: preamble/class options,")
-            appendLine("caption placement, class-specific author/affiliation macros, the anonymization")
-            appendLine("mechanism, and bibliography style commands. Reply with a short plain-text summary of")
-            appendLine("what you changed and why.")
+            appendLine("Reconcile the manuscript against the venue's conventions below, making the MINIMUM")
+            appendLine("changes necessary for compliance. Preserve all real author-written content exactly:")
+            appendLine("title, author names/affiliations if present, abstract, section text, tables, figures,")
+            appendLine("and citations. Only adjust what the new venue actually requires: preamble/class")
+            appendLine("options, caption placement, class-specific author/affiliation macros, the")
+            appendLine("anonymization mechanism, and bibliography style commands. Reply with a short")
+            appendLine("plain-text summary of what you changed and why.")
             appendLine()
             appendLine("=== New venue's style-adherence rules ===")
             appendLine(skill)
@@ -197,14 +212,16 @@ class TemplateMigrationService(private val project: Project) {
     /**
      * Splits [MigrationPreview.changes] into venue infrastructure files (always applied
      * automatically — a deterministic, correct consequence of the template choice itself, not
-     * something to accept per file) and content files Claude Code could have touched (in practice
-     * `main.tex`), built as [DiffCandidate]s for [com.jetbrains.acadus.ui.PartialAcceptDiffPanel].
+     * something to accept per file) and content files Claude Code could have touched (`main.tex`,
+     * `references.bib`, and any other manuscript file — e.g. a section split into its own `.tex`
+     * file — that isn't a known template-provided file), built as [DiffCandidate]s for
+     * [com.jetbrains.acadus.ui.PartialAcceptDiffPanel].
      */
     fun infraChanges(preview: MigrationPreview): List<DirDiffUtil.Change> =
-        preview.changes.filter { it.path !in contentFiles }
+        preview.changes.filter { it.path in infraFiles }
 
     fun contentCandidates(preview: MigrationPreview): List<DiffCandidate> =
-        preview.changes.filter { it.path in contentFiles }.map { change ->
+        preview.changes.filter { it.path !in infraFiles }.map { change ->
             DiffCandidate(
                 path = change.path,
                 currentContent = readTextOrNull(File(preview.realManuscriptDir, change.path)),

@@ -188,6 +188,59 @@ class TemplateMigrationServiceTest : BasePlatformTestCase() {
         assertTrue(claudeMd.contains("IEEE manuscript style"))
     }
 
+    /**
+     * Regression test for a real bug: a paper split into per-section .tex files (a common layout
+     * for longer papers) had those section files fall outside the hardcoded
+     * `main.tex`/`references.bib` "content" allowlist, so if Claude Code touched one during
+     * reconciliation it was misclassified as deterministic venue infrastructure and auto-applied
+     * by [TemplateMigrationService.applyPartial] without ever reaching the partial-accept review —
+     * silently overwriting real author content. A section file must be treated exactly like
+     * main.tex: reviewable, and never written unless the caller's content results say so.
+     */
+    fun testSectionFileChangeIsReviewedNotAutoApplied() {
+        val dir = scaffoldTempProject(PaperTemplate.ACM.id)
+        File(dir, "paper/sections").mkdirs()
+        val sectionFile = File(dir, "paper/sections/intro.tex")
+        sectionFile.writeText("\\section{Introduction}\nOriginal intro text.\n")
+        val mainTexFile = File(dir, "paper/main.tex")
+        mainTexFile.writeText(mainTexFile.readText().replace("\\end{document}", "\\input{sections/intro}\n\\end{document}"))
+
+        val service = project.service<TemplateMigrationService>()
+
+        // A fake `claude` CLI that "reconciles" both main.tex and a section file, simulating
+        // Claude Code following main.tex's \input into sections/intro.tex during migration.
+        val fakeClaudeScript = File(dir, "fake-claude.sh")
+        fakeClaudeScript.writeText(
+            """
+            #!/bin/sh
+            echo '% reconciled for IEEE' >> main.tex
+            echo '% reconciled for IEEE' >> sections/intro.tex
+            echo '{"is_error":false,"result":"stub: reconciled for IEEE"}'
+            """.trimIndent()
+        )
+        fakeClaudeScript.setExecutable(true)
+        AcadusSettings.getInstance().state.claudeCliExecutablePath = fakeClaudeScript.absolutePath
+
+        val result = service.prepareMigration(dir, "paper", PaperTemplate.ACM, PaperTemplate.IEEE, EmptyProgressIndicator())
+        assertTrue("prepareMigration should succeed: ${result.exceptionOrNull()}", result.isSuccess)
+        val preview = result.getOrThrow()
+
+        val contentPaths = service.contentCandidates(preview).map { it.path }.toSet()
+        assertTrue("section file change must be reviewable content, not auto-applied infra",
+            "sections/intro.tex" in contentPaths)
+        assertTrue("main.tex must still be reviewable content", "main.tex" in contentPaths)
+        assertTrue("only known template files count as infra",
+            service.infraChanges(preview).none { it.path == "sections/intro.tex" })
+
+        // The user reviews and accepts only main.tex's change, rejecting the section file's.
+        val mainCandidate = service.contentCandidates(preview).single { it.path == "main.tex" }
+        service.applyPartial(dir, preview, mapOf("main.tex" to mainCandidate.incomingContent), PaperTemplate.IEEE)
+
+        assertTrue(File(dir, "paper/main.tex").readText().contains("reconciled for IEEE"))
+        assertEquals("a rejected section-file change must never be written to the real manuscript",
+            "\\section{Introduction}\nOriginal intro text.\n", sectionFile.readText())
+    }
+
     fun testApplyPartialWritesExactlyTheProvidedContentResult() {
         val dir = scaffoldTempProject(PaperTemplate.ACM.id)
         val service = project.service<TemplateMigrationService>()
