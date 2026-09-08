@@ -75,6 +75,22 @@ class OverleafSyncAdapterTest : BasePlatformTestCase() {
         assertEquals("local edit", readFileFromRemote("main.tex"))
     }
 
+    fun testPullImportsNestedMultiFileStructureFromRemote() {
+        // A paper split into per-section .tex files linked via \input/\include from main.tex —
+        // the common case for longer papers — must land in full, not just the root file.
+        commitDirectlyToRemote("sections/intro.tex", "\\section{Intro}")
+        commitDirectlyToRemote("sections/method.tex", "\\section{Method}")
+
+        val adapter = newAdapter()
+        val result = adapter.pull(EmptyProgressIndicator())
+
+        assertTrue(result.success)
+        assertTrue(result.conflicts.isEmpty())
+        assertEquals("seed", manuscriptFile("main.tex").readText())
+        assertEquals("\\section{Intro}", manuscriptFile("sections/intro.tex").readText())
+        assertEquals("\\section{Method}", manuscriptFile("sections/method.tex").readText())
+    }
+
     fun testPushCreatesNewLocalFileOnRemote() {
         val adapter = newAdapter()
         adapter.pull(EmptyProgressIndicator())
