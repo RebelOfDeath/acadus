@@ -10,6 +10,7 @@ import com.intellij.openapi.fileEditor.TextEditor
 import com.intellij.openapi.fileEditor.TextEditorWithPreview
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.vfs.VirtualFile
+import com.jetbrains.acadus.engine.latex.LaTeXPdfViewStateService
 import com.jetbrains.acadus.engine.latex.LaTeXProjectService
 import com.jetbrains.acadus.engine.latex.SyncTeXService
 import java.io.File
@@ -101,6 +102,11 @@ class AcadusLaTeXEditorWithPreview(
         val pdf = File(pdfVf.path)
 
         val location = syncService.inverse(page, xPt, yPt, pdf) ?: return
+
+        // Record where the user actually clicked before navigating away: if that navigation
+        // opens a different .tex file's own split editor, its PDF pane is a brand-new panel that
+        // would otherwise reset to page one instead of staying where the user just was.
+        project.service<LaTeXPdfViewStateService>().record(pdf.absolutePath, page, yPt)
 
         ApplicationManager.getApplication().invokeLater {
             val vf = com.intellij.openapi.vfs.LocalFileSystem.getInstance()

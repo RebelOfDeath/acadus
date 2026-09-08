@@ -15,6 +15,7 @@ import com.intellij.openapi.vfs.newvfs.events.VFileEvent
 import com.intellij.ui.GotItTooltip
 import com.jetbrains.acadus.engine.AcadusEvents
 import com.jetbrains.acadus.engine.latex.LaTeXPdfSyncService
+import com.jetbrains.acadus.engine.latex.LaTeXPdfViewStateService
 import com.jetbrains.acadus.engine.latex.LaTeXProjectService
 import java.awt.Point as AwtPoint
 import java.beans.PropertyChangeListener
@@ -58,6 +59,9 @@ class AcadusPdfPreviewEditor(
         ApplicationManager.getApplication().invokeLater {
             if (!project.isDisposed) {
                 panel.scrollTo(page, yPt, highlight)
+                resolvedPdfFile?.let {
+                    project.service<LaTeXPdfViewStateService>().record(it.absolutePath, page, yPt)
+                }
             }
         }
     }
@@ -148,6 +152,14 @@ class AcadusPdfPreviewEditor(
                 javax.swing.SwingUtilities.invokeLater {
                     if (!project.isDisposed) {
                         panel.fitWidth()
+                        // A sibling editor for another file in the same multi-file project may
+                        // already have scrolled this same root PDF elsewhere (e.g. a SyncTeX
+                        // jump into this file) — land there instead of resetting to page one, so
+                        // the PDF pane reads as one persistent view, consistent with Overleaf.
+                        val target = project.service<LaTeXPdfViewStateService>().lastKnown(pdfFile.absolutePath)
+                        if (target != null) {
+                            panel.scrollTo(target.page, target.yPt, highlight = false)
+                        }
                     }
                 }
             }
