@@ -18,16 +18,11 @@ object RewriteApprovalFlow {
         project: Project,
         results: List<PropagationResult>
     ): FlowSummary {
-        val failures = results.filter { it.executed.exitCode != 0 }
-        val successes = results.filter { it.executed.exitCode == 0 }
+        val failures = results.filter { !it.executed.succeeded }
+        val successes = results.filter { it.executed.succeeded }
 
         for (failure in failures) {
-            AcadusNotifications.notifyRunFailure(
-                project,
-                failure.producerId,
-                failure.executed.exitCode,
-                failure.stderrFilePath
-            )
+            AcadusNotifications.notifyRunFailure(project, failure)
         }
 
         val allRewrites = successes.flatMap { it.proposedRewrites }

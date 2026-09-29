@@ -2,16 +2,15 @@ package com.jetbrains.acadus.adapters
 
 import com.intellij.execution.configurations.GeneralCommandLine
 import com.intellij.execution.process.CapturingProcessHandler
+import com.intellij.execution.process.ProcessOutput
 import com.intellij.openapi.application.ReadAction
 import com.intellij.openapi.components.Service
-import com.intellij.openapi.components.service
 import com.intellij.openapi.module.ModuleUtil
 import com.intellij.openapi.progress.ProgressIndicator
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.projectRoots.Sdk
 import com.intellij.openapi.roots.ProjectRootManager
 import com.intellij.openapi.vfs.LocalFileSystem
-import com.jetbrains.acadus.engine.ProvenanceGraphService
 import com.jetbrains.acadus.model.ExecutionResult
 import com.jetbrains.acadus.model.Producer
 import com.jetbrains.acadus.model.RunRecord
@@ -20,85 +19,38 @@ import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import java.io.File
 import java.time.Instant
+import java.time.ZoneOffset
+import java.time.format.DateTimeFormatter
 
 @Service(Service.Level.PROJECT)
 open class ExecutionService(private val project: Project) {
 
     private val json = Json { prettyPrint = true }
 
-    open fun runScript(script: String, indicator: ProgressIndicator): ExecutionResult {
-        val basePath = project.basePath ?: return ExecutionResult(1, "", "No project base path", 0)
-
-        val interpreter = resolveInterpreter(null)
-            ?: return ExecutionResult(1, "", "No Python interpreter configured", 0)
-
-        val timeoutMs = AcadusSettings.getInstance().state.executionTimeoutSeconds * 1_000L
-
-        val commandLine = GeneralCommandLine(interpreter, script)
-            .withWorkDirectory(basePath)
-            .withParentEnvironmentType(GeneralCommandLine.ParentEnvironmentType.CONSOLE)
-
-        indicator.text = "Running $script..."
-
-        val startTime = System.currentTimeMillis()
-        return try {
-            val handler = CapturingProcessHandler(commandLine)
-            val output = handler.runProcessWithProgressIndicator(indicator, timeoutMs.toInt(), true)
-            val duration = System.currentTimeMillis() - startTime
-
-            // Look up the producer id for this script to write a proper run record.
-            val graphService = project.service<ProvenanceGraphService>()
-            val producer = graphService.graph().producers.firstOrNull { it.script == script }
-
-            val (stdoutPath, stderrPath) = writeRunRecord(
-                producerId = producer?.id ?: script.replace("/", "_").removeSuffix(".py"),
-                script = script,
-                inputs = producer?.inputs ?: emptyList(),
-                artifacts = producer?.artifacts ?: emptyList(),
-                exitCode = output.exitCode,
-                durationMs = duration,
-                stdout = output.stdout,
-                stderr = output.stderr
-            )
-
-            ExecutionResult(
-                exitCode = output.exitCode,
-                stdout = output.stdout,
-                stderr = output.stderr,
-                durationMs = duration,
-                stdoutFilePath = stdoutPath,
-                stderrFilePath = stderrPath
-            )
-        } catch (e: Exception) {
-            val duration = System.currentTimeMillis() - startTime
-            ExecutionResult(1, "", "Execution failed: ${e.message}", duration)
-        }
-    }
-
     /**
-     * D4: producer-aware execution. Uses the producer's declared interpreter if set,
-     * honours the configured timeout, and passes script as the only argument.
-     * Falls back to the string overload when interpreter is "project" (default) so that
-     * test fakes that override [runScript(String, ProgressIndicator)] still intercept calls.
+     * Runs [producer]'s script with its declared `args`, `env`, and `cwd`, under the producer's
+     * own interpreter when it names one and otherwise the one [configuredInterpreter] finds.
+     * Default-interpreter producers used to go through a script-only path that dropped `args`,
+     * `env`, and `cwd`.
      */
     open fun runScript(producer: Producer, indicator: ProgressIndicator): ExecutionResult {
-        if (producer.interpreter == "project") {
-            return runScript(producer.script, indicator)
-        }
-
         val basePath = project.basePath ?: return ExecutionResult(1, "", "No project base path", 0)
-        val interpreterPath = producer.interpreter
-        if (!java.io.File(interpreterPath).exists()) {
-            return ExecutionResult(1, "", "Interpreter not found: $interpreterPath", 0)
+        val interpreter = if (producer.interpreter != "project") {
+            producer.interpreter.takeIf { File(it).exists() }
+                ?: return ExecutionResult(1, "", "Interpreter not found: ${producer.interpreter}", 0)
+        } else {
+            resolveInterpreter(producer) ?: return ExecutionResult(1, "", "No Python interpreter configured", 0)
         }
 
         val timeoutMs = AcadusSettings.getInstance().state.executionTimeoutSeconds * 1_000L
-        val workDir = if (!producer.cwd.isNullOrBlank()) "$basePath/${producer.cwd}" else basePath
-        val commandLine = GeneralCommandLine(
-            listOf(interpreterPath, producer.script) + producer.args
-        )
+        val workDir = if (!producer.cwd.isNullOrBlank()) File(basePath, producer.cwd).path else basePath
+        // `script` is relative to the project root, which isn't the working directory when `cwd` is set.
+        val commandLine = GeneralCommandLine(listOf(interpreter, File(basePath, producer.script).path) + producer.args)
             .withWorkDirectory(workDir)
             .withEnvironment(producer.env)
+            // Lets the acadus Python helper write its run record under this project's .acadus/,
+            // whatever the working directory.
+            .withEnvironment(PROJECT_ROOT_ENV, basePath)
             .withParentEnvironmentType(GeneralCommandLine.ParentEnvironmentType.CONSOLE)
 
         indicator.text = "Running ${producer.script}..."
@@ -114,10 +66,8 @@ open class ExecutionService(private val project: Project) {
                 script = producer.script,
                 inputs = producer.inputs,
                 artifacts = producer.artifacts,
-                exitCode = output.exitCode,
-                durationMs = duration,
-                stdout = output.stdout,
-                stderr = output.stderr
+                output = output,
+                durationMs = duration
             )
 
             ExecutionResult(
@@ -126,46 +76,44 @@ open class ExecutionService(private val project: Project) {
                 stderr = output.stderr,
                 durationMs = duration,
                 stdoutFilePath = stdoutPath,
-                stderrFilePath = stderrPath
+                stderrFilePath = stderrPath,
+                timedOut = output.isTimeout,
+                cancelled = output.isCancelled
             )
         } catch (e: Exception) {
             ExecutionResult(1, "", "Execution failed: ${e.message}", System.currentTimeMillis() - startTime)
         }
     }
 
-    private fun resolveInterpreter(producer: Producer?): String? {
-        // (a) Producer-declared interpreter path
-        if (producer != null && producer.interpreter != "project") {
-            val interpreterFile = File(producer.interpreter)
-            if (interpreterFile.exists()) return producer.interpreter
-        }
+    /**
+     * The interpreter a producer runs under, from project configuration alone: its declared
+     * `interpreter` path, else the Python SDK of the module holding its script, else the project
+     * SDK. Null when none is configured. Unlike [runScript], never probes PATH, so it is cheap
+     * enough for staleness checks.
+     */
+    fun configuredInterpreter(producer: Producer): String? {
+        if (producer.interpreter != "project") return producer.interpreter
 
-        // (b) N9: Module-level Python SDK — matters in multi-module projects
-        if (producer != null) {
-            val scriptPath = "${project.basePath}/${producer.script}"
-            val scriptVf = LocalFileSystem.getInstance().findFileByPath(scriptPath)
-            if (scriptVf != null) {
-                val module = ReadAction.compute<com.intellij.openapi.module.Module?, Exception> {
-                    ModuleUtil.findModuleForFile(scriptVf, project)
-                }
-                if (module != null) {
-                    val moduleSdk = runCatching {
-                        com.jetbrains.python.sdk.PythonSdkUtil.findPythonSdk(module)
-                    }.getOrNull()
-                    val home = moduleSdk?.homePath
-                    if (home != null && File(home).exists()) return home
-                }
+        // N9: Module-level Python SDK — matters in multi-module projects
+        val scriptVf = LocalFileSystem.getInstance().findFileByPath("${project.basePath}/${producer.script}")
+        if (scriptVf != null) {
+            val module = ReadAction.compute<com.intellij.openapi.module.Module?, Exception> {
+                ModuleUtil.findModuleForFile(scriptVf, project)
+            }
+            if (module != null) {
+                val home = runCatching { com.jetbrains.python.sdk.PythonSdkUtil.findPythonSdk(module) }.getOrNull()?.homePath
+                if (home != null && File(home).exists()) return home
             }
         }
 
-        // (c) Project SDK
         val sdk: Sdk? = ProjectRootManager.getInstance(project).projectSdk
-        if (sdk != null) {
-            val homePath = sdk.homePath
-            if (homePath != null && File(homePath).exists()) return homePath
-        }
+        return sdk?.homePath?.takeIf { File(it).exists() }
+    }
 
-        // (c) PATH fallback
+    private fun resolveInterpreter(producer: Producer): String? {
+        configuredInterpreter(producer)?.let { return it }
+
+        // PATH fallback
         for (name in listOf("python3", "python")) {
             try {
                 val result = ProcessBuilder(name, "--version")
@@ -189,27 +137,25 @@ open class ExecutionService(private val project: Project) {
         script: String,
         inputs: List<String>,
         artifacts: List<com.jetbrains.acadus.model.ArtifactDecl>,
-        exitCode: Int,
-        durationMs: Long,
-        stdout: String,
-        stderr: String
+        output: ProcessOutput,
+        durationMs: Long
     ): Pair<String?, String?> {
         val basePath = project.basePath ?: return Pair(null, null)
         val runsDir = File(basePath, ".acadus/runs")
         runsDir.mkdirs()
 
-        val timestamp = Instant.now().toString().replace(":", "-").take(19)
-        val prefix = producerId
+        val now = Instant.now()
+        val prefix = uniqueRunPrefix(runsDir, producerId, now)
 
-        val stdoutPath = if (stdout.isNotEmpty()) {
-            val f = File(runsDir, "$prefix-$timestamp.out")
-            f.writeText(stdout)
+        val stdoutPath = if (output.stdout.isNotEmpty()) {
+            val f = File(runsDir, "$prefix.out")
+            f.writeText(output.stdout)
             f.absolutePath
         } else null
 
-        val stderrPath = if (stderr.isNotEmpty()) {
-            val f = File(runsDir, "$prefix-$timestamp.err")
-            f.writeText(stderr)
+        val stderrPath = if (output.stderr.isNotEmpty()) {
+            val f = File(runsDir, "$prefix.err")
+            f.writeText(output.stderr)
             f.absolutePath
         } else null
 
@@ -218,18 +164,40 @@ open class ExecutionService(private val project: Project) {
             script = script,
             inputs = inputs,
             artifacts = artifacts,
-            exitCode = exitCode,
-            timestamp = Instant.now().toString(),
+            exitCode = output.exitCode,
+            timestamp = now.toString(),
             durationMs = durationMs,
             stdoutFile = stdoutPath?.let { File(it).name },
-            stderrFile = stderrPath?.let { File(it).name }
+            stderrFile = stderrPath?.let { File(it).name },
+            timedOut = output.isTimeout,
+            cancelled = output.isCancelled
         )
 
         try {
-            File(runsDir, "$prefix-$timestamp.json").writeText(json.encodeToString(record))
+            File(runsDir, "$prefix.json").writeText(json.encodeToString(record))
         } catch (_: Exception) {
         }
 
         return Pair(stdoutPath, stderrPath)
+    }
+
+    companion object {
+        /** Read by python/acadus/artifact.py to find the project's .acadus/ directory. */
+        const val PROJECT_ROOT_ENV = "ACADUS_PROJECT_ROOT"
+
+        private val runStampFormat = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH-mm-ss-SSS").withZone(ZoneOffset.UTC)
+
+        /**
+         * `<producer>-<UTC time to the millisecond>`, plus a counter if a run of the same producer
+         * already claimed that name. Second-resolution names let two quick runs overwrite each
+         * other's record and logs.
+         */
+        internal fun uniqueRunPrefix(runsDir: File, producerId: String, at: Instant): String {
+            val base = "$producerId-${runStampFormat.format(at)}"
+            var candidate = base
+            var n = 2
+            while (File(runsDir, "$candidate.json").exists()) candidate = "$base-${n++}"
+            return candidate
+        }
     }
 }

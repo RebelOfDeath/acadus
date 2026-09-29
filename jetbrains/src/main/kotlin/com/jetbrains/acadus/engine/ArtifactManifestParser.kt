@@ -45,7 +45,7 @@ class ArtifactManifestParser(private val project: Project) {
             try {
                 val content = String(child.contentsToByteArray(), Charsets.UTF_8)
                 val record = json.decodeFromString<RunRecord>(content)
-                if (record.exitCode == 0) {
+                if (record.exitCode == 0 && !record.timedOut && !record.cancelled) {
                     val existing = recordsByProducer[record.producerId]
                     if (existing == null || (record.timestamp ?: "") > (existing.timestamp ?: "")) {
                         recordsByProducer[record.producerId] = record

@@ -119,7 +119,9 @@ class StalenessDetector(private val project: Project) {
         }
 
         val currentInputsHash = fingerprintService.inputsHash(producer)
-        if (currentInputsHash != fingerprint.inputsHash) {
+        if (currentInputsHash != fingerprint.inputsHash &&
+            fingerprintService.legacyInputsHash(producer) != fingerprint.inputsHash
+        ) {
             return StaleStatus(artifactId, StaleReason.INPUT_CHANGED)
         }
 

@@ -79,7 +79,7 @@ class LaTeXPropagationTest : BasePlatformTestCase() {
 
     private fun installFakes() {
         val fakeExec = object : ExecutionService(project) {
-            override fun runScript(script: String, indicator: com.intellij.openapi.progress.ProgressIndicator): ExecutionResult {
+            override fun runScript(producer: com.jetbrains.acadus.model.Producer, indicator: com.intellij.openapi.progress.ProgressIndicator): ExecutionResult {
                 runCounter++
                 val baseDir = project.guessProjectDir()!!
                 val accuracy = if (runCounter == 1) "0.924" else "0.9385"

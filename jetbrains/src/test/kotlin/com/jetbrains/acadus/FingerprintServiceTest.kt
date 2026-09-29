@@ -38,6 +38,34 @@ class FingerprintServiceTest : BasePlatformTestCase() {
         assertTrue(hash2.startsWith("sha256:"))
     }
 
+    fun testLatexEngineSettingDoesNotChangeInputsHash() {
+        // A script no rebuild has seen, so the signature is computed on each call and not cached.
+        myFixture.addFileToProject("scripts/engine_probe.py", "print('v1')")
+        val producer = Producer(id = "engine_probe", script = "scripts/engine_probe.py", artifacts = emptyList())
+        val state = com.jetbrains.acadus.settings.AcadusSettings.getInstance().state
+        val previous = state.latexEngine
+        try {
+            state.latexEngine = com.jetbrains.acadus.settings.LaTeXEngine.LATEXMK
+            val before = FingerprintService(project).inputsHash(producer)
+            state.latexEngine = com.jetbrains.acadus.settings.LaTeXEngine.XELATEX
+            val after = FingerprintService(project).inputsHash(producer)
+
+            assertEquals("the script can't observe the LaTeX engine, so it must not mark outputs stale", before, after)
+        } finally {
+            state.latexEngine = previous
+        }
+    }
+
+    fun testProducerInterpreterIsPartOfInputsHash() {
+        myFixture.addFileToProject("scripts/train.py", "print('v1')")
+        val service = FingerprintService(project)
+        val a = Producer(id = "train", script = "scripts/train.py", interpreter = "/opt/env-a/bin/python", artifacts = emptyList())
+        // b's interpreter doesn't exist either, so only the path itself can tell them apart.
+        val b = a.copy(interpreter = "/opt/env-b/bin/python")
+
+        assertFalse(service.inputsHash(a) == service.inputsHash(b))
+    }
+
     fun testChangingUnrelatedFileDoesNotChangeInputsHash() {
         myFixture.addFileToProject("scripts/train.py", "print('v1')")
         myFixture.addFileToProject("data/raw.csv", "x,y\n1,2")

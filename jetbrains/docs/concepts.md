@@ -28,7 +28,8 @@ A binding is a link between an artifact and a location in the manuscript. Acadus
 ### Fingerprints
 
 Acadus stores a JSON fingerprint per producer in `.acadus/graph.json`. The fingerprint records:
-- `inputs_hash`: SHA-256 of all declared input files
+- `inputs_hash`: SHA-256 of all declared input files, the script, its `args` and `env`, and the
+  path and version of the interpreter the producer runs under
 - `outputs_hash`: per-artifact hash of the output file
 - `produced_at_commit`: the git commit at time of production
 - `produced_dirty`: whether the working tree was dirty

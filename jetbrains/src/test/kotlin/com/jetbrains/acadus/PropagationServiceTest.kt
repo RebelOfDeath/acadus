@@ -62,7 +62,7 @@ class PropagationServiceTest : BasePlatformTestCase() {
 
     private fun installFakes() {
         val fakeExecution = object : ExecutionService(project) {
-            override fun runScript(script: String, indicator: com.intellij.openapi.progress.ProgressIndicator): ExecutionResult {
+            override fun runScript(producer: com.jetbrains.acadus.model.Producer, indicator: com.intellij.openapi.progress.ProgressIndicator): ExecutionResult {
                 val baseDir = project.guessProjectDir()!!
                 WriteAction.runAndWait<Exception> {
                     baseDir.findFileByRelativePath("figures/loss.png")!!
@@ -192,11 +192,78 @@ class PropagationServiceTest : BasePlatformTestCase() {
         assertTrue("acc should be marked as changed", accUpdate!!.changed)
     }
 
+    /** prep -> train (train reads prep's output), plus an unrelated plot. All never produced. */
+    private fun setupChain() {
+        myFixture.addFileToProject(".acadus/manifest.yaml", """
+            version: 1
+            producers:
+              - id: prep
+                script: scripts/prep.py
+                artifacts:
+                  - {id: prep_n, kind: value, path: out/prep.json, selector: $.n}
+              - id: train
+                script: scripts/train.py
+                inputs: [out/prep.json]
+                artifacts:
+                  - {id: train_acc, kind: value, path: out/train.json, selector: $.acc}
+              - id: plot
+                script: scripts/plot.py
+                artifacts:
+                  - {id: plot_fig, kind: figure, path: out/plot.png}
+        """.trimIndent())
+        for (name in listOf("prep", "train", "plot")) myFixture.addFileToProject("scripts/$name.py", "print('$name')")
+        project.service<ProvenanceGraphService>().rebuild()
+    }
+
+    private fun installChainFakes(run: (producerId: String, indicator: com.intellij.openapi.progress.ProgressIndicator) -> ExecutionResult) {
+        val execution = object : ExecutionService(project) {
+            override fun runScript(producer: com.jetbrains.acadus.model.Producer, indicator: com.intellij.openapi.progress.ProgressIndicator) =
+                run(producer.id, indicator)
+        }
+        val fakeVcs = object : VcsProvenanceService(project) {
+            override fun currentCommit(): String? = "abc"
+            override fun isDirty(): Boolean = false
+        }
+        project.replaceService(ExecutionService::class.java, execution, testRootDisposable)
+        project.replaceService(VcsProvenanceService::class.java, fakeVcs, testRootDisposable)
+    }
+
+    fun testRegenerateAllStaleDoesNotRunDownstreamOfAFailure() {
+        setupChain()
+        val ran = mutableListOf<String>()
+        installChainFakes { id, _ ->
+            ran += id
+            if (id == "prep") ExecutionResult(1, "", "boom", 10) else ExecutionResult(0, "", "", 10)
+        }
+
+        val results = project.service<PropagationService>().regenerateAllStale(EmptyProgressIndicator())
+
+        assertEquals(listOf("plot", "prep"), ran)
+        val train = results.single { it.producerId == "train" }
+        assertFalse(train.executed.succeeded)
+        assertTrue(train.notRunReason, train.notRunReason!!.contains("'prep'"))
+    }
+
+    fun testRegenerateAllStaleStopsWhenCancelled() {
+        setupChain()
+        val ran = mutableListOf<String>()
+        installChainFakes { id, indicator ->
+            ran += id
+            indicator.cancel()
+            ExecutionResult(-1, "", "", 10, cancelled = true)
+        }
+
+        val results = project.service<PropagationService>().regenerateAllStale(EmptyProgressIndicator())
+
+        assertEquals(listOf("plot"), ran)
+        assertTrue(results.single().executed.cancelled)
+    }
+
     fun testFailedExecutionDoesNotModifyManuscript() {
         setupProject()
 
         val failingExecution = object : ExecutionService(project) {
-            override fun runScript(script: String, indicator: com.intellij.openapi.progress.ProgressIndicator): ExecutionResult {
+            override fun runScript(producer: com.jetbrains.acadus.model.Producer, indicator: com.intellij.openapi.progress.ProgressIndicator): ExecutionResult {
                 return ExecutionResult(1, "", "Script error", 100)
             }
         }

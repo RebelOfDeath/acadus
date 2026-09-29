@@ -121,7 +121,7 @@ class VectorFigureTest : BasePlatformTestCase() {
         """.trimIndent())
 
         val fakeExec = object : ExecutionService(project) {
-            override fun runScript(script: String, indicator: com.intellij.openapi.progress.ProgressIndicator): ExecutionResult {
+            override fun runScript(producer: com.jetbrains.acadus.model.Producer, indicator: com.intellij.openapi.progress.ProgressIndicator): ExecutionResult {
                 WriteAction.runAndWait<Exception> {
                     project.guessProjectDir()!!
                         .findFileByRelativePath("figures/loss.pdf")!!

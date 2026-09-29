@@ -11,17 +11,29 @@ import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.text.StringUtil
 import com.intellij.openapi.vfs.LocalFileSystem
 import com.jetbrains.acadus.model.ManifestProblem
+import com.jetbrains.acadus.model.PropagationResult
 import com.jetbrains.acadus.settings.AcadusConfigurable
 
 object AcadusNotifications {
 
-    fun notifyRunFailure(project: Project, producerId: String, exitCode: Int, stderrFile: String?) {
+    fun notifyRunFailure(project: Project, result: PropagationResult) {
         val group = NotificationGroupManager.getInstance().getNotificationGroup("Acadus") ?: return
-        val notification = group.createNotification(
-            "$producerId failed (exit $exitCode)",
-            stderrFile?.let { "See stderr for details" } ?: "",
-            NotificationType.ERROR
-        )
+        val producerId = result.producerId
+        val executed = result.executed
+        val stderrFile = result.stderrFilePath
+        val (title, type) = when {
+            result.notRunReason != null -> "$producerId was not run" to NotificationType.WARNING
+            executed.cancelled -> "$producerId was cancelled" to NotificationType.INFORMATION
+            executed.timedOut -> "$producerId timed out after ${executed.durationMs / 1000} s" to NotificationType.ERROR
+            else -> "$producerId failed (exit ${executed.exitCode})" to NotificationType.ERROR
+        }
+        val content = when {
+            result.notRunReason != null -> result.notRunReason
+            executed.timedOut -> "Raise the execution timeout in Settings > Tools > Acadus if the script needs longer."
+            stderrFile != null -> "See stderr for details"
+            else -> ""
+        }
+        val notification = group.createNotification(title, content, type)
         if (stderrFile != null) {
             notification.addAction(object : AnAction("Open stderr") {
                 override fun actionPerformed(e: AnActionEvent) {

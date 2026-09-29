@@ -14,7 +14,9 @@ data class RunRecord(
     val timestamp: String? = null,
     @SerialName("duration_ms") val durationMs: Long? = null,
     @SerialName("stdout_file") val stdoutFile: String? = null,
-    @SerialName("stderr_file") val stderrFile: String? = null
+    @SerialName("stderr_file") val stderrFile: String? = null,
+    @SerialName("timed_out") val timedOut: Boolean = false,
+    val cancelled: Boolean = false
 )
 
 @Serializable

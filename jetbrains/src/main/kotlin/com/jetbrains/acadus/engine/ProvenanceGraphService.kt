@@ -24,9 +24,21 @@ class ProvenanceGraphService(private val project: Project) {
     @Volatile
     private var currentGraph: ProvenanceGraph = ProvenanceGraph(emptyList(), emptyList(), emptyMap())
 
-    /** Cached once per rebuild — stable for all fingerprints in this generation. */
+    /**
+     * Keyed by (interpreter, script), the only producer fields [computeEnvSignature] reads; cached
+     * once per rebuild — stable for all fingerprints in this generation (S1).
+     */
     @Volatile
-    var cachedEnvSignature: String = "env:pending"
+    private var envSignatures: Map<Pair<String, String>, String> = emptyMap()
+
+    /**
+     * The one signature every fingerprint recorded before signatures became per producer: always
+     * the project SDK, plus the LaTeX engine setting. [StalenessDetector] still accepts it, so an
+     * upgrade doesn't mark every artifact stale at once; each producer moves to [envSignatureFor]
+     * the next time it runs. Remove with the schema v2 migration.
+     */
+    @Volatile
+    var legacyEnvSignature: String = "env:pending"
         private set
 
     /**
@@ -52,9 +64,7 @@ class ProvenanceGraphService(private val project: Project) {
     }
 
     fun rebuild(): ProvenanceGraph {
-        // Compute and cache the environment signature once per rebuild so all fingerprints
-        // in this generation use a stable, identical value (S1).
-        cachedEnvSignature = computeEnvSignature()
+        legacyEnvSignature = computeLegacyEnvSignature()
 
         // D8: all VFS reads must happen inside a read action.
         val (manifestResult, allBindings, allProblems) = ReadAction.compute<Triple<ManifestParseResult, List<Binding>, List<BindingProblem>>, Throwable> {
@@ -69,6 +79,8 @@ class ProvenanceGraphService(private val project: Project) {
             }
             Triple(mResult, bindings.toList(), problems.toList())
         }
+
+        envSignatures = manifestResult.producers.associate { (it.interpreter to it.script) to computeEnvSignature(it) }
 
         val cacheProblems = mutableListOf<ManifestProblem>()
         val fingerprints = loadFingerprints(cacheProblems)
@@ -231,40 +243,55 @@ class ProvenanceGraphService(private val project: Project) {
         project.service<StalenessDetector>().invalidateSnapshotForProducer(producerId)
     }
 
-    private fun computeEnvSignature(): String {
-        // Interpreter path (D7/S1): switching interpreters marks everything stale — correct provenance.
+    /** The environment half of [producer]'s inputs hash: see [computeEnvSignature]. */
+    fun envSignatureFor(producer: Producer): String =
+        envSignatures[producer.interpreter to producer.script] ?: computeEnvSignature(producer)
+
+    /**
+     * The interpreter [producer] actually runs under and its version (D7/S1): switching it marks
+     * that producer's artifacts stale. Nothing a script can't observe belongs here; the LaTeX
+     * engine setting used to, which marked every artifact stale whenever it changed.
+     */
+    private fun computeEnvSignature(producer: Producer): String {
+        val interpreterPath = try {
+            project.service<com.jetbrains.acadus.adapters.ExecutionService>().configuredInterpreter(producer)
+                ?: "python:path-unknown"
+        } catch (_: Exception) {
+            "python:error"
+        }
+        return "interpreter:$interpreterPath;version:${interpreterVersion(interpreterPath)}"
+    }
+
+    private fun computeLegacyEnvSignature(): String {
         val interpreterPath = try {
             val sdk = com.intellij.openapi.roots.ProjectRootManager.getInstance(project).projectSdk
             sdk?.homePath ?: "python:path-unknown"
         } catch (_: Exception) {
             "python:error"
         }
-
-        // D7: Interpreter version — probed once per unique path and cached for the lifetime of the IDE process.
-        // Run on the calling (background) thread; never on EDT.
-        val interpreterVersion = if (interpreterPath.startsWith("python:")) "unknown" else {
-            interpreterVersionCache.getOrPut(interpreterPath) {
-                try {
-                    val proc = ProcessBuilder(interpreterPath, "--version")
-                        .redirectErrorStream(true)
-                        .start()
-                    val out = proc.inputStream.bufferedReader().readText().trim()
-                    proc.waitFor()
-                    if (out.isNotBlank()) out else "unknown"
-                } catch (_: Exception) {
-                    "unavailable"
-                }
-            }
-        }
-
-        // LaTeX engine setting (no subprocess; stable per settings change).
         val latexEngine = try {
             com.jetbrains.acadus.settings.AcadusSettings.getInstance().state.latexEngine.name.lowercase()
         } catch (_: Exception) {
             "latex:unknown"
         }
+        return "interpreter:$interpreterPath;version:${interpreterVersion(interpreterPath)};latex-engine:$latexEngine"
+    }
 
-        return "interpreter:$interpreterPath;version:$interpreterVersion;latex-engine:$latexEngine"
+    // D7: Interpreter version — probed once per unique path and cached for the lifetime of the IDE process.
+    private fun interpreterVersion(interpreterPath: String): String {
+        if (interpreterPath.startsWith("python:")) return "unknown"
+        return interpreterVersionCache.getOrPut(interpreterPath) {
+            try {
+                val proc = ProcessBuilder(interpreterPath, "--version")
+                    .redirectErrorStream(true)
+                    .start()
+                val out = proc.inputStream.bufferedReader().readText().trim()
+                proc.waitFor()
+                if (out.isNotBlank()) out else "unknown"
+            } catch (_: Exception) {
+                "unavailable"
+            }
+        }
     }
 
     /**

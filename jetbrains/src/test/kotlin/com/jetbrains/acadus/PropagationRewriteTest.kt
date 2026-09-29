@@ -68,7 +68,7 @@ class PropagationRewriteTest : BasePlatformTestCase() {
 
     private fun installFakes() {
         val fakeExec = object : ExecutionService(project) {
-            override fun runScript(script: String, indicator: ProgressIndicator): ExecutionResult {
+            override fun runScript(producer: com.jetbrains.acadus.model.Producer, indicator: ProgressIndicator): ExecutionResult {
                 runCounter++
                 val accuracy = if (runCounter == 1) "0.95" else "0.10"
                 WriteAction.runAndWait<Exception> {

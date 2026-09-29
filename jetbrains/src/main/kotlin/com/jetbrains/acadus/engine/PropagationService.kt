@@ -33,7 +33,7 @@ class PropagationService(private val project: Project) {
         val executionService = project.service<ExecutionService>()
         val executed = executionService.runScript(producer, indicator)
 
-        if (executed.exitCode != 0) {
+        if (!executed.succeeded) {
             return PropagationResult(producerId, executed, emptyList(), emptyList())
         }
 
@@ -150,7 +150,8 @@ class PropagationService(private val project: Project) {
             inputsHash = fingerprintService.inputsHash(producer),
             outputsHash = updatedArtifacts.associate { it.artifactId to it.newHash },
             producedAtCommit = vcsService.currentCommit(),
-            producedAtIso = java.time.Instant.now().toString()
+            producedAtIso = java.time.Instant.now().toString(),
+            producedDirty = vcsService.isDirty()
         )
         graphService.updateFingerprint(producerId, fingerprint)
         graphService.rebuild()
@@ -172,9 +173,14 @@ class PropagationService(private val project: Project) {
 
         // P1: expand to all downstream producers and sort in DAG order.
         val orderedIds = graphService.topologicalOrder(initialStaleProducerIds)
+        val dag = graphService.producerDag()
 
         val results = mutableListOf<PropagationResult>()
+        // Producer id -> the upstream producer whose failure means it must not run on stale inputs.
+        val blockedBy = mutableMapOf<String, String>()
         for (producerId in orderedIds) {
+            if (indicator.isCanceled) break
+
             // N2: Use live statusFor (fresh=true) to avoid racing the debounced VFS snapshot.
             // A downstream producer whose inputs turned out byte-identical after an upstream
             // run should be skipped rather than re-run with stale data.
@@ -184,10 +190,23 @@ class PropagationService(private val project: Project) {
             } ?: false
             if (producerId !in initialStaleProducerIds && !isLiveStale) continue
 
-            results.add(regenerateProducer(producerId, indicator))
+            val upstream = blockedBy[producerId]
+            if (upstream != null) {
+                results.add(notRunResult(producerId, "Not run because upstream producer '$upstream' did not finish."))
+                dag[producerId].orEmpty().forEach { blockedBy.putIfAbsent(it, upstream) }
+                continue
+            }
+
+            val result = regenerateProducer(producerId, indicator)
+            results.add(result)
+            if (result.executed.cancelled) break
+            if (!result.executed.succeeded) dag[producerId].orEmpty().forEach { blockedBy.putIfAbsent(it, producerId) }
         }
         return results
     }
+
+    private fun notRunResult(producerId: String, reason: String): PropagationResult =
+        PropagationResult(producerId, ExecutionResult(1, "", reason, 0), emptyList(), emptyList(), notRunReason = reason)
 
     /**
      * Writes the LaTeX generated values file from whatever artifact outputs already exist

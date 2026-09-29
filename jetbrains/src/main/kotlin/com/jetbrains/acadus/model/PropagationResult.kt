@@ -8,7 +8,10 @@ data class PropagationResult(
     // How many passages the AI rewrite backend was actually asked about, regardless of whether it
     // proposed a change -- lets the UI tell "backend ran but had nothing to change" apart from
     // "backend never ran" instead of both looking like silent no-ops.
-    val rewriteAttempts: Int = 0
+    val rewriteAttempts: Int = 0,
+    // Set when the producer was deliberately not run (an upstream producer failed), so [executed]
+    // is a placeholder and not a real run.
+    val notRunReason: String? = null
 ) {
     val stderrFilePath: String? get() = executed.stderrFilePath
 }

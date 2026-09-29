@@ -33,6 +33,22 @@
   manifest order.
 - `manifest.yaml` and `graph.json` writes now replace the existing file on Windows, where
   `File.renameTo` fails when the target exists.
+- Producers using the default `interpreter: project` now get their `args`, `env`, and `cwd`.
+  They used to run through a script-only path that dropped all three. The script path is now
+  resolved against the project root, so it is found when `cwd` points elsewhere.
+- Regenerate All Stale stops as soon as a run is cancelled, and no longer runs producers
+  downstream of one that failed, timed out, or was cancelled; those are reported as not run.
+- A timed-out or cancelled run is reported as such, in its notification, its run record
+  (`timed_out`, `cancelled`), and the Runs tab, where it used to look like an ordinary failure
+  with a meaningless exit code.
+- Switching the LaTeX engine no longer marks every artifact stale, and a producer's declared
+  interpreter (or its module's SDK) now counts toward its staleness in place of the project SDK.
+  Fingerprints recorded before this change are still accepted until their producer next runs.
+- Propagate from Current Outputs now records whether the working tree was dirty.
+- Run records and their logs no longer overwrite each other when a producer runs twice in the
+  same second. The Python helper now writes its record under the project's `.acadus/runs/` when
+  the script runs from a subdirectory, stores the script path relative to the project root, and
+  no longer puts colons (invalid on Windows) in record file names.
 
 ## [0.0.1-alpha.4] - 2026-08-27
 

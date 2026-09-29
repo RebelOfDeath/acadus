@@ -91,6 +91,27 @@ class StalenessDetectorTest : BasePlatformTestCase() {
         assertEquals(StaleReason.NONE, accStatus.reason)
     }
 
+    fun testFingerprintRecordedUnderLegacySignatureStaysFresh() {
+        setupBasicProject()
+
+        val graphService = project.service<ProvenanceGraphService>()
+        graphService.rebuild()
+
+        // As written before signatures became per producer and dropped the LaTeX engine.
+        val fingerprintService = FingerprintService(project)
+        val producer = graphService.graph().producers.first()
+        graphService.updateFingerprint("train", Fingerprint(
+            producerId = "train",
+            inputsHash = fingerprintService.legacyInputsHash(producer),
+            outputsHash = producer.artifacts.associate { it.id to fingerprintService.outputHash(it) },
+            producedAtCommit = "abc123",
+            producedAtIso = "2026-06-21T10:00:00Z"
+        ))
+
+        assertFalse(fingerprintService.legacyInputsHash(producer) == fingerprintService.inputsHash(producer))
+        assertEquals(StaleReason.NONE, project.service<StalenessDetector>().statusFor("fig_loss", fresh = true).reason)
+    }
+
     fun testInputChanged() {
         setupBasicProject()
 

@@ -27,7 +27,7 @@ def run_context(producer_id, inputs=None):
             import inspect
             script_path = inspect.getfile(func)
             try:
-                script_path = os.path.relpath(script_path)
+                script_path = os.path.relpath(script_path, _project_root()).replace(os.sep, "/")
             except ValueError:
                 pass
 
@@ -98,10 +98,32 @@ def _get_env_signature():
     return sig
 
 
+def _project_root():
+    """The directory holding the project's .acadus/ folder.
+
+    ACADUS_PROJECT_ROOT is set when the IDE runs the script. Otherwise the nearest ancestor of
+    the working directory that has an .acadus/ folder, so a run from a subdirectory still
+    records into the project, falling back to the working directory itself.
+    """
+    root = os.environ.get("ACADUS_PROJECT_ROOT")
+    if root:
+        return root
+    cwd = os.getcwd()
+    current = cwd
+    while True:
+        if os.path.isdir(os.path.join(current, ".acadus")):
+            return current
+        parent = os.path.dirname(current)
+        if parent == current:
+            return cwd
+        current = parent
+
+
 def _write_run_record(ctx):
-    os.makedirs(os.path.join(".acadus", "runs"), exist_ok=True)
-    ts = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S")
-    filename = f"{ctx.producer_id}-{ts}.json"
+    runs_dir = os.path.join(_project_root(), ".acadus", "runs")
+    os.makedirs(runs_dir, exist_ok=True)
+    now = datetime.now(timezone.utc)
+    ts = now.strftime("%Y-%m-%dT%H:%M:%S")
     record = {
         "producer_id": ctx.producer_id,
         "script": ctx.script,
@@ -111,6 +133,13 @@ def _write_run_record(ctx):
         "env_signature": _get_env_signature(),
         "timestamp": ts,
     }
-    path = os.path.join(".acadus", "runs", filename)
+    # No colons (invalid in Windows file names) and millisecond resolution plus a counter, so
+    # two runs in the same second don't overwrite each other's record.
+    stem = f"{ctx.producer_id}-{now.strftime('%Y-%m-%dT%H-%M-%S')}-{now.microsecond // 1000:03d}"
+    path = os.path.join(runs_dir, f"{stem}.json")
+    n = 2
+    while os.path.exists(path):
+        path = os.path.join(runs_dir, f"{stem}-{n}.json")
+        n += 1
     with open(path, "w") as f:
         json.dump(record, f, indent=2)

@@ -311,7 +311,13 @@ private class RunsPanel(private val project: Project) : JPanel(BorderLayout()) {
         override fun getValueAt(row: Int, col: Int): Any = when (col) {
             0 -> records[row].producerId
             1 -> records[row].timestamp ?: ""
-            2 -> records[row].exitCode
+            2 -> records[row].let {
+                when {
+                    it.cancelled -> "cancelled"
+                    it.timedOut -> "timed out"
+                    else -> it.exitCode
+                }
+            }
             3 -> records[row].durationMs?.toString() ?: ""
             else -> ""
         }
