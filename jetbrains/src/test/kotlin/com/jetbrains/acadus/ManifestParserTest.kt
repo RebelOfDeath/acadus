@@ -96,6 +96,40 @@ class ManifestParserTest : BasePlatformTestCase() {
         assertEquals(listOf("data/raw.csv", "scripts/train.py"), train.inputs)
     }
 
+    fun testRunRecordKeepsManifestExecutionConfigAndDeclarations() {
+        myFixture.addFileToProject(
+            ".acadus/manifest.yaml",
+            """
+            version: 1
+            producers:
+              - id: train
+                script: scripts/train.py
+                interpreter: /opt/venv/bin/python
+                args: [--epochs, "3"]
+                env: {SEED: "7"}
+                cwd: experiments
+                inputs: [data/raw.csv]
+                artifacts:
+                  - id: acc
+                    kind: value
+                    path: results/metrics.json
+                    selector: $.test_accuracy
+            """.trimIndent()
+        )
+        // The run predates the selector change above and also declared fig_loss at runtime.
+        myFixture.addFileToProject(".acadus/runs/train-20260621.json", sampleRunRecord)
+
+        val train = ArtifactManifestParser(project).parse().producers.single()
+
+        assertEquals("/opt/venv/bin/python", train.interpreter)
+        assertEquals(listOf("--epochs", "3"), train.args)
+        assertEquals(mapOf("SEED" to "7"), train.env)
+        assertEquals("experiments", train.cwd)
+        assertEquals("$.test_accuracy", train.artifacts.first { it.id == "acc" }.selector)
+        assertEquals(listOf("acc", "fig_loss"), train.artifacts.map { it.id })
+        assertEquals(listOf("data/raw.csv", "scripts/train.py"), train.inputs)
+    }
+
     fun testDuplicateProducerIdReported() {
         myFixture.copyFileToProject(
             "manifest/duplicates/.acadus/manifest.yaml",

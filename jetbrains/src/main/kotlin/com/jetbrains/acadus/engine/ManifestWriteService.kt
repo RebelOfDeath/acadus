@@ -12,6 +12,8 @@ import com.jetbrains.acadus.model.Producer
 import org.yaml.snakeyaml.DumperOptions
 import org.yaml.snakeyaml.Yaml
 import java.io.File
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 
 /**
  * Safe, merging writes to `.acadus/manifest.yaml` (A0).
@@ -19,10 +21,17 @@ import java.io.File
  * - Never overwrites existing unknown keys.
  * - Generates a suffix (`_2`, `_3`) on artifact id collisions and reports them.
  * - Writes atomically (temp file → rename).
+ * - Refuses to write over a manifest it can't read, throwing [ManifestUnreadableException].
  * - Triggers [ProvenanceGraphService.rebuild] and publishes [AcadusEvents.graphRebuilt] after each write.
  */
 @Service(Service.Level.PROJECT)
-class ManifestWriteService(private val project: Project) {
+open class ManifestWriteService(private val project: Project) {
+
+    /**
+     * The manifest exists but isn't a YAML mapping of the expected shape. Writing anyway would
+     * replace it with a document holding only the new entry, so the write is aborted instead.
+     */
+    class ManifestUnreadableException(message: String, cause: Throwable? = null) : Exception(message, cause)
 
     data class WriteOutcome(
         val producerId: String,
@@ -45,8 +54,7 @@ class ManifestWriteService(private val project: Project) {
         val doc = loadOrCreate()
 
         val resolvedProducerId = producerId ?: script.substringAfterLast('/').removeSuffix(".py")
-        @Suppress("UNCHECKED_CAST")
-        val producers = (doc.getOrPut("producers") { mutableListOf<Any>() } as MutableList<Any>)
+        val producers = listAt(doc, "producers")
 
         @Suppress("UNCHECKED_CAST")
         val existingProducer = producers.filterIsInstance<MutableMap<String, Any>>()
@@ -57,8 +65,7 @@ class ManifestWriteService(private val project: Project) {
 
         val created: Boolean
         if (existingProducer != null) {
-            @Suppress("UNCHECKED_CAST")
-            val artifacts = (existingProducer.getOrPut("artifacts") { mutableListOf<Any>() } as MutableList<Any>)
+            val artifacts = listAt(existingProducer, "artifacts")
             artifacts.add(artifactMap)
             created = false
         } else {
@@ -84,9 +91,7 @@ class ManifestWriteService(private val project: Project) {
     fun registerProducer(producer: Producer): WriteOutcome {
         val problems = mutableListOf<String>()
         val doc = loadOrCreate()
-
-        @Suppress("UNCHECKED_CAST")
-        val producers = (doc.getOrPut("producers") { mutableListOf<Any>() } as MutableList<Any>)
+        val producers = listAt(doc, "producers")
 
         @Suppress("UNCHECKED_CAST")
         val existing = producers.filterIsInstance<MutableMap<String, Any>>()
@@ -94,8 +99,7 @@ class ManifestWriteService(private val project: Project) {
 
         if (existing != null) {
             // Merge artifacts into existing producer.
-            @Suppress("UNCHECKED_CAST")
-            val existingArtifacts = (existing.getOrPut("artifacts") { mutableListOf<Any>() } as MutableList<Any>)
+            val existingArtifacts = listAt(existing, "artifacts")
             for (artifact in producer.artifacts) {
                 val uniqueId = ensureUniqueArtifactId(doc, artifact.id, producer.id, problems)
                 existingArtifacts.add(buildArtifactMap(artifact.copy(id = uniqueId)))
@@ -124,15 +128,33 @@ class ManifestWriteService(private val project: Project) {
 
     private fun loadOrCreate(): MutableMap<String, Any> {
         val file = manifestFile()
-        if (!file.exists()) {
-            return mutableMapOf("version" to 1, "producers" to mutableListOf<Any>())
+        if (!file.exists()) return emptyDocument()
+
+        val loaded = try {
+            Yaml().load<Any?>(file.readText())
+        } catch (e: Exception) {
+            throw ManifestUnreadableException("${file.name} is not valid YAML, so it was left unchanged: ${e.message}", e)
         }
-        return try {
-            @Suppress("UNCHECKED_CAST")
-            (Yaml().load<Any>(file.readText()) as? MutableMap<String, Any>)?.toMutableMap()
-                ?: mutableMapOf("version" to 1, "producers" to mutableListOf<Any>())
-        } catch (_: Exception) {
-            mutableMapOf("version" to 1, "producers" to mutableListOf<Any>())
+        @Suppress("UNCHECKED_CAST")
+        return when (loaded) {
+            null -> emptyDocument() // blank file
+            is Map<*, *> -> (loaded as Map<String, Any>).toMutableMap()
+            else -> throw ManifestUnreadableException(
+                "${file.name} must be a YAML mapping with a 'producers' list, so it was left unchanged."
+            )
+        }
+    }
+
+    private fun emptyDocument(): MutableMap<String, Any> = mutableMapOf("version" to 1, "producers" to mutableListOf<Any>())
+
+    /** The list under [key], created if absent. Anything else there is a hand-edit this must not overwrite. */
+    private fun listAt(map: MutableMap<String, Any>, key: String): MutableList<Any> {
+        @Suppress("UNCHECKED_CAST")
+        return when (val value = map.getOrPut(key) { mutableListOf<Any>() }) {
+            is MutableList<*> -> value as MutableList<Any>
+            else -> throw ManifestUnreadableException(
+                "'$key' in the manifest must be a list, so the manifest was left unchanged."
+            )
         }
     }
 
@@ -148,7 +170,9 @@ class ManifestWriteService(private val project: Project) {
         val yaml = Yaml(options)
         val tmp = File(file.parent, "${file.name}.tmp")
         tmp.writeText(yaml.dump(doc))
-        tmp.renameTo(file)
+        // File.renameTo returns false on Windows when the target exists, which silently dropped
+        // every write over an existing manifest there.
+        Files.move(tmp.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
 
         // Refresh VFS so IntelliJ picks up the change.
         ApplicationManager.getApplication().invokeLater {
@@ -167,7 +191,7 @@ class ManifestWriteService(private val project: Project) {
         }
     }
 
-    private fun manifestFile(): File {
+    protected open fun manifestFile(): File {
         val base = project.guessProjectDir()?.path ?: project.basePath ?: ""
         return File(base, ".acadus/manifest.yaml")
     }

@@ -8,7 +8,9 @@ import com.intellij.openapi.fileEditor.FileEditorManager
 import com.intellij.openapi.fileEditor.OpenFileDescriptor
 import com.intellij.openapi.options.ShowSettingsUtil
 import com.intellij.openapi.project.Project
+import com.intellij.openapi.util.text.StringUtil
 import com.intellij.openapi.vfs.LocalFileSystem
+import com.jetbrains.acadus.model.ManifestProblem
 import com.jetbrains.acadus.settings.AcadusConfigurable
 
 object AcadusNotifications {
@@ -51,6 +53,33 @@ object AcadusNotifications {
         group.createNotification(parts.joinToString(", "), NotificationType.INFORMATION)
             .notify(project)
     }
+
+    /** Problems [com.jetbrains.acadus.engine.ProvenanceGraphService.rebuild] found in the manifest, run records, or manuscript. */
+    fun notifyGraphProblems(project: Project, problems: List<ManifestProblem>) {
+        val group = NotificationGroupManager.getInstance().getNotificationGroup("Acadus") ?: return
+        val shown = problems.take(MAX_LISTED_PROBLEMS)
+        val body = buildString {
+            append(shown.joinToString("<br>") { StringUtil.escapeXmlEntities(it.message) })
+            if (problems.size > shown.size) append("<br>and ${problems.size - shown.size} more")
+        }
+        val notification = group.createNotification(
+            "Acadus found ${problems.size} problem${if (problems.size != 1) "s" else ""} in the project setup",
+            body,
+            NotificationType.WARNING
+        )
+        val firstFile = problems.firstNotNullOfOrNull { it.path }
+        if (firstFile != null) {
+            notification.addAction(object : AnAction("Open ${firstFile.substringAfterLast('/')}") {
+                override fun actionPerformed(e: AnActionEvent) {
+                    val file = LocalFileSystem.getInstance().findFileByPath(firstFile) ?: return
+                    FileEditorManager.getInstance(project).openTextEditor(OpenFileDescriptor(project, file), true)
+                }
+            })
+        }
+        notification.notify(project)
+    }
+
+    private const val MAX_LISTED_PROBLEMS = 5
 
     fun notifyRewriteSkipped(project: Project, reason: String) {
         val group = NotificationGroupManager.getInstance().getNotificationGroup("Acadus") ?: return

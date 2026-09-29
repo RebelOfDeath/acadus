@@ -257,8 +257,12 @@ class ArtifactManifestParser(private val project: Project) {
     }
 
     /**
-     * Merge manifest and run records. Run records override the manifest for the same producer id
-     * (most recent successful run takes precedence over static manifest).
+     * Merge manifest and run records. A producer only seen in run records (declared at runtime
+     * through the Python helper) comes from its most recent successful run. For a producer the
+     * manifest declares, the manifest stays authoritative, and the run record only adds artifacts
+     * and inputs the manifest doesn't list: replacing it wholesale dropped the manifest's
+     * `interpreter`, `args`, `env`, and `cwd` after the first run, and hid later changes to the
+     * manifest's own declarations.
      */
     private fun merge(manifest: ManifestParseResult, runs: ManifestParseResult): ManifestParseResult {
         val problems = mutableListOf<ManifestProblem>()
@@ -273,9 +277,15 @@ class ArtifactManifestParser(private val project: Project) {
             producerMap[p.id] = p
         }
 
-        // Run records override manifest for the same producer id
-        for (p in runs.producers) {
-            producerMap[p.id] = p
+        for (fromRun in runs.producers) {
+            val declared = producerMap[fromRun.id]
+            producerMap[fromRun.id] = if (declared == null) fromRun else {
+                val declaredIds = declared.artifacts.mapTo(mutableSetOf()) { it.id }
+                declared.copy(
+                    inputs = (declared.inputs + fromRun.inputs).distinct(),
+                    artifacts = declared.artifacts + fromRun.artifacts.filter { it.id !in declaredIds }
+                )
+            }
         }
 
         // Check for duplicate artifact ids across all producers

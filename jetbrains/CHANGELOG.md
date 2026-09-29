@@ -16,6 +16,23 @@
   `.acadus/acadus.conf` or `~/.acadus/acadus.conf` still takes precedence. `reference.conf` no
   longer ships a default endpoint, so an unconfigured HTTP backend degrades to substitution
   instead of sending prose and API keys to a provider nobody chose.
+- Declare Artifact and Register as Producer no longer replace a manifest they can't parse with
+  one holding only the new entry. The write is aborted with an error dialog naming the problem,
+  and the manifest is left as it was (`ManifestWriteService.ManifestUnreadableException`).
+  Their success dialogs now list id collisions, where they used to fire an unrelated
+  "Regenerated 0 producers" balloon, and the copied anchor uses the suffixed id actually written.
+- A successful run no longer erases a producer's `interpreter`, `args`, `env`, and `cwd`. Run
+  records used to replace the manifest's producer wholesale; the manifest now stays
+  authoritative, and a run record only adds artifacts and inputs the manifest doesn't declare.
+- An unreadable `.acadus/graph.json` no longer wipes every fingerprint. Entries are read one at
+  a time, the file is copied to `.acadus/graph.json.corrupt` before it is overwritten, and the
+  loss is reported.
+- Manifest and run-record parse errors, unreadable manuscript files, and dependency cycles
+  between producers are now shown in a notification (`ProvenanceGraphService.problems`). They
+  used to be computed on every rebuild and then discarded, and cycles silently fell back to
+  manifest order.
+- `manifest.yaml` and `graph.json` writes now replace the existing file on Windows, where
+  `File.renameTo` fails when the target exists.
 
 ## [0.0.1-alpha.4] - 2026-08-27
 

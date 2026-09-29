@@ -12,7 +12,6 @@ import com.intellij.psi.PsiManager
 import com.jetbrains.acadus.engine.ManifestWriteService
 import com.jetbrains.acadus.engine.PythonArtifactHeuristics
 import com.jetbrains.acadus.model.Producer
-import com.jetbrains.acadus.ui.AcadusNotifications
 import com.jetbrains.acadus.ui.RegisterProducerDialog
 import com.jetbrains.python.psi.PyFile
 
@@ -64,15 +63,17 @@ class RegisterProducerAction : AnAction("Register as Producer", "", AllIcons.Gen
             artifacts = selected
         )
 
-        val outcome = project.service<ManifestWriteService>().registerProducer(producer)
-
-        if (outcome.problems.isNotEmpty()) {
-            AcadusNotifications.notifyRunSuccess(project, 0, 0, 0) // placeholder; outcome details logged
+        val outcome = try {
+            project.service<ManifestWriteService>().registerProducer(producer)
+        } catch (e: ManifestWriteService.ManifestUnreadableException) {
+            com.intellij.openapi.ui.Messages.showErrorDialog(project, e.message, "Acadus: Producer Not Registered")
+            return
         }
 
+        val notes = outcome.problems.joinToString("") { "\n\n$it" }
         com.intellij.openapi.ui.Messages.showInfoMessage(
             project,
-            "Producer '${outcome.producerId}' with ${selected.size} artifact(s) added to manifest.",
+            "Producer '${outcome.producerId}' with ${selected.size} artifact(s) added to manifest.$notes",
             "Acadus: Producer Registered"
         )
     }

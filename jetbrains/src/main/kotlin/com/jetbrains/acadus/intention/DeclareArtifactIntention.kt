@@ -10,7 +10,6 @@ import com.intellij.psi.PsiElement
 import com.jetbrains.acadus.engine.ManifestWriteService
 import com.jetbrains.acadus.engine.PythonArtifactHeuristics
 import com.jetbrains.acadus.model.ArtifactKind
-import com.jetbrains.acadus.ui.AcadusNotifications
 import com.jetbrains.acadus.ui.DeclareArtifactDialog
 import java.awt.datatransfer.StringSelection
 
@@ -40,25 +39,28 @@ class DeclareArtifactIntention : PsiElementBaseIntentionAction() {
         if (!dialog.showAndGet()) return
 
         val writeService = project.service<ManifestWriteService>()
-        val outcome = writeService.declareArtifact(
-            script = scriptPath,
-            producerId = dialog.producerId.trim().ifBlank { null },
-            artifact = dialog.toArtifactDecl(),
-            extraInputs = dialog.extraInputList()
-        )
-
-        if (outcome.problems.isNotEmpty()) {
-            AcadusNotifications.notifyRunSuccess(project, 0, 0, 0) // re-use for info; TODO dedicated helper
+        val outcome = try {
+            writeService.declareArtifact(
+                script = scriptPath,
+                producerId = dialog.producerId.trim().ifBlank { null },
+                artifact = dialog.toArtifactDecl(),
+                extraInputs = dialog.extraInputList()
+            )
+        } catch (e: ManifestWriteService.ManifestUnreadableException) {
+            com.intellij.openapi.ui.Messages.showErrorDialog(project, e.message, "Acadus: Artifact Not Declared")
+            return
         }
 
-        // Copy a manuscript anchor skeleton to the clipboard.
-        val anchor = buildAnchor(dialog.toArtifactDecl())
+        // Copy a manuscript anchor skeleton to the clipboard, using the id actually written
+        // (it gets a _2 suffix on a collision).
+        val anchor = buildAnchor(dialog.toArtifactDecl().copy(id = outcome.artifactId))
         CopyPasteManager.getInstance().setContents(StringSelection(anchor))
 
+        val notes = outcome.problems.joinToString("") { "\n\n$it" }
         ApplicationManager.getApplication().invokeLater {
             com.intellij.openapi.ui.Messages.showInfoMessage(
                 project,
-                "Artifact '${outcome.artifactId}' declared in manifest.\n\nAnchor snippet copied to clipboard:\n$anchor",
+                "Artifact '${outcome.artifactId}' declared in manifest.$notes\n\nAnchor snippet copied to clipboard:\n$anchor",
                 "Acadus: Artifact Declared"
             )
         }

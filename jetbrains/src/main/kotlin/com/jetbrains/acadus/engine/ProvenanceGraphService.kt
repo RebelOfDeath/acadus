@@ -10,7 +10,12 @@ import com.jetbrains.acadus.model.*
 import com.jetbrains.acadus.engine.latex.LaTeXBindingParser
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.decodeFromJsonElement
+import kotlinx.serialization.json.jsonObject
 import java.io.File
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 
 @Service(Service.Level.PROJECT)
 class ProvenanceGraphService(private val project: Project) {
@@ -23,6 +28,16 @@ class ProvenanceGraphService(private val project: Project) {
     @Volatile
     var cachedEnvSignature: String = "env:pending"
         private set
+
+    /**
+     * Problems found by the last [rebuild]: manifest and run-record parse errors, unreadable
+     * manuscript files, dependency cycles, and an unreadable `graph.json`. Each new problem is
+     * also shown once as a notification.
+     */
+    @Volatile
+    var problems: List<ManifestProblem> = emptyList()
+        private set
+    private var notifiedProblems: Set<ManifestProblem> = emptySet()
 
     companion object {
         // D7: python --version output keyed by interpreter path so the probe runs once per unique interpreter.
@@ -55,8 +70,8 @@ class ProvenanceGraphService(private val project: Project) {
             Triple(mResult, bindings.toList(), problems.toList())
         }
 
-        val cachedGraph = loadCache()
-        val fingerprints = cachedGraph?.fingerprints ?: emptyMap()
+        val cacheProblems = mutableListOf<ManifestProblem>()
+        val fingerprints = loadFingerprints(cacheProblems)
 
         currentGraph = ProvenanceGraph(
             producers = manifestResult.producers,
@@ -65,7 +80,28 @@ class ProvenanceGraphService(private val project: Project) {
         )
 
         saveCache(currentGraph)
+        publishProblems(
+            manifestResult.problems +
+                allProblems.map { ManifestProblem(it.message, it.file) } +
+                dependencyCycles().map { cycle ->
+                    ManifestProblem(
+                        "Producers ${cycle.joinToString(", ")} depend on each other's outputs in a cycle, " +
+                            "so Regenerate All Stale runs them in manifest order."
+                    )
+                } +
+                cacheProblems
+        )
         return currentGraph
+    }
+
+    @Synchronized
+    private fun publishProblems(found: List<ManifestProblem>) {
+        problems = found
+        val fresh = found.filter { it !in notifiedProblems }
+        notifiedProblems = found.toSet()
+        if (fresh.isNotEmpty() && !project.isDisposed) {
+            com.jetbrains.acadus.ui.AcadusNotifications.notifyGraphProblems(project, found)
+        }
     }
 
     fun producerForArtifact(artifactId: String): Producer? {
@@ -123,7 +159,7 @@ class ProvenanceGraphService(private val project: Project) {
 
     /**
      * P1: Topological sort of [ids] plus all their transitive downstream dependencies.
-     * Cycles are detected and reported as a ManifestProblem; affected nodes fall back to declaration order.
+     * Nodes on a cycle fall back to declaration order; [rebuild] reports the cycle in [problems].
      */
     fun topologicalOrder(ids: Set<String>): List<String> {
         val dag = producerDag()
@@ -162,6 +198,28 @@ class ProvenanceGraphService(private val project: Project) {
             result.addAll(remaining.sortedBy { declOrder.indexOf(it) })
         }
         return result
+    }
+
+    /** Groups of producers that (transitively) consume each other's outputs, in declaration order. */
+    internal fun dependencyCycles(): List<List<String>> {
+        val dag = producerDag()
+        val reach = dag.keys.associateWith { start ->
+            val seen = mutableSetOf<String>()
+            val queue = ArrayDeque(dag[start].orEmpty())
+            while (queue.isNotEmpty()) {
+                val id = queue.removeFirst()
+                if (seen.add(id)) queue.addAll(dag[id].orEmpty())
+            }
+            seen
+        }
+        val declOrder = currentGraph.producers.map { it.id }
+        val onCycle = dag.keys.filter { it in reach.getValue(it) }.sortedBy { declOrder.indexOf(it) }
+        val grouped = mutableSetOf<String>()
+        return onCycle.mapNotNull { id ->
+            if (id in grouped) return@mapNotNull null
+            onCycle.filter { it == id || (it in reach.getValue(id) && id in reach.getValue(it)) }
+                .also { grouped.addAll(it) }
+        }
     }
 
     fun updateFingerprint(producerId: String, fingerprint: Fingerprint) {
@@ -209,16 +267,46 @@ class ProvenanceGraphService(private val project: Project) {
         return "interpreter:$interpreterPath;version:$interpreterVersion;latex-engine:$latexEngine"
     }
 
-    fun loadCache(): ProvenanceGraph? {
-        val basePath = project.basePath ?: return null
+    /**
+     * Reads the fingerprints back from `graph.json` (producers and bindings are recomputed on every
+     * rebuild anyway). Entries are decoded one at a time, so a single bad or outdated entry doesn't
+     * cost the rest. When anything is unreadable, the file is copied to `graph.json.corrupt` before
+     * the next save overwrites it, fingerprints this session already holds fill the gaps, and a
+     * problem is added to [problems]: returning an empty map here used to wipe every fingerprint.
+     */
+    private fun loadFingerprints(problems: MutableList<ManifestProblem>): Map<String, Fingerprint> {
+        val basePath = project.basePath ?: return emptyMap()
         val cacheFile = File(basePath, ".acadus/graph.json")
-        if (!cacheFile.exists()) return null
+        if (!cacheFile.exists()) return emptyMap()
 
-        return try {
-            json.decodeFromString<ProvenanceGraph>(cacheFile.readText())
-        } catch (_: Exception) {
-            null
+        val loaded = mutableMapOf<String, Fingerprint>()
+        val failure: String? = try {
+            val entries = json.parseToJsonElement(cacheFile.readText()).jsonObject["fingerprints"] as? JsonObject
+            if (entries == null) "it has no fingerprints object" else {
+                var unreadable = 0
+                for ((id, element) in entries) {
+                    runCatching { json.decodeFromJsonElement<Fingerprint>(element) }
+                        .onSuccess { loaded[id] = it }
+                        .onFailure { unreadable++ }
+                }
+                if (unreadable > 0) "$unreadable fingerprint entr${if (unreadable == 1) "y is" else "ies are"} unreadable" else null
+            }
+        } catch (e: Exception) {
+            "it is not valid JSON (${e.message})"
         }
+        if (failure == null) return loaded
+
+        val backup = File(cacheFile.parentFile, "graph.json.corrupt")
+        runCatching { Files.copy(cacheFile.toPath(), backup.toPath(), StandardCopyOption.REPLACE_EXISTING) }
+        problems.add(
+            ManifestProblem(
+                ".acadus/graph.json could not be fully read because $failure. A copy was saved as " +
+                    ".acadus/graph.json.corrupt. Artifacts whose fingerprints were lost show as never " +
+                    "produced until they are regenerated.",
+                cacheFile.path
+            )
+        )
+        return currentGraph.fingerprints + loaded
     }
 
     fun saveCache(graph: ProvenanceGraph) {
@@ -231,7 +319,9 @@ class ProvenanceGraphService(private val project: Project) {
 
         try {
             tmpFile.writeText(json.encodeToString(graph))
-            tmpFile.renameTo(targetFile)
+            // File.renameTo returns false on Windows when the target exists, which left graph.json
+            // frozen at its first version there.
+            Files.move(tmpFile.toPath(), targetFile.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
         } catch (_: Exception) {
             tmpFile.delete()
         }
