@@ -10,7 +10,9 @@ You ran a long training job on a cluster and copied the output files into the pr
 
 ## Propagate from Current Outputs
 
-Use **Acadus → Propagate from Current Outputs** (or the action in the tool window) to:
+Right-click the artifact in the **Stale Artifacts** tab of the Acadus tool window and choose
+**Propagate from Current Outputs**. You can also run it from **Find Action** (Ctrl/Cmd+Shift+A)
+with the caret on the artifact's binding in a `.tex` file. Either way, it will:
 
 1. Read the current output files without re-running the script
 2. Update the manuscript bindings with the new values

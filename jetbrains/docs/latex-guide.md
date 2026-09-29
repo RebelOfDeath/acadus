@@ -46,8 +46,6 @@ Requires `synctex` on PATH (ships with TeX Live and MiKTeX).
 
 Double-click anywhere in the rendered PDF to jump to the corresponding source line. If the line is in a chapter file, that file opens automatically.
 
-Right-click the PDF for a **Go to Source** context menu option.
-
 ## PDF sync modes
 
 Configure in **Settings → Tools → Acadus → LaTeX PDF sync**:

@@ -85,6 +85,19 @@ open class BibSyncService(private val project: Project) {
         return LaTeXBibliographyCheck.isDeclared(sources, bibFile().name)
     }
 
+    /**
+     * The `.bib` files the manuscript declares that exist on disk, resolved against the root
+     * document's directory, in declaration order. Falls back to the Zotero bibliography file when
+     * the manuscript declares none (or none that exist), and is empty only if that is missing too.
+     */
+    fun bibliographyFiles(): List<File> {
+        val dir = manuscriptDir()
+        val declared = LaTeXBibliographyCheck.declaredBibFiles(manuscriptSources())
+            .map { File(it).let { f -> if (f.isAbsolute) f else File(dir, it) } }
+            .filter { it.isFile }
+        return declared.ifEmpty { listOf(bibFile()).filter { it.isFile } }
+    }
+
     private fun trackedFile(): File = File(projectBase(), ".acadus/zotero-references.json")
 
     fun trackedReferences(): List<TrackedReference> {

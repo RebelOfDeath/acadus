@@ -22,7 +22,7 @@ These apply to all projects (stored in the IDE's own `acadus.xml`, not per-proje
 | **Model** | Model name passed to the HTTP API |
 | **API key** | Stored in the IDE password safe; never written to disk |
 | **LaTeX engine** | `LATEXMK` (default), `PDFLATEX`, `XELATEX`, or `LUALATEX`, with **Validate** (checks the engine is on PATH) and **Install** (opens the official TeX distribution page) buttons |
-| **Citation checking (ARS) mode** | `OFF` (default), `CLAUDE_CLI`, or `LOCAL_SCRIPTS` — see [Citations via ARS](citations.md) |
+| **Citation checking (ARS) mode** | `CLAUDE_CLI` (default), `LOCAL_SCRIPTS`, or `OFF`. See [Citations via ARS](citations.md) |
 | **ARS executable path** / **ARS checkout path** | Only used when the ARS mode requires them |
 
 ## Project-level settings (`.idea/acadus.xml`)

@@ -8,6 +8,7 @@ import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.components.service
 import com.intellij.openapi.progress.ProgressIndicator
 import com.intellij.openapi.progress.Task
+import com.intellij.openapi.project.Project
 import com.jetbrains.acadus.engine.PropagationService
 import com.jetbrains.acadus.engine.ProvenanceGraphService
 import com.jetbrains.acadus.ui.RewriteApprovalFlow
@@ -23,6 +24,19 @@ class PropagateFromOutputsAction(
     companion object {
         private val FIGURE_COMMENT = Regex("""%\s*acadus:figure\s+id=([A-Za-z0-9_]+)""")
         private val VALUE_MACRO = Regex("""\\acadusvalue\s*\{([A-Za-z0-9_]+)\}""")
+
+        /** Also used by the Stale tab's context menu. */
+        fun propagate(project: Project, producerId: String) {
+            val propagation = project.service<PropagationService>()
+            object : Task.Backgroundable(project, "Propagate from Current Outputs", true) {
+                override fun run(indicator: ProgressIndicator) {
+                    val result = propagation.propagateOnly(producerId, indicator)
+                    ApplicationManager.getApplication().invokeLater {
+                        RewriteApprovalFlow.run(project, listOf(result))
+                    }
+                }
+            }.queue()
+        }
     }
 
     override fun actionPerformed(e: AnActionEvent) {
@@ -45,14 +59,6 @@ class PropagateFromOutputsAction(
             project.service<ProvenanceGraphService>().producerForArtifact(artifactId)?.id ?: return
         }
 
-        val propagation = project.service<PropagationService>()
-        object : Task.Backgroundable(project, "Propagate from Current Outputs", true) {
-            override fun run(indicator: ProgressIndicator) {
-                val result = propagation.propagateOnly(producerId, indicator)
-                ApplicationManager.getApplication().invokeLater {
-                    RewriteApprovalFlow.run(project, listOf(result))
-                }
-            }
-        }.queue()
+        propagate(project, producerId)
     }
 }

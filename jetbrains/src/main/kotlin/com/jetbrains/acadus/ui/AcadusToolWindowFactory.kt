@@ -9,6 +9,7 @@ import com.intellij.openapi.project.Project
 import com.intellij.openapi.vfs.LocalFileSystem
 import com.intellij.openapi.wm.ToolWindow
 import com.intellij.openapi.wm.ToolWindowFactory
+import com.intellij.openapi.ui.JBPopupMenu
 import com.intellij.openapi.ui.popup.Balloon
 import com.intellij.ui.GotItTooltip
 import com.intellij.ui.components.JBScrollPane
@@ -19,6 +20,7 @@ import com.intellij.ui.treeStructure.Tree
 import com.intellij.util.ui.JBUI
 import java.awt.Point
 import com.jetbrains.acadus.AcadusBundle
+import com.jetbrains.acadus.actions.PropagateFromOutputsAction
 import com.jetbrains.acadus.engine.AcadusEvents
 import com.jetbrains.acadus.engine.ProvenanceGraphService
 import com.jetbrains.acadus.engine.StalenessDetector
@@ -80,6 +82,8 @@ private class AcadusToolWindowPanel(private val project: Project) : JPanel(Borde
     private val tree = Tree(treeModel)
     private val staleListModel = DefaultListModel<String>()
     private val staleList = JList(staleListModel)
+    // The status behind each row of [staleList]; empty while it shows the "all fresh" placeholder.
+    private var staleRows: List<StaleStatus> = emptyList()
     private val unboundListModel = DefaultListModel<String>()
     private val overleafPanel = OverleafPanel(project)
     private val zoteroPanel = ZoteroReferencesPanel(project)
@@ -90,6 +94,7 @@ private class AcadusToolWindowPanel(private val project: Project) : JPanel(Borde
         val am = ActionManager.getInstance()
         val toolbarGroup = DefaultActionGroup().apply {
             am.getAction("Acadus.RegenerateAllStale")?.let { add(it) }
+            am.getAction("Acadus.CheckCitations")?.let { add(it) }
             am.getAction("Acadus.ReindexProject")?.let { add(it) }
             addSeparator()
             am.getAction("Acadus.OpenSettings")?.let { add(it) }
@@ -138,9 +143,68 @@ private class AcadusToolWindowPanel(private val project: Project) : JPanel(Borde
             override fun mouseClicked(e: MouseEvent) {
                 if (e.clickCount == 2) navigateToSelected()
             }
+            override fun mousePressed(e: MouseEvent) = showTreePopup(e)
+            override fun mouseReleased(e: MouseEvent) = showTreePopup(e)
+        })
+
+        staleList.addMouseListener(object : MouseAdapter() {
+            override fun mouseClicked(e: MouseEvent) {
+                if (e.clickCount == 2 && SwingUtilities.isLeftMouseButton(e)) {
+                    staleRows.getOrNull(staleList.selectedIndex)?.let { navigateToArtifact(it.artifactId) }
+                }
+            }
+            override fun mousePressed(e: MouseEvent) = showStalePopup(e)
+            override fun mouseReleased(e: MouseEvent) = showStalePopup(e)
         })
 
         refresh()
+    }
+
+    // Popup triggers fire on press on macOS/Linux and on release on Windows, hence both listeners.
+    private fun showStalePopup(e: MouseEvent) {
+        if (!e.isPopupTrigger) return
+        val index = staleList.locationToIndex(e.point)
+        val status = staleRows.getOrNull(index) ?: return
+        staleList.selectedIndex = index
+        val producerId = project.service<ProvenanceGraphService>().producerForArtifact(status.artifactId)?.id ?: return
+        JBPopupMenu().apply {
+            add(menuItem(AcadusBundle.message("toolWindow.explainFreshness")) { ExplainFreshnessDialog(project, producerId).show() })
+            add(menuItem(AcadusBundle.message("toolWindow.goToManuscript")) { navigateToArtifact(status.artifactId) })
+            add(menuItem(AcadusBundle.message("toolWindow.propagateFromOutputs")) {
+                PropagateFromOutputsAction.propagate(project, producerId)
+            })
+        }.show(e.component, e.x, e.y)
+    }
+
+    private fun showTreePopup(e: MouseEvent) {
+        if (!e.isPopupTrigger) return
+        val path = tree.getPathForLocation(e.x, e.y) ?: return
+        tree.selectionPath = path
+        val producerId = when (val node = (path.lastPathComponent as? DefaultMutableTreeNode)?.userObject) {
+            is AcadusNode.ProducerNode -> node.producer.id
+            is AcadusNode.ArtifactNode -> project.service<ProvenanceGraphService>().producerForArtifact(node.artifact.id)?.id
+            else -> null
+        } ?: return
+        JBPopupMenu().apply {
+            add(menuItem(AcadusBundle.message("toolWindow.explainFreshness")) { ExplainFreshnessDialog(project, producerId).show() })
+        }.show(e.component, e.x, e.y)
+    }
+
+    private fun menuItem(text: String, onClick: () -> Unit) = JMenuItem(text).apply { addActionListener { onClick() } }
+
+    /** The artifact's first manuscript binding, else its output file, else its producer's script. */
+    private fun navigateToArtifact(artifactId: String) {
+        val graphService = project.service<ProvenanceGraphService>()
+        val basePath = project.basePath ?: return
+        val lfs = LocalFileSystem.getInstance()
+        val descriptor = graphService.bindingsForArtifact(artifactId).firstNotNullOfOrNull { binding ->
+            lfs.findFileByPath("$basePath/${binding.manuscriptPath}")?.let { OpenFileDescriptor(project, it, binding.startOffset) }
+        } ?: graphService.artifactDecl(artifactId)?.let { artifact ->
+            lfs.findFileByPath("$basePath/${artifact.path}")?.let { OpenFileDescriptor(project, it) }
+        } ?: graphService.producerForArtifact(artifactId)?.let { producer ->
+            lfs.findFileByPath("$basePath/${producer.script}")?.let { OpenFileDescriptor(project, it) }
+        } ?: return
+        FileEditorManager.getInstance(project).openEditor(descriptor, true)
     }
 
     fun refresh() {
@@ -217,6 +281,7 @@ private class AcadusToolWindowPanel(private val project: Project) : JPanel(Borde
         staleListModel.clear()
         val detector = project.service<StalenessDetector>()
         val stale = detector.allStale()
+        staleRows = stale
 
         if (stale.isEmpty()) {
             staleListModel.addElement("All artifacts are fresh")
@@ -235,7 +300,8 @@ private class AcadusToolWindowPanel(private val project: Project) : JPanel(Borde
             // ONB2: show the stale-list Got It tooltip the first time the list becomes non-empty
             SwingUtilities.invokeLater {
                 GotItTooltip("acadus.gotit.stale",
-                    "Artifacts whose code or data changed. Double-click a row to navigate; use Regenerate All in the toolbar.")
+                    "Artifacts whose code or data changed. Double-click a row to open it in the manuscript, " +
+                        "right-click for Explain Freshness, or use Regenerate All in the toolbar.")
                     .show(staleList) { _, _ -> AwtPoint(staleList.width / 2, staleList.height) }
             }
         }

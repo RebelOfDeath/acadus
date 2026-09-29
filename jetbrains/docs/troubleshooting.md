@@ -6,7 +6,12 @@ title: Troubleshooting
 
 ## Explain Freshness
 
-Right-click an artifact in the Acadus tool window and choose **Explain Freshness** to see exactly why it is stale. The dialog shows the staleness reason, the recorded input hash, the current input hash, and any binding mismatches.
+Right-click an artifact in the **Stale Artifacts** tab, or a producer or artifact in the
+**Provenance Graph** tab, and choose **Explain Freshness** to see why it is stale. The dialog shows
+the staleness reason for each of the producer's artifacts (a binding that shows an outdated value
+appears as a value mismatch), whether the recorded and current input hashes match, and the current
+hash of each input file. Double-clicking a row in the Stale Artifacts tab opens the artifact's
+binding in the manuscript.
 
 ## Run records
 
@@ -28,7 +33,7 @@ Open the **Runs** tab in the Acadus tool window and double-click a failed run to
 ## Common issues
 
 **Stale status does not update after regeneration**
-: Reindex the graph with **Acadus → Reindex Provenance Graph**.
+: Reindex the graph with the **Reindex Provenance Graph** button in the Acadus tool window toolbar.
 
 **PDF preview is blank**
 : Compile the LaTeX document first. Check that `pdflatex`/`latexmk` is on PATH.

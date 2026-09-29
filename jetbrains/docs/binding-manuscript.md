@@ -20,10 +20,6 @@ The model achieved accuracy of \acadusvalue{accuracy}.
 
 Value bindings are updated by rewriting the generated `acadus-values.tex` file; the manuscript source itself is not modified. If the generated file is absent, `\acadusvalue{accuracy}` falls back to printing `[acadus:accuracy]` so the document still compiles.
 
-### Completion
-
-Inside `\acadusvalue{` Acadus provides completions for all declared artifact ids.
-
 ## Figures
 
 Use the **Acadus: Bind as Figure** context menu action on an `\includegraphics` call to insert a binding comment above it:

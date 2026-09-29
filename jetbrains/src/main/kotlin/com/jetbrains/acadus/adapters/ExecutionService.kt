@@ -44,8 +44,10 @@ open class ExecutionService(private val project: Project) {
 
         val timeoutMs = AcadusSettings.getInstance().state.executionTimeoutSeconds * 1_000L
         val workDir = if (!producer.cwd.isNullOrBlank()) File(basePath, producer.cwd).path else basePath
-        // `script` is relative to the project root, which isn't the working directory when `cwd` is set.
-        val commandLine = GeneralCommandLine(listOf(interpreter, File(basePath, producer.script).path) + producer.args)
+        // `script` is relative to the project root, which isn't the working directory when `cwd` is
+        // set. Register as Producer stores an absolute path for a script outside the project.
+        val scriptFile = File(producer.script).takeIf { it.isAbsolute } ?: File(basePath, producer.script)
+        val commandLine = GeneralCommandLine(listOf(interpreter, scriptFile.path) + producer.args)
             .withWorkDirectory(workDir)
             .withEnvironment(producer.env)
             // Lets the acadus Python helper write its run record under this project's .acadus/,

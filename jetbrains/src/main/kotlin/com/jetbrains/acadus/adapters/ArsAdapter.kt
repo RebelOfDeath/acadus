@@ -3,6 +3,7 @@ package com.jetbrains.acadus.adapters
 import com.intellij.execution.configurations.GeneralCommandLine
 import com.intellij.execution.process.CapturingProcessHandler
 import com.intellij.openapi.components.Service
+import com.intellij.openapi.components.service
 import com.intellij.openapi.diagnostic.thisLogger
 import com.intellij.openapi.progress.ProgressIndicator
 import com.intellij.openapi.project.Project
@@ -42,17 +43,31 @@ class ArsAdapter(private val project: Project) {
         }
     }
 
+    /**
+     * Checks the manuscript's bibliography, the first `.bib` file the root document declares (see
+     * [BibSyncService.bibliographyFiles]). Every way the check can fail to run comes back as
+     * [CitationReport.failure], never as a report with zero unresolved citations.
+     */
+    fun checkProjectCitations(indicator: ProgressIndicator): CitationReport {
+        if (!isConfigured()) return CitationReport.failed("ARS is not configured")
+        val bib = project.service<BibSyncService>().bibliographyFiles().firstOrNull()
+            ?: return CitationReport.failed(
+                "No bibliography found. Declare the .bib file with \\bibliography{} or \\addbibresource{} in the root document."
+            )
+        return checkCitations(bib.path, indicator)
+    }
+
     fun checkCitations(bibPath: String, indicator: ProgressIndicator): CitationReport {
         val settings = AcadusSettings.getInstance().state
         return when (settings.arsMode) {
-            ArsMode.OFF -> CitationReport(0, emptyList(), raw = "ARS is not configured")
+            ArsMode.OFF -> CitationReport.failed("ARS is not configured")
             ArsMode.CLAUDE_CLI -> checkViaCli(bibPath, settings.arsExecutablePath, indicator)
             ArsMode.LOCAL_SCRIPTS -> checkViaLocalScripts(bibPath, settings.arsCheckoutPath, indicator)
         }
     }
 
     private fun checkViaCli(bibPath: String, cliPath: String, indicator: ProgressIndicator): CitationReport {
-        val basePath = project.basePath ?: return CitationReport(0, emptyList(), raw = "No project path")
+        val basePath = project.basePath ?: return CitationReport.failed("No project path")
         indicator.text = "Checking citations via ARS..."
         return try {
             // /ars-citation-check triggers the academic-paper skill in citation-check mode; it takes no
@@ -64,22 +79,27 @@ class ArsAdapter(private val project: Project) {
                 "{\"version\":1,\"checked\":<int>,\"unresolved\":[{\"key\":\"...\",\"reason\":\"...\"}],\"warnings\":[...]}."
             val cmd = ClaudeCli.buildCommand(cliPath, prompt, workDirectory = basePath)
             val out = CapturingProcessHandler(cmd).runProcessWithProgressIndicator(indicator, 120_000, true)
+            if (out.isCancelled) return CitationReport.failed("The citation check was cancelled.")
+            if (out.isTimeout) return CitationReport.failed("ARS did not answer within 120 seconds.")
 
             val envelope = ClaudeCli.parse(out)
             if (envelope == null || envelope.isError) {
                 val detail = envelope?.result?.ifBlank { null } ?: out.stderr.ifBlank { out.stdout }
-                return CitationReport(0, emptyList(), raw = "ARS check failed: $detail")
+                return CitationReport.failed("ARS check failed: $detail")
             }
 
-            tryParseJson(envelope.result) ?: parseCitationOutputLegacy(envelope.result, "")
+            // The prompt asks for the JSON contract only. Anything else means the check didn't
+            // happen as asked, and the line-counting legacy parser would pass it off as a result.
+            tryParseJson(envelope.result)
+                ?: CitationReport.failed("ARS replied without the expected JSON report:\n${envelope.result.take(500)}")
         } catch (e: Exception) {
             thisLogger().warn("ARS CLI check failed", e)
-            CitationReport(0, emptyList(), raw = "ARS check failed: ${e.message}")
+            CitationReport.failed("ARS check failed: ${e.message}")
         }
     }
 
     private fun checkViaLocalScripts(bibPath: String, checkoutPath: String, indicator: ProgressIndicator): CitationReport {
-        val basePath = project.basePath ?: return CitationReport(0, emptyList(), raw = "No project path")
+        val basePath = project.basePath ?: return CitationReport.failed("No project path")
         indicator.text = "Checking citations via ARS scripts..."
         return try {
             val scriptPath = "$checkoutPath/scripts/verify_passport.py"
@@ -95,17 +115,25 @@ class ArsAdapter(private val project: Project) {
                 .withWorkDirectory(basePath)
                 .withParentEnvironmentType(GeneralCommandLine.ParentEnvironmentType.CONSOLE)
             val out = CapturingProcessHandler(cmd).runProcessWithProgressIndicator(indicator, 120_000, true)
+            if (out.isCancelled) return CitationReport.failed("The citation check was cancelled.")
+            if (out.isTimeout) return CitationReport.failed("The ARS script did not finish within 120 seconds.")
+            if (out.exitCode != 0) {
+                return CitationReport.failed("The ARS script exited with code ${out.exitCode}:\n${out.stderr.ifBlank { out.stdout }.take(500)}")
+            }
             parseCitationOutputLegacy(out.stdout, out.stderr)
         } catch (e: Exception) {
             thisLogger().warn("ARS local scripts check failed", e)
-            CitationReport(0, emptyList(), raw = "ARS check failed: ${e.message}")
+            CitationReport.failed("ARS check failed: ${e.message}")
         }
     }
 
-    // N10: parse the versioned JSON protocol
+    // N10: parse the versioned JSON protocol. Tolerates a Markdown code fence or prose around the
+    // object, which a model reply often adds despite the prompt.
     private fun tryParseJson(stdout: String): CitationReport? {
-        val trimmed = stdout.trim()
-        if (!trimmed.startsWith("{")) return null
+        val start = stdout.indexOf('{')
+        val end = stdout.lastIndexOf('}')
+        if (start < 0 || end <= start) return null
+        val trimmed = stdout.substring(start, end + 1)
         return runCatching {
             val report = json.decodeFromString<ArsJsonReport>(trimmed)
             CitationReport(

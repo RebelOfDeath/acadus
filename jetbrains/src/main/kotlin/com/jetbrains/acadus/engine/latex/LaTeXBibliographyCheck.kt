@@ -7,16 +7,16 @@ object LaTeXBibliographyCheck {
     private val addBibResourcePattern = Regex("""\\addbibresource(?:\[[^]]*])?\{([^}]*)}""")
 
     /** True if any of [sources] declares [bibFileName] (e.g. "references.bib") via `\bibliography{}` or `\addbibresource{}`. */
-    fun isDeclared(sources: List<String>, bibFileName: String): Boolean {
-        val target = bibFileName.removeSuffix(".bib")
+    fun isDeclared(sources: List<String>, bibFileName: String): Boolean =
+        bibFileName.removeSuffix(".bib") in declaredNames(sources).map { it.removeSuffix(".bib") }
 
-        val bibliographyNames = sources.flatMap { bibliographyPattern.findAll(it) }
-            .flatMap { it.groupValues[1].split(",") }
-            .map { it.trim().removeSuffix(".bib") }
-        if (target in bibliographyNames) return true
+    /** Every `.bib` path [sources] declare, in declaration order, as written (relative to the root document) with `.bib` appended where omitted. */
+    fun declaredBibFiles(sources: List<String>): List<String> =
+        declaredNames(sources).map { if (it.endsWith(".bib")) it else "$it.bib" }.distinct()
 
-        val addBibResourceNames = sources.flatMap { addBibResourcePattern.findAll(it) }
-            .map { it.groupValues[1].trim().removeSuffix(".bib") }
-        return target in addBibResourceNames
+    private fun declaredNames(sources: List<String>): List<String> = sources.flatMap { source ->
+        val bibliography = bibliographyPattern.findAll(source).flatMap { it.groupValues[1].split(",") }
+        val addBibResource = addBibResourcePattern.findAll(source).map { it.groupValues[1] }
+        (bibliography + addBibResource).map { it.trim() }.filter { it.isNotEmpty() }
     }
 }

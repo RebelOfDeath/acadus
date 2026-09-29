@@ -7,6 +7,19 @@ import org.junit.Test
 class LaTeXBibliographyCheckTest {
 
     @Test
+    fun `lists every declared bib file in order with the extension added`() {
+        val sources = listOf(
+            "\\bibliography{refs, extra}",
+            "\\addbibresource[datatype=bibtex]{more.bib}"
+        )
+
+        org.junit.Assert.assertEquals(
+            listOf("refs.bib", "extra.bib", "more.bib"),
+            LaTeXBibliographyCheck.declaredBibFiles(sources)
+        )
+    }
+
+    @Test
     fun `detects a plain bibtex bibliography command`() {
         val source = "\\documentclass{article}\\begin{document}\\bibliography{references}\\end{document}"
 

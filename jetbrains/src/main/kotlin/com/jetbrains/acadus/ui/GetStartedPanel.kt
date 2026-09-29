@@ -1,11 +1,20 @@
 package com.jetbrains.acadus.ui
 
+import com.intellij.ide.DataManager
 import com.intellij.openapi.actionSystem.ActionManager
+import com.intellij.openapi.actionSystem.ActionPlaces
+import com.intellij.openapi.actionSystem.ActionUiKind
 import com.intellij.openapi.actionSystem.AnActionEvent
+import com.intellij.openapi.actionSystem.CommonDataKeys
 import com.intellij.openapi.actionSystem.DataContext
 import com.intellij.openapi.actionSystem.ex.ActionUtil
+import com.intellij.openapi.actionSystem.impl.SimpleDataContext
 import com.intellij.openapi.components.service
+import com.intellij.openapi.fileChooser.FileChooser
+import com.intellij.openapi.fileChooser.FileChooserDescriptorFactory
 import com.intellij.openapi.project.Project
+import com.intellij.openapi.project.guessProjectDir
+import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.ui.components.ActionLink
 import com.intellij.util.ui.JBUI
 import com.jetbrains.acadus.engine.AcadusEvents
@@ -28,7 +37,9 @@ class GetStartedPanel(private val project: Project) : JPanel() {
         val label: String,
         val actionId: String?,
         val actionLabel: String,
-        val isDone: () -> Boolean
+        val isDone: () -> Boolean,
+        // The action only runs with a .py file in its context, which a link click doesn't provide.
+        val needsPythonScript: Boolean = false
     )
 
     private val steps = listOf(
@@ -42,7 +53,8 @@ class GetStartedPanel(private val project: Project) : JPanel() {
             label = "Register a producer",
             actionId = "Acadus.RegisterProducer",
             actionLabel = "Register…",
-            isDone = { project.service<ProvenanceGraphService>().graph().producers.isNotEmpty() }
+            isDone = { project.service<ProvenanceGraphService>().graph().producers.isNotEmpty() },
+            needsPythonScript = true
         ),
         Step(
             label = "Bind a value in the manuscript",
@@ -114,10 +126,20 @@ class GetStartedPanel(private val project: Project) : JPanel() {
 
             if (!step.actionId.isNullOrBlank()) {
                 val capturedActionId = step.actionId
-                val link = ActionLink(step.actionLabel) {
+                lateinit var link: ActionLink
+                link = ActionLink(step.actionLabel) {
                     val action = ActionManager.getInstance().getAction(capturedActionId) ?: return@ActionLink
-                    @Suppress("DEPRECATION")
-                    val event = AnActionEvent.createFromDataContext("", action.templatePresentation.clone(), DataContext.EMPTY_CONTEXT)
+                    val script = if (step.needsPythonScript) {
+                        FileChooser.chooseFile(
+                            FileChooserDescriptorFactory.createSingleFileDescriptor("py").withTitle("Choose the Python Script to Register"),
+                            project,
+                            project.guessProjectDir()
+                        ) ?: return@ActionLink
+                    } else null
+                    val event = AnActionEvent.createEvent(
+                        actionDataContext(link, script), action.templatePresentation.clone(),
+                        ActionPlaces.TOOLWINDOW_CONTENT, ActionUiKind.NONE, null
+                    )
                     ActionUtil.performAction(action, event)
                 }
                 row.add(link)
@@ -144,6 +166,17 @@ class GetStartedPanel(private val project: Project) : JPanel() {
 
         refresh()
     }
+
+    /**
+     * The link's own context, with the project always set: every step's action starts with
+     * `e.project ?: return`, and the empty context these links used to pass made all of them no-ops.
+     */
+    internal fun actionDataContext(component: JComponent, file: VirtualFile? = null): DataContext =
+        SimpleDataContext.builder()
+            .setParent(DataManager.getInstance().getDataContext(component))
+            .add(CommonDataKeys.PROJECT, project)
+            .apply { if (file != null) add(CommonDataKeys.VIRTUAL_FILE, file) }
+            .build()
 
     fun refresh() {
         SwingUtilities.invokeLater {

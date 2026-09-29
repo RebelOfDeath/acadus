@@ -49,6 +49,24 @@
   same second. The Python helper now writes its record under the project's `.acadus/runs/` when
   the script runs from a subdirectory, stores the script path relative to the project root, and
   no longer puts colons (invalid on Windows) in record file names.
+- Check Citations no longer reports "All 0 citations resolved successfully" when ARS failed,
+  timed out, was cancelled, or wasn't configured; it shows what went wrong. It also passed ARS an
+  empty bibliography path, and now checks the first `.bib` file the root document declares
+  (falling back to the Zotero bibliography file). A Claude CLI reply without the JSON report is a
+  failure, where it used to be line-counted into a fake result, and a local ARS script that exits
+  with an error is reported as one. Check Citations is now also in the tool window toolbar.
+- The Get Started checklist links (Initialize, Register, Regenerate) now run their actions. They
+  passed an empty data context, so every action returned before doing anything. Register now
+  asks which Python script to register, since the action needs one selected.
+- Explain Freshness can now be opened: right-click an artifact in the Stale Artifacts tab, or a
+  producer or artifact in the Provenance Graph tab. The dialog now also lists each artifact's
+  staleness reason. Double-clicking a Stale Artifacts row opens the artifact's binding in the
+  manuscript, as that tab's tip already promised, and its context menu also offers Propagate
+  from Current Outputs.
+- User docs no longer describe features that don't exist: a Bind as Value action, regeneration
+  from the gutter icon, a Citations tab, an Acadus main menu, a PDF Go to Source menu, and
+  `\acadusvalue` completion. They now give the ARS default (`CLAUDE_CLI`), the supported IDE range
+  (2025.3 through 2026.2), and installation from a GitHub release in place of Marketplace.
 
 ## [0.0.1-alpha.4] - 2026-08-27
 

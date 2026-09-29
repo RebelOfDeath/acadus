@@ -6,18 +6,24 @@ title: Installation and Requirements
 
 ## Requirements
 
-- **PyCharm Professional** 2025.3.x (see `plugin.xml`'s `since-build`/`until-build` for the exact supported range)
+- **PyCharm Professional** 2025.3 through 2026.2 (builds 253 to 262.*, set by `ideaVersion` in `build.gradle.kts`)
 - **Python** 3.8+
 - For LaTeX features: **TeX Live** (2022+) or **MiKTeX** with:
   - `latexmk` (default engine) or a direct engine (`pdflatex`, `xelatex`, `lualatex`)
   - `synctex` (ships with TeX Live / MiKTeX)
 - For AI rewrites and citation checking: the **Claude Code CLI** (`claude`), authenticated — both default to this backend
 
-## Install from the Marketplace
+## Install from a GitHub release
 
-1. Open **Settings → Plugins → Marketplace**
-2. Search for **Acadus**
-3. Click **Install** and restart PyCharm
+Acadus is an internal tool and is not published on JetBrains Marketplace. Each release attaches
+the plugin ZIP to its GitHub release instead.
+
+1. Download the plugin ZIP from the latest release on the
+   [JetBrains-Research/acadus releases page](https://github.com/JetBrains-Research/acadus/releases)
+2. Open **Settings → Plugins**, click the gear icon, and choose **Install Plugin from Disk…**
+3. Select the ZIP and restart PyCharm
+
+To build it yourself instead, run `./gradlew buildPlugin` and install `build/distributions/*.zip` the same way.
 
 ## Verify installation
 

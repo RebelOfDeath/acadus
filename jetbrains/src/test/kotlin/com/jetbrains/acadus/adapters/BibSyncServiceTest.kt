@@ -55,6 +55,21 @@ class BibSyncServiceTest : BasePlatformTestCase() {
 
     private fun bibFile(): File = File(realBaseDir, "references.bib")
 
+    fun testBibliographyFilesAreTheDeclaredOnesThatExist() {
+        val paper = File(realBaseDir, "paper").apply { mkdirs() }
+        File(paper, "refs.bib").writeText("@misc{a, title={A}}")
+        val service = newService(rootDocumentDir = paper, manuscriptSources = listOf("\\bibliography{refs,missing}"))
+
+        assertEquals(listOf(File(paper, "refs.bib")), service.bibliographyFiles())
+    }
+
+    fun testBibliographyFilesFallBackToTheZoteroBibAndAreEmptyWithoutOne() {
+        assertTrue(newService().bibliographyFiles().isEmpty())
+
+        bibFile().writeText("@misc{a, title={A}}")
+        assertEquals(listOf(bibFile()), newService().bibliographyFiles())
+    }
+
     fun testAddReferenceWritesEntryAndTracksIt() {
         val outcome = newService().addReference(item)
 

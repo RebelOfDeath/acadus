@@ -4,10 +4,14 @@ import com.intellij.openapi.components.service
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.project.guessProjectDir
 import com.intellij.openapi.ui.DialogWrapper
+import com.intellij.openapi.util.text.StringUtil
 import com.intellij.ui.components.JBScrollPane
 import com.intellij.ui.table.JBTable
+import com.jetbrains.acadus.AcadusBundle
 import com.jetbrains.acadus.engine.FingerprintService
 import com.jetbrains.acadus.engine.ProvenanceGraphService
+import com.jetbrains.acadus.engine.StalenessDetector
+import com.jetbrains.acadus.model.StaleReason
 import java.awt.BorderLayout
 import java.awt.Dimension
 import javax.swing.JComponent
@@ -53,12 +57,29 @@ class ExplainFreshnessDialog(
 
         val currentInputsHash = if (producer != null) fingerprintService.inputsHash(producer) else "N/A"
         val recordedInputsHash = fingerprint?.inputsHash ?: "N/A"
-        hashSummary = if (currentInputsHash == recordedInputsHash)
+        // Same acceptance rule as StalenessDetector, so the two never disagree.
+        val inputsMatch = currentInputsHash == recordedInputsHash ||
+            (producer != null && fingerprintService.legacyInputsHash(producer) == recordedInputsHash)
+        val inputsLine = if (inputsMatch)
             "Inputs hash: MATCH"
         else
             "Inputs hash CHANGED\n  Recorded: ${recordedInputsHash.take(20)}…\n  Current:  ${currentInputsHash.take(20)}…"
+        val detector = project.service<StalenessDetector>()
+        val statusLines = producer?.artifacts.orEmpty().joinToString("\n") { artifact ->
+            "${artifact.id}: ${reasonText(detector.statusFor(artifact.id, fresh = true).reason)}"
+        }
+        hashSummary = StringUtil.escapeXmlEntities(if (statusLines.isEmpty()) inputsLine else "$statusLines\n\n$inputsLine")
 
         init()
+    }
+
+    private fun reasonText(reason: StaleReason): String = when (reason) {
+        StaleReason.NONE -> "fresh"
+        StaleReason.INPUT_CHANGED -> AcadusBundle.message("stale.inputChanged")
+        StaleReason.OUTPUT_MISSING -> AcadusBundle.message("stale.outputMissing")
+        StaleReason.NEVER_PRODUCED -> AcadusBundle.message("stale.neverProduced")
+        StaleReason.VALUE_MISMATCH -> AcadusBundle.message("stale.valueMismatch")
+        StaleReason.OUTPUT_DRIFTED -> AcadusBundle.message("stale.outputDrifted")
     }
 
     override fun createCenterPanel(): JComponent {

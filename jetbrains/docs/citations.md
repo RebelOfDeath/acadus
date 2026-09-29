@@ -8,7 +8,12 @@ Acadus integrates with [academic-research-skills](https://github.com/Imbad0202/a
 
 ## Run a citation check
 
-Use **Acadus → Check Citations (ARS)** from the toolbar or Tools menu. ARS checks each citation key against your bibliography and reports unresolved references.
+Click **Check Citations (ARS)** in the Acadus tool window toolbar, or right-click the manuscript
+root folder and choose **Acadus → Check Citations (ARS)**. ARS checks each citation key against
+the first `.bib` file the root document declares with `\bibliography{}` or `\addbibresource{}`
+(falling back to the Zotero bibliography file) and reports unresolved references. If no
+bibliography can be found, or ARS fails or can't be reached, the check says so instead of
+reporting a result.
 
 ## Setup
 
@@ -21,9 +26,9 @@ ARS is bundled out of the box: initializing a project registers the plugin's mar
 ARS is configured entirely in **Settings → Tools → Acadus → Citation Checking (ARS)** — not in
 `manifest.yaml`:
 
-- **Mode** — `OFF` (default), `CLAUDE_CLI` (used automatically once a project is initialized), or `LOCAL_SCRIPTS`
+- **Mode**: `CLAUDE_CLI` (default), `LOCAL_SCRIPTS`, or `OFF`
 - **ARS executable path** / **ARS checkout path** — only needed for `LOCAL_SCRIPTS` mode
 
 ## Output
 
-Results appear in a dedicated **Citations** tab in the Acadus tool window. Unresolved references are listed with the reason (key not found, DOI unreachable, etc.).
+Results appear in a dialog when the check finishes. Unresolved references are listed with the reason (key not found, DOI unreachable, etc.).

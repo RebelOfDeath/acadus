@@ -21,11 +21,14 @@ Right-click your Python script and choose **Register as Producer**. Fill in the 
 
 ## 3. Bind a value in the manuscript
 
-In your `.tex` file, place the cursor next to a number that comes from the script. Use **Acadus: Bind as Value** from the context menu to insert an `\acadusvalue{}` reference.
+In your `.tex` file, replace a number that comes from the script with `\acadusvalue{<artifact id>}`,
+for example `\acadusvalue{accuracy}`, using the artifact id you registered in step 2. See
+[Binding the Manuscript](binding-manuscript.md) for figures.
 
 ## 4. Regenerate
 
-Click **Regenerate All Stale Artifacts** in the Acadus tool window toolbar, or use the gutter icon next to the binding.
+Click **Regenerate All Stale Artifacts** in the Acadus tool window toolbar. With TeXiFy installed,
+you can also press Alt+Enter on a stale binding and choose **Regenerate and Propagate**.
 
 ## 5. Approve the rewrite
 
