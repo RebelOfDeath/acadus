@@ -344,8 +344,9 @@ class AcadusConfigurable : Configurable {
         val project = ProjectManager.getInstance().openProjects.firstOrNull() ?: return
         val config = AcadusConfig.getInstance(project)
 
-        val baseUrl = httpEndpoint.ifBlank { runCatching { config.aiBaseUrl() }.getOrDefault("") }
-        val model = httpModel.ifBlank { runCatching { config.aiModel() }.getOrDefault("") }
+        // Same resolution as AiRewriteService, so the test hits the endpoint rewrites will use.
+        val baseUrl = config.resolveHttpBaseUrl(httpEndpoint)
+        val model = config.resolveHttpModel(httpModel)
         val enteredKey = String(apiKeyField.password).trim()
         val apiKey = enteredKey.ifBlank { config.resolveApiKey() ?: "" }
 

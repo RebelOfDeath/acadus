@@ -102,15 +102,28 @@ class AcadusConfig(private val project: Project) {
     /** Null unless a .acadus/acadus.conf or ~/.acadus/acadus.conf file explicitly sets this. */
     fun aiProviderOverride(): String? =
         if (overrideOnlyConfig.hasPath("acadus.ai.provider")) overrideOnlyConfig.getString("acadus.ai.provider") else null
-    fun aiBaseUrl(): String = effectiveConfig.getString("acadus.ai.http.base-url")
-    fun aiModel(): String = effectiveConfig.getString("acadus.ai.http.model")
     fun aiTemperature(): Double = effectiveConfig.getDouble("acadus.ai.http.temperature")
     fun aiMaxTokens(): Int = effectiveConfig.getInt("acadus.ai.http.max-tokens")
     fun aiRequestTimeoutSeconds(): Int = effectiveConfig.getInt("acadus.ai.http.request-timeout-seconds")
 
-    fun aiClaudeCliPath(): String = effectiveConfig.getString("acadus.ai.claude-cli.executable-path")
-    fun aiClaudeCliModel(): String = effectiveConfig.getString("acadus.ai.claude-cli.model")
     fun aiClaudeCliTimeoutSeconds(): Int = effectiveConfig.getInt("acadus.ai.claude-cli.request-timeout-seconds")
+
+    fun resolveHttpBaseUrl(settingsValue: String): String = layered("acadus.ai.http.base-url", settingsValue)
+    fun resolveHttpModel(settingsValue: String): String = layered("acadus.ai.http.model", settingsValue)
+    fun resolveClaudeCliPath(settingsValue: String): String = layered("acadus.ai.claude-cli.executable-path", settingsValue)
+    fun resolveClaudeCliModel(settingsValue: String): String = layered("acadus.ai.claude-cli.model", settingsValue)
+
+    /**
+     * A value explicitly set in a .acadus/acadus.conf or ~/.acadus/acadus.conf file wins, then the
+     * IDE Settings value, then the bundled reference.conf default. Reading [effectiveConfig] first
+     * and falling back to Settings on blank never reaches Settings, since reference.conf always
+     * supplies a value.
+     */
+    private fun layered(path: String, settingsValue: String): String {
+        val explicit = runCatching { overrideOnlyConfig.getString(path) }.getOrNull()
+        if (!explicit.isNullOrBlank()) return explicit
+        return settingsValue.ifBlank { runCatching { effectiveConfig.getString(path) }.getOrDefault("") }
+    }
 
     /** R3: "sentence" (default) or "paragraph" — controls how much surrounding text the model sees. */
     fun aiContext(): String = runCatching { effectiveConfig.getString("acadus.ai.context") }.getOrDefault("sentence")

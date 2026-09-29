@@ -2,6 +2,21 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- The Overleaf git token no longer goes into the remote URL passed to `git fetch`/`git push`,
+  where it was visible in the process list and repeated in the error message that is logged and
+  shown when a sync fails. An inline credential helper now reads it from the git process's
+  environment (`OverleafSyncAdapter.credentialHelperArgs`).
+- Pasting an authenticated `https://git:<token>@git.overleaf.com/<id>` URL into the Overleaf
+  connect dialog with the token field left blank now stores that token instead of dropping it.
+- The HTTP rewrite backend now uses the endpoint, model, and Claude CLI path from Settings. The
+  bundled `reference.conf` always supplied a value, so Settings was never consulted and
+  paragraphs went to OpenRouter even with a local endpoint configured. A value set in
+  `.acadus/acadus.conf` or `~/.acadus/acadus.conf` still takes precedence. `reference.conf` no
+  longer ships a default endpoint, so an unconfigured HTTP backend degrades to substitution
+  instead of sending prose and API keys to a provider nobody chose.
+
 ## [0.0.1-alpha.4] - 2026-08-27
 
 ### Added — LaTeX editor formatting shortcuts

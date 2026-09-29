@@ -22,4 +22,14 @@ object OverleafUrlNormalizer {
         val withoutUserInfo = withoutScheme.substringAfter('@', withoutScheme)
         return "https://$withoutUserInfo"
     }
+
+    /**
+     * The token from a pasted https://git:<token>@git.overleaf.com/<project_id> URL, which
+     * [normalize] strips so it never lands in project settings. Null when the URL carries none.
+     */
+    fun embeddedToken(input: String): String? {
+        val authority = input.trim().substringAfter("://", "").substringBefore('/')
+        if (!authority.contains('@')) return null
+        return authority.substringBefore('@').substringAfter(':', "").ifBlank { null }
+    }
 }

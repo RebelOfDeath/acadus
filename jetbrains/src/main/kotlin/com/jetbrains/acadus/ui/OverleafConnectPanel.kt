@@ -34,7 +34,8 @@ class OverleafConnectPanel {
     /** Normalized to the canonical https://git.overleaf.com/<project_id> form. */
     fun normalizedRemoteUrl(): String = OverleafUrlNormalizer.normalize(remoteUrl)
 
-    fun token(): String = String(tokenField.password).trim()
+    fun token(): String =
+        String(tokenField.password).trim().ifBlank { OverleafUrlNormalizer.embeddedToken(remoteUrl).orEmpty() }
 
     fun apply() = component.apply()
 }

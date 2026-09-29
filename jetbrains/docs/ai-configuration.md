@@ -68,7 +68,10 @@ Acadus looks for the API key in this order:
 
 ## Providers
 
-Any OpenAI-compatible endpoint works. Set `acadus.ai.http.base-url` accordingly:
+Any OpenAI-compatible endpoint works. Set the **Endpoint** field in Settings, or
+`acadus.ai.http.base-url` in either HOCON file, which takes precedence over Settings. There is no
+built-in endpoint: with neither set, rewrites fall back to plain substitution and Acadus shows a
+notification.
 
 | Provider | Base URL |
 |----------|----------|

@@ -171,7 +171,7 @@ class OverleafSyncAdapterTest : BasePlatformTestCase() {
         var raceInjected = false
         val racyAdapter = object : OverleafSyncAdapter(project) {
             override fun projectBaseDir(): File = realBaseDir
-            override fun runGit(workDir: File, indicator: ProgressIndicator, vararg args: String): ProcessOutput {
+            override fun runGit(workDir: File, indicator: ProgressIndicator, vararg args: String, token: String?): ProcessOutput {
                 // Land a collaborator's push on the remote right as our own push is about to run,
                 // so the real `git push` below is rejected as non-fast-forward — a faithful
                 // reproduction of two people pushing to the same Overleaf project at once.
@@ -179,7 +179,7 @@ class OverleafSyncAdapterTest : BasePlatformTestCase() {
                     raceInjected = true
                     commitDirectlyToRemote("sections/other.tex", "collaborator addition")
                 }
-                return super.runGit(workDir, indicator, *args)
+                return super.runGit(workDir, indicator, *args, token = token)
             }
         }
 
@@ -280,6 +280,54 @@ class OverleafSyncAdapterTest : BasePlatformTestCase() {
 
         OverleafCredentials.storeToken(url, null)
         assertNull(OverleafCredentials.resolveToken(url))
+    }
+
+    fun testFailedFetchNeverExposesTokenInErrorOrGitArguments() {
+        // Nothing listens on port 1, so the fetch fails fast with git's own "unable to access"
+        // error, the same path a wrong token or an Overleaf outage takes.
+        val url = "https://127.0.0.1:1/acadus-test-project"
+        val secret = "olp_secret_token_123"
+        AcadusProjectSettings.getInstance(project).state.overleafRemoteUrl = url
+        OverleafCredentials.storeToken(url, secret)
+        val seenArgs = mutableListOf<String>()
+        var seenToken: String? = null
+        val adapter = object : OverleafSyncAdapter(project) {
+            override fun projectBaseDir(): File = realBaseDir
+            override fun runGit(workDir: File, indicator: ProgressIndicator, vararg args: String, token: String?): ProcessOutput {
+                seenArgs += args
+                if (args.firstOrNull() == "fetch") seenToken = token
+                return super.runGit(workDir, indicator, *args, token = token)
+            }
+        }
+        try {
+            val result = adapter.pull(EmptyProgressIndicator())
+
+            assertFalse(result.success)
+            assertNotNull(result.error)
+            assertFalse("token leaked into the error: ${result.error}", result.error!!.contains(secret))
+            assertFalse("token leaked into git's argv", seenArgs.any { it.contains(secret) })
+            assertEquals("the token must still reach the fetch, just not through argv", secret, seenToken)
+        } finally {
+            OverleafCredentials.storeToken(url, null)
+        }
+    }
+
+    fun testCredentialHelperHandsTokenToGitThroughTheEnvironment() {
+        val process = ProcessBuilder(
+            listOf("git") + OverleafSyncAdapter.credentialHelperArgs() + listOf("credential", "fill")
+        ).apply {
+            environment()[OverleafSyncAdapter.TOKEN_ENV] = "olp_secret_token_123"
+            environment()["GIT_TERMINAL_PROMPT"] = "0"
+            redirectErrorStream(true)
+        }.start()
+        process.outputStream.bufferedWriter().use {
+            it.write("protocol=https\nhost=git.overleaf.com\npath=abc123\n\n")
+        }
+        val output = process.inputStream.bufferedReader().readText()
+        assertEquals(output, 0, process.waitFor())
+
+        assertTrue(output, output.lines().contains("username=git"))
+        assertTrue(output, output.lines().contains("password=olp_secret_token_123"))
     }
 
     // --- fixture helpers -----------------------------------------------------------------

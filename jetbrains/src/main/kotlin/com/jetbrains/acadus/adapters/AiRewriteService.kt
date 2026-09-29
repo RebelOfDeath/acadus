@@ -119,9 +119,9 @@ open class AiRewriteService(private val project: Project) {
             return SubstitutionBackend()
         }
 
-        // Let HOCON win over IDE settings fields; fall back to IDE settings if HOCON has defaults.
-        val baseUrl = config.aiBaseUrl().ifBlank { AcadusSettings.getInstance().state.httpEndpointBaseUrl }
-        val model = config.aiModel().ifBlank { AcadusSettings.getInstance().state.httpModelName }
+        val settings = AcadusSettings.getInstance().state
+        val baseUrl = config.resolveHttpBaseUrl(settings.httpEndpointBaseUrl)
+        val model = config.resolveHttpModel(settings.httpModelName)
         val timeout = runCatching { config.aiRequestTimeoutSeconds() }.getOrDefault(60)
         val temperature = runCatching { config.aiTemperature() }.getOrDefault(0.2)
         val maxTokens = runCatching { config.aiMaxTokens() }.getOrDefault(400)
@@ -135,10 +135,9 @@ open class AiRewriteService(private val project: Project) {
     }
 
     private fun resolveClaudeCliBackend(config: AcadusConfig): RewriteBackend {
-        val cliPath = runCatching { config.aiClaudeCliPath() }.getOrDefault("claude")
-            .ifBlank { AcadusSettings.getInstance().state.claudeCliExecutablePath }
-        val model = runCatching { config.aiClaudeCliModel() }.getOrDefault("")
-            .ifBlank { AcadusSettings.getInstance().state.claudeCliModel }
+        val settings = AcadusSettings.getInstance().state
+        val cliPath = config.resolveClaudeCliPath(settings.claudeCliExecutablePath)
+        val model = config.resolveClaudeCliModel(settings.claudeCliModel)
         val timeout = runCatching { config.aiClaudeCliTimeoutSeconds() }.getOrDefault(60)
 
         if (cliPath.isBlank()) {

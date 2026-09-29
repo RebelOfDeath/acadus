@@ -69,7 +69,7 @@ open class OverleafSyncAdapter(private val project: Project) {
         val extras = extraDependencyFiles(baseDir, ps)
         val syncRoot = widenToSyncRoot(manuscriptDir, extras)
         val shadowDir = shadowCloneDir(baseDir)
-        val authUrl = authenticatedUrl(ps.overleafRemoteUrl)
+        val token = remoteToken(ps.overleafRemoteUrl)
 
         repeat(MAX_PUSH_ATTEMPTS) { attempt ->
             try {
@@ -93,7 +93,7 @@ open class OverleafSyncAdapter(private val project: Project) {
                 }
                 val changedByPush = status.lines().filter { it.isNotBlank() }.map { it.trim().substringAfter(' ').trim() }
                 runGit(shadowDir, indicator, "-c", "user.email=acadus@local", "-c", "user.name=Acadus", "commit", "-m", "Acadus sync")
-                runGit(shadowDir, indicator, "push", authUrl, "HEAD:main")
+                runGit(shadowDir, indicator, "push", ps.overleafRemoteUrl, "HEAD:main", token = token)
                 ps.overleafLastSyncedCommit = runGit(shadowDir, indicator, "rev-parse", "HEAD").stdout.trim()
                 return OverleafSyncResult(success = true, changedFiles = (merge.changedFiles + changedByPush).distinct())
             } catch (e: OverleafSyncException) {
@@ -169,9 +169,11 @@ open class OverleafSyncAdapter(private val project: Project) {
         ps: AcadusProjectSettings.State,
         indicator: ProgressIndicator
     ): MergeOutcome {
-        val authUrl = authenticatedUrl(ps.overleafRemoteUrl)
         ensureShadowRepo(shadowDir, indicator)
-        runGit(shadowDir, indicator, "fetch", authUrl, "main:refs/remotes/origin/main", "--force")
+        runGit(
+            shadowDir, indicator, "fetch", ps.overleafRemoteUrl, "main:refs/remotes/origin/main", "--force",
+            token = remoteToken(ps.overleafRemoteUrl)
+        )
 
         val lastSynced = ps.overleafLastSyncedCommit.ifBlank { null }
         val baseSnapshot = lastSynced
@@ -353,11 +355,8 @@ open class OverleafSyncAdapter(private val project: Project) {
 
     private fun readTextOrNull(file: File): String? = if (file.exists()) file.readText() else null
 
-    private fun authenticatedUrl(remoteUrl: String): String {
-        if (!remoteUrl.startsWith("https://")) return remoteUrl
-        val token = OverleafCredentials.resolveToken(remoteUrl) ?: return remoteUrl
-        return "https://git:$token@${remoteUrl.removePrefix("https://")}"
-    }
+    private fun remoteToken(remoteUrl: String): String? =
+        if (remoteUrl.startsWith("https://")) OverleafCredentials.resolveToken(remoteUrl) else null
 
     protected open fun projectBaseDir(): File? = project.guessProjectDir()?.let { File(it.path) }
 
@@ -366,11 +365,24 @@ open class OverleafSyncAdapter(private val project: Project) {
     private fun sha256(bytes: ByteArray): String =
         MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
 
-    protected open fun runGit(workDir: File, indicator: ProgressIndicator, vararg args: String): ProcessOutput {
-        val cmd = GeneralCommandLine(listOf("git") + args.toList()).withWorkDirectory(workDir)
+    /**
+     * A non-null [token] authenticates a fetch/push against the Overleaf remote. It never goes into
+     * the URL or argv, where it would be visible in `ps` and end up in the failure message below,
+     * which is logged and shown in the error dialog. See [credentialHelperArgs] for how git gets it.
+     */
+    protected open fun runGit(
+        workDir: File,
+        indicator: ProgressIndicator,
+        vararg args: String,
+        token: String? = null
+    ): ProcessOutput {
+        val authArgs = if (token != null) credentialHelperArgs() else emptyList()
+        val cmd = GeneralCommandLine(listOf("git") + authArgs + args.toList()).withWorkDirectory(workDir)
+        if (token != null) cmd.withEnvironment(TOKEN_ENV, token)
         val output = CapturingProcessHandler(cmd).runProcessWithProgressIndicator(indicator, GIT_TIMEOUT_MS, true)
         if (output.exitCode != 0) {
-            throw OverleafSyncException("git ${args.joinToString(" ")} failed: ${output.stderr.ifBlank { output.stdout }}")
+            val detail = output.stderr.ifBlank { output.stdout }
+            throw OverleafSyncException(redactUserInfo("git ${args.joinToString(" ")} failed: $detail"))
         }
         return output
     }
@@ -378,5 +390,22 @@ open class OverleafSyncAdapter(private val project: Project) {
     companion object {
         private const val GIT_TIMEOUT_MS = 60_000
         private const val MAX_PUSH_ATTEMPTS = 3
+        internal const val TOKEN_ENV = "ACADUS_OVERLEAF_TOKEN"
+
+        /**
+         * An inline credential helper that answers git's `get` request with the token from
+         * [TOKEN_ENV] in the child's environment. The empty `credential.helper=` first clears any
+         * user-configured helpers, so a stale keychain entry for git.overleaf.com can't shadow the
+         * token from Settings.
+         */
+        internal fun credentialHelperArgs(): List<String> = listOf(
+            "-c", "credential.helper=",
+            "-c", "credential.helper=!f() { test \"\$1\" = get && printf 'username=git\\npassword=%s\\n' \"\$$TOKEN_ENV\"; }; f"
+        )
+
+        // A remote URL stored before URL normalization existed may still carry `user:token@`.
+        private val userInfo = Regex("""(\w+://)[^/@\s]+@""")
+
+        internal fun redactUserInfo(text: String): String = userInfo.replace(text, "$1")
     }
 }
