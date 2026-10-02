@@ -101,6 +101,7 @@ def rewrite_link(target: str, source: str) -> str:
 
 def render(src: str) -> tuple[str, str]:
     text = (ROOT / src).read_text(encoding="utf-8")
+    text = re.sub(r"<!-- header.*?<!-- /header -->\n*", "", text, flags=re.S)
     md = markdown.Markdown(extensions=["tables", "fenced_code", "toc"],
                            extension_configs={"toc": {"permalink": "#", "permalink_class": "anchor"}})
     # GitHub renders an escaped pipe inside a table's code span as a pipe;
