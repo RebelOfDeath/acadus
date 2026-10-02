@@ -54,6 +54,7 @@ TEMPLATE = """<!doctype html>
 <link rel="stylesheet" href="site.css">
 </head>
 <body class="{body_class}">
+<div class="page">
 <nav class="rail" aria-label="Documentation">
   <a class="brand" href="index.html"><span class="word">Acadus<span>.</span></span><span class="sub">acadus-kb {version} docs</span></a>
   {nav}
@@ -67,6 +68,7 @@ TEMPLATE = """<!doctype html>
   </article>
   {pager}
 </main>
+</div>
 </body>
 </html>
 """

@@ -21,7 +21,10 @@
 
 * { box-sizing: border-box; }
 html { background: var(--paper); color: var(--ink); -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; }
-body { margin: 0; min-height: 100vh; display: grid; grid-template-columns: var(--rail) minmax(0, 1fr); font: 400 15px/1.45 var(--f-display); }
+body { margin: 0; font: 400 15px/1.45 var(--f-display); }
+/* The grid sits on a wrapper: browser extensions inject elements into body,
+   and as grid items those would push the rail into the content column. */
+.page { min-height: 100vh; display: grid; grid-template-columns: var(--rail) minmax(0, 1fr); }
 a { color: inherit; }
 ::selection { background: var(--signal); color: var(--on-signal); }
 :focus-visible { outline: 3px solid var(--signal); outline-offset: 2px; }
@@ -90,7 +93,7 @@ main { padding: 34px var(--pad) 120px; min-width: 0; }
 .pager a:hover { color: var(--signal-ink); }
 
 @media (max-width: 860px) {
-  body { grid-template-columns: 1fr; }
+  .page { grid-template-columns: 1fr; }
   .rail { position: static; height: auto; border-right: 0; border-bottom: var(--rule); }
   .screens { grid-template-columns: 1fr; }
 }
