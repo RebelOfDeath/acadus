@@ -1,0 +1,148 @@
+# The web UI
+
+```sh
+acadus-kb serve web --open
+```
+
+The server prints `http://127.0.0.1:8421/?token=...`. Opening that URL once
+sets a cookie for the browser; after that, `http://127.0.0.1:8421/` is
+enough. A browser without the cookie gets a page that asks for the token,
+which is `ACADUS_WEB_TOKEN` when set, or the one printed at start.
+
+The UI is plain HTML, CSS, and JavaScript served from the Python package,
+with no build step and no external requests: the three typefaces are
+bundled. `/` or cmd-K opens search from anywhere, the number keys 1 to 9 jump
+through the views, and the theme follows the system unless you pick light or
+dark at the bottom of the rail.
+
+## Views
+
+| View | What it shows |
+|---|---|
+| Today | Counts, the reading queue, papers you are reading, challenges that moved, and what waits for you: proposals, papers without full text, candidates at the promotion threshold |
+| Drop | A drop zone (the whole window accepts files) and a box for DOIs, arXiv ids, and URLs; the plan with its cost; possible duplicates; the stages as they run; past runs |
+| Papers | Every paper, filtered by reading status and by text status (full, abstract-only, failed, pending, or all that need attention) |
+| Paper | The card, claims with their quotes, "What's new here", concepts and challenges with evidence, related work both ways, your notes, the reading status, and for papers without full text the Source panel |
+| Concepts | The vocabulary as a tree with paper counts; the candidates at the threshold and what blocks each; the candidates below it |
+| Concept | Definition, the synthesized state (established, contested, recent shifts), papers with their relation and quote, hierarchy, scoped challenges |
+| Challenges | A board with one lane per status |
+| Challenge | Status, statement, narrative, and the timeline of every paper's stance |
+| Contradictions | Claim pairs side by side with both quotes, filterable by concept |
+| Traverse | One column per hop: each click opens the neighbours of what you picked, grouped by relation, with the quote behind the edge |
+| Ask | A question answered by `claude -p` with this knowledge base's MCP tools, streamed, with numbered citations and the tool trace |
+| Review | Open proposals with their rationale, evidence, and patch; approve or reject with a note |
+
+![A paper record](images/paper.png)
+
+## Adding papers
+
+Drop PDFs or `.bib` files anywhere on the page, or paste ids. The plan step
+shows how many papers, model calls, dollars, and minutes the run will take,
+and lists every staged item that may already be in the knowledge base:
+
+- **Same paper** (a matching id or file): the item's file and ids are added
+  to the existing record; no new paper is made.
+- **Likely duplicate** (a near-identical title with a shared author, at most
+  a year apart): choose Skip, Attach to the existing paper, or Add as new.
+  Skip is preselected. Attaching a PDF to a paper that has only its abstract
+  gives that paper its full text.
+- **Possible duplicate** (similar titles otherwise): shown for information;
+  Add as new is preselected.
+
+Run sync starts `acadus-kb add` with your choices and streams its stages
+and model calls. When it finishes, each new paper's "What's new here"
+headline is listed.
+
+![Drop](images/drop.png)
+
+## Healing a paper
+
+A paper whose text is `abstract-only` or `failed` has thin or no extracted
+content. Its page opens with a Source panel that lists every source the text
+ladder tried and why each failed, and offers four fixes:
+
+- **Retry the ladder**, for a paper that failed while offline or before a
+  source was configured.
+- **Upload the PDF**, from your own access.
+- **Set a DOI, arXiv id, or PDF URL**, then retry.
+- **Paste the text**, for anything else.
+
+Each fix runs `acadus-kb heal` for that paper alone: acquire, a fresh card,
+resolve, link, and delta. The panel shows what a card is likely to cost
+before you start (the median of the cards this knowledge base already
+paid for). A source that belongs to another paper (the same PDF, text, or
+id) stops the heal and files a dedupe proposal instead, since the two
+records are the same paper. A `human_reviewed` paper is never changed.
+
+The Papers view's "needs attention" filter lists every such paper, with a
+Retry all button that runs `acadus-kb sync --retry-failed`.
+
+![The Source panel](images/source.png)
+
+## Promotion
+
+The Concepts view separates candidates at the threshold from those below
+it. Each row at the threshold says what blocks it: a missing definition,
+parent, statement, or registered scope concept; an open alias proposal; or,
+for a challenge, that only addressing papers support it. Complete and
+promote runs `acadus-kb promote` for that candidate; Complete all runs it for
+every one. A challenge waiting for review links to its proposal.
+
+![Candidates at the threshold](images/concepts-pending.png)
+
+## Ask
+
+Ask runs `claude -p` with this knowledge base's MCP server attached and only
+its read tools allowed, with `web.ask_budget_usd` (default $1.00) and
+`web.ask_max_turns` (16) as limits. Answers cite `[[paper#cN]]` ids, which
+render as numbered links to the claim and its quote. Each exchange is saved
+under `.acadus-kb/asks/` and listed under Earlier. Scope a question to a
+paper, concept, or challenge with the "Ask about it" button on its page.
+
+## Security
+
+- The server binds to 127.0.0.1 unless `--host` says otherwise. Bind to
+  `0.0.0.0` only inside a container whose port is published on loopback.
+- Every request needs the session token, as the `acadus_token` cookie or
+  the `X-Acadus-Token` header, and a loopback `Host`, so another page open in
+  the browser cannot drive the server.
+- Uploads accept only `.pdf` and `.bib` files up to 80 MB. They land in
+  `inbox/` (Drop) or `.acadus-kb/uploads/` (heal). No request takes a
+  filesystem path from the browser, except staged inbox files the server
+  itself named.
+- Writes run as `acadus-kb` subprocesses and take the same writer lock as
+  the CLI.
+
+For a server other people reach, put it behind a TLS reverse proxy; see
+[deployment.md](deployment.md).
+
+## JSON API
+
+All endpoints are under `/api`, return JSON, and need the token.
+
+| Method and path | Returns or does |
+|---|---|
+| `GET /api/overview` | Name, version, model, counts, recent runs, typical card cost |
+| `GET /api/nodes` | Every node id, kind, label, status, and year, for labels and hover cards |
+| `GET /api/papers?status=&text=&sort=` | Papers, filtered by reading status and text status (`attention` for abstract-only and failed) |
+| `GET /api/get/{id}` | A record, as `acadus-kb get` returns it |
+| `GET /api/neighbors/{id}?relation=&direction=&depth=` | Typed neighbours with evidence |
+| `GET /api/search?q=&kind=&limit=` | Search results |
+| `GET /api/concepts` | The registry with paper counts, and every pending candidate with its blockers |
+| `GET /api/challenges?status=&about=`, `GET /api/contradictions?about=`, `GET /api/timeline/{slug}`, `GET /api/queue?n=` | As the commands of the same names |
+| `GET /api/source/{id}` | A paper's text status, its last acquire log, and the card cost estimate |
+| `GET /api/proposals` | Open and recently resolved proposals |
+| `POST /api/proposals/{id}/approve`, `.../reject` | Decide a proposal (`{note}`) |
+| `POST /api/mark` | `{paper_id, status}` |
+| `POST /api/inbox` | Upload one file (multipart `file`) into `inbox/` |
+| `POST /api/unstage` | Remove a staged inbox file (`{path}`) |
+| `POST /api/plan` | `{items}`: the plan, its cost, and possible duplicates |
+| `POST /api/jobs` | `{items, decisions}`: start `acadus-kb add`; returns a stream id |
+| `POST /api/heal` | `{paper_id, action, value}` with action `retry`, `pdf`, `doi`, `arxiv`, `url`, or `text`; returns a stream id |
+| `POST /api/heal-upload` | Upload a PDF for a heal (multipart `file`); returns its name for `action: pdf` |
+| `POST /api/retry-failed` | Start `acadus-kb sync --retry-failed`; returns a stream id |
+| `POST /api/promote` | `{kind, key}` for one candidate, or `{}` for all; returns a stream id |
+| `POST /api/ask` | `{question, about}`; returns a stream id |
+| `GET /api/asks` | Saved questions and answers |
+| `GET /api/stream/{id}` | Server-sent events for a job or a question, replayed from the start |
+| `GET /healthz` | `ok`, without a token, for container health checks |

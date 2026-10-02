@@ -1,0 +1,49 @@
+[build-system]
+requires = ["hatchling>=1.24"]
+build-backend = "hatchling.build"
+
+[project]
+name = "acadus-kb"
+version = "1.0.0"
+description = "Turn the papers you read into a maintained, queryable knowledge graph of concepts, claims, and open challenges."
+readme = "README.md"
+requires-python = ">=3.12"
+license = { text = "MIT" }
+authors = [{ name = "Roham Koohestani" }]
+keywords = ["research", "knowledge-graph", "papers", "mcp", "claude"]
+
+dependencies = [
+  "requests>=2.31",
+  "jsonschema>=4.21",
+  "PyYAML>=6.0",
+  "pymupdf4llm>=0.0.17",
+  "mcp>=2.2,<3",
+  "starlette>=0.40",
+  "sse-starlette>=2.1",
+  "uvicorn>=0.30",
+]
+
+[project.urls]
+Repository = "https://github.com/JetBrains-Research/acadus-kb"
+Documentation = "https://github.com/JetBrains-Research/acadus-kb/tree/main/docs"
+
+[project.optional-dependencies]
+sdk = ["anthropic>=0.40"]
+dev = ["pytest>=8", "ruff>=0.6", "httpx>=0.27", "markdown>=3.5"]
+
+[project.scripts]
+acadus-kb = "acadus_kb.cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/acadus_kb"]
+
+[tool.hatch.build.targets.wheel.force-include]
+"skills/acadus-kb" = "acadus_kb/assets/skills/acadus-kb"
+
+[tool.hatch.build.targets.sdist]
+include = ["src", "skills", "tests", "docs", "README.md", "LICENSE", "CHANGELOG.md"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+filterwarnings = ["ignore::DeprecationWarning"]

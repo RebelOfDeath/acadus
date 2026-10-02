@@ -1,0 +1,51 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "synth_challenge.schema.json",
+  "title": "Challenge narrative and status proposal",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "narrative",
+    "papers",
+    "status_proposal"
+  ],
+  "properties": {
+    "narrative": {
+      "type": "string"
+    },
+    "papers": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "status_proposal": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "status",
+        "rationale",
+        "papers"
+      ],
+      "properties": {
+        "status": {
+          "enum": [
+            "none",
+            "addressed",
+            "contested",
+            "retired"
+          ]
+        },
+        "rationale": {
+          "type": "string"
+        },
+        "papers": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  }
+}

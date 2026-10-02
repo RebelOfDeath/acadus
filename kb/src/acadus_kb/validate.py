@@ -1,0 +1,348 @@
+"""The validation gate.
+
+Runs before any staged write moves into place (over the overlay the Store
+presents) and on demand via `acadus-kb validate`. Includes validate.py's
+attempt budget, which stops an automated run from looping."""
+from __future__ import annotations
+
+import json
+import re
+
+import jsonschema
+
+from . import evidence as ev
+from .markdown import FrontmatterError, blocks_intact, split_doc
+from .model import Snapshot
+from .records import challenge_text, concept_text, order_paper_fm
+from .render import (
+    CHALLENGE_BLOCKS, CONCEPT_BLOCKS, LIMITATIONS, LIMITATIONS_SENTINEL, METHOD_SENTINEL, NOT_EXTRACTED, Labels,
+    derived_paper_sections, split_paper_body,
+)
+from .util import atomic_write, dump_json, load_json
+
+LIMITATIONS_CITATION_RE = re.compile(
+    r"(section|sec\.|§|chapter|threats to validity|limitations|discussion|conclusion|appendix|p\.|pp\.|page)\s*\d*",
+    re.IGNORECASE)
+NONE_STATED_RE = re.compile(r"\b(no|not|none)\b.{0,30}\b(limitation|stated|mentioned|discussed|reported)", re.IGNORECASE)
+
+
+def is_valid_limitations(text: str) -> bool:
+    """The sentinel, or a sourced statement; a paraphrase of 'none stated'
+    is rejected."""
+    text = (text or "").strip()
+    if text == LIMITATIONS_SENTINEL:
+        return True
+    if not text or NONE_STATED_RE.search(text) and len(text) < 120:
+        return False
+    return bool(LIMITATIONS_CITATION_RE.search(text))
+
+
+def is_valid_method(text: str) -> bool:
+    text = (text or "").strip()
+    if text == METHOD_SENTINEL:
+        return True
+    return bool(text) and not re.search(r"^(not enough|insufficient|cannot determine|unclear)", text, re.IGNORECASE)
+
+
+def with_packaged_additions(schema: dict, name: str) -> dict:
+    """A knowledge base keeps its own copy of each schema. What a newer
+    packaged schema adds is merged in, so an older copy accepts records the
+    current code writes: properties and definitions it lacks, at any depth,
+    and values added to an enum (a new text source or proposal kind).
+    Nothing in the local copy is removed or overridden."""
+    from .assets import asset_text
+    try:
+        packaged = json.loads(asset_text(f"schema/{name}.schema.json"))
+    except (FileNotFoundError, ValueError):
+        return schema
+    _merge_additions(schema, packaged)
+    return schema
+
+
+def _merge_additions(local: dict, packaged: dict) -> None:
+    if isinstance(local.get("enum"), list) and isinstance(packaged.get("enum"), list):
+        local["enum"] += [v for v in packaged["enum"] if v not in local["enum"]]
+    for key in ("properties", "definitions"):
+        if isinstance(packaged.get(key), dict):
+            mine = local.setdefault(key, {})
+            for k, v in packaged[key].items():
+                if k not in mine:
+                    mine[k] = v
+                elif isinstance(mine[k], dict) and isinstance(v, dict):
+                    _merge_additions(mine[k], v)
+    for key in ("items", "additionalProperties"):
+        if isinstance(local.get(key), dict) and isinstance(packaged.get(key), dict):
+            _merge_additions(local[key], packaged[key])
+
+
+class Validator:
+    def __init__(self, kb):
+        self.kb = kb
+        self.schemas = {name: with_packaged_additions(kb.load_schema(name), name)
+                        for name in ("paper", "concept", "challenge", "proposal", "registry")}
+        self.ratio = float(kb.config.get("card.evidence_ratio") or 0.90)
+
+    def __call__(self, store, changed: list[str] | None = None) -> list[str]:
+        return self.run(store, changed)
+
+    def run(self, store, changed: list[str] | None = None) -> list[str]:
+        errors: list[str] = []
+        full = changed is None
+        changed_set = set(changed or [])
+        vocab_changed = full or any(r.startswith(("registry/", "concepts/", "challenges/")) for r in changed_set)
+        papers_changed = full or any(r.startswith("papers/") for r in changed_set)
+
+        # Registries.
+        concept_reg = store.registry("concept")
+        challenge_reg = store.registry("challenge")
+        for kind, reg in (("concept", concept_reg), ("challenge", challenge_reg)):
+            try:
+                jsonschema.validate(reg, self.schemas["registry"])
+            except jsonschema.ValidationError as e:
+                errors.append(f"registry/{kind}s.json: {e.message}")
+            slugs = [e["slug"] for e in reg if isinstance(e, dict) and "slug" in e]
+            for dup in {s for s in slugs if slugs.count(s) > 1}:
+                errors.append(f"registry/{kind}s.json: duplicate slug {dup!r}")
+        concept_slugs = {e["slug"] for e in concept_reg}
+        challenge_slugs = {e["slug"] for e in challenge_reg}
+        for e in concept_reg:
+            for field in ("parents", "related"):
+                for s in e.get(field) or []:
+                    if s not in concept_slugs:
+                        errors.append(f"registry/concepts.json: {e['slug']}.{field} names unknown concept {s!r}")
+            if not e.get("parents") and not e.get("root"):
+                errors.append(f"registry/concepts.json: {e['slug']} has no parents and is not a root concept")
+        for e in challenge_reg:
+            if not e.get("about"):
+                errors.append(f"registry/challenges.json: {e['slug']} has no scope concepts (about)")
+            for s in e.get("about") or []:
+                if s not in concept_slugs:
+                    errors.append(f"registry/challenges.json: {e['slug']}.about names unknown concept {s!r}")
+
+        paper_ids = set(store.paper_ids())
+        labels = Labels.from_store(store)
+        snap = None
+
+        # Papers.
+        claim_index: dict[str, dict] = {}
+        paper_docs = {}
+        for rel in store.list("papers"):
+            try:
+                fm, body = store.doc(rel)
+            except (FrontmatterError, ValueError) as e:
+                errors.append(f"{rel}: {e}")
+                continue
+            paper_docs[rel] = (fm, body)
+            for c in fm.get("claims") or []:
+                if isinstance(c, dict) and "id" in c:
+                    claim_index[c["id"]] = c
+        for rel, (fm, body) in paper_docs.items():
+            check_this = full or rel in changed_set or vocab_changed
+            if not check_this:
+                continue
+            errors += self._paper(store, rel, fm, body, labels, concept_slugs, challenge_slugs, paper_ids, claim_index,
+                                  deep=full or rel in changed_set)
+
+        # Concept and challenge files.
+        if vocab_changed or papers_changed:
+            snap = Snapshot(store)
+            for kind, reg, blocks in (("concept", concept_reg, CONCEPT_BLOCKS), ("challenge", challenge_reg, CHALLENGE_BLOCKS)):
+                folder = f"{kind}s"
+                listed = set(store.list(folder))
+                for e in reg:
+                    rel = f"{folder}/{e['slug']}.md"
+                    if rel not in listed:
+                        errors.append(f"{rel}: registry entry has no file")
+                for rel in sorted(listed):
+                    errors += self._vocab_file(store, snap, kind, rel, reg, blocks)
+
+        # Proposals.
+        for rel in store.list("proposals/open", ".json") + (store.list("proposals/resolved", ".json") if full else []):
+            if not full and rel not in changed_set:
+                continue
+            data = store.read_json(rel)
+            try:
+                jsonschema.validate(data, self.schemas["proposal"])
+            except jsonschema.ValidationError as e:
+                errors.append(f"{rel}: {e.message}")
+                continue
+            if rel.startswith("proposals/open"):
+                for item in data.get("evidence") or []:
+                    if item.get("paper_id") and item["paper_id"] not in paper_ids:
+                        errors.append(f"{rel}: evidence names unknown paper {item['paper_id']!r}")
+                for key in ("keep", "drop"):
+                    pid = (data.get("patch") or {}).get(key)
+                    if data["kind"] == "dedupe-papers" and pid not in paper_ids:
+                        errors.append(f"{rel}: patch.{key} names unknown paper {pid!r}")
+
+        # Human-reviewed records stay byte-identical to their committed version.
+        errors += self._human_reviewed(store, changed)
+        return errors
+
+    # Checks -------------------------------------------------------------------
+    def _paper(self, store, rel, fm, body, labels, concept_slugs, challenge_slugs, paper_ids, claim_index, deep) -> list[str]:
+        errors = []
+        try:
+            jsonschema.validate(fm, self.schemas["paper"])
+        except jsonschema.ValidationError as e:
+            return [f"{rel}: {e.message} at {'/'.join(map(str, e.absolute_path))}"]
+        pid = fm["paper_id"]
+        if rel.rsplit("/", 1)[-1] != f"{pid}.md":
+            errors.append(f"{rel}: file name does not match paper_id {pid!r}")
+        for c in fm.get("concepts") or []:
+            if c["slug"] not in concept_slugs:
+                errors.append(f"{rel}: concept {c['slug']!r} is not in the registry")
+        for c in fm.get("challenges") or []:
+            if c["slug"] not in challenge_slugs:
+                errors.append(f"{rel}: challenge {c['slug']!r} is not in the registry")
+        for r in fm.get("related_work") or []:
+            if r["paper_id"] not in paper_ids:
+                errors.append(f"{rel}: related_work names unknown paper {r['paper_id']!r}")
+        for cited in fm.get("cites") or []:
+            if cited not in paper_ids:
+                errors.append(f"{rel}: cites unknown paper {cited!r}")
+        own = set()
+        for c in fm.get("claims") or []:
+            if not c["id"].startswith(pid + "#"):
+                errors.append(f"{rel}: claim id {c['id']!r} does not belong to this paper")
+            if c["id"] in own:
+                errors.append(f"{rel}: duplicate claim id {c['id']!r}")
+            own.add(c["id"])
+        for link in fm.get("claim_links") or []:
+            for end in ("src", "dst"):
+                target = claim_index.get(link[end])
+                if target is None:
+                    errors.append(f"{rel}: claim link {end} {link[end]!r} does not exist")
+                elif target.get("superseded"):
+                    errors.append(f"{rel}: claim link {end} {link[end]!r} is superseded")
+            if not link["src"].startswith(pid + "#"):
+                errors.append(f"{rel}: claim link src {link['src']!r} is not one of this paper's claims")
+        if fm.get("human_reviewed"):
+            return errors
+        sections = split_paper_body(body)
+        fresh = derived_paper_sections(order_paper_fm(fm), labels)
+        for name, content in fresh.items():
+            if sections.get(name, "").strip() != content.strip():
+                errors.append(f"{rel}: ## {name} does not match a fresh render from frontmatter")
+        if "Notes" not in sections:
+            errors.append(f"{rel}: missing the human-owned ## Notes section")
+        carded = bool(((fm.get("extraction") or {}).get("stages") or {}).get("card"))
+        if carded:
+            if not is_valid_limitations(sections.get(LIMITATIONS, "")):
+                errors.append(f"{rel}: ## {LIMITATIONS} is neither the sentinel nor a sourced statement")
+            if not is_valid_method(sections.get("Method", "")) or sections.get("Method", "").strip() == NOT_EXTRACTED:
+                errors.append(f"{rel}: ## Method is neither the sentinel nor a statement")
+            if deep:
+                errors += self._evidence(rel, fm)
+        return errors
+
+    def _evidence(self, rel: str, fm: dict) -> list[str]:
+        from .acquire import load_text
+        text = load_text(self.kb, fm)
+        if text is None:
+            return []  # The text cache is derived; a fresh clone cannot check and does not fail.
+        errors = []
+        items = []
+        items += [("concept", c["slug"], c.get("evidence")) for c in fm.get("concepts") or []]
+        items += [("challenge", c["slug"], c.get("evidence")) for c in fm.get("challenges") or []]
+        items += [("claim", c["id"], c.get("evidence")) for c in fm.get("claims") or [] if not c.get("superseded")]
+        items += [("related_work", r["paper_id"], r.get("evidence")) for r in fm.get("related_work") or []]
+        items += [("mention", m.get("citation_text"), m.get("evidence")) for m in fm.get("mentions") or []]
+        for kind, key, quote in items:
+            ok, ratio = ev.check(quote, text, self.ratio)
+            if not ok:
+                errors.append(f"{rel}: {kind} {key!r} evidence not found in the cached text (ratio {ratio})")
+        return errors
+
+    def _vocab_file(self, store, snap, kind, rel, reg, blocks) -> list[str]:
+        errors = []
+        text = store.read(rel)
+        try:
+            fm, _ = split_doc(text)
+        except (FrontmatterError, ValueError) as e:
+            return [f"{rel}: {e}"]
+        try:
+            jsonschema.validate(fm, self.schemas[kind])
+        except jsonschema.ValidationError as e:
+            return [f"{rel}: {e.message} at {'/'.join(map(str, e.absolute_path))}"]
+        slug = fm["slug"]
+        if rel.rsplit("/", 1)[-1] != f"{slug}.md":
+            errors.append(f"{rel}: file name does not match slug {slug!r}")
+        entry = next((e for e in reg if e["slug"] == slug), None)
+        if fm.get("stub"):
+            if entry is not None:
+                errors.append(f"{rel}: redirect stub is still in the registry")
+            return errors
+        if entry is None:
+            return errors + [f"{rel}: not in registry/{kind}s.json and not a redirect stub"]
+        missing = blocks_intact(text, blocks)
+        for name in missing:
+            errors.append(f"{rel}: GENERATED block '{name}' markers are missing or damaged")
+        if missing or fm.get("human_reviewed"):
+            return errors
+        fresh = concept_text(snap, slug, text) if kind == "concept" else challenge_text(snap, slug, text)
+        if fresh != text:
+            fresh_fm, _ = split_doc(fresh)
+            diff = [k for k in set(fm) | set(fresh_fm) if fm.get(k) != fresh_fm.get(k)]
+            what = f"frontmatter fields {sorted(diff)}" if diff else "GENERATED blocks"
+            hint = f" (edit registry/{kind}s.json, which the file mirrors)" if set(diff) & {"label", "aliases", "parents", "related", "about"} else ""
+            errors.append(f"{rel}: {what} do not match a fresh regeneration{hint}")
+        return errors
+
+    def _human_reviewed(self, store, changed: list[str] | None) -> list[str]:
+        """Compares human_reviewed records with git HEAD, outside `reading`."""
+        kb = self.kb
+        if not kb.is_git():
+            return []
+        errors = []
+        rels = changed if changed is not None else store.list("papers") + store.list("concepts") + store.list("challenges")
+        for rel in rels:
+            if not rel.endswith(".md") or not rel.startswith(("papers/", "concepts/", "challenges/")):
+                continue
+            text = store.read(rel)
+            if text is None:
+                continue
+            try:
+                fm, body = split_doc(text)
+            except ValueError:
+                continue
+            if not fm.get("human_reviewed"):
+                continue
+            head = kb.git("show", f"HEAD:{rel}", check=False)
+            if head.returncode != 0:
+                continue
+            try:
+                hfm, hbody = split_doc(head.stdout)
+            except ValueError:
+                continue
+            if not hfm.get("human_reviewed"):
+                continue
+            fm.pop("reading", None)
+            hfm.pop("reading", None)
+            if json.dumps(fm, sort_keys=True) != json.dumps(hfm, sort_keys=True) or body != hbody:
+                errors.append(f"{rel}: human_reviewed record differs from its committed version outside `reading`")
+        return errors
+
+
+# Attempt budget ----------------------------------------------------------------
+
+def attempts_path(kb):
+    return kb.state / "validate_state.json"
+
+
+def attempts(kb) -> int:
+    return int((load_json(attempts_path(kb), {}) or {}).get("attempts", 0))
+
+
+def record_failure(kb) -> int:
+    n = attempts(kb) + 1
+    atomic_write(attempts_path(kb), dump_json({"attempts": n}))
+    return n
+
+
+def reset_attempts(kb) -> None:
+    atomic_write(attempts_path(kb), dump_json({"attempts": 0}))
+
+
+def limit_reached(kb) -> bool:
+    return attempts(kb) >= int(kb.config.get("validate.max_attempts") or 5)

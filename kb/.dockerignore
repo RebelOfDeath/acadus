@@ -1,0 +1,15 @@
+.git
+.venv
+.idea
+.acadus-kb
+.claude
+.pytest_cache
+.ruff_cache
+**/__pycache__
+tests
+docs
+site
+dist
+build
+*.env
+.env

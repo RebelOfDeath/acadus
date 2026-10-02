@@ -1,0 +1,611 @@
+"""The `acadus-kb` command. Every command prints one machine-readable JSON
+line as the last line of its output, so a shell script and an agent can
+both drive it."""
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from pathlib import Path
+
+from .kb import KB, KBError
+
+QUIET = False
+
+
+def say(text: str = "") -> None:
+    if not QUIET:
+        print(text)
+
+
+def emit(result: dict) -> int:
+    print(json.dumps(result, ensure_ascii=False, default=str))
+    return 0 if result.get("status") in ("success", "ok", "no-op", "nothing-to-do") else 1
+
+
+def _kb(args) -> KB:
+    return KB.find(Path(args.kb) if getattr(args, "kb", None) else None)
+
+
+def _table(rows: list[list], headers: list[str]) -> None:
+    if QUIET or not rows:
+        return
+    widths = [max(len(str(h)), *(len(str(r[i])) for r in rows)) for i, h in enumerate(headers)]
+    widths = [min(w, 60) for w in widths]
+    fmt = "  ".join(f"{{:<{w}}}" for w in widths)
+    say(fmt.format(*headers))
+    for r in rows:
+        say(fmt.format(*[str(v)[:60] for v in r]))
+
+
+# Commands --------------------------------------------------------------------------
+
+def cmd_init(args) -> dict:
+    from .init import init
+    res = init(Path(args.path or "."), name=args.name, git=not args.no_git)
+    say(f"Initialized acadus-kb at {res['root']} ({len(res['created'])} items created, git {res['git']}).")
+    return res
+
+
+def cmd_doctor(args) -> dict:
+    from .doctor import check, smoke
+    kb = _kb(args)
+    res = check(kb)
+    for c in res["checks"]:
+        mark = {"ok": "ok  ", "warning": "warn", "error": "FAIL"}[c["level"]]
+        say(f"[{mark}] {c['check']}: {c['detail']}")
+    if args.smoke:
+        s = smoke(kb)
+        for r in s["smoke"]:
+            say(f"[{'ok  ' if r['ok'] else 'FAIL'}] {r['check']}: {r['detail']}")
+        res["smoke"] = s["smoke"]
+        if s["status"] != "success":
+            res["status"] = "failure"
+    return res
+
+
+def _ask_duplicate(item: dict, likely: list[dict]) -> str:
+    say(f"\n{item['title'] or item['origin']} ({item.get('year') or 'n.d.'}) may already be in the knowledge base:")
+    for i, m in enumerate(likely, 1):
+        say(f"  {i}. {m['paper_id']}: {m['title']} ({m.get('year') or 'n.d.'}); {', '.join(m['reasons'])}")
+    while True:
+        answer = input("  [s]kip, [a]ttach to 1, attach to [2-9], or add [n]ew anyway? ").strip().lower() or "s"
+        if answer in ("s", "skip"):
+            return "skip"
+        if answer in ("n", "new", "add"):
+            return "add"
+        if answer in ("a", "attach"):
+            return f"attach:{likely[0]['paper_id']}"
+        if answer.isdigit() and 1 <= int(answer) <= len(likely):
+            return f"attach:{likely[int(answer) - 1]['paper_id']}"
+
+
+def cmd_add(args) -> dict:
+    from .intake import check_duplicates
+    from .kb import Store
+    from .net import Net
+    from .pipeline import sync
+    from .sources import candidates_from_arguments
+    kb = _kb(args)
+    try:
+        cands = candidates_from_arguments(args.items)
+    except ValueError as e:
+        raise KBError(str(e))
+    inbox = (kb.root / "inbox").resolve()
+    for c in cands:
+        if args.status:
+            c.reading_status = args.status
+        if c.pdf_path and inbox in Path(c.pdf_path).resolve().parents:
+            c.consume = [Path(c.pdf_path)]
+    decisions = json.loads(args.decisions) if args.decisions else {}
+    checked = check_duplicates(kb, Store(kb), cands, Net(kb.config, offline=args.offline))
+    unresolved = []
+    for item in checked:
+        cand = item["candidate"]
+        if item["origin"] in decisions:
+            cand.decision = decisions[item["origin"]]
+            continue
+        likely = [m for m in item["matches"] if m["level"] in ("same", "likely") and m["paper_id"] != item["merges_into"]]
+        if item["merges_into"] or not likely:
+            for m in item["matches"]:
+                if m["level"] == "possible":
+                    say(f"note: {item['title'] or item['origin']} resembles {m['paper_id']} ({', '.join(m['reasons'])})")
+            continue
+        if args.on_duplicate == "ask" and sys.stdin.isatty() and not QUIET:
+            cand.decision = _ask_duplicate(item, likely)
+        elif args.on_duplicate in ("skip", "add"):
+            cand.decision = args.on_duplicate
+        elif args.on_duplicate == "attach":
+            cand.decision = f"attach:{likely[0]['paper_id']}"
+        else:
+            unresolved.append({k: v for k, v in item.items() if k != "candidate"} | {"matches": likely})
+    if unresolved:
+        for u in unresolved:
+            say(f"{u['title'] or u['origin']} may duplicate " + ", ".join(m["paper_id"] for m in u["matches"]))
+        say("Nothing was added. Rerun with --on-duplicate skip, attach, or add.")
+        return {"status": "duplicates", "duplicates": unresolved}
+    cands = [item["candidate"] for item in checked]
+    res = sync(kb, budget_usd=args.budget_usd, offline=args.offline, extra_candidates=cands, only=set(),
+               include_sources=False, command="add")
+    say(f"Added {len(res.get('new_papers') or [])} new papers; merged {res.get('intake', {}).get('merged', 0)} into existing records.")
+    return res
+
+
+def cmd_heal(args) -> dict:
+    from .heal import heal, needs_healing
+    kb = _kb(args)
+    if args.list or not args.paper_id:
+        rows = needs_healing(kb)
+        _table([[r["paper_id"], r["status"], (r["title"] or "")[:60]] for r in rows], ["paper", "text", "title"])
+        return {"status": "success", "papers": rows}
+    text = None
+    if args.text:
+        text = sys.stdin.read() if args.text == "-" else Path(args.text).expanduser().read_text(encoding="utf-8")
+    res = heal(kb, args.paper_id, pdf=args.pdf, text=text, doi=args.doi, arxiv=args.arxiv, url=args.url,
+               budget_usd=args.budget_usd, offline=args.offline)
+    if res.get("status") == "duplicate":
+        say(f"Not healed: {res['reason']}. A dedupe proposal is open: acadus-kb proposals")
+    elif res.get("text"):
+        say(f"{args.paper_id}: text {res['text']['status']} from {res['text']['source']}"
+            f"{', carded' if res.get('carded') else ''}; cost ${res.get('cost_usd', 0):.4f}")
+        for a in res.get("attempts") or []:
+            say(f"  {a['source']}: {a['outcome']}{' (' + a['detail'] + ')' if a.get('detail') else ''}")
+    return res
+
+
+def cmd_promote(args) -> dict:
+    from .complete import promote_command
+    kb = _kb(args)
+    keys = {("concepts" if args.kind == "concept" else "challenges", k) for k in args.key} if args.key else None
+    if args.key and not args.kind:
+        raise KBError("--key needs --kind concept or --kind challenge")
+    res = promote_command(kb, keys=keys, budget_usd=args.budget_usd)
+    p = res.get("promoted") or {}
+    say(f"Promoted {len(p.get('concept') or [])} concepts and {len(p.get('challenge') or [])} challenges; "
+        f"{len(res.get('review_proposals') or [])} challenges wait for review.")
+    return res
+
+
+def cmd_dedupe(args) -> dict:
+    from . import dedupe
+    from .kb import Lock, Store
+    kb = _kb(args)
+    with Lock(kb, "dedupe"):
+        store = Store(kb)
+        pairs = dedupe.scan(store)
+        filed = [] if args.dry_run else dedupe.file_proposals(
+            store, pairs, levels=("same", "likely", "possible") if args.include_possible else ("same", "likely"))
+        store.commit()
+    _table([[p["level"], p["a"], p["b"], "; ".join(p["reasons"])] for p in pairs], ["level", "paper", "paper", "why"])
+    say(f"{len(pairs)} pairs; filed {len(filed)} dedupe proposals.")
+    return {"status": "success", "pairs": pairs, "proposals": filed}
+
+
+def cmd_agent(args) -> dict:
+    from .agents import install, uninstall
+    kb = None
+    if not args.docker:
+        kb = _kb(args)
+    fn = install if args.action == "install" else uninstall
+    res = fn(args.agent, scope=args.scope, kb=kb, docker=args.docker, name=args.name, dry_run=args.dry_run)
+    for step in res["steps"]:
+        say(f"{'would ' if args.dry_run else ''}{step}")
+    return res
+
+
+def cmd_sync(args) -> dict:
+    from .pipeline import sync
+    kb = _kb(args)
+    res = sync(kb, plan=args.plan, stale_limit=args.stale_limit, budget_usd=args.budget_usd, offline=args.offline,
+               pr=args.pr, retry_failed=args.retry_failed)
+    if args.plan and res.get("status") == "success":
+        p = res["plan"]
+        say(f"Papers to intake:      {p['intake']}")
+        say(f"Texts to acquire:      {p['acquire']}")
+        say(f"Cards to compute:      {p['cards_new']} new, {p['cards_stale']} stale ({p['cards_planned']} this run)")
+        say(f"Links to fetch:        {p['links_to_fetch']}")
+        say(f"Syntheses stale:       {p['synth_stale']}")
+        say(f"Estimated cost:        ${p['estimated_cost_usd']:.2f}" +
+            (f" (calibrated x{p['calibration']})" if p.get("calibration") else " (list price, uncalibrated)"))
+    elif res.get("status") == "success":
+        say(f"Sync finished: {len(res.get('new_papers') or [])} new papers, cost ${res.get('cost_usd', 0):.4f}. "
+            f"Run log: {res.get('run_log')}")
+    return res
+
+
+def cmd_mark(args) -> dict:
+    from .reading import mark
+    kb = _kb(args)
+    res = mark(kb, args.paper_id, args.status, args.priority)
+    say(f"{args.paper_id}: {res.get('reading', {}).get('status')}")
+    return res
+
+
+def cmd_validate(args) -> dict:
+    from .kb import Store
+    from .validate import Validator, reset_attempts
+    kb = _kb(args)
+    errors = Validator(kb).run(Store(kb))
+    for e in errors[:200]:
+        say(e)
+    if errors:
+        return {"status": "failure", "errors": errors[:500], "error_count": len(errors)}
+    reset_attempts(kb)
+    store = Store(kb)
+    say("Valid.")
+    return {"status": "success", "papers_validated": len(store.paper_ids()),
+            "concepts_validated": len(store.list("concepts")), "challenges_validated": len(store.list("challenges"))}
+
+
+def cmd_reindex(args) -> dict:
+    from . import index
+    kb = _kb(args)
+    res = index.update(kb, full=True)
+    say(f"Reindexed: {res['nodes']} nodes, {res['edges']} edges, {res['claims']} claims, {res['chunks']} chunks.")
+    return {"status": "success", **res}
+
+
+def cmd_search(args) -> dict:
+    from .search import search
+    kb = _kb(args)
+    res = search(kb, args.query, kind=args.kind, limit=args.limit, raw=args.raw)
+    _table([[r["kind"], r["id"], (r["label"] or "")[:50], r.get("section") or "", r["snippet"][:80].replace("\n", " ")]
+            for r in res["results"]], ["kind", "id", "label", "section", "snippet"])
+    return {"status": "success", **res}
+
+
+def cmd_get(args) -> dict:
+    from .query import get
+    kb = _kb(args)
+    res = get(kb, args.id)
+    if args.format == "md":
+        say(res.get("markdown", ""))
+    else:
+        say(json.dumps({k: v for k, v in res.items() if k != "markdown"}, indent=2, ensure_ascii=False, default=str))
+    return {"status": "success", **({k: v for k, v in res.items() if k != "markdown"} if args.format == "md" else res)}
+
+
+def cmd_graph(args) -> dict:
+    from . import graph
+    kb = _kb(args)
+    if args.id == "export":
+        res = graph.export(kb, fmt=args.format if args.format != "table" else "graphml", out=args.out)
+        say(f"Wrote {res['path']} ({res['nodes']} nodes, {res['edges']} edges).")
+        return {"status": "success", **res}
+    res = graph.neighbors(kb, args.id, relation=args.relation, direction=args.direction, depth=args.depth)
+    if args.format == "graphml":
+        text = graph.to_graphml(res["nodes"], res["edges"])
+        if args.out:
+            Path(args.out).write_text(text, encoding="utf-8")
+        else:
+            say(text)
+    elif args.format == "json":
+        say(json.dumps(res, indent=2, ensure_ascii=False))
+    else:
+        _table([[e["depth"], e["src"], e["relation"], e["dst"], (e.get("evidence") or "")[:60]] for e in res["edges"]],
+               ["hop", "src", "relation", "dst", "evidence"])
+    return {"status": "success", "id": args.id, "nodes": len(res["nodes"]), "edges": len(res["edges"]),
+            **({"result": res} if args.format == "table" else {})}
+
+
+def cmd_challenges(args) -> dict:
+    from .query import challenges
+    kb = _kb(args)
+    rows = challenges(kb, status=args.status, about=args.about)
+    _table([[r["slug"], r["status"], r["raised_by_count"], r["addressed_by_count"], r.get("last_movement") or "",
+             ",".join(r.get("about") or [])] for r in rows], ["challenge", "status", "raised", "addressed", "last movement", "about"])
+    return {"status": "success", "challenges": rows}
+
+
+def cmd_contradictions(args) -> dict:
+    from .query import contradictions
+    kb = _kb(args)
+    rows = contradictions(kb, about=args.about)
+    for r in rows:
+        say(f"{r['src_claim'] or r['src_paper']}  contradicts  {r['dst_claim'] or r['dst_paper']}")
+        if r.get("src_text"):
+            say(f"    {r['src_text']}\n    vs {r['dst_text']}")
+    return {"status": "success", "contradictions": rows}
+
+
+def cmd_queue(args) -> dict:
+    from .queue import reading_queue
+    kb = _kb(args)
+    rows = reading_queue(kb, n=args.n)
+    _table([[i + 1, r["id"], (r.get("title") or "")[:50], f"{r['score']:.2f}", r["why"]] for i, r in enumerate(rows)],
+           ["#", "paper", "title", "score", "why"])
+    return {"status": "success", "queue": rows}
+
+
+def cmd_brief(args) -> dict:
+    from .synth import brief
+    kb = _kb(args)
+    res = brief(kb, since=args.since, out=args.out, budget_usd=args.budget_usd, offline=args.offline)
+    say(f"Wrote {res.get('path')}.") if res.get("path") else None
+    return res
+
+
+def cmd_synth(args) -> dict:
+    from .synth import synth_command
+    kb = _kb(args)
+    if not args.stale and (not args.kind or not args.slug):
+        raise KBError("usage: acadus-kb synth <concept|challenge> <slug> | --stale")
+    res = synth_command(kb, kind=args.kind, slug=args.slug, stale=args.stale, budget_usd=args.budget_usd)
+    say(f"Synthesized {len(res.get('written') or [])} records.")
+    return res
+
+
+def cmd_delta(args) -> dict:
+    from .delta import delta_command
+    kb = _kb(args)
+    if not args.ids and not args.missing:
+        raise KBError("usage: acadus-kb delta <paper_id>... | --missing")
+    res = delta_command(kb, args.ids, missing=args.missing, budget_usd=args.budget_usd)
+    say(f"Wrote {len(res.get('written') or [])} breakdowns; skipped {len(res.get('skipped') or [])}.")
+    return res
+
+
+def cmd_hygiene(args) -> dict:
+    from .hygiene import hygiene
+    kb = _kb(args)
+    res = hygiene(kb, budget_usd=args.budget_usd, offline=args.offline, no_model=args.no_model)
+    say(f"Hygiene filed {len(res.get('proposals') or [])} proposals.")
+    return res
+
+
+def cmd_proposals(args) -> dict:
+    from . import apply
+    kb = _kb(args)
+    action = args.action or "list"
+    if action == "list":
+        rows = apply.list_open(kb)
+        _table([[p["id"], p["kind"], p["summary"][:80]] for p in rows], ["id", "kind", "summary"])
+        return {"status": "success", "proposals": rows}
+    if not args.id:
+        raise KBError(f"usage: acadus-kb proposals {action} <id>")
+    if action == "show":
+        res = apply.show(kb, args.id)
+        say(json.dumps(res, indent=2, ensure_ascii=False))
+        return {"status": "success", "proposal": res}
+    if action == "approve":
+        res = apply.approve(kb, args.id, note=args.note)
+        say(f"Approved {args.id}.") if res.get("status") == "success" else None
+        return res
+    if action == "reject":
+        res = apply.reject(kb, args.id, note=args.note)
+        say(f"Rejected {args.id}.") if res.get("status") == "success" else None
+        return res
+    raise KBError(f"unknown proposals action {action!r}")
+
+
+def cmd_serve(args) -> dict:
+    if args.what == "mcp":
+        from .mcp_server import serve
+        serve(_kb(args))
+    elif args.what == "web":
+        from .web import serve
+        serve(_kb(args), host=args.host, port=args.port, open_browser=args.open,
+              token=args.token)
+    else:
+        raise KBError("usage: acadus-kb serve mcp | serve web")
+    return {"status": "success"}
+
+
+def cmd_sql(args) -> dict:
+    from .query import sql
+    kb = _kb(args)
+    res = sql(kb, args.query, limit=args.limit)
+    _table([list(r.values()) for r in res["rows"]], res["columns"]) if res["rows"] else None
+    return {"status": "success", **res}
+
+
+def cmd_quartz(args) -> dict:
+    from .quartz import export
+    kb = _kb(args)
+    res = export(kb, Path(args.out))
+    say(f"Exported {res['files']} files to {res['content']}.")
+    return res
+
+
+def cmd_update_assets(args) -> dict:
+    from .init import update_assets
+    kb = _kb(args)
+    written = update_assets(kb.root, force=args.force)
+    say(f"Wrote {len(written)} prompt and schema files.")
+    return {"status": "success", "written": written}
+
+
+# Parser ------------------------------------------------------------------------------
+
+def build_parser() -> argparse.ArgumentParser:
+    p = argparse.ArgumentParser(prog="acadus-kb", description="Turn the papers you read into a maintained knowledge graph.")
+    p.add_argument("--kb", help="knowledge base root (default: nearest directory with acadus-kb.toml)")
+    p.add_argument("-q", "--quiet", action="store_true", help="print only the final JSON line")
+    p.add_argument("--version", action="version", version=f"acadus-kb {__import__('acadus_kb').__version__}")
+    common = argparse.ArgumentParser(add_help=False)
+    common.add_argument("--kb", default=argparse.SUPPRESS, help=argparse.SUPPRESS)
+    common.add_argument("-q", "--quiet", action="store_true", default=argparse.SUPPRESS, help="print only the final JSON line")
+    sub = p.add_subparsers(dest="command", required=True)
+    _add = sub.add_parser
+
+    def add_parser(name, **kw):
+        return _add(name, parents=[common], **kw)
+
+    sub.add_parser = add_parser
+
+    s = sub.add_parser("init", help="create acadus-kb.toml, folders, schemas, git repo")
+    s.add_argument("path", nargs="?")
+    s.add_argument("--name")
+    s.add_argument("--no-git", action="store_true")
+    s.set_defaults(func=cmd_init)
+
+    s = sub.add_parser("doctor", help="check the claude binary, auth mode, isolation, Zotero paths")
+    s.add_argument("--smoke", action="store_true", help="check the claude CLI contract with a few real, cheap model calls")
+    s.set_defaults(func=cmd_doctor)
+
+    s = sub.add_parser("add", help="intake PDFs, DOIs, arXiv ids, URLs, or .bib files, then run the pipeline for them")
+    s.add_argument("items", nargs="+")
+    s.add_argument("--status", choices=["unread", "skimmed", "reading", "read"])
+    s.add_argument("--on-duplicate", choices=["ask", "skip", "attach", "add"], default="ask",
+                   help="what to do with an item that likely duplicates a paper (default: ask in a terminal, else stop)")
+    s.add_argument("--decisions", help=argparse.SUPPRESS)
+    s.add_argument("--budget-usd", type=float)
+    s.add_argument("--offline", action="store_true")
+    s.set_defaults(func=cmd_add)
+
+    s = sub.add_parser("heal", help="give a paper without full text another source, then rerun its pipeline")
+    s.add_argument("paper_id", nargs="?")
+    s.add_argument("--list", action="store_true", help="list the papers that are abstract-only or failed")
+    s.add_argument("--retry", action="store_true", help="run the acquire ladder again (the default without a source)")
+    s.add_argument("--pdf", help="a PDF of the paper")
+    s.add_argument("--text", help="a file with the paper's text, or - for stdin")
+    s.add_argument("--doi")
+    s.add_argument("--arxiv")
+    s.add_argument("--url", help="a URL that serves the paper's PDF")
+    s.add_argument("--budget-usd", type=float)
+    s.add_argument("--offline", action="store_true")
+    s.set_defaults(func=cmd_heal)
+
+    s = sub.add_parser("promote", help="complete candidates at the promotion threshold and promote them now")
+    s.add_argument("--kind", choices=["concept", "challenge"])
+    s.add_argument("--key", action="append", help="a pending key (repeatable); completes it even if tried before")
+    s.add_argument("--budget-usd", type=float)
+    s.set_defaults(func=cmd_promote)
+
+    s = sub.add_parser("dedupe", help="find papers that duplicate each other and file merge proposals")
+    s.add_argument("--dry-run", action="store_true", help="report only")
+    s.add_argument("--include-possible", action="store_true", help="also file proposals for possible duplicates")
+    s.set_defaults(func=cmd_dedupe)
+
+    s = sub.add_parser("sync", help="run every stage over whatever is missing or stale")
+    s.add_argument("--plan", action="store_true", help="print what would run and its estimated cost, then stop")
+    s.add_argument("--stale-limit", type=int, help="cap re-extraction of stale cards per run")
+    s.add_argument("--budget-usd", type=float, help="stop starting model calls once this much is spent")
+    s.add_argument("--offline", action="store_true")
+    s.add_argument("--pr", action="store_true", help="push a branch and open a PR (team mode)")
+    s.add_argument("--retry-failed", action="store_true", help="run the acquire ladder again for every paper without full text")
+    s.set_defaults(func=cmd_sync)
+
+    s = sub.add_parser("mark", help="set a paper's reading status")
+    s.add_argument("paper_id")
+    s.add_argument("status", choices=["unread", "skimmed", "reading", "read"])
+    s.add_argument("--priority", type=float)
+    s.set_defaults(func=cmd_mark)
+
+    sub.add_parser("validate", help="run the validation gate over every file").set_defaults(func=cmd_validate)
+    sub.add_parser("reindex", help="rebuild .acadus-kb/index.sqlite from the files").set_defaults(func=cmd_reindex)
+
+    s = sub.add_parser("search", help="lexical search with alias expansion")
+    s.add_argument("query")
+    s.add_argument("--kind", choices=["paper", "concept", "challenge", "claim"])
+    s.add_argument("--limit", type=int, default=20)
+    s.add_argument("--raw", action="store_true", help="pass the query to FTS5 unchanged")
+    s.set_defaults(func=cmd_search)
+
+    s = sub.add_parser("get", help="the full record for a paper, concept, challenge, or claim id")
+    s.add_argument("id")
+    s.add_argument("--format", choices=["json", "md"], default="json")
+    s.set_defaults(func=cmd_get)
+
+    s = sub.add_parser("graph", help="typed traversal from a node, or `graph export`")
+    s.add_argument("id")
+    s.add_argument("--relation")
+    s.add_argument("--direction", choices=["out", "in", "both"], default="both")
+    s.add_argument("--depth", type=int, default=1)
+    s.add_argument("--format", choices=["table", "json", "graphml"], default="table")
+    s.add_argument("--out")
+    s.set_defaults(func=cmd_graph)
+
+    s = sub.add_parser("challenges", help="challenges with status and counts")
+    s.add_argument("--status", choices=["open", "active", "addressed", "contested", "retired"])
+    s.add_argument("--about")
+    s.set_defaults(func=cmd_challenges)
+
+    s = sub.add_parser("contradictions", help="claim pairs joined by contradicts edges")
+    s.add_argument("--about")
+    s.set_defaults(func=cmd_contradictions)
+
+    s = sub.add_parser("queue", help="the reading queue with its score breakdown")
+    s.add_argument("--n", type=int, default=20)
+    s.set_defaults(func=cmd_queue)
+
+    s = sub.add_parser("brief", help="write briefs/<date>.md: what moved since a date")
+    s.add_argument("--since")
+    s.add_argument("--out")
+    s.add_argument("--budget-usd", type=float)
+    s.add_argument("--offline", action="store_true", help="write the computed skeleton without model prose")
+    s.set_defaults(func=cmd_brief)
+
+    s = sub.add_parser("synth", help="regenerate concept state or challenge narratives")
+    s.add_argument("kind", nargs="?", choices=["concept", "challenge"])
+    s.add_argument("slug", nargs="?")
+    s.add_argument("--stale", action="store_true")
+    s.add_argument("--budget-usd", type=float)
+    s.set_defaults(func=cmd_synth)
+
+    s = sub.add_parser("delta", help="what a paper changes relative to the rest of the knowledge base")
+    s.add_argument("ids", nargs="*")
+    s.add_argument("--missing", action="store_true", help="every carded paper without a breakdown")
+    s.add_argument("--budget-usd", type=float)
+    s.set_defaults(func=cmd_delta)
+
+    s = sub.add_parser("hygiene", help="run the vocabulary checks and file proposals")
+    s.add_argument("--budget-usd", type=float)
+    s.add_argument("--offline", action="store_true")
+    s.add_argument("--no-model", action="store_true", help="deterministic checks only")
+    s.set_defaults(func=cmd_hygiene)
+
+    s = sub.add_parser("proposals", help="list, show, approve, or reject proposals")
+    s.add_argument("action", nargs="?", choices=["list", "show", "approve", "reject"])
+    s.add_argument("id", nargs="?")
+    s.add_argument("--note")
+    s.set_defaults(func=cmd_proposals)
+
+    s = sub.add_parser("serve", help="serve mcp: the MCP server on stdio; serve web: the local web UI")
+    s.add_argument("what", choices=["mcp", "web"])
+    s.add_argument("--host", default="127.0.0.1", help="web: bind address (0.0.0.0 only inside a container)")
+    s.add_argument("--port", type=int, default=8421)
+    s.add_argument("--token", help="web: API token; default is a random one, or ACADUS_WEB_TOKEN")
+    s.add_argument("--open", action="store_true", help="web: open the browser")
+    s.set_defaults(func=cmd_serve)
+
+    s = sub.add_parser("agent", help="install the acadus-kb skill and MCP server into Claude Code or Codex")
+    s.add_argument("action", choices=["install", "uninstall"])
+    s.add_argument("agent", choices=["claude", "codex"])
+    s.add_argument("--scope", choices=["user", "project"], default="user")
+    s.add_argument("--docker", metavar="CONTAINER", help="reach the MCP server with docker exec in this container")
+    s.add_argument("--name", default="acadus-kb", help="the MCP server's name, to register more than one knowledge base")
+    s.add_argument("--dry-run", action="store_true")
+    s.set_defaults(func=cmd_agent)
+
+    s = sub.add_parser("sql", help="read-only, row-capped SQL against the index")
+    s.add_argument("query")
+    s.add_argument("--limit", type=int, default=200)
+    s.set_defaults(func=cmd_sql)
+
+    s = sub.add_parser("quartz", help="export the knowledge base as a Quartz content folder")
+    s.add_argument("action", choices=["export"])
+    s.add_argument("out")
+    s.set_defaults(func=cmd_quartz)
+
+    s = sub.add_parser("update-assets", help="copy packaged prompts and schemas into the knowledge base")
+    s.add_argument("--force", action="store_true", help="overwrite local edits")
+    s.set_defaults(func=cmd_update_assets)
+    return p
+
+
+def main(argv: list[str] | None = None) -> int:
+    global QUIET
+    args = build_parser().parse_args(argv)
+    QUIET = args.quiet
+    try:
+        result = args.func(args)
+    except KBError as e:
+        return emit({"status": "failure", "reason": str(e)})
+    except KeyboardInterrupt:
+        return emit({"status": "failure", "reason": "interrupted"})
+    return emit(result if isinstance(result, dict) else {"status": "success"})
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -1,0 +1,14 @@
+.venv/
+__pycache__/
+*.pyc
+*.egg-info/
+dist/
+build/
+.pytest_cache/
+.env
+.claude/settings.local.json
+.idea/
+.acadus-kb/
+.DS_Store
+site/_build/
+.ruff_cache/

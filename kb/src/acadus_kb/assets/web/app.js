@@ -1,0 +1,1227 @@
+// acadus-kb web: hash router, views, search palette, drag-and-drop.
+// Views only talk to window.api (api.js), one method per /api endpoint.
+(() => {
+  "use strict";
+  const api = window.api;
+  const main = document.getElementById("main");
+  const rail = document.getElementById("rail");
+  const overlay = document.getElementById("overlay");
+  const S = { nodes: new Map(), overview: null, staged: [], plan: null, job: null, thread: [], token: 0, path: null, palette: null,
+    tasks: {}, dupChoice: {} };
+
+  // Helpers ---------------------------------------------------------------
+  const $ = (sel, root = document) => root.querySelector(sel);
+  const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
+  const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+  const enc = encodeURIComponent;
+  const human = (rel) => String(rel).replace(/-/g, " ");
+  const plural = (n, w, pl = `${w}s`) => `${n} ${n === 1 ? w : pl}`;
+  const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  const fmtDate = (d) => { if (!d) return ""; const [y, m, day] = d.slice(0, 10).split("-"); return `${+day} ${MONTHS[+m - 1]} ${y}`; };
+  const ago = (iso) => {
+    const h = (Date.now() - new Date(iso)) / 36e5;
+    if (h < 0.03) return "just now";
+    if (h < 1) return `${Math.round(h * 60)} min ago`;
+    if (h < 36) return `${Math.round(h)} h ago`;
+    return `${Math.round(h / 24)} days ago`;
+  };
+  const surname = (name) => name.split(" ").slice(1).join(" ") || name;
+  const authorsShort = (a = []) => a.length === 1 ? a[0] : a.length === 2 ? `${surname(a[0])} and ${surname(a[1])}` : a.length ? `${surname(a[0])} et al.` : "";
+  const trunc = (s, n) => (s && s.length > n ? `${s.slice(0, n - 1).trimEnd()}…` : s || "");
+  const SENTINELS = ["Not stated by the authors.", "Not enough text to determine."];
+  const KIND_ORDER = ["paper", "concept", "challenge", "claim"];
+  const STATUSES = ["open", "active", "addressed", "contested", "retired"];
+  const READING = ["unread", "skimmed", "reading", "read"];
+
+  const isClaim = (id) => /#c\d+$/.test(id);
+  const kindOf = (id) => S.nodes.get(id)?.kind || (isClaim(id) ? "claim" : String(id).startsWith("ext:") ? "external" : "paper");
+  const labelOf = (id) => S.nodes.get(id)?.label || id;
+  const paperShort = (id) => {
+    const m = String(id).match(/^([a-z]+?)(\d{4})[a-z]/);
+    return m ? `${m[1][0].toUpperCase()}${m[1].slice(1)} ${m[2]}` : trunc(labelOf(id), 22);
+  };
+  const shortLabel = (id) => {
+    const k = kindOf(id);
+    if (k === "paper") return paperShort(id);
+    if (k === "claim") return `${paperShort(id.split("#")[0])} #${id.split("#")[1]}`;
+    return labelOf(id);
+  };
+  function href(id, kind = kindOf(id)) {
+    if (kind === "claim") { const [p, c] = id.split("#"); return `#/paper/${enc(p)}?claim=${c}`; }
+    if (kind === "concept") return `#/concept/${enc(id)}`;
+    if (kind === "challenge") return `#/challenge/${enc(id)}`;
+    return `#/paper/${enc(id)}`;
+  }
+  const link = (id, text, cls = "") => `<a class="${cls}" href="${href(id)}" data-peek="${esc(id)}">${esc(text ?? labelOf(id))}</a>`;
+  const statusTag = (s) => `<span class="tag st-${esc(s)}">${esc(s)}</span>`;
+  const rd = (s) => `<span class="rd ${esc(s)}" title="${esc(s)}"></span>`;
+  const quote = (ev, loc) => ev ? `<span class="quote">${esc(ev)}</span>${loc ? ` <span class="loc">${esc(loc)}</span>` : ""}` : "";
+
+  function toast(msg) {
+    const d = document.createElement("div");
+    d.textContent = msg;
+    $("#toast").append(d);
+    setTimeout(() => d.remove(), 3400);
+  }
+
+  // Tasks: heal, promote, and retry runs streamed into a slot on the page. --
+  const usd = (x) => `$${(x || 0).toFixed(2)}`;
+  function taskHtml(t) {
+    if (!t) return "";
+    const d = t.done;
+    return `<div class="task">
+      <div class="log">${t.log.map((l) => `<div><span class="ts">${l.t.toTimeString().slice(0, 8)}</span>${esc(l.text)}</div>`).join("")}</div>
+      ${d ? `<div class="task-done${d.status === "success" ? "" : " bad"}">${esc(d.status === "success" ? "Done" : d.status)}${d.reason ? `: ${esc(d.reason)}` : ""}.
+        ${plural(d.calls || 0, "model call")}, ${usd(d.cost_usd)}</div>` : ""}</div>`;
+  }
+  function paintTask(slot) {
+    const el = document.getElementById(`task-${slot}`);
+    if (el) { el.innerHTML = taskHtml(S.tasks[slot]); const log = el.querySelector(".log"); if (log) log.scrollTop = log.scrollHeight; }
+  }
+  function runTask(slot, title, start, after) {
+    const t = { title, log: [{ t: new Date(), text: title }], done: null };
+    S.tasks[slot] = t;
+    paintTask(slot);
+    start((ev) => {
+      if (ev.type === "log") t.log.push({ t: new Date(), text: ev.text });
+      else if (ev.type === "stage" && ev.state === "running") t.log.push({ t: new Date(), text: `${ev.stage}` });
+      else if (ev.type === "error") t.done = { status: "failure", reason: ev.text };
+      else if (ev.type === "done") t.done = ev.run;
+      paintTask(slot);
+      if (ev.type === "done" || ev.type === "error") { refreshMeta(); after?.(t.done); }
+    });
+  }
+
+  // Markdown, the subset the renderer and the synthesis stage emit. --------
+  function inline(src, opts = {}) {
+    // Wikilinks become placeholders first, so emphasis may wrap them.
+    const links = [];
+    let h = esc(src.replace(/\[\[([^\]]+)\]\]/g, (_, inner) => {
+      const [target, label] = inner.split("|");
+      const id = target.replace(/^(papers|concepts|challenges)\//, "").replace(/\.md$/, "");
+      let html;
+      if (opts.cite && !label) html = opts.cite(id);
+      else if (!label && kindOf(id) === "paper") html = link(id, paperShort(id), "wl cite-chip");
+      else html = link(id, label, "wl");
+      links.push(html);
+      return `\u0000${links.length - 1}\u0000`;
+    }));
+    h = h.replace(/`([^`]+)`/g, "<code>$1</code>")
+      .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
+      .replace(/(^|[\s(])[_*]([^_*]+)[_*](?=[\s).,;:!?]|$)/g, "$1<em>$2</em>");
+    return h.replace(/\u0000(\d+)\u0000/g, (_, i) => links[+i]);
+  }
+  function md(src, opts = {}) {
+    if (!src || !src.trim()) return "";
+    return src.replace(/\r/g, "").trim().split(/\n{2,}/).map((b) => {
+      b = b.trim();
+      if (/^#{1,3} /.test(b)) {
+        const [h, ...rest] = b.split("\n");
+        return `<h3>${inline(h.replace(/^#{1,3} /, ""), opts)}</h3>${rest.length ? md(rest.join("\n"), opts) : ""}`;
+      }
+      const items = (s) => `<ul>${s.split(/\n(?=- )/).map((li) => `<li>${inline(li.slice(2), opts)}</li>`).join("")}</ul>`;
+      if (/^- /.test(b)) return items(b);
+      const lead = b.match(/^([^\n]+)\n(- [\s\S]*)$/);
+      if (lead) return `<p>${inline(lead[1], opts)}</p>${items(lead[2])}`;
+      return `<p>${inline(b.replace(/\n/g, " "), opts)}</p>`;
+    }).join("");
+  }
+  const prose = (text) => {
+    if (!text || !text.trim()) return `<p class="empty">Not yet extracted.</p>`;
+    if (SENTINELS.includes(text.trim())) return `<p class="empty">${esc(text.trim())}</p>`;
+    return md(text);
+  };
+  function parseState(text) {
+    let banner = null;
+    const m = text.match(/^> \[!warning\] Stale synthesis:(.*)$/m);
+    if (m) { banner = m[1].trim(); text = text.replace(m[0], "").trim(); }
+    const heads = [...text.matchAll(/^### (.+)$/gm)];
+    const parts = {};
+    heads.forEach((h, i) => { parts[h[1].trim()] = text.slice(h.index + h[0].length, i + 1 < heads.length ? heads[i + 1].index : text.length).trim(); });
+    return { banner, parts, raw: heads.length ? null : text };
+  }
+
+  // Shared blocks -----------------------------------------------------------
+  const sectionHead = (title, count = "", thin = false) =>
+    `<div class="section-head${thin ? " thin" : ""}"><h2>${esc(title)}</h2><span class="count">${count}</span></div>`;
+
+  function ego(rootId, nb) {
+    const W = 440, H = 290, cx = W / 2, cy = H / 2, r = 92;
+    const others = nb.nodes.filter((n) => n.id !== rootId && n.depth === 1)
+      .sort((a, b) => KIND_ORDER.indexOf(a.kind) - KIND_ORDER.indexOf(b.kind)).slice(0, 16);
+    const pts = others.map((n, i) => {
+      const a = -Math.PI / 2 + (i / Math.max(others.length, 1)) * Math.PI * 2;
+      return { n, x: cx + Math.cos(a) * r, y: cy + Math.sin(a) * r * 0.86, right: Math.cos(a) >= -0.01 };
+    });
+    const shape = (k, x, y, s = 5) => k === "concept" || k === "challenge"
+      ? `<rect class="k-${k}" x="${x - s}" y="${y - s}" width="${2 * s}" height="${2 * s}"/>`
+      : `<circle class="k-${k}" cx="${x}" cy="${y}" r="${s}"/>`;
+    return `<svg class="ego" viewBox="0 0 ${W} ${H}" role="img" aria-label="Neighbourhood">
+      ${pts.map((p) => `<line x1="${cx}" y1="${cy}" x2="${p.x}" y2="${p.y}"/>`).join("")}
+      ${pts.map((p) => `<a href="${href(p.n.id, p.n.kind)}"><title>${esc(p.n.label)}</title>${shape(p.n.kind, p.x, p.y)}
+        <text x="${p.x + (p.right ? 9 : -9)}" y="${p.y + 3}" text-anchor="${p.right ? "start" : "end"}">${esc(trunc(shortLabel(p.n.id), 19))}</text></a>`).join("")}
+      <g class="center">${shape(kindOf(rootId), cx, cy, 8)}<text x="${cx}" y="${cy + 24}" text-anchor="middle">${esc(trunc(shortLabel(rootId), 26))}</text></g>
+    </svg>`;
+  }
+
+  // Rail ------------------------------------------------------------------
+  const NAV = [["", "Today"], ["drop", "Drop"], ["papers", "Papers"], ["concepts", "Concepts"], ["challenges", "Challenges"],
+    ["contradictions", "Contradictions"], ["traverse", "Traverse"], ["ask", "Ask"], ["review", "Review"]];
+  function renderRail() {
+    const top = (S.path || "").split("/")[0];
+    const cur = { paper: "papers", concept: "concepts", challenge: "challenges" }[top] ?? top;
+    const ov = S.overview;
+    const c = ov?.counts || {};
+    const busy = S.job && !S.job.done;
+    const theme = localStorage.getItem("acadus-theme") || "auto";
+    const badge = (p) => p === "review" && c.proposals ? `<span class="badge">${c.proposals}</span>`
+      : p === "drop" && busy ? `<span class="badge">RUN</span>` : "";
+    rail.innerHTML = `
+      <a class="brand" href="#/"><span class="word">Acadus<span>.</span></span><span class="kbname">${esc(ov?.kb.name || "")}</span></a>
+      <button class="searchbox" data-action="palette"><span>Search</span><kbd>/</kbd></button>
+      <div class="navs">${NAV.map(([p, w], i) => `<a class="nav" href="#/${p}"${cur === p ? ' aria-current="page"' : ""}>
+        <span class="n">${String(i + 1).padStart(2, "0")}</span><span class="w">${w}</span>${badge(p)}</a>`).join("")}</div>
+      <div class="rail-foot">
+        <div class="${busy ? "busy" : "ok"}">${busy ? "sync running" : `claude ${esc(ov?.kb.claude || "")} ready`}</div>
+        <div>${esc(ov?.kb.model || "")} via claude -p</div>
+        <div>${esc(ov?.kb.root || "")}</div>
+        <div><button data-action="theme">theme: ${theme}</button></div>
+      </div>`;
+  }
+  async function refreshMeta() {
+    const [ov, nodes] = await Promise.all([api.overview(), api.nodes()]);
+    S.overview = ov;
+    S.nodes = new Map(nodes.map((n) => [n.id, n]));
+    renderRail();
+  }
+
+  // Today -------------------------------------------------------------------
+  async function viewToday() {
+    const [ov, queue, chs, contra, props, reading] = await Promise.all([
+      api.overview(), api.queue(6), api.challenges(), api.contradictions(), api.proposals(), api.papers({ status: "reading" })]);
+    const c = ov.counts;
+    const last = ov.runs[0];
+    const stat = (href, num, what, sub = "", hot = false) =>
+      `<a class="stat${hot ? " hot" : ""}" href="${href}"><span class="num">${num}</span><span class="what">${what}</span><span class="sub">${sub}</span></a>`;
+    const moving = [...chs].filter((x) => x.last_moved_by).sort((a, b) => b.last_moved_by.date.localeCompare(a.last_moved_by.date)).slice(0, 5);
+    return `
+      <header class="masthead">
+        <div class="eyebrow"><b>acadus-kb ${esc(ov.kb.version)}</b><span>${esc(ov.kb.root)}</span><span>last sync ${last ? ago(last.at) : "never"}</span></div>
+        <h1 class="mega">${esc(ov.kb.name)}</h1>
+      </header>
+      <div class="stats">
+        ${stat("#/papers", c.papers, "Papers", `${c.unread} unread, ${c.reading} reading`)}
+        ${stat("#/concepts", c.concepts, "Concepts", `${c.pending} pending`)}
+        ${stat("#/challenges", c.challenges, "Challenges", `${c.open} open`)}
+        ${stat("#/contradictions", c.contradictions, "Contradictions", "claim pairs", c.contradictions > 0)}
+        ${stat("#/review", c.proposals, "To review", "proposals", c.proposals > 0)}
+      </div>
+      <div class="grid">
+        <section class="section c-7">
+          ${sectionHead("Read next", `<a class="link-arrow" href="#/papers?status=unread">all unread</a>`)}
+          ${queue.map((q, i) => `
+            <div class="queue-item${q.in_kb ? "" : " ext"}">
+              <div class="rank">${i + 1}</div>
+              <div>
+                ${q.in_kb ? `<a class="t" href="${href(q.id, "paper")}" data-peek="${esc(q.id)}">${esc(q.title)}</a>`
+                  : `<span class="t">${esc(q.title)}</span>`}
+                <div class="why">${q.in_kb ? "" : `<span class="tag ghost">not in kb</span> `}${esc(q.year)}: ${esc(q.why)}
+                  ${q.in_kb ? "" : ` <button class="copy" data-action="stage-doi" data-doi="${esc(q.id.slice(4))}" data-title="${esc(q.title)}">add it</button>`}</div>
+              </div>
+            </div>`).join("")}
+        </section>
+        <div class="c-5">
+          <section class="section">
+            ${sectionHead("On your desk", plural(reading.length, "paper"))}
+            ${reading.map((p) => `<div class="move"><div class="d">${rd("reading")} since<br>${fmtDate(p.reading.added_at)}</div>
+              <div><a class="t" href="${href(p.id, "paper")}">${esc(p.title)}</a><div class="by">${esc(authorsShort(p.authors))}, ${esc(p.venue)}</div></div></div>`).join("")
+              || `<p class="empty">Nothing marked as reading.</p>`}
+          </section>
+          <section class="section">
+            ${sectionHead("Challenges moving", `<a class="link-arrow" href="#/challenges">board</a>`)}
+            ${moving.map((x) => `<div class="move"><div class="d">${fmtDate(x.last_moved_by.date)}</div>
+              <div><a class="t" href="${href(x.slug, "challenge")}">${esc(x.label)}</a>
+              <div class="by">${statusTag(x.status)} ${esc(human(x.last_moved_by.stance))} by ${link(x.last_moved_by.paper_id, paperShort(x.last_moved_by.paper_id))}</div></div></div>`).join("")}
+          </section>
+          <section class="section">
+            ${sectionHead("Needs you", `<a class="link-arrow" href="#/review">review</a>`)}
+            ${c.attention ? `<div class="move"><div class="d">text</div><div><a class="t" href="#/papers?text=attention">${plural(c.attention, "paper")} without full text</a>
+              <div class="by">retry them, or give each a PDF, a DOI, or its text</div></div></div>` : ""}
+            ${c.ready ? `<div class="move"><div class="d">vocabulary</div><div><a class="t" href="#/concepts">${plural(c.ready, "candidate")} at the promotion threshold</a>
+              <div class="by">enough papers, missing a definition, a parent, or your review</div></div></div>` : ""}
+            ${props.open.map((p) => `<div class="move"><div class="d">${esc(human(p.kind))}</div><div><a class="t" href="#/review">${esc(p.summary)}</a>
+              <div class="by">filed by ${esc(p.created_by)}, ${ago(p.created_at)}</div></div></div>`).join("") || (c.attention || c.ready ? "" : `<p class="empty">Nothing waiting.</p>`)}
+          </section>
+        </div>
+      </div>
+      <div class="dropstrip">
+        <div><div class="big">Drop PDFs anywhere</div><div class="loc" style="margin-top:10px">or press <kbd>/</kbd> to search, <kbd>2</kbd> for the drop page</div></div>
+        <a class="btn primary" href="#/drop">Add papers</a>
+      </div>
+      ${contra.length ? `<section class="section">${sectionHead("Latest disagreement", `<a class="link-arrow" href="#/contradictions">all ${contra.length}</a>`)}${vsHtml(contra[contra.length - 1])}</section>` : ""}`;
+  }
+
+  // Papers -------------------------------------------------------------------
+  async function viewPapers(_, params) {
+    const status = params.get("status");
+    const text = params.get("text");
+    const sort = params.get("sort") || "added";
+    const [rows, all, ov] = await Promise.all([api.papers({ status, sort, text }), api.papers(), api.overview()]);
+    const count = (s) => all.filter((p) => !s || p.reading.status === s).length;
+    const thin = (p) => ["abstract-only", "failed"].includes(p.extraction.status);
+    const tcount = (t) => all.filter((p) => !t || (t === "attention" ? thin(p) : p.extraction.status === t)).length;
+    const q = (o) => { const p = new URLSearchParams({ ...(status ? { status } : {}), ...(text ? { text } : {}), sort, ...o }); for (const [k, v] of [...p]) if (!v) p.delete(k); return `#/papers?${p}`; };
+    const nThin = tcount("attention");
+    return `
+      <div class="eyebrow"><b>Papers</b><span>papers/*.md</span></div>
+      <h1 class="title">${text === "attention" ? "Without full text" : status ? `${esc(status[0].toUpperCase() + status.slice(1))} papers` : "Every paper"}</h1>
+      <div class="filters">
+        ${[null, ...READING].map((s) => `<a class="opt" href="${q({ status: s || "" })}" aria-pressed="${status === s}">${s || "All"} <span class="mono">${count(s)}</span></a>`).join("")}
+        <span class="sep"></span>
+        <span class="label muted">Sort</span>
+        ${["added", "year", "title"].map((s) => `<a class="opt" href="${q({ sort: s })}" aria-pressed="${sort === s}">${s}</a>`).join("")}
+      </div>
+      <div class="filters">
+        <span class="label muted">Text</span>
+        ${[null, "full", "abstract-only", "failed", "pending"].filter((t) => !t || tcount(t)).map((t) => `<a class="opt" href="${q({ text: t || "" })}" aria-pressed="${text === t || (!t && !text)}">${t || "All"} <span class="mono">${tcount(t)}</span></a>`).join("")}
+        ${nThin ? `<a class="opt" href="${q({ text: "attention" })}" aria-pressed="${text === "attention"}">needs attention <span class="mono">${nThin}</span></a>` : ""}
+      </div>
+      ${nThin && ["attention", "abstract-only", "failed"].includes(text) ? `<div class="banner"><p><b>${plural(nThin, "paper")} without full text.</b>
+        Retrying runs the acquire ladder again for all of them; each paper that gains text is carded again, about ${usd(ov.kb.card_usd)} each
+        (up to ${usd(nThin * ov.kb.card_usd)}). Or open a paper to give it a PDF, a DOI, or its text.</p>
+        <button class="btn small signal" data-action="retry-failed">Retry all</button></div><div id="task-retry">${taskHtml(S.tasks.retry)}</div>` : ""}
+      <div class="plist">
+        ${rows.map((p) => `
+          <div class="prow">
+            ${rd(p.reading.status)}
+            <span class="yr">${esc(p.year)}</span>
+            <div><a class="t" href="${href(p.id, "paper")}">${esc(p.title)}</a>
+              <div class="a">${[esc(p.authors.join(", ")), p.venue ? `<em>${esc(p.venue)}</em>` : ""].filter(Boolean).join(", ")}
+              ${p.extraction.status !== "full" ? ` <span class="tag ${thin(p) ? "signal" : "ghost"}">${esc(p.extraction.status)}</span>` : ""}
+              ${p.extraction.source && !["abstract-only", "none"].includes(p.extraction.source) ? ` <span class="loc">via ${esc(p.extraction.source)}</span>` : ""}</div></div>
+            <div class="cs">${p.concepts.map((s) => `<a class="tag ghost" href="${href(s, "concept")}">${esc(labelOf(s))}</a>`).join("")}</div>
+            <span class="added">${fmtDate(p.reading.added_at)}</span>
+          </div>`).join("") || `<p class="empty" style="padding:20px 0">No papers with this status.</p>`}
+      </div>`;
+  }
+
+  // Paper ----------------------------------------------------------------------
+  async function viewPaper([raw], params) {
+    const id = decodeURIComponent(raw);
+    const [rec, nb] = await Promise.all([api.get(id), api.neighbors(id)]);
+    const fm = rec.frontmatter, s = rec.sections;
+    const src = (fm.extraction || {}).status !== "full" ? await api.source(id).catch(() => null) : null;
+    const claimNb = await Promise.all(fm.claims.map((c) => api.neighbors(c.id).catch(() => ({ edges: [] }))));
+    const typedIn = nb.edges.filter((e) => e.direction === "in" && S.nodes.get(e.src)?.kind === "paper" && e.relation !== "cites");
+    const citedBy = nb.edges.filter((e) => e.direction === "in" && e.relation === "cites");
+    const ext = fm.extraction || {};
+    const edgeRow = (rel, target, ev, loc, extra = "") => `<div class="edge"><span class="rel">${esc(human(rel))}</span>${link(target, undefined, "l")}${extra}
+      ${ev ? `<div class="ev">${quote(ev, loc)}</div>` : ""}</div>`;
+    return {
+      html: `
+      <header class="record-head">
+        <div class="eyebrow"><b>Paper</b><button class="copy" data-action="copy" data-text="${esc(id)}" title="Copy id">${esc(id)}</button>
+          <span>${esc(ext.text_source && ext.text_source !== "none" ? ext.text_source : "")}</span>${ext.status && ext.status !== "full" ? `<span class="tag signal">${esc(ext.status)}</span>` : ""}
+          ${fm.human_reviewed ? `<span class="tag fill">human reviewed</span>` : ""}</div>
+        <h1 class="title wide">${esc(fm.title)}</h1>
+        <div class="byline">${esc(fm.authors.join(", "))}</div>
+        <div class="venue">${esc([fm.venue, String(fm.venue || "").includes(String(fm.year)) ? null : fm.year].filter(Boolean).join(", "))}${fm.cited_by_count_external ? `<span class="loc" style="margin-left:12px">cited ${fm.cited_by_count_external} times outside this kb</span>` : ""}</div>
+        <div class="actions">
+          <div class="seg" role="group" aria-label="Reading status">${READING.map((r) => `<button data-action="mark" data-id="${esc(id)}" data-status="${r}" aria-pressed="${fm.reading.status === r}">${rd(r)}${r}</button>`).join("")}</div>
+          <a class="btn" href="#/ask?about=${enc(id)}">Ask about it</a>
+          <a class="btn" href="#/traverse/${enc(id)}">Traverse</a>
+          ${fm.url ? `<a class="btn" href="${esc(fm.url)}" target="_blank" rel="noopener">Source ↗</a>` : ""}
+        </div>
+      </header>
+      <div class="two">
+        <div>
+          ${src ? sourceHtml(src) : ""}
+          ${fm.delta ? deltaHtml(fm.delta) : ""}
+          <div class="prose-block"><h3>Summary</h3><div class="lede">${prose(s.Summary)}</div></div>
+          <div class="prose-block prose"><h3>Method</h3>${prose(s.Method)}</div>
+          <div class="prose-block prose"><h3>Limitations, as stated by the authors</h3>${prose(s["Limitations (as stated by the authors)"])}</div>
+          <div class="prose-block prose"><h3>Conclusions</h3>${prose(s.Conclusions)}</div>
+          <section class="section">
+            ${sectionHead("Claims", `${fm.claims.length}, each with its quote`)}
+            ${fm.claims.map((c, i) => {
+              const links = claimNb[i].edges;
+              return `<div class="claim" id="claim-${esc(c.id.split("#")[1])}">
+                <div class="cn">#${esc(c.id.split("#")[1].slice(1))}</div>
+                <div><p class="ct">${esc(c.text)}</p>
+                  <div class="row-meta"><span class="tag">${esc(c.kind)}</span><span class="tag ghost">${esc(human(c.strength))}</span></div>
+                  <div class="ev" style="margin-top:10px">${quote(c.evidence, c.location)}</div>
+                  ${links.length ? `<div class="links">${links.map((e) => {
+                    const other = e.direction === "out" ? e.dst : e.src;
+                    return `<div><span class="rel">${e.direction === "out" ? "" : "← "}${esc(human(e.relation))}${e.direction === "out" ? " →" : ""}</span>${link(other, `${paperShort(other.split("#")[0])}: ${trunc(labelOf(other), 90)}`)}</div>`;
+                  }).join("")}</div>` : ""}
+                </div></div>`;
+            }).join("") || `<p class="empty">No claims extracted.</p>`}
+          </section>
+          <section class="section">
+            ${sectionHead("Notes", "human-owned, never rewritten")}
+            ${s.Notes && s.Notes.trim() ? `<div class="notes">${md(s.Notes)}</div>`
+              : `<p class="empty">No notes yet. Write them under <code>## Notes</code> in <code>${esc(rec.path)}</code>; the pipeline never touches that section.</p>`}
+          </section>
+        </div>
+        <aside class="side">
+          <section class="section">${sectionHead("Concepts", fm.concepts.length, true)}
+            ${fm.concepts.map((c) => edgeRow(c.relation, c.slug, c.evidence, c.location)).join("") || `<p class="empty">None linked.</p>`}</section>
+          <section class="section">${sectionHead("Challenges", fm.challenges.length, true)}
+            ${fm.challenges.map((c) => edgeRow(c.stance, c.slug, c.evidence, c.location, ` ${statusTag(S.nodes.get(c.slug)?.status || "")}`)).join("") || `<p class="empty">None linked.</p>`}</section>
+          <section class="section">${sectionHead("Related in this kb", fm.related_work.length + typedIn.length, true)}
+            ${fm.related_work.map((r) => edgeRow(`${r.relation} →`, r.paper_id, r.evidence, r.location)).join("")}
+            ${typedIn.map((e) => edgeRow(`← ${e.relation}`, e.src, e.evidence, e.location)).join("")}
+            ${fm.related_work.length + typedIn.length ? "" : `<p class="empty">No typed links yet.</p>`}
+            ${fm.cites.length ? `<div class="edge"><span class="rel">cites</span>${fm.cites.map((p) => link(p, paperShort(p))).join(", ")}</div>` : ""}
+            ${citedBy.length ? `<div class="edge"><span class="rel">cited by</span>${citedBy.map((e) => link(e.src, paperShort(e.src))).join(", ")}</div>` : ""}
+          </section>
+          <section class="section">${sectionHead("Neighbourhood", `<a class="link-arrow" href="#/traverse/${enc(id)}">traverse</a>`, true)}${ego(id, nb)}</section>
+        </aside>
+      </div>`,
+      mount() {
+        const f = $("#heal-file");
+        if (f) f.addEventListener("change", async () => {
+          const file = f.files[0];
+          f.value = "";
+          if (!file) return;
+          try {
+            const up = await api.healUpload(file);
+            heal(id, "pdf", up.path, `Upload ${file.name}`);
+          } catch (e) { toast(`Could not upload ${file.name}: ${e.message}`); }
+        });
+        const c = params.get("claim");
+        const el = c && document.getElementById(`claim-${c}`);
+        if (el) { el.classList.add("hl"); el.scrollIntoView({ block: "center" }); }
+      },
+    };
+  }
+
+  const SOURCE_WHY = {
+    "abstract-only": "Only the abstract was found, so this card rests on the abstract alone and its claims and links are thin.",
+    failed: "No text was found for this paper, so nothing has been extracted from it.",
+    pending: "The text has not been fetched yet; the next sync tries.",
+  };
+  function sourceHtml(src) {
+    const tried = (src.log?.attempts || []);
+    const ids = src.ids || {};
+    return `<section class="section source-panel">
+      ${sectionHead("Source", `${esc(src.status || "pending")}${src.source && src.source !== "none" ? ` via ${esc(src.source)}` : ""}`)}
+      <p class="lede">${esc(SOURCE_WHY[src.status] || "")}</p>
+      ${tried.length ? `<table class="table tried"><thead><tr><th>Tried</th><th>Outcome</th><th>Detail</th></tr></thead><tbody>
+        ${tried.map((a) => `<tr><td class="mono">${esc(a.source)}</td><td><span class="tag ${a.outcome === "ok" ? "fill" : a.outcome === "failed" ? "signal" : "ghost"}">${esc(a.outcome)}</span></td>
+          <td class="ev">${esc(a.detail || "")}</td></tr>`).join("")}</tbody></table>
+        <div class="loc" style="margin-top:8px">last tried ${ago(src.log.at)}</div>` : `<p class="empty">No attempt log yet; the next retry records what each source returned.</p>`}
+      ${src.human_reviewed ? `<p class="empty">This record is human reviewed, so the pipeline may not change it. Set <code>human_reviewed: false</code> to heal it.</p>` : `
+      <div class="heal">
+        <div class="heal-row">
+          <button class="btn" data-action="heal" data-mode="retry" data-id="${esc(src.paper_id)}">Retry the ladder</button>
+          <label class="btn">Upload the PDF<input type="file" id="heal-file" accept=".pdf" hidden></label>
+          <span class="loc">a new text re-runs this paper's card, about ${usd(src.estimate_usd)}</span>
+        </div>
+        <div class="paste heal-id">
+          <select id="heal-kind" aria-label="Identifier kind"><option value="doi">DOI</option><option value="arxiv">arXiv</option><option value="url">PDF URL</option></select>
+          <input id="heal-value" placeholder="${esc(ids.doi ? `DOI ${ids.doi} is set; try an arXiv id or a PDF URL` : "10.1145/... or 2401.01234 or https://.../paper.pdf")}" autocomplete="off">
+          <button class="btn" data-action="heal" data-mode="id" data-id="${esc(src.paper_id)}">Set and retry</button>
+        </div>
+        <div class="paste">
+          <textarea id="heal-text" rows="3" placeholder="or paste the paper's full text"></textarea>
+          <button class="btn" data-action="heal" data-mode="text" data-id="${esc(src.paper_id)}">Use this text</button>
+        </div>
+      </div>`}
+      <div id="task-heal">${taskHtml(S.tasks.heal)}</div>
+    </section>`;
+  }
+  function heal(id, action, value, title) {
+    runTask("heal", title, (on) => api.heal({ paper_id: id, action, value }, on), (done) => {
+      const sm = done?.summary || {};
+      if (sm.duplicate_of) toast(`Not healed: the source belongs to ${sm.duplicate_of}. A merge proposal is in Review.`);
+      else if (sm.merged_into) { toast(`Its text matched ${sm.merged_into}; merged into it.`); location.hash = href(sm.merged_into, "paper"); }
+      else if (done?.status === "success") { toast(sm.text ? `Text is now ${sm.text.status} via ${sm.text.source}` : "Healed"); setTimeout(route, 600); }
+    });
+  }
+
+  function deltaHtml(d) {
+    const cites = (p) => [...(p.papers || []).map((x) => link(x, paperShort(x), "wl cite-chip")),
+      ...(p.claims || []).map((c) => link(c, `${paperShort(c.split("#")[0])} #${c.split("#")[1]}`, "wl cite-chip"))].join(" ");
+    const list = (key, title) => (d[key] || []).length ? `<div class="dcol"><h4>${title}</h4>${d[key].map((p) => `<div class="dpoint">
+        ${p.relation ? `<span class="tag${p.relation === "disagrees" ? " signal" : p.relation === "first" ? " fill" : ""}">${esc(p.relation)}</span> ` : ""}
+        <span>${inline(p.text)}</span> ${cites(p)}</div>`).join("")}</div>` : "";
+    return `<section class="delta">
+      <div class="section-head"><h2>What's new here</h2><span class="count">against ${plural((d.compared || []).length, "paper")} already in the kb</span></div>
+      ${d.headline ? `<p class="dhead">${inline(d.headline)}</p>` : ""}
+      <div class="dgrid">${list("method", "How the method differs")}${list("results", "How the results compare")}
+        ${list("takeaways", "Takeaways")}${list("already_known", "Already in the kb")}</div>
+      <div class="loc" style="margin-top:12px">compared with ${(d.compared || []).map((x) => link(x, paperShort(x))).join(", ")}</div>
+    </section>`;
+  }
+
+  // Concepts -----------------------------------------------------------------
+  async function viewConcepts() {
+    const { concepts, pending, min_papers: minPapers = 2 } = await api.concepts();
+    const kids = new Map();
+    for (const c of concepts) for (const p of c.parents) (kids.get(p) || kids.set(p, []).get(p)).push(c);
+    const max = Math.max(...concepts.map((c) => c.paper_count), 1);
+    const rows = [];
+    const walk = (c, depth, seen) => {
+      if (seen.has(c.slug)) return;
+      const sub = (kids.get(c.slug) || []).sort((a, b) => b.paper_count - a.paper_count);
+      rows.push(`<div class="tnode${depth ? "" : " root"}" style="padding-left:${depth * 28}px">
+        <div><a class="l" href="${href(c.slug, "concept")}">${esc(c.label)}</a>${c.aliases.length && depth ? `<span class="al">also ${esc(c.aliases.join(", "))}</span>` : ""}
+        ${depth && c.parents.length > 1 ? `<span class="al">also under ${esc(c.parents.filter((p) => p !== seen.parent).map(labelOf).join(", "))}</span>` : ""}</div>
+        ${depth || c.paper_count ? `<div class="bar"><i style="width:${(c.paper_count / max) * 100}%"></i></div><span class="n">${c.paper_count}</span>` : "<span></span><span></span>"}</div>`);
+      for (const k of sub) walk(k, depth + 1, Object.assign(new Set([...seen, c.slug]), { parent: c.slug }));
+    };
+    concepts.filter((c) => !c.parents.length).forEach((r) => walk(r, 0, new Set()));
+    return `
+      <div class="eyebrow"><b>Concepts</b><span>registry/concepts.json</span><span>${plural(concepts.length, "concept")}, ${pending.length} pending</span></div>
+      <h1 class="title">The vocabulary</h1>
+      <p class="lede">Every concept a paper links to, arranged by <em>parent of</em>. Bars count distinct papers.</p>
+      <div class="section tree">${rows.join("")}</div>
+      ${pendingHtml(pending, minPapers)}`;
+  }
+
+  const BELOW_SHOWN = 120;
+  const COMPLETABLE = ["needs a definition", "needs a parent", "needs a statement", "needs a scope concept in the registry"];
+  function pendingHtml(pending, minPapers) {
+    const ready = pending.filter((p) => p.ready), below = pending.filter((p) => !p.ready);
+    const papersCell = (p) => `${p.papers.slice(0, 4).map((x) => link(x, paperShort(x))).join(", ")}${p.papers.length > 4 ? ` and ${p.papers.length - 4} more` : ""}`;
+    const canComplete = (p) => p.blockers.some((b) => COMPLETABLE.includes(b)) && !p.possible_alias_of;
+    const action = (p) => p.review ? `<a class="btn small" href="#/review">Review</a>`
+      : p.possible_alias_of ? `<a class="btn small" href="#/review">Alias proposal</a>`
+      : canComplete(p) ? `<button class="btn small" data-action="promote" data-kind="${esc(p.kind)}" data-key="${esc(p.key)}" data-label="${esc(p.label)}">${p.tried ? "Try again" : "Complete and promote"}</button>` : "";
+    const blockerTags = (p) => p.blockers.filter((b) => !/ of \d+ papers$/.test(b)).map((b) => `<span class="tag ${b.startsWith("only addressing") ? "signal" : "ghost"}">${esc(b)}</span>`).join(" ");
+    return `
+      <section class="section">
+        ${sectionHead("Ready, but blocked", `${plural(ready.length, "candidate")} with ${minPapers} or more papers`)}
+        ${ready.length ? `<div class="row-meta" style="justify-content:space-between;margin-bottom:12px">
+            <p class="muted" style="margin:0;max-width:70ch">A card names a definition and a parent only when it thinks a concept is new, so well-known terms
+            collect papers without promoting. Completion drafts what is missing from the papers' own quotes, in one light call per 50 candidates.
+            A challenge that only addressing papers support waits for your review.</p>
+            ${ready.some(canComplete) ? `<button class="btn signal" data-action="promote-all">Complete all</button>` : ""}</div>
+          <div id="task-promote">${taskHtml(S.tasks.promote)}</div>
+          <table class="table"><thead><tr><th>Candidate</th><th>Kind</th><th>Papers</th><th>Blocked by</th><th></th></tr></thead><tbody>
+          ${ready.map((p) => `<tr><td class="t">${esc(p.label)}${p.definition ? `<div class="ev" style="font-weight:400">${esc(trunc(p.definition, 160))}</div>` : ""}</td>
+            <td><span class="tag ghost">${esc(p.kind)}</span></td><td class="mono">${p.distinct}: ${papersCell(p)}</td>
+            <td>${blockerTags(p)}</td><td>${action(p)}</td></tr>`).join("")}
+          </tbody></table>` : `<p class="empty">Nothing at the threshold is blocked.</p>`}
+      </section>
+      <section class="section">
+        ${sectionHead("Below the threshold", `${plural(below.length, "candidate")} with fewer than ${minPapers} papers`)}
+        <table class="table"><thead><tr><th>Candidate</th><th>Kind</th><th>Papers</th><th>Closest in registry</th><th></th></tr></thead><tbody>
+        ${below.slice(0, BELOW_SHOWN).map((p) => `<tr><td class="t">${esc(p.label)}</td><td><span class="tag ghost">${esc(p.kind)}</span></td>
+          <td class="mono">${p.distinct} of ${minPapers}: ${papersCell(p)}</td>
+          <td>${p.near_miss ? link(p.near_miss) : `<span class="muted">none</span>`}</td>
+          <td>${p.possible_alias_of ? `<a class="tag signal" href="#/review">alias proposal open</a>` : ""}</td></tr>`).join("")}
+        </tbody></table>
+        ${below.length > BELOW_SHOWN ? `<p class="loc" style="margin-top:10px">and ${below.length - BELOW_SHOWN} more in registry/pending.json</p>` : ""}
+      </section>`;
+  }
+
+  async function viewConcept([raw]) {
+    const slug = decodeURIComponent(raw);
+    const [rec, nb, chs, all, contra] = await Promise.all([api.get(slug), api.neighbors(slug), api.challenges({ about: slug }), api.concepts(), api.contradictions({ about: slug })]);
+    const fm = rec.frontmatter;
+    const children = all.concepts.filter((c) => c.parents.includes(slug));
+    const papers = nb.edges.filter((e) => e.direction === "in" && S.nodes.get(e.src)?.kind === "paper");
+    const st = parseState(rec.sections["State of the concept"] || "");
+    const col = (name, cls = "") => `<div class="${cls}"><h3>${name}</h3><div class="prose">${md(st.parts[name] || "_Nothing yet._")}</div></div>`;
+    return `
+      <header class="record-head">
+        <div class="eyebrow"><b>Concept</b><button class="copy" data-action="copy" data-text="${esc(slug)}">${esc(slug)}</button>
+          <span>first seen ${fmtDate(fm.first_seen)}</span><span>last touched ${fmtDate(fm.last_touched)}</span>${rec.registry?.root ? `<span class="tag ghost">root</span>` : ""}</div>
+        <h1 class="title wide">${esc(fm.label)}</h1>
+        ${fm.aliases.length ? `<div class="venue">Also called ${esc(fm.aliases.join(", "))}</div>` : ""}
+        <div class="actions">
+          <a class="btn" href="#/ask?about=${enc(slug)}">Ask about it</a>
+          <a class="btn" href="#/traverse/${enc(slug)}">Traverse</a>
+          ${contra.length ? `<a class="btn" href="#/contradictions?about=${enc(slug)}">${plural(contra.length, "contradiction")}</a>` : ""}
+        </div>
+      </header>
+      <div class="two">
+        <div>
+          <div class="prose-block"><h3>What it is</h3><div class="lede">${md(rec.sections["What it is"])}</div></div>
+          <section class="section">
+            ${sectionHead("State of the concept", "synthesized from linked papers")}
+            ${st.banner ? `<div class="banner"><p><b>Stale synthesis:</b> ${esc(st.banner.replace(/ Run `.*`.*$/, ""))}</p>
+              <button class="btn small signal" data-action="synth" data-slug="${esc(slug)}">Regenerate</button></div>` : ""}
+            ${st.raw !== null ? `<div class="prose">${md(st.raw)}</div>` : `<div class="state3">${col("Established")}${col("Contested", "contested")}${col("Recent shifts")}</div>`}
+          </section>
+          <section class="section">
+            ${sectionHead("Papers", plural(new Set(papers.map((e) => e.src)).size, "paper"))}
+            <table class="table"><thead><tr><th>Paper</th><th>Year</th><th>Relation</th><th>Evidence</th></tr></thead><tbody>
+            ${papers.map((e) => `<tr><td class="t">${link(e.src)}</td><td class="mono">${esc(S.nodes.get(e.src)?.year || "")}</td>
+              <td><span class="tag">${esc(human(e.relation))}</span></td><td class="ev">${quote(e.evidence, e.location)}</td></tr>`).join("")}
+            </tbody></table>
+          </section>
+        </div>
+        <aside class="side">
+          <section class="section">${sectionHead("Hierarchy", "", true)}
+            ${fm.parents.map((p) => `<div class="edge"><span class="rel">broader</span>${link(p, undefined, "l")}</div>`).join("")}
+            ${children.map((c) => `<div class="edge"><span class="rel">narrower</span>${link(c.slug, undefined, "l")} <span class="loc">${c.paper_count}</span></div>`).join("")}
+            ${fm.related.map((p) => `<div class="edge"><span class="rel">related</span>${link(p, undefined, "l")}</div>`).join("")}
+            ${fm.parents.length + children.length + fm.related.length ? "" : `<p class="empty">A root with no children.</p>`}</section>
+          <section class="section">${sectionHead("Challenges scoped here", chs.length, true)}
+            ${chs.map((c) => `<div class="edge"><span class="rel">${c.raised_by_count} raised, ${c.addressed_by_count} addressing</span>${link(c.slug, c.label, "l")} ${statusTag(c.status)}</div>`).join("") || `<p class="empty">None.</p>`}</section>
+          <section class="section">${sectionHead("Neighbourhood", `<a class="link-arrow" href="#/traverse/${enc(slug)}">traverse</a>`, true)}${ego(slug, nb)}</section>
+        </aside>
+      </div>`;
+  }
+
+  // Challenges ---------------------------------------------------------------
+  async function viewChallenges() {
+    const chs = await api.challenges();
+    return `
+      <div class="eyebrow"><b>Challenges</b><span>open and active are computed from the edges; the rest are approved proposals</span></div>
+      <h1 class="title">What is still open</h1>
+      <div class="section board">
+        ${STATUSES.map((st) => {
+          const items = chs.filter((c) => c.status === st);
+          return `<div class="lane ${st}"><div class="lane-head"><span class="num">${items.length}</span><span class="nm">${st}</span></div>
+            ${items.map((c) => `<a class="card" href="${href(c.slug, "challenge")}"><span class="t">${esc(c.label)}</span>
+              <div class="counts"><b>${c.raised_by_count}</b> raised <b>${c.addressed_by_count}</b> addressing</div>
+              ${c.last_moved_by ? `<div class="counts">last moved ${fmtDate(c.last_moved_by.date)} by ${esc(paperShort(c.last_moved_by.paper_id))}</div>` : ""}
+              <div class="about">${c.about.map((a) => `<span class="tag ghost">${esc(labelOf(a))}</span>`).join("")}</div></a>`).join("")
+              || `<p class="empty" style="padding-top:14px">None.</p>`}</div>`;
+        }).join("")}
+      </div>`;
+  }
+
+  async function viewChallenge([raw]) {
+    const slug = decodeURIComponent(raw);
+    const [rec, tl, props] = await Promise.all([api.get(slug), api.timeline(slug), api.proposals()]);
+    const fm = rec.frontmatter;
+    const open = props.open.filter((p) => p.patch.slug === slug);
+    return `
+      <header class="record-head">
+        <div class="eyebrow"><b>Challenge</b><button class="copy" data-action="copy" data-text="${esc(slug)}">${esc(slug)}</button>
+          <span>status ${fm.status_set_by === "human" ? "set by review" : "computed from edges"}</span><span>first raised ${fmtDate(fm.first_raised)}</span></div>
+        <div class="status-huge ${esc(fm.status)}">${esc(fm.status)}</div>
+        <h1 class="title wide">${esc(fm.label)}</h1>
+        <div class="venue">About ${fm.about.map((a) => link(a)).join(", ")}</div>
+        <div class="actions"><a class="btn" href="#/ask?about=${enc(slug)}">Ask about it</a><a class="btn" href="#/traverse/${enc(slug)}">Traverse</a></div>
+      </header>
+      <div class="two">
+        <div>
+          <div class="prose-block"><h3>Statement</h3><div class="lede">${md(rec.sections.Statement)}</div></div>
+          <section class="section">${sectionHead("Status narrative")}<div class="prose">${md(rec.sections["Status narrative"])}</div></section>
+          <section class="section">${sectionHead("Timeline", plural(tl.length, "event"))}
+            <div class="tl">${tl.map((e) => e.proposal
+              ? `<div class="tl-item proposal"><span class="d">${fmtDate(e.date)}</span><span class="t">${esc(e.evidence)}</span><span class="tag fill">approved ${esc(human(e.relation))}</span></div>`
+              : `<div class="tl-item ${esc(e.relation)}"><span class="d">${fmtDate(e.date)}</span><span class="tag${e.relation === "raises" ? " signal" : ""}" style="margin-left:10px">${esc(human(e.relation))}</span>
+                  ${link(e.paper_id, e.title, "t")}<div class="ev">${quote(e.evidence, e.location)}</div></div>`).join("")}</div>
+          </section>
+        </div>
+        <aside class="side">
+          <section class="section">${sectionHead("Counts", "", true)}
+            <div class="stats" style="grid-template-columns:1fr 1fr;border:0">
+              <div class="stat"><span class="num">${fm.raised_by_count}</span><span class="what">raised by</span></div>
+              <div class="stat"><span class="num">${fm.addressed_by_count}</span><span class="what">addressing</span></div></div></section>
+          ${open.length ? `<section class="section">${sectionHead("Proposed", "", true)}${open.map((p) => `<div class="edge"><span class="rel">${esc(human(p.kind))}</span>
+            <a class="l" href="#/review">${esc(p.summary)}</a></div>`).join("")}</section>` : ""}
+          <section class="section">${sectionHead("Discussion", "human-owned", true)}
+            ${rec.sections.Discussion?.trim() ? `<div class="notes">${md(rec.sections.Discussion)}</div>` : `<p class="empty">Nothing yet. Write under <code>## Discussion</code> in <code>${esc(rec.path)}</code>.</p>`}</section>
+        </aside>
+      </div>`;
+  }
+
+  // Contradictions -----------------------------------------------------------
+  function vsHtml(c) {
+    const side = (p, cid, text, q, loc, cls) => `<div class="${cls}">
+      <a class="pt" href="${href(cid || p, cid ? "claim" : "paper")}" data-peek="${esc(p)}">${esc(paperShort(p))} ${cid ? `#${esc(cid.split("#")[1])}` : ""}: ${esc(trunc(labelOf(p), 60))}</a>
+      <p class="ct">${esc(text || "")}</p><div class="ev">${quote(q, loc)}</div></div>`;
+    const ask = `How do ${paperShort(c.src_paper)} and ${paperShort(c.dst_paper)} disagree, and can both be right?`;
+    return `<div class="vs">
+      ${side(c.src_paper, c.src_claim, c.src_text, c.src_quote, c.src_location, "side-a")}
+      <div class="ne" aria-label="contradicts">≠</div>
+      ${side(c.dst_paper, c.dst_claim, c.dst_text, c.dst_quote, c.dst_location, "side-b")}
+      <div class="why">${esc(paperShort(c.src_paper))} says: <span class="quote">${esc(c.evidence)}</span>
+        <a class="link-arrow" style="margin-left:14px" href="#/ask?q=${enc(ask)}">ask about this</a></div>
+    </div>`;
+  }
+  async function viewContradictions(_, params) {
+    const about = params.get("about");
+    const [rows, all] = await Promise.all([api.contradictions({ about }), api.concepts()]);
+    const scopes = all.concepts.filter((c) => c.paper_count >= 3);
+    return `
+      <div class="eyebrow"><b>Contradictions</b><span>claim pairs joined by a contradicts edge, both quotes checked against the text</span></div>
+      <h1 class="title">Where your papers disagree</h1>
+      <div class="filters">
+        <a class="opt" href="#/contradictions" aria-pressed="${!about}">All</a>
+        ${scopes.map((c) => `<a class="opt" href="#/contradictions?about=${enc(c.slug)}" aria-pressed="${about === c.slug}">${esc(c.label)}</a>`).join("")}
+      </div>
+      <div class="section">${rows.map(vsHtml).join("") || `<p class="empty">No contradictions in this scope.</p>`}</div>`;
+  }
+
+  // Traverse -------------------------------------------------------------------
+  const REL_ORDER = ["claims", "in paper", "introduces", "evaluates", "applies", "critiques", "assumes", "surveys", "raises", "addresses",
+    "partially-addresses", "reframes", "evidences", "about", "builds-on", "extends", "replicates", "contradicts", "compares-against",
+    "supports", "refines", "cites", "parent-of", "related-to"];
+  async function colData(id) {
+    const kind = kindOf(id);
+    const nb = await api.neighbors(id).catch(() => ({ edges: [] }));
+    const groups = new Map();
+    const add = (dir, rel, item) => {
+      const key = `${dir}|${rel}`;
+      if (!groups.has(key)) groups.set(key, { dir, rel, items: [] });
+      const g = groups.get(key);
+      if (!g.items.some((x) => x.id === item.id)) g.items.push(item);
+    };
+    if (kind === "paper") (await api.get(id)).frontmatter.claims.forEach((c) => add("out", "claims", { id: c.id }));
+    if (kind === "claim") add("out", "in paper", { id: id.split("#")[0] });
+    for (const e of nb.edges) add(e.direction, e.relation, { id: e.direction === "out" ? e.dst : e.src, evidence: e.evidence, location: e.location });
+    const rank = (g) => REL_ORDER.indexOf(g.rel) * 2 + (g.dir === "in" ? 1 : 0);
+    return { id, kind, groups: [...groups.values()].sort((a, b) => rank(a) - rank(b)) };
+  }
+  const groupLabel = (g) => g.rel === "claims" ? "Claims" : g.rel === "in paper" ? "Paper" : g.dir === "out" ? `${human(g.rel)} →` : `← ${human(g.rel)}`;
+  const traverseHref = (path) => `#/traverse/${path.map(enc).join("/")}`;
+
+  async function viewTraverse([raw]) {
+    const path = (raw || "").split("/").filter(Boolean).map(decodeURIComponent);
+    if (!path.length) return traverseStart();
+    const cols = await Promise.all(path.map(colData));
+    const hop = (k) => cols[k].groups.find((g) => g.items.some((x) => x.id === path[k + 1]));
+    const trail = path.map((id, k) => {
+      const h = k < path.length - 1 ? hop(k) : null;
+      return `<a href="${traverseHref(path.slice(0, k + 1))}"${k === path.length - 1 ? ' class="cur"' : ""}>${esc(shortLabel(id))}</a>${h ? `<span class="hop">${esc(groupLabel(h))}</span>` : ""}`;
+    }).join("");
+    const last = path[path.length - 1];
+    const askQ = path.length > 1 ? `How is ${shortLabel(path[0])} connected to ${shortLabel(last)}?` : `What should I know about ${shortLabel(last)}?`;
+    return {
+      html: `
+      <div class="eyebrow"><b>Traverse</b><span>each step opens the neighbours of what you picked, with the quote behind the edge</span></div>
+      <div class="row-meta" style="justify-content:space-between">
+        <nav class="trail" aria-label="Path">${trail}</nav>
+        <div class="row-meta"><a class="btn small" href="${href(last)}">Open record</a><a class="btn small" href="#/ask?q=${enc(askQ)}">Ask about this path</a>
+          <button class="btn small" data-action="palette" data-mode="traverse">New start</button></div>
+      </div>
+      <div class="cols" id="cols">
+        ${cols.map((c, i) => `<div class="col">
+          <div class="col-head"><span class="k"><span>${esc(c.kind)}</span><a href="${href(c.id)}">open</a></span>
+            <span class="l${c.kind === "claim" ? " is-claim" : ""}">${esc(c.kind === "claim" ? labelOf(c.id) : labelOf(c.id))}</span></div>
+          ${c.groups.map((g) => `<div class="grp"><div class="grp-h"><span>${esc(groupLabel(g))}</span><span>${g.items.length}</span></div>
+            ${g.items.map((it) => {
+              const k = kindOf(it.id);
+              const sel = path[i + 1] === it.id;
+              const lab = k === "claim" && g.rel === "claims" ? `#${it.id.split("#")[1].slice(1)} ${labelOf(it.id)}` : k === "claim" ? `${shortLabel(it.id)}: ${labelOf(it.id)}` : labelOf(it.id);
+              return `<button class="item" data-action="walk" data-col="${i}" data-id="${esc(it.id)}" aria-selected="${sel}">
+                <span class="kd k-${esc(k)}"></span><span class="il${k === "claim" ? " is-claim" : ""}">${esc(trunc(lab, 140))}</span>
+                ${sel && it.evidence ? `<span class="iev">${quote(it.evidence, it.location)}</span>` : ""}</button>`;
+            }).join("")}</div>`).join("") || `<p class="empty">No edges.</p>`}
+        </div>`).join("")}
+      </div>
+      <div class="legend" style="margin-top:14px"><span><i class="kd k-paper"></i>paper</span><span><i class="kd k-concept"></i>concept</span>
+        <span><i class="kd k-challenge"></i>challenge</span><span><i class="kd k-claim"></i>claim</span><span>← → edge direction</span></div>`,
+      mount() { const c = $("#cols"); c.scrollLeft = c.scrollWidth; },
+    };
+  }
+  async function traverseStart() {
+    const [{ concepts }, chs, papers] = await Promise.all([api.concepts(), api.challenges(), api.papers({ sort: "added" })]);
+    const block = (title, items) => `<section class="section c-4">${sectionHead(title, "", true)}${items.join("")}</section>`;
+    const row = (id, label, meta) => `<div class="edge"><a class="l" href="${traverseHref([id])}">${esc(label)}</a>${meta ? ` <span class="loc">${esc(meta)}</span>` : ""}</div>`;
+    return `
+      <div class="eyebrow"><b>Traverse</b></div>
+      <h1 class="title">Start anywhere, follow the edges</h1>
+      <p class="lede">Pick a starting point. Each step opens a column with that node's neighbours, grouped by relation, and the quote that justifies the link.</p>
+      <div class="actions" style="margin-top:22px"><button class="btn primary" data-action="palette" data-mode="traverse">Search for a start <kbd>/</kbd></button></div>
+      <div class="grid">
+        ${block("Concepts", [...concepts].sort((a, b) => b.paper_count - a.paper_count).slice(0, 8).map((c) => row(c.slug, c.label, `${c.paper_count}`)))}
+        ${block("Challenges", chs.filter((c) => c.status !== "retired").map((c) => row(c.slug, c.label, c.status)))}
+        ${block("Recent papers", papers.slice(0, 8).map((p) => row(p.id, p.title, p.year)))}
+      </div>`;
+  }
+
+  // Drop -------------------------------------------------------------------
+  const STAGES = ["intake", "acquire", "card", "resolve", "link", "delta", "synthesize", "index"];
+  const titleFromFile = (n) => n.replace(/\.(pdf|bib)$/i, "").replace(/[_-]+/g, " ").replace(/\s+/g, " ").trim();
+  async function stageFiles(files) {
+    const ok = [...files].filter((f) => {
+      const good = ["pdf", "bib"].includes((f.name.split(".").pop() || "").toLowerCase());
+      if (!good) toast(`Skipped ${f.name}: only PDF and .bib files`);
+      return good;
+    });
+    if (!ok.length) return;
+    if (!location.hash.startsWith("#/drop")) location.hash = "#/drop";
+    for (const f of ok) {
+      try {
+        const item = api.stage ? await api.stage(f) : null;
+        S.staged.push(item || { kind: f.name.split(".").pop().toLowerCase(), label: f.name, title: titleFromFile(f.name), size: f.size });
+      } catch (e) { toast(`Could not upload ${f.name}: ${e.message}`); }
+      paintDrop();
+    }
+    refreshPlan();
+  }
+  function stageLines(text) {
+    let n = 0;
+    for (const raw of text.split(/\s*\n\s*/)) {
+      const line = raw.trim();
+      if (!line) continue;
+      const kind = /^10\.\d{4,}\//.test(line) ? "doi" : /^(arxiv:)?\d{4}\.\d{4,5}(v\d+)?$/i.test(line) ? "arxiv" : /^https?:\/\//.test(line) ? "url" : null;
+      if (!kind) { toast(`Not a DOI, arXiv id, or URL: ${line}`); continue; }
+      S.staged.push({ kind, label: line, title: line });
+      n++;
+    }
+    if (n) refreshPlan();
+  }
+  async function refreshPlan() {
+    S.plan = null;
+    paintDrop();
+    try { S.plan = S.staged.length ? await api.plan(S.staged) : null; } catch (e) { toast(`Plan failed: ${e.message}`); }
+    paintDrop();
+  }
+  const sizeOf = (b) => (b > 1e6 ? `${(b / 1e6).toFixed(1)} MB` : `${Math.max(1, Math.round(b / 1e3))} kB`);
+  function gridHtml(items, states, details, removable) {
+    return `<div class="staged section">
+      <div class="h">Kind</div><div class="h">Item</div>${STAGES.map((s) => `<div class="h">${s === "synthesize" ? "synth" : s === "resolve" ? "resolv" : s}</div>`).join("")}
+      ${items.map((it, i) => `
+        <div class="kind">${esc(it.kind)}${removable ? `<br><button class="copy" data-action="unstage" data-i="${i}">remove</button>` : ""}</div>
+        <div><div class="nm">${esc(it.title)}</div><div class="det">${esc(details?.[i] || (it.size ? `${it.label}, ${sizeOf(it.size)}` : it.label))}</div></div>
+        ${STAGES.map((s) => `<div class="cell ${states?.[i]?.[s] || ""}"><i></i></div>`).join("")}`).join("")}
+    </div>`;
+  }
+  function dropLive() {
+    const j = S.job;
+    if (j) {
+      return `${gridHtml(j.items, j.states, j.details, false)}
+        <div class="log" id="log" style="margin-top:22px">${j.log.map((l) => `<div><span class="ts">${l.t.toTimeString().slice(0, 8)}</span>${esc(l.text)}</div>`).join("")}</div>
+        ${j.done ? `<div class="done-banner"><div><div class="big">${j.done.status && j.done.status !== "success" ? esc(j.done.status) : "Done"}. ${plural(j.done.papers, "paper")}, $${(j.done.cost_usd || 0).toFixed(2)}</div>
+            <div class="loc" style="color:inherit;opacity:.7;margin-top:10px">${plural(j.done.calls, "model call")} in ${j.done.duration_s} s; ${plural(j.done.rejected_items, "quote")} rejected by the evidence check${j.done.reason ? `; ${esc(j.done.reason)}` : ""}</div></div>
+            <div class="row-meta"><a class="btn" href="#/papers?status=unread">See unread</a><button class="btn" data-action="new-drop">Drop more</button></div></div>
+          ${(j.done.created || []).length ? `<div class="section">${sectionHead("What the new papers change", "", true)}${j.done.created.map((pid) => {
+            const info = (j.done.papers_info || {})[pid] || {};
+            return `<div class="edge"><a class="l" href="${href(pid, "paper")}">${esc(info.title || pid)}</a>
+              <div class="ev">${info.delta ? inline(info.delta) : `<span class="muted">No breakdown: the knowledge base had too few papers, or none were close enough.</span>`}</div></div>`;
+          }).join("")}</div>` : ""}` : ""}`;
+    }
+    const p = S.plan;
+    return `
+      <label class="dropzone${S.staged.length ? " compact" : ""}" id="dz"><input type="file" multiple accept=".pdf,.bib" id="dz-file" aria-label="Choose PDFs or .bib files">
+        <div><div class="mega">Drop<br>papers</div><p>PDFs or .bib files, anywhere on the page, or click to choose.</p></div></label>
+      <div class="paste"><textarea id="paste" rows="1" placeholder="or paste DOIs, arXiv ids, or URLs, one per line"></textarea><button class="btn primary" data-action="paste-add">Add</button></div>
+      ${S.staged.length ? `${gridHtml(S.staged, null, null, true)}
+        ${p?.duplicates?.length ? dupHtml(p.duplicates) : ""}
+        <div class="plan">
+          <div><span class="num">${p ? p.papers : "…"}</span><span class="what">papers</span></div>
+          <div><span class="num">${p ? p.calls.card + p.calls.light + p.calls.synth + (p.calls.delta || 0) : "…"}</span><span class="what">model calls at most</span></div>
+          <div><span class="num">${p ? `$${p.est_usd.toFixed(2)}` : "…"}</span><span class="what">estimate, ${esc(p?.model || "")}</span></div>
+          <div><span class="num">${p ? `${Math.ceil(p.est_s / 60)} min` : "…"}</span><span class="what">about</span></div>
+          <div></div>
+          <div class="row-meta"><button class="btn" data-action="clear-staged">Clear</button><button class="btn signal" data-action="run-sync"${p ? "" : " disabled"}>Run sync</button></div>
+        </div>` : ""}`;
+  }
+  function dupChoice(d) {
+    if (!(d.origin in S.dupChoice)) {
+      const strong = d.matches.find((m) => m.level !== "possible");
+      S.dupChoice[d.origin] = strong ? "skip" : "add";
+    }
+    return S.dupChoice[d.origin];
+  }
+  function dupHtml(dups) {
+    return `<section class="section dups">
+      ${sectionHead("Already in the knowledge base?", plural(dups.length, "item"), true)}
+      ${dups.map((d) => {
+        if (d.merges_into) {
+          return `<div class="dup"><div class="nm">${esc(d.title || d.origin)}</div>
+            <div class="ev">Same paper as ${link(d.merges_into)} (${esc(d.merge_reason)}). Its file and ids are added to that record; no new paper.</div></div>`;
+        }
+        const cur = dupChoice(d);
+        const opt = (value, label) => `<button class="opt" data-action="dup" data-origin="${esc(d.origin)}" data-value="${esc(value)}" aria-pressed="${cur === value}">${label}</button>`;
+        return `<div class="dup"><div class="nm">${esc(d.title || d.origin)}</div>
+          ${d.matches.map((m) => `<div class="ev"><span class="tag ${m.level === "possible" ? "ghost" : "signal"}">${esc(m.level)}</span>
+            ${link(m.paper_id, m.title || m.paper_id)} ${m.year ? `(${esc(m.year)})` : ""} <span class="loc">${esc(m.reasons.join("; "))}${m.text_status && m.text_status !== "full" ? `; that record is ${esc(m.text_status)}` : ""}</span></div>`).join("")}
+          <div class="filters" style="margin:10px 0 0">${opt("skip", "Skip")}${d.matches.slice(0, 2).map((m) => opt(`attach:${m.paper_id}`, `Attach to ${esc(paperShort(m.paper_id))}`)).join("")}${opt("add", "Add as new")}</div></div>`;
+      }).join("")}
+    </section>`;
+  }
+  function paintDrop() {
+    const el = $("#drop-live");
+    if (!el) return;
+    el.innerHTML = dropLive();
+    const log = $("#log");
+    if (log) log.scrollTop = log.scrollHeight;
+    const f = $("#dz-file");
+    if (f) f.addEventListener("change", () => { stageFiles(f.files); f.value = ""; });
+    const t = $("#paste");
+    if (t) t.addEventListener("keydown", (e) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) { stageLines(t.value); } });
+  }
+  function onJobEvent(ev) {
+    const j = S.job;
+    if (!j) return;
+    if (ev.type === "stage") {
+      for (const i of ev.item === "*" ? j.items.map((_, k) => k) : [ev.item]) j.states[i][ev.stage] = ev.state;
+      if (ev.detail) {
+        const d = (j.stageDetails[ev.item] ||= {});
+        d[ev.stage] = ev.detail;
+        j.details[ev.item] = d.card && ev.stage !== "card" ? `card: ${d.card}` : `${ev.stage}: ${ev.detail}`;
+      }
+    } else if (ev.type === "log") {
+      j.log.push({ t: new Date(), text: ev.text });
+    } else if (ev.type === "error") {
+      j.log.push({ t: new Date(), text: `error: ${ev.text}` });
+      j.done = { status: "failure", reason: ev.text, papers: 0, calls: 0, cost_usd: 0, duration_s: 0, rejected_items: 0, created: [] };
+    } else if (ev.type === "done") {
+      j.done = ev.run;
+      j.log.push({ t: new Date(), text: `done: ${plural(ev.run.papers, "paper")}, ${plural(ev.run.calls, "call")}, $${ev.run.cost_usd.toFixed(2)}` });
+      toast(`Sync finished: ${plural(ev.run.papers, "paper")} added`);
+      refreshMeta();
+    }
+    paintDrop();
+  }
+  async function viewDrop() {
+    const ov = await api.overview();
+    return {
+      html: `
+      <div class="eyebrow"><b>Drop</b><span>files land in inbox/, then acadus-kb add runs the pipeline on them</span></div>
+      <h1 class="title">Add papers</h1>
+      <div id="drop-live"></div>
+      <section class="section">
+        ${sectionHead("Past runs", ".acadus-kb/runs/", true)}
+        <table class="table"><thead><tr><th>When</th><th>Command</th><th>Papers</th><th>Calls</th><th>Cost</th><th>Quotes rejected</th><th>Notes</th></tr></thead><tbody>
+          ${ov.runs.map((r) => `<tr><td class="mono">${fmtDate(r.at)}</td><td class="mono">${esc(r.command)}</td><td>${r.papers}</td><td>${r.calls}</td>
+            <td class="mono">$${r.cost_usd.toFixed(2)}</td><td>${r.rejected_items}</td><td class="ev">${esc(r.notes.join("; "))}</td></tr>`).join("")}
+        </tbody></table>
+      </section>`,
+      mount: paintDrop,
+    };
+  }
+
+  // Ask --------------------------------------------------------------------
+  function answerHtml(t) {
+    const cites = [];
+    const text = t.result ? t.text : t.text.replace(/\[\[[^\]]*$/, "");
+    const html = md(text, {
+      cite: (id) => {
+        let n = cites.indexOf(id) + 1;
+        if (!n) { cites.push(id); n = cites.length; }
+        return `<sup class="cite"><a href="${href(id)}" data-peek="${esc(id)}">${n}</a></sup>`;
+      },
+    });
+    return { html, cites };
+  }
+  function turnHtml(t, i) {
+    const { html, cites } = answerHtml(t);
+    return `<article class="turn" id="turn-${i}">
+      <div>
+        <h2 class="q">${esc(t.q)}</h2>
+        ${t.about ? `<div class="scope" style="margin:-8px 0 16px">scope <span class="tag ghost">${esc(labelOf(t.about))}</span></div>` : ""}
+        ${t.notice ? `<div class="notice">${esc(t.notice)}</div>` : ""}
+        <div class="answer${t.result ? "" : " streaming"}">${html || `<p class="empty">Reading the knowledge base. Tool calls appear on the right.</p>`}</div>
+        ${cites.length ? `<div class="sources">${cites.map((id, n) => {
+          const k = kindOf(id), pid = k === "claim" ? id.split("#")[0] : id;
+          return `<div class="src"><span class="n">${n + 1}</span><div>${link(pid, labelOf(pid), "t")}
+            ${k === "claim" ? `<div class="c"><span class="loc">#${esc(id.split("#")[1])}</span> ${esc(labelOf(id))}</div>` : ""}</div></div>`;
+        }).join("")}</div>` : ""}
+        ${t.result ? `<div class="meta-foot"><span>${esc(t.result.model)} via claude -p</span><span>${plural(t.tools.length, "tool call")}</span>
+          <span>${plural(t.result.turns, "turn")}</span><span>${(t.result.duration_ms / 1000).toFixed(1)} s</span><span>$${t.result.cost_usd.toFixed(3)}</span>
+          <button class="copy" data-action="copy" data-text="${esc(`## ${t.q}\n\n${t.text}`)}">copy as markdown</button></div>` : ""}
+      </div>
+      <aside class="trace"><span class="label">Trace</span>
+        ${t.tools.map((x) => `<div class="tcall${x.pending ? " pending" : ""}"><div class="nm">${esc(x.name)}</div>
+          <div class="in">${esc(Object.entries(x.input).map(([k, v]) => `${k}: ${JSON.stringify(v)}`).join(", "))}</div>
+          <div class="out">${x.pending ? "running" : `${esc(x.summary)}, ${x.ms} ms`}</div></div>`).join("") || `<div class="tcall pending"><div class="out">starting claude -p</div></div>`}
+      </aside>
+    </article>`;
+  }
+  function paintTurn(i) {
+    const el = document.getElementById(`turn-${i}`);
+    if (el) el.outerHTML = turnHtml(S.thread[i], i);
+  }
+  function ask(q, about) {
+    q = q.trim();
+    if (!q) return;
+    const t = { q, about, text: "", tools: [], notice: null, result: null };
+    S.thread.push(t);
+    const i = S.thread.length - 1;
+    const th = $("#thread");
+    if (th) { th.insertAdjacentHTML("afterbegin", turnHtml(t, i)); $(".suggest")?.remove(); }
+    api.ask(q, { about }, (ev) => {
+      if (ev.type === "notice") t.notice = ev.text;
+      else if (ev.type === "tool_use") t.tools.push({ name: ev.name, input: ev.input, pending: true });
+      else if (ev.type === "tool_result") Object.assign(t.tools.find((x) => x.pending && x.name === ev.name) || {}, { pending: false, summary: ev.summary, ms: ev.ms });
+      else if (ev.type === "text") t.text += ev.delta;
+      else if (ev.type === "final") t.text = ev.text;
+      else if (ev.type === "result") t.result = ev;
+      else if (ev.type === "error") { t.notice = ev.text; t.result = { model: "", turns: 0, duration_ms: 0, cost_usd: 0 }; }
+      paintTurn(i);
+    });
+  }
+  async function viewAsk(_, params) {
+    const about = params.get("about");
+    const q = params.get("q") || "";
+    const hist = await api.asks();
+    S.history = hist;
+    const sugg = ["What is contested about trust calibration?", "Which challenges have no addressing paper yet?",
+      "What do my papers say about newcomers and assistants?", "What should I read before the onboarding replication?"];
+    return {
+      html: `
+      <div class="eyebrow"><b>Ask</b><span>answered by claude -p with the acadus-kb MCP tools, read-only</span></div>
+      <form class="askbox" id="askf"><textarea id="askq" rows="1" placeholder="Ask your papers anything." aria-label="Question">${esc(q)}</textarea>
+        <button class="btn signal" type="submit">Ask</button></form>
+      <div class="scope">Scope <span class="tag fill">${about ? esc(labelOf(about)) : "whole knowledge base"}</span>${about ? `<a class="copy" href="#/ask">clear</a>` : ""}
+        <span>every citation links to a claim and its quote</span></div>
+      ${S.thread.length ? "" : `<div class="suggest">${sugg.map((s) => `<button data-action="ask-suggest" data-q="${esc(s)}">${esc(s)}</button>`).join("")}</div>`}
+      <div class="thread" id="thread">${S.thread.map(turnHtml).reverse().join("")}</div>
+      <section class="history">${sectionHead("Earlier", ".acadus-kb/asks/", true)}
+        ${hist.map((h, i) => `<a href="#/ask" data-action="${h.answer ? "ask-saved" : "ask-suggest"}" data-i="${i}" data-q="${esc(h.question)}">${esc(h.question)}<span>${fmtDate(h.asked_at)}, $${(h.result.cost_usd || 0).toFixed(2)}</span></a>`).join("") || `<p class="empty">Nothing asked yet.</p>`}</section>`,
+      mount() {
+        const ta = $("#askq");
+        const fit = () => { ta.style.height = "auto"; ta.style.height = `${ta.scrollHeight}px`; };
+        ta.addEventListener("input", fit);
+        ta.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); $("#askf").requestSubmit(); } });
+        $("#askf").addEventListener("submit", (e) => { e.preventDefault(); ask(ta.value, about); ta.value = ""; fit(); });
+        fit();
+        if (!q) ta.focus();
+      },
+    };
+  }
+
+  // Review -----------------------------------------------------------------
+  async function viewReview() {
+    const { open, resolved } = await api.proposals();
+    return `
+      <div class="eyebrow"><b>Review</b><span>proposals/open/</span><span>nothing here is ever applied without you</span></div>
+      <h1 class="title">${open.length ? `${plural(open.length, "proposal")} waiting` : "Nothing waiting"}</h1>
+      <div class="section">
+        ${open.map((p) => `<article class="prop">
+          <div>
+            <span class="kind">${esc(human(p.kind))}</span>
+            <p class="sum">${esc(p.summary)}</p>
+            <div class="prose">${md(p.rationale)}</div>
+            <div class="ev">${p.evidence.map((e) => `<div>${link(e.paper_id, paperShort(e.paper_id))}: ${quote(e.quote || e.evidence, e.location)}</div>`).join("")}</div>
+            <div class="loc" style="margin-top:12px">${esc(p.id)}, filed by ${esc(p.created_by)} ${ago(p.created_at)}</div>
+          </div>
+          <div class="decide">
+            <span class="label">Patch</span><pre>${esc(JSON.stringify(p.patch, null, 2))}</pre>
+            <textarea id="note-${esc(p.id)}" placeholder="Note for the record (optional)"></textarea>
+            <div class="row-meta"><button class="btn primary" data-action="decide" data-id="${esc(p.id)}" data-outcome="approved">Approve</button>
+              <button class="btn" data-action="decide" data-id="${esc(p.id)}" data-outcome="rejected">Reject</button></div>
+          </div>
+        </article>`).join("") || `<p class="empty">The pipeline files merges, aliases, reparenting, and status changes here for you to decide.</p>`}
+      </div>
+      <section class="section">${sectionHead("Decided", "proposals/resolved/", true)}
+        ${resolved.map((p) => `<div class="resolved-row"><span class="d">${fmtDate(p.decision.at)}</span>
+          <span class="tag ${p.decision.outcome === "approved" ? "fill" : "ghost"}">${esc(p.decision.outcome)}</span>
+          <span>${esc(p.summary)}${p.decision.note ? ` <span class="muted">${esc(p.decision.note)}</span>` : ""}</span></div>`).join("")}
+      </section>`;
+  }
+
+  // Search palette ----------------------------------------------------------
+  function openPalette(mode = "open") {
+    S.palette = { mode, results: [], sel: 0 };
+    overlay.innerHTML = `<div class="palette" role="dialog" aria-label="Search">
+      <input class="in" id="pin" placeholder="${mode === "traverse" ? "Start traversing from…" : "Search papers, concepts, claims"}" autocomplete="off" spellcheck="false">
+      <div class="hint"><span>${mode === "traverse" ? "enter starts a traversal" : "enter opens, alt+enter traverses"}</span><span>esc closes</span></div>
+      <div class="res" id="pres"><p class="empty">Try “calibrated trust”, “newcomers”, or “oversight”. Registry aliases expand automatically.</p></div></div>`;
+    const input = $("#pin");
+    let timer;
+    input.addEventListener("input", () => { clearTimeout(timer); timer = setTimeout(() => runSearch(input.value), 70); });
+    input.addEventListener("keydown", (e) => {
+      const p = S.palette;
+      if (e.key === "Escape") closePalette();
+      else if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); p.sel = Math.max(0, Math.min(p.results.length - 1, p.sel + (e.key === "ArrowDown" ? 1 : -1))); paintHits(); }
+      else if (e.key === "Enter" && p.results[p.sel]) { e.preventDefault(); choose(p.results[p.sel], e.altKey || p.mode === "traverse"); }
+    });
+    overlay.querySelector(".palette").addEventListener("click", (e) => { if (e.target.classList.contains("palette")) closePalette(); });
+    input.focus();
+  }
+  function closePalette() { overlay.innerHTML = ""; S.palette = null; }
+  function choose(r, traverse) {
+    closePalette();
+    location.hash = traverse ? traverseHref([r.id]) : href(r.id, r.kind);
+  }
+  async function runSearch(q) {
+    const { results } = await api.search(q, { limit: 40 });
+    if (!S.palette) return;
+    S.palette.results = [...results].sort((a, b) => KIND_ORDER.indexOf(a.kind) - KIND_ORDER.indexOf(b.kind));
+    S.palette.sel = 0;
+    paintHits(q);
+  }
+  function paintHits(q) {
+    const p = S.palette, box = $("#pres");
+    if (!box) return;
+    if (!p.results.length) { box.innerHTML = q ? `<p class="empty">Nothing matches. Semantic search over the PDFs lives in zotero-mcp.</p>` : ""; return; }
+    let html = "", last = null;
+    p.results.forEach((r, i) => {
+      if (r.kind !== last) { last = r.kind; html += `<div class="kh"><span>${r.kind}s</span><span class="mono">${p.results.filter((x) => x.kind === r.kind).length}</span></div>`; }
+      const sn = esc(r.snippet).replace(/\[([^\]]+)\]/g, "<mark>$1</mark>");
+      const label = r.kind === "claim" ? `${shortLabel(r.id)}` : r.label;
+      html += `<a class="hit" href="${href(r.id, r.kind)}" data-i="${i}" aria-selected="${i === p.sel}"><span class="kd k-${r.kind}" style="margin-top:6px"></span>
+        <div><div class="hl">${esc(label)}</div><div class="sn">${sn}</div></div></a>`;
+    });
+    box.innerHTML = html;
+    box.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: "nearest" });
+    box.onclick = (e) => {
+      const a = e.target.closest(".hit");
+      if (!a) return;
+      e.preventDefault();
+      choose(p.results[+a.dataset.i], e.altKey || p.mode === "traverse");
+    };
+  }
+
+  // Actions -----------------------------------------------------------------
+  const actions = {
+    palette: (el) => openPalette(el.dataset.mode),
+    theme: () => {
+      const order = ["auto", "light", "dark"];
+      const next = order[(order.indexOf(localStorage.getItem("acadus-theme") || "auto") + 1) % 3];
+      localStorage.setItem("acadus-theme", next);
+      applyTheme();
+      renderRail();
+    },
+    copy: (el) => { navigator.clipboard?.writeText(el.dataset.text); toast("Copied"); },
+    async mark(el) {
+      const r = await api.mark(el.dataset.id, el.dataset.status);
+      $$(`[data-action="mark"][data-id="${CSS.escape(el.dataset.id)}"]`).forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.status === el.dataset.status)));
+      toast(`Marked ${el.dataset.status}. acadus-kb mark ${el.dataset.id} ${r.reading.status}`);
+      refreshMeta();
+    },
+    async decide(el) {
+      const note = document.getElementById(`note-${el.dataset.id}`)?.value || null;
+      await api.decide(el.dataset.id, el.dataset.outcome, note);
+      toast(`${el.dataset.outcome === "approved" ? "Approved" : "Rejected"} ${el.dataset.id}`);
+      await refreshMeta();
+      route();
+    },
+    synth: (el) => toast(`Run: acadus-kb synth concept ${el.dataset.slug}`),
+    heal(el) {
+      const mode = el.dataset.mode, id = el.dataset.id;
+      if (mode === "retry") return heal(id, "retry", "", "Retry the acquire ladder");
+      if (mode === "id") {
+        const kind = $("#heal-kind").value, value = $("#heal-value").value.trim();
+        if (!value) return toast("Enter a DOI, an arXiv id, or a PDF URL");
+        return heal(id, kind, value, `Set ${kind} ${value}`);
+      }
+      const text = $("#heal-text").value;
+      if (text.trim().length < 200) return toast("Paste the paper's text, not a fragment");
+      heal(id, "text", text, `Use ${text.length.toLocaleString()} pasted characters`);
+    },
+    "retry-failed": () => runTask("retry", "acadus-kb sync --retry-failed", (on) => api.retryFailed(on), () => setTimeout(route, 600)),
+    promote: (el) => runTask("promote", `Complete and promote ${el.dataset.label}`,
+      (on) => api.promote({ kind: el.dataset.kind, key: el.dataset.key }, on), () => setTimeout(route, 600)),
+    "promote-all": () => runTask("promote", "acadus-kb promote", (on) => api.promote({}, on), () => setTimeout(route, 600)),
+    "paste-add": () => { const t = $("#paste"); if (t) { stageLines(t.value); t.value = ""; } },
+    unstage: (el) => { const [it] = S.staged.splice(+el.dataset.i, 1); api.unstage?.(it); refreshPlan(); },
+    "clear-staged": () => { S.staged.forEach((it) => api.unstage?.(it)); S.staged = []; refreshPlan(); },
+    dup: (el) => { S.dupChoice[el.dataset.origin] = el.dataset.value; paintDrop(); },
+    "run-sync": () => {
+      const items = S.staged;
+      const decisions = {};
+      for (const d of S.plan?.duplicates || []) if (!d.merges_into) decisions[d.origin] = dupChoice(d);
+      S.staged = []; S.plan = null; S.dupChoice = {};
+      S.job = { items, states: items.map(() => ({})), details: [], stageDetails: [], log: [], done: null };
+      S.job.cancel = api.add(items, onJobEvent, decisions);
+      renderRail();
+      paintDrop();
+    },
+    "new-drop": () => { S.job = null; paintDrop(); renderRail(); },
+    "stage-doi": (el) => { S.staged.push({ kind: "doi", label: el.dataset.doi, title: el.dataset.title }); refreshPlan(); location.hash = "#/drop"; },
+    "ask-suggest": (el, e) => {
+      e.preventDefault();
+      const params = new URLSearchParams(location.hash.split("?")[1] || "");
+      ask(el.dataset.q, params.get("about"));
+    },
+    "ask-saved": (el, e) => {
+      e.preventDefault();
+      const h = S.history?.[+el.dataset.i];
+      if (!h) return;
+      const tools = [];
+      for (const ev of h.tools || []) {
+        if (ev.type === "tool_use") tools.push({ name: ev.name, input: ev.input, pending: true });
+        else Object.assign(tools.find((x) => x.pending && x.name === ev.name) || {}, { pending: false, summary: ev.summary, ms: ev.ms });
+      }
+      S.thread.push({ q: h.question, about: h.about, text: h.answer, tools, notice: null, result: h.result });
+      route();
+    },
+    walk: (el) => {
+      const path = (location.hash.replace(/^#\/traverse\/?/, "").split("/").filter(Boolean)).map(decodeURIComponent);
+      location.hash = traverseHref([...path.slice(0, +el.dataset.col + 1), el.dataset.id]);
+    },
+  };
+  document.addEventListener("click", (e) => {
+    const el = e.target.closest("[data-action]");
+    if (el && actions[el.dataset.action]) actions[el.dataset.action](el, e);
+  });
+
+  // Keyboard: "/" or cmd-k searches, 1 to 9 jump through the rail.
+  document.addEventListener("keydown", (e) => {
+    const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName) || document.activeElement?.isContentEditable;
+    if ((e.key === "k" && (e.metaKey || e.ctrlKey)) || (e.key === "/" && !typing)) { e.preventDefault(); S.palette ? closePalette() : openPalette(); return; }
+    if (typing || e.metaKey || e.ctrlKey || e.altKey) return;
+    const n = +e.key;
+    if (n >= 1 && n <= NAV.length) location.hash = `#/${NAV[n - 1][0]}`;
+  });
+
+  // Drag files anywhere.
+  let dragDepth = 0;
+  const hasFiles = (e) => [...(e.dataTransfer?.types || [])].includes("Files");
+  window.addEventListener("dragenter", (e) => {
+    if (!hasFiles(e)) return;
+    e.preventDefault();
+    if (dragDepth++ === 0) overlay.insertAdjacentHTML("beforeend", `<div class="dragcover"><div><div class="mega">Drop to add</div><p class="lede" style="margin:20px auto 0;color:inherit">PDFs and .bib files go to inbox/</p></div></div>`);
+  });
+  window.addEventListener("dragover", (e) => { if (hasFiles(e)) e.preventDefault(); });
+  window.addEventListener("dragleave", (e) => { if (hasFiles(e) && --dragDepth <= 0) { dragDepth = 0; $(".dragcover")?.remove(); } });
+  window.addEventListener("drop", (e) => {
+    if (!hasFiles(e)) return;
+    e.preventDefault();
+    dragDepth = 0;
+    $(".dragcover")?.remove();
+    stageFiles(e.dataTransfer.files);
+  });
+
+  // Hover cards for any id.
+  const peek = document.getElementById("peek");
+  document.addEventListener("mouseover", (e) => {
+    const a = e.target.closest("[data-peek]");
+    if (!a) return;
+    const id = a.dataset.peek, n = S.nodes.get(id);
+    if (!n) return;
+    const r = a.getBoundingClientRect();
+    peek.innerHTML = `<div class="k">${esc(n.kind)}${n.year ? `, ${n.year}` : ""}${n.status ? `, ${esc(n.status)}` : ""}</div><div class="l">${esc(trunc(n.label, 200))}</div>
+      ${n.kind === "claim" ? `<div class="k" style="margin-top:6px">${esc(trunc(labelOf(id.split("#")[0]), 80))}</div>` : ""}`;
+    peek.hidden = false;
+    const w = peek.offsetWidth;
+    peek.style.left = `${Math.min(window.innerWidth - w - 12, Math.max(12, r.left))}px`;
+    peek.style.top = `${r.bottom + 8 + peek.offsetHeight > window.innerHeight ? r.top - peek.offsetHeight - 8 : r.bottom + 8}px`;
+  });
+  document.addEventListener("mouseout", (e) => { if (e.target.closest("[data-peek]")) peek.hidden = true; });
+
+  // Router ------------------------------------------------------------------
+  const routes = [
+    [/^$/, viewToday], [/^drop$/, viewDrop], [/^papers$/, viewPapers], [/^paper\/(.+)$/, viewPaper],
+    [/^concepts$/, viewConcepts], [/^concept\/(.+)$/, viewConcept], [/^challenges$/, viewChallenges], [/^challenge\/(.+)$/, viewChallenge],
+    [/^contradictions$/, viewContradictions], [/^traverse(?:\/(.*))?$/, viewTraverse], [/^ask$/, viewAsk], [/^review$/, viewReview],
+  ];
+  async function route() {
+    const raw = location.hash.replace(/^#\/?/, "");
+    const [path, qs] = raw.split("?");
+    const params = new URLSearchParams(qs || "");
+    const token = ++S.token;
+    const samePage = S.path === path;
+    S.path = path;
+    peek.hidden = true;
+    if (S.palette) closePalette();
+    renderRail();
+    const hit = routes.find(([re]) => re.test(path));
+    let out;
+    try {
+      out = hit ? await hit[1](path.match(hit[0]).slice(1), params) : `<h1 class="title">Nothing at ${esc(path)}</h1><a class="btn" href="#/">Back to today</a>`;
+    } catch (err) {
+      out = `<div class="eyebrow"><b>Error</b></div><h1 class="title">${esc(err.message)}</h1><a class="btn" href="#/">Back to today</a>`;
+    }
+    if (token !== S.token) return;
+    const { html, mount } = typeof out === "string" ? { html: out } : out;
+    main.innerHTML = `<div class="page">${html}</div>`;
+    if (!samePage || !path.startsWith("traverse")) window.scrollTo(0, 0);
+    mount?.();
+  }
+
+  function applyTheme() {
+    const t = localStorage.getItem("acadus-theme") || "auto";
+    if (t === "auto") document.documentElement.removeAttribute("data-theme");
+    else document.documentElement.dataset.theme = t;
+  }
+
+  applyTheme();
+  window.addEventListener("hashchange", route);
+  refreshMeta().then(route);
+})();

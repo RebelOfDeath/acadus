@@ -1,0 +1,77 @@
+# Agents: the skill and its installation
+
+The MCP server gives an agent the tools; the `acadus-kb` skill tells it
+when to reach for them and how to answer with them. The skill lives in
+[skills/acadus-kb/](../skills/acadus-kb/) in the
+[Agent Skills](https://agentskills.io) format, which Claude Code and Codex
+both read:
+
+```
+skills/acadus-kb/
+├── SKILL.md                 when to use the knowledge base, which tool answers what,
+│                            the citation format, what the agent may and may not write
+├── references/tools.md      every tool's arguments and result shape, every proposal patch
+├── references/sql.md        the index schema and query recipes
+└── agents/openai.yaml       display metadata for Codex
+```
+
+The skill triggers on questions about the user's own papers: what they say,
+which challenges are open, where they disagree, how two ideas connect, what
+to read next. It asks the agent to answer only from the tools, to cite claims
+as `[[<paper_id>#cN]]`, to flag evidence from abstract-only papers as thin,
+and to suggest (not run) commands that change the knowledge base.
+
+## Install with acadus-kb
+
+From inside a knowledge base (or with `--kb`):
+
+```sh
+acadus-kb agent install claude                 # skill in ~/.claude/skills/acadus-kb, server in your user config
+acadus-kb agent install claude --scope project # skill in ./.claude/skills, server in ./.mcp.json
+acadus-kb agent install codex                  # skill in ~/.agents/skills/acadus-kb, server via codex mcp add
+acadus-kb agent install codex --scope project  # skill in ./.agents/skills (the server stays user-wide)
+```
+
+| Option | Meaning |
+|---|---|
+| `--docker CONTAINER` | Register `docker exec -i CONTAINER acadus-kb --kb /kb serve mcp` instead of a local process |
+| `--name NAME` | The server's name, to register several knowledge bases side by side (`acadus-kb-thesis`, `acadus-kb-team`) |
+| `--dry-run` | Print the steps without doing them |
+
+`agent install` copies the skill and calls `claude mcp add` or `codex mcp
+add`; if the agent's CLI is not on `PATH`, it prints the command to run
+later. `agent uninstall claude|codex` removes both again. The registered
+command uses the Python that runs acadus-kb (`python -m acadus_kb`), so it
+keeps working whatever `PATH` the agent starts with.
+
+## Install as a Claude Code plugin
+
+The repository is also a Claude Code plugin marketplace with one plugin,
+which bundles the skill and the MCP server:
+
+```
+/plugin marketplace add JetBrains-Research/acadus-kb
+/plugin install acadus-kb@acadus-kb
+```
+
+Claude Code asks for the knowledge base folder when the plugin is enabled.
+The plugin's server runs `acadus-kb serve mcp`, so `acadus-kb` must be on
+`PATH` (`uv tool install` puts it there). Since the repository is internal,
+adding the marketplace needs a GitHub login with access to the
+organization.
+
+## What the agent can change
+
+Two tools write. `mark` sets a paper's reading status. `propose` files a
+proposal (a merge, an alias, a duplicate, a status change) in
+`proposals/open/`, where it waits for you on the web UI's Review page or in
+`acadus-kb proposals`. Nothing an agent does through the server changes a
+record's extracted content, and the skill tells it not to edit files in the
+knowledge base directly.
+
+## Other agents
+
+Any agent that reads Agent Skills can use the skill folder as is: copy
+`skills/acadus-kb` into its skills directory and register the server
+command from [mcp.md](mcp.md). Agents without skill support get the server's
+own instructions, which summarize the data model and the tools.

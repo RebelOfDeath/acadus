@@ -1,0 +1,161 @@
+# acadus-kb
+
+acadus-kb turns the papers you read into a knowledge graph that maintains
+itself: papers, the concepts they touch, the claims they make, the open
+challenges they raise or address, and the typed links among all of these.
+Every extracted link carries a verbatim quote from the paper and the section
+it came from, and code checks each quote against the paper's text before
+anything is stored.
+
+The knowledge base is a folder of Markdown files you can read, edit, commit,
+and open as an Obsidian vault. You query it from the command line, from a
+local web UI, or from Claude Code, Codex, or any other MCP client.
+
+![The Today view of a knowledge base](docs/images/today.png)
+
+## How it works
+
+```
+inbox/ (PDFs, .bib)   acadus-kb add (DOIs, arXiv ids, URLs)   Zotero collections
+                │
+                ▼
+intake ─▶ acquire ─▶ card ─▶ resolve ─▶ link ─▶ delta ─▶ synthesize
+                │   each stage stages its writes; the validation gate decides what lands
+                ▼
+papers/  concepts/  challenges/  registry/  proposals/  briefs/     Markdown, in git
+                │
+                ▼
+.acadus-kb/index.sqlite                                            derived, rebuildable
+                │
+                ├─▶ CLI and read-only SQL
+                ├─▶ MCP server: Claude Code, Codex, any MCP client
+                └─▶ web UI
+```
+
+- **Files are the source of truth.** One Markdown file per paper, concept,
+  and challenge, with YAML frontmatter. The SQLite index, the text cache, and
+  the reference cache are derived and rebuildable.
+- **One model call per paper.** The card stage sends the paper's text to
+  Claude (Sonnet 5 by default, through the `claude -p` CLI) and gets back a
+  structured card: summary, method, limitations as the authors state them,
+  claims, concepts, challenges, and typed mentions of related work. Items
+  whose quote is not in the text are dropped.
+- **A controlled vocabulary.** Concept and challenge labels are matched to a
+  registry by exact and fuzzy string matching. Unmatched labels wait in
+  `registry/pending.json` until enough papers name them, then promote into
+  records of their own. A light model call drafts the definition or parent a
+  well-known term is missing, so it does not stall at the threshold.
+- **Humans decide the judgment calls.** Merges, splits, aliases, duplicate
+  papers, and status changes are filed as proposals that you approve or
+  reject. `## Notes` on papers and `## Discussion` on concepts and challenges
+  are yours and never rewritten.
+- **Incremental and gated.** Every stage is keyed on a hash of its input
+  and of its prompt, schema, and model, so a second sync with nothing new
+  does nothing. Every write is staged and validated before it moves into
+  place.
+
+[Architecture](docs/architecture.md) covers the design in full.
+
+## Install
+
+acadus-kb needs Python 3.12 or later and, for the model-backed stages, the
+[Claude Code](https://code.claude.com) CLI, logged in or with
+`ANTHROPIC_API_KEY` set. It is distributed inside the JetBrains Research
+organization, so install it from the repository:
+
+```sh
+uv tool install git+ssh://git@github.com/JetBrains-Research/acadus-kb.git
+# or: pipx install git+ssh://git@github.com/JetBrains-Research/acadus-kb.git
+acadus-kb --version
+```
+
+## Quick start
+
+```sh
+acadus-kb init my-kb --name "Code translation"
+cd my-kb
+acadus-kb doctor                  # checks claude, auth, isolation, Zotero
+cp ~/Downloads/*.pdf inbox/       # or: acadus-kb add 10.1145/3597503.3639226 2308.10620 refs.bib
+acadus-kb sync --plan             # what would run, and its estimated cost
+acadus-kb sync
+acadus-kb serve web --open
+```
+
+A card costs about $0.25 with Sonnet 5 at medium effort; `sync --plan`
+calibrates its estimate against what earlier runs actually cost.
+[Getting started](docs/getting-started.md) walks through a first
+knowledge base, Zotero, and the daily loop.
+
+## Use it from an agent
+
+The MCP server exposes search, records, graph traversal, challenges,
+contradictions, timelines, the reading queue, and read-only SQL. The
+`acadus-kb` skill teaches an agent when to use which tool and how to cite.
+
+```sh
+cd my-kb
+acadus-kb agent install claude    # the skill in ~/.claude/skills, the server via `claude mcp add`
+acadus-kb agent install codex     # the skill in ~/.agents/skills, the server via `codex mcp add`
+```
+
+Claude Code users can install both as a plugin instead:
+
+```
+/plugin marketplace add JetBrains-Research/acadus-kb
+/plugin install acadus-kb@acadus-kb
+```
+
+Any other client runs `acadus-kb --kb /path/to/my-kb serve mcp` over stdio.
+See [MCP server](docs/mcp.md) and [Agents](docs/agents.md).
+
+## The web UI
+
+`acadus-kb serve web` serves the UI and its JSON API on 127.0.0.1:8421.
+Drop PDFs anywhere on the page, see the plan and its cost, and watch the
+stages run. Papers without full text get a Source panel to retry, upload the
+PDF, set a DOI or arXiv id, or paste the text. Ask answers questions with
+`claude -p` and the MCP tools, citing claims. See
+[Web UI](docs/web-ui.md).
+
+## Deploy
+
+| Where | How |
+|---|---|
+| Your machine | `acadus-kb serve web` and `serve mcp` against a local folder |
+| A container | `docker/Dockerfile`; the knowledge base is a volume at `/kb`, agents reach the MCP server with `docker exec -i <name> acadus-kb --kb /kb serve mcp` |
+| A team server | the container behind a TLS reverse proxy, the knowledge base a shared git repository with `team.mode = "pr"` |
+
+[Deployment](docs/deployment.md) has the details for each.
+
+## Documentation
+
+| Page | What it covers |
+|---|---|
+| [Getting started](docs/getting-started.md) | Install, a first knowledge base, Zotero, the daily loop |
+| [Architecture](docs/architecture.md) | The data model, the pipeline, promotion, proposals, the index |
+| [Commands](docs/cli.md) | Every `acadus-kb` command and flag |
+| [Configuration](docs/configuration.md) | Every key in `acadus-kb.toml` |
+| [MCP server](docs/mcp.md) | Tools, resources, and client setup |
+| [Agents](docs/agents.md) | The skill, `agent install`, and the Claude Code plugin |
+| [Web UI](docs/web-ui.md) | Views, healing, duplicates, the API, security |
+| [Deployment](docs/deployment.md) | Local, Docker, and team setups |
+| [Queries](docs/queries.md) | The index schema and SQL recipes |
+| [Troubleshooting](docs/troubleshooting.md) | Common problems and their fixes |
+
+The same pages, with screenshots, are published as a site from the
+`gh-pages` branch; see [Deployment](docs/deployment.md#the-documentation-site).
+
+## Development
+
+```sh
+uv venv && uv pip install -e ".[dev]"
+.venv/bin/pytest
+```
+
+Tests never reach a real model: a scripted provider answers every stage.
+See [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## License
+
+MIT. The bundled fonts (Archivo, JetBrains Mono, Source Serif 4) are under
+the SIL Open Font License; see `src/acadus_kb/assets/web/OFL.txt`.

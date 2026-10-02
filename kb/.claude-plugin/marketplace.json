@@ -1,0 +1,12 @@
+{
+  "name": "acadus-kb",
+  "description": "acadus-kb: a maintained knowledge graph of the papers you read, for Claude Code",
+  "owner": { "name": "JetBrains Research" },
+  "plugins": [
+    {
+      "name": "acadus-kb",
+      "source": "./",
+      "description": "The acadus-kb MCP server and its skill"
+    }
+  ]
+}

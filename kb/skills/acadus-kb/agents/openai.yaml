@@ -1,0 +1,4 @@
+interface:
+  display_name: "acadus-kb"
+  short_description: "Answer from your research paper knowledge base, with cited quotes"
+  brand_color: "#f2431b"

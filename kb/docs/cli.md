@@ -1,0 +1,67 @@
+# Commands
+
+Every command finds its knowledge base by walking up from the current
+directory to the nearest `acadus-kb.toml`; `--kb PATH` or the
+`ACADUS_KB_ROOT` environment variable overrides that. Every command prints
+one machine-readable JSON line as the last line of its output, so scripts
+and agents can drive it; `-q` prints only that line. The exit code is 0 on
+success and 1 otherwise.
+
+## Setting up
+
+| Command | What it does |
+|---|---|
+| `init [PATH] [--name NAME] [--no-git]` | Writes `acadus-kb.toml`, the folders, the prompts and schemas, and a git repository with a first commit |
+| `doctor [--smoke]` | Checks the `claude` binary and version, authentication, context isolation, Python dependencies, git, Zotero, and the contact email. `--smoke` makes four small real calls to confirm structured output, isolation, large stdin, and cost reporting |
+| `update-assets [--force]` | Copies the packaged prompts and schemas into the knowledge base. Without `--force` only missing files are written; with it, local edits are overwritten and every card whose prompt changed becomes stale |
+
+## Adding and syncing
+
+| Command | What it does |
+|---|---|
+| `add ITEM... [--status S] [--on-duplicate ask\|skip\|attach\|add] [--budget-usd X] [--offline]` | Intake for PDFs, DOIs, arXiv ids, URLs, `.bib` files, directories, or a `.txt` list of ids, then the pipeline for those items. An item that likely duplicates a paper stops the command (in a terminal it asks) until `--on-duplicate` says what to do |
+| `sync [--plan] [--budget-usd X] [--stale-limit N] [--retry-failed] [--offline] [--pr]` | Every stage over whatever is new or stale. `--plan` prints what would run and its estimated cost, then stops. `--retry-failed` runs the text ladder again for every paper without full text. `--pr` pushes a branch and opens a pull request |
+| `heal ID [--retry \| --pdf FILE \| --text FILE \| --doi D \| --arxiv A \| --url U] [--budget-usd X]` | Gives a paper without full text a new source, then runs the pipeline for that paper alone. A source that already belongs to another paper stops the heal and files a dedupe proposal. `heal --list` shows the papers that need it; `--text -` reads stdin |
+| `promote [--kind concept\|challenge --key KEY]... [--budget-usd X]` | Completes the candidates at the promotion threshold that lack a definition, a parent, or a scope, then promotes them. With `--key`, completes those candidates even if they were tried before |
+| `dedupe [--dry-run] [--include-possible]` | Scans the library for duplicate papers and files `dedupe-papers` proposals for the same and likely ones |
+| `mark ID unread\|skimmed\|reading\|read [--priority N]` | Sets a paper's reading status, the one field you write |
+
+## Reading
+
+| Command | What it does |
+|---|---|
+| `search QUERY [--kind K] [--limit N] [--raw]` | FTS5 over records and full text, with registry aliases expanded. `--raw` passes the query to FTS5 unchanged |
+| `get ID [--format json\|md]` | A paper, concept, challenge, or claim |
+| `graph ID [--relation R] [--direction in\|out\|both] [--depth N] [--format table\|json\|graphml] [--out FILE]` | Typed traversal with the evidence on each hop. `graph export` writes the whole graph |
+| `challenges [--status S] [--about SLUG]` | Challenges with their counts and the paper that last moved each |
+| `contradictions [--about SLUG]` | Claim pairs joined by a contradicts edge, with both quotes |
+| `queue [--n N]` | The reading queue, with each paper's score and the reason for it |
+| `sql "SELECT ..." [--limit N]` | Read-only, row-capped SQL against the index; see [queries.md](queries.md) |
+
+## Synthesis and upkeep
+
+| Command | What it does |
+|---|---|
+| `brief [--since DATE] [--out FILE] [--offline]` | Writes `briefs/<date>.md` on what moved since a date; never overwrites an earlier brief |
+| `synth concept\|challenge SLUG` or `synth --stale` | Regenerates a concept's state or a challenge's narrative |
+| `delta ID...` or `delta --missing` | Writes or rewrites the "What's new here" breakdown |
+| `hygiene [--no-model]` | Vocabulary checks: near-duplicate labels, concepts that always co-occur, oversized concepts, stale candidates. Files merge, reparent, split, and retire proposals |
+| `proposals [list\|show\|approve\|reject] [ID] [--note TEXT]` | The review loop |
+| `validate` | The full validation gate; a pass resets the attempt budget |
+| `reindex` | Rebuilds the index from the files |
+
+## Serving and integrating
+
+| Command | What it does |
+|---|---|
+| `serve mcp` | The MCP server on stdio; see [mcp.md](mcp.md) |
+| `serve web [--host H] [--port P] [--token T] [--open]` | The web UI and its JSON API; see [web-ui.md](web-ui.md) |
+| `agent install\|uninstall claude\|codex [--scope user\|project] [--docker CONTAINER] [--name NAME] [--dry-run]` | The skill and the MCP registration for Claude Code or Codex; see [agents.md](agents.md) |
+| `quartz export DIR` | Copies the records into a Quartz checkout, with a home page and a starter config |
+
+## Budgets
+
+`--budget-usd` on any model-backed command stops starting calls once the
+run has spent that much. A call is started only when 1.5 times its estimate
+is still left, since a call cut off by `--max-budget-usd` is still billed
+for its input. Each call is also capped by `provider.max_budget_usd_per_call`.
