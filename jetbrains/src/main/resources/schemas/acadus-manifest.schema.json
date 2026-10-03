@@ -68,7 +68,7 @@
                     },
                     "format": {
                       "type": "string",
-                      "description": "Python format spec, e.g. .2% or .3f"
+                      "description": "Format spec: .2% or .3f, or a printf pattern such as %.4f"
                     }
                   },
                   "additionalProperties": false
@@ -96,6 +96,28 @@
                 }
               ]
             }
+          },
+          "values": {
+            "type": "object",
+            "description": "Shorthand for several value artifacts read from one output file.",
+            "required": ["path", "artifacts"],
+            "properties": {
+              "path": { "type": "string", "description": "Project-relative path of the JSON or CSV output." },
+              "artifacts": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": ["id", "selector"],
+                  "properties": {
+                    "id": { "type": "string", "pattern": "^[A-Za-z0-9_]+$" },
+                    "selector": { "type": "string", "description": "JSONPath ($.key) or CSV selector (csv:col=X,row=Y)" },
+                    "format": { "type": "string", "description": "Format spec: .2% or .3f, or a printf pattern such as %.4f" }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            },
+            "additionalProperties": false
           }
         },
         "additionalProperties": false

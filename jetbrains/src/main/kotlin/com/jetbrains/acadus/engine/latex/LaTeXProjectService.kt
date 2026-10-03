@@ -17,8 +17,16 @@ class LaTeXProjectService(private val project: Project) {
         private val DOCUMENT_CLASS = Regex("""\\documentclass""")
     }
 
+    /**
+     * The manuscript's root document, which compiles, citation checks and the .bib lookup use.
+     * An explicit **LaTeX root document** setting wins, since it exists precisely for projects
+     * where detection picks the wrong file; then a `% !TEX root` magic comment anywhere, then
+     * the first file with `\documentclass`.
+     */
     fun findRootDocument(): VirtualFile? {
         val baseDir = project.guessProjectDir() ?: return null
+
+        configuredRootDocument(baseDir)?.let { return it }
 
         val fromMagic = findByMagicComment(baseDir)
         if (fromMagic != null) return fromMagic
@@ -65,11 +73,7 @@ class LaTeXProjectService(private val project: Project) {
         }
 
         // 2. Project setting
-        val latexRootDoc = AcadusProjectSettings.getInstance(project).state.latexRootDocument
-        if (latexRootDoc.isNotBlank()) {
-            val resolved = project.guessProjectDir()?.findFileByRelativePath(latexRootDoc)
-            if (resolved != null) return resolved
-        }
+        project.guessProjectDir()?.let { configuredRootDocument(it) }?.let { return it }
 
         // 3. Reverse include-closure
         val rootFiles = findAllRootFiles()
@@ -83,6 +87,13 @@ class LaTeXProjectService(private val project: Project) {
         if (DOCUMENT_CLASS.containsMatchIn(content)) return file
 
         return null
+    }
+
+    /** The root document set in project settings, if it is set and the file exists. */
+    private fun configuredRootDocument(baseDir: VirtualFile): VirtualFile? {
+        val path = AcadusProjectSettings.getInstance(project).also { it.ensureSeeded() }.state.latexRootDocument.trim()
+        if (path.isBlank()) return null
+        return baseDir.findFileByRelativePath(path)?.takeIf { !it.isDirectory }
     }
 
     private fun findAllRootFiles(): List<VirtualFile> {

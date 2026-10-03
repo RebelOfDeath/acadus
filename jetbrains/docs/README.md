@@ -32,6 +32,7 @@ links below rather than nested folders.
 
 - [AI Configuration](ai-configuration.md)
 - [Citations via ARS](citations.md)
+- [Driving Acadus from AI Agents (MCP)](agent-mcp.md)
 
 ## Literature
 

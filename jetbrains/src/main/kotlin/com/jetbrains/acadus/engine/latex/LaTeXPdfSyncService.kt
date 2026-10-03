@@ -108,34 +108,54 @@ class LaTeXPdfSyncService(private val project: Project) {
         object : Task.Backgroundable(project, "Compiling LaTeX manuscript…", false) {
             override fun run(ind: ProgressIndicator) {
                 try {
-                    val compilationService = project.service<LaTeXCompilationService>()
-                    val result = compilationService.compile(indicator ?: ind)
-
-                    if (result.success) {
-                        saveState(computeCompileInputsHash() ?: return)
-                        refreshPdf()
-                        // If pdflatex produced a PDF but also had errors, report as
-                        // "compiled with errors" rather than silent success.
-                        if (result.exitCode == 0) {
-                            notifySuccess()
-                        } else {
-                            val firstError = result.errors.firstOrNull()?.message ?: "LaTeX errors (PDF still produced)"
-                            notifySuccessWithWarnings(firstError, result.errors.size)
-                        }
-                        // ONB1: mark first successful compile
-                        com.jetbrains.acadus.settings.AcadusProjectSettings.getInstance(project).state.onboardingCompiled = true
-                        project.messageBus.syncPublisher(com.jetbrains.acadus.engine.AcadusEvents.TOPIC).pdfStateChanged()
-                    } else {
-                        val firstError = result.errors.firstOrNull()?.message ?: result.stderr.lines().firstOrNull() ?: "Unknown error"
-                        notifyFailure(firstError)
-                        project.messageBus.syncPublisher(com.jetbrains.acadus.engine.AcadusEvents.TOPIC)
-                            .compilationFailed(formatFailureLog(result))
-                    }
+                    compileAndRecord(indicator ?: ind)
                 } finally {
                     compiling.set(false)
                 }
             }
         }.queue()
+    }
+
+    /**
+     * Compiles synchronously on the calling (background) thread, with the same bookkeeping as an
+     * automatic compile: compile state saved, PDF refreshed, notifications and events published.
+     * Returns null when another compile is already running, since the single-flight guard is
+     * shared with [compileNow].
+     */
+    fun compileBlocking(indicator: ProgressIndicator): CompilationResult? {
+        if (!compiling.compareAndSet(false, true)) return null
+        try {
+            return compileAndRecord(indicator)
+        } finally {
+            compiling.set(false)
+        }
+    }
+
+    private fun compileAndRecord(indicator: ProgressIndicator): CompilationResult {
+        val compilationService = project.service<LaTeXCompilationService>()
+        val result = compilationService.compile(indicator)
+
+        if (result.success) {
+            computeCompileInputsHash()?.let { saveState(it) }
+            refreshPdf()
+            // If pdflatex produced a PDF but also had errors, report as
+            // "compiled with errors" rather than silent success.
+            if (result.exitCode == 0) {
+                notifySuccess()
+            } else {
+                val firstError = result.errors.firstOrNull()?.message ?: "LaTeX errors (PDF still produced)"
+                notifySuccessWithWarnings(firstError, result.errors.size)
+            }
+            // ONB1: mark first successful compile
+            com.jetbrains.acadus.settings.AcadusProjectSettings.getInstance(project).state.onboardingCompiled = true
+            project.messageBus.syncPublisher(com.jetbrains.acadus.engine.AcadusEvents.TOPIC).pdfStateChanged()
+        } else {
+            val firstError = result.errors.firstOrNull()?.message ?: result.stderr.lines().firstOrNull() ?: "Unknown error"
+            notifyFailure(firstError)
+            project.messageBus.syncPublisher(com.jetbrains.acadus.engine.AcadusEvents.TOPIC)
+                .compilationFailed(formatFailureLog(result))
+        }
+        return result
     }
 
     // --- T1: compile-state persistence ---
@@ -201,7 +221,7 @@ class LaTeXPdfSyncService(private val project: Project) {
             digest.update(bytes)
         }
         // Hash the generated values file.
-        val valuesPath = AcadusProjectSettings.getInstance(project).state.generatedValuesPath
+        val valuesPath = AcadusProjectSettings.getInstance(project).generatedValuesPath()
         val valuesFile = project.guessProjectDir()?.findFileByRelativePath(valuesPath)
         if (valuesFile != null) {
             val bytes = ReadAction.compute<ByteArray, Exception> { valuesFile.contentsToByteArray() }
@@ -210,7 +230,8 @@ class LaTeXPdfSyncService(private val project: Project) {
         return "sha256:" + digest.digest().joinToString("") { "%02x".format(it) }
     }
 
-    private fun findPdfPath(): String? {
+    /** The root document's compiled PDF, project-relative when inside the project. */
+    fun findPdfPath(): String? {
         val latexProject = project.service<LaTeXProjectService>()
         val rootDoc = latexProject.findRootDocument() ?: return null
         val baseName = rootDoc.name.removeSuffix(".tex")

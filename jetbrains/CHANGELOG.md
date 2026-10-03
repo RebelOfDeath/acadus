@@ -2,7 +2,47 @@
 
 ## [Unreleased]
 
+### Added
+
+- Acadus tools for AI agents on the IDE's built-in MCP server (`acadus_*`, 44 tools in eight
+  toolsets, `src/main/kotlin/com/jetbrains/acadus/mcp/`). An agent connected to the IDE can
+  inspect provenance, declare artifacts, regenerate, review prose rewrites, compile, sync with
+  Overleaf, manage Zotero references, migrate templates and change settings. Review dialogs
+  become propose/apply call pairs; running code and pushing to Overleaf ask the user first
+  unless MCP brave mode is on; secrets are write-only. Registered through an optional
+  dependency on `com.intellij.mcpServer` (`acadus-mcp.xml`). See `docs/agent-mcp.md`.
+
+### Changed
+
+- kotlinx-serialization is no longer bundled; the plugin uses the IDE's copy, which the MCP
+  Server plugin's API is typed against. It is compiled against 1.8.1, the line PyCharm 2025.3
+  ships, with `-Xjvm-default=all`, so generated serializers no longer call the deprecated
+  `GeneratedSerializer.DefaultImpls` bridge (92 deprecated-API usages in the Plugin Verifier
+  report for 2025.3 down to none).
+- The generated values file path is now a per-project setting read in one place
+  (`AcadusProjectSettings.generatedValuesPath()`). The IDE-wide copy only seeds new projects.
+
 ### Fixed
+
+- Settings > Tools > Acadus saved project fields (manuscript root, Overleaf remote, Zotero
+  options and more), the AI API key, and the Test connection / Sync now buttons to whichever
+  project happened to be open first, not the one whose settings dialog it was. With several
+  projects open, the wrong project was changed. The default project's settings no longer
+  receive project fields at all.
+- The values file was written to the IDE-wide path but read back from the project path by PDF
+  sync and Overleaf sync, and from a hardcoded `acadus-values.tex` by the binding parser, so a
+  custom path broke value rendering and stale detection. All of them now use the project
+  setting, and nested paths create their missing folders.
+- The **LaTeX root document** setting was ignored when choosing what to compile, citation-check
+  and resolve the `.bib` file against (`LaTeXProjectService.findRootDocument`). It now wins over
+  detection whenever the file exists.
+- A printf-style value format such as `%.4f` rendered with 2 decimals; it now goes straight to
+  `String.format`.
+- The agent skill scaffolded into projects documented a `csv:<col>:<row>` selector and an
+  "omitted selector reads the whole file" mode, neither of which exists. It now shows the real
+  `csv:col=<name|index>,row=<index|last>` syntax and that value artifacts need a selector.
+- The manifest JSON schema rejected the producer-level `values:` shorthand that the parser
+  accepts and the scaffolded skill recommends.
 
 - The Overleaf git token no longer goes into the remote URL passed to `git fetch`/`git push`,
   where it was visible in the process list and repeated in the error message that is logged and

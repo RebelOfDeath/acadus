@@ -6,6 +6,7 @@ import com.intellij.openapi.util.TextRange
 import com.intellij.openapi.vfs.VfsUtilCore
 import com.intellij.openapi.vfs.VirtualFile
 import com.jetbrains.acadus.engine.BindingParser
+import com.jetbrains.acadus.settings.AcadusProjectSettings
 import com.jetbrains.acadus.model.*
 
 /**
@@ -231,7 +232,7 @@ class LaTeXBindingParser(private val project: Project) : BindingParser {
 
     private fun readGeneratedValues(): Map<String, String> {
         val baseDir = project.guessProjectDir() ?: return emptyMap()
-        val valuesFile = baseDir.findFileByRelativePath("acadus-values.tex")
+        val valuesFile = baseDir.findFileByRelativePath(AcadusProjectSettings.getInstance(project).generatedValuesPath())
             ?: return emptyMap()
 
         val content = try {

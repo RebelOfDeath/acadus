@@ -1,6 +1,6 @@
 [versions]
 snakeyaml = "2.2"
-kotlinxSerializationJson = "1.7.3"
+kotlinxSerializationJson = "1.8.1"
 typesafeConfig = "1.4.3"
 pdfbox = "3.0.3"
 junit = "4.13.2"

@@ -214,6 +214,12 @@ class FingerprintServiceTest : BasePlatformTestCase() {
         assertEquals("hello", JsonSelector.formatValue("hello", ".2%"))
     }
 
+    fun testJsonSelectorPrintfFormat() {
+        // The format the scaffolded agent skill documents; it used to fall back to 2 decimals.
+        assertEquals(String.format("%.4f", 0.92417), JsonSelector.formatValue("0.92417", "%.4f"))
+        assertEquals(String.format("%.1f%%", 92.4), JsonSelector.formatValue("92.4", "%.1f%%"))
+    }
+
     fun testExtractFormattedValue() {
         myFixture.addFileToProject("results/metrics.json", """{"accuracy": 0.924}""")
 

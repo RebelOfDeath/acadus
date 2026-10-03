@@ -1,0 +1,214 @@
+package com.jetbrains.acadus.mcp
+
+import com.intellij.mcpserver.McpToolset
+import com.intellij.mcpserver.annotations.McpDescription
+import com.intellij.mcpserver.annotations.McpTool
+import com.intellij.openapi.components.service
+import com.intellij.openapi.progress.ProgressIndicator
+import com.intellij.openapi.project.Project
+import com.jetbrains.acadus.engine.PropagationService
+import com.jetbrains.acadus.engine.ProvenanceGraphService
+import com.jetbrains.acadus.model.PropagationResult
+import com.jetbrains.acadus.model.ProposedRewrite
+import com.jetbrains.acadus.settings.AcadusProjectSettings
+import com.jetbrains.acadus.ui.RewriteApprovalFlow
+import kotlinx.serialization.Serializable
+
+@Serializable
+data class ProducerRunReport(
+    val producerId: String,
+    val succeeded: Boolean,
+    val exitCode: Int,
+    val timedOut: Boolean,
+    val cancelled: Boolean,
+    val durationMs: Long,
+    val notRunReason: String?,
+    val changedArtifacts: List<String>,
+    val unchangedArtifacts: List<String>,
+    val stderrTail: String,
+    val stderrFile: String?
+)
+
+@Serializable
+data class RewriteInfo(
+    val rewriteId: String,
+    val artifactId: String,
+    val file: String,
+    val line: Int?,
+    val original: String,
+    val proposed: String
+)
+
+@Serializable
+data class RegenerationReport(
+    val runs: List<ProducerRunReport>,
+    val proposedRewrites: List<RewriteInfo>,
+    val remainingStale: List<StaleArtifactInfo>
+)
+
+@Serializable
+data class PendingRewrites(val rewrites: List<RewriteInfo>)
+
+@Serializable
+data class RewriteDecision(val rewriteId: String, val applied: Boolean, val reason: String?)
+
+/**
+ * Regenerate / propagate, minus the modal approval loop: proposed prose rewrites are parked in
+ * [AcadusMcpSession] for the agent to apply or discard, which is what the dialog decides.
+ */
+internal class RegenerationOps(private val project: Project) {
+
+    private val propagation get() = project.service<PropagationService>()
+    private val session get() = AcadusMcpSession.getInstance(project)
+
+    /** Resolves the producer to run from either id, as Regenerate Element does from the caret's artifact. */
+    fun resolveProducer(producerId: String?, artifactId: String?): String {
+        project.requireAcadusProject()
+        val graph = project.service<ProvenanceGraphService>()
+        return when {
+            !producerId.isNullOrBlank() -> producerId.also {
+                if (graph.graph().producers.none { p -> p.id == it }) toolError(unknownProducer(it))
+            }
+            !artifactId.isNullOrBlank() -> graph.producerForArtifact(artifactId)?.id
+                ?: toolError("Unknown artifact '$artifactId'. acadus_list_artifacts lists the declared artifacts.")
+            else -> toolError("Pass producerId or artifactId.")
+        }
+    }
+
+    fun regenerate(producerId: String, indicator: ProgressIndicator): RegenerationReport =
+        report(listOf(propagation.regenerateProducer(producerId, indicator)))
+
+    fun regenerateAllStale(indicator: ProgressIndicator): RegenerationReport {
+        project.requireAcadusProject()
+        return report(propagation.regenerateAllStale(indicator))
+    }
+
+    fun propagateFromOutputs(producerId: String, indicator: ProgressIndicator): RegenerationReport =
+        report(listOf(propagation.propagateOnly(producerId, indicator)))
+
+    fun pendingRewrites(): PendingRewrites =
+        PendingRewrites(session.pendingRewrites().map { (id, rewrite) -> rewriteInfo(id, rewrite) })
+
+    fun applyRewrite(rewriteId: String, replacement: String?): RewriteDecision {
+        val rewrite = session.rewrite(rewriteId) ?: toolError(unknownRewrite(rewriteId))
+        val skipReason = onEdt {
+            RewriteApprovalFlow.tryApplyRewrite(project, rewrite, replacement ?: rewrite.proposedSentence)
+        }
+        if (skipReason != null) {
+            return RewriteDecision(rewriteId, applied = false, reason = "$skipReason; regenerate to get a fresh proposal")
+        }
+        session.removeRewrite(rewriteId)
+        AcadusProjectSettings.getInstance(project).state.onboardingApproved = true
+        return RewriteDecision(rewriteId, applied = true, reason = null)
+    }
+
+    fun discardRewrite(rewriteId: String): RewriteDecision {
+        if (rewriteId == "all") {
+            val count = session.clearRewrites()
+            return RewriteDecision(rewriteId, applied = false, reason = "discarded $count rewrite(s)")
+        }
+        session.removeRewrite(rewriteId) ?: toolError(unknownRewrite(rewriteId))
+        return RewriteDecision(rewriteId, applied = false, reason = "discarded")
+    }
+
+    private fun report(results: List<PropagationResult>): RegenerationReport {
+        val stored = results.filter { it.executed.succeeded }.flatMap { it.proposedRewrites }
+            .let { session.addRewrites(it) }
+        return RegenerationReport(
+            runs = results.map { r ->
+                ProducerRunReport(
+                    producerId = r.producerId,
+                    succeeded = r.executed.succeeded,
+                    exitCode = r.executed.exitCode,
+                    timedOut = r.executed.timedOut,
+                    cancelled = r.executed.cancelled,
+                    durationMs = r.executed.durationMs,
+                    notRunReason = r.notRunReason,
+                    changedArtifacts = r.updatedArtifacts.filter { it.changed }.map { it.artifactId },
+                    unchangedArtifacts = r.updatedArtifacts.filter { !it.changed }.map { it.artifactId },
+                    stderrTail = if (r.executed.succeeded) "" else r.executed.stderr.tail(4000),
+                    stderrFile = r.stderrFilePath?.let { project.relativize(java.io.File(it)) }
+                )
+            },
+            proposedRewrites = stored.map { (id, rewrite) -> rewriteInfo(id, rewrite) },
+            remainingStale = ProvenanceOps(project).staleArtifacts()
+        )
+    }
+
+    private fun rewriteInfo(id: String, rewrite: ProposedRewrite) = RewriteInfo(
+        rewriteId = id,
+        artifactId = rewrite.binding.artifactId,
+        file = rewrite.manuscriptPath,
+        line = if (rewrite.sentenceStartOffset >= 0) project.lineOf(rewrite.manuscriptPath, rewrite.sentenceStartOffset) else null,
+        original = rewrite.originalSentence,
+        proposed = rewrite.proposedSentence
+    )
+
+    private fun unknownRewrite(id: String) = "No pending rewrite '$id'. acadus_list_pending_rewrites lists them."
+}
+
+class AcadusRegenerationToolset : McpToolset {
+
+    @McpTool(name = "acadus_regenerate")
+    @McpDescription(
+        "Reruns one producer's script, records the run, propagates its new values into the generated " +
+        "values file, and refreshes staleness. When a bound value changes, the AI rewrite backend " +
+        "proposes an updated version of the surrounding paragraph; proposals are returned with ids " +
+        "and never applied automatically (see acadus_apply_rewrite). Pass producerId or artifactId. " +
+        "Runs project code, so the IDE asks the user first unless MCP brave mode is on."
+    )
+    suspend fun regenerate(
+        @McpDescription("Producer to rerun.") producerId: String? = null,
+        @McpDescription("Alternatively, an artifact whose producer should rerun.") artifactId: String? = null
+    ): RegenerationReport {
+        val id = acadusCall { RegenerationOps(it).resolveProducer(producerId, artifactId) }
+        confirmWithUser("Acadus: regenerate '$id'", "An AI agent wants to rerun producer '$id' and propagate its outputs.")
+        return acadusTask("Acadus: regenerating $id") { project, indicator -> RegenerationOps(project).regenerate(id, indicator) }
+    }
+
+    @McpTool(name = "acadus_regenerate_all_stale")
+    @McpDescription(
+        "Reruns every producer with stale artifacts, plus affected downstream producers, in dependency " +
+        "order; downstream producers of a failed one are skipped with a reason. Returns per-producer " +
+        "results and proposed prose rewrites. Runs project code, so the IDE asks the user first unless " +
+        "MCP brave mode is on."
+    )
+    suspend fun regenerateAllStale(): RegenerationReport {
+        confirmWithUser("Acadus: regenerate all stale artifacts", "An AI agent wants to rerun every producer with stale artifacts.")
+        return acadusTask("Acadus: regenerating stale artifacts") { project, indicator -> RegenerationOps(project).regenerateAllStale(indicator) }
+    }
+
+    @McpTool(name = "acadus_propagate_from_outputs")
+    @McpDescription(
+        "Adopts a producer's outputs as they are on disk without rerunning its script (for results " +
+        "produced elsewhere, such as a cluster or CI): rehashes them, writes the values file and " +
+        "records a fresh fingerprint. Proposes no rewrites."
+    )
+    suspend fun propagateFromOutputs(
+        @McpDescription("Producer whose current outputs to adopt.") producerId: String
+    ): RegenerationReport {
+        val id = acadusCall { RegenerationOps(it).resolveProducer(producerId, null) }
+        return acadusTask("Acadus: propagating $id") { project, indicator -> RegenerationOps(project).propagateFromOutputs(id, indicator) }
+    }
+
+    @McpTool(name = "acadus_list_pending_rewrites")
+    @McpDescription("Lists proposed prose rewrites from earlier regenerations that are not yet applied or discarded.")
+    suspend fun listPendingRewrites(): PendingRewrites = acadusCall { RegenerationOps(it).pendingRewrites() }
+
+    @McpTool(name = "acadus_apply_rewrite")
+    @McpDescription(
+        "Applies a proposed prose rewrite to the manuscript, what approving it in the review dialog " +
+        "does. Pass replacementText to apply your own edited version of the passage instead. Skipped, " +
+        "with the reason, if the passage changed since it was proposed."
+    )
+    suspend fun applyRewrite(
+        @McpDescription("Rewrite id from a regeneration result or acadus_list_pending_rewrites.") rewriteId: String,
+        @McpDescription("Text to write over the original passage instead of the proposal.") replacementText: String? = null
+    ): RewriteDecision = acadusCall { RegenerationOps(it).applyRewrite(rewriteId, replacementText) }
+
+    @McpTool(name = "acadus_discard_rewrite")
+    @McpDescription("Discards a proposed prose rewrite without touching the manuscript. Pass 'all' to discard every pending one.")
+    suspend fun discardRewrite(
+        @McpDescription("Rewrite id, or 'all'.") rewriteId: String
+    ): RewriteDecision = acadusCall { RegenerationOps(it).discardRewrite(rewriteId) }
+}

@@ -14,6 +14,10 @@ plugins {
 tasks.withType<KotlinCompile>().configureEach {
     compilerOptions {
         freeCompilerArgs.add("-Xskip-metadata-version-check")
+        // Interface defaults as JVM default methods, as the platform and kotlinx-serialization
+        // 1.8 are compiled. Without it every @Serializable class calls the deprecated
+        // GeneratedSerializer.DefaultImpls bridge, which the Plugin Verifier flags by the dozen.
+        freeCompilerArgs.add("-Xjvm-default=all")
     }
 }
 
@@ -41,7 +45,11 @@ intellijPlatform {
 
 dependencies {
     implementation(libs.snakeyaml)
-    implementation(libs.kotlinxSerializationJson)
+    // compileOnly: the IDE already ships kotlinx-serialization, and the MCP Server plugin's API
+    // (JsonObject, KSerializer lookups for @Serializable tool results) is typed against that copy.
+    // Bundling a second copy would load duplicate classes in our plugin classloader and break
+    // every type that crosses the boundary with ClassCastException/LinkageError.
+    compileOnly(libs.kotlinxSerializationJson)
     implementation(libs.typesafeConfig)
     implementation(libs.pdfbox)
 
@@ -54,6 +62,9 @@ dependencies {
         bundledPlugin("Pythonid")
         bundledPlugin("Git4Idea")
         bundledPlugin("com.intellij.modules.json")
+        // Optional at runtime (acadus-mcp.xml): Acadus registers its MCP toolsets with the IDE's
+        // built-in MCP server so agents connected to the IDE can drive Acadus directly.
+        bundledPlugin("com.intellij.mcpServer")
 
         // Pre-install TeXiFy IDEA in the sandbox so \acadusvalue hover, gutter markers,
         // and inspections work in runIde without a manual install-restart cycle.

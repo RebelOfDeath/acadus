@@ -193,9 +193,7 @@ class AcadusStartupActivity : ProjectActivity {
         }
         if (!hasLatexBindings || graph.producers.isEmpty()) return
 
-        // Matches the path LaTeXValuePropagator/PropagationService.ensureValuesFileWritten
-        // actually write to (the global setting, not the per-project one).
-        val valuesPath = AcadusSettings.getInstance().state.generatedValuesPath
+        val valuesPath = AcadusProjectSettings.getInstance(project).generatedValuesPath()
         val baseDir = project.guessProjectDir() ?: return
         if (baseDir.findFileByRelativePath(valuesPath) != null) return
 

@@ -209,6 +209,23 @@ class LaTeXBindingParserTest : BasePlatformTestCase() {
         assertEquals("93.85%", valueBindings[0].renderedText)
     }
 
+    fun testGeneratedValuesFileFollowsTheConfiguredPath() {
+        val settings = com.jetbrains.acadus.settings.AcadusProjectSettings.getInstance(project)
+        val previous = settings.state.generatedValuesPath
+        settings.state.generatedValuesPath = "paper/generated/values.tex"
+        try {
+            myFixture.addFileToProject("paper/main.tex", "The accuracy is \\acadusvalue{acc}.\n")
+            // A stale file at the default location must not be read instead.
+            myFixture.addFileToProject("acadus-values.tex", "\\expandafter\\def\\csname acadus@acc\\endcsname{1.00}\n")
+            myFixture.addFileToProject("paper/generated/values.tex", "\\expandafter\\def\\csname acadus@acc\\endcsname{0.42}\n")
+
+            val binding = LaTeXBindingParser(project).parseAll().bindings.single { it.kind == ArtifactKind.VALUE }
+            assertEquals("0.42", binding.renderedText)
+        } finally {
+            settings.state.generatedValuesPath = previous
+        }
+    }
+
     fun testParseGeneratedValuesContentCsname() {
         val parser = LaTeXBindingParser(project)
         val content = """

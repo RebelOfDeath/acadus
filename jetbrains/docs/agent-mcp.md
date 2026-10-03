@@ -1,0 +1,85 @@
+---
+title: Driving Acadus from AI Agents (MCP)
+---
+
+# Driving Acadus from AI Agents (MCP)
+
+Acadus adds its actions to the MCP server built into the IDE, so an AI agent connected to the
+IDE (Claude Code, for example) can do everything you do from the Acadus menus, tool window and
+settings: inspect provenance, declare artifacts, regenerate stale results, review prose rewrites,
+compile the manuscript, sync with Overleaf, manage references, and change settings.
+
+There is no separate server to run. The tools appear next to the IDE's own MCP tools, all
+prefixed `acadus_`, and act on the project open in the IDE.
+
+## Connecting an agent
+
+1. Make sure the bundled **MCP Server** plugin is enabled (Settings > Plugins). Acadus registers
+   its tools only when it is.
+2. Enable the server in **Settings > Tools > MCP Server**. The same page can write the client
+   configuration for Claude Code and other agents.
+3. In the agent, list its MCP tools: the `acadus_*` tools should be among them. In Claude Code,
+   `/mcp` shows the connected servers.
+
+Long operations (running producers, compiling, template migration, citation checks) wait until
+they finish, which can take minutes. If your client gives up on long tool calls, raise its tool
+timeout (Claude Code reads the `MCP_TOOL_TIMEOUT` environment variable, in milliseconds).
+
+## What the agent can do
+
+| Area | Tools |
+|---|---|
+| Overview | `acadus_status`, `acadus_list_artifacts`, `acadus_list_producers`, `acadus_explain_freshness`, `acadus_list_bindings`, `acadus_verify_values`, `acadus_list_runs`, `acadus_read_run_log` |
+| Manifest | `acadus_detect_artifacts`, `acadus_declare_artifact`, `acadus_register_producer` |
+| Regeneration | `acadus_regenerate`, `acadus_regenerate_all_stale`, `acadus_propagate_from_outputs`, `acadus_list_pending_rewrites`, `acadus_apply_rewrite`, `acadus_discard_rewrite` |
+| Manuscript | `acadus_compile_manuscript`, `acadus_bind_figure` |
+| Settings | `acadus_get_settings`, `acadus_update_setting`, `acadus_set_secret`, `acadus_check_environment` |
+| Overleaf | `acadus_overleaf_connect`, `acadus_overleaf_pull`, `acadus_overleaf_push`, `acadus_overleaf_show_conflict`, `acadus_overleaf_resolve_conflicts` |
+| References | `acadus_zotero_list_libraries`, `acadus_zotero_search`, `acadus_zotero_list_collections`, `acadus_zotero_collection_items`, `acadus_bib_add_references`, `acadus_bib_remove_reference`, `acadus_bib_status`, `acadus_bib_resolve_conflicts`, `acadus_check_citations` |
+| Project setup | `acadus_list_templates`, `acadus_initialize_project`, `acadus_prepare_template_migration`, `acadus_apply_template_migration`, `acadus_discard_template_migration`, `acadus_list_skills`, `acadus_install_skill` |
+
+`acadus_status` is the entry point: it reports whether the project is initialized, what is
+stale, what is broken, and suggests the next tool to call.
+
+## Reviews become separate calls
+
+Wherever the IDE would open a review dialog, the tools split the step in two, so the agent (or
+you, through the agent) makes the decision explicitly:
+
+- **Prose rewrites.** Regenerating returns proposed rewrites with ids. Nothing is written until
+  `acadus_apply_rewrite` (optionally with the agent's own edited text) or `acadus_discard_rewrite`.
+  A rewrite whose passage changed in the meantime is skipped, with the reason.
+- **Overleaf conflicts.** Pull and push report conflicting files.
+  `acadus_overleaf_show_conflict` shows both sides; `acadus_overleaf_resolve_conflicts` keeps the
+  local file, takes Overleaf's, deletes it, or writes merged content. A push with unresolved
+  conflicts pushes nothing.
+- **Template migration.** `acadus_prepare_template_migration` reconciles a shadow copy and lists
+  each changed file with its current and proposed path, so the agent can diff them. Apply accepts
+  all content changes, or a chosen subset; discard leaves the manuscript untouched.
+- **Bibliography conflicts.** `acadus_bib_status` lists tracked entries edited or deleted outside
+  Acadus; `acadus_bib_resolve_conflicts` settles them.
+
+Pending rewrites, conflicts and migrations live in memory and are lost when the IDE restarts.
+Regenerating, pulling or preparing again recreates them.
+
+## Safety
+
+- **Confirmation.** Tools that run code or publish outside the project ask you in the IDE first:
+  regenerating producers, pushing to Overleaf, preparing a template migration (it runs Claude
+  Code), and changing the settings that choose which program Acadus runs (the Claude CLI paths
+  and the ARS checkout). This is the MCP Server plugin's own prompt, so its **brave mode** setting
+  skips it, as it does for the IDE's terminal tool.
+- **Secrets.** `acadus_set_secret` stores the AI API key and Overleaf tokens in the IDE password
+  safe. No tool returns them; `acadus_get_settings` only says whether each one is set.
+- **Paths.** File arguments are resolved inside the project, and Overleaf conflict resolutions
+  inside the sync root; anything that would escape them is refused.
+
+## Not exposed
+
+- Settings with no effect or that are UI bookkeeping (onboarding flags, dismissed hints).
+- SyncTeX navigation and the PDF viewer, which only make sense on screen.
+- `args`, `env` and `cwd` of a producer: edit `.acadus/manifest.yaml` directly
+  (see [Manifest Reference](manifest-reference.md)). Likewise, AI options beyond the settings
+  live in `.acadus/acadus.conf` (see [AI Configuration](ai-configuration.md)).
+
+See also: [Settings Reference](settings-reference.md), [Concepts](concepts.md).

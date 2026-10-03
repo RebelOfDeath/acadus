@@ -43,7 +43,11 @@ object JsonSelector {
         if (format == null) return raw
         val number = raw.toDoubleOrNull() ?: return raw
         return try {
-            if (format.endsWith("%")) {
+            // printf patterns ("%.4f", "%.1f%%") go straight to String.format; checking the
+            // suffix first sent "%.4f" down the ".Nf" branch, which fell back to 2 decimals.
+            if (format.startsWith("%")) {
+                String.format(format, number)
+            } else if (format.endsWith("%")) {
                 val spec = format.dropLast(1)
                 val precision = spec.removePrefix(".").toIntOrNull() ?: 2
                 val formatted = String.format("%.${precision}f", number * 100)

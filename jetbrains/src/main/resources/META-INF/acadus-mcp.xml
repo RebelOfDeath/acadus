@@ -1,0 +1,14 @@
+<idea-plugin>
+    <!-- Loaded only when the IDE's bundled MCP Server plugin is enabled. Registers Acadus tools on
+         the IDE's own MCP endpoint, so agents connected to the IDE can drive Acadus directly. -->
+    <extensions defaultExtensionNs="com.intellij.mcpServer">
+        <mcpToolset implementation="com.jetbrains.acadus.mcp.AcadusProvenanceToolset"/>
+        <mcpToolset implementation="com.jetbrains.acadus.mcp.AcadusManifestToolset"/>
+        <mcpToolset implementation="com.jetbrains.acadus.mcp.AcadusRegenerationToolset"/>
+        <mcpToolset implementation="com.jetbrains.acadus.mcp.AcadusManuscriptToolset"/>
+        <mcpToolset implementation="com.jetbrains.acadus.mcp.AcadusSettingsToolset"/>
+        <mcpToolset implementation="com.jetbrains.acadus.mcp.AcadusOverleafToolset"/>
+        <mcpToolset implementation="com.jetbrains.acadus.mcp.AcadusReferencesToolset"/>
+        <mcpToolset implementation="com.jetbrains.acadus.mcp.AcadusProjectSetupToolset"/>
+    </extensions>
+</idea-plugin>

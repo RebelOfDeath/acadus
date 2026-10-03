@@ -5,11 +5,12 @@ import com.intellij.openapi.command.WriteCommandAction
 import com.intellij.openapi.fileEditor.FileDocumentManager
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.project.guessProjectDir
+import com.intellij.openapi.vfs.VfsUtil
 import com.intellij.openapi.vfs.VirtualFile
 import com.jetbrains.acadus.model.ArtifactDecl
 import com.jetbrains.acadus.model.ArtifactKind
 import com.jetbrains.acadus.model.Producer
-import com.jetbrains.acadus.settings.AcadusSettings
+import com.jetbrains.acadus.settings.AcadusProjectSettings
 import java.time.Instant
 
 class LaTeXValuePropagator(private val project: Project) {
@@ -41,8 +42,7 @@ class LaTeXValuePropagator(private val project: Project) {
         }
 
         val baseDir = project.guessProjectDir() ?: return
-        val settings = AcadusSettings.getInstance().state
-        val valuesPath = settings.generatedValuesPath
+        val valuesPath = AcadusProjectSettings.getInstance(project).generatedValuesPath()
 
         ApplicationManager.getApplication().invokeAndWait {
             WriteCommandAction.runWriteCommandAction(project) {
@@ -58,9 +58,9 @@ class LaTeXValuePropagator(private val project: Project) {
                 } else {
                     val parentPath = valuesPath.substringBeforeLast("/", "")
                     val fileName = valuesPath.substringAfterLast("/")
+                    // createDirectoryIfMissing, since a nested path like "paper/gen" needs every level.
                     val parentDir = if (parentPath.isEmpty()) baseDir
-                    else baseDir.findFileByRelativePath(parentPath)
-                        ?: baseDir.createChildDirectory(this, parentPath)
+                    else VfsUtil.createDirectoryIfMissing(baseDir, parentPath)
                     parentDir.createChildData(this, fileName).setBinaryContent(content.toByteArray())
                 }
             }
@@ -69,8 +69,8 @@ class LaTeXValuePropagator(private val project: Project) {
 
     fun readCurrentValues(): Map<String, String> {
         val baseDir = project.guessProjectDir() ?: return emptyMap()
-        val settings = AcadusSettings.getInstance().state
-        val valuesFile = baseDir.findFileByRelativePath(settings.generatedValuesPath) ?: return emptyMap()
+        val valuesFile = baseDir.findFileByRelativePath(AcadusProjectSettings.getInstance(project).generatedValuesPath())
+            ?: return emptyMap()
 
         val content = try {
             String(valuesFile.contentsToByteArray(), Charsets.UTF_8)

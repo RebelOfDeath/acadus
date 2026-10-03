@@ -31,8 +31,8 @@ These apply to all projects (stored in the IDE's own `acadus.xml`, not per-proje
 |---------|-------------|
 | **Manuscript root** | Directory containing the manuscript files (default `paper/`) |
 | **Paper template** | Which bundled venue template (see [Paper Templates](paper-templates.md)) this project was scaffolded with, or last migrated to — set via the wizard/migration action, not a Settings field |
-| **LaTeX root document** | Overrides root-document resolution |
-| **Generated values path** | Path for the generated `acadus-values.tex` file |
+| **LaTeX root document** | Project-relative root `.tex` file. When set (and the file exists) it is the document Acadus compiles and checks, ahead of any detected one; a file's own `% !TEX root` comment still decides which root that file belongs to |
+| **Generated values path** | Project-relative path of the generated values file, default `acadus-values.tex`. `acadus.sty` only loads a file of that name, from the document's folder or one level up, so with any other path add `\input{<path>}` to the preamble yourself |
 | **LaTeX PDF sync** | `OFF`, `NOTIFY` (default), or `AUTO` |
 | **Overleaf remote URL** | The connected Overleaf project's git URL, normalized to `https://git.overleaf.com/<project id>` |
 | **Overleaf git token** | Stored in the system keychain, never written to a project file |

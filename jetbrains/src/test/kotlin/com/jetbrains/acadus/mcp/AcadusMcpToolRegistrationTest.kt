@@ -1,0 +1,60 @@
+package com.jetbrains.acadus.mcp
+
+import com.intellij.mcpserver.McpToolset
+import com.intellij.mcpserver.McpToolsProvider
+import com.intellij.mcpserver.annotations.McpTool
+import com.intellij.testFramework.fixtures.BasePlatformTestCase
+
+/**
+ * Guards the contract with the IDE's MCP server: every Acadus toolset is registered, and the
+ * server's reflection can build a schema for every tool (an unsupported parameter or result
+ * type would otherwise only fail at runtime, when an agent lists the tools).
+ */
+class AcadusMcpToolRegistrationTest : BasePlatformTestCase() {
+
+    private fun acadusTools() = McpToolsProvider.EP.extensionList
+        .flatMap { it.getTools() }
+        .filter { it.descriptor.name.startsWith("acadus_") }
+
+    fun testEveryAcadusToolHasADescribedSchema() {
+        val tools = acadusTools()
+        assertTrue("no acadus_ tools registered", tools.isNotEmpty())
+        for (tool in tools) {
+            val descriptor = tool.descriptor
+            assertTrue("${descriptor.name} has no description", descriptor.description.isNotBlank())
+            assertNotNull("${descriptor.name} has no input schema", descriptor.inputSchema)
+        }
+    }
+
+    fun testNoToolsetIsDroppedByTheServer() {
+        // The server logs and skips a whole toolset when any one of its tools has an unsupported
+        // signature (a bare List result, for one), so compare against what the classes declare.
+        val declared = McpToolset.EP.extensionList
+            .filter { it.javaClass.name.startsWith("com.jetbrains.acadus.") }
+            .flatMap { set -> set.javaClass.methods.mapNotNull { it.getAnnotation(McpTool::class.java)?.name } }
+        assertEquals(declared.sorted(), acadusTools().map { it.descriptor.name }.sorted())
+    }
+
+    fun testDescriptionsAreTrimmed() {
+        val status = acadusTools().single { it.descriptor.name == "acadus_status" }
+        assertFalse(status.descriptor.description, status.descriptor.description.startsWith(" ") || "\n        " in status.descriptor.description)
+    }
+
+    fun testToolNamesAreUnique() {
+        val names = acadusTools().map { it.descriptor.name }
+        assertEquals(names.groupBy { it }.filterValues { it.size > 1 }.keys.toString(), names.size, names.toSet().size)
+    }
+
+    fun testDescriptionsAvoidDashPunctuation() {
+        // House style for all user-facing text: no em or en dashes.
+        for (tool in acadusTools()) {
+            val text = tool.descriptor.description + tool.descriptor.inputSchema.propertiesSchema.toString()
+            assertFalse("${tool.descriptor.name} uses a dash", text.contains('—') || text.contains('–'))
+        }
+    }
+
+    fun testStatusSchemaExposesReindexFlag() {
+        val status = acadusTools().single { it.descriptor.name == "acadus_status" }
+        assertTrue(status.descriptor.inputSchema.propertiesSchema.toString(), "reindex" in status.descriptor.inputSchema.propertiesSchema)
+    }
+}

@@ -10,6 +10,7 @@ import com.intellij.openapi.progress.ProgressIndicator
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.project.guessProjectDir
 import com.intellij.openapi.vfs.LocalFileSystem
+import com.intellij.openapi.vfs.VfsUtil
 import com.jetbrains.acadus.engine.ProvenanceGraphService
 import com.jetbrains.acadus.model.ArtifactKind
 import com.jetbrains.acadus.model.OverleafSyncConflict
@@ -146,6 +147,32 @@ open class OverleafSyncAdapter(private val project: Project) {
         val ps = AcadusProjectSettings.getInstance(project).also { it.ensureSeeded() }.state
         val manuscriptDir = File(baseDir, ps.manuscriptRoot.ifBlank { "paper/" })
         return widenToSyncRoot(manuscriptDir, extraDependencyFiles(baseDir, ps))
+    }
+
+    /**
+     * Writes reviewed conflict resolutions under [syncRootDir]: a path mapped to content is
+     * written, a path mapped to null is deleted. Nothing records the resolution itself, since a
+     * pull already advanced the sync base: the next push simply sends whatever is on disk.
+     * Paths that would escape the sync root are ignored and returned.
+     */
+    fun applyConflictResolutions(results: Map<String, String?>): List<String> {
+        val syncRoot = syncRootDir() ?: return results.keys.toList()
+        val rootPath = syncRoot.canonicalFile.toPath()
+        val rejected = mutableListOf<String>()
+        for ((path, content) in results) {
+            val target = File(syncRoot, path)
+            if (!target.canonicalFile.toPath().startsWith(rootPath)) {
+                rejected += path
+                continue
+            }
+            if (content == null) target.delete()
+            else {
+                target.parentFile?.mkdirs()
+                target.writeText(content)
+            }
+        }
+        VfsUtil.markDirtyAndRefresh(false, true, true, syncRoot)
+        return rejected
     }
 
     /** Appends the shadow clone path to .gitignore so it never lands in the user's real repo. */
@@ -287,7 +314,7 @@ open class OverleafSyncAdapter(private val project: Project) {
         val manuscriptDir = File(baseDir, ps.manuscriptRoot.ifBlank { "paper/" })
         val files = mutableListOf<File>()
 
-        val valuesFile = File(baseDir, ps.generatedValuesPath.ifBlank { "acadus-values.tex" })
+        val valuesFile = File(baseDir, AcadusProjectSettings.getInstance(project).generatedValuesPath())
         if (valuesFile.exists()) files.add(valuesFile)
 
         val graph = project.service<ProvenanceGraphService>().graph()

@@ -106,13 +106,12 @@ producers:
         path: figures/loss.pdf      # figure: any image/PDF, inserted as-is
 ```
 
-Selectors (value artifacts only):
+Selectors (value artifacts only; a value artifact needs one, or it renders nothing):
 
 | Selector | Meaning |
 |---|---|
-| `json:<path>` | JSONPath into the output file, e.g. `json:.results.f1` |
-| `csv:<col>:<row>` | Column name + row index or `last` |
-| (omitted) | Entire file content, trimmed |
+| `json:<path>` or `$<path>` | Dotted keys and `[i]` indexes into a JSON output, e.g. `json:.results.f1` or `$.results[0].f1` |
+| `csv:col=<name or index>,row=<index or last>` | One cell of a CSV output; rows count from 0 after the header, e.g. `csv:col=accuracy,row=last` |
 
 A producer that writes a single JSON/CSV file with multiple scalars can use the `values`
 shorthand instead of listing artifacts individually:
@@ -134,6 +133,15 @@ Prefer the IDE actions ("Register script as producer" on a `.py` file, "Declare 
 Alt+Enter intention) over hand-writing YAML when working inside the IDE — they validate ids and
 avoid typos. When editing the file directly, keep ids unique and stable: renaming an artifact id
 orphans every binding that still references the old id.
+
+## Acadus MCP tools
+
+When you are connected to the IDE's MCP server, Acadus exposes its actions as tools named
+`acadus_*`. Prefer them over hand-editing or re-implementing what Acadus does: `acadus_status`
+first, then for example `acadus_register_producer`, `acadus_regenerate_all_stale`,
+`acadus_apply_rewrite`, `acadus_compile_manuscript` and `acadus_update_setting`. They validate
+ids, keep the provenance graph current, and return proposed prose rewrites for you to review
+instead of applying them silently.
 
 ## Binding values in LaTeX
 

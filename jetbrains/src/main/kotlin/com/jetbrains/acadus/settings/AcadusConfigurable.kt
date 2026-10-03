@@ -3,14 +3,23 @@ package com.jetbrains.acadus.settings
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.components.service
 import com.intellij.openapi.options.Configurable
-import com.intellij.openapi.project.ProjectManager
+import com.intellij.openapi.project.Project
 import com.intellij.openapi.ui.DialogPanel
 import com.intellij.ui.dsl.builder.*
 import com.jetbrains.acadus.AcadusBundle
 import javax.swing.JComponent
 import javax.swing.JPasswordField
 
-class AcadusConfigurable : Configurable {
+/**
+ * Settings > Tools > Acadus. Registered as a project configurable, so [openedFor] is the project
+ * whose settings dialog this is; IDE-wide fields go to [AcadusSettings], project fields to that
+ * project. The default project ("Settings for New Projects") gets no project fields, since its
+ * state would be copied into every new project, Overleaf remote included.
+ */
+class AcadusConfigurable(openedFor: Project) : Configurable {
+
+    private val project: Project? = openedFor.takeUnless { it.isDefault }
+
 
     override fun getHelpTopic(): String = AcadusWebHelpProvider.TOPIC_SETTINGS
 
@@ -202,7 +211,6 @@ class AcadusConfigurable : Configurable {
             autoRegenMaxSeconds = autoRegenMaxSeconds
         ))
 
-        val project = ProjectManager.getInstance().openProjects.firstOrNull()
         if (project != null) {
             val ps = AcadusProjectSettings.getInstance(project).also { it.ensureSeeded() }.state
             ps.manuscriptRoot = manuscriptRoot
@@ -242,7 +250,6 @@ class AcadusConfigurable : Configurable {
 
     private fun loadFromSettings() {
         val s = AcadusSettings.getInstance().state
-        val project = ProjectManager.getInstance().openProjects.firstOrNull()
         val ps = project?.let { AcadusProjectSettings.getInstance(it).also { p -> p.ensureSeeded() }.state }
 
         manuscriptRoot = ps?.manuscriptRoot ?: s.manuscriptRoot
@@ -312,7 +319,7 @@ class AcadusConfigurable : Configurable {
     }
 
     private fun testZoteroConnection() {
-        val project = ProjectManager.getInstance().openProjects.firstOrNull() ?: return
+        val project = this.project ?: return
         ApplicationManager.getApplication().executeOnPooledThread {
             val result = project.service<com.jetbrains.acadus.adapters.ZoteroAdapter>().testConnection()
             ApplicationManager.getApplication().invokeLater {
@@ -326,7 +333,7 @@ class AcadusConfigurable : Configurable {
     }
 
     private fun syncNow() {
-        val project = ProjectManager.getInstance().openProjects.firstOrNull() ?: return
+        val project = this.project ?: return
         if (overleafRemoteUrl.isBlank()) {
             com.intellij.openapi.ui.Messages.showWarningDialog(overleafTokenField, "Enter an Overleaf git URL first.", "Acadus: Overleaf sync")
             return
@@ -341,7 +348,7 @@ class AcadusConfigurable : Configurable {
     }
 
     private fun testConnection() {
-        val project = ProjectManager.getInstance().openProjects.firstOrNull() ?: return
+        val project = this.project ?: return
         val config = AcadusConfig.getInstance(project)
 
         // Same resolution as AiRewriteService, so the test hits the endpoint rewrites will use.

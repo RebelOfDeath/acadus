@@ -14,7 +14,7 @@ import com.jetbrains.acadus.engine.latex.LaTeXBindingParser
 import com.jetbrains.acadus.engine.latex.LaTeXCompilationService
 import com.jetbrains.acadus.engine.latex.LaTeXValuePropagator
 import com.jetbrains.acadus.model.*
-import com.jetbrains.acadus.settings.AcadusSettings
+import com.jetbrains.acadus.settings.AcadusProjectSettings
 import java.time.Instant
 
 @Service(Service.Level.PROJECT)
@@ -224,7 +224,7 @@ class PropagationService(private val project: Project) {
         if (!hasLaTeXBindings(graphService)) return
 
         val baseDir = project.guessProjectDir() ?: return
-        val valuesPath = AcadusSettings.getInstance().state.generatedValuesPath
+        val valuesPath = AcadusProjectSettings.getInstance(project).generatedValuesPath()
         if (baseDir.findFileByRelativePath(valuesPath) != null) return
 
         val fingerprintService = FingerprintService(project)

@@ -21,7 +21,7 @@ class AcadusProjectSettings(private val project: Project) :
         // Id of the PaperTemplate (engine.PaperTemplate) the manuscript was scaffolded with —
         // "plain" if none. Read/written by the wizard and the template migration feature.
         var paperTemplate: String = "plain",
-        var generatedValuesPath: String = "acadus-values.tex",
+        var generatedValuesPath: String = DEFAULT_GENERATED_VALUES_PATH,
         var latexPdfSync: LatexPdfSync = LatexPdfSync.NOTIFY,
         var compileAfterPropagate: Boolean = false,
         var seededFromAppSettings: Boolean = false,
@@ -64,14 +64,26 @@ class AcadusProjectSettings(private val project: Project) :
         if (myState.latexRootDocument.isBlank() && app.latexRootDocument.isNotBlank()) {
             myState.latexRootDocument = app.latexRootDocument
         }
-        if (myState.generatedValuesPath == "acadus-values.tex" && app.generatedValuesPath.isNotBlank()) {
+        if (myState.generatedValuesPath == DEFAULT_GENERATED_VALUES_PATH && app.generatedValuesPath.isNotBlank()) {
             myState.generatedValuesPath = app.generatedValuesPath
         }
         myState.compileAfterPropagate = app.compileAfterPropagate
         myState.seededFromAppSettings = true
     }
 
+    /**
+     * Project-relative path of the generated values file. The single place it is resolved, so
+     * the writer, the binding parser, PDF sync and Overleaf sync can't disagree about which file
+     * that is. The IDE-wide copy in [AcadusSettings] only seeds new projects.
+     */
+    fun generatedValuesPath(): String {
+        ensureSeeded()
+        return myState.generatedValuesPath.trim().ifBlank { DEFAULT_GENERATED_VALUES_PATH }
+    }
+
     companion object {
+        const val DEFAULT_GENERATED_VALUES_PATH = "acadus-values.tex"
+
         fun getInstance(project: Project): AcadusProjectSettings = project.service()
     }
 }
