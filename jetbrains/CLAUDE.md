@@ -33,10 +33,11 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 Acadus is a PyCharm plugin (Kotlin, IntelliJ Platform Gradle Plugin v2.x) that provides provenance-tracked code-to-paper artifact propagation for research projects.
 
-**Three layers:**
+**Layers:**
 - **Platform integration** (`ui/`, `inspection/`, `intention/`, `actions/`, `startup/`): IntelliJ extension points, tool window, gutter markers, inspections, actions
 - **Engine** (`engine/`): Pure services — provenance graph, manifest parsing, manuscript bindings, staleness detection, propagation, claim grounding
 - **Adapters** (`adapters/`): Interpreter execution, Git VCS, Overleaf git-sync, AI rewrite (HTTP or Claude CLI backend), ARS citation checking
+- **Agent tools** (`mcp/`): `acadus_*` tools on the IDE's built-in MCP server, so agents connected to the IDE can do what a user does. Each `*Toolset` is a thin wrapper over a plain `*Ops` class (testable without MCP); review dialogs become propose/apply call pairs with pending state in `AcadusMcpSession`. Tool results must be `@Serializable` objects (a bare `List` result makes the server drop the whole toolset), and `@McpDescription` text must be concatenated string constants, since the server does not trim it. `AcadusMcpToolRegistrationTest` guards both. When adding a user-facing feature, add or update its tool too.
 
 **Package root:** `com.jetbrains.acadus` under `src/main/kotlin/`.
 
@@ -47,15 +48,15 @@ Acadus is a PyCharm plugin (Kotlin, IntelliJ Platform Gradle Plugin v2.x) that p
 - All file reads/PSI access run in `ReadAction`. All document mutations run in `WriteCommandAction`.
 - Script execution, hashing, and network calls run on background threads via `Task.Backgroundable`.
 
-**Target IDE:** PyCharm Professional 2025.3.6, build range 253.*-262.* (configured in `build.gradle.kts` via `ideaVersion { sinceBuild / untilBuild }`). Bundled plugins: `Pythonid` (Python PSI), `Git4Idea`, `com.intellij.modules.json`. Optional dependency: TeXiFy IDEA (LaTeX PSI, gated via `acadus-texify.xml`).
+**Target IDE:** PyCharm Professional 2025.3.6, build range 253.*-262.* (configured in `build.gradle.kts` via `ideaVersion { sinceBuild / untilBuild }`). Bundled plugins: `Pythonid` (Python PSI), `Git4Idea`, `com.intellij.modules.json`. Optional dependencies: TeXiFy IDEA (LaTeX PSI, gated via `acadus-texify.xml`) and the bundled MCP Server plugin `com.intellij.mcpServer` (agent tools, gated via `acadus-mcp.xml`).
 
-**Dependencies** (in `gradle/libs.versions.toml`): SnakeYAML (manifest parsing), kotlinx-serialization-json (provenance model serialization), Typesafe Config (AI HOCON config), PDFBox (LaTeX PDF preview).
+**Dependencies** (in `gradle/libs.versions.toml`): SnakeYAML (manifest parsing), kotlinx-serialization-json (provenance model serialization; `compileOnly` against the 1.8.x line the IDE ships, since the MCP API is typed against the IDE's copy), Typesafe Config (AI HOCON config), PDFBox (LaTeX PDF preview).
 
 **Format support:** LaTeX only. Markdown manuscript support was removed — Acadus binds values/figures via `\acadusvalue{id}` macros and `% acadus:figure id=X` comments in `.tex` files exclusively.
 
 **Paper templates:** `src/main/resources/templates/<id>/` bundles real, unmodified venue class/style files (ACM, IEEE, NeurIPS, ICML, ICLR, AAAI — `PaperTemplate` enum in `ProjectScaffolder`), each with a `guidelines.md` (research notes), `SKILL.md` (style-adherence checklist, scaffolded to `.claude/skills/style-<id>/`), and `claude-md-snippet.md` (appended to the project's `CLAUDE.md`). `TemplateMigrationService` migrates a project between templates via a shadow copy + Claude Code reconciliation, reviewed through the shared partial-accept diff UI (`PartialAcceptDiffPanel`) that Overleaf conflict resolution also uses.
 
-**Plugin metadata:** `gradle.properties` has `group = com.jetbrains.acadus`, `version = 0.4.0`. `plugin.xml` is the descriptor.
+**Plugin metadata:** `gradle.properties` has `group = com.jetbrains.acadus`, `version = 0.1.0`. `plugin.xml` is the descriptor.
 
 **User docs:** `docs/` is a flat, link-structured Markdown vault (rendered on GitHub, linked from in-IDE help via `AcadusWebHelpProvider`) — not Writerside, which was removed.
 

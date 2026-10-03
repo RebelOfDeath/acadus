@@ -15,7 +15,11 @@
       "description": "Scripts that produce artifacts.",
       "items": {
         "type": "object",
-        "required": ["id", "script", "artifacts"],
+        "required": ["id", "script"],
+        "anyOf": [
+          { "required": ["artifacts"] },
+          { "required": ["values"] }
+        ],
         "properties": {
           "id": {
             "type": "string",

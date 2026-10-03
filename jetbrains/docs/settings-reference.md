@@ -4,7 +4,17 @@ title: Settings Reference
 
 # Settings Reference
 
-Open **Settings → Tools → Acadus** to configure the plugin.
+Open **Settings → Tools → Acadus** to configure the plugin. The page belongs to the project it was
+opened from, and project-level fields are saved to that project. Opened from **Settings for New
+Projects**, only the application-level fields are saved. The manuscript root, root document and
+generated values path entered here also seed projects that haven't been configured yet.
+
+The **Skill Registry** sub-page (**Settings → Tools → Acadus → Skill Registry**, also **Tools →
+Open Skill Registry…** and the tool window tab) installs curated agent skills into `.claude/skills/`.
+
+AI agents read and change these settings with the `acadus_get_settings` and
+`acadus_update_setting` MCP tools, and store secrets with `acadus_set_secret`, which can't read
+them back (see [Driving Acadus from AI Agents](agent-mcp.md)).
 
 ## Application-level settings
 
@@ -12,34 +22,35 @@ These apply to all projects (stored in the IDE's own `acadus.xml`, not per-proje
 
 | Setting | Description |
 |---------|-------------|
-| **Execution timeout** | Maximum seconds a producer script may run (default 300) |
+| **Execution timeout** | Maximum seconds a producer run or LaTeX compile may take, 1 to 3600 (default 300) |
 | **Auto-regen on save** | Regenerate fast producers when their inputs are saved (opt-in, default off) |
-| **Auto-regen max seconds** | Only auto-regen producers whose last run took under this threshold |
-| **AI rewrite backend** | `None` (textual substitution), **Claude Code CLI** (default), or `HTTP` (OpenAI-compatible endpoint) |
-| **Claude CLI path** | Path to the `claude` executable, or just `claude` to resolve it from PATH (default) |
+| **Max run time for auto-regen (s)** | Only auto-regen producers whose last run took at most this long, 1 to 300 (default 30) |
+| **Backend** (AI rewrite) | `None` (textual substitution), **Claude Code CLI** (default), or `HTTP endpoint` (OpenAI-compatible) |
+| **Claude CLI path** | Path to the `claude` executable, or just `claude` to resolve it from PATH (default). Also used by **Change Paper Template…**. **Validate** runs a real headless prompt |
 | **Claude CLI model** | Model name passed to `claude --model` (default `claude-sonnet-5`) |
-| **HTTP endpoint** | Base URL for the OpenAI-compatible API (only used when the backend is `HTTP`) |
-| **Model** | Model name passed to the HTTP API |
-| **API key** | Stored in the IDE password safe; never written to disk |
-| **LaTeX engine** | `LATEXMK` (default), `PDFLATEX`, `XELATEX`, or `LUALATEX`, with **Validate** (checks the engine is on PATH) and **Install** (opens the official TeX distribution page) buttons |
-| **Citation checking (ARS) mode** | `CLAUDE_CLI` (default), `LOCAL_SCRIPTS`, or `OFF`. See [Citations via ARS](citations.md) |
-| **ARS executable path** / **ARS checkout path** | Only used when the ARS mode requires them |
+| **Endpoint** | Base URL for the OpenAI-compatible API (shown only when the backend is `HTTP endpoint`) |
+| **Model** | Model name passed to the HTTP API (HTTP only) |
+| **API Key** | Stored in the IDE password safe; never written to disk (HTTP only) |
+| **LaTeX engine** | `LATEXMK` (default), `PDFLATEX`, `XELATEX`, or `LUALATEX`, with **Validate** (checks the engine is on PATH) and **Download / Install** (opens the official TeX distribution page) buttons |
+| **Citation checking (ARS)** | `CLAUDE_CLI` (default), `LOCAL_SCRIPTS`, or `OFF`. See [Citations via ARS](citations.md) |
+| **Claude Code executable path** | The `claude` binary the citation check uses in `CLAUDE_CLI` mode (default `claude`) |
+| **ARS checkout path** | ARS repository whose scripts `LOCAL_SCRIPTS` mode runs |
 
 ## Project-level settings (`.idea/acadus.xml`)
 
 | Setting | Description |
 |---------|-------------|
-| **Manuscript root** | Directory containing the manuscript files (default `paper/`) |
-| **Paper template** | Which bundled venue template (see [Paper Templates](paper-templates.md)) this project was scaffolded with, or last migrated to — set via the wizard/migration action, not a Settings field |
-| **LaTeX root document** | Project-relative root `.tex` file. When set (and the file exists) it is the document Acadus compiles and checks, ahead of any detected one; a file's own `% !TEX root` comment still decides which root that file belongs to |
-| **Generated values path** | Project-relative path of the generated values file, default `acadus-values.tex`. `acadus.sty` only loads a file of that name, from the document's folder or one level up, so with any other path add `\input{<path>}` to the preamble yourself |
-| **LaTeX PDF sync** | `OFF`, `NOTIFY` (default), or `AUTO` |
-| **Overleaf remote URL** | The connected Overleaf project's git URL, normalized to `https://git.overleaf.com/<project id>` |
-| **Overleaf git token** | Stored in the system keychain, never written to a project file |
-| **Overleaf auto-pull minutes** | 0–1440; 0 disables periodic background pulling |
-| **Zotero local API base URL** | Base URL of the desktop client's local API (default `http://127.0.0.1:23119`) |
-| **Zotero additional group ids** | Comma-separated fallback for a group library that doesn't show up via automatic discovery; usually left blank |
-| **Zotero .bib file path** | Where tracked references are propagated, relative to the LaTeX root document's directory (falling back to the manuscript root, then the project root, if no root document exists yet); default `references.bib` |
+| **Manuscript root** | Folder holding the manuscript (default `paper/`): the Overleaf sync root, the template migration target, and the folder that gets the **Acadus** context menu. Bindings are found in every `.tex` file in the project |
+| **Paper template** | Which bundled venue template (see [Paper Templates](paper-templates.md)) this project was scaffolded with, or last migrated to. Set by initialization and **Change Paper Template…**, not a Settings field |
+| **Root document** (LaTeX) | Project-relative root `.tex` file. When set (and the file exists) it is the document Acadus compiles and checks, ahead of any detected one; a file's own `% !TEX root` comment still decides which root that file belongs to |
+| **Generated values file path** (LaTeX) | Project-relative path of the generated values file, default `acadus-values.tex`. `acadus.sty` only loads a file of that name, from the document's folder or one level up, so with any other path add `\input{<path>}` to the preamble yourself |
+| **PDF sync** (LaTeX) | `OFF`, `NOTIFY` (default), or `AUTO` |
+| **Overleaf git URL** | The connected Overleaf project's git URL, normalized to `https://git.overleaf.com/<project id>` |
+| **Git token** (Overleaf) | Stored in the system keychain per remote URL, never written to a project file; saved only when a remote URL is set |
+| **Auto-pull interval (minutes, 0 = manual only)** | 0 to 1440; 0 disables periodic background pulling. Takes effect the next time the project opens |
+| **Local API base URL** (Zotero) | Base URL of the desktop client's local API (default `http://127.0.0.1:23119`) |
+| **Additional group ids** (Zotero) | Comma-separated fallback for a group library that doesn't show up via automatic discovery; usually left blank |
+| **.bib file path** (Zotero) | Where tracked references are propagated, relative to the LaTeX root document's directory (falling back to the manuscript root, then the project root, if no root document exists yet); default `references.bib` |
 
 See [Overleaf Sync](overleaf-sync.md) for the Overleaf settings, [Zotero Integration](zotero-integration.md)
 for the Zotero settings, and [AI Configuration](ai-configuration.md) for the HOCON layer that can override

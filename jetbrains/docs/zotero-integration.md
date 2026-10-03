@@ -42,7 +42,8 @@ on zotero.org (`zotero.org/groups/<id>/<name>`).
 
 The Acadus tool window (right-hand sidebar) has a **Zotero** tab with a **Search**/**Browse** pair
 of tabs on top and your tracked references below. The same UI is also available as a quick-access
-dialog from **Tools → Zotero Library…** (or the **Acadus** action menu).
+dialog from **Tools → Zotero Library…** (or through **Find Action**). Tracked references are recorded
+in `.acadus/zotero-references.json`.
 
 ### Search
 
@@ -112,3 +113,9 @@ links to PDF pages and notes, and annotation-to-evidence import are later increm
 aren't implemented yet. Web API sync (for libraries not open locally) is also a future increment;
 the local API is the only supported connection today. Group libraries are read-only until
 write-back is designed.
+
+## For AI agents
+
+Agents search and browse Zotero with the `acadus_zotero_*` MCP tools, and manage the `.bib` file
+with `acadus_bib_add_references`, `acadus_bib_remove_reference`, `acadus_bib_status` and
+`acadus_bib_resolve_conflicts` (see [Driving Acadus from AI Agents](agent-mcp.md)).

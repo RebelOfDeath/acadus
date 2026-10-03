@@ -4,12 +4,13 @@ title: Manifest Reference
 
 # Manifest Reference
 
-Full specification of `.acadus/manifest.yaml`.
+Full specification of `.acadus/manifest.yaml`. The IDE validates the file against a bundled JSON
+schema and offers completion for its fields.
 
 ## Top-level
 
 ```yaml
-version: 1      # required — must be 1
+version: 1      # required, must be 1
 producers: []   # list of producer declarations
 ```
 
@@ -17,24 +18,25 @@ producers: []   # list of producer declarations
 
 | Field | Type | Default | Description |
 |-------|------|---------|-------------|
-| `id` | string | required | Unique identifier for this producer |
+| `id` | string | required | Unique identifier for this producer: letters, digits and underscores |
 | `script` | string | required | Path to the Python script, relative to the project root |
 | `interpreter` | string | `"project"` | Python interpreter path, or `"project"` to use the project SDK |
 | `args` | list[string] | `[]` | Command-line arguments passed to the script |
 | `env` | map[string, string] | `{}` | Environment variables set for the script run |
 | `cwd` | string | project root | Working directory for the script |
-| `inputs` | list[string] | `[]` | Input file paths or globs. Changes trigger staleness. |
-| `artifacts` | list[artifact] | required | Output artifacts this producer writes |
+| `inputs` | list[string] | `[]` | Input file paths or globs (a single string also works). Changes trigger staleness. The script itself and any `args` that name existing files are always tracked too. |
+| `artifacts` | list[artifact] | required unless `values` is used | Output artifacts this producer writes |
+| `values` | values block | none | Shorthand for several value artifacts read from one file (see below) |
 
 ## Artifact fields
 
 | Field | Type | Default | Description |
 |-------|------|---------|-------------|
-| `id` | string | required | Unique identifier for this artifact |
+| `id` | string | required | Identifier unique across the whole manifest: letters, digits and underscores (the manuscript macros only match those) |
 | `kind` | `figure` \| `value` | required | Type of artifact |
 | `path` | string | required | Output path relative to project root |
-| `selector` | string | none | Extraction expression (`$.path`/`json:.path`, or `csv:col=X,row=Y`) for `value` kind |
-| `format` | string | none | Format spec **without** a leading `%` — e.g. `.2%` (percentage, 2 decimals) or `.3f` (3 decimals). A spec that starts with `%` is not recognized and falls back to the raw unformatted value. |
+| `selector` | string | none | Required for `value` kind: `$.path` or `json:.path` (dotted keys and `[i]` indexes only), or `csv:col=X,row=Y`. Without one, nothing is rendered. |
+| `format` | string | none | `.2%` (percentage, 2 decimals), `.3f` (3 decimals), or a printf pattern starting with `%`, such as `%.4f` or `%.1f%%`. Non-numeric values pass through unformatted; other Python-only specs such as `.3e` or `,.0f` are not supported. |
 
 ## Values block (producer-level shorthand)
 

@@ -7,9 +7,9 @@ title: AI Configuration
 Acadus proposes a prose rewrite whenever a bound value changes enough that the surrounding
 sentence or paragraph might no longer be accurate. There are two backends:
 
-- **Claude Code CLI** (default) — shells out to the `claude` CLI headlessly. No API key needed;
+- **Claude Code CLI** (default): shells out to the `claude` CLI headlessly. No API key needed;
   uses whatever Claude Code session/subscription is already authenticated on the machine.
-- **HTTP** — any OpenAI-compatible chat-completions endpoint (OpenRouter, OpenAI, a local Ollama,
+- **HTTP**: any OpenAI-compatible chat-completions endpoint (OpenRouter, OpenAI, a local Ollama,
   etc.), requiring an API key.
 
 Selecting between them is normally done in **Settings → Tools → Acadus**, but a project can
@@ -18,11 +18,17 @@ falls back to a plain value substitution.
 
 ## Configuration layers (HOCON)
 
-Settings are read from three sources in order of precedence (highest first):
+Settings are read from four sources in order of precedence (highest first):
 
-1. `.acadus/acadus.conf` — project-level, committed to git. **Never** put your API key here.
-2. `~/.acadus/acadus.conf` — user-level, machine-wide.
-3. Built-in defaults (Claude CLI provider; `openai/gpt-4o-mini` if you switch to HTTP).
+1. `.acadus/acadus.conf`: project-level, committed to git. **Never** put your API key here.
+2. `~/.acadus/acadus.conf`: user-level, machine-wide.
+3. **Settings → Tools → Acadus** (backend, endpoint, model, Claude CLI path and model).
+4. Bundled defaults: the HTTP model `openai/gpt-4o-mini`, 60 second timeouts, temperature 0.2,
+   and 400 max tokens.
+
+With no `provider` in either file, the **Backend** chosen in Settings applies (default Claude Code
+CLI). **Change Paper Template…** always uses the Claude CLI path from Settings and ignores these
+files.
 
 ### Example project-level config (`.acadus/acadus.conf`)
 
@@ -30,7 +36,7 @@ Settings are read from three sources in order of precedence (highest first):
 acadus {
   ai {
     provider = "claude-cli"   # "claude-cli" (default), "http", or "none"
-    context = "paragraph"     # "sentence" (default) or "paragraph" — extra read-only context
+    context = "paragraph"     # "sentence" (default) or "paragraph": extra read-only context
     claude-cli {
       executable-path = "claude"   # or an absolute path
       model = "claude-sonnet-5"
@@ -57,7 +63,7 @@ acadus {
 
 ## API key resolution
 
-Only relevant when the backend is `http` — the Claude CLI backend needs no API key.
+Only relevant when the backend is `http`; the Claude CLI backend needs no API key.
 
 Acadus looks for the API key in this order:
 

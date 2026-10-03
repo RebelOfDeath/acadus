@@ -25,16 +25,24 @@ The connected remote URL and last-synced commit are stored in project settings
 - **Tools → Pull from Overleaf** / **Push to Overleaf**
 - Or right-click the manuscript root folder → **Acadus → Pull from Overleaf** / **Push to Overleaf**
 
-Push excludes LaTeX build artifacts (`.pdf`, `.aux`, `.log`, `.fls`, `.fdb_latexmk`,
-`.synctex.gz`) automatically. If the manuscript references files outside the manuscript root
-(e.g. a shared `figures/` directory via a relative `\includegraphics` path), the sync root widens
-to their common ancestor so those references still resolve on Overleaf's flat project layout.
+Sync works through a hidden clone of the Overleaf project in `.acadus/overleaf-shadow/`, which is
+added to `.gitignore`. A push first fetches and merges Overleaf's changes; if both sides changed a
+file, it stops and shows the conflict review below, and pushes nothing until that is resolved.
+
+Push excludes LaTeX build artifacts automatically: `.aux`, `.log`, `.fls`, `.fdb_latexmk`,
+`.synctex.gz`, `.out`, `.toc`, `.lof`, `.lot`, `.bbl`, `.blg`, `.bcf`, `.run.xml`, `.nav`, `.snm`,
+`.vrb`, and a `.pdf` that sits next to a `.tex` file of the same name. If the generated values
+file or declared figure artifacts live outside the manuscript root, the sync root widens to their
+common ancestor so those references still resolve on Overleaf's flat project layout.
+
+The right-click **Acadus** submenu only appears on the folder matching the **Manuscript root**
+setting.
 
 ### Automatic pulling
 
-Set **Auto-pull every N minutes** (0–1440, 0 = disabled) in **Settings → Tools → Acadus →
-Overleaf** to periodically pull in the background. A **Sync now** button in the same settings
-group pulls immediately.
+Set **Auto-pull interval (minutes, 0 = manual only)**, up to 1440, in the **Overleaf Sync** group of
+**Settings → Tools → Acadus** to pull periodically in the background. The interval takes effect
+the next time the project opens. A **Sync now** button in the same group pulls immediately.
 
 ## Conflict resolution
 
@@ -56,3 +64,9 @@ Files that are new locally, or changed only remotely, sync automatically without
 
 The Acadus tool window's **Overleaf** tab shows sync status and lets you trigger pull/push
 without going through the Tools menu.
+
+## For AI agents
+
+`acadus_overleaf_connect`, `acadus_overleaf_pull` and `acadus_overleaf_push` do the same from an
+agent; conflicts are inspected with `acadus_overleaf_show_conflict` and settled with
+`acadus_overleaf_resolve_conflicts` (see [Driving Acadus from AI Agents](agent-mcp.md)).

@@ -18,10 +18,13 @@ title: FAQ and Known Limitations
 ## FAQ
 
 **Can I use Acadus without an AI API key?**
-: Yes. The AI rewrite step degrades to a plain value substitution (old number replaced with new number, no prose rewrite). The rest of the provenance tracking works fully without a key.
+: Yes. The default Claude Code CLI backend needs no key. Only the HTTP backend does; without one, rewrites fall back to a plain value substitution (old number replaced with new number, no prose rewrite). The rest of the provenance tracking works fully either way.
 
 **Can I use a local model?**
-: Yes. Point `acadus.ai.http.base-url` at your local Ollama or LM Studio endpoint and set `model` to the local model name.
+: Yes. Set `provider = "http"` (or the **Backend** setting to HTTP endpoint), point `acadus.ai.http.base-url` at your local Ollama or LM Studio endpoint, set `model` to the local model name, and set any non-empty API key (for example `ACADUS_API_KEY=ollama`), since the HTTP backend won't run without one.
+
+**Can an AI agent drive Acadus?**
+: Yes. Enable the bundled MCP Server plugin and turn on its server in **Settings → Tools → MCP Server**; an agent connected to the IDE then sees the `acadus_*` tools. See [Driving Acadus from AI Agents](agent-mcp.md).
 
 **What happens if I delete `.acadus/graph.json`?**
 : Acadus rebuilds the graph from `manifest.yaml` on the next startup. Fingerprints (staleness history) are lost; all artifacts will show as `NEVER_PRODUCED` until you regenerate them.

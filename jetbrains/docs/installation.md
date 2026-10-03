@@ -7,11 +7,13 @@ title: Installation and Requirements
 ## Requirements
 
 - **PyCharm Professional** 2025.3 through 2026.2 (builds 253 to 262.*, set by `ideaVersion` in `build.gradle.kts`)
-- **Python** 3.8+
+- **Python** 3.9+ (the version the optional `acadus-provenance` helper requires)
 - For LaTeX features: **TeX Live** (2022+) or **MiKTeX** with:
   - `latexmk` (default engine) or a direct engine (`pdflatex`, `xelatex`, `lualatex`)
   - `synctex` (ships with TeX Live / MiKTeX)
-- For AI rewrites and citation checking: the **Claude Code CLI** (`claude`), authenticated — both default to this backend
+- For AI rewrites, citation checking and **Change Paper Template…**: the **Claude Code CLI** (`claude`), authenticated; rewrites and citation checks default to it
+- Optional: the **TeXiFy IDEA** plugin, for gutter markers, inspections, hover values and the Regenerate intention in `.tex` files
+- Optional: the bundled **MCP Server** plugin, enabled, so AI agents can drive Acadus through `acadus_*` tools (see [Driving Acadus from AI Agents](agent-mcp.md))
 
 ## Install from a GitHub release
 
@@ -27,7 +29,10 @@ To build it yourself instead, run `./gradlew buildPlugin` and install `build/dis
 
 ## Verify installation
 
-Open a project with Python and LaTeX files. The **Acadus** tool window should appear on the right side of the IDE.
+Open any project. The **Acadus** tool window is available on the right side of the IDE, and the
+first time after installing, the **Welcome to Acadus** setup wizard opens to configure the AI
+backend, the LaTeX engine and an Overleaf token. If the project has no `.acadus/` folder yet, use
+**Initialize Research Project…** to scaffold one (see [Quickstart](quickstart.md)).
 
 ## LaTeX feature verification
 

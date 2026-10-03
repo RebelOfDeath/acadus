@@ -42,7 +42,16 @@
   "omitted selector reads the whole file" mode, neither of which exists. It now shows the real
   `csv:col=<name|index>,row=<index|last>` syntax and that value artifacts need a selector.
 - The manifest JSON schema rejected the producer-level `values:` shorthand that the parser
-  accepts and the scaffolded skill recommends.
+  accepts and the scaffolded skill recommends, and required `artifacts` even on a producer that
+  only uses `values:`.
+- `\includegraphics[acadus=<id>]{…}`, which the binding parser and the scaffolded skill both
+  accept, failed to compile with "keyval Error: acadus undefined". `acadus.sty` (now v0.1.4,
+  refreshed in existing projects on the next compile) defines the key.
+- User docs brought up to date with the code: the MCP tools, settings labels, scopes, ranges and
+  defaults, the AI configuration layering, selector and format syntax, root-document resolution,
+  the values file path, Overleaf push behavior and exclusions, the tool window tabs, and editing
+  shortcuts. Removed claims of a gutter quick fix, a "Compile to preview" button, an `out/` log
+  folder, an "Acadus" action menu, and selector-less values reading the whole file.
 
 - The Overleaf git token no longer goes into the remote URL passed to `git fetch`/`git push`,
   where it was visible in the process list and repeated in the error message that is logged and

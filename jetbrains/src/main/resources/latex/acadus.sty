@@ -12,7 +12,7 @@
 %%   \acadusfigure{fig_loss}    % no-op marker for provenance tracking
 
 \NeedsTeXFormat{LaTeX2e}
-\ProvidesPackage{acadus}[2026/07/22 v0.1.3 Acadus provenance companion]
+\ProvidesPackage{acadus}[2026/10/04 v0.1.4 Acadus provenance companion]
 
 %% Load the generated values file if it exists.
 %% Try the document directory first, then one level up (covers the common
@@ -40,6 +40,13 @@
   }%
 \endgroup
 \newcommand{\acadusvalue}{\begingroup\catcode`\_=12 \acadus@value@grab}
+
+%% \includegraphics[acadus=<id>]{...}
+%% The plugin also binds a figure through this option. graphicx hands option
+%% keys to the "Gin" keyval family, so defining the key as a no-op here is what
+%% keeps the option from being an "undefined key" error at compile time.
+\RequirePackage{keyval}
+\define@key{Gin}{acadus}{}
 
 %% \acadusfigure{<id>}
 %% No-op provenance marker. The plugin uses the comment-based binding
