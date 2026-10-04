@@ -4,7 +4,7 @@
 </p>
 <p align="center">
   <a href="https://github.com/JetBrains-Research/acadus/actions/workflows/build.yml"><img src="https://github.com/JetBrains-Research/acadus/actions/workflows/build.yml/badge.svg" alt="Build"></a>
-  <a href="docs/getting-started.md"><img src="https://img.shields.io/badge/docs-online-ff5a32?labelColor=121211" alt="Documentation"></a>
+  <a href="https://crispy-umbrella-o85wk21.pages.github.io/"><img src="https://img.shields.io/badge/docs-online-ff5a32?labelColor=121211" alt="Documentation"></a>
   <img src="https://img.shields.io/badge/PyCharm-2025.3%20to%202026.2-efece4?labelColor=121211" alt="PyCharm 2025.3 to 2026.2">
   <a href="docs/agents.md"><img src="https://img.shields.io/badge/MCP-tools-efece4?labelColor=121211" alt="MCP tools"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache%202.0-efece4?labelColor=121211" alt="Apache 2.0 license"></a>
@@ -98,7 +98,7 @@ gives agents an `acadus` skill and a `CLAUDE.md` section. See
 
 | Project | What it does | Documentation |
 |---|---|---|
-| **Acadus** (this plugin) | Code-to-paper provenance inside PyCharm | [This site](docs/getting-started.md) |
+| **Acadus** (this plugin) | Code-to-paper provenance inside PyCharm | [Acadus docs](https://crispy-umbrella-o85wk21.pages.github.io/) |
 | **[acadus-kb](https://github.com/JetBrains-Research/acadus-kb)** | A knowledge graph of the papers you read: concepts, claims, open challenges, each backed by a quote. CLI, web UI, MCP server | [acadus-kb docs](https://didactic-adventure-wn74pkr.pages.github.io/) |
 
 The plugin opens a project's acadus-kb knowledge base in an editor tab and
@@ -123,7 +123,8 @@ connects the project's agents to it; see
 | [Settings](docs/settings.md) | Every setting, IDE-wide and per project |
 | [Troubleshooting](docs/troubleshooting.md) | Diagnosing staleness, logs, common problems, known limitations |
 
-The same pages are published as a site from the `gh-pages` branch; see
+The same pages are published as [a site](https://crispy-umbrella-o85wk21.pages.github.io/) from the `gh-pages`
+branch, readable by members of the JetBrains-Research organization; see
 [Development](#development).
 
 ## Development
