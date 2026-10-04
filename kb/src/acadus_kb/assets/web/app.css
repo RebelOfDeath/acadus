@@ -51,8 +51,10 @@ mark { background: var(--signal); color: var(--on-signal); padding: 0 2px; }
 code, .mono { font-family: var(--f-mono); font-size: .82em; letter-spacing: 0; }
 
 /* Type ------------------------------------------------------------------- */
+/* Sized by the content column, not the window: in a narrow window or an IDE editor tab
+   the rail takes a fixed share, and a long knowledge base name broke mid-word. */
 .mega {
-  font: 900 clamp(4.5rem, 11.5vw, 12.5rem)/.8 var(--f-display); font-stretch: 62%;
+  font: 900 clamp(3.25rem, 11.5cqi, 12.5rem)/.8 var(--f-display); font-stretch: 62%;
   letter-spacing: -.02em; text-transform: uppercase; margin: 0; overflow-wrap: break-word;
 }
 .display { font-family: var(--f-display); font-weight: 800; font-stretch: 68%; letter-spacing: -.012em; line-height: .9; }
@@ -168,7 +170,7 @@ kbd { font: 500 .7rem/1 var(--f-mono); border: 1.5px solid currentColor; padding
 @keyframes blink { 50% { opacity: .15; } }
 
 /* Main ------------------------------------------------------------------- */
-main { padding: 34px var(--pad) 140px; min-width: 0; outline: none; }
+main { padding: 34px var(--pad) 140px; min-width: 0; outline: none; container-type: inline-size; }
 .page { max-width: 1400px; animation: rise .28s ease-out both; }
 @keyframes rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 .grid { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); column-gap: 32px; }
