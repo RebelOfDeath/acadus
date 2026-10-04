@@ -46,7 +46,14 @@ class AcadusProjectSettings(private val project: Project) :
         var zoteroLocalApiBaseUrl: String = "http://127.0.0.1:23119",
         var zoteroAdditionalGroupIds: String = "",
         // .bib file Acadus propagates tracked references into, relative to the project root.
-        var zoteroBibPath: String = "references.bib"
+        var zoteroBibPath: String = "references.bib",
+        // A knowledge base outside the project, as an absolute path. Per user, since the path is
+        // machine-specific; overrides acadus.knowledge-base.path in .acadus/acadus.conf.
+        var knowledgeBaseExternalPath: String = "",
+        // The project directory and acadus-kb version agents were last connected for, so a moved
+        // project or an upgraded acadus-kb shows up as needing a reconnect.
+        var knowledgeBaseAgentsConnectedPath: String = "",
+        var knowledgeBaseAgentsConnectedVersion: String = ""
     )
 
     private var myState = State()

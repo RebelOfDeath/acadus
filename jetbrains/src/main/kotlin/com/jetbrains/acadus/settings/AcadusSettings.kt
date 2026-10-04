@@ -37,7 +37,11 @@ class AcadusSettings : PersistentStateComponent<AcadusSettings.State> {
         var autoRegenOnSave: Boolean = false,
         var autoRegenMaxSeconds: Int = 30,
         // First-install setup wizard; app-level so it only ever fires once, not once per project.
-        var setupWizardShown: Boolean = false
+        var setupWizardShown: Boolean = false,
+        // acadus-kb (literature knowledge base): a bare name is looked up on PATH and in ~/.local/bin.
+        var acadusKbExecutablePath: String = "acadus-kb",
+        // Cap on what one sync or add started from the IDE may spend on model calls, in USD.
+        var knowledgeBaseBudgetUsd: Double = 5.0
     )
 
     private var myState = State()

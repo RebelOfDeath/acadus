@@ -125,6 +125,10 @@ class AcadusConfig(private val project: Project) {
         return settingsValue.ifBlank { runCatching { effectiveConfig.getString(path) }.getOrDefault("") }
     }
 
+    /** Project-relative folder of the acadus-kb knowledge base; see reference.conf. */
+    fun knowledgeBasePath(): String =
+        runCatching { effectiveConfig.getString("acadus.knowledge-base.path") }.getOrDefault("").trim().ifBlank { "literature" }
+
     /** R3: "sentence" (default) or "paragraph" — controls how much surrounding text the model sees. */
     fun aiContext(): String = runCatching { effectiveConfig.getString("acadus.ai.context") }.getOrDefault("sentence")
 
@@ -164,7 +168,8 @@ class AcadusConfig(private val project: Project) {
         cachedConfig = null
     }
 
-    private fun projectConfFile(): File? {
+    /** The committed .acadus/acadus.conf, whether or not it exists yet. */
+    fun projectConfFile(): File? {
         val base = project.guessProjectDir()?.path ?: return null
         return File(base, ".acadus/acadus.conf")
     }
