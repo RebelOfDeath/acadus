@@ -1,8 +1,4 @@
----
-title: Driving Acadus from AI Agents (MCP)
----
-
-# Driving Acadus from AI Agents (MCP)
+# Agents
 
 Acadus adds its actions to the MCP server built into the IDE, so an AI agent connected to the
 IDE (Claude Code, for example) can do everything you do from the Acadus menus, tool window and
@@ -11,6 +7,10 @@ compile the manuscript, sync with Overleaf, manage references, and change settin
 
 There is no separate server to run. The tools appear next to the IDE's own MCP tools, all
 prefixed `acadus_`, and act on the project open in the IDE.
+
+Initializing a project also gives agents the conventions: an `acadus` skill in
+`.claude/skills/acadus/` and a section in `CLAUDE.md`, plus a style skill per venue
+template ([Templates](templates.md)) and, with a knowledge base, the `acadus-kb` skill.
 
 ## Connecting an agent
 
@@ -95,7 +95,9 @@ Regenerating, pulling or preparing again recreates them.
 - Settings with no effect or that are UI bookkeeping (onboarding flags, dismissed hints).
 - SyncTeX navigation and the PDF viewer, which only make sense on screen.
 - `args`, `env` and `cwd` of a producer: edit `.acadus/manifest.yaml` directly
-  (see [Manifest Reference](manifest-reference.md)). Likewise, AI options beyond the settings
-  live in `.acadus/acadus.conf` (see [AI Configuration](ai-configuration.md)).
+  (see [Manifest](manifest.md)). Likewise, AI options beyond the settings
+  live in `.acadus/acadus.conf` (see [AI rewrites](ai-rewrites.md)).
 
-See also: [Settings Reference](settings-reference.md), [Concepts](concepts.md).
+See also: [Settings](settings.md), [Concepts](concepts.md), and acadus-kb's own
+[MCP server](https://didactic-adventure-wn74pkr.pages.github.io/mcp.html) and
+[agents](https://didactic-adventure-wn74pkr.pages.github.io/agents.html) pages.

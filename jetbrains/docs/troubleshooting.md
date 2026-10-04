@@ -1,48 +1,59 @@
----
-title: Troubleshooting
----
-
 # Troubleshooting
 
-## Explain Freshness
+## Why is this stale?
 
-Right-click an artifact in the **Stale Artifacts** tab, or a producer or artifact in the
-**Provenance Graph** tab, and choose **Explain Freshness** to see why it is stale. The dialog shows
-the staleness reason for each of the producer's artifacts (a binding that shows an outdated value
-appears as a value mismatch), whether the recorded and current input hashes match, and the current
-hash of each input file. Double-clicking a row in the Stale Artifacts tab opens the artifact's
-binding in the manuscript.
+Right-click an artifact in the **Stale Artifacts** tab, or a producer or
+artifact in the **Provenance Graph** tab, and choose **Explain Freshness**. It
+shows each of the producer's artifacts with its staleness reason (a binding
+that shows an old value appears as a value mismatch), whether the recorded and
+current input hashes match, and the current hash of every input.
+Double-clicking a row in the Stale Artifacts tab opens the artifact's binding.
+[Concepts](concepts.md#staleness) lists the reasons.
 
-## Run records
+## Where the logs are
 
-Every producer execution is recorded in `.acadus/runs/`. Each run writes:
-- `<producerId>-<timestamp>.json`: metadata (exit code, duration, script, inputs)
-- `<producerId>-<timestamp>.out`: stdout (if any)
-- `<producerId>-<timestamp>.err`: stderr (if any)
+| What | Where |
+|---|---|
+| A producer run's metadata, stdout, and stderr | `.acadus/runs/<producer>-<timestamp>.json`, `.out`, `.err`; the **Runs** tab opens them |
+| The plugin's log | **Help > Show Log in Finder/Explorer** |
+| The LaTeX compilation log | `<root>.log`, next to the root document |
+| Knowledge base runs | `.acadus-kb/runs/` inside the knowledge base folder |
 
-Open the **Runs** tab in the Acadus tool window and double-click a failed run to navigate to its log.
+## Common problems
 
-## Log locations
+| Problem | Fix |
+|---|---|
+| Stale status does not update after regenerating | **Reindex Provenance Graph** in the tool window toolbar rebuilds the graph from the manifest, run records, and `.tex` files |
+| The PDF preview is blank | Compile first. Check that `latexmk` or your engine is on PATH; **Validate** next to the LaTeX engine in Settings checks it |
+| SyncTeX does nothing | Check that `synctex` is on PATH (`synctex help`) and recompile with Acadus, which passes `-synctex=1` |
+| Every rewrite falls back to substitution | With the Claude Code CLI backend, check that `claude` is on PATH and logged in; **Validate** next to **Claude CLI path** runs a real headless prompt. With HTTP, check the API key and the base URL. The notification says which it is |
+| An agent does not see the `acadus_*` tools | Enable the bundled MCP Server plugin, turn the server on in **Settings > Tools > MCP Server**, and reconnect the agent |
+| Long agent calls time out | Regenerating, compiling, migrating, and syncing can take minutes; raise the client's tool timeout (Claude Code reads `MCP_TOOL_TIMEOUT`, in milliseconds) |
+| A knowledge base problem | See [Knowledge base](knowledge-base.md#troubleshooting) |
 
-| Component | Location |
-|-----------|----------|
-| Run stdout/stderr | `.acadus/runs/` |
-| Plugin log | **Help → Show Log in Finder/Explorer** |
-| LaTeX compilation log | `<rootdir>/<rootname>.log`, next to the root document |
+## Known limitations
 
-## Common issues
+| Limitation | Detail |
+|---|---|
+| Includes are resolved statically | `\include{}`, `\input{}`, `\subfile{}`, and `\import{}` are followed as written; computed paths or includes inside complex conditionals may be missed. The compile check errs toward compiling too often, never too rarely |
+| Rewrites see one sentence | By default the model sees only the sentence with the value; `acadus.ai.context = "paragraph"` adds the paragraph as read-only context ([AI rewrites](ai-rewrites.md)) |
+| SyncTeX highlights can be a line off | SyncTeX reports PDF point coordinates, and rounding can move the band by a line; the jump still lands in the right paragraph |
+| Pending reviews live in memory | Proposed rewrites, Overleaf conflicts, and template migrations started by an agent are lost when the IDE restarts; regenerating, pulling, or preparing again recreates them |
 
-**Stale status does not update after regeneration**
-: Reindex the graph with the **Reindex Provenance Graph** button in the Acadus tool window toolbar.
+## Questions
 
-**PDF preview is blank**
-: Compile the LaTeX document first. Check that `pdflatex`/`latexmk` is on PATH; the **Validate** button next to the LaTeX engine in Settings checks it for you.
+**Can I use Acadus without an API key?** Yes. The default Claude Code CLI
+backend needs none, and without any backend rewrites fall back to replacing
+the number. Provenance tracking works the same either way.
 
-**SyncTeX sync does nothing**
-: Verify `synctex` is on PATH (`synctex help`). Recompile with Acadus (it passes `-synctex=1`).
+**Can I use a local model?** Yes: the HTTP backend pointed at a local Ollama
+or LM Studio endpoint, with any non-empty API key. See
+[AI rewrites](ai-rewrites.md#endpoints).
 
-**AI rewrite always falls back to substitution**
-: With the default Claude Code CLI backend, check that `claude` is on PATH and logged in (the **Validate** button next to **Claude CLI path** runs a real headless prompt), or set the full path. With the HTTP backend, check that the API key is set and the base URL is correct. The notification balloon shows the specific reason.
+**What if I delete `.acadus/graph.json`?** Acadus rebuilds the graph from the
+manifest at the next start. The fingerprints are lost, so every artifact shows
+as never produced until it is regenerated.
 
-**An AI agent doesn't see the `acadus_*` tools**
-: Acadus registers its tools only when the bundled MCP Server plugin is enabled. Enable it, turn on the server in **Settings → Tools → MCP Server**, and reconnect the agent. For long calls (regenerate, compile, template migration) raise the client's tool timeout; Claude Code reads `MCP_TOOL_TIMEOUT` in milliseconds.
+**Is Acadus on JetBrains Marketplace?** No. It is an internal JetBrains
+Research tool, released as a ZIP on GitHub; see
+[Getting started](getting-started.md#2-install).

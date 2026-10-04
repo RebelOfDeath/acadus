@@ -101,7 +101,7 @@ New code, following existing layering (`adapters/` for processes, `engine/` for 
 | Nested git repository | Avoided by `--no-git` for in-project KBs. A user who wants a separate KB repository uses Link, and Git4Idea shows it as its own root |
 | JCEF unsupported | Open the KB in the system browser with the `?token=` URL; U1 keeps several KBs working there |
 | Files dropped onto the JCEF page | Drag and drop from the OS into JCEF may not reach the page; check it during implementation. The Project view action covers adding files either way |
-| Long MCP calls | Sync and add run through `acadusTask`, so cancelling the call cancels the run; `docs/agent-mcp.md` already covers `MCP_TOOL_TIMEOUT` |
+| Long MCP calls | Sync and add run through `acadusTask`, so cancelling the call cancels the run; `docs/agents.md` already covers `MCP_TOOL_TIMEOUT` |
 | Docker-hosted or team-server KB | Out of scope. Host processes must not run against a folder a container writes (acadus-kb `docs/deployment.md`). The plugin cannot reliably detect this (a container's lock pid looks dead from the host), so the setup dialog and docs warn about it and point to the container commands. A later "connection" type (folder, command prefix such as `docker exec` or `ssh`, URL plus token) can absorb this |
 | Remote Development, Windows | Untested; acadus-kb's Windows support is unverified. Gate behind a clear message until checked |
 
@@ -124,7 +124,7 @@ New code, following existing layering (`adapters/` for processes, `engine/` for 
 
 **Phase 0, upstream.** U1 to U3 in acadus-kb, released as 1.1.0, which becomes the plugin's minimum version. Done on acadus-kb branch `fix/multi-kb-integration`.
 
-**Phase 1, connect and browse.** `AcadusKbCli`, `KnowledgeBaseService`, `KbWebServerRegistry`, the editor tab, the setup flows, Sync and Add actions, the toolset, settings, and a user doc `docs/knowledge-base.md` plus updates to `docs/agent-mcp.md`, `docs/settings-reference.md`, and `CHANGELOG.md`. Tests: CLI output parsing with a scripted executable, registry lease counting and shutdown, root resolution precedence, toolset registration (extend `AcadusMcpToolRegistrationTest`), and an opt-in integration test against a real `acadus-kb init` in the style of `*AgentIntegrationTest`.
+**Phase 1, connect and browse.** `AcadusKbCli`, `KnowledgeBaseService`, `KbWebServerRegistry`, the editor tab, the setup flows, Sync and Add actions, the toolset, settings, and a user doc `docs/knowledge-base.md` plus updates to `docs/agents.md`, `docs/settings.md`, and `CHANGELOG.md`. Tests: CLI output parsing with a scripted executable, registry lease counting and shutdown, root resolution precedence, toolset registration (extend `AcadusMcpToolRegistrationTest`), and an opt-in integration test against a real `acadus-kb init` in the style of `*AgentIntegrationTest`.
 
 **Phase 2, manuscript bridges.** These are where the integration adds value neither tool has alone:
 - Map `.bib` entries to KB papers by DOI, arXiv id, or Zotero item key (one `acadus-kb sql` query, cached until `index.sqlite` changes).

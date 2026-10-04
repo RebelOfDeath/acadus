@@ -58,6 +58,6 @@ Acadus is a PyCharm plugin (Kotlin, IntelliJ Platform Gradle Plugin v2.x) that p
 
 **Plugin metadata:** `gradle.properties` has `group = com.jetbrains.acadus`, `version = 0.1.0`. `plugin.xml` is the descriptor.
 
-**User docs:** `docs/` is a flat, link-structured Markdown vault (rendered on GitHub, linked from in-IDE help via `AcadusWebHelpProvider`) — not Writerside, which was removed.
+**User docs:** `README.md` plus the flat pages in `docs/`, in the same structure and voice as the acadus-kb docs. `site/build.py` renders them into the documentation site (its `PAGES` list is the navigation order; add a new page there), and `.github/workflows/docs.yml` publishes it to `gh-pages` on every push to `main`. In-IDE help links to the pages through `AcadusWebHelpProvider`. `docs/vision.md` and `docs/knowledge-base-integration-plan.md` are internal notes, kept out of the site.
 
 **History:** See `CHANGELOG.md` for what's shipped in each version; the original design specs were removed once fully implemented.

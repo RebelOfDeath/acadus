@@ -1,20 +1,16 @@
----
-title: Settings Reference
----
+# Settings
 
-# Settings Reference
-
-Open **Settings → Tools → Acadus** to configure the plugin. The page belongs to the project it was
+Open **Settings > Tools > Acadus** to configure the plugin. The page belongs to the project it was
 opened from, and project-level fields are saved to that project. Opened from **Settings for New
 Projects**, only the application-level fields are saved. The manuscript root, root document and
 generated values path entered here also seed projects that haven't been configured yet.
 
-The **Skill Registry** sub-page (**Settings → Tools → Acadus → Skill Registry**, also **Tools →
+The **Skill Registry** sub-page (**Settings > Tools > Acadus > Skill Registry**, also **Tools →
 Open Skill Registry…** and the tool window tab) installs curated agent skills into `.claude/skills/`.
 
 AI agents read and change these settings with the `acadus_get_settings` and
 `acadus_update_setting` MCP tools, and store secrets with `acadus_set_secret`, which can't read
-them back (see [Driving Acadus from AI Agents](agent-mcp.md)).
+them back (see [Agents](agents.md)).
 
 ## Application-level settings
 
@@ -32,7 +28,7 @@ These apply to all projects (stored in the IDE's own `acadus.xml`, not per-proje
 | **Model** | Model name passed to the HTTP API (HTTP only) |
 | **API Key** | Stored in the IDE password safe; never written to disk (HTTP only) |
 | **LaTeX engine** | `LATEXMK` (default), `PDFLATEX`, `XELATEX`, or `LUALATEX`, with **Validate** (checks the engine is on PATH) and **Download / Install** (opens the official TeX distribution page) buttons |
-| **Citation checking (ARS)** | `CLAUDE_CLI` (default), `LOCAL_SCRIPTS`, or `OFF`. See [Citations via ARS](citations.md) |
+| **Citation checking (ARS)** | `CLAUDE_CLI` (default), `LOCAL_SCRIPTS`, or `OFF`. See [References](references.md#checking-citations) |
 | **Claude Code executable path** | The `claude` binary the citation check uses in `CLAUDE_CLI` mode (default `claude`) |
 | **ARS checkout path** | ARS repository whose scripts `LOCAL_SCRIPTS` mode runs |
 | **acadus-kb executable** (Knowledge base) | The acadus-kb CLI; a bare name (default `acadus-kb`) is looked up on PATH and in `~/.local/bin` |
@@ -43,7 +39,7 @@ These apply to all projects (stored in the IDE's own `acadus.xml`, not per-proje
 | Setting | Description |
 |---------|-------------|
 | **Manuscript root** | Folder holding the manuscript (default `paper/`): the Overleaf sync root, the template migration target, and the folder that gets the **Acadus** context menu. Bindings are found in every `.tex` file in the project |
-| **Paper template** | Which bundled venue template (see [Paper Templates](paper-templates.md)) this project was scaffolded with, or last migrated to. Set by initialization and **Change Paper Template…**, not a Settings field |
+| **Paper template** | Which bundled venue template (see [Templates](templates.md)) this project was scaffolded with, or last migrated to. Set by initialization and **Change Paper Template…**, not a Settings field |
 | **Root document** (LaTeX) | Project-relative root `.tex` file. When set (and the file exists) it is the document Acadus compiles and checks, ahead of any detected one; a file's own `% !TEX root` comment still decides which root that file belongs to |
 | **Generated values file path** (LaTeX) | Project-relative path of the generated values file, default `acadus-values.tex`. `acadus.sty` only loads a file of that name, from the document's folder or one level up, so with any other path add `\input{<path>}` to the preamble yourself |
 | **PDF sync** (LaTeX) | `OFF`, `NOTIFY` (default), or `AUTO` |
@@ -53,8 +49,8 @@ These apply to all projects (stored in the IDE's own `acadus.xml`, not per-proje
 | **Local API base URL** (Zotero) | Base URL of the desktop client's local API (default `http://127.0.0.1:23119`) |
 | **Additional group ids** (Zotero) | Comma-separated fallback for a group library that doesn't show up via automatic discovery; usually left blank |
 | **.bib file path** (Zotero) | Where tracked references are propagated, relative to the LaTeX root document's directory (falling back to the manuscript root, then the project root, if no root document exists yet); default `references.bib` |
-| **External knowledge base** | Absolute path of a knowledge base outside the project, for you only; empty uses the in-project folder, `acadus.knowledge-base.path` in `.acadus/acadus.conf` (default `literature`). See [Literature Knowledge Base](knowledge-base.md) |
+| **External knowledge base** | Absolute path of a knowledge base outside the project, for you only; empty uses the in-project folder, `acadus.knowledge-base.path` in `.acadus/acadus.conf` (default `literature`). See [Knowledge base](knowledge-base.md) |
 
-See [Overleaf Sync](overleaf-sync.md) for the Overleaf settings, [Zotero Integration](zotero-integration.md)
-for the Zotero settings, and [AI Configuration](ai-configuration.md) for the HOCON layer that can override
+See [Overleaf](overleaf.md) for the Overleaf settings, [References](references.md)
+for the Zotero settings, and [AI rewrites](ai-rewrites.md) for the HOCON layer that can override
 the AI backend settings above.

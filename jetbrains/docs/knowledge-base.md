@@ -1,11 +1,8 @@
----
-title: Literature Knowledge Base
----
-
-# Literature Knowledge Base
+# Knowledge base
 
 An Acadus project can have a knowledge base of the papers behind it, built by
-[acadus-kb](https://github.com/JetBrains-Research/acadus-kb). acadus-kb turns papers into a graph of
+[acadus-kb](https://github.com/JetBrains-Research/acadus-kb), the sibling
+project with [its own documentation](https://didactic-adventure-wn74pkr.pages.github.io/). acadus-kb turns papers into a graph of
 concepts, claims, open challenges, and typed links between them, each backed by a quote from the
 paper that it checks against the text. Acadus opens that graph in an editor tab and connects the
 project's agents to it, so they can ground answers and manuscript claims in your literature.
@@ -84,7 +81,7 @@ project, next to this one. Codex keeps its MCP servers user-wide only, so Acadus
 the knowledge base with Codex; see the acadus-kb documentation to do it by hand.
 
 Agents connected to the IDE's MCP server also get `acadus_kb_*` tools for setup, showing a record
-to you in the editor tab, and the paid runs; see [Driving Acadus from AI Agents](agent-mcp.md).
+to you in the editor tab, and the paid runs; see [Agents](agents.md).
 
 ## Troubleshooting
 
@@ -97,4 +94,7 @@ to you in the editor tab, and the paid runs; see [Driving Acadus from AI Agents]
 | Agents do not see the knowledge base | Run **Connect Agents to Knowledge Base** and start a new Claude Code session; `/mcp` should list `acadus-kb` |
 | A knowledge base served from a Docker container | Not supported from the IDE: acadus-kb's writer lock does not hold across the container boundary. Use the container's own commands |
 
-See also: [Zotero Integration](zotero-integration.md), [Settings Reference](settings-reference.md).
+See also: [References](references.md), [Settings](settings.md), and acadus-kb's own
+[getting started](https://didactic-adventure-wn74pkr.pages.github.io/getting-started.html),
+[web UI](https://didactic-adventure-wn74pkr.pages.github.io/web-ui.html), and
+[MCP server](https://didactic-adventure-wn74pkr.pages.github.io/mcp.html) pages.

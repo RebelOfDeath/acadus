@@ -3,7 +3,7 @@ package com.jetbrains.acadus.settings
 import com.intellij.openapi.help.WebHelpProvider
 
 /**
- * DOC3: Maps Acadus help topic IDs to pages in the docs/ vault, rendered on GitHub.
+ * DOC3: Maps Acadus help topic IDs to pages in docs/, rendered on GitHub.
  *
  * Help IDs use the prefix "com.jetbrains.acadus." and map to Markdown files under docs/.
  */
@@ -24,24 +24,28 @@ class AcadusWebHelpProvider : WebHelpProvider() {
         const val TOPIC_KNOWLEDGE_BASE = "com.jetbrains.acadus.knowledge-base"
     }
 
+    // Topic ids are stable API for getHelpId() callers; the pages they open were consolidated
+    // into the current docs/ set, so several old topics share a page.
     private val topicToPath = mapOf(
-        "com.jetbrains.acadus.overview" to "overview.md",
-        "com.jetbrains.acadus.installation" to "installation.md",
-        "com.jetbrains.acadus.quickstart" to "quickstart.md",
+        "com.jetbrains.acadus.overview" to "concepts.md",
+        "com.jetbrains.acadus.installation" to "getting-started.md",
+        "com.jetbrains.acadus.quickstart" to "getting-started.md",
         "com.jetbrains.acadus.concepts" to "concepts.md",
-        "com.jetbrains.acadus.declaring-artifacts" to "declaring-artifacts.md",
-        "com.jetbrains.acadus.manifest-reference" to "manifest-reference.md",
-        "com.jetbrains.acadus.binding-manuscript" to "binding-manuscript.md",
-        "com.jetbrains.acadus.latex-guide" to "latex-guide.md",
-        "com.jetbrains.acadus.ai-configuration" to "ai-configuration.md",
-        "com.jetbrains.acadus.external-runs" to "external-runs.md",
-        "com.jetbrains.acadus.citations" to "citations.md",
-        "com.jetbrains.acadus.settings-reference" to "settings-reference.md",
+        "com.jetbrains.acadus.declaring-artifacts" to "artifacts.md",
+        "com.jetbrains.acadus.manifest-reference" to "manifest.md",
+        "com.jetbrains.acadus.binding-manuscript" to "manuscript.md",
+        "com.jetbrains.acadus.latex-guide" to "manuscript.md",
+        "com.jetbrains.acadus.ai-configuration" to "ai-rewrites.md",
+        "com.jetbrains.acadus.external-runs" to "artifacts.md",
+        "com.jetbrains.acadus.citations" to "references.md",
+        "com.jetbrains.acadus.settings-reference" to "settings.md",
         "com.jetbrains.acadus.troubleshooting" to "troubleshooting.md",
-        "com.jetbrains.acadus.faq" to "faq.md",
-        "com.jetbrains.acadus.overleaf-sync" to "overleaf-sync.md",
-        "com.jetbrains.acadus.zotero-integration" to "zotero-integration.md",
-        "com.jetbrains.acadus.knowledge-base" to "knowledge-base.md"
+        "com.jetbrains.acadus.faq" to "troubleshooting.md",
+        "com.jetbrains.acadus.overleaf-sync" to "overleaf.md",
+        "com.jetbrains.acadus.zotero-integration" to "references.md",
+        "com.jetbrains.acadus.knowledge-base" to "knowledge-base.md",
+        "com.jetbrains.acadus.agents" to "agents.md",
+        "com.jetbrains.acadus.templates" to "templates.md"
     )
 
     override fun getHelpPageUrl(helpTopicId: String): String? {

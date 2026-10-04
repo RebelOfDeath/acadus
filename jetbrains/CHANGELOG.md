@@ -19,10 +19,16 @@
   Overleaf, manage Zotero references, migrate templates and change settings. Review dialogs
   become propose/apply call pairs; running code and pushing to Overleaf ask the user first
   unless MCP brave mode is on; secrets are write-only. Registered through an optional
-  dependency on `com.intellij.mcpServer` (`acadus-mcp.xml`). See `docs/agent-mcp.md`.
+  dependency on `com.intellij.mcpServer` (`acadus-mcp.xml`). See `docs/agents.md`.
 
 ### Changed
 
+- The documentation follows the acadus-kb docs: `README.md` is the overview and 13 pages in
+  `docs/` replace the 20 earlier ones (installation and quickstart became Getting started; the
+  LaTeX guide joined Manuscript; Zotero and ARS citations became References; the FAQ joined
+  Troubleshooting). `site/build.py` renders them into a site in acadus-kb's typography, which
+  `.github/workflows/docs.yml` publishes to `gh-pages`, and both sites link to each other.
+  In-IDE help topics point at the new pages.
 - kotlinx-serialization is no longer bundled; the plugin uses the IDE's copy, which the MCP
   Server plugin's API is typed against. It is compiled against 1.8.1, the line PyCharm 2025.3
   ships, with `-Xjvm-default=all`, so generated serializers no longer call the deprecated

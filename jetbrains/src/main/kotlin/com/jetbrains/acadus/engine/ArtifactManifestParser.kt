@@ -208,7 +208,7 @@ class ArtifactManifestParser(private val project: Project) {
     }
 
     /**
-     * Parses the documented `values` shorthand (docs/manifest-reference.md), a producer-level
+     * Parses the documented `values` shorthand (docs/manifest.md), a producer-level
      * sibling of `artifacts` for producers that write a single values file:
      * ```yaml
      * values:
