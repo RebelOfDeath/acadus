@@ -38,7 +38,7 @@ terminal; if it prints its usage, forward and inverse sync will work.
 
 ## 3. Initialize the project
 
-Open **Tools > Initialize Research Project…** (new projects can also start
+Open **Tools > Acadus > Initialize Research Project…** (new projects can also start
 from the **New Project** wizard). It creates, where missing:
 
 - `.acadus/manifest.yaml` and `.acadus/acadus.conf`;
@@ -51,8 +51,12 @@ from the **New Project** wizard). It creates, where missing:
 - `.gitignore` entries and, if you choose, the helper line in
   `requirements.txt`, an example producer, and `git init`.
 
-The dialog previews which files it will create and which it will skip. The
-result looks like this:
+The dialog previews which files it will create, which it will extend, and which
+are already there.
+
+![Initialize Research Project](images/initialize.png)
+
+The result looks like this:
 
 ```
 your-project/
@@ -88,7 +92,8 @@ figure by putting `% acadus:figure id=<artifact id>` on the line before its
 
 ## 6. Regenerate
 
-Click **Regenerate All Stale Artifacts** in the Acadus tool window toolbar.
+Click **Regenerate All Stale Artifacts**, the play button in the Acadus tool
+window's header, or use **Tools > Acadus**.
 With TeXiFy, you can also press Alt+Enter on a stale binding and choose
 **Regenerate and Propagate**. Acadus reruns the script, writes the new value
 into `acadus-values.tex`, and records the run.

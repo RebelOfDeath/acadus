@@ -35,7 +35,7 @@ can be added by its numeric id, from its URL
 ## The Zotero tab
 
 The tool window's **Zotero** tab has **Search** and **Browse** at the top and
-the tracked references below. **Tools > Zotero Library…** opens the same UI
+the tracked references below. **Tools > Acadus > Zotero Library…** opens the same UI
 as a dialog. Tracked references are recorded in
 `.acadus/zotero-references.json`.
 
@@ -72,8 +72,9 @@ Nothing is written until **Apply Selected Changes**.
 
 Acadus checks citations with
 [academic-research-skills](https://github.com/Imbad0202/academic-research-skills)
-(ARS), a Claude Code plugin. **Check Citations (ARS)** is in the tool window
-toolbar and on the manuscript root folder's **Acadus** submenu. ARS checks
+(ARS), a Claude Code plugin. **Check Citations (ARS)** is on the Overview's
+**References** line, in the tool window's gear menu, under **Tools > Acadus**,
+and on the manuscript root folder's **Acadus** submenu. ARS checks
 each cite key against the first `.bib` file the root document declares
 (falling back to the Zotero `.bib` file) and lists the references it could not
 resolve, with the reason (key not found, DOI unreachable). When no

@@ -25,7 +25,7 @@ disagreed with what its class file does.
 
 ## Picking one
 
-Choose a template in the **New Project** wizard, or in **Tools > Initialize
+Choose a template in the **New Project** wizard, or in **Tools > Acadus > Initialize
 Research Project…** for an existing repository. A venue template also
 scaffolds:
 
@@ -40,7 +40,7 @@ with **Change Paper Template…**.
 
 ## Changing the template
 
-**Tools > Change Paper Template…** migrates the manuscript to another bundled
+**Tools > Acadus > Change Paper Template…** migrates the manuscript to another bundled
 template.
 
 1. **Uncommitted changes.** With a dirty git working tree, Acadus asks you to

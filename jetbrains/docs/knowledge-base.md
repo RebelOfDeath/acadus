@@ -21,8 +21,9 @@ The knowledge base is optional. A project without one runs no acadus-kb code at 
 
 ## Setting one up
 
-Open **Tools > Acadus > Literature Knowledge Base > Set Up**, or the optional step in the
-**Get Started** panel. The project must be an Acadus project already. You can:
+Open **Tools > Acadus > Literature Knowledge Base > Set Up Literature Knowledge Base…**,
+the **Knowledge base** line of the tool window's Overview, or the optional step in its
+**Get Started** checklist. The project must be an Acadus project already. You can:
 
 - **Create** a knowledge base in the project. It goes in `literature/`, or wherever
   `acadus.knowledge-base.path` in `.acadus/acadus.conf` points (a path relative to the project
@@ -40,7 +41,9 @@ Either way Acadus then connects Claude Code to it (see below) and excludes the d
 **Open Knowledge Base** shows the acadus-kb web UI in an editor tab: Today, papers, concepts,
 challenges, contradictions, traversal, Ask, and the Review page for proposals. The tab starts the
 knowledge base's web server in the background and follows the IDE theme; links to outside pages
-open in your browser. The toolbar has **Reload**, **Open in Browser**, and **Sync**.
+open in your browser. The tab's toolbar has **Sync**, **Reload**, **Open in Browser**, and **Help**.
+
+![The knowledge base tab](images/knowledge-base.png)
 
 The server runs only while a tab shows it. Projects in the same IDE that use the same knowledge
 base share one server; different knowledge bases get their own, on their own ports, so several

@@ -6,7 +6,8 @@ service.
 
 ## Connecting
 
-**Tools > Connect to Overleaf…**, or right-click the manuscript root folder,
+**Tools > Acadus > Connect to Overleaf…**, the **Overleaf** line of the tool
+window's Overview, or right-click the manuscript root folder,
 **Acadus > Connect to Overleaf…**.
 
 | Field | What to enter |
@@ -19,9 +20,10 @@ The remote URL and the last synced commit are project settings
 
 ## Pulling and pushing
 
-**Tools > Pull from Overleaf** and **Push to Overleaf**, the same entries on
-the manuscript root folder's **Acadus** submenu, or the **Overleaf** tab of
-the tool window. The submenu only appears on the folder that matches the
+**Tools > Acadus > Pull from Overleaf** and **Push to Overleaf**, the same
+entries on the manuscript root folder's **Acadus** submenu, or the links on the
+**Overleaf** line of the tool window's Overview, which also shows the last
+sync. The submenu only appears on the folder that matches the
 **Manuscript root** setting.
 
 Sync goes through a hidden clone of the Overleaf project in

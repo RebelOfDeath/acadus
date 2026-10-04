@@ -5,8 +5,8 @@ opened from, and project-level fields are saved to that project. Opened from **S
 Projects**, only the application-level fields are saved. The manuscript root, root document and
 generated values path entered here also seed projects that haven't been configured yet.
 
-The **Skill Registry** sub-page (**Settings > Tools > Acadus > Skill Registry**, also **Tools →
-Open Skill Registry…** and the tool window tab) installs curated agent skills into `.claude/skills/`.
+The **Skill Registry** sub-page (**Settings > Tools > Acadus > Skill Registry**, also **Tools > Acadus >
+Open Skill Registry…** and the **AI agents** line of the tool window's Overview) installs curated agent skills into `.claude/skills/`.
 
 AI agents read and change these settings with the `acadus_get_settings` and
 `acadus_update_setting` MCP tools, and store secrets with `acadus_set_secret`, which can't read

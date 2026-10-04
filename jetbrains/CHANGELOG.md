@@ -4,6 +4,19 @@
 
 ### Added
 
+- An Overview tab, first in the Acadus tool window: where the project stands (artifacts,
+  producers, bindings, what is stale, the PDF), the Get Started checklist, and every area of
+  Acadus in one line each with the action that starts it and a link to its documentation.
+- In-IDE documentation: **Help > Acadus Documentation**, a help button in the tool window's
+  header that opens the page for the open tab, F1 on every tab, and a docs link at the top of
+  Settings > Tools > Acadus.
+- Documentation screenshots in the Material Theme UI GitHub Dark theme, and a gallery on the
+  docs home page. `./gradlew screenshotIde` starts the themed sandbox (PyCharm 2026.2 with the
+  Robot Server plugin) and `src/screenshotUiTest/driver/shoot_docs.py` captures them.
+- The iris-classification example now uses every feature: the ICML template, two producers
+  (one with the `kind: values` shorthand), citations, agent skills, and a six-paper
+  knowledge base in `literature/`.
+
 - An optional literature knowledge base per project, built by acadus-kb 1.1.0 or later. Create
   one in `literature/` (configurable as `acadus.knowledge-base.path`) or link an existing one,
   browse it in an editor tab (the acadus-kb web UI, on a server shared by the projects that use
@@ -23,6 +36,15 @@
 
 ### Changed
 
+- Every action is under **Tools > Acadus**, in sections, in place of ten loose entries in the
+  Tools menu and a group that was attached to no menu at all.
+- The tool window uses header tabs (Overview, Provenance, Issues, Runs, Zotero) in place of a
+  nested tab strip that wrapped into two rows and reordered them on every click. Issues
+  combines stale artifacts, unbound artifacts, undeclared ids, and manifest problems;
+  Provenance and Runs have icons, inline staleness, and readable times. Overleaf moved into the
+  Overview and the skill registry into its dialog.
+- About Acadus has one Close button and the IDE's font; the integration groups in Settings are
+  collapsible; the knowledge base tab's toolbar buttons are labeled.
 - The documentation follows the acadus-kb docs: `README.md` is the overview and 13 pages in
   `docs/` replace the 20 earlier ones (installation and quickstart became Getting started; the
   LaTeX guide joined Manuscript; Zotero and ARS citations became References; the FAQ joined
@@ -39,6 +61,16 @@
 
 ### Fixed
 
+- A producer whose script was written outside the IDE turned stale right after regenerating,
+  since the script was missing from the VFS when its fingerprint was recorded.
+- A failed LaTeX compile reported latexmk's uninformative last line; it now shows the TeX error
+  with its line number and has a Show log button.
+- A fresh clone of a venue-template project looked like a plain one (the template is a per-user
+  setting), so template migration started from the wrong template. The template is now read
+  from the venue files when the setting says plain.
+- The Initialize dialog's preview listed files that already exist as new, and ignored checkbox
+  changes. Sections appended to an existing `CLAUDE.md` now get a blank line before them.
+- Got It tooltips raised an error at every startup when their tab was not showing.
 - Settings > Tools > Acadus saved project fields (manuscript root, Overleaf remote, Zotero
   options and more), the AI API key, and the Test connection / Sync now buttons to whichever
   project happened to be open first, not the one whose settings dialog it was. With several

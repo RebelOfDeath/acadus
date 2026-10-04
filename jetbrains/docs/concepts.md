@@ -69,6 +69,8 @@ artifact shows as never produced until it is regenerated.
 | `VALUE_MISMATCH` | The manuscript shows a different value than the artifact holds | Propagate |
 | `OUTPUT_DRIFTED` | Inputs unchanged, but the output changed, as after a run elsewhere | Propagate from Current Outputs; see [Artifacts](artifacts.md#runs-outside-the-ide) |
 
+![The Issues tab after a change to the training script](images/issues.png)
+
 **Explain Freshness**, on any producer or artifact in the tool window, shows
 the reason and the hashes behind it; see [Troubleshooting](troubleshooting.md).
 
@@ -87,18 +89,21 @@ the reason and the hashes behind it; see [Troubleshooting](troubleshooting.md).
 
 The **Acadus** tool window, on the right of the IDE:
 
+![The Overview tab next to the manuscript](images/overview.png)
+
 | Tab | Shows |
 |---|---|
-| Provenance Graph | Producers with their inputs, artifacts, and bindings; right-click for **Explain Freshness** |
-| Stale Artifacts | Every stale artifact and why; double-click opens its binding, right-click propagates from current outputs |
-| Unbound | Declared artifacts nothing binds, and bindings whose id is not declared |
-| Runs | Producer run history; double-click opens a run's log |
-| Overleaf | Sync status with Connect, Pull, and Push |
+| Overview | Where the project stands, the **Get Started** checklist for a new project, and every area of Acadus with the action that starts it and a link to its documentation |
+| Provenance | Producers with their inputs, artifacts, and the files that use each artifact, with staleness inline; double-click opens it, right-click for **Explain Freshness** |
+| Issues | Everything that needs attention: stale artifacts and why, artifacts nothing in the manuscript uses, undeclared ids, and manifest problems |
+| Runs | Producer run history with each run's result; double-click opens its output |
 | Zotero | Search, browse, and tracked references; see [References](references.md) |
-| Skill Registry | Curated agent skills to install into `.claude/skills/` |
 
-A **Get Started** checklist above the tabs walks a new project through its
-first loop. With TeXiFy installed, `.tex` files also get gutter markers, hover
+The header has **Regenerate All Stale Artifacts** and a help button that opens
+the documentation page for the open tab; F1 does the same. The gear menu has
+**Check Citations**, **Reindex**, the settings, the documentation, and **About
+Acadus**. Every action is also under **Tools > Acadus**, and
+**Help > Acadus Documentation** opens these pages. With TeXiFy installed, `.tex` files also get gutter markers, hover
 documentation and inlay hints for each bound value, and a staleness
 inspection.
 

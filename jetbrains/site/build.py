@@ -37,6 +37,15 @@ PAGES = [
     ("troubleshooting", "docs/troubleshooting.md", "Troubleshooting"),
 ]
 
+# The home page's gallery: (file in docs/images, name, caption, spans both columns).
+SCREENS = [
+    ("overview.png", "Overview", "the project's status and every area of Acadus, next to the manuscript and its PDF", True),
+    ("issues.png", "Issues", "what a change to the training script made stale, and why", False),
+    ("provenance.png", "Provenance", "each producer's artifacts, with staleness inline", False),
+    ("knowledge-base.png", "Knowledge base", "the papers behind the project as an acadus-kb graph, in an editor tab", False),
+    ("knowledge-base-paper.png", "Paper", "a paper's card, claims, and concepts, each with its quote", False),
+]
+
 TEMPLATE = """<!doctype html>
 <html lang="en">
 <head>
@@ -57,6 +66,7 @@ TEMPLATE = """<!doctype html>
   <article class="doc">
     <div class="eyebrow"><b>{label}</b><span>{source}</span></div>
     {body}
+    {screens}
   </article>
   {pager}
 </main>
@@ -104,6 +114,13 @@ def render(src: str) -> tuple[str, str]:
     return body, re.sub(r"<[^>]+>", "", title.group(1)).strip() if title else src
 
 
+def screens_html() -> str:
+    figs = "".join(
+        f'<figure class="{"wide" if wide else ""}"><img src="images/{f}" alt="The {name} view">'
+        f"<figcaption><b>{name}</b>{caption}</figcaption></figure>" for f, name, caption, wide in SCREENS)
+    return f'<div class="screens">{figs}</div>'
+
+
 def plugin_version() -> str:
     for line in (ROOT / "gradle.properties").read_text(encoding="utf-8").splitlines():
         key, _, value = line.partition("=")
@@ -122,6 +139,9 @@ def build(out: Path) -> None:
     (out / ".nojekyll").write_text("")
     for i, (slug, src, label) in enumerate(PAGES):
         body, title = render(src)
+        if slug == "index":
+            # The README's one screenshot becomes the gallery, as on the acadus-kb site.
+            body = re.sub(r"<p><img [^>]*overview\.png[^>]*></p>", screens_html(), body, count=1)
         nav = "\n  ".join(
             f'<a class="nav" href="{s}.html"{" aria-current=\"page\"" if s == slug else ""}>'
             f'<span class="n">{j + 1:02d}</span><span class="w">{html.escape(lab)}</span></a>'
@@ -133,7 +153,7 @@ def build(out: Path) -> None:
         (out / f"{slug}.html").write_text(TEMPLATE.format(
             title=html.escape("Acadus" if slug == "index" else f"{title}: Acadus"), body_class="home" if slug == "index" else "",
             version=version, nav=nav, repo=REPO, sibling=html.escape(SIBLING[0]), sibling_url=SIBLING[1],
-            label=html.escape(label), source=html.escape(src), body=body, pager=pager), encoding="utf-8")
+            label=html.escape(label), source=html.escape(src), body=body, screens="", pager=pager), encoding="utf-8")
     print(f"built {len(PAGES)} pages into {out}")
 
 

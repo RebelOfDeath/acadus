@@ -19,8 +19,8 @@ this folder as a project in PyCharm with the plugin installed.
 1. Make sure the project's interpreter has `numpy` and `matplotlib`
    (`pip install numpy matplotlib`).
 2. A fresh clone has no run history, so every artifact starts as never
-   produced: click **Regenerate All Stale Artifacts** in the Acadus tool
-   window.
+   produced: click **Regenerate All Stale Artifacts**, the play button in the
+   Acadus tool window's header.
 3. Change something in `scripts/train.py`, such as `MAX_EPOCHS`, and watch the
    artifacts that depend on it turn stale; regenerate again to see the values
    and the prose rewrite.

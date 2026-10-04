@@ -2,12 +2,12 @@
 
 ## Why is this stale?
 
-Right-click an artifact in the **Stale Artifacts** tab, or a producer or
-artifact in the **Provenance Graph** tab, and choose **Explain Freshness**. It
+Right-click an artifact in the **Issues** tab, or a producer or artifact in
+the **Provenance** tab, and choose **Explain Freshness**. It
 shows each of the producer's artifacts with its staleness reason (a binding
 that shows an old value appears as a value mismatch), whether the recorded and
 current input hashes match, and the current hash of every input.
-Double-clicking a row in the Stale Artifacts tab opens the artifact's binding.
+Double-clicking an artifact in the Issues tab opens its binding.
 [Concepts](concepts.md#staleness) lists the reasons.
 
 ## Where the logs are
@@ -23,7 +23,7 @@ Double-clicking a row in the Stale Artifacts tab opens the artifact's binding.
 
 | Problem | Fix |
 |---|---|
-| Stale status does not update after regenerating | **Reindex Provenance Graph** in the tool window toolbar rebuilds the graph from the manifest, run records, and `.tex` files |
+| Stale status does not update after regenerating | **Reindex Provenance Graph**, in the tool window's gear menu, rebuilds the graph from the manifest, run records, and `.tex` files |
 | The PDF preview is blank | Compile first. Check that `latexmk` or your engine is on PATH; **Validate** next to the LaTeX engine in Settings checks it |
 | SyncTeX does nothing | Check that `synctex` is on PATH (`synctex help`) and recompile with Acadus, which passes `-synctex=1` |
 | Every rewrite falls back to substitution | With the Claude Code CLI backend, check that `claude` is on PATH and logged in; **Validate** next to **Claude CLI path** runs a real headless prompt. With HTTP, check the API key and the base URL. The notification says which it is |

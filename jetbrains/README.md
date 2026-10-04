@@ -23,6 +23,8 @@ back to the code, data, and commit that produced it.
 It works on LaTeX manuscripts and Python producers, inside the IDE, and every
 action is also available to AI agents through the IDE's MCP server.
 
+![The Acadus tool window next to a manuscript and its PDF](docs/images/overview.png)
+
 ## How it works
 
 ```
@@ -67,7 +69,7 @@ the PDF. [Getting started](docs/getting-started.md) lists everything.
 
 ## Quick start
 
-1. **Tools > Initialize Research Project…** scaffolds `.acadus/`, the
+1. **Tools > Acadus > Initialize Research Project…** scaffolds `.acadus/`, the
    folders, and a manuscript from a plain or venue template.
 2. Right-click a Python script, **Acadus > Register as Producer**, and pick
    the outputs it writes.
@@ -80,8 +82,8 @@ the PDF. [Getting started](docs/getting-started.md) lists everything.
    The model reached an accuracy of \acadusvalue{acc} on the held-out set.
    ```
 
-4. Change the script, then **Regenerate All Stale Artifacts** in the Acadus
-   tool window, approve the rewrite, and compile.
+4. Change the script, then **Regenerate All Stale Artifacts** (the play button
+   in the Acadus tool window's header), approve the rewrite, and compile.
 
 [Getting started](docs/getting-started.md) walks through it step by step.
 
@@ -123,7 +125,9 @@ connects the project's agents to it; see
 | [Settings](docs/settings.md) | Every setting, IDE-wide and per project |
 | [Troubleshooting](docs/troubleshooting.md) | Diagnosing staleness, logs, common problems, known limitations |
 
-The same pages are published as [a site](https://crispy-umbrella-o85wk21.pages.github.io/) from the `gh-pages`
+In the IDE, **Help > Acadus Documentation** opens them, and the help button in
+the Acadus tool window, or F1, opens the page for what you are looking at. The
+same pages are published as [a site](https://crispy-umbrella-o85wk21.pages.github.io/) from the `gh-pages`
 branch, readable by members of the JetBrains-Research organization; see
 [Development](#development).
 
