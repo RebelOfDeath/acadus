@@ -21,6 +21,7 @@ class AcadusWebHelpProvider : WebHelpProvider() {
         const val TOPIC_SETTINGS = "com.jetbrains.acadus.settings-reference"
         const val TOPIC_OVERLEAF_SYNC = "com.jetbrains.acadus.overleaf-sync"
         const val TOPIC_ZOTERO = "com.jetbrains.acadus.zotero-integration"
+        const val TOPIC_KNOWLEDGE_BASE = "com.jetbrains.acadus.knowledge-base"
     }
 
     private val topicToPath = mapOf(
@@ -39,7 +40,8 @@ class AcadusWebHelpProvider : WebHelpProvider() {
         "com.jetbrains.acadus.troubleshooting" to "troubleshooting.md",
         "com.jetbrains.acadus.faq" to "faq.md",
         "com.jetbrains.acadus.overleaf-sync" to "overleaf-sync.md",
-        "com.jetbrains.acadus.zotero-integration" to "zotero-integration.md"
+        "com.jetbrains.acadus.zotero-integration" to "zotero-integration.md",
+        "com.jetbrains.acadus.knowledge-base" to "knowledge-base.md"
     )
 
     override fun getHelpPageUrl(helpTopicId: String): String? {

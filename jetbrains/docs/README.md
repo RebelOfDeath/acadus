@@ -37,6 +37,7 @@ links below rather than nested folders.
 ## Literature
 
 - [Zotero Integration](zotero-integration.md)
+- [Literature Knowledge Base](knowledge-base.md)
 
 ## Reference
 

@@ -4,6 +4,15 @@
 
 ### Added
 
+- An optional literature knowledge base per project, built by acadus-kb 1.1.0 or later. Create
+  one in `literature/` (configurable as `acadus.knowledge-base.path`) or link an existing one,
+  browse it in an editor tab (the acadus-kb web UI, on a server shared by the projects that use
+  it and stopped when no tab shows it), and add papers or sync with acadus-kb's cost estimate
+  shown first and a per-run budget. Setup gives Claude Code in the project the acadus-kb skill,
+  the knowledge base's MCP server at local scope (so another open project never sees it), and a
+  `CLAUDE.md` section. Agents on the IDE's MCP server get nine `acadus_kb_*` tools, and
+  `acadus_status` reports the knowledge base. See `docs/knowledge-base.md`.
+
 - Acadus tools for AI agents on the IDE's built-in MCP server (`acadus_*`, 44 tools in eight
   toolsets, `src/main/kotlin/com/jetbrains/acadus/mcp/`). An agent connected to the IDE can
   inspect provenance, declare artifacts, regenerate, review prose rewrites, compile, sync with

@@ -35,6 +35,8 @@ These apply to all projects (stored in the IDE's own `acadus.xml`, not per-proje
 | **Citation checking (ARS)** | `CLAUDE_CLI` (default), `LOCAL_SCRIPTS`, or `OFF`. See [Citations via ARS](citations.md) |
 | **Claude Code executable path** | The `claude` binary the citation check uses in `CLAUDE_CLI` mode (default `claude`) |
 | **ARS checkout path** | ARS repository whose scripts `LOCAL_SCRIPTS` mode runs |
+| **acadus-kb executable** (Knowledge base) | The acadus-kb CLI; a bare name (default `acadus-kb`) is looked up on PATH and in `~/.local/bin` |
+| **Budget per sync or add (USD)** (Knowledge base) | The most one knowledge base sync or add may spend on model calls (default 5). Agents can lower it for a run, never raise it |
 
 ## Project-level settings (`.idea/acadus.xml`)
 
@@ -51,6 +53,7 @@ These apply to all projects (stored in the IDE's own `acadus.xml`, not per-proje
 | **Local API base URL** (Zotero) | Base URL of the desktop client's local API (default `http://127.0.0.1:23119`) |
 | **Additional group ids** (Zotero) | Comma-separated fallback for a group library that doesn't show up via automatic discovery; usually left blank |
 | **.bib file path** (Zotero) | Where tracked references are propagated, relative to the LaTeX root document's directory (falling back to the manuscript root, then the project root, if no root document exists yet); default `references.bib` |
+| **External knowledge base** | Absolute path of a knowledge base outside the project, for you only; empty uses the in-project folder, `acadus.knowledge-base.path` in `.acadus/acadus.conf` (default `literature`). See [Literature Knowledge Base](knowledge-base.md) |
 
 See [Overleaf Sync](overleaf-sync.md) for the Overleaf settings, [Zotero Integration](zotero-integration.md)
 for the Zotero settings, and [AI Configuration](ai-configuration.md) for the HOCON layer that can override

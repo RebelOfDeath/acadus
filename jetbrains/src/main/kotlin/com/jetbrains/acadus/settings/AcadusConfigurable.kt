@@ -48,6 +48,9 @@ class AcadusConfigurable(openedFor: Project) : Configurable {
     private var zoteroLocalApiBaseUrl = "http://127.0.0.1:23119"
     private var zoteroAdditionalGroupIds = ""
     private var zoteroBibPath = "references.bib"
+    private var acadusKbExecutablePath = "acadus-kb"
+    private var knowledgeBaseBudget = "5.0"
+    private var knowledgeBaseExternalPath = ""
 
     private val apiKeyField = JPasswordField(30)
     private var apiKeyChanged = false
@@ -183,6 +186,31 @@ class AcadusConfigurable(openedFor: Project) : Configurable {
                     }
                 }
             }
+
+            group("Literature Knowledge Base") {
+                row {
+                    comment(
+                        "An optional acadus-kb knowledge base of the project's papers. It lives in " +
+                            "acadus.knowledge-base.path from .acadus/acadus.conf (default literature/) and is on " +
+                            "once acadus-kb.toml exists there."
+                    )
+                }
+                row("acadus-kb executable:") {
+                    textField().bindText(::acadusKbExecutablePath)
+                        .comment("A bare name is looked up on PATH and in ~/.local/bin, where uv tool install puts it.")
+                }
+                row("Budget per sync or add (USD):") {
+                    textField().bindText(::knowledgeBaseBudget)
+                        .validationOnApply { if ((it.text.trim().toDoubleOrNull() ?: 0.0) > 0) null else error("Enter an amount above 0.") }
+                        .comment("Each sync or add started from the IDE or by an agent stops starting model calls at this amount.")
+                }
+                if (project != null) {
+                    row("External knowledge base:") {
+                        textField().bindText(::knowledgeBaseExternalPath)
+                            .comment("Absolute path of a knowledge base outside the project, for you only. Empty uses the in-project folder.")
+                    }
+                }
+            }
         }
         return panel
     }
@@ -208,7 +236,9 @@ class AcadusConfigurable(openedFor: Project) : Configurable {
             latexRootDocument = latexRootDocument,
             generatedValuesPath = generatedValuesPath,
             autoRegenOnSave = autoRegenOnSave,
-            autoRegenMaxSeconds = autoRegenMaxSeconds
+            autoRegenMaxSeconds = autoRegenMaxSeconds,
+            acadusKbExecutablePath = acadusKbExecutablePath.trim().ifBlank { "acadus-kb" },
+            knowledgeBaseBudgetUsd = knowledgeBaseBudget.trim().toDoubleOrNull()?.takeIf { it > 0 } ?: 5.0
         ))
 
         if (project != null) {
@@ -222,6 +252,7 @@ class AcadusConfigurable(openedFor: Project) : Configurable {
             ps.zoteroLocalApiBaseUrl = zoteroLocalApiBaseUrl
             ps.zoteroAdditionalGroupIds = zoteroAdditionalGroupIds
             ps.zoteroBibPath = zoteroBibPath
+            ps.knowledgeBaseExternalPath = knowledgeBaseExternalPath.trim()
         }
 
         if (apiKeyChanged) {
@@ -290,6 +321,9 @@ class AcadusConfigurable(openedFor: Project) : Configurable {
                 }
             }
         }
+        acadusKbExecutablePath = s.acadusKbExecutablePath
+        knowledgeBaseBudget = s.knowledgeBaseBudgetUsd.toString()
+        knowledgeBaseExternalPath = ps?.knowledgeBaseExternalPath ?: ""
     }
 
     private fun validateLatexEngine(engine: LaTeXEngine) {
