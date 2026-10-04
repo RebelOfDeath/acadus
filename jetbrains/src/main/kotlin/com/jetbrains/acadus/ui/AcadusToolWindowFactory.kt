@@ -1,37 +1,58 @@
 package com.jetbrains.acadus.ui
 
+import com.intellij.icons.AllIcons
+import com.intellij.openapi.Disposable
 import com.intellij.openapi.actionSystem.ActionManager
+import com.intellij.openapi.actionSystem.ActionUpdateThread
+import com.intellij.openapi.actionSystem.AnActionEvent
+import com.intellij.openapi.actionSystem.DataSink
 import com.intellij.openapi.actionSystem.DefaultActionGroup
+import com.intellij.openapi.actionSystem.PlatformCoreDataKeys
+import com.intellij.openapi.actionSystem.UiDataProvider
 import com.intellij.openapi.components.service
 import com.intellij.openapi.fileEditor.FileEditorManager
 import com.intellij.openapi.fileEditor.OpenFileDescriptor
+import com.intellij.openapi.fileTypes.FileTypeManager
+import com.intellij.openapi.project.DumbAware
+import com.intellij.openapi.project.DumbAwareAction
 import com.intellij.openapi.project.Project
+import com.intellij.openapi.ui.JBPopupMenu
+import com.intellij.openapi.util.Key
 import com.intellij.openapi.vfs.LocalFileSystem
 import com.intellij.openapi.wm.ToolWindow
 import com.intellij.openapi.wm.ToolWindowFactory
-import com.intellij.openapi.ui.JBPopupMenu
-import com.intellij.openapi.ui.popup.Balloon
+import com.intellij.ui.ColoredListCellRenderer
+import com.intellij.ui.ColoredTableCellRenderer
+import com.intellij.ui.ColoredTreeCellRenderer
 import com.intellij.ui.GotItTooltip
+import com.intellij.ui.JBColor
+import com.intellij.ui.SimpleTextAttributes
+import com.intellij.ui.components.JBList
 import com.intellij.ui.components.JBScrollPane
-import java.awt.Point as AwtPoint
+import com.intellij.ui.content.Content
 import com.intellij.ui.content.ContentFactory
 import com.intellij.ui.table.JBTable
 import com.intellij.ui.treeStructure.Tree
 import com.intellij.util.ui.JBUI
-import java.awt.Point
 import com.jetbrains.acadus.AcadusBundle
+import com.jetbrains.acadus.actions.OpenAcadusDocsAction
 import com.jetbrains.acadus.actions.PropagateFromOutputsAction
 import com.jetbrains.acadus.engine.AcadusEvents
 import com.jetbrains.acadus.engine.ProvenanceGraphService
 import com.jetbrains.acadus.engine.StalenessDetector
 import com.jetbrains.acadus.model.*
 import com.jetbrains.acadus.settings.AcadusProjectSettings
+import com.jetbrains.acadus.settings.AcadusWebHelpProvider
 import kotlinx.serialization.json.Json
 import java.awt.BorderLayout
+import java.awt.Point
 import java.awt.event.MouseAdapter
 import java.awt.event.MouseEvent
 import java.io.File
 import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 import javax.swing.*
 import javax.swing.table.AbstractTableModel
 import javax.swing.tree.DefaultMutableTreeNode
@@ -44,355 +65,408 @@ sealed class AcadusNode(val label: String) {
     class ArtifactNode(val artifact: ArtifactDecl) :
         AcadusNode("${artifact.id} (${artifact.kind.name.lowercase()}) → ${artifact.path}")
     class BindingNode(val binding: Binding) : AcadusNode("→ ${binding.manuscriptPath}")
+    class GroupNode(val name: String) : AcadusNode(name)
     override fun toString() = label
 }
 
-class AcadusToolWindowFactory : ToolWindowFactory {
+/** The documentation topic of a tool window tab, for the header's help button and for F1. */
+internal val HELP_TOPIC: Key<String> = Key.create("acadus.helpTopic")
+
+/**
+ * The Acadus tool window: one header tab per area, so the tabs stay on one line however narrow
+ * the window is, and every tab says where its documentation is (header button and F1).
+ */
+class AcadusToolWindowFactory : ToolWindowFactory, DumbAware {
 
     override fun createToolWindowContent(project: Project, toolWindow: ToolWindow) {
-        val panel = AcadusToolWindowPanel(project)
+        val overview = OverviewPanel(project)
+        val provenance = ProvenancePanel(project)
+        val issues = IssuesPanel(project, toolWindow.disposable)
+        val runs = RunsPanel(project, toolWindow.disposable)
+        val zotero = ZoteroReferencesPanel(project)
 
-        val content = ContentFactory.getInstance().createContent(panel, null, false)
-        toolWindow.contentManager.addContent(content)
+        val factory = ContentFactory.getInstance()
+        fun add(component: JComponent, name: String, topic: String): Content {
+            val content = factory.createContent(HelpTopicPanel(component, topic), name, false)
+            content.isCloseable = false
+            content.putUserData(HELP_TOPIC, topic)
+            toolWindow.contentManager.addContent(content)
+            return content
+        }
+        add(overview, "Overview", AcadusWebHelpProvider.TOPIC_HOME)
+        add(provenance, "Provenance", AcadusWebHelpProvider.TOPIC_CONCEPTS)
+        val issuesContent = add(issues, "Issues", AcadusWebHelpProvider.TOPIC_TROUBLESHOOTING)
+        add(runs, AcadusBundle.message("toolWindow.runs"), AcadusWebHelpProvider.TOPIC_ARTIFACTS)
+        // Overleaf and the skill registry live in the Overview and in their own dialogs, so the
+        // header keeps room for its buttons.
+        add(zotero, "Zotero", AcadusWebHelpProvider.TOPIC_ZOTERO)
 
-        project.messageBus.connect().subscribe(AcadusEvents.TOPIC, object : AcadusEvents {
-            override fun graphRebuilt() {
-                SwingUtilities.invokeLater { panel.refresh() }
-            }
-            override fun stalenessChanged(staleStatuses: List<StaleStatus>) {
-                SwingUtilities.invokeLater { panel.refresh() }
-            }
-            override fun propagationCompleted() {
-                SwingUtilities.invokeLater {
-                    panel.refresh()
-                    (panel.components.filterIsInstance<JTabbedPane>().firstOrNull()
-                        ?.components?.filterIsInstance<RunsPanel>()?.firstOrNull()
-                        ?: panel.findRunsPanel())?.reload()
-                }
-            }
+        val am = ActionManager.getInstance()
+        toolWindow.setTitleActions(listOfNotNull(
+            am.getAction("Acadus.RegenerateAllStale"),
+            am.getAction("Acadus.CheckCitations"),
+            am.getAction("Acadus.ReindexProject"),
+            DocsForSelectedTabAction(toolWindow)
+        ))
+        toolWindow.setAdditionalGearActions(DefaultActionGroup().apply {
+            am.getAction("Acadus.OpenSettings")?.let { add(it) }
+            am.getAction("Acadus.Docs")?.let { add(it) }
+            am.getAction("Acadus.About")?.let { add(it) }
         })
+
+        fun refreshAll() {
+            overview.refresh()
+            provenance.refresh()
+            val issueCount = issues.refresh()
+            issuesContent.displayName = if (issueCount > 0) "Issues ($issueCount)" else "Issues"
+            zotero.reloadTrackedReferences()
+        }
+
+        project.messageBus.connect(toolWindow.disposable).subscribe(AcadusEvents.TOPIC, object : AcadusEvents {
+            override fun graphRebuilt() = SwingUtilities.invokeLater { refreshAll() }
+            override fun stalenessChanged(staleStatuses: List<StaleStatus>) = SwingUtilities.invokeLater { refreshAll() }
+            override fun propagationCompleted() = SwingUtilities.invokeLater {
+                refreshAll()
+                runs.reload()
+            }
+            override fun pdfStateChanged() = SwingUtilities.invokeLater { overview.refresh() }
+        })
+        refreshAll()
     }
 
     override fun shouldBeAvailable(project: Project) = true
 }
 
-private class AcadusToolWindowPanel(private val project: Project) : JPanel(BorderLayout()) {
+/** Wraps a tab so F1 (and anything else asking for HELP_ID) opens that tab's page. */
+private class HelpTopicPanel(content: JComponent, private val topic: String) : JPanel(BorderLayout()), UiDataProvider {
+    init {
+        add(content, BorderLayout.CENTER)
+    }
 
-    private val treeModel = DefaultTreeModel(DefaultMutableTreeNode("Provenance"))
+    override fun uiDataSnapshot(sink: DataSink) {
+        sink[PlatformCoreDataKeys.HELP_ID] = topic
+    }
+}
+
+/** The header's help button: the documentation page of whichever tab is showing. */
+private class DocsForSelectedTabAction(private val toolWindow: ToolWindow) :
+    DumbAwareAction("Documentation for This Tab", "Open the Acadus documentation page for the selected tab", AllIcons.Actions.Help) {
+
+    override fun getActionUpdateThread() = ActionUpdateThread.EDT
+
+    override fun actionPerformed(e: AnActionEvent) {
+        val topic = toolWindow.contentManager.selectedContent?.getUserData(HELP_TOPIC) ?: AcadusWebHelpProvider.TOPIC_HOME
+        OpenAcadusDocsAction(topic).actionPerformed(e)
+    }
+}
+
+// --- Navigation shared by the tabs -----------------------------------------------------------
+
+/** The artifact's first manuscript binding, else its output file, else its producer's script. */
+internal fun navigateToArtifact(project: Project, artifactId: String) {
+    val graphService = project.service<ProvenanceGraphService>()
+    val basePath = project.basePath ?: return
+    val lfs = LocalFileSystem.getInstance()
+    val descriptor = graphService.bindingsForArtifact(artifactId).firstNotNullOfOrNull { binding ->
+        lfs.findFileByPath("$basePath/${binding.manuscriptPath}")?.let { OpenFileDescriptor(project, it, binding.startOffset) }
+    } ?: graphService.artifactDecl(artifactId)?.let { artifact ->
+        lfs.findFileByPath("$basePath/${artifact.path}")?.let { OpenFileDescriptor(project, it) }
+    } ?: graphService.producerForArtifact(artifactId)?.let { producer ->
+        lfs.findFileByPath("$basePath/${producer.script}")?.let { OpenFileDescriptor(project, it) }
+    } ?: return
+    FileEditorManager.getInstance(project).openEditor(descriptor, true)
+}
+
+private fun openProjectFile(project: Project, relativePath: String, offset: Int = 0) {
+    val basePath = project.basePath ?: return
+    val file = LocalFileSystem.getInstance().findFileByPath("$basePath/$relativePath") ?: return
+    FileEditorManager.getInstance(project).openEditor(OpenFileDescriptor(project, file, offset), true)
+}
+
+private fun menuItem(text: String, onClick: () -> Unit) = JMenuItem(text).apply { addActionListener { onClick() } }
+
+internal fun reasonText(reason: StaleReason): String = when (reason) {
+    StaleReason.INPUT_CHANGED -> AcadusBundle.message("stale.inputChanged")
+    StaleReason.OUTPUT_MISSING -> AcadusBundle.message("stale.outputMissing")
+    StaleReason.NEVER_PRODUCED -> AcadusBundle.message("stale.neverProduced")
+    StaleReason.VALUE_MISMATCH -> AcadusBundle.message("stale.valueMismatch")
+    StaleReason.OUTPUT_DRIFTED -> AcadusBundle.message("stale.outputDrifted")
+    StaleReason.NONE -> ""
+}
+
+private fun fileIcon(path: String): Icon = FileTypeManager.getInstance().getFileTypeByFileName(path.substringAfterLast('/')).icon
+    ?: AllIcons.FileTypes.Any_type
+
+// --- Provenance ------------------------------------------------------------------------------
+
+/** Producers, their inputs and artifacts, and where the manuscript uses each artifact. */
+private class ProvenancePanel(private val project: Project) : JPanel(BorderLayout()) {
+
+    private val treeModel = DefaultTreeModel(DefaultMutableTreeNode())
     private val tree = Tree(treeModel)
-    private val staleListModel = DefaultListModel<String>()
-    private val staleList = JList(staleListModel)
-    // The status behind each row of [staleList]; empty while it shows the "all fresh" placeholder.
-    private var staleRows: List<StaleStatus> = emptyList()
-    private val unboundListModel = DefaultListModel<String>()
-    private val overleafPanel = OverleafPanel(project)
-    private val zoteroPanel = ZoteroReferencesPanel(project)
-    private val skillRegistryPanel = SkillRegistryPanel(project)
+    private var stale: Map<String, StaleReason> = emptyMap()
 
     init {
-        // Toolbar with Regenerate All and Reindex actions.
-        val am = ActionManager.getInstance()
-        val toolbarGroup = DefaultActionGroup().apply {
-            am.getAction("Acadus.RegenerateAllStale")?.let { add(it) }
-            am.getAction("Acadus.CheckCitations")?.let { add(it) }
-            am.getAction("Acadus.ReindexProject")?.let { add(it) }
-            addSeparator()
-            am.getAction("Acadus.OpenSettings")?.let { add(it) }
-            am.getAction("Acadus.About")?.let { add(it) }
+        tree.isRootVisible = false
+        tree.showsRootHandles = true
+        tree.emptyText.text = "No producers declared yet"
+        tree.emptyText.appendSecondaryText("Register a producer", SimpleTextAttributes.LINK_PLAIN_ATTRIBUTES) {
+            ActionManager.getInstance().getAction("Acadus.RegisterProducer")?.let { action ->
+                ActionManager.getInstance().tryToExecute(action, null, tree, "AcadusToolWindow", true)
+            }
         }
-        val toolbar = am.createActionToolbar("AcadusToolWindow", toolbarGroup, true)
-        toolbar.targetComponent = this
-        add(toolbar.component, BorderLayout.NORTH)
-
-        val tabbedPane = JTabbedPane()
-
-        val graphPanel = JPanel(BorderLayout()).apply {
-            add(JBScrollPane(tree), BorderLayout.CENTER)
+        tree.cellRenderer = object : ColoredTreeCellRenderer() {
+            override fun customizeCellRenderer(
+                tree: JTree, value: Any?, selected: Boolean, expanded: Boolean, leaf: Boolean, row: Int, hasFocus: Boolean
+            ) {
+                when (val node = (value as? DefaultMutableTreeNode)?.userObject) {
+                    is AcadusNode.ProducerNode -> {
+                        icon = fileIcon(node.producer.script)
+                        append(node.producer.id, SimpleTextAttributes.REGULAR_BOLD_ATTRIBUTES)
+                        append("  ${node.producer.script}", SimpleTextAttributes.GRAYED_ATTRIBUTES)
+                    }
+                    is AcadusNode.GroupNode -> {
+                        icon = AllIcons.Nodes.Folder
+                        append(node.name, SimpleTextAttributes.GRAYED_ATTRIBUTES)
+                    }
+                    is AcadusNode.InputNode -> {
+                        icon = fileIcon(node.path)
+                        append(node.path)
+                    }
+                    is AcadusNode.ArtifactNode -> {
+                        val artifact = node.artifact
+                        icon = if (artifact.kind == ArtifactKind.FIGURE) AllIcons.FileTypes.Image else AllIcons.Debugger.Value
+                        append(artifact.id)
+                        append("  ${artifact.kind.name.lowercase()}, ${artifact.path}", SimpleTextAttributes.GRAYED_ATTRIBUTES)
+                        stale[artifact.id]?.let { append("  ${reasonText(it).lowercase()}", STALE_ATTRIBUTES) }
+                    }
+                    is AcadusNode.BindingNode -> {
+                        icon = fileIcon(node.binding.manuscriptPath)
+                        append("used in ${node.binding.manuscriptPath}", SimpleTextAttributes.GRAYED_ATTRIBUTES)
+                    }
+                    else -> append(value?.toString().orEmpty())
+                }
+            }
         }
-        tabbedPane.addTab(AcadusBundle.message("toolWindow.provenanceTree"), graphPanel)
-
-        val stalePanel = JPanel(BorderLayout()).apply {
-            add(JBScrollPane(staleList), BorderLayout.CENTER)
-        }
-        tabbedPane.addTab(AcadusBundle.message("toolWindow.staleList"), stalePanel)
-
-        // Q2: unbound artifacts panel — declared but zero bindings, and unknown anchor ids.
-        val unboundList = JList(unboundListModel)
-        val unboundPanel = JPanel(BorderLayout()).apply {
-            add(JBScrollPane(unboundList), BorderLayout.CENTER)
-        }
-        tabbedPane.addTab("Unbound", unboundPanel)
-
-        val runsPanel = RunsPanel(project)
-        tabbedPane.addTab(AcadusBundle.message("toolWindow.runs"), runsPanel)
-
-        tabbedPane.addTab("Overleaf", overleafPanel)
-
-        tabbedPane.addTab("Zotero", zoteroPanel)
-
-        tabbedPane.addTab(AcadusBundle.message("toolWindow.skillRegistry"), skillRegistryPanel)
-
-        // ONB1: Get Started checklist above the tabbed pane
-        val getStartedPanel = GetStartedPanel(project)
-        val centerWrapper = JPanel(BorderLayout())
-        centerWrapper.add(getStartedPanel, BorderLayout.NORTH)
-        centerWrapper.add(tabbedPane, BorderLayout.CENTER)
-        add(centerWrapper, BorderLayout.CENTER)
+        add(JBScrollPane(tree).apply { border = JBUI.Borders.empty() }, BorderLayout.CENTER)
 
         tree.addMouseListener(object : MouseAdapter() {
             override fun mouseClicked(e: MouseEvent) {
-                if (e.clickCount == 2) navigateToSelected()
+                if (e.clickCount == 2 && SwingUtilities.isLeftMouseButton(e)) navigateToSelected()
             }
-            override fun mousePressed(e: MouseEvent) = showTreePopup(e)
-            override fun mouseReleased(e: MouseEvent) = showTreePopup(e)
+            override fun mousePressed(e: MouseEvent) = showPopup(e)
+            override fun mouseReleased(e: MouseEvent) = showPopup(e)
         })
-
-        staleList.addMouseListener(object : MouseAdapter() {
-            override fun mouseClicked(e: MouseEvent) {
-                if (e.clickCount == 2 && SwingUtilities.isLeftMouseButton(e)) {
-                    staleRows.getOrNull(staleList.selectedIndex)?.let { navigateToArtifact(it.artifactId) }
-                }
-            }
-            override fun mousePressed(e: MouseEvent) = showStalePopup(e)
-            override fun mouseReleased(e: MouseEvent) = showStalePopup(e)
-        })
-
-        refresh()
     }
 
-    // Popup triggers fire on press on macOS/Linux and on release on Windows, hence both listeners.
-    private fun showStalePopup(e: MouseEvent) {
-        if (!e.isPopupTrigger) return
-        val index = staleList.locationToIndex(e.point)
-        val status = staleRows.getOrNull(index) ?: return
-        staleList.selectedIndex = index
-        val producerId = project.service<ProvenanceGraphService>().producerForArtifact(status.artifactId)?.id ?: return
-        JBPopupMenu().apply {
-            add(menuItem(AcadusBundle.message("toolWindow.explainFreshness")) { ExplainFreshnessDialog(project, producerId).show() })
-            add(menuItem(AcadusBundle.message("toolWindow.goToManuscript")) { navigateToArtifact(status.artifactId) })
-            add(menuItem(AcadusBundle.message("toolWindow.propagateFromOutputs")) {
-                PropagateFromOutputsAction.propagate(project, producerId)
-            })
-        }.show(e.component, e.x, e.y)
+    fun refresh() {
+        val graphService = project.service<ProvenanceGraphService>()
+        val graph = graphService.graph()
+        stale = project.service<StalenessDetector>().allStale().associate { it.artifactId to it.reason }
+        val root = DefaultMutableTreeNode()
+        for (producer in graph.producers) {
+            val producerNode = DefaultMutableTreeNode(AcadusNode.ProducerNode(producer))
+            if (producer.inputs.isNotEmpty()) {
+                val inputs = DefaultMutableTreeNode(AcadusNode.GroupNode("Inputs"))
+                producer.inputs.forEach { inputs.add(DefaultMutableTreeNode(AcadusNode.InputNode(it))) }
+                producerNode.add(inputs)
+            }
+            for (artifact in producer.artifacts) {
+                val artifactNode = DefaultMutableTreeNode(AcadusNode.ArtifactNode(artifact))
+                graphService.bindingsForArtifact(artifact.id)
+                    .distinctBy { it.manuscriptPath }
+                    .forEach { artifactNode.add(DefaultMutableTreeNode(AcadusNode.BindingNode(it))) }
+                producerNode.add(artifactNode)
+            }
+            root.add(producerNode)
+        }
+        treeModel.setRoot(root)
+        treeModel.reload()
+        // Producers and their artifacts open; the bindings under each artifact stay folded.
+        for (i in 0 until root.childCount) tree.expandPath(javax.swing.tree.TreePath(arrayOf(root, root.getChildAt(i))))
     }
 
-    private fun showTreePopup(e: MouseEvent) {
+    private fun selectedNode(): AcadusNode? = (tree.lastSelectedPathComponent as? DefaultMutableTreeNode)?.userObject as? AcadusNode
+
+    private fun navigateToSelected() {
+        when (val node = selectedNode()) {
+            is AcadusNode.ProducerNode -> openProjectFile(project, node.producer.script)
+            is AcadusNode.InputNode -> openProjectFile(project, node.path)
+            is AcadusNode.ArtifactNode -> navigateToArtifact(project, node.artifact.id)
+            is AcadusNode.BindingNode -> openProjectFile(project, node.binding.manuscriptPath, node.binding.startOffset)
+            else -> {}
+        }
+    }
+
+    // Popup triggers fire on press on macOS and Linux and on release on Windows, hence both.
+    private fun showPopup(e: MouseEvent) {
         if (!e.isPopupTrigger) return
         val path = tree.getPathForLocation(e.x, e.y) ?: return
         tree.selectionPath = path
-        val producerId = when (val node = (path.lastPathComponent as? DefaultMutableTreeNode)?.userObject) {
+        val producerId = when (val node = selectedNode()) {
             is AcadusNode.ProducerNode -> node.producer.id
             is AcadusNode.ArtifactNode -> project.service<ProvenanceGraphService>().producerForArtifact(node.artifact.id)?.id
             else -> null
         } ?: return
         JBPopupMenu().apply {
             add(menuItem(AcadusBundle.message("toolWindow.explainFreshness")) { ExplainFreshnessDialog(project, producerId).show() })
+            add(menuItem(AcadusBundle.message("toolWindow.propagateFromOutputs")) { PropagateFromOutputsAction.propagate(project, producerId) })
         }.show(e.component, e.x, e.y)
     }
 
-    private fun menuItem(text: String, onClick: () -> Unit) = JMenuItem(text).apply { addActionListener { onClick() } }
-
-    /** The artifact's first manuscript binding, else its output file, else its producer's script. */
-    private fun navigateToArtifact(artifactId: String) {
-        val graphService = project.service<ProvenanceGraphService>()
-        val basePath = project.basePath ?: return
-        val lfs = LocalFileSystem.getInstance()
-        val descriptor = graphService.bindingsForArtifact(artifactId).firstNotNullOfOrNull { binding ->
-            lfs.findFileByPath("$basePath/${binding.manuscriptPath}")?.let { OpenFileDescriptor(project, it, binding.startOffset) }
-        } ?: graphService.artifactDecl(artifactId)?.let { artifact ->
-            lfs.findFileByPath("$basePath/${artifact.path}")?.let { OpenFileDescriptor(project, it) }
-        } ?: graphService.producerForArtifact(artifactId)?.let { producer ->
-            lfs.findFileByPath("$basePath/${producer.script}")?.let { OpenFileDescriptor(project, it) }
-        } ?: return
-        FileEditorManager.getInstance(project).openEditor(descriptor, true)
-    }
-
-    fun refresh() {
-        refreshTree()
-        refreshStaleList()
-        refreshUnboundList()
-        overleafPanel.refresh()
-        zoteroPanel.reloadTrackedReferences()
-        skillRegistryPanel.reload()
-    }
-
-    private fun refreshUnboundList() {
-        unboundListModel.clear()
-        val graphService = project.service<ProvenanceGraphService>()
-        val graph = graphService.graph()
-
-        // Artifacts declared in manifest with zero manuscript bindings.
-        for (producer in graph.producers) {
-            for (artifact in producer.artifacts) {
-                val bindings = graphService.bindingsForArtifact(artifact.id)
-                if (bindings.isEmpty()) {
-                    unboundListModel.addElement("${artifact.id}: no manuscript binding (${artifact.path})")
-                }
-            }
-        }
-
-        // Bindings that reference an artifact id not in the graph.
-        val knownIds = graph.producers.flatMap { it.artifacts }.map { it.id }.toSet()
-        for (binding in graph.bindings) {
-            if (binding.artifactId !in knownIds) {
-                unboundListModel.addElement("${binding.artifactId}: unknown id in ${binding.manuscriptPath}")
-            }
-        }
-
-        if (unboundListModel.isEmpty) {
-            unboundListModel.addElement("All artifact ids are bound and declared")
-        }
-    }
-
-    private fun refreshTree() {
-        val graphService = project.service<ProvenanceGraphService>()
-        val graph = graphService.graph()
-        val root = DefaultMutableTreeNode("Provenance Graph")
-
-        for (producer in graph.producers) {
-            val producerNode = DefaultMutableTreeNode(AcadusNode.ProducerNode(producer))
-
-            val inputsNode = DefaultMutableTreeNode("Inputs")
-            for (input in producer.inputs) {
-                inputsNode.add(DefaultMutableTreeNode(AcadusNode.InputNode(input)))
-            }
-            if (inputsNode.childCount > 0) producerNode.add(inputsNode)
-
-            val artifactsNode = DefaultMutableTreeNode("Artifacts")
-            for (artifact in producer.artifacts) {
-                val artifactNode = DefaultMutableTreeNode(AcadusNode.ArtifactNode(artifact))
-                val bindings = graphService.bindingsForArtifact(artifact.id)
-                for (binding in bindings) {
-                    artifactNode.add(DefaultMutableTreeNode(AcadusNode.BindingNode(binding)))
-                }
-                artifactsNode.add(artifactNode)
-            }
-            if (artifactsNode.childCount > 0) producerNode.add(artifactsNode)
-
-            root.add(producerNode)
-        }
-
-        treeModel.setRoot(root)
-        treeModel.reload()
-        expandAll()
-    }
-
-    private fun refreshStaleList() {
-        staleListModel.clear()
-        val detector = project.service<StalenessDetector>()
-        val stale = detector.allStale()
-        staleRows = stale
-
-        if (stale.isEmpty()) {
-            staleListModel.addElement("All artifacts are fresh")
-        } else {
-            for (status in stale) {
-                val reasonText = when (status.reason) {
-                    StaleReason.INPUT_CHANGED -> AcadusBundle.message("stale.inputChanged")
-                    StaleReason.OUTPUT_MISSING -> AcadusBundle.message("stale.outputMissing")
-                    StaleReason.NEVER_PRODUCED -> AcadusBundle.message("stale.neverProduced")
-                    StaleReason.VALUE_MISMATCH -> AcadusBundle.message("stale.valueMismatch")
-                    StaleReason.OUTPUT_DRIFTED -> AcadusBundle.message("stale.outputDrifted")
-                    StaleReason.NONE -> ""
-                }
-                staleListModel.addElement("${status.artifactId}: $reasonText")
-            }
-            // ONB2: show the stale-list Got It tooltip the first time the list becomes non-empty
-            SwingUtilities.invokeLater {
-                GotItTooltip("acadus.gotit.stale",
-                    "Artifacts whose code or data changed. Double-click a row to open it in the manuscript, " +
-                        "right-click for Explain Freshness, or use Regenerate All in the toolbar.")
-                    .show(staleList) { _, _ -> AwtPoint(staleList.width / 2, staleList.height) }
-            }
-        }
-    }
-
-    private fun navigateToSelected() {
-        val treeNode = tree.lastSelectedPathComponent as? DefaultMutableTreeNode ?: return
-        val acadusNode = treeNode.userObject as? AcadusNode ?: return
-        val basePath = project.basePath ?: return
-        val lfs = LocalFileSystem.getInstance()
-
-        when (acadusNode) {
-            is AcadusNode.ProducerNode -> {
-                val file = lfs.findFileByPath("$basePath/${acadusNode.producer.script}") ?: return
-                FileEditorManager.getInstance(project).openTextEditor(
-                    OpenFileDescriptor(project, file), true
-                )
-            }
-            is AcadusNode.InputNode -> {
-                val file = lfs.findFileByPath("$basePath/${acadusNode.path}") ?: return
-                FileEditorManager.getInstance(project).openTextEditor(
-                    OpenFileDescriptor(project, file), true
-                )
-            }
-            is AcadusNode.ArtifactNode -> {
-                val file = lfs.findFileByPath("$basePath/${acadusNode.artifact.path}") ?: return
-                FileEditorManager.getInstance(project).openTextEditor(
-                    OpenFileDescriptor(project, file), true
-                )
-            }
-            is AcadusNode.BindingNode -> {
-                val binding = acadusNode.binding
-                val file = lfs.findFileByPath("$basePath/${binding.manuscriptPath}") ?: return
-                FileEditorManager.getInstance(project).openTextEditor(
-                    OpenFileDescriptor(project, file, binding.startOffset), true
-                )
-            }
-        }
-    }
-
-    private fun expandAll() {
-        var row = 0
-        while (row < tree.rowCount) {
-            tree.expandRow(row)
-            row++
-        }
-    }
-
-    fun findRunsPanel(): RunsPanel? {
-        for (comp in components) {
-            if (comp is JTabbedPane) {
-                for (i in 0 until comp.tabCount) {
-                    val c = comp.getComponentAt(i)
-                    if (c is RunsPanel) return c
-                }
-            }
-        }
-        return null
+    companion object {
+        val STALE_ATTRIBUTES = SimpleTextAttributes(SimpleTextAttributes.STYLE_PLAIN, JBColor(0xC7222D, 0xF75464))
     }
 }
 
-/** U2: Runs history table. Shows up to 200 most recent run records. */
-private class RunsPanel(private val project: Project) : JPanel(BorderLayout()) {
+// --- Issues ----------------------------------------------------------------------------------
 
-    private val json = Json { ignoreUnknownKeys = true; prettyPrint = false }
-    private var records: List<RunRecord> = emptyList()
+/** Everything that needs attention: stale artifacts, unbound artifacts, unknown ids, manifest problems. */
+private class IssuesPanel(private val project: Project, private val parent: Disposable) : JPanel(BorderLayout()) {
 
-    private val tableModel = object : AbstractTableModel() {
-        val cols = listOf("Producer", "Timestamp", "Exit code", "Duration (ms)")
-        override fun getRowCount() = records.size
-        override fun getColumnCount() = cols.size
-        override fun getColumnName(col: Int) = cols[col]
-        override fun getValueAt(row: Int, col: Int): Any = when (col) {
-            0 -> records[row].producerId
-            1 -> records[row].timestamp ?: ""
-            2 -> records[row].let {
-                when {
-                    it.cancelled -> "cancelled"
-                    it.timedOut -> "timed out"
-                    else -> it.exitCode
+    private sealed class Issue {
+        class Stale(val status: StaleStatus) : Issue()
+        class Unbound(val artifact: ArtifactDecl) : Issue()
+        class UnknownId(val binding: Binding) : Issue()
+        class ManifestProblem(val message: String) : Issue()
+    }
+
+    private val model = DefaultListModel<Issue>()
+    private val list = JBList(model)
+    private var tipShown = false
+
+    init {
+        list.emptyText.text = "Everything is up to date"
+        list.emptyText.appendSecondaryText("Nothing is stale, unbound, or broken.", SimpleTextAttributes.GRAYED_ATTRIBUTES, null)
+        list.cellRenderer = object : ColoredListCellRenderer<Issue>() {
+            override fun customizeCellRenderer(list: JList<out Issue>, value: Issue, index: Int, selected: Boolean, hasFocus: Boolean) {
+                when (value) {
+                    is Issue.Stale -> {
+                        icon = AllIcons.General.Warning
+                        append(value.status.artifactId)
+                        append("  ${reasonText(value.status.reason)}", SimpleTextAttributes.GRAYED_ATTRIBUTES)
+                    }
+                    is Issue.Unbound -> {
+                        icon = AllIcons.General.Information
+                        append(value.artifact.id)
+                        append("  declared, but nothing in the manuscript uses it", SimpleTextAttributes.GRAYED_ATTRIBUTES)
+                    }
+                    is Issue.UnknownId -> {
+                        icon = AllIcons.General.Error
+                        append(value.binding.artifactId)
+                        append("  used in ${value.binding.manuscriptPath}, but not declared in the manifest", SimpleTextAttributes.GRAYED_ATTRIBUTES)
+                    }
+                    is Issue.ManifestProblem -> {
+                        icon = AllIcons.General.Error
+                        append(value.message)
+                    }
                 }
             }
-            3 -> records[row].durationMs?.toString() ?: ""
-            else -> ""
+        }
+        add(JBScrollPane(list).apply { border = JBUI.Borders.empty() }, BorderLayout.CENTER)
+
+        list.addMouseListener(object : MouseAdapter() {
+            override fun mouseClicked(e: MouseEvent) {
+                if (e.clickCount == 2 && SwingUtilities.isLeftMouseButton(e)) open(list.selectedValue)
+            }
+            override fun mousePressed(e: MouseEvent) = showPopup(e)
+            override fun mouseReleased(e: MouseEvent) = showPopup(e)
+        })
+    }
+
+    /** Rebuilds the list and returns how many issues it shows. */
+    fun refresh(): Int {
+        val graphService = project.service<ProvenanceGraphService>()
+        val graph = graphService.graph()
+        val issues = buildList {
+            graphService.problems.forEach { p -> add(Issue.ManifestProblem(p.path?.let { "${p.message} ($it)" } ?: p.message)) }
+            project.service<StalenessDetector>().allStale().forEach { add(Issue.Stale(it)) }
+            val knownIds = graph.producers.flatMap { it.artifacts }.map { it.id }.toSet()
+            graph.bindings.filter { it.artifactId !in knownIds }.distinctBy { it.artifactId to it.manuscriptPath }.forEach { add(Issue.UnknownId(it)) }
+            graph.producers.flatMap { it.artifacts }.filter { graphService.bindingsForArtifact(it.id).isEmpty() }.forEach { add(Issue.Unbound(it)) }
+        }
+        model.clear()
+        issues.forEach { model.addElement(it) }
+        if (!tipShown && issues.any { it is Issue.Stale } && list.isShowing) {
+            tipShown = true
+            val tip = GotItTooltip(
+                "acadus.gotit.stale",
+                "Double-click an artifact to open it in the manuscript, right-click for Explain Freshness, " +
+                    "or regenerate everything stale with the play button in the header.",
+                parent
+            )
+            if (tip.canShow()) tip.show(list) { c, _ -> Point(c.width / 2, JBUI.scale(24)) }
+        }
+        return issues.size
+    }
+
+    private fun open(issue: Issue?) {
+        when (issue) {
+            is Issue.Stale -> navigateToArtifact(project, issue.status.artifactId)
+            is Issue.Unbound -> navigateToArtifact(project, issue.artifact.id)
+            is Issue.UnknownId -> openProjectFile(project, issue.binding.manuscriptPath, issue.binding.startOffset)
+            is Issue.ManifestProblem -> openProjectFile(project, ".acadus/manifest.yaml")
+            null -> {}
         }
     }
 
-    private val table = JBTable(tableModel)
+    private fun showPopup(e: MouseEvent) {
+        if (!e.isPopupTrigger) return
+        val index = list.locationToIndex(e.point).takeIf { it >= 0 } ?: return
+        list.selectedIndex = index
+        val issue = model.getElementAt(index) as? Issue.Stale ?: return
+        val producerId = project.service<ProvenanceGraphService>().producerForArtifact(issue.status.artifactId)?.id ?: return
+        JBPopupMenu().apply {
+            add(menuItem(AcadusBundle.message("toolWindow.explainFreshness")) { ExplainFreshnessDialog(project, producerId).show() })
+            add(menuItem(AcadusBundle.message("toolWindow.goToManuscript")) { navigateToArtifact(project, issue.status.artifactId) })
+            add(menuItem(AcadusBundle.message("toolWindow.propagateFromOutputs")) { PropagateFromOutputsAction.propagate(project, producerId) })
+        }.show(e.component, e.x, e.y)
+    }
+}
+
+// --- Runs ------------------------------------------------------------------------------------
+
+/** U2: run history, newest first, up to 200 records. */
+private class RunsPanel(private val project: Project, private val parent: Disposable) : JPanel(BorderLayout()) {
+
+    private val json = Json { ignoreUnknownKeys = true; prettyPrint = false }
+    private var records: List<RunRecord> = emptyList()
+    private var failureTipShown = false
+
+    private val tableModel = object : AbstractTableModel() {
+        val cols = listOf("Producer", "Started", "Result", "Duration")
+        override fun getRowCount() = records.size
+        override fun getColumnCount() = cols.size
+        override fun getColumnName(col: Int) = cols[col]
+        override fun getValueAt(row: Int, col: Int): Any = records[row]
+    }
+
+    private val table = JBTable(tableModel).apply {
+        emptyText.text = "No runs yet"
+        emptyText.appendSecondaryText("Regenerating an artifact runs its producer and records the run here.", SimpleTextAttributes.GRAYED_ATTRIBUTES, null)
+        setShowGrid(false)
+        rowHeight = JBUI.scale(26)
+    }
 
     init {
-        add(JBScrollPane(table), BorderLayout.CENTER)
+        val renderer = object : ColoredTableCellRenderer() {
+            override fun customizeCellRenderer(table: JTable, value: Any?, selected: Boolean, hasFocus: Boolean, row: Int, column: Int) {
+                val record = value as? RunRecord ?: return
+                when (column) {
+                    0 -> { icon = fileIcon(record.script ?: "x.py"); append(record.producerId) }
+                    1 -> append(formatStarted(record.timestamp), SimpleTextAttributes.GRAYED_ATTRIBUTES)
+                    2 -> when {
+                        record.cancelled -> { icon = AllIcons.RunConfigurations.TestIgnored; append("cancelled") }
+                        record.timedOut -> { icon = AllIcons.RunConfigurations.TestError; append("timed out") }
+                        record.exitCode == 0 -> { icon = AllIcons.RunConfigurations.TestPassed; append("succeeded") }
+                        else -> { icon = AllIcons.RunConfigurations.TestFailed; append("failed, exit ${record.exitCode}") }
+                    }
+                    3 -> append(record.durationMs?.let { String.format(Locale.ROOT, "%.1f s", it / 1000.0) }.orEmpty(), SimpleTextAttributes.GRAYED_ATTRIBUTES)
+                }
+            }
+        }
+        for (i in 0 until table.columnCount) table.columnModel.getColumn(i).cellRenderer = renderer
+        add(JBScrollPane(table).apply { border = JBUI.Borders.empty() }, BorderLayout.CENTER)
         table.addMouseListener(object : MouseAdapter() {
             override fun mouseClicked(e: MouseEvent) {
                 if (e.clickCount == 2) openSelectedRecord()
@@ -404,96 +478,36 @@ private class RunsPanel(private val project: Project) : JPanel(BorderLayout()) {
     fun reload() {
         val basePath = project.basePath ?: return
         val runsDir = File(basePath, ".acadus/runs")
-        if (!runsDir.exists()) return
-
-        val loaded = runsDir.listFiles { f -> f.extension == "json" }
+        records = runsDir.listFiles { f -> f.extension == "json" }
             ?.mapNotNull { f -> runCatching { json.decodeFromString<RunRecord>(f.readText()) }.getOrNull() }
             ?.sortedByDescending { it.timestamp ?: "" }
             ?.take(200)
-            ?: emptyList()
-
-        val hadFailedBefore = records.any { it.exitCode != 0 }
-        records = loaded
+            .orEmpty()
         tableModel.fireTableDataChanged()
 
-        // ONB2: show the failed-run Got It tooltip the first time a failure appears
-        if (!hadFailedBefore && records.any { it.exitCode != 0 }) {
-            SwingUtilities.invokeLater {
-                GotItTooltip("acadus.gotit.failedrun",
-                    "Every run is recorded here. Double-click a failed run to open its stderr.")
-                    .show(table) { _, _ -> AwtPoint(table.width / 2, table.height) }
-            }
+        // ONB2: the first time a failed run appears while the table is on screen.
+        if (!failureTipShown && records.any { it.exitCode != 0 && !it.cancelled } && table.isShowing) {
+            failureTipShown = true
+            val tip = GotItTooltip("acadus.gotit.failedrun", "Double-click a failed run to open its error output.", parent)
+            if (tip.canShow()) tip.show(table) { c, _ -> Point(c.width / 2, JBUI.scale(30)) }
         }
     }
 
     private fun openSelectedRecord() {
-        val row = table.selectedRow.takeIf { it >= 0 } ?: return
-        val record = records.getOrNull(row) ?: return
-        val basePath = project.basePath ?: return
-        val runsDir = File(basePath, ".acadus/runs")
-
-        // Try stderr first (more useful for debugging), then stdout.
-        val filePath = when {
-            record.stderrFile != null -> File(runsDir, record.stderrFile).path
-            record.stdoutFile != null -> File(runsDir, record.stdoutFile).path
-            else -> null
-        }
-        if (filePath != null) {
-            val vf = LocalFileSystem.getInstance().findFileByPath(filePath) ?: return
-            FileEditorManager.getInstance(project).openTextEditor(
-                OpenFileDescriptor(project, vf), true
-            )
-        }
-    }
-}
-
-/** Overleaf connection status and Connect/Pull/Push actions, next to the other tool window tabs. */
-private class OverleafPanel(private val project: Project) : JPanel(BorderLayout()) {
-
-    private val statusLabel = JLabel().apply { font = font.deriveFont(java.awt.Font.BOLD) }
-    private val detailArea = JTextArea(6, 40).apply {
-        isEditable = false
-        isOpaque = false
-        lineWrap = true
-        wrapStyleWord = true
+        val record = records.getOrNull(table.selectedRow) ?: return
+        val runsDir = File(project.basePath ?: return, ".acadus/runs")
+        // stderr first, since that is what a failed run needs.
+        val name = record.stderrFile ?: record.stdoutFile ?: return
+        val vf = LocalFileSystem.getInstance().refreshAndFindFileByPath(File(runsDir, name).path) ?: return
+        FileEditorManager.getInstance(project).openEditor(OpenFileDescriptor(project, vf), true)
     }
 
-    init {
-        val am = ActionManager.getInstance()
-        val toolbarGroup = DefaultActionGroup().apply {
-            am.getAction("Acadus.ConnectOverleaf")?.let { add(it) }
-            am.getAction("Acadus.PullFromOverleaf")?.let { add(it) }
-            am.getAction("Acadus.PushToOverleaf")?.let { add(it) }
-        }
-        val toolbar = am.createActionToolbar("AcadusOverleafToolWindow", toolbarGroup, true)
-        toolbar.targetComponent = this
-        add(toolbar.component, BorderLayout.NORTH)
+    companion object {
+        private val STARTED = DateTimeFormatter.ofPattern("MMM d, HH:mm", Locale.ENGLISH)
 
-        val content = JPanel(BorderLayout())
-        content.border = JBUI.Borders.empty(8)
-        content.add(statusLabel, BorderLayout.NORTH)
-        content.add(JBScrollPane(detailArea), BorderLayout.CENTER)
-        add(content, BorderLayout.CENTER)
-
-        refresh()
-    }
-
-    fun refresh() {
-        val ps = AcadusProjectSettings.getInstance(project).also { it.ensureSeeded() }.state
-        if (ps.overleafRemoteUrl.isBlank()) {
-            statusLabel.text = "Not connected to Overleaf"
-            detailArea.text = "Connect this project's manuscript to an Overleaf project's git remote to keep " +
-                "them in sync without leaving the IDE. Use Connect above, right-click the manuscript folder, " +
-                "or Tools > Acadus > Connect to Overleaf…"
-        } else {
-            statusLabel.text = "Connected to ${ps.overleafRemoteUrl}"
-            detailArea.text = buildString {
-                appendLine("Last synced commit: ${ps.overleafLastSyncedCommit.ifBlank { "never synced yet" }}")
-                appendLine(
-                    if (ps.overleafAutoPullMinutes > 0) "Auto-pull every ${ps.overleafAutoPullMinutes} minute(s)."
-                    else "Auto-pull is off. Pull manually above, or enable it in Settings > Tools > Acadus."
-                )
-            }
+        fun formatStarted(timestamp: String?): String {
+            if (timestamp.isNullOrBlank()) return ""
+            return runCatching { STARTED.format(Instant.parse(timestamp).atZone(ZoneId.systemDefault())) }.getOrDefault(timestamp)
         }
     }
 }

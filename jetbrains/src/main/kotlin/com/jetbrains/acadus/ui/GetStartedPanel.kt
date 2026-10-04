@@ -207,8 +207,12 @@ class GetStartedPanel(private val project: Project) : JPanel() {
             steps.forEachIndexed { i, step ->
                 val done = step.isDone()
                 checkLabels[i].text = if (done) "✓" else "○"
-                checkLabels[i].foreground = if (done) Color(0, 128, 0) else Color.GRAY
+                checkLabels[i].foreground = if (done) DONE_COLOR else JBUI.CurrentTheme.ContextHelp.FOREGROUND
             }
         }
+    }
+
+    private companion object {
+        val DONE_COLOR = com.intellij.ui.JBColor(0x208A3C, 0x5FB865)
     }
 }

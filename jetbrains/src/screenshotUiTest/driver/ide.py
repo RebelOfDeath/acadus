@@ -141,6 +141,15 @@ class IDE:
                 .getNotificationsOfType(com.intellij.notification.Notification, {self.PROJECT})
             for (var i = 0; i < ns.length; i++) ns[i].expire()""")
 
+    def hide_trial_button(self) -> None:
+        """Hides PyCharm's free-tier "Unlock Pro" button, which a licensed IDE never shows."""
+        self.later(f"""
+            function walk(c) {{
+                if (String(c.getClass().getName()).indexOf("TrialStateButton") >= 0) c.setVisible(false)
+                if (c instanceof java.awt.Container) {{ var k = c.getComponents(); for (var i = 0; i < k.length; i++) walk(k[i]) }}
+            }}
+            walk(com.intellij.openapi.wm.WindowManager.getInstance().getFrame({self.PROJECT}))""")
+
     # --- Capture -----------------------------------------------------------------------
 
     def shot(self, path: str | Path, target: str = "frame", scale: int = 2) -> Path:
