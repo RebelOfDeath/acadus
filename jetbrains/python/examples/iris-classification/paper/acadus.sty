@@ -12,11 +12,11 @@
 %%   \acadusfigure{fig_loss}    % no-op marker for provenance tracking
 
 \NeedsTeXFormat{LaTeX2e}
-\ProvidesPackage{acadus}[2026/06/21 v0.1.0 Acadus provenance companion]
+\ProvidesPackage{acadus}[2026/10/04 v0.1.4 Acadus provenance companion]
 
 %% Load the generated values file if it exists.
-%% This file is written by the Acadus plugin during propagation and
-%% contains \def\csname acadus@<id>\endcsname{<formatted value>} entries.
+%% Try the document directory first, then one level up (covers the common
+%% paper/ subdirectory layout where acadus-values.tex lives at project root).
 \InputIfFileExists{acadus-values.tex}{}{%
   \InputIfFileExists{../acadus-values.tex}{}{}}
 
@@ -24,18 +24,39 @@
 %% Expands to the generated value for the given artifact id.
 %% If the value is not defined (e.g., values file not yet generated),
 %% prints a placeholder "[acadus:<id>]" so the document still compiles.
-\newcommand{\acadusvalue}[1]{%
-  \ifcsname acadus@#1\endcsname
-    \csname acadus@#1\endcsname
-  \else
-    {[acadus:#1]}%
-  \fi
-}
+%%
+%% Artifact ids are conventionally snake_case (e.g. "eda_n_samples"), but "_"
+%% is a subscript catcode character and is illegal outside math mode. As with
+%% \verb, we flip its catcode to "other" just while the argument is scanned.
+\begingroup
+  \catcode`\_=12
+  \gdef\acadus@value@grab#1{%
+    \endgroup
+    \ifcsname acadus@#1\endcsname
+      \csname acadus@#1\endcsname
+    \else
+      {[acadus:#1]}%
+    \fi
+  }%
+\endgroup
+\newcommand{\acadusvalue}{\begingroup\catcode`\_=12 \acadus@value@grab}
+
+%% \includegraphics[acadus=<id>]{...}
+%% The plugin also binds a figure through this option. graphicx hands option
+%% keys to the "Gin" keyval family, so defining the key as a no-op here is what
+%% keeps the option from being an "undefined key" error at compile time.
+\RequirePackage{keyval}
+\define@key{Gin}{acadus}{}
 
 %% \acadusfigure{<id>}
 %% No-op provenance marker. The plugin uses the comment-based binding
 %% syntax (% acadus:figure id=<id>) for figure tracking; this macro
-%% exists so documents can use either convention.
-\newcommand{\acadusfigure}[1]{}
+%% exists so documents can use either convention. Same underscore-catcode
+%% handling as \acadusvalue applies to its argument.
+\begingroup
+  \catcode`\_=12
+  \gdef\acadus@figure@grab#1{\endgroup}%
+\endgroup
+\newcommand{\acadusfigure}{\begingroup\catcode`\_=12 \acadus@figure@grab}
 
 \endinput

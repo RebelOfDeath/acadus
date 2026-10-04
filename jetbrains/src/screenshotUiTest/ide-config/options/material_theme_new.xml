@@ -1,0 +1,23 @@
+<application>
+  <component name="MaterialThemeNewConfig">
+    <option name="accentState">
+      <MTAccentConfigState>
+        <option name="accentColorHex" value="f9826c" />
+      </MTAccentConfigState>
+    </option>
+    <option name="metadata">
+      <MTMetadataState>
+        <option name="allowDataCollection" value="false" />
+        <option name="applicationFrameMigrated" value="true" />
+        <option name="pristineConfig" value="false" />
+        <option name="version" value="13.1.0" />
+        <option name="wizardShown" value="true" />
+      </MTMetadataState>
+    </option>
+    <option name="themeState">
+      <MTThemeConfigState>
+        <option name="selectedThemeName" value="GITHUB_DARK" />
+      </MTThemeConfigState>
+    </option>
+  </component>
+</application>

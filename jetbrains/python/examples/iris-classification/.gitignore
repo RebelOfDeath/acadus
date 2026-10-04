@@ -1,0 +1,21 @@
+# Acadus plugin caches
+.acadus/runs/
+.acadus/graph.json
+.acadus/latex-state.json
+.acadus/migration-shadow/
+
+# Example-local environments and IDE state
+.venv/
+venv/
+.idea/
+.DS_Store
+
+# LaTeX build files (the compiled PDF is kept, so the preview works without TeX)
+paper/*.aux
+paper/*.log
+paper/*.fls
+paper/*.fdb_latexmk
+paper/*.out
+paper/*.bbl
+paper/*.blg
+paper/*.synctex.gz

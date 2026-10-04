@@ -1,0 +1,52 @@
+# acadus-kb configuration. Every key has a default; see the README for all of them.
+
+[kb]
+name = "Hyperparameter optimization"
+shard_papers_by_year = false
+
+[provider]
+kind = "claude-cli"                # claude-cli in v1; anthropic-sdk optional
+claude_bin = "claude"
+model_card = "claude-sonnet-5"
+model_light = "claude-sonnet-5"    # claim pairing, alias adjudication, hygiene
+model_synth = "claude-sonnet-5"
+effort = "medium"
+effort_light = "low"
+concurrency = 4
+retries = 3
+max_budget_usd_per_call = 0.50
+isolation = "auto"                 # auto | bare | safe-mode
+
+[index]
+fulltext = true
+
+[promotion]
+min_papers = 2
+complete = true                    # draft missing definitions and parents for candidates at the threshold
+
+[resolve]
+fuzzy_accept = 0.92
+adjudicate = true
+
+[hygiene]
+split_above = 150
+pending_ttl_days = 180
+fuzzy_review = 0.80
+cooccurrence_review = 0.60
+
+[synthesis]
+concept_threshold_step = 5
+
+[focus]
+concepts = []
+
+[sources]
+email = ""                         # sent to Crossref, OpenAlex, and Unpaywall as the polite-pool contact
+
+[sources.zotero]
+enabled = false
+library = "user"                   # user | group:<id>
+mode = "local"                     # local | api
+
+[team]
+mode = "solo"                      # solo (commit to main) | pr (branch and open a PR)

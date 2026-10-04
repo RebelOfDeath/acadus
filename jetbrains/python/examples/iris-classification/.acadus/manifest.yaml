@@ -1,5 +1,29 @@
 version: 1
 producers:
+  # Exploratory analysis. Its statistics use the `kind: values` shorthand: one value
+  # artifact per key, with the id <prefix><key> (eda_n_samples, eda_petal_corr, ...).
+  - id: eda
+    script: scripts/eda.py
+    inputs: [data/iris.csv]
+    artifacts:
+      - id: fig_pairplot
+        kind: figure
+        path: figures/eda_pairplot.pdf
+      - kind: values
+        path: results/eda_summary.json
+        prefix: eda_
+        entries:
+          n_samples: {selector: "$.n_samples"}
+          count_setosa: {selector: "$.count_setosa"}
+          count_versicolor: {selector: "$.count_versicolor"}
+          count_virginica: {selector: "$.count_virginica"}
+          petal_length_mean: {selector: "$.petal_length_mean", format: ".2f"}
+          petal_length_std: {selector: "$.petal_length_std", format: ".2f"}
+          sepal_width_mean: {selector: "$.sepal_width_mean", format: ".2f"}
+          sepal_width_std: {selector: "$.sepal_width_std", format: ".2f"}
+          petal_corr: {selector: "$.petal_corr", format: ".2f"}
+
+  # Training with a grid search, every artifact declared in full.
   - id: train
     script: scripts/train.py
     inputs: [data/iris.csv, scripts/train.py]

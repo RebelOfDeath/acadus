@@ -1,0 +1,950 @@
+{
+  "concepts": {
+    "adagrad": {
+      "label": "AdaGrad",
+      "aliases": [],
+      "definition": "An adaptive gradient optimization algorithm that scales learning rates inversely proportional to the square root of the sum of squared past gradients.",
+      "parents": [
+        "Stochastic optimization",
+        "Adaptive learning rate methods"
+      ],
+      "papers": [
+        {
+          "paper_id": "kingma2014adammethod-nva5f4",
+          "text_hash": "sha256:fc6705cae4b3b9ef80cd8c29beb9e7553954f4019adbf942dd7e89b4d6c051e5",
+          "relation": "evaluates",
+          "evidence": "An algorithm that works well for sparse gradients is AdaGrad (Duchi et al., 2011).",
+          "location": "Section 5"
+        }
+      ],
+      "first_seen": "2026-10-04",
+      "near_miss": null,
+      "possible_alias_of": null,
+      "last_seen": "2026-10-04"
+    },
+    "adamax": {
+      "label": "AdaMax",
+      "aliases": [],
+      "definition": "A variant of Adam that uses the infinity norm of past gradients instead of the L2 norm to scale updates.",
+      "parents": [
+        "Adam optimizer",
+        "Stochastic optimization"
+      ],
+      "papers": [
+        {
+          "paper_id": "kingma2014adammethod-nva5f4",
+          "text_hash": "sha256:fc6705cae4b3b9ef80cd8c29beb9e7553954f4019adbf942dd7e89b4d6c051e5",
+          "relation": "introduces",
+          "evidence": "Finally, we discuss _AdaMax_ , a variant of _Adam_ based on the infinity norm.",
+          "location": "Abstract"
+        }
+      ],
+      "first_seen": "2026-10-04",
+      "near_miss": null,
+      "possible_alias_of": null,
+      "last_seen": "2026-10-04"
+    },
+    "adaptive learning rate methods": {
+      "label": "Adaptive learning rate methods",
+      "aliases": [],
+      "definition": "Optimization methods that automatically adjust per-parameter learning rates based on statistics of past gradients, such as AdaGrad, RMSProp, or Adam.",
+      "parents": [
+        "Stochastic gradient descent",
+        "Hyperparameter optimization"
+      ],
+      "papers": [
+        {
+          "paper_id": "smith2015cyclicallearning-4bopku",
+          "text_hash": "sha256:b3d6c9a654cfdd0493fd9c03236d67c73882c3dab9ce9ebcff0dc067417c2993",
+          "relation": "evaluates",
+          "evidence": "Adaptive learning rates can be considered a competitor to cyclical learning rates because one can rely on local adaptive learning rates in place of global learning rate experimentation",
+          "location": "Section 2"
+        }
+      ],
+      "first_seen": "2026-10-04",
+      "near_miss": null,
+      "possible_alias_of": null,
+      "last_seen": "2026-10-04"
+    },
+    "batch normalization": {
+      "label": "Batch Normalization",
+      "aliases": [],
+      "definition": "A technique that normalizes layer activations using mini-batch statistics, with learned scale and shift parameters, inserted as a differentiable part of the network architecture.",
+      "parents": [
+        "Deep neural network training",
+        "Normalization methods"
+      ],
+      "papers": [
+        {
+          "paper_id": "ioffe2015batchnormalization-ram22t",
+          "text_hash": "sha256:48eff67a686e824928b98adfb6d2361f1c5d708e0e4910b600b2d2d8d788513b",
+          "relation": "introduces",
+          "evidence": "We propose a new mechanism, which we call _Batch Normalization_ , that takes a step towards reducing internal covariate shift",
+          "location": "Section 1"
+        }
+      ],
+      "first_seen": "2026-10-04",
+      "near_miss": null,
+      "possible_alias_of": null,
+      "last_seen": "2026-10-04"
+    },
+    "bayesian filtering view of adaptive gradient methods": {
+      "label": "Bayesian filtering view of adaptive gradient methods",
+      "aliases": [],
+      "definition": "A theoretical framework that interprets stochastic optimization of neural network parameters as a Bayesian filtering/tracking problem, unifying adaptive gradient algorithms as approximations to Bayesian updates.",
+      "parents": [
+        "Bayesian inference",
+        "Adaptive gradient methods"
+      ],
+      "papers": [
+        {
+          "paper_id": "loshchilov2017decoupledweight-bialxr",
+          "text_hash": "sha256:bae7ed4d888010b6166bd66e6b704a7a087a591590da6ef05124e60c66da0091",
+          "relation": "applies",
+          "evidence": "We now discuss a justification of decoupled weight decay in the framework of Bayesian filtering for a unified theory of adaptive gradient algorithms due to Aitchison (2018).",
+          "location": "Section 3"
+        }
+      ],
+      "first_seen": "2026-10-04",
+      "near_miss": null,
+      "possible_alias_of": null,
+      "last_seen": "2026-10-04"
+    },
+    "bayesian optimization": {
+      "label": "Bayesian optimization",
+      "aliases": [],
+      "definition": "A sequential model-based strategy for optimizing expensive black-box functions by maintaining a probabilistic model and choosing evaluation points via an acquisition function.",
+      "parents": [
+        "Global optimization",
+        "Machine learning"
+      ],
+      "papers": [
+        {
+          "paper_id": "snoek2012practicalbayesian-komarl",
+          "text_hash": "sha256:eb91e9cb6ecf8fe69bf89276510a8aeb48054e0299ded6522c0be8ab8a4fcdad",
+          "relation": "applies",
+          "evidence": "we consider the automatic tuning problem within the framework of Bayesian optimization, in which a learning algorithm's generalization performance is modeled as a sample from a Gaussian process",
+          "location": "Abstract"
+        }
+      ],
+      "first_seen": "2026-10-04",
+      "near_miss": null,
+      "possible_alias_of": null,
+      "last_seen": "2026-10-04"
+    },
+    "bias correction for moment estimates": {
+      "label": "Bias correction for moment estimates",
+      "aliases": [],
+      "definition": "A technique that corrects exponential moving average estimates of gradient moments for the bias introduced by zero-initialization, especially during early timesteps.",
+      "parents": [
+        "Adam optimizer",
+        "Stochastic optimization"
+      ],
+      "papers": [
+        {
+          "paper_id": "kingma2014adammethod-nva5f4",
+          "text_hash": "sha256:fc6705cae4b3b9ef80cd8c29beb9e7553954f4019adbf942dd7e89b4d6c051e5",
+          "relation": "introduces",
+          "evidence": "As explained in section 2, Adam utilizes initialization bias correction terms.",
+          "location": "Section 3"
+        }
+      ],
+      "first_seen": "2026-10-04",
+      "near_miss": null,
+      "possible_alias_of": null,
+      "last_seen": "2026-10-04"
+    },
+    "cost sensitive optimization": {
+      "label": "Cost-sensitive optimization",
+      "aliases": [],
+      "definition": "Optimization that accounts for the varying cost (e.g., time or money) of evaluating different candidate points, not just their expected quality.",
+      "parents": [
+        "Bayesian optimization",
+        "Resource-aware optimization"
+      ],
+      "papers": [
+        {
+          "paper_id": "snoek2012practicalbayesian-komarl",
+          "text_hash": "sha256:eb91e9cb6ecf8fe69bf89276510a8aeb48054e0299ded6522c0be8ab8a4fcdad",
+          "relation": "introduces",
+          "evidence": "we propose optimizing with the _expected improvement per second_ , which prefers to acquire points that are not only likely to be good, but that are also likely to be evaluated quickly",
+          "location": "Section 3.2"
+        }
+      ],
+      "first_seen": "2026-10-04",
+      "near_miss": null,
+      "possible_alias_of": null,
+      "last_seen": "2026-10-04"
+    },
+    "covariate shift": {
+      "label": "Covariate shift",
+      "aliases": [],
+      "definition": "A situation in machine learning where the distribution of inputs to a learning system changes between training and deployment or over time.",
+      "parents": [
+        "Domain adaptation",
+        "Statistical learning theory"
+      ],
+      "papers": [
+        {
+          "paper_id": "ioffe2015batchnormalization-ram22t",
+          "text_hash": "sha256:48eff67a686e824928b98adfb6d2361f1c5d708e0e4910b600b2d2d8d788513b",
+          "relation": "applies",
+          "evidence": "When the input distribution to a learning system changes, it is said to experience _covariate shift_ (Shimodaira, 2000).",
+          "location": "Section 1"
+        }
+      ],
+      "first_seen": "2026-10-04",
+      "near_miss": null,
+      "possible_alias_of": null,
+      "last_seen": "2026-10-04"
+    },
+    "cyclical learning rates": {
+      "label": "Cyclical learning rates",
+      "aliases": [],
+      "definition": "A learning rate scheduling method in which the learning rate cyclically varies between a minimum and maximum bound during training rather than monotonically decreasing.",
+      "parents": [
+        "Learning rate scheduling",
+        "Stochastic gradient descent"
+      ],
+      "papers": [
+        {
+          "paper_id": "smith2015cyclicallearning-4bopku",
+          "text_hash": "sha256:b3d6c9a654cfdd0493fd9c03236d67c73882c3dab9ce9ebcff0dc067417c2993",
+          "relation": "introduces",
+          "evidence": "this method lets the learning rate cyclically vary between reasonable boundary values",
+          "location": "Abstract"
+        }
+      ],
+      "first_seen": "2026-10-04",
+      "near_miss": null,
+      "possible_alias_of": null,
+      "last_seen": "2026-10-04"
+    },
+    "decoupled weight decay adamw sgdw": {
+      "label": "Decoupled weight decay (AdamW/SGDW)",
+      "aliases": [],
+      "definition": "A modification of adaptive gradient optimizers that separates the weight decay step from the gradient-based parameter update rather than folding it into the loss gradient via L2 regularization.",
+      "parents": [
+        "Weight decay regularization",
+        "Adaptive gradient methods"
+      ],
+      "papers": [
+        {
+          "paper_id": "loshchilov2017decoupledweight-bialxr",
+          "text_hash": "sha256:bae7ed4d888010b6166bd66e6b704a7a087a591590da6ef05124e60c66da0091",
+          "relation": "introduces",
+          "evidence": "The main contribution of this paper is to improve regularization in Adam by decoupling the weight decay from the gradient-based update",
+          "location": "Section 2"
+        }
+      ],
+      "first_seen": "2026-10-04",
+      "near_miss": null,
+      "possible_alias_of": null,
+      "last_seen": "2026-10-04"
+    },
+    "expected improvement acquisition function": {
+      "label": "Expected improvement acquisition function",
+      "aliases": [],
+      "definition": "An acquisition function for Bayesian optimization that quantifies the expected amount by which a candidate point will improve upon the current best observed value.",
+      "parents": [
+        "Bayesian optimization",
+        "Acquisition functions"
+      ],
+      "papers": [
+        {
+          "paper_id": "snoek2012practicalbayesian-komarl",
+          "text_hash": "sha256:eb91e9cb6ecf8fe69bf89276510a8aeb48054e0299ded6522c0be8ab8a4fcdad",
+          "relation": "applies",
+          "evidence": "one could choose to maximize the expected improvement (EI) over the current best. This also has closed form under the Gaussian process",
+          "location": "Section 2.2"
+        }
+      ],
+      "first_seen": "2026-10-04",
+      "near_miss": null,
+      "possible_alias_of": null,
+      "last_seen": "2026-10-04"
+    },
+    "gaussian process": {
+      "label": "Gaussian process",
+      "aliases": [],
+      "definition": "A probabilistic model over functions such that any finite set of function values has a joint Gaussian distribution.",
+      "parents": [
+        "Probabilistic modeling",
+        "Stochastic processes"
+      ],
+      "papers": [
+        {
+          "paper_id": "snoek2012practicalbayesian-komarl",
+          "text_hash": "sha256:eb91e9cb6ecf8fe69bf89276510a8aeb48054e0299ded6522c0be8ab8a4fcdad",
+          "relation": "applies",
+          "evidence": "The Gaussian process (GP) is a convenient and powerful prior distribution on functions",
+          "location": "Section 2.1"
+        }
+      ],
+      "first_seen": "2026-10-04",
+      "near_miss": null,
+      "possible_alias_of": null,
+      "last_seen": "2026-10-04"
+    },
+    "hyperparameter tuning": {
+      "label": "Hyperparameter tuning",
+      "aliases": [],
+      "definition": "The process of selecting the configuration of settings that control a learning algorithm's behavior but are not learned from data directly.",
+      "parents": [
+        "Machine learning",
+        "Model selection"
+      ],
+      "papers": [
+        {
+          "paper_id": "snoek2012practicalbayesian-komarl",
+          "text_hash": "sha256:eb91e9cb6ecf8fe69bf89276510a8aeb48054e0299ded6522c0be8ab8a4fcdad",
+          "relation": "applies",
+          "evidence": "Machine learning algorithms frequently require careful tuning of model hyperparameters, regularization terms, and optimization parameters.",
+          "location": "Abstract"
+        }
+      ],
+      "first_seen": "2026-10-04",
+      "near_miss": null,
+      "possible_alias_of": null,
+      "last_seen": "2026-10-04"
+    },
+    "internal covariate shift": {
+      "label": "Internal covariate shift",
+      "aliases": [],
+      "definition": "The change in the distribution of a network layer's input activations caused by the updates to parameters of preceding layers during training.",
+      "parents": [
+        "Covariate shift",
+        "Deep neural network training"
+      ],
+      "papers": [
+        {
+          "paper_id": "ioffe2015batchnormalization-ram22t",
+          "text_hash": "sha256:48eff67a686e824928b98adfb6d2361f1c5d708e0e4910b600b2d2d8d788513b",
+          "relation": "introduces",
+          "evidence": "We refer to the change in the distributions of internal nodes of a deep network, in the course of training, as _Internal Covariate Shift_ .",
+          "location": "Section 1"
+        }
+      ],
+      "first_seen": "2026-10-04",
+      "near_miss": null,
+      "possible_alias_of": null,
+      "last_seen": "2026-10-04"
+    },
+    "l2 regularization": {
+      "label": "L2 regularization",
+      "aliases": [],
+      "definition": "A regularization method that adds a penalty proportional to the squared norm of the weights to the loss function.",
+      "parents": [
+        "Regularization"
+      ],
+      "papers": [
+        {
+          "paper_id": "loshchilov2017decoupledweight-bialxr",
+          "text_hash": "sha256:bae7ed4d888010b6166bd66e6b704a7a087a591590da6ef05124e60c66da0091",
+          "relation": "critiques",
+          "evidence": "While common implementations of these algorithms employ L2 regularization (often calling it “weight decay” in what may be misleading due to the inequivalence we expose)",
+          "location": "Abstract"
+        }
+      ],
+      "first_seen": "2026-10-04",
+      "near_miss": null,
+      "possible_alias_of": null,
+      "last_seen": "2026-10-04"
+    },
+    "learning rate hyperparameter tuning": {
+      "label": "Learning rate hyperparameter tuning",
+      "aliases": [],
+      "definition": "The process of searching for an effective learning rate or learning rate schedule for training a neural network.",
+      "parents": [
+        "Hyperparameter optimization",
+        "Deep learning"
+      ],
+      "papers": [
+        {
+          "paper_id": "smith2015cyclicallearning-4bopku",
+          "text_hash": "sha256:b3d6c9a654cfdd0493fd9c03236d67c73882c3dab9ce9ebcff0dc067417c2993",
+          "relation": "applies",
+          "evidence": "Hence, one must experiment with a variety of learning rates and schedules",
+          "location": "Introduction"
+        }
+      ],
+      "first_seen": "2026-10-04",
+      "near_miss": null,
+      "possible_alias_of": null,
+      "last_seen": "2026-10-04"
+    },
+    "lr range test": {
+      "label": "LR range test",
+      "aliases": [],
+      "definition": "A diagnostic procedure that estimates good minimum and maximum learning rate boundaries by running a short training session while linearly increasing the learning rate and observing accuracy.",
+      "parents": [
+        "Hyperparameter tuning",
+        "Cyclical learning rates"
+      ],
+      "papers": [
+        {
+          "paper_id": "smith2015cyclicallearning-4bopku",
+          "text_hash": "sha256:b3d6c9a654cfdd0493fd9c03236d67c73882c3dab9ce9ebcff0dc067417c2993",
+          "relation": "introduces",
+          "evidence": "There is a simple way to estimate reasonable minimum and maximum boundary values with one training run of the network for a few epochs",
+          "location": "Section 3.3"
+        }
+      ],
+      "first_seen": "2026-10-04",
+      "near_miss": null,
+      "possible_alias_of": null,
+      "last_seen": "2026-10-04"
+    },
+    "matern covariance function": {
+      "label": "Matérn covariance function",
+      "aliases": [],
+      "definition": "A family of covariance functions for Gaussian processes parameterized by a smoothness parameter, yielding sample functions with finite differentiability.",
+      "parents": [
+        "Covariance functions",
+        "Gaussian process"
+      ],
+      "papers": [
+        {
+          "paper_id": "snoek2012practicalbayesian-komarl",
+          "text_hash": "sha256:eb91e9cb6ecf8fe69bf89276510a8aeb48054e0299ded6522c0be8ab8a4fcdad",
+          "relation": "introduces",
+          "evidence": "We instead propose the use of the ARD Mat´ern 5 _/_ 2 kernel",
+          "location": "Section 3.1"
+        }
+      ],
+      "first_seen": "2026-10-04",
+      "near_miss": null,
+      "possible_alias_of": null,
+      "last_seen": "2026-10-04"
+    },
+    "normalized weight decay": {
+      "label": "Normalized weight decay",
+      "aliases": [],
+      "definition": "A rescaling of the weight decay hyperparameter that accounts for the batch size and total number of training epochs so that the effective regularization strength is less sensitive to training budget.",
+      "parents": [
+        "Weight decay regularization",
+        "Hyperparameter tuning"
+      ],
+      "papers": [
+        {
+          "paper_id": "loshchilov2017decoupledweight-bialxr",
+          "text_hash": "sha256:bae7ed4d888010b6166bd66e6b704a7a087a591590da6ef05124e60c66da0091",
+          "relation": "introduces",
+          "evidence": "we propose to reduce this dependence by normalizing the values of weight decay",
+          "location": "Section B.1"
+        }
+      ],
+      "first_seen": "2026-10-04",
+      "near_miss": null,
+      "possible_alias_of": null,
+      "last_seen": "2026-10-04"
+    },
+    "online convex optimization": {
+      "label": "Online convex optimization",
+      "aliases": [],
+      "definition": "A theoretical framework for analyzing algorithms that make sequential predictions evaluated against an unknown sequence of convex cost functions, measured via regret.",
+      "parents": [
+        "Convex optimization",
+        "Machine learning theory"
+      ],
+      "papers": [
+        {
+          "paper_id": "kingma2014adammethod-nva5f4",
+          "text_hash": "sha256:fc6705cae4b3b9ef80cd8c29beb9e7553954f4019adbf942dd7e89b4d6c051e5",
+          "relation": "applies",
+          "evidence": "We analyze the convergence of Adam using the online learning framework proposed in (Zinkevich, 2003).",
+          "location": "Section 4"
+        }
+      ],
+      "first_seen": "2026-10-04",
+      "near_miss": null,
+      "possible_alias_of": null,
+      "last_seen": "2026-10-04"
+    },
+    "parallel optimization": {
+      "label": "Parallel optimization",
+      "aliases": [],
+      "definition": "Optimization methods designed to exploit multiple concurrent function evaluations, such as across multiple processor cores.",
+      "parents": [
+        "Bayesian optimization",
+        "Parallel computing"
+      ],
+      "papers": [
+        {
+          "paper_id": "snoek2012practicalbayesian-komarl",
+          "text_hash": "sha256:eb91e9cb6ecf8fe69bf89276510a8aeb48054e0299ded6522c0be8ab8a4fcdad",
+          "relation": "introduces",
+          "evidence": "we propose a sequential strategy that takes advantage of the tractable inference properties of the Gaussian process to compute Monte Carlo estimates of the acquisiton function under different possible results from pending function evaluations",
+          "location": "Section 3.3"
+        }
+      ],
+      "first_seen": "2026-10-04",
+      "near_miss": null,
+      "possible_alias_of": null,
+      "last_seen": "2026-10-04"
+    },
+    "rmsprop": {
+      "label": "RMSProp",
+      "aliases": [],
+      "definition": "An adaptive learning rate optimization method that divides the gradient by a running average of its recent magnitude.",
+      "parents": [
+        "Stochastic optimization",
+        "Adaptive learning rate methods"
+      ],
+      "papers": [
+        {
+          "paper_id": "kingma2014adammethod-nva5f4",
+          "text_hash": "sha256:fc6705cae4b3b9ef80cd8c29beb9e7553954f4019adbf942dd7e89b4d6c051e5",
+          "relation": "evaluates",
+          "evidence": "An optimization method closely related to Adam is RMSProp (Tieleman & Hinton, 2012).",
+          "location": "Section 5"
+        }
+      ],
+      "first_seen": "2026-10-04",
+      "near_miss": null,
+      "possible_alias_of": null,
+      "last_seen": "2026-10-04"
+    },
+    "saddle point avoidance in non convex optimization": {
+      "label": "Saddle point avoidance in non-convex optimization",
+      "aliases": [],
+      "definition": "The idea that non-convex loss surfaces of deep networks are dominated by saddle points rather than poor local minima, which can slow gradient-based training.",
+      "parents": [
+        "Non-convex optimization",
+        "Deep learning theory"
+      ],
+      "papers": [
+        {
+          "paper_id": "smith2015cyclicallearning-4bopku",
+          "text_hash": "sha256:b3d6c9a654cfdd0493fd9c03236d67c73882c3dab9ce9ebcff0dc067417c2993",
+          "relation": "applies",
+          "evidence": "Dauphin et al . [4] argue that the difficulty in minimizing the loss arises from saddle points rather than poor local minima",
+          "location": "Section 3.1"
+        }
+      ],
+      "first_seen": "2026-10-04",
+      "near_miss": null,
+      "possible_alias_of": null,
+      "last_seen": "2026-10-04"
+    },
+    "saturating nonlinearities": {
+      "label": "Saturating nonlinearities",
+      "aliases": [],
+      "definition": "Activation functions, such as sigmoid or tanh, whose gradient approaches zero for large magnitude inputs, which can impede gradient-based training.",
+      "parents": [
+        "Activation functions",
+        "Deep neural network training"
+      ],
+      "papers": [
+        {
+          "paper_id": "ioffe2015batchnormalization-ram22t",
+          "text_hash": "sha256:48eff67a686e824928b98adfb6d2361f1c5d708e0e4910b600b2d2d8d788513b",
+          "relation": "applies",
+          "evidence": "Finally, Batch Normalization makes it possible to use saturating nonlinearities by preventing the network from getting stuck in the saturated modes.",
+          "location": "Section 1"
+        }
+      ],
+      "first_seen": "2026-10-04",
+      "near_miss": null,
+      "possible_alias_of": null,
+      "last_seen": "2026-10-04"
+    },
+    "stochastic gradient descent": {
+      "label": "Stochastic gradient descent",
+      "aliases": [],
+      "definition": "An iterative optimization algorithm that updates model parameters using gradients estimated from small random batches of training data.",
+      "parents": [
+        "Optimization",
+        "Machine learning"
+      ],
+      "papers": [
+        {
+          "paper_id": "ioffe2015batchnormalization-ram22t",
+          "text_hash": "sha256:48eff67a686e824928b98adfb6d2361f1c5d708e0e4910b600b2d2d8d788513b",
+          "relation": "assumes",
+          "evidence": "Stochastic gradient descent (SGD) has proved to be an effective way of training deep networks",
+          "location": "Section 1"
+        }
+      ],
+      "first_seen": "2026-10-04",
+      "near_miss": null,
+      "possible_alias_of": null,
+      "last_seen": "2026-10-04"
+    },
+    "weight decay regularization": {
+      "label": "Weight decay regularization",
+      "aliases": [],
+      "definition": "A regularization technique that shrinks model weights toward zero by a fixed multiplicative factor at each optimization step, independent of the loss gradient.",
+      "parents": [
+        "Regularization",
+        "Optimization"
+      ],
+      "papers": [
+        {
+          "paper_id": "loshchilov2017decoupledweight-bialxr",
+          "text_hash": "sha256:bae7ed4d888010b6166bd66e6b704a7a087a591590da6ef05124e60c66da0091",
+          "relation": "introduces",
+          "evidence": "In the weight decay described by Hanson & Pratt (1988), the weights θ decay exponentially as",
+          "location": "Section 2"
+        }
+      ],
+      "first_seen": "2026-10-04",
+      "near_miss": null,
+      "possible_alias_of": null,
+      "last_seen": "2026-10-04"
+    },
+    "whitening of inputs": {
+      "label": "Whitening of inputs",
+      "aliases": [],
+      "definition": "A preprocessing transformation of input data to have zero mean, unit variance, and decorrelated features.",
+      "parents": [
+        "Data preprocessing",
+        "Normalization methods"
+      ],
+      "papers": [
+        {
+          "paper_id": "ioffe2015batchnormalization-ram22t",
+          "text_hash": "sha256:48eff67a686e824928b98adfb6d2361f1c5d708e0e4910b600b2d2d8d788513b",
+          "relation": "applies",
+          "evidence": "It has been long known (LeCun et al., 1998b; Wiesler & Ney, 2011) that the network training converges faster if its inputs are whitened",
+          "location": "Section 2"
+        }
+      ],
+      "first_seen": "2026-10-04",
+      "near_miss": null,
+      "possible_alias_of": null,
+      "last_seen": "2026-10-04"
+    }
+  },
+  "challenges": {
+    "accounting for variable experiment duration in optimization": {
+      "label": "Accounting for variable experiment duration in optimization",
+      "aliases": [],
+      "definition": "Machine learning hyperparameter evaluations vary greatly in duration, and optimization procedures should account for this cost rather than treating all evaluations as equally expensive.",
+      "about": [
+        "Cost-sensitive optimization",
+        "Bayesian optimization"
+      ],
+      "papers": [
+        {
+          "paper_id": "snoek2012practicalbayesian-komarl",
+          "text_hash": "sha256:eb91e9cb6ecf8fe69bf89276510a8aeb48054e0299ded6522c0be8ab8a4fcdad",
+          "stance": "addresses",
+          "evidence": "problems may vary significantly in duration and this should be taken into account",
+          "location": "Section 3"
+        }
+      ],
+      "first_seen": "2026-10-04",
+      "near_miss": null,
+      "possible_alias_of": null,
+      "last_seen": "2026-10-04"
+    },
+    "adaptive gradient methods generalizing worse than sgd with momentum": {
+      "label": "Adaptive gradient methods generalizing worse than SGD with momentum",
+      "aliases": [],
+      "definition": "Adaptive gradient methods such as Adam have been observed to generalize worse than SGD with momentum across diverse deep learning tasks, and the paper investigates and addresses one major cause of this gap.",
+      "about": [
+        "Adam optimizer",
+        "Generalization in deep learning"
+      ],
+      "papers": [
+        {
+          "paper_id": "loshchilov2017decoupledweight-bialxr",
+          "text_hash": "sha256:bae7ed4d888010b6166bd66e6b704a7a087a591590da6ef05124e60c66da0091",
+          "stance": "addresses",
+          "evidence": "Wilson et al. (2017) suggested that adaptive gradient methods do not generalize as well as SGD with momentum when tested on a diverse set of deep learning tasks",
+          "location": "Section 1"
+        }
+      ],
+      "first_seen": "2026-10-04",
+      "near_miss": null,
+      "possible_alias_of": null,
+      "last_seen": "2026-10-04"
+    },
+    "applying normalization to recurrent neural networks": {
+      "label": "Applying normalization to recurrent neural networks",
+      "aliases": [],
+      "definition": "It is an open problem whether normalization techniques like Batch Normalization can be effectively extended to recurrent neural networks, where internal covariate shift and vanishing/exploding gradients may be more severe.",
+      "about": [
+        "Batch Normalization",
+        "Internal covariate shift"
+      ],
+      "papers": [
+        {
+          "paper_id": "ioffe2015batchnormalization-ram22t",
+          "text_hash": "sha256:48eff67a686e824928b98adfb6d2361f1c5d708e0e4910b600b2d2d8d788513b",
+          "stance": "raises",
+          "evidence": "Our future work includes applications of our method to Recurrent Neural Networks (Pascanu et al., 2013), where the internal covariate shift and the vanishing or exploding gradients may be especially severe",
+          "location": "Section 5"
+        }
+      ],
+      "first_seen": "2026-10-04",
+      "near_miss": null,
+      "possible_alias_of": null,
+      "last_seen": "2026-10-04"
+    },
+    "automating hyperparameter tuning as a black box optimization problem": {
+      "label": "Automating hyperparameter tuning as a black-box optimization problem",
+      "aliases": [],
+      "definition": "Manual, expert-driven hyperparameter tuning can be replaced by automated black-box optimization of generalization performance.",
+      "about": [
+        "Hyperparameter tuning",
+        "Bayesian optimization"
+      ],
+      "papers": [
+        {
+          "paper_id": "snoek2012practicalbayesian-komarl",
+          "text_hash": "sha256:eb91e9cb6ecf8fe69bf89276510a8aeb48054e0299ded6522c0be8ab8a4fcdad",
+          "stance": "addresses",
+          "evidence": "we could view such tuning as the optimization of an unknown black-box function that reflects generalization performance and invoke algorithms developed for such problems",
+          "location": "Introduction"
+        }
+      ],
+      "first_seen": "2026-10-04",
+      "near_miss": null,
+      "possible_alias_of": null,
+      "last_seen": "2026-10-04"
+    },
+    "choosing an appropriate covariance function and its hyperparameters for bayesian optimization": {
+      "label": "Choosing an appropriate covariance function and its hyperparameters for Bayesian optimization",
+      "aliases": [],
+      "definition": "It is unclear what covariance function and hyperparameter treatment is appropriate for Bayesian optimization of machine learning hyperparameters in practice.",
+      "about": [
+        "Gaussian process",
+        "Bayesian optimization"
+      ],
+      "papers": [
+        {
+          "paper_id": "snoek2012practicalbayesian-komarl",
+          "text_hash": "sha256:eb91e9cb6ecf8fe69bf89276510a8aeb48054e0299ded6522c0be8ab8a4fcdad",
+          "stance": "addresses",
+          "evidence": "it is unclear for practical problems what an appropriate choice is for the covariance function and its associated hyperparameters",
+          "location": "Section 3"
+        }
+      ],
+      "first_seen": "2026-10-04",
+      "near_miss": null,
+      "possible_alias_of": null,
+      "last_seen": "2026-10-04"
+    },
+    "eliminating the need to manually tune learning rate schedules for deep neural networks": {
+      "label": "Eliminating the need to manually tune learning rate schedules for deep neural networks",
+      "aliases": [],
+      "definition": "Finding good learning rate values and schedules for training deep neural networks typically requires extensive manual experimentation.",
+      "about": [
+        "Cyclical learning rates",
+        "Learning rate hyperparameter tuning"
+      ],
+      "papers": [
+        {
+          "paper_id": "smith2015cyclicallearning-4bopku",
+          "text_hash": "sha256:b3d6c9a654cfdd0493fd9c03236d67c73882c3dab9ce9ebcff0dc067417c2993",
+          "stance": "addresses",
+          "evidence": "practically eliminates the need to experimentally find the best values and schedule for the global learning rates",
+          "location": "Abstract"
+        }
+      ],
+      "first_seen": "2026-10-04",
+      "near_miss": null,
+      "possible_alias_of": null,
+      "last_seen": "2026-10-04"
+    },
+    "exploiting multi core parallelism in bayesian optimization": {
+      "label": "Exploiting multi-core parallelism in Bayesian optimization",
+      "aliases": [],
+      "definition": "Bayesian optimization procedures should be designed to exploit parallel computing environments where multiple experiments can run simultaneously.",
+      "about": [
+        "Parallel optimization",
+        "Bayesian optimization"
+      ],
+      "papers": [
+        {
+          "paper_id": "snoek2012practicalbayesian-komarl",
+          "text_hash": "sha256:eb91e9cb6ecf8fe69bf89276510a8aeb48054e0299ded6522c0be8ab8a4fcdad",
+          "stance": "addresses",
+          "evidence": "optimization algorithms should take advantage of multi-core parallelism in order to map well onto modern computational environments",
+          "location": "Section 3"
+        }
+      ],
+      "first_seen": "2026-10-04",
+      "near_miss": null,
+      "possible_alias_of": null,
+      "last_seen": "2026-10-04"
+    },
+    "extending cyclical learning rate methods to other architectures such as rnns": {
+      "label": "Extending cyclical learning rate methods to other architectures such as RNNs",
+      "aliases": [],
+      "definition": "It remains open whether cyclical learning rate policies generalize effectively to other architectures beyond those tested, such as recurrent neural networks.",
+      "about": [
+        "Cyclical learning rates"
+      ],
+      "papers": [
+        {
+          "paper_id": "smith2015cyclicallearning-4bopku",
+          "text_hash": "sha256:b3d6c9a654cfdd0493fd9c03236d67c73882c3dab9ce9ebcff0dc067417c2993",
+          "stance": "raises",
+          "evidence": "We plan to determine if equivalent policies work for training different architectures, such as recurrent neural networks",
+          "location": "Section 5"
+        }
+      ],
+      "first_seen": "2026-10-04",
+      "near_miss": null,
+      "possible_alias_of": null,
+      "last_seen": "2026-10-04"
+    },
+    "lack of theoretical understanding of why cyclical learning rates work": {
+      "label": "Lack of theoretical understanding of why cyclical learning rates work",
+      "aliases": [],
+      "definition": "There is no rigorous theoretical explanation for why cyclically varying the learning rate improves training, which limits principled improvement of the method.",
+      "about": [
+        "Cyclical learning rates",
+        "Non-convex optimization"
+      ],
+      "papers": [
+        {
+          "paper_id": "smith2015cyclicallearning-4bopku",
+          "text_hash": "sha256:b3d6c9a654cfdd0493fd9c03236d67c73882c3dab9ce9ebcff0dc067417c2993",
+          "stance": "raises",
+          "evidence": "we believe that a theoretical analysis would provide an improved understanding of these methods, which might lead to improvements in the algorithms",
+          "location": "Section 5"
+        }
+      ],
+      "first_seen": "2026-10-04",
+      "near_miss": null,
+      "possible_alias_of": null,
+      "last_seen": "2026-10-04"
+    },
+    "optimizing stochastic non stationary objectives with noisy or sparse gradients": {
+      "label": "Optimizing stochastic non-stationary objectives with noisy or sparse gradients",
+      "aliases": [],
+      "definition": "Many stochastic optimization problems in machine learning involve objectives that are non-stationary and gradients that are noisy or sparse, which standard methods handle poorly.",
+      "about": [
+        "Stochastic optimization",
+        "Adam optimizer"
+      ],
+      "papers": [
+        {
+          "paper_id": "kingma2014adammethod-nva5f4",
+          "text_hash": "sha256:fc6705cae4b3b9ef80cd8c29beb9e7553954f4019adbf942dd7e89b4d6c051e5",
+          "stance": "addresses",
+          "evidence": "The method is also appropriate for non-stationary objectives and problems with very noisy and/or sparse gradients.",
+          "location": "Abstract"
+        }
+      ],
+      "first_seen": "2026-10-04",
+      "near_miss": null,
+      "possible_alias_of": null,
+      "last_seen": "2026-10-04"
+    },
+    "slow training of deep networks due to changing input distributions across layers": {
+      "label": "Slow training of deep networks due to changing input distributions across layers",
+      "aliases": [],
+      "definition": "Deep network training is slowed because each layer's input distribution shifts as preceding layers' parameters change, requiring lower learning rates and careful initialization.",
+      "about": [
+        "Internal covariate shift",
+        "Deep neural network training"
+      ],
+      "papers": [
+        {
+          "paper_id": "ioffe2015batchnormalization-ram22t",
+          "text_hash": "sha256:48eff67a686e824928b98adfb6d2361f1c5d708e0e4910b600b2d2d8d788513b",
+          "stance": "addresses",
+          "evidence": "This slows down the training by requiring lower learning rates and careful parameter initialization, and makes it notoriously hard to train models with saturating nonlinearities.",
+          "location": "Abstract"
+        }
+      ],
+      "first_seen": "2026-10-04",
+      "near_miss": null,
+      "possible_alias_of": null,
+      "last_seen": "2026-10-04"
+    },
+    "theoretical convergence analysis of adaptive optimizers extending beyond convex problems": {
+      "label": "Theoretical convergence analysis of adaptive optimizers extending beyond convex problems",
+      "aliases": [],
+      "definition": "Formal convergence guarantees for adaptive gradient methods are typically restricted to convex settings, leaving their behavior on non-convex problems such as deep neural networks theoretically unjustified despite empirical success.",
+      "about": [
+        "Online convex optimization",
+        "Adam optimizer"
+      ],
+      "papers": [
+        {
+          "paper_id": "kingma2014adammethod-nva5f4",
+          "text_hash": "sha256:fc6705cae4b3b9ef80cd8c29beb9e7553954f4019adbf942dd7e89b4d6c051e5",
+          "stance": "partially-addresses",
+          "evidence": "Although our convergence analysis does not apply to non-convex problems, we empirically found that Adam often outperforms other methods in such cases.",
+          "location": "Section 6.2"
+        }
+      ],
+      "first_seen": "2026-10-04",
+      "near_miss": null,
+      "possible_alias_of": null,
+      "last_seen": "2026-10-04"
+    },
+    "understanding the precise effect of normalization on gradient propagation": {
+      "label": "Understanding the precise effect of normalization on gradient propagation",
+      "aliases": [],
+      "definition": "It remains unclear exactly how Batch Normalization affects gradient propagation through deep networks, beyond informal arguments and conjectures.",
+      "about": [
+        "Batch Normalization",
+        "Deep neural network training"
+      ],
+      "papers": [
+        {
+          "paper_id": "ioffe2015batchnormalization-ram22t",
+          "text_hash": "sha256:48eff67a686e824928b98adfb6d2361f1c5d708e0e4910b600b2d2d8d788513b",
+          "stance": "raises",
+          "evidence": "The precise effect of Batch Normalization on gradient propagation remains an area of further study.",
+          "location": "Section 3.3"
+        }
+      ],
+      "first_seen": "2026-10-04",
+      "near_miss": null,
+      "possible_alias_of": null,
+      "last_seen": "2026-10-04"
+    },
+    "using normalization for domain adaptation": {
+      "label": "Using normalization for domain adaptation",
+      "aliases": [],
+      "definition": "It is unclear whether the normalization performed by Batch Normalization could help a network generalize to new data distributions via domain adaptation.",
+      "about": [
+        "Batch Normalization",
+        "Covariate shift"
+      ],
+      "papers": [
+        {
+          "paper_id": "ioffe2015batchnormalization-ram22t",
+          "text_hash": "sha256:48eff67a686e824928b98adfb6d2361f1c5d708e0e4910b600b2d2d8d788513b",
+          "stance": "raises",
+          "evidence": "We plan to investigate whether Batch Normalization can help with domain adaptation, in its traditional sense",
+          "location": "Section 5"
+        }
+      ],
+      "first_seen": "2026-10-04",
+      "near_miss": null,
+      "possible_alias_of": null,
+      "last_seen": "2026-10-04"
+    },
+    "validating regularization findings beyond image classification tasks": {
+      "label": "Validating regularization findings beyond image classification tasks",
+      "aliases": [],
+      "definition": "The paper's results on decoupled weight decay were obtained primarily on image classification datasets and need verification on a wider range of tasks, especially where regularization matters more.",
+      "about": [
+        "Weight decay regularization",
+        "Generalization in deep learning"
+      ],
+      "papers": [
+        {
+          "paper_id": "loshchilov2017decoupledweight-bialxr",
+          "text_hash": "sha256:bae7ed4d888010b6166bd66e6b704a7a087a591590da6ef05124e60c66da0091",
+          "stance": "raises",
+          "evidence": "Our results obtained on image classification datasets must be verified on a wider range of tasks, especially ones where the use of regularization is expected to be important.",
+          "location": "Section 5"
+        }
+      ],
+      "first_seen": "2026-10-04",
+      "near_miss": null,
+      "possible_alias_of": null,
+      "last_seen": "2026-10-04"
+    }
+  }
+}

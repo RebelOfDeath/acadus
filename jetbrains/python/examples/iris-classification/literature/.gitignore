@@ -1,0 +1,6 @@
+.acadus-kb/
+inbox/*
+!inbox/.gitkeep
+.obsidian/workspace*.json
+.DS_Store
+.env

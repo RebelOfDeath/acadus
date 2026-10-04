@@ -1,0 +1,46 @@
+[
+  {
+    "slug": "adam-optimizer",
+    "label": "Adam optimizer",
+    "aliases": [],
+    "definition": "A stochastic gradient-based optimization algorithm that computes adaptive per-parameter learning rates using running estimates of the first and second moments of the gradients.",
+    "parents": [
+      "stochastic-optimization"
+    ],
+    "related": [],
+    "first_seen": "2026-10-04"
+  },
+  {
+    "slug": "dropout",
+    "label": "Dropout",
+    "aliases": [
+      "Dropout regularization"
+    ],
+    "definition": "A regularization technique that randomly deactivates units during training to reduce overfitting in neural networks.",
+    "parents": [
+      "regularization"
+    ],
+    "related": [],
+    "first_seen": "2026-10-04"
+  },
+  {
+    "slug": "regularization",
+    "label": "Regularization",
+    "aliases": [],
+    "definition": "",
+    "parents": [],
+    "related": [],
+    "first_seen": "2026-10-04",
+    "root": true
+  },
+  {
+    "slug": "stochastic-optimization",
+    "label": "Stochastic optimization",
+    "aliases": [],
+    "definition": "",
+    "parents": [],
+    "related": [],
+    "first_seen": "2026-10-04",
+    "root": true
+  }
+]

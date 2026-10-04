@@ -1,3 +1,4 @@
+import org.jetbrains.intellij.platform.gradle.IntelliJPlatformType
 import org.jetbrains.intellij.platform.gradle.TestFrameworkType
 import org.jetbrains.kotlin.gradle.tasks.KotlinCompile
 
@@ -110,4 +111,42 @@ tasks.register("agentIntegrationTest") {
         "python3+numpy and a LaTeX toolchain (latexmk) on PATH. Skips gracefully if any of " +
         "those are unavailable. Can take several minutes."
     dependsOn(tasks.test)
+}
+
+// A sandbox IDE for the documentation screenshots, in the look the docs show: Material Theme
+// UI's GitHub Dark with Atom Material Icons. Both only support 2026.2, so this sandbox runs
+// PyCharm 2026.2 with TeXiFy 1.x, plus the Robot Server plugin that the screenshot driver
+// (src/screenshotUiTest/driver/) talks to on port 8082. Not part of build or check:
+//   ./gradlew screenshotIde
+intellijPlatformTesting {
+    runIde {
+        register("screenshotIde") {
+            type = IntelliJPlatformType.PyCharmProfessional
+            version = "2026.2.3"
+            task {
+                jvmArgumentProviders += CommandLineArgumentProvider {
+                    listOf(
+                        "-Drobot-server.port=8082",
+                        "-Didea.trust.all.projects=true",
+                        "-Djb.consents.confirmation.enabled=false",
+                        "-Djb.privacy.policy.text=<!--999.999-->",
+                        "-Dide.show.tips.on.startup.default.value=false",
+                        "-Dide.mac.message.dialogs.as.sheets=false"
+                    )
+                }
+                // The theme, accent, and editor scheme, so the sandbox opens already styled.
+                val ideConfig = layout.projectDirectory.dir("src/screenshotUiTest/ide-config")
+                val configDir = sandboxConfigDirectory
+                doFirst {
+                    ideConfig.asFile.copyRecursively(configDir.get().asFile, overwrite = true)
+                }
+            }
+            plugins {
+                robotServerPlugin()
+                plugin("com.chrisrm.idea.MaterialThemeUI", "13.1.0")
+                plugin("com.mallowigi", "210.0.2")
+                plugin("nl.rubensten.texifyidea", "1.1.1")
+            }
+        }
+    }
 }
