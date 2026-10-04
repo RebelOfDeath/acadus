@@ -39,6 +39,15 @@ enum class PaperTemplate(val id: String, val displayName: String, val manuscript
 
     companion object {
         fun fromId(id: String): PaperTemplate = entries.firstOrNull { it.id == id } ?: PLAIN
+
+        /**
+         * The venue template whose class or style file sits in [manuscriptDir], or null. The
+         * template a project was scaffolded with is a per-user setting, so a fresh clone of a
+         * venue-template project would otherwise look like a plain one.
+         */
+        fun detect(manuscriptDir: java.io.File): PaperTemplate? = entries.firstOrNull { template ->
+            template != PLAIN && template.manuscriptFiles.getOrNull(1)?.let { java.io.File(manuscriptDir, it).isFile } == true
+        }
     }
 }
 

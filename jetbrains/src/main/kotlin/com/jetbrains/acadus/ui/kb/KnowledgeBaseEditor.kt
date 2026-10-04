@@ -99,11 +99,21 @@ class KnowledgeBaseEditor(private val project: Project, private val file: Knowle
     private var browser: JBCefBrowser? = null
 
     init {
+        // Labeled buttons: three bare icons, two of them look-alike arrows, said nothing.
+        fun labeled(text: String, icon: javax.swing.Icon, run: (com.intellij.openapi.actionSystem.AnActionEvent) -> Unit) =
+            DumbAwareAction.create(text, icon, run).apply {
+                templatePresentation.putClientProperty(com.intellij.openapi.actionSystem.ex.ActionUtil.SHOW_TEXT_IN_TOOLBAR, true)
+            }
         val actions = DefaultActionGroup(
-            DumbAwareAction.create("Reload", AllIcons.Actions.Refresh) { reload() },
-            DumbAwareAction.create("Open in Browser", AllIcons.General.Web) { server?.let { BrowserUtil.browse(it.loginUrl()) } },
+            labeled("Sync", AllIcons.Actions.Execute) { e ->
+                ActionManager.getInstance().getAction("Acadus.KnowledgeBase.Sync")?.let { com.intellij.openapi.actionSystem.ex.ActionUtil.performAction(it, e) }
+            },
+            labeled("Reload", AllIcons.Actions.Refresh) { reload() },
+            labeled("Open in Browser", AllIcons.General.Web) { server?.let { BrowserUtil.browse(it.loginUrl()) } },
+            labeled("Help", AllIcons.Actions.Help) {
+                BrowserUtil.browse(com.jetbrains.acadus.settings.AcadusWebHelpProvider.urlFor(com.jetbrains.acadus.settings.AcadusWebHelpProvider.TOPIC_KNOWLEDGE_BASE))
+            },
         )
-        ActionManager.getInstance().getAction("Acadus.KnowledgeBase.Sync")?.let { actions.add(it) }
         val toolbar = ActionManager.getInstance().createActionToolbar(ActionPlaces.EDITOR_TOOLBAR, actions, true)
         toolbar.targetComponent = root
         root.add(toolbar.component, BorderLayout.NORTH)

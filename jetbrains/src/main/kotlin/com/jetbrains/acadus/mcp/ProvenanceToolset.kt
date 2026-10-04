@@ -202,7 +202,7 @@ internal class ProvenanceOps(private val project: Project) {
             manifestPath = ".acadus/manifest.yaml",
             manuscriptRoot = ps.manuscriptRoot.ifBlank { "paper/" },
             rootDocument = rootDoc,
-            paperTemplate = ps.paperTemplate,
+            paperTemplate = AcadusProjectSettings.getInstance(project).paperTemplate(),
             producerCount = graph.producers.size,
             artifactCount = graph.producers.sumOf { it.artifacts.size },
             bindingCount = graph.bindings.size,

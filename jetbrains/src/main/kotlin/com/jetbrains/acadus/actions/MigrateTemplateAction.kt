@@ -33,7 +33,7 @@ class MigrateTemplateAction : AnAction("Change Paper Template…", "", AllIcons.
 
         val ps = AcadusProjectSettings.getInstance(project).also { it.ensureSeeded() }.state
         val manuscriptRoot = ps.manuscriptRoot.ifBlank { "paper/" }.trimEnd('/')
-        val fromTemplate = PaperTemplate.fromId(ps.paperTemplate)
+        val fromTemplate = PaperTemplate.fromId(AcadusProjectSettings.getInstance(project).paperTemplate())
 
         val service = project.service<TemplateMigrationService>()
         val gitStatus = service.checkGitStatus(baseDir)

@@ -88,6 +88,19 @@ class AcadusProjectSettings(private val project: Project) :
         return myState.generatedValuesPath.trim().ifBlank { DEFAULT_GENERATED_VALUES_PATH }
     }
 
+    /**
+     * Id of the manuscript's venue template: the recorded one, or for a project that records
+     * none (a fresh clone, say), the one whose files the manuscript folder holds.
+     */
+    fun paperTemplate(): String {
+        ensureSeeded()
+        val recorded = myState.paperTemplate
+        if (recorded != com.jetbrains.acadus.engine.PaperTemplate.PLAIN.id) return recorded
+        val base = project.basePath ?: return recorded
+        val dir = java.io.File(base, myState.manuscriptRoot.trim().ifBlank { "paper/" })
+        return com.jetbrains.acadus.engine.PaperTemplate.detect(dir)?.id ?: recorded
+    }
+
     companion object {
         const val DEFAULT_GENERATED_VALUES_PATH = "acadus-values.tex"
 

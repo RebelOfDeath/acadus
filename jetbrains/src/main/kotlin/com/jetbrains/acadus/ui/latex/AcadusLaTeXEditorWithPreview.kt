@@ -122,7 +122,8 @@ class AcadusLaTeXEditorWithPreview(
             val startOffset = targetEditor.document.getLineStartOffset(lineIdx)
             val endOffset = targetEditor.document.getLineEndOffset(lineIdx)
             val attr = com.intellij.openapi.editor.markup.TextAttributes().also {
-                it.backgroundColor = java.awt.Color(255, 215, 0, 120)
+                // A softer band on dark editor backgrounds, where full-strength yellow glares.
+                it.backgroundColor = com.intellij.ui.JBColor(java.awt.Color(255, 215, 0, 120), java.awt.Color(150, 120, 30, 140))
             }
             val highlighter = targetEditor.markupModel.addRangeHighlighter(
                 startOffset, endOffset,

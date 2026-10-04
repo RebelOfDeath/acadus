@@ -201,7 +201,7 @@ abstract class KnowledgeBaseAction(text: String, description: String, icon: Icon
     }
 }
 
-class SyncKnowledgeBaseAction : KnowledgeBaseAction("Sync Knowledge Base", "Run acadus-kb sync over new and stale papers, after showing its cost", AllIcons.Actions.Refresh) {
+class SyncKnowledgeBaseAction : KnowledgeBaseAction("Sync Knowledge Base", "Run acadus-kb sync over new and stale papers, after showing its cost", AllIcons.Actions.Execute) {
 
     override fun actionPerformed(e: AnActionEvent) {
         val project = e.project ?: return

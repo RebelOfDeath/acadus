@@ -112,7 +112,7 @@ internal class SettingsOps(private val project: Project) {
         stringSetting("generatedValuesPath", "project", "File Acadus writes propagated values into, relative to the project root. acadus.sty only loads acadus-values.tex by itself; any other path must be \\input in the preamble.", { proj.generatedValuesPath }, { proj.generatedValuesPath = it }),
         enumSetting("latexPdfSync", "project", "Recompile policy when propagated values change: never, notify, or compile automatically.",
             LatexPdfSync.entries, { proj.latexPdfSync }, { proj.latexPdfSync = it }),
-        Setting("paperTemplate", "project", "string", "Venue template of the manuscript. Change it with acadus_prepare_template_migration.", get = { proj.paperTemplate }),
+        Setting("paperTemplate", "project", "string", "Venue template of the manuscript. Change it with acadus_prepare_template_migration.", get = { AcadusProjectSettings.getInstance(project).paperTemplate() }),
         Setting("overleafRemoteUrl", "project", "string", "Overleaf git remote. Set it with acadus_overleaf_connect.", get = { proj.overleafRemoteUrl }),
         Setting("overleafLastSyncedCommit", "project", "string", "Overleaf commit of the last conflict-free sync.", get = { proj.overleafLastSyncedCommit }),
         intSetting("overleafAutoPullMinutes", "project", "Pull from Overleaf every N minutes (0 = off). Takes effect on the next project open.", 0..1_440, { proj.overleafAutoPullMinutes }, { proj.overleafAutoPullMinutes = it }),

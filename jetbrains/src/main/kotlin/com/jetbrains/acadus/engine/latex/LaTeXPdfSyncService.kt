@@ -150,8 +150,7 @@ class LaTeXPdfSyncService(private val project: Project) {
             com.jetbrains.acadus.settings.AcadusProjectSettings.getInstance(project).state.onboardingCompiled = true
             project.messageBus.syncPublisher(com.jetbrains.acadus.engine.AcadusEvents.TOPIC).pdfStateChanged()
         } else {
-            val firstError = result.errors.firstOrNull()?.message ?: result.stderr.lines().firstOrNull() ?: "Unknown error"
-            notifyFailure(firstError)
+            notifyFailure(failureSummary(result))
             project.messageBus.syncPublisher(com.jetbrains.acadus.engine.AcadusEvents.TOPIC)
                 .compilationFailed(formatFailureLog(result))
         }
@@ -310,6 +309,41 @@ class LaTeXPdfSyncService(private val project: Project) {
         val group = runCatching {
             NotificationGroupManager.getInstance().getNotificationGroup("Acadus")
         }.getOrNull() ?: return
-        group.createNotification("LaTeX compilation failed", error, NotificationType.ERROR).notify(project)
+        val notification = group.createNotification("LaTeX compilation failed", error, NotificationType.ERROR)
+        notification.addAction(com.intellij.notification.NotificationAction.createSimple("Show log") { openCompileLog() })
+        notification.notify(project)
+    }
+
+    /** The root document's .log, where TeX writes the full story of a failed run. */
+    private fun openCompileLog() {
+        val root = com.intellij.openapi.application.ReadAction.compute<com.intellij.openapi.vfs.VirtualFile?, Throwable> {
+            project.service<LaTeXProjectService>().findRootDocument()
+        } ?: return
+        val log = com.intellij.openapi.vfs.LocalFileSystem.getInstance()
+            .refreshAndFindFileByPath(root.parent.path + "/" + root.nameWithoutExtension + ".log") ?: return
+        com.intellij.openapi.fileEditor.FileEditorManager.getInstance(project).openFile(log, true)
+    }
+
+    companion object {
+        /**
+         * One line that says why the compile failed. latexmk's own last words ("Sometimes, the -f
+         * option can be used...") say nothing, so prefer a parsed error, then TeX's "! ..." line
+         * with the line number after it, then any stderr line that mentions an error.
+         */
+        internal fun failureSummary(result: CompilationResult): String {
+            result.errors.firstOrNull()?.let { e -> return (e.line?.let { "Line $it: " } ?: "") + e.message }
+            val out = (result.stdout + "\n" + result.stderr).lines()
+            val bang = out.indexOfFirst { it.startsWith("! ") }
+            if (bang >= 0) {
+                val where = out.drop(bang + 1).take(6).firstOrNull { Regex("^l\\.\\d+").containsMatchIn(it) }
+                    ?.let { Regex("^l\\.(\\d+)").find(it)?.groupValues?.get(1) }
+                return (where?.let { "Line $it: " } ?: "") + out[bang].removePrefix("! ").trim()
+            }
+            val noise = listOf("Sometimes, the -f option", "Use the -f option", "Collected error summary")
+            return result.stderr.lines().map { it.trim() }
+                .filter { line -> line.isNotEmpty() && noise.none { line.contains(it) } }
+                .let { lines -> lines.firstOrNull { it.contains("error", ignoreCase = true) || it.contains("failed", ignoreCase = true) } ?: lines.firstOrNull() }
+                ?: "LaTeX did not produce a PDF; open the log for details."
+        }
     }
 }

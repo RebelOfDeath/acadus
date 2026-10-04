@@ -65,7 +65,7 @@ internal class ProjectSetupOps(private val project: Project) {
     private val session get() = AcadusMcpSession.getInstance(project)
 
     fun templates(): TemplateList = TemplateList(PaperTemplate.entries.map {
-        TemplateInfo(it.id, it.displayName, it.manuscriptFiles, current = it.id == settings.paperTemplate)
+        TemplateInfo(it.id, it.displayName, it.manuscriptFiles, current = it.id == AcadusProjectSettings.getInstance(project).paperTemplate())
     })
 
     fun initialize(manuscriptRoot: String, templateId: String, options: ProjectScaffolder.ScaffoldOptions, dryRun: Boolean): ScaffoldReport {
@@ -99,7 +99,7 @@ internal class ProjectSetupOps(private val project: Project) {
     fun prepareMigration(toTemplateId: String, allowUncommittedChanges: Boolean, indicator: ProgressIndicator): MigrationProposal {
         project.requireAcadusProject()
         val baseDir = project.baseDirFile()
-        val from = PaperTemplate.fromId(settings.paperTemplate)
+        val from = PaperTemplate.fromId(AcadusProjectSettings.getInstance(project).paperTemplate())
         val to = template(toTemplateId)
         if (to == from) toolError("The manuscript already uses the ${to.displayName} template.")
         session.migration?.let { toolError("A migration to ${it.to.id} is already pending; apply or discard it first.") }

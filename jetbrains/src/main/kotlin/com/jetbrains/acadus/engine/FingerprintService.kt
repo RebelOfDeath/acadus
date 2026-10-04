@@ -58,11 +58,17 @@ class FingerprintService(private val project: Project) {
         }
 
         for (path in allInputPaths.distinct()) {
+            // A file written outside the IDE (a new script, one an agent just created) can be
+            // missing from the VFS until its next refresh. Skipping it recorded a hash without
+            // the file, so the producer turned stale as soon as the VFS caught up. Hashing it
+            // from disk gives the same bytes either way.
             val file = baseDir.findFileByRelativePath(path)
-            if (file != null && !file.isDirectory) {
-                digest.update(path.toByteArray())
-                digest.update(contentHash(file).toByteArray())
-            }
+            val hash = when {
+                file != null -> if (file.isDirectory) null else contentHash(file)
+                else -> java.io.File(baseDir.path, path).takeIf { it.isFile }?.let { "sha256:" + sha256(it.readBytes()) }
+            } ?: continue
+            digest.update(path.toByteArray())
+            digest.update(hash.toByteArray())
         }
 
         // P2: include args and env in hash so changing them marks artifacts stale.

@@ -63,6 +63,10 @@ class AcadusConfigurable(openedFor: Project) : Configurable {
         loadFromSettings()
 
         panel = panel {
+            row {
+                comment("Settings for this project and, where marked, for every project.")
+                browserLink("Every setting, explained", AcadusWebHelpProvider.urlFor(AcadusWebHelpProvider.TOPIC_SETTINGS))
+            }
             group("Manuscript") {
                 row(AcadusBundle.message("settings.manuscriptRoot")) {
                     textField().bindText(::manuscriptRoot)
@@ -118,7 +122,7 @@ class AcadusConfigurable(openedFor: Project) : Configurable {
                 }
             }
 
-            group("Citation Checking (ARS)") {
+            collapsibleGroup("Citation Checking (ARS)") {
                 row(AcadusBundle.message("settings.arsMode")) {
                     comboBox(ArsMode.entries).bindItem(::arsMode.toNullableProperty())
                 }
@@ -133,7 +137,7 @@ class AcadusConfigurable(openedFor: Project) : Configurable {
                 }
             }
 
-            group(AcadusBundle.message("settings.overleaf.group")) {
+            collapsibleGroup(AcadusBundle.message("settings.overleaf.group")) {
                 row(AcadusBundle.message("settings.overleaf.remoteUrl")) {
                     textField().bindText(::overleafRemoteUrl)
                         .comment(
@@ -161,7 +165,7 @@ class AcadusConfigurable(openedFor: Project) : Configurable {
                 }
             }
 
-            group(AcadusBundle.message("settings.zotero.group")) {
+            collapsibleGroup(AcadusBundle.message("settings.zotero.group")) {
                 row(AcadusBundle.message("settings.zotero.localApiBaseUrl")) {
                     textField().bindText(::zoteroLocalApiBaseUrl)
                         .comment("Reachable while Zotero is running with Settings > Advanced > \"Allow other applications\" enabled.")
@@ -187,7 +191,7 @@ class AcadusConfigurable(openedFor: Project) : Configurable {
                 }
             }
 
-            group("Literature Knowledge Base") {
+            collapsibleGroup("Literature Knowledge Base") {
                 row {
                     comment(
                         "An optional acadus-kb knowledge base of the project's papers. It lives in " +

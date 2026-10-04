@@ -47,10 +47,10 @@ class InitializeProjectDialog(
                 .onChanged { paperTemplate = it.item ?: PaperTemplate.PLAIN; updatePreview() }
                 .comment("Bundled venue templates come with their own style-adherence skill and CLAUDE.md guidance.")
         }
-        row { checkBox("Create example producer script").bindSelected(::createExampleProducer) }
-        row { checkBox("Initialize git if absent").bindSelected(::initGit) }
-        row { checkBox("Append acadus-provenance to requirements.txt").bindSelected(::appendRequirements) }
-        row { checkBox("Gitignore results/ and figures/ (not recommended, see help)").bindSelected(::gitignoreArtifacts)
+        row { checkBox("Create example producer script").bindSelected(::createExampleProducer).onChanged { createExampleProducer = it.isSelected; updatePreview() } }
+        row { checkBox("Initialize git if absent").bindSelected(::initGit).onChanged { initGit = it.isSelected; updatePreview() } }
+        row { checkBox("Append acadus-provenance to requirements.txt").bindSelected(::appendRequirements).onChanged { appendRequirements = it.isSelected; updatePreview() } }
+        row { checkBox("Gitignore results/ and figures/ (not recommended, see help)").bindSelected(::gitignoreArtifacts).onChanged { gitignoreArtifacts = it.isSelected; updatePreview() }
             .comment("Committing produced artifacts preserves the provenance commit hash.")
         }
         row { checkBox("Connect to Overleaf").bindSelected(::connectOverleaf)
@@ -59,6 +59,31 @@ class InitializeProjectDialog(
         row { label("Files that will be created or skipped:") }
         row { cell(JBScrollPane(previewArea)).align(AlignX.FILL) }
     }.also { it.preferredSize = Dimension(580, 450) }
+
+    /**
+     * The dry run happens in an empty folder, so it reports every file as new; sort its paths by
+     * what the real project already has, the way the real run will treat them.
+     */
+    private fun previewText(paths: List<String>): String {
+        val create = mutableListOf<String>()
+        val extend = mutableListOf<String>()
+        val keep = mutableListOf<String>()
+        for (entry in paths.distinct()) {
+            val appended = entry.endsWith(" (appended)")
+            val path = entry.removeSuffix(" (appended)")
+            val exists = java.io.File(baseDir, path.removeSuffix("/")).exists()
+            when {
+                !exists -> if (path !in create) create += path
+                appended -> extend += path
+                else -> keep += path
+            }
+        }
+        return buildString {
+            if (create.isNotEmpty()) { appendLine("Will create:"); create.forEach { appendLine("  + $it") } }
+            if (extend.isNotEmpty()) { appendLine("Will add a section to:"); extend.forEach { appendLine("  ~ $it") } }
+            if (keep.isNotEmpty()) { appendLine("Already there, left as it is:"); keep.forEach { appendLine("  = $it") } }
+        }.trimEnd()
+    }
 
     private fun updatePreview() {
         val opts = ProjectScaffolder.ScaffoldOptions(
@@ -71,17 +96,6 @@ class InitializeProjectDialog(
             tmp.deleteRecursively()
             result
         }.getOrNull()
-        previewArea.text = if (dryRun != null) {
-            buildString {
-                if (dryRun.created.isNotEmpty()) {
-                    appendLine("Will create:")
-                    dryRun.created.forEach { appendLine("  + $it") }
-                }
-                if (dryRun.skipped.isNotEmpty()) {
-                    appendLine("Already exists (will skip):")
-                    dryRun.skipped.forEach { appendLine("  ~ $it") }
-                }
-            }
-        } else "Preview unavailable"
+        previewArea.text = if (dryRun != null) previewText(dryRun.created + dryRun.skipped) else "Preview unavailable"
     }
 }
