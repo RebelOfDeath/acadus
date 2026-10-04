@@ -10,5 +10,6 @@
         <mcpToolset implementation="com.jetbrains.acadus.mcp.AcadusOverleafToolset"/>
         <mcpToolset implementation="com.jetbrains.acadus.mcp.AcadusReferencesToolset"/>
         <mcpToolset implementation="com.jetbrains.acadus.mcp.AcadusProjectSetupToolset"/>
+        <mcpToolset implementation="com.jetbrains.acadus.mcp.AcadusKnowledgeBaseToolset"/>
     </extensions>
 </idea-plugin>

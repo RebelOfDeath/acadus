@@ -6,6 +6,7 @@ import com.intellij.mcpserver.annotations.McpTool
 import com.intellij.openapi.application.ReadAction
 import com.intellij.openapi.components.service
 import com.intellij.openapi.project.Project
+import com.jetbrains.acadus.engine.kb.KnowledgeBaseService
 import com.jetbrains.acadus.adapters.OverleafSyncAdapter
 import com.jetbrains.acadus.engine.AcadusProjectDetector
 import com.jetbrains.acadus.engine.ClaimGroundingService
@@ -37,6 +38,9 @@ data class OnboardingStatus(
 data class StaleArtifactInfo(val artifactId: String, val producerId: String?, val reason: String)
 
 @Serializable
+data class KnowledgeBaseSummary(val path: String, val papers: Int, val openProposals: Int, val agentsConnected: Boolean)
+
+@Serializable
 data class AcadusStatus(
     val acadusEnabled: Boolean,
     val projectDir: String,
@@ -53,7 +57,9 @@ data class AcadusStatus(
     val overleafConnected: Boolean,
     val pendingRewrites: Int,
     val onboarding: OnboardingStatus,
-    val nextSteps: List<String>
+    val nextSteps: List<String>,
+    /** The literature knowledge base, when the project has one; acadus_kb_status has the details. */
+    val knowledgeBase: KnowledgeBaseSummary? = null
 )
 
 @Serializable
@@ -163,6 +169,8 @@ internal class ProvenanceOps(private val project: Project) {
             latex.findRootDocument()?.let { project.relativize(File(it.path)) }
         }
         val stale = if (enabled) staleArtifacts() else emptyList()
+        val kbService = KnowledgeBaseService.getInstance(project)
+        val kb = kbService.status().takeIf { it.present }
         val pending = AcadusMcpSession.getInstance(project).pendingRewrites().size
         val pdfCurrent = if (rootDoc == null) null else project.service<LaTeXPdfSyncService>().isPdfCurrent()
         val onboarding = OnboardingStatus(
@@ -185,6 +193,7 @@ internal class ProvenanceOps(private val project: Project) {
             if (pending > 0) add("$pending proposed prose rewrite(s) await review: acadus_list_pending_rewrites.")
             if (pdfCurrent == false) add("The PDF is out of date with the manuscript: acadus_compile_manuscript.")
             if (graphService.problems.isNotEmpty()) add("Fix the problems listed above; acadus_status with reindex=true rechecks them.")
+            if (kb != null && !kb.agentsConnected) add("Claude Code is not connected to the literature knowledge base: acadus_kb_connect_agents.")
         }
 
         return AcadusStatus(
@@ -203,6 +212,7 @@ internal class ProvenanceOps(private val project: Project) {
             overleafConnected = project.service<OverleafSyncAdapter>().isConfigured(),
             pendingRewrites = pending,
             onboarding = onboarding,
+            knowledgeBase = kb?.let { KnowledgeBaseSummary(kbService.displayPath(it.root), it.papers, it.openProposals, it.agentsConnected) },
             nextSteps = nextSteps
         )
     }
@@ -377,7 +387,8 @@ class AcadusProvenanceToolset : McpToolset {
         "Overview of the Acadus research project open in the IDE: whether it is initialized, the " +
         "manifest and manuscript locations, producer/artifact/binding counts, stale artifacts, " +
         "manifest and binding problems, whether the PDF matches the manuscript, Overleaf " +
-        "connection, pending prose rewrites, onboarding progress, and suggested next steps. " +
+        "connection, pending prose rewrites, onboarding progress, the literature knowledge base, and " +
+        "suggested next steps. " +
         "Start here. Acadus links Python scripts (producers) to their outputs (artifacts: figures " +
         "and values) and to where the LaTeX manuscript uses them (bindings), and tracks staleness."
     )
