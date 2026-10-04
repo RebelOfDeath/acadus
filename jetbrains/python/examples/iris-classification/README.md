@@ -10,7 +10,7 @@ this folder as a project in PyCharm with the plugin installed.
 | Generated values | `acadus-values.tex`, rewritten on every propagation; the `.tex` files are never edited |
 | A venue template | ICML (`icml2026`), scaffolded by **Initialize Research Project…**, with its style skill in `.claude/skills/style-icml/` |
 | Agent setup | `CLAUDE.md`, `.claude/skills/acadus/` and `.claude/skills/acadus-kb/`, and the ARS citation-check plugin in `.claude/settings.json` |
-| Citations | `paper/references.bib`, cited with `\citep{}`; **Check Citations (ARS)** checks them |
+| References | `paper/references.bib`, added from a Zotero collection through the Zotero tab and tracked in `.acadus/zotero-references.json`, cited with `\citep{}`; **Check Citations (ARS)** checks them |
 | A knowledge base | `literature/`: an acadus-kb knowledge base of six papers on optimization and hyperparameter search, the same ones the paper cites. One of them (Hyperband) has no card yet, to show the repair view |
 | Project configuration | `.acadus/acadus.conf` |
 

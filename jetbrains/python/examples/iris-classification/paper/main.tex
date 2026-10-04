@@ -57,7 +57,7 @@ results stale until they are regenerated.
 
 \section{Introduction}
 
-The Iris dataset \citep{fisher1936use} is a standard benchmark for
+The Iris dataset \citep{fisher_use_1936} is a standard benchmark for
 multi-class classification. It has \acadusvalue{n_classes} species of
 \emph{Iris}, each described by \acadusvalue{n_features} measurements. One
 species is linearly separable from the other two; the remaining pair needs a
@@ -66,8 +66,8 @@ nonlinear decision boundary.
 We train an MLP with one hidden layer and choose its hidden size, learning
 rate, and $L_2$ regularization by grid search. Grid search is the simplest of
 the hyperparameter optimization methods; Bayesian optimization
-\citep{snoek2012practical} and bandit-based early stopping
-\citep{li2018hyperband} reach good configurations with fewer evaluations.
+\citep{snoek_practical_2012} and bandit-based early stopping
+\citep{li_hyperband_2018} reach good configurations with fewer evaluations.
 
 \section{Dataset}
 \label{sec:eda}
@@ -109,8 +109,8 @@ strength $\alpha$, by full-batch gradient descent with learning rate $\eta$:
   + \alpha \bigl(\|W_1\|_F^2 + \|W_2\|_F^2\bigr).
 \label{eq:loss}
 \end{equation}
-Adaptive optimizers such as Adam \citep{kingma2015adam} and decoupled weight
-decay \citep{loshchilov2019decoupled} change how $\eta$ and $\alpha$ interact;
+Adaptive optimizers such as Adam \citep{kingma_adam_2015} and decoupled weight
+decay \citep{loshchilov_decoupled_2019} change how $\eta$ and $\alpha$ interact;
 we keep plain gradient descent so the grid covers both directly.
 
 The grid has $h \in \{8, 16, 32\}$, $\eta \in \{0.001, 0.01, 0.05\}$, and
@@ -132,8 +132,8 @@ $\alpha = \acadusvalue{best_alpha}$ (Figure~\ref{fig:hparam}).
 
 The best configuration converges within the first hundred epochs
 (Figure~\ref{fig:loss}). Learning rate schedules such as cyclical learning
-rates \citep{smith2017cyclical} or normalization layers
-\citep{ioffe2015batch} would likely speed this up, but the model is small
+rates \citep{smith_cyclical_2017} or normalization layers
+\citep{ioffe_batch_2015} would likely speed this up, but the model is small
 enough that a fixed rate suffices.
 
 \begin{figure}[t]
