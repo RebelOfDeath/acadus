@@ -103,9 +103,11 @@ paper, concept, or challenge with the "Ask about it" button on its page.
 
 - The server binds to 127.0.0.1 unless `--host` says otherwise. Bind to
   `0.0.0.0` only inside a container whose port is published on loopback.
-- Every request needs the session token, as the `acadus_token` cookie or
-  the `X-Acadus-Token` header, and a loopback `Host`, so another page open in
-  the browser cannot drive the server.
+- Every request needs the session token, as the `acadus_token_<port>` cookie
+  or the `X-Acadus-Token` header, and a loopback `Host`, so another page open
+  in the browser cannot drive the server. The cookie is named per port
+  because browsers share cookies across the ports of one host; several
+  knowledge bases served side by side keep their own sessions that way.
 - Uploads accept only `.pdf` and `.bib` files up to 80 MB. They land in
   `inbox/` (Drop) or `.acadus-kb/uploads/` (heal). No request takes a
   filesystem path from the browser, except staged inbox files the server

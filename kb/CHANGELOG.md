@@ -1,5 +1,21 @@
 # Changelog
 
+## 1.1.0 (2026-10-04)
+
+Fixes and additions for running several knowledge bases side by side, as
+the Acadus IDE plugin does with one per project.
+
+- The web UI's session cookie is named per port (`acadus_token_<port>`).
+  Browsers share cookies across ports, so two servers on 127.0.0.1 used to
+  sign each other out. A request is now accepted when any one of its
+  cookie or `X-Acadus-Token` header matches, so a stale cookie no longer
+  hides a valid header.
+- `agent install claude --scope local` registers the MCP server for the
+  current directory only, in the user's own Claude Code config, so the
+  knowledge base's absolute path is never committed in `.mcp.json`.
+- `add --plan` runs the duplicate check and prints how many papers would be
+  added and what they would cost, without adding anything.
+
 ## 1.0.0 (2026-10-02)
 
 The first release for use across JetBrains Research.

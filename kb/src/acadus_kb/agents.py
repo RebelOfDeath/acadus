@@ -4,8 +4,14 @@ base's MCP server with the agent's own CLI.
 
 | Agent | Skill, user scope | Skill, project scope | MCP registration |
 |---|---|---|---|
-| Claude Code | ~/.claude/skills/ | ./.claude/skills/ | claude mcp add --scope user or project |
+| Claude Code | ~/.claude/skills/ | ./.claude/skills/ | claude mcp add --scope user, project, or local |
 | Codex | ~/.agents/skills/ | ./.agents/skills/ | codex mcp add (user config) |
+
+`local` is Claude Code's private, per-directory scope: the server is
+registered for this directory only and stored in the user's own config, so
+the absolute `--kb` path it carries is never committed. The skill goes to
+./.claude/skills as with `project`. A tool that keeps one knowledge base per
+project (the Acadus IDE plugin) uses it.
 """
 from __future__ import annotations
 
@@ -80,7 +86,7 @@ def install(agent: str, scope: str = "user", kb=None, docker: str | None = None,
     command = server_command(kb, docker)
     _run(_mcp_remove(agent, name, scope), [], dry_run, check=False)
     ok = _run(_mcp_add(agent, name, scope, command), steps, dry_run)
-    if agent == "codex" and scope == "project":
+    if agent == "codex" and scope != "user":
         steps.append("note: codex mcp add writes the user config (~/.codex/config.toml); the skill is project-scoped")
     return {"status": "success" if ok else "partial", "agent": agent, "scope": scope, "skill": str(dest),
             "server": name, "command": command, "steps": steps}

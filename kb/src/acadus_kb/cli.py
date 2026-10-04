@@ -125,6 +125,12 @@ def cmd_add(args) -> dict:
         say("Nothing was added. Rerun with --on-duplicate skip, attach, or add.")
         return {"status": "duplicates", "duplicates": unresolved}
     cands = [item["candidate"] for item in checked]
+    if args.plan:
+        res = sync(kb, plan=True, offline=args.offline, extra_candidates=cands, include_sources=False)
+        res["plan"] = {**res["plan"], "candidates": len(cands)}
+        say(f"Papers to add:         {res['plan']['intake']} new of {len(cands)} items")
+        say(f"Estimated cost:        ${res['plan']['estimated_cost_usd']:.2f}")
+        return res
     res = sync(kb, budget_usd=args.budget_usd, offline=args.offline, extra_candidates=cands, only=set(),
                include_sources=False, command="add")
     say(f"Added {len(res.get('new_papers') or [])} new papers; merged {res.get('intake', {}).get('merged', 0)} into existing records.")
@@ -451,6 +457,7 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--decisions", help=argparse.SUPPRESS)
     s.add_argument("--budget-usd", type=float)
     s.add_argument("--offline", action="store_true")
+    s.add_argument("--plan", action="store_true", help="print how many papers would be added and the estimated cost, then stop")
     s.set_defaults(func=cmd_add)
 
     s = sub.add_parser("heal", help="give a paper without full text another source, then rerun its pipeline")
@@ -572,7 +579,8 @@ def build_parser() -> argparse.ArgumentParser:
     s = sub.add_parser("agent", help="install the acadus-kb skill and MCP server into Claude Code or Codex")
     s.add_argument("action", choices=["install", "uninstall"])
     s.add_argument("agent", choices=["claude", "codex"])
-    s.add_argument("--scope", choices=["user", "project"], default="user")
+    s.add_argument("--scope", choices=["user", "project", "local"], default="user",
+                   help="claude: user config, ./.mcp.json, or this directory in your own config (local)")
     s.add_argument("--docker", metavar="CONTAINER", help="reach the MCP server with docker exec in this container")
     s.add_argument("--name", default="acadus-kb", help="the MCP server's name, to register more than one knowledge base")
     s.add_argument("--dry-run", action="store_true")
