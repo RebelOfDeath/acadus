@@ -140,6 +140,17 @@ PDF, set a DOI or arXiv id, or paste the text. Ask answers questions with
 
 [Deployment](docs/deployment.md) has the details for each.
 
+## The Acadus ecosystem
+
+| Project | What it does | Documentation |
+|---|---|---|
+| **[Acadus](https://github.com/JetBrains-Research/acadus)** (the PyCharm plugin) | Code-to-paper provenance inside PyCharm | [Acadus docs](https://crispy-umbrella-o85wk21.pages.github.io/) |
+| **acadus-kb** (this project) | A knowledge graph of the papers you read: concepts, claims, open challenges, each backed by a quote. CLI, web UI, MCP server | [acadus-kb docs](https://didactic-adventure-wn74pkr.pages.github.io/) |
+
+The plugin opens a project's knowledge base in an editor tab and connects
+the project's agents to it; see its
+[Knowledge base](https://crispy-umbrella-o85wk21.pages.github.io/knowledge-base.html) page.
+
 ## Documentation
 
 | Page | What it covers |

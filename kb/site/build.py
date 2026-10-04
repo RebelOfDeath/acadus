@@ -17,6 +17,7 @@ import markdown
 
 ROOT = Path(__file__).resolve().parents[1]
 REPO = "https://github.com/JetBrains-Research/acadus-kb"
+SIBLING = ("Acadus plugin docs", "https://crispy-umbrella-o85wk21.pages.github.io/")
 WEB = ROOT / "src" / "acadus_kb" / "assets" / "web"
 
 PAGES = [
@@ -58,7 +59,7 @@ TEMPLATE = """<!doctype html>
 <nav class="rail" aria-label="Documentation">
   <a class="brand" href="index.html"><span class="word">Acadus<span>.</span></span><span class="sub">acadus-kb {version} docs</span></a>
   {nav}
-  <div class="rail-foot"><a href="{repo}">source on GitHub</a><br>MIT licensed</div>
+  <div class="rail-foot"><a href="{sibling_url}">{sibling}</a><br><a href="{repo}">source on GitHub</a><br>MIT licensed</div>
 </nav>
 <main>
   <article class="doc">
@@ -146,7 +147,7 @@ def build(out: Path) -> None:
             f'<a href="{next_[0]}.html" style="text-align:right"><span>next</span>{html.escape(next_[2])}</a>' if next_ else "") + "</nav>"
         (out / f"{slug}.html").write_text(TEMPLATE.format(
             title=html.escape("acadus-kb" if slug == "index" else f"{title}: acadus-kb"), body_class="home" if slug == "index" else "",
-            version=version, nav=nav, repo=REPO, label=html.escape(label), source=html.escape(src), body=body,
+            version=version, nav=nav, repo=REPO, sibling=html.escape(SIBLING[0]), sibling_url=SIBLING[1], label=html.escape(label), source=html.escape(src), body=body,
             screens="", pager=pager), encoding="utf-8")
     print(f"built {len(PAGES)} pages into {out}")
 
