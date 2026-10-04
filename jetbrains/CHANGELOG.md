@@ -43,6 +43,10 @@
   combines stale artifacts, unbound artifacts, undeclared ids, and manifest problems;
   Provenance and Runs have icons, inline staleness, and readable times. Overleaf moved into the
   Overview and the skill registry into its dialog.
+- The Zotero tab is one view: the collection tree, the selected collection's items (or a
+  search's results) with authors, year, and DOI and a check on those already in the `.bib`
+  file, and the `.bib` file's references below with conflicts marked. Header buttons replace the
+  rows of buttons, and an unreachable Zotero says so with Retry and the connection settings.
 - About Acadus has one Close button and the IDE's font; the integration groups in Settings are
   collapsible; the knowledge base tab's toolbar buttons are labeled.
 - The documentation follows the acadus-kb docs: `README.md` is the overview and 13 pages in

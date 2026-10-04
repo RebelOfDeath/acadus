@@ -153,13 +153,19 @@ class IDE:
     # --- Capture -----------------------------------------------------------------------
 
     def shot(self, path: str | Path, target: str = "frame", scale: int = 2) -> Path:
-        """Paints the project frame, or with target="dialog" the topmost showing dialog,
-        into a PNG at [scale] times its size."""
+        """Paints the project frame, the topmost showing dialog (target="dialog"), or one tool
+        window with its header (target="toolwindow:<id>") into a PNG at [scale] times its size."""
         path = Path(path).resolve()
         path.parent.mkdir(parents=True, exist_ok=True)
         self.js(f"""(function() {{
             var w = null
-            if ("{target}" == "dialog") {{
+            if ("{target}".indexOf("toolwindow:") == 0) {{
+                // The tool window's own decorated component, header included.
+                var tw = com.intellij.openapi.wm.ToolWindowManager.getInstance({self.PROJECT}).getToolWindow("{target}".substring(11))
+                var c = tw.getComponent()
+                while (c.getParent() != null && !(c.getParent() instanceof javax.swing.JLayeredPane) && String(c.getClass().getName()).indexOf("InternalDecorator") < 0) c = c.getParent()
+                w = c
+            }} else if ("{target}" == "dialog") {{
                 var all = java.awt.Window.getWindows()
                 for (var i = 0; i < all.length; i++) {{ var c = all[i]; if (c.isShowing() && c instanceof java.awt.Dialog) w = c }}
                 if (w == null) throw "no dialog is showing"

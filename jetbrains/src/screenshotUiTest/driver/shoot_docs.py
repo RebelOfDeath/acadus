@@ -31,6 +31,16 @@ def open_kb(ide: IDE, route: str = "") -> None:
          .invoke(t.getField("INSTANCE").get(null), {ide.PROJECT}, "{route}")""")
 
 
+def tool_window_width(ide: IDE, width: int) -> None:
+    """Sets the Acadus tool window to [width] pixels. stretchWidth is relative, so a fixed
+    stretch would add up over runs, since the IDE remembers the width."""
+    ide.later(f"""var twm = com.intellij.openapi.wm.ToolWindowManager.getInstance({ide.PROJECT})
+                  var tw = twm.getToolWindow('Acadus')
+                  if (twm.isMaximized(tw)) twm.setMaximized(tw, false)
+                  tw.stretchWidth({width} - tw.getComponent().getWidth())""")
+    time.sleep(2)
+
+
 def prepare(ide: IDE) -> None:
     ide.frame_size(1440, 900)
     ide.expire_notifications()
@@ -46,14 +56,18 @@ def main() -> None:
     ide.wait_smart()
     OUT.mkdir(parents=True, exist_ok=True)
 
+    # Compile inside the IDE first, so its record of the PDF matches the manuscript.
+    sync = ide.acadus_class("com.jetbrains.acadus.engine.latex.LaTeXPdfSyncService")
+    ide.later(f"{ide.PROJECT}.getService({sync}).compileNow()")
+    time.sleep(20)
+
     # The editor with its PDF preview, and the tool window's Overview.
     prepare(ide)
     ide.open_file("paper/main.tex", line=76)
     ide.tool_window("Acadus")
     time.sleep(4)
     # Wide enough that all five tabs show next to the header buttons.
-    ide.later(f"com.intellij.openapi.wm.ToolWindowManager.getInstance({ide.PROJECT}).getToolWindow('Acadus').stretchWidth(170)")
-    time.sleep(3)
+    tool_window_width(ide, 640)
     select_tab(ide, 0)
     ide.hide_trial_button()
     ide.shot(OUT / "overview.png")
@@ -82,6 +96,37 @@ def main() -> None:
         ide.later(f"com.intellij.openapi.vfs.LocalFileSystem.getInstance().refreshAndFindFileByPath('{script}').refresh(false, false)")
         time.sleep(3)
         ide.action("Acadus.ReindexProject")
+
+    # The Zotero tab on the Demo collection. Only My Library > Demo is left in the tree, so the
+    # screenshot shows none of the account's other collections or group libraries.
+    prepare(ide)
+    ide.tool_window("Acadus")
+    time.sleep(3)
+    # Maximized over the editor area, which the tab's three panes need.
+    ide.later(f"""var twm = com.intellij.openapi.wm.ToolWindowManager.getInstance({ide.PROJECT})
+                  twm.setMaximized(twm.getToolWindow('Acadus'), true)""")
+    select_tab(ide, 4)
+    time.sleep(4)
+    ide.hide_trial_button()
+    ide.later(f"""
+        var tw = com.intellij.openapi.wm.ToolWindowManager.getInstance({ide.PROJECT}).getToolWindow("Acadus")
+        function find(c) {{ if (c instanceof javax.swing.JTree) return c; if (c instanceof java.awt.Container) {{ var k = c.getComponents(); for (var i = 0; i < k.length; i++) {{ var f = find(k[i]); if (f) return f }} }} return null }}
+        var tree = find(tw.getContentManager().getSelectedContent().getComponent())
+        var root = tree.getModel().getRoot(), demo = null
+        for (var i = root.getChildCount() - 1; i >= 0; i--) {{
+            var lib = root.getChildAt(i)
+            if (lib.getUserObject().isGroup()) {{ root.remove(i); continue }}
+            for (var j = lib.getChildCount() - 1; j >= 0; j--) {{
+                if (String(lib.getChildAt(j).getUserObject().getName()) == "Demo") demo = lib.getChildAt(j); else lib.remove(j)
+            }}
+        }}
+        tree.getModel().reload()
+        tree.expandRow(0)
+        if (demo != null) tree.setSelectionPath(new javax.swing.tree.TreePath(demo.getPath()))""")
+    time.sleep(5)
+    ide.shot(OUT / "zotero.png", target="toolwindow:Acadus")
+    ide.later(f"""var twm = com.intellij.openapi.wm.ToolWindowManager.getInstance({ide.PROJECT})
+                  twm.setMaximized(twm.getToolWindow('Acadus'), false)""")
 
     # The knowledge base tab: Today, then a paper.
     prepare(ide)

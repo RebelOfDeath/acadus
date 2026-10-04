@@ -34,16 +34,24 @@ can be added by its numeric id, from its URL
 
 ## The Zotero tab
 
-The tool window's **Zotero** tab has **Search** and **Browse** at the top and
-the tracked references below. **Tools > Acadus > Zotero Library…** opens the same UI
-as a dialog. Tracked references are recorded in
-`.acadus/zotero-references.json`.
+![The Zotero tab on a collection](images/zotero.png)
+
+The tool window's **Zotero** tab shows every library's collection tree on the
+left, fetched live from Zotero, and the items of the selected collection on
+the right. Typing in the search field and pressing Enter searches the library
+picked next to it by title, author, and year; clearing the field goes back to
+the collection. The references already in the `.bib` file are listed below.
+**Tools > Acadus > Zotero Library…** opens the same view as a dialog.
 
 | Part | What it does |
 |---|---|
-| Search | Pick a library and search it. **Open in Zotero** (or double-click) shows the item in the desktop client; **Add to Bibliography** appends Zotero's own BibTeX export of it to the `.bib` file |
-| Browse | Each library's collection tree, fetched live from Zotero. Selecting a collection lists the items directly in it. **Add Selected** adds the highlighted item; **Add All in Collection** adds every listed item after a confirmation, reports the ones already tracked or whose cite key collides with an untracked entry, and writes the file once; **Refresh** fetches the trees again |
-| Tracked references | Every item Acadus added, with its library. **Remove** deletes the `.bib` entry, but only if it has not changed since Acadus wrote it |
+| Items | Each item's title, then its authors, year, and DOI; a check marks the ones already in the `.bib` file. Select one or several and click **Add to Bibliography**, which appends Zotero's own BibTeX export of each. Double-click shows an item in the Zotero app; right-click also opens its DOI |
+| Header buttons | **Add to Bibliography**, **Add All in Collection** (after a confirmation; items already there or whose cite key collides with an untracked entry are reported, and the file is written once), **Open in Zotero**, **Refresh**, and **Help** |
+| In references.bib | Every reference Acadus added, with its cite key and title; a warning marks one that changed outside Acadus. **Remove** deletes an entry, but only if it has not changed since Acadus wrote it; **Resolve** appears when there is something to review |
+
+Tracked references are recorded in `.acadus/zotero-references.json`. When
+Zotero is not running, or its local API is off, the item list says so, with
+**Retry** and a link to the connection settings.
 
 Browsing is capped at 500 collections and 500 items per collection per
 library, and the item list says when a collection was cut short. Acadus never

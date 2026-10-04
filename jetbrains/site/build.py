@@ -42,6 +42,7 @@ SCREENS = [
     ("overview.png", "Overview", "the project's status and every area of Acadus, next to the manuscript and its PDF", True),
     ("issues.png", "Issues", "what a change to the training script made stale, and why", False),
     ("provenance.png", "Provenance", "each producer's artifacts, with staleness inline", False),
+    ("zotero.png", "Zotero", "a Zotero collection next to the references already in the .bib file", False),
     ("knowledge-base.png", "Knowledge base", "the papers behind the project as an acadus-kb graph, in an editor tab", False),
     ("knowledge-base-paper.png", "Paper", "a paper's card, claims, and concepts, each with its quote", False),
 ]
