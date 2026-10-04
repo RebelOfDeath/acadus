@@ -4,6 +4,7 @@ This project uses Acadus for provenance-tracked code-to-paper propagation. Alway
 follow the `acadus` skill (`.claude/skills/acadus/SKILL.md`) when creating or editing
 `.acadus/manifest.yaml`, producer scripts, or `\acadusvalue{}` / `% acadus:figure id=` bindings in
 `.tex` files, so provenance tracking stays coherent.
+
 ## ICML manuscript style (icml2026)
 
 This manuscript uses ICML's `icml2026` style. Always consult and follow the `style-icml` skill

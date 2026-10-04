@@ -316,9 +316,7 @@ class LaTeXPdfSyncService(private val project: Project) {
 
     /** The root document's .log, where TeX writes the full story of a failed run. */
     private fun openCompileLog() {
-        val root = com.intellij.openapi.application.ReadAction.compute<com.intellij.openapi.vfs.VirtualFile?, Throwable> {
-            project.service<LaTeXProjectService>().findRootDocument()
-        } ?: return
+        val root = com.intellij.openapi.application.runReadAction { project.service<LaTeXProjectService>().findRootDocument() } ?: return
         val log = com.intellij.openapi.vfs.LocalFileSystem.getInstance()
             .refreshAndFindFileByPath(root.parent.path + "/" + root.nameWithoutExtension + ".log") ?: return
         com.intellij.openapi.fileEditor.FileEditorManager.getInstance(project).openFile(log, true)

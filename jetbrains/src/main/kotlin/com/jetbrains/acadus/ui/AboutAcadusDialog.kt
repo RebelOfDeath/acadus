@@ -1,7 +1,5 @@
 package com.jetbrains.acadus.ui
 
-import com.intellij.ide.plugins.PluginManagerCore
-import com.intellij.openapi.extensions.PluginId
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.ui.DialogWrapper
 import com.intellij.ui.dsl.builder.panel
@@ -26,7 +24,7 @@ class AboutAcadusDialog(project: Project) : DialogWrapper(project, false) {
     override fun createActions(): Array<Action> = arrayOf(okAction.apply { putValue(Action.NAME, "Close") })
 
     override fun createCenterPanel(): JComponent {
-        val version = PluginManagerCore.getPlugin(PluginId.getId("com.jetbrains.acadus"))?.version.orEmpty()
+        val version = pluginVersion()
         return panel {
             row { label("Acadus $version").bold() }
             row {
@@ -50,5 +48,14 @@ class AboutAcadusDialog(project: Project) : DialogWrapper(project, false) {
                 browserLink("github.com/JetBrains-Research/acadus", "https://github.com/JetBrains-Research/acadus")
             }
         }
+    }
+
+    private companion object {
+        /** The version the build stamped into plugin.xml; the plugin lookups that return it are internal API. */
+        fun pluginVersion(): String = runCatching {
+            AboutAcadusDialog::class.java.getResourceAsStream("/META-INF/plugin.xml")?.use { stream ->
+                Regex("<version>([^<]+)</version>").find(stream.readBytes().toString(Charsets.UTF_8))?.groupValues?.get(1)?.trim()
+            }
+        }.getOrNull().orEmpty()
     }
 }

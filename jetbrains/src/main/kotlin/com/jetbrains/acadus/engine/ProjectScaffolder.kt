@@ -272,7 +272,13 @@ follow the `acadus` skill (`.claude/skills/acadus/SKILL.md`) when creating or ed
         fun appendFile(rel: String, content: String) {
             val f = File(baseDir, rel)
             if (f.exists()) {
-                if (!f.readText().contains(content.trim())) { f.appendText("\n$content"); created.add("$rel (appended)") }
+                val existing = f.readText()
+                if (!existing.contains(content.trim())) {
+                    // A blank line between sections, so appended Markdown headings stay headings.
+                    val gap = if (existing.isEmpty() || existing.endsWith("\n\n")) "" else if (existing.endsWith("\n")) "\n" else "\n\n"
+                    f.appendText(gap + content.trimEnd() + "\n")
+                    created.add("$rel (appended)")
+                }
                 else skipped.add(rel)
             } else {
                 f.parentFile.mkdirs(); f.writeText(content); created.add(rel)

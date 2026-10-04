@@ -102,13 +102,15 @@ class AcadusToolWindowFactory : ToolWindowFactory, DumbAware {
         add(zotero, "Zotero", AcadusWebHelpProvider.TOPIC_ZOTERO)
 
         val am = ActionManager.getInstance()
+        // Two header buttons, so the tabs keep the room; the rest is in the gear menu.
         toolWindow.setTitleActions(listOfNotNull(
             am.getAction("Acadus.RegenerateAllStale"),
-            am.getAction("Acadus.CheckCitations"),
-            am.getAction("Acadus.ReindexProject"),
             DocsForSelectedTabAction(toolWindow)
         ))
         toolWindow.setAdditionalGearActions(DefaultActionGroup().apply {
+            am.getAction("Acadus.CheckCitations")?.let { add(it) }
+            am.getAction("Acadus.ReindexProject")?.let { add(it) }
+            addSeparator()
             am.getAction("Acadus.OpenSettings")?.let { add(it) }
             am.getAction("Acadus.Docs")?.let { add(it) }
             am.getAction("Acadus.About")?.let { add(it) }

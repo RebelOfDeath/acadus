@@ -3,7 +3,6 @@ package com.jetbrains.acadus.ui
 import com.intellij.icons.AllIcons
 import com.intellij.ide.BrowserUtil
 import com.intellij.ide.DataManager
-import com.intellij.ide.plugins.PluginManagerCore
 import com.intellij.openapi.actionSystem.ActionManager
 import com.intellij.openapi.actionSystem.ActionPlaces
 import com.intellij.openapi.actionSystem.ActionUiKind
@@ -12,7 +11,6 @@ import com.intellij.openapi.actionSystem.CommonDataKeys
 import com.intellij.openapi.actionSystem.ex.ActionUtil
 import com.intellij.openapi.actionSystem.impl.SimpleDataContext
 import com.intellij.openapi.components.service
-import com.intellij.openapi.extensions.PluginId
 import com.intellij.openapi.fileChooser.FileChooser
 import com.intellij.openapi.fileChooser.FileChooserDescriptorFactory
 import com.intellij.openapi.options.ShowSettingsUtil
@@ -146,7 +144,8 @@ internal class OverviewPanel(private val project: Project) : JPanel(BorderLayout
     private fun Panel.features() {
         val ps = AcadusProjectSettings.getInstance(project).also { it.ensureSeeded() }.state
         val kb = runCatching { KnowledgeBaseService.getInstance(project).status() }.getOrNull()
-        val mcpOn = PluginManagerCore.getPlugin(PluginId.getId("com.intellij.mcpServer"))?.isEnabled == true
+        // The MCP Server plugin's toolset extension point exists only while that plugin is enabled.
+        val mcpOn = com.intellij.openapi.application.ApplicationManager.getApplication().extensionArea.hasExtensionPoint("com.intellij.mcpServer.mcpToolset")
 
         group("What Acadus does") {
             feature(
@@ -154,16 +153,16 @@ internal class OverviewPanel(private val project: Project) : JPanel(BorderLayout
                 "Declare which script produces each figure and number. Acadus fingerprints its inputs and marks results stale when code or data change.",
                 AcadusWebHelpProvider.TOPIC_ARTIFACTS
             ) {
-                link("Register a producer…") { registerProducer() }
-                link("Open the manifest") { openFile(".acadus/manifest.yaml") }
+                link("Register producer…") { registerProducer() }
+                link("Open manifest") { openFile(".acadus/manifest.yaml") }
             }
             feature(
                 AllIcons.Actions.Execute, "Keep the paper current",
                 "Regenerating reruns producers, writes values into acadus-values.tex, and proposes a new wording for sentences whose numbers changed.",
                 AcadusWebHelpProvider.TOPIC_MANUSCRIPT
             ) {
-                link("Regenerate all stale") { runAction("Acadus.RegenerateAllStale") }
-                link("Propagate current outputs") { runAction("Acadus.PropagateFromOutputs") }
+                link("Regenerate stale") { runAction("Acadus.RegenerateAllStale") }
+                link("Use current outputs") { runAction("Acadus.PropagateFromOutputs") }
             }
             feature(
                 AllIcons.FileTypes.Text, "Write the manuscript",
