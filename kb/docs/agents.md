@@ -28,12 +28,14 @@ From inside a knowledge base (or with `--kb`):
 ```sh
 acadus-kb agent install claude                 # skill in ~/.claude/skills/acadus-kb, server in your user config
 acadus-kb agent install claude --scope project # skill in ./.claude/skills, server in ./.mcp.json
+acadus-kb agent install claude --scope local   # skill in ./.claude/skills, server for this directory only, in your own config
 acadus-kb agent install codex                  # skill in ~/.agents/skills/acadus-kb, server via codex mcp add
 acadus-kb agent install codex --scope project  # skill in ./.agents/skills (the server stays user-wide)
 ```
 
 | Option | Meaning |
 |---|---|
+| `--scope user\|project\|local` | Where the skill and server go. `project` writes the knowledge base's absolute path into `./.mcp.json`, which is shared when committed; `local` keeps the server private to you and to this directory, which suits a knowledge base that belongs to one project |
 | `--docker CONTAINER` | Register `docker exec -i CONTAINER acadus-kb --kb /kb serve mcp` instead of a local process |
 | `--name NAME` | The server's name, to register several knowledge bases side by side (`acadus-kb-thesis`, `acadus-kb-team`) |
 | `--dry-run` | Print the steps without doing them |

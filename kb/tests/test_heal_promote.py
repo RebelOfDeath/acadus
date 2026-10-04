@@ -250,3 +250,36 @@ def test_web_pending_source_and_heal_endpoints(kb, run):
     assert client.get("/fonts.css").status_code == 200 and client.get("/archivo.woff2").status_code == 200
     assert "api.js" in client.get("/").text
     assert json.loads(client.get("/api/papers").text)[0]["id"] == pid
+
+
+def test_agent_install_local_scope(kb):
+    import acadus_kb.agents as agents
+    dry = agents.install("claude", scope="local", kb=kb, dry_run=True)
+    assert dry["skill"] == str(Path.cwd() / ".claude" / "skills" / "acadus-kb")
+    assert dry["steps"][-1].startswith("claude mcp add --scope local acadus-kb -- ")
+    assert dry["command"][-4:] == ["--kb", str(kb.root), "serve", "mcp"]
+
+
+def test_add_plan_adds_nothing(kb, run):
+    res = run("add", "10.5555/plan.1", "--offline", "--plan")
+    assert res["status"] == "success" and res["plan"]["intake"] == 1 and res["plan"]["candidates"] == 1
+    assert res["plan"]["estimated_cost_usd"] > 0
+    assert list(Store(KB(kb.root)).papers()) == []
+
+
+def test_web_cookie_is_named_per_port(kb):
+    from starlette.testclient import TestClient
+    from acadus_kb import index
+    from acadus_kb.web import build_app
+    index.update(kb, full=True)
+    app = build_app(KB(kb.root), "tok")
+    client = TestClient(app, base_url="http://127.0.0.1:8500")
+    login = client.get("/", params={"token": "tok"}, follow_redirects=False)
+    assert login.status_code == 303 and "acadus_token_8500=tok" in login.headers["set-cookie"]
+    assert client.get("/api/overview").status_code == 200
+    # A cookie left by a knowledge base on another port must not hide a valid header.
+    other = TestClient(app, base_url="http://127.0.0.1:8501")
+    other.cookies.set("acadus_token", "someone-elses")
+    other.cookies.set("acadus_token_8501", "someone-elses")
+    assert other.get("/api/overview").status_code == 401
+    assert other.get("/api/overview", headers={"X-Acadus-Token": "tok"}).status_code == 200

@@ -47,6 +47,14 @@ LOGIN_PAGE = """<!doctype html><meta charset="utf-8"><title>acadus-kb</title>
 or the URL that <code>acadus-kb serve web</code> printed at start (<code>docker logs</code> for a container).</p></body>"""
 
 
+def cookie_name(request) -> str:
+    """The session cookie, named per port: browsers share cookies across
+    ports on one host, so two servers on 127.0.0.1 would otherwise overwrite
+    each other's token. `acadus_token` is still read, for older cookies."""
+    port = request.url.port
+    return f"acadus_token_{port}" if port else "acadus_token"
+
+
 class Hub:
     """In-memory event logs for jobs and asks; a client replays from the
     start, so reconnecting or opening the page late loses nothing."""
@@ -543,8 +551,11 @@ def build_app(kb, token: str):
         host = (request.headers.get("host") or "").rsplit(":", 1)[0]
         if host not in LOOPBACK:
             return False
-        supplied = request.cookies.get("acadus_token") or request.headers.get("x-acadus-token") or ""
-        return secrets.compare_digest(supplied, token)
+        # Any one credential that matches is enough: a stale cookie from another
+        # knowledge base must not hide a valid header, or the other way round.
+        supplied = [request.cookies.get(cookie_name(request)), request.cookies.get("acadus_token"),
+                    request.headers.get("x-acadus-token")]
+        return any(s and secrets.compare_digest(s, token) for s in supplied)
 
     def api(fn):
         async def handler(request: Request):
@@ -571,7 +582,7 @@ def build_app(kb, token: str):
             if not secrets.compare_digest(given, token):
                 return PlainTextResponse("wrong token", status_code=401)
             resp = RedirectResponse("/", status_code=303)
-            resp.set_cookie("acadus_token", token, max_age=365 * 86400, httponly=True, samesite="strict")
+            resp.set_cookie(cookie_name(request), token, max_age=365 * 86400, httponly=True, samesite="strict")
             return resp
         if not authed(request):
             return HTMLResponse(LOGIN_PAGE, status_code=401)
