@@ -113,43 +113,41 @@
     </extensions>
 
     <actions>
+        <!-- Tools > Acadus: every Acadus action in one place, by area. Actions that need a
+             context (a Python file, a .tex binding) stay disabled until they have one. -->
         <group id="Acadus.Actions" text="Acadus" popup="true">
-            <action id="Acadus.RegenerateAllStale"
-                    class="com.jetbrains.acadus.actions.RegenerateAllStaleAction"
-                    text="Regenerate All Stale Artifacts"/>
-            <action id="Acadus.RegenerateElement"
-                    class="com.jetbrains.acadus.actions.RegenerateElementAction"
-                    text="Regenerate and Propagate"/>
-            <action id="Acadus.CheckCitations"
-                    class="com.jetbrains.acadus.actions.CheckCitationsAction"
-                    text="Check Citations (ARS)"/>
-            <action id="Acadus.ReindexProject"
-                    class="com.jetbrains.acadus.actions.ReindexAction"
-                    text="Reindex Provenance Graph"/>
-            <action id="Acadus.RegisterProducer"
-                    class="com.jetbrains.acadus.actions.RegisterProducerAction"
-                    text="Register as Producer"/>
-            <action id="Acadus.PropagateFromOutputs"
-                    class="com.jetbrains.acadus.actions.PropagateFromOutputsAction"
-                    text="Propagate from Current Outputs"/>
+            <add-to-group group-id="ToolsMenu" anchor="last"/>
+            <separator text="Project"/>
             <action id="Acadus.InitializeProject"
                     class="com.jetbrains.acadus.actions.InitializeAcadusProjectAction"
                     text="Initialize Research Project…"/>
             <action id="Acadus.MigrateTemplate"
                     class="com.jetbrains.acadus.actions.MigrateTemplateAction"
                     text="Change Paper Template…"/>
+            <action id="Acadus.ReindexProject"
+                    class="com.jetbrains.acadus.actions.ReindexAction"
+                    text="Reindex Provenance Graph"/>
+            <separator text="Results"/>
+            <action id="Acadus.RegenerateAllStale"
+                    class="com.jetbrains.acadus.actions.RegenerateAllStaleAction"
+                    text="Regenerate All Stale Artifacts"/>
+            <action id="Acadus.RegenerateElement"
+                    class="com.jetbrains.acadus.actions.RegenerateElementAction"
+                    text="Regenerate and Propagate"/>
+            <action id="Acadus.PropagateFromOutputs"
+                    class="com.jetbrains.acadus.actions.PropagateFromOutputsAction"
+                    text="Propagate from Current Outputs"/>
+            <action id="Acadus.RegisterProducer"
+                    class="com.jetbrains.acadus.actions.RegisterProducerAction"
+                    text="Register as Producer"/>
+            <separator text="Manuscript"/>
             <action id="Acadus.BindFigure"
                     class="com.jetbrains.acadus.actions.BindFigureAction"
                     text="Acadus: Bind as Figure"/>
-            <action id="Acadus.ConnectOverleaf"
-                    class="com.jetbrains.acadus.actions.ConnectOverleafAction"
-                    text="Connect to Overleaf…"/>
-            <action id="Acadus.PullFromOverleaf"
-                    class="com.jetbrains.acadus.actions.PullFromOverleafAction"
-                    text="Pull from Overleaf"/>
-            <action id="Acadus.PushToOverleaf"
-                    class="com.jetbrains.acadus.actions.PushToOverleafAction"
-                    text="Push to Overleaf"/>
+            <action id="Acadus.CheckCitations"
+                    class="com.jetbrains.acadus.actions.CheckCitationsAction"
+                    text="Check Citations (ARS)"/>
+            <separator text="Literature"/>
             <action id="Acadus.SearchZoteroLibrary"
                     class="com.jetbrains.acadus.actions.SearchZoteroLibraryAction"
                     text="Zotero Library…"/>
@@ -163,12 +161,28 @@
                 <action id="Acadus.KnowledgeBase.ConnectAgents"
                         class="com.jetbrains.acadus.actions.kb.ConnectAgentsToKnowledgeBaseAction"/>
             </group>
-            <action id="Acadus.OpenSettings"
-                    class="com.jetbrains.acadus.actions.OpenAcadusSettingsAction"
-                    text="Open Acadus Settings…"/>
+            <separator text="Overleaf"/>
+            <action id="Acadus.ConnectOverleaf"
+                    class="com.jetbrains.acadus.actions.ConnectOverleafAction"
+                    text="Connect to Overleaf…"/>
+            <action id="Acadus.PullFromOverleaf"
+                    class="com.jetbrains.acadus.actions.PullFromOverleafAction"
+                    text="Pull from Overleaf"/>
+            <action id="Acadus.PushToOverleaf"
+                    class="com.jetbrains.acadus.actions.PushToOverleafAction"
+                    text="Push to Overleaf"/>
+            <separator text="Agents"/>
             <action id="Acadus.OpenSkillRegistry"
                     class="com.jetbrains.acadus.actions.OpenSkillRegistryAction"
                     text="Open Skill Registry…"/>
+            <separator/>
+            <action id="Acadus.OpenSettings"
+                    class="com.jetbrains.acadus.actions.OpenAcadusSettingsAction"
+                    text="Open Acadus Settings…"/>
+            <action id="Acadus.Docs"
+                    class="com.jetbrains.acadus.actions.OpenAcadusDocsAction">
+                <add-to-group group-id="HelpMenu" anchor="after" relative-to-action="HelpTopics"/>
+            </action>
             <action id="Acadus.About"
                     class="com.jetbrains.acadus.actions.AboutAcadusAction"
                     text="About Acadus…"/>
@@ -228,19 +242,6 @@
             <reference ref="Acadus.ToggleUnderline"/>
             <reference ref="Acadus.ToggleLink"/>
             <add-to-group group-id="EditorPopupMenu" anchor="last"/>
-        </group>
-        <group id="Acadus.ToolsMenu" popup="false">
-            <reference ref="Acadus.InitializeProject"/>
-            <reference ref="Acadus.MigrateTemplate"/>
-            <reference ref="Acadus.ConnectOverleaf"/>
-            <reference ref="Acadus.PullFromOverleaf"/>
-            <reference ref="Acadus.PushToOverleaf"/>
-            <reference ref="Acadus.SearchZoteroLibrary"/>
-            <reference ref="Acadus.KnowledgeBase.Open"/>
-            <reference ref="Acadus.OpenSkillRegistry"/>
-            <separator/>
-            <reference ref="Acadus.About"/>
-            <add-to-group group-id="ToolsMenu" anchor="last"/>
         </group>
         <action id="Acadus.KnowledgeBase.Add"
                 class="com.jetbrains.acadus.actions.kb.AddToKnowledgeBaseAction"/>
