@@ -1,0 +1,236 @@
+package com.jetbrains.acadus.ui.kb
+
+import com.intellij.icons.AllIcons
+import com.intellij.ide.BrowserUtil
+import com.intellij.ide.ui.LafManagerListener
+import com.intellij.openapi.actionSystem.ActionManager
+import com.intellij.openapi.actionSystem.ActionPlaces
+import com.intellij.openapi.actionSystem.DefaultActionGroup
+import com.intellij.openapi.application.ApplicationManager
+import com.intellij.openapi.fileEditor.FileEditor
+import com.intellij.openapi.fileEditor.FileEditorManager
+import com.intellij.openapi.fileEditor.FileEditorPolicy
+import com.intellij.openapi.fileEditor.FileEditorProvider
+import com.intellij.openapi.fileEditor.FileEditorState
+import com.intellij.openapi.fileEditor.FileEditorStateLevel
+import com.intellij.openapi.progress.ProgressIndicator
+import com.intellij.openapi.progress.Task
+import com.intellij.openapi.project.DumbAware
+import com.intellij.openapi.project.DumbAwareAction
+import com.intellij.openapi.project.Project
+import com.intellij.openapi.util.Disposer
+import com.intellij.openapi.util.UserDataHolderBase
+import com.intellij.openapi.vfs.VirtualFile
+import com.intellij.testFramework.LightVirtualFile
+import com.intellij.ui.JBColor
+import com.intellij.ui.components.JBLabel
+import com.intellij.ui.jcef.JBCefApp
+import com.intellij.ui.jcef.JBCefBrowser
+import com.intellij.util.ui.JBUI
+import com.intellij.util.ui.UIUtil
+import com.jetbrains.acadus.adapters.kb.KbWebServer
+import com.jetbrains.acadus.engine.kb.KnowledgeBaseService
+import org.cef.browser.CefBrowser
+import org.cef.browser.CefFrame
+import org.cef.handler.CefLifeSpanHandlerAdapter
+import org.cef.handler.CefLoadHandlerAdapter
+import org.cef.handler.CefRequestHandlerAdapter
+import org.cef.handler.CefResourceRequestHandler
+import org.cef.handler.CefResourceRequestHandlerAdapter
+import org.cef.misc.BoolRef
+import org.cef.network.CefRequest
+import java.awt.BorderLayout
+import java.awt.FlowLayout
+import java.beans.PropertyChangeListener
+import javax.swing.JButton
+import javax.swing.JComponent
+import javax.swing.JPanel
+import javax.swing.SwingConstants
+
+/** The editor-tab "file" for a project's knowledge base. Not on disk, so never restored on reopen. */
+class KnowledgeBaseVirtualFile(title: String, @Volatile var route: String) : LightVirtualFile(title) {
+    init {
+        isWritable = false
+    }
+}
+
+class KnowledgeBaseFileEditorProvider : FileEditorProvider, DumbAware {
+    override fun accept(project: Project, file: VirtualFile): Boolean = file is KnowledgeBaseVirtualFile
+    override fun createEditor(project: Project, file: VirtualFile): FileEditor = KnowledgeBaseEditor(project, file as KnowledgeBaseVirtualFile)
+    override fun getEditorTypeId(): String = "acadus-knowledge-base"
+    override fun getPolicy(): FileEditorPolicy = FileEditorPolicy.HIDE_DEFAULT_EDITOR
+}
+
+object KnowledgeBaseTab {
+
+    /**
+     * Opens the project's knowledge base in an editor tab, or focuses the open one, at [route]
+     * (`paper/<id>`, `concept/<slug>`, `challenge/<slug>`, `review`, or empty for Today).
+     */
+    fun open(project: Project, route: String = "") {
+        val manager = FileEditorManager.getInstance(project)
+        val existing = manager.openFiles.filterIsInstance<KnowledgeBaseVirtualFile>().firstOrNull()
+        if (existing != null) {
+            existing.route = route
+            manager.openFile(existing, true)
+            manager.getEditors(existing).filterIsInstance<KnowledgeBaseEditor>().forEach { it.navigate(route) }
+            return
+        }
+        val name = KnowledgeBaseService.getInstance(project).status().name
+        manager.openFile(KnowledgeBaseVirtualFile(if (name != null) "Knowledge Base: $name" else "Knowledge Base", route), true)
+    }
+}
+
+/**
+ * The acadus-kb web UI in an embedded browser. The server starts in the background on first
+ * open; the token rides on a request header added for this server's origin only, so the
+ * browser's shared cookie jar never mixes up two knowledge bases. Links leaving the server open
+ * in the system browser, and the page follows the IDE's light or dark theme.
+ */
+class KnowledgeBaseEditor(private val project: Project, private val file: KnowledgeBaseVirtualFile) : UserDataHolderBase(), FileEditor {
+
+    private val root = JPanel(BorderLayout())
+    private val content = JPanel(BorderLayout())
+
+    @Volatile
+    private var server: KbWebServer? = null
+    private var browser: JBCefBrowser? = null
+
+    init {
+        val actions = DefaultActionGroup(
+            DumbAwareAction.create("Reload", AllIcons.Actions.Refresh) { reload() },
+            DumbAwareAction.create("Open in Browser", AllIcons.General.Web) { server?.let { BrowserUtil.browse(it.loginUrl()) } },
+        )
+        ActionManager.getInstance().getAction("Acadus.KnowledgeBase.Sync")?.let { actions.add(it) }
+        val toolbar = ActionManager.getInstance().createActionToolbar(ActionPlaces.EDITOR_TOOLBAR, actions, true)
+        toolbar.targetComponent = root
+        root.add(toolbar.component, BorderLayout.NORTH)
+        root.add(content, BorderLayout.CENTER)
+        start()
+
+        ApplicationManager.getApplication().messageBus.connect(this)
+            .subscribe(LafManagerListener.TOPIC, LafManagerListener { applyTheme() })
+    }
+
+    private fun start() {
+        show(message("Starting the knowledge base…"))
+        object : Task.Backgroundable(project, "Starting the knowledge base", true) {
+            override fun run(indicator: ProgressIndicator) {
+                val started = runCatching { KnowledgeBaseService.getInstance(project).webServer(indicator) }
+                ApplicationManager.getApplication().invokeLater({
+                    if (Disposer.isDisposed(this@KnowledgeBaseEditor)) return@invokeLater
+                    started.fold(onSuccess = { attach(it) }, onFailure = { show(failure(it.message ?: it.toString())) })
+                }, project.disposed)
+            }
+        }.queue()
+    }
+
+    private fun attach(server: KbWebServer) {
+        this.server = server
+        if (!JBCefApp.isSupported()) {
+            show(message("This IDE cannot show web pages in an editor tab.", "Open in Browser") { BrowserUtil.browse(server.loginUrl()) })
+            return
+        }
+        browser?.let { Disposer.dispose(it) }
+        val browser = JBCefBrowser.createBuilder().build().also { Disposer.register(this, it) }
+        this.browser = browser
+        val client = browser.jbCefClient
+        val withToken = object : CefResourceRequestHandlerAdapter() {
+            override fun onBeforeResourceLoad(b: CefBrowser?, frame: CefFrame?, request: CefRequest): Boolean {
+                request.setHeaderByName(TOKEN_HEADER, server.token, true)
+                return false
+            }
+        }
+        client.addRequestHandler(object : CefRequestHandlerAdapter() {
+            override fun getResourceRequestHandler(
+                b: CefBrowser?, frame: CefFrame?, request: CefRequest, isNavigation: Boolean, isDownload: Boolean,
+                requestInitiator: String?, disableDefaultHandling: BoolRef?
+            ): CefResourceRequestHandler? = if (ownOrigin(server, request.url)) withToken else null
+
+            override fun onBeforeBrowse(b: CefBrowser?, frame: CefFrame?, request: CefRequest, userGesture: Boolean, isRedirect: Boolean): Boolean {
+                val url = request.url ?: return false
+                if (ownOrigin(server, url) || !(url.startsWith("http://") || url.startsWith("https://"))) return false
+                BrowserUtil.browse(url)
+                return true
+            }
+        }, browser.cefBrowser)
+        client.addLifeSpanHandler(object : CefLifeSpanHandlerAdapter() {
+            override fun onBeforePopup(b: CefBrowser?, frame: CefFrame?, targetUrl: String?, targetFrameName: String?): Boolean {
+                if (targetUrl != null) BrowserUtil.browse(targetUrl)
+                return true
+            }
+        }, browser.cefBrowser)
+        client.addLoadHandler(object : CefLoadHandlerAdapter() {
+            override fun onLoadEnd(b: CefBrowser?, frame: CefFrame?, httpStatusCode: Int) {
+                if (frame?.isMain == true) applyTheme()
+            }
+        }, browser.cefBrowser)
+        show(browser.component)
+        browser.loadURL(server.url(file.route))
+    }
+
+    /** Moves the open page to [route] without reloading it; the UI routes on the hash. */
+    fun navigate(route: String) {
+        val browser = browser ?: return
+        val hash = "#/" + route.trim().removePrefix("#").removePrefix("/")
+        browser.cefBrowser.executeJavaScript("location.hash = ${jsString(hash)};", browser.cefBrowser.url, 0)
+    }
+
+    private fun reload() {
+        val server = server
+        if (server == null || !server.isAlive) start() else browser?.cefBrowser?.reload()
+    }
+
+    private fun applyTheme() {
+        val browser = browser ?: return
+        val theme = if (JBColor.isBright()) "light" else "dark"
+        browser.cefBrowser.executeJavaScript(
+            "try { localStorage.setItem('acadus-theme', '$theme'); document.documentElement.dataset.theme = '$theme'; } catch (e) {}",
+            browser.cefBrowser.url, 0
+        )
+    }
+
+    private fun show(component: JComponent) {
+        content.removeAll()
+        content.add(component, BorderLayout.CENTER)
+        content.revalidate()
+        content.repaint()
+    }
+
+    private fun message(text: String, button: String? = null, onClick: (() -> Unit)? = null): JComponent {
+        val panel = JPanel(FlowLayout(FlowLayout.CENTER)).apply { border = JBUI.Borders.empty(40) }
+        panel.add(JBLabel(text, SwingConstants.CENTER).apply { foreground = UIUtil.getContextHelpForeground() })
+        if (button != null && onClick != null) panel.add(JButton(button).apply { addActionListener { onClick() } })
+        return panel
+    }
+
+    private fun failure(reason: String): JComponent =
+        message("<html><body style='width: 480px'>The knowledge base did not start: ${escape(reason)}</body></html>", "Retry") { start() }
+
+    override fun getComponent(): JComponent = root
+    override fun getPreferredFocusedComponent(): JComponent? = browser?.component
+    override fun getName(): String = "Knowledge Base"
+    override fun getState(level: FileEditorStateLevel): FileEditorState = FileEditorState.INSTANCE
+    override fun setState(state: FileEditorState) {}
+    override fun isModified(): Boolean = false
+    override fun isValid(): Boolean = true
+    override fun addPropertyChangeListener(listener: PropertyChangeListener) {}
+    override fun removePropertyChangeListener(listener: PropertyChangeListener) {}
+    override fun getFile(): VirtualFile = file
+
+    /** Closing the tab lets go of the server, so a knowledge base nobody looks at costs nothing. */
+    override fun dispose() {
+        if (!project.isDisposed) KnowledgeBaseService.getInstance(project).releaseWebServer()
+    }
+
+    private companion object {
+        const val TOKEN_HEADER = "X-Acadus-Token"
+
+        fun ownOrigin(server: KbWebServer, url: String?): Boolean =
+            url != null && (url == server.origin || url.startsWith(server.origin + "/"))
+
+        fun jsString(s: String): String = "'" + s.replace("\\", "\\\\").replace("'", "\\'").replace("\n", "\\n") + "'"
+
+        fun escape(s: String): String = s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+    }
+}

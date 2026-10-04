@@ -19,6 +19,7 @@ import com.intellij.ui.components.ActionLink
 import com.intellij.util.ui.JBUI
 import com.jetbrains.acadus.engine.AcadusEvents
 import com.jetbrains.acadus.engine.ProvenanceGraphService
+import com.jetbrains.acadus.engine.kb.KnowledgeBaseService
 import com.jetbrains.acadus.settings.AcadusProjectSettings
 import java.awt.*
 import java.io.File
@@ -28,7 +29,8 @@ import javax.swing.border.CompoundBorder
 /**
  * ONB1: Get Started checklist shown at the top of the Acadus tool window for new projects.
  *
- * Six steps, each with a live checkmark, action link, and dismiss control.
+ * Six steps, each with a live checkmark, action link, and dismiss control, plus an optional
+ * seventh (a literature knowledge base) that never keeps the checklist open by itself.
  * Steps 1–3 are derived from the live graph; steps 4–6 are event-recorded.
  */
 class GetStartedPanel(private val project: Project) : JPanel() {
@@ -39,7 +41,9 @@ class GetStartedPanel(private val project: Project) : JPanel() {
         val actionLabel: String,
         val isDone: () -> Boolean,
         // The action only runs with a .py file in its context, which a link click doesn't provide.
-        val needsPythonScript: Boolean = false
+        val needsPythonScript: Boolean = false,
+        // Offered, but never keeps the checklist open on its own.
+        val optional: Boolean = false
     )
 
     private val steps = listOf(
@@ -79,6 +83,13 @@ class GetStartedPanel(private val project: Project) : JPanel() {
             actionId = null,
             actionLabel = "",
             isDone = { AcadusProjectSettings.getInstance(project).state.onboardingCompiled }
+        ),
+        Step(
+            label = "Start a literature knowledge base (optional)",
+            actionId = "Acadus.KnowledgeBase.SetUp",
+            actionLabel = "Set up…",
+            isDone = { KnowledgeBaseService.getInstance(project).isPresent() },
+            optional = true
         )
     )
 
@@ -186,7 +197,7 @@ class GetStartedPanel(private val project: Project) : JPanel() {
                 return@invokeLater
             }
 
-            val allDone = steps.all { it.isDone() }
+            val allDone = steps.filterNot { it.optional }.all { it.isDone() }
             if (allDone) {
                 isVisible = false
                 return@invokeLater

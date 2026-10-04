@@ -55,6 +55,8 @@
         <fileEditorProvider implementation="com.jetbrains.acadus.ui.latex.LaTeXPreviewFileEditorProvider"/>
         <!-- V6: standalone PDF viewer; yields to marketplace PDF Viewer plugin when installed -->
         <fileEditorProvider implementation="com.jetbrains.acadus.ui.latex.AcadusPdfFileEditorProvider"/>
+        <!-- The acadus-kb web UI of the project's knowledge base, in an editor tab -->
+        <fileEditorProvider implementation="com.jetbrains.acadus.ui.kb.KnowledgeBaseFileEditorProvider"/>
         <projectService serviceImplementation="com.jetbrains.acadus.settings.AcadusConfig"/>
         <projectService serviceImplementation="com.jetbrains.acadus.settings.AcadusProjectSettings"/>
         <projectService serviceImplementation="com.jetbrains.acadus.engine.ManifestWriteService"/>
@@ -151,6 +153,16 @@
             <action id="Acadus.SearchZoteroLibrary"
                     class="com.jetbrains.acadus.actions.SearchZoteroLibraryAction"
                     text="Zotero Library…"/>
+            <group id="Acadus.KnowledgeBaseGroup" text="Literature Knowledge Base" popup="true">
+                <action id="Acadus.KnowledgeBase.Open"
+                        class="com.jetbrains.acadus.actions.kb.OpenKnowledgeBaseAction"/>
+                <action id="Acadus.KnowledgeBase.SetUp"
+                        class="com.jetbrains.acadus.actions.kb.SetUpKnowledgeBaseAction"/>
+                <action id="Acadus.KnowledgeBase.Sync"
+                        class="com.jetbrains.acadus.actions.kb.SyncKnowledgeBaseAction"/>
+                <action id="Acadus.KnowledgeBase.ConnectAgents"
+                        class="com.jetbrains.acadus.actions.kb.ConnectAgentsToKnowledgeBaseAction"/>
+            </group>
             <action id="Acadus.OpenSettings"
                     class="com.jetbrains.acadus.actions.OpenAcadusSettingsAction"
                     text="Open Acadus Settings…"/>
@@ -224,13 +236,17 @@
             <reference ref="Acadus.PullFromOverleaf"/>
             <reference ref="Acadus.PushToOverleaf"/>
             <reference ref="Acadus.SearchZoteroLibrary"/>
+            <reference ref="Acadus.KnowledgeBase.Open"/>
             <reference ref="Acadus.OpenSkillRegistry"/>
             <separator/>
             <reference ref="Acadus.About"/>
             <add-to-group group-id="ToolsMenu" anchor="last"/>
         </group>
+        <action id="Acadus.KnowledgeBase.Add"
+                class="com.jetbrains.acadus.actions.kb.AddToKnowledgeBaseAction"/>
         <group id="Acadus.ProjectViewGroup" popup="false">
             <reference ref="Acadus.RegisterProducer"/>
+            <reference ref="Acadus.KnowledgeBase.Add"/>
             <add-to-group group-id="ProjectViewPopupMenu" anchor="last"/>
         </group>
         <group id="Acadus.ManuscriptFolderGroup"

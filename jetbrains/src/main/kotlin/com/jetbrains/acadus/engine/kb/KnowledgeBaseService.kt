@@ -258,10 +258,13 @@ class KnowledgeBaseService(private val project: Project) : Disposable {
         }
     }
 
-    override fun dispose() {
+    /** Gives up this project's lease; the server stops when no other project holds one. */
+    fun releaseWebServer() {
         val held = synchronized(this) { leasedKey.also { leasedKey = null } } ?: return
         serviceIfCreated<KbWebServerRegistry>()?.release(held)
     }
+
+    override fun dispose() = releaseWebServer()
 
     // --- Helpers -------------------------------------------------------------------------
 
