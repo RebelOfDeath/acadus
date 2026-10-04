@@ -67,7 +67,10 @@ class KbWebServerRegistryTest : BasePlatformTestCase() {
     fun testACrashedServerIsRestartedWithoutCountingTheLeaseTwice() {
         val root = kb("literature")
         val server = registry.acquire(root, fake.executable.path)
-        server.handler.destroyProcess()
+        // A crash, simulated by killing the process tree: a graceful stop is a SIGINT, which a
+        // process started from a background shell ignores, and on macOS the framework Python's
+        // launcher would then die alone and orphan the interpreter it spawned.
+        com.intellij.execution.process.OSProcessUtil.killProcessTree(server.handler.process)
         assertTrue(server.handler.waitFor(10_000))
 
         val restarted = registry.acquire(root, fake.executable.path, alreadyLeased = true)
