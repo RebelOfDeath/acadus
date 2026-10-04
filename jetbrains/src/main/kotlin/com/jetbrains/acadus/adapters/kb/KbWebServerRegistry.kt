@@ -2,8 +2,8 @@ package com.jetbrains.acadus.adapters.kb
 
 import com.intellij.execution.process.KillableProcessHandler
 import com.intellij.execution.process.OSProcessUtil
-import com.intellij.execution.process.ProcessAdapter
 import com.intellij.execution.process.ProcessEvent
+import com.intellij.execution.process.ProcessListener
 import com.intellij.openapi.Disposable
 import com.intellij.openapi.components.Service
 import com.intellij.openapi.diagnostic.logger
@@ -103,7 +103,7 @@ class KbWebServerRegistry : Disposable {
             val cmd = AcadusKbCli.command(executable, root, listOf("serve", "web", "--port", port.toString(), "--token", token), root)
             val output = StringBuffer()
             val handler = KillableProcessHandler(cmd)
-            handler.addProcessListener(object : ProcessAdapter() {
+            handler.addProcessListener(object : ProcessListener {
                 override fun onTextAvailable(event: ProcessEvent, outputType: Key<*>) {
                     if (output.length < 20_000) output.append(event.text)
                 }

@@ -94,6 +94,8 @@ class KnowledgeBaseEditor(private val project: Project, private val file: Knowle
 
     @Volatile
     private var server: KbWebServer? = null
+    @Volatile
+    private var disposed = false
     private var browser: JBCefBrowser? = null
 
     init {
@@ -118,7 +120,7 @@ class KnowledgeBaseEditor(private val project: Project, private val file: Knowle
             override fun run(indicator: ProgressIndicator) {
                 val started = runCatching { KnowledgeBaseService.getInstance(project).webServer(indicator) }
                 ApplicationManager.getApplication().invokeLater({
-                    if (Disposer.isDisposed(this@KnowledgeBaseEditor)) return@invokeLater
+                    if (disposed) return@invokeLater
                     started.fold(onSuccess = { attach(it) }, onFailure = { show(failure(it.message ?: it.toString())) })
                 }, project.disposed)
             }
@@ -220,6 +222,7 @@ class KnowledgeBaseEditor(private val project: Project, private val file: Knowle
 
     /** Closing the tab lets go of the server, so a knowledge base nobody looks at costs nothing. */
     override fun dispose() {
+        disposed = true
         if (!project.isDisposed) KnowledgeBaseService.getInstance(project).releaseWebServer()
     }
 
