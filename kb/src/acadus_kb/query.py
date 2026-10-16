@@ -6,6 +6,7 @@ from __future__ import annotations
 import json
 import re
 import sqlite3
+from pathlib import Path
 
 from . import index, personal
 from .ids import parse_claim_id
@@ -168,14 +169,30 @@ if hasattr(sqlite3, "SQLITE_RECURSIVE"):
     READ_OPS.add(sqlite3.SQLITE_RECURSIVE)
 
 
-def sql(kb, query: str, limit: int = 200) -> dict:
-    """Read-only, row-capped, statement-type checked."""
+ALIAS_RE = re.compile(r"^up_[a-z0-9_]{1,60}$")
+
+
+def sql(kb, query: str, limit: int = 200, attach: list[tuple[str, object]] | None = None) -> dict:
+    """Read-only, row-capped, statement-type checked. `attach` is a list of
+    (alias, index file) pairs, the mirrors of upstreams, opened read-only as
+    `up_<name>` before the authorizer is set; the authorizer then refuses
+    ATTACH, DETACH, and every write, so a statement cannot reach any other
+    database file."""
     q = query.strip().rstrip(";").strip()
     if not re.match(r"^(select|with|explain)\b", q, re.IGNORECASE):
         raise KBError("only SELECT (or WITH ... SELECT) statements are allowed")
     if ";" in q:
         raise KBError("one statement at a time")
     con = index.open_read(kb)
+    for alias, path in attach or []:
+        if not ALIAS_RE.match(alias):
+            con.close()
+            raise KBError(f"not a schema name for an upstream: {alias!r}")
+        try:
+            con.execute(f"ATTACH DATABASE ? AS {alias}", (f"{Path(path).resolve().as_uri()}?mode=ro",))
+        except sqlite3.Error as e:
+            con.close()
+            raise KBError(f"could not attach {alias}: {e}")
 
     def authorizer(action, arg1, *rest):
         if action in READ_OPS:

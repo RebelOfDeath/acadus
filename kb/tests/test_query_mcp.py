@@ -115,6 +115,8 @@ def test_documented_queries_run(populated, run):
     import re
     from pathlib import Path
     doc = (Path(__file__).parent.parent / "docs" / "queries.md").read_text()
+    # The recipes for upstreams need a mirror to attach; tests/federation runs them.
+    doc = doc.split("## Querying upstreams")[0]
     blocks = re.findall(r"```sql\n(.*?)```", doc, re.S)
     assert len(blocks) >= 10
     for sql in blocks:

@@ -8,7 +8,8 @@ import inspect
 
 from . import __version__
 from .kb import KBError, Store
-from .tools import REQUIRED_PATCH_KEYS, Ctx, Tool, file_external_proposal, select  # noqa: F401  (re-exported)
+from .tools import (REQUIRED_PATCH_KEYS, Ctx, Tool, advertised_description, advertised_params,  # noqa: F401  (re-exported)
+                    federated, file_external_proposal, select)
 
 RESOURCE_DIRS = ("papers", "concepts", "challenges", "briefs")
 
@@ -36,6 +37,17 @@ review and never applies it. For semantic search over the PDFs themselves,
 use zotero-mcp; each paper's `source_ids.zotero` is the item key there."""
 
 
+LAYER_INSTRUCTIONS = """
+
+This knowledge base subscribes to other knowledge bases (its upstreams). Read
+tools take a `layer` argument: `local` for this one, an upstream's name, or
+`all` (the default). Every row says which layer it came from, and a paper
+that is in several layers is shown once with `also_in`. The `sql` tool has
+the local index as `main` and each pulled upstream attached read-only as
+`up_<name>`. `mark` works on an upstream's papers too; the reading state is
+kept in this knowledge base's own overlay."""
+
+
 def _load_server_class():
     try:
         from mcp.server.mcpserver import MCPServer
@@ -45,36 +57,40 @@ def _load_server_class():
         return FastMCP, False
 
 
-def _wrap(kb, t: Tool, who):
+def _wrap(kb, t: Tool, who, layers=()):
     """The MCP function for a registry tool: the handler's own signature
-    minus `kb` and `ctx`, so the framework derives the same input schema the
-    registry holds, and each call builds a Ctx for the current user."""
+    minus `kb` and `ctx` (and minus `layer` for a KB without upstreams), so
+    the framework derives the input schema the registry advertises, and each
+    call builds a Ctx for the current user."""
     def fn(**kwargs):
-        return t.handler(kb, Ctx(user=who()), **kwargs)
+        return t.handler(kb, Ctx(user=who(), layers=layers), **kwargs)
 
     sig = inspect.signature(t.handler)
+    params = advertised_params(kb, t)
     fn.__name__ = t.name
-    fn.__signature__ = sig.replace(parameters=t.params())
-    fn.__annotations__ = {p.name: p.annotation for p in t.params()} | {"return": sig.return_annotation}
+    fn.__signature__ = sig.replace(parameters=params)
+    fn.__annotations__ = {p.name: p.annotation for p in params} | {"return": sig.return_annotation}
     return fn
 
 
-def build_server(kb, user=None, role=None, tools=None):
+def build_server(kb, user=None, role=None, tools=None, layers=()):
     """`user` is the person whose reading state and notes `get`, `queue`, and
     `mark` use in a shared KB: an email, or a function returning the current
     one (a server resolves it per request). A personal KB ignores it.
     `role` limits the tools to those that role may call (None: all, as on a
-    local KB); `tools` names the ones to offer (None: all)."""
+    local KB); `tools` names the ones to offer (None: all). `layers` is the
+    layer selection a call uses when it names none (see layered.py); it
+    matters only for a KB with upstreams."""
     def who():
         return user() if callable(user) else user
 
     Server, v2 = _load_server_class()
-    kwargs = {"name": "acadus-kb", "instructions": INSTRUCTIONS}
+    kwargs = {"name": "acadus-kb", "instructions": INSTRUCTIONS + (LAYER_INSTRUCTIONS if federated(kb) else "")}
     if v2:
         kwargs["version"] = __version__
     server = Server(**kwargs)
     for t in select(names=tools, role=role):
-        server.tool(description=t.description)(_wrap(kb, t, who))
+        server.tool(description=advertised_description(kb, t))(_wrap(kb, t, who, tuple(layers or ())))
     _register_resources(server, kb, v2)
     return server
 
@@ -120,8 +136,8 @@ def _register_resources(server, kb, v2: bool) -> None:
             return _read_rel(kb, f"registry/{name}")
 
 
-def serve(kb, user=None) -> None:
-    build_server(kb, user=user).run("stdio")
+def serve(kb, user=None, layers=()) -> None:
+    build_server(kb, user=user, layers=layers).run("stdio")
 
 
 LOOPBACK_HOSTS = ("127.0.0.1", "localhost", "::1")
@@ -158,7 +174,7 @@ class TokenGate:
         await self.app(scope, receive, send)
 
 
-def http_app(kb, token: str, user=None, role=None, host: str = "127.0.0.1", path: str = "/mcp"):
+def http_app(kb, token: str, user=None, role=None, host: str = "127.0.0.1", path: str = "/mcp", layers=()):
     """The MCP server as a streamable-HTTP ASGI app behind the token check.
     On a non-loopback bind the framework's Host-header allow-list (a defence
     against DNS rebinding in a browser) is off, since a remote client names
@@ -168,12 +184,12 @@ def http_app(kb, token: str, user=None, role=None, host: str = "127.0.0.1", path
     if not token:
         raise KBError("the HTTP transport needs an access token")
     security = None if host in LOOPBACK_HOSTS else TransportSecuritySettings(enable_dns_rebinding_protection=False)
-    app = build_server(kb, user=user, role=role).streamable_http_app(
+    app = build_server(kb, user=user, role=role, layers=layers).streamable_http_app(
         streamable_http_path=path, host=host, transport_security=security)
     return TokenGate(app, token)
 
 
-def serve_http(kb, host: str = "127.0.0.1", port: int = 8422, token: str | None = None, user=None) -> None:
+def serve_http(kb, host: str = "127.0.0.1", port: int = 8422, token: str | None = None, user=None, layers=()) -> None:
     import os
     import secrets
 
@@ -181,4 +197,4 @@ def serve_http(kb, host: str = "127.0.0.1", port: int = 8422, token: str | None 
     token = token or os.environ.get("ACADUS_MCP_TOKEN") or secrets.token_urlsafe(24)
     print(f"acadus-kb MCP over HTTP for {kb.config.get('kb.name') or kb.root.name}: http://{host}:{port}/mcp", flush=True)
     print(f"send the token as 'Authorization: Bearer {token}'", flush=True)
-    uvicorn.run(http_app(kb, token, user=user, host=host), host=host, port=port, log_level="warning")
+    uvicorn.run(http_app(kb, token, user=user, host=host, layers=layers), host=host, port=port, log_level="warning")

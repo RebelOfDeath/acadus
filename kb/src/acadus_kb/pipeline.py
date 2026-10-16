@@ -25,7 +25,7 @@ class ValidationFailed(KBError):
 
 class Context:
     def __init__(self, kb, log: RunLog, offline: bool = False, provider=None, budget_usd: float | None = None,
-                 user=None):
+                 user=None, cache_extra=None):
         self.kb = kb
         self.user = user
         self.store = Store(kb)
@@ -38,6 +38,7 @@ class Context:
         self.delta_for: list[str] = []
         self.recard: set[str] = set()
         self._cache = None
+        self.cache_extra = cache_extra   # a read-only cache backend for this run (the mirror of an upstream, for `copy`)
 
     @property
     def runner(self):
@@ -52,7 +53,7 @@ class Context:
         """The paper cache as this run sees it (a no-op session when none is configured)."""
         if self._cache is None:
             from .papercache import CacheSession
-            self._cache = CacheSession(self.kb, self.log, self.user)
+            self._cache = CacheSession(self.kb, self.log, self.user, extra=self.cache_extra)
         return self._cache
 
     def labels(self) -> Labels:
@@ -159,7 +160,7 @@ def stage_acquire(ctx: Context, only: set[str] | None = None, retry: bool | set[
 def sync(kb, plan: bool = False, stale_limit: int | None = None, budget_usd: float | None = None,
          offline: bool = False, pr: bool = False, extra_candidates=None, only: set[str] | None = None,
          include_sources: bool = True, provider=None, command: str = "sync", retry_failed: bool | set[str] = False,
-         delta_also: set[str] | None = None, recard: set[str] | None = None, user=None) -> dict:
+         delta_also: set[str] | None = None, recard: set[str] | None = None, user=None, cache_extra=None) -> dict:
     """`recard` is a set of paper ids whose current cards are re-run on
     purpose (the `recard` command); it implies `only`. `user` matters only in
     a shared KB, where it receives the reading statuses that sources set on
@@ -167,7 +168,8 @@ def sync(kb, plan: bool = False, stale_limit: int | None = None, budget_usd: flo
     if plan:
         from .plan import make_plan
         return make_plan(kb, offline=offline, stale_limit=stale_limit, extra_candidates=extra_candidates,
-                         include_sources=include_sources, provider=provider, only=only, recard=recard)
+                         include_sources=include_sources, provider=provider, only=only, recard=recard,
+                         cache_extra=cache_extra)
     from .llm import require_priced
     require_priced(kb, budget_usd, provider)
     if limit_reached(kb):
@@ -175,7 +177,8 @@ def sync(kb, plan: bool = False, stale_limit: int | None = None, budget_usd: flo
                 "`acadus-kb validate`, which resets the budget when it passes", "attempts": kb.config.get("validate.max_attempts")}
     with Lock(kb, command):
         log = RunLog(kb, command)
-        ctx = Context(kb, log, offline=offline, provider=provider, budget_usd=budget_usd, user=user)
+        ctx = Context(kb, log, offline=offline, provider=provider, budget_usd=budget_usd, user=user,
+                      cache_extra=cache_extra)
         ctx.recard = set(recard or ())
         if provider is None and kb.config.get("provider.kind") == "claude-cli":
             from .providers.claude_cli import ClaudeCLI

@@ -34,6 +34,38 @@ dark at the bottom of the rail.
 
 ![A paper record](images/paper.png)
 
+## Layers
+
+A knowledge base that subscribes to upstreams ([federation.md](federation.md))
+shows where each record comes from. The Papers view lists every subscription
+with its source, when it was last pulled and how many papers it holds, and a
+Pull button (and Pull all) that runs `acadus-kb pull` as a job; a mirror whose
+access was lost carries a "access lost" tag with the date, and one whose last
+pull failed says so. A Layer filter next to the reading and text filters
+limits the list to `local` or one upstream (the default is all of them), and
+its counts follow the papers shown from each layer. Each row has a badge for
+its layer, and a paper that another layer holds as well says "also in hax" with
+a link to that copy.
+
+![The Papers view with subscriptions, a layer filter, badges, and "also in"](images/federation-papers.png)
+
+Search (`/`) badges each hit the same way. An upstream's paper opens at
+`#/paper/<id>?layer=hax`, and every link inside that page (concepts,
+challenges, related papers, claims) stays in the layer. The reading buttons mark
+the paper in your own overlay, "Your notes" shows `overlay/notes/hax/<id>.md`,
+and the team's own notes from the upstream are shown separately. "Copy into my
+KB" first shows what the copy will do, whether the card can come from the
+upstream and what a card made here would cost, then runs `acadus-kb copy`, and
+opens the new paper. A paper this knowledge base already has shows "In my KB"
+instead. The other views (Concepts, Challenges, Contradictions, Traverse, Today)
+show this knowledge base; open an upstream's concept or challenge from one of
+its papers to see it in its layer. Ask has a Layers choice: all, local, or one
+upstream.
+
+![An upstream's paper with the copy confirmation](images/federation-paper.png)
+
+![Search with layer badges](images/federation-search.png)
+
 ## Adding papers
 
 Drop PDFs or `.bib` files anywhere on the page, or paste ids. The plan step
@@ -151,16 +183,19 @@ All endpoints are under `/api`, return JSON, and need the token.
 |---|---|
 | `GET /api/overview` | Name, version, model, counts, recent runs, typical card cost |
 | `GET /api/nodes` | Every node id, kind, label, status, and year, for labels and hover cards |
-| `GET /api/papers?status=&text=&sort=` | Papers, filtered by reading status and text status (`attention` for abstract-only and failed) |
-| `GET /api/get/{id}` | A record, as `acadus-kb get` returns it |
-| `GET /api/neighbors/{id}?relation=&direction=&depth=` | Typed neighbours with evidence |
-| `GET /api/search?q=&kind=&limit=` | Search results |
-| `GET /api/concepts` | The registry with paper counts, and every pending candidate with its blockers |
-| `GET /api/challenges?status=&about=`, `GET /api/contradictions?about=`, `GET /api/timeline/{slug}`, `GET /api/queue?n=` | As the commands of the same names |
+| `GET /api/papers?status=&text=&sort=&layer=` | Papers, filtered by reading status and text status (`attention` for abstract-only and failed). With upstreams each row has a `layer` and possibly `also_in`, and `layer` (`local`, an upstream, `all`) limits the rows |
+| `GET /api/get/{id}?layer=` | A record, as `acadus-kb get` returns it; with an upstream's `layer`, that layer's record with your reading block and notes |
+| `GET /api/neighbors/{id}?relation=&direction=&depth=&layer=` | Typed neighbours with evidence, in this knowledge base unless `layer` names an upstream |
+| `GET /api/search?q=&kind=&limit=&layer=` | Search results; with upstreams, from every layer unless `layer` limits them |
+| `GET /api/concepts?layer=` | The registry with paper counts, and every pending candidate with its blockers |
+| `GET /api/challenges?status=&about=&layer=`, `GET /api/contradictions?about=&layer=`, `GET /api/timeline/{slug}?layer=`, `GET /api/queue?n=&layer=` | As the commands of the same names. The first three read this knowledge base unless `layer` is given; the queue reads every layer |
+| `GET /api/upstreams` | Each subscription: source, whether and when it was pulled, its HEAD, paper and concept counts, whether access was lost |
+| `POST /api/pull` | `{name}` (or `{}` for every upstream): start `acadus-kb pull`; returns a stream id |
+| `POST /api/copy` | `{ref}` with `ref` as `upstream:paper_id`: start `acadus-kb copy` and return a stream id. With `{ref, plan: true}` it returns the plan at once: whether the card comes from the upstream, what a fresh card would cost, or that the paper is already here |
 | `GET /api/source/{id}` | A paper's text status, its last acquire log, and the card cost estimate |
 | `GET /api/proposals` | Open and recently resolved proposals |
 | `POST /api/proposals/{id}/approve`, `.../reject` | Decide a proposal (`{note}`) |
-| `POST /api/mark` | `{paper_id, status}`. In a shared knowledge base the status is the signed-in user's (`serve web --user EMAIL`); `/api/papers`, `/api/get/{id}`, `/api/queue`, and `/api/overview` then show that user's reading state |
+| `POST /api/mark` | `{paper_id, status, layer}`. In a shared knowledge base the status is the signed-in user's (`serve web --user EMAIL`); `/api/papers`, `/api/get/{id}`, `/api/queue`, and `/api/overview` then show that user's reading state |
 | `POST /api/inbox` | Upload one file (multipart `file`) into `inbox/` |
 | `POST /api/unstage` | Remove a staged inbox file (`{path}`) |
 | `POST /api/plan` | `{items}`: the plan, its cost, and possible duplicates |
@@ -169,7 +204,7 @@ All endpoints are under `/api`, return JSON, and need the token.
 | `POST /api/heal-upload` | Upload a PDF for a heal (multipart `file`); returns its name for `action: pdf` |
 | `POST /api/retry-failed` | Start `acadus-kb sync --retry-failed`; returns a stream id |
 | `POST /api/promote` | `{kind, key}` for one candidate, or `{}` for all; returns a stream id |
-| `POST /api/ask` | `{question, about}`; returns a stream id |
+| `POST /api/ask` | `{question, about, layer}`; `layer` is the selection the question's tool calls use by default. Returns a stream id |
 | `GET /api/asks` | Saved questions and answers |
 | `GET /api/stream/{id}` | Server-sent events for a job or a question, replayed from the start |
 | `GET /healthz` | `ok`, without a token, for container health checks |

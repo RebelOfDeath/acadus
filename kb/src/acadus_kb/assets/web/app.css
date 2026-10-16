@@ -546,3 +546,16 @@ sup.cite a:hover { background: var(--signal); color: var(--on-signal); text-deco
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+
+/* Layers: where a record came from, and the subscriptions behind them ------------ */
+.tag.layer { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+.tag.layer.local { background: transparent; color: var(--ink-2); border-color: var(--hair); }
+.also { font: 500 .72rem/1 var(--f-mono); color: var(--ink-3); margin-left: 8px; white-space: nowrap; }
+.also a { text-decoration: underline; text-underline-offset: 2px; }
+.subs { margin: 22px 0 6px; border-top: var(--rule); }
+.subs-head { display: flex; justify-content: space-between; align-items: center; padding: 10px 0 8px; }
+.sub-row { display: grid; grid-template-columns: 150px minmax(0, 1fr) auto auto; gap: 16px; align-items: center; padding: 9px 0; border-top: var(--hairline); }
+.sub-row .origin { overflow: hidden; text-overflow: ellipsis; }
+.sub-row .when { font: 400 .92rem/1.3 var(--f-text); color: var(--ink-2); display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.filters.layers .opt { background: none; border-top: 0; border-left: 0; border-right: 0; cursor: pointer; }
+.hit .tag.layer { margin-right: 6px; }

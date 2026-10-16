@@ -40,6 +40,9 @@ DEFAULTS: dict = {
     # The paper cache (docs/paper-cache.md). `backend = "none"` is today's behaviour.
     "cache": {"backend": "none", "path": "", "url": "", "publish": True, "near_hit": "ask", "near_hit_jaccard": 0.80},
     "index": {"fulltext": True, "chunk_chars": 2000},
+    # Subscriptions (docs/federation.md). `[[upstreams]]` entries are tables with name, url or path, and token_env.
+    "upstreams": [],
+    "federation": {"upstreams_max_mb": 500},
     "promotion": {"min_papers": 2, "complete": True, "challenge_stances": ["raises", "evidences", "reframes"]},
     "resolve": {"fuzzy_accept": 0.92, "fuzzy_cutoff": 0.85, "adjudicate": True, "adjudicate_neighbors": 10},
     "hygiene": {
@@ -167,6 +170,11 @@ fulltext = true
 # backend = "folder"               # none | folder
 # path = "~/.cache/acadus-kb/papers"
 # near_hit = "ask"                 # ask | verify | off
+
+# [[upstreams]]                    # shared knowledge bases to read next to this one; see docs/federation.md
+# name = "hax"
+# url = "https://kb.example.org/kb/hax"
+# token_env = "ACADUS_HAX_TOKEN"   # the name of an environment variable; the token itself never goes in this file
 
 [promotion]
 min_papers = 2

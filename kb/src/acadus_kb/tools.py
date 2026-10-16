@@ -11,14 +11,21 @@ annotations`) because the MCP framework reads them at registration.
 
 `Ctx` carries who is acting. `user` is the person whose reading state and
 notes a shared KB shows and changes; `role` is their role on this KB (None
-means a local KB, where nothing is withheld); `layers` is reserved for the
-federated reads of a later milestone; `source` names the front end (`mcp` or
-`ask`) in what the tool records."""
+means a local KB, where nothing is withheld); `layers` is the layer selection
+a call falls back on when it names none (Ask sets it, see layered.py);
+`source` names the front end (`mcp` or `ask`) in what the tool records.
+
+Most read tools take a `layer` argument (`local`, an upstream name, or `all`).
+It is advertised, in the MCP tool list and to the Ask harness, only when the
+KB has `[[upstreams]]`, so a KB without them offers exactly the tools it
+always did."""
 import inspect
 import json
 import re
 from dataclasses import dataclass, field
-from typing import Any, Callable
+from typing import Annotated, Any, Callable
+
+from pydantic import Field
 
 from .kb import KBError, Lock, Store
 
@@ -86,6 +93,38 @@ def schema_from_signature(fn) -> dict:
     schema.setdefault("properties", {})
     schema.setdefault("required", [])
     return {"type": "object", "properties": schema["properties"], "required": schema["required"]}
+
+
+# Layers --------------------------------------------------------------------------------
+
+LayerArg = Annotated[str | None, Field(description=(
+    "Which knowledge base layers to read: `local` (this one), the name of an upstream, a comma list, or `all` "
+    "(the default). Rows carry the `layer` they came from."))]
+LAYER_NOTE = (" Reads this knowledge base and its subscribed upstreams; pass `layer` to pick one (`local`, an "
+              "upstream name, or `all`); each row says which layer it came from.")
+
+
+def federated(kb) -> bool:
+    from .upstreams import has_upstreams
+    return has_upstreams(kb)
+
+
+def advertised_params(kb, t: "Tool") -> list[inspect.Parameter]:
+    """The handler's parameters as shown to a client: without `layer` unless
+    the KB has upstreams, so its tool list is unchanged otherwise."""
+    return [p for p in t.params() if p.name != "layer" or federated(kb)]
+
+
+def advertised_description(kb, t: "Tool") -> str:
+    has_layer = any(p.name == "layer" for p in t.params())
+    return t.description + (LAYER_NOTE if has_layer and federated(kb) else "")
+
+
+def advertised_schema(kb, t: "Tool") -> dict:
+    if federated(kb):
+        return t.input_schema
+    props = {k: v for k, v in t.input_schema["properties"].items() if k != "layer"}
+    return {**t.input_schema, "properties": props, "required": [r for r in t.input_schema["required"] if r != "layer"]}
 
 
 def tool(description: str, writes: bool = False, min_role: str = "reader"):
@@ -169,74 +208,75 @@ def summarize_result(content: Any, is_error: bool = False) -> str:
 
 @tool("Lexical FTS5 search with registry alias expansion over papers, concepts, challenges, "
       "claims, and full-text chunks. Returns ids, labels, snippets, scores, and the section of a full-text hit.")
-def search(kb, ctx, query: str, kind: str | None = None, limit: int = 20) -> dict:
-    from . import search as search_mod
-    return search_mod.search(kb, query, kind=kind, limit=limit)
+def search(kb, ctx, query: str, kind: str | None = None, limit: int = 20, layer: LayerArg = None) -> dict:
+    from . import layered
+    return layered.search(kb, query, kind=kind, limit=limit, layer=layer, ctx_layers=ctx.layers)
 
 
 @tool("The full record for a paper id, concept or challenge slug, or claim id: frontmatter, "
       "rendered sections, and the human-owned Notes or Discussion.")
-def get(kb, ctx, id: str) -> dict:
-    from . import query as q
-    res = q.get(kb, id, user=ctx.user)
+def get(kb, ctx, id: str, layer: LayerArg = None) -> dict:
+    from . import layered
+    res = layered.get(kb, id, user=ctx.user, layer=layer, ctx_layers=ctx.layers)
     res.pop("markdown", None)
     return res
 
 
 @tool("Typed traversal from a node with evidence on each hop. direction is out, in, or both; "
       "depth is 1 to 6; relation filters to one relation type.")
-def neighbors(kb, ctx, id: str, relation: str | None = None, direction: str = "both", depth: int = 1) -> dict:
-    from . import graph
-    return graph.neighbors(kb, id, relation=relation, direction=direction, depth=depth)
+def neighbors(kb, ctx, id: str, relation: str | None = None, direction: str = "both", depth: int = 1,
+              layer: LayerArg = None) -> dict:
+    from . import layered
+    return layered.neighbors(kb, id, relation=relation, direction=direction, depth=depth, layer=layer, ctx_layers=ctx.layers)
 
 
 @tool("Shortest path between two nodes (edges treated as undirected), with the relation, "
       "direction, and evidence of every hop.")
-def path(kb, ctx, a: str, b: str, max_depth: int = 4) -> dict:
-    from . import graph
-    return graph.path(kb, a, b, max_depth=max_depth)
+def path(kb, ctx, a: str, b: str, max_depth: int = 4, layer: LayerArg = None) -> dict:
+    from . import layered
+    return layered.path(kb, a, b, max_depth=max_depth, layer=layer, ctx_layers=ctx.layers)
 
 
 @tool("Challenges with status, raised and addressed counts, last movement, and the paper that "
       "last moved each. Filter by status and by a concept slug (includes its sub-concepts).")
-def challenges(kb, ctx, status: str | None = None, about: str | None = None) -> dict:
-    from . import query as q
-    return {"challenges": q.challenges(kb, status=status, about=about)}
+def challenges(kb, ctx, status: str | None = None, about: str | None = None, layer: LayerArg = None) -> dict:
+    from . import layered
+    return {"challenges": layered.challenges(kb, status=status, about=about, layer=layer, ctx_layers=ctx.layers)}
 
 
 @tool("Claim pairs joined by contradicts edges, with both claims' texts and quotes; filter "
       "by a concept slug and its sub-concepts.")
-def contradictions(kb, ctx, about: str | None = None) -> dict:
-    from . import query as q
-    return {"contradictions": q.contradictions(kb, about=about)}
+def contradictions(kb, ctx, about: str | None = None, layer: LayerArg = None) -> dict:
+    from . import layered
+    return {"contradictions": layered.contradictions(kb, about=about, layer=layer, ctx_layers=ctx.layers)}
 
 
 @tool("Dated events for a concept or challenge: every paper edge into it and every approved "
       "proposal that changed it.")
-def timeline(kb, ctx, slug: str) -> dict:
-    from . import query as q
-    return {"slug": slug, "events": q.timeline(kb, slug)}
+def timeline(kb, ctx, slug: str, layer: LayerArg = None) -> dict:
+    from . import layered
+    return {"slug": slug, "events": layered.timeline(kb, slug, layer=layer, ctx_layers=ctx.layers)}
 
 
 @tool("The reading queue: unread papers (and papers read ones cite but the KB lacks), each "
       "with its score breakdown and a plain-language why.")
-def queue(kb, ctx, n: int = 20) -> dict:
+def queue(kb, ctx, n: int = 20, layer: LayerArg = None) -> dict:
     from .queue import reading_queue
-    return {"queue": reading_queue(kb, n=n, user=ctx.user)}
+    return {"queue": reading_queue(kb, n=n, user=ctx.user, layer=layer, ctx_layers=ctx.layers)}
 
 
 @tool("Read-only SQL (SELECT or WITH) against the index, row-capped at 200. Tables: nodes, "
       "edges, claims, authors, paper_authors, venues, external_refs, chunks, nodes_fts, chunks_fts, meta.")
-def sql(kb, ctx, query: str) -> dict:
-    from . import query as q
-    return q.sql(kb, query, limit=200)
+def sql(kb, ctx, query: str, layer: LayerArg = None) -> dict:
+    from . import layered
+    return layered.sql(kb, query, limit=200, layer=layer, ctx_layers=ctx.layers)
 
 
 @tool("Set a paper's reading status (unread, skimmed, reading, read). The one write tool; "
       "same path as `acadus-kb mark`.", writes=True, min_role="reader")
-def mark(kb, ctx, paper_id: str, status: str) -> dict:
-    from .reading import mark as mark_paper
-    return mark_paper(kb, paper_id, status, user=ctx.user)
+def mark(kb, ctx, paper_id: str, status: str, layer: LayerArg = None) -> dict:
+    from . import layered
+    return layered.mark(kb, paper_id, status, user=ctx.user, layer=layer, ctx_layers=ctx.layers)
 
 
 @tool("File a proposal (merge-concepts, split-concept, add-alias, reparent, merge-challenges, "

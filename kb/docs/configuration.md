@@ -201,6 +201,36 @@ exact and near hits, and the policies.
 | `cache.near_hit` | `ask` | `ask`: a near hit becomes a `reuse-card` proposal and the paper waits. `verify`: a near hit that shares a work id with the paper and keeps at least `card.evidence_ratio` of its quotes is reused automatically, any other becomes a proposal. `off`: no near hits. A paper's own card when its text changes follows `card.on_text_change` instead |
 | `cache.near_hit_jaccard` | `0.80` | Estimated text similarity at or above which a cached record is a near hit without a matching id or title |
 
+## Upstreams
+
+Other knowledge bases this one reads next to its own. See
+[federation.md](federation.md) for pulling, layers, and your state on an
+upstream's papers.
+
+```toml
+[[upstreams]]
+name = "hax"
+url = "https://kb.example.org/kb/hax"
+token_env = "ACADUS_HAX_TOKEN"
+
+[[upstreams]]
+name = "lab"
+path = "../lab-kb"
+max_mb = 100
+
+[federation]
+upstreams_max_mb = 500
+```
+
+| Key | Default | Meaning |
+|---|---|---|
+| `upstreams[].name` | required | The layer's name: lower-case letters, digits, hyphens, and underscores, at most 40. `local` and `all` are reserved. It names the mirror folder and the SQL schema `up_<name>` |
+| `upstreams[].url` | | A hosted knowledge base's URL. The snapshot is `<url>/api/snapshot`. No credentials, query, or fragment in the URL; plain `http` only for a loopback address |
+| `upstreams[].path` | | A local folder that holds a knowledge base, relative to this one or absolute. Exactly one of `url` and `path` |
+| `upstreams[].token_env` | none | The name of the environment variable that holds the access token (sent as `Authorization: Bearer`). The token is never stored |
+| `upstreams[].max_mb` | `federation.upstreams_max_mb` | Size cap for this upstream's snapshot, as downloaded and as unpacked |
+| `federation.upstreams_max_mb` | `500` | The default size cap, in megabytes |
+
 ## Vocabulary
 
 | Key | Default | Meaning |
@@ -274,6 +304,7 @@ exact and near hits, and the policies.
 | `ACADUS_KB_ROOT` | The knowledge base, for commands run elsewhere |
 | `ACADUS_WEB_TOKEN` | The web UI's access token |
 | `ACADUS_MCP_TOKEN` | The access token for `serve mcp --http` (see [mcp.md](mcp.md#over-http)) |
+| The variable named by an upstream's `token_env` | The access token for that upstream, for `pull` and the web UI's Pull button |
 | `ACADUS_USER` | The email `--user` defaults to: whose reading state and notes `mark`, `get`, `queue`, `add`, `sync`, and `serve` use in a shared knowledge base. A personal knowledge base ignores it |
 | `ACADUS_DISPLAY_ROOT` | The path the web UI shows (useful in a container) |
 | `ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN`, `ANTHROPIC_BASE_URL` | Model credentials and an optional gateway; with `ANTHROPIC_API_KEY` set, `claude-cli` calls run with `--bare`. `anthropic-sdk` reads them unless `provider.api_key_env`, `provider.base_url`, or `provider.base_url_env` say otherwise |

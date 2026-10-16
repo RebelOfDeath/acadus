@@ -23,7 +23,7 @@ def paper_text_ok(fm: dict) -> bool:
 
 def make_plan(kb, offline: bool = False, stale_limit: int | None = None, extra_candidates=None,
               include_sources: bool = True, provider=None, only: set[str] | None = None,
-              recard: set[str] | None = None) -> dict:
+              recard: set[str] | None = None, cache_extra=None) -> dict:
     """`only` restricts the paper loop to those ids, and `recard` marks their
     current cards for re-running, which is how `recard --plan` shares this
     estimate."""
@@ -40,7 +40,7 @@ def make_plan(kb, offline: bool = False, stale_limit: int | None = None, extra_c
             except Exception:
                 pass
     index = DedupeIndex(store)
-    session = CacheSession(kb)
+    session = CacheSession(kb, extra=cache_extra)
     near_hits: list[dict] = []
     reused = deferred = 0
     saving = deferred_cost = 0.0

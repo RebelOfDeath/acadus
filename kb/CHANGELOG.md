@@ -2,6 +2,51 @@
 
 ## Unreleased
 
+Subscriptions to shared knowledge bases (milestone 6 of the multi-tenancy work).
+
+- `[[upstreams]]` in `acadus-kb.toml` (`name`, `url` or `path`, `token_env`,
+  optional `max_mb`) and `federation.upstreams_max_mb` (default 500). A
+  knowledge base without them behaves as before, byte for byte, and its MCP tool
+  list does not change.
+- `acadus-kb pull [NAME] [--force] [--offline]` fetches each upstream's snapshot
+  (`<url>/api/snapshot`, or `git archive HEAD` of a local folder) into
+  `.acadus-kb/upstreams/<name>/`, builds its index, and records the ETag, the
+  time, and the upstream's HEAD in `.acadus-kb/upstreams/<name>.json`. `304`
+  transfers nothing; a refused token or a `404` marks the mirror stale and keeps
+  it readable; a failed or interrupted pull leaves the previous mirror in use.
+  The tarball is untrusted: unsafe paths stop the pull, links are never
+  written, only records and vocabulary are kept, sizes are capped, and a
+  personal upstream's reading state and notes are removed. The token comes from
+  the environment variable `token_env` names and is never written anywhere.
+  `acadus-kb upstreams` lists them.
+- Reads take a layer (`--layer`, or a `layer` argument on the MCP and Ask tools
+  `search`, `get`, `neighbors`, `path`, `challenges`, `contradictions`,
+  `timeline`, `queue`, `sql`, and `mark`): `local`, an upstream's name, a comma
+  list, or `all`, the default when upstreams exist. Rows carry `layer`; the same
+  paper in two layers (matched by DOI, arXiv id, OpenAlex id, or Semantic Scholar
+  id) is shown once with `also_in`.
+- `sql` attaches each mirror read-only as `up_<name>` under the existing
+  read-only guard; `docs/queries.md` and the skill's `sql.md` have recipes.
+- Your reading state and notes on an upstream's papers live in your own overlay:
+  `overlay/reading.json` (sorted keys, small diffs) and
+  `overlay/notes/<layer>/<id>.md`, committed with a personal knowledge base, or
+  the SQLite overlay of a shared one. An `overlay/personal.sqlite` left in a
+  personal knowledge base is migrated on first use; other people's rows are
+  never moved into committed files.
+- `acadus-kb copy UPSTREAM:ID [--pdf FILE] [--plan]` imports an upstream's paper
+  using the card in the mirror, through the paper cache's reuse rules: no card
+  call when the text matches or its quotes survive.
+- Ask reads local and mirrored layers in one question (`ask --layer`, the Ask
+  page's Layers choice).
+- Web UI: subscriptions with last-pulled time and a Pull button, a layer filter,
+  layer badges and "also in" on the Papers view and in search, an upstream's
+  paper page with your own state and "Copy into my KB". New endpoints
+  `/api/upstreams`, `/api/pull`, `/api/copy`, and a `layer` parameter on the
+  read endpoints. See `docs/federation.md`.
+- Changed tests: `tests/test_tools.py` compares the MCP tool list with the
+  registry minus `layer`, and `tests/test_query_mcp.py` runs the documented
+  recipes before the new upstream section, which needs a mirror.
+
 Model access without the Claude CLI, new model defaults, and a staleness
 rule that a model change cannot trigger.
 

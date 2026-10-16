@@ -133,6 +133,18 @@ def check(kb) -> dict:
             add("zotero database", db.exists(), str(db))
     if kb.config.get("team.mode") == "pr":
         add("gh cli", shutil.which("gh"), "team mode opens pull requests with gh", level="warning")
+    if kb.config.get("upstreams"):
+        from . import upstreams as up
+        try:
+            for u in up.upstream_list(kb):
+                st = up.status(kb, u)
+                token = f", ${u.token_env} {'is set' if os.environ.get(u.token_env) else 'is NOT set'}" if u.token_env else ""
+                when = f"pulled {up.age_text(st['pulled_at'])}" if st["pulled"] else "never pulled (acadus-kb pull)"
+                add(f"upstream: {u.name}", not u.token_env or os.environ.get(u.token_env),
+                    f"{u.source}; {when}{token}" + ("; access was lost" if st["stale"] else ""),
+                    level="warning")
+        except KBError as e:
+            add("upstreams", False, str(e))
     email = kb.config.get("sources.email")
     add("contact email", email, "sources.email is sent to Crossref, OpenAlex, and Unpaywall; Unpaywall needs it",
         level="warning")

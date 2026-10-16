@@ -350,6 +350,51 @@ class FolderBackend(CacheBackend):
                 "writable": os.access(self.root if self.root.exists() else self.root.parent, os.W_OK)}
 
 
+class CompositeBackend(CacheBackend):
+    """Several backends read as one: lookups try each in order, candidates are
+    the union, and a record is published to the backends that accept it. A
+    read-only backend (the mirror of an upstream) answers publish with False."""
+
+    name = "composite"
+
+    def __init__(self, backends: list[CacheBackend]):
+        super().__init__()
+        self.backends = backends
+        self.name = "+".join(b.name for b in backends)
+
+    def lookup_exact(self, text_hash, card_version):
+        for b in self.backends:
+            rec = b.lookup_exact(text_hash, card_version)
+            if rec is not None:
+                return rec
+        return None
+
+    def candidates(self, card_version, work_ids, fingerprint, title=None, authors=None, year=None, jaccard_min=0.8,
+                   limit=CANDIDATE_LIMIT):
+        out, seen = [], set()
+        for b in self.backends:
+            for e in b.candidates(card_version, work_ids, fingerprint, title, authors, year, jaccard_min, limit):
+                if e["key"] not in seen:
+                    seen.add(e["key"])
+                    out.append(e)
+        return out[:limit]
+
+    def publish(self, record):
+        wrote = False
+        for b in self.backends:
+            wrote = b.publish(record) or wrote
+        return wrote
+
+    def stats(self):
+        return {"backend": self.name, "parts": [b.stats() for b in self.backends]}
+
+    def _gather(self):
+        for b in self.backends:
+            for w in b.warnings:
+                self.warn(w)
+            b.warnings.clear()
+
+
 def shared_ids(a: dict, b: dict) -> list[str]:
     return sorted(k for k in WORK_KEYS if a.get(k) and a.get(k) == b.get(k))
 
@@ -440,7 +485,7 @@ class CacheSession:
     for a cache that is missing, damaged, or unreachable: the run warns once
     and cards as it would without a cache."""
 
-    def __init__(self, kb, log=None, user=None):
+    def __init__(self, kb, log=None, user=None, extra=None):
         from .llm import stage_version
         self.kb = kb
         self.log = log
@@ -462,19 +507,26 @@ class CacheSession:
         self.summary: dict = {"reused": [], "retained": [], "deferred": [], "saved_usd": 0.0, "published": 0,
                               "warnings": self.warnings}
         self.configured = (cfg.get("cache.backend") or "none") != "none"
-        if not self.configured:
+        if not self.configured and extra is None:
             return
-        try:
-            self.backend = make_backend(kb)
-        except CacheError as e:
-            self.warn(str(e))
-        self.summary["backend"] = cfg.get("cache.backend")
+        if self.configured:
+            try:
+                self.backend = make_backend(kb)
+            except CacheError as e:
+                self.warn(str(e))
+        self.summary["backend"] = cfg.get("cache.backend") if self.configured else extra.name
+        real = self.backend
+        if extra is not None:
+            # A read-only backend that is asked first (the mirror of an upstream); the configured one still
+            # answers what it does not know and is the only one cards are published to.
+            self.backend = CompositeBackend([extra, real] if real is not None else [extra])
+            self.configured = True
         if self.backend is None:
             return
         if self.policy not in POLICIES:
             self.warn(f"cache.near_hit must be one of {', '.join(POLICIES)}, not {self.policy!r}; using ask")
             self.policy = "ask"
-        self.publishing = bool(cfg.get("cache.publish", True))
+        self.publishing = bool(cfg.get("cache.publish", True)) and real is not None
         self.card_version = stage_version(kb, "card")
         self.summary.update({"policy": self.policy, "publish": self.publishing})
 
@@ -495,6 +547,8 @@ class CacheSession:
             self.log.event("cache-warning", message=message)
 
     def _drain(self) -> None:
+        if self.backend is not None and hasattr(self.backend, "_gather"):
+            self.backend._gather()
         for w in self.backend.warnings if self.backend else []:
             self.warn(w)
         if self.backend:

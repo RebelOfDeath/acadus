@@ -23,15 +23,19 @@ def test_the_registry_holds_every_tool_with_its_flags():
 
 
 def test_the_mcp_server_advertises_what_the_registry_holds(golden_kb):
+    # The `layer` argument is advertised only for a KB with upstreams (test_federation.py), so a KB
+    # without them is compared with the registry minus that one property.
     listed = {t.name: t for t in asyncio.run(build_server(golden_kb).list_tools())}
     assert list(listed) == NAMES
     for name, t in REGISTRY.items():
         assert listed[name].description == t.description
         advertised = listed[name].input_schema
+        expected = tools.advertised_schema(golden_kb, t)
+        assert "layer" not in expected["properties"]
         # The registry drops pydantic's titles and collapses `X | None`; the rest must agree.
-        assert set(advertised["properties"]) == set(t.input_schema["properties"])
-        assert advertised.get("required", []) == t.input_schema["required"]
-        for prop, schema in t.input_schema["properties"].items():
+        assert set(advertised["properties"]) == set(expected["properties"])
+        assert advertised.get("required", []) == expected["required"]
+        for prop, schema in expected["properties"].items():
             theirs = advertised["properties"][prop]
             kinds = {o.get("type") for o in theirs["anyOf"]} - {"null"} if "anyOf" in theirs else {theirs.get("type")}
             assert schema.get("type") in kinds, (name, prop)

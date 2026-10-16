@@ -65,22 +65,41 @@ release) offers only the tools that role may call.
 
 | Tool | Arguments | Use it for |
 |---|---|---|
-| `search` | `query`, `kind`, `limit` | Finding papers, concepts, challenges, claims, and full-text passages. Lexical (FTS5) with registry aliases expanded |
-| `get` | `id` | The full record: frontmatter, rendered sections, and the human-owned notes. In a shared knowledge base the frontmatter carries the server's user's `reading` block and `personal_notes` holds their notes; `sections.Notes` is the team's |
-| `neighbors` | `id`, `relation`, `direction`, `depth` | Typed traversal with the quote behind each edge |
-| `path` | `a`, `b`, `max_depth` | The shortest connection between two nodes |
-| `challenges` | `status`, `about` | Open problems in an area, with counts and the latest movement |
-| `contradictions` | `about` | Claim pairs that contradict each other, with both quotes |
-| `timeline` | `slug` | How a concept or challenge developed, paper by paper |
-| `queue` | `n` | What to read next, with reasons (ranked for the server's user in a shared knowledge base) |
-| `sql` | `query` | Read-only SQL against the index, capped at 200 rows ([queries.md](queries.md)) |
-| `mark` | `paper_id`, `status` | Setting a reading status. In a shared knowledge base it sets the status of the user the server was started for (`serve mcp --user EMAIL`) and fails without one |
+| `search` | `query`, `kind`, `limit`, `layer` | Finding papers, concepts, challenges, claims, and full-text passages. Lexical (FTS5) with registry aliases expanded |
+| `get` | `id`, `layer` | The full record: frontmatter, rendered sections, and the human-owned notes. In a shared knowledge base the frontmatter carries the server's user's `reading` block and `personal_notes` holds their notes; `sections.Notes` is the team's |
+| `neighbors` | `id`, `relation`, `direction`, `depth`, `layer` | Typed traversal with the quote behind each edge |
+| `path` | `a`, `b`, `max_depth`, `layer` | The shortest connection between two nodes |
+| `challenges` | `status`, `about`, `layer` | Open problems in an area, with counts and the latest movement |
+| `contradictions` | `about`, `layer` | Claim pairs that contradict each other, with both quotes |
+| `timeline` | `slug`, `layer` | How a concept or challenge developed, paper by paper |
+| `queue` | `n`, `layer` | What to read next, with reasons (ranked for the server's user in a shared knowledge base) |
+| `sql` | `query`, `layer` | Read-only SQL against the index, capped at 200 rows ([queries.md](queries.md)) |
+| `mark` | `paper_id`, `status`, `layer` | Setting a reading status. In a shared knowledge base it sets the status of the user the server was started for (`serve mcp --user EMAIL`) and fails without one |
 | `propose` | `kind`, `patch`, `rationale`, `evidence` | Filing a proposal for the user to review; nothing is applied |
 
 The skill's [tool reference](../skills/acadus-kb/references/tools.md) lists
 every result shape and every proposal patch.
 
+### The `layer` argument
+
+A knowledge base that subscribes to upstreams ([federation.md](federation.md))
+offers a `layer` argument on every tool above except `propose`: `local`, an
+upstream's name, a comma list, or `all`. With none, a call reads every layer,
+unless the server was started with `serve mcp --layer LAYER` (the Ask harness
+sets the same default for a question), in which case that selection applies.
+Each row of a result carries the `layer` it came from, a paper that is in
+several layers is shown once with `also_in`, and the result lists the `layers`
+it drew on and any `warnings` (an upstream that was never pulled, or one whose
+access was lost). `sql` attaches the mirrors as `up_<name>`, `mark` can mark an
+upstream's paper (the state goes to your overlay), and `get` returns it with
+your reading block and notes. The argument is advertised only when the
+knowledge base has upstreams: without them the tool list and every output are
+the ones in this table without `layer`.
+
 ## Resources
+
+The resources are this knowledge base's own files; an upstream's records are
+read through the tools and their `layer` argument.
 
 Every record is a resource at `kb://<path>`: `kb://papers/<id>.md`,
 `kb://concepts/<slug>.md`, `kb://challenges/<slug>.md`, `kb://briefs/<date>.md`,

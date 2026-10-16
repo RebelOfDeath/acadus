@@ -66,6 +66,13 @@ papers/  concepts/  challenges/  registry/  proposals/  briefs/     Markdown, in
 - **Incremental and gated.** Every stage is keyed on a hash of its input
   and of its prompt and schema, so a second sync with nothing new does
   nothing. Every write is staged and validated before it moves into place.
+- **Shared knowledge bases.** A knowledge base can subscribe to others, a
+  team's on an org server or a folder on your machine. `acadus-kb pull` keeps
+  a mirror, and search, the queue, SQL, the web UI, MCP, and Ask read your own
+  records and the upstream's together, each marked with its layer. Your reading
+  state and notes on an upstream's papers stay in your own files, and
+  `acadus-kb copy` imports a paper using the upstream's card instead of paying
+  for another. See [Subscribing](docs/federation.md).
 - **Your choice of model.** Calls go through the Claude CLI by default.
   `provider.kind = "openai-compatible"` points them at OpenAI, a LiteLLM
   proxy, vLLM, or JetBrains Central's OpenAI wire, and `anthropic-sdk` uses
@@ -174,6 +181,7 @@ the project's agents to it; see its
 | [Commands](docs/cli.md) | Every `acadus-kb` command and flag |
 | [Configuration](docs/configuration.md) | Every key in `acadus-kb.toml` |
 | [Paper cache](docs/paper-cache.md) | Reusing cards between knowledge bases, near hits, the ledger |
+| [Subscriptions](docs/federation.md) | Reading shared knowledge bases next to your own: pull, layers, your state on their papers, copy |
 | [MCP server](docs/mcp.md) | Tools, resources, and client setup |
 | [Agents](docs/agents.md) | The skill, `agent install`, and the Claude Code plugin |
 | [Web UI](docs/web-ui.md) | Views, healing, duplicates, the API, security |

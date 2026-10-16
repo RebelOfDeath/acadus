@@ -8,7 +8,9 @@ has exactly the bytes it started with, human_reviewed records included. The
 conversion checks that for every record before it writes anything, and a
 record it cannot restore byte for byte stops the whole run.
 
-The overlay lives at `overlay/personal.sqlite`.
+The overlay lives at `overlay/personal.sqlite`. A user's state on an upstream's
+papers (keys `<layer>/<id>`) goes along: files in a personal KB become rows, and
+rows become files again.
 It holds a person's private state, so in a shared KB it is listed in
 .gitignore and never committed (converting to shared adds the ignore line and
 untracks the folder; converting back removes the line unless other users'
@@ -17,7 +19,7 @@ from __future__ import annotations
 
 import shutil
 
-from . import index, personal, recordtext, tomledit
+from . import fileoverlay, index, personal, recordtext, tomledit
 from .config import CONFIG_NAME
 from .kb import KBError, Lock, Store
 from .markdown import split_doc
@@ -129,6 +131,7 @@ def to_shared(kb, owner, keep_notes_as_team_notes: bool = False) -> dict:
                 backend.remove_if_empty()
             raise
         _write_config(kb, "shared", focus=[] if focus else None)
+        upstream_state = fileoverlay.move_to_sqlite(kb, backend, email)
         personal.ignore_overlay(kb)
         if personal.tracked_overlay_files(kb):
             kb.git("rm", "--cached", "-r", "-q", "--", personal.OVERLAY_DIR)
@@ -136,7 +139,7 @@ def to_shared(kb, owner, keep_notes_as_team_notes: bool = False) -> dict:
         sha = _commit(kb, f"acadus-kb: convert to a shared knowledge base (state of {email} moved to overlay/)")
     return {"status": "success", "kind": "shared", "owner": email, "papers": len(moved_reading),
             "reading_moved": len(moved_reading), "notes_moved": len(moved_notes),
-            "notes_kept_as_team_notes": kept_notes, "focus_concepts_moved": len(focus),
+            "notes_kept_as_team_notes": kept_notes, "focus_concepts_moved": len(focus), "upstream_state_moved": upstream_state,
             "overlay": f"{personal.OVERLAY_DIR}/{personal.OVERLAY_FILE}", "git": tree, "commit": sha}
 
 
@@ -172,6 +175,7 @@ def to_personal(kb, from_user) -> dict:
             raise KBError("the converted records do not validate; nothing was written:\n  " + "\n  ".join(errors[:8]))
         store.commit()
         _write_config(kb, "personal", focus=focus or None)
+        upstream_state = fileoverlay.move_from_sqlite(kb, backend, email)
         backend.delete_user(email)
         others = backend.users()
         if hasattr(backend, "remove_if_empty"):
@@ -182,7 +186,9 @@ def to_personal(kb, from_user) -> dict:
         index.update(kb, full=True)
         sha = _commit(kb, f"acadus-kb: convert to a personal knowledge base (state of {email} moved into the records)")
     return {"status": "success", "kind": "personal", "from_user": email, "papers": restored,
-            "reading_restored": len(readings), "notes_restored": len(notes), "focus_concepts_restored": len(focus),
+            "reading_restored": sum(1 for k in readings if "/" not in k),
+            "notes_restored": sum(1 for k in notes if "/" not in k), "focus_concepts_restored": len(focus),
+            "upstream_state_restored": upstream_state,
             "left_in_overlay": others, "git": tree, "commit": sha}
 
 

@@ -33,21 +33,27 @@ window.api = (() => {
   return {
     mode: "http",
     overview: () => j("/api/overview"),
-    nodes: () => j("/api/nodes"),
-    papers: ({ status = null, sort = "added", text = null } = {}) => j(`/api/papers${qs({ status, sort, text })}`),
-    source: (id) => j(`/api/source/${enc(id)}`),
-    search: (q, { kind = null, limit = 20 } = {}) => j(`/api/search${qs({ q, kind, limit })}`),
-    get: (id) => j(`/api/get/${enc(id)}`),
-    neighbors: (id, { relation = null, direction = "both", depth = 1 } = {}) =>
-      j(`/api/neighbors/${enc(id)}${qs({ relation, direction, depth })}`),
-    concepts: () => j("/api/concepts"),
-    challenges: ({ status = null, about = null } = {}) => j(`/api/challenges${qs({ status, about })}`),
-    contradictions: ({ about = null } = {}) => j(`/api/contradictions${qs({ about })}`),
-    timeline: (slug) => j(`/api/timeline/${enc(slug)}`),
-    queue: (n = 20) => j(`/api/queue${qs({ n })}`),
+    // `layer` is local, an upstream's name, or all; without it a knowledge base with upstreams answers lists
+    // (papers, search, queue) from every layer and shows one graph (neighbors, concepts, challenges) at a time.
+    nodes: ({ layer = null } = {}) => j(`/api/nodes${qs({ layer })}`),
+    papers: ({ status = null, sort = "added", text = null, layer = null } = {}) => j(`/api/papers${qs({ status, sort, text, layer })}`),
+    source: (id, { layer = null } = {}) => j(`/api/source/${enc(id)}${qs({ layer })}`),
+    search: (q, { kind = null, limit = 20, layer = null } = {}) => j(`/api/search${qs({ q, kind, limit, layer })}`),
+    get: (id, { layer = null } = {}) => j(`/api/get/${enc(id)}${qs({ layer })}`),
+    neighbors: (id, { relation = null, direction = "both", depth = 1, layer = null } = {}) =>
+      j(`/api/neighbors/${enc(id)}${qs({ relation, direction, depth, layer })}`),
+    concepts: ({ layer = null } = {}) => j(`/api/concepts${qs({ layer })}`),
+    challenges: ({ status = null, about = null, layer = null } = {}) => j(`/api/challenges${qs({ status, about, layer })}`),
+    contradictions: ({ about = null, layer = null } = {}) => j(`/api/contradictions${qs({ about, layer })}`),
+    timeline: (slug, { layer = null } = {}) => j(`/api/timeline/${enc(slug)}${qs({ layer })}`),
+    queue: (n = 20, { layer = null } = {}) => j(`/api/queue${qs({ n, layer })}`),
+    upstreams: () => j("/api/upstreams"),
+    pull: (name, onEvent) => run(post("/api/pull", { name }), onEvent),
+    copyPlan: (ref) => post("/api/copy", { ref, plan: true }),
+    copy: (ref, onEvent) => run(post("/api/copy", { ref }), onEvent),
     proposals: () => j("/api/proposals"),
     decide: (id, outcome, note = null) => post(`/api/proposals/${enc(id)}/${outcome === "approved" ? "approve" : "reject"}`, { note }),
-    mark: (paper_id, status) => post("/api/mark", { paper_id, status }),
+    mark: (paper_id, status, layer = null) => post("/api/mark", { paper_id, status, layer }),
     async stage(file) {
       const fd = new FormData();
       fd.append("file", file);
@@ -65,6 +71,6 @@ window.api = (() => {
     promote: (body, onEvent) => run(post("/api/promote", body), onEvent),
     retryFailed: (onEvent) => run(post("/api/retry-failed", {}), onEvent),
     asks: () => j("/api/asks"),
-    ask: (question, { about = null } = {}, onEvent) => run(post("/api/ask", { question, about }), onEvent),
+    ask: (question, { about = null, layer = null } = {}, onEvent) => run(post("/api/ask", { question, about, layer }), onEvent),
   };
 })();

@@ -1,0 +1,514 @@
+"""Reading across layers: this KB (`local`) and the mirrors of its upstreams.
+
+Every function here has the signature of its namesake in query.py,
+search.py, graph.py, and queue.py plus `layer` (a layer selection, see
+`upstreams.select_layers`) and `ctx_layers` (the layers a tool context
+carries, which apply when no `layer` is given). With no `[[upstreams]]` each
+one returns exactly what the plain function returns, so nothing changes for a
+KB that does not subscribe to anything. With upstreams, every row carries
+`layer`, and the result says which layers it drew on.
+
+The same paper in two layers is recognized by normalized work ids (DOI, arXiv
+id without version, OpenAlex, Semantic Scholar), not by paper id, since a
+preprint and its journal version have different ids. Search and the queue
+show it once, from the first layer in order (`local`, then the upstreams as
+configured), with `also_in` naming the others.
+
+Personal state on a record of an upstream (reading status, notes) lives in
+this KB's overlay: `UpstreamState` keys it `<layer>/<paper id>`."""
+from __future__ import annotations
+
+import json
+import os
+
+from . import fileoverlay, graph, index, personal, query
+from . import search as search_mod
+from .ids import normalize_arxiv
+from .kb import KBError, Store
+from .papercache import work_ids
+from .upstreams import LOCAL, Selection, layer_infos, layer_kb, select_layers
+
+ARXIV_DOI = "10.48550/arxiv."
+
+
+# Identity ---------------------------------------------------------------------------
+
+def identity_keys(source_ids: dict | None) -> frozenset[tuple[str, str]]:
+    """The ids that mark two records as one work, normalized so that an arXiv
+    paper's DataCite DOI and its arXiv id agree."""
+    keys = set()
+    for k, v in work_ids(source_ids).items():
+        if k == "doi" and v.startswith(ARXIV_DOI):
+            a = normalize_arxiv(v[len(ARXIV_DOI):])
+            if a:
+                keys.add(("arxiv", a))
+                continue
+        keys.add((k, v))
+    return frozenset(keys)
+
+
+_IDENTITY_CACHE: dict[tuple, dict] = {}
+
+
+def _stamp(k) -> tuple:
+    out = [str(k.index_path)]
+    for suffix in ("", "-wal"):
+        try:
+            out.append(os.stat(str(k.index_path) + suffix).st_mtime_ns)
+        except OSError:
+            out.append(0)
+    return tuple(out)
+
+
+def identities(k) -> tuple[dict, dict]:
+    """(identity key -> paper id, paper id -> identity keys) for a layer's
+    papers, cached until its index changes."""
+    con = index.open_read(k)
+    try:
+        stamp = _stamp(k)
+        hit = _IDENTITY_CACHE.get(stamp)
+        if hit is not None:
+            return hit["by_key"], hit["by_id"]
+        by_key: dict = {}
+        by_id: dict = {}
+        for r in con.execute("SELECT id, json FROM nodes WHERE kind = 'paper'"):
+            keys = identity_keys((json.loads(r["json"]).get("source_ids") or {}))
+            by_id[r["id"]] = keys
+            for key in keys:
+                by_key.setdefault(key, r["id"])
+    finally:
+        con.close()
+    if len(_IDENTITY_CACHE) > 64:
+        _IDENTITY_CACHE.clear()
+    _IDENTITY_CACHE[stamp] = {"by_key": by_key, "by_id": by_id}
+    return by_key, by_id
+
+
+def available(kb) -> list[str]:
+    """Every layer that can be read now: `local` and the pulled upstreams."""
+    return select_layers(kb, "all").names
+
+
+class Idents:
+    """The identity maps of the available layers, loaded once per call."""
+
+    def __init__(self, kb):
+        self.kb = kb
+        self.names = available(kb)
+        self._maps: dict[str, tuple[dict, dict]] = {}
+
+    def layer(self, name: str) -> tuple[dict, dict]:
+        if name not in self._maps:
+            self._maps[name] = identities(layer_kb(self.kb, name))
+        return self._maps[name]
+
+    def keys(self, name: str, paper_id: str) -> frozenset:
+        return self.layer(name)[1].get(paper_id, frozenset())
+
+    def also_in(self, layer: str, keys: frozenset) -> list[dict]:
+        """The other layers that hold the same work, as [{"layer", "id"}]."""
+        out = []
+        for name in self.names:
+            if name == layer:
+                continue
+            by_key = self.layer(name)[0]
+            match = next((by_key[k] for k in sorted(keys) if k in by_key), None)
+            if match:
+                out.append({"layer": name, "id": match})
+        return out
+
+    def known(self, keys: frozenset) -> bool:
+        """True when any available layer holds a work with one of these keys."""
+        return any(k in self.layer(n)[0] for n in self.names for k in keys)
+
+
+def _note(kb, sel: Selection, result: dict) -> dict:
+    result["layers"] = layer_infos(kb, sel)
+    if sel.warnings:
+        result["warnings"] = sel.warnings
+    return result
+
+
+# Personal state on upstream records ------------------------------------------------------
+
+class UpstreamState:
+    """One person's reading state and notes on the papers of one upstream.
+
+    In a personal KB the state is in `overlay/reading.json` and
+    `overlay/notes/` and belongs to whoever runs the KB. In a shared KB (or on
+    a server) it is the acting user's row in the overlay of that KB. Either
+    way the key is `<layer>/<paper id>`, and nothing is written to the mirror."""
+
+    kind = "upstream"
+
+    def __init__(self, kb, layer: str, user=None):
+        self.kb = kb
+        self.layer = layer
+        self.email = personal.user_email(user)
+        self.per_user = kb.is_shared or kb.personal_backend is not None
+        self.backend = fileoverlay.state_backend(kb, user)
+        self._reading: dict | None = None
+
+    def key(self, paper_id: str) -> str:
+        return f"{self.layer}/{paper_id}"
+
+    def _owner(self) -> str | None:
+        """The user key for the backend, or None when there is nobody to read for."""
+        return self.email if self.per_user else ""
+
+    def _need_user(self) -> str:
+        if self.per_user and self.email is None:
+            raise KBError(personal.NO_USER)
+        return self.email if self.per_user else ""
+
+    def _states(self) -> dict:
+        if self._reading is None:
+            owner = self._owner()
+            prefix = f"{self.layer}/"
+            self._reading = {} if owner is None else {
+                k[len(prefix):]: v for k, v in self.backend.list_reading(owner).items() if k.startswith(prefix)}
+        return self._reading
+
+    def reading_for(self, fm: dict) -> dict:
+        return self._states().get(fm["paper_id"]) or {
+            "status": "unread", "added_at": fm.get("added_at") or "", "read_at": None, "priority": None}
+
+    def get_reading(self, paper_id: str) -> dict | None:
+        return self._states().get(paper_id)
+
+    def list_reading(self) -> dict:
+        return dict(self._states())
+
+    def _added_at(self, paper_id: str) -> str | None:
+        k = layer_kb(self.kb, self.layer)
+        store = Store(k)
+        rel = store.paper_rel(paper_id)
+        if rel is None:
+            raise KBError(f"no paper {paper_id!r} in upstream {self.layer}")
+        return store.doc(rel)[0].get("added_at")
+
+    def mark(self, paper_id: str, status: str, priority: float | None = None) -> dict:
+        personal._check_status(status)
+        owner = self._need_user()
+        added = self._added_at(paper_id)
+        block = self.backend.update_reading(owner, self.key(paper_id),
+                                            lambda old: personal.apply_mark(old, status, priority, added))
+        self._reading = None
+        return {"status": "success", "paper_id": paper_id, "layer": self.layer, "reading": block}
+
+    def set_reading(self, paper_id: str, reading: dict) -> dict:
+        owner = self._need_user()
+        self._added_at(paper_id)
+        self.backend.set_reading(owner, self.key(paper_id), dict(reading))
+        self._reading = None
+        return dict(reading)
+
+    def get_notes(self, paper_id: str) -> str | None:
+        owner = self._owner()
+        return None if owner is None else self.backend.get_notes(owner, self.key(paper_id))
+
+    def set_notes(self, paper_id: str, text: str | None) -> None:
+        owner = self._need_user()
+        self._added_at(paper_id)
+        self.backend.set_notes(owner, self.key(paper_id), text)
+
+    def focus_concepts(self) -> list[str]:
+        """Focus concepts are the reader's, set once on this KB; their slugs
+        apply to every layer."""
+        return personal.for_kb(self.kb, self.email).focus_concepts()
+
+
+def state_for(kb, layer: str, user=None):
+    return personal.for_kb(kb, user) if layer == LOCAL else UpstreamState(kb, layer, user)
+
+
+# Search ------------------------------------------------------------------------------
+
+def search(kb, query_text: str, kind: str | None = None, limit: int = 20, raw: bool = False,
+           layer=None, ctx_layers=()) -> dict:
+    sel = select_layers(kb, layer, ctx_layers)
+    if not sel.federated:
+        return search_mod.search(kb, query_text, kind=kind, limit=limit, raw=raw)
+    fts, rows = None, []
+    for name in sel.names:
+        res = search_mod.search(layer_kb(kb, name), query_text, kind=kind, limit=limit, raw=raw)
+        fts = fts if fts is not None else res["fts"]
+        rows += [{**r, "layer": name} for r in res["results"]]
+    kept, claimed = [], set()
+    ids = Idents(kb)
+    for r in rows:                       # rows are in layer order, so the first layer to hold a paper keeps it
+        if r["kind"] == "paper":
+            keys = ids.keys(r["layer"], r["id"])
+            if keys & claimed:
+                continue
+            claimed |= keys
+            others = ids.also_in(r["layer"], keys)
+            if others:
+                r["also_in"] = others
+        kept.append(r)
+    kept.sort(key=lambda x: -x["score"])
+    return _note(kb, sel, {"query": query_text, "fts": fts or "", "results": kept[:limit]})
+
+
+# Records -----------------------------------------------------------------------------
+
+def get(kb, node_id: str, user=None, layer=None, ctx_layers=()) -> dict:
+    sel = select_layers(kb, layer, ctx_layers)
+    if not sel.federated:
+        return query.get(kb, node_id, user=user)
+    first_error = None
+    for name in sel.names:
+        k = layer_kb(kb, name)
+        try:
+            res = query.get(k, node_id, user=user if name == LOCAL else None)
+        except KBError as e:
+            first_error = first_error or e
+            continue
+        res["layer"] = name
+        if res["kind"] == "paper":
+            keys = identity_keys(res["frontmatter"].get("source_ids"))
+            if name != LOCAL:
+                from .records import order_paper_fm
+                state = UpstreamState(kb, name, user)
+                res["frontmatter"] = order_paper_fm({**res["frontmatter"], "reading": state.reading_for(res["frontmatter"])})
+                res["personal_notes"] = state.get_notes(res["id"]) or ""
+            others = Idents(kb).also_in(name, keys)
+            if others:
+                res["also_in"] = others
+        return res
+    raise first_error or KBError(f"no paper, concept, challenge, or claim with id {node_id!r}")
+
+
+# Graph -------------------------------------------------------------------------------
+
+def neighbors(kb, nid: str, relation=None, direction="both", depth=1, layer=None, ctx_layers=()) -> dict:
+    sel = select_layers(kb, layer, ctx_layers)
+    if not sel.federated:
+        return graph.neighbors(kb, nid, relation=relation, direction=direction, depth=depth)
+    nodes, edges, found, error, root = [], [], [], None, nid
+    for name in sel.names:
+        try:
+            res = graph.neighbors(layer_kb(kb, name), nid, relation=relation, direction=direction, depth=depth)
+        except KBError as e:
+            error = error or e
+            continue
+        root = res["root"]
+        found.append(name)
+        nodes += [{**n, "layer": name} for n in res["nodes"]]
+        edges += [{**e, "layer": name} for e in res["edges"]]
+    if not found:
+        raise error
+    return _note(kb, sel, {"root": root, "nodes": nodes, "edges": edges})
+
+
+def path(kb, a: str, b: str, max_depth: int = 4, relation=None, layer=None, ctx_layers=()) -> dict:
+    """The shortest path inside one layer. Layers are separate graphs until
+    vocabulary mappings join them, so the first layer in order that holds both
+    nodes and connects them answers; with none connecting them, the first
+    layer that holds both says `found: false`."""
+    sel = select_layers(kb, layer, ctx_layers)
+    if not sel.federated:
+        return graph.path(kb, a, b, max_depth=max_depth, relation=relation)
+    error, unconnected = None, None
+    for name in sel.names:
+        try:
+            res = graph.path(layer_kb(kb, name), a, b, max_depth=max_depth, relation=relation)
+        except KBError as e:
+            error = error or e
+            continue
+        res = {**res, "layer": name}
+        if res["found"]:
+            return _note(kb, sel, res)
+        unconnected = unconnected or res
+    if unconnected is None:
+        raise error
+    return _note(kb, sel, unconnected)
+
+
+# Vocabulary views ------------------------------------------------------------------------
+
+def challenges(kb, status=None, about=None, layer=None, ctx_layers=()) -> list[dict]:
+    sel = select_layers(kb, layer, ctx_layers)
+    if not sel.federated:
+        return query.challenges(kb, status=status, about=about)
+    out = []
+    for order, name in enumerate(sel.names):
+        out += [{**r, "layer": name, "_order": order} for r in query.challenges(layer_kb(kb, name), status=status, about=about)]
+    out.sort(key=lambda r: (r["status"], -(r["raised_by_count"] or 0), r["slug"], r.pop("_order")))
+    return out
+
+
+def contradictions(kb, about=None, layer=None, ctx_layers=()) -> list[dict]:
+    sel = select_layers(kb, layer, ctx_layers)
+    if not sel.federated:
+        return query.contradictions(kb, about=about)
+    out = []
+    for order, name in enumerate(sel.names):
+        out += [{**r, "layer": name, "_order": order} for r in query.contradictions(layer_kb(kb, name), about=about)]
+    out.sort(key=lambda x: (x["src_paper"], x["dst_paper"], x["src_claim"] or "", x.pop("_order")))
+    return out
+
+
+def timeline(kb, slug: str, layer=None, ctx_layers=()) -> list[dict]:
+    sel = select_layers(kb, layer, ctx_layers)
+    if not sel.federated:
+        return query.timeline(kb, slug)
+    events, error, found = [], None, False
+    for name in sel.names:
+        try:
+            rows = query.timeline(layer_kb(kb, name), slug)
+        except KBError as e:
+            error = error or e
+            continue
+        found = True
+        events += [{**e, "layer": name} for e in rows]
+    if not found:
+        raise error
+    return sorted(events, key=lambda e: (e.get("date") or "", e.get("paper_id") or e.get("proposal") or "", e["layer"]))
+
+
+# Queue ---------------------------------------------------------------------------------
+
+def queue(kb, n: int = 20, user=None, layer=None, ctx_layers=()) -> list[dict]:
+    """The reading queue over several layers. A paper that is unread here but
+    read, skimmed, or being read in another layer is left out, since the
+    person has met it; a paper in two layers is listed once."""
+    from .queue import queue_rows
+    sel = select_layers(kb, layer, ctx_layers)
+    if not sel.federated:
+        return queue_rows(kb, kb, personal.for_kb(kb, user))[:n]
+    ids = Idents(kb)
+    met: set = set()                       # identity keys of papers the person has started, in any layer
+    states = {name: state_for(kb, name, user) for name in ids.names}
+    for name in ids.names:
+        k = layer_kb(kb, name)
+        con = index.open_read(k)
+        try:
+            for r in con.execute("SELECT json FROM nodes WHERE kind = 'paper'"):
+                fm = json.loads(r["json"])
+                if (states[name].reading_for(fm) or {}).get("status", "unread") != "unread":
+                    met |= identity_keys(fm.get("source_ids"))
+        finally:
+            con.close()
+    rows, claimed = [], set()
+    for order, name in enumerate(sel.names):
+        for r in queue_rows(layer_kb(kb, name), kb, states[name]):
+            r["layer"] = name
+            if r["in_kb"]:
+                keys = ids.keys(name, r["id"])
+                if keys & met or keys & claimed:
+                    continue
+                claimed |= keys
+                others = ids.also_in(name, keys)
+                if others:
+                    r["also_in"] = others
+            else:
+                ext = _external_keys(r["id"])
+                if ext & claimed or ids.known(ext):
+                    continue
+                claimed |= ext
+            r["_order"] = order
+            rows.append(r)
+    rows.sort(key=lambda r: (r.get("priority") is None, -(r.get("priority") or 0), -r["score"], r["id"], r.pop("_order")))
+    return rows[:n]
+
+
+def _external_keys(ext_id: str) -> frozenset:
+    kind, _, value = ext_id.partition(":")
+    if kind == "doi":
+        return identity_keys({"doi": value})
+    if kind == "arxiv":
+        return identity_keys({"arxiv": value})
+    return frozenset({("ext", ext_id)})
+
+
+# Marking -------------------------------------------------------------------------------
+
+def locate_paper(kb, paper_id: str, layer=None, ctx_layers=()) -> str:
+    """The layer a paper id refers to: the one named, else `local` when it has
+    the paper, else the first upstream that does."""
+    sel = select_layers(kb, layer, ctx_layers)
+    if sel.single is not None and (layer or ctx_layers):
+        return sel.single
+    for name in sel.names:
+        if Store(layer_kb(kb, name)).paper_rel(paper_id) is not None:
+            return name
+    return LOCAL
+
+
+def mark(kb, paper_id: str, status: str, priority=None, user=None, layer=None, ctx_layers=()) -> dict:
+    """`mark` for a paper of this KB or of an upstream."""
+    from .reading import mark as mark_local
+    sel = select_layers(kb, layer, ctx_layers)
+    if not sel.federated:
+        return mark_local(kb, paper_id, status, priority, user=user)
+    name = locate_paper(kb, paper_id, layer, ctx_layers)
+    if name == LOCAL:
+        res = mark_local(kb, paper_id, status, priority, user=user)
+        return {**res, "layer": LOCAL}
+    return UpstreamState(kb, name, user).mark(paper_id, status, priority)
+
+
+# SQL -----------------------------------------------------------------------------------
+
+def sql(kb, query_text: str, limit: int = 200, layer=None, ctx_layers=()) -> dict:
+    """`sql` with the selected mirrors attached read-only as `up_<name>`.
+    The local KB is always `main`."""
+    from .upstreams import get_upstream
+    sel = select_layers(kb, layer, ctx_layers)
+    if not sel.federated:
+        return query.sql(kb, query_text, limit=limit)
+    attach = []
+    for name in sel.names:
+        if name == LOCAL:
+            continue
+        k = layer_kb(kb, name)
+        index.ensure(k)
+        attach.append((get_upstream(kb, name).alias, k.index_path))
+    res = query.sql(kb, query_text, limit=limit, attach=attach)
+    res["attached"] = [a for a, _ in attach]
+    if sel.warnings:
+        res["warnings"] = sel.warnings
+    return res
+
+
+# Papers list (the web UI) ----------------------------------------------------------------
+
+def paper_rows(kb, status, text, user, layer=None, ctx_layers=()) -> tuple[list[dict], Selection]:
+    """The rows of the Papers view across layers, in the shape web.papers
+    builds them, plus `layer` and `also_in`. A paper in several layers is one
+    row, from the first of the selected layers."""
+    sel = select_layers(kb, layer, ctx_layers)
+    out, claimed = [], set()
+    ids = Idents(kb) if sel.federated else None
+    for name in sel.names:
+        k = layer_kb(kb, name)
+        state = state_for(kb, name, user)
+        con = index.open_read(k)
+        try:
+            fms = [json.loads(r[0]) for r in con.execute("SELECT json FROM nodes WHERE kind = 'paper'")]
+        finally:
+            con.close()
+        for fm in fms:
+            reading = state.reading_for(fm) or {"status": "unread", "added_at": ""}
+            ex = fm.get("extraction") or {}
+            keys = identity_keys(fm.get("source_ids"))
+            if sel.federated:
+                if keys & claimed:
+                    continue
+                claimed |= keys        # a paper shown from one layer hides its twin even when a filter hides it
+            if status and reading.get("status") != status:
+                continue
+            if text and (ex.get("status") or "pending") != text and not (text == "attention" and ex.get("status") in ("abstract-only", "failed")):
+                continue
+            row = {"id": fm["paper_id"], "title": fm.get("title"), "authors": fm.get("authors") or [], "year": fm.get("year"),
+                   "venue": fm.get("venue") or "", "reading": reading, "concepts": [c["slug"] for c in fm.get("concepts") or []],
+                   "extraction": {"status": ex.get("status") or "pending", "source": ex.get("text_source")},
+                   "claims": len(fm.get("claims") or []), "delta": (fm.get("delta") or {}).get("headline")}
+            if sel.federated:
+                row["layer"] = name
+                others = ids.also_in(name, keys)
+                if others:
+                    row["also_in"] = others
+            out.append(row)
+    return out, sel

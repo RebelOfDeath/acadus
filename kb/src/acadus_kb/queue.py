@@ -25,13 +25,25 @@ from .util import normalize_label, today
 TYPED = ("builds-on", "contradicts", "replicates", "extends", "compares-against")
 
 
-def reading_queue(kb, n: int = 20, user=None) -> list[dict]:
-    cfg = kb.config
-    state = personal.for_kb(kb, user)
+def reading_queue(kb, n: int = 20, user=None, layer=None, ctx_layers=()) -> list[dict]:
+    from .upstreams import has_upstreams
+    if has_upstreams(kb):
+        from . import layered
+        return layered.queue(kb, n=n, user=user, layer=layer, ctx_layers=ctx_layers)
+    return queue_rows(kb, kb, personal.for_kb(kb, user))[:n]
+
+
+def queue_rows(index_kb, cfg_kb, state) -> list[dict]:
+    """Every unread paper of `index_kb` (and the external references of its
+    read papers), scored with the weights of `cfg_kb` and the reading state
+    and focus concepts in `state`, best first. The knowledge base and the
+    person's state come apart so a layer of another KB can be ranked with
+    this KB's weights and the reader's own marks."""
+    cfg = cfg_kb.config
     w = {k: float(cfg.get(f"queue.{k}")) for k in ("w_cited_by_read", "w_typed_mention_by_read", "w_focus_overlap", "w_recency")}
     horizon = float(cfg.get("queue.recency_years") or 5)
     this_year = int(today()[:4])
-    con = index.open_read(kb)
+    con = index.open_read(index_kb)
     try:
         papers = {r["id"]: json.loads(r["json"]) for r in con.execute("SELECT id, json FROM nodes WHERE kind = 'paper'")}
         blocks = {pid: state.reading_for(p) or {} for pid, p in papers.items()}
@@ -69,7 +81,7 @@ def reading_queue(kb, n: int = 20, user=None) -> list[dict]:
     for r in rows:
         r["why"] = _why(r)
     rows.sort(key=lambda r: (r.get("priority") is None, -(r.get("priority") or 0), -r["score"], r["id"]))
-    return rows[:n]
+    return rows
 
 
 def _external(con, read: set[str], w: dict, recency) -> list[dict]:

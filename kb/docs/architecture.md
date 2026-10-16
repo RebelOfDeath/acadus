@@ -23,10 +23,14 @@ my-kb/
 ├── briefs/<date>.md         dated summaries of what moved
 ├── prompts/, schema/        the literal model instructions and output schemas
 ├── inbox/                   drop PDFs and .bib files here
-├── overlay/                 per-person reading state and notes (shared knowledge bases); git-ignored
-│   └── personal.sqlite
+├── overlay/                 state on records you do not own: per-person state (shared knowledge bases, git-ignored)
+│   ├── personal.sqlite      or, in a personal knowledge base, committed files:
+│   ├── reading.json         your reading state on an upstream's papers
+│   └── notes/<layer>/       your notes on them
 └── .acadus-kb/              derived state, never committed
     ├── index.sqlite         the query index
+    ├── upstreams/<name>/    the mirror of each upstream (a knowledge base, with its own index)
+    └── upstreams/<name>.json  the ETag, time, and HEAD of its last pull
     ├── cache/text/          acquired full text, by hash
     ├── cache/pdf/           PDFs from inbox/, by SHA-256
     ├── cache/meta/          per-paper extras: pasted text, PDF URLs, acquire logs
@@ -35,8 +39,10 @@ my-kb/
 ```
 
 Everything outside `.acadus-kb/` is the knowledge base proper and lives in
-git, except `overlay/`, which exists only in a shared knowledge base and stays
-out of git (see [Personal state](#personal-state-and-knowledge-base-kinds)).
+git, except a shared knowledge base's `overlay/`, which stays out of git (see
+[Personal state](#personal-state-and-knowledge-base-kinds)). A personal
+knowledge base commits its `overlay/`, which holds only the state you keep on an
+upstream's records (see [Subscriptions](#subscriptions)).
 Everything inside `.acadus-kb/` can be rebuilt: `acadus-kb reindex` rebuilds the
 index, and a sync re-fetches missing text.
 
@@ -246,7 +252,10 @@ overlay. The conversion edits record text in place, so a paper that went
 shared and came back has exactly its original bytes, `human_reviewed` records
 included, and a record that cannot be restored byte for byte stops the run
 before anything is written. Both directions refuse to run on a dirty git
-working tree. Rows of other users stay in `overlay/personal.sqlite` after a
+working tree. The state you keep on an upstream's papers (see
+[Subscriptions](#subscriptions)) moves with it: the files of a personal
+knowledge base become the owner's rows in the SQLite overlay, and the rows become
+files again on the way back. Rows of other users stay in `overlay/personal.sqlite` after a
 conversion back (the result lists them), and then `overlay/` stays in
 `.gitignore` so a personal knowledge base never commits them; with no other
 rows the file and the ignore line are removed.
@@ -270,6 +279,32 @@ and notes by (user, node id), focus concepts by user, and two maintenance
 calls that act on every user of the knowledge base, `merge_papers` and
 `rename_paper`. `SqliteOverlayBackend` is the local one; a server sets
 `kb.personal_backend` to an implementation over its own database.
+
+## Subscriptions
+
+A knowledge base can subscribe to others (`[[upstreams]]`, see
+[federation.md](federation.md)). `upstreams.py` pulls an upstream's snapshot
+(a tarball of its committed content, or `git archive HEAD` of a local folder)
+into `.acadus-kb/upstreams/<name>/`: only the records, the registry, resolved
+proposals, and the config are unpacked, every path is checked, sizes are
+capped, and a personal upstream's reading blocks and notes are removed. The
+mirror is a knowledge base of its own with its own index, swapped in with a
+rename so a failed pull leaves the old one. `layered.py` is the read side: it
+answers `search`, `get`, `neighbors`, `path`, `challenges`, `contradictions`,
+`timeline`, `queue`, and `sql` over a selection of layers (`local`, upstream
+names, `all`), by calling the ordinary functions on each layer's KB and merging.
+Without upstreams it calls them once, unchanged. Two records are one work when
+they share a normalized DOI, arXiv id, OpenAlex id, or Semantic Scholar id.
+
+A person's state on an upstream's records goes through `layered.UpstreamState`
+into an `OverlayBackend`, keyed `<layer>/<paper id>`: the SQLite overlay for a
+shared KB, a server's backend when `kb.personal_backend` is set, and for a
+personal KB `FileOverlayBackend` (`fileoverlay.py`), which keeps
+`overlay/reading.json` (sorted keys) and `overlay/notes/<layer>/<id>.md` so
+they commit with the records. `mirrorcards.py` presents one mirror paper to the
+card stage as a read-only paper cache backend, which is how `copy` reuses its
+card. A server that hosts an upstream sets `kb.upstream_resolver` and no mirror
+is needed.
 
 ## The paper cache
 

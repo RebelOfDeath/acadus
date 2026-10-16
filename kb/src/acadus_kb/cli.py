@@ -34,6 +34,25 @@ def _user(args) -> str | None:
     return getattr(args, "user", None) or os.environ.get("ACADUS_USER") or None
 
 
+def _layer(args) -> str | None:
+    """`--layer`: local, an upstream name, a comma list, or all."""
+    return getattr(args, "layer", None) or None
+
+
+def _layers(kb, args) -> tuple[str, ...]:
+    """The explicit layer selection of `ask` and `serve mcp` as upstream names
+    (checked now, so a typo is an error before any work starts); () means the default."""
+    from .upstreams import select_layers
+    layer = _layer(args)
+    return tuple(select_layers(kb, layer).names) if layer else ()
+
+
+def _layer_option(parser, what: str = "read") -> None:
+    parser.add_argument("--layer", metavar="LAYER",
+                        help=f"which layers to {what}: local, an upstream's name, a comma list, or all "
+                             "(default: all when the knowledge base has [[upstreams]], else local)")
+
+
 def _table(rows: list[list], headers: list[str]) -> None:
     if QUIET or not rows:
         return
@@ -310,10 +329,10 @@ def cmd_recard(args) -> dict:
 
 
 def cmd_mark(args) -> dict:
-    from .reading import mark
+    from .layered import mark
     kb = _kb(args)
-    res = mark(kb, args.paper_id, args.status, args.priority, user=_user(args))
-    say(f"{args.paper_id}: {res.get('reading', {}).get('status')}")
+    res = mark(kb, args.paper_id, args.status, args.priority, user=_user(args), layer=_layer(args))
+    say(f"{args.paper_id}{' (' + res['layer'] + ')' if res.get('layer') else ''}: {res.get('reading', {}).get('status')}")
     return res
 
 
@@ -342,18 +361,22 @@ def cmd_reindex(args) -> dict:
 
 
 def cmd_search(args) -> dict:
-    from .search import search
+    from .layered import search
     kb = _kb(args)
-    res = search(kb, args.query, kind=args.kind, limit=args.limit, raw=args.raw)
-    _table([[r["kind"], r["id"], (r["label"] or "")[:50], r.get("section") or "", r["snippet"][:80].replace("\n", " ")]
-            for r in res["results"]], ["kind", "id", "label", "section", "snippet"])
+    res = search(kb, args.query, kind=args.kind, limit=args.limit, raw=args.raw, layer=_layer(args))
+    layered = "layers" in res
+    _table([([r["layer"]] if layered else []) + [r["kind"], r["id"], (r["label"] or "")[:50], r.get("section") or "",
+             r["snippet"][:80].replace("\n", " ")] for r in res["results"]],
+           (["layer"] if layered else []) + ["kind", "id", "label", "section", "snippet"])
+    for w in res.get("warnings") or []:
+        say(f"note: {w}")
     return {"status": "success", **res}
 
 
 def cmd_get(args) -> dict:
-    from .query import get
+    from .layered import get
     kb = _kb(args)
-    res = get(kb, args.id, user=_user(args))
+    res = get(kb, args.id, user=_user(args), layer=_layer(args))
     if args.format == "md":
         say(res.get("markdown", ""))
     else:
@@ -368,7 +391,8 @@ def cmd_graph(args) -> dict:
         res = graph.export(kb, fmt=args.format if args.format != "table" else "graphml", out=args.out)
         say(f"Wrote {res['path']} ({res['nodes']} nodes, {res['edges']} edges).")
         return {"status": "success", **res}
-    res = graph.neighbors(kb, args.id, relation=args.relation, direction=args.direction, depth=args.depth)
+    from .layered import neighbors
+    res = neighbors(kb, args.id, relation=args.relation, direction=args.direction, depth=args.depth, layer=_layer(args))
     if args.format == "graphml":
         text = graph.to_graphml(res["nodes"], res["edges"])
         if args.out:
@@ -378,27 +402,31 @@ def cmd_graph(args) -> dict:
     elif args.format == "json":
         say(json.dumps(res, indent=2, ensure_ascii=False))
     else:
-        _table([[e["depth"], e["src"], e["relation"], e["dst"], (e.get("evidence") or "")[:60]] for e in res["edges"]],
-               ["hop", "src", "relation", "dst", "evidence"])
+        layered = any("layer" in e for e in res["edges"])
+        _table([([e["layer"]] if layered else []) + [e["depth"], e["src"], e["relation"], e["dst"], (e.get("evidence") or "")[:60]]
+                for e in res["edges"]], (["layer"] if layered else []) + ["hop", "src", "relation", "dst", "evidence"])
     return {"status": "success", "id": args.id, "nodes": len(res["nodes"]), "edges": len(res["edges"]),
             **({"result": res} if args.format == "table" else {})}
 
 
 def cmd_challenges(args) -> dict:
-    from .query import challenges
+    from .layered import challenges
     kb = _kb(args)
-    rows = challenges(kb, status=args.status, about=args.about)
-    _table([[r["slug"], r["status"], r["raised_by_count"], r["addressed_by_count"], r.get("last_movement") or "",
-             ",".join(r.get("about") or [])] for r in rows], ["challenge", "status", "raised", "addressed", "last movement", "about"])
+    rows = challenges(kb, status=args.status, about=args.about, layer=_layer(args))
+    layered = any("layer" in r for r in rows)
+    _table([([r["layer"]] if layered else []) + [r["slug"], r["status"], r["raised_by_count"], r["addressed_by_count"],
+             r.get("last_movement") or "", ",".join(r.get("about") or [])] for r in rows],
+           (["layer"] if layered else []) + ["challenge", "status", "raised", "addressed", "last movement", "about"])
     return {"status": "success", "challenges": rows}
 
 
 def cmd_contradictions(args) -> dict:
-    from .query import contradictions
+    from .layered import contradictions
     kb = _kb(args)
-    rows = contradictions(kb, about=args.about)
+    rows = contradictions(kb, about=args.about, layer=_layer(args))
     for r in rows:
-        say(f"{r['src_claim'] or r['src_paper']}  contradicts  {r['dst_claim'] or r['dst_paper']}")
+        say(f"{('[' + r['layer'] + '] ') if 'layer' in r else ''}{r['src_claim'] or r['src_paper']}  contradicts  "
+            f"{r['dst_claim'] or r['dst_paper']}")
         if r.get("src_text"):
             say(f"    {r['src_text']}\n    vs {r['dst_text']}")
     return {"status": "success", "contradictions": rows}
@@ -407,9 +435,10 @@ def cmd_contradictions(args) -> dict:
 def cmd_queue(args) -> dict:
     from .queue import reading_queue
     kb = _kb(args)
-    rows = reading_queue(kb, n=args.n, user=_user(args))
-    _table([[i + 1, r["id"], (r.get("title") or "")[:50], f"{r['score']:.2f}", r["why"]] for i, r in enumerate(rows)],
-           ["#", "paper", "title", "score", "why"])
+    rows = reading_queue(kb, n=args.n, user=_user(args), layer=_layer(args))
+    layered = any("layer" in r for r in rows)
+    _table([[i + 1] + ([r["layer"]] if layered else []) + [r["id"], (r.get("title") or "")[:50], f"{r['score']:.2f}", r["why"]]
+            for i, r in enumerate(rows)], ["#"] + (["layer"] if layered else []) + ["paper", "title", "score", "why"])
     return {"status": "success", "queue": rows}
 
 
@@ -478,10 +507,11 @@ def cmd_serve(args) -> dict:
     if args.what == "mcp":
         if args.http:
             from .mcp_server import serve_http
-            serve_http(_kb(args), host=args.host, port=args.port or 8422, token=args.token, user=_user(args))
+            serve_http(_kb(args), host=args.host, port=args.port or 8422, token=args.token, user=_user(args),
+                       layers=_layers(_kb(args), args))
         else:
             from .mcp_server import serve
-            serve(_kb(args), user=_user(args))
+            serve(_kb(args), user=_user(args), layers=_layers(_kb(args), args))
     elif args.what == "web":
         if args.http:
             raise KBError("--http belongs to `serve mcp`; the web UI is already HTTP")
@@ -505,6 +535,7 @@ def cmd_ask(args) -> dict:
     if args.json:
         QUIET = True
     plan = ask_mod.prepare(kb)
+    layers = _layers(kb, args)
     question = args.question.strip()
     if not question:
         raise KBError("empty question")
@@ -524,7 +555,7 @@ def cmd_ask(args) -> dict:
         elif ev["type"] == "notice":
             print(f"  note: {ev['text']}", file=sys.stderr, flush=True)
 
-    out = ask_mod.run(kb, plan, full, user, emit_event)
+    out = ask_mod.run(kb, plan, full, user, emit_event, layers=layers)
     if out is None:
         return {"status": "failure", "reason": errors[-1] if errors else "the question was not answered",
                 "engine": plan.engine, "question": question}
@@ -541,10 +572,61 @@ def cmd_ask(args) -> dict:
     return res
 
 
-def cmd_sql(args) -> dict:
-    from .query import sql
+def cmd_pull(args) -> dict:
+    from . import upstreams
     kb = _kb(args)
-    res = sql(kb, args.query, limit=args.limit)
+    res = upstreams.pull(kb, args.name, force=args.force, offline=args.offline)
+    for r in res["upstreams"]:
+        if r["status"] == "pulled":
+            say(f"{r['name']}: pulled {r['papers']} papers and {r['concepts']} concepts (head {(r.get('head') or '?')[:10]})")
+        elif r["status"] == "unchanged":
+            say(f"{r['name']}: up to date (head {(r.get('head') or '?')[:10]})")
+        elif r["status"] == "hosted":
+            say(f"{r['name']}: {r['reason']}")
+        else:
+            say(f"{r['name']}: {r['status']}: {r.get('reason')}")
+    for name in res.get("pruned") or []:
+        say(f"removed the mirror of {name}, which is no longer in the config")
+    if res["status"] == "nothing-to-do":
+        say(res["reason"])
+    return res
+
+
+def cmd_upstreams(args) -> dict:
+    from . import upstreams
+    kb = _kb(args)
+    rows = upstreams.statuses(kb)
+    _table([[r["name"], r["source"], "yes" if r["pulled"] else "no", upstreams.age_text(r["pulled_at"]),
+             (r["head"] or "")[:10], "stale: " + (r["stale_reason"] or "") if r["stale"] else ""] for r in rows],
+           ["name", "source", "pulled", "when", "head", "note"])
+    if not rows:
+        say("No [[upstreams]] in acadus-kb.toml.")
+    return {"status": "success", "upstreams": rows}
+
+
+def cmd_copy(args) -> dict:
+    from .mirrorcards import copy_paper
+    kb = _kb(args)
+    res = copy_paper(kb, args.ref, plan=args.plan, budget_usd=args.budget_usd, offline=args.offline, user=_user(args),
+                     pdf=args.pdf)
+    if res.get("status") == "no-op":
+        say(res["reason"])
+    elif args.plan and res.get("status") == "success":
+        p = res["plan"]
+        say(f"Copy {res['upstream']}:{res['upstream_id']}")
+        say(f"Card from the upstream: {'available (no model call if its text matches)' if res['card_from_upstream'] else res.get('card_note')}")
+        say(f"Estimated cost:        ${p['estimated_cost_usd']:.2f} (if the card has to be made here)")
+        _say_cache_plan(p)
+    elif res.get("status") == "success":
+        say(f"Copied {res['upstream']}:{res['upstream_id']}: {len(res.get('new_papers') or [])} new paper, cost ${res.get('cost_usd', 0):.4f}.")
+        _say_cache_run(res)
+    return res
+
+
+def cmd_sql(args) -> dict:
+    from .layered import sql
+    kb = _kb(args)
+    res = sql(kb, args.query, limit=args.limit, layer=_layer(args))
     _table([list(r.values()) for r in res["rows"]], res["columns"]) if res["rows"] else None
     return {"status": "success", **res}
 
@@ -709,6 +791,8 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("paper_id")
     s.add_argument("status", choices=["unread", "skimmed", "reading", "read"])
     s.add_argument("--priority", type=float)
+    s.add_argument("--layer", metavar="UPSTREAM",
+                   help="the upstream whose paper this is (default: this knowledge base's own paper, else the upstream that has it)")
     _user_option(s, "shared KB: whose reading status this is")
     s.set_defaults(func=cmd_mark)
 
@@ -720,11 +804,13 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--kind", choices=["paper", "concept", "challenge", "claim"])
     s.add_argument("--limit", type=int, default=20)
     s.add_argument("--raw", action="store_true", help="pass the query to FTS5 unchanged")
+    _layer_option(s)
     s.set_defaults(func=cmd_search)
 
     s = sub.add_parser("get", help="the full record for a paper, concept, challenge, or claim id")
     s.add_argument("id")
     s.add_argument("--format", choices=["json", "md"], default="json")
+    _layer_option(s)
     _user_option(s, "shared KB: add this person's reading block and notes to a paper")
     s.set_defaults(func=cmd_get)
 
@@ -735,19 +821,23 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--depth", type=int, default=1)
     s.add_argument("--format", choices=["table", "json", "graphml"], default="table")
     s.add_argument("--out")
+    _layer_option(s)
     s.set_defaults(func=cmd_graph)
 
     s = sub.add_parser("challenges", help="challenges with status and counts")
     s.add_argument("--status", choices=["open", "active", "addressed", "contested", "retired"])
     s.add_argument("--about")
+    _layer_option(s)
     s.set_defaults(func=cmd_challenges)
 
     s = sub.add_parser("contradictions", help="claim pairs joined by contradicts edges")
     s.add_argument("--about")
+    _layer_option(s)
     s.set_defaults(func=cmd_contradictions)
 
     s = sub.add_parser("queue", help="the reading queue with its score breakdown")
     s.add_argument("--n", type=int, default=20)
+    _layer_option(s)
     _user_option(s, "shared KB: whose reading state ranks the queue")
     s.set_defaults(func=cmd_queue)
 
@@ -793,6 +883,7 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--token", help="web: API token; default is a random one, or ACADUS_WEB_TOKEN. "
                                    "mcp --http: access token; default is a random one, or ACADUS_MCP_TOKEN")
     s.add_argument("--open", action="store_true", help="web: open the browser")
+    s.add_argument("--layer", metavar="LAYER", help="mcp: the layers a tool reads when its call names none (default: all)")
     _user_option(s, "shared KB: whose reading state and notes the server shows and changes")
     s.set_defaults(func=cmd_serve)
 
@@ -800,6 +891,7 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("question")
     s.add_argument("--about", metavar="ID", help="focus on a paper, concept, or challenge")
     s.add_argument("--json", action="store_true", help="print only the JSON result")
+    _layer_option(s, "answer from")
     _user_option(s, "shared KB: whose reading state and notes the answer can see")
     s.set_defaults(func=cmd_ask)
 
@@ -828,10 +920,30 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--dry-run", action="store_true")
     s.set_defaults(func=cmd_agent)
 
-    s = sub.add_parser("sql", help="read-only, row-capped SQL against the index")
+    s = sub.add_parser("sql", help="read-only, row-capped SQL against the index; upstream mirrors are attached as up_<name>")
     s.add_argument("query")
     s.add_argument("--limit", type=int, default=200)
+    s.add_argument("--layer", metavar="LAYER", help="which upstream mirrors to attach: an upstream's name, a comma list, "
+                   "or all (default: all); the local index is always main")
     s.set_defaults(func=cmd_sql)
+
+    s = sub.add_parser("pull", help="fetch the snapshot of each upstream (or one) into .acadus-kb/upstreams/ and index it")
+    s.add_argument("name", nargs="?", help="an upstream's name (default: every upstream; also removes mirrors of upstreams no longer configured)")
+    s.add_argument("--force", action="store_true", help="download again even when the upstream has not changed")
+    s.add_argument("--offline", action="store_true", help="do not touch the network (local-folder upstreams still pull)")
+    s.set_defaults(func=cmd_pull)
+
+    s = sub.add_parser("upstreams", help="list the subscribed upstreams and when each was last pulled")
+    s.set_defaults(func=cmd_upstreams)
+
+    s = sub.add_parser("copy", help="import a paper of an upstream into this knowledge base, taking its card from the mirror when possible")
+    s.add_argument("ref", metavar="UPSTREAM:PAPER_ID", help="the upstream and the paper's id there (the upstream may be left out when only one holds it)")
+    s.add_argument("--pdf", metavar="FILE", help="your own copy of the paper, used for its text instead of fetching it")
+    s.add_argument("--plan", action="store_true", help="say whether the card can come from the upstream and what a fresh card would cost, then stop")
+    s.add_argument("--budget-usd", type=float)
+    s.add_argument("--offline", action="store_true")
+    _user_option(s, "shared KB: the person who receives the copy's reading status")
+    s.set_defaults(func=cmd_copy)
 
     s = sub.add_parser("quartz", help="export the knowledge base as a Quartz content folder")
     s.add_argument("action", choices=["export"])

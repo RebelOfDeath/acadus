@@ -23,7 +23,8 @@ import time
 
 from .kb import KBError
 from .providers import ProviderError, ToolCall, ToolResult
-from .tools import ASK_TOOLS, Ctx, call as call_tool, render_result, select, summarize_result
+from .tools import (ASK_TOOLS, Ctx, advertised_description, advertised_schema, call as call_tool, render_result, select,
+                    summarize_result)
 
 STOP_SUBTYPES = {
     "end": "success", "max_turns": "error_max_turns", "budget": "error_max_budget_usd", "timeout": "error_timeout",
@@ -35,9 +36,13 @@ class _Deadline(Exception):
     """Raised from the text callback to abandon a stream that ran out of time."""
 
 
-def tool_specs(names=ASK_TOOLS, role=None) -> list[dict]:
-    """The tools in the neutral form `Provider.chat` takes."""
-    return [{"name": t.name, "description": t.description, "input_schema": t.input_schema}
+def tool_specs(names=ASK_TOOLS, role=None, kb=None) -> list[dict]:
+    """The tools in the neutral form `Provider.chat` takes. With a `kb`, a
+    tool's `layer` argument appears only when that KB has upstreams."""
+    if kb is None:
+        return [{"name": t.name, "description": t.description, "input_schema": t.input_schema}
+                for t in select(names=names, role=role)]
+    return [{"name": t.name, "description": advertised_description(kb, t), "input_schema": advertised_schema(kb, t)}
             for t in select(names=names, role=role)]
 
 
@@ -60,7 +65,7 @@ def run_agent(kb, provider, question: str, *, system: str, model: str, effort: s
     only when the model call itself fails; everything else is an event."""
     started = clock()
     deadline = started + timeout_s
-    specs = tool_specs(tool_names, ctx.role)
+    specs = tool_specs(tool_names, ctx.role, kb)
     offered = {s["name"] for s in specs}
     history = [provider.user_message(question)]
     texts: list[str] = []
