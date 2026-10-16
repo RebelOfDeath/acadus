@@ -48,8 +48,8 @@ keeps a private one:
 |---|---|
 | Server storage | Hybrid. Each hosted KB is a normal acadus-kb folder and git repo on the server volume; the pipeline, validator, renderer, and SQLite index run unchanged on it. A control-plane database holds accounts, groups, memberships, ACLs, tokens, personal overlays, the paper cache, the ledger, contributions, and the audit log. Git export is a push of each hosted KB to a configured remote. |
 | Control-plane DB | SQLAlchemy Core (not the ORM), SQLite for local, tests, and small installs, Postgres (psycopg 3) in production. Both are tested. These are in a `server` optional extra; the core install does not gain dependencies. |
-| Deployment | JetBrains Research k8s, namespace `hax`, behind the cluster's `oauth2-proxy-jb` (Google SSO). One replica, `Recreate` strategy, a persistent volume for KB folders. |
-| Auth | Modes: `token` (today's local token), `header` (trust an identity header from the proxy, plus a shared proxy secret header so a request that bypasses the proxy is rejected), `oidc` reserved for later (not built now). Personal access tokens (PATs) for the CLI, MCP, and the plugin. |
+| Deployment | JetBrains Research k8s, namespace `hax`. One replica, `Recreate` strategy, a persistent volume for KB folders. JetBrains SRE docs (sre-support-pier `kb/k8s/app-deployment/google-oauth2.md`, 2026-10) mark the nginx `oauth2-proxy-jb` annotation route as deprecated because ingress-nginx was retired in March 2026, and recommend Istio auth or app-native Google OAuth for new services. A proxy over the whole host would also block PAT access from the CLI, MCP, and the plugin. So the server does its own login with OIDC. |
+| Auth | Modes: `token` (today's local token, for local use and tests), `oidc` (authorization code flow with PKCE against any OIDC issuer; the hax deployment uses Google with an Internal consent screen, so only JetBrains Google accounts can sign in; JetBrains Hub also speaks OIDC and can be configured later without code changes), and `header` (trust an identity header such as `X-Auth-Request-Email` set by a proxy, plus a shared proxy secret header so a request that bypasses the proxy is rejected; for installs that already run oauth2-proxy or Istio claim-to-header). Personal access tokens (PATs) for the CLI, MCP, and the plugin work in every mode. |
 | Personal KBs | Both local (default, as today) and hosted. A hosted personal KB is a hosted KB with a single owner and no other grants; no special code path. |
 | Card payment | The first person to card a paper pays. Server-run syncs bill to the server's key. The ledger records who paid and what reuse saved. |
 | Models | New KBs: cards `claude-sonnet-5-5` at effort `high`; Ask `claude-opus-5-5` at effort `high`; light and synthesis calls `claude-sonnet-5-5` (light at `low`, synthesis at `medium`). Any model id is allowed through the OpenAI-compatible provider. |
@@ -294,9 +294,26 @@ The largest milestone. Package `acadus_kb/server/`, command
    identity header name (default `X-Auth-Request-Email`), proxy secret
    header name and secret env var, admin emails, allowed email domains,
    model key env for server-run jobs, public base URL, export defaults.
-3. **Auth**: `header` mode trusts the identity header only when the proxy
-   secret header matches (constant-time compare); otherwise 401. `token`
-   mode keeps a single admin bootstrap token for local use. PATs:
+3. **Auth**: `oidc` mode: discovery from `issuer` (`.well-known/openid-configuration`),
+   authorization code flow with PKCE and a `state` and `nonce` bound to a
+   short-lived signed cookie, the code exchanged at the token endpoint
+   over TLS with the client secret from an env var; the ID token from the
+   token endpoint is checked for `iss`, `aud`, `exp`, `nonce`,
+   `email_verified`, and, when configured, the hosted-domain claim
+   (`hd` for Google) against the allowed domains (OIDC Core 3.1.3.7 allows
+   TLS validation of the issuer in place of a signature check for a token
+   received directly from the token endpoint, so no JWT library is
+   needed; if you add signature checking anyway, do it with JWKS and keep
+   the dependency in the `server` extra). Config: `issuer`, `client_id`,
+   `client_secret_env`, `scopes` (default `openid email profile`),
+   `redirect_path` (default `/auth/callback`), `domain_claim`. Logout
+   clears the session. `header` mode trusts the identity header only
+   when the proxy secret header matches (constant-time compare);
+   otherwise 401. `token` mode keeps a single admin bootstrap token for
+   local use and tests. Tests for `oidc` use a local fake issuer
+   (discovery, authorize redirect, token endpoint) and cover a wrong
+   `state`, a replayed code, a wrong `aud`, an expired token, an
+   unverified email, and a wrong hosted domain. PATs:
    `Authorization: Bearer acadus_pat_...`, minted and revoked in the web
    UI and with `acadus-kb server token create|list|revoke`. Users are
    created on first SSO login; emails outside allowed domains are
@@ -530,12 +547,15 @@ review queue), `docs/web-ui.md`.
 ### M9. Deployment (`mt/9-deploy`)
 
 1. `deploy/k8s/` kustomize base for the `hax` namespace: Deployment (one
-   replica, `Recreate`), Service, Ingress with the `oauth2-proxy-jb`
-   auth annotations used on JetBrains clusters (look up the exact
-   annotations in the SRE docs; do not guess), PVC for KB folders,
-   Secret templates (proxy secret, model key, export deploy key, DB URL),
-   an optional Postgres StatefulSet overlay, NetworkPolicy so only the
-   ingress reaches the pod, liveness/readiness on `/healthz`.
+   replica, `Recreate`), Service, an Ingress without proxy auth (the
+   server does OIDC itself; class `internal-nginx` so the host is
+   internal-only, matching the SRE examples), PVC for KB folders, Secret
+   templates (OIDC client secret, session signing key, model key, export
+   deploy key, DB URL), an optional Postgres StatefulSet overlay, a
+   NetworkPolicy so only the ingress controller reaches the pod, and
+   liveness/readiness on `/healthz`. Document the one manual step: a GCP
+   project with an Internal OAuth consent screen and a client whose
+   redirect URI is `https://<host>/auth/callback`.
 2. `docker/Dockerfile` gains the server extra; `docker-compose.server.yml`
    for local testing with Postgres and a fake proxy that sets the
    identity and secret headers.
