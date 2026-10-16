@@ -231,7 +231,7 @@ def search(kb, query_text: str, kind: str | None = None, limit: int = 20, raw: b
         return search_mod.search(kb, query_text, kind=kind, limit=limit, raw=raw)
     fts, rows = None, []
     for name in sel.names:
-        res = search_mod.search(layer_kb(kb, name), query_text, kind=kind, limit=limit, raw=raw)
+        res = _search_layer(kb, name, query_text, kind, limit, raw)
         fts = fts if fts is not None else res["fts"]
         rows += [{**r, "layer": name} for r in res["results"]]
     kept, claimed = [], set()
@@ -248,6 +248,26 @@ def search(kb, query_text: str, kind: str | None = None, limit: int = 20, raw: b
         kept.append(r)
     kept.sort(key=lambda x: -x["score"])
     return _note(kb, sel, {"query": query_text, "fts": fts or "", "results": kept[:limit]})
+
+
+def _search_layer(kb, name: str, query_text: str, kind, limit: int, raw: bool) -> dict:
+    """One layer's search. In an upstream, a query that names a local entry
+    mapped to it by exactMatch or closeMatch also searches with that entry's
+    terms; a row found only because of that carries `via_mapping`."""
+    k = layer_kb(kb, name)
+    if name == LOCAL or raw:
+        return search_mod.search(k, query_text, kind=kind, limit=limit, raw=raw)
+    from . import mappings
+    groups, used = mappings.search_groups(kb, name, k, query_text)
+    if groups is None:
+        return search_mod.search(k, query_text, kind=kind, limit=limit, raw=raw)
+    plain = search_mod.search(k, query_text, kind=kind, limit=limit, raw=raw)
+    res = search_mod.search(k, query_text, kind=kind, limit=limit, raw=raw, groups=groups)
+    found = {(r["id"], r["kind"]) for r in plain["results"]}
+    for r in res["results"]:
+        if (r["id"], r["kind"]) not in found:
+            r["via_mapping"] = next((m for m in used if m["object_id"] == r["id"]), used[0])
+    return res
 
 
 # Records -----------------------------------------------------------------------------
@@ -275,6 +295,11 @@ def get(kb, node_id: str, user=None, layer=None, ctx_layers=()) -> dict:
             others = Idents(kb).also_in(name, keys)
             if others:
                 res["also_in"] = others
+        elif res["kind"] in ("concept", "challenge"):
+            from . import mappings
+            found = mappings.of_node(kb, name, res["kind"], res["id"])
+            if found:
+                res["mappings"] = found
         return res
     raise first_error or KBError(f"no paper, concept, challenge, or claim with id {node_id!r}")
 
@@ -285,6 +310,9 @@ def neighbors(kb, nid: str, relation=None, direction="both", depth=1, layer=None
     sel = select_layers(kb, layer, ctx_layers)
     if not sel.federated:
         return graph.neighbors(kb, nid, relation=relation, direction=direction, depth=depth)
+    maps = _crossing(kb, sel)
+    if maps:
+        return _note(kb, sel, _neighbors_across(kb, sel, maps, nid, relation, direction, depth))
     nodes, edges, found, error, root = [], [], [], None, nid
     for name in sel.names:
         try:
@@ -303,12 +331,16 @@ def neighbors(kb, nid: str, relation=None, direction="both", depth=1, layer=None
 
 def path(kb, a: str, b: str, max_depth: int = 4, relation=None, layer=None, ctx_layers=()) -> dict:
     """The shortest path inside one layer. Layers are separate graphs until
-    vocabulary mappings join them, so the first layer in order that holds both
-    nodes and connects them answers; with none connecting them, the first
-    layer that holds both says `found: false`."""
+    vocabulary mappings join them, so without mappings the first layer in order
+    that holds both nodes and connects them answers; with none connecting them,
+    the first layer that holds both says `found: false`. With mappings to a
+    selected upstream the path may cross into it (see `_path_across`)."""
     sel = select_layers(kb, layer, ctx_layers)
     if not sel.federated:
         return graph.path(kb, a, b, max_depth=max_depth, relation=relation)
+    maps = _crossing(kb, sel)
+    if maps:
+        return _note(kb, sel, _path_across(kb, sel, maps, a, b, max_depth, relation))
     error, unconnected = None, None
     for name in sel.names:
         try:
@@ -323,6 +355,127 @@ def path(kb, a: str, b: str, max_depth: int = 4, relation=None, layer=None, ctx_
     if unconnected is None:
         raise error
     return _note(kb, sel, unconnected)
+
+
+# Graph across layers, through vocabulary mappings ---------------------------------------------
+
+def _crossing(kb, sel: Selection) -> dict[str, list[dict]]:
+    """The mapping rows into the selected upstreams ({} when there are none, so
+    `neighbors` and `path` keep their plain per-layer form)."""
+    from . import mappings
+    return {up: rows for up, rows in mappings.active(kb).items() if up in sel.names and LOCAL in sel.names}
+
+
+def _hops_across(cons: dict, maps: dict[str, list[dict]], layer: str, cur: str, relation, direction):
+    """Every step from (layer, cur): the edges of its own layer, then the
+    mappings that leave a local node for an upstream's or arrive from one.
+    Yields (edge dict, other layer, other id, way)."""
+    from . import mappings
+    for edge, other, way in graph._hops(cons[layer], cur, relation, direction):
+        yield {**edge, "layer": layer}, layer, other, way
+    for row, other_layer, other, way in mappings.cross_edges(maps, layer, cur, relation, direction):
+        if other_layer not in cons or graph._node(cons[other_layer], other)["kind"] == "unknown":
+            continue
+        src, dst = (cur, other) if way == "out" else (other, cur)
+        up = other_layer if way == "out" else layer
+        edge = {"src": src, "dst": dst, "relation": row["predicate_id"], "source_paper": None,
+                "evidence": row.get("comment") or row["mapping_justification"], "location": None, "layer": LOCAL,
+                "src_layer": LOCAL, "dst_layer": up, "mapping_justification": row["mapping_justification"]}
+        if row.get("confidence") is not None:
+            edge["confidence"] = row["confidence"]
+        yield edge, other_layer, other, way
+
+
+def _open_all(kb, sel: Selection) -> dict:
+    return {name: index.open_read(layer_kb(kb, name)) for name in sel.names}
+
+
+def _neighbors_across(kb, sel: Selection, maps, nid: str, relation, direction, depth) -> dict:
+    """`neighbors` over the selected layers as one graph: a step may follow a
+    mapping from a local concept or challenge to the upstream entry it maps to
+    (and back), so `skos:broadMatch` leads into the upstream's hierarchy. Nodes
+    and edges carry `layer`; a mapping edge also names `src_layer` and `dst_layer`.
+    Within a layer the order is the one the plain form gives."""
+    from .query import normalize_id
+    nid = normalize_id(nid)
+    depth = max(1, min(int(depth or 1), graph.MAX_DEPTH))
+    cons = _open_all(kb, sel)
+    try:
+        starts = [(n, nid) for n in sel.names if graph._node(cons[n], nid)["kind"] != "unknown"]
+        if not starts:
+            raise KBError(f"no node {nid!r} in the index")
+        seen = {s: 0 for s in starts}
+        edges, frontier = [], list(starts)
+        for d in range(1, depth + 1):
+            nxt = []
+            for lay, cur in frontier:
+                for edge, other_layer, other, way in _hops_across(cons, maps, lay, cur, relation, direction):
+                    edges.append({**edge, "depth": d, "direction": way})
+                    if (other_layer, other) not in seen:
+                        seen[(other_layer, other)] = d
+                        nxt.append((other_layer, other))
+            frontier = nxt
+        order = {n: i for i, n in enumerate(sel.names)}
+        uniq, keys = [], set()
+        for e in sorted(edges, key=lambda e: order[e["layer"]]):
+            k = (e["layer"], e["src"], e["dst"], e["relation"], e["source_paper"], e.get("dst_layer"))
+            if k not in keys:
+                keys.add(k)
+                uniq.append(e)
+        nodes = [{**graph._node(cons[lay], n), "depth": d, "layer": lay}
+                 for (lay, n), d in sorted(seen.items(), key=lambda x: (order[x[0][0]], x[1], x[0][1]))]
+        return {"root": nid, "nodes": nodes, "edges": uniq}
+    finally:
+        for c in cons.values():
+            c.close()
+
+
+def _path_across(kb, sel: Selection, maps, a: str, b: str, max_depth: int, relation) -> dict:
+    """The shortest path from `a` to `b` with mappings as steps between layers.
+    The search starts at every layer that holds `a` and ends at the first
+    layer reached that holds `b`. Each hop names its `layer`; a hop across a
+    mapping also has `from_layer` and `to_layer`."""
+    from collections import deque
+    cons = _open_all(kb, sel)
+    try:
+        for n in (a, b):
+            if not any(graph._node(cons[lay], n)["kind"] != "unknown" for lay in sel.names):
+                raise KBError(f"no node {n!r} in the index")
+        starts = [(lay, a) for lay in sel.names if graph._node(cons[lay], a)["kind"] != "unknown"]
+        prev: dict = {s: None for s in starts}
+        queue = deque((s, 0) for s in starts)
+        goal = None
+        while queue:
+            (lay, cur), d = queue.popleft()
+            if cur == b:
+                goal = (lay, cur)
+                break
+            if d >= max_depth:
+                continue
+            for edge, other_layer, other, way in _hops_across(cons, maps, lay, cur, relation, "both"):
+                if (other_layer, other) not in prev:
+                    prev[(other_layer, other)] = ((lay, cur), edge, way)
+                    queue.append(((other_layer, other), d + 1))
+        if goal is None:
+            return {"from": a, "to": b, "found": False, "hops": [], "layer": starts[0][0]}
+        hops, cur = [], goal
+        while prev[cur] is not None:
+            parent, edge, way = prev[cur]
+            hop = {"from": parent[1], "to": cur[1], "relation": edge["relation"], "direction": way,
+                   "evidence": edge.get("evidence"), "source_paper": edge.get("source_paper"), "layer": edge["layer"]}
+            if parent[0] != cur[0]:
+                hop.update({"from_layer": parent[0], "to_layer": cur[0]})
+            hops.append(hop)
+            cur = parent
+        hops.reverse()
+        walk = [cur]                   # the walk back ended at the start
+        for h in hops:
+            walk.append((h.get("to_layer") or walk[-1][0], h["to"]))
+        nodes = [{**graph._node(cons[lay], n), "layer": lay} for lay, n in walk]
+        return {"from": a, "to": b, "found": True, "length": len(hops), "hops": hops, "nodes": nodes, "layer": walk[0][0]}
+    finally:
+        for c in cons.values():
+            c.close()
 
 
 # Vocabulary views ------------------------------------------------------------------------

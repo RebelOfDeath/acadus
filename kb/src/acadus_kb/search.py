@@ -54,10 +54,14 @@ def _expand_span(span: str, groups: list[list[str]]) -> str | None:
     return None
 
 
-def search(kb, query: str, kind: str | None = None, limit: int = 20, raw: bool = False) -> dict:
+def search(kb, query: str, kind: str | None = None, limit: int = 20, raw: bool = False,
+           groups: list[list[str]] | None = None) -> dict:
+    """`groups` replaces the registry's alias groups for this call; `layered`
+    passes it to widen a search of an upstream with the terms of the entries
+    that map to its own."""
     con = index.open_read(kb)
     try:
-        fts = query if raw else expand_query(query, index.registry_terms(kb))
+        fts = query if raw else expand_query(query, groups if groups is not None else index.registry_terms(kb))
         if not fts.strip():
             return {"query": query, "fts": fts, "results": []}
         results = []

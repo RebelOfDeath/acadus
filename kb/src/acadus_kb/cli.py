@@ -493,7 +493,8 @@ def cmd_proposals(args) -> dict:
         say(json.dumps(res, indent=2, ensure_ascii=False))
         return {"status": "success", "proposal": res}
     if action == "approve":
-        res = apply.approve(kb, args.id, note=args.note)
+        choice = {"target": args.target} if args.target else {"drop": True} if args.drop else None
+        res = apply.approve(kb, args.id, note=args.note, user=_user(args), choice=choice)
         say(f"Approved {args.id}.") if res.get("status") == "success" else None
         return res
     if action == "reject":
@@ -589,6 +590,72 @@ def cmd_pull(args) -> dict:
         say(f"removed the mirror of {name}, which is no longer in the config")
     if res["status"] == "nothing-to-do":
         say(res["reason"])
+    from .mappings import after_pull
+    extra = after_pull(kb, res, offline=args.offline)
+    if extra:
+        res["mappings"] = extra
+        _say_after_pull(extra)
+    return res
+
+
+def _say_after_pull(extra: dict) -> None:
+    rec = extra.get("reconcile")
+    for r in rec if isinstance(rec, list) else []:
+        bits = [f"{len(r[k])} {label}" for k, label in (("followed", "followed a redirect"), ("relabeled", "renamed"),
+                                                        ("remap_proposals", "to remap or drop")) if r.get(k)]
+        say(f"mappings to {r['upstream']}: " + (", ".join(bits) or r.get("skipped", "")))
+    if isinstance(rec, dict):
+        say(f"mappings: reconcile failed: {rec['reason']}")
+    for r in extra.get("suggest") or []:
+        if r.get("status") == "failure":
+            say(f"mappings to {r['upstream']}: suggest failed: {r['reason']}")
+        else:
+            say(f"mappings to {r['upstream']}: {len(r['lexical'])} written, {len(r['proposals'])} proposed" +
+                (f" (stopped: {r['failed']})" if r.get("failed") else ""))
+
+
+def cmd_mappings(args) -> dict:
+    from . import mappings
+    kb = _kb(args)
+    if args.action == "suggest":
+        res = mappings.suggest(kb, args.upstream, plan=args.plan, budget_usd=args.budget_usd, again=args.again,
+                               user=_user(args))
+        if args.plan:
+            p = res["plan"]
+            for u in p["upstreams"]:
+                if u.get("skipped") and "local_entries" not in u:
+                    say(f"{u['upstream']}: skipped: {u['skipped']}")
+                    continue
+                say(f"{u['upstream']}: {u['local_entries']} local entries, {u['lexical_matches']} lexical matches (free), "
+                    f"{u['model_entries']} for the model in {u['model_calls']} calls, about ${u['estimated_cost_usd']:.2f}")
+                sk = u["skipped"]
+                say(f"  left out: {sk['already_mapped']} already mapped, {sk['open_proposal']} with an open proposal, "
+                    f"{sk['already_asked']} asked before with the same input, {sk['no_candidates']} with no candidate")
+            say(f"Estimated cost:        ${p['estimated_cost_usd']:.2f}")
+        else:
+            for u in res["upstreams"]:
+                say(f"{u['upstream']}: wrote {len(u['lexical'])} lexical exactMatches, filed {len(u['proposals'])} proposals "
+                    f"in {u['calls']} calls" + (f"; stopped: {u['failed']}" if u["failed"] else ""))
+            say(f"Cost ${res['cost_usd']:.4f}. Run log: {res['run_log']}")
+        return res
+    if args.action == "list":
+        rows = mappings.list_rows(kb, args.upstream, subject=args.subject)
+        _table([[r["upstream"], r["subject_type"], r["subject_id"], r["words"], r["object_id"],
+                 r["mapping_justification"].split(":")[-1], r.get("confidence", ""), r.get("author_id", ""), r["mapping_date"],
+                 "target missing" if r.get("target_missing") else ""] for r in rows],
+               ["upstream", "type", "subject", "is", "object", "justification", "conf", "author", "date", "note"])
+        if not rows:
+            say("No mappings.")
+        return {"status": "success", "mappings": rows}
+    if args.action == "export":
+        res = mappings.export(kb, args.upstream, out=args.out)
+        for f in res["files"]:
+            say(f"Wrote {f['mappings']} mappings to {f['path']}.")
+        return res
+    res = mappings.reconcile(kb, args.upstream, user=_user(args))
+    for r in res["upstreams"]:
+        say(f"{r['upstream']}: {len(r.get('followed') or [])} followed a redirect, {len(r.get('relabeled') or [])} renamed, "
+            f"{len(r.get('remap_proposals') or [])} to remap or drop" if "skipped" not in r else f"{r['upstream']}: {r['skipped']}")
     return res
 
 
@@ -871,6 +938,9 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("action", nargs="?", choices=["list", "show", "approve", "reject"])
     s.add_argument("id", nargs="?")
     s.add_argument("--note")
+    s.add_argument("--target", metavar="SLUG", help="approve a remap proposal: the entry of the upstream the mapping should point to")
+    s.add_argument("--drop", action="store_true", help="approve a remap proposal: remove the mapping")
+    _user_option(s, "whose name a mapping you approve is recorded under (default: ACADUS_USER, else this repository's git email)")
     s.set_defaults(func=cmd_proposals)
 
     s = sub.add_parser("serve", help="serve mcp: the MCP server on stdio (or HTTP with --http); serve web: the local web UI; "
@@ -932,6 +1002,18 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--force", action="store_true", help="download again even when the upstream has not changed")
     s.add_argument("--offline", action="store_true", help="do not touch the network (local-folder upstreams still pull)")
     s.set_defaults(func=cmd_pull)
+
+    s = sub.add_parser("mappings", help="vocabulary mappings to upstreams: suggest new ones, list them, export SSSOM, or reconcile after a pull")
+    s.add_argument("action", choices=["suggest", "list", "export", "reconcile"])
+    s.add_argument("upstream", nargs="?", help="an upstream's name (default: every upstream)")
+    s.add_argument("--plan", action="store_true", help="suggest: show how many entries go to the model and what it would cost, then stop")
+    s.add_argument("--budget-usd", type=float, help="suggest: stop calling the model when this much is spent")
+    s.add_argument("--again", action="store_true", help="suggest: ask the model again about entries it already saw with the same input")
+    s.add_argument("--subject", metavar="SLUG", help="list: only the mappings of this local concept or challenge")
+    s.add_argument("--sssom", action="store_true", help="export: write SSSOM TSV (the only format)")
+    s.add_argument("--out", metavar="FILE", help="export: where to write (default: .acadus-kb/exports/)")
+    _user_option(s, "the person recorded on what reconcile and suggest write (default: ACADUS_USER)")
+    s.set_defaults(func=cmd_mappings)
 
     s = sub.add_parser("upstreams", help="list the subscribed upstreams and when each was last pulled")
     s.set_defaults(func=cmd_upstreams)

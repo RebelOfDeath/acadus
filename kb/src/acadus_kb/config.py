@@ -43,6 +43,9 @@ DEFAULTS: dict = {
     # Subscriptions (docs/federation.md). `[[upstreams]]` entries are tables with name, url or path, and token_env.
     "upstreams": [],
     "federation": {"upstreams_max_mb": 500},
+    # Vocabulary mappings to upstreams (docs/vocabulary.md). `auto` runs `mappings suggest` after a pull that fetched something.
+    "mappings": {"auto": True, "auto_budget_usd": 0.25, "min_confidence": 0.5, "candidates": 8, "batch": 30,
+                 "prefix": "", "license": "https://w3id.org/sssom/license/unspecified"},
     "promotion": {"min_papers": 2, "complete": True, "challenge_stances": ["raises", "evidences", "reframes"]},
     "resolve": {"fuzzy_accept": 0.92, "fuzzy_cutoff": 0.85, "adjudicate": True, "adjudicate_neighbors": 10},
     "hygiene": {
@@ -175,6 +178,10 @@ fulltext = true
 # name = "hax"
 # url = "https://kb.example.org/kb/hax"
 # token_env = "ACADUS_HAX_TOKEN"   # the name of an environment variable; the token itself never goes in this file
+
+# [mappings]                       # vocabulary mappings to upstreams; see docs/vocabulary.md
+# auto = true                      # run `acadus-kb mappings suggest` after a pull that fetched something
+# auto_budget_usd = 0.25           # the most that run may spend
 
 [promotion]
 min_papers = 2

@@ -72,7 +72,10 @@ papers/  concepts/  challenges/  registry/  proposals/  briefs/     Markdown, in
   records and the upstream's together, each marked with its layer. Your reading
   state and notes on an upstream's papers stay in your own files, and
   `acadus-kb copy` imports a paper using the upstream's card instead of paying
-  for another. See [Subscribing](docs/federation.md).
+  for another. See [Subscribing](docs/federation.md). Your concepts map to an
+  upstream's with SKOS predicates (same as, close to, broader, narrower,
+  related), suggested by label match and by a light model call, approved by a
+  person, and exportable as SSSOM. See [Vocabulary](docs/vocabulary.md).
 - **Your choice of model.** Calls go through the Claude CLI by default.
   `provider.kind = "openai-compatible"` points them at OpenAI, a LiteLLM
   proxy, vLLM, or JetBrains Central's OpenAI wire, and `anthropic-sdk` uses
@@ -182,6 +185,7 @@ the project's agents to it; see its
 | [Configuration](docs/configuration.md) | Every key in `acadus-kb.toml` |
 | [Paper cache](docs/paper-cache.md) | Reusing cards between knowledge bases, near hits, the ledger |
 | [Subscriptions](docs/federation.md) | Reading shared knowledge bases next to your own: pull, layers, your state on their papers, copy |
+| [Vocabulary](docs/vocabulary.md) | Mapping your concepts to an upstream's: the SKOS predicates, suggestions and their cost, review, SSSOM export, and what happens when the upstream changes |
 | [MCP server](docs/mcp.md) | Tools, resources, and client setup |
 | [Agents](docs/agents.md) | The skill, `agent install`, and the Claude Code plugin |
 | [Web UI](docs/web-ui.md) | Views, healing, duplicates, the API, security |

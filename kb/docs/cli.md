@@ -51,9 +51,21 @@ Subscriptions to other knowledge bases; see [federation.md](federation.md).
 
 | Command | What it does |
 |---|---|
-| `pull [NAME] [--force] [--offline]` | Fetches the snapshot of each upstream, or of `NAME`, into `.acadus-kb/upstreams/<name>/`, builds its index, and records the ETag, the time, and the upstream's HEAD. An unchanged upstream (`304`) transfers nothing; a refused token or an unreadable knowledge base marks the mirror stale and leaves it readable; a failed or interrupted pull leaves the previous mirror in use. With no name it also removes the mirrors of upstreams no longer configured. `--force` downloads again. It makes no model call. The result lists each upstream's `status`: `pulled`, `unchanged`, `stale`, `failed`, `offline`, or `hosted`, and the command exits 1 unless every one is `pulled`, `unchanged`, or `hosted` |
+| `pull [NAME] [--force] [--offline]` | Fetches the snapshot of each upstream, or of `NAME`, into `.acadus-kb/upstreams/<name>/`, builds its index, and records the ETag, the time, and the upstream's HEAD. An unchanged upstream (`304`) transfers nothing; a refused token or an unreadable knowledge base marks the mirror stale and leaves it readable; a failed or interrupted pull leaves the previous mirror in use. With no name it also removes the mirrors of upstreams no longer configured. `--force` downloads again. The pull itself makes no model call; for an upstream it fetched, the command then updates your [vocabulary mappings](vocabulary.md#when-the-upstream-changes) (free) and, with `mappings.auto`, suggests new ones within `mappings.auto_budget_usd`, and the result's `mappings` key says what happened. The result lists each upstream's `status`: `pulled`, `unchanged`, `stale`, `failed`, `offline`, or `hosted`, and the command exits 1 unless every one is `pulled`, `unchanged`, or `hosted` |
 | `upstreams` | Lists the configured upstreams with whether each is pulled, when, and its HEAD, and marks a stale one |
 | `copy UPSTREAM:ID [--pdf FILE] [--plan] [--budget-usd X] [--offline] [--user EMAIL]` | Imports an upstream's paper into this knowledge base, taking its card from the mirror. The text is fetched here the usual way, or read from `--pdf`. With a matching text, or another version whose quotes survive, the card costs no model call; otherwise a `reuse-card` proposal waits, and a paper whose upstream card was made with another prompt is carded here. `--plan` says which of these applies and what a fresh card would cost, and writes nothing. A paper you already hold, by DOI or arXiv id, is reported and left alone. `UPSTREAM:` may be left out when only one upstream has the id |
+
+## Vocabulary mappings
+
+How your concepts and challenges relate to an upstream's; see
+[vocabulary.md](vocabulary.md).
+
+| Command | What it does |
+|---|---|
+| `mappings suggest [UPSTREAM] [--plan] [--budget-usd X] [--again] [--user EMAIL]` | Writes an `exactMatch` for each of your entries whose label or alias equals, or is at least `resolve.fuzzy_accept` similar to, an upstream's (no model call), and sends the rest, in batches of up to 30 with their nearest eight upstream entries and the papers they share, to the `map` stage (a light call). Each match it returns becomes a `map-concept` proposal. `--plan` prints the counts and the estimated cost and writes nothing. `--budget-usd` stops before a call the rest of the budget cannot cover. `--again` asks about entries that were already asked with the same input. Runs after `pull` when `mappings.auto` is on |
+| `mappings list [UPSTREAM] [--subject SLUG]` | Every mapping, with its predicate in plain words and a note when its target is gone from the mirror |
+| `mappings export [UPSTREAM] [--sssom] [--out FILE]` | Writes the mappings as SSSOM TSV, one file per upstream (default `.acadus-kb/exports/<kb>-to-<upstream>.sssom.tsv`; `--out` takes one upstream). SSSOM is the only format |
+| `mappings reconcile [UPSTREAM]` | After a pull: follows a mapping whose target was merged upstream, updates a renamed target's label, and files a `remap` proposal for a deleted one. No model call. `pull` runs it for every upstream it fetched |
 
 ## Synthesis and upkeep
 
@@ -63,7 +75,7 @@ Subscriptions to other knowledge bases; see [federation.md](federation.md).
 | `synth concept\|challenge SLUG` or `synth --stale` | Regenerates a concept's state or a challenge's narrative |
 | `delta ID...` or `delta --missing` | Writes or rewrites the "What's new here" breakdown |
 | `hygiene [--no-model]` | Vocabulary checks: near-duplicate labels, concepts that always co-occur, oversized concepts, stale candidates. Files merge, reparent, split, and retire proposals |
-| `proposals [list\|show\|approve\|reject] [ID] [--note TEXT]` | The review loop |
+| `proposals [list\|show\|approve\|reject] [ID] [--note TEXT] [--user EMAIL] [--target SLUG \| --drop]` | The review loop. `--user` (default `ACADUS_USER`, else the repository's git email) is recorded as the author of a mapping that an approval writes. `--target` and `--drop` answer a `remap` proposal: the upstream entry the mapping should point to, or removing the mapping |
 | `validate` | The full validation gate; a pass resets the attempt budget |
 | `reindex` | Rebuilds the index from the files |
 

@@ -15,6 +15,7 @@ from .util import estimate_tokens, hex_hash
 CODE_VERSIONS = {
     "card": "3",
     "adjudicate": "1",
+    "map": "1",
     "complete": "1",
     "claim_links": "1",
     "synth_concept": "1",
@@ -30,6 +31,7 @@ THINKING_ALLOWANCE = {"low": 500, "medium": 3000, "high": 6000, "xhigh": 10000, 
 STAGE_MODEL = {
     "card": ("model_card", "effort_card"),
     "adjudicate": ("model_light", "effort_light"),
+    "map": ("model_light", "effort_light"),
     "complete": ("model_light", "effort_light"),
     "claim_links": ("model_light", "effort_light"),
     "hygiene_pairs": ("model_light", "effort_light"),

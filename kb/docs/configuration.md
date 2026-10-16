@@ -231,6 +231,36 @@ upstreams_max_mb = 500
 | `upstreams[].max_mb` | `federation.upstreams_max_mb` | Size cap for this upstream's snapshot, as downloaded and as unpacked |
 | `federation.upstreams_max_mb` | `500` | The default size cap, in megabytes |
 
+## Mappings
+
+Vocabulary mappings to the entries of upstreams; see
+[vocabulary.md](vocabulary.md).
+
+```toml
+[mappings]
+auto = true
+auto_budget_usd = 0.25
+min_confidence = 0.5
+candidates = 8
+batch = 30
+prefix = ""
+license = "https://w3id.org/sssom/license/unspecified"
+```
+
+| Key | Default | Meaning |
+|---|---|---|
+| `mappings.auto` | `true` | After `acadus-kb pull` fetched something new from an upstream, run `mappings suggest` for it: lexical matches are free, and the model calls are light ones. `false` leaves suggestions to the command. `pull --offline` never suggests |
+| `mappings.auto_budget_usd` | `0.25` | The most that the run after a pull may spend |
+| `mappings.min_confidence` | `0.5` | The model's matches below this confidence are dropped |
+| `mappings.candidates` | `8` | Upstream entries shown to the model with each of yours |
+| `mappings.batch` | `30` | Entries per model call, at most 30 |
+| `mappings.prefix` | the knowledge base name | The CURIE prefix for your entries in an SSSOM export (a challenge adds `-challenge`) |
+| `mappings.license` | `https://w3id.org/sssom/license/unspecified` | The `license` in the SSSOM header, which the format requires. The default is SSSOM's placeholder for an unspecified license |
+
+The `map` stage that makes the suggestions uses `provider.model_light` at
+`provider.effort_light`, like the other light calls. `resolve.fuzzy_accept` is
+also the label similarity at which a lexical match becomes an `exactMatch`.
+
 ## Vocabulary
 
 | Key | Default | Meaning |

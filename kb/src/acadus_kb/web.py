@@ -373,7 +373,7 @@ def start_job(kb, hub: Hub, argv: list[str], title: str, **meta) -> dict:
 def _small(summary: dict) -> dict:
     keep = ("paper_id", "text", "carded", "attempts", "duplicate_of", "merged_into", "promoted", "review_proposals",
             "complete", "proposals", "reason", "upstreams", "pruned", "upstream", "upstream_id", "card_from_upstream",
-            "card_note")
+            "card_note", "mappings")
     return {k: summary[k] for k in keep if k in summary}
 
 
@@ -630,7 +630,9 @@ def plan(env, request, body) -> dict:
 def decide(env, request, body) -> dict:
     from .apply import approve, reject
     pid, outcome = request.path_params["id"], request.path_params["outcome"]
-    return approve(env.kb, pid, body.get("note")) if outcome == "approve" else reject(env.kb, pid, body.get("note"))
+    if outcome == "approve":
+        return approve(env.kb, pid, body.get("note"), user=env.who(request), choice=body.get("choice"))
+    return reject(env.kb, pid, body.get("note"))
 
 
 def _layer(r):

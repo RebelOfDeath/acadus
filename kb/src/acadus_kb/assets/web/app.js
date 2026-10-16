@@ -66,6 +66,41 @@
     ? `<span class="also">also in ${row.also_in.map((a) => `<a href="${href(a.id, "paper", a.layer)}">${esc(a.layer)}</a>`).join(", ")}</span>` : "";
   const statusTag = (s) => `<span class="tag st-${esc(s)}">${esc(s)}</span>`;
   const rd = (s) => `<span class="rd ${esc(s)}" title="${esc(s)}"></span>`;
+  // Vocabulary mappings (docs/vocabulary.md). The words say how the other knowledge base's entry relates to this one.
+  const MAP_WORDS = { "skos:exactMatch": "same as", "skos:closeMatch": "close to", "skos:broadMatch": "broader than",
+    "skos:narrowMatch": "narrower than", "skos:relatedMatch": "related to" };
+  const MAP_HOW = { "semapv:LexicalMatching": "matched by label", "semapv:ManualMappingCuration": "curated by a person",
+    "semapv:SemanticSimilarityThresholdMatching": "suggested by the model" };
+  const mapHow = (m) => `${MAP_HOW[m.mapping_justification] || m.mapping_justification}${m.author_id ? ` (${esc(m.author_id)})` : ""}`
+    + `${m.confidence != null ? `, confidence ${Math.round(m.confidence * 100)}%` : ""}${m.mapping_date ? `, ${fmtDate(m.mapping_date)}` : ""}`;
+  function mappingsSection(rec) {
+    const ms = rec.mappings || [];
+    if (!ms.length) return "";
+    return `<section class="section" id="mappings">${sectionHead("Mappings", plural(ms.length, "mapping"), true)}
+      ${ms.map((m) => `<div class="edge mapping"><span class="rel">${layerTag(m.other.layer)} ${esc(m.words)}</span>
+        <a class="l" href="${href(m.other.id, rec.kind, m.other.layer)}">${esc(m.other.label || m.other.id)}</a>
+        <div class="ev">${mapHow(m)}${m.comment ? `. ${esc(m.comment)}` : ""}</div></div>`).join("")}</section>`;
+  }
+  const entryCard = (layer, label, definition) => `<div class="entry">${layerTag(layer)}<b>${esc(label)}</b>
+    <p>${definition ? esc(definition) : `<span class="muted">No definition.</span>`}</p></div>`;
+  function mapProposal(p) {
+    const q = p.patch;
+    if (p.kind === "remap") {
+      const sug = q.suggested || [];
+      return `<div class="mapcmp">
+        <div class="entry">${layerTag(q.upstream)}<b>${esc(q.old_object_label)}</b><p><span class="muted">no longer in ${esc(q.upstream)}</span></p></div>
+        <div class="mid"><span class="tag map">${esc(MAP_WORDS[q.predicate_id])}</span></div>
+        <div class="entry">${layerTag("local")}<b>${esc(labelOf(q.subject_id))}</b><p><span class="muted">${esc(q.subject_type)}</span></p></div></div>
+        <fieldset class="choices"><legend class="label">Pick what the mapping points to</legend>
+          ${sug.map((c) => `<label><input type="radio" name="choice-${esc(p.id)}" value="${esc(c.object_id)}"> ${esc(c.object_label)} <span class="loc">${esc(c.object_id)}, ${Math.round(c.score * 100)}% alike</span></label>`).join("")}
+          <label><input type="radio" name="choice-${esc(p.id)}" value="" ${sug.length ? "" : "checked"}> Drop the mapping</label></fieldset>`;
+    }
+    return `<div class="mapcmp">
+      ${entryCard(q.upstream, q.object_label, q.object_definition)}
+      <div class="mid"><span class="loc">${esc(q.upstream)} entry is</span><span class="tag map">${esc(MAP_WORDS[q.predicate_id])}</span>
+        <span class="loc">the local ${esc(q.subject_type)}</span>${q.confidence != null ? `<span class="loc">confidence ${Math.round(q.confidence * 100)}%</span>` : ""}</div>
+      ${entryCard("local", labelOf(q.subject_id), q.subject_definition)}</div>`;
+  }
   const quote = (ev, loc) => ev ? `<span class="quote">${esc(ev)}</span>${loc ? ` <span class="loc">${esc(loc)}</span>` : ""}` : "";
 
   function toast(msg) {
@@ -143,6 +178,7 @@
     return md(text);
   };
   function parseState(text) {
+    text = text.replace(/<!--[\s\S]*?-->/g, "").trim();     // the GENERATED block markers are not part of the prose
     let banner = null;
     const m = text.match(/^> \[!warning\] Stale synthesis:(.*)$/m);
     if (m) { banner = m[1].trim(); text = text.replace(m[0], "").trim(); }
@@ -651,6 +687,7 @@
             ${children.map((c) => `<div class="edge"><span class="rel">narrower</span>${link(c.slug, undefined, "l")} <span class="loc">${c.paper_count}</span></div>`).join("")}
             ${fm.related.map((p) => `<div class="edge"><span class="rel">related</span>${link(p, undefined, "l")}</div>`).join("")}
             ${fm.parents.length + children.length + fm.related.length ? "" : `<p class="empty">A root with no children.</p>`}</section>
+          ${mappingsSection(rec)}
           <section class="section">${sectionHead("Challenges scoped here", chs.length, true)}
             ${chs.map((c) => `<div class="edge"><span class="rel">${c.raised_by_count} raised, ${c.addressed_by_count} addressing</span>${link(c.slug, c.label, "l")} ${statusTag(c.status)}</div>`).join("") || `<p class="empty">None.</p>`}</section>
           <section class="section">${sectionHead("Neighbourhood", `<a class="link-arrow" href="#/traverse/${enc(slug)}">traverse</a>`, true)}${ego(slug, nb)}</section>
@@ -682,7 +719,7 @@
     const [rec, tl, props] = await Promise.all([api.get(slug, { layer: S.layer }), api.timeline(slug, { layer: S.layer }),
       S.layer ? Promise.resolve({ open: [] }) : api.proposals()]);
     const fm = rec.frontmatter;
-    const open = props.open.filter((p) => p.patch.slug === slug);
+    const open = props.open.filter((p) => p.patch.slug === slug || p.patch.subject_id === slug);
     return `
       <header class="record-head">
         <div class="eyebrow"><b>Challenge</b>${layerTag(S.layer)}<button class="copy" data-action="copy" data-text="${esc(slug)}">${esc(slug)}</button>
@@ -708,6 +745,7 @@
             <div class="stats" style="grid-template-columns:1fr 1fr;border:0">
               <div class="stat"><span class="num">${fm.raised_by_count}</span><span class="what">raised by</span></div>
               <div class="stat"><span class="num">${fm.addressed_by_count}</span><span class="what">addressing</span></div></div></section>
+          ${mappingsSection(rec)}
           ${open.length ? `<section class="section">${sectionHead("Proposed", "", true)}${open.map((p) => `<div class="edge"><span class="rel">${esc(human(p.kind))}</span>
             <a class="l" href="#/review">${esc(p.summary)}</a></div>`).join("")}</section>` : ""}
           <section class="section">${sectionHead("Discussion", "human-owned", true)}
@@ -1081,12 +1119,13 @@
           <div>
             <span class="kind">${esc(human(p.kind))}</span>
             <p class="sum">${esc(p.summary)}</p>
+            ${p.kind === "map-concept" || p.kind === "remap" ? mapProposal(p) : ""}
             <div class="prose">${md(p.rationale)}</div>
-            <div class="ev">${p.evidence.map((e) => `<div>${link(e.paper_id, paperShort(e.paper_id))}: ${quote(e.quote || e.evidence, e.location)}</div>`).join("")}</div>
+            <div class="ev">${p.evidence.map((e) => `<div>${link(e.paper_id, paperShort(e.paper_id))}${e.upstream ? ` <span class="loc">same work as ${esc(e.upstream)}: ${esc(e.upstream_paper_id)}</span>` : ""}: ${quote(e.quote || e.evidence, e.location)}</div>`).join("")}</div>
             <div class="loc" style="margin-top:12px">${esc(p.id)}, filed by ${esc(p.created_by)} ${ago(p.created_at)}</div>
           </div>
           <div class="decide">
-            <span class="label">Patch</span><pre>${esc(JSON.stringify(p.patch, null, 2))}</pre>
+            ${p.kind === "map-concept" || p.kind === "remap" ? "" : `<span class="label">Patch</span><pre>${esc(JSON.stringify(p.patch, null, 2))}</pre>`}
             <textarea id="note-${esc(p.id)}" placeholder="Note for the record (optional)"></textarea>
             <div class="row-meta"><button class="btn primary" data-action="decide" data-id="${esc(p.id)}" data-outcome="approved">Approve</button>
               <button class="btn" data-action="decide" data-id="${esc(p.id)}" data-outcome="rejected">Reject</button></div>
@@ -1201,7 +1240,13 @@
     "ask-layer": (el) => { S.askLayer = el.dataset.layer || null; route(); },
     async decide(el) {
       const note = document.getElementById(`note-${el.dataset.id}`)?.value || null;
-      await api.decide(el.dataset.id, el.dataset.outcome, note);
+      let choice = null;
+      if (el.dataset.outcome === "approved" && document.querySelector(`input[name="choice-${CSS.escape(el.dataset.id)}"]`)) {
+        const pick = document.querySelector(`input[name="choice-${CSS.escape(el.dataset.id)}"]:checked`);
+        if (!pick) return toast("Pick a new target or drop the mapping first");
+        choice = pick.value ? { target: pick.value } : { drop: true };
+      }
+      try { await api.decide(el.dataset.id, el.dataset.outcome, note, choice); } catch (e) { return toast(`Could not ${el.dataset.outcome === "approved" ? "approve" : "reject"}: ${e.message}`); }
       toast(`${el.dataset.outcome === "approved" ? "Approved" : "Rejected"} ${el.dataset.id}`);
       await refreshMeta();
       route();

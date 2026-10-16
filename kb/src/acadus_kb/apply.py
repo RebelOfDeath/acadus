@@ -29,14 +29,17 @@ def show(kb, pid: str) -> dict:
     return hit[1]
 
 
-def _ctx(kb, command):
+def _ctx(kb, command, user=None):
     from .pipeline import Context
-    return Context(kb, RunLog(kb, command), offline=True)
+    return Context(kb, RunLog(kb, command), offline=True, user=user)
 
 
-def approve(kb, pid: str, note: str | None = None) -> dict:
+def approve(kb, pid: str, note: str | None = None, user=None, choice: dict | None = None) -> dict:
+    """Applies a proposal. `user` is who approves (the author of a mapping this
+    writes); `choice` answers a `remap` proposal: {"target": slug} or {"drop": true}."""
     with Lock(kb, f"proposals approve {pid}"):
-        ctx = _ctx(kb, f"proposals approve {pid}")
+        ctx = _ctx(kb, f"proposals approve {pid}", user)
+        ctx.choice = choice
         hit = find(ctx.store, pid)
         if not hit or not hit[0].startswith(OPEN):
             raise KBError(f"no open proposal {pid!r}")
@@ -158,6 +161,8 @@ def _merge_vocab(ctx, kind: str, old: str, into: str) -> dict:
     store.save_registry(kind, reg)
     labels = Labels.from_store(store)
     touched = _retarget_papers(ctx, "concepts" if kind == "concept" else "challenges", old, into, labels)
+    from .mappings import retarget_subject
+    retarget_subject(store, kind, old, into)
     # Unlisted so the stub keeps old links resolving without showing up next
     # to its survivor in the explorer, graph, and search.
     write_stub(store, kind, old, a["label"], into, b["label"])
@@ -289,6 +294,16 @@ def _reuse_card(ctx, patch, data) -> dict:
     return apply_reuse_card(ctx, patch, data)
 
 
+def _map_concept(ctx, patch, data) -> dict:
+    from .mappings import apply_map_concept
+    return apply_map_concept(ctx, patch, data)
+
+
+def _remap(ctx, patch, data) -> dict:
+    from .mappings import apply_remap
+    return apply_remap(ctx, patch, data)
+
+
 APPLIERS = {
     "add-alias": _add_alias,
     "merge-concepts": _merge_concepts,
@@ -300,4 +315,6 @@ APPLIERS = {
     "retire-pending": _retire_pending,
     "promote-challenge": _promote_challenge,
     "reuse-card": _reuse_card,
+    "map-concept": _map_concept,
+    "remap": _remap,
 }

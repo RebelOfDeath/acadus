@@ -17,6 +17,7 @@ my-kb/
 │   ├── concepts.json        the controlled vocabulary: label, aliases, definition, parents, related
 │   ├── challenges.json      challenges: label, aliases, statement, the concepts they are about
 │   ├── pending.json         candidates that have not promoted yet, with their supporting papers
+│   ├── mappings/<upstream>.json  how your concepts and challenges map to an upstream's (SKOS predicates, SSSOM fields)
 │   └── sources.json         the Zotero watermark
 ├── proposals/open/          judgment calls waiting for you
 ├── proposals/resolved/      decided proposals, with the decision and what it applied
@@ -31,6 +32,7 @@ my-kb/
     ├── index.sqlite         the query index
     ├── upstreams/<name>/    the mirror of each upstream (a knowledge base, with its own index)
     └── upstreams/<name>.json  the ETag, time, and HEAD of its last pull
+    ├── mappings/<upstream>.asked.json  what `mappings suggest` already asked the model about
     ├── cache/text/          acquired full text, by hash
     ├── cache/pdf/           PDFs from inbox/, by SHA-256
     ├── cache/meta/          per-paper extras: pasted text, PDF URLs, acquire logs
@@ -105,6 +107,7 @@ they were. A writer lock (`.acadus-kb/lock`) keeps two writers apart.
 | delta | For papers added after the knowledge base had `delta.min_existing` carded papers: compares the new paper with its nearest neighbours | synth |
 | synthesize | Rewrites a concept's state when its paper count crosses a step or a new contradiction touches it, and a challenge's narrative when an addressing paper arrives | synth |
 | index | Updates the SQLite index incrementally | none |
+| map | Not part of a sync: runs on `acadus-kb mappings suggest` and after a `pull` that fetched something ([vocabulary.md](vocabulary.md)). Lexical matches between your registry and an upstream's become `exactMatch` rows with no call. One call per batch of up to 30 entries, each with its nearest eight upstream entries and the papers both link to, proposes a SKOS predicate or none, and each proposal waits for approval | light |
 
 Every model-backed stage is keyed on a hash of its input and a version over
 its prompt file, its schema, and the code that builds the prompt. The model
@@ -168,6 +171,8 @@ a patch:
 | `challenge-status` | synthesize | sets addressed, contested, or retired |
 | `dedupe-papers` | intake, acquire, heal, `dedupe` | merges two paper records |
 | `promote-challenge` | resolve | promotes a challenge only addressing papers support |
+| `map-concept` | `mappings suggest` | writes a mapping from one of your concepts or challenges to an upstream's entry (a SKOS predicate, a confidence, the shared papers as evidence) as a manual curation by the approver |
+| `remap` | `mappings reconcile`, after a pull | an upstream deleted a mapping's target. Approve with a new target or with a drop; rejecting keeps the mapping as it is |
 | `reuse-card` | card | reuses a cached card for a near-hit text, or keeps a paper's own card after its text changed; quotes that are not in the text are dropped. Rejecting leaves the paper stale, so the next sync cards it with a model |
 
 `acadus-kb proposals approve <id>` applies the patch through the same writers
@@ -305,6 +310,22 @@ they commit with the records. `mirrorcards.py` presents one mirror paper to the
 card stage as a read-only paper cache backend, which is how `copy` reuses its
 card. A server that hosts an upstream sets `kb.upstream_resolver` and no mirror
 is needed.
+
+### Vocabulary mappings
+
+`mappings.py` keeps one JSON array per upstream in
+`registry/mappings/<upstream>.json`, with the field names of SSSOM
+(`subject_id`, `predicate_id`, `object_id`, `object_label`, `confidence`,
+`mapping_justification`, `author_id`, `mapping_date`) and `subject_type`
+(`concept` or `challenge`). Writers go through the Store and the validation
+gate like every other record, and `schema/mapping.schema.json` describes the
+file. A lexical match is written directly; a model suggestion is a `map-concept`
+proposal whose approval writes the row as `semapv:ManualMappingCuration` by the
+approver; a pull is followed by `reconcile`, which follows redirect stubs and
+files `remap` proposals. `layered.py` uses the rows to widen a search of an
+upstream with the terms of the entries mapped to it, to list a concept's
+`mappings` in `get`, and to let `neighbors` and `path` step between layers.
+See [vocabulary.md](vocabulary.md).
 
 ## The paper cache
 

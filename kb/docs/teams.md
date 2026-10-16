@@ -34,6 +34,15 @@ The four roles, from least to most:
 
 Server admins can do everything everywhere.
 
+## Vocabulary across knowledge bases
+
+Each knowledge base keeps its own vocabulary. A team that subscribes to the
+organization's knowledge base does not merge with it. It records, concept by
+concept, whether its own entry is the same as, close to, broader than,
+narrower than, or related to an entry of the organization's, and a maintainer
+approves each suggested mapping. The shared knowledge base is the hub and each
+team's is a spoke. See [Vocabulary across knowledge bases](vocabulary.md).
+
 ## What stays private
 
 On a **shared** knowledge base, each person's reading status (unread,

@@ -291,6 +291,8 @@ REQUIRED_PATCH_KEYS = {
     "add-alias": ("kind", "pending_key", "slug", "aliases"), "reparent": ("slug", "parents"),
     "challenge-status": ("slug", "status"), "dedupe-papers": ("keep", "drop"), "retire-pending": ("kind", "key"),
     "promote-challenge": ("pending_key", "about"),
+    "map-concept": ("upstream", "subject_type", "subject_id", "predicate_id", "object_id"),
+    "remap": ("upstream", "subject_type", "subject_id", "old_object_id"),
 }
 
 

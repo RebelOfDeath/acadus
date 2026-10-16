@@ -56,7 +56,7 @@ window.api = (() => {
     copyPlan: (ref) => post("api/copy", { ref, plan: true }),
     copy: (ref, onEvent) => run(post("api/copy", { ref }), onEvent),
     proposals: () => j("api/proposals"),
-    decide: (id, outcome, note = null) => post(`api/proposals/${enc(id)}/${outcome === "approved" ? "approve" : "reject"}`, { note }),
+    decide: (id, outcome, note = null, choice = null) => post(`api/proposals/${enc(id)}/${outcome === "approved" ? "approve" : "reject"}`, { note, choice }),
     mark: (paper_id, status, layer = null) => post("api/mark", { paper_id, status, layer }),
     async stage(file) {
       const fd = new FormData();

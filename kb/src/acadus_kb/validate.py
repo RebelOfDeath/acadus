@@ -87,7 +87,7 @@ class Validator:
         self.kind = kind or kb.kind
         self.converting = converting
         self.schemas = {name: with_packaged_additions(kb.load_schema(name), name)
-                        for name in ("paper", "concept", "challenge", "proposal", "registry")}
+                        for name in ("paper", "concept", "challenge", "proposal", "registry", "mapping")}
         if self.kind == "shared":
             # A shared record has no reading block (it is checked in _paper).
             req = self.schemas["paper"].get("required") or []
@@ -130,6 +130,10 @@ class Validator:
             for s in e.get("about") or []:
                 if s not in concept_slugs:
                     errors.append(f"registry/challenges.json: {e['slug']}.about names unknown concept {s!r}")
+
+        if vocab_changed:
+            from . import mappings
+            errors += mappings.check(self.kb, store, self.schemas["mapping"], changed, concept_slugs, challenge_slugs)
 
         paper_ids = set(store.paper_ids())
         labels = Labels.from_store(store)

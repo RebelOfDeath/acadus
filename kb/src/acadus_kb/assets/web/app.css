@@ -485,6 +485,15 @@ sup.cite a:hover { background: var(--signal); color: var(--on-signal); text-deco
 .prop .sum { font: 700 1.35rem/1.15 var(--f-display); font-stretch: 85%; margin: 0 0 12px; }
 .prop .ev { margin-top: 14px; }
 .prop .ev div { padding: 8px 0; border-top: var(--hairline); font-size: .98rem; color: var(--ink-2); }
+.mapcmp { display: grid; grid-template-columns: minmax(0, 1fr) 150px minmax(0, 1fr); gap: 18px; align-items: start; margin: 4px 0 18px; }
+.mapcmp .entry { border-top: 3px solid var(--ink); padding-top: 10px; }
+.mapcmp .entry b { font: 700 1.15rem/1.15 var(--f-display); font-stretch: 85%; display: block; margin: 6px 0 4px; }
+.mapcmp .entry p { margin: 0; font-size: .93rem; color: var(--ink-2); line-height: 1.4; }
+.mapcmp .mid { display: grid; gap: 6px; justify-items: start; padding-top: 14px; }
+.tag.map { background: var(--signal); color: var(--paper); border-color: var(--signal); }
+.choices { border: 0; padding: 0; margin: 0 0 14px; display: grid; gap: 6px; }
+.choices label { font-size: .98rem; display: flex; gap: 8px; align-items: baseline; }
+.edge.mapping .rel .tag { margin-right: 6px; }
 .prop pre { background: var(--paper-2); padding: 12px 14px; font: 400 .76rem/1.5 var(--f-mono); overflow-x: auto; margin: 0 0 14px; white-space: pre-wrap; }
 .prop .decide { display: grid; gap: 10px; align-content: start; }
 .prop .decide textarea { border: 1.5px solid var(--ink); background: transparent; padding: 10px; font: 400 .9rem/1.4 var(--f-text); min-height: 64px; resize: vertical; }
@@ -517,7 +526,7 @@ sup.cite a:hover { background: var(--signal); color: var(--on-signal); text-deco
 
 /* Small screens ----------------------------------------------------------- */
 @media (max-width: 1100px) {
-  .two, .turn, .prop { grid-template-columns: 1fr; }
+  .two, .turn, .prop, .mapcmp { grid-template-columns: 1fr; }
   .side, .trace { position: static; }
   .c-8, .c-7, .c-5, .c-4 { grid-column: 1 / -1; }
   .stats { grid-template-columns: repeat(3, 1fr); }

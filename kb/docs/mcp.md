@@ -92,9 +92,9 @@ token works here, never a browser session.
 | Tool | Arguments | Use it for |
 |---|---|---|
 | `search` | `query`, `kind`, `limit`, `layer` | Finding papers, concepts, challenges, claims, and full-text passages. Lexical (FTS5) with registry aliases expanded |
-| `get` | `id`, `layer` | The full record: frontmatter, rendered sections, and the human-owned notes. In a shared knowledge base the frontmatter carries the server's user's `reading` block and `personal_notes` holds their notes; `sections.Notes` is the team's |
-| `neighbors` | `id`, `relation`, `direction`, `depth`, `layer` | Typed traversal with the quote behind each edge |
-| `path` | `a`, `b`, `max_depth`, `layer` | The shortest connection between two nodes |
+| `get` | `id`, `layer` | The full record: frontmatter, rendered sections, and the human-owned notes. With [vocabulary mappings](vocabulary.md), a concept or challenge also has `mappings`. In a shared knowledge base the frontmatter carries the server's user's `reading` block and `personal_notes` holds their notes; `sections.Notes` is the team's |
+| `neighbors` | `id`, `relation`, `direction`, `depth`, `layer` | Typed traversal with the quote behind each edge. With mappings to a selected upstream, a hop may cross into it |
+| `path` | `a`, `b`, `max_depth`, `layer` | The shortest connection between two nodes, across layers through mappings when there are any |
 | `challenges` | `status`, `about`, `layer` | Open problems in an area, with counts and the latest movement |
 | `contradictions` | `about`, `layer` | Claim pairs that contradict each other, with both quotes |
 | `timeline` | `slug`, `layer` | How a concept or challenge developed, paper by paper |

@@ -71,6 +71,15 @@ lost: pass them on. Pulling is the user's command (`acadus-kb pull`); suggest it
 when a layer is missing or stale. `acadus-kb copy <upstream>:<paper id>` imports
 a paper into the user's knowledge base, and is also theirs to run.
 
+A concept or challenge can carry `mappings` to an upstream's entries (`get`
+lists them, in both directions, with the predicate in `words`: "same as",
+"close to", "broader than", "narrower than", "related to" for how the other
+entry relates to this one). Mappings are relations between vocabularies and
+leave both alone: treat "same as" and "close to" as a reason to read the
+upstream's entry too, and name the layer when you cite it. A result with
+`via_mapping` was found through a mapping. Approving suggested mappings is the
+user's decision (`acadus-kb proposals`).
+
 ## Writing
 
 Two tools write, and both are deliberately narrow:

@@ -61,9 +61,15 @@ it, and nothing else is read until it is fixed.
 into `.acadus-kb/upstreams/<name>/`, builds its index with the ordinary
 indexer, and records what it fetched in `.acadus-kb/upstreams/<name>.json`:
 the ETag, the upstream's HEAD commit, when it was pulled and last checked, and
-how many papers and concepts it holds. A pull makes no model call and costs
-nothing. Read commands never pull by themselves, so what you see is what the
-last pull fetched; the web UI shows when that was and has a Pull button.
+how many papers and concepts it holds. Fetching a snapshot makes no model call
+and costs nothing. When a pull brought something new from an upstream, the
+command goes on to your [vocabulary mappings](vocabulary.md): it follows
+mappings whose target was merged upstream (free), and with `mappings.auto` (on
+by default) it suggests new mappings, which are lexical matches (free) and then
+light model calls capped by `mappings.auto_budget_usd` (0.25 by default). Set
+`mappings.auto = false` to keep a pull entirely free. Read commands never pull
+by themselves, so what you see is what the last pull fetched; the web UI shows
+when that was and has a Pull button.
 
 The snapshot is the upstream's committed content, as `git archive HEAD` makes
 it. The org server serves it at `/kb/<slug>/api/snapshot` with an `ETag` of
@@ -145,7 +151,11 @@ whether it is stale) and any `warnings`. Without upstreams the outputs are the
 ones documented elsewhere, byte for byte.
 
 `neighbors` and `path` run inside each layer: the layers are separate graphs
-until vocabulary mappings join them, so a path connects two nodes of one layer.
+until [vocabulary mappings](vocabulary.md) join them. Without mappings a path
+connects two nodes of one layer; with them a step can follow a mapping from one
+of your concepts to the upstream's entry. `get` on a concept lists its mappings,
+and a search written in your vocabulary also finds the upstream's records of the
+entries you mapped.
 Search ranks each layer with its own index and its own vocabulary aliases and
 merges the rows by score.
 

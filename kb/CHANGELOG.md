@@ -2,6 +2,48 @@
 
 ## Unreleased
 
+Vocabulary mappings between knowledge bases (milestone 7 of the multi-tenancy
+work). See `docs/vocabulary.md`.
+
+- `registry/mappings/<upstream>.json`: one JSON array per upstream, one object
+  per mapping with SSSOM field names (`subject_id`, `predicate_id` among the
+  five `skos:` match predicates, `object_id`, `object_label`, `confidence`,
+  `mapping_justification` from `semapv:`, `author_id`, `mapping_date`) and
+  `subject_type` (`concept` or `challenge`). New schema `mapping.schema.json`;
+  the validator checks the subject, one row per pair, one `exactMatch` per
+  subject, and that a row's target is in the upstream's registry.
+- `acadus-kb mappings suggest [UPSTREAM] [--plan] [--budget-usd X] [--again]`:
+  labels and aliases that match (at `resolve.fuzzy_accept`) become `exactMatch`
+  with `semapv:LexicalMatching`; the rest go, in batches of up to 30 with their
+  nearest eight upstream entries and the works both knowledge bases link to,
+  to the new `map` stage (light model and effort; prompt `map.md`, schema
+  `map.schema.json`, copied by `init` and `update-assets`). Each match becomes a
+  `map-concept` proposal; approving it writes the mapping as
+  `semapv:ManualMappingCuration` with the approver as `author_id`. A rejected
+  proposal is not filed again from the same evidence. `--plan` shows the cost.
+- `mappings list`, `mappings export --sssom` (SSSOM TSV with a YAML header),
+  and `mappings reconcile`.
+- After a `pull` that fetched something, mappings into that upstream follow
+  redirect stubs of merged targets and take renamed labels, and a deleted target
+  becomes a `remap` proposal (approve with `--target SLUG` or `--drop`). With
+  `mappings.auto` (default `true`) the pull also suggests new mappings: lexical
+  matches are free and the model calls are capped by `mappings.auto_budget_usd`
+  (default 0.25). `pull` itself still fetches without a model call.
+- Reads: a search written in your vocabulary also searches an upstream with the
+  terms of the entries mapped to it by `exactMatch` or `closeMatch` (rows carry
+  `layer`, and `via_mapping` when a mapping found them); `get` on a concept or
+  challenge lists its `mappings` both ways; `neighbors` and `path` can step
+  between layers through a mapping. A knowledge base without upstreams or
+  mapping files returns what it did before.
+- A merge of two of your concepts moves the mappings of the merged one.
+- Web UI: a Mappings section on concept and challenge pages with the
+  upstream's badge and the predicate in words, and the Review view shows
+  `map-concept` and `remap` proposals side by side. `proposals approve` takes
+  `--user`, `--target`, and `--drop`; the web API's approve takes `choice`.
+- New config keys `[mappings]`: `auto`, `auto_budget_usd`, `min_confidence`,
+  `candidates`, `batch`, `prefix`, `license`.
+- `tests/helpers.py`: `FakeModel` answers the `map` stage (`mapper=`).
+
 Subscriptions to shared knowledge bases (milestone 6 of the multi-tenancy work).
 
 - `[[upstreams]]` in `acadus-kb.toml` (`name`, `url` or `path`, `token_env`,

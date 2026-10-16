@@ -30,7 +30,7 @@ dark at the bottom of the rail.
 | Contradictions | Claim pairs side by side with both quotes, filterable by concept |
 | Traverse | One column per hop: each click opens the neighbours of what you picked, grouped by relation, with the quote behind the edge |
 | Ask | A question answered by Claude Code or by acadus-kb's own agent harness, over this knowledge base's read tools, streamed, with numbered citations and the tool trace |
-| Review | Open proposals with their rationale, evidence, and patch; approve or reject with a note |
+| Review | Open proposals with their rationale, evidence, and patch; approve or reject with a note. A `map-concept` proposal shows the two entries side by side, and a `remap` proposal lists the entries to point the mapping at ([vocabulary.md](vocabulary.md)) |
 
 ![A paper record](images/paper.png)
 
@@ -61,6 +61,15 @@ instead. The other views (Concepts, Challenges, Contradictions, Traverse, Today)
 show this knowledge base; open an upstream's concept or challenge from one of
 its papers to see it in its layer. Ask has a Layers choice: all, local, or one
 upstream.
+
+When you have [vocabulary mappings](vocabulary.md), a concept or challenge page
+has a Mappings section: each mapping with the upstream's badge, its predicate in
+words ("same as", "close to", "broader than", "narrower than", "related to"),
+who made it and how, and a link to the other entry. An upstream's concept shows
+the entries of yours that map to it. The Review view shows a proposed mapping
+with both definitions, the shared papers, and the confidence.
+
+![A concept page with its mappings to two upstreams](images/vocabulary-mappings.png)
 
 ![An upstream's paper with the copy confirmation](images/federation-paper.png)
 
