@@ -20,12 +20,15 @@
       "type": ["object", "null"],
       "properties": {
         "version": { "type": "string" },
+        "model": { "type": "string" },
         "at": { "type": "string" },
         "input_hash": { "type": "string" },
         "paper_count": { "type": "integer" }
       }
     },
     "human_reviewed": { "type": "boolean" },
+    "contributed_by": { "type": "string" },
+    "contributed_at": { "type": "string" },
     "stub": { "type": "boolean" },
     "redirect_to": { "type": ["string", "null"] },
     "unlisted": { "type": "boolean" }

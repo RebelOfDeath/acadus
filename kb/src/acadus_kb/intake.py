@@ -3,6 +3,7 @@ deduplication ladder, into paper records."""
 from __future__ import annotations
 
 import hashlib
+import json
 import shutil
 import tempfile
 from pathlib import Path
@@ -95,7 +96,10 @@ def enrich(cand: Candidate, net) -> Candidate:
     if ids.get("doi") or ids.get("arxiv"):
         need = not cand.title or not cand.authors or not cand.abstract or not cand.year or cand.metadata_guessed
         if need:
-            meta = metadata.lookup(net, ids)
+            known = not cand.metadata_guessed and cand.title
+            meta = metadata.lookup(net, ids, title=cand.title if known else None, year=cand.year if known else None,
+                                   authors=cand.authors if known else None)
+            cand.warnings.extend(meta.get("warnings") or [])
             if meta.get("title") and cand.metadata_guessed and cand.pdf_path:
                 from .pdf import first_pages_text
                 page_one = normalize_label(first_pages_text(cand.pdf_path, pages=1))
@@ -119,13 +123,18 @@ def _apply_meta(cand: Candidate, meta: dict) -> Candidate:
     return cand
 
 
-def new_paper_fm(cand: Candidate, pid: str, ids: dict) -> dict:
+def new_paper_fm(cand: Candidate, pid: str, ids: dict, shared: bool = False) -> dict:
+    """A new record. In a shared KB it carries no `reading` block, only the
+    date it was added; whoever asked for a reading status gets it in their
+    overlay (see `intake`)."""
+    personal_state = ({"added_at": today()} if shared else
+                      {"reading": {"status": cand.reading_status or "unread", "added_at": today(), "read_at": None, "priority": None}})
     return {
         "schema_version": SCHEMA_VERSION, "paper_id": pid, "source_ids": dict(sorted(ids.items())),
         "title": cand.title or "Untitled", "authors": list(dict.fromkeys(cand.authors)), "affiliations": [],
         "year": cand.year, "venue": cand.venue, "url": cand.url or _default_url(ids),
         "abstract": cand.abstract, "tags": sorted(set(cand.tags)),
-        "reading": {"status": cand.reading_status or "unread", "added_at": today(), "read_at": None, "priority": None},
+        **personal_state,
         "concepts": [], "challenges": [], "claims": [], "related_work": [], "mentions": [], "claim_links": [],
         "cites": [], "cited_by_count_external": None,
         "extraction": {"status": "pending", "text_source": None, "text_hash": None, "stages": {}},
@@ -150,8 +159,18 @@ def stash_pdf(kb, path: Path) -> str:
     return sha
 
 
+def warnings_path(kb, pid: str):
+    return kb.meta_cache / f"{pid}.metadata-warnings.json"
+
+
 def stash_extras(kb, pid: str, cand: Candidate) -> None:
     kb.meta_cache.mkdir(parents=True, exist_ok=True)
+    if cand.warnings:
+        # The acquire stage copies these into the paper's attempt log.
+        known = []
+        if warnings_path(kb, pid).exists():
+            known = json.loads(warnings_path(kb, pid).read_text(encoding="utf-8"))
+        warnings_path(kb, pid).write_text(json.dumps(list(dict.fromkeys(known + cand.warnings))), encoding="utf-8")
     if cand.fulltext:
         (kb.meta_cache / f"{pid}.zotero-fulltext.txt").write_text(cand.fulltext, encoding="utf-8")
     if cand.pdf_url:
@@ -164,7 +183,12 @@ def intake(kb, store, candidates: list[Candidate], net, log=None) -> dict:
     `skip`, `add`, or `attach:<paper_id>`."""
     labels = Labels.from_store(store)
     index = DedupeIndex(store)
-    result = {"new": [], "merged": [], "proposals": [], "skipped": [], "consumed": []}
+    result = {"new": [], "merged": [], "proposals": [], "skipped": [], "consumed": [], "origins": {}}
+    shared = kb.is_shared
+    if shared:
+        # Reading statuses a source asked for (a .bib `readstatus`, `add --status`)
+        # on papers it created; the pipeline puts them in a user's overlay.
+        result["reading_requests"] = {}
     for cand in candidates:
         if cand.decision == "skip":
             result["skipped"].append({"origin": cand.origin, "reason": "skipped as a duplicate"})
@@ -194,6 +218,7 @@ def intake(kb, store, candidates: list[Candidate], net, log=None) -> dict:
                                           "reason": f"matches {pid}, which is human_reviewed; nothing was attached"})
                 continue
             stash_extras(kb, pid, cand)
+            _note_warnings(result, pid, cand)
             index.add(pid, store.doc(store.paper_rel(pid))[0])
             result["merged"].append({"paper_id": pid, "by": step, "origin": cand.origin})
             result["consumed"].extend(str(p) for p in cand.consume)
@@ -203,13 +228,17 @@ def intake(kb, store, candidates: list[Candidate], net, log=None) -> dict:
         while store.paper_rel(new_id) is not None:
             n += 1
             new_id = derive_paper_id(cand.authors, cand.year, cand.title or "", {**ids, "doi": f"{ids.get('doi', '')}#{n}"})
-        fm = new_paper_fm(cand, new_id, ids)
+        fm = new_paper_fm(cand, new_id, ids, shared=shared)
+        if shared and cand.reading_status and cand.reading_status != "unread":
+            result["reading_requests"][new_id] = cand.reading_status
         near = [] if cand.decision == "add" else [m for m in index.near(cand.title, cand.authors, cand.year)
                                                   if m.level == "likely"]
         put_paper(store, fm, labels, initial_prose(cand.abstract))
         stash_extras(kb, new_id, cand)
+        _note_warnings(result, new_id, cand)
         index.add(new_id, fm)
         result["new"].append(new_id)
+        result["origins"][new_id] = cand.origin   # lets a choice made on the Drop page find its paper
         result["consumed"].extend(str(p) for p in cand.consume)
         for m in near[:3]:
             p = file_proposal(
@@ -222,6 +251,11 @@ def intake(kb, store, candidates: list[Candidate], net, log=None) -> dict:
             )
             result["proposals"].append(p["id"])
     return result
+
+
+def _note_warnings(result: dict, pid: str, cand: Candidate) -> None:
+    for w in cand.warnings:
+        result.setdefault("metadata_warnings", []).append({"paper_id": pid, "origin": cand.origin, "warning": w})
 
 
 def _merge_into(store, pid: str, cand: Candidate, ids: dict, labels: Labels) -> bool:

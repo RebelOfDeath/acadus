@@ -1,0 +1,319 @@
+"""The tool registry: one definition of every tool the MCP server offers and
+the Ask agent harness calls. A tool is a typed function `(kb, ctx, **args)`
+registered with `@tool(...)`; its name, description, JSON input schema,
+handler, whether it writes, and the minimum role that may call it all live
+here, so the two front ends cannot drift apart.
+
+The input schema is derived from the handler's signature, which is also what
+the MCP server advertises, so a signature is the one place to change an
+argument. Annotations are real objects (no `from __future__ import
+annotations`) because the MCP framework reads them at registration.
+
+`Ctx` carries who is acting. `user` is the person whose reading state and
+notes a shared KB shows and changes; `role` is their role on this KB (None
+means a local KB, where nothing is withheld); `layers` is the layer selection
+a call falls back on when it names none (Ask sets it, see layered.py);
+`source` names the front end (`mcp` or `ask`) in what the tool records.
+
+Most read tools take a `layer` argument (`local`, an upstream name, or `all`).
+It is advertised, in the MCP tool list and to the Ask harness, only when the
+KB has `[[upstreams]]`, so a KB without them offers exactly the tools it
+always did."""
+import inspect
+import json
+import re
+from dataclasses import dataclass, field
+from typing import Annotated, Any, Callable
+
+from pydantic import Field
+
+from .kb import KBError, Lock, Store
+
+ROLES = ("reader", "contributor", "maintainer", "owner")
+# What Ask may call: the read tools. `mark` and `propose` change state and stay out.
+ASK_TOOLS = ("search", "get", "neighbors", "path", "challenges", "contradictions", "timeline", "queue", "sql")
+MAX_RESULT_CHARS = 60_000
+
+
+class ToolError(KBError):
+    """A call the registry refuses: an unknown tool, arguments that do not
+    fit the schema, or a role that is too low."""
+
+
+@dataclass(frozen=True)
+class Ctx:
+    user: Any = None
+    role: str | None = None
+    layers: tuple = field(default_factory=tuple)
+    source: str = "mcp"          # who files a proposal: `created_by` on it
+
+
+@dataclass(frozen=True)
+class Tool:
+    name: str
+    description: str
+    input_schema: dict
+    handler: Callable
+    writes: bool = False
+    min_role: str = "reader"
+
+    def params(self) -> list[inspect.Parameter]:
+        """The handler's parameters after `kb` and `ctx`."""
+        return list(inspect.signature(self.handler).parameters.values())[2:]
+
+
+REGISTRY: dict[str, Tool] = {}
+
+
+# Schema ---------------------------------------------------------------------------------
+
+def _tidy(node):
+    """Drops pydantic's `title`s and collapses `X | None` to X, which models
+    handle better; an optional argument is simply left out."""
+    if isinstance(node, list):
+        return [_tidy(x) for x in node]
+    if not isinstance(node, dict):
+        return node
+    node = {k: _tidy(v) for k, v in node.items() if k != "title"}
+    options = node.get("anyOf")
+    if isinstance(options, list) and len(options) == 2 and {"type": "null"} in options:
+        inner = next(o for o in options if o != {"type": "null"})
+        rest = {k: v for k, v in node.items() if k not in ("anyOf", "default")}
+        return {**inner, **rest}
+    return node
+
+
+def schema_from_signature(fn) -> dict:
+    """A JSON schema for the parameters of `fn` after `kb` and `ctx`."""
+    from pydantic import create_model
+    fields = {}
+    for p in list(inspect.signature(fn).parameters.values())[2:]:
+        fields[p.name] = (p.annotation, ... if p.default is inspect.Parameter.empty else p.default)
+    schema = _tidy(create_model(f"{fn.__name__}_args", **fields).model_json_schema())
+    schema.setdefault("properties", {})
+    schema.setdefault("required", [])
+    return {"type": "object", "properties": schema["properties"], "required": schema["required"]}
+
+
+# Layers --------------------------------------------------------------------------------
+
+LayerArg = Annotated[str | None, Field(description=(
+    "Which knowledge base layers to read: `local` (this one), the name of an upstream, a comma list, or `all` "
+    "(the default). Rows carry the `layer` they came from."))]
+LAYER_NOTE = (" Reads this knowledge base and its subscribed upstreams; pass `layer` to pick one (`local`, an "
+              "upstream name, or `all`); each row says which layer it came from.")
+
+
+def federated(kb) -> bool:
+    from .upstreams import has_upstreams
+    return has_upstreams(kb)
+
+
+def advertised_params(kb, t: "Tool") -> list[inspect.Parameter]:
+    """The handler's parameters as shown to a client: without `layer` unless
+    the KB has upstreams, so its tool list is unchanged otherwise."""
+    return [p for p in t.params() if p.name != "layer" or federated(kb)]
+
+
+def advertised_description(kb, t: "Tool") -> str:
+    has_layer = any(p.name == "layer" for p in t.params())
+    return t.description + (LAYER_NOTE if has_layer and federated(kb) else "")
+
+
+def advertised_schema(kb, t: "Tool") -> dict:
+    if federated(kb):
+        return t.input_schema
+    props = {k: v for k, v in t.input_schema["properties"].items() if k != "layer"}
+    return {**t.input_schema, "properties": props, "required": [r for r in t.input_schema["required"] if r != "layer"]}
+
+
+def tool(description: str, writes: bool = False, min_role: str = "reader"):
+    """Registers a handler under its function name."""
+    assert min_role in ROLES, min_role
+
+    def register(fn):
+        REGISTRY[fn.__name__] = Tool(fn.__name__, description, schema_from_signature(fn), fn, writes, min_role)
+        return fn
+    return register
+
+
+def allowed(role: str | None, minimum: str) -> bool:
+    """True when `role` may use a tool that needs `minimum`. None is a local
+    KB with no roles: everything is allowed."""
+    return role is None or ROLES.index(role) >= ROLES.index(minimum)
+
+
+def select(names=None, role: str | None = None, writes: bool = True) -> list[Tool]:
+    """Tools in registration order, optionally limited to `names`, to those
+    `role` may call, and to read-only ones."""
+    out = []
+    for t in REGISTRY.values():
+        if names is not None and t.name not in names:
+            continue
+        if not allowed(role, t.min_role) or (t.writes and not writes):
+            continue
+        out.append(t)
+    return out
+
+
+# Calling ----------------------------------------------------------------------------------
+
+def call(kb, ctx: Ctx, name: str, args: dict | None) -> Any:
+    """Runs a tool for the harness: arguments are checked against the schema
+    first. The MCP server calls handlers through its own validation instead,
+    so its behaviour is unchanged. Raises ToolError for a bad call and lets a
+    handler's own KBError through."""
+    import jsonschema
+    t = REGISTRY.get(name)
+    if t is None:
+        raise ToolError(f"no tool named {name!r}; the tools are {', '.join(REGISTRY)}")
+    if not allowed(ctx.role, t.min_role):
+        raise ToolError(f"{name} needs the {t.min_role} role")
+    if not isinstance(args, dict):
+        raise ToolError(f"the arguments of {name} must be a JSON object")
+    try:
+        jsonschema.validate(args, {**t.input_schema, "additionalProperties": False})
+    except jsonschema.ValidationError as e:
+        where = ".".join(str(p) for p in e.absolute_path)
+        raise ToolError(f"bad arguments for {name}{' at ' + where if where else ''}: {e.message}")
+    return t.handler(kb, ctx, **args)
+
+
+def render_result(result: Any) -> str:
+    """A tool result as text for a model: JSON with non-ASCII text kept, cut
+    at MAX_RESULT_CHARS with a note."""
+    text = json.dumps(result, ensure_ascii=False, default=str)
+    if len(text) > MAX_RESULT_CHARS:
+        text = text[:MAX_RESULT_CHARS] + f"\n[truncated: {len(text) - MAX_RESULT_CHARS} more characters; narrow the request]"
+    return text
+
+
+def summarize_result(content: Any, is_error: bool = False) -> str:
+    """The one-line summary the Ask page shows for a tool result."""
+    content = str(content or "")
+    try:
+        data = json.loads(content)
+        if isinstance(data, dict):
+            for key in ("results", "challenges", "contradictions", "events", "queue", "rows", "nodes", "edges"):
+                if isinstance(data.get(key), list):
+                    return f"{len(data[key])} {key}"
+            if data.get("kind"):
+                return f"{data['kind']} {data.get('id', '')}".strip()
+    except ValueError:
+        pass
+    return ("error: " if is_error else "") + re.sub(r"\s+", " ", content)[:90]
+
+
+# The tools -------------------------------------------------------------------------------
+
+@tool("Lexical FTS5 search with registry alias expansion over papers, concepts, challenges, "
+      "claims, and full-text chunks. Returns ids, labels, snippets, scores, and the section of a full-text hit.")
+def search(kb, ctx, query: str, kind: str | None = None, limit: int = 20, layer: LayerArg = None) -> dict:
+    from . import layered
+    return layered.search(kb, query, kind=kind, limit=limit, layer=layer, ctx_layers=ctx.layers)
+
+
+@tool("The full record for a paper id, concept or challenge slug, or claim id: frontmatter, "
+      "rendered sections, and the human-owned Notes or Discussion.")
+def get(kb, ctx, id: str, layer: LayerArg = None) -> dict:
+    from . import layered
+    res = layered.get(kb, id, user=ctx.user, layer=layer, ctx_layers=ctx.layers)
+    res.pop("markdown", None)
+    return res
+
+
+@tool("Typed traversal from a node with evidence on each hop. direction is out, in, or both; "
+      "depth is 1 to 6; relation filters to one relation type.")
+def neighbors(kb, ctx, id: str, relation: str | None = None, direction: str = "both", depth: int = 1,
+              layer: LayerArg = None) -> dict:
+    from . import layered
+    return layered.neighbors(kb, id, relation=relation, direction=direction, depth=depth, layer=layer, ctx_layers=ctx.layers)
+
+
+@tool("Shortest path between two nodes (edges treated as undirected), with the relation, "
+      "direction, and evidence of every hop.")
+def path(kb, ctx, a: str, b: str, max_depth: int = 4, layer: LayerArg = None) -> dict:
+    from . import layered
+    return layered.path(kb, a, b, max_depth=max_depth, layer=layer, ctx_layers=ctx.layers)
+
+
+@tool("Challenges with status, raised and addressed counts, last movement, and the paper that "
+      "last moved each. Filter by status and by a concept slug (includes its sub-concepts).")
+def challenges(kb, ctx, status: str | None = None, about: str | None = None, layer: LayerArg = None) -> dict:
+    from . import layered
+    return {"challenges": layered.challenges(kb, status=status, about=about, layer=layer, ctx_layers=ctx.layers)}
+
+
+@tool("Claim pairs joined by contradicts edges, with both claims' texts and quotes; filter "
+      "by a concept slug and its sub-concepts.")
+def contradictions(kb, ctx, about: str | None = None, layer: LayerArg = None) -> dict:
+    from . import layered
+    return {"contradictions": layered.contradictions(kb, about=about, layer=layer, ctx_layers=ctx.layers)}
+
+
+@tool("Dated events for a concept or challenge: every paper edge into it and every approved "
+      "proposal that changed it.")
+def timeline(kb, ctx, slug: str, layer: LayerArg = None) -> dict:
+    from . import layered
+    return {"slug": slug, "events": layered.timeline(kb, slug, layer=layer, ctx_layers=ctx.layers)}
+
+
+@tool("The reading queue: unread papers (and papers read ones cite but the KB lacks), each "
+      "with its score breakdown and a plain-language why.")
+def queue(kb, ctx, n: int = 20, layer: LayerArg = None) -> dict:
+    from .queue import reading_queue
+    return {"queue": reading_queue(kb, n=n, user=ctx.user, layer=layer, ctx_layers=ctx.layers)}
+
+
+@tool("Read-only SQL (SELECT or WITH) against the index, row-capped at 200. Tables: nodes, "
+      "edges, claims, authors, paper_authors, venues, external_refs, chunks, nodes_fts, chunks_fts, meta.")
+def sql(kb, ctx, query: str, layer: LayerArg = None) -> dict:
+    from . import layered
+    return layered.sql(kb, query, limit=200, layer=layer, ctx_layers=ctx.layers)
+
+
+@tool("Set a paper's reading status (unread, skimmed, reading, read). The one write tool; "
+      "same path as `acadus-kb mark`.", writes=True, min_role="reader")
+def mark(kb, ctx, paper_id: str, status: str, layer: LayerArg = None) -> dict:
+    from . import layered
+    return layered.mark(kb, paper_id, status, user=ctx.user, layer=layer, ctx_layers=ctx.layers)
+
+
+@tool("File a proposal (merge-concepts, split-concept, add-alias, reparent, merge-challenges, "
+      "challenge-status, dedupe-papers, retire-pending, promote-challenge) for a human to review. Never applies it.",
+      writes=True, min_role="contributor")
+def propose(kb, ctx, kind: str, patch: dict, rationale: str, evidence: list[dict] | None = None) -> dict:
+    return file_external_proposal(kb, kind, patch, rationale, evidence or [], created_by=ctx.source)
+
+
+REQUIRED_PATCH_KEYS = {
+    "merge-concepts": ("from", "into"), "merge-challenges": ("from", "into"), "split-concept": ("slug", "children"),
+    "add-alias": ("kind", "pending_key", "slug", "aliases"), "reparent": ("slug", "parents"),
+    "challenge-status": ("slug", "status"), "dedupe-papers": ("keep", "drop"), "retire-pending": ("kind", "key"),
+    "promote-challenge": ("pending_key", "about"),
+    "map-concept": ("upstream", "subject_type", "subject_id", "predicate_id", "object_id"),
+    "remap": ("upstream", "subject_type", "subject_id", "old_object_id"),
+}
+
+
+def file_external_proposal(kb, kind: str, patch: dict, rationale: str, evidence: list[dict], created_by: str = "mcp") -> dict:
+    from .proposals import CONTRIBUTION_KINDS, KINDS, file_proposal
+    from .validate import Validator
+    if kind in CONTRIBUTION_KINDS:
+        # Their payload is checked and stripped on the way in; a hand-written patch would skip that.
+        raise KBError(f"{kind} proposals are filed by `acadus-kb contribute`, not by hand")
+    if kind not in KINDS:
+        raise KBError(f"kind must be one of {', '.join(k for k in KINDS if k not in CONTRIBUTION_KINDS)}")
+    missing = [k for k in REQUIRED_PATCH_KEYS[kind] if k not in (patch or {})]
+    if missing:
+        raise KBError(f"a {kind} patch needs {', '.join(missing)}")
+    if kind == "challenge-status" and patch["status"] not in ("addressed", "contested", "retired"):
+        raise KBError("challenge-status proposals move a challenge to addressed, contested, or retired")
+    with Lock(kb, "propose"):
+        store = Store(kb)
+        p = file_proposal(store, kind, summary=f"{kind}: {json.dumps(patch, ensure_ascii=False)[:120]}",
+                          rationale=rationale, evidence=evidence, patch=patch, created_by=created_by)
+        res = store.commit(Validator(kb))
+        if res["status"] != "success":
+            return {"status": "failure", "errors": res["errors"]}
+    return {"status": "success", "proposal": p["id"], "note": "Filed for human review; nothing was applied."}

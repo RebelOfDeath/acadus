@@ -76,10 +76,22 @@ def _merge_additions(local: dict, packaged: dict) -> None:
 
 
 class Validator:
-    def __init__(self, kb):
+    """`kind` overrides the KB's own (a conversion validates the records it
+    is about to write under the kind it is converting to). `converting`
+    skips the comparison with git HEAD, since a conversion moves reading
+    state and notes out of (or back into) human_reviewed records on purpose;
+    the converter checks those edits itself, byte for byte."""
+
+    def __init__(self, kb, kind: str | None = None, converting: bool = False):
         self.kb = kb
+        self.kind = kind or kb.kind
+        self.converting = converting
         self.schemas = {name: with_packaged_additions(kb.load_schema(name), name)
-                        for name in ("paper", "concept", "challenge", "proposal", "registry")}
+                        for name in ("paper", "concept", "challenge", "proposal", "registry", "mapping")}
+        if self.kind == "shared":
+            # A shared record has no reading block (it is checked in _paper).
+            req = self.schemas["paper"].get("required") or []
+            self.schemas["paper"]["required"] = [k for k in req if k != "reading"]
         self.ratio = float(kb.config.get("card.evidence_ratio") or 0.90)
 
     def __call__(self, store, changed: list[str] | None = None) -> list[str]:
@@ -118,6 +130,10 @@ class Validator:
             for s in e.get("about") or []:
                 if s not in concept_slugs:
                     errors.append(f"registry/challenges.json: {e['slug']}.about names unknown concept {s!r}")
+
+        if vocab_changed:
+            from . import mappings
+            errors += mappings.check(self.kb, store, self.schemas["mapping"], changed, concept_slugs, challenge_slugs)
 
         paper_ids = set(store.paper_ids())
         labels = Labels.from_store(store)
@@ -175,6 +191,8 @@ class Validator:
                     if data["kind"] == "dedupe-papers" and pid not in paper_ids:
                         errors.append(f"{rel}: patch.{key} names unknown paper {pid!r}")
 
+        errors += self._overlay_untracked()
+
         # Human-reviewed records stay byte-identical to their committed version.
         errors += self._human_reviewed(store, changed)
         return errors
@@ -182,10 +200,13 @@ class Validator:
     # Checks -------------------------------------------------------------------
     def _paper(self, store, rel, fm, body, labels, concept_slugs, challenge_slugs, paper_ids, claim_index, deep) -> list[str]:
         errors = []
+        if self.kind == "shared" and "reading" in fm:
+            errors.append(f"{rel}: a shared knowledge base keeps no `reading` block in its records; "
+                          "reading status and personal notes live in each person's overlay")
         try:
             jsonschema.validate(fm, self.schemas["paper"])
         except jsonschema.ValidationError as e:
-            return [f"{rel}: {e.message} at {'/'.join(map(str, e.absolute_path))}"]
+            return errors + [f"{rel}: {e.message} at {'/'.join(map(str, e.absolute_path))}"]
         pid = fm["paper_id"]
         if rel.rsplit("/", 1)[-1] != f"{pid}.md":
             errors.append(f"{rel}: file name does not match paper_id {pid!r}")
@@ -237,8 +258,17 @@ class Validator:
         return errors
 
     def _evidence(self, rel: str, fm: dict) -> list[str]:
-        from .acquire import load_text
-        text = load_text(self.kb, fm)
+        from .acquire import load_text, text_path
+        ex = fm.get("extraction") or {}
+        card_input = ((ex.get("stages") or {}).get("card") or {}).get("input")
+        if card_input and card_input != ex.get("text_hash"):
+            # The card rests on another text (a contributed card before this KB fetched its own, or a text
+            # that just changed): its quotes are checked against that text when it is here. The card stage
+            # keeps or redoes the card for the new text.
+            p = text_path(self.kb, card_input) if ":" in card_input else None
+            text = p.read_text(encoding="utf-8") if p is not None and p.exists() else None
+        else:
+            text = load_text(self.kb, fm)
         if text is None:
             return []  # The text cache is derived; a fresh clone cannot check and does not fail.
         errors = []
@@ -289,10 +319,19 @@ class Validator:
             errors.append(f"{rel}: {what} do not match a fresh regeneration{hint}")
         return errors
 
+    def _overlay_untracked(self) -> list[str]:
+        """A shared KB's overlay holds people's private state; git must not track it."""
+        if self.kind != "shared" or self.converting:
+            return []
+        from .personal import tracked_overlay_files
+        files = tracked_overlay_files(self.kb)
+        return [f"{f}: tracked by git in a shared knowledge base; private state must stay out of git "
+                f"(run `git rm --cached -r overlay` and keep `overlay/` in .gitignore)" for f in files]
+
     def _human_reviewed(self, store, changed: list[str] | None) -> list[str]:
         """Compares human_reviewed records with git HEAD, outside `reading`."""
         kb = self.kb
-        if not kb.is_git():
+        if self.converting or not kb.is_git():
             return []
         errors = []
         rels = changed if changed is not None else store.list("papers") + store.list("concepts") + store.list("challenges")

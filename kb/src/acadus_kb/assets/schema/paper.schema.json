@@ -140,6 +140,18 @@
         "type": "string"
       }
     },
+    "contributed_by": {
+      "type": "string",
+      "description": "Who contributed the paper from their own knowledge base (an email), set when a maintainer approved the contribute-paper proposal it arrived in."
+    },
+    "contributed_at": {
+      "type": "string",
+      "description": "When that contribution was filed (ISO 8601 UTC)."
+    },
+    "added_at": {
+      "type": "string",
+      "description": "When the paper entered the knowledge base. Set only in a shared knowledge base, where the reading block (which carries the date in a personal one) does not exist."
+    },
     "reading": {
       "type": "object",
       "additionalProperties": false,
@@ -465,6 +477,9 @@
         "version": {
           "type": "string"
         },
+        "model": {
+          "type": "string"
+        },
         "at": {
           "type": "string"
         }
@@ -493,6 +508,7 @@
             "publisher",
             "abstract-only",
             "zotero-fulltext",
+            "contributed",
             "pasted",
             "url",
             "none",
@@ -511,6 +527,9 @@
             "type": "object",
             "properties": {
               "version": {
+                "type": "string"
+              },
+              "model": {
                 "type": "string"
               },
               "at": {

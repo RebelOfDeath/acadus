@@ -76,10 +76,11 @@ class FakeModel:
     where each item's "needle" is a phrase in the paper text that the quote
     starts at, or "evidence" is given literally (to test rejection)."""
 
-    def __init__(self, specs: dict[str, dict], adjudicate=None, claim_links=None, synth=None, complete=None):
+    def __init__(self, specs: dict[str, dict], adjudicate=None, claim_links=None, synth=None, complete=None, mapper=None):
         self.specs = specs
         self.adjudicate = adjudicate
         self.complete = complete
+        self.mapper = mapper
         self.calls: list[str] = []
         self.claim_links_fn = claim_links
         self.synth = synth
@@ -101,6 +102,11 @@ class FakeModel:
                 return self.adjudicate(pack)
             return {"decisions": [{"key": c["key"], "same_as_registry": None, "same_as_pending": None, "reason": "distinct"}
                                   for c in pack["candidates"]]}
+        if stage == "map":
+            pack = json.loads(user_text)
+            if self.mapper:
+                return self.mapper(pack)
+            return {"decisions": [{"key": e["key"], "matches": []} for e in pack["entries"]]}
         if stage == "claim_links":
             pack = json.loads(user_text)
             if self.claim_links_fn:

@@ -9,11 +9,43 @@ jobs:
     strategy:
       matrix:
         python: ["3.12", "3.13"]
+    # The org server's tests run on SQLite and on this Postgres; each test
+    # creates and drops its own schema.
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: acadus
+          POSTGRES_PASSWORD: acadus
+          POSTGRES_DB: acadus
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U acadus"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      ACADUS_TEST_PG_URL: postgresql://acadus:acadus@127.0.0.1:5432/acadus
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v5
         with:
           python-version: ${{ matrix.python }}
-      - run: uv pip install -e ".[dev]"   # setup-uv has created and activated .venv
+      - run: uv pip install -e ".[dev,server]"   # setup-uv has created and activated .venv
       - run: .venv/bin/ruff check --select F,E9 src tests
       - run: .venv/bin/pytest
+  # The Kubernetes manifests: every kustomization renders, the YAML parses, and
+  # the rendered server.toml loads through the server's config loader. kubectl
+  # is on the runner image; nothing here talks to a cluster.
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.12"
+      - run: uv pip install -e ".[server]" pyyaml   # setup-uv has created and activated .venv
+      - run: kubectl version --client
+      - run: .venv/bin/python deploy/k8s/check.py
+      - run: docker compose -f docker-compose.server.yml --profile header config --quiet

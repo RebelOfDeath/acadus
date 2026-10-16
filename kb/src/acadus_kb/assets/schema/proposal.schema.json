@@ -7,7 +7,7 @@
   "required": ["id", "kind", "created_at", "summary", "rationale", "evidence", "patch"],
   "properties": {
     "id": { "type": "string" },
-    "kind": { "enum": ["merge-concepts", "split-concept", "add-alias", "reparent", "merge-challenges", "challenge-status", "dedupe-papers", "retire-pending", "promote-challenge"] },
+    "kind": { "enum": ["merge-concepts", "split-concept", "add-alias", "reparent", "merge-challenges", "challenge-status", "dedupe-papers", "retire-pending", "promote-challenge", "reuse-card", "map-concept", "remap", "contribute-paper", "contribute-concept"] },
     "created_at": { "type": "string" },
     "created_by": { "type": "string" },
     "summary": { "type": "string" },

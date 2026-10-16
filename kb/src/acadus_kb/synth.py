@@ -10,7 +10,7 @@ from pathlib import Path
 
 from .ids import paper_id_pattern
 from .kb import KBError, Lock, RunLog
-from .llm import BudgetExhausted, stage_version
+from .llm import BudgetExhausted, stage_model, stage_version
 from .markdown import join_doc, set_block, split_doc
 from .model import ADDRESSING, Snapshot, challenge_derived, challenge_input_hash, concept_derived, concept_input_hash, paper_date
 from .proposals import file_proposal, open_proposals, resolved_proposals
@@ -137,7 +137,8 @@ def synth_concept(ctx, snap: Snapshot, slug: str) -> bool:
                 f"synth:concept:{slug}", pack_ids(pack))
     if out is None:
         return False
-    fm["synthesis"] = {"version": stage_version(ctx.kb, "synth_concept"), "at": now_utc(),
+    fm["synthesis"] = {"version": stage_version(ctx.kb, "synth_concept"), "model": stage_model(ctx.kb, "synth_concept")[0],
+                       "at": now_utc(),
                        "input_hash": concept_input_hash(snap, slug), "paper_count": concept_derived(snap, slug)["paper_count"],
                        "contradictions": len(pack["contradictions"])}
     _, body = split_doc(text)
@@ -162,7 +163,8 @@ def synth_challenge(ctx, snap: Snapshot, slug: str) -> dict:
     if out is None:
         return {"written": False}
     narrative = _linkify(out["narrative"].strip())
-    fm["synthesis"] = {"version": stage_version(ctx.kb, "synth_challenge"), "at": now_utc(),
+    fm["synthesis"] = {"version": stage_version(ctx.kb, "synth_challenge"), "model": stage_model(ctx.kb, "synth_challenge")[0],
+                       "at": now_utc(),
                        "input_hash": challenge_input_hash(snap, slug), "paper_count": len({p["paper_id"] for p in pack["papers"]}),
                        "addressed_by_count": pack["challenge"]["addressed_by_count"]}
     ctx.store.write(rel, set_block(join_doc(fm, body), "synthesis", narrative))
@@ -343,10 +345,15 @@ def brief_skeleton(kb, store, since: str, queue_n: int = 10) -> dict:
     contradictions = [{k: c[k] for k in ("src_paper", "dst_paper", "src_claim", "dst_claim", "rationale")}
                       for c in snap.contradiction_pairs() if c["src_paper"] in new_set]
     from .queue import reading_queue
-    try:
-        queue = [{"id": r["id"], "title": r.get("title"), "why": r["why"], "in_kb": r["in_kb"]} for r in reading_queue(kb, n=queue_n)]
-    except Exception:
-        queue = []
+    if kb.is_shared:
+        # A brief is a file the whole team reads. A reading queue is one
+        # person's, so a shared KB's brief has none.
+        queue = None
+    else:
+        try:
+            queue = [{"id": r["id"], "title": r.get("title"), "why": r["why"], "in_kb": r["in_kb"]} for r in reading_queue(kb, n=queue_n)]
+        except Exception:
+            queue = []
     return {
         "since": since, "until": today(),
         "new_papers": [{"concept": s, "label": snap.concepts.get(s, {}).get("label", "Not yet filed under a concept"),
@@ -407,14 +414,15 @@ def render_brief(sk: dict, prose: dict | None, version: str | None) -> str:
         lines.append(f"- {a} contradicts {b}" + (f": {x['rationale']}" if x.get("rationale") else ""))
     if not sk["contradictions"]:
         lines.append("_No new contradictions._")
-    lines += ["", "## Reading queue", ""]
-    if p.get("queue"):
-        lines += [para("queue").rstrip("\n"), ""]
-    for i, x in enumerate(sk["queue"], 1):
-        ref = f"[[papers/{x['id']}]]" if x["in_kb"] else f"`{x['id']}`"
-        lines.append(f"{i}. {ref} {x.get('title') or ''}: {x['why']}")
-    if not sk["queue"]:
-        lines.append("_The queue is empty._")
+    if sk["queue"] is not None:
+        lines += ["", "## Reading queue", ""]
+        if p.get("queue"):
+            lines += [para("queue").rstrip("\n"), ""]
+        for i, x in enumerate(sk["queue"], 1):
+            ref = f"[[papers/{x['id']}]]" if x["in_kb"] else f"`{x['id']}`"
+            lines.append(f"{i}. {ref} {x.get('title') or ''}: {x['why']}")
+        if not sk["queue"]:
+            lines.append("_The queue is empty._")
     ids = sorted({m.group(1) for m in ID_RE.finditer(json.dumps(sk))})
     fm = {"schema_version": 2, "kind": "brief", "since": sk["since"], "until": sk["until"], "generated_at": now_utc(),
           "synthesis_version": version, "prose": "model" if prose else "none", "papers": ids, "human_owned": True}

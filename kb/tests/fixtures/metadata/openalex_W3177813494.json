@@ -1,0 +1,22 @@
+{
+  "id": "https://openalex.org/W3177813494",
+  "doi": "https://doi.org/10.4230/lipics.esem.2026.34",
+  "display_name": "A Direction-Aware Study of LLM-Based Code Translation Across Eight Programming Languages",
+  "title": "A Direction-Aware Study of LLM-Based Code Translation Across Eight Programming Languages",
+  "publication_year": 2021,
+  "ids": {
+    "openalex": "https://openalex.org/W3177813494",
+    "doi": "https://doi.org/10.4230/lipics.esem.2026.34"
+  },
+  "primary_location": {
+    "landing_page_url": "https://doi.org/10.4230/lipics.esem.2026.34",
+    "source": {"display_name": "arXiv (Cornell University)"}
+  },
+  "best_oa_location": {"pdf_url": "https://arxiv.org/pdf/2107.03374"},
+  "authorships": [
+    {"author": {"display_name": "Mark Chen"}},
+    {"author": {"display_name": "Jerry Tworek"}}
+  ],
+  "cited_by_count": 9000,
+  "referenced_works": []
+}

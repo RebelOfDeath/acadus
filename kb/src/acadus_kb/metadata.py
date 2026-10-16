@@ -243,21 +243,93 @@ def unpaywall_pdf(net: Net, doi: str) -> str | None:
     return None
 
 
-def lookup(net: Net, source_ids: dict) -> dict:
-    """Best-effort metadata for a record: Crossref for DOIs, arXiv for arXiv
-    ids, then OpenAlex and Semantic Scholar to fill the gaps."""
+IDENTITY_TITLE = 0.90
+"""Minimum normalized title similarity for an enrichment record to count as
+the same paper as the authoritative one."""
+
+
+def same_identity(title: str | None, year, other: dict) -> tuple[bool, str]:
+    """Whether `other` (a metadata record) describes the paper with this
+    title and year: normalized title similarity of at least IDENTITY_TITLE
+    (the dedupe scorer's normalization), and years within one when both are
+    known. Returns (matches, reason)."""
+    from .dedupe import title_ratio
+    from .util import normalize_label
+    a, b = normalize_label(title or ""), normalize_label(other.get("title") or "")
+    if not a or not b:
+        return False, "a title is missing"
+    ratio = 1.0 if a == b else title_ratio(a, b)
+    if ratio < IDENTITY_TITLE:
+        return False, f"title {other.get('title')!r} is {round(ratio * 100)}% similar to {title!r}"
+    oy = other.get("year")
+    if year and oy and abs(int(year) - int(oy)) > 1:
+        return False, f"year {oy} is more than one year from {year}"
+    return True, ""
+
+
+def _confirms(rec: dict, requested: dict) -> bool:
+    """A record names the DOI or arXiv id that was asked for."""
+    ids = rec.get("source_ids") or {}
+    return any(requested.get(k) and ids.get(k) == requested[k] for k in ("doi", "arxiv"))
+
+
+def lookup(net: Net, source_ids: dict, title: str | None = None, year=None, authors: list | None = None) -> dict:
+    """Best-effort metadata for a record. The primary source is authoritative
+    for title and authors: the caller's own `title` (a PDF or Zotero record),
+    else Crossref for a DOI, else arXiv for an arXiv id. OpenAlex and
+    Semantic Scholar then fill the gaps, but a record joins only when its
+    title matches the authoritative one (`same_identity`); otherwise its ids
+    and fields are dropped and a line goes into the result's `warnings`.
+    When a DOI or arXiv id was asked for and no authority could be found,
+    an enrichment record counts only if it names that id."""
+    warnings: list[str] = []
+    requested = {k: source_ids.get(k) for k in ("doi", "arxiv") if source_ids.get(k)}
+    if requested.get("doi", "").startswith("10.48550/"):
+        requested.pop("doi")
     meta = empty()
+    authority: dict | None = None
+    if title:
+        authority = {"title": title, "year": year}
+        meta.update({"title": title, "year": year, "authors": list(authors or [])})
+
+    def join(name: str, rec: dict | None) -> None:
+        nonlocal meta, authority
+        if not rec:
+            return
+        if authority is None:
+            if requested and not _confirms(rec, requested) and name not in ("crossref", "arxiv"):
+                warnings.append(f"{name} metadata dropped: it does not name {_fmt(requested)}, "
+                                "so its identity cannot be checked")
+                return
+            authority = rec
+            meta = merge(meta, rec)
+            return
+        ok, why = same_identity(authority.get("title"), authority.get("year"), rec)
+        if not ok:
+            warnings.append(f"{name} metadata dropped ({why}); its ids {_fmt(rec.get('source_ids'))} were not used")
+            return
+        meta = merge(meta, rec)
+
     if source_ids.get("doi") and not source_ids["doi"].startswith("10.48550/"):
-        meta = merge(meta, crossref(net, source_ids["doi"]))
+        join("crossref", crossref(net, source_ids["doi"]))
     if source_ids.get("arxiv"):
-        meta = merge(meta, arxiv(net, source_ids["arxiv"]))
+        join("arxiv", arxiv(net, source_ids["arxiv"]))
+
+    def ids_now() -> dict:
+        return {**source_ids, **meta["source_ids"]}
+
     if not meta.get("abstract") or not meta.get("title") or not meta["source_ids"].get("openalex"):
-        meta = merge(meta, openalex(net, {**source_ids, **meta["source_ids"]}))
+        join("openalex", openalex(net, ids_now()))
     if not meta.get("abstract") or not meta.get("title"):
-        meta = merge(meta, semantic_scholar(net, {**source_ids, **meta["source_ids"]}))
+        join("semantic-scholar", semantic_scholar(net, ids_now()))
     meta["source_ids"] = {**meta.get("source_ids", {}), **{k: v for k, v in source_ids.items() if v}}
     meta.pop("referenced_works", None)
+    meta["warnings"] = warnings
     return meta
+
+
+def _fmt(ids: dict | None) -> str:
+    return ", ".join(f"{k}={v}" for k, v in (ids or {}).items()) or "none"
 
 
 def page_meta(net: Net, url: str) -> dict:

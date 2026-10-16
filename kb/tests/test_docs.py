@@ -1,0 +1,218 @@
+"""Guards that keep the documentation consistent with the code.
+
+Every configuration key, every server.toml key, every relative link, and the
+prose rules (no em or en dashes) are checked here; the command line is
+checked in test_docs_cli.py."""
+from __future__ import annotations
+
+import inspect
+import re
+import subprocess
+import sys
+import tomllib
+from pathlib import Path
+
+import pytest
+
+from acadus_kb import config as kb_config
+from acadus_kb.server import config as server_config
+
+ROOT = Path(__file__).resolve().parents[1]
+PACKAGE = ROOT / "src" / "acadus_kb"
+DOC_PAGES = sorted((ROOT / "docs").glob("*.md"))
+
+
+def read(path: Path) -> str:
+    return path.read_text(encoding="utf-8")
+
+
+# Configuration -----------------------------------------------------------------------
+
+# Tables whose children the user names, not the code.
+OPEN_TABLES = {"pricing", "acquire.publisher_headers"}
+
+
+def default_keys(node: dict, prefix: str = "") -> list[str]:
+    out = []
+    for key, value in node.items():
+        dotted = f"{prefix}{key}"
+        if isinstance(value, dict) and value and dotted not in OPEN_TABLES:
+            out += default_keys(value, dotted + ".")
+        else:
+            out.append(dotted)
+    return out
+
+
+def test_every_config_default_is_in_configuration_md():
+    text = read(ROOT / "docs" / "configuration.md")
+    missing = []
+    for key in default_keys(kb_config.DEFAULTS):
+        if key == "pricing":
+            found = "pricing.\"<model>\"" in text
+        elif key == "upstreams":
+            found = "[[upstreams]]" in text
+        else:
+            found = f"`{key}`" in text
+        if not found:
+            missing.append(key)
+    assert not missing, f"keys in config.DEFAULTS that docs/configuration.md does not name: {missing}"
+
+
+def server_toml_keys() -> set[str]:
+    """Every `table.key` the server config reads, found in `from_dict`, plus the template's."""
+    keys = set()
+    source = inspect.getsource(server_config.from_dict)
+    tables = {"srv": "server", "auth": "auth", "jobs": "jobs", "export": "export", "prov": "provider",
+              "cache": "cache", "limits": "limits", "oidc": "auth.oidc"}
+    for var, table in tables.items():
+        for key in re.findall(rf"\b{var}\.get\(\"(\w+)\"", source):
+            keys.add(f"{table}.{key}")
+        for key in re.findall(rf"\b{var}\[\"(\w+)\"\]", source):
+            keys.add(f"{table}.{key}")
+    template = tomllib.loads(server_config.TEMPLATE.format(data_dir="data", mode="token"))
+
+    def walk(node, prefix=""):
+        for key, value in node.items():
+            if isinstance(value, dict):
+                walk(value, f"{prefix}{key}.")
+            else:
+                keys.add(f"{prefix}{key}")
+    walk(template)
+    keys.add("provider.extra_headers")
+    return keys - {"auth.oidc"}
+
+
+def test_every_server_toml_key_is_in_server_md():
+    text = read(ROOT / "docs" / "server.md")
+    cells = [re.split(r"(?<!\\)\|", line)[1] for line in text.splitlines() if line.startswith("| `")]
+    tokens = [re.findall(r"`([^`]+)`", cell) for cell in cells]
+    keys = server_toml_keys()
+    assert len(keys) > 40
+    missing = []
+    for key in sorted(keys):
+        table, _, name = key.rpartition(".")
+        # A cell may list several keys of one table: `provider.model_card`, `model_light`.
+        if not any(key in row or (name in row and any(t.startswith(table + ".") for t in row)) for row in tokens):
+            missing.append(key)
+    assert not missing, f"server.toml keys that docs/server.md does not name: {missing}"
+
+
+# Links and images --------------------------------------------------------------------
+
+LINK = re.compile(r"!?\[[^\]]*\]\(([^)\s]+)(?:\s+\"[^\"]*\")?\)")
+
+
+def anchors(text: str) -> set[str]:
+    out = set()
+    for line in text.splitlines():
+        m = re.match(r"#{1,6}\s+(.*?)\s*$", line)
+        if m:
+            slug = re.sub(r"[^\w\s-]", "", m.group(1).lower().replace("`", "")).strip()
+            out.add(re.sub(r"[\s]+", "-", slug))
+    return out
+
+
+@pytest.mark.parametrize("page", [ROOT / "README.md", ROOT / "CHANGELOG.md", *DOC_PAGES], ids=lambda p: p.name)
+def test_relative_links_and_images_resolve(page):
+    text = read(page)
+    text = re.sub(r"```.*?```", "", text, flags=re.S)
+    bad = []
+    for target in LINK.findall(text):
+        if re.match(r"^[a-z][a-z0-9+.-]*:", target):
+            continue
+        path, _, anchor = target.partition("#")
+        dest = (page.parent / path).resolve() if path else page
+        if not dest.exists():
+            bad.append(target)
+        elif anchor and dest.suffix == ".md" and anchor not in anchors(read(dest)):
+            bad.append(target)
+    for img in re.findall(r'<img [^>]*src="([^"]+)"', text):
+        if not re.match(r"^[a-z]+:", img) and not (page.parent / img).exists():
+            bad.append(img)
+    assert not bad, f"{page.name} links to things that do not exist: {bad}"
+
+
+def test_every_page_in_the_site_list_exists_and_every_doc_is_listed():
+    sys.path.insert(0, str(ROOT / "site"))
+    try:
+        import build  # type: ignore
+    finally:
+        sys.path.pop(0)
+    listed = {src for _, src, _ in build.PAGES}
+    assert all((ROOT / src).exists() for src in listed)
+    assert {f"docs/{p.name}" for p in DOC_PAGES} <= listed
+    readme = read(ROOT / "README.md")
+    missing = [src for src in listed if src != "README.md" and f"]({src})" not in readme]
+    assert not missing, f"the README's documentation index lacks: {missing}"
+
+
+def test_the_site_builds(tmp_path):
+    pytest.importorskip("markdown")
+    done = subprocess.run([sys.executable, str(ROOT / "site" / "build.py"), "--out", str(tmp_path / "site")],
+                          capture_output=True, text=True)
+    assert done.returncode == 0, done.stderr
+    assert (tmp_path / "site" / "index.html").exists()
+
+
+# Prose -------------------------------------------------------------------------------
+
+DASHES = ("—", "–")
+
+
+def prose_files() -> list[Path]:
+    files = [ROOT / "README.md", ROOT / "CHANGELOG.md", *DOC_PAGES]
+    files += sorted((PACKAGE / "assets" / "prompts").glob("*.md"))
+    files += sorted((PACKAGE / "assets" / "web").glob("*.js")) + sorted((PACKAGE / "assets" / "server").glob("*.js"))
+    files += [PACKAGE / "assets" / "web" / "index.html"]
+    files += sorted((ROOT / "skills").rglob("*.md"))
+    return files
+
+
+# No exceptions today. A file that must quote a dash (a bibliographic range in data, a
+# code sample) is listed here with the reason, never skipped silently.
+DASH_EXCEPTIONS: dict[str, str] = {}
+
+
+@pytest.mark.parametrize("path", prose_files(), ids=lambda p: str(p.relative_to(ROOT)))
+def test_no_em_or_en_dashes(path):
+    if str(path.relative_to(ROOT)) in DASH_EXCEPTIONS:
+        pytest.skip(DASH_EXCEPTIONS[str(path.relative_to(ROOT))])
+    hits = [f"{n}: {line.strip()[:90]}" for n, line in enumerate(read(path).splitlines(), 1)
+            if any(d in line for d in DASHES)]
+    assert not hits, "dashes in " + path.name + ":\n" + "\n".join(hits[:10])
+
+
+@pytest.mark.parametrize("path", [ROOT / "README.md", ROOT / "CHANGELOG.md", *DOC_PAGES], ids=lambda p: p.name)
+def test_no_double_hyphen_stand_ins_in_prose(path):
+    """`--` is fine in a command, an option, or code; it is not a dash in a sentence."""
+    text = re.sub(r"```.*?```", "", read(path), flags=re.S)
+    text = re.sub(r"`[^`\n]*`", "", text)
+    hits = [m.group(0) for m in re.finditer(r".{0,25}\s--\s.{0,25}", text)]
+    hits += [m.group(0) for m in re.finditer(r"\w--\w", text) if "<" not in m.group(0)]
+    assert not hits, f"double hyphens used as dashes in {path.name}: {hits[:5]}"
+
+
+# Constructions the style rules rule out, and openers that announce a point.
+BANNED = [r"\brather than\b", r"\bnot only\b", r"\bbut also\b", r"\bless about\b",
+          r"(^|[.!?]\s+)(Notably|Importantly|Interestingly|Surprisingly|Most importantly),"]
+
+
+@pytest.mark.parametrize("path", [ROOT / "README.md", ROOT / "CHANGELOG.md", *DOC_PAGES], ids=lambda p: p.name)
+def test_no_banned_constructions(path):
+    text = re.sub(r"```.*?```", "", read(path), flags=re.S)
+    hits = [m.group(0).strip() for pattern in BANNED for m in re.finditer(pattern, text, flags=re.M)]
+    assert not hits, f"{path.name}: {hits[:5]}"
+
+
+# The release ---------------------------------------------------------------------------
+
+def test_every_place_that_records_the_version_agrees():
+    import json
+
+    from acadus_kb import __version__
+    project = tomllib.loads(read(ROOT / "pyproject.toml"))["project"]["version"]
+    plugin = json.loads(read(ROOT / ".claude-plugin" / "plugin.json"))["version"]
+    lock = tomllib.loads(read(ROOT / "uv.lock"))
+    locked = next(p["version"] for p in lock["package"] if p["name"] == "acadus-kb")
+    assert __version__ == project == plugin == locked
+    assert f"## {project} (" in read(ROOT / "CHANGELOG.md"), "CHANGELOG has no section for this version"

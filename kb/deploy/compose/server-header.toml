@@ -1,0 +1,21 @@
+# The header-mode server for the "header" profile of docker-compose.server.yml.
+# It trusts the identity header only when the proxy secret header matches
+# $ACADUS_PROXY_SECRET, which the fake proxy sets and a direct request lacks.
+
+[server]
+data_dir = "/data"
+database_url_env = "ACADUS_DATABASE_URL"
+public_base_url = "http://127.0.0.1:8481"
+admins = ["alice@example.org"]
+allowed_domains = ["example.org"]
+session_secret_env = "ACADUS_SESSION_SECRET"
+
+[auth]
+mode = "header"
+identity_header = "X-Auth-Request-Email"
+proxy_secret_header = "X-Acadus-Proxy-Secret"
+proxy_secret_env = "ACADUS_PROXY_SECRET"
+
+[provider]
+kind = "anthropic-sdk"
+api_key_env = "ANTHROPIC_API_KEY"

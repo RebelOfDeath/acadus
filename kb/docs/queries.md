@@ -1,7 +1,8 @@
 # Querying the index
 
 `acadus-kb sql "<select ...>"` and the MCP `sql` tool run read-only SQL
-against `.acadus-kb/index.sqlite`. Only `SELECT` and `WITH ... SELECT`
+against `.acadus-kb/index.sqlite` (and, with upstreams, against their mirrors; see
+[Querying upstreams](#querying-upstreams)). Only `SELECT` and `WITH ... SELECT`
 statements are accepted, one at a time, and results are capped at 200 rows.
 The index is rebuilt from the files, so nothing here can change the
 knowledge base.
@@ -158,6 +159,80 @@ FROM edges e JOIN nodes n ON n.id = e.src
 WHERE e.dst = 'trust-calibration' AND n.kind = 'paper'
 GROUP BY n.year
 ORDER BY n.year
+```
+
+## Querying upstreams
+
+When the knowledge base subscribes to upstreams (the documentation page "Subscribing to shared knowledge bases"),
+`sql` attaches each pulled mirror's index read-only under the schema name
+`up_<name>` (hyphens in the name become underscores), and your own index is
+`main`. A mirror has the same tables as your index, without `chunks` and
+`chunks_fts` (mirrors hold records, not full text) and with no reading status:
+`nodes.status` is empty for every paper in a mirror, because reading state is
+yours and lives in your overlay. The result carries `attached`, the schemas
+that were attached. Pass `layer` (the tool argument or `--layer`) to attach only
+some, and `local` to attach none. The read-only guard covers the attached
+databases: statements other than `SELECT` and `WITH ... SELECT`, and `ATTACH`
+and `PRAGMA`, are refused.
+
+### 12. Papers per layer
+
+```sql
+SELECT 'local' AS layer, count(*) AS papers FROM main.nodes WHERE kind = 'paper'
+UNION ALL SELECT 'hax', count(*) FROM up_hax.nodes WHERE kind = 'paper'
+UNION ALL SELECT 'research-commons', count(*) FROM up_research_commons.nodes WHERE kind = 'paper'
+```
+
+### 13. Papers an upstream has that you do not
+
+Two records are the same work when they share a DOI or an arXiv id; paper ids
+differ between a preprint and its journal version.
+
+```sql
+SELECT h.id, h.label, h.year
+FROM up_hax.nodes h
+WHERE h.kind = 'paper'
+  AND NOT EXISTS (
+    SELECT 1 FROM main.nodes l
+    WHERE l.kind = 'paper' AND (
+      (json_extract(l.json, '$.source_ids.doi') IS NOT NULL
+        AND lower(json_extract(l.json, '$.source_ids.doi')) = lower(json_extract(h.json, '$.source_ids.doi')))
+      OR (json_extract(l.json, '$.source_ids.arxiv') IS NOT NULL
+        AND json_extract(l.json, '$.source_ids.arxiv') = json_extract(h.json, '$.source_ids.arxiv'))))
+ORDER BY h.year DESC
+```
+
+### 14. The same paper in your index and an upstream's
+
+```sql
+SELECT l.id AS mine, h.id AS upstream, l.label
+FROM main.nodes l
+JOIN up_hax.nodes h
+  ON json_extract(l.json, '$.source_ids.arxiv') = json_extract(h.json, '$.source_ids.arxiv')
+WHERE l.kind = 'paper' AND h.kind = 'paper'
+```
+
+### 15. Concepts both knowledge bases have, with their paper counts
+
+```sql
+SELECT m.id AS slug, json_extract(m.json, '$.paper_count') AS mine, json_extract(u.json, '$.paper_count') AS hax
+FROM main.nodes m JOIN up_hax.nodes u ON u.id = m.id
+WHERE m.kind = 'concept' AND u.kind = 'concept' AND m.status IS NOT 'stub'
+```
+
+### 16. Full-text search over an upstream's records
+
+Name the attached table in `FROM` and use its bare name in `MATCH`:
+
+```sql
+SELECT id, kind, label FROM up_hax.nodes_fts WHERE nodes_fts MATCH 'rationale' LIMIT 10
+```
+
+### 17. Claims across every layer that mention a phrase
+
+```sql
+SELECT 'local' AS layer, id, text FROM main.claims WHERE text LIKE '%acceptance%'
+UNION ALL SELECT 'hax', id, text FROM up_hax.claims WHERE text LIKE '%acceptance%'
 ```
 
 For anything SQL does not express comfortably, export the whole graph and

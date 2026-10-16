@@ -2,10 +2,9 @@
 merging duplicate papers and renaming a paper whose metadata firmed up."""
 from __future__ import annotations
 
+from .personal import backend_for, merge_reading
 from .records import put_paper
 from .render import Labels
-
-READING_ORDER = ["unread", "skimmed", "reading", "read"]
 
 
 def _rewrite_paper_refs(store, old: str, new: str | None, labels: Labels, claim_map: dict[str, str] | None = None) -> list[str]:
@@ -83,12 +82,14 @@ def merge_papers(store, keep: str, drop: str, labels: Labels) -> dict:
     if not kfm.get("authors") and dfm.get("authors"):
         kfm["authors"] = dfm["authors"]
     kfm["tags"] = sorted(set(kfm.get("tags") or []) | set(dfm.get("tags") or []))
-    kr, dr = kfm.get("reading") or {}, dfm.get("reading") or {}
-    if READING_ORDER.index(dr.get("status", "unread")) > READING_ORDER.index(kr.get("status", "unread")):
-        kr = {**kr, "status": dr["status"], "read_at": dr.get("read_at") or kr.get("read_at")}
-    if dr.get("added_at") and (not kr.get("added_at") or dr["added_at"] < kr["added_at"]):
-        kr["added_at"] = dr["added_at"]
-    kfm["reading"] = kr
+    if store.kb.is_shared:
+        # No reading block in a shared record: each user's state for the two
+        # papers is folded together in the overlay once the merge lands.
+        if dfm.get("added_at") and (not kfm.get("added_at") or dfm["added_at"] < kfm["added_at"]):
+            kfm["added_at"] = dfm["added_at"]
+        store.after_commit(lambda: backend_for(store.kb).merge_papers(keep, drop))
+    else:
+        kfm["reading"] = merge_reading(kfm.get("reading") or {}, dfm.get("reading") or {})
     have = {c["slug"] for c in kfm.get("concepts") or []}
     kfm["concepts"] = sorted((kfm.get("concepts") or []) + [c for c in dfm.get("concepts") or [] if c["slug"] not in have],
                              key=lambda c: c["slug"])
@@ -116,6 +117,8 @@ def rename_paper(store, old: str, new: str, labels: Labels) -> dict:
     for link in fm.get("claim_links") or []:
         link["src"] = claim_map.get(link["src"], link["src"])
     fm["paper_id"] = new
+    if store.kb.is_shared:
+        store.after_commit(lambda: backend_for(store.kb).rename_paper(old, new))
     store.delete(rel)
     from .records import order_paper_fm
     from .render import render_paper

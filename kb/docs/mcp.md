@@ -1,8 +1,11 @@
 # The MCP server
 
-`acadus-kb serve mcp` runs a Model Context Protocol server on stdio over one
-knowledge base. Every tool is a thin wrapper around the same library the
-CLI uses, so an agent and a person see the same answers. The server writes
+`acadus-kb serve mcp` runs a Model Context Protocol server over one
+knowledge base, on stdio or over HTTP. Every tool is a thin wrapper around
+the same library the CLI uses, so an agent and a person see the same answers.
+The tools are defined once, in a registry that the Ask harness
+([web-ui.md](web-ui.md#ask)) also reads, so a question asked in the web UI
+and a question an agent asks over MCP call the same code. The server writes
 only through two narrow tools: `mark` and `propose`.
 
 ## Connecting a client
@@ -25,26 +28,114 @@ For any other client, the server entry is the command
 `acadus-kb --kb /path/to/my-kb serve mcp` with no arguments of its own. Give
 each knowledge base its own server name to attach more than one.
 
+## Over HTTP
+
+`serve mcp --http` serves the same tools and resources as streamable HTTP, so
+a client on another machine can reach a knowledge base that lives on this one:
+
+```sh
+acadus-kb --kb ~/research/my-kb serve mcp --http --port 8422 --token "$ACADUS_MCP_TOKEN"
+```
+
+| Option | Meaning |
+|---|---|
+| `--http` | Streamable HTTP at `http://HOST:PORT/mcp` instead of stdio |
+| `--host` | Bind address, `127.0.0.1` by default. Binding another address turns off the framework's Host-header allow-list (a defence against DNS rebinding in a browser, which cannot apply to a remote client); the token still guards every request |
+| `--port` | Default `8422` |
+| `--token` | The access token. Default: `ACADUS_MCP_TOKEN`, else a random token that the command prints at start |
+
+Every HTTP request must carry the token, as `Authorization: Bearer <token>` or
+`X-Acadus-Token: <token>`; anything else gets a 401. The token is the only
+guard, and it applies on loopback too. The comparison is constant-time. The
+transport is plain HTTP, so on a network you do not control, put the port
+behind a TLS reverse proxy. The server shows the user named by `--user` their
+own reading state in a shared knowledge base, as on stdio. Register it in
+Claude Code with:
+
+```sh
+claude mcp add --transport http acadus-kb http://host:8422/mcp --header "Authorization: Bearer $ACADUS_MCP_TOKEN"
+```
+
+Each tool carries a minimum role (`reader` for the read tools and `mark`,
+`contributor` for `propose`). A local server has no roles and offers every
+tool; the org server offers only the tools the caller's role may call.
+
+## On the org server
+
+Each knowledge base hosted on an org server ([server.md](server.md#mcp)) has
+an MCP endpoint at `https://<server>/kb/<slug>/mcp`, streamable HTTP, with a
+personal access token from the server's "My tokens" page as the bearer
+token:
+
+```sh
+claude mcp add --transport http acadus-hax https://kb.example.org/kb/hax/mcp \
+  --header "Authorization: Bearer $ACADUS_PAT"
+```
+
+```toml
+# Codex, ~/.codex/config.toml
+[mcp_servers.acadus-hax]
+url = "https://kb.example.org/kb/hax/mcp"
+bearer_token_env_var = "ACADUS_PAT"
+```
+
+The tools are the same, filtered by your role on that knowledge base, and a
+read-only token gets no write tools. They act as you: `get`, `queue`, and
+`mark` use your own reading state and notes, and `propose` files the
+proposal under your email. The `kb://` resources are the same files, and a
+path that leaves the record folders is refused. A knowledge base you cannot
+read, or one a KB-scoped token does not cover, answers 404. Only a bearer
+token works here, never a browser session.
+
+A tool call that fails for a reason a person can act on (an unknown id, a
+status that is not one of the four, SQL that is not a `SELECT`) returns that
+message with the error, so a client can show it or correct the call. The
+server's folder paths are replaced by `<knowledge base>`, and a call refused
+because a job holds the knowledge base says only that a job or another change
+is writing to it. Any other failure, a bug or an unreachable dependency,
+returns `Error executing tool <name>` and nothing else: no path, stack trace,
+or setting. The server logs the details. A local `serve mcp` keeps the
+generic reply for every failure.
+
 ## Tools
 
 | Tool | Arguments | Use it for |
 |---|---|---|
-| `search` | `query`, `kind`, `limit` | Finding papers, concepts, challenges, claims, and full-text passages. Lexical (FTS5) with registry aliases expanded |
-| `get` | `id` | The full record: frontmatter, rendered sections, and the human-owned notes |
-| `neighbors` | `id`, `relation`, `direction`, `depth` | Typed traversal with the quote behind each edge |
-| `path` | `a`, `b`, `max_depth` | The shortest connection between two nodes |
-| `challenges` | `status`, `about` | Open problems in an area, with counts and the latest movement |
-| `contradictions` | `about` | Claim pairs that contradict each other, with both quotes |
-| `timeline` | `slug` | How a concept or challenge developed, paper by paper |
-| `queue` | `n` | What to read next, with reasons |
-| `sql` | `query` | Read-only SQL against the index, capped at 200 rows ([queries.md](queries.md)) |
-| `mark` | `paper_id`, `status` | Setting a reading status |
+| `search` | `query`, `kind`, `limit`, `layer` | Finding papers, concepts, challenges, claims, and full-text passages. Lexical (FTS5) with registry aliases expanded |
+| `get` | `id`, `layer` | The full record: frontmatter, rendered sections, and the human-owned notes. With [vocabulary mappings](vocabulary.md), a concept or challenge also has `mappings`. In a shared knowledge base the frontmatter carries the server's user's `reading` block and `personal_notes` holds their notes; `sections.Notes` is the team's |
+| `neighbors` | `id`, `relation`, `direction`, `depth`, `layer` | Typed traversal with the quote behind each edge. With mappings to a selected upstream, a hop may cross into it |
+| `path` | `a`, `b`, `max_depth`, `layer` | The shortest connection between two nodes, across layers through mappings when there are any |
+| `challenges` | `status`, `about`, `layer` | Open problems in an area, with counts and the latest movement |
+| `contradictions` | `about`, `layer` | Claim pairs that contradict each other, with both quotes |
+| `timeline` | `slug`, `layer` | How a concept or challenge developed, paper by paper |
+| `queue` | `n`, `layer` | What to read next, with reasons (ranked for the server's user in a shared knowledge base) |
+| `sql` | `query`, `layer` | Read-only SQL against the index, capped at 200 rows ([queries.md](queries.md)) |
+| `mark` | `paper_id`, `status`, `layer` | Setting a reading status. In a shared knowledge base it sets the status of the user the server was started for (`serve mcp --user EMAIL`) and fails without one |
 | `propose` | `kind`, `patch`, `rationale`, `evidence` | Filing a proposal for the user to review; nothing is applied |
 
 The skill's [tool reference](../skills/acadus-kb/references/tools.md) lists
 every result shape and every proposal patch.
 
+### The `layer` argument
+
+A knowledge base that subscribes to upstreams ([federation.md](federation.md))
+offers a `layer` argument on every tool above except `propose`: `local`, an
+upstream's name, a comma list, or `all`. With none, a call reads every layer,
+unless the server was started with `serve mcp --layer LAYER` (the Ask harness
+sets the same default for a question), in which case that selection applies.
+Each row of a result carries the `layer` it came from, a paper that is in
+several layers is shown once with `also_in`, and the result lists the `layers`
+it drew on and any `warnings` (an upstream that was never pulled, or one whose
+access was lost). `sql` attaches the mirrors as `up_<name>`, `mark` can mark an
+upstream's paper (the state goes to your overlay), and `get` returns it with
+your reading block and notes. The argument is advertised only when the
+knowledge base has upstreams: without them the tool list and every output are
+the ones in this table without `layer`.
+
 ## Resources
+
+The resources are this knowledge base's own files; an upstream's records are
+read through the tools and their `layer` argument.
 
 Every record is a resource at `kb://<path>`: `kb://papers/<id>.md`,
 `kb://concepts/<slug>.md`, `kb://challenges/<slug>.md`, `kb://briefs/<date>.md`,

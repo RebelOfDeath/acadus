@@ -6,8 +6,12 @@
   const main = document.getElementById("main");
   const rail = document.getElementById("rail");
   const overlay = document.getElementById("overlay");
-  const S = { nodes: new Map(), overview: null, staged: [], plan: null, job: null, thread: [], token: 0, path: null, palette: null,
-    tasks: {}, dupChoice: {} };
+  const S = { nodes: new Map(), localNodes: new Map(), layer: null, overview: null, staged: [], plan: null, job: null, thread: [], token: 0, path: null, palette: null,
+    tasks: {}, dupChoice: {}, nearChoice: {}, me: null, info: null };
+  // On the org server the page is /kb/<slug>/ and carries this meta tag; S.me and S.info say who is signed in and their role.
+  const HOSTED = document.querySelector('meta[name="acadus-kb-server"]')?.content || null;
+  const ROLE_RANK = { reader: 1, contributor: 2, maintainer: 3, owner: 4 };
+  const can = (role) => !HOSTED || (ROLE_RANK[S.info?.role] || 0) >= ROLE_RANK[role];
 
   // Helpers ---------------------------------------------------------------
   const $ = (sel, root = document) => root.querySelector(sel);
@@ -46,16 +50,107 @@
     if (k === "claim") return `${paperShort(id.split("#")[0])} #${id.split("#")[1]}`;
     return labelOf(id);
   };
-  function href(id, kind = kindOf(id)) {
-    if (kind === "claim") { const [p, c] = id.split("#"); return `#/paper/${enc(p)}?claim=${c}`; }
-    if (kind === "concept") return `#/concept/${enc(id)}`;
-    if (kind === "challenge") return `#/challenge/${enc(id)}`;
-    return `#/paper/${enc(id)}`;
+  // A record of an upstream is opened with ?layer=<name>; inside such a page every link keeps the layer (S.layer),
+  // and a link given an explicit layer (a search hit, a list row) uses that one. local is the default and is left out.
+  function href(id, kind = kindOf(id), layer) {
+    const l = layer === undefined ? S.layer : layer;
+    const lq = l && l !== "local" ? `layer=${enc(l)}` : "";
+    if (kind === "claim") { const [p, c] = id.split("#"); return `#/paper/${enc(p)}?claim=${c}${lq ? `&${lq}` : ""}`; }
+    const path = kind === "concept" ? `#/concept/${enc(id)}` : kind === "challenge" ? `#/challenge/${enc(id)}` : `#/paper/${enc(id)}`;
+    return lq ? `${path}?${lq}` : path;
   }
-  const link = (id, text, cls = "") => `<a class="${cls}" href="${href(id)}" data-peek="${esc(id)}">${esc(text ?? labelOf(id))}</a>`;
+  const link = (id, text, cls = "", layer) => `<a class="${cls}" href="${href(id, undefined, layer)}" data-peek="${esc(id)}">${esc(text ?? labelOf(id))}</a>`;
+  // Where a record came from: shown only when the knowledge base has upstreams, so the one without looks as it always did.
+  const layerTag = (layer) => layer ? `<span class="tag layer${layer === "local" ? " local" : ""}" title="${layer === "local" ? "this knowledge base" : `upstream ${esc(layer)}`}">${esc(layer)}</span>` : "";
+  const alsoIn = (row) => (row.also_in || []).length
+    ? `<span class="also">also in ${row.also_in.map((a) => `<a href="${href(a.id, "paper", a.layer)}">${esc(a.layer)}</a>`).join(", ")}</span>` : "";
   const statusTag = (s) => `<span class="tag st-${esc(s)}">${esc(s)}</span>`;
   const rd = (s) => `<span class="rd ${esc(s)}" title="${esc(s)}"></span>`;
+  // Vocabulary mappings (docs/vocabulary.md). The words say how the other knowledge base's entry relates to this one.
+  const MAP_WORDS = { "skos:exactMatch": "same as", "skos:closeMatch": "close to", "skos:broadMatch": "broader than",
+    "skos:narrowMatch": "narrower than", "skos:relatedMatch": "related to" };
+  const MAP_HOW = { "semapv:LexicalMatching": "matched by label", "semapv:ManualMappingCuration": "curated by a person",
+    "semapv:SemanticSimilarityThresholdMatching": "suggested by the model" };
+  const mapHow = (m) => `${MAP_HOW[m.mapping_justification] || m.mapping_justification}${m.author_id ? ` (${esc(m.author_id)})` : ""}`
+    + `${m.confidence != null ? `, confidence ${Math.round(m.confidence * 100)}%` : ""}${m.mapping_date ? `, ${fmtDate(m.mapping_date)}` : ""}`;
+  function mappingsSection(rec) {
+    const ms = rec.mappings || [];
+    if (!ms.length) return "";
+    return `<section class="section" id="mappings">${sectionHead("Mappings", plural(ms.length, "mapping"), true)}
+      ${ms.map((m) => `<div class="edge mapping"><span class="rel">${layerTag(m.other.layer)} ${esc(m.words)}</span>
+        <a class="l" href="${href(m.other.id, rec.kind, m.other.layer)}">${esc(m.other.label || m.other.id)}</a>
+        <div class="ev">${mapHow(m)}${m.comment ? `. ${esc(m.comment)}` : ""}</div></div>`).join("")}</section>`;
+  }
+  const entryCard = (layer, label, definition) => `<div class="entry">${layerTag(layer)}<b>${esc(label)}</b>
+    <p>${definition ? esc(definition) : `<span class="muted">No definition.</span>`}</p></div>`;
+  function mapProposal(p) {
+    const q = p.patch;
+    if (p.kind === "remap") {
+      const sug = q.suggested || [];
+      return `<div class="mapcmp">
+        <div class="entry">${layerTag(q.upstream)}<b>${esc(q.old_object_label)}</b><p><span class="muted">no longer in ${esc(q.upstream)}</span></p></div>
+        <div class="mid"><span class="tag map">${esc(MAP_WORDS[q.predicate_id])}</span></div>
+        <div class="entry">${layerTag("local")}<b>${esc(labelOf(q.subject_id))}</b><p><span class="muted">${esc(q.subject_type)}</span></p></div></div>
+        <fieldset class="choices"><legend class="label">Pick what the mapping points to</legend>
+          ${sug.map((c) => `<label><input type="radio" name="choice-${esc(p.id)}" value="${esc(c.object_id)}"> ${esc(c.object_label)} <span class="loc">${esc(c.object_id)}, ${Math.round(c.score * 100)}% alike</span></label>`).join("")}
+          <label><input type="radio" name="choice-${esc(p.id)}" value="" ${sug.length ? "" : "checked"}> Drop the mapping</label></fieldset>`;
+    }
+    return `<div class="mapcmp">
+      ${entryCard(q.upstream, q.object_label, q.object_definition)}
+      <div class="mid"><span class="loc">${esc(q.upstream)} entry is</span><span class="tag map">${esc(MAP_WORDS[q.predicate_id])}</span>
+        <span class="loc">the local ${esc(q.subject_type)}</span>${q.confidence != null ? `<span class="loc">confidence ${Math.round(q.confidence * 100)}%</span>` : ""}</div>
+      ${entryCard("local", labelOf(q.subject_id), q.subject_definition)}</div>`;
+  }
   const quote = (ev, loc) => ev ? `<span class="quote">${esc(ev)}</span>${loc ? ` <span class="loc">${esc(loc)}</span>` : ""}` : "";
+  // Contributions (docs/teams.md#contributing): who sent it, what it holds, and what approving does about the card.
+  const CONTRIB = ["contribute-paper", "contribute-concept"];
+  const attribution = (fm) => fm.contributed_by
+    ? `<div class="loc attribution">contributed by ${esc(fm.contributed_by)}${fm.contributed_at ? ` on ${fmtDate(fm.contributed_at)}` : ""}</div>` : "";
+  function contribProposal(p) {
+    const c = p.contribution || {}, q = p.patch || {};
+    if (c.error) return `<p class="empty">${esc(c.error)}</p>`;
+    const who = `<span class="tag ghost">from ${esc(c.contributor || q.contributor)}</span>`;
+    if (p.kind === "contribute-concept") {
+      const links = c.links || [], placed = links.some((l) => l.slug);
+      const concepts = [...S.nodes].filter(([, n]) => n.kind === "concept").sort((a, b) => String(a[1].label).localeCompare(b[1].label));
+      return `<div class="contrib">
+        <div class="row-meta">${who}<span class="tag">${esc(q.subject_type)}</span>${c.existing ? `<span class="tag signal">already here as ${esc(c.existing)}</span>` : ""}</div>
+        <div class="mapcmp one">${entryCard(null, q.label, q.definition)}</div>
+        ${(q.aliases || []).length ? `<div class="loc">also called ${esc(q.aliases.join(", "))}</div>` : ""}
+        <dl class="kv"><dt>${q.subject_type === "challenge" ? "About" : "Parents"}</dt><dd>${links.map((l) => l.slug ? link(l.slug, l.label, "", null)
+          : `<span class="muted">${esc(l.label)} (not in this knowledge base)</span>`).join(", ")}</dd></dl>
+        ${placed ? "" : `<label class="field"><span class="label">Place it under</span><select id="target-${esc(p.id)}">
+          <option value="">choose a concept</option>${concepts.map(([id, n]) => `<option value="${esc(id)}">${esc(n.label)}</option>`).join("")}</select></label>`}
+      </div>`;
+    }
+    const f = q.fields || {}, card = c.card || {}, ids = f.source_ids || {};
+    const cost = card.action === "pay" ? `<span class="tag signal">card to pay for, about ${usd(card.estimate_usd)}</span>`
+      : card.action === "keep" ? `<span class="tag ghost">keeps its own card</span>`
+      : `<span class="tag fill">${card.action === "reuse" ? "card reused, quotes checked" : "card reused, quotes as sent"}</span>`;
+    return `<div class="contrib">
+      <div class="row-meta">${who}${cost}<span class="tag ghost">${c.has_pdf ? "with their PDF" : "no PDF"}</span>
+        ${c.existing ? `<span class="tag signal">already here as ${link(c.existing, paperShort(c.existing), "", null)}</span>` : ""}</div>
+      <dl class="kv"><dt>Title</dt><dd>${esc(f.title)}</dd>
+        <dt>Authors</dt><dd>${esc((f.authors || []).join(", ")) || "<span class=\"muted\">none given</span>"}</dd>
+        ${f.year || f.venue ? `<dt>Published</dt><dd>${esc([f.venue, String(f.venue || "").includes(String(f.year)) ? null : f.year].filter(Boolean).join(", "))}</dd>` : ""}
+        ${Object.keys(ids).length ? `<dt>Ids</dt><dd class="mono">${Object.entries(ids).map(([k, v]) => `${esc(k)} ${esc(v)}`).join("<br>")}</dd>` : ""}
+        ${c.model ? `<dt>Card</dt><dd>made with ${esc(c.model)}</dd>` : ""}</dl>
+      ${card.reason ? `<p class="muted">${esc(card.reason[0].toUpperCase() + card.reason.slice(1))}.</p>` : ""}
+      ${(c.claims || []).length ? `<div class="ev">${c.claims.map((x) => `<div><b>${esc(x.text)}</b><br>${quote(x.evidence, x.location)}</div>`).join("")}</div>` : ""}
+      ${(c.concepts || []).length || (c.challenges || []).length ? `<div class="row-meta" style="margin-top:12px"><span class="label">links</span>
+        ${(c.concepts || []).map((x) => `<span class="tag">${esc(x)}</span>`).join("")}${(c.challenges || []).map((x) => `<span class="tag ghost">${esc(x)}</span>`).join("")}</div>` : ""}
+      ${c.team_notes ? `<div class="label" style="margin-top:14px">Team notes they share</div><div class="notes">${md(c.team_notes)}</div>` : ""}
+    </div>`;
+  }
+  function myContributions(rows) {
+    if (!rows || !rows.length) return "";
+    const where = (r) => r.result?.paper_id ? link(r.result.paper_id, r.title, "", null)
+      : r.result?.slug ? `<a href="${href(r.result.slug, r.kind, null)}">${esc(r.title)}</a>` : esc(r.title || r.item);
+    return `<section class="section">${sectionHead("My contributions", "what you sent here, newest first", true)}
+      ${rows.map((r) => `<div class="resolved-row"><span class="d">${fmtDate(r.sent_at)}</span>
+        <span class="tag ${r.status === "approved" ? "fill" : r.status === "open" || r.status === "queued" ? "" : "ghost"}">${esc(r.status)}</span>
+        <span>${esc(r.kind)} ${where(r)}${r.note ? ` <span class="muted">${esc(r.note)}</span>` : ""}</span></div>`).join("")}</section>`;
+  }
 
   function toast(msg) {
     const d = document.createElement("div");
@@ -132,6 +227,7 @@
     return md(text);
   };
   function parseState(text) {
+    text = text.replace(/<!--[\s\S]*?-->/g, "").trim();     // the GENERATED block markers are not part of the prose
     let banner = null;
     const m = text.match(/^> \[!warning\] Stale synthesis:(.*)$/m);
     if (m) { banner = m[1].trim(); text = text.replace(m[0], "").trim(); }
@@ -178,20 +274,37 @@
       : p === "drop" && busy ? `<span class="badge">RUN</span>` : "";
     rail.innerHTML = `
       <a class="brand" href="#/"><span class="word">Acadus<span>.</span></span><span class="kbname">${esc(ov?.kb.name || "")}</span></a>
+      ${HOSTED ? hostedRail() : ""}
       <button class="searchbox" data-action="palette"><span>Search</span><kbd>/</kbd></button>
       <div class="navs">${NAV.map(([p, w], i) => `<a class="nav" href="#/${p}"${cur === p ? ' aria-current="page"' : ""}>
         <span class="n">${String(i + 1).padStart(2, "0")}</span><span class="w">${w}</span>${badge(p)}</a>`).join("")}</div>
       <div class="rail-foot">
-        <div class="${busy ? "busy" : "ok"}">${busy ? "sync running" : `claude ${esc(ov?.kb.claude || "")} ready`}</div>
-        <div>${esc(ov?.kb.model || "")} via claude -p</div>
+        <div class="${busy ? "busy" : "ok"}">${busy ? "sync running" : ov?.kb.provider && ov.kb.provider !== "claude-cli" ? `${esc(ov.kb.provider)} ready` : `claude ${esc(ov?.kb.claude || "")} ready`}</div>
+        <div>${esc(ov?.kb.model || "")} via ${ov?.kb.provider && ov.kb.provider !== "claude-cli" ? esc(ov.kb.provider) : "claude -p"}</div>
         <div>${esc(ov?.kb.root || "")}</div>
         <div><button data-action="theme">theme: ${theme}</button></div>
       </div>`;
   }
+  function hostedRail() {
+    const kbs = S.me?.kbs || [];
+    return `<details class="kbswitch"><summary>Switch knowledge base</summary>
+      ${kbs.map((k) => `<a href="/kb/${enc(k.slug)}/"${k.slug === HOSTED ? ' aria-current="page"' : ""}><span>${esc(k.name)}</span><span class="loc">${esc(k.role)}</span></a>`).join("")}
+      <a href="/">All knowledge bases</a></details>
+      <div class="whoami"><span>${esc(S.me?.email || "")}</span><span class="tag ${["owner", "maintainer"].includes(S.info?.role) ? "fill" : "ghost"}">${esc(S.info?.role || "")}</span>
+        <a class="loc" href="/#/tokens">my tokens</a> <a class="loc" href="/#/ledger${can("maintainer") ? `?kb=${enc(HOSTED)}` : ""}">ledger</a>${S.me?.admin ? ` <a class="loc" href="/#/admin/users">admin</a>` : ""}</div>`;
+  }
+  async function hostedInit() {
+    const [me, info] = await Promise.all([api.me(), api.info()]);
+    S.me = me;
+    S.info = info;
+    api.setCsrf(me.csrf_token);
+    document.body.dataset.role = info.role;
+  }
   async function refreshMeta() {
     const [ov, nodes] = await Promise.all([api.overview(), api.nodes()]);
     S.overview = ov;
-    S.nodes = new Map(nodes.map((n) => [n.id, n]));
+    S.localNodes = new Map(nodes.map((n) => [n.id, n]));
+    if (!S.layer) S.nodes = S.localNodes;
     renderRail();
   }
 
@@ -223,9 +336,9 @@
             <div class="queue-item${q.in_kb ? "" : " ext"}">
               <div class="rank">${i + 1}</div>
               <div>
-                ${q.in_kb ? `<a class="t" href="${href(q.id, "paper")}" data-peek="${esc(q.id)}">${esc(q.title)}</a>`
+                ${q.in_kb ? `<a class="t" href="${href(q.id, "paper", q.layer)}" data-peek="${esc(q.id)}">${esc(q.title)}</a>`
                   : `<span class="t">${esc(q.title)}</span>`}
-                <div class="why">${q.in_kb ? "" : `<span class="tag ghost">not in kb</span> `}${esc(q.year)}: ${esc(q.why)}
+                <div class="why">${q.in_kb ? layerTag(q.layer) + " " : `<span class="tag ghost">not in kb</span> `}${esc(q.year)}: ${esc(q.why)}
                   ${q.in_kb ? "" : ` <button class="copy" data-action="stage-doi" data-doi="${esc(q.id.slice(4))}" data-title="${esc(q.title)}">add it</button>`}</div>
               </div>
             </div>`).join("")}
@@ -234,7 +347,7 @@
           <section class="section">
             ${sectionHead("On your desk", plural(reading.length, "paper"))}
             ${reading.map((p) => `<div class="move"><div class="d">${rd("reading")} since<br>${fmtDate(p.reading.added_at)}</div>
-              <div><a class="t" href="${href(p.id, "paper")}">${esc(p.title)}</a><div class="by">${esc(authorsShort(p.authors))}, ${esc(p.venue)}</div></div></div>`).join("")
+              <div><a class="t" href="${href(p.id, "paper", p.layer)}">${esc(p.title)}</a><div class="by">${layerTag(p.layer)} ${esc(authorsShort(p.authors))}, ${esc(p.venue)}</div></div></div>`).join("")
               || `<p class="empty">Nothing marked as reading.</p>`}
           </section>
           <section class="section">
@@ -265,16 +378,28 @@
   async function viewPapers(_, params) {
     const status = params.get("status");
     const text = params.get("text");
+    const layer = params.get("layer");
     const sort = params.get("sort") || "added";
-    const [rows, all, ov] = await Promise.all([api.papers({ status, sort, text }), api.papers(), api.overview()]);
+    const ov0 = S.overview;
+    const ups = ov0?.upstreams || [];
+    const [rows, all, ov, every] = await Promise.all([api.papers({ status, sort, text, layer }), api.papers({ layer }), api.overview(),
+      ups.length ? api.papers() : Promise.resolve([])]);
     const count = (s) => all.filter((p) => !s || p.reading.status === s).length;
     const thin = (p) => ["abstract-only", "failed"].includes(p.extraction.status);
     const tcount = (t) => all.filter((p) => !t || (t === "attention" ? thin(p) : p.extraction.status === t)).length;
-    const q = (o) => { const p = new URLSearchParams({ ...(status ? { status } : {}), ...(text ? { text } : {}), sort, ...o }); for (const [k, v] of [...p]) if (!v) p.delete(k); return `#/papers?${p}`; };
+    const q = (o) => { const p = new URLSearchParams({ ...(status ? { status } : {}), ...(text ? { text } : {}), ...(layer ? { layer } : {}), sort, ...o }); for (const [k, v] of [...p]) if (!v) p.delete(k); return `#/papers?${p}`; };
     const nThin = tcount("attention");
+    const nIn = (name) => every.filter((p) => p.layer === name).length;
     return `
-      <div class="eyebrow"><b>Papers</b><span>papers/*.md</span></div>
+      <div class="eyebrow"><b>Papers</b><span>papers/*.md</span>${ups.length ? `<span>${plural(ups.length, "upstream")}</span>` : ""}</div>
       <h1 class="title">${text === "attention" ? "Without full text" : status ? `${esc(status[0].toUpperCase() + status.slice(1))} papers` : "Every paper"}</h1>
+      ${ov.upstreams_error ? `<div class="banner"><p><b>Subscriptions are misconfigured.</b> ${esc(ov.upstreams_error)}</p></div>` : ""}
+      ${ups.length ? subscriptionsHtml(ov.upstreams || ups) : ""}
+      ${ups.length ? `<div class="filters layers">
+        <span class="label muted">Layer</span>
+        <a class="opt" href="${q({ layer: "" })}" aria-pressed="${!layer}">All <span class="mono">${every.length}</span></a>
+        ${["local", ...ups.map((u) => u.name)].map((n) => `<a class="opt" href="${q({ layer: n })}" aria-pressed="${layer === n}">${esc(n)} <span class="mono">${nIn(n)}</span></a>`).join("")}
+      </div>` : ""}
       <div class="filters">
         ${[null, ...READING].map((s) => `<a class="opt" href="${q({ status: s || "" })}" aria-pressed="${status === s}">${s || "All"} <span class="mono">${count(s)}</span></a>`).join("")}
         <span class="sep"></span>
@@ -295,23 +420,45 @@
           <div class="prow">
             ${rd(p.reading.status)}
             <span class="yr">${esc(p.year)}</span>
-            <div><a class="t" href="${href(p.id, "paper")}">${esc(p.title)}</a>
-              <div class="a">${[esc(p.authors.join(", ")), p.venue ? `<em>${esc(p.venue)}</em>` : ""].filter(Boolean).join(", ")}
+            <div><a class="t" href="${href(p.id, "paper", p.layer || null)}">${esc(p.title)}</a>
+              <div class="a">${[layerTag(p.layer), esc(p.authors.join(", ")), p.venue ? `<em>${esc(p.venue)}</em>` : ""].filter(Boolean).join(" ")}
               ${p.extraction.status !== "full" ? ` <span class="tag ${thin(p) ? "signal" : "ghost"}">${esc(p.extraction.status)}</span>` : ""}
-              ${p.extraction.source && !["abstract-only", "none"].includes(p.extraction.source) ? ` <span class="loc">via ${esc(p.extraction.source)}</span>` : ""}</div></div>
-            <div class="cs">${p.concepts.map((s) => `<a class="tag ghost" href="${href(s, "concept")}">${esc(labelOf(s))}</a>`).join("")}</div>
+              ${p.extraction.source && !["abstract-only", "none"].includes(p.extraction.source) ? ` <span class="loc">via ${esc(p.extraction.source)}</span>` : ""}
+              ${alsoIn(p)}</div></div>
+            <div class="cs">${p.concepts.map((s) => `<a class="tag ghost" href="${href(s, "concept", p.layer || null)}">${esc(S.layer || (p.layer && p.layer !== "local") ? human(s) : labelOf(s))}</a>`).join("")}</div>
             <span class="added">${fmtDate(p.reading.added_at)}</span>
           </div>`).join("") || `<p class="empty" style="padding:20px 0">No papers with this status.</p>`}
       </div>`;
   }
 
+  // Subscriptions: each upstream, when it was last pulled, and a button that pulls it.
+  function subscriptionsHtml(ups) {
+    return `<section class="subs" aria-label="Subscriptions">
+      <div class="subs-head"><span class="label">Subscriptions</span>
+        <button class="btn small" data-action="pull" data-name="">Pull all</button></div>
+      ${ups.map((u) => `<div class="sub-row">
+        <span><span class="tag fill">${esc(u.name)}</span></span>
+        <span class="loc origin">${esc(u.source)}</span>
+        <span class="when">${u.hosted ? "read in place by the server" : u.pulled ? `pulled ${ago(u.pulled_at)}, ${plural(u.papers ?? 0, "paper")}` : "never pulled"}
+          ${u.stale ? `<span class="tag signal" title="${esc(u.stale_reason || "")}">access lost ${fmtDate(u.stale_since)}</span>` : ""}
+          ${u.last_error && !u.stale ? `<span class="tag ghost" title="${esc(u.last_error)}">last pull failed</span>` : ""}</span>
+        ${u.hosted ? "" : `<button class="btn small" data-action="pull" data-name="${esc(u.name)}">Pull</button>`}
+      </div>`).join("")}
+      <div id="task-pull">${taskHtml(S.tasks.pull)}</div>
+    </section>`;
+  }
+
   // Paper ----------------------------------------------------------------------
   async function viewPaper([raw], params) {
     const id = decodeURIComponent(raw);
-    const [rec, nb] = await Promise.all([api.get(id), api.neighbors(id)]);
+    const layer = S.layer;
+    const [rec, nb] = await Promise.all([api.get(id, { layer }), api.neighbors(id, { layer })]);
     const fm = rec.frontmatter, s = rec.sections;
-    const src = (fm.extraction || {}).status !== "full" ? await api.source(id).catch(() => null) : null;
-    const claimNb = await Promise.all(fm.claims.map((c) => api.neighbors(c.id).catch(() => ({ edges: [] }))));
+    const src = !layer && (fm.extraction || {}).status !== "full" ? await api.source(id).catch(() => null) : null;
+    const near = !layer && (fm.extraction || {}).status === "full" && !((fm.extraction || {}).stages || {}).card ? await api.nearHits(id).catch(() => null) : null;
+    const claimNb = await Promise.all(fm.claims.map((c) => api.neighbors(c.id, { layer }).catch(() => ({ edges: [] }))));
+    const here = rec.layer && rec.layer !== "local" ? rec.layer : null;
+    const localTwin = (rec.also_in || []).find((a) => a.layer === "local");
     const typedIn = nb.edges.filter((e) => e.direction === "in" && S.nodes.get(e.src)?.kind === "paper" && e.relation !== "cites");
     const citedBy = nb.edges.filter((e) => e.direction === "in" && e.relation === "cites");
     const ext = fm.extraction || {};
@@ -320,22 +467,27 @@
     return {
       html: `
       <header class="record-head">
-        <div class="eyebrow"><b>Paper</b><button class="copy" data-action="copy" data-text="${esc(id)}" title="Copy id">${esc(id)}</button>
+        <div class="eyebrow"><b>Paper</b>${layerTag(rec.layer)}<button class="copy" data-action="copy" data-text="${esc(id)}" title="Copy id">${esc(id)}</button>
           <span>${esc(ext.text_source && ext.text_source !== "none" ? ext.text_source : "")}</span>${ext.status && ext.status !== "full" ? `<span class="tag signal">${esc(ext.status)}</span>` : ""}
           ${fm.human_reviewed ? `<span class="tag fill">human reviewed</span>` : ""}</div>
         <h1 class="title wide">${esc(fm.title)}</h1>
         <div class="byline">${esc(fm.authors.join(", "))}</div>
         <div class="venue">${esc([fm.venue, String(fm.venue || "").includes(String(fm.year)) ? null : fm.year].filter(Boolean).join(", "))}${fm.cited_by_count_external ? `<span class="loc" style="margin-left:12px">cited ${fm.cited_by_count_external} times outside this kb</span>` : ""}</div>
+        ${attribution(fm)}
         <div class="actions">
-          <div class="seg" role="group" aria-label="Reading status">${READING.map((r) => `<button data-action="mark" data-id="${esc(id)}" data-status="${r}" aria-pressed="${fm.reading.status === r}">${rd(r)}${r}</button>`).join("")}</div>
+          <div class="seg" role="group" aria-label="Reading status">${READING.map((r) => `<button data-action="mark" data-id="${esc(id)}" data-layer="${esc(here || "")}" data-status="${r}" aria-pressed="${(fm.reading || {}).status === r}">${rd(r)}${r}</button>`).join("")}</div>
+          ${here ? (localTwin ? `<a class="btn" href="${href(localTwin.id, "paper", null)}">In my KB</a>`
+            : `<button class="btn primary" data-action="copy-in" data-ref="${esc(here)}:${esc(id)}">Copy into my KB</button>`) : ""}
           <a class="btn" href="#/ask?about=${enc(id)}">Ask about it</a>
           <a class="btn" href="#/traverse/${enc(id)}">Traverse</a>
           ${fm.url ? `<a class="btn" href="${esc(fm.url)}" target="_blank" rel="noopener">Source ↗</a>` : ""}
         </div>
+        <div id="task-copy-slot"></div>
       </header>
       <div class="two">
         <div>
           ${src ? sourceHtml(src) : ""}
+          ${near ? nearPanel(near, id) : ""}
           ${fm.delta ? deltaHtml(fm.delta) : ""}
           <div class="prose-block"><h3>Summary</h3><div class="lede">${prose(s.Summary)}</div></div>
           <div class="prose-block prose"><h3>Method</h3>${prose(s.Method)}</div>
@@ -357,13 +509,22 @@
                 </div></div>`;
             }).join("") || `<p class="empty">No claims extracted.</p>`}
           </section>
-          <section class="section">
-            ${sectionHead("Notes", "human-owned, never rewritten")}
+          ${HOSTED && !here ? hostedNotes(id, rec) : `<section class="section">
+            ${here ? sectionHead("Team notes", `written in ${esc(here)}`) : sectionHead("Notes", "human-owned, never rewritten")}
             ${s.Notes && s.Notes.trim() ? `<div class="notes">${md(s.Notes)}</div>`
+              : here ? `<p class="empty">${esc(here)} has no notes on this paper.</p>`
               : `<p class="empty">No notes yet. Write them under <code>## Notes</code> in <code>${esc(rec.path)}</code>; the pipeline never touches that section.</p>`}
           </section>
+          ${here ? `<section class="section">
+            ${sectionHead("Your notes", "kept in your own overlay, never sent upstream")}
+            ${(rec.personal_notes || "").trim() ? `<div class="notes">${md(rec.personal_notes)}</div>`
+              : `<p class="empty">No notes yet. Write them in <code>overlay/notes/${esc(here)}/${esc(id)}.md</code>.</p>`}
+          </section>` : ""}`}
         </div>
         <aside class="side">
+          ${(rec.also_in || []).length ? `<section class="section">${sectionHead("Also in", rec.also_in.length, true)}
+            ${rec.also_in.map((a) => `<div class="edge"><span class="rel">${layerTag(a.layer)}</span><a class="l" href="${href(a.id, "paper", a.layer)}">${esc(a.id)}</a></div>`).join("")}
+            <p class="empty small">The same work, matched by DOI or arXiv id.</p></section>` : ""}
           <section class="section">${sectionHead("Concepts", fm.concepts.length, true)}
             ${fm.concepts.map((c) => edgeRow(c.relation, c.slug, c.evidence, c.location)).join("") || `<p class="empty">None linked.</p>`}</section>
           <section class="section">${sectionHead("Challenges", fm.challenges.length, true)}
@@ -394,6 +555,23 @@
         if (el) { el.classList.add("hl"); el.scrollIntoView({ block: "center" }); }
       },
     };
+  }
+
+  // On the org server: a shared KB's ## Notes are team notes (maintainers edit them); each reader also has notes only they see.
+  // In a hosted personal KB the notes are the owner's.
+  function notesBlock(kind, id, title, sub, text, editable, empty) {
+    return `<section class="section notes-block" data-notes="${kind}">
+      ${sectionHead(title, `${esc(sub)}${editable ? ` <button class="link-arrow" data-action="edit-notes" data-kind="${kind}">edit</button>` : ""}`)}
+      <div class="notes-view">${text && text.trim() ? `<div class="notes">${md(text)}</div>` : `<p class="empty">${esc(empty)}</p>`}</div>
+      ${editable ? `<div class="paste notes-edit" hidden><textarea rows="6" aria-label="${esc(title)}">${esc((text || "").trim())}</textarea>
+        <button class="btn" data-action="save-notes" data-kind="${kind}" data-id="${esc(id)}">Save</button></div>` : ""}
+    </section>`;
+  }
+  function hostedNotes(id, rec) {
+    const team = rec.sections.Notes || "";
+    if (rec.personal_notes === undefined) return notesBlock("mine", id, "Notes", "yours, in your personal knowledge base", team, true, "No notes yet.");
+    return notesBlock("team", id, "Team notes", "every reader sees these", team, can("maintainer"), "No team notes yet.")
+      + notesBlock("mine", id, "My notes", "only you see these", rec.personal_notes, true, "Nothing yet. Notes here stay private to you.");
   }
 
   const SOURCE_WHY = {
@@ -452,6 +630,105 @@
       <div class="dgrid">${list("method", "How the method differs")}${list("results", "How the results compare")}
         ${list("takeaways", "Takeaways")}${list("already_known", "Already in the kb")}</div>
       <div class="loc" style="margin-top:12px">compared with ${(d.compared || []).map((x) => link(x, paperShort(x))).join(", ")}</div>
+    </section>`;
+  }
+
+  // Near hits ----------------------------------------------------------------
+  // A cached card for another text of what looks like the same work. The same block serves the Drop page's plan,
+  // a paper's Source panel, and the Review page; `h` is a hit from the plan or the `near` of a reuse-card proposal.
+  function nearWords(h, adding) {
+    const v = h.versions || {};
+    if (h.relation === "arxiv-version") {
+      if (v.cached && v.local) return adding ? `arXiv ${v.cached}, you are adding ${v.local}` : `arXiv ${v.cached} cached, this paper is ${v.local}`;
+      if (v.cached) return adding ? `arXiv ${v.cached}, you are adding another version` : `arXiv ${v.cached} cached, this is another version`;
+      return "another version of the same arXiv paper";
+    }
+    if (h.relation === "preprint-published") return h.direction === "published" ? "journal version of this preprint" : "preprint of this journal paper";
+    if (h.relation === "same-work-different-text") return "same work, different text";
+    if (h.relation === "similar-text") return "similar text";
+    if (h.relation === "text-changed") return "this paper's text changed";
+    return human(h.relation || "near hit");
+  }
+  const pct = (x) => `${Math.round(x * 100)} percent`;
+  function nearFacts(h, adding) {
+    const mine = h.relation === "text-changed" ? "the new text" : adding ? "your text" : "this paper's text";
+    const rows = [];
+    if (h.relation !== "text-changed" || h.jaccard != null) {
+      rows.push(["Text", h.jaccard != null ? `${pct(h.jaccard)} alike (a MinHash estimate of the Jaccard similarity, ${h.jaccard.toFixed(2)})`
+        : h.survival_note === "after acquire" ? "compared once the text is fetched" : "not compared"]);
+    }
+    if (h.survival != null) {
+      rows.push(["Quotes", `${h.quotes_found} of ${h.quotes_total} quotes found in ${mine} (${pct(h.survival)})`, h.survival < 0.9 ? "warn" : ""]);
+    } else if (h.survival_note) {
+      rows.push(["Quotes", h.survival_note === "after acquire" ? `checked once the text is fetched, against ${mine}` : h.survival_note]);
+    }
+    if (h.relation !== "text-changed") {
+      const sim = h.title_similarity;
+      rows.push(["Title", sim == null ? "not compared" : sim >= 0.995 ? "the same title" : `${pct(sim)} alike; see the two titles above`, sim != null && sim < 0.9 ? "warn" : ""]);
+      if (h.year_diff != null) rows.push(["Year", h.year_diff ? `the years differ by ${h.year_diff}` : "the same year", h.year_diff > 1 ? "warn" : ""]);
+    }
+    const c = h.cached || {};
+    if (c.producer) rows.push([h.relation === "text-changed" ? "Card" : "Carded by", `${esc(c.producer)}${c.model ? ` with ${esc(c.model)}` : ""}${c.created_at ? `, ${ago(c.created_at)}` : ""}`, "raw"]);
+    if (h.saving_usd) rows.push(["Saves", `about ${usd(h.saving_usd)} at the card's cost`]);
+    return `<dl class="nh-facts">${rows.map(([k, v, cls]) => `<dt>${esc(k)}</dt><dd${cls && cls !== "raw" ? ` class="${cls}"` : ""}>${cls === "raw" ? v : esc(v)}</dd>`).join("")}</dl>`;
+  }
+  const whoBy = (c = {}) => [authorsShort(c.authors || []), c.venue, c.year].filter(Boolean).join(", ");
+  function nearHtml(h, { adding = false, mine = null } = {}) {
+    const c = h.cached || {}, l = h.local || {};
+    const mineTitle = mine || l.title;
+    return `<div class="why"><span class="tag signal">${esc(h.relation === "text-changed" ? "text changed" : human(h.relation))}</span>
+        <span class="words">${esc(nearWords(h, adding))}</span></div>
+      ${h.relation === "text-changed" ? "" : `<div class="nh-pair">
+        <div><span class="label">The cached card</span><div class="t">${esc(c.title || "")}</div><div class="loc">${esc(whoBy(c))}</div></div>
+        <div><span class="label">${adding ? "What you are adding" : "This paper"}</span><div class="t">${esc(mineTitle || "")}</div><div class="loc">${esc([l.year].filter(Boolean).join(", "))}</div></div>
+      </div>`}
+      ${nearFacts(h, adding)}`;
+  }
+  // The three answers. `value` is what a button carries; reuse and fresh map onto approving and rejecting the reuse-card proposal.
+  const NEAR_OPTIONS = [["reuse", "Reuse this card"], ["fresh", "Card it fresh"], ["different", "Different paper"]];
+  const NEAR_HINT = {
+    reuse: "The card is copied; quotes that are not in your text are dropped. No model call.",
+    fresh: "A model cards your text on the sync. You pay for it once; later papers can reuse it.",
+    different: "Same as fresh, and the record says these are different papers.",
+  };
+  function nearPanel(near, id) {
+    const hits = (near.hits || []).slice(0, 3);
+    const own = (near.proposals || []).filter((p) => p.patch?.source === "self" && p.patch.near);
+    if (!hits.length && !own.length) return "";
+    const maint = can("maintainer");
+    return `<section class="section near-panel">
+      ${sectionHead("A card may already exist", plural(hits.length + own.length, "candidate"))}
+      <p class="lede">${near.card === "current" ? "This paper has a card." : "This paper has no card yet. Nothing is paid for until you choose."}
+        Another text of what looks like the same work was carded before.</p>
+      ${hits.map((h) => `<div class="nearhit">${nearHtml(h)}
+        ${h.outcome === "rejected" ? `<p class="hint">You declined this card, so the next sync cards the paper with a model.</p>`
+          : h.outcome === "approved" ? `<p class="hint">This card was reused.</p>`
+          : maint ? `<div class="row-meta">${NEAR_OPTIONS.map(([v, label], i) => `<button class="btn small${i === 0 ? " primary" : ""}" data-action="near-choice" data-id="${esc(id)}" data-key="${esc(h.key)}" data-choice="${v}" title="${esc(NEAR_HINT[v])}">${label}</button>`).join("")}</div>
+            <p class="hint">${h.decision === "reuse" ? "The near_hit policy reuses this card by itself on the next sync, since the quotes are in your text. " : ""}${near.proposals?.length ? "A reuse-card proposal for it is open in Review." : "Choosing files the reuse-card proposal and decides it."}</p>`
+          : `<p class="hint">A maintainer of this knowledge base decides whether to reuse it.</p>`}
+      </div>`).join("")}
+      ${own.map((p) => `<div class="nearhit">${nearHtml(p.patch.near)}<p class="hint">Approve or reject it in <a href="#/review">Review</a>.</p></div>`).join("")}
+    </section>`;
+  }
+  // The Drop page: one block per staged item that has a cached card, with the choice made before anything is paid.
+  function nearHitsHtml(hits) {
+    const first = new Map();
+    for (const h of hits) if (!first.has(h.origin)) first.set(h.origin, { h, more: 0 }); else first.get(h.origin).more++;
+    const rows = [...first.values()];
+    if (!rows.length) return "";
+    return `<section class="section dups near">
+      ${sectionHead("A card may already exist", plural(rows.length, "item"), true)}
+      ${rows.map(({ h, more }) => {
+        const cur = S.nearChoice[h.origin];
+        const opt = ([v, label]) => `<button class="opt" data-action="near" data-origin="${esc(h.origin)}" data-value="${v}" aria-pressed="${cur === v}">${label}</button>`;
+        const it = S.staged[h.item];
+        return `<div class="nearhit">
+          ${nearHtml(h, { adding: true, mine: h.local?.title || it?.title })}
+          <div class="filters" style="margin:10px 0 0">${NEAR_OPTIONS.map(opt).join("")}</div>
+          <p class="hint">${cur ? esc(NEAR_HINT[cur]) : h.decision === "reuse" ? "Without a choice, your near_hit policy reuses it when the quotes are found in the text."
+            : "Without a choice the paper waits in Review, and nothing is paid for it until you decide."}${more ? ` ${plural(more, "other cached card")} matched less well.` : ""}</p>
+        </div>`;
+      }).join("")}
     </section>`;
   }
 
@@ -519,7 +796,8 @@
 
   async function viewConcept([raw]) {
     const slug = decodeURIComponent(raw);
-    const [rec, nb, chs, all, contra] = await Promise.all([api.get(slug), api.neighbors(slug), api.challenges({ about: slug }), api.concepts(), api.contradictions({ about: slug })]);
+    const layer = S.layer;
+    const [rec, nb, chs, all, contra] = await Promise.all([api.get(slug, { layer }), api.neighbors(slug, { layer }), api.challenges({ about: slug, layer }), api.concepts({ layer }), api.contradictions({ about: slug, layer })]);
     const fm = rec.frontmatter;
     const children = all.concepts.filter((c) => c.parents.includes(slug));
     const papers = nb.edges.filter((e) => e.direction === "in" && S.nodes.get(e.src)?.kind === "paper");
@@ -527,10 +805,11 @@
     const col = (name, cls = "") => `<div class="${cls}"><h3>${name}</h3><div class="prose">${md(st.parts[name] || "_Nothing yet._")}</div></div>`;
     return `
       <header class="record-head">
-        <div class="eyebrow"><b>Concept</b><button class="copy" data-action="copy" data-text="${esc(slug)}">${esc(slug)}</button>
+        <div class="eyebrow"><b>Concept</b>${layerTag(S.layer)}<button class="copy" data-action="copy" data-text="${esc(slug)}">${esc(slug)}</button>
           <span>first seen ${fmtDate(fm.first_seen)}</span><span>last touched ${fmtDate(fm.last_touched)}</span>${rec.registry?.root ? `<span class="tag ghost">root</span>` : ""}</div>
         <h1 class="title wide">${esc(fm.label)}</h1>
         ${fm.aliases.length ? `<div class="venue">Also called ${esc(fm.aliases.join(", "))}</div>` : ""}
+        ${attribution(fm)}
         <div class="actions">
           <a class="btn" href="#/ask?about=${enc(slug)}">Ask about it</a>
           <a class="btn" href="#/traverse/${enc(slug)}">Traverse</a>
@@ -560,6 +839,7 @@
             ${children.map((c) => `<div class="edge"><span class="rel">narrower</span>${link(c.slug, undefined, "l")} <span class="loc">${c.paper_count}</span></div>`).join("")}
             ${fm.related.map((p) => `<div class="edge"><span class="rel">related</span>${link(p, undefined, "l")}</div>`).join("")}
             ${fm.parents.length + children.length + fm.related.length ? "" : `<p class="empty">A root with no children.</p>`}</section>
+          ${mappingsSection(rec)}
           <section class="section">${sectionHead("Challenges scoped here", chs.length, true)}
             ${chs.map((c) => `<div class="edge"><span class="rel">${c.raised_by_count} raised, ${c.addressed_by_count} addressing</span>${link(c.slug, c.label, "l")} ${statusTag(c.status)}</div>`).join("") || `<p class="empty">None.</p>`}</section>
           <section class="section">${sectionHead("Neighbourhood", `<a class="link-arrow" href="#/traverse/${enc(slug)}">traverse</a>`, true)}${ego(slug, nb)}</section>
@@ -588,16 +868,18 @@
 
   async function viewChallenge([raw]) {
     const slug = decodeURIComponent(raw);
-    const [rec, tl, props] = await Promise.all([api.get(slug), api.timeline(slug), api.proposals()]);
+    const [rec, tl, props] = await Promise.all([api.get(slug, { layer: S.layer }), api.timeline(slug, { layer: S.layer }),
+      S.layer ? Promise.resolve({ open: [] }) : api.proposals()]);
     const fm = rec.frontmatter;
-    const open = props.open.filter((p) => p.patch.slug === slug);
+    const open = props.open.filter((p) => !CONTRIB.includes(p.kind) && (p.patch.slug === slug || p.patch.subject_id === slug));
     return `
       <header class="record-head">
-        <div class="eyebrow"><b>Challenge</b><button class="copy" data-action="copy" data-text="${esc(slug)}">${esc(slug)}</button>
+        <div class="eyebrow"><b>Challenge</b>${layerTag(S.layer)}<button class="copy" data-action="copy" data-text="${esc(slug)}">${esc(slug)}</button>
           <span>status ${fm.status_set_by === "human" ? "set by review" : "computed from edges"}</span><span>first raised ${fmtDate(fm.first_raised)}</span></div>
         <div class="status-huge ${esc(fm.status)}">${esc(fm.status)}</div>
         <h1 class="title wide">${esc(fm.label)}</h1>
         <div class="venue">About ${fm.about.map((a) => link(a)).join(", ")}</div>
+        ${attribution(fm)}
         <div class="actions"><a class="btn" href="#/ask?about=${enc(slug)}">Ask about it</a><a class="btn" href="#/traverse/${enc(slug)}">Traverse</a></div>
       </header>
       <div class="two">
@@ -616,6 +898,7 @@
             <div class="stats" style="grid-template-columns:1fr 1fr;border:0">
               <div class="stat"><span class="num">${fm.raised_by_count}</span><span class="what">raised by</span></div>
               <div class="stat"><span class="num">${fm.addressed_by_count}</span><span class="what">addressing</span></div></div></section>
+          ${mappingsSection(rec)}
           ${open.length ? `<section class="section">${sectionHead("Proposed", "", true)}${open.map((p) => `<div class="edge"><span class="rel">${esc(human(p.kind))}</span>
             <a class="l" href="#/review">${esc(p.summary)}</a></div>`).join("")}</section>` : ""}
           <section class="section">${sectionHead("Discussion", "human-owned", true)}
@@ -734,6 +1017,7 @@
   const STAGES = ["intake", "acquire", "card", "resolve", "link", "delta", "synthesize", "index"];
   const titleFromFile = (n) => n.replace(/\.(pdf|bib)$/i, "").replace(/[_-]+/g, " ").replace(/\s+/g, " ").trim();
   async function stageFiles(files) {
+    if (!can("contributor")) return toast("Adding papers needs the contributor role on this knowledge base");
     const ok = [...files].filter((f) => {
       const good = ["pdf", "bib"].includes((f.name.split(".").pop() || "").toLowerCase());
       if (!good) toast(`Skipped ${f.name}: only PDF and .bib files`);
@@ -784,7 +1068,7 @@
       return `${gridHtml(j.items, j.states, j.details, false)}
         <div class="log" id="log" style="margin-top:22px">${j.log.map((l) => `<div><span class="ts">${l.t.toTimeString().slice(0, 8)}</span>${esc(l.text)}</div>`).join("")}</div>
         ${j.done ? `<div class="done-banner"><div><div class="big">${j.done.status && j.done.status !== "success" ? esc(j.done.status) : "Done"}. ${plural(j.done.papers, "paper")}, $${(j.done.cost_usd || 0).toFixed(2)}</div>
-            <div class="loc" style="color:inherit;opacity:.7;margin-top:10px">${plural(j.done.calls, "model call")} in ${j.done.duration_s} s; ${plural(j.done.rejected_items, "quote")} rejected by the evidence check${j.done.reason ? `; ${esc(j.done.reason)}` : ""}</div></div>
+            <div class="loc" style="color:inherit;opacity:.7;margin-top:10px">${plural(j.done.calls, "model call")} in ${j.done.duration_s} s; ${plural(j.done.rejected_items, "quote")} rejected by the evidence check${j.done.reason ? `; ${esc(j.done.reason)}` : ""}${doneCache(j.done.summary?.cache)}</div></div>
             <div class="row-meta"><a class="btn" href="#/papers?status=unread">See unread</a><button class="btn" data-action="new-drop">Drop more</button></div></div>
           ${(j.done.created || []).length ? `<div class="section">${sectionHead("What the new papers change", "", true)}${j.done.created.map((pid) => {
             const info = (j.done.papers_info || {})[pid] || {};
@@ -799,6 +1083,7 @@
       <div class="paste"><textarea id="paste" rows="1" placeholder="or paste DOIs, arXiv ids, or URLs, one per line"></textarea><button class="btn primary" data-action="paste-add">Add</button></div>
       ${S.staged.length ? `${gridHtml(S.staged, null, null, true)}
         ${p?.duplicates?.length ? dupHtml(p.duplicates) : ""}
+        ${p?.near_hits?.length ? nearHitsHtml(p.near_hits) : ""}
         <div class="plan">
           <div><span class="num">${p ? p.papers : "…"}</span><span class="what">papers</span></div>
           <div><span class="num">${p ? p.calls.card + p.calls.light + p.calls.synth + (p.calls.delta || 0) : "…"}</span><span class="what">model calls at most</span></div>
@@ -807,6 +1092,10 @@
           <div></div>
           <div class="row-meta"><button class="btn" data-action="clear-staged">Clear</button><button class="btn signal" data-action="run-sync"${p ? "" : " disabled"}>Run sync</button></div>
         </div>` : ""}`;
+  }
+  function doneCache(c) {
+    if (!c || !(c.reused || c.deferred)) return "";
+    return `; ${c.reused ? `${plural(c.reused, "card")} reused from the cache, saving about ${usd(c.saved_usd)}` : ""}${c.reused && c.deferred ? "; " : ""}${c.deferred ? `${plural(c.deferred, "paper")} wait for your decision in Review` : ""}`;
   }
   function dupChoice(d) {
     if (!(d.origin in S.dupChoice)) {
@@ -910,14 +1199,14 @@
           return `<div class="src"><span class="n">${n + 1}</span><div>${link(pid, labelOf(pid), "t")}
             ${k === "claim" ? `<div class="c"><span class="loc">#${esc(id.split("#")[1])}</span> ${esc(labelOf(id))}</div>` : ""}</div></div>`;
         }).join("")}</div>` : ""}
-        ${t.result ? `<div class="meta-foot"><span>${esc(t.result.model)} via claude -p</span><span>${plural(t.tools.length, "tool call")}</span>
+        ${t.result ? `<div class="meta-foot"><span>${esc(t.result.model)} via ${esc(t.result.engine || "claude -p")}</span><span>${plural(t.tools.length, "tool call")}</span>
           <span>${plural(t.result.turns, "turn")}</span><span>${(t.result.duration_ms / 1000).toFixed(1)} s</span><span>$${t.result.cost_usd.toFixed(3)}</span>
           <button class="copy" data-action="copy" data-text="${esc(`## ${t.q}\n\n${t.text}`)}">copy as markdown</button></div>` : ""}
       </div>
       <aside class="trace"><span class="label">Trace</span>
         ${t.tools.map((x) => `<div class="tcall${x.pending ? " pending" : ""}"><div class="nm">${esc(x.name)}</div>
           <div class="in">${esc(Object.entries(x.input).map(([k, v]) => `${k}: ${JSON.stringify(v)}`).join(", "))}</div>
-          <div class="out">${x.pending ? "running" : `${esc(x.summary)}, ${x.ms} ms`}</div></div>`).join("") || `<div class="tcall pending"><div class="out">starting claude -p</div></div>`}
+          <div class="out">${x.pending ? "running" : `${esc(x.summary)}, ${x.ms} ms`}</div></div>`).join("") || `<div class="tcall pending"><div class="out">starting</div></div>`}
       </aside>
     </article>`;
   }
@@ -933,7 +1222,7 @@
     const i = S.thread.length - 1;
     const th = $("#thread");
     if (th) { th.insertAdjacentHTML("afterbegin", turnHtml(t, i)); $(".suggest")?.remove(); }
-    api.ask(q, { about }, (ev) => {
+    api.ask(q, { about, layer: S.askLayer || null }, (ev) => {
       if (ev.type === "notice") t.notice = ev.text;
       else if (ev.type === "tool_use") t.tools.push({ name: ev.name, input: ev.input, pending: true });
       else if (ev.type === "tool_result") Object.assign(t.tools.find((x) => x.pending && x.name === ev.name) || {}, { pending: false, summary: ev.summary, ms: ev.ms });
@@ -953,11 +1242,14 @@
       "What do my papers say about newcomers and assistants?", "What should I read before the onboarding replication?"];
     return {
       html: `
-      <div class="eyebrow"><b>Ask</b><span>answered by claude -p with the acadus-kb MCP tools, read-only</span></div>
+      <div class="eyebrow"><b>Ask</b><span>answered with the acadus-kb tools, read-only</span></div>
       <form class="askbox" id="askf"><textarea id="askq" rows="1" placeholder="Ask your papers anything." aria-label="Question">${esc(q)}</textarea>
         <button class="btn signal" type="submit">Ask</button></form>
       <div class="scope">Scope <span class="tag fill">${about ? esc(labelOf(about)) : "whole knowledge base"}</span>${about ? `<a class="copy" href="#/ask">clear</a>` : ""}
         <span>every citation links to a claim and its quote</span></div>
+      ${(S.overview?.upstreams || []).length ? `<div class="filters layers"><span class="label muted">Layers</span>
+        ${[["", "All"], ["local", "Local"], ...S.overview.upstreams.map((u) => [u.name, u.name])].map(([v, w]) => `<button class="opt" data-action="ask-layer" data-layer="${esc(v)}" aria-pressed="${(S.askLayer || "") === v}">${esc(w)}</button>`).join("")}
+      </div>` : ""}
       ${S.thread.length ? "" : `<div class="suggest">${sugg.map((s) => `<button data-action="ask-suggest" data-q="${esc(s)}">${esc(s)}</button>`).join("")}</div>`}
       <div class="thread" id="thread">${S.thread.map(turnHtml).reverse().join("")}</div>
       <section class="history">${sectionHead("Earlier", ".acadus-kb/asks/", true)}
@@ -976,7 +1268,8 @@
 
   // Review -----------------------------------------------------------------
   async function viewReview() {
-    const { open, resolved } = await api.proposals();
+    const [{ open, resolved }, mine] = await Promise.all([api.proposals(),
+      HOSTED && can("contributor") ? api.contributions().catch(() => null) : Promise.resolve(null)]);
     return `
       <div class="eyebrow"><b>Review</b><span>proposals/open/</span><span>nothing here is ever applied without you</span></div>
       <h1 class="title">${open.length ? `${plural(open.length, "proposal")} waiting` : "Nothing waiting"}</h1>
@@ -985,18 +1278,25 @@
           <div>
             <span class="kind">${esc(human(p.kind))}</span>
             <p class="sum">${esc(p.summary)}</p>
-            <div class="prose">${md(p.rationale)}</div>
-            <div class="ev">${p.evidence.map((e) => `<div>${link(e.paper_id, paperShort(e.paper_id))}: ${quote(e.quote || e.evidence, e.location)}</div>`).join("")}</div>
+            ${p.kind === "map-concept" || p.kind === "remap" ? mapProposal(p) : CONTRIB.includes(p.kind) ? contribProposal(p) : ""}
+            ${p.kind === "reuse-card" && p.patch?.near ? `<div class="nearhit">${nearHtml(p.patch.near, { mine: p.patch.near.local?.title })}
+              <p class="hint">${p.patch.source === "self" ? "Approve keeps the card and drops the items whose quotes are gone. Reject makes the paper stale, and the next sync cards it again."
+                : "Approve reuses the card and drops the quotes that are not in this paper's text. Reject cards the paper with a model on the next sync."}</p></div>`
+              : `<div class="prose">${md(p.rationale)}</div>`}
+            <div class="ev">${p.evidence.map((e) => `<div>${link(e.paper_id, paperShort(e.paper_id))}${e.upstream ? ` <span class="loc">same work as ${esc(e.upstream)}: ${esc(e.upstream_paper_id)}</span>` : ""}: ${quote(e.quote || e.evidence, e.location)}</div>`).join("")}</div>
             <div class="loc" style="margin-top:12px">${esc(p.id)}, filed by ${esc(p.created_by)} ${ago(p.created_at)}</div>
           </div>
           <div class="decide">
-            <span class="label">Patch</span><pre>${esc(JSON.stringify(p.patch, null, 2))}</pre>
+            ${p.kind === "map-concept" || p.kind === "remap" ? "" : CONTRIB.includes(p.kind)
+              ? `<details><summary class="label">Everything it sent</summary><pre>${esc(JSON.stringify(p.patch, null, 2))}</pre></details>`
+              : `<span class="label">Patch</span><pre>${esc(JSON.stringify(p.kind === "reuse-card" && p.patch?.near ? { ...p.patch, near: "(shown at the left)" } : p.patch, null, 2))}</pre>`}
             <textarea id="note-${esc(p.id)}" placeholder="Note for the record (optional)"></textarea>
             <div class="row-meta"><button class="btn primary" data-action="decide" data-id="${esc(p.id)}" data-outcome="approved">Approve</button>
               <button class="btn" data-action="decide" data-id="${esc(p.id)}" data-outcome="rejected">Reject</button></div>
           </div>
         </article>`).join("") || `<p class="empty">The pipeline files merges, aliases, reparenting, and status changes here for you to decide.</p>`}
       </div>
+      ${myContributions(mine?.contributions)}
       <section class="section">${sectionHead("Decided", "proposals/resolved/", true)}
         ${resolved.map((p) => `<div class="resolved-row"><span class="d">${fmtDate(p.decision.at)}</span>
           <span class="tag ${p.decision.outcome === "approved" ? "fill" : "ghost"}">${esc(p.decision.outcome)}</span>
@@ -1026,7 +1326,7 @@
   function closePalette() { overlay.innerHTML = ""; S.palette = null; }
   function choose(r, traverse) {
     closePalette();
-    location.hash = traverse ? traverseHref([r.id]) : href(r.id, r.kind);
+    location.hash = traverse ? traverseHref([r.id]) : href(r.id, r.kind, r.layer || null);
   }
   async function runSearch(q) {
     const { results } = await api.search(q, { limit: 40 });
@@ -1044,8 +1344,8 @@
       if (r.kind !== last) { last = r.kind; html += `<div class="kh"><span>${r.kind}s</span><span class="mono">${p.results.filter((x) => x.kind === r.kind).length}</span></div>`; }
       const sn = esc(r.snippet).replace(/\[([^\]]+)\]/g, "<mark>$1</mark>");
       const label = r.kind === "claim" ? `${shortLabel(r.id)}` : r.label;
-      html += `<a class="hit" href="${href(r.id, r.kind)}" data-i="${i}" aria-selected="${i === p.sel}"><span class="kd k-${r.kind}" style="margin-top:6px"></span>
-        <div><div class="hl">${esc(label)}</div><div class="sn">${sn}</div></div></a>`;
+      html += `<a class="hit" href="${href(r.id, r.kind, r.layer || null)}" data-i="${i}" aria-selected="${i === p.sel}"><span class="kd k-${r.kind}" style="margin-top:6px"></span>
+        <div><div class="hl">${layerTag(r.layer)} ${esc(label)}</div><div class="sn">${sn}${(r.also_in || []).length ? ` <span class="also">also in ${r.also_in.map((a) => esc(a.layer)).join(", ")}</span>` : ""}</div></div></a>`;
     });
     box.innerHTML = html;
     box.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: "nearest" });
@@ -1069,19 +1369,73 @@
     },
     copy: (el) => { navigator.clipboard?.writeText(el.dataset.text); toast("Copied"); },
     async mark(el) {
-      const r = await api.mark(el.dataset.id, el.dataset.status);
+      const layer = el.dataset.layer || null;
+      const r = await api.mark(el.dataset.id, el.dataset.status, layer);
       $$(`[data-action="mark"][data-id="${CSS.escape(el.dataset.id)}"]`).forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.status === el.dataset.status)));
-      toast(`Marked ${el.dataset.status}. acadus-kb mark ${el.dataset.id} ${r.reading.status}`);
+      toast(`Marked ${el.dataset.status}. acadus-kb mark ${el.dataset.id} ${r.reading.status}${layer ? ` --layer ${layer}` : ""}`);
       refreshMeta();
     },
+    pull(el) {
+      const name = el.dataset.name || null;
+      runTask("pull", name ? `acadus-kb pull ${name}` : "acadus-kb pull", (on) => api.pull(name, on), (done) => {
+        const rows = done?.summary?.upstreams || [];
+        if (rows.length) toast(rows.map((r) => `${r.name}: ${r.status === "pulled" ? `pulled ${r.papers} papers` : r.status === "unchanged" ? "up to date" : `${r.status}${r.reason ? `, ${r.reason}` : ""}`}`).join("; "));
+        setTimeout(() => refreshMeta().then(route), 300);
+      });
+    },
+    async "copy-in"(el) {
+      const slot = $("#task-copy-slot");
+      let plan;
+      try { plan = await api.copyPlan(el.dataset.ref); } catch (e) { return toast(`Could not plan the copy: ${e.message}`); }
+      if (plan.status === "no-op") { toast(plan.reason); return; }
+      slot.innerHTML = `<div class="banner"><p><b>Copy into my KB.</b>
+        ${plan.card_from_upstream ? `The card comes from ${esc(plan.upstream)}: no card is paid for when this knowledge base fetches the same text, or a version whose quotes still match; a version that does not match waits for your decision in Review.`
+          : `${esc(plan.card_note || "The upstream has no usable card.")} A card made here would cost about ${usd(plan.est_usd)}.`}
+        The paper is added unread, and your reading state and notes stay in your own overlay.</p>
+        <span class="row-meta"><button class="btn small primary" data-action="copy-run" data-ref="${esc(el.dataset.ref)}">Copy</button>
+        <button class="btn small" data-action="copy-cancel">Cancel</button></span></div><div id="task-copy">${taskHtml(S.tasks.copy)}</div>`;
+    },
+    "copy-cancel": () => { const slot = $("#task-copy-slot"); if (slot) slot.innerHTML = ""; },
+    "copy-run"(el) {
+      runTask("copy", `acadus-kb copy ${el.dataset.ref}`, (on) => api.copy(el.dataset.ref, on), (done) => {
+        const id = (done?.created || [])[0];
+        if (done?.status === "success" && id) { toast("Copied into your knowledge base"); location.hash = href(id, "paper", null); }
+      });
+    },
+    "ask-layer": (el) => { S.askLayer = el.dataset.layer || null; route(); },
     async decide(el) {
       const note = document.getElementById(`note-${el.dataset.id}`)?.value || null;
-      await api.decide(el.dataset.id, el.dataset.outcome, note);
+      let choice = null;
+      const target = document.getElementById(`target-${el.dataset.id}`);
+      if (el.dataset.outcome === "approved" && target) {
+        if (!target.value) return toast("Choose where the new entry goes first");
+        choice = { target: target.value };
+      } else if (el.dataset.outcome === "approved" && document.querySelector(`input[name="choice-${CSS.escape(el.dataset.id)}"]`)) {
+        const pick = document.querySelector(`input[name="choice-${CSS.escape(el.dataset.id)}"]:checked`);
+        if (!pick) return toast("Pick a new target or drop the mapping first");
+        choice = pick.value ? { target: pick.value } : { drop: true };
+      }
+      try { await api.decide(el.dataset.id, el.dataset.outcome, note, choice); } catch (e) { return toast(`Could not ${el.dataset.outcome === "approved" ? "approve" : "reject"}: ${e.message}`); }
       toast(`${el.dataset.outcome === "approved" ? "Approved" : "Rejected"} ${el.dataset.id}`);
       await refreshMeta();
       route();
     },
     synth: (el) => toast(`Run: acadus-kb synth concept ${el.dataset.slug}`),
+    "edit-notes": (el) => {
+      const block = el.closest(".notes-block");
+      const ed = block.querySelector(".notes-edit");
+      ed.hidden = !ed.hidden;
+      if (!ed.hidden) ed.querySelector("textarea").focus();
+    },
+    async "save-notes"(el) {
+      const block = el.closest(".notes-block");
+      const text = block.querySelector("textarea").value;
+      try {
+        await (el.dataset.kind === "team" ? api.teamNotes(el.dataset.id, text) : api.notes(el.dataset.id, text));
+        toast(el.dataset.kind === "team" ? "Team notes saved" : "Your notes are saved");
+        route();
+      } catch (e) { toast(`Not saved: ${e.message}`); }
+    },
     heal(el) {
       const mode = el.dataset.mode, id = el.dataset.id;
       if (mode === "retry") return heal(id, "retry", "", "Retry the acquire ladder");
@@ -1102,11 +1456,22 @@
     unstage: (el) => { const [it] = S.staged.splice(+el.dataset.i, 1); api.unstage?.(it); refreshPlan(); },
     "clear-staged": () => { S.staged.forEach((it) => api.unstage?.(it)); S.staged = []; refreshPlan(); },
     dup: (el) => { S.dupChoice[el.dataset.origin] = el.dataset.value; paintDrop(); },
+    near: (el) => { const o = el.dataset.origin; if (S.nearChoice[o] === el.dataset.value) delete S.nearChoice[o]; else S.nearChoice[o] = el.dataset.value; paintDrop(); },
+    "near-choice": async (el) => {
+      el.disabled = true;
+      try {
+        const r = await api.decideNear(el.dataset.id, el.dataset.key, el.dataset.choice);
+        toast(el.dataset.choice === "reuse" ? (r.outcome === "approved" ? "Reused: the card is in this paper." : `Not reused: ${r.outcome}`) : "The next sync cards this paper with a model.");
+        refreshMeta();
+        route();
+      } catch (e) { el.disabled = false; toast(e.message); }
+    },
     "run-sync": () => {
       const items = S.staged;
       const decisions = {};
       for (const d of S.plan?.duplicates || []) if (!d.merges_into) decisions[d.origin] = dupChoice(d);
-      S.staged = []; S.plan = null; S.dupChoice = {};
+      for (const h of S.plan?.near_hits || []) if (S.nearChoice[h.origin]) decisions[`near:${h.origin}`] = S.nearChoice[h.origin];
+      S.staged = []; S.plan = null; S.dupChoice = {}; S.nearChoice = {};
       S.job = { items, states: items.map(() => ({})), details: [], stageDetails: [], log: [], done: null };
       S.job.cancel = api.add(items, onJobEvent, decisions);
       renderRail();
@@ -1204,6 +1569,10 @@
     const hit = routes.find(([re]) => re.test(path));
     let out;
     try {
+      // A record page of an upstream (paper, concept, challenge with ?layer=) reads that layer's labels and links within it.
+      S.layer = /^(paper|concept|challenge)\//.test(path) ? params.get("layer") || null : null;
+      S.nodes = S.localNodes;
+      if (S.layer) S.nodes = new Map((await api.nodes({ layer: S.layer })).map((n) => [n.id, n]));
       out = hit ? await hit[1](path.match(hit[0]).slice(1), params) : `<h1 class="title">Nothing at ${esc(path)}</h1><a class="btn" href="#/">Back to today</a>`;
     } catch (err) {
       out = `<div class="eyebrow"><b>Error</b></div><h1 class="title">${esc(err.message)}</h1><a class="btn" href="#/">Back to today</a>`;
@@ -1223,5 +1592,5 @@
 
   applyTheme();
   window.addEventListener("hashchange", route);
-  refreshMeta().then(route);
+  (HOSTED ? hostedInit() : Promise.resolve()).then(refreshMeta).then(route);
 })();

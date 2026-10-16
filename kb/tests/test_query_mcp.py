@@ -115,6 +115,8 @@ def test_documented_queries_run(populated, run):
     import re
     from pathlib import Path
     doc = (Path(__file__).parent.parent / "docs" / "queries.md").read_text()
+    # The recipes for upstreams need a mirror to attach; tests/federation runs them.
+    doc = doc.split("## Querying upstreams")[0]
     blocks = re.findall(r"```sql\n(.*?)```", doc, re.S)
     assert len(blocks) >= 10
     for sql in blocks:
@@ -122,3 +124,17 @@ def test_documented_queries_run(populated, run):
         assert res["status"] == "success", (sql, res)
     measured = run("sql", blocks[9].strip())
     assert measured["rows"] and measured["rows"][0]["section"]
+
+
+def test_resources_cannot_escape_their_folders(populated):
+    """`papers/../.env` starts in an allowed folder but resolves outside it."""
+    from acadus_kb.kb import KBError
+    from acadus_kb.mcp_server import _read_rel
+    (populated.root / ".env").write_text("SECRET=1\n")
+    (populated.root / "overlay").mkdir()
+    (populated.root / "overlay" / "personal.sqlite").write_bytes(b"x")
+    for rel in (".env", "papers/../.env", "overlay/personal.sqlite", "papers/../overlay/personal.sqlite",
+                "../" + populated.root.name + "/.env", "registry/../acadus-kb.toml"):
+        with pytest.raises(KBError):
+            _read_rel(populated, rel)
+    assert "trust-calibration" in _read_rel(populated, "registry/concepts.json")

@@ -1,0 +1,22 @@
+# A component: overlays/ingress renders it on top of the base, and overlays/hax
+# can combine it with the others.
+# Exposes the server through an Ingress of class internal-nginx (reachable from
+# the office and VPN only). The Ingress carries no proxy auth annotations: the
+# server does its own Google sign-in, and personal access tokens for the CLI,
+# MCP, and the plugin must reach it without a browser.
+#
+# ingress-nginx was retired in March 2026, so ask the platform team whether this
+# class still applies to the hax namespace; components/gateway is the alternative.
+apiVersion: kustomize.config.k8s.io/v1alpha1
+kind: Component
+resources:
+  - ingress.yaml
+patches:
+  # The namespace the ingress controller runs in, for the NetworkPolicy.
+  - target:
+      kind: NetworkPolicy
+      name: acadus-kb
+    patch: |-
+      - op: replace
+        path: /spec/ingress/0/from/0/namespaceSelector/matchLabels/kubernetes.io~1metadata.name
+        value: ingress-nginx

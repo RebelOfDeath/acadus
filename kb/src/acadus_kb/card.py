@@ -8,7 +8,7 @@ import re
 from . import evidence as ev
 from .acquire import load_page_map, load_text
 from .ids import claim_id, derive_paper_id, parse_claim_id
-from .llm import stage_version
+from .llm import record_model, stage_model, stage_version, version_is_current
 from .render import LIMITATIONS, LIMITATIONS_SENTINEL, METHOD_SENTINEL
 from .textsections import page_at, section_at, sections, select_for_budget
 from .util import first_author_surname, normalize_for_match, now_utc
@@ -24,8 +24,11 @@ class CardRejected(Exception):
         self.rejected = rejected
 
 
-def card_status(kb, fm: dict) -> str | None:
-    """'new', 'stale', or None when the card is current or cannot run."""
+def card_status(kb, fm: dict, recard: bool = False) -> str | None:
+    """'new', 'stale', or None when the card is current or cannot run.
+    A card made with another model is current: only the prompt, the schema,
+    the code version, or the text make it stale. `recard` marks a current
+    card stale, which is how `acadus-kb recard` re-runs it on purpose."""
     ex = fm.get("extraction") or {}
     if ex.get("status") not in ("full", "abstract-only") or not ex.get("text_hash"):
         return None
@@ -34,9 +37,31 @@ def card_status(kb, fm: dict) -> str | None:
     st = (ex.get("stages") or {}).get("card")
     if not st:
         return "new"
-    if st.get("version") != stage_version(kb, "card") or st.get("input") != ex["text_hash"]:
+    if recard or st.get("input") != ex["text_hash"] or not version_is_current(kb, "card", st):
         return "stale"
     return None
+
+
+def card_model(kb, fm: dict) -> str | None:
+    """The model a paper's card was made with (recorded, or inferred from an
+    old-style version), or None for a paper without a card or an unknown model."""
+    st = ((fm.get("extraction") or {}).get("stages") or {}).get("card")
+    return record_model(kb, "card", st) if st else None
+
+
+def older_model_cards(kb, store) -> dict[str, str]:
+    """paper id -> model, for every current card made with a model other
+    than the configured `provider.model_card`. Cards whose model cannot be
+    determined are left out."""
+    current = stage_model(kb, "card")[0]
+    out = {}
+    for _rel, fm, _ in store.papers():
+        if fm.get("human_reviewed") or card_status(kb, fm) is not None:
+            continue
+        model = card_model(kb, fm)
+        if model and model != current:
+            out[fm["paper_id"]] = model
+    return out
 
 
 def anchor(fm: dict) -> str:
@@ -173,9 +198,11 @@ def prose_sections(card: dict) -> dict[str, str]:
             "Conclusions": card["conclusions"].strip()}
 
 
-def apply_card_fields(kb, fm: dict, card: dict) -> dict:
+def apply_card_fields(kb, fm: dict, card: dict, reuse: dict | None = None) -> dict:
     """The card writer's fields: affiliations, missing metadata, claims, and
-    the stage record. Links are written by resolve and link."""
+    the stage record. Links are written by resolve and link. A reused card
+    (`reuse`, from the paper cache) records the model that made it, and
+    under `reused` where it came from and what it saved."""
     ex = fm["extraction"]
     if card.get("affiliations"):
         fm["affiliations"] = card["affiliations"]
@@ -191,7 +218,11 @@ def apply_card_fields(kb, fm: dict, card: dict) -> dict:
     if meta.get("venue") and not fm.get("venue"):
         fm["venue"] = meta["venue"].strip()
     fm["claims"] = merge_claims(fm["paper_id"], fm.get("claims") or [], card["claims"])
-    ex.setdefault("stages", {})["card"] = {"version": stage_version(kb, "card"), "at": now_utc(), "input": ex["text_hash"]}
+    record = {"version": stage_version(kb, "card"), "model": (reuse or {}).get("model") or stage_model(kb, "card")[0],
+              "at": now_utc(), "input": ex["text_hash"]}
+    if reuse:
+        record["reused"] = {k: v for k, v in reuse.items() if k != "model" and v is not None}
+    ex.setdefault("stages", {})["card"] = record
     return fm
 
 

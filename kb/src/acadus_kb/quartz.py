@@ -9,7 +9,7 @@ from pathlib import Path
 from .assets import asset_text
 from .kb import KBError, Store
 from .markdown import join_doc, split_doc
-from .model import Snapshot
+from .model import Snapshot, paper_date
 
 FOLDERS = ("papers", "concepts", "challenges", "briefs")
 
@@ -24,7 +24,7 @@ def home_page(kb, store) -> str:
             fm, _ = store.doc(rel)
             if fm.get("status") in ("open", "active", "contested"):
                 open_ch.append((fm.get("raised_by_count") or 0, slug, e["label"], fm["status"]))
-    newest = sorted(snap.papers.values(), key=lambda f: ((f.get("reading") or {}).get("added_at") or "", f["paper_id"]), reverse=True)[:15]
+    newest = sorted(snap.papers.values(), key=lambda f: (paper_date(f) or "", f["paper_id"]), reverse=True)[:15]
     top = sorted(snap.concepts, key=lambda s: -len(snap.concept_rows(s)))[:20]
     lines = [f"{len(snap.papers)} papers, {len(snap.concepts)} concepts, {len(snap.challenges)} challenges.", "",
              "## Open challenges", ""]

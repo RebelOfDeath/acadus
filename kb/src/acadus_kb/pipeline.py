@@ -24,8 +24,10 @@ class ValidationFailed(KBError):
 
 
 class Context:
-    def __init__(self, kb, log: RunLog, offline: bool = False, provider=None, budget_usd: float | None = None):
+    def __init__(self, kb, log: RunLog, offline: bool = False, provider=None, budget_usd: float | None = None,
+                 user=None, cache_extra=None):
         self.kb = kb
+        self.user = user
         self.store = Store(kb)
         self.log = log
         self.net = Net(kb.config, offline=offline)
@@ -34,6 +36,12 @@ class Context:
         self._runner = None
         self.budget_usd = budget_usd
         self.delta_for: list[str] = []
+        self.metadata_warnings: list[dict] = []   # enrichment records the identity guard dropped, from intake
+        self.recard: set[str] = set()
+        self.near_origins: dict[str, str] = {}   # candidate origin -> reuse | fresh | different, chosen on the Drop page
+        self.near_choice: dict[str, str] = {}    # paper id -> the same, once intake has made the paper
+        self._cache = None
+        self.cache_extra = cache_extra   # a read-only cache backend for this run (the mirror of an upstream, for `copy`)
 
     @property
     def runner(self):
@@ -42,6 +50,14 @@ class Context:
             from .providers import get_provider
             self._runner = Runner(self.kb, self._provider or get_provider(self.kb), self.log, self.budget_usd)
         return self._runner
+
+    @property
+    def cache(self):
+        """The paper cache as this run sees it (a no-op session when none is configured)."""
+        if self._cache is None:
+            from .papercache import CacheSession
+            self._cache = CacheSession(self.kb, self.log, self.user, extra=self.cache_extra)
+        return self._cache
 
     def labels(self) -> Labels:
         return Labels.from_store(self.store)
@@ -55,6 +71,8 @@ class Context:
         if res["written"] or res["deleted"]:
             self.log.event("commit", stage=stage, written=len(res["written"]), deleted=len(res["deleted"]))
             reset_attempts(self.kb)
+        if self._cache is not None:
+            self._cache.flush()
         return res
 
 
@@ -87,9 +105,29 @@ def discover(ctx: Context, extra=None, include_sources: bool = True) -> tuple[li
 
 def stage_intake(ctx: Context, candidates, sources_state) -> dict:
     res = intake(ctx.kb, ctx.store, candidates, ctx.net, ctx.log)
+    ctx.metadata_warnings = res.pop("metadata_warnings", [])
+    for w in ctx.metadata_warnings:
+        ctx.log.event("metadata-identity-mismatch", **w)
+    origins = res.pop("origins", {})
+    ctx.near_choice = {pid: ctx.near_origins[o] for pid, o in origins.items() if o in ctx.near_origins}
+    requests = res.pop("reading_requests", {})
     if sources_state is not None:
         ctx.store.write_json("registry/sources.json", sources_state)
     ctx.commit("intake")
+    if requests:
+        # A shared KB keeps reading statuses per person. A status a source
+        # asked for goes to the person running this sync; with nobody
+        # identified it is dropped, and the run says so.
+        from .personal import for_kb, user_email
+        if user_email(ctx.user):
+            state = for_kb(ctx.kb, ctx.user)
+            for pid, status in requests.items():
+                state.mark(pid, status)
+            res["reading_marked"] = len(requests)
+        else:
+            res["reading_status_dropped"] = len(requests)
+            ctx.log.event("reading-status-dropped", papers=sorted(requests),
+                          reason="shared knowledge base and no user given; pass --user EMAIL")
     res["inbox_emptied"] = consume_inbox(ctx.kb, res.pop("consumed"))
     return res
 
@@ -130,17 +168,28 @@ def stage_acquire(ctx: Context, only: set[str] | None = None, retry: bool | set[
 def sync(kb, plan: bool = False, stale_limit: int | None = None, budget_usd: float | None = None,
          offline: bool = False, pr: bool = False, extra_candidates=None, only: set[str] | None = None,
          include_sources: bool = True, provider=None, command: str = "sync", retry_failed: bool | set[str] = False,
-         delta_also: set[str] | None = None) -> dict:
+         delta_also: set[str] | None = None, recard: set[str] | None = None, user=None, cache_extra=None,
+         near_choices: dict[str, str] | None = None) -> dict:
+    """`recard` is a set of paper ids whose current cards are re-run on
+    purpose (the `recard` command); it implies `only`. `user` matters only in
+    a shared KB, where it receives the reading statuses that sources set on
+    the papers this run creates."""
     if plan:
         from .plan import make_plan
         return make_plan(kb, offline=offline, stale_limit=stale_limit, extra_candidates=extra_candidates,
-                         include_sources=include_sources, provider=provider)
+                         include_sources=include_sources, provider=provider, only=only, recard=recard,
+                         cache_extra=cache_extra)
+    from .llm import require_priced
+    require_priced(kb, budget_usd, provider)
     if limit_reached(kb):
         return {"status": "limit_reached", "reason": "validation attempt budget exhausted; fix the errors and run "
                 "`acadus-kb validate`, which resets the budget when it passes", "attempts": kb.config.get("validate.max_attempts")}
     with Lock(kb, command):
         log = RunLog(kb, command)
-        ctx = Context(kb, log, offline=offline, provider=provider, budget_usd=budget_usd)
+        ctx = Context(kb, log, offline=offline, provider=provider, budget_usd=budget_usd, user=user,
+                      cache_extra=cache_extra)
+        ctx.recard = set(recard or ())
+        ctx.near_origins = dict(near_choices or {})
         if provider is None and kb.config.get("provider.kind") == "claude-cli":
             from .providers.claude_cli import ClaudeCLI
             log.data["claude_version"] = ClaudeCLI(kb.config).version()
@@ -159,6 +208,8 @@ def sync(kb, plan: bool = False, stale_limit: int | None = None, budget_usd: flo
                 ctx.delta_for = list(res["new"]) + sorted(set(delta_also or ()) - set(res["new"]))
             summary["intake"] = {k: (len(v) if isinstance(v, list) else v) for k, v in res.items()}
             summary["new_papers"] = res["new"]
+            if ctx.metadata_warnings:
+                summary["metadata_warnings"] = ctx.metadata_warnings
             if only is not None:
                 only = set(only) | set(res["new"]) | {m["paper_id"] for m in res["merged"]}
             log.event("stage", stage="acquire", state="start")
