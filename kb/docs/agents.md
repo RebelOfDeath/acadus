@@ -71,6 +71,20 @@ proposal (a merge, an alias, a duplicate, a status change) in
 record's extracted content, and the skill tells it not to edit files in the
 knowledge base directly.
 
+## Without an external agent
+
+`acadus-kb ask "<question>"` and the web UI's Ask page run an agent of their
+own over the same tools, using the same system prompt (`prompts/ask.md`). With
+`provider.kind` set to `anthropic-sdk` or `openai-compatible` that agent is
+acadus-kb's harness, which needs no Claude CLI; with `claude-cli` it is
+`claude -p`. Both can only read: `mark` and `propose` are not offered to
+Ask. The tool names in the prompt (`search`, `get`, and the rest) are the
+registry's names for both engines. See [web-ui.md](web-ui.md#ask) for the
+limits and [cli.md](cli.md) for the command.
+
+An agent on another machine can attach to a knowledge base over HTTP; see
+[mcp.md](mcp.md#over-http).
+
 ## Other agents
 
 Any agent that reads Agent Skills can use the skill folder as is: copy

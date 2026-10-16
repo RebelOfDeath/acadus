@@ -89,11 +89,13 @@ def test_smoke_runs_the_ladder_from_the_top_and_records_the_rung(kb, server):
     kb = use_endpoint(kb, server.url)
     caps = kb.state / "cache" / "provider-capabilities.json"
     caps.parent.mkdir(parents=True, exist_ok=True)
-    caps.write_text(json.dumps({f"{server.url}|claude-sonnet-5-5": {"structured": "text"}}))
+    from acadus_kb.providers.openai_compat import OpenAICompatible
+    key = OpenAICompatible(kb.config)._caps_key("claude-sonnet-5-5")
+    caps.write_text(json.dumps({key: {"structured": "text"}}))
     res = smoke(kb)
     assert res["status"] == "success", res
     assert "through the tool rung" in res["smoke"][0]["detail"] and KEY not in json.dumps(res)
-    assert json.loads(caps.read_text())[f"{server.url}|claude-sonnet-5-5"]["structured"] == "tool"
+    assert json.loads(caps.read_text())[key]["structured"] == "tool"
 
 
 def test_smoke_reports_a_failing_endpoint(kb, server):
@@ -113,3 +115,28 @@ def test_dockerfile_makes_the_claude_cli_a_build_argument_that_defaults_on():
     text = (Path(__file__).parent.parent / "docker" / "Dockerfile").read_text()
     assert "ARG WITH_CLAUDE_CLI=1" in text and 'if [ "$WITH_CLAUDE_CLI" = "1" ]' in text
     assert text.index("npm install -g") > text.index('if [ "$WITH_CLAUDE_CLI"')
+
+
+def test_doctor_reports_the_ask_engine(kb, server):
+    from acadus_kb.doctor import check
+    c = names(check(kb))["ask engine"]
+    assert c["ok"] and c["detail"].startswith("claude-cli") and "Claude CLI login" in c["detail"]
+    kb = use_endpoint(kb, server.url)
+    res = check(kb)
+    assert names(res)["ask engine"]["detail"].startswith("harness") and "model_ask" in names(res)["ask engine"]["detail"]
+    # The harness needs a price for model_ask, which is not listed here.
+    cfg = kb.root / "acadus-kb.toml"
+    cfg.write_text(cfg.read_text().replace('model_ask = "claude-opus-5-5"', 'model_ask = "vendor/ask-model"'))
+    c = names(check(KB(kb.root)))["pricing: vendor/ask-model"]
+    assert c["level"] == "warning" and "--budget-usd" in c["detail"]
+    cfg.write_text(cfg.read_text() + '\n[web]\nask_engine = "claude-cli"\n')
+    assert names(check(KB(kb.root)))["ask engine"]["detail"].startswith("claude-cli")
+
+
+def test_doctor_flags_an_ask_engine_that_cannot_work(kb):
+    from acadus_kb.doctor import check
+    cfg = kb.root / "acadus-kb.toml"
+    cfg.write_text(cfg.read_text() + '\n[web]\nask_engine = "harness"\n')
+    res = check(KB(kb.root))
+    c = names(res)["ask engine"]
+    assert not c["ok"] and "anthropic-sdk" in c["detail"] and res["status"] == "failure"

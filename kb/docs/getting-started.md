@@ -111,23 +111,53 @@ Then ask Claude Code or Codex about your papers. See [agents.md](agents.md).
 The Claude CLI is the default, and nothing else needs to be installed for it.
 To use another route to a model, set `provider.kind` in `acadus-kb.toml`.
 `openai-compatible` works with any endpoint that speaks the OpenAI
-chat-completions wire. `anthropic-sdk` calls the Anthropic API directly (`pip
-install acadus-kb[sdk]` and `ANTHROPIC_API_KEY`).
+chat-completions wire. `anthropic-sdk` calls the Anthropic Messages API, either
+directly (`pip install acadus-kb[sdk]` and `ANTHROPIC_API_KEY`) or through a
+gateway you name with `provider.base_url`.
+
+The two kinds are not interchangeable on every gateway. JetBrains Central's
+OpenAI wire serves OpenAI models (the `gpt-5` family and similar). Claude
+models, Opus 5.5 for Ask included, are reached through Central's Anthropic
+wire, which is the `anthropic-sdk` kind. Pick the kind by the model family you
+want, and use the other wire for the other family. Card calls, light calls,
+synthesis, and the Ask harness all run on either kind.
 
 Each example below sets the endpoint, the name of the environment variable
 that holds the key, and the models. The key itself stays in the environment.
+A Central URL contains a secret path segment (`.../wire/<secret>/<agent>/<route>`),
+so keep it out of the file: `base_url_env` names an environment variable that
+holds the URL. acadus-kb shows only the scheme, host, and port of a base URL,
+in `doctor`, in errors, in run logs, and in the capability cache.
 
-**JetBrains Central** (its OpenAI-compatible gateway; ask the Central
-administrators for the base URL and a key):
+**JetBrains Central, Anthropic wire** (Claude models; ask the Central
+administrators for the Anthropic URL and a key):
 
 ```toml
 [provider]
-kind = "openai-compatible"
-base_url = "<the Central OpenAI base URL>"
+kind = "anthropic-sdk"
+base_url_env = "CENTRAL_ANTHROPIC_URL"     # the full URL, secret segment included
 api_key_env = "CENTRAL_API_KEY"
 model_card = "claude-sonnet-5-5"
 model_light = "claude-sonnet-5-5"
 model_synth = "claude-sonnet-5-5"
+model_ask = "claude-opus-5-5"
+```
+
+**JetBrains Central, OpenAI wire** (OpenAI models):
+
+```toml
+[provider]
+kind = "openai-compatible"
+base_url_env = "CENTRAL_OPENAI_URL"
+api_key_env = "CENTRAL_API_KEY"
+model_card = "gpt-5.5"
+model_light = "gpt-5.5"
+model_synth = "gpt-5.5"
+model_ask = "gpt-5.5"
+
+[pricing."gpt-5.5"]               # USD per million tokens; copy the current prices from Central
+input = 1.25
+output = 10.0
 ```
 
 **A LiteLLM proxy** (the model names are the ones the proxy's config
@@ -142,6 +172,7 @@ api_key_env = "LITELLM_API_KEY"
 model_card = "sonnet"
 model_light = "sonnet"
 model_synth = "sonnet"
+model_ask = "sonnet"
 
 [pricing."sonnet"]
 input = 2.0
@@ -157,6 +188,7 @@ base_url = "https://api.openai.com/v1"      # api_key_env defaults to OPENAI_API
 model_card = "gpt-5"
 model_light = "gpt-5-mini"
 model_synth = "gpt-5"
+model_ask = "gpt-5"
 effort_card = "medium"
 
 [pricing."gpt-5"]                 # USD per million tokens; copy the current prices from OpenAI
@@ -182,6 +214,21 @@ and `--budget-usd` refuses to start with it. How the structured-output modes
 and the other `provider.*` keys work is in
 [configuration.md](configuration.md#the-openai-compatible-provider), and
 [troubleshooting.md](troubleshooting.md#model-calls) covers the errors.
+
+### Ask without Claude Code
+
+With any provider other than `claude-cli`, Ask runs in acadus-kb's own agent
+harness: a loop that gives the model the same read tools the MCP server offers
+(`search`, `get`, `neighbors`, `path`, `challenges`, `contradictions`,
+`timeline`, `queue`, `sql`) and runs them in process. It uses `provider.model_ask`
+at `provider.effort_ask`, and it needs that model under `[pricing]`, because
+`web.ask_budget_usd` caps the spend. `acadus-kb ask "<question>"` and the web
+page choose the engine the same way; see [web-ui.md](web-ui.md#ask) and
+[cli.md](cli.md).
+
+```sh
+acadus-kb ask "Which papers disagree about review latency?"
+```
 
 ## Zotero
 

@@ -1,8 +1,11 @@
 # The MCP server
 
-`acadus-kb serve mcp` runs a Model Context Protocol server on stdio over one
-knowledge base. Every tool is a thin wrapper around the same library the
-CLI uses, so an agent and a person see the same answers. The server writes
+`acadus-kb serve mcp` runs a Model Context Protocol server over one
+knowledge base, on stdio or over HTTP. Every tool is a thin wrapper around
+the same library the CLI uses, so an agent and a person see the same answers.
+The tools are defined once, in a registry that the Ask harness
+([web-ui.md](web-ui.md#ask)) also reads, so a question asked in the web UI
+and a question an agent asks over MCP call the same code. The server writes
 only through two narrow tools: `mark` and `propose`.
 
 ## Connecting a client
@@ -24,6 +27,39 @@ claude mcp add --scope user acadus-kb -- docker exec -i my-kb acadus-kb --kb /kb
 For any other client, the server entry is the command
 `acadus-kb --kb /path/to/my-kb serve mcp` with no arguments of its own. Give
 each knowledge base its own server name to attach more than one.
+
+## Over HTTP
+
+`serve mcp --http` serves the same tools and resources as streamable HTTP, so
+a client on another machine can reach a knowledge base that lives on this one:
+
+```sh
+acadus-kb --kb ~/research/my-kb serve mcp --http --port 8422 --token "$ACADUS_MCP_TOKEN"
+```
+
+| Option | Meaning |
+|---|---|
+| `--http` | Streamable HTTP at `http://HOST:PORT/mcp` instead of stdio |
+| `--host` | Bind address, `127.0.0.1` by default. Binding another address turns off the framework's Host-header allow-list (a defence against DNS rebinding in a browser, which cannot apply to a remote client); the token still guards every request |
+| `--port` | Default `8422` |
+| `--token` | The access token. Default: `ACADUS_MCP_TOKEN`, else a random token that the command prints at start |
+
+Every HTTP request must carry the token, as `Authorization: Bearer <token>` or
+`X-Acadus-Token: <token>`; anything else gets a 401. The token is the only
+guard, and it applies on loopback too. The comparison is constant-time. The
+transport is plain HTTP, so on a network you do not control, put the port
+behind a TLS reverse proxy. The server shows the user named by `--user` their
+own reading state in a shared knowledge base, as on stdio. Register it in
+Claude Code with:
+
+```sh
+claude mcp add --transport http acadus-kb http://host:8422/mcp --header "Authorization: Bearer $ACADUS_MCP_TOKEN"
+```
+
+Each tool carries a minimum role (`reader` for the read tools and `mark`,
+`contributor` for `propose`). A local server has no roles and offers every
+tool; a server that knows the caller's role (the org server in a later
+release) offers only the tools that role may call.
 
 ## Tools
 

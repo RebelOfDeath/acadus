@@ -312,6 +312,18 @@ There are no embeddings. Search is lexical with registry aliases expanded;
 for semantic search over the PDFs, attach zotero-mcp next to the acadus-kb
 MCP server.
 
+## Tools and Ask
+
+The read and write operations an agent can call are defined once in
+`tools.py`: each tool has a name, a description, a JSON input schema derived
+from its handler's signature, the handler `(kb, ctx, **args)`, a `writes`
+flag, and a minimum role. `ctx` carries the acting user. The MCP server
+(`mcp_server.py`) registers its tools from that registry, and so does the Ask
+harness (`agent.py`), a loop over a provider's `chat()` that runs the tools in
+process. `ask.py` chooses between the harness and `claude -p` and is shared by
+the web page and `acadus-kb ask`. See [web-ui.md](web-ui.md#ask) and
+[mcp.md](mcp.md).
+
 ## Costs
 
 The card is the expensive call: about $0.25 per paper with Sonnet 5 at

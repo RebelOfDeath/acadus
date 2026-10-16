@@ -23,6 +23,26 @@ where the endpoint expects (often `/v1`). A 401 or 403 stops the stage at
 once, and the sync ends as `partial`. `acadus-kb doctor` shows whether the
 variable is set without printing it, and no log or error contains the key.
 
+**"web.ask_engine = harness needs provider.kind ...".** The harness is a
+tool loop over a provider's chat API, and `claude-cli` has none. Set
+`web.ask_engine = "auto"` (the default; it picks `claude -p` for that
+provider), or `"claude-cli"`, or choose `anthropic-sdk` or
+`openai-compatible` as the provider.
+
+**Ask through the harness says a model is not in `[pricing]`.** The harness
+caps spending with `web.ask_budget_usd`, which needs prices. Add `[pricing."<model>"]`
+with `input` and `output` for the `provider.model_ask` model.
+
+**Ask stops with a note about turns, budget, or time.** The model did not
+finish inside `web.ask_max_turns`, `web.ask_budget_usd`, or `web.ask_timeout_s`.
+The answer shown is what it had written. Raise the limit, or narrow the
+question with "Ask about it" on a paper or concept.
+
+**An `openai-compatible` endpoint does not accept a Claude model id.**
+JetBrains Central's OpenAI wire serves OpenAI models;
+Claude models are on its Anthropic wire. Use `provider.kind = "anthropic-sdk"`
+with `provider.base_url_env` (see [getting-started.md](getting-started.md#running-without-claude-code)).
+
 **The endpoint rejects structured output.** With `provider.structured =
 "auto"`, an endpoint that answers 400 to `response_format` is retried with a
 tool, and one that rejects tools too is retried with the schema in the

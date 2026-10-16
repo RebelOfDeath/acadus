@@ -12,10 +12,8 @@ import json
 import os
 import re
 import secrets
-import shutil
 import subprocess
 import sys
-import tempfile
 import threading
 import time
 import uuid
@@ -23,9 +21,10 @@ from importlib import resources
 from pathlib import Path
 
 from . import __version__
+from . import ask as ask_mod
+from .ask import ASK_TOOLS, _tool_summary, _user_args, ask_args  # noqa: F401  (ASK_TOOLS, _tool_summary, ask_args: names this module has always had)
 from .kb import KBError, Store, load_run_logs
 
-ASK_TOOLS = ["search", "get", "neighbors", "path", "challenges", "contradictions", "timeline", "queue", "sql"]
 UPLOAD_MAX = 80 * 1024 * 1024
 TEXT_STATUSES = ("full", "abstract-only", "failed", "pending")
 LOOPBACK = {"127.0.0.1", "localhost", "[::1]", "::1"}
@@ -233,13 +232,6 @@ def _cli_args(kb) -> list[str]:
     return [sys.executable, "-m", "acadus_kb", "--kb", str(kb.root)]
 
 
-def _user_args(kb, user) -> list[str]:
-    """`--user EMAIL` for a subprocess, only where the KB is shared."""
-    from .personal import user_email
-    email = user_email(user) if kb.is_shared else None
-    return ["--user", email] if email else []
-
-
 def start_add(kb, hub: Hub, items: list[dict], decisions: dict | None = None, user=None) -> dict:
     args = []
     for it in items:
@@ -400,119 +392,28 @@ def _progress_event(line: str) -> dict | None:
     return None
 
 
-# Ask: claude -p with the MCP server --------------------------------------------------
-
-def ask_args(kb, question: str, workdir: str, user=None) -> list[str]:
-    from .providers.claude_cli import ClaudeCLI
-    cli = ClaudeCLI(kb.config)
-    mcp = {"mcpServers": {"acadus-kb": {"command": sys.executable,
-                                        "args": ["-m", "acadus_kb", "--kb", str(kb.root), "serve", "mcp",
-                                                 *_user_args(kb, user)]}}}
-    cfg = Path(workdir) / "mcp.json"
-    cfg.write_text(json.dumps(mcp), encoding="utf-8")
-    prompt = Path(workdir) / "ask.md"
-    prompt.write_text(kb.load_prompt("ask"), encoding="utf-8")
-    # --safe-mode drops every MCP server, --mcp-config included (checked on
-    # CLI 2.1.274), so Ask runs bare with an API key and unflagged otherwise;
-    # the container has no user settings or CLAUDE.md to pick up.
-    iso = ["--bare"] if cli.isolation() == "bare" else []
-    return [cli.binary() or cli.bin, "-p", *iso,
-            "--model", kb.config.get("provider.model_synth"), "--effort", kb.config.get("provider.effort") or "medium",
-            "--output-format", "stream-json", "--verbose", "--include-partial-messages",
-            "--mcp-config", str(cfg), "--strict-mcp-config", "--tools", "",
-            "--allowedTools", ",".join(f"mcp__acadus-kb__{t}" for t in ASK_TOOLS),
-            "--system-prompt-file", str(prompt), "--max-turns", str(int(kb.config.get("web.ask_max_turns") or 16)),
-            "--max-budget-usd", f"{float(kb.config.get('web.ask_budget_usd') or 1.0):.2f}", "--no-session-persistence",
-            question]
-
+# Ask: the engine (claude -p or the harness) lives in ask.py --------------------------
 
 def start_ask(kb, hub: Hub, question: str, about: str | None, user=None) -> dict:
     question = question.strip()
     if not question:
         raise KBError("empty question")
+    plan = ask_mod.prepare(kb)  # a configuration problem is an error here, before any work
     item = hub.new("ask", question=question, about=about)
-    full = question
-    if about:
-        from .query import get
-        try:
-            rec = get(kb, about, user=user)
-            label = (rec.get("frontmatter") or {}).get("title") or (rec.get("frontmatter") or {}).get("label") or about
-        except KBError:
-            label = about
-        full = f"{question}\n\n(Scope: focus on {about}, \"{label}\", and what connects to it.)"
+    full = ask_mod.scoped_question(kb, question, about, user)
 
     def run():
-        workdir = tempfile.mkdtemp(prefix="acadus-kb-ask-")
-        tools: dict[str, dict] = {}
-        text, final, result = "", None, None
         try:
-            proc = subprocess.Popen(ask_args(kb, full, workdir, user), stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
-                                    cwd=workdir, env=os.environ.copy())
-            for line in proc.stdout:
-                try:
-                    ev = json.loads(line)
-                except ValueError:
-                    continue
-                t = ev.get("type")
-                if t == "stream_event":
-                    d = (ev.get("event") or {}).get("delta") or {}
-                    if d.get("type") == "text_delta":
-                        text += d.get("text", "")
-                        hub.push(item, {"type": "text", "delta": d.get("text", "")})
-                elif t == "assistant":
-                    for block in (ev.get("message") or {}).get("content") or []:
-                        if block.get("type") == "tool_use":
-                            name = block.get("name", "").replace("mcp__acadus-kb__", "")
-                            tools[block.get("id")] = {"name": name, "t": time.time()}
-                            hub.push(item, {"type": "tool_use", "name": name, "input": block.get("input") or {}})
-                elif t == "user":
-                    for block in (ev.get("message") or {}).get("content") or []:
-                        if isinstance(block, dict) and block.get("type") == "tool_result":
-                            meta = tools.get(block.get("tool_use_id")) or {"name": "tool", "t": time.time()}
-                            hub.push(item, {"type": "tool_result", "name": meta["name"], "summary": _tool_summary(block),
-                                            "ms": int((time.time() - meta["t"]) * 1000)})
-                elif t == "result":
-                    final = ev.get("result")
-                    result = {"model": kb.config.get("provider.model_synth"), "turns": ev.get("num_turns"),
-                              "duration_ms": ev.get("duration_ms"), "cost_usd": ev.get("total_cost_usd") or 0.0,
-                              "is_error": ev.get("is_error"), "subtype": ev.get("subtype")}
-            proc.wait()
-            if result is None:
-                err = (proc.stderr.read() or "")[-500:]
-                hub.push(item, {"type": "error", "text": f"claude -p exited {proc.returncode}: {err}"})
-                return
-            if final and final.strip():
-                hub.push(item, {"type": "final", "text": final})
-                text = final
-            hub.push(item, {"type": "result", **result})
+            out = ask_mod.run(kb, plan, full, user, lambda ev: hub.push(item, ev))
+        except Exception as e:  # the page must always get an end event
+            hub.push(item, {"type": "error", "text": f"{type(e).__name__}: {e}"})
+            return
+        if out is not None:
             _save_ask(kb, {"question": question, "about": about, "asked_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
-                           "answer": text, "tools": [e for e in item["events"] if e["type"] in ("tool_use", "tool_result")],
-                           "result": result})
-        except OSError as e:
-            hub.push(item, {"type": "error", "text": str(e)})
-        finally:
-            shutil.rmtree(workdir, ignore_errors=True)
+                           "answer": out["answer"], "tools": out["tools"], "result": out["result"]})
 
     threading.Thread(target=run, daemon=True).start()
     return item
-
-
-def _tool_summary(block: dict) -> str:
-    content = block.get("content")
-    if isinstance(content, list):
-        content = " ".join(c.get("text", "") for c in content if isinstance(c, dict))
-    content = str(content or "")
-    try:
-        data = json.loads(content)
-        if isinstance(data, dict):
-            for key in ("results", "challenges", "contradictions", "events", "queue", "rows", "nodes", "edges"):
-                if isinstance(data.get(key), list):
-                    return f"{len(data[key])} {key}"
-            if data.get("kind"):
-                return f"{data['kind']} {data.get('id', '')}".strip()
-    except ValueError:
-        pass
-    return ("error: " if block.get("is_error") else "") + re.sub(r"\s+", " ", content)[:90]
 
 
 def _asks_dir(kb) -> Path:

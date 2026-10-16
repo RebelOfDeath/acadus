@@ -1,4 +1,5 @@
 import json
+import shutil
 import sys
 from pathlib import Path
 
@@ -6,6 +7,7 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).parent))
 
+from acadus_kb import util  # noqa: E402
 from acadus_kb.cli import main  # noqa: E402
 from acadus_kb.init import init  # noqa: E402
 from acadus_kb.kb import KB  # noqa: E402
@@ -35,3 +37,23 @@ def run(capsys):
         result["_exit"] = code
         return result
     return _run
+
+
+GOLDEN_DIR = Path(__file__).parent / "golden"
+
+
+@pytest.fixture
+def golden_kb(tmp_path, monkeypatch):
+    """A copy of tests/golden/kb (six papers in every reading state, citation
+    edges, notes) with today's date frozen, so output is stable."""
+    root = tmp_path / "kb"
+    shutil.copytree(GOLDEN_DIR / "kb", root)
+    today = "2026-10-16"
+    for name, mod in list(sys.modules.items()):
+        if name.startswith("acadus_kb") and getattr(mod, "today", None) is util.today:
+            monkeypatch.setattr(mod, "today", lambda: today)
+    monkeypatch.setattr(util, "today", lambda: today)
+    monkeypatch.setenv("ACADUS_KB_ROOT", str(root))
+    monkeypatch.delenv("ACADUS_USER", raising=False)
+    monkeypatch.chdir(root)
+    return KB(root)

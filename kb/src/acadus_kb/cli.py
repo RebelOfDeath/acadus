@@ -476,15 +476,66 @@ def cmd_proposals(args) -> dict:
 
 def cmd_serve(args) -> dict:
     if args.what == "mcp":
-        from .mcp_server import serve
-        serve(_kb(args), user=_user(args))
+        if args.http:
+            from .mcp_server import serve_http
+            serve_http(_kb(args), host=args.host, port=args.port or 8422, token=args.token, user=_user(args))
+        else:
+            from .mcp_server import serve
+            serve(_kb(args), user=_user(args))
     elif args.what == "web":
+        if args.http:
+            raise KBError("--http belongs to `serve mcp`; the web UI is already HTTP")
         from .web import serve
-        serve(_kb(args), host=args.host, port=args.port, open_browser=args.open,
+        serve(_kb(args), host=args.host, port=args.port or 8421, open_browser=args.open,
               token=args.token, user=_user(args))
     else:
         raise KBError("usage: acadus-kb serve mcp | serve web")
     return {"status": "success"}
+
+
+def cmd_ask(args) -> dict:
+    """Answers a question with the engine the web page uses, printing the
+    tool calls as they run (to stderr) and then the answer."""
+    from . import ask as ask_mod
+    global QUIET
+    kb, user = _kb(args), _user(args)
+    if args.json:
+        QUIET = True
+    plan = ask_mod.prepare(kb)
+    question = args.question.strip()
+    if not question:
+        raise KBError("empty question")
+    full = ask_mod.scoped_question(kb, question, args.about, user)
+    errors: list[str] = []
+
+    def emit_event(ev: dict) -> None:
+        if ev["type"] == "error":
+            errors.append(ev["text"])
+        if QUIET:
+            return
+        if ev["type"] == "tool_use":
+            args_text = ", ".join(f"{k}={json.dumps(v, ensure_ascii=False)}" for k, v in (ev.get("input") or {}).items())
+            print(f"  tool: {ev['name']}({args_text[:160]})", file=sys.stderr, flush=True)
+        elif ev["type"] == "tool_result":
+            print(f"    -> {ev['summary']} ({ev['ms']} ms)", file=sys.stderr, flush=True)
+        elif ev["type"] == "notice":
+            print(f"  note: {ev['text']}", file=sys.stderr, flush=True)
+
+    out = ask_mod.run(kb, plan, full, user, emit_event)
+    if out is None:
+        return {"status": "failure", "reason": errors[-1] if errors else "the question was not answered",
+                "engine": plan.engine, "question": question}
+    result = out["result"]
+    say(out["answer"])
+    say(f"\n[{result.get('engine')}, {result.get('model')}: {result.get('turns')} turns, {len(out['calls'])} tool calls, "
+        f"${(result.get('cost_usd') or 0):.3f}]")
+    res = {"status": "partial" if result.get("is_error") else "success", "question": question, "about": args.about,
+           "answer": out["answer"], "tools": out["calls"], "engine": result.get("engine"), "model": result.get("model"),
+           "turns": result.get("turns"), "cost_usd": result.get("cost_usd"), "duration_ms": result.get("duration_ms")}
+    notice = next((e["text"] for e in out["events"] if e["type"] == "notice"), None)
+    if res["status"] == "partial":
+        res["reason"] = notice or result.get("subtype") or "the run did not finish"
+    return res
 
 
 def cmd_sql(args) -> dict:
@@ -729,14 +780,23 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--note")
     s.set_defaults(func=cmd_proposals)
 
-    s = sub.add_parser("serve", help="serve mcp: the MCP server on stdio; serve web: the local web UI")
+    s = sub.add_parser("serve", help="serve mcp: the MCP server on stdio (or HTTP with --http); serve web: the local web UI")
     s.add_argument("what", choices=["mcp", "web"])
-    s.add_argument("--host", default="127.0.0.1", help="web: bind address (0.0.0.0 only inside a container)")
-    s.add_argument("--port", type=int, default=8421)
-    s.add_argument("--token", help="web: API token; default is a random one, or ACADUS_WEB_TOKEN")
+    s.add_argument("--http", action="store_true", help="mcp: streamable HTTP at /mcp instead of stdio, behind an access token")
+    s.add_argument("--host", default="127.0.0.1", help="web, mcp --http: bind address (0.0.0.0 only inside a container or on a trusted network)")
+    s.add_argument("--port", type=int, default=None, help="web: port (default 8421); mcp --http: port (default 8422)")
+    s.add_argument("--token", help="web: API token; default is a random one, or ACADUS_WEB_TOKEN. "
+                                   "mcp --http: access token; default is a random one, or ACADUS_MCP_TOKEN")
     s.add_argument("--open", action="store_true", help="web: open the browser")
     _user_option(s, "shared KB: whose reading state and notes the server shows and changes")
     s.set_defaults(func=cmd_serve)
+
+    s = sub.add_parser("ask", help="answer a question from the knowledge base and print the tool calls it made")
+    s.add_argument("question")
+    s.add_argument("--about", metavar="ID", help="focus on a paper, concept, or challenge")
+    s.add_argument("--json", action="store_true", help="print only the JSON result")
+    _user_option(s, "shared KB: whose reading state and notes the answer can see")
+    s.set_defaults(func=cmd_ask)
 
     s = sub.add_parser("kind", help="show the knowledge base kind, or convert it: personal (state in the records) or shared (per-person overlay)")
     s.add_argument("action", choices=["show", "set"])

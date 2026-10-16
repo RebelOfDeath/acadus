@@ -51,6 +51,54 @@ rule that a model change cannot trigger.
 - The Docker image takes the build argument `WITH_CLAUDE_CLI` (default `1`);
   `0` leaves out Node.js and the Claude Code CLI.
 
+A tool registry, an agent harness for Ask, and MCP over HTTP.
+
+- The MCP tools are defined once in `tools.py`: name, description, input
+  schema (derived from the handler's signature), handler, `writes`, and
+  `min_role`. The MCP server registers from that registry, and every tool's
+  output is byte-identical to before (a golden test compares the advertised
+  tools and every tool's result). Handlers receive a context that carries
+  the acting user, so `mark` and personal reads work in a shared knowledge
+  base through MCP and Ask alike.
+- Ask has a second engine, an agent harness (`agent.py`), for setups
+  without the Claude CLI: `anthropic-sdk` and `openai-compatible` gain
+  `chat()`, one turn of a tool-calling loop. Tools run in process through the
+  registry. A failing tool, an unknown tool, and malformed arguments return
+  error results to the model. A turn's parallel tool calls are all answered
+  before the next call. Limits: `web.ask_max_turns`, `web.ask_budget_usd`,
+  and the new `web.ask_timeout_s`; a run that hits one returns a partial
+  answer with a note. Text streams to the Ask page as it is written, on both
+  providers, and an endpoint that rejects streaming gets plain requests.
+  The harness follows the Opus 5.5 and Sonnet 5.5 rules: no `thinking`
+  parameter, effort in `output_config`, `tool_choice` auto, parallel tool
+  results in one user message, and reply content blocks (thinking included)
+  returned unchanged.
+- New `web.ask_engine` (`auto`, `claude-cli`, `harness`). `auto` uses the
+  harness when `provider.kind` is not `claude-cli`, so a setup with an
+  OpenAI-compatible or Anthropic provider no longer needs Claude Code for
+  Ask. The harness uses `provider.model_ask` and `provider.effort_ask`; `claude -p`
+  keeps `model_synth` and `effort`, so local Ask costs the same as before.
+  The harness needs `model_ask` under `[pricing]`. The Ask page's footer names
+  the engine.
+- New `acadus-kb ask "QUESTION" [--about ID] [--json] [--user EMAIL]` prints
+  the tool calls it made and the answer, with the same engine selection.
+- New `acadus-kb serve mcp --http [--host H] [--port P] [--token T]`: MCP over
+  streamable HTTP at `/mcp` behind an access token (`Authorization: Bearer`
+  or `X-Acadus-Token`; `ACADUS_MCP_TOKEN`), so a remote client can reach a
+  local knowledge base.
+- `anthropic-sdk` takes `provider.base_url`, `provider.base_url_env`, and
+  `provider.api_key_env`, for gateways such as JetBrains Central's Anthropic
+  wire (JetBrains Central's OpenAI wire serves OpenAI models; Claude models
+  are on the Anthropic wire). `openai-compatible` takes `provider.base_url_env`.
+  A base URL can hold a secret path segment, so `doctor`, errors, attempt
+  records, run logs, and the capability cache show at most a URL's scheme,
+  host, and port. The capability cache key now holds the host, the port, and
+  a hash of the URL instead of the full URL, so remembered ladder rungs are
+  probed once more after upgrading.
+- New `provider.stream` (default `true`) turns streaming of Ask replies off.
+- `doctor` reports the Ask engine, checks `model_ask` pricing when the harness
+  will run, and checks an `anthropic-sdk` gateway URL and key variable.
+
 Personal state and knowledge base kinds, the first step toward sharing a
 knowledge base between people.
 

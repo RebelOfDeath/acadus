@@ -1,6 +1,7 @@
 """`acadus-kb doctor`: the provider and what it needs (for claude-cli: the
 claude binary and version, auth mode, and context isolation; for
-openai-compatible: the endpoint and the key), Zotero paths, and optional
+openai-compatible and anthropic-sdk: the endpoint, shown as scheme, host, and
+port only, and the key), the Ask engine, Zotero paths, and optional
 dependencies. `--smoke` makes real, cheap model calls: four checks of the CLI
 contract for claude-cli, and one structured call that records the ladder rung
 for the other providers."""
@@ -44,9 +45,29 @@ def _check_claude_cli(kb, add) -> dict:
 
 def _check_anthropic_sdk(kb, add) -> dict:
     import importlib.util as iu
+    from .providers import public_endpoint
     add("python: anthropic", iu.find_spec("anthropic") is not None, "the anthropic-sdk provider needs `pip install acadus-kb[sdk]`")
-    add("ANTHROPIC_API_KEY", os.environ.get("ANTHROPIC_API_KEY"), "set" if os.environ.get("ANTHROPIC_API_KEY") else "not set")
-    return {}
+    cfg = kb.config
+    url_env = (cfg.get("provider.base_url_env") or "").strip()
+    url = ((os.environ.get(url_env) if url_env else None) or cfg.get("provider.base_url") or "").strip()
+    info = {}
+    if url_env and not url:
+        add("base_url", False, f"provider.base_url_env names ${url_env}, which is not set")
+    elif url:
+        # Only scheme, host, and port are shown: a gateway URL can hold a secret path segment.
+        info = {"endpoint": public_endpoint(url)}
+        try:
+            import requests
+            r = requests.get(url, timeout=15)
+            add("base_url", True, f"{public_endpoint(url)} answered HTTP {r.status_code}")
+        except Exception as e:
+            add("base_url", False, f"{public_endpoint(url)} is not reachable: {type(e).__name__}")
+    else:
+        add("base_url", True, "not set; the SDK uses ANTHROPIC_BASE_URL or api.anthropic.com")
+    key_env = (cfg.get("provider.api_key_env") or "").strip() or "ANTHROPIC_API_KEY"
+    has_key = bool(os.environ.get(key_env) or (not cfg.get("provider.api_key_env") and os.environ.get("ANTHROPIC_AUTH_TOKEN")))
+    add(key_env, has_key, "set" if has_key else "not set")
+    return info
 
 
 def _check_openai_compatible(kb, add) -> dict:
@@ -64,7 +85,8 @@ def _check_openai_compatible(kb, add) -> dict:
         level="warning")
     add("structured output", True, f"provider.structured = {p.mode}; remembered rungs live in "
                                    ".acadus-kb/cache/provider-capabilities.json")
-    return {"endpoint": p.base_url}
+    from .providers import public_endpoint
+    return {"endpoint": public_endpoint(p.base_url)}
 
 
 def check(kb) -> dict:
@@ -78,7 +100,19 @@ def check(kb) -> dict:
     extra = {"claude-cli": _check_claude_cli, "anthropic-sdk": _check_anthropic_sdk,
              "openai-compatible": _check_openai_compatible}.get(kind)
     info = extra(kb, add) if extra else {}
-    for model in {kb.config.get(f"provider.{k}") for k in ("model_card", "model_light", "model_synth")}:
+    from .ask import engine_for
+    from .kb import KBError
+    engine = None
+    try:
+        engine = engine_for(kb)
+        add("ask engine", True, f"{engine} (web.ask_engine = {kb.config.get('web.ask_engine')}); "
+            + ("the harness uses provider.model_ask" if engine == "harness" else "claude -p uses the Claude CLI login"))
+    except KBError as e:
+        add("ask engine", False, str(e))
+    models = {kb.config.get(f"provider.{k}") for k in ("model_card", "model_light", "model_synth")}
+    if engine == "harness":
+        models.add(kb.config.get("provider.model_ask"))
+    for model in models:
         from .llm import listed_price
         if model and listed_price(kb, model) is None:
             add(f"pricing: {model}", False, f"not in [pricing]; estimates use the Sonnet 5.5 price, and --budget-usd "

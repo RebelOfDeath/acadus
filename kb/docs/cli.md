@@ -12,7 +12,7 @@ success and 1 otherwise.
 | Command | What it does |
 |---|---|
 | `init [PATH] [--name NAME] [--no-git] [--kind personal\|shared]` | Writes `acadus-kb.toml`, the folders, the prompts and schemas, and a git repository with a first commit. `--kind shared` sets `kb.kind = "shared"` and adds `overlay/` to `.gitignore` |
-| `doctor [--smoke]` | Reports the provider kind and checks what it needs: for `claude-cli`, the `claude` binary and version, authentication, and context isolation; for `openai-compatible`, that `provider.base_url` answers and the API key variable is set (the key is never printed); for `anthropic-sdk`, the package and `ANTHROPIC_API_KEY`. It also checks Python dependencies, git, Zotero, the contact email, and warns about models missing from `[pricing]`. It does not report the Claude CLI as missing when the provider does not use it. `--smoke` makes real, cheap calls: for `claude-cli`, four that confirm structured output, isolation, large stdin, and cost reporting; for the other providers, one structured call, which runs the structured-output ladder from the top and records the mode that worked |
+| `doctor [--smoke]` | Reports the provider kind and checks what it needs: for `claude-cli`, the `claude` binary and version, authentication, and context isolation; for `openai-compatible`, that `provider.base_url` answers and the API key variable is set (the key is never printed); for `anthropic-sdk`, the package, the key variable (`ANTHROPIC_API_KEY`, or `provider.api_key_env`), and, when `provider.base_url` or `provider.base_url_env` is set, that the URL answers. A base URL is shown as scheme, host, and port only, because gateway URLs can hold a secret. It also reports which Ask engine will run, and checks Python dependencies, git, Zotero, the contact email, and warns about models missing from `[pricing]`. It does not report the Claude CLI as missing when the provider does not use it. `--smoke` makes real, cheap calls: for `claude-cli`, four that confirm structured output, isolation, large stdin, and cost reporting; for the other providers, one structured call, which runs the structured-output ladder from the top and records the mode that worked |
 | `update-assets [--force]` | Copies the packaged prompts and schemas into the knowledge base. Without `--force` only missing files are written; with it, local edits are overwritten and every card whose prompt changed becomes stale |
 
 ## Adding and syncing
@@ -43,6 +43,7 @@ success and 1 otherwise.
 | `contradictions [--about SLUG]` | Claim pairs joined by a contradicts edge, with both quotes |
 | `queue [--n N] [--user EMAIL]` | The reading queue, with each paper's score and the reason for it. In a shared knowledge base it ranks for `--user`: that person's read papers, priorities, and focus concepts |
 | `sql "SELECT ..." [--limit N]` | Read-only, row-capped SQL against the index; see [queries.md](queries.md) |
+| `ask "QUESTION" [--about ID] [--json] [--user EMAIL]` | Answers a question from the knowledge base with the engine the web page uses (`web.ask_engine`; see [web-ui.md](web-ui.md#ask)). The tool calls print to stderr as they run (`tool: search(query="...")`, then the result summary and its time), followed by the answer and a line with the engine, model, turns, tool calls, and cost. `--about` focuses the question on a paper, concept, or challenge id. `--json` prints only the JSON result: `answer`, `tools` (name, input, summary, and milliseconds of each call), `engine`, `model`, `turns`, `cost_usd`, and `duration_ms`. A run that stops at a cap (`web.ask_max_turns`, `web.ask_budget_usd`, `web.ask_timeout_s`) prints the partial answer, has status `partial` with the reason, and exits 1. A configuration the engine cannot run (the harness with the `claude-cli` provider, a model missing from `[pricing]`, a missing key) exits 1 with the reason. In a shared knowledge base `--user` selects whose reading state the tools show. It costs what the model calls cost, capped by `web.ask_budget_usd` |
 
 ## Synthesis and upkeep
 
@@ -60,7 +61,7 @@ success and 1 otherwise.
 
 | Command | What it does |
 |---|---|
-| `serve mcp [--user EMAIL]` | The MCP server on stdio; see [mcp.md](mcp.md). `--user` names whose reading state `get`, `queue`, and `mark` use in a shared knowledge base |
+| `serve mcp [--http] [--host H] [--port P] [--token T] [--user EMAIL]` | The MCP server, on stdio or, with `--http`, as streamable HTTP at `/mcp` (default port 8422) behind an access token; see [mcp.md](mcp.md). `--user` names whose reading state `get`, `queue`, and `mark` use in a shared knowledge base |
 | `serve web [--host H] [--port P] [--token T] [--open] [--user EMAIL]` | The web UI and its JSON API; see [web-ui.md](web-ui.md). `--user` names whose reading state the UI shows and changes in a shared knowledge base |
 | `agent install\|uninstall claude\|codex [--scope user\|project] [--docker CONTAINER] [--name NAME] [--dry-run]` | The skill and the MCP registration for Claude Code or Codex; see [agents.md](agents.md) |
 | `quartz export DIR` | Copies the records into a Quartz checkout, with a home page and a starter config |

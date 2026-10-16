@@ -17,22 +17,31 @@ weakest, and the first rung an (endpoint, model) pair accepts is remembered in
 Whatever the rung, the result is validated against the original schema, and
 one repair turn follows an invalid reply. The API key is read from the
 environment, sent only in the Authorization header, and removed from every
-message this module raises or logs."""
+message this module raises or logs.
+
+`chat()` is one turn of the Ask harness's tool-calling loop: `tools` with
+`tool_choice: "auto"`, and `stream: true` with the reply read as server-sent
+events so text reaches the page as it is written. An endpoint that rejects
+streaming gets a plain request instead, and that is remembered.
+
+The base URL may hold a secret (a gateway puts one in the path). It can come
+from an environment variable (`provider.base_url_env`), and nothing this
+module raises, logs, or stores shows more than its scheme, host, and port."""
 from __future__ import annotations
 
 import copy
 import email.utils
+import hashlib
 import json
 import os
 import re
 import threading
 import time
-from urllib.parse import urlsplit, urlunsplit
 
 import jsonschema
 import requests
 
-from . import Provider, ProviderError, Usage
+from . import (ChatTurn, Provider, ProviderError, ToolCall, ToolResult, Usage, public_endpoint, scrub_url)
 
 RUNGS = ("json_schema", "tool", "text")
 MODES = ("auto", *RUNGS)
@@ -253,10 +262,14 @@ class OpenAICompatible(Provider):
     reports_cost = False
 
     def __init__(self, config, capabilities_path=None, sleep=time.sleep):
-        base = (config.get("provider.base_url") or "").strip()
+        url_env = (config.get("provider.base_url_env") or "").strip()
+        base = ((os.environ.get(url_env) if url_env else None) or config.get("provider.base_url") or "").strip()
         if not base:
-            raise ProviderError("provider.kind = openai-compatible needs provider.base_url, for example "
-                                "\"https://api.openai.com/v1\"", fatal=True)
+            if url_env:
+                raise ProviderError(f"provider.base_url_env names ${url_env}, which is not set (and provider.base_url "
+                                    "is empty)", fatal=True)
+            raise ProviderError("provider.kind = openai-compatible needs provider.base_url (or provider.base_url_env), "
+                                "for example \"https://api.openai.com/v1\"", fatal=True)
         mode = config.get("provider.structured") or "auto"
         if mode not in MODES:
             raise ProviderError(f"provider.structured must be one of {', '.join(MODES)}, not {mode!r}", fatal=True)
@@ -272,6 +285,7 @@ class OpenAICompatible(Provider):
         self.backoff = float(config.get("provider.retry_backoff_s", 2.0))
         self.max_tokens = int(config.get("provider.max_output_tokens") or 16000)
         self.send_effort = config.get("provider.send_effort", True) is not False
+        self.stream_chat = config.get("provider.stream", True) is not False
         self.pricing = config.get("pricing") or {}
         self.capabilities_path = capabilities_path
         self._sleep = sleep
@@ -283,17 +297,15 @@ class OpenAICompatible(Provider):
     def _redact(self, text: str) -> str:
         for secret in self._secrets:
             text = text.replace(secret, "[redacted]")
+        text = scrub_url(text, self.base_url, self.endpoint)
         return re.sub(r"sk-[A-Za-z0-9_\-]{8,}", "sk-[redacted]", text)
 
     def _endpoint_id(self) -> str:
-        parts = urlsplit(self.base_url)
-        host = parts.hostname or ""
-        if parts.port:
-            host += f":{parts.port}"
-        return urlunsplit((parts.scheme, host, parts.path, "", ""))
+        """What may be shown of the endpoint: scheme, host, and port."""
+        return public_endpoint(self.base_url)
 
     def version(self) -> str:
-        return f"openai-compatible {urlsplit(self.base_url).hostname or self.base_url}"
+        return f"openai-compatible {public_endpoint(self.base_url).split('://', 1)[-1]}"
 
     def has_key(self) -> bool:
         return bool(self.api_key)
@@ -309,7 +321,8 @@ class OpenAICompatible(Provider):
 
     # Capability memory -----------------------------------------------------------------
     def _caps_key(self, model: str) -> str:
-        return f"{self._endpoint_id()}|{model}"
+        # The URL's hash tells two gateways on one host apart without storing its path.
+        return f"{self._endpoint_id()}#{hashlib.sha256(self.base_url.encode()).hexdigest()[:10]}|{model}"
 
     def _read_caps(self) -> dict:
         if not self.capabilities_path:
@@ -391,21 +404,24 @@ class OpenAICompatible(Provider):
         except (TypeError, ValueError):
             return None
 
-    def _post(self, body: dict, attempts: list) -> tuple[dict, dict]:
+    def _post(self, body: dict, attempts: list, stream: bool = False) -> tuple:
         """One request with retries for 429, 5xx, and network errors.
-        Returns (JSON body, response headers). Raises _Rejected for 400 and
-        422, and ProviderError for everything else."""
+        Returns (JSON body, response headers), or (the open response,
+        headers) when `stream` is set. Raises _Rejected for 400 and 422, and
+        ProviderError for everything else."""
         last = "no attempt was made"
         for n in range(1, self.retries + 1):
             wait = None
             try:
-                resp = requests.post(self.endpoint, headers=self._headers(), json=body,
+                resp = requests.post(self.endpoint, headers=self._headers(), json=body, stream=stream,
                                      timeout=(min(self.timeout, 30), self.timeout))
             except requests.RequestException as e:
                 last = self._redact(f"{type(e).__name__}: {e}")[:300]
                 attempts.append({"attempt": len(attempts) + 1, "error": last})
             else:
                 status = resp.status_code
+                if status == 200 and stream:
+                    return resp, {k.lower(): v for k, v in resp.headers.items()}
                 if status == 200:
                     try:
                         return resp.json(), {k.lower(): v for k, v in resp.headers.items()}
@@ -601,3 +617,165 @@ class OpenAICompatible(Provider):
             usage.model_usage = {**usage.model_usage, "structured": rung}
             return parsed, usage
         raise ProviderError("no structured-output mode is available for this schema", attempts)
+
+    # Chat (the Ask harness) -----------------------------------------------------------------
+    supports_chat = True
+
+    def tool_result_messages(self, results: list[ToolResult]) -> list[dict]:
+        """One `tool` message per call, in the order the model made them; the
+        wire has no way to put several results in one message."""
+        return [{"role": "tool", "tool_call_id": r.call.id, "content": r.content} for r in results]
+
+    def _chat_body(self, messages, tools, model, effort, system, max_tokens, caps: dict) -> dict:
+        body: dict = {"model": model, caps.get("token_param") or "max_tokens": max_tokens or self.max_tokens,
+                      "messages": ([{"role": "system", "content": system}] if system else []) + list(messages)}
+        if tools:
+            body["tools"] = [{"type": "function", "function": {"name": t["name"], "description": t["description"],
+                                                               "parameters": t["input_schema"]}} for t in tools]
+            body["tool_choice"] = "auto"
+        if self.send_effort and effort and caps.get("effort") != "drop":
+            body["reasoning_effort"] = effort
+        if self.stream_chat and caps.get("stream") != "off":
+            body["stream"] = True
+            body["stream_options"] = {"include_usage": True}
+        return body
+
+    def chat(self, messages, tools, model, effort, system=None, on_text=None, max_tokens=None) -> ChatTurn:
+        caps = self.capabilities(model)
+        body = self._chat_body(messages, tools, model, effort, system, max_tokens, caps)
+        attempts: list = []
+        for _ in range(6):
+            try:
+                resp, headers = self._post(body, attempts, stream=bool(body.get("stream")))
+                break
+            except _Rejected as e:
+                text = e.message.lower()
+                if "reasoning_effort" in body and "reasoning_effort" in text:
+                    del body["reasoning_effort"]
+                    self._remember(model, effort="drop")
+                elif "max_tokens" in body and "max_completion_tokens" in text:
+                    body["max_completion_tokens"] = body.pop("max_tokens")
+                    self._remember(model, token_param="max_completion_tokens")
+                elif "stream_options" in body and "stream_options" in text:
+                    del body["stream_options"]
+                elif body.get("stream") and "stream" in text:
+                    body.pop("stream", None)
+                    body.pop("stream_options", None)
+                    self._remember(model, stream="off")
+                elif "tool_choice" in body and "tool_choice" in text:
+                    del body["tool_choice"]
+                elif "tools" in body and ("tool" in text or "function" in text):
+                    raise ProviderError(f"the endpoint rejected tools ({e.message}); Ask through the harness needs a "
+                                        "model that supports tool calls", attempts, fatal=True)
+                else:
+                    raise ProviderError(f"the endpoint rejected the request: {e.message}", attempts)
+        else:
+            raise ProviderError("the endpoint kept rejecting the request after adjusting it", attempts)
+        if body.get("stream") and "event-stream" in (headers.get("content-type") or "").lower():
+            data = self._read_stream(resp, on_text)
+        else:
+            data = resp.json() if body.get("stream") else resp
+            data = self._read_plain(data, on_text)
+        usage = self._usage_of({"usage": data["usage"], "id": data["id"]}, headers, model)
+        return self._turn(data, usage)
+
+    def _read_plain(self, resp: dict, on_text) -> dict:
+        choice = (resp.get("choices") or [{}])[0]
+        message = choice.get("message") or {}
+        content = message.get("content") or ""
+        if isinstance(content, list):
+            content = "".join(p.get("text", "") for p in content if isinstance(p, dict))
+        if content and on_text:
+            on_text(content)
+        calls = [{"id": c.get("id") or "", "name": (c.get("function") or {}).get("name") or "",
+                  "arguments": (c.get("function") or {}).get("arguments") or ""} for c in message.get("tool_calls") or []]
+        return {"text": content, "calls": calls, "finish": choice.get("finish_reason"), "refusal": message.get("refusal"),
+                "usage": resp.get("usage") or {}, "id": resp.get("id")}
+
+    def _read_stream(self, resp, on_text) -> dict:
+        """Accumulates server-sent chat-completion chunks: text, tool calls
+        by index, the finish reason, and the usage chunk."""
+        text: list[str] = []
+        calls: dict[int, dict] = {}
+        out = {"finish": None, "refusal": None, "usage": {}, "id": None}
+        try:
+            for raw in resp.iter_lines():
+                line = raw.decode("utf-8", errors="replace").strip() if isinstance(raw, bytes) else str(raw).strip()
+                if not line.startswith("data:"):
+                    continue
+                payload = line[5:].strip()
+                if payload == "[DONE]":
+                    break
+                try:
+                    chunk = json.loads(payload)
+                except ValueError:
+                    continue
+                if not isinstance(chunk, dict):
+                    continue
+                if chunk.get("error"):
+                    err = chunk["error"]
+                    msg = err.get("message") if isinstance(err, dict) else str(err)
+                    raise ProviderError(f"the stream failed: {self._redact(str(msg))[:300]}")
+                out["id"] = out["id"] or chunk.get("id")
+                if chunk.get("usage"):
+                    out["usage"] = chunk["usage"]
+                for choice in chunk.get("choices") or []:
+                    delta = choice.get("delta") or {}
+                    piece = delta.get("content")
+                    if piece:
+                        text.append(piece)
+                        if on_text:
+                            on_text(piece)
+                    if delta.get("refusal"):
+                        out["refusal"] = (out["refusal"] or "") + delta["refusal"]
+                    for tc in delta.get("tool_calls") or []:
+                        slot = calls.setdefault(int(tc.get("index") or 0), {"id": "", "name": "", "arguments": ""})
+                        fn = tc.get("function") or {}
+                        slot["id"] = tc.get("id") or slot["id"]
+                        slot["name"] = fn.get("name") or slot["name"]
+                        slot["arguments"] += fn.get("arguments") or ""
+                    if choice.get("finish_reason"):
+                        out["finish"] = choice["finish_reason"]
+        except requests.RequestException as e:
+            raise ProviderError(self._redact(f"the stream broke: {type(e).__name__}: {e}")[:300])
+        finally:
+            resp.close()
+        out["text"] = "".join(text)
+        out["calls"] = [calls[i] for i in sorted(calls)]
+        return out
+
+    def _turn(self, data: dict, usage: Usage) -> ChatTurn:
+        tool_calls, wire_calls = [], []
+        for n, c in enumerate(data["calls"], 1):
+            cid = c["id"] or f"call_{n}"
+            arguments, error = None, None
+            raw = c["arguments"] or "{}"
+            try:
+                parsed = json.loads(raw)
+                if isinstance(parsed, dict):
+                    arguments = parsed
+                else:
+                    error = "the arguments were not a JSON object"
+            except ValueError as e:
+                error = f"the arguments were not valid JSON ({e})"
+            tool_calls.append(ToolCall(cid, c["name"], arguments, error))
+            # A malformed argument string is replayed as {}: endpoints that
+            # translate the history to another wire reject text that is not JSON.
+            wire_calls.append({"id": cid, "type": "function", "function": {
+                "name": c["name"], "arguments": raw if arguments is not None else "{}"}})
+        finish = data["finish"]
+        if data.get("refusal") or finish == "content_filter":
+            stop = "refusal"
+        elif finish == "length":
+            stop = "max_tokens"
+        elif tool_calls:
+            stop = "tool_use"
+        elif finish is None and not data["text"]:
+            raise ProviderError("the stream ended without any content or a finish reason")
+        else:
+            stop = "end"
+        message: dict = {"role": "assistant", "content": data["text"] or (None if wire_calls else "")}
+        if wire_calls:
+            message["tool_calls"] = wire_calls
+        usage.model_usage = {**usage.model_usage, "finish_reason": finish}
+        return ChatTurn(text=data["text"], tool_calls=tool_calls, stop=stop, usage=usage, message=message)

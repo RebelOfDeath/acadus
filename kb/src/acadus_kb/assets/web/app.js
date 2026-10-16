@@ -182,8 +182,8 @@
       <div class="navs">${NAV.map(([p, w], i) => `<a class="nav" href="#/${p}"${cur === p ? ' aria-current="page"' : ""}>
         <span class="n">${String(i + 1).padStart(2, "0")}</span><span class="w">${w}</span>${badge(p)}</a>`).join("")}</div>
       <div class="rail-foot">
-        <div class="${busy ? "busy" : "ok"}">${busy ? "sync running" : `claude ${esc(ov?.kb.claude || "")} ready`}</div>
-        <div>${esc(ov?.kb.model || "")} via claude -p</div>
+        <div class="${busy ? "busy" : "ok"}">${busy ? "sync running" : ov?.kb.provider && ov.kb.provider !== "claude-cli" ? `${esc(ov.kb.provider)} ready` : `claude ${esc(ov?.kb.claude || "")} ready`}</div>
+        <div>${esc(ov?.kb.model || "")} via ${ov?.kb.provider && ov.kb.provider !== "claude-cli" ? esc(ov.kb.provider) : "claude -p"}</div>
         <div>${esc(ov?.kb.root || "")}</div>
         <div><button data-action="theme">theme: ${theme}</button></div>
       </div>`;
@@ -910,14 +910,14 @@
           return `<div class="src"><span class="n">${n + 1}</span><div>${link(pid, labelOf(pid), "t")}
             ${k === "claim" ? `<div class="c"><span class="loc">#${esc(id.split("#")[1])}</span> ${esc(labelOf(id))}</div>` : ""}</div></div>`;
         }).join("")}</div>` : ""}
-        ${t.result ? `<div class="meta-foot"><span>${esc(t.result.model)} via claude -p</span><span>${plural(t.tools.length, "tool call")}</span>
+        ${t.result ? `<div class="meta-foot"><span>${esc(t.result.model)} via ${esc(t.result.engine || "claude -p")}</span><span>${plural(t.tools.length, "tool call")}</span>
           <span>${plural(t.result.turns, "turn")}</span><span>${(t.result.duration_ms / 1000).toFixed(1)} s</span><span>$${t.result.cost_usd.toFixed(3)}</span>
           <button class="copy" data-action="copy" data-text="${esc(`## ${t.q}\n\n${t.text}`)}">copy as markdown</button></div>` : ""}
       </div>
       <aside class="trace"><span class="label">Trace</span>
         ${t.tools.map((x) => `<div class="tcall${x.pending ? " pending" : ""}"><div class="nm">${esc(x.name)}</div>
           <div class="in">${esc(Object.entries(x.input).map(([k, v]) => `${k}: ${JSON.stringify(v)}`).join(", "))}</div>
-          <div class="out">${x.pending ? "running" : `${esc(x.summary)}, ${x.ms} ms`}</div></div>`).join("") || `<div class="tcall pending"><div class="out">starting claude -p</div></div>`}
+          <div class="out">${x.pending ? "running" : `${esc(x.summary)}, ${x.ms} ms`}</div></div>`).join("") || `<div class="tcall pending"><div class="out">starting</div></div>`}
       </aside>
     </article>`;
   }
@@ -953,7 +953,7 @@
       "What do my papers say about newcomers and assistants?", "What should I read before the onboarding replication?"];
     return {
       html: `
-      <div class="eyebrow"><b>Ask</b><span>answered by claude -p with the acadus-kb MCP tools, read-only</span></div>
+      <div class="eyebrow"><b>Ask</b><span>answered with the acadus-kb tools, read-only</span></div>
       <form class="askbox" id="askf"><textarea id="askq" rows="1" placeholder="Ask your papers anything." aria-label="Question">${esc(q)}</textarea>
         <button class="btn signal" type="submit">Ask</button></form>
       <div class="scope">Scope <span class="tag fill">${about ? esc(labelOf(about)) : "whole knowledge base"}</span>${about ? `<a class="copy" href="#/ask">clear</a>` : ""}

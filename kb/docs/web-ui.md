@@ -29,7 +29,7 @@ dark at the bottom of the rail.
 | Challenge | Status, statement, narrative, and the timeline of every paper's stance |
 | Contradictions | Claim pairs side by side with both quotes, filterable by concept |
 | Traverse | One column per hop: each click opens the neighbours of what you picked, grouped by relation, with the quote behind the edge |
-| Ask | A question answered by `claude -p` with this knowledge base's MCP tools, streamed, with numbered citations and the tool trace |
+| Ask | A question answered by Claude Code or by acadus-kb's own agent harness, over this knowledge base's read tools, streamed, with numbered citations and the tool trace |
 | Review | Open proposals with their rationale, evidence, and patch; approve or reject with a note |
 
 ![A paper record](images/paper.png)
@@ -92,12 +92,37 @@ every one. A challenge waiting for review links to its proposal.
 
 ## Ask
 
-Ask runs `claude -p` with this knowledge base's MCP server attached and only
-its read tools allowed, with `web.ask_budget_usd` (default $1.00) and
-`web.ask_max_turns` (16) as limits. Answers cite `[[paper#cN]]` ids, which
-render as numbered links to the claim and its quote. Each exchange is saved
-under `.acadus-kb/asks/` and listed under Earlier. Scope a question to a
-paper, concept, or challenge with the "Ask about it" button on its page.
+Ask answers a question from the knowledge base's read tools (`search`,
+`get`, `neighbors`, `path`, `challenges`, `contradictions`, `timeline`,
+`queue`, `sql`). Two engines can run it, chosen by `web.ask_engine`:
+
+| `web.ask_engine` | What runs |
+|---|---|
+| `auto` (default) | The harness when `provider.kind` is `anthropic-sdk` or `openai-compatible`, else `claude -p` |
+| `claude-cli` | `claude -p` with this knowledge base's MCP server attached and only its read tools allowed. It needs its own Claude Code login (or `ANTHROPIC_API_KEY`), whatever `provider.kind` is. It uses `provider.model_synth` and `provider.effort`, as it always has |
+| `harness` | acadus-kb's own tool loop over the configured provider, with no Claude CLI. It uses `provider.model_ask` (default `claude-opus-5-5`) at `provider.effort_ask` (`high`). It is an error with `provider.kind = "claude-cli"`, which has no chat API |
+
+The harness gives the model the tool definitions, runs each tool call in
+process (the same code the MCP server runs), and answers every call of a turn
+before the next model call. A tool that fails, a tool name that does not
+exist, and arguments that are not a JSON object come back to the model as an
+error result, so it can correct itself. Text streams to the page as the model
+writes it. The loop stops at `web.ask_max_turns` model turns (default 16),
+at `web.ask_budget_usd` spent (default $1.00, checked after each turn), or at
+`web.ask_timeout_s` seconds (default 600); a run that stops this way keeps
+what the model had written and shows a note above the answer. The harness
+needs `provider.model_ask` under `[pricing]` so it can price turns, and says
+which key to add when it is missing. With JetBrains Central, Claude models
+(Opus 5.5 for Ask) are reached through the Anthropic wire, which is
+`provider.kind = "anthropic-sdk"`; see
+[getting-started.md](getting-started.md#running-without-claude-code).
+
+Answers cite `[[paper#cN]]` ids, which render as numbered links to the claim
+and its quote. Each exchange is saved under `.acadus-kb/asks/` and listed
+under Earlier, whichever engine ran it; the footer of an answer names the
+engine and model. Scope a question to a paper, concept, or challenge with the
+"Ask about it" button on its page. `acadus-kb ask` runs the same engines from
+a terminal ([cli.md](cli.md)).
 
 ## Security
 

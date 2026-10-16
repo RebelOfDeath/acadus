@@ -19,8 +19,14 @@ starter file with the common ones.
 | Kind | Calls go through | Needs |
 |---|---|---|
 | `claude-cli` (default) | `claude -p`, one subprocess per call | Claude Code logged in, or `ANTHROPIC_API_KEY` |
-| `anthropic-sdk` | The Anthropic Messages API, with Message Batches for large backfills | The `sdk` extra (`pip install acadus-kb[sdk]`) and `ANTHROPIC_API_KEY` |
-| `openai-compatible` | A chat-completions endpoint: OpenAI, a LiteLLM proxy, vLLM, JetBrains Central, or any other | `provider.base_url` and usually an API key |
+| `anthropic-sdk` | The Anthropic Messages API, with Message Batches for large backfills | The `sdk` extra (`pip install acadus-kb[sdk]`) and `ANTHROPIC_API_KEY`, or `provider.base_url` and `provider.api_key_env` for a gateway |
+| `openai-compatible` | A chat-completions endpoint: OpenAI, a LiteLLM proxy, vLLM, JetBrains Central's OpenAI wire, or any other | `provider.base_url` (or `provider.base_url_env`) and usually an API key |
+
+JetBrains Central's OpenAI wire serves OpenAI models. Claude models, Opus 5.5
+for Ask included, are reached through Central's Anthropic wire, so a setup
+that wants Claude through Central uses `anthropic-sdk` with `provider.base_url_env`
+pointing at that URL. Both kinds run cards, the light calls, synthesis, and the
+Ask harness.
 
 | Key | Default | Meaning |
 |---|---|---|
@@ -29,11 +35,11 @@ starter file with the common ones.
 | `provider.model_card` | `claude-sonnet-5-5` | Model for cards |
 | `provider.model_light` | `claude-sonnet-5-5` | Alias adjudication, completion, claim pairing, hygiene |
 | `provider.model_synth` | `claude-sonnet-5-5` | Concept state, challenge narratives, deltas, briefs |
-| `provider.model_ask` | `claude-opus-5-5` | Reserved for the Ask harness. Ask currently runs `claude -p` with `model_synth` and `effort` |
+| `provider.model_ask` | `claude-opus-5-5` | Model for the Ask harness (`web.ask_engine`, below). Ask through `claude -p` keeps using `model_synth` and `effort`, as before |
 | `provider.effort_card` | `high` | Effort for cards: `low`, `medium`, `high`, `xhigh`, or `max`. Without this key the older `provider.effort` applies, then `high` |
 | `provider.effort_light` | `low` | Effort for the light calls |
 | `provider.effort_synth` | `medium` | Effort for synthesis, deltas, and briefs. Without this key the older `provider.effort` applies, then `medium` |
-| `provider.effort_ask` | `high` | Reserved for the Ask harness, with `model_ask` |
+| `provider.effort_ask` | `high` | Effort for the Ask harness, with `model_ask` |
 | `provider.effort` | unset | The effort of releases before the per-stage keys. A config that sets only this key keeps its meaning: it applies to cards and synthesis |
 | `provider.send_effort` | `true` | `false` stops `anthropic-sdk` and `openai-compatible` from sending the effort at all |
 | `provider.concurrency` | `4` | Card calls at once |
@@ -43,6 +49,7 @@ starter file with the common ones.
 | `provider.isolation` | `auto` | `bare` when `ANTHROPIC_API_KEY` is set, else `safe-mode`. Both keep your own Claude Code customizations out of the calls (`claude-cli`) |
 | `provider.max_turns` | `2` | Passed as `--max-turns`; raised by one per retry (up to 4) after `error_max_turns` (`claude-cli`) |
 | `provider.timeout_s` | `600` | Per-call timeout |
+| `provider.stream` | `true` | `anthropic-sdk` and `openai-compatible` stream the Ask harness's replies so text reaches the page as it is written. `false` sends plain requests. An endpoint that rejects streaming is detected and gets plain requests automatically |
 | `provider.max_output_tokens` | `16000` | Output limit per call for `anthropic-sdk` and `openai-compatible` (thinking tokens count against it) |
 | `provider.batch`, `provider.batch_min` | `false`, `20` | Message Batches for cards, with the `anthropic-sdk` provider |
 | `pricing."<model>"` | see below | `input` and `output` USD per million tokens, for estimates, budgets, and costs computed by `anthropic-sdk` and `openai-compatible` |
@@ -94,11 +101,39 @@ that produced it. To redo cards with the new model on purpose, use
 `acadus-kb recard` (see [cli.md](cli.md)). Records written before this rule,
 whose version hash included the model id, still count as current.
 
+### The `anthropic-sdk` provider
+
+By default the SDK reads its own environment: `ANTHROPIC_API_KEY` (or
+`ANTHROPIC_AUTH_TOKEN`) and `ANTHROPIC_BASE_URL`. Three keys override that, for
+a gateway such as JetBrains Central's Anthropic wire:
+
+| Key | Default | Meaning |
+|---|---|---|
+| `provider.base_url` | unset | The API base URL, passed to the SDK client. Unset means the SDK's own resolution |
+| `provider.base_url_env` | unset | Name of an environment variable that holds the URL. Use it when the URL carries a secret, as Central's does (`.../wire/<secret>/<agent>/<route>`). The variable wins over `provider.base_url` when it is set; a named variable that is empty and has no `base_url` to fall back on is an error that names it |
+| `provider.api_key_env` | unset | Name of the environment variable that holds the key, passed to the SDK client. Unset means `ANTHROPIC_API_KEY` or `ANTHROPIC_AUTH_TOKEN` |
+
+`provider.retries`, `provider.max_output_tokens`, `provider.send_effort`,
+`provider.stream`, and `provider.batch*` apply as in the table above. Structured
+calls (cards and the other stages) use native structured outputs with the effort
+in `output_config.effort`. The Ask harness uses the same client for a tool loop
+on Opus 5.5 or Sonnet 5.5: it sends no `thinking` parameter (thinking is always
+on for those models), uses `tool_choice: auto` (a forced choice is a 400), puts
+the results of parallel tool calls in one user message, and hands the reply's
+content blocks back unchanged so thinking blocks keep their signatures.
+
+A base URL can hold a secret, so no output shows more than its scheme, host,
+and port. That covers `doctor`, error messages, attempt records and run logs,
+and the capability cache for `openai-compatible`. Put such a URL in the
+environment and name it with `base_url_env`, so the file you commit never
+contains it.
+
 ### The `openai-compatible` provider
 
 | Key | Default | Meaning |
 |---|---|---|
-| `provider.base_url` | none, required | The endpoint's base URL, for example `https://api.openai.com/v1`. Requests go to `<base_url>/chat/completions` |
+| `provider.base_url` | none, required unless `base_url_env` gives one | The endpoint's base URL, for example `https://api.openai.com/v1`. Requests go to `<base_url>/chat/completions` |
+| `provider.base_url_env` | unset | Name of an environment variable that holds the URL, for a gateway whose URL contains a secret (JetBrains Central's OpenAI wire has one in the path). The variable wins over `base_url` when set. Only scheme, host, and port are ever shown in output |
 | `provider.api_key_env` | `OPENAI_API_KEY` | Name of the environment variable that holds the key. The key goes only in the `Authorization: Bearer` header. It is never written to a log or an error message |
 | `provider.extra_headers` | `{}` | A table of extra request headers, for a gateway that wants its own token or routing header. Values are also kept out of errors |
 | `provider.timeout_s` | `600` | Read timeout per request |
@@ -227,7 +262,10 @@ exact and near hits, and the policies.
 | `team.mode` | `solo` | `solo` commits to the current branch; `pr` pushes a branch and opens a pull request |
 | `team.auto_commit`, `team.remote`, `team.base_branch` | `true`, `origin`, `main` | Git behaviour after a sync |
 | `validate.max_attempts` | `5` | Failed gates in a row before `sync` refuses to run |
-| `web.ask_budget_usd`, `web.ask_max_turns` | `1.00`, `16` | Per-question cap and turn limit for Ask |
+| `web.ask_engine` | `auto` | What answers Ask, in the web page and in `acadus-kb ask`. `auto` uses the harness when `provider.kind` is not `claude-cli`, else `claude -p`. `claude-cli` always runs Claude Code (which needs its own login, whatever `provider.kind` says). `harness` always runs the agent harness, and is an error with `provider.kind = "claude-cli"` because that provider has no chat API |
+| `web.ask_budget_usd` | `1.00` | Spend cap per question. With `claude -p` it is `--max-budget-usd`. The harness checks it after each model turn, so one turn can overshoot. Through `anthropic-sdk` and `openai-compatible` it needs `provider.model_ask` under `[pricing]`; without a price the question is refused with a message naming the key to add |
+| `web.ask_max_turns` | `16` | Model turns per question. When the harness reaches the limit it returns whatever the model had written, with a note, instead of failing |
+| `web.ask_timeout_s` | `600` | Wall-clock limit per question for the harness, also enforced while text streams. The partial answer is kept, with a note |
 
 ## Environment variables
 
@@ -235,8 +273,9 @@ exact and near hits, and the policies.
 |---|---|
 | `ACADUS_KB_ROOT` | The knowledge base, for commands run elsewhere |
 | `ACADUS_WEB_TOKEN` | The web UI's access token |
+| `ACADUS_MCP_TOKEN` | The access token for `serve mcp --http` (see [mcp.md](mcp.md#over-http)) |
 | `ACADUS_USER` | The email `--user` defaults to: whose reading state and notes `mark`, `get`, `queue`, `add`, `sync`, and `serve` use in a shared knowledge base. A personal knowledge base ignores it |
 | `ACADUS_DISPLAY_ROOT` | The path the web UI shows (useful in a container) |
-| `ANTHROPIC_API_KEY`, `ANTHROPIC_BASE_URL` | Model credentials and an optional gateway; with a key set, `claude-cli` calls run with `--bare`, and `anthropic-sdk` reads the key |
+| `ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN`, `ANTHROPIC_BASE_URL` | Model credentials and an optional gateway; with `ANTHROPIC_API_KEY` set, `claude-cli` calls run with `--bare`. `anthropic-sdk` reads them unless `provider.api_key_env`, `provider.base_url`, or `provider.base_url_env` say otherwise |
 | `OPENAI_API_KEY` | The key for `openai-compatible` (the name is `provider.api_key_env`) |
 | `ZOTERO_API_KEY` | Zotero API mode (the name is `sources.zotero.api_key_env`) |

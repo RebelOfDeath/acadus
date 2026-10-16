@@ -11,7 +11,23 @@ declared. The stage effort goes in `output_config.effort`. No `thinking`
 parameter is sent, because Opus 5.5 rejects `thinking: {type: "disabled"}`.
 The reply is validated again with jsonschema. The SDK reports tokens but not
 cost, so `total_cost_usd` is computed from the [pricing] table (halved for
-batch requests) and is None for a model that is not listed there."""
+batch requests) and is None for a model that is not listed there.
+
+Where the API is reached. By default the SDK reads its own environment
+(`ANTHROPIC_API_KEY` or `ANTHROPIC_AUTH_TOKEN`, `ANTHROPIC_BASE_URL`).
+`provider.base_url` (or `provider.base_url_env`, which names a variable that
+holds the URL) and `provider.api_key_env` override that, for a gateway such
+as JetBrains Central's Anthropic wire. A gateway URL can carry a secret path
+segment, so nothing this module raises or records shows more than the URL's
+scheme, host, and port.
+
+`chat()` is one turn of the Ask harness's loop. Opus 5.5 and Sonnet 5.5 think
+on every call, so no `thinking` parameter is sent; effort goes in
+`output_config.effort`; `tool_choice` is `auto` because a forced choice is a
+400; and the reply's content blocks, thinking blocks included, are returned
+as the SDK gave them so the history can carry them back untouched. The reply
+is streamed (`client.messages.stream`) so a long answer does not time out and
+text reaches the page as it is written."""
 from __future__ import annotations
 
 import json
@@ -20,7 +36,7 @@ import time
 
 import jsonschema
 
-from . import Provider, ProviderError, Usage
+from . import ChatTurn, Provider, ProviderError, ToolCall, ToolResult, Usage, public_endpoint, scrub_url
 
 EFFORTS = ("low", "medium", "high", "xhigh", "max")
 
@@ -48,10 +64,27 @@ class AnthropicSDK(Provider):
             import anthropic
         except ImportError as e:
             raise ProviderError("provider.kind = anthropic-sdk needs `pip install acadus-kb[sdk]`", fatal=True) from e
-        if not os.environ.get("ANTHROPIC_API_KEY"):
-            raise ProviderError("the anthropic-sdk provider reads ANTHROPIC_API_KEY, which is not set", fatal=True)
+        url_env = (config.get("provider.base_url_env") or "").strip()
+        self.base_url = ((os.environ.get(url_env) if url_env else None) or config.get("provider.base_url") or "").strip()
+        if url_env and not self.base_url:
+            raise ProviderError(f"provider.base_url_env names ${url_env}, which is not set (and provider.base_url is "
+                                "empty)", fatal=True)
+        key_env = (config.get("provider.api_key_env") or "").strip()
+        self.api_key = os.environ.get(key_env, "") if key_env else ""
+        if key_env and not self.api_key:
+            raise ProviderError(f"provider.api_key_env names ${key_env}, which is not set", fatal=True)
+        if not key_env and not (os.environ.get("ANTHROPIC_API_KEY") or os.environ.get("ANTHROPIC_AUTH_TOKEN")):
+            raise ProviderError("the anthropic-sdk provider reads ANTHROPIC_API_KEY (or the variable named by "
+                                "provider.api_key_env), which is not set", fatal=True)
         self.anthropic = anthropic
-        self.client = anthropic.Anthropic(max_retries=int(config.get("provider.retries") or 3))
+        client_args: dict = {"max_retries": int(config.get("provider.retries") or 3)}
+        if self.base_url:
+            client_args["base_url"] = self.base_url
+        if self.api_key:
+            client_args["api_key"] = self.api_key
+        self.client = anthropic.Anthropic(**client_args)
+        self.stream_chat = config.get("provider.stream", True) is not False
+        self._secrets = [self.api_key] if len(self.api_key) >= 6 else []
         self.pricing = config.get("pricing") or {}
         self.send_effort = config.get("provider.send_effort", True) is not False
         self.max_tokens = int(config.get("provider.max_output_tokens") or 16000)
@@ -59,6 +92,17 @@ class AnthropicSDK(Provider):
 
     def version(self) -> str:
         return f"anthropic-sdk {getattr(self.anthropic, '__version__', '?')}"
+
+    def _redact(self, text) -> str:
+        text = str(text)
+        for secret in self._secrets:
+            text = text.replace(secret, "[redacted]")
+        return scrub_url(text, self.base_url)
+
+    def endpoint_id(self) -> str:
+        """What may be shown of the endpoint: scheme, host, and port, or the
+        SDK's default when no URL is configured."""
+        return public_endpoint(self.base_url) if self.base_url else "the SDK default (ANTHROPIC_BASE_URL or api.anthropic.com)"
 
     def _params(self, system_prompt, user_text, schema, model, anchor, effort=None) -> dict:
         output_config: dict = {"format": {"type": "json_schema", "schema": _output_schema(self.anthropic, schema)}}
@@ -108,9 +152,9 @@ class AnthropicSDK(Provider):
             message = self.client.messages.create(
                 **self._params(system_prompt, user_text, schema, model, anchor, effort))
         except self.anthropic.AuthenticationError as e:
-            raise ProviderError(str(e), fatal=True)
+            raise ProviderError(self._redact(e), fatal=True)
         except self.anthropic.APIError as e:
-            raise ProviderError(str(e))
+            raise ProviderError(self._redact(e))
         return self._parse(message, schema, model)
 
     def complete_structured_batch(self, requests: list[dict]) -> dict[str, tuple]:
@@ -143,3 +187,88 @@ class AnthropicSDK(Provider):
         for cid in by_id:
             out.setdefault(cid, (None, None, "missing from batch results"))
         return out
+
+    # Chat (the Ask harness) -----------------------------------------------------------------
+    supports_chat = True
+
+    def tool_result_messages(self, results: list[ToolResult]) -> list[dict]:
+        """All results of one assistant turn in ONE user message, as the API
+        requires for parallel tool calls; the tool_result blocks come first."""
+        blocks = []
+        for r in results:
+            block = {"type": "tool_result", "tool_use_id": r.call.id, "content": r.content}
+            if r.is_error:
+                block["is_error"] = True
+            blocks.append(block)
+        return [{"role": "user", "content": blocks}]
+
+    def _chat_params(self, messages, tools, model, effort, system, max_tokens) -> dict:
+        params: dict = {"model": model, "max_tokens": max_tokens or self.max_tokens, "messages": messages}
+        if system:
+            params["system"] = system
+        if tools:
+            params["tools"] = [{"name": t["name"], "description": t["description"], "input_schema": t["input_schema"]}
+                               for t in tools]
+            params["tool_choice"] = {"type": "auto"}
+        if self.send_effort and effort in EFFORTS:
+            params["output_config"] = {"effort": effort}
+        return params
+
+    def chat(self, messages, tools, model, effort, system=None, on_text=None, max_tokens=None) -> ChatTurn:
+        params = self._chat_params(messages, tools, model, effort, system, max_tokens)
+        try:
+            message = None
+            if self.stream_chat:
+                try:
+                    with self.client.messages.stream(**params) as stream:
+                        for piece in stream.text_stream:
+                            if on_text and piece:
+                                on_text(piece)
+                        message = stream.get_final_message()
+                except self.anthropic.BadRequestError as e:
+                    if "stream" not in str(e).lower():
+                        raise
+                    self.stream_chat = False  # the endpoint does not stream; plain requests from now on
+            if message is None:
+                message = self.client.messages.create(**params)
+                text = "".join(b.text for b in message.content if getattr(b, "type", None) == "text")
+                if text and on_text:
+                    on_text(text)
+        except self.anthropic.AuthenticationError as e:
+            raise ProviderError(self._redact(e), fatal=True)
+        except self.anthropic.APIError as e:
+            raise ProviderError(self._redact(e))
+        return self._turn(message, model)
+
+    def _turn(self, message, model: str) -> ChatTurn:
+        blocks = list(message.content)
+        calls = []
+        for b in blocks:
+            if getattr(b, "type", None) != "tool_use":
+                continue
+            args = getattr(b, "input", None)
+            ok = isinstance(args, dict)
+            calls.append(ToolCall(b.id, b.name, args if ok else None, None if ok else "the tool input was not a JSON object"))
+        reason = getattr(message, "stop_reason", None)
+        if reason == "refusal":
+            stop = "refusal"
+        elif reason in ("max_tokens", "model_context_window_exceeded"):
+            stop = "max_tokens"
+        elif reason == "tool_use" and calls:
+            stop = "tool_use"
+        else:
+            stop = "end"
+        u = message.usage
+        cost = self._cost(model, u)
+        usage = Usage(
+            input_tokens=getattr(u, "input_tokens", 0) or 0, output_tokens=getattr(u, "output_tokens", 0) or 0,
+            cache_read_input_tokens=getattr(u, "cache_read_input_tokens", 0) or 0,
+            cache_creation_input_tokens=getattr(u, "cache_creation_input_tokens", 0) or 0,
+            total_cost_usd=cost, session_id=getattr(message, "id", None),
+            model_usage={"cost_source": "computed from [pricing]" if cost is not None else "unknown", "stop_reason": reason},
+            provider=self.name)
+        text = "".join(b.text for b in blocks if getattr(b, "type", None) == "text")
+        # The blocks go back into the history exactly as returned: thinking
+        # blocks carry a signature and must not be edited, dropped, or reordered.
+        return ChatTurn(text=text, tool_calls=calls, stop=stop, usage=usage,
+                        message={"role": "assistant", "content": message.content})

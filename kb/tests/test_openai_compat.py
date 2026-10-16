@@ -63,7 +63,9 @@ def test_json_schema_rung_request_shape_and_memory(server, tmp_path):
     assert usage.input_tokens == 1000 and usage.output_tokens == 100 and usage.session_id == "chatcmpl-1"
     assert usage.model_usage["structured"] == "json_schema"
     assert list(caps(tmp_path).values()) == [{"structured": "json_schema"}]
-    assert server.url.replace("http://", "") in next(iter(caps(tmp_path)))
+    # The key names the host and port and a hash of the URL; the path may hold a secret.
+    key = next(iter(caps(tmp_path)))
+    assert server.url.replace("http://", "").removesuffix("/v1") in key and "/v1" not in key
 
 
 def test_endpoint_rejects_response_format_falls_back_to_a_tool_and_remembers(server, tmp_path):

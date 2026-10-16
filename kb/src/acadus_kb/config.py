@@ -82,6 +82,8 @@ DEFAULTS: dict = {
     "network": {"offline": False, "user_agent": "acadus-kb/1.0 (+https://github.com/JetBrains-Research/acadus-kb)"},
     "team": {"mode": "solo", "auto_commit": True, "remote": "origin", "base_branch": "main"},
     "validate": {"max_attempts": 5},
+    # Ask. `ask_engine`: auto (the harness unless provider.kind is claude-cli) | claude-cli | harness.
+    "web": {"ask_engine": "auto", "ask_max_turns": 16, "ask_budget_usd": 1.0, "ask_timeout_s": 600},
     # USD per million tokens. Users add any model under [pricing].
     "pricing": {
         "claude-sonnet-5-5": {"input": 2.0, "output": 10.0},
