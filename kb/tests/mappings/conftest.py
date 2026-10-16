@@ -1,14 +1,20 @@
 import shutil
 
 import pytest
+from helpers import assert_unchanged, tree_state
 from mapscenario import scenario
 
 from acadus_kb.kb import KB
 
 
-@pytest.fixture(scope="module")
+@pytest.fixture(scope="session")
 def template(tmp_path_factory):
-    return scenario(tmp_path_factory.mktemp("maps"))
+    """Built once per session (per xdist worker); tests only ever read it, `world` copies it."""
+    base = tmp_path_factory.mktemp("maps")
+    hax, mine = scenario(base)
+    before = tree_state(base)
+    yield hax, mine
+    assert_unchanged(base, before)
 
 
 @pytest.fixture

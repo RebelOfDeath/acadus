@@ -18,6 +18,7 @@ import time
 import pytest
 from cachehelpers import paper_pdf
 from contribscenario import ALICE, MAINT, SECRET_NOTE, build_hax, build_mine, leaks, pid_by_title
+from helpers import assert_unchanged, tree_state
 from server_support import build_org, git, make_cfg, sa
 from test_server_web import stream
 
@@ -30,14 +31,17 @@ BOB, CAROL, ERIN = "bob@example.org", "carol@example.org", "erin@example.org"
 BASE = "https://kb.example.org"
 
 
-@pytest.fixture(scope="module")
+@pytest.fixture(scope="session")
 def built(tmp_path_factory):
+    """Built once per session (per xdist worker); `world` copies it for each test."""
     mp = pytest.MonkeyPatch()
     mp.delenv("ACADUS_USER", raising=False)
     base = tmp_path_factory.mktemp("srvcontrib")
     hax, mine = build_hax(base), build_mine(base)
     mp.undo()
-    return hax, mine
+    before = tree_state(base)
+    yield hax, mine
+    assert_unchanged(base, before)
 
 
 @pytest.fixture

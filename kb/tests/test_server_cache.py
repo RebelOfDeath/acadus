@@ -318,11 +318,24 @@ def bulk_insert(o, n: int, seed: int = 7) -> None:
                         "cost_usd": 0.1, "created_at": now_utc(), "fingerprint": json.dumps(sig), "meta": json.dumps(meta),
                         "card": "{}", "card_bytes": 2})
         index += CS._index_rows(key, meta, sig)
-    with o.db.tx() as con:
-        for i in range(0, len(entries), 2000):
-            con.execute(D.cache_entries.insert(), entries[i:i + 2000])
-        for i in range(0, len(index), 20000):
-            con.execute(D.cache_index.insert(), index[i:i + 20000])
+    with o.db.tx() as con:      # one transaction; Postgres takes the rows through COPY, which is far faster than INSERT
+        if o.db.dialect == "postgresql":
+            # The foreign key is dropped for the load and added back (and checked in one pass) before the commit.
+            fk = "cache_index_key_fkey"
+            con.exec_driver_sql(f"ALTER TABLE cache_index DROP CONSTRAINT {fk}")
+            with con.connection.driver_connection.cursor() as cur:
+                for table, rows in ((D.cache_entries, entries), (D.cache_index, index)):
+                    cols = [c.name for c in table.columns]
+                    with cur.copy(f"COPY {table.name} ({', '.join(cols)}) FROM STDIN") as copy:
+                        for r in rows:
+                            copy.write_row([r.get(c) for c in cols])
+            con.exec_driver_sql(f"ALTER TABLE cache_index ADD CONSTRAINT {fk} FOREIGN KEY (key) "
+                                "REFERENCES cache_entries (key) ON DELETE CASCADE")
+        else:
+            for i in range(0, len(entries), 2000):
+                con.execute(D.cache_entries.insert(), entries[i:i + 2000])
+            for i in range(0, len(index), 20000):
+                con.execute(D.cache_index.insert(), index[i:i + 20000])
 
 
 def test_a_search_over_ten_thousand_records_reads_a_bounded_number_of_rows(o):

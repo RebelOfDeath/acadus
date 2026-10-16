@@ -120,7 +120,7 @@ def test_pull_is_a_no_op_that_reports_hosted(fed):
     events = stream(fed.as_user(BOB), f"/kb/hax/api/stream/{r.json()['id']}")
     assert events[-1]["type"] == "done" and events[-1]["run"]["summary"]["upstreams"][0]["status"] == "hosted"
     assert fed.as_user(CAROL).get(f"/kb/hax/api/stream/{r.json()['id']}").status_code == 404
-    assert fed.worker.wait_idle(5) and not fed.jobs_out.exists(), "no job ran"
+    assert fed.worker.wait_idle(60) and not fed.jobs_out.exists(), "no job ran"
 
 
 def test_copy_needs_contributor_here_and_reader_on_the_upstream(fed):

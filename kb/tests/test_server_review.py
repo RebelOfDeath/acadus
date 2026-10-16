@@ -373,7 +373,7 @@ def test_10_a_job_past_its_timeout_is_killed(tmp_path, db_url, server_env, close
     o.kb("hax", owner=ALICE)
     t0 = time.time()
     job = o.as_user(ALICE).post("/kb/hax/api/jobs", json={"kind": "validate"}).json()
-    assert o.worker.wait_idle(30) and time.time() - t0 < 20
+    assert o.worker.wait_idle(55) and time.time() - t0 < 50      # the script sleeps 60 s: only the kill ends it sooner
     row = o.worker.get(job["id"])
     assert row["status"] == "timed-out" and "timeout_s" in o.worker.log(row)
     assert any(a["action"] == "job.timed-out" for a in o.admin.list_audit())

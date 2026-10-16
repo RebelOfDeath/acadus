@@ -433,6 +433,9 @@ def test_the_switcher_lists_readable_kbs_only(h):
 FAKE = textwrap.dedent("""
     import json, os, sys, time
     start = time.time()
+    gate = os.environ.get("FAKE_JOB_GATE")
+    while gate and not os.path.exists(gate) and time.time() - start < 300:     # held until the test creates the file
+        time.sleep(0.02)
     time.sleep(float(os.environ.get("FAKE_JOB_SLEEP", "0")))
     print(json.dumps({"type": "event", "event": "stage", "stage": "card", "state": "start"}), file=sys.stderr, flush=True)
     with open(os.environ["FAKE_JOB_OUT"], "a") as f:
@@ -447,7 +450,7 @@ def jh(tmp_path, db_url, server_env, golden_kb, monkeypatch):  # noqa: F811
     script.write_text(FAKE)
     out = tmp_path / "runs.jsonl"
     monkeypatch.setenv("FAKE_JOB_OUT", str(out))
-    cfg = make_cfg(tmp_path, db_url, jobs={"pass_env": ["FAKE_JOB_OUT", "FAKE_JOB_SLEEP"], "max_concurrent": 4})
+    cfg = make_cfg(tmp_path, db_url, jobs={"pass_env": ["FAKE_JOB_OUT", "FAKE_JOB_SLEEP", "FAKE_JOB_GATE"], "max_concurrent": 4})
     o = hosted_org(build_org(cfg, worker_command=[sys.executable, str(script)]), golden_kb)
     o.out = out
     yield o
@@ -472,7 +475,8 @@ def runs(o):
 
 
 def test_ui_jobs_go_through_the_worker_and_serialize_per_kb(jh, monkeypatch):
-    monkeypatch.setenv("FAKE_JOB_SLEEP", "0.5")
+    gate = jh.out.parent / "gate"
+    monkeypatch.setenv("FAKE_JOB_GATE", str(gate))      # the first job holds the KB until both are filed
     (jh.folder("hax") / "inbox").mkdir(exist_ok=True)
     (jh.folder("hax") / "inbox" / "p.pdf").write_bytes(b"%PDF-1.4")
     carol = jh.as_user(CAROL)
@@ -480,6 +484,7 @@ def test_ui_jobs_go_through_the_worker_and_serialize_per_kb(jh, monkeypatch):
     b = carol.post("/kb/hax/api/jobs", json={"items": [{"label": "10.1234/abc"}]})
     assert a.status_code == b.status_code == 202, a.text
     assert a.json()["id"].startswith("job-") and b.json()["job"]["status"] == "queued"
+    gate.write_text("go")
     events = stream(carol, f"/kb/hax/api/stream/{b.json()['id']}")
     assert events[0]["text"].startswith("queued") and events[-1]["type"] == "done"
     assert events[-1]["run"]["status"] == "success" and events[-1]["run"]["cost_usd"] == 0.5

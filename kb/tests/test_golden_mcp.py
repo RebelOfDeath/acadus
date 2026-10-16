@@ -1,5 +1,5 @@
-"""Every MCP tool's output must stay byte-identical across the tool-registry
-refactor (design/multi-tenancy.md, M2). tests/golden/mcp.json was captured
+"""Every MCP tool's output must stay byte-identical across the refactor that
+introduced the tool registry. tests/golden/mcp.json was captured
 from the code before that refactor: the advertised tool list (names,
 descriptions, input and output schemas) and, for each tool, the wire form of
 the result (error flag, structured content, text content) on tests/golden/kb,

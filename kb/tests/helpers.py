@@ -2,14 +2,52 @@
 answers every stage from the paper text it is given."""
 from __future__ import annotations
 
+import importlib
 import json
+import pkgutil
 import re
+import sys
 from pathlib import Path
 
 LOREM = (
     "The study was carried out over twelve weeks with professional developers working on their own code bases. "
     "Participants completed tasks with and without the assistant while we logged interactions and outcomes. "
 )
+
+
+def freeze_today(monkeypatch, day: str) -> None:
+    """Makes `util.today()` return `day` everywhere, whatever the import order. Modules that did
+    `from .util import today` hold their own reference, so every submodule is imported first (a
+    module first imported while the clock is frozen would keep the frozen function for the rest of
+    the process, and one imported later keeps the real one) and every name bound to the real
+    function is replaced, whatever it is called there."""
+    import acadus_kb
+    from acadus_kb import util
+    for info in pkgutil.walk_packages(acadus_kb.__path__, "acadus_kb."):
+        if info.name.endswith("__main__"):
+            continue
+        try:
+            importlib.import_module(info.name)
+        except ImportError:        # an optional extra (the server) that is not installed
+            pass
+    real = util.today
+    for name, mod in list(sys.modules.items()):
+        if name.startswith("acadus_kb") and mod is not None:
+            for attr, value in list(vars(mod).items()):
+                if value is real:
+                    monkeypatch.setattr(mod, attr, lambda: day)
+
+
+def tree_state(root: Path) -> dict[str, tuple[int, int]]:
+    """Every file under a folder with its size and mtime, to prove a template was only ever copied."""
+    return {str(p.relative_to(root)): (st.st_size, st.st_mtime_ns)
+            for p in sorted(Path(root).rglob("*")) if p.is_file() and not p.is_symlink() for st in [p.stat()]}
+
+
+def assert_unchanged(root: Path, before: dict) -> None:
+    after = tree_state(root)
+    changed = sorted(k for k in before.keys() | after.keys() if before.get(k) != after.get(k))
+    assert not changed, f"a test changed the shared template under {root}: {changed[:10]}"
 
 
 def make_pdf(path: Path, title: str, authors: list[str], sections: dict[str, str], doi: str | None = None,
