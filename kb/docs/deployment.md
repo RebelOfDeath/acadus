@@ -20,11 +20,16 @@ a launchd agent, or use the container below.
 ## In a container
 
 `docker/Dockerfile` builds an image with acadus-kb and a pinned Claude Code
-CLI. The knowledge base is a volume at `/kb`; the container runs the web UI
-on port 8421, and every other command runs through `docker exec`.
+CLI. The build argument `WITH_CLAUDE_CLI` (default `1`) controls the CLI:
+`--build-arg WITH_CLAUDE_CLI=0` leaves out Node.js and the CLI, which a
+knowledge base that uses the `openai-compatible` provider does not need.
+The knowledge base is a volume at `/kb`; the container runs the web UI on
+port 8421, and every other command runs through `docker exec`.
 
 ```sh
 docker build -f docker/Dockerfile -t acadus-kb:local .
+# without the Claude CLI (for provider.kind = "openai-compatible"):
+# docker build -f docker/Dockerfile --build-arg WITH_CLAUDE_CLI=0 -t acadus-kb:local .
 cp docker-compose.example.yml ~/research/my-kb/docker-compose.yml   # then edit the paths
 cd ~/research/my-kb
 docker compose up -d --build
@@ -40,7 +45,8 @@ ANTHROPIC_API_KEY=<your key>
 ```
 
 With an API key set, model calls run with `claude --bare`, so nothing from
-a Claude Code login is needed inside the container. An empty `/kb` is
+a Claude Code login is needed inside the container. For `openai-compatible`,
+put the variable that `provider.api_key_env` names in the same `.env`. An empty `/kb` is
 initialized on first start, named by `ACADUS_KB_NAME`.
 
 Then:

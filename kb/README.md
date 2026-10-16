@@ -49,7 +49,8 @@ papers/  concepts/  challenges/  registry/  proposals/  briefs/     Markdown, in
   and challenge, with YAML frontmatter. The SQLite index, the text cache, and
   the reference cache are derived and rebuildable.
 - **One model call per paper.** The card stage sends the paper's text to
-  Claude (Sonnet 5 by default, through the `claude -p` CLI) and gets back a
+  Claude (Sonnet 5.5 at high effort by default, through the `claude -p` CLI)
+  and gets back a
   structured card: summary, method, limitations as the authors state them,
   claims, concepts, challenges, and typed mentions of related work. Items
   whose quote is not in the text are dropped.
@@ -63,9 +64,16 @@ papers/  concepts/  challenges/  registry/  proposals/  briefs/     Markdown, in
   reject. `## Notes` on papers and `## Discussion` on concepts and challenges
   are yours and never rewritten.
 - **Incremental and gated.** Every stage is keyed on a hash of its input
-  and of its prompt, schema, and model, so a second sync with nothing new
-  does nothing. Every write is staged and validated before it moves into
-  place.
+  and of its prompt and schema, so a second sync with nothing new does
+  nothing. Every write is staged and validated before it moves into place.
+- **Your choice of model.** Calls go through the Claude CLI by default.
+  `provider.kind = "openai-compatible"` points them at OpenAI, a LiteLLM
+  proxy, vLLM, or JetBrains Central, and `anthropic-sdk` uses the Anthropic
+  API. Cards, light calls, synthesis, and Ask each have their own model and
+  effort keys. Changing a model never marks existing cards stale, so costs do
+  not rise from a config edit; `acadus-kb recard` redoes cards with a new
+  model when you decide to, after `--plan` has priced it. See
+  [Configuration](docs/configuration.md#model-provider).
 
 [Architecture](docs/architecture.md) covers the design in full.
 
@@ -94,8 +102,9 @@ acadus-kb sync
 acadus-kb serve web --open
 ```
 
-A card costs about $0.25 with Sonnet 5 at medium effort; `sync --plan`
-calibrates its estimate against what earlier runs actually cost.
+A card cost about $0.25 with Sonnet 5 at medium effort when measured for v1;
+`sync --plan` shows the estimate for the configured model and calibrates it
+against what earlier runs actually cost.
 [Getting started](docs/getting-started.md) walks through a first
 knowledge base, Zotero, and the daily loop.
 

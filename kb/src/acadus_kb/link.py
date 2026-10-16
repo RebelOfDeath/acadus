@@ -22,7 +22,7 @@ import json
 
 from . import metadata
 from .ids import normalize_arxiv, normalize_doi
-from .llm import BudgetExhausted, stage_version
+from .llm import BudgetExhausted, legacy_model_candidates, legacy_stage_version, stage_model, stage_version
 from .providers import ProviderError
 from .records import put_paper
 from .util import atomic_write, dump_json, hex_hash, normalize_label, now_utc
@@ -152,8 +152,19 @@ def _claims_pack(fm: dict) -> list[dict]:
             for c in fm.get("claims") or [] if not c.get("superseded")]
 
 
-def pair_key(kb, src: dict, dst: dict, relation: str) -> str:
-    return hex_hash(stage_version(kb, "claim_links"), relation, json.dumps(_claims_pack(src)), json.dumps(_claims_pack(dst)), n=12)
+def pair_key(kb, src: dict, dst: dict, relation: str, version: str | None = None) -> str:
+    return hex_hash(version or stage_version(kb, "claim_links"), relation, json.dumps(_claims_pack(src)),
+                    json.dumps(_claims_pack(dst)), n=12)
+
+
+def pair_keys(kb, src: dict, dst: dict, relation: str) -> set[str]:
+    """The keys under which an unchanged pair counts as already paired: the
+    current one, and the ones earlier releases wrote with the model id in the
+    hash, so a model change does not pair every claim again."""
+    keys = {pair_key(kb, src, dst, relation)}
+    for model in legacy_model_candidates(kb, "claim_links"):
+        keys.add(pair_key(kb, src, dst, relation, legacy_stage_version(kb, "claim_links", model)))
+    return keys
 
 
 def pair_claims(ctx, src: dict, dst: dict, edge: dict) -> list[dict] | None:
@@ -236,7 +247,8 @@ def stage_link(ctx, only=None) -> dict:
             if dst is None:
                 continue
             key = pair_key(kb, fm, dst, edge["relation"])
-            if pairs.get(dst_pid) == key:
+            have = pairs.get(dst_pid)
+            if have and (have == key or have in pair_keys(kb, fm, dst, edge["relation"])):
                 continue
             result = pair_claims(ctx, fm, dst, edge)
             out["claim_pairs_called"] += 1
@@ -251,7 +263,8 @@ def stage_link(ctx, only=None) -> dict:
         if dirty:
             fm["claim_links"] = sorted(links, key=lambda l: (l["src"], l["dst"], l["relation"]))
             if pairs:
-                stages["claimlinks"] = {"version": stage_version(kb, "claim_links"), "at": now_utc(), "pairs": pairs}
+                stages["claimlinks"] = {"version": stage_version(kb, "claim_links"),
+                                        "model": stage_model(kb, "claim_links")[0], "at": now_utc(), "pairs": pairs}
             else:
                 stages.pop("claimlinks", None)
             put_paper(store, fm, labels)

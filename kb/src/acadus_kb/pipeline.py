@@ -34,6 +34,7 @@ class Context:
         self._runner = None
         self.budget_usd = budget_usd
         self.delta_for: list[str] = []
+        self.recard: set[str] = set()
 
     @property
     def runner(self):
@@ -130,17 +131,22 @@ def stage_acquire(ctx: Context, only: set[str] | None = None, retry: bool | set[
 def sync(kb, plan: bool = False, stale_limit: int | None = None, budget_usd: float | None = None,
          offline: bool = False, pr: bool = False, extra_candidates=None, only: set[str] | None = None,
          include_sources: bool = True, provider=None, command: str = "sync", retry_failed: bool | set[str] = False,
-         delta_also: set[str] | None = None) -> dict:
+         delta_also: set[str] | None = None, recard: set[str] | None = None) -> dict:
+    """`recard` is a set of paper ids whose current cards are re-run on
+    purpose (the `recard` command); it implies `only`."""
     if plan:
         from .plan import make_plan
         return make_plan(kb, offline=offline, stale_limit=stale_limit, extra_candidates=extra_candidates,
-                         include_sources=include_sources, provider=provider)
+                         include_sources=include_sources, provider=provider, only=only, recard=recard)
+    from .llm import require_priced
+    require_priced(kb, budget_usd, provider)
     if limit_reached(kb):
         return {"status": "limit_reached", "reason": "validation attempt budget exhausted; fix the errors and run "
                 "`acadus-kb validate`, which resets the budget when it passes", "attempts": kb.config.get("validate.max_attempts")}
     with Lock(kb, command):
         log = RunLog(kb, command)
         ctx = Context(kb, log, offline=offline, provider=provider, budget_usd=budget_usd)
+        ctx.recard = set(recard or ())
         if provider is None and kb.config.get("provider.kind") == "claude-cli":
             from .providers.claude_cli import ClaudeCLI
             log.data["claude_version"] = ClaudeCLI(kb.config).version()

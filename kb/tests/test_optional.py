@@ -65,10 +65,10 @@ def fake_anthropic(monkeypatch):
     class Messages:
         def create(self, **params):
             sent["params"] = params
-            block = SimpleNamespace(type="tool_use", name="emit_result", input={"answer": "ok"})
+            block = SimpleNamespace(type="text", text='{"answer": "ok"}')
             usage = SimpleNamespace(input_tokens=1_000_000, output_tokens=100_000, cache_read_input_tokens=0,
                                     cache_creation_input_tokens=0)
-            return SimpleNamespace(content=[block], usage=usage, id="msg_1", stop_reason="tool_use")
+            return SimpleNamespace(content=[block], usage=usage, id="msg_1", stop_reason="end_turn")
 
     class Anthropic:
         def __init__(self, **kw):
@@ -84,17 +84,57 @@ def fake_anthropic(monkeypatch):
     return sent
 
 
+SDK_SCHEMA = {"$id": "t.schema.json", "$schema": "x", "type": "object", "additionalProperties": False,
+              "required": ["answer"], "properties": {"answer": {"type": "string"}}}
+
+
 def test_anthropic_sdk_provider_request_and_parse(fake_anthropic):
     from acadus_kb.config import Config
     from acadus_kb.providers.anthropic_sdk import AnthropicSDK
-    schema = {"$id": "t.schema.json", "$schema": "x", "type": "object", "additionalProperties": False,
-              "required": ["answer"], "properties": {"answer": {"type": "string"}}}
     p = AnthropicSDK(Config({}))
-    parsed, usage = p.complete_structured("SYS", "TEXT", schema, "claude-sonnet-5", "medium", 0.5, "ANCHOR")
+    parsed, usage = p.complete_structured("SYS", "TEXT", SDK_SCHEMA, "claude-sonnet-5-5", "high", 0.5, "ANCHOR")
     params = fake_anthropic["params"]
     assert parsed == {"answer": "ok"}
-    assert params["model"] == "claude-sonnet-5" and params["system"] == "SYS"
-    assert params["tool_choice"] == {"type": "tool", "name": "emit_result"}
-    assert "$id" not in params["tools"][0]["input_schema"]
+    assert params["model"] == "claude-sonnet-5-5" and params["system"] == "SYS"
+    # Sonnet 5.5 and Opus 5.5 reject a forced tool_choice and Opus 5.5 rejects thinking: disabled.
+    assert "tool_choice" not in params and "tools" not in params and "thinking" not in params
+    fmt = params["output_config"]["format"]
+    assert fmt["type"] == "json_schema" and "$id" not in fmt["schema"] and "$schema" not in fmt["schema"]
+    assert fmt["schema"]["properties"] == {"answer": {"type": "string"}}
+    assert params["output_config"]["effort"] == "high"
     assert params["messages"][0]["content"].startswith("ANCHOR\n\nTEXT")
     assert usage.total_cost_usd == pytest.approx(2.0 + 1.0)  # 1M input at $2 plus 100k output at $10
+
+
+def test_anthropic_sdk_leaves_effort_out_when_it_is_not_a_level_or_is_turned_off(fake_anthropic):
+    from acadus_kb.config import Config
+    from acadus_kb.providers.anthropic_sdk import AnthropicSDK
+    AnthropicSDK(Config({})).complete_structured("S", "T", SDK_SCHEMA, "claude-sonnet-5-5", "turbo", 0.5, "A")
+    assert "effort" not in fake_anthropic["params"]["output_config"]
+    AnthropicSDK(Config({"provider": {"send_effort": False}})).complete_structured(
+        "S", "T", SDK_SCHEMA, "claude-sonnet-5-5", "high", 0.5, "A")
+    assert "effort" not in fake_anthropic["params"]["output_config"]
+
+
+def test_anthropic_sdk_cost_is_none_for_an_unlisted_model(fake_anthropic):
+    from acadus_kb.config import Config
+    from acadus_kb.providers.anthropic_sdk import AnthropicSDK
+    _, usage = AnthropicSDK(Config({})).complete_structured("S", "T", SDK_SCHEMA, "claude-future-9", "low", 0.5, "A")
+    assert usage.total_cost_usd is None
+
+
+def test_anthropic_sdk_refusal_and_non_json_are_failed_calls(fake_anthropic, monkeypatch):
+    from acadus_kb.config import Config
+    from acadus_kb.providers import ProviderError
+    from acadus_kb.providers.anthropic_sdk import AnthropicSDK
+    p = AnthropicSDK(Config({}))
+    usage = SimpleNamespace(input_tokens=1, output_tokens=1, cache_read_input_tokens=0, cache_creation_input_tokens=0)
+
+    def reply(text, stop):
+        return SimpleNamespace(content=[SimpleNamespace(type="text", text=text)], usage=usage, id="m", stop_reason=stop)
+
+    for text, stop, expect in (("", "refusal", "declined"), ("{", "end_turn", "not JSON"), ('{"answer": 3}', "end_turn", "schema"),
+                               ('{"answer": "x"', "max_tokens", "cut off")):
+        monkeypatch.setattr(p.client.messages, "create", lambda **kw: reply(text, stop))
+        with pytest.raises(ProviderError, match=expect):
+            p.complete_structured("S", "T", SDK_SCHEMA, "claude-sonnet-5-5", "low", 0.5, "A")

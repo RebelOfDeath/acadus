@@ -96,10 +96,15 @@ they were. A writer lock (`.acadus-kb/lock`) keeps two writers apart.
 | index | Updates the SQLite index incrementally | none |
 
 Every model-backed stage is keyed on a hash of its input and a version over
-its prompt file, its schema, the model id, and the code that builds the
-prompt. A second sync with nothing new makes no calls. Editing
-`prompts/card.md` marks every card stale; `sync --stale-limit 20` spreads the
-re-extraction over several runs.
+its prompt file, its schema, and the code that builds the prompt. The model
+id is not in the version: changing `provider.model_card` leaves cards
+current, and each stage record stores the `model` that produced it, so
+`sync --plan` can report `cards_older_model` and `acadus-kb recard` can redo
+them on purpose. Versions written by earlier releases, which hashed the
+model id, are still recognized as current for the model that made them.
+A second sync with nothing new makes no calls. Editing `prompts/card.md`
+marks every card stale; `sync --stale-limit 20` spreads the re-extraction
+over several runs.
 
 Every synthesis may cite only ids from its fact pack, and code drops any
 other id it returns.
@@ -198,7 +203,8 @@ MCP server.
 ## Costs
 
 The card is the expensive call: about $0.25 per paper with Sonnet 5 at
-medium effort, more for long papers (the input is capped at
+medium effort when measured for v1 (the defaults are now Sonnet 5.5 at high
+effort; `sync --plan` shows the current estimate), more for long papers (the input is capped at
 `card.max_input_tokens`, 60,000 by default, by keeping whole sections). The
 light calls (adjudication, completion, claim pairing) cost a few cents per
 sync. `sync --plan` estimates a run, calibrated against what earlier runs

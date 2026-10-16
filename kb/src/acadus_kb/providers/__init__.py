@@ -4,7 +4,9 @@
         -> (parsed_json, usage)
 
 The parsed object has already been validated against `schema` by the
-provider; callers validate it again with their own semantic checks."""
+provider; callers validate it again with their own semantic checks.
+Providers: claude-cli (Claude Code in print mode), anthropic-sdk (the
+Anthropic API), openai-compatible (any chat-completions endpoint)."""
 from __future__ import annotations
 
 from dataclasses import dataclass, field
@@ -40,6 +42,9 @@ class Usage:
 
 class Provider:
     name = "abstract"
+    # False when the provider computes cost from the [pricing] table, so a
+    # run with a budget needs every model it uses to be listed there.
+    reports_cost = True
 
     def complete_structured(self, system_prompt: str, user_text: str, schema: dict, model: str, effort: str,
                             budget_usd: float, anchor: str) -> tuple[dict, Usage]:
@@ -47,6 +52,14 @@ class Provider:
 
     def version(self) -> str | None:
         return None
+
+
+# provider.kind -> whether the backend reports each call's cost itself.
+KINDS = {"claude-cli": True, "anthropic-sdk": False, "openai-compatible": False}
+
+
+def reports_cost(kind: str) -> bool:
+    return KINDS.get(kind, True)
 
 
 def get_provider(kb) -> Provider:
@@ -57,4 +70,7 @@ def get_provider(kb) -> Provider:
     if kind == "anthropic-sdk":
         from .anthropic_sdk import AnthropicSDK
         return AnthropicSDK(kb.config)
-    raise ValueError(f"unknown provider.kind {kind!r}; v1 ships claude-cli and the optional anthropic-sdk")
+    if kind == "openai-compatible":
+        from .openai_compat import OpenAICompatible
+        return OpenAICompatible(kb.config, capabilities_path=kb.state / "cache" / "provider-capabilities.json")
+    raise ValueError(f"unknown provider.kind {kind!r}; use one of {', '.join(KINDS)}")

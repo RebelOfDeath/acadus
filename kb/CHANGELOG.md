@@ -1,5 +1,56 @@
 # Changelog
 
+## Unreleased
+
+Model access without the Claude CLI, new model defaults, and a staleness
+rule that a model change cannot trigger.
+
+- New `openai-compatible` provider (`provider.kind = "openai-compatible"`)
+  for OpenAI, LiteLLM, vLLM, JetBrains Central, and any other
+  chat-completions endpoint, built on `requests`. Keys: `base_url`,
+  `api_key_env`, `extra_headers`, `timeout_s`, `structured`, `send_effort`.
+  Structured output tries `response_format` json_schema, then one tool with
+  `tool_choice: "auto"`, then JSON in plain text with one repair turn, and
+  remembers the first mode that works per endpoint and model in
+  `.acadus-kb/cache/provider-capabilities.json`. Cost comes from `[pricing]`
+  or an `x-litellm-response-cost` header. 429 and 5xx are retried with
+  `Retry-After`; 401 and 403 stop the stage. The API key never appears in
+  logs or errors.
+- `--budget-usd` refuses to start, naming the model and the `[pricing]` key
+  to add, when `anthropic-sdk` or `openai-compatible` would run a model that
+  has no price. The Claude CLI reports its own costs and is unaffected.
+- The `anthropic-sdk` provider uses native structured outputs
+  (`output_config.format`) and sends the effort as `output_config.effort`. It
+  no longer forces `tool_choice`, which Sonnet 5.5 and Opus 5.5 reject with
+  a 400, and sends no `thinking` parameter. Its cost is `null` for a model
+  missing from `[pricing]`, where it used to assume Sonnet prices. The `sdk`
+  extra now requires `anthropic>=1.15`.
+- New defaults for new knowledge bases and for keys a config omits: cards,
+  light calls, and synthesis use `claude-sonnet-5-5`; Ask uses
+  `claude-opus-5-5` (`provider.model_ask`, read by the Ask harness in a later
+  release). Per-stage effort keys `effort_card` (high), `effort_light` (low),
+  `effort_synth` (medium), and `effort_ask` (high); the older `effort` key
+  still applies to cards and synthesis when the new keys are absent. Existing
+  `acadus-kb.toml` files keep the models they pin.
+- `[pricing]` gains `claude-sonnet-5-5` (2.00/10.00), `claude-haiku-5-5`
+  (0.10/0.50), and a corrected `claude-opus-5-5` (4.00/20.00, was 5.00/25.00).
+- A model change no longer makes results stale. A stage version is a hash of
+  the prompt, the schema, and the code version; each stage record also stores
+  the `model` that produced it. Versions written before this change, with
+  the model id in the hash, still count as current, so no existing knowledge
+  base re-cards. Claim-pair keys follow the same rule.
+- `sync --plan` reports `cards_older_model` (a count and the models) and
+  `unpriced_models`.
+- New `acadus-kb recard (--older-than-model | --only ID... | --all) [--plan]
+  [--budget-usd X]` re-cards current cards on purpose.
+- `doctor` reports the provider kind. For `openai-compatible` it checks that
+  `base_url` answers and that the key variable is set, without printing it.
+  It no longer reports the Claude CLI as missing when the provider does not
+  use it. `doctor --smoke` makes one structured call for the non-CLI
+  providers and records the mode that worked.
+- The Docker image takes the build argument `WITH_CLAUDE_CLI` (default `1`);
+  `0` leaves out Node.js and the Claude Code CLI.
+
 ## 1.1.0 (2026-10-04)
 
 Fixes and additions for running several knowledge bases side by side, as

@@ -465,6 +465,9 @@
         "version": {
           "type": "string"
         },
+        "model": {
+          "type": "string"
+        },
         "at": {
           "type": "string"
         }
@@ -511,6 +514,9 @@
             "type": "object",
             "properties": {
               "version": {
+                "type": "string"
+              },
+              "model": {
                 "type": "string"
               },
               "at": {

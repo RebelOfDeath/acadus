@@ -7,17 +7,21 @@ values they recorded. It ignores prompt caching; hits are savings."""
 from __future__ import annotations
 
 from .acquire import needs_acquire
-from .card import build_input, card_status, paper_text
+from .card import build_input, card_status, older_model_cards, paper_text
 from .intake import DedupeIndex
 from .kb import Store
-from .llm import calibration, estimate_cost
+from .llm import calibration, estimate_cost, unpriced_models
 from .net import Net
 
 TYPICAL_PAPER_CHARS = 60_000
 
 
 def make_plan(kb, offline: bool = False, stale_limit: int | None = None, extra_candidates=None,
-              include_sources: bool = True, provider=None) -> dict:
+              include_sources: bool = True, provider=None, only: set[str] | None = None,
+              recard: set[str] | None = None) -> dict:
+    """`only` restricts the paper loop to those ids, and `recard` marks their
+    current cards for re-running, which is how `recard --plan` shares this
+    estimate."""
     store = Store(kb)
     cands = list(extra_candidates or [])
     if include_sources:
@@ -39,12 +43,14 @@ def make_plan(kb, offline: bool = False, stale_limit: int | None = None, extra_c
     stale_costs = []
     links = 0
     for rel, fm, _ in store.papers():
+        if only is not None and fm["paper_id"] not in only:
+            continue
         if needs_acquire(kb, fm):
             acquire += 1
             cards_new += 1
             cost += estimate_cost(kb, "card", "x" * TYPICAL_PAPER_CHARS)
             continue
-        status = card_status(kb, fm)
+        status = card_status(kb, fm, recard=fm["paper_id"] in (recard or ()))
         if status:
             text, _ = paper_text(kb, fm)
             est = estimate_cost(kb, "card", build_input(kb, fm, text)[0] if text else "x" * TYPICAL_PAPER_CHARS)
@@ -68,10 +74,16 @@ def make_plan(kb, offline: bool = False, stale_limit: int | None = None, extra_c
     factor = calibration(kb)
     if factor:
         cost *= factor
+    older = older_model_cards(kb, store)
+    older_models: dict[str, int] = {}
+    for model in older.values():
+        older_models[model] = older_models.get(model, 0) + 1
     return {"status": "success", "plan": {
         "intake": new_intake, "acquire": acquire, "cards_new": cards_new, "cards_stale": cards_stale,
         "cards_planned": cards_new + len(planned_stale), "links_to_fetch": 0 if offline else links,
         "synth_stale": len(stale), "estimated_cost_usd": round(cost, 4), "calibration": factor,
+        "cards_older_model": {"count": len(older), "models": older_models},
+        "unpriced_models": unpriced_models(kb),
         "pricing": {m: kb.config.get("pricing").get(m) for m in {kb.config.get("provider.model_card"),
                                                                   kb.config.get("provider.model_light"),
                                                                   kb.config.get("provider.model_synth")}},

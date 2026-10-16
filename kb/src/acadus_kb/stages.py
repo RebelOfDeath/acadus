@@ -25,7 +25,7 @@ def plan_cards(ctx, only=None, stale_limit=None) -> tuple[list[tuple[str, str]],
     for rel, fm, _ in ctx.store.papers():
         if only is not None and fm["paper_id"] not in only:
             continue
-        status = card_status(ctx.kb, fm)
+        status = card_status(ctx.kb, fm, recard=fm["paper_id"] in ctx.recard)
         if status == "new":
             new.append((fm["paper_id"], "new"))
         elif status == "stale":

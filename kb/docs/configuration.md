@@ -13,23 +13,133 @@ starter file with the common ones.
 
 ## Model provider
 
+`provider.kind` picks how model calls are made.
+
+| Kind | Calls go through | Needs |
+|---|---|---|
+| `claude-cli` (default) | `claude -p`, one subprocess per call | Claude Code logged in, or `ANTHROPIC_API_KEY` |
+| `anthropic-sdk` | The Anthropic Messages API, with Message Batches for large backfills | The `sdk` extra (`pip install acadus-kb[sdk]`) and `ANTHROPIC_API_KEY` |
+| `openai-compatible` | A chat-completions endpoint: OpenAI, a LiteLLM proxy, vLLM, JetBrains Central, or any other | `provider.base_url` and usually an API key |
+
 | Key | Default | Meaning |
 |---|---|---|
-| `provider.kind` | `claude-cli` | `claude-cli`, or `anthropic-sdk` (needs the `sdk` extra and `ANTHROPIC_API_KEY`) |
-| `provider.claude_bin` | `claude` | Path or name of the Claude Code binary |
-| `provider.model_card` | `claude-sonnet-5` | Model for cards |
-| `provider.model_light` | `claude-sonnet-5` | Alias adjudication, completion, claim pairing, hygiene |
-| `provider.model_synth` | `claude-sonnet-5` | Concept state, challenge narratives, deltas, briefs, Ask |
-| `provider.effort`, `provider.effort_light` | `medium`, `low` | Passed as `--effort` |
+| `provider.kind` | `claude-cli` | `claude-cli`, `anthropic-sdk`, or `openai-compatible` |
+| `provider.claude_bin` | `claude` | Path or name of the Claude Code binary (`claude-cli`) |
+| `provider.model_card` | `claude-sonnet-5-5` | Model for cards |
+| `provider.model_light` | `claude-sonnet-5-5` | Alias adjudication, completion, claim pairing, hygiene |
+| `provider.model_synth` | `claude-sonnet-5-5` | Concept state, challenge narratives, deltas, briefs |
+| `provider.model_ask` | `claude-opus-5-5` | Reserved for the Ask harness. Ask currently runs `claude -p` with `model_synth` and `effort` |
+| `provider.effort_card` | `high` | Effort for cards: `low`, `medium`, `high`, `xhigh`, or `max`. Without this key the older `provider.effort` applies, then `high` |
+| `provider.effort_light` | `low` | Effort for the light calls |
+| `provider.effort_synth` | `medium` | Effort for synthesis, deltas, and briefs. Without this key the older `provider.effort` applies, then `medium` |
+| `provider.effort_ask` | `high` | Reserved for the Ask harness, with `model_ask` |
+| `provider.effort` | unset | The effort of releases before the per-stage keys. A config that sets only this key keeps its meaning: it applies to cards and synthesis |
+| `provider.send_effort` | `true` | `false` stops `anthropic-sdk` and `openai-compatible` from sending the effort at all |
 | `provider.concurrency` | `4` | Card calls at once |
-| `provider.retries` | `3` | Process-level retries per call |
+| `provider.retries` | `3` | Attempts per call. `claude-cli` retries the process; `openai-compatible` retries a request after a 429, a 5xx, or a network error |
 | `provider.retry_backoff_s` | `2` | Base of the exponential backoff between retries |
-| `provider.max_budget_usd_per_call` | `0.50` | Passed as `--max-budget-usd`; raise it for long papers |
-| `provider.isolation` | `auto` | `bare` when `ANTHROPIC_API_KEY` is set, else `safe-mode`. Both keep your own Claude Code customizations out of the calls |
-| `provider.max_turns` | `2` | Passed as `--max-turns`; raised by one per retry (up to 4) after `error_max_turns` |
-| `provider.timeout_s` | `600` | Per-call subprocess timeout |
+| `provider.max_budget_usd_per_call` | `0.50` | Passed as `--max-budget-usd` (`claude-cli`); raise it for long papers |
+| `provider.isolation` | `auto` | `bare` when `ANTHROPIC_API_KEY` is set, else `safe-mode`. Both keep your own Claude Code customizations out of the calls (`claude-cli`) |
+| `provider.max_turns` | `2` | Passed as `--max-turns`; raised by one per retry (up to 4) after `error_max_turns` (`claude-cli`) |
+| `provider.timeout_s` | `600` | Per-call timeout |
+| `provider.max_output_tokens` | `16000` | Output limit per call for `anthropic-sdk` and `openai-compatible` (thinking tokens count against it) |
 | `provider.batch`, `provider.batch_min` | `false`, `20` | Message Batches for cards, with the `anthropic-sdk` provider |
-| `pricing.<model>` | list prices | `input` and `output` USD per million tokens, for estimates and SDK costs |
+| `pricing."<model>"` | see below | `input` and `output` USD per million tokens, for estimates, budgets, and costs computed by `anthropic-sdk` and `openai-compatible` |
+
+### Models and prices
+
+New knowledge bases start with Sonnet 5.5 for cards, the light calls, and
+synthesis, and Opus 5.5 for Ask. `acadus-kb init` writes these into
+`acadus-kb.toml`. An existing knowledge base keeps the models its file pins;
+a key the file omits takes the default above.
+
+The built-in `[pricing]` table lists these models (USD per million input and
+output tokens):
+
+| Model | Input | Output |
+|---|---|---|
+| `claude-sonnet-5-5` | 2.00 | 10.00 |
+| `claude-opus-5-5` | 4.00 | 20.00 |
+| `claude-haiku-5-5` | 0.10 | 0.50 |
+| `claude-sonnet-5` | 2.00 | 10.00 |
+| `claude-opus-5` | 5.00 | 25.00 |
+| `claude-haiku-4-5-20251001` | 1.00 | 5.00 |
+
+Add any other model to your own file. A model id with a slash needs quotes:
+
+```toml
+[pricing."vendor/custom-model"]
+input = 1.0
+output = 4.0
+```
+
+`sync --plan` estimates a model that is not listed at the Sonnet 5.5 price
+and names it under `unpriced_models`. The Claude CLI reports each call's real
+cost, so a budget works with any model there. `anthropic-sdk` and
+`openai-compatible` compute cost from this table: a model that is not listed
+has no cost (the run log records `null`), and a run with `--budget-usd` and
+such a model refuses to start, naming the model and the key to add. With
+`openai-compatible`, a LiteLLM proxy's `x-litellm-response-cost` header
+supplies the cost of an unlisted model when no budget is set.
+
+### A model change does not make results stale
+
+A stage result counts as stale when its prompt file, its schema, its code
+version, or its input text changes. The model id is not part of that check:
+changing `provider.model_card` leaves every card current, and `sync --plan`
+reports `cards_older_model` (how many cards were made with another model,
+and which). Each stage record in a paper's frontmatter stores the `model`
+that produced it. To redo cards with the new model on purpose, use
+`acadus-kb recard` (see [cli.md](cli.md)). Records written before this rule,
+whose version hash included the model id, still count as current.
+
+### The `openai-compatible` provider
+
+| Key | Default | Meaning |
+|---|---|---|
+| `provider.base_url` | none, required | The endpoint's base URL, for example `https://api.openai.com/v1`. Requests go to `<base_url>/chat/completions` |
+| `provider.api_key_env` | `OPENAI_API_KEY` | Name of the environment variable that holds the key. The key goes only in the `Authorization: Bearer` header. It is never written to a log or an error message |
+| `provider.extra_headers` | `{}` | A table of extra request headers, for a gateway that wants its own token or routing header. Values are also kept out of errors |
+| `provider.timeout_s` | `600` | Read timeout per request |
+| `provider.structured` | `auto` | `auto`, `json_schema`, `tool`, or `text` (below) |
+| `provider.send_effort` | `true` | Send `reasoning_effort` |
+
+Structured output is a ladder, tried from the strongest guarantee down:
+
+1. `json_schema`: `response_format` with `type: json_schema` and `strict:
+   true`. Strict mode wants `additionalProperties: false` and every property
+   required. A schema with optional properties is sent as a transformed copy
+   in which they are required and nullable, and the nulls are removed from the
+   reply. A schema that cannot be expressed this way (an object without
+   declared properties) skips this rung.
+2. `tool`: one function whose parameters are the schema, with `tool_choice:
+   "auto"` and an instruction to call it. A forced `tool_choice` is never
+   sent, because Sonnet 5.5 and Opus 5.5 answer it with a 400.
+3. `text`: the schema goes in the system prompt, and the JSON is taken from
+   the reply, including a fenced block or an object inside prose.
+
+In every rung the result is validated against the original schema, and an
+invalid reply gets one repair turn that quotes the validation error. With
+`structured = "auto"`, an HTTP 400 or 422 moves to the next rung, and the
+first rung that works for an (endpoint, model) pair is remembered in
+`.acadus-kb/cache/provider-capabilities.json`, so the next calls start there.
+Delete the file, or run `doctor --smoke`, to probe from the top again. The
+other three values pin one rung and never fall back.
+
+`reasoning_effort` is sent with the stage's effort. If the endpoint answers
+400 and names that field, the call is retried once without it, and the
+choice is remembered. A 400 that asks for `max_completion_tokens` in place
+of `max_tokens` is handled the same way. Calls that fail with 429, 5xx, or a
+network error are retried up to `provider.retries` times, waiting for the
+`Retry-After` header when there is one (at most 120 seconds). A 401 or 403
+is fatal: the stage starts no further calls and the sync ends as `partial`.
+
+Cost per call comes from `[pricing]` when the model is listed, otherwise from
+an `x-litellm-response-cost` response header, otherwise it is unknown. Input
+tokens that the endpoint reports as cached are counted at the input price.
+
+See [getting-started.md](getting-started.md#running-without-claude-code) for
+worked examples.
 
 ## Cards and the evidence check
 
@@ -110,5 +220,6 @@ starter file with the common ones.
 | `ACADUS_KB_ROOT` | The knowledge base, for commands run elsewhere |
 | `ACADUS_WEB_TOKEN` | The web UI's access token |
 | `ACADUS_DISPLAY_ROOT` | The path the web UI shows (useful in a container) |
-| `ANTHROPIC_API_KEY`, `ANTHROPIC_BASE_URL` | Model credentials and an optional gateway; with a key set, calls run with `--bare` |
+| `ANTHROPIC_API_KEY`, `ANTHROPIC_BASE_URL` | Model credentials and an optional gateway; with a key set, `claude-cli` calls run with `--bare`, and `anthropic-sdk` reads the key |
+| `OPENAI_API_KEY` | The key for `openai-compatible` (the name is `provider.api_key_env`) |
 | `ZOTERO_API_KEY` | Zotero API mode (the name is `sources.zotero.api_key_env`) |

@@ -9,7 +9,7 @@ from __future__ import annotations
 import re
 
 from .kb import KBError, Lock, RunLog
-from .llm import stage_version
+from .llm import stage_model, stage_version
 from .model import Snapshot, paper_date
 from .records import Frozen, update_paper
 from .render import LIMITATIONS, split_paper_body
@@ -122,7 +122,8 @@ def delta_one(ctx, snap: Snapshot, pid: str) -> bool:
                 pack_ids(pack))
     if out is None:
         return False
-    record = {**clean(out), "compared": near, "version": stage_version(ctx.kb, "delta"), "at": now_utc()}
+    record = {**clean(out), "compared": near, "version": stage_version(ctx.kb, "delta"),
+              "model": stage_model(ctx.kb, "delta")[0], "at": now_utc()}
     try:
         update_paper(ctx.store, pid, lambda f: f.__setitem__("delta", record), ctx.labels())
     except Frozen:

@@ -13,11 +13,15 @@ DEFAULTS: dict = {
     "provider": {
         "kind": "claude-cli",
         "claude_bin": "claude",
-        "model_card": "claude-sonnet-5",
-        "model_light": "claude-sonnet-5",
-        "model_synth": "claude-sonnet-5",
-        "effort": "medium",
+        "model_card": "claude-sonnet-5-5",
+        "model_light": "claude-sonnet-5-5",
+        "model_synth": "claude-sonnet-5-5",
+        "model_ask": "claude-opus-5-5",
+        # `effort_card` and `effort_synth` are absent on purpose: a config
+        # that only sets the older `effort` key keeps that meaning, and
+        # llm.stage_effort falls back to STAGE_EFFORT_DEFAULTS when neither is set.
         "effort_light": "low",
+        "effort_ask": "high",
         "concurrency": 4,
         "retries": 3,
         "max_budget_usd_per_call": 0.50,
@@ -73,9 +77,12 @@ DEFAULTS: dict = {
     "network": {"offline": False, "user_agent": "acadus-kb/1.0 (+https://github.com/JetBrains-Research/acadus-kb)"},
     "team": {"mode": "solo", "auto_commit": True, "remote": "origin", "base_branch": "main"},
     "validate": {"max_attempts": 5},
+    # USD per million tokens. Users add any model under [pricing].
     "pricing": {
+        "claude-sonnet-5-5": {"input": 2.0, "output": 10.0},
+        "claude-opus-5-5": {"input": 4.0, "output": 20.0},
+        "claude-haiku-5-5": {"input": 0.10, "output": 0.50},
         "claude-sonnet-5": {"input": 2.0, "output": 10.0},
-        "claude-opus-5-5": {"input": 5.0, "output": 25.0},
         "claude-opus-5": {"input": 5.0, "output": 25.0},
         "claude-haiku-4-5-20251001": {"input": 1.0, "output": 5.0},
     },
@@ -130,13 +137,16 @@ name = "{name}"
 shard_papers_by_year = false
 
 [provider]
-kind = "claude-cli"                # claude-cli in v1; anthropic-sdk optional
+kind = "claude-cli"                # claude-cli | anthropic-sdk | openai-compatible
 claude_bin = "claude"
-model_card = "claude-sonnet-5"
-model_light = "claude-sonnet-5"    # claim pairing, alias adjudication, hygiene
-model_synth = "claude-sonnet-5"
-effort = "medium"
+model_card = "claude-sonnet-5-5"
+model_light = "claude-sonnet-5-5"  # claim pairing, alias adjudication, hygiene
+model_synth = "claude-sonnet-5-5"  # concept and challenge synthesis, deltas, briefs
+model_ask = "claude-opus-5-5"      # Ask
+effort_card = "high"               # low | medium | high | xhigh | max
 effort_light = "low"
+effort_synth = "medium"
+effort_ask = "high"
 concurrency = 4
 retries = 3
 max_budget_usd_per_call = 0.50

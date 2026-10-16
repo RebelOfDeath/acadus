@@ -24,6 +24,7 @@
       "type": ["object", "null"],
       "properties": {
         "version": { "type": "string" },
+        "model": { "type": "string" },
         "at": { "type": "string" },
         "input_hash": { "type": "string" },
         "paper_count": { "type": "integer" }

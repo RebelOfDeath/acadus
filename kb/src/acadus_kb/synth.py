@@ -10,7 +10,7 @@ from pathlib import Path
 
 from .ids import paper_id_pattern
 from .kb import KBError, Lock, RunLog
-from .llm import BudgetExhausted, stage_version
+from .llm import BudgetExhausted, stage_model, stage_version
 from .markdown import join_doc, set_block, split_doc
 from .model import ADDRESSING, Snapshot, challenge_derived, challenge_input_hash, concept_derived, concept_input_hash, paper_date
 from .proposals import file_proposal, open_proposals, resolved_proposals
@@ -137,7 +137,8 @@ def synth_concept(ctx, snap: Snapshot, slug: str) -> bool:
                 f"synth:concept:{slug}", pack_ids(pack))
     if out is None:
         return False
-    fm["synthesis"] = {"version": stage_version(ctx.kb, "synth_concept"), "at": now_utc(),
+    fm["synthesis"] = {"version": stage_version(ctx.kb, "synth_concept"), "model": stage_model(ctx.kb, "synth_concept")[0],
+                       "at": now_utc(),
                        "input_hash": concept_input_hash(snap, slug), "paper_count": concept_derived(snap, slug)["paper_count"],
                        "contradictions": len(pack["contradictions"])}
     _, body = split_doc(text)
@@ -162,7 +163,8 @@ def synth_challenge(ctx, snap: Snapshot, slug: str) -> dict:
     if out is None:
         return {"written": False}
     narrative = _linkify(out["narrative"].strip())
-    fm["synthesis"] = {"version": stage_version(ctx.kb, "synth_challenge"), "at": now_utc(),
+    fm["synthesis"] = {"version": stage_version(ctx.kb, "synth_challenge"), "model": stage_model(ctx.kb, "synth_challenge")[0],
+                       "at": now_utc(),
                        "input_hash": challenge_input_hash(snap, slug), "paper_count": len({p["paper_id"] for p in pack["papers"]}),
                        "addressed_by_count": pack["challenge"]["addressed_by_count"]}
     ctx.store.write(rel, set_block(join_doc(fm, body), "synthesis", narrative))

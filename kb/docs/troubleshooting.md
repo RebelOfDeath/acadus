@@ -15,6 +15,63 @@ first call failed in a way retrying cannot fix (authentication, a missing
 binary), so the remaining model stages were skipped. Intake and acquire
 still ran. Fix the cause and sync again; nothing is lost.
 
+**"401" or "refused the credentials" with `openai-compatible`.** The
+endpoint rejected the key. Check that the variable named by
+`provider.api_key_env` (default `OPENAI_API_KEY`) is set in the environment
+the command runs in, holds a key for this endpoint, and that `base_url` ends
+where the endpoint expects (often `/v1`). A 401 or 403 stops the stage at
+once, and the sync ends as `partial`. `acadus-kb doctor` shows whether the
+variable is set without printing it, and no log or error contains the key.
+
+**The endpoint rejects structured output.** With `provider.structured =
+"auto"`, an endpoint that answers 400 to `response_format` is retried with a
+tool, and one that rejects tools too is retried with the schema in the
+prompt. The mode that worked is remembered per endpoint and model in
+`.acadus-kb/cache/provider-capabilities.json`, and the run log records it
+(`usage.model_usage.structured`). To probe from the top again, delete that
+file or run `doctor --smoke`. If a mode keeps failing in a way the ladder
+cannot see (the endpoint accepts `response_format` but returns text that does
+not match), pin another one with `provider.structured = "tool"` or `"text"`.
+A pinned mode never falls back.
+
+**"does not match the schema after one repair turn".** The model answered
+twice with JSON that fails the stage schema. The error carries the first
+validation message. A weaker model in `text` mode is the usual cause; try
+`tool` or `json_schema` if the endpoint supports them, or a larger model.
+
+**"the reply was cut off".** The output hit `provider.max_output_tokens`
+(default 16000). Thinking tokens count against it; raise it, or lower the
+effort.
+
+**A 400 that names `reasoning_effort`.** The call is retried once without
+the field and the endpoint is remembered as not accepting it. To never send
+it, set `provider.send_effort = false`.
+
+**429 or 5xx.** The provider waits for `Retry-After` (at most 120 seconds)
+or backs off exponentially, up to `provider.retries` attempts, then fails
+that call without stopping the stage.
+
+**`--budget-usd` refuses to start: "is not in [pricing]".** The provider
+computes cost from the `[pricing]` table, and one of `model_card`,
+`model_light`, or `model_synth` has no entry. Add it, as the message shows:
+
+```toml
+[pricing."vendor/custom-model"]
+input = 1.0     # USD per million input tokens
+output = 4.0
+```
+
+Without a budget the run proceeds with no cost figure for that model (the
+run log shows `null`), unless the endpoint sends an `x-litellm-response-cost`
+header. The Claude CLI reports its own costs, so this refusal does not apply
+to `claude-cli`.
+
+**Changing a model did not re-card anything.** That is intended: a model
+change alone does not make cards stale, so costs never rise because of a
+config edit. `sync --plan` shows `cards_older_model`; `acadus-kb recard
+--older-than-model --plan` prices a redo, and `recard --older-than-model
+--budget-usd N` runs it.
+
 **Cards end with `error_max_turns`.** A card's structured answer is itself a
 tool call, so it needs at least two turns. `provider.max_turns` defaults to
 2 and rises by one on each retry; set it to 3 if a model keeps running out.

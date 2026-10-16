@@ -211,11 +211,37 @@ def cmd_sync(args) -> dict:
         say(f"Cards to compute:      {p['cards_new']} new, {p['cards_stale']} stale ({p['cards_planned']} this run)")
         say(f"Links to fetch:        {p['links_to_fetch']}")
         say(f"Syntheses stale:       {p['synth_stale']}")
+        older = p.get("cards_older_model") or {}
+        if older.get("count"):
+            models = ", ".join(f"{m}: {n}" for m, n in sorted(older["models"].items()))
+            say(f"Cards from other models: {older['count']} ({models}); they stay current. "
+                "`acadus-kb recard --older-than-model --plan` prices a redo")
+        if p.get("unpriced_models"):
+            say(f"Models without a [pricing] entry: {', '.join(p['unpriced_models'])}; estimates use the Sonnet 5.5 price")
         say(f"Estimated cost:        ${p['estimated_cost_usd']:.2f}" +
             (f" (calibrated x{p['calibration']})" if p.get("calibration") else " (list price, uncalibrated)"))
     elif res.get("status") == "success":
         say(f"Sync finished: {len(res.get('new_papers') or [])} new papers, cost ${res.get('cost_usd', 0):.4f}. "
             f"Run log: {res.get('run_log')}")
+    return res
+
+
+def cmd_recard(args) -> dict:
+    from .recard import recard
+    kb = _kb(args)
+    res = recard(kb, ids=args.only, older_than_model=args.older_than_model, everything=args.all, plan=args.plan,
+                 budget_usd=args.budget_usd, offline=args.offline)
+    info = res.get("recard") or {}
+    if res.get("status") == "nothing-to-do":
+        say("No card matches.")
+    elif args.plan and res.get("status") == "success":
+        p = res["plan"]
+        say(f"Cards to redo:         {info.get('count', 0)} with {info.get('target_model')}")
+        say(f"Estimated cost:        ${p['estimated_cost_usd']:.2f}" +
+            (f" (calibrated x{p['calibration']})" if p.get("calibration") else " (list price, uncalibrated)"))
+    elif res.get("status") == "success":
+        say(f"Re-carded {res.get('card', {}).get('written', 0)} of {info.get('count', 0)} papers, "
+            f"cost ${res.get('cost_usd', 0):.4f}. Run log: {res.get('run_log')}")
     return res
 
 
@@ -445,8 +471,9 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--no-git", action="store_true")
     s.set_defaults(func=cmd_init)
 
-    s = sub.add_parser("doctor", help="check the claude binary, auth mode, isolation, Zotero paths")
-    s.add_argument("--smoke", action="store_true", help="check the claude CLI contract with a few real, cheap model calls")
+    s = sub.add_parser("doctor", help="check the provider (claude CLI, API key, or endpoint), dependencies, Zotero paths")
+    s.add_argument("--smoke", action="store_true",
+                   help="make real, cheap model calls: the claude CLI contract checks, or one structured call that records the working mode")
     s.set_defaults(func=cmd_doctor)
 
     s = sub.add_parser("add", help="intake PDFs, DOIs, arXiv ids, URLs, or .bib files, then run the pipeline for them")
@@ -492,6 +519,16 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--pr", action="store_true", help="push a branch and open a PR (team mode)")
     s.add_argument("--retry-failed", action="store_true", help="run the acquire ladder again for every paper without full text")
     s.set_defaults(func=cmd_sync)
+
+    s = sub.add_parser("recard", help="run the card stage again for current cards, for example after a model change")
+    s.add_argument("--older-than-model", action="store_true",
+                   help="cards whose recorded model differs from provider.model_card")
+    s.add_argument("--only", nargs="+", metavar="ID", help="these paper ids")
+    s.add_argument("--all", action="store_true", help="every card (needed when neither of the others is given)")
+    s.add_argument("--plan", action="store_true", help="print how many cards would be redone and the estimated cost, then stop")
+    s.add_argument("--budget-usd", type=float, help="stop starting model calls once this much is spent")
+    s.add_argument("--offline", action="store_true")
+    s.set_defaults(func=cmd_recard)
 
     s = sub.add_parser("mark", help="set a paper's reading status")
     s.add_argument("paper_id")

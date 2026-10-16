@@ -6,7 +6,8 @@ import json
 import threading
 import time
 
-from .providers import ProviderError
+from .kb import KBError
+from .providers import ProviderError, reports_cost
 from .util import estimate_tokens, hex_hash
 
 # Bumped when the code that builds a stage's prompt or applies its output
@@ -27,17 +28,22 @@ CODE_VERSIONS = {
 THINKING_ALLOWANCE = {"low": 500, "medium": 3000, "high": 6000, "xhigh": 10000, "max": 16000}
 
 STAGE_MODEL = {
-    "card": ("model_card", "effort"),
+    "card": ("model_card", "effort_card"),
     "adjudicate": ("model_light", "effort_light"),
     "complete": ("model_light", "effort_light"),
     "claim_links": ("model_light", "effort_light"),
     "hygiene_pairs": ("model_light", "effort_light"),
     "hygiene_split": ("model_light", "effort_light"),
-    "synth_concept": ("model_synth", "effort"),
-    "synth_challenge": ("model_synth", "effort"),
-    "brief": ("model_synth", "effort"),
-    "delta": ("model_synth", "effort"),
+    "synth_concept": ("model_synth", "effort_synth"),
+    "synth_challenge": ("model_synth", "effort_synth"),
+    "brief": ("model_synth", "effort_synth"),
+    "delta": ("model_synth", "effort_synth"),
 }
+
+# `effort_card` and `effort_synth` fall back to the older `effort` key, so a
+# config written before the per-stage keys keeps its meaning, and then to
+# these defaults. `effort_light` has its own default in config.DEFAULTS.
+STAGE_EFFORT_DEFAULTS = {"effort_card": "high", "effort_synth": "medium"}
 
 
 # Reported costs run above list-price estimates (one-hour cache writes,
@@ -49,26 +55,123 @@ class BudgetExhausted(RuntimeError):
     pass
 
 
+def stage_effort(kb, key: str) -> str:
+    cfg = kb.config
+    if key in STAGE_EFFORT_DEFAULTS:
+        return cfg.get(f"provider.{key}") or cfg.get("provider.effort") or STAGE_EFFORT_DEFAULTS[key]
+    return cfg.get(f"provider.{key}") or cfg.get("provider.effort") or "medium"
+
+
 def stage_model(kb, stage: str) -> tuple[str, str]:
     mkey, ekey = STAGE_MODEL[stage]
-    return kb.config.get(f"provider.{mkey}"), kb.config.get(f"provider.{ekey}")
+    return kb.config.get(f"provider.{mkey}"), stage_effort(kb, ekey)
 
 
-def stage_version(kb, stage: str) -> str:
-    """`<stage>-<hash>` over the prompt file, the schema, the model id, and
-    the prompt-building code version. The Claude Code version is logged
-    per run and deliberately left out."""
-    model, _ = stage_model(kb, stage)
+def _version_parts(kb, stage: str) -> tuple[str, str, str]:
     prompt = kb.load_prompt(stage)
     schema = json.dumps(kb.load_schema(stage), sort_keys=True)
     prefix = stage.split("_")[0] if stage in ("synth_concept", "synth_challenge") else stage
     prefix = {"claim_links": "claims", "hygiene_pairs": "hygiene", "hygiene_split": "split"}.get(stage, prefix)
-    return f"{prefix}-{hex_hash(prompt, schema, model, CODE_VERSIONS[stage])}"
+    return prefix, prompt, schema
+
+
+def stage_version(kb, stage: str) -> str:
+    """`<stage>-<hash>` over the prompt file, the schema, and the
+    prompt-building code version. The model id is not part of it: changing
+    a model must not mark finished work stale (`recard` re-runs work on
+    purpose). The Claude Code version is logged per run and left out."""
+    prefix, prompt, schema = _version_parts(kb, stage)
+    return f"{prefix}-{hex_hash(prompt, schema, CODE_VERSIONS[stage])}"
+
+
+def legacy_stage_version(kb, stage: str, model: str) -> str:
+    """The version string earlier releases wrote, with the model id in the
+    hash. Kept so existing knowledge bases stay current."""
+    return legacy_versions(kb, stage, model)[model]
+
+
+def legacy_model_candidates(kb, stage: str) -> list[str]:
+    """Models an old-style version may have been computed with when the
+    record does not say: every priced model and the configured stage model."""
+    models = list((kb.config.get("pricing") or {}))
+    configured = stage_model(kb, stage)[0]
+    if configured and configured not in models:
+        models.append(configured)
+    return models
+
+
+def legacy_versions(kb, stage: str, model: str | None = None) -> dict[str, str]:
+    """model -> old-style version, for the recorded model alone or, when
+    none is recorded, for every candidate. The prompt and schema are read once."""
+    prefix, prompt, schema = _version_parts(kb, stage)
+    models = [model] if model else legacy_model_candidates(kb, stage)
+    return {m: f"{prefix}-{hex_hash(prompt, schema, m, CODE_VERSIONS[stage])}" for m in models}
+
+
+def version_is_current(kb, stage: str, record: dict) -> bool:
+    """True when a stage record's version equals the current model-free
+    hash, or the old-style hash for its model."""
+    version = record.get("version")
+    if version == stage_version(kb, stage):
+        return True
+    return version in legacy_versions(kb, stage, record.get("model")).values()
+
+
+def record_model(kb, stage: str, record: dict) -> str | None:
+    """The model a stage record was produced with: the recorded one, else
+    the candidate whose old-style hash equals its version, else None."""
+    if record.get("model"):
+        return record["model"]
+    for model, version in legacy_versions(kb, stage).items():
+        if version == record.get("version"):
+            return model
+    return None
+
+
+def listed_price(kb, model: str) -> dict | None:
+    """The [pricing] entry for a model, or None when it is not listed."""
+    entry = (kb.config.get("pricing") or {}).get(model)
+    if isinstance(entry, dict) and "input" in entry and "output" in entry:
+        return entry
+    return None
 
 
 def price(kb, model: str) -> dict:
-    table = kb.config.get("pricing") or {}
-    return table.get(model) or table.get("claude-sonnet-5") or {"input": 2.0, "output": 10.0}
+    """The price used for estimates. A model that is not listed is estimated
+    at the Sonnet 5.5 price; `listed_price` tells whether it was listed."""
+    return listed_price(kb, model) or listed_price(kb, "claude-sonnet-5-5") or {"input": 2.0, "output": 10.0}
+
+
+class UnpricedModel(KBError):
+    pass
+
+
+def unpriced_models(kb) -> list[str]:
+    models = []
+    for key in ("model_card", "model_light", "model_synth"):
+        model = kb.config.get(f"provider.{key}")
+        if model and listed_price(kb, model) is None and model not in models:
+            models.append(model)
+    return models
+
+
+def require_priced(kb, budget_usd: float | None, provider=None) -> None:
+    """A budget needs costs. The Claude CLI reports its own; the other
+    providers compute cost from [pricing], so a run with a budget and a model
+    that is not listed does not start."""
+    if budget_usd is None:
+        return
+    needs_pricing = (not getattr(provider, "reports_cost", True)) if provider is not None \
+        else not reports_cost(kb.config.get("provider.kind") or "claude-cli")
+    if not needs_pricing:
+        return
+    missing = unpriced_models(kb)
+    if missing:
+        m = missing[0]
+        raise UnpricedModel(
+            f"--budget-usd needs a price for every model the run uses, and {m!r} is not in [pricing]. "
+            f"Add it to acadus-kb.toml, for example:\n\n[pricing.\"{m}\"]\ninput = 1.0   # USD per million input tokens\n"
+            f"output = 5.0  # USD per million output tokens")
 
 
 def estimate_cost(kb, stage: str, input_text: str, output_tokens: int | None = None) -> float:
@@ -101,6 +204,7 @@ class Runner:
         self.lock = threading.Lock()
         self.failures = 0
         self.fatal_error: str | None = None
+        require_priced(kb, budget_usd, provider)
         if log is not None and log.data.get("claude_version") is None:
             log.data["claude_version"] = provider.version()
             log.data["provider"] = provider.name
@@ -170,7 +274,7 @@ class Runner:
         started = time.time()
         raw = self.provider.complete_structured_batch([
             {"custom_id": c["custom_id"], "system_prompt": system_prompt, "user_text": c["user_text"], "schema": schema,
-             "model": model, "anchor": c["anchor"]} for c in chosen])
+             "model": model, "effort": effort, "anchor": c["anchor"]} for c in chosen])
         out = {}
         with self.lock:
             for c in chosen:
