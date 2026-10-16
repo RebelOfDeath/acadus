@@ -24,6 +24,14 @@ class KBError(RuntimeError):
     """An error with a message meant for the user, printed as the JSON status line."""
 
 
+class LockBusy(KBError):
+    """Another writer holds the KB's lock. The message names the lock file,
+    the holder's pid, and its command, which helps on a laptop; the org
+    server answers 409 with `public` instead, since none of that is the
+    caller's to see (the path is the server's disk)."""
+    public = "a job or another change is writing to this knowledge base; try again when it finishes"
+
+
 class KB:
     # A process that hosts KBs (the org server's job runner) sets this to a
     # function of the KB returning its `OverlayBackend`, so every KB the CLI
@@ -356,7 +364,7 @@ class Lock:
                     self.path.unlink(missing_ok=True)
                     continue
                 info = self._info()
-                raise KBError(
+                raise LockBusy(
                     f"another acadus-kb writer holds {self.path} (pid {info.get('pid')}, "
                     f"`{info.get('command')}` since {info.get('at')}); wait for it or remove the lock if it is dead"
                 )

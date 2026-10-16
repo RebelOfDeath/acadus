@@ -408,3 +408,71 @@ starts again after a restart.
   that neither appears in any table of the server's database, the shared
   knowledge base's folder, its git history, the snapshot, the git export,
   the audit log, or the job logs.
+
+## Tested scenario
+
+`tests/test_org_scenario.py` runs this page's example organization end to end,
+on SQLite and on Postgres, every time the test suite runs. It starts
+`acadus-kb serve server` as a separate process in `oidc` mode against a local
+OpenID Connect issuer, so people sign in through the real redirect and callback
+flow, and every model call goes to a scripted OpenAI-compatible endpoint on a
+local port. The org differs from the example above in a few grants:
+
+| Knowledge base | Grants in the test |
+|---|---|
+| `research-commons` | `org`: reader; group `research`: contributor; alice and carol: maintainer. It reads `hax` in place as an upstream |
+| `hax` | group `hax`: contributor; alice: maintainer |
+| `ml4se` | group `ml4se`: maintainer |
+| `hax-copilot-study` | group `hax-copilot-study`: contributor; group `se-research`: reader |
+| `u-alice` | personal, alice: owner |
+
+bob is a member of both `hax` and `hax-copilot-study`, and he also keeps a
+knowledge base on his laptop (a folder) that subscribes to `hax` and
+`research-commons` with his token.
+
+What the test checks, in order:
+
+1. alice, bob, carol, and dave sign in and see the roles the nesting gives
+   them; erin (another domain) is refused and gets no account. Removing carol
+   from `ml4se` and bob from `hax-copilot-study` changes their access on the
+   next request.
+2. alice drops three PDFs on `hax`; the sync job cards them on the server's key,
+   pushes to the export remote, and publishes the cards with alice as producer.
+3. carol adds one of them to `ml4se`: an exact cache hit, no card call, and
+   the ledger credits the saving to carol and the card to alice.
+4. dave adds the arXiv v2 of a `hax` paper to `research-commons` (`verify`): an
+   `arxiv-version` near hit whose quotes all survive, reused with no model call.
+   A journal version with a DOI is a `preprint-published` near hit that waits as
+   a `reuse-card` proposal, which carol approves. The same v2 in
+   `hax-copilot-study` (`ask`) waits for a decision.
+5. On his laptop, bob cards two papers, pulls, marks upstream papers read,
+   writes notes on an upstream and a local paper, runs `mappings suggest`,
+   approves a `map-concept`, finds an upstream concept through the mapping,
+   copies a paper with its card from the mirror, and asks a question that reads
+   both layers.
+6. bob contributes a paper (without `--team-notes`) and a concept to `hax`; he
+   cannot approve them, alice does, and his next pull writes the `exactMatch`.
+7. alice and bob mark the same `hax` paper differently and write notes, and ask
+   a question each. Every GET route of the hosted API, the MCP tools `get`,
+   `queue`, `mark`, `sql`, and `search`, search, Ask history, and the snapshot
+   show each person only their own state.
+8. A grant to dave works at once and its removal makes `hax` "not found" for him
+   on the page, the API, MCP, and the snapshot. A token limited to `hax` does
+   not reach `ml4se`, a read-only token cannot mark, revoked tokens fail on the
+   next request, and `research-commons` shows its `hax` layer to alice and not
+   to dave.
+9. The server is stopped (SIGTERM) while a sync waits on the model: the job reads
+   `interrupted`, a contribution sent meanwhile is filed after the restart,
+   `validate` passes, and the next sync cards the paper.
+10. A leak audit searches every note and the reading values that only one
+    person's overlay holds in every table of the database, every hosted folder
+    and its full git history, every snapshot, every export remote, the audit
+    log, the job logs, the server's log, the paper cache, the requests the
+    server's model key sent, and bob's contribution as filed. A note may appear
+    only in its author's own rows (and alice's personal notes in `u-alice`).
+11. A JSON backup restored into a fresh database answers a sample of routes,
+    each person's state included, exactly as before, and takes new writes.
+
+The test covers the paths listed here with scripted model answers and
+synthetic PDFs. It does not reach Google, a real model, or the metadata
+services, and it runs on one machine.

@@ -85,6 +85,24 @@ def test_a_reader_of_the_upstream_sees_its_layer_and_others_do_not(fed):
     assert mcp_call(fed, CAROL, "/kb/hax/mcp", "get", {"id": IDS["target"], "layer": "commons"}).get("isError")
 
 
+def test_an_upstream_someone_cannot_read_is_skipped_in_the_default_layers(fed):
+    """carol reads hax but not commons. With no layer named (`all`), every
+    view of hax works for her and leaves the commons layer out with a note;
+    before, the first view that touched the layer failed as a whole."""
+    carol = fed.as_user(CAROL)
+    for path in ("/kb/hax/api/papers", "/kb/hax/api/queue", "/kb/hax/api/overview", "/kb/hax/api/challenges",
+                 "/kb/hax/api/contradictions"):
+        r = carol.get(path)
+        assert r.status_code == 200, (path, r.text)
+        assert IDS["target"] not in r.text, path
+    res = carol.get("/kb/hax/api/search", params={"q": "review latency"}).json()
+    assert all(row.get("layer") != "commons" for row in res["results"])
+    assert "upstream commons is not available to you" in res.get("warnings", []), res
+    assert mcp_tool(fed, CAROL, "/kb/hax/mcp", "search", {"query": "review latency"})["results"] == res["results"]
+    bob = {r["layer"] for r in fed.as_user(BOB).get("/kb/hax/api/search", params={"q": "review latency"}).json()["results"]}
+    assert "commons" in bob, "a reader of commons still gets its layer"
+
+
 def test_state_on_upstream_papers_is_per_person_in_the_database(fed):
     r = fed.as_user(BOB).post("/kb/hax/api/mark", json={"paper_id": IDS["target"], "status": "read", "layer": "commons"})
     assert r.status_code == 200, r.text

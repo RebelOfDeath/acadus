@@ -2,6 +2,26 @@
 
 ## Unreleased
 
+The org scenario (milestone 11, item 1). See `docs/teams.md#tested-scenario`.
+
+- `tests/test_org_scenario.py` builds an organization shaped like JetBrains Research on a real
+  `acadus-kb serve server` process in OIDC mode, on SQLite and on Postgres, and walks it through
+  sign-in, carding, cache reuse across teams, arXiv and journal near hits, a laptop KB that pulls,
+  maps, searches, asks, and contributes, review, personal state isolation, ACL and token changes, a
+  restart in the middle of a job, a leak audit of every place the server keeps data, and a backup
+  restored into a fresh database. `tests/orgscenario.py` holds its scaffolding: the server process,
+  a scripted OpenAI-compatible model endpoint, and the papers.
+- Fix: a write to a hosted KB while a job holds its lock answers 409 with a fixed message. It
+  answered 400 with the lock's message, which named the KB folder's path on the server, the job's
+  pid, and its command line (with the email of the person who started it). The CLI and `serve web`
+  print the lock's message as before (`kb.LockBusy`, a `KBError`).
+- Fix: jobs that a graceful server stop (SIGTERM) interrupts get a `job.interrupted` audit row, as
+  jobs found running after a crash already did.
+- Fix: a hosted KB whose `[[upstreams]]` names another hosted KB works for readers who cannot read
+  that upstream. Views that read `all` layers (Papers, Queue, search, SQL, and the rest) answered
+  400 "upstream ... is not available to you" for them; the layer is now skipped with that warning,
+  and naming it is still an error.
+
 Contributions and review (milestone 8 of the multi-tenancy work). See
 `docs/teams.md#contributing-and-reviewing-in-detail`.
 

@@ -41,7 +41,7 @@ from starlette.responses import FileResponse, HTMLResponse, JSONResponse, PlainT
 from starlette.routing import Route
 
 from .. import __version__, web
-from ..kb import KBError
+from ..kb import KBError, LockBusy
 from .. import fingerprint as fp, papercache as pc
 from . import authz, config as C, db as D, hosting, kbweb
 from .cachestore import ID_KINDS, TEXT_HASH_RE, VERSION_RE, CacheStore, ledger_report
@@ -267,6 +267,8 @@ def build_app(cfg, db: D.DB | None = None, worker_command: list[str] | None = No
                     return _err(e.status, e.message)
                 except OpError as e:
                     return _err(e.status, str(e))
+                except LockBusy:
+                    return _err(409, LockBusy.public)
                 except KBError as e:
                     return _err(400, str(e))
             handler.acadus_level = level

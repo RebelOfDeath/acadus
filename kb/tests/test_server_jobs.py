@@ -164,6 +164,9 @@ def test_shutdown_interrupts_a_running_job(jo, monkeypatch):
     jo.worker.shutdown(timeout=10)
     assert time.time() - t0 < 10
     assert jo.worker.get(job["id"])["status"] == "interrupted"
+    # A graceful stop is audited like a crash found at the next start (docs/server.md, The audit log).
+    rows = [a for a in jo.admin.list_audit() if a["action"] == "job.interrupted"]
+    assert [(a["target"], a["detail"].get("job")) for a in rows] == [("hax", job["id"])]
     with pytest.raises(KBError, match="shutting down"):
         jo.worker.submit(jo.admin.get_kb("hax"), "validate", {}, ALICE)
 

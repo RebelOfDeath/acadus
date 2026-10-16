@@ -284,7 +284,9 @@ def select_layers(kb, layer=None, default=None) -> Selection:
     layers) applies, and then `all` for a KB with upstreams and `local` for
     one without, so a KB with no upstreams behaves as it always has. A named
     upstream that has not been pulled is an error; one reached through `all`
-    or the default is skipped with a warning."""
+    or the default is skipped with a warning. On the server, a hosted
+    upstream the acting person cannot read is handled the same way: an
+    error when named, skipped with a warning through `all`."""
     if not has_upstreams(kb):
         tokens = _tokens(layer) or _tokens(default)
         bad = [t for t in tokens if t not in (LOCAL, "all")]
@@ -310,7 +312,13 @@ def select_layers(kb, layer=None, default=None) -> Selection:
         if n == LOCAL:
             names.append(n)
             continue
-        st = status(kb, next(u for u in ups if u.name == n))
+        up = next(u for u in ups if u.name == n)
+        st = status(kb, up)
+        if st["hosted"] and kb.upstream_resolver(up) is None:
+            if n in implicit:
+                warnings.append(f"upstream {n} is not available to you")
+                continue
+            raise KBError(f"upstream {n!r} is not available to you")
         if not st["pulled"]:
             if n in implicit:
                 warnings.append(f"upstream {n} has not been pulled; run `acadus-kb pull {n}`")

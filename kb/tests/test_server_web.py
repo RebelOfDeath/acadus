@@ -383,6 +383,24 @@ def test_personal_and_team_notes(h):
     assert h.as_user(DAVE).put(f"/kb/hax/api/notes/{IDS['target']}", json={"text": "x" * 100_001}).status_code == 400
 
 
+def test_a_busy_kb_answers_409_without_the_servers_paths(h):
+    """While a job holds the KB's lock, a write to its files is refused with
+    409 and a message that names no path on the server's disk, no pid, and
+    not the job's command line (which carries the email of whoever ran it)."""
+    from acadus_kb.kb import KB, Lock, LockBusy
+    rec = h.folder("hax") / "papers" / f"{IDS['target']}.md"
+    before = rec.read_bytes()
+    with Lock(KB(h.folder("hax")), "sync --user alice@example.org"):
+        r = h.as_user(DAVE).put(f"/kb/hax/api/team-notes/{IDS['target']}", json={"text": "Busy."})
+        assert r.status_code == 409, r.text
+        assert r.json()["error"] == LockBusy.public
+        for private in (str(h.cfg.data_dir), str(h.folder("hax").resolve()), "pid", "alice@example.org"):
+            assert private not in r.text, private
+        assert h.as_user(BOB).put(f"/kb/hax/api/notes/{IDS['target']}", json={"text": "mine"}).status_code == 200
+    assert rec.read_bytes() == before, "nothing was half written"
+    assert h.as_user(DAVE).put(f"/kb/hax/api/team-notes/{IDS['target']}", json={"text": "Free."}).status_code == 200
+
+
 # The page -------------------------------------------------------------------------------------
 
 def test_the_hosted_page_and_its_assets(h):

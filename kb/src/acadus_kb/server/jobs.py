@@ -233,7 +233,10 @@ class Worker:
         for t in list(self.threads):
             t.join(timeout)
         with self.db.tx() as con:
-            con.execute(D.jobs.update().where(D.jobs.c.status.in_(ACTIVE)).values(status="interrupted", finished_at=now_utc()))
+            n = con.execute(D.jobs.update().where(D.jobs.c.status.in_(ACTIVE)).values(
+                status="interrupted", finished_at=now_utc())).rowcount
+            if n:
+                D.audit_row(con, "system", "job.interrupted", "", count=n)
 
     def wait_idle(self, timeout: float = 60) -> bool:
         end = time.time() + timeout
@@ -425,6 +428,8 @@ class Worker:
                 D.audit_row(con, "system", "job.export.failed", kb_row["slug"], job=job["id"])
             if status == "timed-out":
                 D.audit_row(con, "system", "job.timed-out", kb_row["slug"], job=job["id"], timeout_s=self.cfg.job_timeout_s)
+            if status == "interrupted":     # the server is stopping; `recover` audits the ones a crash left
+                D.audit_row(con, "system", "job.interrupted", kb_row["slug"], job=job["id"])
 
     @staticmethod
     def _time_out(proc, flag: threading.Event) -> None:
