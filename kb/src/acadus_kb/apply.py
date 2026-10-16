@@ -304,6 +304,16 @@ def _remap(ctx, patch, data) -> dict:
     return apply_remap(ctx, patch, data)
 
 
+def _contribute_paper(ctx, patch, data) -> dict:
+    from .contributions import apply_contribute_paper
+    return apply_contribute_paper(ctx, patch, data)
+
+
+def _contribute_concept(ctx, patch, data) -> dict:
+    from .contributions import apply_contribute_concept
+    return apply_contribute_concept(ctx, patch, data)
+
+
 APPLIERS = {
     "add-alias": _add_alias,
     "merge-concepts": _merge_concepts,
@@ -317,4 +327,6 @@ APPLIERS = {
     "reuse-card": _reuse_card,
     "map-concept": _map_concept,
     "remap": _remap,
+    "contribute-paper": _contribute_paper,
+    "contribute-concept": _contribute_concept,
 }

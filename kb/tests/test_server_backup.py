@@ -77,6 +77,14 @@ def populate(conf, capsys):
     kb = {"id": kid, "slug": "hax"}
     store.record_event("bob@example.org", "paid", kb, cost_usd=0.31, model="claude-sonnet-5-5", paper_id="p1")
     store.record_event("bob@example.org", "reused", kb, saving_usd=0.31)
+    # Contributions (M8): one filed and decided, one still queued with its checked payload.
+    with db.tx() as con:
+        for status, payload, proposal in (("approved", None, "2026-10-16-contribute-paper-abcdef"),
+                                          ("queued", '{"format": 1, "kind": "concept", "entry": {}}', None)):
+            con.execute(D.contributions.insert().values(
+                kb_id=kid, user_id=uid, contributor="bob@example.org", source_kb_id=kid, kind="paper", item="p1",
+                title="Trust Calibration in Assistants", digest="d" * 64, status=status, proposal=proposal, payload=payload,
+                result='{"paper_id": "p1"}' if status == "approved" else None, created_at="2026-10-16T10:00:00Z"))
     db.dispose()
     return tok
 
@@ -179,6 +187,7 @@ def test_json_backup_restores_into_an_empty_database(conf, capsys, tmp_path, db_
         for name in ("cache_entries", "cache_index", "cache_daily", "ledger"):
             assert name in DUMPED and before[name] and after[name] == before[name], name
         assert len(before["cache_index"]) >= 4 and len(before["ledger"]) == 2
+        assert "contributions" in DUMPED and len(before["contributions"]) == 2 and after["contributions"] == before["contributions"]
         from acadus_kb.server.cachestore import CacheStore
         db3 = D.DB(url2)
         try:
@@ -202,6 +211,11 @@ def test_json_backup_restores_into_an_empty_database(conf, capsys, tmp_path, db_
         assert added["id"] > max(u["id"] for u in before["users"])
         g = o.admin.add_group("test", "late-group", None, "")
         assert g["id"] > max(x["id"] for x in before["groups"])
+        with o.db.tx() as con:
+            new = con.execute(D.contributions.insert().values(
+                kb_id=before["kbs"][0]["id"], contributor="carol@example.org", kind="paper", item="p2", title="t",
+                digest="e" * 64, status="open", created_at="2026-10-17T10:00:00Z").returning(D.contributions.c.id)).scalar()
+        assert new > max(x["id"] for x in before["contributions"])
         o.worker.shutdown(timeout=5)
         o.db.dispose()
 

@@ -15,7 +15,7 @@ SCHEMA_VERSION = 2
 
 PAPER_KEY_ORDER = [
     "schema_version", "paper_id", "source_ids", "title", "authors", "affiliations", "year", "venue", "url",
-    "abstract", "tags", "added_at", "reading", "concepts", "challenges", "claims", "related_work", "mentions", "claim_links",
+    "abstract", "tags", "added_at", "reading", "contributed_by", "contributed_at", "concepts", "challenges", "claims", "related_work", "mentions", "claim_links",
     "cites", "cited_by_count_external", "delta", "extraction", "human_reviewed",
 ]
 
@@ -67,6 +67,16 @@ def concept_fm(entry: dict, derived: dict, existing: dict | None) -> dict:
         "synthesis": existing.get("synthesis"),
         "human_reviewed": bool(existing.get("human_reviewed", False)),
     })
+    return _attribution(fm, existing)
+
+
+ATTRIBUTION = ("contributed_by", "contributed_at")
+
+
+def _attribution(fm: dict, existing: dict) -> dict:
+    """A concept or challenge that arrived by contribution keeps who sent it
+    and when (written once, when the proposal is approved)."""
+    fm.update({k: existing[k] for k in ATTRIBUTION if existing.get(k)})
     return fm
 
 
@@ -83,7 +93,7 @@ def challenge_fm(entry: dict, derived: dict, existing: dict | None) -> dict:
         "first_raised": derived["first_raised"], "last_movement": derived["last_movement"],
         "synthesis": existing.get("synthesis"),
         "human_reviewed": bool(existing.get("human_reviewed", False)),
-    }
+    } | {k: existing[k] for k in ATTRIBUTION if existing.get(k)}
 
 
 def _challenge_rows_for_concept(snap: Snapshot, slug: str) -> list[dict]:

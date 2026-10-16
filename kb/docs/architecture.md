@@ -62,6 +62,7 @@ metadata and every extracted item; the body is rendered from it.
 | `title`, `authors`, `affiliations`, `year`, `venue`, `abstract`, `tags` | metadata |
 | `reading` | `status` (unread, skimmed, reading, read), `added_at`, `read_at`, `priority`: the one block you write, with `acadus-kb mark`. Absent in a shared knowledge base |
 | `added_at` | The date the paper entered a shared knowledge base, which has no `reading` block to hold it. Absent in a personal one |
+| `contributed_by`, `contributed_at` | Who contributed the paper (an email) and when the contribution was filed, on a record that arrived by contribution ([teams.md](teams.md#contributing-and-reviewing-in-detail)). Concept and challenge records carry the same two fields |
 | `claims` | up to 8, each `{id, kind, text, strength, evidence, location}`; ids are stable across re-extraction (`<paper>#c3`) |
 | `concepts` | links `{slug, relation, evidence, location}`; relation is introduces, evaluates, applies, critiques, assumes, or surveys |
 | `challenges` | links `{slug, stance, evidence, location}`; stance is raises, addresses, partially-addresses, reframes, or evidences |
@@ -69,7 +70,7 @@ metadata and every extracted item; the body is rendered from it.
 | `claim_links` | claim to claim: supports, contradicts, refines |
 | `cites` | papers in this knowledge base that this paper cites |
 | `delta` | "What's new here": how the paper's method and results compare with its nearest neighbours |
-| `extraction` | `status` (pending, full, abstract-only, failed), `text_source`, `text_hash`, and the version and input of every stage |
+| `extraction` | `status` (pending, full, abstract-only, failed), `text_source`, `text_hash`, and the version and input of every stage. `text_source: contributed` marks a card that rests on a contributor's text this knowledge base has not fetched yet; its stage record has `reused.trusted_quotes: true` |
 | `human_reviewed` | `true` freezes the machine-owned fields |
 
 The body has Summary, What's new here, Method, Limitations (as stated by the
@@ -174,10 +175,14 @@ a patch:
 | `map-concept` | `mappings suggest` | writes a mapping from one of your concepts or challenges to an upstream's entry (a SKOS predicate, a confidence, the shared papers as evidence) as a manual curation by the approver |
 | `remap` | `mappings reconcile`, after a pull | an upstream deleted a mapping's target. Approve with a new target or with a drop; rejecting keeps the mapping as it is |
 | `reuse-card` | card | reuses a cached card for a near-hit text, or keeps a paper's own card after its text changed; quotes that are not in the text are dropped. Rejecting leaves the paper stale, so the next sync cards it with a model |
+| `contribute-paper` | `acadus-kb contribute paper` (another person's knowledge base) | adds the paper through intake (a paper already here gets the ids it lacks and the shared team notes, never a second record), with the contributor's card when it was made with this knowledge base's card prompt: checked against the contributed PDF's text, or with its quotes taken as sent and marked `text_source: contributed`. Otherwise the next sync cards it. The record gets `contributed_by` and `contributed_at` |
+| `contribute-concept` | `acadus-kb contribute concept` or `contribute challenge` | adds the concept or challenge to the registry with the contributor's definition, under the parents (or scope concepts) that exist here, or the one the approver picks (`--target`); the contributor's next pull maps their entry to it |
 
 `acadus-kb proposals approve <id>` applies the patch through the same writers
 the pipeline uses. A rejected proposal is never filed again from the same
-evidence.
+evidence. The two contribution kinds are filed only by the contribution path
+(`contributions.py`), which checks and strips the payload; the MCP `propose`
+tool refuses them, and approving checks the patch again.
 
 What you own:
 
@@ -310,6 +315,21 @@ they commit with the records. `mirrorcards.py` presents one mirror paper to the
 card stage as a read-only paper cache backend, which is how `copy` reuses its
 card. A server that hosts an upstream sets `kb.upstream_resolver` and no mirror
 is needed.
+
+### Contributions
+
+`contribute.py` is the sending side: it builds a payload from a paper record
+after `personal.strip_personal` (a fixed list of metadata fields and the card,
+rebuilt from the record with `mirrorcards.card_from_record`), or from a
+registry entry, and sends it to an upstream's server or files it into an
+upstream folder. `contributions.py` is the receiving side, the same on a
+server and in a folder: `sanitize` refuses personal state, unknown fields,
+bad ids, and oversized content, `file_contribution` files the proposal, and
+the two appliers approve it through intake, the card writer, the vocabulary,
+and the validation gate. The server keeps a `contributions` table for the
+queue and each contributor's status (`server/contrib.py`). Who sent what is
+in `.acadus-kb/contributions.json` on the sending side, and an accepted
+concept is mapped there after the next pull with `mappings.write_rows`.
 
 ### Vocabulary mappings
 

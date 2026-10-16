@@ -207,6 +207,9 @@ class Worker:
         self.threads: list[threading.Thread] = []
         self.stopping = False
         self.job_upstreams: dict[int, dict] = {}
+        # Called with the KB id when a job on it ends, before the next one starts (the server files
+        # the contributions that arrived while the job held the KB).
+        self.after_job = None
 
     # Lifecycle ---------------------------------------------------------------------------------
     def recover(self) -> int:
@@ -343,6 +346,11 @@ class Worker:
         finally:
             with self.lock:
                 self.running.pop(kb_row["id"], None)
+            if self.after_job is not None and not self.stopping:
+                try:
+                    self.after_job(kb_row["id"])
+                except Exception:
+                    pass
             self._dispatch()
 
     def _run_job(self, job: dict, kb_row: dict) -> None:

@@ -258,8 +258,17 @@ class Validator:
         return errors
 
     def _evidence(self, rel: str, fm: dict) -> list[str]:
-        from .acquire import load_text
-        text = load_text(self.kb, fm)
+        from .acquire import load_text, text_path
+        ex = fm.get("extraction") or {}
+        card_input = ((ex.get("stages") or {}).get("card") or {}).get("input")
+        if card_input and card_input != ex.get("text_hash"):
+            # The card rests on another text (a contributed card before this KB fetched its own, or a text
+            # that just changed): its quotes are checked against that text when it is here. The card stage
+            # keeps or redoes the card for the new text.
+            p = text_path(self.kb, card_input) if ":" in card_input else None
+            text = p.read_text(encoding="utf-8") if p is not None and p.exists() else None
+        else:
+            text = load_text(self.kb, fm)
         if text is None:
             return []  # The text cache is derived; a fresh clone cannot check and does not fail.
         errors = []

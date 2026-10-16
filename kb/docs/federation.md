@@ -265,6 +265,14 @@ alone. The stages after the card (resolve, link, delta) run as in any `add`
 and may make light model calls; the card is the call `copy` avoids. The same
 action is the "Copy into my KB" button on an upstream paper in the web UI.
 
+## Contributing back
+
+`acadus-kb contribute paper|concept|challenge REF --to UPSTREAM` sends one of
+your own records to an upstream, where a maintainer approves or rejects it,
+and `acadus-kb contributions` shows what became of it. What is sent, what
+stays private, and how review works are in
+[teams.md](teams.md#contributing-and-reviewing-in-detail).
+
 ## SQL
 
 The `sql` tool and `acadus-kb sql` attach each pulled mirror's index read-only

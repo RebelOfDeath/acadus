@@ -22,7 +22,7 @@ dark at the bottom of the rail.
 | Today | Counts, the reading queue, papers you are reading, challenges that moved, and what waits for you: proposals, papers without full text, candidates at the promotion threshold |
 | Drop | A drop zone (the whole window accepts files) and a box for DOIs, arXiv ids, and URLs; the plan with its cost; possible duplicates; the stages as they run; past runs |
 | Papers | Every paper, filtered by reading status and by text status (full, abstract-only, failed, pending, or all that need attention) |
-| Paper | The card, claims with their quotes, "What's new here", concepts and challenges with evidence, related work both ways, your notes, the reading status, and for papers without full text the Source panel |
+| Paper | The card, claims with their quotes, "What's new here", concepts and challenges with evidence, related work both ways, your notes, the reading status, and for papers without full text the Source panel. A paper that arrived by contribution says who contributed it and when (concept and challenge pages too) |
 | Concepts | The vocabulary as a tree with paper counts; the candidates at the threshold and what blocks each; the candidates below it |
 | Concept | Definition, the synthesized state (established, contested, recent shifts), papers with their relation and quote, hierarchy, scoped challenges |
 | Challenges | A board with one lane per status |
@@ -30,7 +30,7 @@ dark at the bottom of the rail.
 | Contradictions | Claim pairs side by side with both quotes, filterable by concept |
 | Traverse | One column per hop: each click opens the neighbours of what you picked, grouped by relation, with the quote behind the edge |
 | Ask | A question answered by Claude Code or by acadus-kb's own agent harness, over this knowledge base's read tools, streamed, with numbered citations and the tool trace |
-| Review | Open proposals with their rationale, evidence, and patch; approve or reject with a note. A `map-concept` proposal shows the two entries side by side, and a `remap` proposal lists the entries to point the mapping at ([vocabulary.md](vocabulary.md)) |
+| Review | Open proposals with their rationale, evidence, and patch; approve or reject with a note. A `map-concept` proposal shows the two entries side by side, and a `remap` proposal lists the entries to point the mapping at ([vocabulary.md](vocabulary.md)). A contribution (`contribute-paper`, `contribute-concept`) shows who sent it, the record, its claims with their quotes, the shared team notes, and whether its card is reused or must be paid for (with the estimate), and a concept whose parents are not here gets a picker for one ([teams.md](teams.md#contributing-and-reviewing-in-detail)). On the org server it also lists "My contributions": what you sent to this knowledge base and its status |
 
 ![A paper record](images/paper.png)
 
@@ -229,6 +229,9 @@ knowledge base at `/kb/<slug>/`, behind its own sign-in. What changes:
   yours.
 - Add, heal, promote, and retry run as server jobs, one at a time per
   knowledge base; Drop shows "queued" while another job runs.
+- Review lists your own contributions to the knowledge base ("My
+  contributions") with their status, for contributors and up; maintainers
+  approve or reject contributions there like any proposal.
 - Ask runs on the server's provider and key, never `claude -p`; its history
   is kept per person on the server, not under `.acadus-kb/asks/`.
 - Every request that changes something sends the CSRF token from
@@ -246,7 +249,9 @@ knowledge base at `/kb/<slug>/`, behind its own sign-in. What changes:
 All endpoints are under `/api`, return JSON, and need the token. On the org
 server they are under `/kb/<slug>/api/`, each with a minimum role
 ([server.md](server.md#roles-per-route)), plus `PUT /kb/<slug>/api/notes/{id}`
-and `PUT /kb/<slug>/api/team-notes/{id}` (`{text}`) for notes.
+and `PUT /kb/<slug>/api/team-notes/{id}` (`{text}`) for notes, and
+`/kb/<slug>/api/contributions` and `/kb/<slug>/api/contribute` for
+contributions ([server.md](server.md#contributions)).
 
 | Method and path | Returns or does |
 |---|---|
@@ -264,8 +269,8 @@ and `PUT /kb/<slug>/api/team-notes/{id}` (`{text}`) for notes.
 | `GET /api/source/{id}` | A paper's text status, its last acquire log, and the card cost estimate |
 | `GET /api/near-hits/{id}` | The paper cache's near hits for a paper (each with the relation, versions, similarity, quote survival, who carded it, and the `reuse-card` proposal behind it, if any), and the paper's open `reuse-card` proposals. `hits` is empty when no cache is configured or `cache.near_hit` is `off` |
 | `POST /api/near-hits/{id}` | `{key, choice}` with `choice` `reuse`, `fresh`, or `different`: files the `reuse-card` proposal if the sync has not, then approves (`reuse`) or rejects it |
-| `GET /api/proposals` | Open and recently resolved proposals |
-| `POST /api/proposals/{id}/approve`, `.../reject` | Decide a proposal (`{note}`) |
+| `GET /api/proposals` | Open and recently resolved proposals. An open contribution also has `contribution`: `contributor`, `kind`, `item`, `existing` (the paper or entry it would merge into), and for a paper `card` (`action`: `reuse`, `contributed`, `pay`, or `keep`, with `reason` and `estimate_usd`), `claims`, `concepts`, `challenges`, `model`, `has_pdf`, `team_notes`; for a concept `links` (each parent and its slug here, or null) |
+| `POST /api/proposals/{id}/approve`, `.../reject` | Decide a proposal (`{note}`; `{choice: {target: SLUG}}` places a contributed concept or answers a `remap`) |
 | `POST /api/mark` | `{paper_id, status, layer}`. In a shared knowledge base the status is the signed-in user's (`serve web --user EMAIL`); `/api/papers`, `/api/get/{id}`, `/api/queue`, and `/api/overview` then show that user's reading state |
 | `POST /api/inbox` | Upload one file (multipart `file`) into `inbox/` |
 | `POST /api/unstage` | Remove a staged inbox file (`{path}`) |

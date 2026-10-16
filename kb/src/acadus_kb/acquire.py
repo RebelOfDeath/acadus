@@ -213,7 +213,8 @@ def acquire_paper(kb, store, pid: str, net, labels) -> dict:
             ex.setdefault("stages", {})["acquire"] = {"version": CODE_VERSION, "at": now_utc(), "input": key}
             return
         if status == "abstract-only" and old_status == "full" and ex.get("text_hash") \
-                and text_path(kb, ex["text_hash"]).exists():
+                and (text_path(kb, ex["text_hash"]).exists() or ex.get("text_source") == "contributed"):
+            # A contributed card rests on the contributor's full text; an abstract does not replace it.
             ex.setdefault("stages", {})["acquire"] = {"version": CODE_VERSION, "at": now_utc(), "input": key}
             return
         ex["status"] = status

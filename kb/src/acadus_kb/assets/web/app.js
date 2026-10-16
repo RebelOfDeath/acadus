@@ -102,6 +102,55 @@
       ${entryCard("local", labelOf(q.subject_id), q.subject_definition)}</div>`;
   }
   const quote = (ev, loc) => ev ? `<span class="quote">${esc(ev)}</span>${loc ? ` <span class="loc">${esc(loc)}</span>` : ""}` : "";
+  // Contributions (docs/teams.md#contributing): who sent it, what it holds, and what approving does about the card.
+  const CONTRIB = ["contribute-paper", "contribute-concept"];
+  const attribution = (fm) => fm.contributed_by
+    ? `<div class="loc attribution">contributed by ${esc(fm.contributed_by)}${fm.contributed_at ? ` on ${fmtDate(fm.contributed_at)}` : ""}</div>` : "";
+  function contribProposal(p) {
+    const c = p.contribution || {}, q = p.patch || {};
+    if (c.error) return `<p class="empty">${esc(c.error)}</p>`;
+    const who = `<span class="tag ghost">from ${esc(c.contributor || q.contributor)}</span>`;
+    if (p.kind === "contribute-concept") {
+      const links = c.links || [], placed = links.some((l) => l.slug);
+      const concepts = [...S.nodes].filter(([, n]) => n.kind === "concept").sort((a, b) => String(a[1].label).localeCompare(b[1].label));
+      return `<div class="contrib">
+        <div class="row-meta">${who}<span class="tag">${esc(q.subject_type)}</span>${c.existing ? `<span class="tag signal">already here as ${esc(c.existing)}</span>` : ""}</div>
+        <div class="mapcmp one">${entryCard(null, q.label, q.definition)}</div>
+        ${(q.aliases || []).length ? `<div class="loc">also called ${esc(q.aliases.join(", "))}</div>` : ""}
+        <dl class="kv"><dt>${q.subject_type === "challenge" ? "About" : "Parents"}</dt><dd>${links.map((l) => l.slug ? link(l.slug, l.label, "", null)
+          : `<span class="muted">${esc(l.label)} (not in this knowledge base)</span>`).join(", ")}</dd></dl>
+        ${placed ? "" : `<label class="field"><span class="label">Place it under</span><select id="target-${esc(p.id)}">
+          <option value="">choose a concept</option>${concepts.map(([id, n]) => `<option value="${esc(id)}">${esc(n.label)}</option>`).join("")}</select></label>`}
+      </div>`;
+    }
+    const f = q.fields || {}, card = c.card || {}, ids = f.source_ids || {};
+    const cost = card.action === "pay" ? `<span class="tag signal">card to pay for, about ${usd(card.estimate_usd)}</span>`
+      : card.action === "keep" ? `<span class="tag ghost">keeps its own card</span>`
+      : `<span class="tag fill">${card.action === "reuse" ? "card reused, quotes checked" : "card reused, quotes as sent"}</span>`;
+    return `<div class="contrib">
+      <div class="row-meta">${who}${cost}<span class="tag ghost">${c.has_pdf ? "with their PDF" : "no PDF"}</span>
+        ${c.existing ? `<span class="tag signal">already here as ${link(c.existing, paperShort(c.existing), "", null)}</span>` : ""}</div>
+      <dl class="kv"><dt>Title</dt><dd>${esc(f.title)}</dd>
+        <dt>Authors</dt><dd>${esc((f.authors || []).join(", ")) || "<span class=\"muted\">none given</span>"}</dd>
+        ${f.year || f.venue ? `<dt>Published</dt><dd>${esc([f.venue, String(f.venue || "").includes(String(f.year)) ? null : f.year].filter(Boolean).join(", "))}</dd>` : ""}
+        ${Object.keys(ids).length ? `<dt>Ids</dt><dd class="mono">${Object.entries(ids).map(([k, v]) => `${esc(k)} ${esc(v)}`).join("<br>")}</dd>` : ""}
+        ${c.model ? `<dt>Card</dt><dd>made with ${esc(c.model)}</dd>` : ""}</dl>
+      ${card.reason ? `<p class="muted">${esc(card.reason[0].toUpperCase() + card.reason.slice(1))}.</p>` : ""}
+      ${(c.claims || []).length ? `<div class="ev">${c.claims.map((x) => `<div><b>${esc(x.text)}</b><br>${quote(x.evidence, x.location)}</div>`).join("")}</div>` : ""}
+      ${(c.concepts || []).length || (c.challenges || []).length ? `<div class="row-meta" style="margin-top:12px"><span class="label">links</span>
+        ${(c.concepts || []).map((x) => `<span class="tag">${esc(x)}</span>`).join("")}${(c.challenges || []).map((x) => `<span class="tag ghost">${esc(x)}</span>`).join("")}</div>` : ""}
+      ${c.team_notes ? `<div class="label" style="margin-top:14px">Team notes they share</div><div class="notes">${md(c.team_notes)}</div>` : ""}
+    </div>`;
+  }
+  function myContributions(rows) {
+    if (!rows || !rows.length) return "";
+    const where = (r) => r.result?.paper_id ? link(r.result.paper_id, r.title, "", null)
+      : r.result?.slug ? `<a href="${href(r.result.slug, r.kind, null)}">${esc(r.title)}</a>` : esc(r.title || r.item);
+    return `<section class="section">${sectionHead("My contributions", "what you sent here, newest first", true)}
+      ${rows.map((r) => `<div class="resolved-row"><span class="d">${fmtDate(r.sent_at)}</span>
+        <span class="tag ${r.status === "approved" ? "fill" : r.status === "open" || r.status === "queued" ? "" : "ghost"}">${esc(r.status)}</span>
+        <span>${esc(r.kind)} ${where(r)}${r.note ? ` <span class="muted">${esc(r.note)}</span>` : ""}</span></div>`).join("")}</section>`;
+  }
 
   function toast(msg) {
     const d = document.createElement("div");
@@ -424,6 +473,7 @@
         <h1 class="title wide">${esc(fm.title)}</h1>
         <div class="byline">${esc(fm.authors.join(", "))}</div>
         <div class="venue">${esc([fm.venue, String(fm.venue || "").includes(String(fm.year)) ? null : fm.year].filter(Boolean).join(", "))}${fm.cited_by_count_external ? `<span class="loc" style="margin-left:12px">cited ${fm.cited_by_count_external} times outside this kb</span>` : ""}</div>
+        ${attribution(fm)}
         <div class="actions">
           <div class="seg" role="group" aria-label="Reading status">${READING.map((r) => `<button data-action="mark" data-id="${esc(id)}" data-layer="${esc(here || "")}" data-status="${r}" aria-pressed="${(fm.reading || {}).status === r}">${rd(r)}${r}</button>`).join("")}</div>
           ${here ? (localTwin ? `<a class="btn" href="${href(localTwin.id, "paper", null)}">In my KB</a>`
@@ -759,6 +809,7 @@
           <span>first seen ${fmtDate(fm.first_seen)}</span><span>last touched ${fmtDate(fm.last_touched)}</span>${rec.registry?.root ? `<span class="tag ghost">root</span>` : ""}</div>
         <h1 class="title wide">${esc(fm.label)}</h1>
         ${fm.aliases.length ? `<div class="venue">Also called ${esc(fm.aliases.join(", "))}</div>` : ""}
+        ${attribution(fm)}
         <div class="actions">
           <a class="btn" href="#/ask?about=${enc(slug)}">Ask about it</a>
           <a class="btn" href="#/traverse/${enc(slug)}">Traverse</a>
@@ -820,7 +871,7 @@
     const [rec, tl, props] = await Promise.all([api.get(slug, { layer: S.layer }), api.timeline(slug, { layer: S.layer }),
       S.layer ? Promise.resolve({ open: [] }) : api.proposals()]);
     const fm = rec.frontmatter;
-    const open = props.open.filter((p) => p.patch.slug === slug || p.patch.subject_id === slug);
+    const open = props.open.filter((p) => !CONTRIB.includes(p.kind) && (p.patch.slug === slug || p.patch.subject_id === slug));
     return `
       <header class="record-head">
         <div class="eyebrow"><b>Challenge</b>${layerTag(S.layer)}<button class="copy" data-action="copy" data-text="${esc(slug)}">${esc(slug)}</button>
@@ -828,6 +879,7 @@
         <div class="status-huge ${esc(fm.status)}">${esc(fm.status)}</div>
         <h1 class="title wide">${esc(fm.label)}</h1>
         <div class="venue">About ${fm.about.map((a) => link(a)).join(", ")}</div>
+        ${attribution(fm)}
         <div class="actions"><a class="btn" href="#/ask?about=${enc(slug)}">Ask about it</a><a class="btn" href="#/traverse/${enc(slug)}">Traverse</a></div>
       </header>
       <div class="two">
@@ -1216,7 +1268,8 @@
 
   // Review -----------------------------------------------------------------
   async function viewReview() {
-    const { open, resolved } = await api.proposals();
+    const [{ open, resolved }, mine] = await Promise.all([api.proposals(),
+      HOSTED && can("contributor") ? api.contributions().catch(() => null) : Promise.resolve(null)]);
     return `
       <div class="eyebrow"><b>Review</b><span>proposals/open/</span><span>nothing here is ever applied without you</span></div>
       <h1 class="title">${open.length ? `${plural(open.length, "proposal")} waiting` : "Nothing waiting"}</h1>
@@ -1225,7 +1278,7 @@
           <div>
             <span class="kind">${esc(human(p.kind))}</span>
             <p class="sum">${esc(p.summary)}</p>
-            ${p.kind === "map-concept" || p.kind === "remap" ? mapProposal(p) : ""}
+            ${p.kind === "map-concept" || p.kind === "remap" ? mapProposal(p) : CONTRIB.includes(p.kind) ? contribProposal(p) : ""}
             ${p.kind === "reuse-card" && p.patch?.near ? `<div class="nearhit">${nearHtml(p.patch.near, { mine: p.patch.near.local?.title })}
               <p class="hint">${p.patch.source === "self" ? "Approve keeps the card and drops the items whose quotes are gone. Reject makes the paper stale, and the next sync cards it again."
                 : "Approve reuses the card and drops the quotes that are not in this paper's text. Reject cards the paper with a model on the next sync."}</p></div>`
@@ -1234,13 +1287,16 @@
             <div class="loc" style="margin-top:12px">${esc(p.id)}, filed by ${esc(p.created_by)} ${ago(p.created_at)}</div>
           </div>
           <div class="decide">
-            ${p.kind === "map-concept" || p.kind === "remap" ? "" : `<span class="label">Patch</span><pre>${esc(JSON.stringify(p.kind === "reuse-card" && p.patch?.near ? { ...p.patch, near: "(shown at the left)" } : p.patch, null, 2))}</pre>`}
+            ${p.kind === "map-concept" || p.kind === "remap" ? "" : CONTRIB.includes(p.kind)
+              ? `<details><summary class="label">Everything it sent</summary><pre>${esc(JSON.stringify(p.patch, null, 2))}</pre></details>`
+              : `<span class="label">Patch</span><pre>${esc(JSON.stringify(p.kind === "reuse-card" && p.patch?.near ? { ...p.patch, near: "(shown at the left)" } : p.patch, null, 2))}</pre>`}
             <textarea id="note-${esc(p.id)}" placeholder="Note for the record (optional)"></textarea>
             <div class="row-meta"><button class="btn primary" data-action="decide" data-id="${esc(p.id)}" data-outcome="approved">Approve</button>
               <button class="btn" data-action="decide" data-id="${esc(p.id)}" data-outcome="rejected">Reject</button></div>
           </div>
         </article>`).join("") || `<p class="empty">The pipeline files merges, aliases, reparenting, and status changes here for you to decide.</p>`}
       </div>
+      ${myContributions(mine?.contributions)}
       <section class="section">${sectionHead("Decided", "proposals/resolved/", true)}
         ${resolved.map((p) => `<div class="resolved-row"><span class="d">${fmtDate(p.decision.at)}</span>
           <span class="tag ${p.decision.outcome === "approved" ? "fill" : "ghost"}">${esc(p.decision.outcome)}</span>
@@ -1350,7 +1406,11 @@
     async decide(el) {
       const note = document.getElementById(`note-${el.dataset.id}`)?.value || null;
       let choice = null;
-      if (el.dataset.outcome === "approved" && document.querySelector(`input[name="choice-${CSS.escape(el.dataset.id)}"]`)) {
+      const target = document.getElementById(`target-${el.dataset.id}`);
+      if (el.dataset.outcome === "approved" && target) {
+        if (!target.value) return toast("Choose where the new entry goes first");
+        choice = { target: target.value };
+      } else if (el.dataset.outcome === "approved" && document.querySelector(`input[name="choice-${CSS.escape(el.dataset.id)}"]`)) {
         const pick = document.querySelector(`input[name="choice-${CSS.escape(el.dataset.id)}"]:checked`);
         if (!pick) return toast("Pick a new target or drop the mapping first");
         choice = pick.value ? { target: pick.value } : { drop: true };

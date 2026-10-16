@@ -11,7 +11,9 @@ OPEN = "proposals/open"
 RESOLVED = "proposals/resolved"
 KINDS = ("merge-concepts", "split-concept", "add-alias", "reparent", "merge-challenges",
          "challenge-status", "dedupe-papers", "retire-pending", "promote-challenge", "reuse-card",
-         "map-concept", "remap")
+         "map-concept", "remap", "contribute-paper", "contribute-concept")
+# Filed only by the contribution path (contributions.py), which checks the payload first.
+CONTRIBUTION_KINDS = ("contribute-paper", "contribute-concept")
 
 
 def proposal_id(kind: str, patch: dict) -> str:

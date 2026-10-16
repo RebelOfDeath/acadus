@@ -107,6 +107,8 @@ class Server:
         self.oidc = OIDC(cfg, self.db, self.signer) if cfg.mode == "oidc" else None
         self.worker = Worker(cfg, self.db, worker_command)
         self.worker.recover()
+        from . import contrib
+        self.worker.after_job = lambda kb_id: contrib.after_job(self, kb_id)
         self.hub = web.Hub()                                   # Ask streams
         self.ask_slots = threading.BoundedSemaphore(cfg.max_concurrent_asks)
         self.login_limit = RateLimit(cfg.login_rate_per_minute)
@@ -114,6 +116,7 @@ class Server:
         self._admin_lock = threading.Lock()
         with self.db.tx() as con:
             purge_expired(con)
+        contrib.file_all(self)    # what a previous process received while a job held a KB
 
     def audit_admin_read(self, con, ident, kb: dict, path: str) -> None:
         key = (ident.email, kb["id"], path)
@@ -647,6 +650,62 @@ def build_app(cfg, db: D.DB | None = None, worker_command: list[str] | None = No
     def jobs_log(request, ctx):
         return PlainTextResponse(W.log(_job(ctx, p(request, "id"))))
 
+    @require("contributor", body=False)
+    async def contributions_post(request, ctx):
+        """A contribution: a JSON payload, or multipart with a `payload` part
+        (JSON) and a `pdf` part."""
+        from .. import contributions as CT
+        from . import contrib
+        ctype = request.headers.get("content-type", "").split(";")[0].strip().lower()
+        declared = request.headers.get("content-length")
+        cap = CT.MAX_PAYLOAD_BYTES + (CT.PDF_MAX + 65536 if ctype == "multipart/form-data" else 0)
+        if declared and declared.isdigit() and int(declared) > cap:
+            raise AuthError(413, "the contribution is too large")
+        pdf = None
+        if ctype == "application/json":
+            raw = b""
+            async for chunk in request.stream():
+                raw += chunk
+                if len(raw) > CT.MAX_PAYLOAD_BYTES:
+                    raise AuthError(413, f"the payload is above the {CT.MAX_PAYLOAD_BYTES} byte cap")
+            try:
+                payload = json.loads(raw or b"null")
+            except ValueError:
+                raise AuthError(400, "the body is not valid JSON")
+        elif ctype == "multipart/form-data":
+            form = await request.form(max_files=1, max_fields=1, max_part_size=CT.MAX_PAYLOAD_BYTES)
+            part, up = form.get("payload"), form.get("pdf")
+            if not isinstance(part, str):
+                raise AuthError(400, "a multipart contribution has a `payload` part (JSON) and an optional `pdf` part")
+            try:
+                payload = json.loads(part)
+            except ValueError:
+                raise AuthError(400, "the payload part is not valid JSON")
+            if up is not None:
+                if isinstance(up, str):
+                    raise AuthError(400, "the pdf part must be a file")
+                pdf = await up.read(CT.PDF_MAX + 1)
+                if len(pdf) > CT.PDF_MAX:
+                    raise AuthError(413, f"the PDF is larger than {CT.PDF_MAX // (1 << 20)} MB")
+        else:
+            raise AuthError(415, "send application/json, or multipart/form-data with a PDF")
+        res = await run_in_threadpool(contrib.receive, srv, ctx.kb, ctx.ident.user, payload, pdf)
+        return JSONResponse(res, status_code=202 if res["state"] == "queued" else 201 if res["status"] == "success" else 200)
+
+    @require("contributor")
+    def contributions_get(request, ctx):
+        from . import contrib
+        everyone = bool(request.query_params.get("all"))
+        if everyone and not authz.at_least(ctx.role, "maintainer"):
+            raise AuthError(403, "everyone's contributions are for maintainers")
+        return {"contributions": contrib.listing(srv, ctx.kb, ctx.ident.user, everyone)}
+
+    @require("contributor")
+    def contribute_from(request, ctx):
+        from . import contrib
+        res = contrib.from_hosted(srv, ctx, ctx.body)
+        return JSONResponse(res, status_code=202 if res.get("state") == "queued" else 200)
+
     @require("owner")
     def kb_grants_list(request, ctx):
         return {"grants": A.list_grants(ctx.kb["slug"])}
@@ -716,6 +775,9 @@ def build_app(cfg, db: D.DB | None = None, worker_command: list[str] | None = No
         Route("/kb/{slug}/api/jobs", jobs_start, methods=["POST"]),
         Route("/kb/{slug}/api/jobs/{id:int}", jobs_get),
         Route("/kb/{slug}/api/jobs/{id:int}/log", jobs_log),
+        Route("/kb/{slug}/api/contributions", contributions_post, methods=["POST"]),
+        Route("/kb/{slug}/api/contributions", contributions_get, methods=["GET"]),
+        Route("/kb/{slug}/api/contribute", contribute_from, methods=["POST"]),
         Route("/kb/{slug}/api/grants", kb_grants_list, methods=["GET"]),
         Route("/kb/{slug}/api/grants", kb_grants_create, methods=["POST"]),
         Route("/kb/{slug}/api/grants/{id:int}", kb_grants_delete, methods=["DELETE"]),

@@ -255,10 +255,20 @@ def source_info(kb, pid: str) -> dict:
 
 
 def proposals(kb) -> dict:
-    from .proposals import open_proposals, resolved_proposals
+    """Open and recently decided proposals. A contribution also gets
+    `contribution`: what approving it would do (contributions.preview)."""
+    from .proposals import CONTRIBUTION_KINDS, open_proposals, resolved_proposals
     store = Store(kb)
     resolved = sorted(resolved_proposals(store), key=lambda p: (p.get("decision") or {}).get("at") or "", reverse=True)
-    return {"open": sorted(open_proposals(store), key=lambda p: p.get("created_at") or ""), "resolved": resolved[:50]}
+    pending = sorted(open_proposals(store), key=lambda p: p.get("created_at") or "")
+    for p in pending:
+        if p.get("kind") in CONTRIBUTION_KINDS:
+            from .contributions import preview
+            try:
+                p["contribution"] = preview(kb, p)
+            except (KBError, KeyError, TypeError, ValueError) as e:
+                p["contribution"] = {"error": str(e)[:200]}
+    return {"open": pending, "resolved": resolved[:50]}
 
 
 # Jobs: `acadus-kb add` as a subprocess ------------------------------------------

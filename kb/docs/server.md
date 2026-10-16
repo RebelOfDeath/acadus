@@ -4,8 +4,8 @@
 Each hosted KB is an ordinary acadus-kb folder and git repository on the
 server's disk, so the pipeline, the validator, and the index run on it
 unchanged. A control-plane database holds what spans KBs: people, groups,
-grants, tokens, sessions, each person's private reading state, jobs, and the
-audit log. It is SQLite for a small install and Postgres in production.
+grants, tokens, sessions, each person's private reading state, jobs,
+contributions while they wait to be filed, and the audit log. It is SQLite for a small install and Postgres in production.
 
 This page covers the server itself. [Teams](teams.md) explains the
 organization model in plain terms, with a worked example.
@@ -397,6 +397,8 @@ and a test checks that every registered route has one.
 | `GET .../api/stream/{id}` | reader; a job's stream only for the person who started it and maintainers, an Ask stream only for the asker |
 | `GET .../api/near-hits/{id}` (the cached cards that may stand in for a paper's card) | reader |
 | `POST .../api/inbox`, `.../api/unstage`, `.../api/plan`, `POST .../api/jobs` with `add` | contributor |
+| `POST .../api/contributions`, `GET .../api/contributions` (your own), `POST .../api/contribute` | contributor ([Contributions](#contributions)) |
+| `GET .../api/contributions?all=1` (everyone's) | maintainer |
 | `POST .../api/near-hits/{id}` (reuse a cached card, card fresh, or mark a different paper), `POST .../api/proposals/{id}/approve` and `/reject`, `.../api/heal`, `.../api/heal-upload`, `.../api/retry-failed`, `.../api/promote`, `PUT .../api/team-notes/{id}`, `POST .../api/jobs` with any other kind, `GET .../api/jobs/{id}/log` | maintainer |
 | `.../api/grants`, `DELETE .../api/kb` | owner |
 | `PUT .../api/export` | owner and server admin |
@@ -423,6 +425,45 @@ resolved; hosted KBs do not pull external mirrors.
 |---|---|
 | `GET .../api/upstreams`, `POST .../api/pull` | reader |
 | `POST .../api/copy` (plan or run) | contributor here, reader on the upstream |
+
+### Contributions
+
+A contributor sends a paper, a concept, or a challenge from their own
+knowledge base with `acadus-kb contribute ... --to <upstream>`
+([teams.md](teams.md#contributing-and-reviewing-in-detail)), which posts it to
+`/kb/<slug>/api/contributions` with their PAT (a PAT needs no CSRF token; a
+browser session does). A hosted personal KB sends one of its records with
+`POST /kb/<own>/api/contribute`, which also needs the contributor role on the
+target KB; a token scoped to the personal KB does not reach the target.
+
+The server checks the payload with the same code a shared folder uses
+(`contributions.sanitize`): it is refused with 400 when it holds personal
+state (a `reading` block or one of its fields, a key naming notes, a YAML
+`reading:` block or a `## Notes` heading in any text), a field the format does
+not name, or an id that is not one (a paper id is `name-xxxxxx`, a slug is
+lowercase letters, digits, and dashes), and with 413 above the caps (1 MB of
+JSON, 20 000 characters a text, 100 000 for team notes, 500 items a list, an
+80 MB PDF that must start with `%PDF-` and match the size and SHA-256 in the
+payload). A refusal is audited as `contribution.refused` with the kind and
+status only.
+
+A checked contribution becomes a row in the `contributions` table as
+`queued`, with the checked payload, and the server files it at once as a
+`contribute-paper` or `contribute-concept` proposal: under the KB's lock,
+through the Store and the validation gate, then a commit to the KB's
+repository. A PDF goes to the KB's `.acadus-kb/cache/pdf/`, outside git and
+the snapshot. While a job runs on the KB (or another writer holds its lock),
+the row stays `queued`; the worker files it when the job ends, the next
+listing of contributions files it, and a server that restarts files what it
+finds queued. Once filed, the row keeps ids, kind, title, and status only; the
+proposal file is the one copy of the content. Jobs never read this table, so
+the job database role needs no grant on it.
+
+The same person sending the same item while it is `queued` or `open` gets a
+no-op that names it; a contribution identical to a rejected one is a no-op
+too. A decision on the Review page updates the row; the status is also
+read back from the proposal file whenever contributions are listed, so a
+decision made on the server's folder directly is seen too.
 
 ## MCP
 
@@ -583,6 +624,9 @@ or 413 on failure). Bodies are JSON objects of at most 1 MB.
 | `DELETE /kb/{slug}/api/kb` | owner | Delete the KB |
 | `PUT /kb/{slug}/api/notes/{id}` | reader | `{text}`: your own notes on a paper (an empty text clears them) |
 | `PUT /kb/{slug}/api/team-notes/{id}` | maintainer | `{text}`: a shared KB's team notes on a paper |
+| `POST /kb/{slug}/api/contributions` | contributor | A contribution ([Contributions](#contributions)): the JSON payload, or multipart with a `payload` part and a `pdf` part. 201 when filed, 202 when queued, 200 for a no-op |
+| `GET /kb/{slug}/api/contributions` | contributor | Your contributions to this KB with their status; `?all=1` for everyone's (maintainer) |
+| `POST /kb/{slug}/api/contribute` | contributor here, contributor on the upstream | `{kind: paper\|concept\|challenge, id, to, team_notes?, plan?}`: this hosted KB sends one of its records to its upstream `to` on this server |
 | `/kb/{slug}/api/...` | see [Roles per route](#roles-per-route) | The web UI's API, as in [web-ui.md](web-ui.md) |
 | `/kb/{slug}/mcp` | reader, bearer token | MCP ([MCP](#mcp)) |
 
@@ -805,7 +849,11 @@ Every state change writes a row in the same transaction as the change:
 users, admin flags, groups, memberships, KBs, imports, export remotes,
 grants, tokens, sign-ins and sign-outs, job starts, interrupted and
 timed-out jobs, failed exports, proposal decisions (`proposal.approve`,
-`proposal.reject`), team notes edits (`kb.team_notes`), Ask runs (`ask`,
+`proposal.reject`), contributions (`contribution.received`,
+`contribution.filed`, `contribution.approved`, `contribution.rejected`,
+`contribution.obsolete`, and `contribution.refused` for a payload the server
+turned down; each with the KB, the contribution's id, its kind, and the
+proposal id, never its content), team notes edits (`kb.team_notes`), Ask runs (`ask`,
 with the model and cost), and purges (`kb.purge`), backups (`server.backup`), and restores (`server.restore`). An admin reading a KB
 they hold no grant on is recorded as `admin.read` with the route, at most
 once per KB and route every ten minutes. A row has the time, the actor (an
@@ -834,7 +882,7 @@ audit row listing the folders it removed.
 
 | What | Limit |
 |---|---|
-| Request bodies | 1 MB (uploads to the inbox and for healing: 80 MB) |
+| Request bodies | 1 MB (uploads to the inbox and for healing: 80 MB; a contribution's payload 1 MB, its PDF 80 MB) |
 | Sign-in requests | `auth.login_rate_per_minute` per client address |
 | Live tokens per person | `auth.pat_max_per_user` |
 | Questions answered at once | `jobs.max_concurrent_asks`; each one is capped by the KB's `web.ask_max_turns`, `web.ask_budget_usd`, and `web.ask_timeout_s` |

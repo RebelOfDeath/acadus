@@ -198,16 +198,46 @@ def _schema_v3(md: sa.MetaData) -> None:
              sa.Index("ix_ledger_kb_at", "kb_id", "at"))
 
 
+def _schema_v4(md: sa.MetaData) -> None:
+    # Contributions sent to a hosted KB. `payload` (the checked, stripped
+    # contribution) waits here only while the row is `queued`, that is while
+    # a job holds the KB; once filed as a proposal it is cleared, and the
+    # proposal file in the KB is the one copy. No row holds personal state.
+    sa.Table("contributions", md,
+             sa.Column("id", sa.Integer, primary_key=True, autoincrement=True),
+             sa.Column("kb_id", sa.Integer, sa.ForeignKey("kbs.id", ondelete="CASCADE"), nullable=False),
+             sa.Column("user_id", sa.Integer, sa.ForeignKey("users.id", ondelete="SET NULL")),
+             sa.Column("contributor", sa.String(320), nullable=False),
+             sa.Column("source_kb_id", sa.Integer, sa.ForeignKey("kbs.id", ondelete="SET NULL")),
+             sa.Column("kind", sa.String(16), nullable=False),
+             sa.Column("item", sa.String(200), nullable=False),
+             sa.Column("title", sa.String(1000), nullable=False, default=""),
+             sa.Column("digest", sa.String(64), nullable=False),
+             sa.Column("status", sa.String(16), nullable=False),
+             sa.Column("proposal", sa.String(200)),
+             sa.Column("payload", sa.Text),
+             sa.Column("pdf", sa.String(300)),
+             sa.Column("result", sa.Text),
+             sa.Column("note", sa.Text),
+             sa.Column("created_at", sa.String(32), nullable=False),
+             sa.Column("filed_at", sa.String(32)),
+             sa.Column("decided_at", sa.String(32)),
+             sa.Index("ix_contributions_kb_status", "kb_id", "status"),
+             sa.Index("ix_contributions_user_kb", "user_id", "kb_id"))
+
+
 metadata = sa.MetaData()
 _schema_v1(metadata)
 _schema_v2(metadata)
 _schema_v3(metadata)
+_schema_v4(metadata)
 T = metadata.tables
 users, groups, memberships, kbs, grants, tokens = (T[n] for n in ("users", "groups", "memberships", "kbs", "grants", "tokens"))
 sessions, oidc_states, overlays, overlay_focus, audit, jobs = (
     T[n] for n in ("sessions", "oidc_states", "overlays", "overlay_focus", "audit", "jobs"))
 asks = T["asks"]
 cache_entries, cache_index, cache_daily, ledger = (T[n] for n in ("cache_entries", "cache_index", "cache_daily", "ledger"))
+contributions = T["contributions"]
 
 migrations_table = sa.Table("schema_migrations", sa.MetaData(),
                             sa.Column("version", sa.Integer, primary_key=True),
@@ -238,7 +268,15 @@ def _m3(con) -> None:
         md.tables[name].create(con)
 
 
-MIGRATIONS = [(1, _m1), (2, _m2), (3, _m3)]
+def _m4(con) -> None:
+    md = sa.MetaData()
+    sa.Table("users", md, sa.Column("id", sa.Integer, primary_key=True))
+    sa.Table("kbs", md, sa.Column("id", sa.Integer, primary_key=True))
+    _schema_v4(md)
+    md.tables["contributions"].create(con)
+
+
+MIGRATIONS = [(1, _m1), (2, _m2), (3, _m3), (4, _m4)]
 
 
 # The database ------------------------------------------------------------------------------

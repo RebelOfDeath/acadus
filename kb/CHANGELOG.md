@@ -2,6 +2,46 @@
 
 ## Unreleased
 
+Contributions and review (milestone 8 of the multi-tenancy work). See
+`docs/teams.md#contributing-and-reviewing-in-detail`.
+
+- `acadus-kb contribute paper ID --to UPSTREAM [--team-notes] [--pdf FILE] [--plan] [--user EMAIL]`,
+  `contribute concept SLUG ...`, and `contribute challenge SLUG ...` send a record of this
+  knowledge base to an upstream: over HTTP to a server (`POST <url>/api/contributions`, the
+  upstream's token), or filed into a folder upstream under its lock. A paper carries its work ids
+  and metadata and its card (published to the paper cache first when one is configured); never the
+  reading block, `added_at`, notes, focus concepts, tags, the Zotero key, or the file hash. Notes go
+  only with `--team-notes`, as team notes, and the PDF only with `--pdf`. `--plan` prints the
+  payload exactly as it would be sent. `acadus-kb contributions [--to UPSTREAM] [--offline]` lists
+  what you sent and its status; `.acadus-kb/contributions.json` keeps the last known one.
+- New proposal kinds `contribute-paper` and `contribute-concept` (schema enum, additive). Approving
+  a paper runs intake (a paper already here gains the ids it lacks and the team notes, never a
+  second record), reuses the contributor's card when it was made with this knowledge base's card
+  prompt (quotes checked against a contributed PDF's text, or taken as sent and marked
+  `extraction.text_source: contributed` with `reused.trusted_quotes`), resolves its candidates
+  against this registry, and passes the validation gate; a card from another prompt is left for the
+  next sync, whose cost the proposal shows. Approving a concept or challenge adds it with the
+  contributor's definition under the parents that exist here (`proposals approve --target SLUG`
+  when none do); the contributor's next `pull` writes the `exactMatch` mapping
+  (`semapv:ManualMappingCuration`). Approving makes no model call and no network request.
+- Attribution: additive `contributed_by` and `contributed_at` on paper, concept, and challenge
+  records that arrived by contribution, shown on their pages. New `text_source` value `contributed`.
+- Every payload is checked where it arrives (`contributions.sanitize`): personal state at any depth,
+  unknown fields, bad ids, and oversized content are refused. The MCP `propose` tool refuses the two
+  contribution kinds, and approving checks the patch again.
+- Server: `POST /kb/<slug>/api/contributions` (contributor; JSON, or multipart with a PDF),
+  `GET /kb/<slug>/api/contributions` (your own; `?all=1` for maintainers), and
+  `POST /kb/<own>/api/contribute` for a hosted KB sending to its upstream on the same server.
+  Control-plane migration 4 adds `contributions`: a contribution that arrives while a job holds the
+  KB waits as `queued` and is filed when the job ends or the server restarts. Audit actions
+  `contribution.received`, `.filed`, `.approved`, `.rejected`, `.obsolete`, `.refused`, with ids and
+  kinds only.
+- Web UI: Review renders contributions (contributor, record, quotes, team notes, card reuse or cost,
+  a parent picker) and, on the server, "My contributions".
+- The validator checks a card's quotes against the text the card was made from when that differs
+  from the paper's current text, and a re-acquire that only finds an abstract keeps a contributed
+  full-text card.
+
 The paper cache on the org server, and near hits in the web UI (the second half
 of milestone 5 of the multi-tenancy work).
 

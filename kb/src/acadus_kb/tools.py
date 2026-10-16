@@ -297,10 +297,13 @@ REQUIRED_PATCH_KEYS = {
 
 
 def file_external_proposal(kb, kind: str, patch: dict, rationale: str, evidence: list[dict], created_by: str = "mcp") -> dict:
-    from .proposals import KINDS, file_proposal
+    from .proposals import CONTRIBUTION_KINDS, KINDS, file_proposal
     from .validate import Validator
+    if kind in CONTRIBUTION_KINDS:
+        # Their payload is checked and stripped on the way in; a hand-written patch would skip that.
+        raise KBError(f"{kind} proposals are filed by `acadus-kb contribute`, not by hand")
     if kind not in KINDS:
-        raise KBError(f"kind must be one of {', '.join(KINDS)}")
+        raise KBError(f"kind must be one of {', '.join(k for k in KINDS if k not in CONTRIBUTION_KINDS)}")
     missing = [k for k in REQUIRED_PATCH_KEYS[kind] if k not in (patch or {})]
     if missing:
         raise KBError(f"a {kind} patch needs {', '.join(missing)}")

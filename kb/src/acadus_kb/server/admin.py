@@ -193,6 +193,8 @@ class Admin:
             for t in (D.memberships, D.tokens, D.sessions, D.overlays, D.overlay_focus, D.asks):
                 con.execute(t.delete().where(t.c.user_id == user["id"]))
             con.execute(D.kbs.update().where(D.kbs.c.created_by == user["id"]).values(created_by=None))
+            # Contributions stay with the KB they went to (the proposal names its contributor anyway).
+            con.execute(D.contributions.update().where(D.contributions.c.user_id == user["id"]).values(user_id=None))
             con.execute(D.users.delete().where(D.users.c.id == user["id"]))
             D.audit_row(con, actor, "user.delete", user["email"])
             return {"deleted": user["email"]}
@@ -375,8 +377,9 @@ class Admin:
                                                                D.jobs.c.status.in_(("queued", "running")))).first()
             if running:
                 raise OpError(409, f"KB {slug} has a queued or running job; wait for it to finish")
-            for t in (D.grants, D.overlays, D.overlay_focus, D.asks, D.jobs, D.tokens):
+            for t in (D.grants, D.overlays, D.overlay_focus, D.asks, D.jobs, D.tokens, D.contributions):
                 con.execute(t.delete().where(t.c.kb_id == kb["id"]))
+            con.execute(D.contributions.update().where(D.contributions.c.source_kb_id == kb["id"]).values(source_kb_id=None))
             con.execute(D.kbs.delete().where(D.kbs.c.id == kb["id"]))
             moved = hosting.delete_folder(self.cfg, slug)
             D.audit_row(con, actor, "kb.delete", slug, moved_to=str(moved) if moved else None)

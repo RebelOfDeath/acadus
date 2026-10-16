@@ -180,9 +180,12 @@ class HostedEnv:
         ups = [upstreams.get_upstream(self.kb, name)] if name else upstreams.upstream_list(self.kb)
         results = [{"name": u.name, "status": "hosted",
                     "reason": "this server reads the upstream directly; there is nothing to pull"} for u in ups]
+        from . import contrib
+        mapped = contrib.hosted_mappings(self.srv, self.kb_row, self.kb, self.email)
         item = self.srv.hub.new("pull", owner=self.email, kb_id=self.kb_row["id"], at=time.time())
         run = {"status": "success", "reason": None, "papers": 0, "calls": 0, "cost_usd": 0.0, "duration_s": 0,
-               "rejected_items": 0, "created": [], "papers_info": {}, "summary": {"upstreams": results, "pruned": []}}
+               "rejected_items": 0, "created": [], "papers_info": {}, "summary": {"upstreams": results, "pruned": [],
+                                                                                   **({"contributions": mapped} if mapped else {})}}
         self.srv.hub.push(item, {"type": "log", "text": "hosted: nothing to pull"})
         self.srv.hub.push(item, {"type": "done", "run": run})
         return {"id": item["id"]}
@@ -304,12 +307,14 @@ def put_team_notes(env, request, body) -> dict:
 
 
 def hosted_decide(env, request, body) -> dict:
+    from . import contrib
     res = web.decide(env, request, body)
     outcome = request.path_params["outcome"]
     pid = request.path_params["id"]
     hosting.commit_changes(env.kb, f"acadus-kb server: {outcome} {pid} ({env.email})")
     with env.srv.db.tx() as con:
         D.audit_row(con, env.email, f"proposal.{outcome}", env.kb_row["slug"], proposal=pid)
+    contrib.on_decision(env.srv, env.kb_row, pid, env.email)
     return res
 
 

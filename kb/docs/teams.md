@@ -206,6 +206,14 @@ without full text, heal one paper with a PDF or a DOI, promote candidates,
 and decide proposals in Review. Jobs on one knowledge base run one after
 another; a second waits and the page says so.
 
+### Contributing and reviewing
+
+A contributor sends a paper, a concept, or a challenge from their own
+knowledge base to a shared one; a maintainer of the shared knowledge base
+approves or rejects it on the Review page. Nothing arrives without that
+decision. Details and every flag are in
+[Contributing and reviewing](#contributing-and-reviewing-in-detail) below.
+
 ### Reusing each other's cards
 
 A card costs a model call, and the first person to card a paper pays. The
@@ -269,3 +277,131 @@ members, hosted knowledge bases, grants, and the audit log.
 ![Groups](images/admin-groups.png)
 
 ![Grants on one knowledge base](images/admin-grants.png)
+
+## Contributing and reviewing in detail
+
+### Sending
+
+Your knowledge base subscribes to the shared one first
+([federation.md](federation.md)): an `[[upstreams]]` entry with the server's
+address and the variable that holds your personal access token, or with the
+path of a shared folder. Then:
+
+```sh
+acadus-kb contribute paper pan2024losttranslation-crf7kd --to hax --plan   # prints what would be sent, sends nothing
+acadus-kb contribute paper pan2024losttranslation-crf7kd --to hax
+acadus-kb contribute paper pan2024losttranslation-crf7kd --to hax --team-notes --pdf ~/papers/pan2024.pdf
+acadus-kb contribute concept calibrated-trust --to hax
+acadus-kb contribute challenge over-reliance-on-assistants --to hax
+acadus-kb contributions                     # what you sent and what became of it; --to hax for one upstream
+```
+
+To a server (`url` upstream) the contribution goes to
+`POST <url>/api/contributions` with your token, and the server files it as
+you; you need the contributor role there. To a shared folder (`path`
+upstream) it is filed straight into that folder under its lock, as the
+person `--user EMAIL`, `ACADUS_USER`, or `git config user.email` names. A
+hosted personal knowledge base contributes from the server itself
+(`POST /kb/<own>/api/contribute`), to a shared knowledge base on the same
+server where its owner has the contributor role.
+
+What a paper contribution carries, and nothing else:
+
+| Sent | Kept in your knowledge base |
+|---|---|
+| The work ids (DOI, arXiv, OpenAlex, Semantic Scholar, URL), title, authors, year, venue, link, and abstract | Your reading status, priority, and the dates in your `reading` block |
+| The card: summary, method, limitations, conclusions, claims, and the concept, challenge, and related-work candidates, each with its quote and location, plus the text hash, card version, and model it was made with | Your notes, unless you pass `--team-notes` |
+| Your notes on the paper, only with `--team-notes`; they become the paper's team notes there, which every reader sees | Your focus concepts |
+| Your PDF, only with `--pdf FILE` | Tags, the Zotero item key, and the PDF's file hash, which belong to your library |
+| | The links, claim links, and "What's new here" your knowledge base computed |
+
+When a paper cache is configured ([paper-cache.md](paper-cache.md)), the card
+is published to it before it is sent, so the shared knowledge base and
+everyone else can reuse it. A concept or challenge carries its label,
+aliases, definition, and its parents (for a challenge, the concepts it is
+about), each by label and, when one of your `exactMatch` mappings names it,
+by the shared knowledge base's slug.
+
+Sending the same paper again while your first contribution waits is a no-op
+that names the open proposal. A contribution that was rejected is not filed
+again unchanged; change it (for example add `--team-notes`) and it is a new
+one.
+
+### Reviewing
+
+Review lists each contribution with who sent it, the record (title,
+authors, ids, the model that made the card), its claims with their quotes,
+the concepts and challenges it links, the team notes it shares, and what
+approving does about the card:
+
+| Tag | What approving does |
+|---|---|
+| card reused, quotes checked | The contributor sent the PDF. Its text becomes this knowledge base's own, every quote is checked against it, and the card is reused for no model call; a card whose quotes are mostly missing is not reused, and the next sync cards the paper |
+| card reused, quotes as sent | This knowledge base has no text of the paper yet. The card is reused with the contributor's quotes, and the record says so: `extraction.text_source: contributed` and `reused.trusted_quotes: true` on the card's stage record. The next sync fetches the text through the usual ladder; once it has it, the quotes are checked against it, and a different text goes through the check for a changed text that `card.on_text_change` sets ([paper-cache.md](paper-cache.md#your-own-card-when-the-text-changes)) |
+| card to pay for, about $X | The card was made with another card prompt or schema, or there is none. The paper is added without a card and the next sync cards it, at about the cost shown |
+| keeps its own card | The paper is already here (same DOI, arXiv id, OpenAlex or Semantic Scholar id, or the same title, first author, and year). Approving adds the ids it lacks and appends the shared team notes, marked with who sent them and when; it never makes a second record |
+
+![A contributed paper on the Review page](images/review-contribution.png)
+
+Approving a paper runs it through intake (a likely duplicate becomes a
+`dedupe-papers` proposal, as for any new paper), resolves its concept and
+challenge candidates against this knowledge base's vocabulary, and passes
+the validation gate. Approving a concept or challenge adds it to the
+registry with the contributor's definition, under the parents that exist
+here; when none of them does, the maintainer picks one (`acadus-kb proposals
+approve ID --target SLUG`, or the picker on the Review page). Approving
+never calls a model or the network.
+
+A record that arrived by contribution carries `contributed_by` and
+`contributed_at`, and its page says so:
+
+![A paper's page with its attribution](images/paper-attribution.png)
+
+### Following up
+
+`acadus-kb contributions` asks each upstream for the status of what you sent
+(`queued`, `open`, `approved`, `rejected`, `obsolete`), with what an approved
+one became and the maintainer's note. On the server, Review shows the same
+list as "My contributions":
+
+![My contributions on the Review page](images/my-contributions.png)
+
+When a concept or challenge of yours is
+accepted, your next `acadus-kb pull` writes an `exactMatch` mapping from your
+entry to the new one ([vocabulary.md](vocabulary.md)), with
+`semapv:ManualMappingCuration` and you as its author; on a hosted knowledge
+base the Pull button does the same.
+
+A contribution that reaches the server while a job runs on that knowledge
+base waits as `queued` and is filed when the job ends, or when the server
+starts again after a restart.
+
+### What stays private, precisely
+
+- A contribution is built from your record after the reading block,
+  `added_at`, and the notes are removed (`personal.strip_personal`), and
+  only the fields in the table above are copied out of it. Your notes are
+  sent only with `--team-notes`, and `--plan --team-notes` prints their
+  exact text first.
+- Every payload is checked again where it arrives, by the same code on a
+  server and in a shared folder. A payload with a key named `reading`,
+  `read_at`, `priority`, `added_at`, `notes`, `personal_notes`, `my_notes`,
+  `overlay`, `focus`, or `focus_concepts` at any depth, with text that holds a
+  YAML `reading:` block or a `## Notes` heading, with a field the format
+  does not name, or above the size caps is refused (400 or 413) and nothing
+  of it is stored.
+- The server keeps the checked payload only while it waits for a running
+  job. Once filed, the proposal in the shared knowledge base is the one copy,
+  and like every proposal it is in that knowledge base's git history, its
+  snapshot, and its export.
+- The audit log records each contribution as ids and a kind (received,
+  filed, approved, rejected, refused); never a record, a card, a title, or
+  notes.
+- What every reader of the shared knowledge base can see: your email as the
+  contributor, on the proposal and on the record, and the team notes you
+  chose to share.
+- `tests/test_server_contributions.py::test_full_leak_audit_contribution_without_team_notes`
+  contributes a paper with notes and a reading block over HTTP and checks
+  that neither appears in any table of the server's database, the shared
+  knowledge base's folder, its git history, the snapshot, the git export,
+  the audit log, or the job logs.

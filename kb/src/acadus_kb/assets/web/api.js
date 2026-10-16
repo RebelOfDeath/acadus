@@ -85,5 +85,7 @@ window.api = (() => {
     setCsrf: (token) => { csrf = token; },
     notes: (id, text) => put(`api/notes/${enc(id)}`, { text }),
     teamNotes: (id, text) => put(`api/team-notes/${enc(id)}`, { text }),
+    // What the signed-in person contributed to this knowledge base, and its status.
+    contributions: () => j("api/contributions"),
   };
 })();

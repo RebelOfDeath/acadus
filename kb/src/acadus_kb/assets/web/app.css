@@ -514,6 +514,16 @@ sup.cite a:hover { background: var(--signal); color: var(--on-signal); text-deco
 .choices { border: 0; padding: 0; margin: 0 0 14px; display: grid; gap: 6px; }
 .choices label { font-size: .98rem; display: flex; gap: 8px; align-items: baseline; }
 .edge.mapping .rel .tag { margin-right: 6px; }
+.contrib { margin: 4px 0 16px; }
+.contrib > .row-meta { margin-bottom: 14px; }
+.contrib .mapcmp.one { grid-template-columns: minmax(0, 1fr); margin-bottom: 10px; }
+.contrib dl.kv { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 6px 16px; margin: 0 0 12px; font-size: .96rem; }
+.contrib dl.kv dt { font: 700 .66rem/1.7 var(--f-mono); text-transform: uppercase; letter-spacing: .07em; color: var(--ink-2); }
+.contrib dl.kv dd { margin: 0; overflow-wrap: anywhere; }
+.contrib dl.kv dd.mono { font: 400 .8rem/1.5 var(--f-mono); }
+.contrib .field select { min-width: 18em; }
+.prop details summary { cursor: pointer; margin-bottom: 8px; }
+.attribution { margin-top: 8px; }
 .prop pre { background: var(--paper-2); padding: 12px 14px; font: 400 .76rem/1.5 var(--f-mono); overflow-x: auto; margin: 0 0 14px; white-space: pre-wrap; }
 .prop .decide { display: grid; gap: 10px; align-content: start; }
 .prop .decide textarea { border: 1.5px solid var(--ink); background: transparent; padding: 10px; font: 400 .9rem/1.4 var(--f-text); min-height: 64px; resize: vertical; }
@@ -591,7 +601,7 @@ sup.cite a:hover { background: var(--signal); color: var(--on-signal); text-deco
 /* Controls a role cannot use are hidden here and refused by the server anyway. */
 body[data-role="reader"] :is(.nav[href="#/drop"], .dropstrip, [data-action="stage-doi"], [data-action="copy-in"]),
 body:is([data-role="reader"], [data-role="contributor"]) :is(.heal, [data-action="heal"], [data-action="promote"], [data-action="promote-all"],
-  [data-action="retry-failed"], [data-action="near-choice"], .prop .decide textarea, .prop .decide .row-meta) { display: none !important; }
+  [data-action="retry-failed"], [data-action="near-choice"], .prop .decide textarea, .prop .decide .row-meta, .contrib .field) { display: none !important; }
 /* Team notes and my notes on a paper. */
 .notes-block .notes-edit { margin-top: 12px; }
 .notes-block .notes-edit[hidden] { display: none; }

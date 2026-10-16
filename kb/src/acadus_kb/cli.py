@@ -619,6 +619,18 @@ def cmd_pull(args) -> dict:
         say(f"removed the mirror of {name}, which is no longer in the config")
     if res["status"] == "nothing-to-do":
         say(res["reason"])
+    # Accepted contributions first: their exactMatch is a person's curation, which the lexical
+    # suggestions that follow then leave alone.
+    from .contribute import after_pull as contributions_after_pull
+    got = contributions_after_pull(kb, res, user=_user(args), offline=args.offline)
+    if got:
+        res["contributions"] = got
+        for m in got.get("mapped") or []:
+            say(f"{m['upstream']} accepted your {m['subject_type']} {m['subject_id']} as {m['object_id']}: mapped as the same")
+        for m in got.get("waiting") or []:
+            say(f"{m['upstream']} accepted {m['subject_id']}; the mapping waits: {m['reason']}")
+        for w in got.get("warnings") or []:
+            say(f"contributions: {w}")
     from .mappings import after_pull
     extra = after_pull(kb, res, offline=args.offline)
     if extra:
@@ -716,6 +728,49 @@ def cmd_copy(args) -> dict:
     elif res.get("status") == "success":
         say(f"Copied {res['upstream']}:{res['upstream_id']}: {len(res.get('new_papers') or [])} new paper, cost ${res.get('cost_usd', 0):.4f}.")
         _say_cache_run(res)
+    return res
+
+
+def cmd_contribute(args) -> dict:
+    from .contribute import contribute
+    kb = _kb(args)
+    res = contribute(kb, args.what, args.ref, args.to, team_notes=getattr(args, "team_notes", False),
+                     pdf=getattr(args, "pdf", None), plan=args.plan, user=_user(args))
+    if args.plan:
+        p = res["plan"]
+        say(f"Would send {args.what} {args.ref} to {res['to']} ({res['transport']}) as {p['contributor']}.")
+        say(json.dumps(p["payload"], indent=2, ensure_ascii=False))
+        if args.what == "paper":
+            if p["team_notes"]:
+                say("These notes of yours become team notes there, visible to everyone who reads it:")
+                say(p["team_notes"])
+            say(f"PDF: {p['pdf']['file']} ({p['pdf']['bytes']} bytes)" if p["pdf"] else
+                "PDF: none (the upstream fetches the text itself)")
+            if p["upstream_has"]:
+                say(f"{res['to']} already has this paper as {p['upstream_has']}: approving adds ids and team notes to it.")
+            say("Not sent: " + "; ".join(p["not_sent"]) + ".")
+        return res
+    if res["status"] == "no-op":
+        say(res.get("reason") or "Nothing was sent.")
+    else:
+        where = f"proposal {res['proposal']}" if res.get("proposal") else "the server's queue (it is filed when the running job ends)"
+        say(f"Sent {args.what} {args.ref} to {res['to']}: {where}.")
+    if res.get("note"):
+        say(res["note"])
+    return res
+
+
+def cmd_contributions(args) -> dict:
+    from .contribute import contributions
+    kb = _kb(args)
+    res = contributions(kb, args.to, user=_user(args), offline=args.offline)
+    _table([[r["upstream"], r["kind"], r["item"], (r.get("title") or "")[:50], r["status"] + (" (last known)" if r.get("known") else ""),
+             (r.get("sent_at") or "")[:10], (r.get("result") or {}).get("paper_id") or (r.get("result") or {}).get("slug") or ""]
+            for r in res["contributions"]], ["upstream", "kind", "item", "title", "status", "sent", "became"])
+    if not res["contributions"]:
+        say("No contributions.")
+    for w in res["warnings"]:
+        say(f"warning: {w}")
     return res
 
 
@@ -1061,6 +1116,30 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--offline", action="store_true")
     _user_option(s, "shared KB: the person who receives the copy's reading status")
     s.set_defaults(func=cmd_copy)
+
+    s = sub.add_parser("contribute", help="send a paper, concept, or challenge of this knowledge base to an upstream, for its maintainers to review")
+    what = s.add_subparsers(dest="what", required=True)
+    for name, ref, extra in (("paper", "ID", "a paper of this knowledge base"), ("concept", "SLUG", "a concept"),
+                             ("challenge", "SLUG", "a challenge")):
+        w = what.add_parser(name, parents=[common], help=f"contribute {extra}")
+        w.add_argument("ref", metavar=ref)
+        w.add_argument("--to", required=True, metavar="UPSTREAM", help="the upstream's name in [[upstreams]]")
+        if name == "paper":
+            w.add_argument("--team-notes", action="store_true",
+                           help="send your notes on the paper as team notes, which everyone who reads the upstream sees "
+                                "(shown in --plan first; without it no notes are sent)")
+            w.add_argument("--pdf", metavar="FILE", help="send your copy of the PDF too (default: none; the upstream fetches the text)")
+        w.add_argument("--plan", action="store_true", help="show exactly what would be sent, then stop")
+        w.add_argument("--user", metavar="EMAIL", help="who contributes to a folder upstream (default: ACADUS_USER, then "
+                                                       "git config user.email; a server uses the token's account)")
+        w.set_defaults(func=cmd_contribute)
+
+    s = sub.add_parser("contributions", help="what you contributed to your upstreams and what became of it")
+    s.add_argument("--to", metavar="UPSTREAM", help="only this upstream")
+    s.add_argument("--offline", action="store_true", help="do not ask the servers; show the last known status")
+    s.add_argument("--user", metavar="EMAIL", help="whose contributions to list in a folder upstream (default: ACADUS_USER, "
+                                                   "then git config user.email)")
+    s.set_defaults(func=cmd_contributions)
 
     s = sub.add_parser("quartz", help="export the knowledge base as a Quartz content folder")
     s.add_argument("action", choices=["export"])
