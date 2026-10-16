@@ -12,7 +12,11 @@ both call these, so the rules hold whichever way a change arrives:
   and notes live in its files; share it by making it a shared KB;
 - the owner API cannot remove a KB's last owner grant;
 - export remotes are https or ssh (file:// only when `export.allow_local`),
-  never a transport that runs commands and never with a password inside.
+  never a transport that runs commands and never with a password inside;
+  each must start with one of `export.allowed_remote_prefixes`, and only a
+  server admin sets one (the export token goes to that remote);
+- SSH remotes need pinned host keys (`export.known_hosts_file`) unless
+  `export.ssh_accept_new` is set.
 
 Personal state (overlays) is never written to the audit log."""
 from __future__ import annotations
@@ -57,6 +61,10 @@ def check_remote(url: str | None, allow_local: bool) -> str | None:
         raise OpError(400, "not a usable export remote")
     if "::" in url.split("/", 1)[0]:
         raise OpError(400, "export remotes cannot use a transport helper (`<name>::`)")
+    # Git and curl resolve `.` and `..` segments (and their %-encodings), which
+    # would let a remote that starts with an allowed prefix point elsewhere.
+    if any(c in url for c in "%\\?#") or any(seg in (".", "..") for seg in re.split(r"[/:]", url)):
+        raise OpError(400, "an export remote has no `.` or `..` segments, `%`, `\\`, `?`, or `#`")
     m = re.match(r"([a-z][a-z0-9+.-]*)://([^/]*)(/.*)?$", url)
     if m:
         scheme, authority = m.group(1), m.group(2)
@@ -74,6 +82,26 @@ def check_remote(url: str | None, allow_local: bool) -> str | None:
     if SCP_RE.fullmatch(url):
         return url
     raise OpError(400, "an export remote is an https:// or ssh:// URL, or user@host:path")
+
+
+def is_ssh_remote(url: str) -> bool:
+    return url.startswith("ssh://") or bool(SCP_RE.fullmatch(url))
+
+
+def check_export_remote(url: str | None, cfg) -> str | None:
+    """`check_remote`, then the server's rules for where its export token
+    and deploy key may go. Runs when a remote is set and again before every
+    push, so a remote saved before a rule changed is refused too."""
+    url = check_remote(url, cfg.export_allow_local)
+    if url is None:
+        return None
+    if not any(url.startswith(p) for p in cfg.export_allowed_prefixes):
+        allowed = ", ".join(cfg.export_allowed_prefixes) or "none are configured"
+        raise OpError(400, f"export remotes must start with one of export.allowed_remote_prefixes in server.toml ({allowed})")
+    if is_ssh_remote(url) and not cfg.export_known_hosts_file and not cfg.export_ssh_accept_new:
+        raise OpError(400, "SSH export remotes need export.known_hosts_file (pinned host keys), or export.ssh_accept_new = true "
+                           "to accept a host key on first use")
+    return url
 
 
 class Admin:
@@ -162,7 +190,7 @@ class Admin:
                                    "those KBs first")
             con.execute(D.grants.delete().where(D.grants.c.principal_type == "user", D.grants.c.principal_id == user["id"]))
             # Memberships, tokens, sessions, and overlay rows go with the user (ON DELETE CASCADE).
-            for t in (D.memberships, D.tokens, D.sessions, D.overlays, D.overlay_focus):
+            for t in (D.memberships, D.tokens, D.sessions, D.overlays, D.overlay_focus, D.asks):
                 con.execute(t.delete().where(t.c.user_id == user["id"]))
             con.execute(D.kbs.update().where(D.kbs.c.created_by == user["id"]).values(created_by=None))
             con.execute(D.users.delete().where(D.users.c.id == user["id"]))
@@ -266,54 +294,58 @@ class Admin:
             return self._kb(con, slug)
 
     def create_kb(self, actor: str, actor_user: dict | None, slug: str, name: str = "", kind: str = "shared",
-                  owner: str | None = None, from_folder: str | None = None, api: bool = False) -> dict:
+                  owner: str | None = None, from_folder: str | None = None, api: bool = False,
+                  keep_history: bool = False) -> dict:
+        """A new hosted KB, or an import. The row is registered first, in its
+        own transaction, so the unique slug decides between two concurrent
+        creators before either touches the disk; a failure removes the row
+        and only a folder this call created."""
         hosting.check_slug(slug)
         if kind not in ("shared", "personal"):
             raise OpError(400, "kind is shared or personal")
         if kind == "personal" and not owner:
             raise OpError(400, "a hosted personal KB needs an owner")
+        if keep_history and (api or not from_folder):
+            raise OpError(400, "--keep-history is for `acadus-kb server kb create --from-folder` only")
         if from_folder and api:
             src = Path(from_folder).expanduser().resolve()
             if not any(src == d or d in src.parents for d in self.cfg.import_dirs):
                 raise OpError(403, "the HTTP API imports only from server.import_dirs")
-        with self.db.tx() as con:
-            if con.execute(sa.select(D.kbs.c.id).where(D.kbs.c.slug == slug)).first():
-                raise OpError(409, f"KB {slug} exists")
-            owner_row = self._user(con, owner, create=True, actor=actor) if owner else None
         folder = f"kbs/{slug}"
-        created_by = actor_user["id"] if actor_user else None
-        kb_id_box: dict = {}
-
-        def register(_dest) -> int:
+        try:
             with self.db.tx() as con:
-                con.execute(D.kbs.insert().values(slug=slug, kind=kind, name=(name or slug)[:200], folder=folder,
-                                                  created_by=created_by, created_at=now_utc()))
-                kb_id_box["id"] = con.execute(sa.select(D.kbs.c.id).where(D.kbs.c.slug == slug)).scalar()
-            return kb_id_box["id"]
-
+                if con.execute(sa.select(D.kbs.c.id).where(D.kbs.c.slug == slug)).first():
+                    raise OpError(409, f"KB {slug} exists")
+                owner_row = self._user(con, owner, create=True, actor=actor) if owner else None
+                kb_id = con.execute(D.kbs.insert().values(
+                    slug=slug, kind=kind, name=(name or slug)[:200], folder=folder,
+                    created_by=actor_user["id"] if actor_user else None, created_at=now_utc()).returning(D.kbs.c.id)).scalar()
+        except sa.exc.IntegrityError:
+            raise OpError(409, f"KB {slug} exists")
+        created = False
         try:
             if from_folder:
-                info = hosting.import_folder(self.cfg, self.db, register, slug, Path(from_folder), kind,
-                                             owner_row["email"] if owner_row else None)
+                info = hosting.import_folder(self.cfg, self.db, kb_id, slug, Path(from_folder), kind,
+                                             owner_row["email"] if owner_row else None, keep_history=keep_history)
             else:
                 hosting.create_folder(self.cfg, slug, name or slug, kind)
-                register(None)
+                created = True
                 info = {}
         except BaseException:
-            if "id" in kb_id_box:
-                with self.db.tx() as con:
-                    con.execute(D.kbs.delete().where(D.kbs.c.id == kb_id_box["id"]))
-            elif not from_folder:
-                dest = hosting.kb_folder(self.cfg, slug)
-                if dest.exists():
-                    shutil.rmtree(dest, ignore_errors=True)
+            with self.db.tx() as con:
+                for t in (D.overlays, D.overlay_focus):
+                    con.execute(t.delete().where(t.c.kb_id == kb_id))
+                con.execute(D.kbs.delete().where(D.kbs.c.id == kb_id))
+            if created:
+                shutil.rmtree(hosting.kb_folder(self.cfg, slug), ignore_errors=True)
             raise
         with self.db.tx() as con:
             if owner_row:
-                con.execute(D.grants.insert().values(kb_id=kb_id_box["id"], principal_type="user",
+                con.execute(D.grants.insert().values(kb_id=kb_id, principal_type="user",
                                                      principal_id=owner_row["id"], role="owner", created_at=now_utc()))
             D.audit_row(con, actor, "kb.import" if from_folder else "kb.create", slug, kind=kind,
-                        owner=owner_row["email"] if owner_row else None, **({"source": info.get("source")} if info else {}))
+                        owner=owner_row["email"] if owner_row else None,
+                        **({"source": info.get("source"), "history": info.get("history")} if info else {}))
             kb = self._kb(con, slug)
             return {**self.kb_public(con, kb, full=True), **({"import": info} if info else {})}
 
@@ -324,7 +356,7 @@ class Admin:
             if name is not None:
                 values["name"] = detail["name"] = str(name)[:200]
             if export_remote is not ...:
-                values["export_remote"] = detail["export_remote"] = check_remote(export_remote, self.cfg.export_allow_local)
+                values["export_remote"] = detail["export_remote"] = check_export_remote(export_remote, self.cfg)
             if export_branch is not ...:
                 branch = export_branch or None
                 if branch is not None and not re.fullmatch(r"[A-Za-z0-9._/-]{1,200}", branch) or (branch or "").startswith("-") \
@@ -343,12 +375,21 @@ class Admin:
                                                                D.jobs.c.status.in_(("queued", "running")))).first()
             if running:
                 raise OpError(409, f"KB {slug} has a queued or running job; wait for it to finish")
-            for t in (D.grants, D.overlays, D.overlay_focus, D.jobs, D.tokens):
+            for t in (D.grants, D.overlays, D.overlay_focus, D.asks, D.jobs, D.tokens):
                 con.execute(t.delete().where(t.c.kb_id == kb["id"]))
             con.execute(D.kbs.delete().where(D.kbs.c.id == kb["id"]))
             moved = hosting.delete_folder(self.cfg, slug)
             D.audit_row(con, actor, "kb.delete", slug, moved_to=str(moved) if moved else None)
             return {"deleted": slug, "folder_moved_to": str(moved) if moved else None}
+
+    def purge_deleted(self, actor: str, older_than_days: float | None = None) -> dict:
+        """Removes the folders deleted KBs left in `<data_dir>/deleted/`."""
+        if older_than_days is not None and older_than_days < 0:
+            raise OpError(400, "--older-than is a number of days, at least 0")
+        removed = hosting.purge_deleted(self.cfg, older_than_days)
+        with self.db.tx() as con:
+            D.audit_row(con, actor, "kb.purge", "deleted/", removed=removed, older_than_days=older_than_days)
+        return {"removed": removed}
 
     # Grants -------------------------------------------------------------------------------------
     def _principal(self, con, ptype: str, principal: str | None, actor: str, create: bool) -> tuple[int, str]:
@@ -432,6 +473,13 @@ class Admin:
             raise OpError(400, f"a token expires after 1 to {self.cfg.pat_max_days} days")
         with self.db.tx() as con:
             user = self._user(con, email)
+            T = D.tokens
+            live = con.execute(sa.select(sa.func.count()).select_from(T).where(
+                T.c.user_id == user["id"], T.c.revoked_at.is_(None),
+                sa.or_(T.c.expires_at.is_(None), T.c.expires_at > now_utc()))).scalar()
+            if live >= self.cfg.pat_max_per_user:
+                raise OpError(409, f"{user['email']} has {live} live tokens, the most auth.pat_max_per_user allows; "
+                                   "revoke one first")
             kb_row = self._kb(con, kb) if kb else None
             if kb_row is not None and not self.is_admin(user) and \
                     authz.role_for(con, user, kb_row["id"], False) is None:

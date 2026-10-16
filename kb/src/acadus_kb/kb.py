@@ -33,14 +33,15 @@ class KB:
     def __init__(self, root: Path):
         self.root = Path(root).resolve()
         self.config = Config.load(self.root / CONFIG_NAME)
-        # A server sets this to its own store for personal state (an
-        # `OverlayBackend`); None means the SQLite file under overlay/.
-        self.personal_backend = KB.backend_factory(self) if KB.backend_factory else None
         # A server sets this to a function `(upstream) -> KB | None` that opens
         # an upstream it hosts itself (for the acting user, or None when they
         # cannot read it); None means every upstream is read from its mirror
-        # under .acadus-kb/upstreams/.
+        # under .acadus-kb/upstreams/. Set before backend_factory runs, which
+        # may set it (the server's job runner does).
         self.upstream_resolver = None
+        # A server sets this to its own store for personal state (an
+        # `OverlayBackend`); None means the SQLite file under overlay/.
+        self.personal_backend = KB.backend_factory(self) if KB.backend_factory else None
 
     @classmethod
     def find(cls, start: Path | None = None) -> "KB":

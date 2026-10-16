@@ -98,11 +98,16 @@ def cmd_server(args) -> dict:
             _table([[k["slug"], k["kind"], k["name"], k["export_remote"] or ""] for k in rows], ["slug", "kind", "name", "export"])
             return {"status": "success", "kbs": rows}
         if sub == "create":
-            res = A.create_kb(actor, None, args.slug, args.name or "", args.kind, args.owner, args.from_folder)
+            res = A.create_kb(actor, None, args.slug, args.name or "", args.kind, args.owner, args.from_folder,
+                              keep_history=args.keep_history)
             say(f"Created {res['slug']} ({res['kind']}) in {cfg.data_dir / res['folder']}.")
             return {"status": "success", "kb": res}
         if sub == "delete":
             return {"status": "success", **A.delete_kb(actor, args.slug)}
+        if sub == "purge":
+            res = A.purge_deleted(actor, args.older_than)
+            say(f"Removed {len(res['removed'])} deleted KB folder{'s' if len(res['removed']) != 1 else ''}.")
+            return {"status": "success", **res}
         if sub == "export":
             res = A.update_kb(actor, args.slug, export_remote=None if args.clear else args.remote,
                               export_branch=None if args.clear else args.branch)
@@ -198,8 +203,13 @@ def add_parser(sub, cmd) -> None:
     a.add_argument("--kind", choices=["shared", "personal"], default="shared")
     a.add_argument("--owner", metavar="EMAIL", help="granted owner; for an import as shared, the person whose reading state moves in")
     a.add_argument("--from-folder", metavar="PATH", help="import this acadus-kb folder (a git repository is cloned)")
+    a.add_argument("--keep-history", action="store_true",
+                   help="with --from-folder: keep the git history (refused when it holds overlay/, .env, or, for a personal "
+                        "KB imported as shared, reading state or notes); default: one fresh commit")
     a = k.add_parser("delete", help="remove the KB and its grants, overlays, and jobs; the folder moves to <data_dir>/deleted/")
     a.add_argument("slug")
+    a = k.add_parser("purge", help="remove folders of deleted KBs from <data_dir>/deleted/")
+    a.add_argument("--older-than", type=float, metavar="DAYS", help="only folders deleted at least DAYS days ago (default: all)")
     a = k.add_parser("export", help="set or clear the git remote pushed to after each job that commits")
     a.add_argument("slug")
     a.add_argument("--remote", help="https://..., ssh://..., or user@host:path")

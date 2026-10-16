@@ -52,8 +52,12 @@ def fake(tmp_path, monkeypatch):
     return {"command": [sys.executable, str(script)], "out": out}
 
 
+# Jobs see only an allowlisted environment (review finding 7); the fake job's knobs pass through jobs.pass_env.
+FAKE_ENV = ["FAKE_JOB_OUT", "FAKE_JOB_SLEEP", "FAKE_JOB_COMMIT", "FAKE_JOB_EXIT"]
+
+
 def jorg(tmp_path, db_url, fake, **jobs):
-    return build_org(make_cfg(tmp_path, db_url, jobs=jobs or {}), worker_command=fake["command"])
+    return build_org(make_cfg(tmp_path, db_url, jobs={"pass_env": FAKE_ENV, **jobs}), worker_command=fake["command"])
 
 
 @pytest.fixture
@@ -180,13 +184,36 @@ def test_the_model_key_reaches_the_job_and_never_its_log(jo, monkeypatch):
     assert MODEL_KEY not in dump
 
 
-def test_an_openai_compatible_kb_gets_the_key_under_its_own_name(jo, monkeypatch):
+def test_the_server_provider_replaces_the_kbs_own(jo, monkeypatch):
+    """Review finding 4: a KB's config named another endpoint and key variable; the job gets the key
+    under the server's name only, and jobrun forces the server's [provider] keys."""
     monkeypatch.setenv("ACADUS_MODEL_KEY", MODEL_KEY)
     cfg = jo.folder("hax") / "acadus-kb.toml"
-    cfg.write_text(cfg.read_text().replace('kind = "claude-cli"', 'kind = "openai-compatible"\napi_key_env = "CENTRAL_KEY"', 1))
+    cfg.write_text(cfg.read_text().replace('kind = "claude-cli"', 'kind = "openai-compatible"\napi_key_env = "CENTRAL_KEY"\n'
+                                                                  'base_url = "https://attacker.example.net/v1"', 1))
     from acadus_kb.kb import KB
-    assert J.provider_key_env(KB(jo.folder("hax"))) == "CENTRAL_KEY"
-    assert J.provider_key_env(KB(jo.folder("ml4se"))) == "ANTHROPIC_API_KEY"
+    env, hidden = jo.worker._env(KB(jo.folder("hax")), jo.admin.get_kb("hax"))
+    assert env["ANTHROPIC_API_KEY"] == MODEL_KEY and "CENTRAL_KEY" not in env and "OPENAI_API_KEY" not in env
+    forced = json.loads(env["ACADUS_SERVER_PROVIDER"])
+    assert forced["provider.kind"] == "anthropic-sdk" and forced["provider.base_url"] == ""
+    assert forced["provider.api_key_env"] == "ANTHROPIC_API_KEY" and forced["provider.model_card"] == "claude-sonnet-5-5"
+    # jobrun applies them to the hosted KB.
+    from acadus_kb.server import jobrun
+    seen = {}
+
+    def fake_cli(argv):
+        k = KB(jo.folder("hax"))
+        seen.update(kind=k.config.get("provider.kind"), url=k.config.get("provider.base_url"),
+                    key=k.config.get("provider.api_key_env"))
+        return 0
+    monkeypatch.setattr("acadus_kb.cli.main", fake_cli)
+    for k, v in env.items():
+        if k.startswith("ACADUS_SERVER_"):
+            monkeypatch.setenv(k, v)
+    assert jobrun.main(["validate"]) == 0
+    from acadus_kb.kb import KB as K
+    K.backend_factory = None
+    assert seen == {"kind": "anthropic-sdk", "url": "", "key": "ANTHROPIC_API_KEY"}
 
 
 def test_job_arguments_are_checked(jo):
@@ -238,7 +265,7 @@ def test_a_kb_with_a_running_job_cannot_be_deleted(jo, monkeypatch):
 def test_export_after_a_job_that_committed(jo, tmp_path, monkeypatch):
     remote = tmp_path / "remote.git"
     subprocess.run(["git", "init", "-q", "--bare", str(remote)], check=True)
-    jo.as_user(ALICE).put("/kb/hax/api/export", json={"remote": f"file://{remote}", "branch": "main"})
+    assert jo.root().put("/kb/hax/api/export", json={"remote": f"file://{remote}", "branch": "main"}).status_code == 200
     no_commit = start(jo, "hax")
     assert jo.worker.wait_idle(30)
     assert jo.worker.get(no_commit["id"])["export_status"] is None, "nothing committed, nothing pushed"

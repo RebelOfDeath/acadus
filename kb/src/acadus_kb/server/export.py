@@ -6,8 +6,16 @@ command line (which other processes on the machine can read): an HTTPS
 token goes in as an `http.extraHeader` through GIT_CONFIG_* variables, an
 SSH deploy key through GIT_SSH_COMMAND. GIT_ALLOW_PROTOCOL limits git to
 https and ssh (plus file with `export.allow_local`), and the remote was
-checked when it was saved (`admin.check_remote`), so no transport helper
-can run a command. Error text has the token removed before it is stored."""
+checked when it was saved and is checked again here
+(`admin.check_export_remote`): no transport helper can run a command, and
+the token only goes to a remote under `export.allowed_remote_prefixes`. An
+SSH host key is checked against `export.known_hosts_file`, or accepted on
+first use only with `export.ssh_accept_new`. Error text has the token
+removed before it is stored.
+
+The push sends the hosted KB's whole history (`HEAD`), so everything ever
+committed in it reaches the remote; an import starts a fresh history by
+default for that reason (hosting.import_folder)."""
 from __future__ import annotations
 
 import base64
@@ -28,7 +36,12 @@ def redact(text: str, secrets_: list[str]) -> str:
 
 def push(cfg, root: Path, remote: str, branch: str | None) -> dict:
     """{"status": "pushed" | "failed", "error"?}."""
+    from .admin import OpError, check_export_remote, is_ssh_remote
     branch = branch or cfg.export_branch or "main"
+    try:
+        check_export_remote(remote, cfg)
+    except OpError as e:
+        return {"status": "failed", "error": f"refused: {e}"}
     env = {k: v for k, v in os.environ.items() if k not in cfg.secret_env_names()}
     env.update({"GIT_TERMINAL_PROMPT": "0", "GIT_ALLOW_PROTOCOL": "https:ssh" + (":file" if cfg.export_allow_local else ""),
                 "GIT_CONFIG_NOSYSTEM": "1"})
@@ -39,8 +52,10 @@ def push(cfg, root: Path, remote: str, branch: str | None) -> dict:
         hidden.append(basic)
         env.update({"GIT_CONFIG_COUNT": "1", "GIT_CONFIG_KEY_0": "http.extraHeader",
                     "GIT_CONFIG_VALUE_0": f"Authorization: Basic {basic}"})
-    if cfg.export_ssh_key_file and not remote.startswith(("https://", "file://")):
-        ssh = ["ssh", "-i", cfg.export_ssh_key_file, "-o", "IdentitiesOnly=yes", "-o", "BatchMode=yes"]
+    if is_ssh_remote(remote):
+        ssh = ["ssh", "-o", "BatchMode=yes"]
+        if cfg.export_ssh_key_file:
+            ssh += ["-i", cfg.export_ssh_key_file, "-o", "IdentitiesOnly=yes"]
         if cfg.export_known_hosts_file:
             ssh += ["-o", f"UserKnownHostsFile={cfg.export_known_hosts_file}", "-o", "StrictHostKeyChecking=yes"]
         else:

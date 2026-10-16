@@ -57,13 +57,13 @@ def _load_server_class():
         return FastMCP, False
 
 
-def _wrap(kb, t: Tool, who, layers=()):
+def _wrap(kb, t: Tool, who, layers=(), role=None, source: str = "mcp"):
     """The MCP function for a registry tool: the handler's own signature
     minus `kb` and `ctx` (and minus `layer` for a KB without upstreams), so
     the framework derives the input schema the registry advertises, and each
     call builds a Ctx for the current user."""
     def fn(**kwargs):
-        return t.handler(kb, Ctx(user=who(), layers=layers), **kwargs)
+        return t.handler(kb, Ctx(user=who(), role=role, layers=layers, source=source), **kwargs)
 
     sig = inspect.signature(t.handler)
     params = advertised_params(kb, t)
@@ -73,14 +73,15 @@ def _wrap(kb, t: Tool, who, layers=()):
     return fn
 
 
-def build_server(kb, user=None, role=None, tools=None, layers=()):
+def build_server(kb, user=None, role=None, tools=None, layers=(), source: str = "mcp"):
     """`user` is the person whose reading state and notes `get`, `queue`, and
     `mark` use in a shared KB: an email, or a function returning the current
     one (a server resolves it per request). A personal KB ignores it.
     `role` limits the tools to those that role may call (None: all, as on a
     local KB); `tools` names the ones to offer (None: all). `layers` is the
     layer selection a call uses when it names none (see layered.py); it
-    matters only for a KB with upstreams."""
+    matters only for a KB with upstreams. `source` is who a filed proposal
+    says it came from (the org server passes the email)."""
     def who():
         return user() if callable(user) else user
 
@@ -90,7 +91,7 @@ def build_server(kb, user=None, role=None, tools=None, layers=()):
         kwargs["version"] = __version__
     server = Server(**kwargs)
     for t in select(names=tools, role=role):
-        server.tool(description=advertised_description(kb, t))(_wrap(kb, t, who, tuple(layers or ())))
+        server.tool(description=advertised_description(kb, t))(_wrap(kb, t, who, tuple(layers or ()), role, source))
     _register_resources(server, kb, v2)
     return server
 

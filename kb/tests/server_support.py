@@ -74,7 +74,8 @@ def server_env(monkeypatch):
 def make_cfg(tmp_path: Path, db_url: str, mode: str = "token", **sections) -> C.ServerConfig:
     data = {"server": {"data_dir": str(tmp_path / "data"), "database_url": db_url, "admins": [ADMIN],
                        "allowed_domains": ["example.org"], "public_base_url": "http://testserver"},
-            "auth": {"mode": mode}, "export": {"allow_local": True}}
+            "auth": {"mode": mode},
+            "export": {"allow_local": True, "allowed_remote_prefixes": ["https://github.com/org/", "file:///"]}}
     for name, values in sections.items():
         target = data.setdefault(name, {})
         for k, v in values.items():

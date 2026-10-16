@@ -137,9 +137,12 @@ def test_owners_manage_their_kb_but_keep_one_owner(jbr):
     assert r.status_code == 400 and "last owner" in r.json()["error"]
     other = carol.get("/kb/hax/api/grants")
     assert other.status_code == 404, "an owner of one KB manages that KB only"
-    r = carol.put("/kb/ml4se/api/export", json={"remote": "ext::sh%20-c%20touch%20/tmp/pwned"})
+    # The export token goes to the export remote, so only an admin sets one (M4b, review finding 1).
+    r = carol.put("/kb/ml4se/api/export", json={"remote": "https://github.com/org/ml4se.git"})
+    assert r.status_code == 403 and "admin" in r.json()["error"]
+    r = jbr.root().put("/kb/ml4se/api/export", json={"remote": "ext::sh%20-c%20touch%20/tmp/pwned"})
     assert r.status_code == 400 and "transport" in r.json()["error"]
-    assert carol.put("/kb/ml4se/api/export", json={"remote": "https://github.com/org/ml4se.git"}).status_code == 200
+    assert jbr.root().put("/kb/ml4se/api/export", json={"remote": "https://github.com/org/ml4se.git"}).status_code == 200
     assert jbr.root().delete(f"/kb/ml4se/api/grants/{mine['id']}").status_code == 200, "an admin may"
     assert carol.put("/kb/ml4se/api/export", json={"remote": None}).status_code == 403, "back to maintainer"
 

@@ -8,6 +8,7 @@ start without it (fail closed)."""
 from __future__ import annotations
 
 import os
+import re
 import tomllib
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -32,6 +33,8 @@ allowed_domains = []                   # email domains that may sign in; ["*"] a
 session_secret_env = "ACADUS_SESSION_SECRET"
 session_hours = 168
 import_dirs = []                       # folders the HTTP API may import KBs from (the CLI may import any)
+job_database_url = ""                  # optional: a database role for job processes limited to the overlay tables
+job_database_url_env = ""              # or read that URL from this variable
 
 [auth]
 mode = "{mode}"                        # oidc | header | token
@@ -42,6 +45,8 @@ token_env = "ACADUS_SERVER_TOKEN"      # token mode: the bootstrap admin token
 token_user = "admin@localhost"
 pat_default_days = 90
 pat_max_days = 365
+pat_max_per_user = 50                  # live tokens one person may hold
+login_rate_per_minute = 30             # sign-in requests per client address per minute
 
 [auth.oidc]
 issuer = ""                            # https://accounts.google.com
@@ -53,15 +58,31 @@ domain_claim = ""                      # "hd" for Google Workspace
 
 [jobs]
 max_concurrent = 2
-model_key_env = "ACADUS_MODEL_KEY"     # passed to job subprocesses under the name the KB's provider reads
+model_key_env = "ACADUS_MODEL_KEY"     # the server's model key; jobs get it under provider.api_key_env
+timeout_s = 21600                      # a job running longer is stopped and marked timed-out
+pass_env = []                          # extra variables jobs may see, for example ["HTTPS_PROXY", "SSL_CERT_FILE"]
+max_concurrent_asks = 4                # Ask questions answered at once across the server
+
+# Every server-run job and every Ask uses these, whatever a KB's own acadus-kb.toml says.
+[provider]
+kind = "anthropic-sdk"                 # anthropic-sdk | openai-compatible
+base_url = ""
+base_url_env = ""                      # a variable holding the URL, when the URL carries a secret
+api_key_env = "ANTHROPIC_API_KEY"      # the name jobs read the key under
+model_card = "claude-sonnet-5-5"
+model_light = "claude-sonnet-5-5"
+model_synth = "claude-sonnet-5-5"
+model_ask = "claude-opus-5-5"
 
 [export]
 branch = "main"
 token_env = "ACADUS_EXPORT_TOKEN"      # HTTPS remotes: a token sent as basic auth
 token_user = "x-access-token"
 ssh_key_file = ""                      # SSH remotes: a deploy key file (a mounted secret)
-known_hosts_file = ""
+known_hosts_file = ""                  # SSH remotes: pinned host keys (needed unless ssh_accept_new = true)
+ssh_accept_new = false                 # SSH remotes without known_hosts_file: accept a host key on first use
 allow_local = false                    # allow file:// remotes (tests and single-machine setups)
+allowed_remote_prefixes = []           # export remotes must start with one of these, e.g. ["https://github.com/JetBrains-Research/"]
 """
 
 
@@ -73,6 +94,35 @@ class OIDCConfig:
     scopes: str = "openid email profile"
     redirect_path: str = "/auth/callback"
     domain_claim: str = ""
+
+
+PROVIDER_KINDS = ("anthropic-sdk", "openai-compatible")
+PROVIDER_MODELS = ("model_card", "model_light", "model_synth", "model_ask")
+
+
+@dataclass
+class ProviderConfig:
+    """The `[provider]` table: what every server-run job and every Ask uses.
+    These keys replace a KB's own, so a KB's config can neither send the
+    server's key to another endpoint nor read it under another name."""
+    kind: str = "anthropic-sdk"
+    base_url: str = ""
+    base_url_env: str = ""
+    api_key_env: str = ""
+    model_card: str = "claude-sonnet-5-5"
+    model_light: str = "claude-sonnet-5-5"
+    model_synth: str = "claude-sonnet-5-5"
+    model_ask: str = "claude-opus-5-5"
+
+    def key_env(self) -> str:
+        return self.api_key_env or ("OPENAI_API_KEY" if self.kind == "openai-compatible" else "ANTHROPIC_API_KEY")
+
+    def overrides(self, key_env: str | None = None) -> dict:
+        """The KB config keys this table forces, as dotted keys."""
+        out = {"provider.kind": self.kind, "provider.base_url": self.base_url, "provider.base_url_env": self.base_url_env,
+               "provider.api_key_env": key_env or self.key_env()}
+        out.update({f"provider.{m}": getattr(self, m) for m in PROVIDER_MODELS})
+        return out
 
 
 @dataclass
@@ -87,6 +137,8 @@ class ServerConfig:
     session_secret_env: str = "ACADUS_SESSION_SECRET"
     session_hours: float = 168
     import_dirs: list[Path] = field(default_factory=list)
+    job_database_url: str = ""
+    job_database_url_env: str = ""
     mode: str = "token"
     identity_header: str = "X-Auth-Request-Email"
     proxy_secret_header: str = "X-Acadus-Proxy-Secret"
@@ -95,15 +147,23 @@ class ServerConfig:
     token_user: str = "admin@localhost"
     pat_default_days: int = 90
     pat_max_days: int = 365
+    pat_max_per_user: int = 50
+    login_rate_per_minute: int = 30
     oidc: OIDCConfig = field(default_factory=OIDCConfig)
     max_concurrent: int = 2
     model_key_env: str = "ACADUS_MODEL_KEY"
+    job_timeout_s: float = 21600
+    job_pass_env: list[str] = field(default_factory=list)
+    max_concurrent_asks: int = 4
+    provider: ProviderConfig = field(default_factory=ProviderConfig)
     export_branch: str = "main"
     export_token_env: str = "ACADUS_EXPORT_TOKEN"
     export_token_user: str = "x-access-token"
     export_ssh_key_file: str = ""
     export_known_hosts_file: str = ""
     export_allow_local: bool = False
+    export_ssh_accept_new: bool = False
+    export_allowed_prefixes: list[str] = field(default_factory=list)
 
     # Derived ---------------------------------------------------------------------------
     @property
@@ -113,6 +173,14 @@ class ServerConfig:
     @property
     def jobs_dir(self) -> Path:
         return self.data_dir / "jobs"
+
+    @property
+    def deleted_dir(self) -> Path:
+        return self.data_dir / "deleted"
+
+    @property
+    def snapshots_dir(self) -> Path:
+        return self.data_dir / "snapshots"
 
     @property
     def secure_cookies(self) -> bool:
@@ -126,13 +194,23 @@ class ServerConfig:
             return url
         return self.database_url or f"sqlite:///{(self.data_dir / 'control.sqlite').as_posix()}"
 
+    def job_db_url(self) -> str:
+        """The URL job processes reach the database with: the restricted
+        `job_database_url` when set, else the server's own."""
+        if self.job_database_url_env:
+            url = os.environ.get(self.job_database_url_env) or ""
+            if not url:
+                raise KBError(f"server.job_database_url_env names {self.job_database_url_env}, which is not set")
+            return url
+        return self.job_database_url or self.db_url()
+
     def secret(self, env: str) -> str | None:
         return os.environ.get(env) or None if env else None
 
     def secret_env_names(self) -> list[str]:
         """Every variable that holds a server secret; job subprocesses never see them."""
         names = [self.session_secret_env, self.proxy_secret_env, self.token_env, self.oidc.client_secret_env,
-                 self.database_url_env, self.export_token_env, self.model_key_env]
+                 self.database_url_env, self.job_database_url_env, self.export_token_env, self.model_key_env]
         return [n for n in names if n]
 
     def is_admin_email(self, email: str) -> bool:
@@ -164,6 +242,19 @@ def check_endpoint_url(url: str, what: str) -> None:
     raise KBError(f"{what} must be an https:// URL (or http:// on a loopback address), not {url!r}")
 
 
+def check_remote_prefix(prefix: str) -> None:
+    """An entry of `export.allowed_remote_prefixes`: a scheme and host (or
+    `user@host:`) and a path ending in `/`, so `https://github.com/Org/`
+    cannot be matched by `https://github.com/Org-other/...` or
+    `https://github.com.example.net/...`."""
+    ok = re.fullmatch(r"(https|ssh|file)://[^/\s]*/([^\s]*/)?|[A-Za-z0-9._-]+@[A-Za-z0-9.-]+:([^\s]*/)?", prefix or "")
+    if not ok or "/../" in prefix or "/./" in prefix:
+        raise KBError(f"export.allowed_remote_prefixes: {prefix!r} must be a scheme, a host, and a path ending in /, "
+                      "for example https://github.com/JetBrains-Research/")
+    if prefix.startswith("https://") and not re.match(r"https://[A-Za-z0-9.-]+(:\d+)?/", prefix):
+        raise KBError(f"export.allowed_remote_prefixes: {prefix!r} must name a host after https://")
+
+
 def load(path: Path | str) -> ServerConfig:
     path = Path(path).expanduser().resolve()
     if not path.exists():
@@ -177,7 +268,7 @@ def load(path: Path | str) -> ServerConfig:
 
 def from_dict(data: dict, base: Path | None = None, path: Path | None = None) -> ServerConfig:
     base = base or Path.cwd()
-    srv, auth, jobs, export = (data.get(k) or {} for k in ("server", "auth", "jobs", "export"))
+    srv, auth, jobs, export, prov = (data.get(k) or {} for k in ("server", "auth", "jobs", "export", "provider"))
     oidc = auth.get("oidc") or {}
     data_dir = Path(srv.get("data_dir") or "data").expanduser()
     cfg = ServerConfig(
@@ -192,6 +283,8 @@ def from_dict(data: dict, base: Path | None = None, path: Path | None = None) ->
         session_hours=float(srv.get("session_hours", 168)),
         import_dirs=[(Path(p).expanduser() if Path(p).expanduser().is_absolute() else base / p).resolve()
                      for p in _str_list(srv.get("import_dirs"), "server.import_dirs")],
+        job_database_url=str(srv.get("job_database_url") or ""),
+        job_database_url_env=str(srv.get("job_database_url_env") or ""),
         mode=str(auth.get("mode") or "token"),
         identity_header=str(auth.get("identity_header") or "X-Auth-Request-Email"),
         proxy_secret_header=str(auth.get("proxy_secret_header") or "X-Acadus-Proxy-Secret"),
@@ -200,6 +293,8 @@ def from_dict(data: dict, base: Path | None = None, path: Path | None = None) ->
         token_user=str(auth.get("token_user") or "admin@localhost").lower(),
         pat_default_days=int(auth.get("pat_default_days", 90)),
         pat_max_days=int(auth.get("pat_max_days", 365)),
+        pat_max_per_user=int(auth.get("pat_max_per_user", 50)),
+        login_rate_per_minute=int(auth.get("login_rate_per_minute", 30)),
         oidc=OIDCConfig(
             issuer=str(oidc.get("issuer") or "").rstrip("/"),
             client_id=str(oidc.get("client_id") or ""),
@@ -210,12 +305,24 @@ def from_dict(data: dict, base: Path | None = None, path: Path | None = None) ->
         ),
         max_concurrent=max(1, int(jobs.get("max_concurrent", 2))),
         model_key_env=str(jobs.get("model_key_env", "ACADUS_MODEL_KEY")),
+        job_timeout_s=float(jobs.get("timeout_s", 21600)),
+        job_pass_env=_str_list(jobs.get("pass_env"), "jobs.pass_env"),
+        max_concurrent_asks=max(1, int(jobs.get("max_concurrent_asks", 4))),
+        provider=ProviderConfig(
+            kind=str(prov.get("kind") or "anthropic-sdk"),
+            base_url=str(prov.get("base_url") or ""),
+            base_url_env=str(prov.get("base_url_env") or ""),
+            api_key_env=str(prov.get("api_key_env") or ""),
+            **{m: str(prov.get(m) or getattr(ProviderConfig, m)) for m in PROVIDER_MODELS},
+        ),
         export_branch=str(export.get("branch") or "main"),
         export_token_env=str(export.get("token_env", "ACADUS_EXPORT_TOKEN")),
         export_token_user=str(export.get("token_user") or "x-access-token"),
         export_ssh_key_file=str(export.get("ssh_key_file") or ""),
         export_known_hosts_file=str(export.get("known_hosts_file") or ""),
         export_allow_local=bool(export.get("allow_local", False)),
+        export_ssh_accept_new=bool(export.get("ssh_accept_new", False)),
+        export_allowed_prefixes=_str_list(export.get("allowed_remote_prefixes"), "export.allowed_remote_prefixes"),
     )
     validate(cfg)
     return cfg
@@ -244,6 +351,21 @@ def validate(cfg: ServerConfig) -> None:
         raise KBError("auth.pat_default_days must be at least 1 and at most auth.pat_max_days")
     if cfg.session_hours <= 0:
         raise KBError("server.session_hours must be positive")
+    if cfg.pat_max_per_user < 1 or cfg.login_rate_per_minute < 1:
+        raise KBError("auth.pat_max_per_user and auth.login_rate_per_minute must be at least 1")
+    if cfg.job_timeout_s <= 0:
+        raise KBError("jobs.timeout_s must be positive")
+    p = cfg.provider
+    if p.kind not in PROVIDER_KINDS:
+        raise KBError(f"provider.kind in server.toml must be one of {', '.join(PROVIDER_KINDS)}, not {p.kind!r} "
+                      "(the server runs no Claude CLI)")
+    if p.kind == "openai-compatible" and not (p.base_url or p.base_url_env):
+        raise KBError("provider.kind = \"openai-compatible\" in server.toml needs provider.base_url or provider.base_url_env")
+    for name in (p.api_key_env, p.base_url_env, *cfg.job_pass_env):
+        if name and not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", name):
+            raise KBError(f"{name!r} is not an environment variable name")
+    for prefix in cfg.export_allowed_prefixes:
+        check_remote_prefix(prefix)
 
 
 def check_secrets(cfg: ServerConfig) -> list[str]:

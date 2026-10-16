@@ -269,6 +269,75 @@ groups, roles, tokens, jobs, and git export. See `docs/server.md` and
 - `KB.backend_factory`: a process that hosts KBs can give every KB it opens
   a personal-state backend (the server's job runner uses it).
 
+The org server, second part: each hosted KB's web UI, JSON API, and MCP,
+behind the server's sign-in and roles. See `docs/server.md`,
+`docs/teams.md`, `docs/web-ui.md`, and `docs/mcp.md`.
+
+- `/kb/<slug>/` serves the web UI and `/kb/<slug>/api/...` its JSON API,
+  with every route's minimum role in a table (`server/kbweb.py`); a route
+  without one answers 403. Reading state, personal notes, and Ask history
+  come from the signed-in person's own rows on every route.
+- `/kb/<slug>/mcp` is MCP over streamable HTTP for personal access tokens,
+  offering the tools the caller's role allows (a read-only token gets no
+  write tools), with the caller as the acting user.
+- From the hosted UI, add (contributor), heal, promote, and retry
+  (maintainer) run as server jobs; the Drop page and task slots follow them.
+  Ask runs in the server process through the agent harness, on the server's
+  provider and key, and keeps each person's history in the database.
+- Hosted-only routes: `PUT /kb/<slug>/api/notes/{id}` (a reader's own notes)
+  and `PUT /kb/<slug>/api/team-notes/{id}` (maintainers edit a shared KB's
+  `## Notes`). A paper page in a shared KB shows team notes and "my notes"
+  apart. Proposal decisions, team notes, and proposals filed over MCP are
+  committed to the KB's repository.
+- `/` is a knowledge base switcher, with "My tokens" (create with a name, a
+  KB, read-only, and an expiry; shown once; revoke) and admin pages for
+  users, groups, KBs, grants, and the audit log. The KB pages show who is
+  signed in, their role, and a switcher, and hide controls the role cannot
+  use.
+- `POST /kb/<slug>/api/jobs` takes `add` from contributors (`{items,
+  decisions}` from the Drop page, or `{kind: "add", args}`); other kinds
+  still need a maintainer. `heal` takes `action` and `value`, `promote`
+  takes `kind` and `key`.
+- Security fixes from the review of the first part:
+  - only a server admin sets an export remote, and it must start with one
+    of `export.allowed_remote_prefixes`, checked again before every push;
+    SSH remotes need `export.known_hosts_file` unless
+    `export.ssh_accept_new = true`;
+  - an import refuses a commit that holds a symbolic link, and starts the
+    hosted KB's history fresh (one commit); `server kb create --keep-history`
+    keeps it only when no commit touched `overlay/` or `.env` and, for a
+    personal KB imported as shared, none held reading state, notes, or focus
+    concepts;
+  - jobs and Ask use the `[provider]` table of server.toml (kind, endpoint,
+    key variable, models) in place of the KB's own;
+  - jobs get an allowlisted environment (`PATH`, `HOME`, `LANG`, `TZ`,
+    `jobs.pass_env`, the key, the job database URL); `server.job_database_url`
+    can point them at a database role limited to the overlay tables;
+  - emails longer than 320 characters, malformed identities, and a second
+    identity, proxy secret, or `Authorization` header are refused with 400;
+  - a KB's row is registered before its folder is made, so a concurrent
+    creator of the same slug cannot remove the winner's folder;
+  - admin reads of a KB they hold no grant on are audited (`admin.read`);
+  - snapshots are cached per commit under `<data_dir>/snapshots/`; sign-in
+    is rate limited per address (`auth.login_rate_per_minute`); header mode
+    writes the database at most once a minute per person; tokens are capped
+    per person (`auth.pat_max_per_user`, 50); a job running past
+    `jobs.timeout_s` (6 hours) is killed and marked `timed-out`;
+  - migrations check their version again inside their own transaction.
+- `acadus-kb server kb purge [--older-than DAYS]` removes the folders of
+  deleted KBs from `<data_dir>/deleted/`.
+- New server.toml keys: `server.job_database_url`,
+  `server.job_database_url_env`, `auth.pat_max_per_user`,
+  `auth.login_rate_per_minute`, `jobs.timeout_s`, `jobs.pass_env`,
+  `jobs.max_concurrent_asks`, `[provider]` (`kind`, `base_url`,
+  `base_url_env`, `api_key_env`, `model_card`, `model_light`, `model_synth`,
+  `model_ask`), `export.allowed_remote_prefixes`, `export.ssh_accept_new`.
+- Database schema version 2 adds the `asks` table.
+- A hosted KB's `[[upstreams]]` that name another KB on the same server are
+  read in place (`kb.upstream_resolver`), with the acting person's role
+  there; Pull reports `hosted`, and Copy into my KB is a `copy` job
+  (contributor here, reader on the upstream).
+
 ## 1.1.0 (2026-10-04)
 
 Fixes and additions for running several knowledge bases side by side, as

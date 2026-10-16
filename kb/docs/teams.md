@@ -157,9 +157,73 @@ moves alice's reading status, notes, and focus concepts into her private
 rows on the server, so the team sees the records and alice still sees her
 own reading list. The folder on disk is left as it was.
 
-## Access from tools
+The import starts the hosted knowledge base with a fresh git history, so
+the commits that held alice's notes before the conversion never reach the
+team or the git export.
 
-Tools that reach the server (the CLI, MCP clients, scripts) authenticate
-with a personal access token. Each person creates their own, optionally limited to one knowledge
-base and to reading only, and every token expires. Revoking a token, leaving
-a group, or losing a grant takes effect on the next request.
+## Day to day
+
+### Opening a knowledge base
+
+Sign in at the server's address. The first page lists the knowledge bases
+you can open and your role on each; your reading list and notes stay yours
+in all of them.
+
+![The knowledge base switcher](images/server-switcher.png)
+
+A knowledge base opens in the same web UI as on your laptop
+([web-ui.md](web-ui.md)). The rail shows who you are signed in as, your role
+there, and a switcher to your other knowledge bases. Buttons your role
+cannot use are not shown.
+
+### Reading and notes
+
+Marking a paper read, skimmed, or reading changes your own list only: bob
+can be halfway through a paper alice has finished, and each sees their own
+status in Papers, Today, and the reading queue.
+
+A paper in a shared knowledge base has two notes sections. **Team notes**
+are for everyone who reads the knowledge base, for example what the reading
+group concluded; maintainers edit them. **My notes** are yours alone; no
+other person, search, download, or log shows them.
+
+![A paper with team notes and my notes](images/paper-notes.png)
+
+### Adding papers and running the pipeline
+
+Contributors drop PDFs, DOIs, or arXiv ids on the Drop page; the server adds
+them as a job, on the server's model key. Maintainers also retry papers
+without full text, heal one paper with a PDF or a DOI, promote candidates,
+and decide proposals in Review. Jobs on one knowledge base run one after
+another; a second waits and the page says so.
+
+### Asking questions
+
+Ask answers from the knowledge base with the tools your role allows, on the
+server's model. Your questions and answers are kept for you; others do not
+see them.
+
+### Tokens and agents
+
+Tools that reach the server (the CLI, MCP clients such as Claude Code and
+Codex, scripts) authenticate with a personal access token. Each person
+creates their own on the "My tokens" page, optionally limited to one
+knowledge base and to reading only, and every token expires. The token is
+shown once.
+
+![My tokens](images/tokens.png)
+
+With a token, an agent reads a knowledge base over MCP at
+`/kb/<slug>/mcp` and works as you: it sees your reading list and notes, and
+proposals it files carry your name. See [server.md](server.md#mcp) for the
+commands. Revoking a token, leaving a group, or losing a grant takes effect
+on the next request.
+
+### For admins
+
+The admin pages mirror the admin CLI: users, groups with their parents and
+members, hosted knowledge bases, grants, and the audit log.
+
+![Groups](images/admin-groups.png)
+
+![Grants on one knowledge base](images/admin-grants.png)

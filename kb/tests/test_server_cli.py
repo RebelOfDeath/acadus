@@ -10,6 +10,7 @@ from test_golden_personal import IDS, golden_kb  # noqa: F401
 
 from acadus_kb.cli import main
 from acadus_kb.server import config as C
+from acadus_kb.server.db import MIGRATIONS
 
 
 def run(capsys, *argv):
@@ -26,9 +27,10 @@ def conf(tmp_path, db_url, server_env, capsys):
     C.write_template(path, data_dir=str(tmp_path / "data"))
     text = path.read_text().replace('database_url = ""', f'database_url = "{db_url}"', 1)
     text = text.replace('admins = []', 'admins = ["root@example.org"]').replace('allowed_domains = []', 'allowed_domains = ["example.org"]')
+    text = text.replace('allowed_remote_prefixes = []', 'allowed_remote_prefixes = ["https://github.com/org/"]')
     path.write_text(text)
     res = run(capsys, "server", "init", "--config", str(path))
-    assert res["status"] == "success" and res["schema_version"] == 1 and not res["written"]
+    assert res["status"] == "success" and res["schema_version"] == len(MIGRATIONS) and not res["written"]
     return str(path)
 
 

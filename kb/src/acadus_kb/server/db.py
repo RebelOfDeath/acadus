@@ -131,12 +131,31 @@ def _schema_v1(md: sa.MetaData) -> None:
              sa.Index("ix_jobs_kb_status", "kb_id", "status"))
 
 
+def _schema_v2(md: sa.MetaData) -> None:
+    # Ask history on a hosted KB, per person: an answer can quote the asker's
+    # own reading state and notes (the tools run with their overlay), so it
+    # is kept with their other private rows, never in the KB folder.
+    sa.Table("asks", md,
+             sa.Column("id", sa.Integer, primary_key=True, autoincrement=True),
+             sa.Column("user_id", sa.Integer, sa.ForeignKey("users.id", ondelete="CASCADE"), nullable=False),
+             sa.Column("kb_id", sa.Integer, sa.ForeignKey("kbs.id", ondelete="CASCADE"), nullable=False),
+             sa.Column("asked_at", sa.String(32), nullable=False),
+             sa.Column("question", sa.Text, nullable=False),
+             sa.Column("about", sa.String(300)),
+             sa.Column("answer", sa.Text, nullable=False),
+             sa.Column("tools", sa.Text, nullable=False),
+             sa.Column("result", sa.Text, nullable=False),
+             sa.Index("ix_asks_user_kb", "user_id", "kb_id"))
+
+
 metadata = sa.MetaData()
 _schema_v1(metadata)
+_schema_v2(metadata)
 T = metadata.tables
 users, groups, memberships, kbs, grants, tokens = (T[n] for n in ("users", "groups", "memberships", "kbs", "grants", "tokens"))
 sessions, oidc_states, overlays, overlay_focus, audit, jobs = (
     T[n] for n in ("sessions", "oidc_states", "overlays", "overlay_focus", "audit", "jobs"))
+asks = T["asks"]
 
 migrations_table = sa.Table("schema_migrations", sa.MetaData(),
                             sa.Column("version", sa.Integer, primary_key=True),
@@ -151,7 +170,15 @@ def _m1(con) -> None:
     md.create_all(con)
 
 
-MIGRATIONS = [(1, _m1)]
+def _m2(con) -> None:
+    md = sa.MetaData()
+    sa.Table("users", md, sa.Column("id", sa.Integer, primary_key=True))
+    sa.Table("kbs", md, sa.Column("id", sa.Integer, primary_key=True))
+    _schema_v2(md)
+    md.tables["asks"].create(con)
+
+
+MIGRATIONS = [(1, _m1), (2, _m2)]
 
 
 # The database ------------------------------------------------------------------------------
@@ -201,23 +228,32 @@ class DB:
             with con.begin():
                 yield con
 
-    def migrate(self) -> list[int]:
-        """Applies every pending migration; returns the versions applied."""
-        applied = []
+    def _lock_migrations(self, con) -> None:
+        if self.dialect == "postgresql":
+            # One server applies migrations at a time, even if two start together.
+            con.exec_driver_sql("SELECT pg_advisory_xact_lock(4242001)")
+
+    def _applied(self) -> set[int]:
         with self.tx() as con:
-            if self.dialect == "postgresql":
-                # One server applies migrations at a time, even if two start together.
-                con.exec_driver_sql("SELECT pg_advisory_xact_lock(4242001)")
+            self._lock_migrations(con)
             migrations_table.create(con, checkfirst=True)
-            done = {r[0] for r in con.execute(sa.select(migrations_table.c.version))}
+            return {r[0] for r in con.execute(sa.select(migrations_table.c.version))}
+
+    def migrate(self) -> list[int]:
+        """Applies every pending migration; returns the versions applied.
+        Each one checks again, inside its own transaction (BEGIN IMMEDIATE on
+        SQLite, an advisory lock on Postgres), that no other process applied
+        it after the first look, so two servers starting together never run
+        one twice."""
+        applied = []
+        done = self._applied()
         for version, fn in MIGRATIONS:
             if version in done:
                 continue
             with self.tx() as con:
-                if self.dialect == "postgresql":
-                    con.exec_driver_sql("SELECT pg_advisory_xact_lock(4242001)")
-                    if con.execute(sa.select(migrations_table.c.version).where(migrations_table.c.version == version)).first():
-                        continue
+                self._lock_migrations(con)
+                if con.execute(sa.select(migrations_table.c.version).where(migrations_table.c.version == version)).first():
+                    continue
                 fn(con)
                 con.execute(migrations_table.insert().values(version=version, applied_at=now_utc()))
             applied.append(version)

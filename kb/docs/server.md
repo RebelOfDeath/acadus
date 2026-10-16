@@ -10,10 +10,9 @@ audit log. It is SQLite for a small install and Postgres in production.
 This page covers the server itself. [Teams](teams.md) explains the
 organization model in plain terms, with a worked example.
 
-Status: this release has sign-in, authorization, the admin API and CLI,
-hosted KB folders, jobs, git export, and the snapshot endpoint. The web UI,
-its JSON API, and MCP over HTTP for each hosted KB (under `/kb/<slug>/`)
-arrive in the next release; until then `/` lists the KBs you can read.
+People open `/`, pick a knowledge base, and use the same web UI as on their
+own machine, at `/kb/<slug>/`. Agents reach each KB over MCP at
+`/kb/<slug>/mcp` with a personal access token.
 
 ## Install and start
 
@@ -36,7 +35,8 @@ The data dir holds:
 |---|---|
 | `kbs/<slug>/` | One hosted KB, a git repository |
 | `jobs/<id>.log` | The output of each job |
-| `deleted/` | Folders of deleted KBs, kept so an admin can restore one by hand |
+| `deleted/` | Folders of deleted KBs, kept until `server kb purge` removes them ([Deleted KBs](#deleted-kbs)) |
+| `snapshots/<slug>/` | The snapshot tarball of each KB's current commit, built once per commit |
 | `control.sqlite` | The database, when `database_url` is empty |
 
 ## Concepts
@@ -65,9 +65,12 @@ KB is the highest one any of their grants gives.
 | Role | Can |
 |---|---|
 | `reader` | Read records, search, Ask, MCP read tools, download the snapshot, list jobs; keep their own reading state and notes on the KB |
-| `contributor` | File proposals, contribute papers, concepts, and mappings, add papers to the inbox |
-| `maintainer` | Approve or reject proposals, start jobs (sync, promote, heal, re-card, and the rest), read job logs and export errors, edit team notes |
-| `owner` | Change the KB's grants, set its export remote, delete it |
+| `contributor` | File proposals, add papers (upload to the inbox and start `add` jobs) |
+| `maintainer` | Approve or reject proposals, start the other jobs (sync, promote, heal, re-card, and the rest), read job logs and export errors, edit team notes |
+| `owner` | Change the KB's grants, delete it |
+
+Setting a KB's export remote is for server admins only, since the server's
+export token goes to that remote ([Git export](#git-export)).
 
 A KB a person cannot read answers 404 on every route, the same answer as a
 KB that does not exist. A role too low for a route answers 403.
@@ -92,6 +95,8 @@ allowed_domains = ["example.org"]
 session_secret_env = "ACADUS_SESSION_SECRET"
 session_hours = 168
 import_dirs = []
+job_database_url = ""
+job_database_url_env = ""
 
 [auth]
 mode = "oidc"
@@ -102,6 +107,8 @@ token_env = "ACADUS_SERVER_TOKEN"
 token_user = "admin@localhost"
 pat_default_days = 90
 pat_max_days = 365
+pat_max_per_user = 50
+login_rate_per_minute = 30
 
 [auth.oidc]
 issuer = "https://accounts.google.com"
@@ -114,6 +121,19 @@ domain_claim = "hd"
 [jobs]
 max_concurrent = 2
 model_key_env = "ACADUS_MODEL_KEY"
+timeout_s = 21600
+pass_env = []
+max_concurrent_asks = 4
+
+[provider]
+kind = "anthropic-sdk"
+base_url = ""
+base_url_env = ""
+api_key_env = "ANTHROPIC_API_KEY"
+model_card = "claude-sonnet-5-5"
+model_light = "claude-sonnet-5-5"
+model_synth = "claude-sonnet-5-5"
+model_ask = "claude-opus-5-5"
 
 [export]
 branch = "main"
@@ -121,7 +141,9 @@ token_env = "ACADUS_EXPORT_TOKEN"
 token_user = "x-access-token"
 ssh_key_file = ""
 known_hosts_file = ""
+ssh_accept_new = false
 allow_local = false
+allowed_remote_prefixes = ["https://github.com/JetBrains-Research/"]
 ```
 
 | Key | Default | Meaning |
@@ -135,6 +157,8 @@ allow_local = false
 | `server.session_secret_env` | `ACADUS_SESSION_SECRET` | The key that signs browser cookies (at least 16 characters). Required in `oidc` mode; elsewhere a missing key means a random one per process, and sessions end at restart |
 | `server.session_hours` | `168` | How long a browser session lasts |
 | `server.import_dirs` | `[]` | Folders the HTTP API may import KBs from. The CLI can import from anywhere |
+| `server.job_database_url` | empty | The database URL job processes use, for a role limited to the overlay tables ([Jobs](#a-database-role-for-jobs)). Empty: the server's own |
+| `server.job_database_url_env` | empty | Read that URL from this variable instead |
 | `auth.mode` | `token` | `oidc`, `header`, or `token` (below) |
 | `auth.identity_header` | `X-Auth-Request-Email` | Header mode: the header that carries the email |
 | `auth.proxy_secret_header` | `X-Acadus-Proxy-Secret` | Header mode: the header that carries the shared proxy secret |
@@ -142,6 +166,8 @@ allow_local = false
 | `auth.token_env` | `ACADUS_SERVER_TOKEN` | Token mode: the variable that holds the bootstrap admin token |
 | `auth.token_user` | `admin@localhost` | Token mode: the account the bootstrap token signs in as (always an admin) |
 | `auth.pat_default_days`, `auth.pat_max_days` | `90`, `365` | Personal access token lifetime when none is given, and the longest allowed |
+| `auth.pat_max_per_user` | `50` | Live (not revoked, not expired) tokens one person may hold |
+| `auth.login_rate_per_minute` | `30` | Requests to `/auth/login` and the OIDC callback per client address per minute; more get 429. Behind a proxy the address is the proxy's, so set this for the whole organization |
 | `auth.oidc.issuer` | empty | The OIDC issuer; its discovery document is read from `<issuer>/.well-known/openid-configuration`. Must be `https://` (plain `http://` only on a loopback address) |
 | `auth.oidc.client_id` | empty | The OAuth client id |
 | `auth.oidc.client_secret_env` | `ACADUS_OIDC_CLIENT_SECRET` | The variable that holds the client secret |
@@ -149,13 +175,22 @@ allow_local = false
 | `auth.oidc.redirect_path` | `/auth/callback` | The callback path; register `<public_base_url><redirect_path>` with the provider |
 | `auth.oidc.domain_claim` | empty | A claim that must hold one of `allowed_domains`; `hd` for Google Workspace |
 | `jobs.max_concurrent` | `2` | Jobs running at once across all KBs |
-| `jobs.model_key_env` | `ACADUS_MODEL_KEY` | The server's model API key for jobs (below) |
+| `jobs.model_key_env` | `ACADUS_MODEL_KEY` | The server's model API key, for jobs and Ask (below) |
+| `jobs.timeout_s` | `21600` (6 hours) | A job still running after this is killed with everything it started and marked `timed-out` |
+| `jobs.pass_env` | `[]` | More variables jobs may see, for example `["HTTPS_PROXY", "SSL_CERT_FILE"]`; server secrets are never passed |
+| `jobs.max_concurrent_asks` | `4` | Ask questions answered at once across the server; more get 429 |
+| `provider.kind` | `anthropic-sdk` | The provider for every job and every Ask: `anthropic-sdk` or `openai-compatible` (the server runs no Claude CLI) |
+| `provider.base_url`, `provider.base_url_env` | empty | The endpoint, or a variable that holds it (when the URL carries a secret). `openai-compatible` needs one of them |
+| `provider.api_key_env` | `ANTHROPIC_API_KEY`, or `OPENAI_API_KEY` for `openai-compatible` | The name a job reads the key under |
+| `provider.model_card`, `model_light`, `model_synth`, `model_ask` | `claude-sonnet-5-5` (three), `claude-opus-5-5` | The models jobs and Ask use |
 | `export.branch` | `main` | The branch pushed to when a KB names none |
 | `export.token_env` | `ACADUS_EXPORT_TOKEN` | HTTPS remotes: a token sent as basic auth with `export.token_user` |
 | `export.token_user` | `x-access-token` | The user name that goes with the token (GitHub's convention) |
 | `export.ssh_key_file` | empty | SSH remotes: a deploy key file, for example a mounted secret |
-| `export.known_hosts_file` | empty | SSH remotes: pinned host keys; without it, a host key is accepted on first use |
+| `export.known_hosts_file` | empty | SSH remotes: pinned host keys. Without it, SSH remotes are refused unless `export.ssh_accept_new` is set |
+| `export.ssh_accept_new` | `false` | SSH remotes without `known_hosts_file`: accept a host key on first use |
 | `export.allow_local` | `false` | Allow `file://` export remotes (tests and single-machine setups) |
+| `export.allowed_remote_prefixes` | `[]` | Export remotes must start with one of these. Each is a scheme, a host, and a path ending in `/` (`https://github.com/JetBrains-Research/`, `git@github.com:JetBrains-Research/`). Empty: no KB can have an export remote |
 
 ## Signing in
 
@@ -264,9 +299,136 @@ shows it once, when it is created. A wrong secret, an unknown id, a revoked
 or an expired token all get the same 401 with the same message, and an
 unknown id still costs a hash and a constant-time compare.
 
-Each person creates and revokes their own tokens (`POST /api/tokens` from a
-signed-in browser, or an admin with the CLI). A token cannot create tokens.
-Admins can list and revoke anyone's.
+Each person creates and revokes their own tokens on the "My tokens" page
+(`POST /api/tokens` from a signed-in browser), or an admin does with the
+CLI. A token cannot create tokens. Admins can list and revoke anyone's. A
+person holds at most `auth.pat_max_per_user` live tokens.
+
+## The hosted web UI
+
+![The knowledge base switcher](images/server-switcher.png)
+
+`/` lists the knowledge bases you can read, with your role on each, and
+links to "My tokens" and, for admins, the admin pages. `/kb/<slug>/` is the
+web UI described in [web-ui.md](web-ui.md), with these differences:
+
+- The rail shows who is signed in, their role on this KB, and a switcher to
+  the other KBs they can read. Controls the role cannot use are hidden (the
+  Drop page for readers; healing, promotion, retries, and proposal
+  decisions for readers and contributors), and the server refuses them
+  anyway.
+- Reading status, "my notes", the Today page's counts, the reading queue,
+  and the Ask history are the signed-in person's own.
+- On a shared KB's paper page, **team notes** (the record's `## Notes`) and
+  **my notes** (private, in the database) are two sections. Every reader
+  edits their own notes; maintainers edit team notes. In a hosted personal
+  KB the page has one Notes section, its owner's.
+- Add (contributors), heal, promote, and retry (maintainers) run as server
+  jobs ([Jobs](#jobs)): one at a time per KB, on the server's key, each with
+  an audit row. A second run on the same KB waits as `queued`, and the page
+  says so.
+- Ask runs in the server process through the agent harness
+  ([agents.md](agents.md)) on `[provider]` and the server's key, with the
+  tools the asker's role allows. Its history is kept per person in the
+  database, never in the KB folder: an answer can quote the asker's own
+  notes and reading state. The audit log records who asked and what it
+  cost, never the question.
+- Proposal decisions, team notes, and proposals filed over MCP are
+  committed to the KB's git repository, so the snapshot and the next export
+  carry them.
+
+![A paper with team notes and my notes](images/paper-notes.png)
+
+### My tokens
+
+![My tokens](images/tokens.png)
+
+Create a token with a name, optionally one KB, a read-only flag, and an
+expiry in days (at most `auth.pat_max_days`). The token appears once, with a
+copy button; the list shows each token's prefix, scope, expiry, last use,
+and state, with a revoke button. The page also shows how to connect Claude
+Code and Codex to a KB ([MCP](#mcp)).
+
+### Admin pages
+
+Admins see Users (add, admin flag, delete), Groups (create inside a parent,
+move, add and remove members, delete), Hosted KBs (create, export remote,
+delete; imports run from the CLI), Grants (by KB; grant a role to a group, a
+person, or `org`; remove), and the Audit log (filter by actor, action, and
+target; page back with "Older"). Each page calls the admin API below, with
+the CSRF token.
+
+![Groups](images/admin-groups.png)
+
+![Grants](images/admin-grants.png)
+
+### Roles per route
+
+Every route under `/kb/<slug>/` has a minimum role, set in one table
+(`ROLES` in `server/kbweb.py`). A route that is missing from it answers 403,
+and a test checks that every registered route has one.
+
+| Route | Minimum role |
+|---|---|
+| `GET /kb/<slug>/` (the page), every `GET .../api/...` read route (overview, nodes, papers, source, search, get, neighbors, concepts, challenges, contradictions, timeline, queue, proposals) | reader |
+| `POST .../api/mark`, `PUT .../api/notes/{id}`, `GET .../api/asks`, `POST .../api/ask` | reader (the person's own state only) |
+| `GET .../api/stream/{id}` | reader; a job's stream only for the person who started it and maintainers, an Ask stream only for the asker |
+| `POST .../api/inbox`, `.../api/unstage`, `.../api/plan`, `POST .../api/jobs` with `add` | contributor |
+| `POST .../api/proposals/{id}/approve` and `/reject`, `.../api/heal`, `.../api/heal-upload`, `.../api/retry-failed`, `.../api/promote`, `PUT .../api/team-notes/{id}`, `POST .../api/jobs` with any other kind, `GET .../api/jobs/{id}/log` | maintainer |
+| `.../api/grants`, `DELETE .../api/kb` | owner |
+| `PUT .../api/export` | owner and server admin |
+| `GET .../{asset}` (the UI's scripts, styles, fonts), `GET /assets/{name}` | none |
+
+A KB the caller cannot read is 404 on all of them, the page included.
+
+### Upstreams on the server
+
+A hosted KB can subscribe to another KB on the same server
+([federation.md](federation.md)) with an `[[upstreams]]` entry whose `url`
+is `<public_base_url>/kb/<slug>`. The server reads that KB in place: there
+is no mirror, Pull reports `hosted` and does nothing, and every read of the
+upstream's layer checks the acting person's role there. Someone who cannot
+read the upstream (or whose token is scoped to another KB) gets "upstream
+... is not available to you" for that layer, and its papers never appear in
+their results. Reading state and notes on upstream papers are kept per
+person in the database. Copy into my KB needs the contributor role on this
+KB and the reader role on the upstream, and runs as a `copy` job that opens
+only the upstream the server checked. An upstream on another server is not
+resolved; hosted KBs do not pull external mirrors.
+
+| Route | Minimum role |
+|---|---|
+| `GET .../api/upstreams`, `POST .../api/pull` | reader |
+| `POST .../api/copy` (plan or run) | contributor here, reader on the upstream |
+
+## MCP
+
+`/kb/<slug>/mcp` serves the KB's MCP tools and `kb://` resources
+([mcp.md](mcp.md)) over streamable HTTP. It takes a bearer token only (a
+personal access token, or the bootstrap token in token mode): browser
+cookies and the proxy's identity header are attached by the browser or the
+proxy to any request, so they do not count here. The caller is the acting
+user, so `get`, `queue`, and `mark` use their own reading state and notes,
+and a proposal filed with `propose` names them. The tools offered follow the
+caller's role: readers get the read tools and `mark`, contributors also
+`propose`; a read-only token gets no write tools. A KB the caller cannot
+read, or one outside a KB-scoped token, is 404. The transport is stateless
+(each request stands alone), so there is no server-side session to take
+over.
+
+```sh
+export ACADUS_PAT=acadus_pat_...      # from My tokens; limit it to the KB, read-only for reading
+claude mcp add --transport http acadus-hax https://kb.example.org/kb/hax/mcp \
+  --header "Authorization: Bearer $ACADUS_PAT"
+```
+
+For Codex, in `~/.codex/config.toml`:
+
+```toml
+[mcp_servers.acadus-hax]
+url = "https://kb.example.org/kb/hax/mcp"
+bearer_token_env_var = "ACADUS_PAT"
+```
 
 ## The admin CLI
 
@@ -287,9 +449,10 @@ no server running, and writes the same audit rows as the API with the actor
 | `server group remove NAME` | Deletes a group and its grants. Refused while it has child groups |
 | `server group add-member NAME EMAIL`, `remove-member NAME EMAIL` | Direct membership; adding creates the user if needed |
 | `server kb list` | Hosted KBs |
-| `server kb create SLUG [--name N] [--kind shared\|personal] [--owner EMAIL] [--from-folder PATH]` | Creates a KB (`acadus-kb init --kind ...` under `kbs/<slug>`) and grants `--owner` the owner role, or imports a folder (below) |
-| `server kb export SLUG --remote URL [--branch B]`, `--clear` | Sets or clears the export remote |
-| `server kb delete SLUG` | Deletes the KB's grants, personal state, jobs, and KB-scoped tokens, and moves the folder to `deleted/`. Refused while a job is queued or running |
+| `server kb create SLUG [--name N] [--kind shared\|personal] [--owner EMAIL] [--from-folder PATH [--keep-history]]` | Creates a KB (`acadus-kb init --kind ...` under `kbs/<slug>`) and grants `--owner` the owner role, or imports a folder (below) |
+| `server kb export SLUG --remote URL [--branch B]`, `--clear` | Sets or clears the export remote; it must start with one of `export.allowed_remote_prefixes` |
+| `server kb delete SLUG` | Deletes the KB's grants, personal state, Ask history, jobs, and KB-scoped tokens, and moves the folder to `deleted/`. Refused while a job is queued or running |
+| `server kb purge [--older-than DAYS]` | Removes folders in `deleted/`: all of them, or those deleted at least DAYS days ago |
 | `server grant list [SLUG]` | Grants, for one KB or all |
 | `server grant add SLUG ROLE (--user EMAIL \| --group NAME \| --org)` | Sets a principal's role (replacing an earlier one) |
 | `server grant remove SLUG (--user EMAIL \| --group NAME \| --org)` | Removes a grant |
@@ -317,9 +480,20 @@ a slug that passed that check.
 git repository is cloned, so only committed content arrives (uncommitted
 changes are listed in the result), and the source's hooks and git config do
 not run on the server. A folder without git is copied (never its `.env`) and
-committed. Folders with symbolic links are refused. The derived caches under
-`.acadus-kb/cache/` are copied, so texts and PDFs need no new download. The
-source folder is never changed.
+committed. Folders with symbolic links are refused, and so is a repository
+whose last commit stores one (mode 120000), even when the working tree no
+longer has it. The derived caches under `.acadus-kb/cache/` are copied, so
+texts and PDFs need no new download. The source folder is never changed.
+
+The hosted KB starts with a **fresh history**: one commit holding the
+imported tree after the conversion below. An export pushes the hosted KB's
+whole history ([Git export](#git-export)), and the commits of a personal KB
+hold its owner's reading blocks and notes from before the conversion moved
+them out. `--keep-history` (CLI only) keeps the history, and is refused,
+naming the reason, when any commit touched `overlay/` or a `.env` file, or,
+for a personal KB imported as shared, any version of a paper held a
+`reading` block or non-empty `## Notes`, or `acadus-kb.toml` listed focus
+concepts.
 
 - A personal KB imported as shared (`--kind shared`, the default, with
   `--owner EMAIL`) goes through `acadus-kb kind set shared --owner EMAIL`:
@@ -367,13 +541,17 @@ or 413 on failure). Bodies are JSON objects of at most 1 MB.
 | `GET /kb/{slug}/api/info` | reader | The KB, your role, and its HEAD commit |
 | `GET /kb/{slug}/api/snapshot` | reader | The committed tree as a tarball (below) |
 | `GET /kb/{slug}/api/jobs` | reader | The KB's jobs (export errors only for maintainers) |
-| `POST /kb/{slug}/api/jobs` | maintainer | `{kind, args?}` starts a job |
+| `POST /kb/{slug}/api/jobs` | contributor for `add`, else maintainer | `{kind, args?}` starts a job; `{items, decisions?}` (the Drop page) starts an `add` |
 | `GET /kb/{slug}/api/jobs/{id}` | reader | One job |
 | `GET /kb/{slug}/api/jobs/{id}/log` | maintainer | Its output, as text |
 | `GET, POST /kb/{slug}/api/grants` | owner | List; set `{principal_type, principal?, role}` |
 | `DELETE /kb/{slug}/api/grants/{id}` | owner | Remove; the KB's last owner grant can only be removed by an admin |
-| `PUT /kb/{slug}/api/export` | owner | `{remote, branch?}`; `remote: null` clears it |
+| `PUT /kb/{slug}/api/export` | owner who is a server admin | `{remote, branch?}`; `remote: null` clears it |
 | `DELETE /kb/{slug}/api/kb` | owner | Delete the KB |
+| `PUT /kb/{slug}/api/notes/{id}` | reader | `{text}`: your own notes on a paper (an empty text clears them) |
+| `PUT /kb/{slug}/api/team-notes/{id}` | maintainer | `{text}`: a shared KB's team notes on a paper |
+| `/kb/{slug}/api/...` | see [Roles per route](#roles-per-route) | The web UI's API, as in [web-ui.md](web-ui.md) |
+| `/kb/{slug}/mcp` | reader, bearer token | MCP ([MCP](#mcp)) |
 
 ```sh
 curl -H "Authorization: Bearer $PAT" https://kb.example.org/api/me
@@ -389,31 +567,63 @@ wired to the database). These can run:
 
 | `kind` | Command | `args` |
 |---|---|---|
+| `add` | `add ITEMS --on-duplicate add` | `items` (staged `inbox/` files, DOIs, arXiv ids, or URLs), `decisions` (item to `skip`, `add`, or `attach:<paper id>`), `budget_usd` |
 | `sync` | `sync` | `budget_usd`, `retry_failed`, `stale_limit` |
 | `recard` | `recard` | `older_than_model`, `all`, `only` (paper ids), `budget_usd` |
-| `promote` | `promote` | `budget_usd` |
-| `heal` | `heal ID --retry` | `paper_id`, `budget_usd` |
+| `promote` | `promote [--kind K --key KEY]` | `kind`, `key`, `budget_usd` |
+| `heal` | `heal ID --retry`, or `--doi`, `--arxiv`, `--url`, `--text`, `--pdf` | `paper_id`, `action` (`retry`, `doi`, `arxiv`, `url`, `text`, `pdf`), `value`, `budget_usd` |
 | `hygiene` | `hygiene` | `no_model`, `budget_usd` |
 | `synth` | `synth --stale` | `budget_usd` |
 | `dedupe`, `reindex`, `validate` | the command | none |
 
-Arguments are typed and checked; nothing else reaches the command line. In a
-shared KB a `sync` runs with `--user` set to the person who started it, so
-reading statuses that sources set on new papers become theirs.
+Arguments are typed and checked; nothing else reaches the command line. An
+`add` item is a staged file in the KB's `inbox/` or an identifier, never
+another path on the server. A `text` or `pdf` heal names a file the server
+itself wrote under `.acadus-kb/uploads/`. `add` needs the contributor role,
+every other kind a maintainer. In a shared KB, `sync` and `add` run with
+`--user` set to the person who started them, so reading statuses that
+sources set on new papers become theirs.
 
 One job runs at a time per KB; a second one waits as `queued`. Jobs on
 different KBs run in parallel, up to `jobs.max_concurrent`. A job's status is
-`queued`, `running`, `success`, `failure`, or `interrupted`: a job that was
-queued or running when the server stopped is marked `interrupted` at the
-next start and is not rerun.
+`queued`, `running`, `success`, `failure`, `interrupted`, or `timed-out`: a
+job that was queued or running when the server stopped is marked
+`interrupted` at the next start and is not rerun, and a job still running
+after `jobs.timeout_s` is killed with every process it started.
 
-Server-run jobs bill the server's model key. The worker passes
-`$ACADUS_MODEL_KEY` to the subprocess under the name the KB's provider reads
-(`ANTHROPIC_API_KEY` for `claude-cli` and `anthropic-sdk`, the provider's
-`api_key_env` for `openai-compatible`), withholds every other server secret,
-and removes the key and those secrets from the output before it is written
-to the log. The cost each job reports is stored on its row; `budget_usd`
-caps it as on the CLI.
+Server-run jobs and Ask bill the server's model key and use the `[provider]`
+table of server.toml: its `kind`, `base_url`, `base_url_env`, `api_key_env`,
+and models replace the KB's own, so a KB's `acadus-kb.toml` cannot send the
+key to another endpoint or read it under another name. Everything else in
+the KB's config (efforts, budgets, pricing) still applies.
+
+A job's environment is built from an allowlist: `PATH`, `HOME`, `LANG`,
+`TZ`, the variables in `jobs.pass_env`, `$ACADUS_MODEL_KEY` under the name
+`provider.api_key_env` gives, the variable `provider.base_url_env` names,
+and the database URL. No other variable of the server's reaches it. The key
+and every server secret are removed from the output before it is written to
+the log. The cost each job reports is stored on its row; `budget_usd` caps
+it as on the CLI.
+
+### A database role for jobs
+
+A job reaches the database only to read and write personal state (a merge
+or a rename moves people's rows). On Postgres it can use a role limited to
+those tables, given as `server.job_database_url` (or
+`server.job_database_url_env`):
+
+```sql
+CREATE ROLE acadus_job LOGIN PASSWORD '...';
+GRANT CONNECT ON DATABASE acadus TO acadus_job;
+GRANT USAGE ON SCHEMA public TO acadus_job;
+GRANT SELECT, INSERT, UPDATE, DELETE ON overlays, overlay_focus TO acadus_job;
+GRANT SELECT (id, email) ON users TO acadus_job;
+```
+
+```toml
+[server]
+job_database_url_env = "ACADUS_JOB_DATABASE_URL"   # postgresql://acadus_job:...@db/acadus
+```
 
 ## Git export
 
@@ -423,13 +633,28 @@ committed, for example), the worker pushes `HEAD` to the remote's branch
 `export_status` (`pushed`, `failed`, or `none` when no remote is set) and
 `export_error`, which maintainers see; a failed push never fails the job.
 
+Only a server admin sets a KB's export remote (`PUT /kb/<slug>/api/export`,
+`PATCH /api/admin/kbs/<slug>`, or `server kb export`), because the server's
+export token goes to it. A remote must start with one of
+`export.allowed_remote_prefixes`; with none configured, no KB can export.
 Remotes are `https://`, `ssh://`, or `user@host:path` (`file://` only with
 `export.allow_local`). Transport helpers such as `ext::`, which run commands,
-and URLs with a password inside are refused. Credentials come from the
-environment: an HTTPS token goes to git as an `http.extraHeader` through
-`GIT_CONFIG_*` variables, never on the command line; an SSH deploy key goes
-through `GIT_SSH_COMMAND`. Error text has the token removed before it is
-stored. A shared KB never commits personal state, so the export carries none.
+URLs with a password inside, and URLs with `.` or `..` segments, `%`, `\`,
+`?`, or `#` are refused. The same checks run again before every push, so a
+remote saved before a rule changed is refused too; the job then records
+`export_status = failed` with the reason.
+
+Credentials come from the environment: an HTTPS token goes to git as an
+`http.extraHeader` through `GIT_CONFIG_*` variables, never on the command
+line; an SSH deploy key goes through `GIT_SSH_COMMAND`. SSH host keys are
+checked against `export.known_hosts_file`; without one, SSH remotes are
+refused unless `export.ssh_accept_new = true` accepts a host key the first
+time it is seen. Error text has the token removed before it is stored.
+
+The push sends `HEAD`, which carries the hosted KB's **whole history**. A
+shared KB never commits personal state, so its own commits carry none; an
+imported KB starts with a fresh history for the same reason
+([Importing a folder](#importing-a-folder)).
 
 ## Snapshot
 
@@ -438,14 +663,54 @@ committed tree at HEAD (`git archive`), for subscribers that mirror a KB.
 The archive never contains `overlay/`, `.acadus-kb/`, any `.env` file, or a
 link, even when one was committed by mistake. Its `ETag` is the HEAD commit;
 a request with a matching `If-None-Match` gets `304 Not Modified` and no
-body. The same commit always gives the same bytes.
+body. The same commit always gives the same bytes: the tarball is built once
+per commit into `<data_dir>/snapshots/<slug>/` and served from there, and
+the file of the previous commit is removed.
 
 ## The audit log
 
 Every state change writes a row in the same transaction as the change:
 users, admin flags, groups, memberships, KBs, imports, export remotes,
-grants, tokens, sign-ins and sign-outs, job starts, interrupted jobs, and
-failed exports. A row has the time, the actor (an email, `cli:<login>`, or
-`system`), the action, the target, and a JSON detail. Personal state is
-never audited, so the log does not show who read or annotated what. Admins
-read it with `GET /api/admin/audit`.
+grants, tokens, sign-ins and sign-outs, job starts, interrupted and
+timed-out jobs, failed exports, proposal decisions (`proposal.approve`,
+`proposal.reject`), team notes edits (`kb.team_notes`), Ask runs (`ask`,
+with the model and cost), and purges (`kb.purge`). An admin reading a KB
+they hold no grant on is recorded as `admin.read` with the route, at most
+once per KB and route every ten minutes. A row has the time, the actor (an
+email, `cli:<login>`, or `system`), the action, the target, and a JSON
+detail. Personal state and Ask questions are never audited, so the log does
+not show who read, annotated, or asked what. Admins read it with
+`GET /api/admin/audit` or on the Audit log page.
+
+## Deleted KBs
+
+Deleting a KB removes its database rows at once (grants, everyone's personal
+state on it, Ask history, jobs, KB-scoped tokens) and moves its folder to
+`<data_dir>/deleted/<slug>-<UTC time>-<random>/`, where an admin can restore
+it by hand. The folder holds the records and their git history, never
+personal state of a shared KB. Nothing removes it automatically; run
+
+```sh
+acadus-kb server kb purge --older-than 30     # folders deleted at least 30 days ago
+acadus-kb server kb purge                     # every folder in deleted/
+```
+
+on a schedule that fits your retention rules. Each purge writes a `kb.purge`
+audit row listing the folders it removed.
+
+## Limits
+
+| What | Limit |
+|---|---|
+| Request bodies | 1 MB (uploads to the inbox and for healing: 80 MB) |
+| Sign-in requests | `auth.login_rate_per_minute` per client address |
+| Live tokens per person | `auth.pat_max_per_user` |
+| Questions answered at once | `jobs.max_concurrent_asks`; each one is capped by the KB's `web.ask_max_turns`, `web.ask_budget_usd`, and `web.ask_timeout_s` |
+| Job run time | `jobs.timeout_s` |
+| Email addresses | 320 characters |
+
+In header mode, a request reads the database and writes only to create a
+new account or to update the person's last-seen time, at most once a
+minute. A request with two copies of the identity header, the proxy secret
+header, or `Authorization` is refused with 400, since which copy the proxy
+set cannot be told apart.

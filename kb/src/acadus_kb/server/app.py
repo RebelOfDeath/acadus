@@ -12,30 +12,41 @@ checks the level:
   is a 404, exactly like a KB that does not exist, so a URL never reveals
   that a KB exists; a role too low for the route is a 403.
 
-M4b mounts the existing web UI, API, and MCP server under `/kb/<slug>/`
-behind the same helper."""
+The per-KB web UI, its JSON API, and MCP are mounted under `/kb/<slug>/`
+behind the same helper (kbweb.py). Every handler carries the level it was
+built with (`acadus_level`), so a test can check that no route is left
+without one.
+
+An admin reading a KB they hold no grant on is audited (`admin.read`, at
+most once per KB and route every ten minutes), since admins are owner of
+every KB."""
 from __future__ import annotations
 
 import contextlib
 import html
+import inspect
 import json
 import secrets
+import threading
+import time
+from collections import deque
 from dataclasses import dataclass, field
 
 import sqlalchemy as sa
 from starlette.applications import Starlette
 from starlette.concurrency import run_in_threadpool
 from starlette.requests import Request
-from starlette.responses import HTMLResponse, JSONResponse, PlainTextResponse, RedirectResponse, Response
+from starlette.responses import FileResponse, HTMLResponse, JSONResponse, PlainTextResponse, RedirectResponse, Response
 from starlette.routing import Route
 
-from .. import __version__
+from .. import __version__, web
 from ..kb import KBError
-from . import authz, config as C, db as D, hosting
+from . import authz, config as C, db as D, hosting, kbweb
+from .pages import landing_page
 from .admin import Admin, OpError
 from .auth import AuthError, Authenticator, Identity, Signer, check_csrf, create_session, end_session, ensure_user, \
     purge_expired, same, session_cookie_name
-from .jobs import Worker, job_public
+from .jobs import Worker, job_public, min_role
 from .oidc import FLOW_COOKIE, FLOW_SECONDS, OIDC, safe_next
 
 BODY_MAX = 1024 * 1024
@@ -43,6 +54,30 @@ SAFE_METHODS = ("GET", "HEAD", "OPTIONS")
 SECURITY_HEADERS = [(b"x-content-type-options", b"nosniff"), (b"x-frame-options", b"DENY"),
                     (b"referrer-policy", b"no-referrer"), (b"cross-origin-opener-policy", b"same-origin")]
 HTML_CSP = "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'"
+ADMIN_READ_EVERY_S = 600
+
+
+class RateLimit:
+    """At most `per_minute` hits per key (a client address) in any minute,
+    in memory: enough to stop a loop replaying sign-in callbacks."""
+
+    def __init__(self, per_minute: int):
+        self.per_minute = per_minute
+        self.hits: dict[str, deque] = {}
+        self.lock = threading.Lock()
+
+    def allow(self, key: str) -> bool:
+        now = time.monotonic()
+        with self.lock:
+            if len(self.hits) > 10_000:
+                self.hits = {k: v for k, v in self.hits.items() if v and v[-1] > now - 60}
+            q = self.hits.setdefault(key, deque())
+            while q and q[0] <= now - 60:
+                q.popleft()
+            if len(q) >= self.per_minute:
+                return False
+            q.append(now)
+            return True
 
 
 @dataclass
@@ -69,8 +104,22 @@ class Server:
         self.oidc = OIDC(cfg, self.db, self.signer) if cfg.mode == "oidc" else None
         self.worker = Worker(cfg, self.db, worker_command)
         self.worker.recover()
+        self.hub = web.Hub()                                   # Ask streams
+        self.ask_slots = threading.BoundedSemaphore(cfg.max_concurrent_asks)
+        self.login_limit = RateLimit(cfg.login_rate_per_minute)
+        self._admin_reads: dict[tuple, float] = {}
+        self._admin_lock = threading.Lock()
         with self.db.tx() as con:
             purge_expired(con)
+
+    def audit_admin_read(self, con, ident, kb: dict, path: str) -> None:
+        key = (ident.email, kb["id"], path)
+        now = time.monotonic()
+        with self._admin_lock:
+            if now - self._admin_reads.get(key, -1e9) < ADMIN_READ_EVERY_S:
+                return
+            self._admin_reads[key] = now
+        D.audit_row(con, ident.email, "admin.read", kb["slug"], route=path, via=ident.via)
 
 
 class SecurityHeaders:
@@ -132,7 +181,7 @@ def build_app(cfg, db: D.DB | None = None, worker_command: list[str] | None = No
     A, W = srv.admin, srv.worker
 
     # The one gate --------------------------------------------------------------------------------
-    def resolve_kb(ident: Identity, slug: str) -> tuple[dict, str]:
+    def resolve_kb(ident: Identity, slug: str, path: str = "") -> tuple[dict, str]:
         try:
             hosting.check_slug(slug)
         except KBError:
@@ -140,22 +189,33 @@ def build_app(cfg, db: D.DB | None = None, worker_command: list[str] | None = No
         with srv.db.read() as con:
             kb = D.row_dict(con.execute(sa.select(D.kbs).where(D.kbs.c.slug == slug)).first())
             role = authz.role_for(con, ident.user, kb["id"], ident.admin) if kb else None
+            own = authz.role_for(con, ident.user, kb["id"], False) if kb and ident.admin else role
         if kb is None or role is None or (ident.kb_scope is not None and ident.kb_scope != kb["id"]):
             raise AuthError(404, "not found")
+        if ident.admin and own is None:
+            with srv.db.tx() as con:
+                srv.audit_admin_read(con, ident, kb, path or "/kb/{slug}/")
         return kb, role
 
-    def require(level: str = "user", allow_scoped: bool = False):
+    def require(level: str = "user", allow_scoped: bool = False, body: bool = True):
+        """`body=False` leaves the request body to the handler (an upload);
+        CSRF then comes from the header only. An async `fn` is awaited, a
+        plain one runs in the thread pool."""
         def deco(fn):
+            is_async = inspect.iscoroutinefunction(fn)
+
             async def handler(request: Request):
                 try:
                     ident = await run_in_threadpool(srv.auth.identify, request)
-                    body, form_csrf = await _body(request)
+                    data, form_csrf = await _body(request) if body else ({}, None)
                     check_csrf(ident, request, form_csrf)
                     if ident.read_only and request.method not in SAFE_METHODS:
                         raise AuthError(403, "this token is read-only")
-                    ctx = Ctx(ident=ident, body=body)
+                    ctx = Ctx(ident=ident, body=data)
                     if level in authz.RANK:
-                        ctx.kb, ctx.role = await run_in_threadpool(resolve_kb, ident, request.path_params["slug"])
+                        route = request.scope.get("route")
+                        ctx.kb, ctx.role = await run_in_threadpool(resolve_kb, ident, request.path_params["slug"],
+                                                                   getattr(route, "path", ""))
                         if not authz.at_least(ctx.role, level):
                             raise AuthError(403, f"this needs the {level} role on this KB")
                     else:
@@ -163,7 +223,7 @@ def build_app(cfg, db: D.DB | None = None, worker_command: list[str] | None = No
                             raise AuthError(403, "this token is limited to one KB")
                         if level == "admin" and not ident.admin:
                             raise AuthError(403, "this needs a server admin")
-                    res = await run_in_threadpool(fn, request, ctx)
+                    res = await fn(request, ctx) if is_async else await run_in_threadpool(fn, request, ctx)
                     return res if isinstance(res, Response) else JSONResponse(res)
                 except AuthError as e:
                     return _err(e.status, e.message)
@@ -171,6 +231,7 @@ def build_app(cfg, db: D.DB | None = None, worker_command: list[str] | None = No
                     return _err(e.status, str(e))
                 except KBError as e:
                     return _err(400, str(e))
+            handler.acadus_level = level
             return handler
         return deco
 
@@ -212,7 +273,14 @@ def build_app(cfg, db: D.DB | None = None, worker_command: list[str] | None = No
             return PlainTextResponse("database unavailable", status_code=503)
         return PlainTextResponse("ok")
 
+    def limited(request: Request) -> Response | None:
+        if srv.login_limit.allow(request.client.host if request.client else "?"):
+            return None
+        return _err(429, "too many sign-in requests from this address; wait a minute")
+
     async def login(request: Request):
+        if (r := limited(request)) is not None:
+            return r
         nxt = safe_next(request.query_params.get("next"))
         if cfg.mode == "oidc":
             try:
@@ -242,6 +310,9 @@ def build_app(cfg, db: D.DB | None = None, worker_command: list[str] | None = No
                             headers={"content-security-policy": HTML_CSP})
 
     async def callback(request: Request):
+        if (r := limited(request)) is not None:
+            return r
+
         def go():
             res = srv.oidc.finish(dict(request.query_params), request.cookies.get(FLOW_COOKIE))
             with srv.db.tx() as con:
@@ -282,22 +353,17 @@ def build_app(cfg, db: D.DB | None = None, worker_command: list[str] | None = No
     async def landing(request: Request):
         try:
             ident = await run_in_threadpool(srv.auth.identify, request)
-        except AuthError as e:
-            if e.status == 401 and cfg.mode != "header":
+        except (AuthError, KBError) as e:
+            status = getattr(e, "status", 400)
+            if status == 401 and cfg.mode != "header":
                 return RedirectResponse("/auth/login", status_code=302)
-            return HTMLResponse(_page("acadus-kb", f"<p>{html.escape(e.message)}</p>"), status_code=e.status,
+            return HTMLResponse(_page("acadus-kb", f"<p>{html.escape(getattr(e, 'message', str(e)))}</p>"), status_code=status,
                                 headers={"content-security-policy": HTML_CSP})
         kbs = await run_in_threadpool(readable, Ctx(ident=ident))
-        items = "".join(f"<li><a href=\"/kb/{html.escape(k['slug'])}/\">{html.escape(k['name'])}</a> "
-                        f"<code>{html.escape(k['slug'])}</code> {html.escape(k['kind'])}, {html.escape(k['role'])}</li>"
-                        for k in kbs) or "<li>No knowledge base is shared with you yet.</li>"
-        out = ""
-        if ident.ambient:
-            out = (f"<form method=\"post\" action=\"/auth/logout\"><input type=\"hidden\" name=\"csrf\" "
-                   f"value=\"{html.escape(ident.csrf or '')}\"><button>Sign out</button></form>")
-        body = (f"<p>Signed in as <b>{html.escape(ident.email)}</b>{' (admin)' if ident.admin else ''}.</p>"
-                f"<h2>Knowledge bases</h2><ul>{items}</ul>{out}")
-        return HTMLResponse(_page("acadus-kb", body), headers={"content-security-policy": HTML_CSP})
+        return HTMLResponse(landing_page(ident, kbs), headers={"content-security-policy": kbweb.PAGE_CSP})
+
+    async def assets(request: Request):
+        return kbweb.asset_response(request.path_params["name"])
 
     @require("user", allow_scoped=True)
     def me(request, ctx):
@@ -453,8 +519,8 @@ def build_app(cfg, db: D.DB | None = None, worker_command: list[str] | None = No
         wanted = [t.strip().removeprefix("W/") for t in (request.headers.get("if-none-match") or "").split(",")]
         if etag in wanted or "*" in wanted:
             return Response(status_code=304, headers={"etag": etag, "cache-control": "private, no-cache"})
-        sha, data = hosting.snapshot(root)
-        return Response(data, media_type="application/gzip", headers={
+        sha, path = hosting.cached_snapshot(cfg, ctx.kb["slug"], root)
+        return FileResponse(path, media_type="application/gzip", headers={
             "etag": f'"{sha}"', "cache-control": "private, no-cache",
             "content-disposition": f'attachment; filename="{ctx.kb["slug"]}-{sha[:12]}.tar.gz"'})
 
@@ -465,9 +531,17 @@ def build_app(cfg, db: D.DB | None = None, worker_command: list[str] | None = No
             rows = con.execute(sa.select(D.jobs).where(D.jobs.c.kb_id == ctx.kb["id"]).order_by(D.jobs.c.id.desc()).limit(100))
             return {"jobs": [job_public(D.row_dict(r), ctx.kb["slug"], maint) for r in rows]}
 
-    @require("maintainer")
+    @require("contributor")
     def jobs_start(request, ctx):
+        """`{kind, args}` starts a job (`add` needs contributor, the rest
+        maintainer). A body without `kind` is the web UI's Drop page,
+        `{items, decisions}`, which starts an `add`."""
+        if "kind" not in ctx.body and "items" in ctx.body:
+            return JSONResponse(kbweb.HostedEnv(srv, ctx.kb, ctx).start_add(request, ctx.body.get("items"),
+                                                                              ctx.body.get("decisions")), status_code=202)
         kind = need(ctx.body, "kind")
+        if not authz.at_least(ctx.role, min_role(kind)):
+            raise AuthError(403, f"this needs the {min_role(kind)} role on this KB")
         job = W.submit(ctx.kb, kind, ctx.body.get("args"), actor(ctx))
         return JSONResponse(job_public(job, ctx.kb["slug"]), status_code=202)
 
@@ -501,6 +575,10 @@ def build_app(cfg, db: D.DB | None = None, worker_command: list[str] | None = No
 
     @require("owner")
     def kb_export(request, ctx):
+        # The export token goes to this remote, so only an admin sets it (an owner who could would
+        # receive the server's token at a host of their choice).
+        if not ctx.ident.admin:
+            raise AuthError(403, "only a server admin configures the export remote")
         return A.update_kb(actor(ctx), ctx.kb["slug"], export_remote=ctx.body.get("remote") or None,
                            export_branch=ctx.body.get("branch") or None)
 
@@ -549,7 +627,11 @@ def build_app(cfg, db: D.DB | None = None, worker_command: list[str] | None = No
         Route("/kb/{slug}/api/grants/{id:int}", kb_grants_delete, methods=["DELETE"]),
         Route("/kb/{slug}/api/export", kb_export, methods=["PUT"]),
         Route("/kb/{slug}/api/kb", kb_delete, methods=["DELETE"]),
+        Route("/assets/{name}", assets),
+        *kbweb.routes(srv, require, resolve_kb),
     ]
+    for public in (healthz, landing, login, callback, assets):
+        public.acadus_level = "public"
     if cfg.mode == "oidc":
         routes.insert(2, Route(cfg.oidc.redirect_path, callback))
 

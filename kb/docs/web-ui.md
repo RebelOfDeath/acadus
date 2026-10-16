@@ -175,9 +175,38 @@ a terminal ([cli.md](cli.md)).
 For a server other people reach, put it behind a TLS reverse proxy; see
 [deployment.md](deployment.md).
 
+## On the org server
+
+The org server ([server.md](server.md)) serves this UI for each hosted
+knowledge base at `/kb/<slug>/`, behind its own sign-in. What changes:
+
+- There is no access token: you sign in to the server (single sign-on, the
+  proxy, or the token form) and the server checks your role on the
+  knowledge base for every request. A knowledge base you cannot read answers
+  "not found".
+- The rail shows who is signed in, your role, a switcher to your other
+  knowledge bases, and links to "My tokens" and, for admins, the admin
+  pages. Controls your role cannot use are hidden; the server refuses them
+  in any case.
+- In a shared knowledge base, a paper shows **team notes** (its `## Notes`,
+  edited by maintainers) and **my notes** (yours alone), each with an edit
+  button. Reading status, Today's counts, the queue, and Ask history are
+  yours.
+- Add, heal, promote, and retry run as server jobs, one at a time per
+  knowledge base; Drop shows "queued" while another job runs.
+- Ask runs on the server's provider and key, never `claude -p`; its history
+  is kept per person on the server, not under `.acadus-kb/asks/`.
+- Every request that changes something sends the CSRF token from
+  `/api/me` as `X-CSRF-Token`.
+- The footer shows the server's provider and model and the knowledge base's
+  address, not a folder path.
+
 ## JSON API
 
-All endpoints are under `/api`, return JSON, and need the token.
+All endpoints are under `/api`, return JSON, and need the token. On the org
+server they are under `/kb/<slug>/api/`, each with a minimum role
+([server.md](server.md#roles-per-route)), plus `PUT /kb/<slug>/api/notes/{id}`
+and `PUT /kb/<slug>/api/team-notes/{id}` (`{text}`) for notes.
 
 | Method and path | Returns or does |
 |---|---|

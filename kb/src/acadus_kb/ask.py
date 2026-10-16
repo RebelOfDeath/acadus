@@ -105,12 +105,13 @@ def prepare(kb) -> Plan:
     return Plan(engine, model, effort, provider)
 
 
-def run(kb, plan: Plan, question: str, user=None, emit=lambda event: None, layers=()) -> dict | None:
+def run(kb, plan: Plan, question: str, user=None, emit=lambda event: None, layers=(), role: str | None = None) -> dict | None:
     """Answers `question` (already scoped), emitting events. `layers` is the
     layer selection its tool calls use when they name none (a KB with
     upstreams answers from all of them by default). Returns
     {answer, tools, result} for a finished run, or None when the run failed
-    (an `error` event was emitted)."""
+    (an `error` event was emitted). `role` is the asker's role on a hosted
+    KB, which limits the tools the harness offers."""
     events: list[dict] = []
 
     def tap(event: dict) -> None:
@@ -121,7 +122,8 @@ def run(kb, plan: Plan, question: str, user=None, emit=lambda event: None, layer
         from .agent import run_agent
         from .tools import Ctx
         out = run_agent(kb, plan.provider, question, system=kb.load_prompt("ask"), model=plan.model, effort=plan.effort,
-                        ctx=Ctx(user=user, source="ask", layers=tuple(layers or ())), emit=tap, max_turns=limits(kb)[0], budget_usd=limits(kb)[1],
+                        ctx=Ctx(user=user, role=role, source="ask", layers=tuple(layers or ())), emit=tap,
+                        max_turns=limits(kb)[0], budget_usd=limits(kb)[1],
                         timeout_s=float(kb.config.get("web.ask_timeout_s") or 600))
         if out["result"] is None:
             return None

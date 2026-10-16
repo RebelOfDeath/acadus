@@ -7,7 +7,11 @@
   const rail = document.getElementById("rail");
   const overlay = document.getElementById("overlay");
   const S = { nodes: new Map(), localNodes: new Map(), layer: null, overview: null, staged: [], plan: null, job: null, thread: [], token: 0, path: null, palette: null,
-    tasks: {}, dupChoice: {} };
+    tasks: {}, dupChoice: {}, me: null, info: null };
+  // On the org server the page is /kb/<slug>/ and carries this meta tag; S.me and S.info say who is signed in and their role.
+  const HOSTED = document.querySelector('meta[name="acadus-kb-server"]')?.content || null;
+  const ROLE_RANK = { reader: 1, contributor: 2, maintainer: 3, owner: 4 };
+  const can = (role) => !HOSTED || (ROLE_RANK[S.info?.role] || 0) >= ROLE_RANK[role];
 
   // Helpers ---------------------------------------------------------------
   const $ = (sel, root = document) => root.querySelector(sel);
@@ -185,6 +189,7 @@
       : p === "drop" && busy ? `<span class="badge">RUN</span>` : "";
     rail.innerHTML = `
       <a class="brand" href="#/"><span class="word">Acadus<span>.</span></span><span class="kbname">${esc(ov?.kb.name || "")}</span></a>
+      ${HOSTED ? hostedRail() : ""}
       <button class="searchbox" data-action="palette"><span>Search</span><kbd>/</kbd></button>
       <div class="navs">${NAV.map(([p, w], i) => `<a class="nav" href="#/${p}"${cur === p ? ' aria-current="page"' : ""}>
         <span class="n">${String(i + 1).padStart(2, "0")}</span><span class="w">${w}</span>${badge(p)}</a>`).join("")}</div>
@@ -194,6 +199,21 @@
         <div>${esc(ov?.kb.root || "")}</div>
         <div><button data-action="theme">theme: ${theme}</button></div>
       </div>`;
+  }
+  function hostedRail() {
+    const kbs = S.me?.kbs || [];
+    return `<details class="kbswitch"><summary>Switch knowledge base</summary>
+      ${kbs.map((k) => `<a href="/kb/${enc(k.slug)}/"${k.slug === HOSTED ? ' aria-current="page"' : ""}><span>${esc(k.name)}</span><span class="loc">${esc(k.role)}</span></a>`).join("")}
+      <a href="/">All knowledge bases</a></details>
+      <div class="whoami"><span>${esc(S.me?.email || "")}</span><span class="tag ${["owner", "maintainer"].includes(S.info?.role) ? "fill" : "ghost"}">${esc(S.info?.role || "")}</span>
+        <a class="loc" href="/#/tokens">my tokens</a>${S.me?.admin ? ` <a class="loc" href="/#/admin/users">admin</a>` : ""}</div>`;
+  }
+  async function hostedInit() {
+    const [me, info] = await Promise.all([api.me(), api.info()]);
+    S.me = me;
+    S.info = info;
+    api.setCsrf(me.csrf_token);
+    document.body.dataset.role = info.role;
   }
   async function refreshMeta() {
     const [ov, nodes] = await Promise.all([api.overview(), api.nodes()]);
@@ -401,7 +421,7 @@
                 </div></div>`;
             }).join("") || `<p class="empty">No claims extracted.</p>`}
           </section>
-          <section class="section">
+          ${HOSTED && !here ? hostedNotes(id, rec) : `<section class="section">
             ${here ? sectionHead("Team notes", `written in ${esc(here)}`) : sectionHead("Notes", "human-owned, never rewritten")}
             ${s.Notes && s.Notes.trim() ? `<div class="notes">${md(s.Notes)}</div>`
               : here ? `<p class="empty">${esc(here)} has no notes on this paper.</p>`
@@ -411,7 +431,7 @@
             ${sectionHead("Your notes", "kept in your own overlay, never sent upstream")}
             ${(rec.personal_notes || "").trim() ? `<div class="notes">${md(rec.personal_notes)}</div>`
               : `<p class="empty">No notes yet. Write them in <code>overlay/notes/${esc(here)}/${esc(id)}.md</code>.</p>`}
-          </section>` : ""}
+          </section>` : ""}`}
         </div>
         <aside class="side">
           ${(rec.also_in || []).length ? `<section class="section">${sectionHead("Also in", rec.also_in.length, true)}
@@ -447,6 +467,23 @@
         if (el) { el.classList.add("hl"); el.scrollIntoView({ block: "center" }); }
       },
     };
+  }
+
+  // On the org server: a shared KB's ## Notes are team notes (maintainers edit them); each reader also has notes only they see.
+  // In a hosted personal KB the notes are the owner's.
+  function notesBlock(kind, id, title, sub, text, editable, empty) {
+    return `<section class="section notes-block" data-notes="${kind}">
+      ${sectionHead(title, `${esc(sub)}${editable ? ` <button class="link-arrow" data-action="edit-notes" data-kind="${kind}">edit</button>` : ""}`)}
+      <div class="notes-view">${text && text.trim() ? `<div class="notes">${md(text)}</div>` : `<p class="empty">${esc(empty)}</p>`}</div>
+      ${editable ? `<div class="paste notes-edit" hidden><textarea rows="6" aria-label="${esc(title)}">${esc((text || "").trim())}</textarea>
+        <button class="btn" data-action="save-notes" data-kind="${kind}" data-id="${esc(id)}">Save</button></div>` : ""}
+    </section>`;
+  }
+  function hostedNotes(id, rec) {
+    const team = rec.sections.Notes || "";
+    if (rec.personal_notes === undefined) return notesBlock("mine", id, "Notes", "yours, in your personal knowledge base", team, true, "No notes yet.");
+    return notesBlock("team", id, "Team notes", "every reader sees these", team, can("maintainer"), "No team notes yet.")
+      + notesBlock("mine", id, "My notes", "only you see these", rec.personal_notes, true, "Nothing yet. Notes here stay private to you.");
   }
 
   const SOURCE_WHY = {
@@ -789,6 +826,7 @@
   const STAGES = ["intake", "acquire", "card", "resolve", "link", "delta", "synthesize", "index"];
   const titleFromFile = (n) => n.replace(/\.(pdf|bib)$/i, "").replace(/[_-]+/g, " ").replace(/\s+/g, " ").trim();
   async function stageFiles(files) {
+    if (!can("contributor")) return toast("Adding papers needs the contributor role on this knowledge base");
     const ok = [...files].filter((f) => {
       const good = ["pdf", "bib"].includes((f.name.split(".").pop() || "").toLowerCase());
       if (!good) toast(`Skipped ${f.name}: only PDF and .bib files`);
@@ -1169,6 +1207,21 @@
       route();
     },
     synth: (el) => toast(`Run: acadus-kb synth concept ${el.dataset.slug}`),
+    "edit-notes": (el) => {
+      const block = el.closest(".notes-block");
+      const ed = block.querySelector(".notes-edit");
+      ed.hidden = !ed.hidden;
+      if (!ed.hidden) ed.querySelector("textarea").focus();
+    },
+    async "save-notes"(el) {
+      const block = el.closest(".notes-block");
+      const text = block.querySelector("textarea").value;
+      try {
+        await (el.dataset.kind === "team" ? api.teamNotes(el.dataset.id, text) : api.notes(el.dataset.id, text));
+        toast(el.dataset.kind === "team" ? "Team notes saved" : "Your notes are saved");
+        route();
+      } catch (e) { toast(`Not saved: ${e.message}`); }
+    },
     heal(el) {
       const mode = el.dataset.mode, id = el.dataset.id;
       if (mode === "retry") return heal(id, "retry", "", "Retry the acquire ladder");
@@ -1314,5 +1367,5 @@
 
   applyTheme();
   window.addEventListener("hashchange", route);
-  refreshMeta().then(route);
+  (HOSTED ? hostedInit() : Promise.resolve()).then(refreshMeta).then(route);
 })();

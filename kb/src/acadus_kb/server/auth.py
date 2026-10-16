@@ -45,6 +45,7 @@ from dataclasses import dataclass
 
 import sqlalchemy as sa
 
+from ..kb import KBError
 from ..personal import user_email
 from ..util import now_utc
 from . import db as D
@@ -53,6 +54,8 @@ PAT_PREFIX = "acadus_pat_"
 PAT_RE = re.compile(r"^acadus_pat_([0-9a-f]{12})_([A-Za-z0-9_-]{32,64})$")
 UNSAFE_METHODS = ("POST", "PUT", "PATCH", "DELETE")
 LAST_USED_EVERY_S = 60
+LAST_SEEN_EVERY_S = 60
+EMAIL_MAX = 320                # RFC 5321's limit, and the users.email column
 _DUMMY_SALT = bytes(16)
 
 
@@ -149,7 +152,12 @@ def same(a: str | None, b: str | None) -> bool:
 # Users -------------------------------------------------------------------------------------
 
 def normalize_email(email: str) -> str:
-    email = user_email(email) or ""
+    if not isinstance(email, str) or len(email) > EMAIL_MAX:
+        raise AuthError(400, f"an email address has at most {EMAIL_MAX} characters")
+    try:
+        email = user_email(email) or ""
+    except KBError:
+        raise AuthError(400, f"not an email address: {email[:80]!r}")
     if not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+|[^@\s]+@localhost", email):
         raise AuthError(400, f"not an email address: {email!r}")
     return email
@@ -274,8 +282,16 @@ class Authenticator:
         if self.cfg.allowed_domains and not self.cfg.domain_allowed(user["email"]):
             raise AuthError(403, "this email domain may not use this server")
 
+    def _one(self, request, name: str) -> str | None:
+        """A header that must appear at most once: with two copies, which one
+        a proxy set and which one a client sent cannot be told apart."""
+        values = request.headers.getlist(name)
+        if len(values) > 1:
+            raise AuthError(400, f"more than one {name} header")
+        return values[0] if values else None
+
     def identify(self, request) -> Identity:
-        auth = request.headers.get("authorization")
+        auth = self._one(request, "authorization")
         if auth is not None and not (self.cfg.mode == "header" and PAT_PREFIX not in auth):
             # In header mode only a PAT is a bearer credential; a proxy may add
             # its own Authorization header, and the identity header decides.
@@ -327,17 +343,29 @@ class Authenticator:
         return Identity(user=user, admin=self.is_admin(user), via="session", csrf=row.csrf, session_id=row.id)
 
     def _header(self, request) -> Identity:
-        given = request.headers.get(self.cfg.proxy_secret_header)
+        given = self._one(request, self.cfg.proxy_secret_header)
         if not same(given, self.proxy_secret):
             raise AuthError(401, "request did not come through the authenticating proxy")
-        raw = (request.headers.get(self.cfg.identity_header) or "").strip()
+        raw = (self._one(request, self.cfg.identity_header) or "").strip()
         if not raw:
             raise AuthError(401, f"no {self.cfg.identity_header} header")
         email = normalize_email(raw)
         if not self.cfg.domain_allowed(email):
             raise AuthError(403, "this email domain may not use this server")
-        with self.db.tx() as con:
-            user = ensure_user(con, email, actor=email, login=find_user(con, email) is None)
+        # A read transaction per request; a write only for a new person, or to
+        # record when they were last seen, at most once a minute.
+        with self.db.read() as con:
+            user = find_user(con, email)
+        if user is None:
+            try:
+                with self.db.tx() as con:
+                    user = ensure_user(con, email, actor=email, login=True)
+            except sa.exc.IntegrityError:   # a parallel first request created the account
+                with self.db.read() as con:
+                    user = find_user(con, email)
+        elif not user["last_login_at"] or user["last_login_at"] < D.iso_in(seconds=-LAST_SEEN_EVERY_S):
+            with self.db.tx() as con:
+                con.execute(D.users.update().where(D.users.c.id == user["id"]).values(last_login_at=now_utc()))
         return Identity(user=user, admin=self.is_admin(user), via="header", csrf=self.signer.derive("csrf", email))
 
 

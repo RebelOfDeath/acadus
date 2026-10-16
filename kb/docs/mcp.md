@@ -58,8 +58,34 @@ claude mcp add --transport http acadus-kb http://host:8422/mcp --header "Authori
 
 Each tool carries a minimum role (`reader` for the read tools and `mark`,
 `contributor` for `propose`). A local server has no roles and offers every
-tool; a server that knows the caller's role (the org server in a later
-release) offers only the tools that role may call.
+tool; the org server offers only the tools the caller's role may call.
+
+## On the org server
+
+Each knowledge base hosted on an org server ([server.md](server.md#mcp)) has
+an MCP endpoint at `https://<server>/kb/<slug>/mcp`, streamable HTTP, with a
+personal access token from the server's "My tokens" page as the bearer
+token:
+
+```sh
+claude mcp add --transport http acadus-hax https://kb.example.org/kb/hax/mcp \
+  --header "Authorization: Bearer $ACADUS_PAT"
+```
+
+```toml
+# Codex, ~/.codex/config.toml
+[mcp_servers.acadus-hax]
+url = "https://kb.example.org/kb/hax/mcp"
+bearer_token_env_var = "ACADUS_PAT"
+```
+
+The tools are the same, filtered by your role on that knowledge base, and a
+read-only token gets no write tools. They act as you: `get`, `queue`, and
+`mark` use your own reading state and notes, and `propose` files the
+proposal under your email. The `kb://` resources are the same files, and a
+path that leaves the record folders is refused. A knowledge base you cannot
+read, or one a KB-scoped token does not cover, answers 404. Only a bearer
+token works here, never a browser session.
 
 ## Tools
 
