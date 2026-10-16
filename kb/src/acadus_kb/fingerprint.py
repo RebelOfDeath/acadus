@@ -86,3 +86,60 @@ def jaccard(a: dict | None, b: dict | None) -> float | None:
     if sa is None or sb is None:
         return None
     return round(sum(1 for x, y in zip(sa, sb) if x == y) / PERMUTATIONS, 4)
+
+
+# Locality-sensitive hashing ---------------------------------------------------------------
+#
+# A server with tens of thousands of records cannot compare a query against every signature.
+# The 128 signature slots are cut into BANDS bands of ROWS slots; two texts are candidates when
+# at least one band is identical in both. For two texts with Jaccard similarity J the chance that
+# they share a band is 1 - (1 - J^ROWS)^BANDS, which for 32 bands of 4 rows is above 0.9999999 at
+# J = 0.8, about 0.9998 at 0.7, 0.988 at 0.6 and 0.87 at 0.5. A candidate still has to pass the
+# real comparison (`jaccard` over the full signatures), so a band collision costs one comparison
+# and never produces a wrong hit; the only error is a pair below about 0.6 that no band catches.
+BANDS = 32
+ROWS = 4
+TITLE_PERMUTATIONS = 24
+TITLE_ROWS = 2
+_STOPWORDS = frozenset("a an and are as at be by for from in is it of on or the to with via using towards toward "
+                       "into than that this their its study case".split())
+
+
+def bands(fp: dict | None) -> list[str]:
+    """The band keys of a fingerprint, `<band>:<hash>`, or [] when it has
+    none. The hash is 64 bits of BLAKE2b over the band's four slots."""
+    sig = decode(fp)
+    if sig is None:
+        return []
+    out = []
+    for b in range(BANDS):
+        chunk = struct.pack(f">{ROWS}I", *sig[b * ROWS:(b + 1) * ROWS])
+        out.append(f"{b:02d}:{hashlib.blake2b(chunk, digest_size=8).hexdigest()}")
+    return out
+
+
+def lsh_probability(jaccard_value: float, nbands: int = BANDS, rows: int = ROWS) -> float:
+    """The chance that two texts of this Jaccard similarity share at least one band."""
+    return 1.0 - (1.0 - jaccard_value ** rows) ** nbands
+
+
+def title_words(title: str | None) -> list[str]:
+    from .util import normalize_label
+    words = [w for w in normalize_label(title or "").split() if len(w) >= 3 and w not in _STOPWORDS]
+    return sorted(set(words))
+
+
+def title_bands(title: str | None) -> list[str]:
+    """Band keys of a title's word set (a MinHash of 24 slots in 12 bands of 2),
+    so titles that differ by a word or two meet in at least one band. [] for a
+    title with fewer than two content words."""
+    words = title_words(title)
+    if len(words) < 2:
+        return []
+    hashes = [int.from_bytes(hashlib.blake2b(w.encode(), digest_size=8).digest(), "big") % _PRIME for w in words]
+    sig = [min((a * x + b) % _PRIME for x in hashes) & 0xFFFFFFFF for a, b in _coefficients()[:TITLE_PERMUTATIONS]]
+    out = []
+    for b in range(TITLE_PERMUTATIONS // TITLE_ROWS):
+        chunk = struct.pack(f">{TITLE_ROWS}I", *sig[b * TITLE_ROWS:(b + 1) * TITLE_ROWS])
+        out.append(f"{b:02d}:{hashlib.blake2b(chunk, digest_size=8).hexdigest()}")
+    return out

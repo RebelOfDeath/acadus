@@ -55,9 +55,23 @@ def open_kb(cfg, db, kb_row: dict, user: str | None = None, kb_scope: int | None
     nothing resolves. An upstream KB is opened without upstreams of its own."""
     kb = KB(kb_folder(cfg, kb_row["slug"]))
     kb.personal_backend = DbOverlayBackend(db, kb_row["id"], bound_user=user)
+    attach_cache(kb, db, kb_row, user, cfg.cache_max_record_kb * 1024)
     if upstreams:
         kb.upstream_resolver = lambda up: resolve_upstream(cfg, db, up, user, kb_scope)
     return kb
+
+
+def attach_cache(kb: KB, db, kb_row: dict, actor: str | None, max_bytes: int | None = None) -> None:
+    """Gives a hosted KB the server's paper cache, in process. The KB's own
+    `[cache]` backend is replaced (a hosted KB's config cannot point the
+    server at a folder or another host); its `publish`, `near_hit`, and
+    `near_hit_jaccard` stay in force, so a team can stop its cards being
+    shared with `cache.publish = false`. Cards the actor pays for are
+    published and credited to them."""
+    from .cachestore import RECORD_MAX_BYTES, CacheStore, DbCacheBackend
+    kb.config.set("cache.backend", "hosted")
+    kb.hosted_cache = DbCacheBackend(CacheStore(db, max_bytes or RECORD_MAX_BYTES), actor,
+                                     {"id": kb_row["id"], "slug": kb_row["slug"]})
 
 
 def upstream_row(cfg, db, up) -> dict | None:

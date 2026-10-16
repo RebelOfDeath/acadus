@@ -124,6 +124,22 @@ def cmd_server(args) -> dict:
             return {"status": "success", "grant": A.add_grant(actor, args.slug, ptype, principal, args.role)}
         if sub == "remove":
             return {"status": "success", **A.remove_grant(actor, args.slug, A.find_grant(args.slug, ptype, principal))}
+    if action == "cache":
+        from .cachestore import CacheStore
+        store = CacheStore(A.db, cfg.cache_max_record_kb * 1024)
+        if sub == "stats":
+            res = store.stats()
+            say(f"{res['records']} records, {res['bytes'] // 1024} kB of cards, newest {res['newest'] or 'none'}.")
+            for day, counts in res["lookups_by_day"].items():
+                say(f"  {day}: " + ", ".join(f"{k} {v}" for k, v in sorted(counts.items())))
+            return {"status": "success", **res}
+        if sub == "prune":
+            days = args.older_than if args.older_than is not None else cfg.cache_retention_days
+            if not days:
+                raise KBError("give --older-than DAYS, or set cache.retention_days in server.toml")
+            n = store.prune(days)
+            say(f"Removed {n} cache record{'s' if n != 1 else ''} published more than {days:g} days ago.")
+            return {"status": "success", "removed": n, "older_than_days": days}
     if action == "token":
         if sub == "create":
             res = A.create_token(actor, args.email, args.name or "", args.kb, args.read_only, args.expires_days)
@@ -176,7 +192,7 @@ class _Sub:
 
 def add_parser(sub, cmd) -> None:
     """Adds `server` to the top-level subparsers; `cmd` wraps the handler."""
-    s = sub.add_parser("server", help="the org server's admin commands: init, user, group, kb, grant, token, backup, restore")
+    s = sub.add_parser("server", help="the org server's admin commands: init, user, group, kb, grant, token, cache, backup, restore")
     s.add_argument("--config", help=f"server.toml (default: ${CONFIG_ENV}, else ./server.toml)")
     # --config is accepted after any subcommand too.
     common = argparse.ArgumentParser(add_help=False)
@@ -247,6 +263,11 @@ def add_parser(sub, cmd) -> None:
         a.add_argument("--user", metavar="EMAIL")
         a.add_argument("--group", metavar="NAME")
         a.add_argument("--org", action="store_true", help="every signed-in person")
+
+    c = _Sub(ss.add_parser("cache", help="the paper cache on this server").add_subparsers(dest="action", required=True), common)
+    c.add_parser("stats", help="records, size, and lookups per day (counts only)")
+    a = c.add_parser("prune", help="remove records published long ago")
+    a.add_argument("--older-than", type=float, metavar="DAYS", help="default: cache.retention_days in server.toml")
 
     t = _Sub(ss.add_parser("token", help="personal access tokens").add_subparsers(dest="action", required=True), common)
     a = t.add_parser("create")

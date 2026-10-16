@@ -20,6 +20,9 @@ without a backend.
 - [Plans](#plans)
 - [Publishing](#publishing)
 - [Several knowledge bases on one machine](#several-knowledge-bases-on-one-machine)
+- [The server backend](#the-server-backend)
+- [Hosted knowledge bases](#hosted-knowledge-bases)
+- [Choosing in the web UI](#choosing-in-the-web-ui)
 - [The ledger](#the-ledger)
 - [When the cache is damaged or cannot be written](#when-the-cache-is-damaged-or-cannot-be-written)
 - [Privacy](#privacy)
@@ -28,8 +31,10 @@ without a backend.
 
 ```toml
 [cache]
-backend = "folder"                  # none (default) | folder
+backend = "folder"                  # none (default) | folder | server
 path = "~/.cache/acadus-kb/papers"  # the folder backend's directory
+url = "https://kb.example.org"      # the server backend's address (instead of path)
+token_env = "ACADUS_TOKEN"          # the server backend's token variable (default ACADUS_TOKEN)
 publish = true                      # share the cards this knowledge base pays for
 near_hit = "ask"                    # ask | verify | off
 near_hit_jaccard = 0.80             # text similarity that makes a paper a near hit by itself
@@ -37,9 +42,10 @@ near_hit_jaccard = 0.80             # text similarity that makes a paper a near 
 
 | Key | Default | Meaning |
 |---|---|---|
-| `cache.backend` | `none` | `folder` keeps records as files in a directory. A server backend arrives in a later release; a value this version does not know produces a warning and the sync carries on without the cache |
+| `cache.backend` | `none` | `folder` keeps records as files in a directory; `server` uses the org server's cache over HTTP ([below](#the-server-backend)). A value this version does not know produces a warning and the sync carries on without the cache. Knowledge bases hosted on the org server use the server's cache without this key ([below](#hosted-knowledge-bases)) |
 | `cache.path` | `""` | The folder backend's directory. `~` is expanded; a relative path is relative to the knowledge base |
-| `cache.url` | `""` | Reserved for the server backend |
+| `cache.url` | `""` | The server backend's address: the org server's base URL (an address such as `https://kb.example.org/kb/hax` is cut back to the host). `https://` only, except for a loopback address |
+| `cache.token_env` | `""` | The server backend: the name of the environment variable that holds a personal access token (`ACADUS_TOKEN` when empty). The token is never read from the config file |
 | `cache.publish` | `true` | Publish every card this knowledge base pays for. Applies only when a backend is set. Set it to `false` for a read-only cache |
 | `cache.near_hit` | `ask` | The policy for near hits: `ask`, `verify`, or `off` (see [Near hits](#near-hits)). A paper's own card follows `card.on_text_change` |
 | `cache.near_hit_jaccard` | `0.80` | A cached record whose text is at least this similar to a paper's counts as a near hit even when no id or title matches |
@@ -248,6 +254,179 @@ read and publish at once. Each knowledge base resolves a reused card against
 its own registry, so two knowledge bases with different vocabularies end up
 with different concept links from the same card.
 
+## The server backend
+
+```toml
+[cache]
+backend = "server"
+url = "https://kb.example.org"
+token_env = "ACADUS_TOKEN"
+```
+
+The org server ([server.md](server.md)) keeps one cache for everyone who can
+sign in. A knowledge base on a laptop reaches it with a personal access
+token from the variable `cache.token_env` names. Records are stored in the
+server's control-plane database and are looked up through four calls:
+
+| Call | Route |
+|---|---|
+| exact lookup | `GET /api/cache/records/<card_version>/<text_hash>` |
+| candidates | `GET /api/cache/candidates?card_version=...&doi=...&arxiv=...&title=...&author=...&year=...&fp=...` |
+| publish | `POST /api/cache/records` |
+| statistics | `GET /api/cache/stats` |
+
+What each kind of token may do:
+
+| Token | Look up | Publish |
+|---|---|---|
+| A session, or a personal access token | yes | yes; the token's user is recorded as the producer |
+| A token limited to one KB | yes | no (403) |
+| A read-only token | yes | no (403) |
+
+The cache is the server's and is shared by all its KBs, so a token limited to
+one KB still looks records up. A refused publish keeps the card in your
+knowledge base and produces one warning.
+
+A lookup sends the text hash, the card version, the work ids, the title, up
+to ten author names, the year, and the MinHash signature. It never sends
+text. A publish sends the record described under
+[What a record stores](#what-a-record-stores). The server sets `producer` to
+the signed-in person and `created_at` to its own clock, drops fields it does
+not know, normalizes the ids, and refuses a record that is malformed or
+larger than `cache.max_record_kb` in `server.toml` (256 kB by default) with
+a 400. It checks the shape of the fingerprint and that `key` is the digest of
+`text_hash` and `card_version`. It cannot check that a fingerprint or a card
+belongs to the text behind the hash, because it never sees the text, so it
+takes a publisher's word for that, as far as any signed-in person is trusted.
+
+### Candidate search at scale
+
+A server with tens of thousands of records cannot compare a query against
+every signature. Each record has rows in an index table: its work ids, the
+32 bands of its fingerprint, and the bands of its title's word set. A
+query reads the rows for its own ids and bands (a few index lookups, each
+capped), fetches at most 450 candidate records by primary key, and compares
+the full signatures of those only. The shared ranking and the `likely` and
+`possible` rules of the duplicate scorer are the folder backend's.
+
+The 128 numbers of a signature are cut into 32 bands of 4. Two texts are
+candidates when one band is identical. For two texts with Jaccard
+similarity J, the chance that they share a band is `1 - (1 - J^4)^32`:
+
+| J | Chance the search finds the pair by fingerprint alone |
+|---|---|
+| 0.90 | above 0.9999999 |
+| 0.80 | above 0.9999999 |
+| 0.70 | 0.9998 |
+| 0.60 | 0.988 |
+| 0.50 | 0.87 |
+
+The default threshold `cache.near_hit_jaccard = 0.80` therefore loses a
+similar text only with a probability below one in ten million. A threshold
+below 0.6 accepts a false negative rate above one percent for pairs near it.
+A pair with a shared id or a matching title is found by those rows whatever
+its text similarity, so the bound applies to the fingerprint path only. A
+band collision costs one comparison and never creates a wrong hit.
+
+### When the server cannot be used
+
+A server that cannot be reached, times out, answers with a server error
+(5xx or 429), redirects, or refuses the token (401 or 403) is given up for
+the rest of the run. The card stage cards as it would without a cache,
+nothing is queued for publishing, and the run summary has one warning:
+
+```
+cache warning: paper cache unavailable: kb.example.org refused the token (401); check $ACADUS_TOKEN; carding without it
+```
+
+The next run asks the server again. A record the server rejects with a 400
+(too large, malformed) is one `could not publish` warning, and the run carries
+on. Approving a `reuse-card` proposal while the server is away fails with a
+message, and the proposal stays open; it is not closed as obsolete.
+`network.offline = true` in the configuration stops the backend from
+contacting the server at all, with one warning.
+
+## Hosted knowledge bases
+
+A knowledge base that the org server hosts uses the server's cache without
+any `[cache]` setting, and without HTTP: jobs and web requests reach the
+database tables directly. The knowledge base's own `cache.backend`,
+`cache.path`, and `cache.url` are ignored, so a hosted knowledge base cannot
+point the server at a folder or another host. Its `cache.publish`,
+`cache.near_hit`, and `cache.near_hit_jaccard` still apply.
+
+- A server-run `sync`, `add`, `copy`, or `recard` publishes the cards it
+  pays for with the person who started the job as the producer.
+  `cache.publish = false` in a hosted knowledge base keeps its cards off the
+  server; the ledger still counts them.
+- Papers carded in a hosted knowledge base are found by every other hosted
+  knowledge base and by every laptop with a token. Each knowledge base
+  resolves a reused card against its own registry, so two teams with different
+  vocabularies end up with different concept links from the same card
+  ([teams.md](teams.md#reusing-each-others-cards)).
+- Approving or rejecting a near hit in the web UI runs in the server process,
+  with the person who clicked as the actor.
+
+## Choosing in the web UI
+
+A near hit is shown the same way in three places, with the same fields.
+
+| Field | Shown as |
+|---|---|
+| Relation | In words: `arXiv v1, you are adding v3` (on the Drop page) or `arXiv v1 cached, this paper is v3` (on a paper), `preprint of this journal paper`, `journal version of this preprint`, `same work, different text`, `similar text`, or `this paper's text changed` for a paper's own card |
+| The two records | The cached card's title, authors, year, and venue, next to the title of the paper you are adding or reading |
+| Text | The estimated Jaccard similarity of the two texts, as a percentage and a number; before the text is fetched, `compared once the text is fetched` |
+| Quotes | How many of the cached card's quotes are found in your text, for example `37 of 40 quotes found in your text (93 percent)`; below `card.evidence_ratio` the line is marked |
+| Title and year | `the same title`, or how alike the titles are; `the same year`, or by how many years they differ |
+| Carded by | Who made the card, with which model, and how long ago |
+| Saves | What the cached card cost, which is what reusing it saves |
+
+The three answers:
+
+| Answer | What it does |
+|---|---|
+| Reuse this card | Approves the `reuse-card` proposal. The card is copied into the paper with the quotes that are not in its text dropped. No model call |
+| Card it fresh | Rejects the proposal. The next sync cards the paper with a model, and the new card is published |
+| Different paper | The same as fresh, and the proposal's note records that the two are different papers (a yearly report that keeps its title, for example). The rejected proposal is not filed again |
+
+**The Drop page.** The plan lists every staged item for which a cached card
+exists, found by work id and title. Similarity and quote survival need the
+text, so they read `compared once the text is fetched`. The version is known
+when the argument names it (`arxiv:2401.00001v3`) or the PDF's first page has
+the arXiv stamp. Choose before you run the sync:
+
+![The Drop page with a near hit](images/near-hit-drop.png)
+
+A choice becomes `near:<origin>` in the `decisions` of the add job (the key
+is the `origin` of the hit in the plan, a resolved file path or a normalized
+DOI or arXiv id). `reuse` reuses the best cached card, dropping the quotes
+that are not in the text, and falls back to a `reuse-card` proposal when the
+card fails the evidence check. `fresh` and `different` card the paper with a
+model and file nothing. An item without a choice follows `cache.near_hit`:
+under `ask` the paper waits in Review and nothing is paid for it. Choices
+need the contributor role on a hosted knowledge base, since adding does.
+
+**A paper's Source panel.** A paper with text and no card yet shows the
+cached cards that may stand in for it, up to three, each with the three
+answers. Choosing files the `reuse-card` proposal first when the sync has not,
+then approves or rejects it, so the decision is one record whichever way it
+was reached. A declined card shows as declined, and a declined card is not
+offered again. Deciding needs the maintainer role on a hosted knowledge base;
+readers and contributors see the hits.
+
+![The Source panel with a near hit](images/near-hit-source.png)
+
+**Review.** A `reuse-card` proposal shows the same block, with Approve and
+Reject in place of the three buttons. A proposal filed before this version
+shows its rationale text as before.
+
+![A reuse-card proposal in Review](images/near-hit-review.png)
+
+The JSON behind them is `GET /api/near-hits/{paper id}` (the hits, each with
+its proposal and outcome, and any open `reuse-card` proposals for the paper)
+and `POST /api/near-hits/{paper id}` with `{key, choice}`
+([web-ui.md](web-ui.md#json-api)).
+
 ## The ledger
 
 ```
@@ -260,6 +439,39 @@ after a text change, and what those saved. A reused card saves what the
 cached card cost its producer. The JSON carries one row per group and a
 total, plus the cache's record count when a backend is set.
 
+### The server's ledger
+
+```
+acadus-kb ledger --server [--by kb|user|day] [--hosted SLUG] [--days N]
+```
+
+The org server keeps a ledger of its own: who paid for which cards, and
+which reuses saved how much, per person and per knowledge base. It records:
+
+- a card that a server-run job pays for (the person who started the job
+  pays, in that knowledge base);
+- a card that someone publishes from a laptop (credited to the producer, with
+  no knowledge base);
+- a card that a hosted knowledge base reuses or keeps after a text change, with
+  the saving (credited to the person who ran the job or approved the proposal).
+
+A reuse by a knowledge base on a laptop is not recorded on the server, since
+the server does not know who looks things up; that knowledge base's own
+`acadus-kb ledger` has it.
+
+Everyone sees their own rows. A knowledge base's maintainers also see
+every row of that knowledge base, and admins see everything. The Ledger page of
+the server's UI (`/#/ledger`, linked from each hosted knowledge base's rail)
+and `GET /api/ledger` show the same numbers; `acadus-kb ledger --server`
+prints them for the person whose token `cache.token_env` names.
+
+![The server's Ledger page](images/ledger.png)
+
+A row stores the time, the person's email and the knowledge base's slug as
+text (so the history outlives an account or a knowledge base), the event
+(`paid`, `reused`, `retained`), the cost or saving, the model, and a paper
+id. It stores nothing about what was looked up.
+
 ## When the cache is damaged or cannot be written
 
 - A file that is not valid JSON, or has the wrong shape, is skipped with one
@@ -268,7 +480,9 @@ total, plus the cache's record count when a backend is set.
 - A directory that cannot be written produces one warning at publish time.
   The sync still succeeds and the cards stay in your knowledge base.
 - A backend that fails or is unknown produces one warning, and the card
-  stage cards as it would without a cache.
+  stage cards as it would without a cache. A server that is unreachable, or
+  that refuses the token, is asked once per run
+  ([above](#when-the-server-cannot-be-used)).
 
 Warnings appear in the run summary under `card.cache.warnings`, in the run
 log, and as `cache warning:` lines in `sync` output.
@@ -276,8 +490,27 @@ log, and as `cache warning:` lines in `sync` output.
 ## Privacy
 
 The cache holds cards, which quote the papers they describe. Publish only
-what you are willing to share with everyone who can read the cache folder.
-Set `cache.publish = false` to read from a cache without adding to it. The
+what you are willing to share with everyone who can read the cache folder,
+or, on the org server, with everyone who can sign in. Set
+`cache.publish = false` to read from a cache without adding to it. The
 record has no field for personal state, and nothing in it names your
 knowledge base or your files. The producer field holds an email or an
 operating system account name.
+
+On the server:
+
+- Any signed-in person sees which papers have been carded, their titles and
+  authors, who carded them, and with which model, through lookups and the
+  near-hit panels. A team that does not want its cards listed sets
+  `cache.publish = false` in its knowledge base.
+- A lookup is counted per day (exact lookups, hits, candidate searches,
+  publishes). The count has no user, no address, no token, and no key. The
+  server's own code does not log requests; a reverse proxy in front of it may
+  log request lines, which contain the text hash. A token's last-used time, kept
+  for every request as before, does not say what was looked up.
+- A test sends a personal knowledge base through a sync with reading state,
+  notes, and focus concepts set, then checks that none of them, and no file
+  name or path, appears in the stored rows.
+- Removing a person does not remove the cards they paid for: the producer
+  stays as text. Records can be removed by age with
+  `acadus-kb server cache prune` ([server.md](server.md#the-paper-cache)).

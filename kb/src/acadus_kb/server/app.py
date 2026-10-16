@@ -41,7 +41,9 @@ from starlette.routing import Route
 
 from .. import __version__, web
 from ..kb import KBError
+from .. import fingerprint as fp, papercache as pc
 from . import authz, config as C, db as D, hosting, kbweb
+from .cachestore import ID_KINDS, TEXT_HASH_RE, VERSION_RE, CacheStore, ledger_report
 from .pages import landing_page
 from .admin import Admin, OpError
 from .auth import AuthError, Authenticator, Identity, Signer, check_csrf, create_session, end_session, ensure_user, \
@@ -101,6 +103,7 @@ class Server:
         self.signer = Signer(key.encode() if key else secrets.token_bytes(32))
         self.auth = Authenticator(cfg, self.db, self.signer)
         self.admin = Admin(cfg, self.db)
+        self.cache = CacheStore(self.db, cfg.cache_max_record_kb * 1024)
         self.oidc = OIDC(cfg, self.db, self.signer) if cfg.mode == "oidc" else None
         self.worker = Worker(cfg, self.db, worker_command)
         self.worker.recover()
@@ -404,6 +407,87 @@ def build_app(cfg, db: D.DB | None = None, worker_command: list[str] | None = No
     def tokens_revoke(request, ctx):
         return A.revoke_token(actor(ctx), p(request, "id"), None if ctx.ident.admin else ctx.ident.email)
 
+    # The paper cache and the ledger -------------------------------------------------------------
+    # Any signed-in person may look records up, with a token limited to one KB too: the cache belongs to
+    # the server, not to a KB. Publishing needs a token that is not limited to one KB, and a user.
+    # A lookup is counted per day and leaves nothing else behind (cachestore.py).
+    @require("user", allow_scoped=True)
+    def cache_record(request, ctx):
+        version, text_hash = p(request, "version"), p(request, "text_hash")
+        if not (VERSION_RE.fullmatch(version) and TEXT_HASH_RE.fullmatch(text_hash)):
+            raise OpError(404, "no such record")
+        rec = srv.cache.get(version, text_hash)
+        if rec is None:
+            raise OpError(404, "no such record")
+        return rec
+
+    def _number(q, key, cast, default, low, high):
+        raw = q.get(key)
+        if raw in (None, ""):
+            return default
+        try:
+            return min(high, max(low, cast(raw)))
+        except ValueError:
+            raise OpError(400, f"{key} must be a number")
+
+    @require("user", allow_scoped=True)
+    def cache_candidates(request, ctx):
+        q = request.query_params
+        version = q.get("card_version") or ""
+        if not VERSION_RE.fullmatch(version):
+            raise OpError(400, "card_version is required")
+        work = pc.work_ids({k: q.get(k) for k in ID_KINDS if q.get(k)})
+        fingerprint = {"kind": q.get("fp_kind"), "signature": q.get("fp")} if q.get("fp") else None
+        if fp.decode(fingerprint) is None:
+            fingerprint = None
+        year = _number(q, "year", int, None, 1000, 2200)
+        entries = srv.cache.candidates(
+            version, work, fingerprint, (q.get("title") or "")[:400] or None, [a[:100] for a in q.getlist("author")[:10]],
+            year, _number(q, "jaccard_min", float, 0.8, 0.3, 1.0), _number(q, "limit", int, pc.CANDIDATE_LIMIT, 1, 50))
+        return {"entries": entries}
+
+    @require("user", body=False)
+    async def cache_publish(request, ctx):
+        cap = cfg.cache_max_record_kb * 1024 + 4096
+        declared = request.headers.get("content-length")
+        if declared and declared.isdigit() and int(declared) > cap:
+            raise OpError(400, f"the record is larger than cache.max_record_kb ({cfg.cache_max_record_kb} kB)")
+        raw = b""
+        async for chunk in request.stream():
+            raw += chunk
+            if len(raw) > cap:
+                raise OpError(400, f"the record is larger than cache.max_record_kb ({cfg.cache_max_record_kb} kB)")
+        try:
+            record = json.loads(raw)
+        except ValueError:
+            raise OpError(400, "the body is not valid JSON")
+
+        def store():
+            wrote = srv.cache.publish(record, ctx.ident.email)
+            if wrote:
+                srv.cache.record_event(ctx.ident.email, "paid", None, cost_usd=record.get("cost_usd") or 0.0,
+                                       model=record.get("model") if isinstance(record.get("model"), str) else None)
+            return wrote
+        wrote = await run_in_threadpool(store)
+        return JSONResponse({"stored": wrote, "key": record["key"]}, status_code=201 if wrote else 200)
+
+    @require("user", allow_scoped=True)
+    def cache_stats(request, ctx):
+        return srv.cache.stats()
+
+    @require("user")
+    def ledger_get(request, ctx):
+        q = request.query_params
+        try:
+            days = int(q["days"]) if q.get("days") else None
+        except ValueError:
+            raise OpError(400, "days is a number")
+        with srv.db.read() as con:
+            roles = authz.roles_by_kb(con, ctx.ident.user, ctx.ident.admin)
+        maintained = [k for k, r in roles.items() if authz.at_least(r, "maintainer")]
+        return ledger_report(srv.db, ctx.ident.email, ctx.ident.admin, maintained, q.get("by") or "user",
+                             q.get("kb") or None, days)
+
     # Admin --------------------------------------------------------------------------------------
     @require("admin")
     def users_list(request, ctx):
@@ -598,6 +682,11 @@ def build_app(cfg, db: D.DB | None = None, worker_command: list[str] | None = No
         Route("/auth/logout", logout, methods=["POST"]),
         Route("/api/me", me),
         Route("/api/kbs", kbs_list),
+        Route("/api/cache/records/{version}/{text_hash}", cache_record, methods=["GET"]),
+        Route("/api/cache/records", cache_publish, methods=["POST"]),
+        Route("/api/cache/candidates", cache_candidates, methods=["GET"]),
+        Route("/api/cache/stats", cache_stats, methods=["GET"]),
+        Route("/api/ledger", ledger_get, methods=["GET"]),
         Route("/api/tokens", tokens_list, methods=["GET"]),
         Route("/api/tokens", tokens_create, methods=["POST"]),
         Route("/api/tokens/{id:int}", tokens_revoke, methods=["DELETE"]),

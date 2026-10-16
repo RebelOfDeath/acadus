@@ -38,7 +38,7 @@ DEFAULTS: dict = {
         "expected_output_tokens": 3000,
     },
     # The paper cache (docs/paper-cache.md). `backend = "none"` is today's behaviour.
-    "cache": {"backend": "none", "path": "", "url": "", "publish": True, "near_hit": "ask", "near_hit_jaccard": 0.80},
+    "cache": {"backend": "none", "path": "", "url": "", "token_env": "", "publish": True, "near_hit": "ask", "near_hit_jaccard": 0.80},
     "index": {"fulltext": True, "chunk_chars": 2000},
     # Subscriptions (docs/federation.md). `[[upstreams]]` entries are tables with name, url or path, and token_env.
     "upstreams": [],
@@ -170,8 +170,10 @@ isolation = "auto"                 # auto | bare | safe-mode
 fulltext = true
 
 # [cache]                          # share cards between knowledge bases; see docs/paper-cache.md
-# backend = "folder"               # none | folder
-# path = "~/.cache/acadus-kb/papers"
+# backend = "folder"               # none | folder | server
+# path = "~/.cache/acadus-kb/papers"   # folder backend
+# url = "https://kb.example.org"       # server backend; the token comes from the variable token_env names
+# token_env = "ACADUS_TOKEN"
 # near_hit = "ask"                 # ask | verify | off
 
 # [[upstreams]]                    # shared knowledge bases to read next to this one; see docs/federation.md

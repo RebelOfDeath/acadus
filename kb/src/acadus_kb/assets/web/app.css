@@ -433,6 +433,26 @@ a.cite-chip:hover { background: var(--ink); color: var(--paper); text-decoration
 .dups .filters { gap: 16px; }
 .dups .filters .opt { font-size: .82rem; }
 
+/* Near hits: a cached card for another text of what looks like the same work (Drop, a paper's Source panel, Review) */
+.nearhit { padding: 14px 0 16px; border-bottom: var(--hairline); }
+.nearhit .nm { font: 700 1.05rem/1.2 var(--f-display); font-stretch: 85%; margin-bottom: 6px; }
+.nearhit .why { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin: 4px 0 12px; }
+.nearhit .words { font: 700 1.25rem/1.1 var(--f-display); font-stretch: 80%; }
+.nh-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 28px; margin: 0 0 12px; max-width: 78ch; }
+.nh-pair .label { color: var(--ink-2); display: block; margin-bottom: 4px; }
+.nh-pair .t { font: 400 1rem/1.35 var(--f-text); }
+.nh-facts { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 5px 16px; margin: 0 0 12px; max-width: 78ch; font: 400 .97rem/1.4 var(--f-text); }
+.nh-facts dt { font: 700 .66rem/1.7 var(--f-mono); text-transform: uppercase; letter-spacing: .08em; color: var(--ink-2); }
+.nh-facts dd { margin: 0; }
+.nh-facts dd.warn { color: var(--signal-ink); }
+.nearhit .hint { font: 400 .92rem/1.4 var(--f-text); color: var(--ink-2); margin: 10px 0 0; max-width: 70ch; }
+.nearhit .row-meta { margin-top: 4px; }
+.near-panel { border: 2px solid var(--ink); padding: 18px 20px 6px; margin-bottom: 26px; }
+.near-panel .section-head { margin-top: 0; }
+.near-panel .lede { font-size: 1.1rem; max-width: 60ch; }
+.near-panel .nearhit:last-child { border-bottom: 0; }
+@media (max-width: 760px) { .nh-pair { grid-template-columns: 1fr; gap: 10px; } }
+
 .done-banner { background: var(--ink); color: var(--paper); padding: 26px 28px; display: flex; justify-content: space-between; align-items: end; gap: 24px; flex-wrap: wrap; margin-top: 26px; }
 .done-banner .big { font: 900 clamp(2.4rem, 5vw, 4.5rem)/.85 var(--f-display); font-stretch: 62%; text-transform: uppercase; }
 .done-banner .btn { border-color: var(--paper); color: var(--paper); }
@@ -571,7 +591,7 @@ sup.cite a:hover { background: var(--signal); color: var(--on-signal); text-deco
 /* Controls a role cannot use are hidden here and refused by the server anyway. */
 body[data-role="reader"] :is(.nav[href="#/drop"], .dropstrip, [data-action="stage-doi"], [data-action="copy-in"]),
 body:is([data-role="reader"], [data-role="contributor"]) :is(.heal, [data-action="heal"], [data-action="promote"], [data-action="promote-all"],
-  [data-action="retry-failed"], .prop .decide textarea, .prop .decide .row-meta) { display: none !important; }
+  [data-action="retry-failed"], [data-action="near-choice"], .prop .decide textarea, .prop .decide .row-meta) { display: none !important; }
 /* Team notes and my notes on a paper. */
 .notes-block .notes-edit { margin-top: 12px; }
 .notes-block .notes-edit[hidden] { display: none; }

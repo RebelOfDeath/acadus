@@ -169,7 +169,7 @@ def intake(kb, store, candidates: list[Candidate], net, log=None) -> dict:
     `skip`, `add`, or `attach:<paper_id>`."""
     labels = Labels.from_store(store)
     index = DedupeIndex(store)
-    result = {"new": [], "merged": [], "proposals": [], "skipped": [], "consumed": []}
+    result = {"new": [], "merged": [], "proposals": [], "skipped": [], "consumed": [], "origins": {}}
     shared = kb.is_shared
     if shared:
         # Reading statuses a source asked for (a .bib `readstatus`, `add --status`)
@@ -222,6 +222,7 @@ def intake(kb, store, candidates: list[Candidate], net, log=None) -> dict:
         stash_extras(kb, new_id, cand)
         index.add(new_id, fm)
         result["new"].append(new_id)
+        result["origins"][new_id] = cand.origin   # lets a choice made on the Drop page find its paper
         result["consumed"].extend(str(p) for p in cand.consume)
         for m in near[:3]:
             p = file_proposal(

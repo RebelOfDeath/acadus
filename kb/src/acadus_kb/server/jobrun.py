@@ -8,6 +8,10 @@ updates the database rows, not a stray `overlay/personal.sqlite` in the
 hosted folder. The worker passes the KB and the database through
 ACADUS_SERVER_KB_ID, ACADUS_SERVER_KB_ROOT, and ACADUS_SERVER_DB_URL.
 
+ACADUS_SERVER_ACTOR names the person who started the job: cards the job pays
+for are published to the server's paper cache, and credited in the ledger, as
+theirs (ACADUS_SERVER_KB_SLUG and ACADUS_SERVER_CACHE_MAX complete that).
+
 ACADUS_SERVER_PROVIDER carries the `[provider]` table of server.toml as
 dotted config keys (kind, endpoint, key variable, models); they replace the
 hosted KB's own, so its acadus-kb.toml cannot point the server's key at
@@ -50,6 +54,10 @@ def main(argv: list[str]) -> int:
         for key, value in forced.items():
             kb.config.set(key, value)
         kb.upstream_resolver = resolver
+        from .hosting import attach_cache
+        actor = os.environ.get("ACADUS_SERVER_ACTOR") or None
+        attach_cache(kb, db, {"id": kb_id, "slug": os.environ.get("ACADUS_SERVER_KB_SLUG") or root.name}, actor,
+                     int(os.environ.get("ACADUS_SERVER_CACHE_MAX") or 0) or None)
         return DbOverlayBackend(db, kb_id)
 
     KB.backend_factory = staticmethod(backend)

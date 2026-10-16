@@ -153,7 +153,7 @@ def _queue_publish(ctx, old_pid: str, pid: str, card: dict, text: str) -> None:
     cost = sum(c.get("total_cost_usd") or 0.0 for c in calls) if any(c.get("total_cost_usd") is not None for c in calls) else None
     model, effort = stage_model(ctx.kb, "card")
     ctx.cache.queue(build_record(fm, text, fm["extraction"]["text_hash"], ctx.cache.card_version, copy.deepcopy(card),
-                                 model, effort, producer_name(ctx.user), cost))
+                                 model, effort, producer_name(ctx.user), cost), paper_id=pid)
 
 
 def _inputs(ctx, pid: str, texts: dict, rejected) -> tuple[str, str, str]:

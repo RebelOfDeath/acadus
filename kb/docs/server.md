@@ -132,6 +132,10 @@ timeout_s = 21600
 pass_env = []
 max_concurrent_asks = 4
 
+[cache]
+max_record_kb = 256
+retention_days = 0
+
 [provider]
 kind = "anthropic-sdk"
 base_url = ""
@@ -186,6 +190,8 @@ allowed_remote_prefixes = ["https://github.com/JetBrains-Research/"]
 | `jobs.timeout_s` | `21600` (6 hours) | A job still running after this is killed with everything it started and marked `timed-out` |
 | `jobs.pass_env` | `[]` | More variables jobs may see, for example `["HTTPS_PROXY", "SSL_CERT_FILE"]`; server secrets are never passed |
 | `jobs.max_concurrent_asks` | `4` | Ask questions answered at once across the server; more get 429 |
+| `cache.max_record_kb` | `256` | The largest record `POST /api/cache/records` accepts, from 1 to 4096; a larger one is a 400. Server-run jobs apply the same limit when they publish |
+| `cache.retention_days` | `0` | The age `acadus-kb server cache prune` uses when no `--older-than` is given. `0` keeps every record; nothing prunes by itself |
 | `provider.kind` | `anthropic-sdk` | The provider for every job and every Ask: `anthropic-sdk` or `openai-compatible` (the server runs no Claude CLI) |
 | `provider.base_url`, `provider.base_url_env` | empty | The endpoint, or a variable that holds it (when the URL carries a secret). `openai-compatible` needs one of them |
 | `provider.api_key_env` | `ANTHROPIC_API_KEY`, or `OPENAI_API_KEY` for `openai-compatible` | The name a job reads the key under |
@@ -356,6 +362,15 @@ copy button; the list shows each token's prefix, scope, expiry, last use,
 and state, with a revoke button. The page also shows how to connect Claude
 Code and Codex to a KB ([MCP](#mcp)).
 
+### Ledger
+
+The Ledger page shows who paid for cards and what the paper cache saved, for
+you, for the knowledge bases you maintain, or (for admins) for the whole
+server ([The ledger](#the-ledger)). Each hosted knowledge base's rail links
+to it with that knowledge base selected.
+
+![The Ledger page](images/ledger.png)
+
 ### Admin pages
 
 Admins see Users (add, admin flag, delete), Groups (create inside a parent,
@@ -380,8 +395,9 @@ and a test checks that every registered route has one.
 | `GET /kb/<slug>/` (the page), every `GET .../api/...` read route (overview, nodes, papers, source, search, get, neighbors, concepts, challenges, contradictions, timeline, queue, proposals) | reader |
 | `POST .../api/mark`, `PUT .../api/notes/{id}`, `GET .../api/asks`, `POST .../api/ask` | reader (the person's own state only) |
 | `GET .../api/stream/{id}` | reader; a job's stream only for the person who started it and maintainers, an Ask stream only for the asker |
+| `GET .../api/near-hits/{id}` (the cached cards that may stand in for a paper's card) | reader |
 | `POST .../api/inbox`, `.../api/unstage`, `.../api/plan`, `POST .../api/jobs` with `add` | contributor |
-| `POST .../api/proposals/{id}/approve` and `/reject`, `.../api/heal`, `.../api/heal-upload`, `.../api/retry-failed`, `.../api/promote`, `PUT .../api/team-notes/{id}`, `POST .../api/jobs` with any other kind, `GET .../api/jobs/{id}/log` | maintainer |
+| `POST .../api/near-hits/{id}` (reuse a cached card, card fresh, or mark a different paper), `POST .../api/proposals/{id}/approve` and `/reject`, `.../api/heal`, `.../api/heal-upload`, `.../api/retry-failed`, `.../api/promote`, `PUT .../api/team-notes/{id}`, `POST .../api/jobs` with any other kind, `GET .../api/jobs/{id}/log` | maintainer |
 | `.../api/grants`, `DELETE .../api/kb` | owner |
 | `PUT .../api/export` | owner and server admin |
 | `GET .../{asset}` (the UI's scripts, styles, fonts), `GET /assets/{name}` | none |
@@ -468,6 +484,8 @@ no server running, and writes the same audit rows as the API with the actor
 | `server token revoke ID` | Revokes a token |
 | `server backup [--out FILE] [--format native\|json]` | Writes a `.tar.gz` with a dump of the control-plane database and a manifest of the KB folders ([Backup and restore](#backup-and-restore)) |
 | `server restore FILE` | Loads a JSON backup into an empty database |
+| `server cache stats` | Records in the paper cache, their size, and the lookup counts of the last seven days |
+| `server cache prune [--older-than DAYS]` | Removes records published more than DAYS days ago (default `cache.retention_days`, which must then be above 0), with their index rows |
 
 ```sh
 acadus-kb server group add research
@@ -546,6 +564,11 @@ or 413 on failure). Bodies are JSON objects of at most 1 MB.
 | `GET, POST /api/admin/grants` | admin | List (`?kb=SLUG`); set `{kb, principal_type: user\|group\|org, principal?, role}` |
 | `DELETE /api/admin/grants/{id}` | admin | Remove |
 | `GET /api/admin/tokens` | admin | Every token |
+| `GET /api/cache/records/{card_version}/{text_hash}` | signed in, any token | One cache record with its card, or 404 |
+| `GET /api/cache/candidates` | signed in, any token | Cache entries (no cards) that may be the same work: `card_version`, and any of `doi`, `arxiv`, `openalex`, `s2`, `title`, `author` (repeated), `year`, `fp` and `fp_kind` (a MinHash signature), `jaccard_min`, `limit` (at most 50) |
+| `POST /api/cache/records` | signed in, a token not limited to one KB or read-only | Publish a record; `producer` is the caller. 201 when stored, 200 when the key already had a record (the first write is kept), 400 when malformed or over `cache.max_record_kb` |
+| `GET /api/cache/stats` | signed in, any token | Records, bytes, and lookup counts per day |
+| `GET /api/ledger` | signed in, a token not limited to one KB | The ledger: `?by=user\|kb\|day`, `?kb=SLUG`, `?days=N`. Your own rows, plus every row of the KBs you maintain; admins see all. `scope` says which |
 | `GET /api/admin/audit` | admin | The audit log, newest first; `?limit`, `?before` (an id), `?actor`, `?action`, `?target` |
 | `GET /api/admin/jobs` | admin | The latest jobs on every KB |
 | `GET /kb/{slug}/api/info` | reader | The KB, your role, and its HEAD commit |
@@ -568,6 +591,68 @@ curl -H "Authorization: Bearer $PAT" https://kb.example.org/api/me
 curl -H "Authorization: Bearer $PAT" -X POST -H 'Content-Type: application/json' \
      -d '{"kind": "sync", "args": {"budget_usd": 5}}' https://kb.example.org/kb/hax/api/jobs
 ```
+
+## The paper cache
+
+The server keeps one paper cache for everyone who can sign in, in the
+control-plane database. A card is stored once, under the hash of the paper's
+text and the card stage's version; the card, the model, the cost, who paid, and
+the paper's ids, title, and a MinHash fingerprint go with it. The text does
+not. [paper-cache.md](paper-cache.md) describes the records, near hits, and
+the choice in the web UI; this section is the server's side.
+
+Who uses it:
+
+- **Hosted knowledge bases** use it with no setting. A server-run job looks
+  records up and publishes the cards it pays for in process, with the person
+  who started the job as the producer.
+- **A knowledge base on a laptop** sets `cache.backend = "server"`, `cache.url`,
+  and `cache.token_env`, and reaches `/api/cache/...` with a personal access
+  token. Any signed-in person may look records up, with a token limited to
+  one KB too. Publishing needs a token that is neither limited to one KB nor
+  read-only.
+
+Storage and limits:
+
+| Table | Holds |
+|---|---|
+| `cache_entries` | One row per card: key, text hash, card version, model, effort, producer (email text), cost, time, fingerprint, metadata, card |
+| `cache_index` | Work ids, the 32 LSH bands of the fingerprint, and the bands of the title, under one index on kind and value |
+| `cache_daily` | Lookups, hits, candidate searches, and publishes per day |
+| `ledger` | One row per card paid, reused, or kept: time, person, knowledge base, event, cost or saving, model, paper id |
+
+- The first write of a key wins, on SQLite and on Postgres. Two jobs that card
+  the same text at once leave one record; the second publish returns `stored: false`.
+- A record is refused with 400 when it is malformed or larger than
+  `cache.max_record_kb`. The server cannot see the text, so it does not check
+  that a fingerprint or card belongs to it.
+- A candidate search reads a bounded number of rows (at most 450 candidate records
+  and a few hundred index rows, however large the cache is). The probability
+  of missing a similar text is in [paper-cache.md](paper-cache.md#candidate-search-at-scale).
+- **What a lookup leaves.** One increment of that day's counter. No user, address, token,
+  or key is stored, and the server writes no log line for a request. A reverse
+  proxy in front may log request lines, which contain a text hash. A token's
+  last-used time moves at most once a minute for any request.
+- **Retention.** Records are kept until you remove them. `acadus-kb server cache prune
+  --older-than DAYS` (or `cache.retention_days`) removes records by age; run it from
+  a scheduled job if you want a limit. Ledger rows and daily counts are kept. Deleting a
+  user keeps the producer name on their cards and their ledger rows as text.
+- Publishing is not an audit event: the record carries its producer and time.
+
+The cache is for cards of papers that may be shared across the organization. A team
+whose knowledge base holds papers it must not list sets `cache.publish = false` in
+that knowledge base's `acadus-kb.toml`; its jobs then still look records up and
+still appear in the ledger, and publish nothing.
+
+## The ledger
+
+`GET /api/ledger`, the Ledger page (`/#/ledger`, with a link in each hosted
+knowledge base's rail), and `acadus-kb ledger --server` show who paid for
+cards and what reuse saved. A person sees their own rows, a knowledge base's
+maintainers see every row of that knowledge base, and admins see everything.
+The page groups by knowledge base, person, or day, over all time or the last 7
+or 30 days, and shows the totals and your own. Details of what is recorded are in
+[paper-cache.md](paper-cache.md#the-servers-ledger).
 
 ## Jobs
 
@@ -617,8 +702,8 @@ it as on the CLI.
 
 ### A database role for jobs
 
-A job reaches the database only to read and write personal state (a merge
-or a rename moves people's rows). On Postgres it can use a role limited to
+A job reaches the database to read and write personal state (a merge
+or a rename moves people's rows) and to use the paper cache and the ledger. On Postgres it can use a role limited to
 those tables, given as `server.job_database_url` (or
 `server.job_database_url_env`):
 
@@ -628,6 +713,10 @@ GRANT CONNECT ON DATABASE acadus TO acadus_job;
 GRANT USAGE ON SCHEMA public TO acadus_job;
 GRANT SELECT, INSERT, UPDATE, DELETE ON overlays, overlay_focus TO acadus_job;
 GRANT SELECT (id, email) ON users TO acadus_job;
+-- the paper cache and the ledger (a job publishes cards and records what it paid and saved)
+GRANT SELECT, INSERT ON cache_entries, cache_index, ledger TO acadus_job;
+GRANT SELECT, INSERT, UPDATE ON cache_daily TO acadus_job;
+GRANT USAGE ON SEQUENCE ledger_id_seq TO acadus_job;
 ```
 
 ```toml

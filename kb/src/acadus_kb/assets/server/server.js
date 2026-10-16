@@ -35,7 +35,7 @@
   const options = (items, cur) => items.map(([v, l]) => `<option value="${esc(v)}"${v === cur ? " selected" : ""}>${esc(l)}</option>`).join("");
 
   // Rail ------------------------------------------------------------------
-  const NAV = [["", "Knowledge bases"], ["tokens", "My tokens"]];
+  const NAV = [["", "Knowledge bases"], ["tokens", "My tokens"], ["ledger", "Ledger"]];
   const ADMIN_NAV = [["admin/users", "Users"], ["admin/groups", "Groups"], ["admin/kbs", "Hosted KBs"], ["admin/grants", "Grants"],
     ["admin/audit", "Audit log"]];
   function renderRail(cur) {
@@ -108,6 +108,42 @@
 url = "${esc(origin)}/kb/${esc(kb)}/mcp"
 bearer_token_env_var = "ACADUS_PAT"</pre></div>
       </section>`;
+  }
+
+  // Ledger: who paid for cards, what reuse saved --------------------------------------
+  const usd = (x) => `$${(x || 0).toFixed(2)}`;
+  async function viewLedger(params) {
+    const by = params.get("by") || "kb", kb = params.get("kb") || "", days = params.get("days") || "";
+    const q = new URLSearchParams(Object.entries({ by, kb, days }).filter(([, v]) => v));
+    const d = await j(`/api/ledger${q.toString() ? `?${q}` : ""}`);
+    const link = (patch) => {
+      const p = new URLSearchParams(Object.entries({ by, kb, days, ...patch }).filter(([, v]) => v));
+      return `/#/ledger${p.toString() ? `?${p}` : ""}`;
+    };
+    const scope = { own: "your own cards", maintained: "your own cards and every card in the KBs you maintain", all: "every card on the server" }[d.scope];
+    const t = d.total;
+    const stat = (n, what, sub, hot) => `<div class="stat${hot ? " hot" : ""}"><span class="num">${n}</span><span class="what">${what}</span><span class="sub">${sub}</span></div>`;
+    const heads = { user: "Person", kb: "Knowledge base", day: "Day" };
+    return `
+      <div class="eyebrow"><b>Ledger</b><span>${esc(scope)}</span><span>${days ? `last ${plural(+days, "day")}` : "all time"}</span></div>
+      <h1 class="title">Cards and savings</h1>
+      <p class="lede">The first person to card a paper pays; the cache lets everyone after that reuse the card. A reuse saves what the cached card cost.</p>
+      <div class="stats">
+        ${stat(t.cards_paid, "Cards paid", usd(t.card_usd))}
+        ${stat(t.cards_reused, "Cards reused", "from the cache")}
+        ${stat(usd(t.saved_usd), "Saved", "by reuse and kept cards", t.saved_usd > 0)}
+        ${stat(t.cards_retained, "Kept", "after a text change")}
+        ${stat(d.mine.cards_paid, "Your cards", `${usd(d.mine.card_usd)} paid, ${usd(d.mine.saved_usd)} saved`)}
+      </div>
+      <div class="filters"><span class="label">Group by</span>
+        ${["kb", "user", "day"].map((g) => `<a class="opt" href="${link({ by: g })}" aria-pressed="${by === g}">${g === "kb" ? "knowledge base" : g === "user" ? "person" : "day"}</a>`).join("")}
+        <span class="label" style="margin-left:24px">Period</span>
+        ${[["", "all time"], ["7", "7 days"], ["30", "30 days"]].map(([v, l]) => `<a class="opt" href="${link({ days: v })}" aria-pressed="${days === v}">${l}</a>`).join("")}</div>
+      <section class="section">${sectionHead(`By ${heads[by].toLowerCase()}`, plural(d.rows.length, "row"))}
+        <table class="table"><thead><tr><th>${heads[by]}</th><th>Cards paid</th><th>Paid for</th><th>Reused</th><th>Kept</th><th>Saved</th></tr></thead><tbody>
+        ${d.rows.map((r) => `<tr><td class="t">${esc(r.key)}</td><td>${r.cards_paid}</td><td class="mono">${usd(r.card_usd)}</td><td>${r.cards_reused}</td>
+          <td>${r.cards_retained}</td><td class="mono">${usd(r.saved_usd)}</td></tr>`).join("") || `<tr><td colspan="6"><p class="empty">Nothing yet. Cards that a sync pays for, and cards it reuses, appear here.</p></td></tr>`}
+        </tbody></table></section>`;
   }
 
   // Admin: users ---------------------------------------------------------------
@@ -298,7 +334,7 @@ bearer_token_env_var = "ACADUS_PAT"</pre></div>
   });
 
   // Router ------------------------------------------------------------------
-  const routes = [[/^$/, viewKbs], [/^tokens$/, viewTokens], [/^admin\/users$/, viewUsers], [/^admin\/groups$/, viewGroups],
+  const routes = [[/^$/, viewKbs], [/^tokens$/, viewTokens], [/^ledger$/, viewLedger], [/^admin\/users$/, viewUsers], [/^admin\/groups$/, viewGroups],
     [/^admin\/kbs$/, viewAdminKbs], [/^admin\/grants$/, viewGrants], [/^admin\/audit$/, viewAudit]];
   async function route() {
     const [path, qs] = location.hash.replace(/^#\/?/, "").split("?");

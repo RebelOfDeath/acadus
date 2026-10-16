@@ -18,7 +18,7 @@ def _e(text) -> str:
 
 
 def rail(ident, current: str = "") -> str:
-    nav = [("", "Knowledge bases"), ("tokens", "My tokens")] + (list(ADMIN_NAV) if ident.admin else [])
+    nav = [("", "Knowledge bases"), ("tokens", "My tokens"), ("ledger", "Ledger")] + (list(ADMIN_NAV) if ident.admin else [])
     items = "".join(
         f'<a class="nav" href="/#/{p}"{" aria-current=\"page\"" if p == current else ""}>'
         f'<span class="n">{i + 1:02d}</span><span class="w">{_e(w)}</span></a>' for i, (p, w) in enumerate(nav))

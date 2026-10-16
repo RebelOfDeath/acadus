@@ -6,6 +6,8 @@ and, when earlier run logs exist, is calibrated against the total_cost_usd
 values they recorded. It ignores prompt caching; hits are savings."""
 from __future__ import annotations
 
+from pathlib import Path
+
 from .acquire import needs_acquire
 from .card import build_input, card_status, older_model_cards, paper_text
 from .intake import DedupeIndex
@@ -15,6 +17,21 @@ from .llm import calibration, estimate_cost, unpriced_models
 from .net import Net
 
 TYPICAL_PAPER_CHARS = 60_000
+
+
+def candidate_version(c) -> str | None:
+    """The arXiv version a candidate names: in its argument (`arxiv:2401.00001v3`) or on the
+    first page of its PDF."""
+    if c.arxiv_version:
+        return c.arxiv_version
+    if c.pdf_path and Path(str(c.pdf_path)).is_file():
+        from .papercache import arxiv_version
+        from .pdf import first_pages_text
+        try:
+            return arxiv_version(first_pages_text(Path(str(c.pdf_path)), pages=1))
+        except Exception:
+            return None
+    return None
 
 
 def paper_text_ok(fm: dict) -> bool:
@@ -50,7 +67,8 @@ def make_plan(kb, offline: bool = False, stale_limit: int | None = None, extra_c
         from .reuse import plan_unacquired
         for c in new_cands:
             near_hits += plan_unacquired(session, {"source_ids": c.ids(), "title": c.title, "authors": c.authors,
-                                                   "year": c.year, "extraction": {}}, {"origin": c.origin})
+                                                   "year": c.year, "extraction": {}}, {"origin": c.origin},
+                                         candidate_version(c))
     acquire = new_intake
     cards_new = new_intake
     cards_stale = 0

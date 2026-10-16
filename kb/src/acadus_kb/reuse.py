@@ -29,13 +29,15 @@ from . import evidence as ev
 from . import papercache as pc
 from .acquire import MIN_FULL_CHARS, text_path
 from .card import CardRejected, _fill_location, build_input, check_card, paper_text
-from .kb import KBError
+from .kb import KBError, Store
 from .llm import estimate_cost, version_is_current
+from .papercache import CacheSession
 from .proposals import file_proposal
 from .textsections import page_at, sections
 from .util import now_utc
 
 KIND = "reuse-card"
+NEAR_CHOICES = ("reuse", "fresh", "different")
 
 
 # Quotes already in a record ----------------------------------------------------------
@@ -133,14 +135,36 @@ def _near_rationale(hit: dict, extra_hits: list[dict]) -> str:
     return " ".join(parts)
 
 
-def _defer(ctx, pid: str, hit: dict, others: list[dict], fm: dict):
+def near_detail(hit: dict) -> dict:
+    """What a person needs to see to decide on a near hit, kept in the
+    proposal's patch (the proposal's schema has no other free-form field) so
+    the Review page shows the same facts as the plan and the Source panel."""
+    c = hit["cached"]
+    return {"relation": hit["relation"], "direction": hit.get("direction"), "identity": hit["identity"], "versions": hit["versions"],
+            "jaccard": hit["jaccard"], "survival": hit["survival"], "quotes_found": hit["quotes_found"],
+            "quotes_total": hit["quotes_total"], "title_similarity": hit["title_similarity"], "year_diff": hit["year_diff"],
+            "reasons": hit["reasons"], "saving_usd": hit["saving_usd"],
+            "cached": {"title": c.get("title"), "authors": c.get("authors"), "year": c.get("year"), "venue": c.get("venue"),
+                       "producer": c.get("producer"), "model": c.get("model"), "created_at": c.get("created_at")},
+            "local": {"title": hit["local"].get("title"), "year": hit["local"].get("year")}}
+
+
+def file_near(store, pid: str, fm: dict, hit: dict, others: list[dict], created_by: str = "cache") -> dict:
+    """Files the `reuse-card` proposal for one near hit of one paper, or
+    returns the identical one that is open or was decided before. The sync
+    that defers a paper, the Source panel, and the Drop page's choices all
+    come through here."""
     patch = {"paper_id": pid, "text_hash": fm["extraction"]["text_hash"], "source": "cache", "key": hit["key"],
-             "cached_text_hash": hit["text_hash"], "card_version": hit["card_version"]}
-    prop = _file(ctx, pid, patch, f"{pid} may reuse the cached card of {hit['cached'].get('title')!r}",
-                 _near_rationale(hit, others[:3]),
-                 [{"paper_id": pid, "quote": fm.get("title")}])
-    if prop is None:
-        return None
+             "cached_text_hash": hit["text_hash"], "card_version": hit["card_version"], "near": near_detail(hit)}
+    return file_proposal(store, KIND, f"{pid} may reuse the cached card of {hit['cached'].get('title')!r}",
+                         _near_rationale(hit, others[:3]), [{"paper_id": pid, "quote": fm.get("title")}], patch,
+                         created_by=created_by)
+
+
+def _defer(ctx, pid: str, hit: dict, others: list[dict], fm: dict):
+    prop = file_near(ctx.store, pid, fm, hit, others)
+    if (prop.get("decision") or {}).get("outcome") == "rejected":
+        return None  # the person said no to this card before: the paper is carded
     summary = {"paper_id": pid, "proposal": prop["id"], "relation": hit["relation"], "survival": hit["survival"],
                "source": "cache"}
     ctx.cache.summary["deferred"].append(summary)
@@ -174,7 +198,14 @@ def _own_card(ctx, vocab, pid: str, fm: dict, text: str, page_map):
     if session.on_text_change == "verify":
         return ("retain", info) if s["ratio"] >= session.ratio else None  # below it, card again
 
-    patch = {"paper_id": pid, "text_hash": fm["extraction"]["text_hash"], "source": "self", "previous_text_hash": st.get("input")}
+    patch = {"paper_id": pid, "text_hash": fm["extraction"]["text_hash"], "source": "self", "previous_text_hash": st.get("input"),
+             "near": {"relation": "text-changed", "identity": [], "versions": None, "jaccard": None, "survival": s["ratio"],
+                      "quotes_found": s["found"], "quotes_total": s["total"], "title_similarity": 1.0, "year_diff": 0,
+                      "reasons": ["the paper's text changed"], "saving_usd": None,
+                      "cached": {"title": fm.get("title"), "authors": (fm.get("authors") or [])[:6], "year": fm.get("year"),
+                                 "venue": fm.get("venue"), "producer": "this knowledge base", "model": st.get("model"),
+                                 "created_at": st.get("at")},
+                      "local": {"title": fm.get("title"), "year": fm.get("year")}}}
     rationale = (f"The text of {pid} changed (for example a new arXiv version replaced the old one). "
                  f"{s['found']} of {s['total']} of the quotes behind its existing card are in the new text "
                  f"({round(s['ratio'] * 100)} percent). Approving keeps the card and drops the items whose quotes "
@@ -226,10 +257,16 @@ def _near(ctx, pid: str, fm: dict, text: str, page_map):
     if not hits:
         return None
     best = hits[0]
-    if best["decision"] == "reuse":
+    choice = ctx.near_choice.get(pid)    # what the person picked on the Drop page's plan, if anything
+    if choice in ("fresh", "different"):
+        session.event("near-hit-declined", paper_id=pid, key=best["key"], choice=choice)
+        return None
+    if best["decision"] == "reuse" or choice == "reuse":
         rec = session.lookup_exact_key(best)
         outcome = _reuse_outcome(ctx, pid, rec, text, page_map, "near", best) if rec else None
         if outcome:
+            if choice == "reuse":
+                outcome[4]["chosen"] = "plan"
             return outcome
     return _defer(ctx, pid, best, hits[1:], fm)
 
@@ -244,6 +281,8 @@ def record_reuse(ctx, pid: str, reuse: dict) -> None:
     session.summary["reused"].append(entry)
     session.summary["saved_usd"] = round(session.summary["saved_usd"] + reuse["saving_usd"], 6)
     session.event("card-reused", **entry)
+    session.report("reused", {"paper_id": pid, "key": reuse.get("key"), "model": reuse.get("model"),
+                              "saving_usd": reuse["saving_usd"]})
 
 
 def retain_card(ctx, vocab, pid: str, info: dict, text: str, page_map, source: str = "sync") -> dict:
@@ -308,6 +347,7 @@ def retain_card(ctx, vocab, pid: str, info: dict, text: str, page_map, source: s
     ctx.cache.summary["retained"].append(entry)
     ctx.cache.summary["saved_usd"] = round(ctx.cache.summary["saved_usd"] + saving, 6)
     ctx.cache.event("card-retained", **entry)
+    ctx.cache.report("retained", {"paper_id": pid, "model": model, "saving_usd": round(saving, 6)})
     return entry
 
 
@@ -366,6 +406,8 @@ def apply_reuse_card(ctx, patch: dict, data: dict) -> dict:
         raise Obsolete("the paper cache is not configured, so the cached card cannot be fetched")
     rec = session.lookup_exact_key({"text_hash": patch["cached_text_hash"], "card_version": patch["card_version"]})
     if rec is None:
+        if session.error:   # a cache that could not answer says nothing about the card: the proposal stays open
+            raise KBError(f"the paper cache could not be read ({session.error}); the proposal stays open, try again later")
         raise Obsolete("the cached card is no longer in the paper cache")
     card = copy.deepcopy(rec["card"])
     refresh_locations(card, text, page_map)
@@ -391,6 +433,102 @@ def own_card_survival(kb, store, fm: dict, text: str) -> dict | None:
     items = existing_quotes(fm, Vocabulary(store, kb.config))
     s = pc.survival([q or "" for *_, q in items], text, float(kb.config.get("card.evidence_ratio") or 0.90))
     return {"found": s["found"], "total": s["total"], "ratio": s["ratio"]} if s["total"] else None
+
+
+# The Source panel: near hits of one paper, and the choice ------------------------------------------
+
+def _decided(store, pid: str, key: str) -> dict | None:
+    """The open or resolved `reuse-card` proposal for this paper and cached card."""
+    from .proposals import open_proposals, resolved_proposals
+    for p in [*open_proposals(store), *resolved_proposals(store)]:
+        if p["kind"] == KIND and p["patch"].get("paper_id") == pid and p["patch"].get("key") == key:
+            return p
+    return None
+
+
+def near_hits_for(kb, pid: str, user=None) -> dict:
+    """What the paper page's Source panel shows: the paper's near hits with
+    the proposal behind each (open, or decided before), and any open
+    `reuse-card` proposal about the paper's own card.
+
+    {"configured", "policy", "card", "hits": [hit + "proposal", "outcome"],
+     "proposals": [open proposals of kind reuse-card for this paper], "warnings"}"""
+    from .card import card_status
+    from .proposals import open_proposals
+    store = Store(kb)
+    rel = store.paper_rel(pid)
+    if rel is None:
+        raise KBError(f"no paper {pid!r}")
+    fm, _ = store.doc(rel)
+    session = CacheSession(kb, user=user)
+    opened = [p for p in open_proposals(store) if p["kind"] == KIND and p["patch"].get("paper_id") == pid]
+    out = {"paper_id": pid, "configured": session.configured, "policy": session.policy if session.enabled else None,
+           "card": card_status(kb, fm) or "current", "hits": [], "proposals": opened, "warnings": session.warnings}
+    if not session.lookups:
+        return out
+    text, _ = paper_text(kb, fm)
+    hits = session.near_hits(fm, text)
+    for h in hits:
+        prior = _decided(store, pid, h["key"])
+        h["proposal"] = prior["id"] if prior else None
+        h["outcome"] = (prior.get("decision") or {}).get("outcome") if prior else None
+    out["hits"] = hits
+    return out
+
+
+def decide_near(kb, pid: str, key: str, choice: str, user=None, note: str | None = None) -> dict:
+    """The person's choice on one near hit of one paper: `reuse` approves the
+    `reuse-card` proposal for it, `fresh` and `different` reject it (the next
+    sync cards the paper with a model). The proposal is filed first when the
+    sync has not done so, so there is one record of the decision and one path
+    that applies it."""
+    from .apply import approve, reject
+    from .kb import Lock
+    from .personal import user_email
+    if choice not in NEAR_CHOICES:
+        raise KBError(f"choice must be one of {', '.join(NEAR_CHOICES)}")
+    from .card import card_status
+    store = Store(kb)
+    rel = store.paper_rel(pid)
+    if rel is None:
+        raise KBError(f"no paper {pid!r}")
+    fm, _ = store.doc(rel)
+    prior = _decided(store, pid, key)
+    if prior is not None and prior.get("decision"):
+        return _already(prior, choice)
+    if card_status(kb, fm) is None:
+        raise KBError("this paper already has a current card; there is nothing to choose")
+    if prior is None:
+        text, _ = paper_text(kb, fm)
+        if text is None:
+            raise KBError("this paper's text has not been fetched yet; run a sync first, then choose")
+        session = CacheSession(kb, user=user)
+        if not session.lookups:
+            raise KBError("the paper cache is not in use for this knowledge base (cache.backend, cache.near_hit)")
+        hits = session.near_hits(fm, text)
+        if session.unavailable:
+            raise KBError(f"the paper cache is unavailable ({session.unavailable}); try again later")
+        hit = next((h for h in hits if h["key"] == key), None)
+        if hit is None:
+            raise KBError("that cached card is no longer a near hit of this paper")
+        with Lock(kb, "near-hit"):
+            locked = Store(kb)
+            prior = file_near(locked, pid, fm, hit, [h for h in hits if h is not hit], created_by=user_email(user) or "web")
+            locked.commit()
+        if prior.get("decision"):
+            return _already(prior, choice)
+    if choice == "reuse":
+        res = approve(kb, prior["id"], note or "chosen on the paper page")
+    else:
+        res = reject(kb, prior["id"], note or ("card it fresh" if choice == "fresh" else "a different paper"))
+    return {**res, "proposal": prior["id"], "choice": choice}
+
+
+def _already(prop: dict, choice: str) -> dict:
+    outcome = prop["decision"]["outcome"]
+    if choice == "reuse" and outcome != "approved":
+        raise KBError("this card was declined before, and a declined card is not offered again")
+    return {"status": "success", "proposal": prop["id"], "outcome": outcome, "already_decided": True}
 
 
 # Plans ---------------------------------------------------------------------------------
@@ -440,10 +578,11 @@ def plan_paper(session, kb, store, fm: dict, text: str, est: float) -> dict:
     return {"action": "reuse" if auto else "defer", "saving_usd": hits[0]["saving_usd"] if auto else 0.0, "hits": hits}
 
 
-def plan_unacquired(session, fm_like: dict, key: dict) -> list[dict]:
+def plan_unacquired(session, fm_like: dict, key: dict, arxiv_ver: str | None = None) -> list[dict]:
     """Near hits found by work id and title for a paper or candidate that has
-    no text yet. Jaccard and survival are filled in after acquire."""
-    hits = session.near_hits(fm_like, None)
+    no text yet. Jaccard and survival are filled in after acquire. `arxiv_ver`
+    is the version the candidate names (`v3`) when it names one."""
+    hits = session.near_hits(fm_like, None, arxiv_ver)
     for h in hits:
         h.update(key, source="cache")
         h["survival_note"] = "after acquire"

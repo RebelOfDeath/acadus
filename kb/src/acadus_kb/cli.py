@@ -148,6 +148,7 @@ def _say_cache_run(res: dict) -> None:
 
 def cmd_add(args) -> dict:
     from .intake import check_duplicates
+    from .reuse import NEAR_CHOICES
     from .kb import Store
     from .net import Net
     from .pipeline import sync
@@ -164,6 +165,9 @@ def cmd_add(args) -> dict:
         if c.pdf_path and inbox in Path(c.pdf_path).resolve().parents:
             c.consume = [Path(c.pdf_path)]
     decisions = json.loads(args.decisions) if args.decisions else {}
+    # `near:<origin>` keys carry a choice about a cached card (reuse, fresh, different), not about a duplicate.
+    near_choices = {k[5:]: v for k, v in decisions.items() if k.startswith("near:") and v in NEAR_CHOICES}
+    decisions = {k: v for k, v in decisions.items() if not k.startswith("near:")}
     checked = check_duplicates(kb, Store(kb), cands, Net(kb.config, offline=args.offline))
     unresolved = []
     for item in checked:
@@ -199,7 +203,7 @@ def cmd_add(args) -> dict:
         _say_cache_plan(res["plan"])
         return res
     res = sync(kb, budget_usd=args.budget_usd, offline=args.offline, extra_candidates=cands, only=set(),
-               include_sources=False, command="add", user=_user(args))
+               include_sources=False, command="add", user=_user(args), near_choices=near_choices)
     say(f"Added {len(res.get('new_papers') or [])} new papers; merged {res.get('intake', {}).get('merged', 0)} into existing records.")
     _say_cache_run(res)
     return res
@@ -296,9 +300,34 @@ def cmd_sync(args) -> dict:
     return res
 
 
+def _ledger_from_server(args, kb) -> dict:
+    """`ledger --server`: the org server's ledger for the person whose token `cache.token_env` names."""
+    from .cacheclient import ServerBackend
+    from .papercache import CacheError
+    by = args.by if args.by in ("user", "kb", "day") else "kb"
+    if args.by == "model":
+        raise KBError("the server's ledger groups by user, kb, or day")
+    try:
+        res = ServerBackend.from_config(kb).get_json("/api/ledger", {"by": by, "kb": args.hosted, "days": args.days})
+    except CacheError as e:
+        raise KBError(f"could not read the server's ledger: {e}")
+    _table([[r["key"], r["cards_paid"], f"${r['card_usd']:.2f}", r["cards_reused"], r["cards_retained"], f"${r['saved_usd']:.2f}"]
+            for r in res["rows"]], [by, "cards paid", "card cost", "reused", "kept", "saved"])
+    scope = {"own": "your own cards", "maintained": "the KBs you maintain", "all": "everything on the server"}[res["scope"]]
+    t, m = res["total"], res["mine"]
+    say(f"Shown: {scope}. Total: {t['cards_paid']} cards paid (${t['card_usd']:.2f}), {t['cards_reused']} reused and "
+        f"{t['cards_retained']} kept, saved about ${t['saved_usd']:.2f}.")
+    say(f"You: {m['cards_paid']} cards paid (${m['card_usd']:.2f}), {m['cards_reused']} reused, saved about ${m['saved_usd']:.2f}.")
+    return res
+
+
 def cmd_ledger(args) -> dict:
     from .ledger import ledger
     kb = _kb(args)
+    if args.server:
+        return _ledger_from_server(args, kb)
+    if args.hosted or args.days:
+        raise KBError("--hosted and --days apply to --server")
     res = ledger(kb, by=args.by)
     _table([[r["key"], r["cards_paid"], f"${r['card_usd']:.2f}", f"${r['other_usd']:.2f}", r["cards_reused"],
              r["cards_retained"], f"${r['saved_usd']:.2f}"] for r in res["rows"]],
@@ -841,7 +870,13 @@ def build_parser() -> argparse.ArgumentParser:
     s.set_defaults(func=cmd_sync)
 
     s = sub.add_parser("ledger", help="what cards cost this knowledge base and what the paper cache saved")
-    s.add_argument("--by", choices=["kb", "model", "day"], default="kb", help="group the sums (default: kb)")
+    s.add_argument("--by", choices=["kb", "model", "day", "user"], default="kb",
+                   help="group the sums (default: kb; model for this knowledge base only, user for --server only)")
+    s.add_argument("--server", action="store_true",
+                   help="read the org server's ledger instead: your cards and savings, plus those of the KBs you maintain "
+                        "(needs cache.url and the token in cache.token_env)")
+    s.add_argument("--hosted", metavar="SLUG", help="with --server: only this hosted KB")
+    s.add_argument("--days", type=int, metavar="N", help="with --server: only the last N days")
     s.set_defaults(func=cmd_ledger)
 
     s = sub.add_parser("recard", help="run the card stage again for current cards, for example after a model change")

@@ -2,6 +2,44 @@
 
 ## Unreleased
 
+The paper cache on the org server, and near hits in the web UI (the second half
+of milestone 5 of the multi-tenancy work).
+
+- `cache.backend = "server"` (with `cache.url` and `cache.token_env`) reads and
+  publishes through the org server's `/api/cache/...` with a personal access
+  token. Any signed-in person may look records up, with a token limited to one
+  KB too; publishing needs a token that is not limited to one KB or read-only,
+  and records the token's user as the producer. A server that cannot be reached,
+  or that refuses the token, is one warning per run and the cards are made as
+  without a cache; approving a `reuse-card` proposal while it is away leaves the
+  proposal open.
+- The server stores records in the control-plane database (migration 3:
+  `cache_entries`, `cache_index`, `cache_daily`, `ledger`). The first write of a
+  key wins on SQLite and Postgres. Candidate search reads a bounded number of rows:
+  work ids and the 32 MinHash LSH bands of each fingerprint (4 rows each) and of
+  each title are indexed, and only the candidates found are compared. The chance
+  of missing a text at Jaccard 0.8 is below one in ten million (0.6: about 1.2
+  percent). A lookup is counted per day and leaves nothing else. `[cache]
+  max_record_kb` (256) caps a published record, and `acadus-kb server cache stats`
+  and `prune` report and remove records.
+- Hosted KBs use the server's cache with no setting, in process, and publish the
+  cards a server-run job pays for with the person who started it as the producer.
+  A hosted KB's own `cache.backend`, `cache.path`, and `cache.url` are ignored.
+- The ledger on the server records who paid for which cards and which reuses saved
+  how much, per person and per KB. `GET /api/ledger` (your own rows; a KB's
+  maintainers see that KB's rows; admins see all), a Ledger page in the server's UI,
+  and `acadus-kb ledger --server [--by kb|user|day] [--hosted SLUG] [--days N]`.
+- The web UI shows near hits in words ("arXiv v1, you are adding v3", "preprint of
+  this journal paper", "same work, different text", "similar text") with the
+  versions, the text similarity, the quote survival, the title and year differences,
+  who carded it and when, and the saving. The choice is to reuse the card, card it
+  fresh, or mark a different paper, on the Drop page's plan (as `near:<origin>`
+  decisions of the add job), on a paper's Source panel (`GET` and `POST
+  /api/near-hits/{id}`, which file and decide the `reuse-card` proposal), and in
+  Review, where a `reuse-card` proposal renders with the same fields.
+- Changed in tests: `serve web` has two more routes (`/api/near-hits/{id}`), and the
+  test for an unknown cache backend names another backend, since `server` exists now.
+
 Vocabulary mappings between knowledge bases (milestone 7 of the multi-tenancy
 work). See `docs/vocabulary.md`.
 

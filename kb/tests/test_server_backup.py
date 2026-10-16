@@ -63,6 +63,20 @@ def populate(conf, capsys):
                                            tools="[]", result="{}"))
         con.execute(D.sessions.insert().values(sid_hash="s" * 64, user_id=uid, csrf="c", created_at="2026-10-16T10:00:00Z",
                                                expires_at="2099-01-01T00:00:00Z"))
+    # The paper cache and the ledger: a record with its index rows, daily counts, and ledger rows.
+    from acadus_kb import papercache as pc
+    from acadus_kb.server.cachestore import CacheStore
+    from acadus_kb.util import sha256_text
+    store = CacheStore(db)
+    text = "reliance on an assistant tracks its reliability " * 30
+    rec = pc.build_record({"source_ids": {"doi": "10.1000/backup", "arxiv": "2401.00001"}, "title": "Trust Calibration in Assistants",
+                           "authors": ["Ada Lovelace"], "year": 2024, "venue": None, "abstract": None, "extraction": {}},
+                          text, sha256_text(text), "card-1", {"claims": []}, "claude-sonnet-5-5", "high", "x", 0.31)
+    assert store.publish(rec, "bob@example.org")
+    store.get("card-1", rec["text_hash"])
+    kb = {"id": kid, "slug": "hax"}
+    store.record_event("bob@example.org", "paid", kb, cost_usd=0.31, model="claude-sonnet-5-5", paper_id="p1")
+    store.record_event("bob@example.org", "reused", kb, saving_usd=0.31)
     db.dispose()
     return tok
 
@@ -161,6 +175,20 @@ def test_json_backup_restores_into_an_empty_database(conf, capsys, tmp_path, db_
             if name != "audit":
                 assert after[name] == before[name], name
         assert {k["slug"]: k["state"] for k in r["kbs"]} == {"hax": "same"}
+        # The cache and the ledger came across, with their index rows and counters.
+        for name in ("cache_entries", "cache_index", "cache_daily", "ledger"):
+            assert name in DUMPED and before[name] and after[name] == before[name], name
+        assert len(before["cache_index"]) >= 4 and len(before["ledger"]) == 2
+        from acadus_kb.server.cachestore import CacheStore
+        db3 = D.DB(url2)
+        try:
+            restored = CacheStore(db3)
+            assert restored.get("card-1", before["cache_entries"][0]["text_hash"])["producer"] == "bob@example.org"
+            restored.record_event("bob@example.org", "paid", None, cost_usd=0.1)   # a fresh ledger id after the restore
+            with db3.read() as con:
+                assert con.execute(sa.select(sa.func.max(D.ledger.c.id))).scalar() > max(r["id"] for r in before["ledger"])
+        finally:
+            db3.dispose()
         # Sessions were not carried over.
         assert run(capsys, "server", "user", "list", "--config", str(conf2))["status"] == "success"
         db2 = D.DB(url2)

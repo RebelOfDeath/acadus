@@ -126,3 +126,26 @@ def test_bootstrap_token_after_cli_setup(conf, capsys):
     o = build_org(C.load(conf))
     assert o.client(headers={"Authorization": f"Bearer {TOKEN}"}).get("/api/me").json()["admin"] is True
     o.db.dispose()
+
+
+def test_cache_commands_report_and_prune(conf, capsys):
+    from acadus_kb.server import config as server_config
+    from acadus_kb.server.cachestore import CacheStore
+    from acadus_kb.server.db import DB
+    import acadus_kb.papercache as pc
+    from acadus_kb.util import sha256_text
+    cfg = server_config.load(conf)
+    store = CacheStore(DB(cfg.db_url()))
+    rec = pc.build_record({"source_ids": {"doi": "10.1000/x"}, "title": "A Title Of Some Length", "authors": [], "year": 2024,
+                           "venue": None, "abstract": None, "extraction": {}}, "some text here " * 30, sha256_text("some text here " * 30),
+                          "card-1", {"claims": []}, "m", "high", "p", 0.2)
+    assert store.publish(rec, "alice@example.org")
+    stats = run(capsys, "server", "cache", "stats", "--config", conf)
+    assert stats["status"] == "success" and stats["records"] == 1 and stats["lookups_by_day"]
+    assert run(capsys, "server", "cache", "prune", "--config", conf)["_exit"] != 0, "needs a number of days"
+    assert run(capsys, "server", "cache", "prune", "--older-than", "30", "--config", conf)["removed"] == 0
+    from acadus_kb.server import db as D
+    with store.db.tx() as con:
+        con.execute(D.cache_entries.update().values(created_at="2020-01-01T00:00:00Z"))
+    assert run(capsys, "server", "cache", "prune", "--older-than", "30", "--config", conf)["removed"] == 1
+    assert run(capsys, "server", "cache", "stats", "--config", conf)["records"] == 0

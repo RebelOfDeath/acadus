@@ -374,7 +374,13 @@ def _small(summary: dict) -> dict:
     keep = ("paper_id", "text", "carded", "attempts", "duplicate_of", "merged_into", "promoted", "review_proposals",
             "complete", "proposals", "reason", "upstreams", "pruned", "upstream", "upstream_id", "card_from_upstream",
             "card_note", "mappings")
-    return {k: summary[k] for k in keep if k in summary}
+    out = {k: summary[k] for k in keep if k in summary}
+    cache = (summary.get("card") or {}).get("cache")
+    if isinstance(cache, dict):
+        out["cache"] = {"reused": len(cache.get("reused") or []), "retained": len(cache.get("retained") or []),
+                        "deferred": len(cache.get("deferred") or []), "saved_usd": cache.get("saved_usd") or 0.0,
+                        "warnings": cache.get("warnings") or []}
+    return out
 
 
 def _uploads(kb) -> Path:
@@ -614,17 +620,62 @@ def unstage(env, request, body) -> dict:
     return {"status": "success"}
 
 
+def _item_origins(kb, items: list[dict]) -> dict[str, int]:
+    """The origin `add` will see for each staged item (the resolved path of a
+    file, the normalized id of a DOI or arXiv label), mapped to its position."""
+    from .sources import classify_argument
+    out = {}
+    for i, it in enumerate(items):
+        arg = str((kb.root / it["path"]).resolve()) if it.get("path") else it.get("label")
+        try:
+            out[classify_argument(arg)[1]] = i
+        except (ValueError, TypeError):
+            continue
+    return out
+
+
+def plan_near_hits(kb, hits: list[dict], items: list[dict]) -> list[dict]:
+    """The plan's near hits for the Drop page: each keyed by the origin that a
+    choice (`near:<origin>` in the add decisions) refers to, with the staged
+    item it belongs to. Hits of papers already in the knowledge base are not
+    part of a drop."""
+    origins = _item_origins(kb, items)
+    out = []
+    for h in hits:
+        origin = h.get("origin")
+        if origin is None:
+            continue
+        if Path(origin).exists():
+            origin = str(Path(origin).resolve())
+        if origin in origins:
+            out.append({**h, "origin": origin, "item": origins[origin]})
+    return out
+
+
 def plan(env, request, body) -> dict:
     from .pipeline import sync
     from .sources import candidates_from_arguments
     kb = env.kb
-    ids = [i["label"] for i in body.get("items") or [] if not i.get("path") and i.get("label")]
+    items = body.get("items") or []
+    ids = [i["label"] for i in items if not i.get("path") and i.get("label")]
     cands = candidates_from_arguments(ids) if ids else []
     res = sync(kb, plan=True, extra_candidates=cands, include_sources=True)
     p = res.get("plan") or {}
-    return {"duplicates": plan_duplicates(kb, body.get("items") or []), "papers": p.get("intake", 0), "calls": {"card": p.get("cards_planned", 0), "light": 1 if p.get("intake") else 0,
+    return {"duplicates": plan_duplicates(kb, items), "papers": p.get("intake", 0), "calls": {"card": p.get("cards_planned", 0), "light": 1 if p.get("intake") else 0,
             "synth": p.get("synth_stale", 0), "delta": p.get("intake", 0)}, "model": kb.config.get("provider.model_card"),
-            "est_usd": round((p.get("estimated_cost_usd") or 0) * 1.25, 2), "est_s": 30 + 45 * max(1, p.get("intake", 0))}
+            "est_usd": round((p.get("estimated_cost_usd") or 0) * 1.25, 2), "est_s": 30 + 45 * max(1, p.get("intake", 0)),
+            "near_hits": plan_near_hits(kb, p.get("near_hits") or [], items), "cache_warnings": p.get("cache_warnings") or []}
+
+
+def near_hits(env, request, body) -> dict:
+    from .reuse import near_hits_for
+    return near_hits_for(env.kb, request.path_params["id"], user=env.who(request))
+
+
+def decide_near(env, request, body) -> dict:
+    from .reuse import decide_near as decide_hit
+    return decide_hit(env.kb, request.path_params["id"], str(body.get("key") or ""), str(body.get("choice") or ""),
+                      user=env.who(request), note=body.get("note"))
 
 
 def decide(env, request, body) -> dict:
@@ -694,6 +745,8 @@ def _routes() -> list[WebRoute]:
         R("/api/copy", fn=_copy, method="POST"),
         R("/api/proposals", fn=lambda e, r, b: proposals(e.kb)),
         R("/api/proposals/{id}/{outcome:str}", fn=decide, method="POST"),
+        R("/api/near-hits/{id:path}", fn=near_hits),
+        R("/api/near-hits/{id:path}", fn=decide_near, method="POST"),
         R("/api/mark", fn=lambda e, r, b: layered.mark(e.kb, b["paper_id"], b["status"], user=e.who(r), layer=b.get("layer")),
           method="POST"),
         R("/api/inbox", "upload", upload_inbox, method="POST"),

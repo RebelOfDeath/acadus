@@ -56,6 +56,13 @@ class CacheError(Exception):
     warning and carries on without the cache."""
 
 
+class CacheUnavailable(CacheError):
+    """The whole backend is out of reach for this run (a server that does not
+    answer, or that refuses the token). The session warns once, stops asking,
+    and cards as it would without a cache; trying every paper again would
+    wait out a timeout each time."""
+
+
 # Identity --------------------------------------------------------------------------
 
 def work_ids(source_ids: dict | None) -> dict[str, str]:
@@ -209,6 +216,10 @@ class CacheBackend:
     def stats(self) -> dict:
         raise NotImplementedError
 
+    def report(self, kind: str, entry: dict) -> None:
+        """Tells a backend that keeps a ledger what this run paid for or
+        reused (`kind` is paid, reused, or retained). Most backends keep none."""
+
 
 class FolderBackend(CacheBackend):
     """A directory of JSON files, sharded by the first two hex digits of the
@@ -279,22 +290,8 @@ class FolderBackend(CacheBackend):
 
     def candidates(self, card_version, work_ids, fingerprint, title=None, authors=None, year=None, jaccard_min=0.8,
                    limit=CANDIDATE_LIMIT) -> list[dict]:
-        entries = self._entries(card_version)
-        if not entries:
-            return []
-        lib = Library()
-        for e in entries:
-            m = e["meta"]
-            lib.add({"paper_id": e["key"], "source_ids": {}, "title": m.get("title"), "authors": m.get("authors") or [],
-                     "year": m.get("year"), "extraction": {}})
-        by_title = {m.paper_id: m for m in lib.matches(title=title, authors=authors or [], year=year)}
-        scored = []
-        for e in entries:
-            shared = shared_ids(work_ids, e["meta"].get("source_ids") or {})
-            j = fp.jaccard(fingerprint, e.get("fingerprint"))
-            if shared or e["key"] in by_title or (j is not None and j >= jaccard_min):
-                scored.append((-(len(shared) > 0), -(j or 0.0), e["key"], e))
-        return [e for *_, e in sorted(scored, key=lambda s: s[:3])[:limit]]
+        return select_candidates(self._entries(card_version), work_ids, fingerprint, title, authors, year, jaccard_min,
+                                 limit)
 
     def publish(self, record: dict) -> bool:
         key = record["key"]
@@ -350,6 +347,31 @@ class FolderBackend(CacheBackend):
                 "writable": os.access(self.root if self.root.exists() else self.root.parent, os.W_OK)}
 
 
+def select_candidates(entries: list[dict], work_ids: dict, fingerprint: dict | None, title: str | None = None,
+                      authors: list[str] | None = None, year=None, jaccard_min: float = 0.8,
+                      limit: int = CANDIDATE_LIMIT) -> list[dict]:
+    """The entries that may be the same work as the asker's paper: a shared
+    work id, a title the duplicate scorer rates likely or possible, or a
+    fingerprint at or above `jaccard_min`; those with a shared id first, then
+    the most similar text. Every backend ends its search here, so a folder, a
+    server, and a test double rank candidates alike."""
+    if not entries:
+        return []
+    lib = Library()
+    for e in entries:
+        m = e["meta"]
+        lib.add({"paper_id": e["key"], "source_ids": {}, "title": m.get("title"), "authors": m.get("authors") or [],
+                 "year": m.get("year"), "extraction": {}})
+    by_title = {m.paper_id: m for m in lib.matches(title=title, authors=authors or [], year=year)}
+    scored = []
+    for e in entries:
+        shared = shared_ids(work_ids, e["meta"].get("source_ids") or {})
+        j = fp.jaccard(fingerprint, e.get("fingerprint"))
+        if shared or e["key"] in by_title or (j is not None and j >= jaccard_min):
+            scored.append((-(len(shared) > 0), -(j or 0.0), e["key"], e))
+    return [e for *_, e in sorted(scored, key=lambda s: s[:3])[:limit]]
+
+
 class CompositeBackend(CacheBackend):
     """Several backends read as one: lookups try each in order, candidates are
     the union, and a record is published to the backends that accept it. A
@@ -388,6 +410,10 @@ class CompositeBackend(CacheBackend):
     def stats(self):
         return {"backend": self.name, "parts": [b.stats() for b in self.backends]}
 
+    def report(self, kind, entry):
+        for b in self.backends:
+            b.report(kind, entry)
+
     def _gather(self):
         for b in self.backends:
             for w in b.warnings:
@@ -399,7 +425,21 @@ def shared_ids(a: dict, b: dict) -> list[str]:
     return sorted(k for k in WORK_KEYS if a.get(k) and a.get(k) == b.get(k))
 
 
-BACKENDS = {"folder": lambda kb: FolderBackend(_folder_path(kb))}
+def _server_backend(kb):
+    from .cacheclient import ServerBackend
+    return ServerBackend.from_config(kb)
+
+
+def _hosted_backend(kb):
+    """A hosted KB's own server's cache, in process. The server sets
+    `kb.hosted_cache`; a KB opened anywhere else has none."""
+    backend = getattr(kb, "hosted_cache", None)
+    if backend is None:
+        raise CacheError('cache.backend = "hosted" is for knowledge bases the org server hosts')
+    return backend
+
+
+BACKENDS = {"folder": lambda kb: FolderBackend(_folder_path(kb)), "server": _server_backend, "hosted": _hosted_backend}
 
 
 def _folder_path(kb) -> Path:
@@ -466,6 +506,7 @@ def describe(entry: dict, local: dict, local_fp: dict | None, threshold: float) 
     return {
         "key": entry["key"], "text_hash": entry["text_hash"], "card_version": entry["card_version"],
         "relation": relation, "identity": identity, "dedupe_level": level, "reasons": reasons,
+        "direction": ("preprint" if is_preprint(cached_ids) else "published") if relation == "preprint-published" else None,
         "versions": {"cached": cv, "local": lv} if relation == "arxiv-version" else None,
         "jaccard": jaccard, "survival": None, "quotes_found": None, "quotes_total": None, "survival_note": None,
         "title_similarity": title_similarity(local.get("title"), meta.get("title")),
@@ -497,8 +538,11 @@ class CacheSession:
         self.min_jaccard = float(cfg.get("cache.near_hit_jaccard") or 0.80)
         self.ratio = float(cfg.get("card.evidence_ratio") or 0.90)
         self.publishing = False
-        self._queue: list[dict] = []
+        self._queue: list[tuple[dict, str | None]] = []
+        self._events: list[tuple[str, dict]] = []
         self._publish_failed = False
+        self.error: str | None = None          # why a call failed, when one did
+        self.unavailable: str | None = None    # why the backend was given up for this run, when it was
         self.on_text_change = cfg.get("card.on_text_change") or "verify"
         if self.on_text_change not in TEXT_CHANGE_MODES:
             self.warn(f"card.on_text_change must be one of {', '.join(TEXT_CHANGE_MODES)}, not "
@@ -546,29 +590,50 @@ class CacheSession:
         if self.log is not None:
             self.log.event("cache-warning", message=message)
 
-    def _drain(self) -> None:
-        if self.backend is not None and hasattr(self.backend, "_gather"):
-            self.backend._gather()
-        for w in self.backend.warnings if self.backend else []:
-            self.warn(w)
-        if self.backend:
-            self.backend.warnings.clear()
+    def _failed(self, e: Exception, what: str = "lookup") -> None:
+        """A backend call raised. A backend that is out of reach is given up
+        for the rest of the run with one warning; any other failure warns
+        and the next call tries again."""
+        self.error = str(e)
+        if isinstance(e, CacheUnavailable):
+            self.unavailable = str(e)
+            self.summary["unavailable"] = str(e)
+            self.warn(f"paper cache unavailable: {e}; carding without it")
+            self.backend = None
+            self.publishing = False
+            self._queue.clear()
+            self._events.clear()
+        elif what == "publish":
+            self.warn(f"could not publish to the paper cache: {e}; cards are kept in the knowledge base only")
+        else:
+            self.warn(f"paper cache lookup failed: {e}; carding without it")
 
     # Lookups ------------------------------------------------------------------
 
     def lookup_exact(self, text_hash: str | None) -> dict | None:
         if not self.enabled or not text_hash:
             return None
+        backend = self.backend
         try:
-            rec = self.backend.lookup_exact(text_hash, self.card_version)
+            rec = backend.lookup_exact(text_hash, self.card_version)
         except Exception as e:
-            self.warn(f"paper cache lookup failed: {e}; carding without it")
+            self._failed(e)
             return None
         finally:
-            self._drain()
+            self._drain_from(backend)
         return rec
 
-    def near_hits(self, fm: dict, text: str | None) -> list[dict]:
+    def _drain_from(self, backend) -> None:
+        """Moves a backend's warnings into the session's. The backend is passed
+        in because a failed call may have given it up (`self.backend` is None then)."""
+        if backend is not None and hasattr(backend, "_gather"):
+            backend._gather()
+        for w in backend.warnings if backend else []:
+            self.warn(w)
+        if backend:
+            backend.warnings.clear()
+
+    def near_hits(self, fm: dict, text: str | None, arxiv_ver: str | None = None) -> list[dict]:
         """Near hits for a paper, best first, as plain dicts:
 
         key, text_hash, card_version       which record
@@ -586,21 +651,24 @@ class CacheSession:
         decision                           "reuse" (policy reuses it) or "ask" (a person decides)
 
         `text` is None before acquire; then jaccard and survival stay None.
+        `arxiv_ver` is the version a candidate named (`2401.00001v3`) when
+        there is no text to read the stamp from.
         """
         if not self.enabled:
             return []
         local = {"source_ids": work_ids(fm.get("source_ids")), "title": fm.get("title"),
-                 "authors": fm.get("authors") or [], "year": fm.get("year"), "arxiv_version": arxiv_version(text),
+                 "authors": fm.get("authors") or [], "year": fm.get("year"), "arxiv_version": arxiv_version(text) or arxiv_ver,
                  "text_hash": (fm.get("extraction") or {}).get("text_hash")}
         local_fp = fp.fingerprint(text) if text else None
+        backend = self.backend
         try:
-            entries = self.backend.candidates(self.card_version, local["source_ids"], local_fp, local["title"],
-                                              local["authors"], local["year"], self.min_jaccard)
+            entries = backend.candidates(self.card_version, local["source_ids"], local_fp, local["title"],
+                                         local["authors"], local["year"], self.min_jaccard)
         except Exception as e:
-            self.warn(f"paper cache lookup failed: {e}; carding without it")
+            self._failed(e)
             return []
         finally:
-            self._drain()
+            self._drain_from(backend)
         hits = []
         for e in entries:
             if e["text_hash"] == local["text_hash"]:
@@ -634,13 +702,16 @@ class CacheSession:
 
     def lookup_exact_key(self, hit: dict) -> dict | None:
         """The full record behind a near hit."""
+        if not self.enabled:
+            return None
+        backend = self.backend
         try:
-            rec = self.backend.lookup_exact(hit["text_hash"], hit["card_version"])
+            rec = backend.lookup_exact(hit["text_hash"], hit["card_version"])
         except Exception as e:
-            self.warn(f"paper cache lookup failed: {e}")
+            self._failed(e)
             return None
         finally:
-            self._drain()
+            self._drain_from(backend)
         return rec
 
     def auto_reusable(self, hit: dict) -> bool:
@@ -651,25 +722,46 @@ class CacheSession:
 
     # Publishing ---------------------------------------------------------------
 
-    def queue(self, record: dict) -> None:
-        if self.enabled and self.publishing:
-            self._queue.append(record)
+    def queue(self, record: dict, paper_id: str | None = None) -> None:
+        """Holds a card this run paid for until it has landed."""
+        if self.enabled:
+            self._queue.append((record, paper_id))
+
+    def report(self, kind: str, entry: dict) -> None:
+        """Holds a ledger event (reused, retained) until the run's commit."""
+        if self.enabled:
+            self._events.append((kind, entry))
 
     def flush(self) -> None:
-        """Publishes what the card stage queued. Called after the cards have
-        landed, so the cache never holds a card the knowledge base rejected."""
+        """Publishes what the card stage queued and tells the backend's
+        ledger what was paid and reused. Called after the cards have landed,
+        so the cache never holds a card the knowledge base rejected."""
         queue, self._queue = self._queue, []
-        for rec in queue:
-            if self._publish_failed:
+        events, self._events = self._events, []
+        for rec, paper_id in queue:
+            if self.backend is None:
                 break
+            events.append(("paid", {"paper_id": paper_id, "key": rec["key"], "model": rec.get("model"),
+                                    "cost_usd": rec.get("cost_usd") or 0.0}))
+            if self._publish_failed or not self.publishing:
+                continue
+            backend = self.backend
             try:
-                if self.backend.publish(rec):
+                if backend.publish(rec):
                     self.summary["published"] += 1
             except Exception as e:
                 self._publish_failed = True
-                self.warn(f"could not publish to the paper cache: {e}; cards are kept in the knowledge base only")
+                self._failed(e, "publish")
             finally:
-                self._drain()
+                self._drain_from(backend)
+        for kind, entry in events:
+            if self.backend is None:
+                break
+            try:
+                self.backend.report(kind, entry)
+            except Exception as e:
+                self.warn(f"could not record in the cache's ledger: {e}")
+                break
 
     def event(self, name: str, **fields) -> None:
         if self.log is not None:

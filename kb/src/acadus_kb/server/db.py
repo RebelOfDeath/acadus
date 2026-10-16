@@ -148,14 +148,66 @@ def _schema_v2(md: sa.MetaData) -> None:
              sa.Index("ix_asks_user_kb", "user_id", "kb_id"))
 
 
+def _schema_v3(md: sa.MetaData) -> None:
+    # The paper cache. One row per card; `card` is the model's raw output, `meta` the paper's ids,
+    # title, authors, year, venue, and arXiv version, `fingerprint` the MinHash signature (never
+    # the text). `producer` is the email of the person who paid for the card, as text, so the
+    # record outlives the account.
+    sa.Table("cache_entries", md,
+             sa.Column("key", sa.String(64), primary_key=True),
+             sa.Column("text_hash", sa.String(80), nullable=False),
+             sa.Column("card_version", sa.String(64), nullable=False),
+             sa.Column("model", sa.String(100)),
+             sa.Column("effort", sa.String(16)),
+             sa.Column("producer", sa.String(320), nullable=False),
+             sa.Column("cost_usd", sa.Float),
+             sa.Column("created_at", sa.String(32), nullable=False),
+             sa.Column("fingerprint", sa.Text),
+             sa.Column("meta", sa.Text, nullable=False),
+             sa.Column("card", sa.Text, nullable=False),
+             sa.Column("card_bytes", sa.Integer, nullable=False),
+             sa.Index("ix_cache_entries_version", "card_version"),
+             sa.Index("ix_cache_entries_created", "created_at"))
+    # What candidate searches look up: work ids (`doi`, `arxiv`, `openalex`, `s2`), the 32 LSH bands of
+    # the fingerprint (`fp`), and the bands of the title's word set (`title`). The first write of a
+    # key writes its rows too, in the same transaction.
+    sa.Table("cache_index", md,
+             sa.Column("key", sa.String(64), sa.ForeignKey("cache_entries.key", ondelete="CASCADE"), primary_key=True),
+             sa.Column("kind", sa.String(12), primary_key=True),
+             sa.Column("value", sa.String(300), primary_key=True),
+             sa.Index("ix_cache_index_lookup", "kind", "value"))
+    # Lookups per day and nothing else: no user, no address, no key.
+    sa.Table("cache_daily", md,
+             sa.Column("day", sa.String(10), primary_key=True),
+             sa.Column("counter", sa.String(24), primary_key=True),
+             sa.Column("n", sa.Integer, nullable=False))
+    # Who paid for which cards and what reuse saved. `user` and `kb_slug` are text so the history
+    # survives a deleted account or KB; `kb_id` is NULL for a card published from a laptop.
+    sa.Table("ledger", md,
+             sa.Column("id", sa.Integer, primary_key=True, autoincrement=True),
+             sa.Column("at", sa.String(32), nullable=False),
+             sa.Column("kb_id", sa.Integer, sa.ForeignKey("kbs.id", ondelete="SET NULL")),
+             sa.Column("kb_slug", sa.String(64)),
+             sa.Column("user", sa.String(320), nullable=False),
+             sa.Column("event", sa.String(12), nullable=False),
+             sa.Column("cost_usd", sa.Float, nullable=False, default=0.0),
+             sa.Column("saving_usd", sa.Float, nullable=False, default=0.0),
+             sa.Column("model", sa.String(100)),
+             sa.Column("paper_id", sa.String(200)),
+             sa.Index("ix_ledger_user_at", "user", "at"),
+             sa.Index("ix_ledger_kb_at", "kb_id", "at"))
+
+
 metadata = sa.MetaData()
 _schema_v1(metadata)
 _schema_v2(metadata)
+_schema_v3(metadata)
 T = metadata.tables
 users, groups, memberships, kbs, grants, tokens = (T[n] for n in ("users", "groups", "memberships", "kbs", "grants", "tokens"))
 sessions, oidc_states, overlays, overlay_focus, audit, jobs = (
     T[n] for n in ("sessions", "oidc_states", "overlays", "overlay_focus", "audit", "jobs"))
 asks = T["asks"]
+cache_entries, cache_index, cache_daily, ledger = (T[n] for n in ("cache_entries", "cache_index", "cache_daily", "ledger"))
 
 migrations_table = sa.Table("schema_migrations", sa.MetaData(),
                             sa.Column("version", sa.Integer, primary_key=True),
@@ -178,7 +230,15 @@ def _m2(con) -> None:
     md.tables["asks"].create(con)
 
 
-MIGRATIONS = [(1, _m1), (2, _m2)]
+def _m3(con) -> None:
+    md = sa.MetaData()
+    sa.Table("kbs", md, sa.Column("id", sa.Integer, primary_key=True))
+    _schema_v3(md)
+    for name in ("cache_entries", "cache_index", "cache_daily", "ledger"):
+        md.tables[name].create(con)
+
+
+MIGRATIONS = [(1, _m1), (2, _m2), (3, _m3)]
 
 
 # The database ------------------------------------------------------------------------------

@@ -252,7 +252,8 @@ def test_7_jobs_get_an_allowlisted_environment(tmp_path, db_url, server_env, clo
     run_env, _ = o.worker._env(hosting.open_kb(o.cfg, o.db, kb), kb)
     assert run_env["ACADUS_SERVER_DB_URL"] == restricted and set(run_env) <= {
         "PATH", "HOME", "LANG", "TZ", "HTTPS_PROXY", "ANTHROPIC_API_KEY", "ACADUS_PROGRESS", "ACADUS_SERVER_KB_ID",
-        "ACADUS_SERVER_KB_ROOT", "ACADUS_SERVER_DB_URL", "ACADUS_SERVER_PROVIDER", "PYTHONUNBUFFERED"}
+        "ACADUS_SERVER_KB_ROOT", "ACADUS_SERVER_DB_URL", "ACADUS_SERVER_PROVIDER", "PYTHONUNBUFFERED",
+        "ACADUS_SERVER_KB_SLUG", "ACADUS_SERVER_ACTOR", "ACADUS_SERVER_CACHE_MAX"}
 
 
 # 8. Concurrent creation of one slug --------------------------------------------------------------

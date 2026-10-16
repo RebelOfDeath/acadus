@@ -63,6 +63,10 @@ timeout_s = 21600                      # a job running longer is stopped and mar
 pass_env = []                          # extra variables jobs may see, for example ["HTTPS_PROXY", "SSL_CERT_FILE"]
 max_concurrent_asks = 4                # Ask questions answered at once across the server
 
+[cache]                                # the paper cache every signed-in person may read and publish to
+max_record_kb = 256                    # a published record larger than this is refused with a 400
+retention_days = 0                     # `acadus-kb server cache prune` removes records older than this; 0 keeps all
+
 # Every server-run job and every Ask uses these, whatever a KB's own acadus-kb.toml says.
 [provider]
 kind = "anthropic-sdk"                 # anthropic-sdk | openai-compatible
@@ -155,6 +159,8 @@ class ServerConfig:
     job_timeout_s: float = 21600
     job_pass_env: list[str] = field(default_factory=list)
     max_concurrent_asks: int = 4
+    cache_max_record_kb: int = 256
+    cache_retention_days: float = 0
     provider: ProviderConfig = field(default_factory=ProviderConfig)
     export_branch: str = "main"
     export_token_env: str = "ACADUS_EXPORT_TOKEN"
@@ -268,7 +274,7 @@ def load(path: Path | str) -> ServerConfig:
 
 def from_dict(data: dict, base: Path | None = None, path: Path | None = None) -> ServerConfig:
     base = base or Path.cwd()
-    srv, auth, jobs, export, prov = (data.get(k) or {} for k in ("server", "auth", "jobs", "export", "provider"))
+    srv, auth, jobs, export, prov, cache = (data.get(k) or {} for k in ("server", "auth", "jobs", "export", "provider", "cache"))
     oidc = auth.get("oidc") or {}
     data_dir = Path(srv.get("data_dir") or "data").expanduser()
     cfg = ServerConfig(
@@ -308,6 +314,8 @@ def from_dict(data: dict, base: Path | None = None, path: Path | None = None) ->
         job_timeout_s=float(jobs.get("timeout_s", 21600)),
         job_pass_env=_str_list(jobs.get("pass_env"), "jobs.pass_env"),
         max_concurrent_asks=max(1, int(jobs.get("max_concurrent_asks", 4))),
+        cache_max_record_kb=int(cache.get("max_record_kb", 256)),
+        cache_retention_days=float(cache.get("retention_days", 0)),
         provider=ProviderConfig(
             kind=str(prov.get("kind") or "anthropic-sdk"),
             base_url=str(prov.get("base_url") or ""),
@@ -355,6 +363,8 @@ def validate(cfg: ServerConfig) -> None:
         raise KBError("auth.pat_max_per_user and auth.login_rate_per_minute must be at least 1")
     if cfg.job_timeout_s <= 0:
         raise KBError("jobs.timeout_s must be positive")
+    if not 1 <= cfg.cache_max_record_kb <= 4096 or cfg.cache_retention_days < 0:
+        raise KBError("cache.max_record_kb must be from 1 to 4096 and cache.retention_days must not be negative")
     p = cfg.provider
     if p.kind not in PROVIDER_KINDS:
         raise KBError(f"provider.kind in server.toml must be one of {', '.join(PROVIDER_KINDS)}, not {p.kind!r} "

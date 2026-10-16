@@ -54,6 +54,7 @@ INBOX_RE = re.compile(r"inbox/[A-Za-z0-9._ -]{1,200}\.(pdf|bib)", re.I)
 LABEL_RE = re.compile(r"(10\.\d{4,9}/\S{1,300}|(arxiv:)?\d{4}\.\d{4,5}(v\d+)?|https?://\S{1,500})", re.I)
 UPLOAD_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,120}\.(txt|pdf)")
 DECISION_RE = re.compile(r"skip|add|attach:[A-Za-z0-9][A-Za-z0-9._:-]{0,199}")
+NEAR_RE = re.compile(r"reuse|fresh|different")   # the value of a `near:<origin>` decision about a cached card
 
 
 def _bool(args: dict, key: str) -> bool:
@@ -124,8 +125,9 @@ def _add(a):
             raise KBError(f"not a staged inbox file, DOI, arXiv id, or URL: {str(it)[:80]!r}")
     decisions = a.get("decisions") or {}
     if not isinstance(decisions, dict) or len(decisions) > 200 or not all(
-            isinstance(k, str) and len(k) <= 600 and isinstance(v, str) and DECISION_RE.fullmatch(v) for k, v in decisions.items()):
-        raise KBError("decisions map each item to skip, add, or attach:<paper id>")
+            isinstance(k, str) and len(k) <= 600 and isinstance(v, str)
+            and (NEAR_RE if k.startswith("near:") else DECISION_RE).fullmatch(v) for k, v in decisions.items()):
+        raise KBError("decisions map each item to skip, add, or attach:<paper id>, and near:<item> to reuse, fresh, or different")
     argv = ["add", *items]
     if decisions:
         argv += ["--decisions", json.dumps(decisions, ensure_ascii=False, sort_keys=True)]
@@ -301,7 +303,7 @@ class Worker:
                     t.start()
 
     # Running ----------------------------------------------------------------------------------
-    def _env(self, kb, kb_row: dict, job_id: int | None = None) -> tuple[dict, list[str]]:
+    def _env(self, kb, kb_row: dict, job_id: int | None = None, actor: str | None = None) -> tuple[dict, list[str]]:
         """(the job's environment, values to remove from its output). Built
         from an allowlist: nothing else from the server's environment
         reaches the job."""
@@ -309,6 +311,8 @@ class Worker:
         env = {k: os.environ[k] for k in (*BASE_ENV, *self.cfg.job_pass_env) if k in os.environ and k not in withheld}
         prov = self.cfg.provider
         env.update({"ACADUS_PROGRESS": "1", "ACADUS_SERVER_KB_ID": str(kb_row["id"]), "ACADUS_SERVER_KB_ROOT": str(kb.root),
+                    "ACADUS_SERVER_KB_SLUG": kb_row["slug"], "ACADUS_SERVER_ACTOR": actor or "",
+                    "ACADUS_SERVER_CACHE_MAX": str(self.cfg.cache_max_record_kb * 1024),
                     "ACADUS_SERVER_DB_URL": self.cfg.job_db_url(), "PYTHONUNBUFFERED": "1",
                     "ACADUS_SERVER_PROVIDER": json.dumps(prov.overrides())})
         if job_id in self.job_upstreams:
@@ -347,7 +351,7 @@ class Worker:
         log_rel = f"jobs/{job['id']}.log"
         log_path = self.cfg.data_dir / log_rel
         before = hosting.head(kb.root)
-        env, hidden = self._env(kb, kb_row, job["id"])
+        env, hidden = self._env(kb, kb_row, job["id"], job["actor"])
         values: dict = {"log_path": log_rel, "head_before": before}
         timed_out = threading.Event()
         out_lines: list[str] = []

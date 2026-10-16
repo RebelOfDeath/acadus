@@ -194,9 +194,10 @@ exact and near hits, and the policies.
 
 | Key | Default | Meaning |
 |---|---|---|
-| `cache.backend` | `none` | `none` or `folder`. With `none` the card stage behaves as it did before the cache existed |
+| `cache.backend` | `none` | `none`, `folder`, or `server`. With `none` the card stage behaves as it did before the cache existed. A knowledge base that the org server hosts uses the server's cache whatever this says |
 | `cache.path` | `""` | The folder backend's directory, shared by every knowledge base that names it. `~` is expanded; a relative path is relative to the knowledge base |
-| `cache.url` | `""` | Reserved for the server backend |
+| `cache.url` | `""` | The server backend: the org server's base URL. `https://` only, except for a loopback address |
+| `cache.token_env` | `""` | The server backend: the name of the environment variable that holds a personal access token (`ACADUS_TOKEN` when empty). The token is never read from the config file |
 | `cache.publish` | `true` | Publish the cards this knowledge base pays for (only when a backend is set) |
 | `cache.near_hit` | `ask` | `ask`: a near hit becomes a `reuse-card` proposal and the paper waits. `verify`: a near hit that shares a work id with the paper and keeps at least `card.evidence_ratio` of its quotes is reused automatically, any other becomes a proposal. `off`: no near hits. A paper's own card when its text changes follows `card.on_text_change` instead |
 | `cache.near_hit_jaccard` | `0.80` | Estimated text similarity at or above which a cached record is a near hit without a matching id or title |

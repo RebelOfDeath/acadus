@@ -206,6 +206,39 @@ without full text, heal one paper with a PDF or a DOI, promote candidates,
 and decide proposals in Review. Jobs on one knowledge base run one after
 another; a second waits and the page says so.
 
+### Reusing each other's cards
+
+A card costs a model call, and the first person to card a paper pays. The
+server keeps every card in one cache, so a paper that any team carded is not
+paid for again by another. Take two teams with different vocabularies:
+
+- alice, who maintains `hax`, adds a paper. The server-run job cards it, and
+  publishes the card with alice as the producer.
+- carol, who maintains `ml4se`, adds the same paper. The job finds the card in
+  the cache, checks its quotes against the text carol's knowledge base fetched,
+  and writes it with no model call.
+
+Each knowledge base resolves the card against its own registry. `ml4se` has a
+concept "Reliance calibration" that the card's "Trust calibration" resolves
+to; `hax` has no such concept, so there the candidate waits in pending. The two
+knowledge bases share nothing but the card. The ledger records that alice paid
+and that carol saved the same amount.
+
+When the second paper is another version of the first (an arXiv v3 of a v1, a
+journal version of a preprint), the cache finds the first card as a near hit and
+shows what differs: how many of its quotes are in the new text, how alike the
+texts and titles are, who carded it and when. Decide on the Drop page before you
+run the sync, on the paper's Source panel, or in Review: reuse the card, card
+it fresh, or mark a different paper.
+
+![A near hit on the Drop page](images/near-hit-drop.png)
+
+Everyone who signs in can see that a paper has been carded, its title and
+authors, who paid, and with which model. A team whose papers must not be
+listed turns publishing off for its knowledge base with `cache.publish = false`.
+Reading status and notes are never part of a card. [paper-cache.md](paper-cache.md)
+has the details and [server.md](server.md#the-ledger) the ledger.
+
 ### Asking questions
 
 Ask answers from the knowledge base with the tools your role allows, on the

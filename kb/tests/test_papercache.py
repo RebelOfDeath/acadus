@@ -143,7 +143,7 @@ def test_without_a_backend_the_card_stage_is_unchanged(tmp_path):
 def test_an_unknown_backend_warns_and_cards_normally(tmp_path):
     kb = make_kb(tmp_path, "a", None)
     cfg = kb.root / "acadus-kb.toml"
-    cfg.write_text(cfg.read_text() + '\n[cache]\nbackend = "server"\nurl = "https://nowhere.invalid"\n')
+    cfg.write_text(cfg.read_text() + '\n[cache]\nbackend = "carrier-pigeon"\n')
     from acadus_kb.kb import KB
     kb = KB(kb.root)
     paper_pdf(kb.root / "inbox", "p")

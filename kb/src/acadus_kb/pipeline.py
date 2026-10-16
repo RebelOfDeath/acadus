@@ -37,6 +37,8 @@ class Context:
         self.budget_usd = budget_usd
         self.delta_for: list[str] = []
         self.recard: set[str] = set()
+        self.near_origins: dict[str, str] = {}   # candidate origin -> reuse | fresh | different, chosen on the Drop page
+        self.near_choice: dict[str, str] = {}    # paper id -> the same, once intake has made the paper
         self._cache = None
         self.cache_extra = cache_extra   # a read-only cache backend for this run (the mirror of an upstream, for `copy`)
 
@@ -102,6 +104,8 @@ def discover(ctx: Context, extra=None, include_sources: bool = True) -> tuple[li
 
 def stage_intake(ctx: Context, candidates, sources_state) -> dict:
     res = intake(ctx.kb, ctx.store, candidates, ctx.net, ctx.log)
+    origins = res.pop("origins", {})
+    ctx.near_choice = {pid: ctx.near_origins[o] for pid, o in origins.items() if o in ctx.near_origins}
     requests = res.pop("reading_requests", {})
     if sources_state is not None:
         ctx.store.write_json("registry/sources.json", sources_state)
@@ -160,7 +164,8 @@ def stage_acquire(ctx: Context, only: set[str] | None = None, retry: bool | set[
 def sync(kb, plan: bool = False, stale_limit: int | None = None, budget_usd: float | None = None,
          offline: bool = False, pr: bool = False, extra_candidates=None, only: set[str] | None = None,
          include_sources: bool = True, provider=None, command: str = "sync", retry_failed: bool | set[str] = False,
-         delta_also: set[str] | None = None, recard: set[str] | None = None, user=None, cache_extra=None) -> dict:
+         delta_also: set[str] | None = None, recard: set[str] | None = None, user=None, cache_extra=None,
+         near_choices: dict[str, str] | None = None) -> dict:
     """`recard` is a set of paper ids whose current cards are re-run on
     purpose (the `recard` command); it implies `only`. `user` matters only in
     a shared KB, where it receives the reading statuses that sources set on
@@ -180,6 +185,7 @@ def sync(kb, plan: bool = False, stale_limit: int | None = None, budget_usd: flo
         ctx = Context(kb, log, offline=offline, provider=provider, budget_usd=budget_usd, user=user,
                       cache_extra=cache_extra)
         ctx.recard = set(recard or ())
+        ctx.near_origins = dict(near_choices or {})
         if provider is None and kb.config.get("provider.kind") == "claude-cli":
             from .providers.claude_cli import ClaudeCLI
             log.data["claude_version"] = ClaudeCLI(kb.config).version()

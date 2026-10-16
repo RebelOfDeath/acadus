@@ -67,6 +67,8 @@ ROLES = {
     ("GET", "/api/queue"): "reader",
     ("GET", "/api/proposals"): "reader",
     ("POST", "/api/proposals/{id}/{outcome:str}"): "maintainer",
+    ("GET", "/api/near-hits/{id:path}"): "reader",     # cached cards for this paper, with who made them and when
+    ("POST", "/api/near-hits/{id:path}"): "maintainer",  # reuse or decline one: approves or rejects its reuse-card proposal
     ("POST", "/api/mark"): "reader",                 # the person's own overlay only
     ("POST", "/api/inbox"): "contributor",
     ("POST", "/api/unstage"): "contributor",
@@ -311,9 +313,19 @@ def hosted_decide(env, request, body) -> dict:
     return res
 
 
+def hosted_near(env, request, body) -> dict:
+    res = web.decide_near(env, request, body)
+    pid = request.path_params["id"]
+    hosting.commit_changes(env.kb, f"acadus-kb server: cached card for {pid}: {body.get('choice')} ({env.email})")
+    with env.srv.db.tx() as con:
+        D.audit_row(con, env.email, "proposal.near-hit", env.kb_row["slug"], paper=pid, choice=str(body.get("choice")))
+    return res
+
+
 HOSTED = [web.WebRoute("/api/notes/{id:path}", fn=put_notes, method="PUT"),
           web.WebRoute("/api/team-notes/{id:path}", fn=put_team_notes, method="PUT")]
 OVERRIDES = {("POST", "/api/proposals/{id}/{outcome:str}"): hosted_decide,
+             ("POST", "/api/near-hits/{id:path}"): hosted_near,
              ("GET", "/api/overview"): lambda e, r, b: web.overview(e.kb, user=e.email,
                                                                    display=server_display(e.cfg, e.kb_row["slug"]))}
 

@@ -7,7 +7,7 @@
   const rail = document.getElementById("rail");
   const overlay = document.getElementById("overlay");
   const S = { nodes: new Map(), localNodes: new Map(), layer: null, overview: null, staged: [], plan: null, job: null, thread: [], token: 0, path: null, palette: null,
-    tasks: {}, dupChoice: {}, me: null, info: null };
+    tasks: {}, dupChoice: {}, nearChoice: {}, me: null, info: null };
   // On the org server the page is /kb/<slug>/ and carries this meta tag; S.me and S.info say who is signed in and their role.
   const HOSTED = document.querySelector('meta[name="acadus-kb-server"]')?.content || null;
   const ROLE_RANK = { reader: 1, contributor: 2, maintainer: 3, owner: 4 };
@@ -242,7 +242,7 @@
       ${kbs.map((k) => `<a href="/kb/${enc(k.slug)}/"${k.slug === HOSTED ? ' aria-current="page"' : ""}><span>${esc(k.name)}</span><span class="loc">${esc(k.role)}</span></a>`).join("")}
       <a href="/">All knowledge bases</a></details>
       <div class="whoami"><span>${esc(S.me?.email || "")}</span><span class="tag ${["owner", "maintainer"].includes(S.info?.role) ? "fill" : "ghost"}">${esc(S.info?.role || "")}</span>
-        <a class="loc" href="/#/tokens">my tokens</a>${S.me?.admin ? ` <a class="loc" href="/#/admin/users">admin</a>` : ""}</div>`;
+        <a class="loc" href="/#/tokens">my tokens</a> <a class="loc" href="/#/ledger${can("maintainer") ? `?kb=${enc(HOSTED)}` : ""}">ledger</a>${S.me?.admin ? ` <a class="loc" href="/#/admin/users">admin</a>` : ""}</div>`;
   }
   async function hostedInit() {
     const [me, info] = await Promise.all([api.me(), api.info()]);
@@ -406,6 +406,7 @@
     const [rec, nb] = await Promise.all([api.get(id, { layer }), api.neighbors(id, { layer })]);
     const fm = rec.frontmatter, s = rec.sections;
     const src = !layer && (fm.extraction || {}).status !== "full" ? await api.source(id).catch(() => null) : null;
+    const near = !layer && (fm.extraction || {}).status === "full" && !((fm.extraction || {}).stages || {}).card ? await api.nearHits(id).catch(() => null) : null;
     const claimNb = await Promise.all(fm.claims.map((c) => api.neighbors(c.id, { layer }).catch(() => ({ edges: [] }))));
     const here = rec.layer && rec.layer !== "local" ? rec.layer : null;
     const localTwin = (rec.also_in || []).find((a) => a.layer === "local");
@@ -436,6 +437,7 @@
       <div class="two">
         <div>
           ${src ? sourceHtml(src) : ""}
+          ${near ? nearPanel(near, id) : ""}
           ${fm.delta ? deltaHtml(fm.delta) : ""}
           <div class="prose-block"><h3>Summary</h3><div class="lede">${prose(s.Summary)}</div></div>
           <div class="prose-block prose"><h3>Method</h3>${prose(s.Method)}</div>
@@ -578,6 +580,105 @@
       <div class="dgrid">${list("method", "How the method differs")}${list("results", "How the results compare")}
         ${list("takeaways", "Takeaways")}${list("already_known", "Already in the kb")}</div>
       <div class="loc" style="margin-top:12px">compared with ${(d.compared || []).map((x) => link(x, paperShort(x))).join(", ")}</div>
+    </section>`;
+  }
+
+  // Near hits ----------------------------------------------------------------
+  // A cached card for another text of what looks like the same work. The same block serves the Drop page's plan,
+  // a paper's Source panel, and the Review page; `h` is a hit from the plan or the `near` of a reuse-card proposal.
+  function nearWords(h, adding) {
+    const v = h.versions || {};
+    if (h.relation === "arxiv-version") {
+      if (v.cached && v.local) return adding ? `arXiv ${v.cached}, you are adding ${v.local}` : `arXiv ${v.cached} cached, this paper is ${v.local}`;
+      if (v.cached) return adding ? `arXiv ${v.cached}, you are adding another version` : `arXiv ${v.cached} cached, this is another version`;
+      return "another version of the same arXiv paper";
+    }
+    if (h.relation === "preprint-published") return h.direction === "published" ? "journal version of this preprint" : "preprint of this journal paper";
+    if (h.relation === "same-work-different-text") return "same work, different text";
+    if (h.relation === "similar-text") return "similar text";
+    if (h.relation === "text-changed") return "this paper's text changed";
+    return human(h.relation || "near hit");
+  }
+  const pct = (x) => `${Math.round(x * 100)} percent`;
+  function nearFacts(h, adding) {
+    const mine = h.relation === "text-changed" ? "the new text" : adding ? "your text" : "this paper's text";
+    const rows = [];
+    if (h.relation !== "text-changed" || h.jaccard != null) {
+      rows.push(["Text", h.jaccard != null ? `${pct(h.jaccard)} alike (a MinHash estimate of the Jaccard similarity, ${h.jaccard.toFixed(2)})`
+        : h.survival_note === "after acquire" ? "compared once the text is fetched" : "not compared"]);
+    }
+    if (h.survival != null) {
+      rows.push(["Quotes", `${h.quotes_found} of ${h.quotes_total} quotes found in ${mine} (${pct(h.survival)})`, h.survival < 0.9 ? "warn" : ""]);
+    } else if (h.survival_note) {
+      rows.push(["Quotes", h.survival_note === "after acquire" ? `checked once the text is fetched, against ${mine}` : h.survival_note]);
+    }
+    if (h.relation !== "text-changed") {
+      const sim = h.title_similarity;
+      rows.push(["Title", sim == null ? "not compared" : sim >= 0.995 ? "the same title" : `${pct(sim)} alike; see the two titles above`, sim != null && sim < 0.9 ? "warn" : ""]);
+      if (h.year_diff != null) rows.push(["Year", h.year_diff ? `the years differ by ${h.year_diff}` : "the same year", h.year_diff > 1 ? "warn" : ""]);
+    }
+    const c = h.cached || {};
+    if (c.producer) rows.push([h.relation === "text-changed" ? "Card" : "Carded by", `${esc(c.producer)}${c.model ? ` with ${esc(c.model)}` : ""}${c.created_at ? `, ${ago(c.created_at)}` : ""}`, "raw"]);
+    if (h.saving_usd) rows.push(["Saves", `about ${usd(h.saving_usd)} at the card's cost`]);
+    return `<dl class="nh-facts">${rows.map(([k, v, cls]) => `<dt>${esc(k)}</dt><dd${cls && cls !== "raw" ? ` class="${cls}"` : ""}>${cls === "raw" ? v : esc(v)}</dd>`).join("")}</dl>`;
+  }
+  const whoBy = (c = {}) => [authorsShort(c.authors || []), c.venue, c.year].filter(Boolean).join(", ");
+  function nearHtml(h, { adding = false, mine = null } = {}) {
+    const c = h.cached || {}, l = h.local || {};
+    const mineTitle = mine || l.title;
+    return `<div class="why"><span class="tag signal">${esc(h.relation === "text-changed" ? "text changed" : human(h.relation))}</span>
+        <span class="words">${esc(nearWords(h, adding))}</span></div>
+      ${h.relation === "text-changed" ? "" : `<div class="nh-pair">
+        <div><span class="label">The cached card</span><div class="t">${esc(c.title || "")}</div><div class="loc">${esc(whoBy(c))}</div></div>
+        <div><span class="label">${adding ? "What you are adding" : "This paper"}</span><div class="t">${esc(mineTitle || "")}</div><div class="loc">${esc([l.year].filter(Boolean).join(", "))}</div></div>
+      </div>`}
+      ${nearFacts(h, adding)}`;
+  }
+  // The three answers. `value` is what a button carries; reuse and fresh map onto approving and rejecting the reuse-card proposal.
+  const NEAR_OPTIONS = [["reuse", "Reuse this card"], ["fresh", "Card it fresh"], ["different", "Different paper"]];
+  const NEAR_HINT = {
+    reuse: "The card is copied; quotes that are not in your text are dropped. No model call.",
+    fresh: "A model cards your text on the sync. You pay for it once; later papers can reuse it.",
+    different: "Same as fresh, and the record says these are different papers.",
+  };
+  function nearPanel(near, id) {
+    const hits = (near.hits || []).slice(0, 3);
+    const own = (near.proposals || []).filter((p) => p.patch?.source === "self" && p.patch.near);
+    if (!hits.length && !own.length) return "";
+    const maint = can("maintainer");
+    return `<section class="section near-panel">
+      ${sectionHead("A card may already exist", plural(hits.length + own.length, "candidate"))}
+      <p class="lede">${near.card === "current" ? "This paper has a card." : "This paper has no card yet. Nothing is paid for until you choose."}
+        Another text of what looks like the same work was carded before.</p>
+      ${hits.map((h) => `<div class="nearhit">${nearHtml(h)}
+        ${h.outcome === "rejected" ? `<p class="hint">You declined this card, so the next sync cards the paper with a model.</p>`
+          : h.outcome === "approved" ? `<p class="hint">This card was reused.</p>`
+          : maint ? `<div class="row-meta">${NEAR_OPTIONS.map(([v, label], i) => `<button class="btn small${i === 0 ? " primary" : ""}" data-action="near-choice" data-id="${esc(id)}" data-key="${esc(h.key)}" data-choice="${v}" title="${esc(NEAR_HINT[v])}">${label}</button>`).join("")}</div>
+            <p class="hint">${h.decision === "reuse" ? "The near_hit policy reuses this card by itself on the next sync, since the quotes are in your text. " : ""}${near.proposals?.length ? "A reuse-card proposal for it is open in Review." : "Choosing files the reuse-card proposal and decides it."}</p>`
+          : `<p class="hint">A maintainer of this knowledge base decides whether to reuse it.</p>`}
+      </div>`).join("")}
+      ${own.map((p) => `<div class="nearhit">${nearHtml(p.patch.near)}<p class="hint">Approve or reject it in <a href="#/review">Review</a>.</p></div>`).join("")}
+    </section>`;
+  }
+  // The Drop page: one block per staged item that has a cached card, with the choice made before anything is paid.
+  function nearHitsHtml(hits) {
+    const first = new Map();
+    for (const h of hits) if (!first.has(h.origin)) first.set(h.origin, { h, more: 0 }); else first.get(h.origin).more++;
+    const rows = [...first.values()];
+    if (!rows.length) return "";
+    return `<section class="section dups near">
+      ${sectionHead("A card may already exist", plural(rows.length, "item"), true)}
+      ${rows.map(({ h, more }) => {
+        const cur = S.nearChoice[h.origin];
+        const opt = ([v, label]) => `<button class="opt" data-action="near" data-origin="${esc(h.origin)}" data-value="${v}" aria-pressed="${cur === v}">${label}</button>`;
+        const it = S.staged[h.item];
+        return `<div class="nearhit">
+          ${nearHtml(h, { adding: true, mine: h.local?.title || it?.title })}
+          <div class="filters" style="margin:10px 0 0">${NEAR_OPTIONS.map(opt).join("")}</div>
+          <p class="hint">${cur ? esc(NEAR_HINT[cur]) : h.decision === "reuse" ? "Without a choice, your near_hit policy reuses it when the quotes are found in the text."
+            : "Without a choice the paper waits in Review, and nothing is paid for it until you decide."}${more ? ` ${plural(more, "other cached card")} matched less well.` : ""}</p>
+        </div>`;
+      }).join("")}
     </section>`;
   }
 
@@ -915,7 +1016,7 @@
       return `${gridHtml(j.items, j.states, j.details, false)}
         <div class="log" id="log" style="margin-top:22px">${j.log.map((l) => `<div><span class="ts">${l.t.toTimeString().slice(0, 8)}</span>${esc(l.text)}</div>`).join("")}</div>
         ${j.done ? `<div class="done-banner"><div><div class="big">${j.done.status && j.done.status !== "success" ? esc(j.done.status) : "Done"}. ${plural(j.done.papers, "paper")}, $${(j.done.cost_usd || 0).toFixed(2)}</div>
-            <div class="loc" style="color:inherit;opacity:.7;margin-top:10px">${plural(j.done.calls, "model call")} in ${j.done.duration_s} s; ${plural(j.done.rejected_items, "quote")} rejected by the evidence check${j.done.reason ? `; ${esc(j.done.reason)}` : ""}</div></div>
+            <div class="loc" style="color:inherit;opacity:.7;margin-top:10px">${plural(j.done.calls, "model call")} in ${j.done.duration_s} s; ${plural(j.done.rejected_items, "quote")} rejected by the evidence check${j.done.reason ? `; ${esc(j.done.reason)}` : ""}${doneCache(j.done.summary?.cache)}</div></div>
             <div class="row-meta"><a class="btn" href="#/papers?status=unread">See unread</a><button class="btn" data-action="new-drop">Drop more</button></div></div>
           ${(j.done.created || []).length ? `<div class="section">${sectionHead("What the new papers change", "", true)}${j.done.created.map((pid) => {
             const info = (j.done.papers_info || {})[pid] || {};
@@ -930,6 +1031,7 @@
       <div class="paste"><textarea id="paste" rows="1" placeholder="or paste DOIs, arXiv ids, or URLs, one per line"></textarea><button class="btn primary" data-action="paste-add">Add</button></div>
       ${S.staged.length ? `${gridHtml(S.staged, null, null, true)}
         ${p?.duplicates?.length ? dupHtml(p.duplicates) : ""}
+        ${p?.near_hits?.length ? nearHitsHtml(p.near_hits) : ""}
         <div class="plan">
           <div><span class="num">${p ? p.papers : "…"}</span><span class="what">papers</span></div>
           <div><span class="num">${p ? p.calls.card + p.calls.light + p.calls.synth + (p.calls.delta || 0) : "…"}</span><span class="what">model calls at most</span></div>
@@ -938,6 +1040,10 @@
           <div></div>
           <div class="row-meta"><button class="btn" data-action="clear-staged">Clear</button><button class="btn signal" data-action="run-sync"${p ? "" : " disabled"}>Run sync</button></div>
         </div>` : ""}`;
+  }
+  function doneCache(c) {
+    if (!c || !(c.reused || c.deferred)) return "";
+    return `; ${c.reused ? `${plural(c.reused, "card")} reused from the cache, saving about ${usd(c.saved_usd)}` : ""}${c.reused && c.deferred ? "; " : ""}${c.deferred ? `${plural(c.deferred, "paper")} wait for your decision in Review` : ""}`;
   }
   function dupChoice(d) {
     if (!(d.origin in S.dupChoice)) {
@@ -1120,12 +1226,15 @@
             <span class="kind">${esc(human(p.kind))}</span>
             <p class="sum">${esc(p.summary)}</p>
             ${p.kind === "map-concept" || p.kind === "remap" ? mapProposal(p) : ""}
-            <div class="prose">${md(p.rationale)}</div>
+            ${p.kind === "reuse-card" && p.patch?.near ? `<div class="nearhit">${nearHtml(p.patch.near, { mine: p.patch.near.local?.title })}
+              <p class="hint">${p.patch.source === "self" ? "Approve keeps the card and drops the items whose quotes are gone. Reject makes the paper stale, and the next sync cards it again."
+                : "Approve reuses the card and drops the quotes that are not in this paper's text. Reject cards the paper with a model on the next sync."}</p></div>`
+              : `<div class="prose">${md(p.rationale)}</div>`}
             <div class="ev">${p.evidence.map((e) => `<div>${link(e.paper_id, paperShort(e.paper_id))}${e.upstream ? ` <span class="loc">same work as ${esc(e.upstream)}: ${esc(e.upstream_paper_id)}</span>` : ""}: ${quote(e.quote || e.evidence, e.location)}</div>`).join("")}</div>
             <div class="loc" style="margin-top:12px">${esc(p.id)}, filed by ${esc(p.created_by)} ${ago(p.created_at)}</div>
           </div>
           <div class="decide">
-            ${p.kind === "map-concept" || p.kind === "remap" ? "" : `<span class="label">Patch</span><pre>${esc(JSON.stringify(p.patch, null, 2))}</pre>`}
+            ${p.kind === "map-concept" || p.kind === "remap" ? "" : `<span class="label">Patch</span><pre>${esc(JSON.stringify(p.kind === "reuse-card" && p.patch?.near ? { ...p.patch, near: "(shown at the left)" } : p.patch, null, 2))}</pre>`}
             <textarea id="note-${esc(p.id)}" placeholder="Note for the record (optional)"></textarea>
             <div class="row-meta"><button class="btn primary" data-action="decide" data-id="${esc(p.id)}" data-outcome="approved">Approve</button>
               <button class="btn" data-action="decide" data-id="${esc(p.id)}" data-outcome="rejected">Reject</button></div>
@@ -1287,11 +1396,22 @@
     unstage: (el) => { const [it] = S.staged.splice(+el.dataset.i, 1); api.unstage?.(it); refreshPlan(); },
     "clear-staged": () => { S.staged.forEach((it) => api.unstage?.(it)); S.staged = []; refreshPlan(); },
     dup: (el) => { S.dupChoice[el.dataset.origin] = el.dataset.value; paintDrop(); },
+    near: (el) => { const o = el.dataset.origin; if (S.nearChoice[o] === el.dataset.value) delete S.nearChoice[o]; else S.nearChoice[o] = el.dataset.value; paintDrop(); },
+    "near-choice": async (el) => {
+      el.disabled = true;
+      try {
+        const r = await api.decideNear(el.dataset.id, el.dataset.key, el.dataset.choice);
+        toast(el.dataset.choice === "reuse" ? (r.outcome === "approved" ? "Reused: the card is in this paper." : `Not reused: ${r.outcome}`) : "The next sync cards this paper with a model.");
+        refreshMeta();
+        route();
+      } catch (e) { el.disabled = false; toast(e.message); }
+    },
     "run-sync": () => {
       const items = S.staged;
       const decisions = {};
       for (const d of S.plan?.duplicates || []) if (!d.merges_into) decisions[d.origin] = dupChoice(d);
-      S.staged = []; S.plan = null; S.dupChoice = {};
+      for (const h of S.plan?.near_hits || []) if (S.nearChoice[h.origin]) decisions[`near:${h.origin}`] = S.nearChoice[h.origin];
+      S.staged = []; S.plan = null; S.dupChoice = {}; S.nearChoice = {};
       S.job = { items, states: items.map(() => ({})), details: [], stageDetails: [], log: [], done: null };
       S.job.cancel = api.add(items, onJobEvent, decisions);
       renderRail();
