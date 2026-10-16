@@ -149,8 +149,10 @@ PDF, set a DOI or arXiv id, or paste the text. Ask answers questions with
 | Your machine | `acadus-kb serve web` and `serve mcp` against a local folder |
 | A container | `docker/Dockerfile`; the knowledge base is a volume at `/kb`, agents reach the MCP server with `docker exec -i <name> acadus-kb --kb /kb serve mcp` |
 | A team server | the container behind a TLS reverse proxy, the knowledge base a shared git repository with `team.mode = "pr"` |
+| An org server | `acadus-kb serve server` hosts shared and personal knowledge bases behind OIDC sign-in, with groups, roles, personal access tokens, and per-person private reading state |
 
-[Deployment](docs/deployment.md) has the details for each.
+[Deployment](docs/deployment.md) has the details for each; [Org server](docs/server.md)
+and [Teams](docs/teams.md) cover the org server.
 
 ## The Acadus ecosystem
 
@@ -176,6 +178,8 @@ the project's agents to it; see its
 | [Agents](docs/agents.md) | The skill, `agent install`, and the Claude Code plugin |
 | [Web UI](docs/web-ui.md) | Views, healing, duplicates, the API, security |
 | [Deployment](docs/deployment.md) | Local, Docker, and team setups |
+| [Org server](docs/server.md) | The hosted server: sign-in modes, roles, tokens, the admin CLI and API, jobs, export, snapshots |
+| [Teams](docs/teams.md) | The organization model in plain terms, with an example organization |
 | [Queries](docs/queries.md) | The index schema and SQL recipes |
 | [Troubleshooting](docs/troubleshooting.md) | Common problems and their fixes |
 

@@ -1,0 +1,165 @@
+# Teams
+
+A research organization can run one acadus-kb server (see
+[The org server](server.md)) and keep knowledge bases there for the whole
+organization, for each division and team, for a project, and for any
+person who wants a hosted personal one. This page explains how people,
+groups, knowledge bases, and roles fit together, with an example.
+
+## The model in plain terms
+
+- Everyone signs in with their work email. The server only lets in the
+  email domains it is configured for.
+- People belong to **groups**. A group can sit inside another group, so
+  groups follow the organization chart: a division contains teams, a team
+  contains projects. Membership is direct: being in a project group does not
+  make you a member of the team above it.
+- A **knowledge base** on the server has a short name (its slug, such as
+  `hax`), a kind, and a list of grants.
+- A **grant** gives a role on one knowledge base to a person, to a group, or
+  to the whole organization (`org`).
+- A grant to a group reaches everyone in that group **and everyone in the
+  groups below it**. It never reaches upward: a grant to a project does not
+  reach the rest of the team.
+- When several grants apply to you, the highest role counts.
+
+The four roles, from least to most:
+
+| Role | In plain terms |
+|---|---|
+| reader | Can read, search, ask questions, and keep their own reading list and notes on it |
+| contributor | Can also suggest additions: papers, concepts, proposals |
+| maintainer | Can also accept or reject suggestions and run the pipeline (sync, re-card, heal) |
+| owner | Can also decide who has access, where the knowledge base is backed up, and delete it |
+
+Server admins can do everything everywhere.
+
+## What stays private
+
+On a **shared** knowledge base, each person's reading status (unread,
+skimmed, reading, read), priorities, personal notes, and focus concepts are
+theirs alone. They are stored per person on the server and never written to
+the knowledge base's files, so nobody else sees them through the web UI, a
+search, an SQL query, a download, the git history, or the audit log. A
+paper's `## Notes` section in a shared knowledge base holds **team notes**,
+which every reader sees.
+
+A **personal** knowledge base keeps that state in its files, as on your own
+machine. A hosted personal knowledge base therefore has one person on it,
+its owner.
+
+## An example organization
+
+Take a research organization shaped like JetBrains Research. The server's
+groups mirror the organization chart:
+
+```
+research                      the whole research division
+├── se-research               software engineering research
+│   └── hax                   the HAX team
+│       └── hax-copilot-study a project inside HAX
+└── ml-research               machine learning research
+    └── ml4se                 the ML4SE team
+```
+
+The people:
+
+| Person | Direct member of |
+|---|---|
+| alice | `hax` (she also maintains the HAX knowledge base) |
+| bob | `hax-copilot-study` |
+| carol | `ml4se` |
+| dave | `research` |
+| erin | nothing (an email outside the allowed domain cannot sign in at all) |
+
+The knowledge bases and their grants:
+
+| Knowledge base | Kind | Grants |
+|---|---|---|
+| `research-commons` | shared | `org`: reader; alice: maintainer |
+| `hax` | shared | group `hax`: contributor; alice: maintainer |
+| `hax-copilot-study` | shared | group `hax-copilot-study`: contributor; group `se-research`: reader |
+| `ml4se` | shared | group `ml4se`: maintainer |
+| `u-alice` | personal | alice: owner |
+
+What each person gets:
+
+| | research-commons | hax | hax-copilot-study | ml4se | u-alice |
+|---|---|---|---|---|---|
+| alice | maintainer | maintainer | reader | none | owner |
+| bob | reader | contributor | contributor | none | none |
+| carol | reader | none | none | maintainer | none |
+| dave | reader | none | none | none | none |
+
+Why:
+
+- Everyone who can sign in reads `research-commons` through the `org` grant.
+- bob is in `hax-copilot-study`, which sits below `hax`, so the grant to the
+  `hax` group reaches him: he contributes to `hax`.
+- alice is in `hax`, which sits below `se-research`, so the `se-research`
+  grant on `hax-copilot-study` makes her a reader there. The project's
+  contributor grant is for the project group, and it does not reach up to
+  her.
+- dave is a member of `research` itself. Grants to groups below it (`hax`,
+  `ml4se`) do not reach him, because grants only flow downward.
+- A KB someone cannot read does not exist for them: its address answers
+  "not found", exactly like a KB that was never created.
+
+Setting this up with the admin CLI:
+
+```sh
+acadus-kb server group add research
+acadus-kb server group add se-research --parent research
+acadus-kb server group add hax --parent se-research
+acadus-kb server group add hax-copilot-study --parent hax
+acadus-kb server group add ml-research --parent research
+acadus-kb server group add ml4se --parent ml-research
+
+acadus-kb server group add-member hax alice@example.org
+acadus-kb server group add-member hax-copilot-study bob@example.org
+acadus-kb server group add-member ml4se carol@example.org
+acadus-kb server group add-member research dave@example.org
+
+acadus-kb server kb create research-commons --name "Research commons"
+acadus-kb server grant add research-commons reader --org
+acadus-kb server grant add research-commons maintainer --user alice@example.org
+
+acadus-kb server kb create hax --name HAX --owner roham@example.org
+acadus-kb server grant add hax contributor --group hax
+acadus-kb server grant add hax maintainer --user alice@example.org
+
+acadus-kb server kb create hax-copilot-study --name "HAX Copilot study"
+acadus-kb server grant add hax-copilot-study contributor --group hax-copilot-study
+acadus-kb server grant add hax-copilot-study reader --group se-research
+
+acadus-kb server kb create ml4se --name ML4SE
+acadus-kb server grant add ml4se maintainer --group ml4se
+
+acadus-kb server kb create u-alice --kind personal --owner alice@example.org
+```
+
+Changes apply on the next request: when bob leaves the project
+(`server group remove-member hax-copilot-study bob@example.org`), his next
+request to `hax` and `hax-copilot-study` answers "not found"; he still reads
+`research-commons`.
+
+## Bringing an existing knowledge base
+
+A person who has built a knowledge base on their laptop can have an admin
+import it as the team's:
+
+```sh
+acadus-kb server kb create hax --from-folder /imports/alice-kb --owner alice@example.org
+```
+
+The server clones the folder, converts it to a shared knowledge base, and
+moves alice's reading status, notes, and focus concepts into her private
+rows on the server, so the team sees the records and alice still sees her
+own reading list. The folder on disk is left as it was.
+
+## Access from tools
+
+Tools that reach the server (the CLI, MCP clients, scripts) authenticate
+with a personal access token. Each person creates their own, optionally limited to one knowledge
+base and to reading only, and every token expires. Revoking a token, leaving
+a group, or losing a grant takes effect on the next request.

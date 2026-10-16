@@ -179,6 +179,51 @@ set; without it nothing changes.
   `deferred_cost_usd`.
 - New proposal kind `reuse-card`.
 
+The org server, first part: hosted knowledge bases behind one sign-in, with
+groups, roles, tokens, jobs, and git export. See `docs/server.md` and
+`docs/teams.md`.
+
+- New `server` extra (`pip install 'acadus-kb[server]'`: SQLAlchemy and
+  psycopg 3). The core install gains no dependency.
+- `acadus-kb serve server --config server.toml` runs the server;
+  `acadus-kb server init|user|group|kb|grant|token` administers it without a
+  running server. Configuration is `server.toml`; every secret is read from
+  an environment variable named there.
+- A control-plane database (SQLite or Postgres, migrated at startup) holds
+  users, groups with parents, memberships, hosted KBs, grants, tokens,
+  sessions, per-person overlays, jobs, and the audit log. Each hosted KB is
+  an ordinary folder and git repository under the data dir.
+- Sign-in modes: `oidc` (authorization code flow with PKCE against any OIDC
+  issuer, ID token checks including `email_verified` and Google's `hd`),
+  `header` (an identity header trusted only with a matching proxy secret),
+  and `token` (one bootstrap admin token). Browser sessions are signed,
+  HttpOnly, SameSite=Lax cookies backed by the database, with a CSRF token
+  on every state-changing request. Users are created on first sign-in and
+  limited to `server.allowed_domains`.
+- Personal access tokens (`acadus_pat_...`) in every mode, stored as a
+  salted hash, optionally limited to one KB and to reading, with an expiry
+  and a last-used time.
+- Roles `reader`, `contributor`, `maintainer`, `owner` from direct, group,
+  and `org` grants; a grant to a group reaches the groups below it. Admins
+  are owner everywhere. A KB a person cannot read answers 404 on every route.
+- In a shared hosted KB, reading state, notes, and focus concepts live in
+  the database per person (a database `OverlayBackend` that passes M3's
+  overlay tests on SQLite and Postgres).
+- Importing a folder (`server kb create SLUG --from-folder PATH`) clones it,
+  converts a personal KB to shared with `kind set shared --owner`, and moves
+  the owner's rows into the database.
+- Jobs: pipeline commands per KB as subprocesses, one at a time per KB and up
+  to `jobs.max_concurrent` across KBs, recorded in the database and marked
+  `interrupted` after a restart. Jobs use the server's model key, which never
+  reaches a log.
+- Git export: after a job that committed, a push to the KB's export remote;
+  a failed push is recorded on the job and never fails it.
+- `GET /kb/<slug>/api/snapshot`: the committed tree as a tarball without
+  `overlay/`, `.acadus-kb/`, or `.env`, with the HEAD commit as its ETag.
+- Every state change writes an audit row; personal state is never audited.
+- `KB.backend_factory`: a process that hosts KBs can give every KB it opens
+  a personal-state backend (the server's job runner uses it).
+
 ## 1.1.0 (2026-10-04)
 
 Fixes and additions for running several knowledge bases side by side, as

@@ -31,6 +31,8 @@ PAGES = [
     ("agents", "docs/agents.md", "Agents"),
     ("web-ui", "docs/web-ui.md", "Web UI"),
     ("deployment", "docs/deployment.md", "Deployment"),
+    ("server", "docs/server.md", "Org server"),
+    ("teams", "docs/teams.md", "Teams"),
     ("queries", "docs/queries.md", "Queries"),
     ("troubleshooting", "docs/troubleshooting.md", "Troubleshooting"),
 ]

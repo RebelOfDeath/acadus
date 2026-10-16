@@ -25,12 +25,17 @@ class KBError(RuntimeError):
 
 
 class KB:
+    # A process that hosts KBs (the org server's job runner) sets this to a
+    # function of the KB returning its `OverlayBackend`, so every KB the CLI
+    # opens in that process keeps personal state in the server's database.
+    backend_factory = None
+
     def __init__(self, root: Path):
         self.root = Path(root).resolve()
         self.config = Config.load(self.root / CONFIG_NAME)
         # A server sets this to its own store for personal state (an
         # `OverlayBackend`); None means the SQLite file under overlay/.
-        self.personal_backend = None
+        self.personal_backend = KB.backend_factory(self) if KB.backend_factory else None
 
     @classmethod
     def find(cls, start: Path | None = None) -> "KB":

@@ -1,0 +1,588 @@
+"""The org server's HTTP app (Starlette, as the local web UI).
+
+Every route goes through `require(level)`, which identifies the caller
+(`auth.Authenticator`), enforces CSRF on ambient credentials, keeps
+read-only tokens to safe methods, keeps KB-scoped tokens to their KB, and
+checks the level:
+
+- `"user"`: any signed-in person;
+- `"admin"`: a server admin;
+- a role (`"reader"` ... `"owner"`): the caller's role on the KB named by
+  the route's `{slug}`, from `authz.role_for`. A KB the caller cannot read
+  is a 404, exactly like a KB that does not exist, so a URL never reveals
+  that a KB exists; a role too low for the route is a 403.
+
+M4b mounts the existing web UI, API, and MCP server under `/kb/<slug>/`
+behind the same helper."""
+from __future__ import annotations
+
+import contextlib
+import html
+import json
+import secrets
+from dataclasses import dataclass, field
+
+import sqlalchemy as sa
+from starlette.applications import Starlette
+from starlette.concurrency import run_in_threadpool
+from starlette.requests import Request
+from starlette.responses import HTMLResponse, JSONResponse, PlainTextResponse, RedirectResponse, Response
+from starlette.routing import Route
+
+from .. import __version__
+from ..kb import KBError
+from . import authz, config as C, db as D, hosting
+from .admin import Admin, OpError
+from .auth import AuthError, Authenticator, Identity, Signer, check_csrf, create_session, end_session, ensure_user, \
+    purge_expired, same, session_cookie_name
+from .jobs import Worker, job_public
+from .oidc import FLOW_COOKIE, FLOW_SECONDS, OIDC, safe_next
+
+BODY_MAX = 1024 * 1024
+SAFE_METHODS = ("GET", "HEAD", "OPTIONS")
+SECURITY_HEADERS = [(b"x-content-type-options", b"nosniff"), (b"x-frame-options", b"DENY"),
+                    (b"referrer-policy", b"no-referrer"), (b"cross-origin-opener-policy", b"same-origin")]
+HTML_CSP = "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'"
+
+
+@dataclass
+class Ctx:
+    ident: Identity
+    body: dict = field(default_factory=dict)
+    kb: dict | None = None
+    role: str | None = None
+
+
+class Server:
+    """Everything a request needs: the config, the database, and the parts
+    built from them. One per process."""
+
+    def __init__(self, cfg, db: D.DB | None = None, worker_command: list[str] | None = None):
+        self.cfg = cfg
+        self.warnings = C.check_secrets(cfg)
+        self.db = db or D.open_db(cfg)
+        cfg.kbs_dir.mkdir(parents=True, exist_ok=True)
+        key = cfg.secret(cfg.session_secret_env)
+        self.signer = Signer(key.encode() if key else secrets.token_bytes(32))
+        self.auth = Authenticator(cfg, self.db, self.signer)
+        self.admin = Admin(cfg, self.db)
+        self.oidc = OIDC(cfg, self.db, self.signer) if cfg.mode == "oidc" else None
+        self.worker = Worker(cfg, self.db, worker_command)
+        self.worker.recover()
+        with self.db.tx() as con:
+            purge_expired(con)
+
+
+class SecurityHeaders:
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http":
+            return await self.app(scope, receive, send)
+
+        async def wrapped(message):
+            if message["type"] == "http.response.start":
+                headers = list(message.get("headers") or [])
+                have = {k.lower() for k, _ in headers}
+                headers += [(k, v) for k, v in SECURITY_HEADERS if k not in have]
+                if b"cache-control" not in have:
+                    headers.append((b"cache-control", b"no-store"))
+                message = {**message, "headers": headers}
+            await send(message)
+        await self.app(scope, receive, wrapped)
+
+
+def _err(status: int, message: str) -> JSONResponse:
+    return JSONResponse({"error": message}, status_code=status)
+
+
+async def _body(request: Request) -> tuple[dict, str | None]:
+    """(JSON object or form fields, the form's csrf field). Bodies over 1 MB are refused."""
+    if request.method in SAFE_METHODS:
+        return {}, None
+    declared = request.headers.get("content-length")
+    if declared and declared.isdigit() and int(declared) > BODY_MAX:
+        raise AuthError(413, "request body too large")
+    raw = b""
+    async for chunk in request.stream():
+        raw += chunk
+        if len(raw) > BODY_MAX:
+            raise AuthError(413, "request body too large")
+    ctype = request.headers.get("content-type", "").split(";")[0].strip().lower()
+    if not raw:
+        return {}, None
+    if ctype == "application/json":
+        try:
+            data = json.loads(raw)
+        except ValueError:
+            raise AuthError(400, "the body is not valid JSON")
+        if not isinstance(data, dict):
+            raise AuthError(400, "the body must be a JSON object")
+        return data, None
+    if ctype == "application/x-www-form-urlencoded":
+        from urllib.parse import parse_qs
+        form = {k: v[0] for k, v in parse_qs(raw.decode("utf-8", "replace")).items()}
+        return form, form.get("csrf")
+    raise AuthError(415, "send application/json")
+
+
+def build_app(cfg, db: D.DB | None = None, worker_command: list[str] | None = None) -> Starlette:
+    srv = Server(cfg, db, worker_command)
+    A, W = srv.admin, srv.worker
+
+    # The one gate --------------------------------------------------------------------------------
+    def resolve_kb(ident: Identity, slug: str) -> tuple[dict, str]:
+        try:
+            hosting.check_slug(slug)
+        except KBError:
+            raise AuthError(404, "not found")
+        with srv.db.read() as con:
+            kb = D.row_dict(con.execute(sa.select(D.kbs).where(D.kbs.c.slug == slug)).first())
+            role = authz.role_for(con, ident.user, kb["id"], ident.admin) if kb else None
+        if kb is None or role is None or (ident.kb_scope is not None and ident.kb_scope != kb["id"]):
+            raise AuthError(404, "not found")
+        return kb, role
+
+    def require(level: str = "user", allow_scoped: bool = False):
+        def deco(fn):
+            async def handler(request: Request):
+                try:
+                    ident = await run_in_threadpool(srv.auth.identify, request)
+                    body, form_csrf = await _body(request)
+                    check_csrf(ident, request, form_csrf)
+                    if ident.read_only and request.method not in SAFE_METHODS:
+                        raise AuthError(403, "this token is read-only")
+                    ctx = Ctx(ident=ident, body=body)
+                    if level in authz.RANK:
+                        ctx.kb, ctx.role = await run_in_threadpool(resolve_kb, ident, request.path_params["slug"])
+                        if not authz.at_least(ctx.role, level):
+                            raise AuthError(403, f"this needs the {level} role on this KB")
+                    else:
+                        if ident.kb_scope is not None and not allow_scoped:
+                            raise AuthError(403, "this token is limited to one KB")
+                        if level == "admin" and not ident.admin:
+                            raise AuthError(403, "this needs a server admin")
+                    res = await run_in_threadpool(fn, request, ctx)
+                    return res if isinstance(res, Response) else JSONResponse(res)
+                except AuthError as e:
+                    return _err(e.status, e.message)
+                except OpError as e:
+                    return _err(e.status, str(e))
+                except KBError as e:
+                    return _err(400, str(e))
+            return handler
+        return deco
+
+    def actor(ctx: Ctx) -> str:
+        return ctx.ident.email
+
+    def p(request, key):
+        return request.path_params[key]
+
+    def need(body: dict, key: str, kind=str):
+        v = body.get(key)
+        if not isinstance(v, kind) or (kind is str and not v):
+            raise OpError(400, f"{key} is required")
+        return v
+
+    def cookie(resp: Response, name: str, value: str, max_age: int, path: str = "/") -> None:
+        resp.set_cookie(name, value, max_age=max_age, path=path, httponly=True, samesite="lax", secure=cfg.secure_cookies)
+
+    def start_session(request: Request, user: dict, next_path: str, how: str) -> Response:
+        name = session_cookie_name(cfg)
+        with srv.db.tx() as con:
+            # A session id the browser brought along is dropped, never promoted (no session fixation).
+            end_session(con, srv.signer, request.cookies.get(name))
+            purge_expired(con)
+            value, _ = create_session(con, cfg, srv.signer, user)
+            D.audit_row(con, user["email"], "login", user["email"], via=how)
+        resp = RedirectResponse(next_path, status_code=303)
+        cookie(resp, name, value, int(cfg.session_hours * 3600))
+        return resp
+
+    # Public ------------------------------------------------------------------------------------
+    async def healthz(request: Request):
+        def check():
+            with srv.db.read() as con:
+                con.execute(sa.text("SELECT 1"))
+        try:
+            await run_in_threadpool(check)
+        except sa.exc.SQLAlchemyError:
+            return PlainTextResponse("database unavailable", status_code=503)
+        return PlainTextResponse("ok")
+
+    async def login(request: Request):
+        nxt = safe_next(request.query_params.get("next"))
+        if cfg.mode == "oidc":
+            try:
+                url, flow = await run_in_threadpool(srv.oidc.start, nxt)
+            except AuthError as e:
+                return _err(e.status, e.message)
+            resp = RedirectResponse(url, status_code=302)
+            cookie(resp, FLOW_COOKIE, flow, FLOW_SECONDS, path=cfg.oidc.redirect_path)
+            return resp
+        if cfg.mode == "header":
+            return RedirectResponse(nxt, status_code=302)
+        if request.method == "POST":
+            try:
+                form, _ = await _body(request)
+            except AuthError as e:
+                return _err(e.status, e.message)
+            if not same(str(form.get("token") or ""), srv.auth.bootstrap):
+                return HTMLResponse(_page("Sign in", "<p>That token is wrong.</p>" + TOKEN_FORM.format(next=html.escape(nxt))),
+                                    status_code=401, headers={"content-security-policy": HTML_CSP})
+
+            def go():
+                with srv.db.tx() as con:
+                    user = ensure_user(con, cfg.token_user, "bootstrap admin", actor="system")
+                return start_session(request, user, safe_next(str(form.get("next") or "/")), "token")
+            return await run_in_threadpool(go)
+        return HTMLResponse(_page("Sign in", TOKEN_FORM.format(next=html.escape(nxt))),
+                            headers={"content-security-policy": HTML_CSP})
+
+    async def callback(request: Request):
+        def go():
+            res = srv.oidc.finish(dict(request.query_params), request.cookies.get(FLOW_COOKIE))
+            with srv.db.tx() as con:
+                user = ensure_user(con, res["email"], res["name"], actor=res["email"], login=True)
+            return start_session(request, user, res["next"], "oidc")
+        try:
+            resp = await run_in_threadpool(go)
+        except AuthError as e:
+            resp = HTMLResponse(_page("Sign-in failed", f"<p>{html.escape(e.message)}</p><p><a href=\"/auth/login\">Try again</a></p>"),
+                                status_code=e.status, headers={"content-security-policy": HTML_CSP})
+        # The flow cookie is single use whatever the outcome.
+        resp.delete_cookie(FLOW_COOKIE, path=cfg.oidc.redirect_path, secure=cfg.secure_cookies, httponly=True, samesite="lax")
+        return resp
+
+    @require("user", allow_scoped=True)
+    def logout(request, ctx):
+        name = session_cookie_name(cfg)
+        with srv.db.tx() as con:
+            if ctx.ident.via == "session":
+                end_session(con, srv.signer, request.cookies.get(name))
+            D.audit_row(con, actor(ctx), "logout", actor(ctx), via=ctx.ident.via)
+        if request.headers.get("content-type", "").startswith("application/x-www-form-urlencoded"):
+            resp = RedirectResponse("/auth/login" if cfg.mode != "header" else "/", status_code=303)
+        else:
+            resp = JSONResponse({"status": "signed out"})
+        resp.delete_cookie(name, path="/", secure=cfg.secure_cookies, httponly=True, samesite="lax")
+        return resp
+
+    # Signed in -----------------------------------------------------------------------------------
+    def readable(ctx: Ctx) -> list[dict]:
+        with srv.db.read() as con:
+            roles = authz.roles_by_kb(con, ctx.ident.user, ctx.ident.admin)
+            if ctx.ident.kb_scope is not None:
+                roles = {k: v for k, v in roles.items() if k == ctx.ident.kb_scope}
+            rows = [D.row_dict(r) for r in con.execute(sa.select(D.kbs).where(D.kbs.c.id.in_(list(roles))).order_by(D.kbs.c.slug))]
+            return [A.kb_public(con, kb, role=roles[kb["id"]]) for kb in rows]
+
+    async def landing(request: Request):
+        try:
+            ident = await run_in_threadpool(srv.auth.identify, request)
+        except AuthError as e:
+            if e.status == 401 and cfg.mode != "header":
+                return RedirectResponse("/auth/login", status_code=302)
+            return HTMLResponse(_page("acadus-kb", f"<p>{html.escape(e.message)}</p>"), status_code=e.status,
+                                headers={"content-security-policy": HTML_CSP})
+        kbs = await run_in_threadpool(readable, Ctx(ident=ident))
+        items = "".join(f"<li><a href=\"/kb/{html.escape(k['slug'])}/\">{html.escape(k['name'])}</a> "
+                        f"<code>{html.escape(k['slug'])}</code> {html.escape(k['kind'])}, {html.escape(k['role'])}</li>"
+                        for k in kbs) or "<li>No knowledge base is shared with you yet.</li>"
+        out = ""
+        if ident.ambient:
+            out = (f"<form method=\"post\" action=\"/auth/logout\"><input type=\"hidden\" name=\"csrf\" "
+                   f"value=\"{html.escape(ident.csrf or '')}\"><button>Sign out</button></form>")
+        body = (f"<p>Signed in as <b>{html.escape(ident.email)}</b>{' (admin)' if ident.admin else ''}.</p>"
+                f"<h2>Knowledge bases</h2><ul>{items}</ul>{out}")
+        return HTMLResponse(_page("acadus-kb", body), headers={"content-security-policy": HTML_CSP})
+
+    @require("user", allow_scoped=True)
+    def me(request, ctx):
+        u = ctx.ident.user
+        return {"email": u["email"], "name": u["name"], "admin": ctx.ident.admin, "via": ctx.ident.via,
+                "csrf_token": ctx.ident.csrf, "mode": cfg.mode, "version": __version__,
+                "token": {"kb_scoped": ctx.ident.kb_scope is not None, "read_only": ctx.ident.read_only}
+                if ctx.ident.token else None, "kbs": readable(ctx)}
+
+    @require("user", allow_scoped=True)
+    def kbs_list(request, ctx):
+        return {"kbs": readable(ctx)}
+
+    # Tokens: everyone manages their own ---------------------------------------------------------
+    @require("user")
+    def tokens_list(request, ctx):
+        if request.query_params.get("all") and ctx.ident.admin:
+            return {"tokens": A.list_tokens()}
+        return {"tokens": A.list_tokens(ctx.ident.email)}
+
+    @require("user")
+    def tokens_create(request, ctx):
+        if ctx.ident.via == "pat":
+            raise AuthError(403, "a token cannot create tokens; sign in, or use `acadus-kb server token create`")
+        b = ctx.body
+        days = b.get("expires_days")
+        if days is not None and (isinstance(days, bool) or not isinstance(days, int)):
+            raise OpError(400, "expires_days must be a whole number")
+        res = A.create_token(actor(ctx), ctx.ident.email, str(b.get("name") or ""), b.get("kb") or None,
+                             bool(b.get("read_only", False)), days)
+        return JSONResponse(res, status_code=201)
+
+    @require("user")
+    def tokens_revoke(request, ctx):
+        return A.revoke_token(actor(ctx), p(request, "id"), None if ctx.ident.admin else ctx.ident.email)
+
+    # Admin --------------------------------------------------------------------------------------
+    @require("admin")
+    def users_list(request, ctx):
+        return {"users": A.list_users()}
+
+    @require("admin")
+    def users_create(request, ctx):
+        u = A.add_user(actor(ctx), need(ctx.body, "email"), str(ctx.body.get("name") or ""), bool(ctx.body.get("admin")))
+        return JSONResponse({"id": u["id"], "email": u["email"]}, status_code=201)
+
+    @require("admin")
+    def users_update(request, ctx):
+        if "admin" not in ctx.body or not isinstance(ctx.body["admin"], bool):
+            raise OpError(400, "send {\"admin\": true|false}")
+        u = A.set_admin(ctx.ident.user, actor(ctx), p(request, "email"), ctx.body["admin"])
+        return {"email": u["email"], "admin_flag": u["admin"]}
+
+    @require("admin")
+    def users_delete(request, ctx):
+        return A.delete_user(ctx.ident.user, actor(ctx), p(request, "email"))
+
+    @require("admin")
+    def groups_list(request, ctx):
+        return {"groups": A.list_groups()}
+
+    @require("admin")
+    def groups_create(request, ctx):
+        g = A.add_group(actor(ctx), need(ctx.body, "name"), ctx.body.get("parent") or None, str(ctx.body.get("description") or ""))
+        return JSONResponse({"id": g["id"], "name": g["name"]}, status_code=201)
+
+    @require("admin")
+    def groups_update(request, ctx):
+        if "parent" not in ctx.body:
+            raise OpError(400, "send {\"parent\": NAME or null}")
+        A.set_parent(actor(ctx), p(request, "name"), ctx.body["parent"] or None)
+        return {"name": p(request, "name"), "parent": ctx.body["parent"] or None}
+
+    @require("admin")
+    def groups_delete(request, ctx):
+        return A.delete_group(actor(ctx), p(request, "name"))
+
+    @require("admin")
+    def members_add(request, ctx):
+        return JSONResponse(A.add_member(actor(ctx), p(request, "name"), need(ctx.body, "email")), status_code=201)
+
+    @require("admin")
+    def members_remove(request, ctx):
+        return A.remove_member(actor(ctx), p(request, "name"), p(request, "email"))
+
+    @require("admin")
+    def admin_kbs_list(request, ctx):
+        return {"kbs": A.list_kbs()}
+
+    @require("admin")
+    def admin_kbs_create(request, ctx):
+        b = ctx.body
+        res = A.create_kb(actor(ctx), ctx.ident.user, need(b, "slug"), str(b.get("name") or ""), str(b.get("kind") or "shared"),
+                          b.get("owner") or None, b.get("from_folder") or None, api=True)
+        return JSONResponse(res, status_code=201)
+
+    @require("admin")
+    def admin_kbs_update(request, ctx):
+        return A.update_kb(actor(ctx), p(request, "slug"), ctx.body.get("name"), ctx.body.get("export_remote", ...),
+                           ctx.body.get("export_branch", ...))
+
+    @require("admin")
+    def admin_kbs_delete(request, ctx):
+        return A.delete_kb(actor(ctx), p(request, "slug"))
+
+    @require("admin")
+    def grants_list(request, ctx):
+        return {"grants": A.list_grants(request.query_params.get("kb") or None)}
+
+    @require("admin")
+    def grants_create(request, ctx):
+        b = ctx.body
+        return JSONResponse(A.add_grant(actor(ctx), need(b, "kb"), need(b, "principal_type"), b.get("principal"),
+                                        need(b, "role")), status_code=201)
+
+    @require("admin")
+    def grants_delete(request, ctx):
+        with srv.db.read() as con:
+            slug = con.execute(sa.select(D.kbs.c.slug).join(D.grants, D.grants.c.kb_id == D.kbs.c.id).where(
+                D.grants.c.id == p(request, "id"))).scalar()
+        if slug is None:
+            raise OpError(404, "no such grant")
+        return A.remove_grant(actor(ctx), slug, p(request, "id"))
+
+    @require("admin")
+    def audit_list(request, ctx):
+        q = request.query_params
+        try:
+            limit, before = int(q.get("limit") or 100), int(q.get("before") or 0) or None
+        except ValueError:
+            raise OpError(400, "limit and before are numbers")
+        return {"audit": A.list_audit(limit, before, q.get("actor"), q.get("action"), q.get("target"))}
+
+    @require("admin")
+    def admin_jobs(request, ctx):
+        with srv.db.read() as con:
+            rows = con.execute(sa.select(D.jobs, D.kbs.c.slug).join(D.kbs, D.kbs.c.id == D.jobs.c.kb_id)
+                               .order_by(D.jobs.c.id.desc()).limit(200))
+            return {"jobs": [job_public(D.row_dict(r), r.slug) for r in rows]}
+
+    # One KB -------------------------------------------------------------------------------------
+    @require("reader")
+    def kb_info(request, ctx):
+        return {**A.kb_public(None, ctx.kb, role=ctx.role), "head": hosting.head(hosting.kb_folder(cfg, ctx.kb["slug"]))}
+
+    @require("reader")
+    def snapshot(request, ctx):
+        root = hosting.kb_folder(cfg, ctx.kb["slug"])
+        sha = hosting.head(root)
+        if sha is None:
+            raise OpError(409, "this KB has no commits yet")
+        etag = f'"{sha}"'
+        wanted = [t.strip().removeprefix("W/") for t in (request.headers.get("if-none-match") or "").split(",")]
+        if etag in wanted or "*" in wanted:
+            return Response(status_code=304, headers={"etag": etag, "cache-control": "private, no-cache"})
+        sha, data = hosting.snapshot(root)
+        return Response(data, media_type="application/gzip", headers={
+            "etag": f'"{sha}"', "cache-control": "private, no-cache",
+            "content-disposition": f'attachment; filename="{ctx.kb["slug"]}-{sha[:12]}.tar.gz"'})
+
+    @require("reader")
+    def jobs_list(request, ctx):
+        maint = authz.at_least(ctx.role, "maintainer")
+        with srv.db.read() as con:
+            rows = con.execute(sa.select(D.jobs).where(D.jobs.c.kb_id == ctx.kb["id"]).order_by(D.jobs.c.id.desc()).limit(100))
+            return {"jobs": [job_public(D.row_dict(r), ctx.kb["slug"], maint) for r in rows]}
+
+    @require("maintainer")
+    def jobs_start(request, ctx):
+        kind = need(ctx.body, "kind")
+        job = W.submit(ctx.kb, kind, ctx.body.get("args"), actor(ctx))
+        return JSONResponse(job_public(job, ctx.kb["slug"]), status_code=202)
+
+    def _job(ctx: Ctx, job_id: int) -> dict:
+        job = W.get(job_id)
+        if job is None or job["kb_id"] != ctx.kb["id"]:
+            raise OpError(404, "no such job")
+        return job
+
+    @require("reader")
+    def jobs_get(request, ctx):
+        return job_public(_job(ctx, p(request, "id")), ctx.kb["slug"], authz.at_least(ctx.role, "maintainer"))
+
+    @require("maintainer")
+    def jobs_log(request, ctx):
+        return PlainTextResponse(W.log(_job(ctx, p(request, "id"))))
+
+    @require("owner")
+    def kb_grants_list(request, ctx):
+        return {"grants": A.list_grants(ctx.kb["slug"])}
+
+    @require("owner")
+    def kb_grants_create(request, ctx):
+        b = ctx.body
+        return JSONResponse(A.add_grant(actor(ctx), ctx.kb["slug"], need(b, "principal_type"), b.get("principal"),
+                                        need(b, "role")), status_code=201)
+
+    @require("owner")
+    def kb_grants_delete(request, ctx):
+        return A.remove_grant(actor(ctx), ctx.kb["slug"], p(request, "id"), keep_an_owner=not ctx.ident.admin)
+
+    @require("owner")
+    def kb_export(request, ctx):
+        return A.update_kb(actor(ctx), ctx.kb["slug"], export_remote=ctx.body.get("remote") or None,
+                           export_branch=ctx.body.get("branch") or None)
+
+    @require("owner")
+    def kb_delete(request, ctx):
+        return A.delete_kb(actor(ctx), ctx.kb["slug"])
+
+    routes = [
+        Route("/healthz", healthz),
+        Route("/", landing),
+        Route("/auth/login", login, methods=["GET", "POST"]),
+        Route("/auth/logout", logout, methods=["POST"]),
+        Route("/api/me", me),
+        Route("/api/kbs", kbs_list),
+        Route("/api/tokens", tokens_list, methods=["GET"]),
+        Route("/api/tokens", tokens_create, methods=["POST"]),
+        Route("/api/tokens/{id:int}", tokens_revoke, methods=["DELETE"]),
+        Route("/api/admin/users", users_list, methods=["GET"]),
+        Route("/api/admin/users", users_create, methods=["POST"]),
+        Route("/api/admin/users/{email}", users_update, methods=["PATCH"]),
+        Route("/api/admin/users/{email}", users_delete, methods=["DELETE"]),
+        Route("/api/admin/groups", groups_list, methods=["GET"]),
+        Route("/api/admin/groups", groups_create, methods=["POST"]),
+        Route("/api/admin/groups/{name}", groups_update, methods=["PATCH"]),
+        Route("/api/admin/groups/{name}", groups_delete, methods=["DELETE"]),
+        Route("/api/admin/groups/{name}/members", members_add, methods=["POST"]),
+        Route("/api/admin/groups/{name}/members/{email}", members_remove, methods=["DELETE"]),
+        Route("/api/admin/kbs", admin_kbs_list, methods=["GET"]),
+        Route("/api/admin/kbs", admin_kbs_create, methods=["POST"]),
+        Route("/api/admin/kbs/{slug}", admin_kbs_update, methods=["PATCH"]),
+        Route("/api/admin/kbs/{slug}", admin_kbs_delete, methods=["DELETE"]),
+        Route("/api/admin/grants", grants_list, methods=["GET"]),
+        Route("/api/admin/grants", grants_create, methods=["POST"]),
+        Route("/api/admin/grants/{id:int}", grants_delete, methods=["DELETE"]),
+        Route("/api/admin/tokens", require("admin")(lambda r, c: {"tokens": A.list_tokens()})),
+        Route("/api/admin/audit", audit_list),
+        Route("/api/admin/jobs", admin_jobs),
+        Route("/kb/{slug}/api/info", kb_info),
+        Route("/kb/{slug}/api/snapshot", snapshot),
+        Route("/kb/{slug}/api/jobs", jobs_list, methods=["GET"]),
+        Route("/kb/{slug}/api/jobs", jobs_start, methods=["POST"]),
+        Route("/kb/{slug}/api/jobs/{id:int}", jobs_get),
+        Route("/kb/{slug}/api/jobs/{id:int}/log", jobs_log),
+        Route("/kb/{slug}/api/grants", kb_grants_list, methods=["GET"]),
+        Route("/kb/{slug}/api/grants", kb_grants_create, methods=["POST"]),
+        Route("/kb/{slug}/api/grants/{id:int}", kb_grants_delete, methods=["DELETE"]),
+        Route("/kb/{slug}/api/export", kb_export, methods=["PUT"]),
+        Route("/kb/{slug}/api/kb", kb_delete, methods=["DELETE"]),
+    ]
+    if cfg.mode == "oidc":
+        routes.insert(2, Route(cfg.oidc.redirect_path, callback))
+
+    @contextlib.asynccontextmanager
+    async def lifespan(app):
+        yield
+        await run_in_threadpool(W.shutdown)
+
+    app = Starlette(routes=routes, lifespan=lifespan)
+    app.state.server = srv
+    app.add_middleware(SecurityHeaders)
+    return app
+
+
+TOKEN_FORM = """<p>This server runs in token mode. Paste the bootstrap token (its environment variable is named
+in <code>server.toml</code>, <code>auth.token_env</code>).</p>
+<form method="post" action="/auth/login"><input type="hidden" name="next" value="{next}">
+<input name="token" type="password" autofocus placeholder="token" style="font:15px ui-monospace,monospace;padding:8px;width:22em">
+<button>Sign in</button></form>"""
+
+
+def _page(title: str, body: str) -> str:
+    return (f"<!doctype html><meta charset=\"utf-8\"><title>{html.escape(title)}</title>"
+            "<body style=\"font:16px/1.5 system-ui;padding:48px;max-width:720px;background:#f2efe7;color:#121211\">"
+            "<h1 style=\"font:900 40px/1 system-ui;letter-spacing:-.02em;margin:0 0 18px\">ACADUS"
+            "<span style=\"color:#f2431b\">.</span></h1>" + body + "</body>")
+
+
+def serve(cfg, host: str = "127.0.0.1", port: int = 8480) -> None:
+    import uvicorn
+    app = build_app(cfg)
+    srv = app.state.server
+    for w in srv.warnings:
+        print(f"warning: {w}", flush=True)
+    print(f"acadus-kb server ({cfg.mode} mode) on http://{host}:{port}, public URL {cfg.public_base_url}", flush=True)
+    uvicorn.run(app, host=host, port=port, log_level="warning", proxy_headers=False)

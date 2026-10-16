@@ -1,0 +1,256 @@
+"""The control-plane database: SQLAlchemy Core tables over SQLite or Postgres.
+
+Migrations are plain versioned functions. `migrate` runs every one newer
+than the version recorded in `schema_migrations`, each in its own
+transaction, at startup. A released migration never changes: a later schema
+change is a new function. Each migration defines the tables it creates on its
+own `MetaData`, so it keeps creating the same tables after the module-level
+definitions grow.
+
+Timestamps are ISO 8601 UTC strings (`util.now_utc`), as in the KB files, so
+they compare as text on both databases.
+
+Transactions: `db.tx()` for writes, `db.read()` for reads. On SQLite a write
+transaction starts with BEGIN IMMEDIATE, so two writers serialize at the start
+instead of failing at commit; on Postgres the overlay takes row locks."""
+from __future__ import annotations
+
+import json
+from contextlib import contextmanager
+from datetime import datetime, timedelta, timezone
+
+import sqlalchemy as sa
+from sqlalchemy import event
+
+from ..util import now_utc
+
+# The current schema -----------------------------------------------------------------------
+
+
+def _schema_v1(md: sa.MetaData) -> None:
+    sa.Table("users", md,
+             sa.Column("id", sa.Integer, primary_key=True, autoincrement=True),
+             sa.Column("email", sa.String(320), nullable=False, unique=True),
+             sa.Column("name", sa.String(200), nullable=False, default=""),
+             sa.Column("admin", sa.Boolean, nullable=False, default=False),
+             sa.Column("created_at", sa.String(32), nullable=False),
+             sa.Column("last_login_at", sa.String(32)))
+    sa.Table("groups", md,
+             sa.Column("id", sa.Integer, primary_key=True, autoincrement=True),
+             sa.Column("name", sa.String(64), nullable=False, unique=True),
+             sa.Column("description", sa.String(500), nullable=False, default=""),
+             sa.Column("parent_id", sa.Integer, sa.ForeignKey("groups.id", ondelete="RESTRICT")),
+             sa.Column("created_at", sa.String(32), nullable=False))
+    sa.Table("memberships", md,
+             sa.Column("group_id", sa.Integer, sa.ForeignKey("groups.id", ondelete="CASCADE"), primary_key=True),
+             sa.Column("user_id", sa.Integer, sa.ForeignKey("users.id", ondelete="CASCADE"), primary_key=True),
+             sa.Column("created_at", sa.String(32), nullable=False))
+    sa.Table("kbs", md,
+             sa.Column("id", sa.Integer, primary_key=True, autoincrement=True),
+             sa.Column("slug", sa.String(64), nullable=False, unique=True),
+             sa.Column("kind", sa.String(16), nullable=False),
+             sa.Column("name", sa.String(200), nullable=False),
+             sa.Column("folder", sa.String(200), nullable=False),
+             sa.Column("export_remote", sa.String(500)),
+             sa.Column("export_branch", sa.String(200)),
+             sa.Column("created_by", sa.Integer, sa.ForeignKey("users.id", ondelete="SET NULL")),
+             sa.Column("created_at", sa.String(32), nullable=False))
+    # principal_id is a user id or a group id, or 0 for `org`.
+    sa.Table("grants", md,
+             sa.Column("id", sa.Integer, primary_key=True, autoincrement=True),
+             sa.Column("kb_id", sa.Integer, sa.ForeignKey("kbs.id", ondelete="CASCADE"), nullable=False),
+             sa.Column("principal_type", sa.String(8), nullable=False),
+             sa.Column("principal_id", sa.Integer, nullable=False),
+             sa.Column("role", sa.String(16), nullable=False),
+             sa.Column("created_at", sa.String(32), nullable=False),
+             sa.UniqueConstraint("kb_id", "principal_type", "principal_id", name="uq_grants_principal"))
+    sa.Table("tokens", md,
+             sa.Column("id", sa.Integer, primary_key=True, autoincrement=True),
+             sa.Column("token_id", sa.String(16), nullable=False, unique=True),
+             sa.Column("user_id", sa.Integer, sa.ForeignKey("users.id", ondelete="CASCADE"), nullable=False),
+             sa.Column("name", sa.String(200), nullable=False, default=""),
+             sa.Column("salt", sa.String(64), nullable=False),
+             sa.Column("hash", sa.String(128), nullable=False),
+             sa.Column("kb_id", sa.Integer, sa.ForeignKey("kbs.id", ondelete="CASCADE")),
+             sa.Column("read_only", sa.Boolean, nullable=False, default=False),
+             sa.Column("expires_at", sa.String(32)),
+             sa.Column("created_at", sa.String(32), nullable=False),
+             sa.Column("last_used_at", sa.String(32)),
+             sa.Column("revoked_at", sa.String(32)))
+    sa.Table("sessions", md,
+             sa.Column("id", sa.Integer, primary_key=True, autoincrement=True),
+             sa.Column("sid_hash", sa.String(64), nullable=False, unique=True),
+             sa.Column("user_id", sa.Integer, sa.ForeignKey("users.id", ondelete="CASCADE"), nullable=False),
+             sa.Column("csrf", sa.String(64), nullable=False),
+             sa.Column("created_at", sa.String(32), nullable=False),
+             sa.Column("expires_at", sa.String(32), nullable=False))
+    # A state value that came back to /auth/callback once; a second use is a replay.
+    sa.Table("oidc_states", md,
+             sa.Column("state_hash", sa.String(64), primary_key=True),
+             sa.Column("expires_at", sa.String(32), nullable=False))
+    # The reading block is stored as the JSON object M3's interface returns, so
+    # its keys and their order come back exactly as they were written.
+    sa.Table("overlays", md,
+             sa.Column("user_id", sa.Integer, sa.ForeignKey("users.id", ondelete="CASCADE"), primary_key=True),
+             sa.Column("kb_id", sa.Integer, sa.ForeignKey("kbs.id", ondelete="CASCADE"), primary_key=True),
+             sa.Column("node_id", sa.String(200), primary_key=True),
+             sa.Column("reading", sa.Text),
+             sa.Column("notes", sa.Text),
+             sa.Column("updated_at", sa.String(32), nullable=False))
+    sa.Table("overlay_focus", md,
+             sa.Column("user_id", sa.Integer, sa.ForeignKey("users.id", ondelete="CASCADE"), primary_key=True),
+             sa.Column("kb_id", sa.Integer, sa.ForeignKey("kbs.id", ondelete="CASCADE"), primary_key=True),
+             sa.Column("concepts", sa.Text, nullable=False),
+             sa.Column("updated_at", sa.String(32), nullable=False))
+    # Actors are stored as text (an email, or cli:<login>) so history survives a deleted user.
+    sa.Table("audit", md,
+             sa.Column("id", sa.Integer, primary_key=True, autoincrement=True),
+             sa.Column("at", sa.String(32), nullable=False),
+             sa.Column("actor", sa.String(320), nullable=False),
+             sa.Column("action", sa.String(64), nullable=False),
+             sa.Column("target", sa.String(400), nullable=False, default=""),
+             sa.Column("detail", sa.Text, nullable=False, default="{}"),
+             sa.Index("ix_audit_at", "at"))
+    sa.Table("jobs", md,
+             sa.Column("id", sa.Integer, primary_key=True, autoincrement=True),
+             sa.Column("kb_id", sa.Integer, sa.ForeignKey("kbs.id", ondelete="CASCADE"), nullable=False),
+             sa.Column("kind", sa.String(32), nullable=False),
+             sa.Column("argv", sa.Text, nullable=False),
+             sa.Column("status", sa.String(16), nullable=False),
+             sa.Column("actor", sa.String(320), nullable=False),
+             sa.Column("created_at", sa.String(32), nullable=False),
+             sa.Column("started_at", sa.String(32)),
+             sa.Column("finished_at", sa.String(32)),
+             sa.Column("exit_code", sa.Integer),
+             sa.Column("cost_usd", sa.Float),
+             sa.Column("log_path", sa.String(300)),
+             sa.Column("head_before", sa.String(64)),
+             sa.Column("head_after", sa.String(64)),
+             sa.Column("export_status", sa.String(16)),
+             sa.Column("export_error", sa.Text),
+             sa.Index("ix_jobs_kb_status", "kb_id", "status"))
+
+
+metadata = sa.MetaData()
+_schema_v1(metadata)
+T = metadata.tables
+users, groups, memberships, kbs, grants, tokens = (T[n] for n in ("users", "groups", "memberships", "kbs", "grants", "tokens"))
+sessions, oidc_states, overlays, overlay_focus, audit, jobs = (
+    T[n] for n in ("sessions", "oidc_states", "overlays", "overlay_focus", "audit", "jobs"))
+
+migrations_table = sa.Table("schema_migrations", sa.MetaData(),
+                            sa.Column("version", sa.Integer, primary_key=True),
+                            sa.Column("applied_at", sa.String(32), nullable=False))
+
+
+# Migrations --------------------------------------------------------------------------------
+
+def _m1(con) -> None:
+    md = sa.MetaData()
+    _schema_v1(md)
+    md.create_all(con)
+
+
+MIGRATIONS = [(1, _m1)]
+
+
+# The database ------------------------------------------------------------------------------
+
+class DB:
+    def __init__(self, url: str):
+        self.url = url
+        kw: dict = {"future": True}
+        if url.startswith("sqlite"):
+            kw["connect_args"] = {"check_same_thread": False, "timeout": 30}
+        elif url.startswith("postgresql://"):
+            url = "postgresql+psycopg://" + url[len("postgresql://"):]
+        self.engine = sa.create_engine(url, pool_pre_ping=True, **kw)
+        self.dialect = self.engine.dialect.name
+        if self.dialect == "sqlite":
+            self._sqlite_events()
+
+    def _sqlite_events(self) -> None:
+        @event.listens_for(self.engine, "connect")
+        def _connect(dbapi_con, _record):
+            # Take transaction control from pysqlite so BEGIN is ours to emit.
+            dbapi_con.isolation_level = None
+            cur = dbapi_con.cursor()
+            cur.execute("PRAGMA foreign_keys = ON")
+            cur.execute("PRAGMA busy_timeout = 30000")
+            try:
+                cur.execute("PRAGMA journal_mode = WAL")
+            except Exception:  # an in-memory database has no WAL
+                pass
+            cur.close()
+
+        @event.listens_for(self.engine, "begin")
+        def _begin(con):
+            con.exec_driver_sql("BEGIN IMMEDIATE" if con.get_execution_options().get("acadus_write") else "BEGIN")
+
+    @contextmanager
+    def tx(self):
+        """A write transaction: commits on success, rolls back on any error."""
+        with self.engine.connect() as con:
+            con = con.execution_options(acadus_write=True)
+            with con.begin():
+                yield con
+
+    @contextmanager
+    def read(self):
+        with self.engine.connect() as con:
+            with con.begin():
+                yield con
+
+    def migrate(self) -> list[int]:
+        """Applies every pending migration; returns the versions applied."""
+        applied = []
+        with self.tx() as con:
+            if self.dialect == "postgresql":
+                # One server applies migrations at a time, even if two start together.
+                con.exec_driver_sql("SELECT pg_advisory_xact_lock(4242001)")
+            migrations_table.create(con, checkfirst=True)
+            done = {r[0] for r in con.execute(sa.select(migrations_table.c.version))}
+        for version, fn in MIGRATIONS:
+            if version in done:
+                continue
+            with self.tx() as con:
+                if self.dialect == "postgresql":
+                    con.exec_driver_sql("SELECT pg_advisory_xact_lock(4242001)")
+                    if con.execute(sa.select(migrations_table.c.version).where(migrations_table.c.version == version)).first():
+                        continue
+                fn(con)
+                con.execute(migrations_table.insert().values(version=version, applied_at=now_utc()))
+            applied.append(version)
+        return applied
+
+    def version(self) -> int:
+        with self.read() as con:
+            return con.execute(sa.select(sa.func.max(migrations_table.c.version))).scalar() or 0
+
+    def dispose(self) -> None:
+        self.engine.dispose()
+
+
+def open_db(cfg) -> DB:
+    """The configured database with every migration applied."""
+    cfg.data_dir.mkdir(parents=True, exist_ok=True)
+    db = DB(cfg.db_url())
+    db.migrate()
+    return db
+
+
+# Small helpers -----------------------------------------------------------------------------
+
+def audit_row(con, actor: str, action: str, target: str = "", **detail) -> None:
+    """Every state change writes one of these, in the same transaction as the
+    change, so a change and its record land or fail together."""
+    con.execute(audit.insert().values(at=now_utc(), actor=actor or "unknown", action=action, target=str(target)[:400],
+                                      detail=json.dumps(detail, ensure_ascii=False, default=str, sort_keys=True)))
+
+
+def iso_in(**delta) -> str:
+    return (datetime.now(timezone.utc) + timedelta(**delta)).replace(microsecond=0).isoformat().replace("+00:00", "Z")
+
+
+def row_dict(row) -> dict | None:
+    return dict(row._mapping) if row is not None else None

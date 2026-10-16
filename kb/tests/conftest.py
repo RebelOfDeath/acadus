@@ -12,6 +12,15 @@ from acadus_kb.cli import main  # noqa: E402
 from acadus_kb.init import init  # noqa: E402
 from acadus_kb.kb import KB  # noqa: E402
 
+# The org server's fixtures (server_support.py) need the `server` extra; a
+# core install skips the server tests instead of failing to collect them.
+try:
+    import psycopg  # noqa: F401
+    import sqlalchemy  # noqa: F401
+    pytest_plugins = ["server_support"]
+except ImportError:
+    pass
+
 
 @pytest.fixture
 def kb(tmp_path, monkeypatch):
