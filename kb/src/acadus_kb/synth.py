@@ -345,10 +345,15 @@ def brief_skeleton(kb, store, since: str, queue_n: int = 10) -> dict:
     contradictions = [{k: c[k] for k in ("src_paper", "dst_paper", "src_claim", "dst_claim", "rationale")}
                       for c in snap.contradiction_pairs() if c["src_paper"] in new_set]
     from .queue import reading_queue
-    try:
-        queue = [{"id": r["id"], "title": r.get("title"), "why": r["why"], "in_kb": r["in_kb"]} for r in reading_queue(kb, n=queue_n)]
-    except Exception:
-        queue = []
+    if kb.is_shared:
+        # A brief is a file the whole team reads. A reading queue is one
+        # person's, so a shared KB's brief has none.
+        queue = None
+    else:
+        try:
+            queue = [{"id": r["id"], "title": r.get("title"), "why": r["why"], "in_kb": r["in_kb"]} for r in reading_queue(kb, n=queue_n)]
+        except Exception:
+            queue = []
     return {
         "since": since, "until": today(),
         "new_papers": [{"concept": s, "label": snap.concepts.get(s, {}).get("label", "Not yet filed under a concept"),
@@ -409,14 +414,15 @@ def render_brief(sk: dict, prose: dict | None, version: str | None) -> str:
         lines.append(f"- {a} contradicts {b}" + (f": {x['rationale']}" if x.get("rationale") else ""))
     if not sk["contradictions"]:
         lines.append("_No new contradictions._")
-    lines += ["", "## Reading queue", ""]
-    if p.get("queue"):
-        lines += [para("queue").rstrip("\n"), ""]
-    for i, x in enumerate(sk["queue"], 1):
-        ref = f"[[papers/{x['id']}]]" if x["in_kb"] else f"`{x['id']}`"
-        lines.append(f"{i}. {ref} {x.get('title') or ''}: {x['why']}")
-    if not sk["queue"]:
-        lines.append("_The queue is empty._")
+    if sk["queue"] is not None:
+        lines += ["", "## Reading queue", ""]
+        if p.get("queue"):
+            lines += [para("queue").rstrip("\n"), ""]
+        for i, x in enumerate(sk["queue"], 1):
+            ref = f"[[papers/{x['id']}]]" if x["in_kb"] else f"`{x['id']}`"
+            lines.append(f"{i}. {ref} {x.get('title') or ''}: {x['why']}")
+        if not sk["queue"]:
+            lines.append("_The queue is empty._")
     ids = sorted({m.group(1) for m in ID_RE.finditer(json.dumps(sk))})
     fm = {"schema_version": 2, "kind": "brief", "since": sk["since"], "until": sk["until"], "generated_at": now_utc(),
           "synthesis_version": version, "prose": "model" if prose else "none", "papers": ids, "human_owned": True}

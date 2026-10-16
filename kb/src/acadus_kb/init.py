@@ -44,13 +44,16 @@ Open this folder as an Obsidian vault to browse it. Start with
 """
 
 
-def init(path: Path, name: str | None = None, git: bool = True) -> dict:
+def init(path: Path, name: str | None = None, git: bool = True, kind: str = "personal") -> dict:
+    if kind not in ("personal", "shared"):
+        raise ValueError("kind must be personal or shared")
     root = Path(path).resolve()
     root.mkdir(parents=True, exist_ok=True)
     created = []
     cfg = root / CONFIG_NAME
     if not cfg.exists():
-        cfg.write_text(TEMPLATE.format(name=(name or root.name).replace('"', "'")), encoding="utf-8")
+        text = TEMPLATE.format(name=(name or root.name).replace('"', "'"))
+        cfg.write_text(text.replace('kind = "personal"', f'kind = "{kind}"', 1), encoding="utf-8")
         created.append(CONFIG_NAME)
     for folder in FOLDERS:
         d = root / folder
@@ -73,7 +76,7 @@ def init(path: Path, name: str | None = None, git: bool = True) -> dict:
             if not p.exists():
                 p.write_text(asset_text(f"{folder}/{fname}"), encoding="utf-8")
                 created.append(f"{folder}/{fname}")
-    for rel, content in ((".gitignore", GITIGNORE), ("README.md", README.format(name=name or root.name))):
+    for rel, content in ((".gitignore", GITIGNORE + ("overlay/\n" if kind == "shared" else "")), ("README.md", README.format(name=name or root.name))):
         p = root / rel
         if not p.exists():
             p.write_text(content, encoding="utf-8")

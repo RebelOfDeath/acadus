@@ -14,6 +14,7 @@ import difflib
 from dataclasses import dataclass, field
 
 from .ids import normalize_arxiv, normalize_doi
+from .model import paper_date
 from .util import normalize_label
 
 LIKELY_TITLE = 0.92
@@ -173,7 +174,7 @@ def keeper(store, a: str, b: str) -> tuple[str, str]:
                 len(fm.get("claims") or []))
 
     def added(pid):
-        return (store.doc(store.paper_rel(pid))[0].get("reading") or {}).get("added_at") or "9999"
+        return paper_date(store.doc(store.paper_rel(pid))[0]) or "9999"
     wa, wb = weight(a), weight(b)
     if wa != wb:
         return (a, b) if wa > wb else (b, a)

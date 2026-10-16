@@ -11,7 +11,7 @@ success and 1 otherwise.
 
 | Command | What it does |
 |---|---|
-| `init [PATH] [--name NAME] [--no-git]` | Writes `acadus-kb.toml`, the folders, the prompts and schemas, and a git repository with a first commit |
+| `init [PATH] [--name NAME] [--no-git] [--kind personal\|shared]` | Writes `acadus-kb.toml`, the folders, the prompts and schemas, and a git repository with a first commit. `--kind shared` sets `kb.kind = "shared"` and adds `overlay/` to `.gitignore` |
 | `doctor [--smoke]` | Reports the provider kind and checks what it needs: for `claude-cli`, the `claude` binary and version, authentication, and context isolation; for `openai-compatible`, that `provider.base_url` answers and the API key variable is set (the key is never printed); for `anthropic-sdk`, the package and `ANTHROPIC_API_KEY`. It also checks Python dependencies, git, Zotero, the contact email, and warns about models missing from `[pricing]`. It does not report the Claude CLI as missing when the provider does not use it. `--smoke` makes real, cheap calls: for `claude-cli`, four that confirm structured output, isolation, large stdin, and cost reporting; for the other providers, one structured call, which runs the structured-output ladder from the top and records the mode that worked |
 | `update-assets [--force]` | Copies the packaged prompts and schemas into the knowledge base. Without `--force` only missing files are written; with it, local edits are overwritten and every card whose prompt changed becomes stale |
 
@@ -19,24 +19,28 @@ success and 1 otherwise.
 
 | Command | What it does |
 |---|---|
-| `add ITEM... [--status S] [--on-duplicate ask\|skip\|attach\|add] [--plan] [--budget-usd X] [--offline]` | Intake for PDFs, DOIs, arXiv ids, URLs, `.bib` files, directories, or a `.txt` list of ids, then the pipeline for those items. An item that likely duplicates a paper stops the command (in a terminal it asks) until `--on-duplicate` says what to do. `--plan` runs the duplicate check, then prints how many papers would be added and the estimated cost, and stops |
-| `sync [--plan] [--budget-usd X] [--stale-limit N] [--retry-failed] [--offline] [--pr]` | Every stage over whatever is new or stale. `--plan` prints what would run and its estimated cost, then stops, and lists cards made with another model than `provider.model_card` (`cards_older_model` in the JSON: a count and the models) and any models missing from `[pricing]` (`unpriced_models`). `--retry-failed` runs the text ladder again for every paper without full text. `--pr` pushes a branch and opens a pull request |
+| `add ITEM... [--status S] [--user EMAIL] [--on-duplicate ask\|skip\|attach\|add] [--plan] [--budget-usd X] [--offline]` | Intake for PDFs, DOIs, arXiv ids, URLs, `.bib` files, directories, or a `.txt` list of ids, then the pipeline for those items. In a shared knowledge base `--status` and a `.bib` reading status go to the overlay of `--user`. An item that likely duplicates a paper stops the command (in a terminal it asks) until `--on-duplicate` says what to do. `--plan` runs the duplicate check, then prints how many papers would be added and the estimated cost, and stops |
+| `sync [--plan] [--budget-usd X] [--stale-limit N] [--retry-failed] [--offline] [--pr] [--user EMAIL]` | Every stage over whatever is new or stale. `--plan` prints what would run and its estimated cost, then stops, and lists cards made with another model than `provider.model_card` (`cards_older_model` in the JSON: a count and the models) and any models missing from `[pricing]` (`unpriced_models`). `--retry-failed` runs the text ladder again for every paper without full text. `--pr` pushes a branch and opens a pull request. `--user` matters only in a shared knowledge base, where it receives the reading statuses that sources set on the papers the run creates (otherwise they are dropped and the summary says so) |
 | `heal ID [--retry \| --pdf FILE \| --text FILE \| --doi D \| --arxiv A \| --url U] [--budget-usd X]` | Gives a paper without full text a new source, then runs the pipeline for that paper alone. A source that already belongs to another paper stops the heal and files a dedupe proposal. `heal --list` shows the papers that need it; `--text -` reads stdin |
 | `promote [--kind concept\|challenge --key KEY]... [--budget-usd X]` | Completes the candidates at the promotion threshold that lack a definition, a parent, or a scope, then promotes them. With `--key`, completes those candidates even if they were tried before |
 | `dedupe [--dry-run] [--include-possible]` | Scans the library for duplicate papers and files `dedupe-papers` proposals for the same and likely ones |
 | `recard (--older-than-model \| --only ID... \| --all) [--plan] [--budget-usd X] [--offline]` | Runs the card stage again for papers whose cards are current. A model change does not make cards stale, so this is how a knowledge base moves to a new model. `--older-than-model` selects cards whose recorded model differs from `provider.model_card` (a card from before models were recorded is matched by its old version hash; one whose model cannot be told is left out). `--only` takes paper ids. `--all` selects every card. Without one of the three the command refuses. `--only` combined with `--older-than-model` is their intersection. `human_reviewed` papers are skipped and listed. `--plan` prints the number of cards and the estimated cost (the same estimate as `sync --plan`, restricted to the selected papers) and stops. `--budget-usd` stops starting calls once that much is spent; `--offline` skips network lookups. The re-cards go through the same evidence check, resolve, link, and synthesis stages as a sync |
-| `mark ID unread\|skimmed\|reading\|read [--priority N]` | Sets a paper's reading status, the one field you write |
+| `mark ID unread\|skimmed\|reading\|read [--priority N] [--user EMAIL]` | Sets a paper's reading status, the one field you write. In a shared knowledge base the status is kept per person in the overlay and `--user` (or `ACADUS_USER`) is required; without it the command fails and says why |
+| `focus show\|set SLUG...\|clear [--user EMAIL]` | The concepts the reading queue favours (their sub-concepts count too). In a personal knowledge base this edits `[focus] concepts` in `acadus-kb.toml`; in a shared one it changes `--user`'s own list in the overlay and needs a user. `set` accepts only concepts in the registry |
+| `kind show` | Prints the knowledge base's kind, `personal` or `shared` |
+| `kind set shared --owner EMAIL [--keep-notes-as-team-notes]` | Converts a personal knowledge base to a shared one: each paper's `reading` block and `## Notes`, and `[focus] concepts`, move into the overlay of the owner (`overlay/personal.sqlite`), each record keeps an `added_at` date, and the change is committed with `overlay/` added to `.gitignore` and untracked (`validate` compares `human_reviewed` records with git HEAD, so the commit is part of the conversion). `--keep-notes-as-team-notes` leaves the notes in the records. Refuses on a dirty git working tree |
+| `kind set personal --from-user EMAIL` | The reverse: one user's overlay becomes the reading blocks and notes in the records, byte for byte as they were, and the `.gitignore` line is removed unless other users' rows remain. Refuses on a dirty git working tree and when the overlay has nothing for that user. Other users' rows stay in the overlay and are listed in the result |
 
 ## Reading
 
 | Command | What it does |
 |---|---|
 | `search QUERY [--kind K] [--limit N] [--raw]` | FTS5 over records and full text, with registry aliases expanded. `--raw` passes the query to FTS5 unchanged |
-| `get ID [--format json\|md]` | A paper, concept, challenge, or claim |
+| `get ID [--format json\|md] [--user EMAIL]` | A paper, concept, challenge, or claim. In a shared knowledge base `--user` adds that person's `reading` block to a paper's frontmatter and their notes as `personal_notes`; `sections.Notes` is the team's |
 | `graph ID [--relation R] [--direction in\|out\|both] [--depth N] [--format table\|json\|graphml] [--out FILE]` | Typed traversal with the evidence on each hop. `graph export` writes the whole graph |
 | `challenges [--status S] [--about SLUG]` | Challenges with their counts and the paper that last moved each |
 | `contradictions [--about SLUG]` | Claim pairs joined by a contradicts edge, with both quotes |
-| `queue [--n N]` | The reading queue, with each paper's score and the reason for it |
+| `queue [--n N] [--user EMAIL]` | The reading queue, with each paper's score and the reason for it. In a shared knowledge base it ranks for `--user`: that person's read papers, priorities, and focus concepts |
 | `sql "SELECT ..." [--limit N]` | Read-only, row-capped SQL against the index; see [queries.md](queries.md) |
 
 ## Synthesis and upkeep
@@ -55,8 +59,8 @@ success and 1 otherwise.
 
 | Command | What it does |
 |---|---|
-| `serve mcp` | The MCP server on stdio; see [mcp.md](mcp.md) |
-| `serve web [--host H] [--port P] [--token T] [--open]` | The web UI and its JSON API; see [web-ui.md](web-ui.md) |
+| `serve mcp [--user EMAIL]` | The MCP server on stdio; see [mcp.md](mcp.md). `--user` names whose reading state `get`, `queue`, and `mark` use in a shared knowledge base |
+| `serve web [--host H] [--port P] [--token T] [--open] [--user EMAIL]` | The web UI and its JSON API; see [web-ui.md](web-ui.md). `--user` names whose reading state the UI shows and changes in a shared knowledge base |
 | `agent install\|uninstall claude\|codex [--scope user\|project] [--docker CONTAINER] [--name NAME] [--dry-run]` | The skill and the MCP registration for Claude Code or Codex; see [agents.md](agents.md) |
 | `quartz export DIR` | Copies the records into a Quartz checkout, with a home page and a starter config |
 

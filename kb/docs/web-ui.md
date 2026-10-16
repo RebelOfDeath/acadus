@@ -135,7 +135,7 @@ All endpoints are under `/api`, return JSON, and need the token.
 | `GET /api/source/{id}` | A paper's text status, its last acquire log, and the card cost estimate |
 | `GET /api/proposals` | Open and recently resolved proposals |
 | `POST /api/proposals/{id}/approve`, `.../reject` | Decide a proposal (`{note}`) |
-| `POST /api/mark` | `{paper_id, status}` |
+| `POST /api/mark` | `{paper_id, status}`. In a shared knowledge base the status is the signed-in user's (`serve web --user EMAIL`); `/api/papers`, `/api/get/{id}`, `/api/queue`, and `/api/overview` then show that user's reading state |
 | `POST /api/inbox` | Upload one file (multipart `file`) into `inbox/` |
 | `POST /api/unstage` | Remove a staged inbox file (`{path}`) |
 | `POST /api/plan` | `{items}`: the plan, its cost, and possible duplicates |

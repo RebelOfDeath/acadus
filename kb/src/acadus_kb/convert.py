@@ -1,0 +1,196 @@
+"""`acadus-kb kind set`: turn a personal KB into a shared one and back.
+
+Going shared moves each paper's `reading` block and `## Notes` into the
+overlay of one named user (the owner), and moves `[focus] concepts` with
+them. Going personal moves one user's state back. Both directions edit record
+text in place (recordtext.py), so a record that went shared and came back
+has exactly the bytes it started with, human_reviewed records included. The
+conversion checks that for every record before it writes anything, and a
+record it cannot restore byte for byte stops the whole run.
+
+The overlay lives at `overlay/personal.sqlite`.
+It holds a person's private state, so in a shared KB it is listed in
+.gitignore and never committed (converting to shared adds the ignore line and
+untracks the folder; converting back removes the line unless other users'
+rows remain)."""
+from __future__ import annotations
+
+import shutil
+
+from . import index, personal, recordtext, tomledit
+from .config import CONFIG_NAME
+from .kb import KBError, Lock, Store
+from .markdown import split_doc
+from .util import atomic_write
+from .validate import Validator
+
+
+def _require_clean_tree(kb) -> str:
+    if not kb.is_git() or not shutil.which("git"):
+        return "not a git repository, so the working tree could not be checked"
+    dirty = kb.git("status", "--porcelain", check=False).stdout.splitlines()
+    if dirty:
+        shown = "\n  ".join(dirty[:8]) + (f"\n  ... and {len(dirty) - 8} more" if len(dirty) > 8 else "")
+        raise KBError("the git working tree has uncommitted changes; commit or stash them first so the conversion "
+                      f"is one reviewable commit:\n  {shown}")
+    return "clean"
+
+
+def _commit(kb, message: str) -> str | None:
+    if not kb.is_git() or not shutil.which("git"):
+        return None
+    kb.git("add", "-A")
+    r = kb.git("commit", "-m", message, check=False)
+    if r.returncode != 0:
+        raise KBError(f"the conversion is written but git could not commit it: {(r.stderr or r.stdout).strip()[:300]}")
+    return kb.git("rev-parse", "HEAD", check=False).stdout.strip()
+
+
+def _to_shared_text(text: str, keep_notes: bool) -> tuple[str, dict, str | None]:
+    """(shared text, the reading block, the notes moved out or None)."""
+    new, block = recordtext.swap_reading_for_added_at(text)
+    notes = None
+    parts = recordtext.split_notes(new)
+    if parts is not None and parts[1] != "" and not keep_notes:
+        notes = parts[1]
+        new = recordtext.with_notes(new, "")
+    return new, block, notes
+
+
+def _to_personal_text(text: str, block: dict | None, notes: str | None) -> str:
+    if block is None:
+        block = personal.default_reading(recordtext.added_at(text))
+    new = recordtext.swap_added_at_for_reading(text, block)
+    if notes:
+        parts = recordtext.split_notes(new)
+        if parts is None:
+            raise KBError("a record has no ## Notes section to restore notes into")
+        team = parts[1]
+        if team == "":
+            new = parts[0] + "\n" + notes
+        else:
+            new = new + ("" if new.endswith("\n") else "\n") + "\n" + notes.lstrip("\n")
+    return new
+
+
+def to_shared(kb, owner, keep_notes_as_team_notes: bool = False) -> dict:
+    email = personal.user_email(owner)
+    if email is None:
+        raise KBError("converting to a shared knowledge base needs --owner EMAIL: the person whose reading state and notes move into the overlay")
+    if kb.kind == "shared":
+        raise KBError("this knowledge base is already shared")
+    tree = _require_clean_tree(kb)
+    with Lock(kb, "kind-set"):
+        store = Store(kb)
+        backend = personal.backend_for(kb)
+        moved_reading, moved_notes, kept_notes = {}, {}, 0
+        for rel in store.list("papers"):
+            text = store.read(rel)
+            fm, _ = split_doc(text)
+            if "reading" not in fm:
+                continue
+            try:
+                new, block, notes = _to_shared_text(text, keep_notes_as_team_notes)
+                back = _to_personal_text(new, block, notes)
+                new_fm, _ = split_doc(new)
+            except KBError as e:
+                raise KBError(f"{rel}: {e}")
+            if back != text or new_fm != {**{k: v for k, v in fm.items() if k != "reading"}, "added_at": block["added_at"]}:
+                raise KBError(f"{rel}: cannot be converted without changing bytes (unusual formatting in the frontmatter "
+                              "or the notes section); nothing was written")
+            store.write(rel, new)
+            pid = fm["paper_id"]
+            moved_reading[pid] = block
+            if notes is not None:
+                moved_notes[pid] = notes
+            elif keep_notes_as_team_notes and (recordtext.split_notes(text) or ("", ""))[1]:
+                kept_notes += 1
+        errors = Validator(kb, kind="shared", converting=True).run(store, store.changed())
+        if errors:
+            store.discard()
+            raise KBError("the converted records do not validate; nothing was written:\n  " + "\n  ".join(errors[:8]))
+        focus = list(kb.config.get("focus.concepts") or [])
+        try:
+            for pid, block in moved_reading.items():
+                backend.set_reading(email, pid, block)
+            for pid, notes in moved_notes.items():
+                backend.set_notes(email, pid, notes)
+            if focus:
+                backend.set_focus(email, focus)
+            store.commit()
+        except BaseException:
+            # Nothing may be left half moved: take the rows back out.
+            for pid in moved_reading:
+                backend.set_reading(email, pid, None)
+                backend.set_notes(email, pid, None)
+            if focus:
+                backend.set_focus(email, [])
+            if hasattr(backend, "remove_if_empty"):
+                backend.remove_if_empty()
+            raise
+        _write_config(kb, "shared", focus=[] if focus else None)
+        personal.ignore_overlay(kb)
+        if personal.tracked_overlay_files(kb):
+            kb.git("rm", "--cached", "-r", "-q", "--", personal.OVERLAY_DIR)
+        index.update(kb, full=True)
+        sha = _commit(kb, f"acadus-kb: convert to a shared knowledge base (state of {email} moved to overlay/)")
+    return {"status": "success", "kind": "shared", "owner": email, "papers": len(moved_reading),
+            "reading_moved": len(moved_reading), "notes_moved": len(moved_notes),
+            "notes_kept_as_team_notes": kept_notes, "focus_concepts_moved": len(focus),
+            "overlay": f"{personal.OVERLAY_DIR}/{personal.OVERLAY_FILE}", "git": tree, "commit": sha}
+
+
+def to_personal(kb, from_user) -> dict:
+    email = personal.user_email(from_user)
+    if email is None:
+        raise KBError("converting to a personal knowledge base needs --from-user EMAIL: the person whose overlay becomes the reading state in the records")
+    if kb.kind != "shared":
+        raise KBError("this knowledge base is already personal")
+    tree = _require_clean_tree(kb)
+    backend = personal.backend_for(kb)
+    if email not in backend.users():
+        known = ", ".join(backend.users()) or "nobody"
+        raise KBError(f"the overlay has no state for {email} (it has: {known})")
+    with Lock(kb, "kind-set"):
+        store = Store(kb)
+        readings = backend.list_reading(email)
+        notes = backend.list_notes(email)
+        focus = backend.get_focus(email)
+        restored = 0
+        for rel in store.list("papers"):
+            text = store.read(rel)
+            pid = split_doc(text)[0]["paper_id"]
+            try:
+                new = _to_personal_text(text, readings.get(pid), notes.get(pid))
+            except KBError as e:
+                raise KBError(f"{rel}: {e}")
+            store.write(rel, new)
+            restored += 1
+        errors = Validator(kb, kind="personal", converting=True).run(store, store.changed())
+        if errors:
+            store.discard()
+            raise KBError("the converted records do not validate; nothing was written:\n  " + "\n  ".join(errors[:8]))
+        store.commit()
+        _write_config(kb, "personal", focus=focus or None)
+        backend.delete_user(email)
+        others = backend.users()
+        if hasattr(backend, "remove_if_empty"):
+            backend.remove_if_empty()
+        if not others:
+            # Other people's rows stay ignored by git, so a personal KB never commits them.
+            personal.unignore_overlay(kb)
+        index.update(kb, full=True)
+        sha = _commit(kb, f"acadus-kb: convert to a personal knowledge base (state of {email} moved into the records)")
+    return {"status": "success", "kind": "personal", "from_user": email, "papers": restored,
+            "reading_restored": len(readings), "notes_restored": len(notes), "focus_concepts_restored": len(focus),
+            "left_in_overlay": others, "git": tree, "commit": sha}
+
+
+def _write_config(kb, kind: str, focus: list[str] | None) -> None:
+    path = kb.root / CONFIG_NAME
+    text = tomledit.set_value(path.read_text(encoding="utf-8"), "kb", "kind", kind)
+    if focus is not None:
+        text = tomledit.set_value(text, "focus", "concepts", focus)
+        kb.config.set("focus.concepts", focus)
+    atomic_write(path, text)
+    kb.config.set("kb.kind", kind)

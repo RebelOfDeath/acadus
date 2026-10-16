@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -27,6 +28,12 @@ def _kb(args) -> KB:
     return KB.find(Path(args.kb) if getattr(args, "kb", None) else None)
 
 
+def _user(args) -> str | None:
+    """The person on whose behalf a command reads or writes personal state:
+    `--user`, else ACADUS_USER. A personal KB ignores it."""
+    return getattr(args, "user", None) or os.environ.get("ACADUS_USER") or None
+
+
 def _table(rows: list[list], headers: list[str]) -> None:
     if QUIET or not rows:
         return
@@ -42,7 +49,7 @@ def _table(rows: list[list], headers: list[str]) -> None:
 
 def cmd_init(args) -> dict:
     from .init import init
-    res = init(Path(args.path or "."), name=args.name, git=not args.no_git)
+    res = init(Path(args.path or "."), name=args.name, git=not args.no_git, kind=args.kind)
     say(f"Initialized acadus-kb at {res['root']} ({len(res['created'])} items created, git {res['git']}).")
     return res
 
@@ -132,7 +139,7 @@ def cmd_add(args) -> dict:
         say(f"Estimated cost:        ${res['plan']['estimated_cost_usd']:.2f}")
         return res
     res = sync(kb, budget_usd=args.budget_usd, offline=args.offline, extra_candidates=cands, only=set(),
-               include_sources=False, command="add")
+               include_sources=False, command="add", user=_user(args))
     say(f"Added {len(res.get('new_papers') or [])} new papers; merged {res.get('intake', {}).get('merged', 0)} into existing records.")
     return res
 
@@ -203,7 +210,7 @@ def cmd_sync(args) -> dict:
     from .pipeline import sync
     kb = _kb(args)
     res = sync(kb, plan=args.plan, stale_limit=args.stale_limit, budget_usd=args.budget_usd, offline=args.offline,
-               pr=args.pr, retry_failed=args.retry_failed)
+               pr=args.pr, retry_failed=args.retry_failed, user=_user(args))
     if args.plan and res.get("status") == "success":
         p = res["plan"]
         say(f"Papers to intake:      {p['intake']}")
@@ -248,7 +255,7 @@ def cmd_recard(args) -> dict:
 def cmd_mark(args) -> dict:
     from .reading import mark
     kb = _kb(args)
-    res = mark(kb, args.paper_id, args.status, args.priority)
+    res = mark(kb, args.paper_id, args.status, args.priority, user=_user(args))
     say(f"{args.paper_id}: {res.get('reading', {}).get('status')}")
     return res
 
@@ -289,7 +296,7 @@ def cmd_search(args) -> dict:
 def cmd_get(args) -> dict:
     from .query import get
     kb = _kb(args)
-    res = get(kb, args.id)
+    res = get(kb, args.id, user=_user(args))
     if args.format == "md":
         say(res.get("markdown", ""))
     else:
@@ -343,7 +350,7 @@ def cmd_contradictions(args) -> dict:
 def cmd_queue(args) -> dict:
     from .queue import reading_queue
     kb = _kb(args)
-    rows = reading_queue(kb, n=args.n)
+    rows = reading_queue(kb, n=args.n, user=_user(args))
     _table([[i + 1, r["id"], (r.get("title") or "")[:50], f"{r['score']:.2f}", r["why"]] for i, r in enumerate(rows)],
            ["#", "paper", "title", "score", "why"])
     return {"status": "success", "queue": rows}
@@ -413,11 +420,11 @@ def cmd_proposals(args) -> dict:
 def cmd_serve(args) -> dict:
     if args.what == "mcp":
         from .mcp_server import serve
-        serve(_kb(args))
+        serve(_kb(args), user=_user(args))
     elif args.what == "web":
         from .web import serve
         serve(_kb(args), host=args.host, port=args.port, open_browser=args.open,
-              token=args.token)
+              token=args.token, user=_user(args))
     else:
         raise KBError("usage: acadus-kb serve mcp | serve web")
     return {"status": "success"}
@@ -439,6 +446,51 @@ def cmd_quartz(args) -> dict:
     return res
 
 
+def cmd_kind(args) -> dict:
+    from . import convert
+    kb = _kb(args)
+    if args.action == "show":
+        say(kb.kind)
+        return {"status": "success", "kind": kb.kind}
+    if args.value is None:
+        raise KBError("usage: acadus-kb kind set personal --from-user EMAIL | kind set shared --owner EMAIL")
+    if args.value == "shared":
+        if args.from_user:
+            raise KBError("--from-user belongs to `kind set personal`; use --owner EMAIL here")
+        res = convert.to_shared(kb, args.owner, keep_notes_as_team_notes=args.keep_notes_as_team_notes)
+        say(f"Converted to a shared knowledge base: moved {res['reading_moved']} reading blocks and {res['notes_moved']} notes "
+            f"of {res['owner']} into {res['overlay']}.")
+    else:
+        if args.owner or args.keep_notes_as_team_notes:
+            raise KBError("--owner and --keep-notes-as-team-notes belong to `kind set shared`; use --from-user EMAIL here")
+        res = convert.to_personal(kb, args.from_user)
+        say(f"Converted to a personal knowledge base: restored {res['reading_restored']} reading blocks and "
+            f"{res['notes_restored']} notes of {res['from_user']}.")
+    return res
+
+
+def cmd_focus(args) -> dict:
+    from . import personal
+    from .kb import Store
+    kb = _kb(args)
+    state = personal.for_kb(kb, _user(args))
+    if args.action == "show":
+        pass
+    elif args.action == "clear":
+        state.set_focus_concepts([])
+    else:
+        if not args.slugs:
+            raise KBError("usage: acadus-kb focus set SLUG...")
+        known = {e["slug"] for e in Store(kb).registry("concept")}
+        unknown = [s for s in args.slugs if s not in known]
+        if unknown:
+            raise KBError(f"not concepts in this knowledge base: {', '.join(unknown)}")
+        state.set_focus_concepts(list(dict.fromkeys(args.slugs)))
+    focus = state.focus_concepts()
+    say(", ".join(focus) if focus else "No focus concepts.")
+    return {"status": "success", "focus": focus}
+
+
 def cmd_update_assets(args) -> dict:
     from .init import update_assets
     kb = _kb(args)
@@ -448,6 +500,10 @@ def cmd_update_assets(args) -> dict:
 
 
 # Parser ------------------------------------------------------------------------------
+
+def _user_option(parser, what: str) -> None:
+    parser.add_argument("--user", metavar="EMAIL", help=f"{what} (default: ACADUS_USER; a personal KB ignores it)")
+
 
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="acadus-kb", description="Turn the papers you read into a maintained knowledge graph.")
@@ -469,6 +525,8 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("path", nargs="?")
     s.add_argument("--name")
     s.add_argument("--no-git", action="store_true")
+    s.add_argument("--kind", choices=["personal", "shared"], default="personal",
+                   help="shared: reading state and notes live in per-person overlays that git ignores")
     s.set_defaults(func=cmd_init)
 
     s = sub.add_parser("doctor", help="check the provider (claude CLI, API key, or endpoint), dependencies, Zotero paths")
@@ -485,6 +543,7 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--budget-usd", type=float)
     s.add_argument("--offline", action="store_true")
     s.add_argument("--plan", action="store_true", help="print how many papers would be added and the estimated cost, then stop")
+    _user_option(s, "shared KB: the person who receives --status and .bib reading statuses")
     s.set_defaults(func=cmd_add)
 
     s = sub.add_parser("heal", help="give a paper without full text another source, then rerun its pipeline")
@@ -518,6 +577,7 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--offline", action="store_true")
     s.add_argument("--pr", action="store_true", help="push a branch and open a PR (team mode)")
     s.add_argument("--retry-failed", action="store_true", help="run the acquire ladder again for every paper without full text")
+    _user_option(s, "shared KB: the person who receives reading statuses that sources set on new papers")
     s.set_defaults(func=cmd_sync)
 
     s = sub.add_parser("recard", help="run the card stage again for current cards, for example after a model change")
@@ -534,6 +594,7 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("paper_id")
     s.add_argument("status", choices=["unread", "skimmed", "reading", "read"])
     s.add_argument("--priority", type=float)
+    _user_option(s, "shared KB: whose reading status this is")
     s.set_defaults(func=cmd_mark)
 
     sub.add_parser("validate", help="run the validation gate over every file").set_defaults(func=cmd_validate)
@@ -549,6 +610,7 @@ def build_parser() -> argparse.ArgumentParser:
     s = sub.add_parser("get", help="the full record for a paper, concept, challenge, or claim id")
     s.add_argument("id")
     s.add_argument("--format", choices=["json", "md"], default="json")
+    _user_option(s, "shared KB: add this person's reading block and notes to a paper")
     s.set_defaults(func=cmd_get)
 
     s = sub.add_parser("graph", help="typed traversal from a node, or `graph export`")
@@ -571,6 +633,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     s = sub.add_parser("queue", help="the reading queue with its score breakdown")
     s.add_argument("--n", type=int, default=20)
+    _user_option(s, "shared KB: whose reading state ranks the queue")
     s.set_defaults(func=cmd_queue)
 
     s = sub.add_parser("brief", help="write briefs/<date>.md: what moved since a date")
@@ -611,7 +674,23 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--port", type=int, default=8421)
     s.add_argument("--token", help="web: API token; default is a random one, or ACADUS_WEB_TOKEN")
     s.add_argument("--open", action="store_true", help="web: open the browser")
+    _user_option(s, "shared KB: whose reading state and notes the server shows and changes")
     s.set_defaults(func=cmd_serve)
+
+    s = sub.add_parser("kind", help="show the knowledge base kind, or convert it: personal (state in the records) or shared (per-person overlay)")
+    s.add_argument("action", choices=["show", "set"])
+    s.add_argument("value", nargs="?", choices=["personal", "shared"])
+    s.add_argument("--owner", metavar="EMAIL", help="set shared: the person whose reading state and notes move into the overlay")
+    s.add_argument("--from-user", metavar="EMAIL", help="set personal: the person whose overlay becomes the reading state in the records")
+    s.add_argument("--keep-notes-as-team-notes", action="store_true",
+                   help="set shared: leave each paper's ## Notes in the record as team notes instead of moving it to the owner")
+    s.set_defaults(func=cmd_kind)
+
+    s = sub.add_parser("focus", help="show, set, or clear the concepts the reading queue favours")
+    s.add_argument("action", choices=["show", "set", "clear"])
+    s.add_argument("slugs", nargs="*", metavar="SLUG")
+    _user_option(s, "shared KB: whose focus concepts these are")
+    s.set_defaults(func=cmd_focus)
 
     s = sub.add_parser("agent", help="install the acadus-kb skill and MCP server into Claude Code or Codex")
     s.add_argument("action", choices=["install", "uninstall"])

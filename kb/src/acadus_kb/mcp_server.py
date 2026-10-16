@@ -43,11 +43,17 @@ def _load_server_class():
         return FastMCP, False
 
 
-def build_server(kb):
+def build_server(kb, user=None):
+    """`user` is the person whose reading state and notes `get`, `queue`, and
+    `mark` use in a shared KB: an email, or a function returning the current
+    one (a server resolves it per request). A personal KB ignores it."""
     from . import graph, search as search_mod
     from . import query as q
     from .queue import reading_queue
     from .reading import mark as mark_paper
+
+    def who():
+        return user() if callable(user) else user
 
     Server, v2 = _load_server_class()
     kwargs = {"name": "acadus-kb", "instructions": INSTRUCTIONS}
@@ -63,7 +69,7 @@ def build_server(kb):
     @server.tool(description="The full record for a paper id, concept or challenge slug, or claim id: frontmatter, "
                              "rendered sections, and the human-owned Notes or Discussion.")
     def get(id: str) -> dict:
-        res = q.get(kb, id)
+        res = q.get(kb, id, user=who())
         res.pop("markdown", None)
         return res
 
@@ -95,7 +101,7 @@ def build_server(kb):
     @server.tool(description="The reading queue: unread papers (and papers read ones cite but the KB lacks), each "
                              "with its score breakdown and a plain-language why.")
     def queue(n: int = 20) -> dict:
-        return {"queue": reading_queue(kb, n=n)}
+        return {"queue": reading_queue(kb, n=n, user=who())}
 
     @server.tool(description="Read-only SQL (SELECT or WITH) against the index, row-capped at 200. Tables: nodes, "
                              "edges, claims, authors, paper_authors, venues, external_refs, chunks, nodes_fts, chunks_fts, meta.")
@@ -105,7 +111,7 @@ def build_server(kb):
     @server.tool(description="Set a paper's reading status (unread, skimmed, reading, read). The one write tool; "
                              "same path as `acadus-kb mark`.")
     def mark(paper_id: str, status: str) -> dict:
-        return mark_paper(kb, paper_id, status)
+        return mark_paper(kb, paper_id, status, user=who())
 
     @server.tool(description="File a proposal (merge-concepts, split-concept, add-alias, reparent, merge-challenges, "
                              "challenge-status, dedupe-papers, retire-pending, promote-challenge) for a human to review. Never applies it.")
@@ -120,7 +126,12 @@ def _read_rel(kb, rel: str) -> str:
     rel = rel.lstrip("/")
     top = rel.split("/", 1)[0]
     target = (kb.root / rel).resolve()
-    if top not in RESOURCE_DIRS + ("registry",) or kb.root.resolve() not in target.parents or not target.is_file():
+    root = kb.root.resolve()
+    # The resolved path, not the one asked for, must sit in an allowed folder:
+    # `papers/../overlay/personal.sqlite` starts in `papers`.
+    allowed = RESOURCE_DIRS + ("registry",)
+    inside = target.relative_to(root).parts[0] in allowed if root in target.parents else False
+    if top not in allowed or not inside or not target.is_file():
         raise KBError(f"no knowledge base file {rel!r}")
     return target.read_text(encoding="utf-8")
 
@@ -180,5 +191,5 @@ def file_external_proposal(kb, kind: str, patch: dict, rationale: str, evidence:
     return {"status": "success", "proposal": p["id"], "note": "Filed for human review; nothing was applied."}
 
 
-def serve(kb) -> None:
-    build_server(kb).run("stdio")
+def serve(kb, user=None) -> None:
+    build_server(kb, user=user).run("stdio")

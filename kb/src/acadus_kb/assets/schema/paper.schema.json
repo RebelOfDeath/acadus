@@ -140,6 +140,10 @@
         "type": "string"
       }
     },
+    "added_at": {
+      "type": "string",
+      "description": "When the paper entered the knowledge base. Set only in a shared knowledge base, where the reading block (which carries the date in a personal one) does not exist."
+    },
     "reading": {
       "type": "object",
       "additionalProperties": false,

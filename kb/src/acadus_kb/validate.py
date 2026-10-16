@@ -76,10 +76,22 @@ def _merge_additions(local: dict, packaged: dict) -> None:
 
 
 class Validator:
-    def __init__(self, kb):
+    """`kind` overrides the KB's own (a conversion validates the records it
+    is about to write under the kind it is converting to). `converting`
+    skips the comparison with git HEAD, since a conversion moves reading
+    state and notes out of (or back into) human_reviewed records on purpose;
+    the converter checks those edits itself, byte for byte."""
+
+    def __init__(self, kb, kind: str | None = None, converting: bool = False):
         self.kb = kb
+        self.kind = kind or kb.kind
+        self.converting = converting
         self.schemas = {name: with_packaged_additions(kb.load_schema(name), name)
                         for name in ("paper", "concept", "challenge", "proposal", "registry")}
+        if self.kind == "shared":
+            # A shared record has no reading block (it is checked in _paper).
+            req = self.schemas["paper"].get("required") or []
+            self.schemas["paper"]["required"] = [k for k in req if k != "reading"]
         self.ratio = float(kb.config.get("card.evidence_ratio") or 0.90)
 
     def __call__(self, store, changed: list[str] | None = None) -> list[str]:
@@ -175,6 +187,8 @@ class Validator:
                     if data["kind"] == "dedupe-papers" and pid not in paper_ids:
                         errors.append(f"{rel}: patch.{key} names unknown paper {pid!r}")
 
+        errors += self._overlay_untracked()
+
         # Human-reviewed records stay byte-identical to their committed version.
         errors += self._human_reviewed(store, changed)
         return errors
@@ -182,10 +196,13 @@ class Validator:
     # Checks -------------------------------------------------------------------
     def _paper(self, store, rel, fm, body, labels, concept_slugs, challenge_slugs, paper_ids, claim_index, deep) -> list[str]:
         errors = []
+        if self.kind == "shared" and "reading" in fm:
+            errors.append(f"{rel}: a shared knowledge base keeps no `reading` block in its records; "
+                          "reading status and personal notes live in each person's overlay")
         try:
             jsonschema.validate(fm, self.schemas["paper"])
         except jsonschema.ValidationError as e:
-            return [f"{rel}: {e.message} at {'/'.join(map(str, e.absolute_path))}"]
+            return errors + [f"{rel}: {e.message} at {'/'.join(map(str, e.absolute_path))}"]
         pid = fm["paper_id"]
         if rel.rsplit("/", 1)[-1] != f"{pid}.md":
             errors.append(f"{rel}: file name does not match paper_id {pid!r}")
@@ -289,10 +306,19 @@ class Validator:
             errors.append(f"{rel}: {what} do not match a fresh regeneration{hint}")
         return errors
 
+    def _overlay_untracked(self) -> list[str]:
+        """A shared KB's overlay holds people's private state; git must not track it."""
+        if self.kind != "shared" or self.converting:
+            return []
+        from .personal import tracked_overlay_files
+        files = tracked_overlay_files(self.kb)
+        return [f"{f}: tracked by git in a shared knowledge base; private state must stay out of git "
+                f"(run `git rm --cached -r overlay` and keep `overlay/` in .gitignore)" for f in files]
+
     def _human_reviewed(self, store, changed: list[str] | None) -> list[str]:
         """Compares human_reviewed records with git HEAD, outside `reading`."""
         kb = self.kb
-        if not kb.is_git():
+        if self.converting or not kb.is_git():
             return []
         errors = []
         rels = changed if changed is not None else store.list("papers") + store.list("concepts") + store.list("challenges")

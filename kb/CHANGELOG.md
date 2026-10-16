@@ -51,6 +51,45 @@ rule that a model change cannot trigger.
 - The Docker image takes the build argument `WITH_CLAUDE_CLI` (default `1`);
   `0` leaves out Node.js and the Claude Code CLI.
 
+Personal state and knowledge base kinds, the first step toward sharing a
+knowledge base between people.
+
+- `kb.kind` in `acadus-kb.toml` is `personal` (the default; every existing
+  knowledge base) or `shared`. A personal knowledge base behaves exactly as
+  before, byte for byte, on `get`, `queue`, `mark`, the papers list, the
+  overview, and the MCP tools.
+- Reading status, personal notes, and focus concepts sit behind one
+  interface (`personal.py`) with a file backend (the records and the
+  config) and an overlay backend (a per-user store; locally the SQLite file
+  `overlay/personal.sqlite`). In a shared knowledge base the records carry no
+  `reading` block, the index holds no reading status, `## Notes` is the
+  team's, and each person sees and changes only their own state. The
+  validator rejects a `reading` block in a shared record.
+- `--user EMAIL` (default `ACADUS_USER`) on `mark`, `get`, `queue`, `add`,
+  `sync`, `serve mcp`, and `serve web` says whose state a shared knowledge
+  base shows. `mark` without a user fails in a shared knowledge base.
+- `acadus-kb kind show` and `kind set shared --owner EMAIL
+  [--keep-notes-as-team-notes]` / `kind set personal --from-user EMAIL`
+  convert a knowledge base in place and in git. A record that goes shared
+  and comes back has exactly its original bytes, `human_reviewed` records
+  included. Both directions refuse on a dirty git working tree.
+- In a shared knowledge base `overlay/` stays out of git: a sync commit
+  leaves it out, `kind set shared` and `init --kind shared` add it to
+  `.gitignore` (and the conversion untracks it), and `validate` fails when
+  git tracks a file under it. `kind set personal` removes the ignore line
+  unless other users' rows remain.
+- `acadus-kb focus show|set|clear [--user EMAIL]` manages focus concepts in
+  either kind of knowledge base.
+- `personal.strip_personal` returns a record's text without its personal
+  state, for contributions to another knowledge base.
+- Shared records keep the date they entered the knowledge base in a new
+  optional frontmatter field, `added_at`, since they have no `reading`
+  block to hold it. Dates in timelines, briefs, and the papers list use it.
+- A brief of a shared knowledge base has no reading queue section.
+- `kb://` resources could be read from any folder under the knowledge base
+  through a path such as `papers/../overlay/personal.sqlite`; the resolved
+  path must now sit in an allowed folder.
+
 ## 1.1.0 (2026-10-04)
 
 Fixes and additions for running several knowledge bases side by side, as

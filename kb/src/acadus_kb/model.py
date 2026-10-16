@@ -17,7 +17,9 @@ ADDRESSING = ("addresses", "partially-addresses")
 
 
 def paper_date(fm: dict) -> str | None:
-    return (fm.get("reading") or {}).get("added_at")
+    """When the paper entered the knowledge base. A shared KB keeps the date
+    as a top-level `added_at`; a personal KB keeps it in the `reading` block."""
+    return fm.get("added_at") or (fm.get("reading") or {}).get("added_at")
 
 
 class Snapshot:

@@ -78,15 +78,15 @@ class Hub:
 
 # Read models ----------------------------------------------------------------
 
-def overview(kb) -> dict:
-    from . import index, query
+def overview(kb, user=None) -> dict:
+    from . import index, personal, query
     from .proposals import open_proposals
     from .heal import card_estimate
     from .providers.claude_cli import ClaudeCLI
     con = index.open_read(kb)
     try:
         kinds = {r[0]: r[1] for r in con.execute("SELECT kind, count(*) FROM nodes GROUP BY kind")}
-        reading = {r[0]: r[1] for r in con.execute("SELECT status, count(*) FROM nodes WHERE kind = 'paper' GROUP BY status")}
+        reading = personal.for_kb(kb, user).reading_counts(con)
         stubs = con.execute("SELECT count(*) FROM nodes WHERE kind = 'concept' AND status = 'stub'").fetchone()[0]
         open_ch = con.execute("SELECT count(*) FROM nodes WHERE kind = 'challenge' AND status = 'open'").fetchone()[0]
         thin = con.execute("SELECT count(*) FROM nodes WHERE kind = 'paper' AND json_extract(json, '$.extraction.status') "
@@ -144,8 +144,9 @@ def nodes(kb) -> list[dict]:
         con.close()
 
 
-def papers(kb, status: str | None, sort: str, text: str | None = None) -> list[dict]:
-    from . import index
+def papers(kb, status: str | None, sort: str, text: str | None = None, user=None) -> list[dict]:
+    from . import index, personal
+    state = personal.for_kb(kb, user)
     con = index.open_read(kb)
     try:
         rows = [json.loads(r[0]) for r in con.execute("SELECT json FROM nodes WHERE kind = 'paper'")]
@@ -153,7 +154,7 @@ def papers(kb, status: str | None, sort: str, text: str | None = None) -> list[d
         con.close()
     out = []
     for fm in rows:
-        reading = fm.get("reading") or {"status": "unread", "added_at": ""}
+        reading = state.reading_for(fm) or {"status": "unread", "added_at": ""}
         ex = fm.get("extraction") or {}
         if status and reading.get("status") != status:
             continue
@@ -232,7 +233,14 @@ def _cli_args(kb) -> list[str]:
     return [sys.executable, "-m", "acadus_kb", "--kb", str(kb.root)]
 
 
-def start_add(kb, hub: Hub, items: list[dict], decisions: dict | None = None) -> dict:
+def _user_args(kb, user) -> list[str]:
+    """`--user EMAIL` for a subprocess, only where the KB is shared."""
+    from .personal import user_email
+    email = user_email(user) if kb.is_shared else None
+    return ["--user", email] if email else []
+
+
+def start_add(kb, hub: Hub, items: list[dict], decisions: dict | None = None, user=None) -> dict:
     args = []
     for it in items:
         if it.get("path"):
@@ -246,7 +254,7 @@ def start_add(kb, hub: Hub, items: list[dict], decisions: dict | None = None) ->
         raise KBError("nothing to add")
     # The page asked about every likely duplicate in the plan step, so the
     # subprocess must not stop to ask again.
-    extra = ["--on-duplicate", "add"]
+    extra = ["--on-duplicate", "add", *_user_args(kb, user)]
     if decisions:
         extra = ["--decisions", json.dumps({str(k): str(v) for k, v in decisions.items()})] + extra
     return start_job(kb, hub, ["add", *args, *extra], f"acadus-kb add {len(args)} item{'s' if len(args) != 1 else ''}",
@@ -394,11 +402,12 @@ def _progress_event(line: str) -> dict | None:
 
 # Ask: claude -p with the MCP server --------------------------------------------------
 
-def ask_args(kb, question: str, workdir: str) -> list[str]:
+def ask_args(kb, question: str, workdir: str, user=None) -> list[str]:
     from .providers.claude_cli import ClaudeCLI
     cli = ClaudeCLI(kb.config)
     mcp = {"mcpServers": {"acadus-kb": {"command": sys.executable,
-                                        "args": ["-m", "acadus_kb", "--kb", str(kb.root), "serve", "mcp"]}}}
+                                        "args": ["-m", "acadus_kb", "--kb", str(kb.root), "serve", "mcp",
+                                                 *_user_args(kb, user)]}}}
     cfg = Path(workdir) / "mcp.json"
     cfg.write_text(json.dumps(mcp), encoding="utf-8")
     prompt = Path(workdir) / "ask.md"
@@ -417,7 +426,7 @@ def ask_args(kb, question: str, workdir: str) -> list[str]:
             question]
 
 
-def start_ask(kb, hub: Hub, question: str, about: str | None) -> dict:
+def start_ask(kb, hub: Hub, question: str, about: str | None, user=None) -> dict:
     question = question.strip()
     if not question:
         raise KBError("empty question")
@@ -426,7 +435,7 @@ def start_ask(kb, hub: Hub, question: str, about: str | None) -> dict:
     if about:
         from .query import get
         try:
-            rec = get(kb, about)
+            rec = get(kb, about, user=user)
             label = (rec.get("frontmatter") or {}).get("title") or (rec.get("frontmatter") or {}).get("label") or about
         except KBError:
             label = about
@@ -437,7 +446,7 @@ def start_ask(kb, hub: Hub, question: str, about: str | None) -> dict:
         tools: dict[str, dict] = {}
         text, final, result = "", None, None
         try:
-            proc = subprocess.Popen(ask_args(kb, full, workdir), stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+            proc = subprocess.Popen(ask_args(kb, full, workdir, user), stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
                                     cwd=workdir, env=os.environ.copy())
             for line in proc.stdout:
                 try:
@@ -532,7 +541,10 @@ def asks(kb) -> list[dict]:
 
 # The app --------------------------------------------------------------------------------
 
-def build_app(kb, token: str):
+def build_app(kb, token: str, user=None):
+    """`user` is the person whose reading state and notes a shared KB shows
+    and changes: an email, or a function of the request that returns one (a
+    server resolves it from its login). A personal KB ignores it."""
     from sse_starlette.sse import EventSourceResponse
     from starlette.applications import Starlette
     from starlette.requests import Request
@@ -546,6 +558,9 @@ def build_app(kb, token: str):
 
     hub = Hub()
     web = _web_dir()
+
+    def who(request):
+        return user(request) if callable(user) else user
 
     def authed(request: Request) -> bool:
         host = (request.headers.get("host") or "").rsplit(":", 1)[0]
@@ -700,33 +715,33 @@ def build_app(kb, token: str):
     routes = [
         Route("/", index_page),
         Route("/healthz", healthz),
-        Route("/api/overview", api(lambda r, b: overview(kb))),
+        Route("/api/overview", api(lambda r, b: overview(kb, user=who(r)))),
         Route("/api/nodes", api(lambda r, b: nodes(kb))),
-        Route("/api/papers", api(lambda r, b: papers(kb, q(r, "status"), q(r, "sort", "added"), q(r, "text")))),
+        Route("/api/papers", api(lambda r, b: papers(kb, q(r, "status"), q(r, "sort", "added"), q(r, "text"), user=who(r)))),
         Route("/api/source/{id:path}", api(lambda r, b: source_info(kb, r.path_params["id"]))),
         Route("/api/search", api(lambda r, b: search_mod.search(kb, q(r, "q", ""), kind=q(r, "kind"), limit=int(q(r, "limit", 20))))),
-        Route("/api/get/{id:path}", api(lambda r, b: {k: v for k, v in query.get(kb, r.path_params["id"]).items() if k != "markdown"})),
+        Route("/api/get/{id:path}", api(lambda r, b: {k: v for k, v in query.get(kb, r.path_params["id"], user=who(r)).items() if k != "markdown"})),
         Route("/api/neighbors/{id:path}", api(lambda r, b: graph.neighbors(kb, r.path_params["id"], relation=q(r, "relation"),
                                                                              direction=q(r, "direction", "both"), depth=int(q(r, "depth", 1))))),
         Route("/api/concepts", api(lambda r, b: concepts(kb))),
         Route("/api/challenges", api(lambda r, b: query.challenges(kb, status=q(r, "status"), about=q(r, "about")))),
         Route("/api/contradictions", api(lambda r, b: query.contradictions(kb, about=q(r, "about")))),
         Route("/api/timeline/{slug:path}", api(lambda r, b: query.timeline(kb, r.path_params["slug"]))),
-        Route("/api/queue", api(lambda r, b: reading_queue(kb, n=int(q(r, "n", 20))))),
+        Route("/api/queue", api(lambda r, b: reading_queue(kb, n=int(q(r, "n", 20)), user=who(r)))),
         Route("/api/proposals", api(lambda r, b: proposals(kb))),
         Route("/api/proposals/{id}/{outcome:str}", api(decide), methods=["POST"]),
-        Route("/api/mark", api(lambda r, b: mark_paper(kb, b["paper_id"], b["status"])), methods=["POST"]),
+        Route("/api/mark", api(lambda r, b: mark_paper(kb, b["paper_id"], b["status"], user=who(r))), methods=["POST"]),
         Route("/api/inbox", upload, methods=["POST"]),
         Route("/api/unstage", api(unstage), methods=["POST"]),
         Route("/api/plan", api(plan), methods=["POST"]),
-        Route("/api/jobs", api(lambda r, b: {"id": start_add(kb, hub, b.get("items") or [], b.get("decisions"))["id"]}),
+        Route("/api/jobs", api(lambda r, b: {"id": start_add(kb, hub, b.get("items") or [], b.get("decisions"), user=who(r))["id"]}),
               methods=["POST"]),
         Route("/api/heal", api(lambda r, b: {"id": start_heal(kb, hub, b)["id"]}), methods=["POST"]),
         Route("/api/heal-upload", heal_upload, methods=["POST"]),
         Route("/api/retry-failed", api(lambda r, b: {"id": start_job(kb, hub, ["sync", "--retry-failed"],
                                                                      "acadus-kb sync --retry-failed")["id"]}), methods=["POST"]),
         Route("/api/promote", api(promote), methods=["POST"]),
-        Route("/api/ask", api(lambda r, b: {"id": start_ask(kb, hub, b.get("question") or "", b.get("about"))["id"]}), methods=["POST"]),
+        Route("/api/ask", api(lambda r, b: {"id": start_ask(kb, hub, b.get("question") or "", b.get("about"), user=who(r))["id"]}), methods=["POST"]),
         Route("/api/asks", api(lambda r, b: asks(kb))),
         Route("/api/stream/{id}", events),
         Route("/{name}", static),
@@ -735,7 +750,7 @@ def build_app(kb, token: str):
 
 
 def serve(kb, host: str = "127.0.0.1", port: int = 8421, open_browser: bool = False,
-          token: str | None = None) -> None:
+          token: str | None = None, user=None) -> None:
     import uvicorn
     from . import index
     if not (kb.root / ".acadus-kb" / "index.sqlite").exists():
@@ -746,4 +761,4 @@ def serve(kb, host: str = "127.0.0.1", port: int = 8421, open_browser: bool = Fa
     if open_browser:
         import webbrowser
         webbrowser.open(url)
-    uvicorn.run(build_app(kb, token), host=host, port=port, log_level="warning")
+    uvicorn.run(build_app(kb, token, user=user), host=host, port=port, log_level="warning")

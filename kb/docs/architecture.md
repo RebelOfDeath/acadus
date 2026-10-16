@@ -23,6 +23,8 @@ my-kb/
 ├── briefs/<date>.md         dated summaries of what moved
 ├── prompts/, schema/        the literal model instructions and output schemas
 ├── inbox/                   drop PDFs and .bib files here
+├── overlay/                 per-person reading state and notes (shared knowledge bases); git-ignored
+│   └── personal.sqlite
 └── .acadus-kb/              derived state, never committed
     ├── index.sqlite         the query index
     ├── cache/text/          acquired full text, by hash
@@ -33,7 +35,9 @@ my-kb/
 ```
 
 Everything outside `.acadus-kb/` is the knowledge base proper and lives in
-git. Everything inside it can be rebuilt: `acadus-kb reindex` rebuilds the
+git, except `overlay/`, which exists only in a shared knowledge base and stays
+out of git (see [Personal state](#personal-state-and-knowledge-base-kinds)).
+Everything inside `.acadus-kb/` can be rebuilt: `acadus-kb reindex` rebuilds the
 index, and a sync re-fetches missing text.
 
 ## Records
@@ -48,7 +52,8 @@ metadata and every extracted item; the body is rendered from it.
 |---|---|
 | `source_ids` | `doi`, `arxiv`, `openalex`, `s2`, `zotero`, `file_sha256`, `url` |
 | `title`, `authors`, `affiliations`, `year`, `venue`, `abstract`, `tags` | metadata |
-| `reading` | `status` (unread, skimmed, reading, read), `added_at`, `read_at`, `priority`: the one block you write, with `acadus-kb mark` |
+| `reading` | `status` (unread, skimmed, reading, read), `added_at`, `read_at`, `priority`: the one block you write, with `acadus-kb mark`. Absent in a shared knowledge base |
+| `added_at` | The date the paper entered a shared knowledge base, which has no `reading` block to hold it. Absent in a personal one |
 | `claims` | up to 8, each `{id, kind, text, strength, evidence, location}`; ids are stable across re-extraction (`<paper>#c3`) |
 | `concepts` | links `{slug, relation, evidence, location}`; relation is introduces, evaluates, applies, critiques, assumes, or surveys |
 | `challenges` | links `{slug, stance, evidence, location}`; stance is raises, addresses, partially-addresses, reframes, or evidences |
@@ -164,16 +169,106 @@ evidence.
 
 What you own:
 
-- `## Notes` on papers and `## Discussion` on concepts and challenges, byte
-  for byte. So is `## What it is` once written, and every brief once
+- `## Notes` on papers (the team's, in a shared knowledge base) and
+  `## Discussion` on concepts and challenges, byte for byte. So is `## What it is` once written, and every brief once
   generated.
-- The `reading` block, through `mark`.
+- The `reading` block, through `mark` (in a shared knowledge base, each person's own, in the overlay).
 - `human_reviewed: true` on any record freezes its machine-owned fields; the
   validator compares it with its committed version and fails the run on any
   change outside `reading`.
 - `registry/*.json`: a concept's label, aliases, parents, and related
   concepts live there, and its file mirrors them. Edit the registry, not the
   frontmatter.
+
+## Personal state and knowledge base kinds
+
+Three things belong to a person: the `reading` block (status, `added_at`,
+`read_at`, priority), personal notes, and `focus.concepts`. `kb.kind` in
+`acadus-kb.toml` decides where they live.
+
+| `kb.kind` | Where personal state lives | Notes |
+|---|---|---|
+| `personal` (default; every existing knowledge base) | The record files and the config, as always: the `reading` block in each paper's frontmatter, `## Notes` in its body, `[focus] concepts` in `acadus-kb.toml` | `## Notes` is yours |
+| `shared` | A per-user overlay, never the record files, the config, or the index. Locally it is the SQLite file `overlay/personal.sqlite`, one row per (user, record), listed in `.gitignore`. A server keeps the overlay in its database | `## Notes` is the team's: every reader sees it and a maintainer edits it. A person's own notes are kept in their overlay |
+
+Every reader and writer of personal state goes through one interface in
+`personal.py`: `for_kb(kb, user)` returns a `FilePersonalState` for a personal
+knowledge base and an `OverlayPersonalState` for a shared one. Both offer
+`mark`, `get_reading`, `set_reading`, `list_reading`, `get_notes`,
+`set_notes`, `list_notes`, `focus_concepts`, and `set_focus_concepts`, and
+`reading_for(frontmatter)` gives the block a person sees for a paper. The
+`user` is an email string (or an object with `.email`) passed explicitly
+down each call path: `acadus-kb mark|get|queue|add|sync|serve --user EMAIL`
+(default `ACADUS_USER`), `build_server(kb, user=...)` for MCP, and
+`build_app(kb, token, user=...)` for the web UI, where `user` may also be a
+function of the request. A personal knowledge base ignores it, and its
+output is byte-identical to what it was before kinds existed.
+
+In a shared knowledge base:
+
+- A paper record has no `reading` block, and the index stores no reading
+  status (`nodes.status` is empty for papers), so the MCP `sql` tool, search,
+  `graph`, the `kb://` resources, and an exported snapshot carry nobody's
+  reading state or personal notes. The overlay is outside the folders those
+  paths read.
+- The validator rejects any record with a `reading` block.
+- A paper without an overlay row reads as `unread` for everyone. Two people
+  who mark the same paper differently each see their own status in `get`,
+  `queue`, the papers list, the overview counts, and the MCP tools, and each
+  person's read papers drive their own queue weights (`w_cited_by_read`,
+  `w_typed_mention_by_read`) and their own `priority` and focus concepts.
+- `mark` needs a user and fails with a message that says so when it has none.
+  Reads without a user see every paper as unread.
+- `added_at` is a top-level frontmatter field that holds the date the paper
+  entered the knowledge base; timelines, briefs, "recently added" lists, and
+  the papers list sort by it.
+- A brief has no reading queue section, since it is one file for the whole
+  team.
+- Intake creates records without a `reading` block. A reading status that a
+  source supplied (a `.bib` `readstatus` field, `add --status`) goes to the
+  overlay of the user running `add` or `sync`; with no user it is dropped,
+  and the run reports `reading_status_dropped`.
+- When two papers merge (a `dedupe-papers` proposal, or the same text found
+  twice), each user's rows for them are merged too: the further-along status
+  wins, the earlier `added_at`, and both notes are kept. A renamed paper
+  keeps everyone's rows. These changes are applied only after the merge
+  passes the validation gate.
+
+`acadus-kb kind set shared --owner EMAIL` converts a personal knowledge base.
+It moves every paper's `reading` block and `## Notes` into the overlay of the
+owner, moves `[focus] concepts` with them, writes `added_at` in place of the
+block, sets `kb.kind`, adds `overlay/` to `.gitignore` (and untracks the folder
+if git tracked it), rebuilds the index, and commits the result.
+`--keep-notes-as-team-notes` leaves each `## Notes` in the record instead.
+`acadus-kb kind set personal --from-user EMAIL` reverses it from one user's
+overlay. The conversion edits record text in place, so a paper that went
+shared and came back has exactly its original bytes, `human_reviewed` records
+included, and a record that cannot be restored byte for byte stops the run
+before anything is written. Both directions refuse to run on a dirty git
+working tree. Rows of other users stay in `overlay/personal.sqlite` after a
+conversion back (the result lists them), and then `overlay/` stays in
+`.gitignore` so a personal knowledge base never commits them; with no other
+rows the file and the ignore line are removed.
+
+`overlay/` holds private state, so a shared knowledge base keeps it out of
+git. A sync's commit leaves it out (a personal knowledge base's commit
+includes `overlay/`, which a personal KB uses only for state on records it
+does not own), `init --kind shared` writes the ignore line, and `validate`
+fails when git tracks any file under `overlay/` in a shared knowledge base.
+Anything else that copies a shared knowledge base (a tarball, a push) must
+skip `overlay/` too.
+
+`personal.strip_personal(text, keep_team_notes=False)` returns a paper
+record's text without the `reading` block, `added_at`, and the notes (kept
+only when asked, for a shared record's team notes), for contributions to
+another knowledge base. `strip_personal_frontmatter` does the same for a
+parsed frontmatter dict.
+
+The overlay's storage is an `OverlayBackend` (`personal.py`): reading blocks
+and notes by (user, node id), focus concepts by user, and two maintenance
+calls that act on every user of the knowledge base, `merge_papers` and
+`rename_paper`. `SqliteOverlayBackend` is the local one; a server sets
+`kb.personal_backend` to an implementation over its own database.
 
 ## The validation gate
 

@@ -24,8 +24,10 @@ class ValidationFailed(KBError):
 
 
 class Context:
-    def __init__(self, kb, log: RunLog, offline: bool = False, provider=None, budget_usd: float | None = None):
+    def __init__(self, kb, log: RunLog, offline: bool = False, provider=None, budget_usd: float | None = None,
+                 user=None):
         self.kb = kb
+        self.user = user
         self.store = Store(kb)
         self.log = log
         self.net = Net(kb.config, offline=offline)
@@ -88,9 +90,24 @@ def discover(ctx: Context, extra=None, include_sources: bool = True) -> tuple[li
 
 def stage_intake(ctx: Context, candidates, sources_state) -> dict:
     res = intake(ctx.kb, ctx.store, candidates, ctx.net, ctx.log)
+    requests = res.pop("reading_requests", {})
     if sources_state is not None:
         ctx.store.write_json("registry/sources.json", sources_state)
     ctx.commit("intake")
+    if requests:
+        # A shared KB keeps reading statuses per person. A status a source
+        # asked for goes to the person running this sync; with nobody
+        # identified it is dropped, and the run says so.
+        from .personal import for_kb, user_email
+        if user_email(ctx.user):
+            state = for_kb(ctx.kb, ctx.user)
+            for pid, status in requests.items():
+                state.mark(pid, status)
+            res["reading_marked"] = len(requests)
+        else:
+            res["reading_status_dropped"] = len(requests)
+            ctx.log.event("reading-status-dropped", papers=sorted(requests),
+                          reason="shared knowledge base and no user given; pass --user EMAIL")
     res["inbox_emptied"] = consume_inbox(ctx.kb, res.pop("consumed"))
     return res
 
@@ -131,9 +148,11 @@ def stage_acquire(ctx: Context, only: set[str] | None = None, retry: bool | set[
 def sync(kb, plan: bool = False, stale_limit: int | None = None, budget_usd: float | None = None,
          offline: bool = False, pr: bool = False, extra_candidates=None, only: set[str] | None = None,
          include_sources: bool = True, provider=None, command: str = "sync", retry_failed: bool | set[str] = False,
-         delta_also: set[str] | None = None, recard: set[str] | None = None) -> dict:
+         delta_also: set[str] | None = None, recard: set[str] | None = None, user=None) -> dict:
     """`recard` is a set of paper ids whose current cards are re-run on
-    purpose (the `recard` command); it implies `only`."""
+    purpose (the `recard` command); it implies `only`. `user` matters only in
+    a shared KB, where it receives the reading statuses that sources set on
+    the papers this run creates."""
     if plan:
         from .plan import make_plan
         return make_plan(kb, offline=offline, stale_limit=stale_limit, extra_candidates=extra_candidates,
@@ -145,7 +164,7 @@ def sync(kb, plan: bool = False, stale_limit: int | None = None, budget_usd: flo
                 "`acadus-kb validate`, which resets the budget when it passes", "attempts": kb.config.get("validate.max_attempts")}
     with Lock(kb, command):
         log = RunLog(kb, command)
-        ctx = Context(kb, log, offline=offline, provider=provider, budget_usd=budget_usd)
+        ctx = Context(kb, log, offline=offline, provider=provider, budget_usd=budget_usd, user=user)
         ctx.recard = set(recard or ())
         if provider is None and kb.config.get("provider.kind") == "claude-cli":
             from .providers.claude_cli import ClaudeCLI

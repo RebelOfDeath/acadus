@@ -15,7 +15,7 @@ SCHEMA_VERSION = 2
 
 PAPER_KEY_ORDER = [
     "schema_version", "paper_id", "source_ids", "title", "authors", "affiliations", "year", "venue", "url",
-    "abstract", "tags", "reading", "concepts", "challenges", "claims", "related_work", "mentions", "claim_links",
+    "abstract", "tags", "added_at", "reading", "concepts", "challenges", "claims", "related_work", "mentions", "claim_links",
     "cites", "cited_by_count_external", "delta", "extraction", "human_reviewed",
 ]
 

@@ -30,15 +30,15 @@ each knowledge base its own server name to attach more than one.
 | Tool | Arguments | Use it for |
 |---|---|---|
 | `search` | `query`, `kind`, `limit` | Finding papers, concepts, challenges, claims, and full-text passages. Lexical (FTS5) with registry aliases expanded |
-| `get` | `id` | The full record: frontmatter, rendered sections, and the human-owned notes |
+| `get` | `id` | The full record: frontmatter, rendered sections, and the human-owned notes. In a shared knowledge base the frontmatter carries the server's user's `reading` block and `personal_notes` holds their notes; `sections.Notes` is the team's |
 | `neighbors` | `id`, `relation`, `direction`, `depth` | Typed traversal with the quote behind each edge |
 | `path` | `a`, `b`, `max_depth` | The shortest connection between two nodes |
 | `challenges` | `status`, `about` | Open problems in an area, with counts and the latest movement |
 | `contradictions` | `about` | Claim pairs that contradict each other, with both quotes |
 | `timeline` | `slug` | How a concept or challenge developed, paper by paper |
-| `queue` | `n` | What to read next, with reasons |
+| `queue` | `n` | What to read next, with reasons (ranked for the server's user in a shared knowledge base) |
 | `sql` | `query` | Read-only SQL against the index, capped at 200 rows ([queries.md](queries.md)) |
-| `mark` | `paper_id`, `status` | Setting a reading status |
+| `mark` | `paper_id`, `status` | Setting a reading status. In a shared knowledge base it sets the status of the user the server was started for (`serve mcp --user EMAIL`) and fails without one |
 | `propose` | `kind`, `patch`, `rationale`, `evidence` | Filing a proposal for the user to review; nothing is applied |
 
 The skill's [tool reference](../skills/acadus-kb/references/tools.md) lists

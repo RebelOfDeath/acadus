@@ -327,7 +327,7 @@
         <div class="byline">${esc(fm.authors.join(", "))}</div>
         <div class="venue">${esc([fm.venue, String(fm.venue || "").includes(String(fm.year)) ? null : fm.year].filter(Boolean).join(", "))}${fm.cited_by_count_external ? `<span class="loc" style="margin-left:12px">cited ${fm.cited_by_count_external} times outside this kb</span>` : ""}</div>
         <div class="actions">
-          <div class="seg" role="group" aria-label="Reading status">${READING.map((r) => `<button data-action="mark" data-id="${esc(id)}" data-status="${r}" aria-pressed="${fm.reading.status === r}">${rd(r)}${r}</button>`).join("")}</div>
+          <div class="seg" role="group" aria-label="Reading status">${READING.map((r) => `<button data-action="mark" data-id="${esc(id)}" data-status="${r}" aria-pressed="${(fm.reading || {}).status === r}">${rd(r)}${r}</button>`).join("")}</div>
           <a class="btn" href="#/ask?about=${enc(id)}">Ask about it</a>
           <a class="btn" href="#/traverse/${enc(id)}">Traverse</a>
           ${fm.url ? `<a class="btn" href="${esc(fm.url)}" target="_blank" rel="noopener">Source ↗</a>` : ""}

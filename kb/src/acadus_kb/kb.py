@@ -16,6 +16,7 @@ from .util import atomic_write, dump_json, now_utc
 
 STATE_DIR = ".acadus-kb"
 KINDS = ("paper", "concept", "challenge")
+KB_KINDS = ("personal", "shared")
 KIND_DIRS = {"paper": "papers", "concept": "concepts", "challenge": "challenges"}
 
 
@@ -27,6 +28,9 @@ class KB:
     def __init__(self, root: Path):
         self.root = Path(root).resolve()
         self.config = Config.load(self.root / CONFIG_NAME)
+        # A server sets this to its own store for personal state (an
+        # `OverlayBackend`); None means the SQLite file under overlay/.
+        self.personal_backend = None
 
     @classmethod
     def find(cls, start: Path | None = None) -> "KB":
@@ -38,6 +42,19 @@ class KB:
             if (d / CONFIG_NAME).exists():
                 return cls(d)
         raise KBError(f"no {CONFIG_NAME} found in {here} or any parent; run `acadus-kb init` first")
+
+    @property
+    def kind(self) -> str:
+        """`personal` (reading state and notes live in the record files) or
+        `shared` (they live in a per-user overlay and never touch the files)."""
+        kind = self.config.get("kb.kind") or "personal"
+        if kind not in KB_KINDS:
+            raise KBError(f"kb.kind must be one of {', '.join(KB_KINDS)}, not {kind!r}")
+        return kind
+
+    @property
+    def is_shared(self) -> bool:
+        return self.kind == "shared"
 
     # Layout -----------------------------------------------------------------
     @property
@@ -120,6 +137,13 @@ class Store:
         self._docs: dict[str, tuple[dict, str]] = {}
         self._listing: dict[str, list[str]] = {}
         self._paper_index: dict[str, str] | None = None
+        self._after_commit: list = []
+
+    def after_commit(self, fn) -> None:
+        """Runs `fn` once this store's staged files have landed. Side effects
+        that live outside the files (the overlay rows of a merged or renamed
+        paper) wait here, so a rejected run leaves them untouched."""
+        self._after_commit.append(fn)
 
     # Raw access ---------------------------------------------------------------
     def read(self, rel: str) -> str | None:
@@ -234,10 +258,16 @@ class Store:
         })
 
     # Commit -------------------------------------------------------------------
+    def _run_after_commit(self) -> None:
+        hooks, self._after_commit = self._after_commit, []
+        for fn in hooks:
+            fn()
+
     def changed(self) -> list[str]:
         return sorted(rel for rel, text in self._staged.items() if text != self.read_committed(rel))
 
     def discard(self) -> None:
+        self._after_commit.clear()
         self._staged.clear()
         self._docs.clear()
         self._listing.clear()
@@ -267,6 +297,7 @@ class Store:
         files into place. Returns {"status", "written", "deleted", "errors"}."""
         changed = self.changed()
         if not changed:
+            self._run_after_commit()
             return {"status": "success", "written": [], "deleted": [], "errors": []}
         staging = self.spill()
         if validate is not None:
@@ -292,6 +323,7 @@ class Store:
         self._docs.clear()
         self._listing.clear()
         self._paper_index = None
+        self._run_after_commit()
         return {"status": "success", "written": written, "deleted": deleted, "errors": []}
 
 

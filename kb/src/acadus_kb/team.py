@@ -11,6 +11,12 @@ import time
 OWNED = ["papers", "concepts", "challenges", "briefs", "registry", "proposals"]
 
 
+def owned_paths(kb) -> list[str]:
+    """The folders a run commits. `overlay/` holds personal state: a personal
+    KB commits it with the records, a shared KB's never reaches git."""
+    return OWNED + ([] if kb.is_shared else ["overlay"])
+
+
 def _message(summary: dict) -> str:
     intake = summary.get("intake") or {}
     card = summary.get("card") or {}
@@ -40,7 +46,7 @@ def _body(summary: dict) -> str:
 def finish_run(kb, summary: dict, pr: bool = False) -> dict:
     if not kb.is_git() or not shutil.which("git"):
         return {"status": "skipped", "reason": "not a git repository"}
-    paths = [p for p in OWNED if (kb.root / p).exists()]
+    paths = [p for p in owned_paths(kb) if (kb.root / p).exists()]
     status = kb.git("status", "--porcelain", "--", *paths, check=False)
     if not status.stdout.strip():
         return {"status": "nothing-to-commit"}

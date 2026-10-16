@@ -10,30 +10,34 @@ inspected:
           + w_recency               x max(0, 1 - age_in_years / recency_years)
 
 Weights live in [queue] in acadus-kb.toml. A paper with `reading.priority`
-set sorts ahead of every unscored paper, highest priority first. Papers the
+set sorts ahead of every unscored paper, highest priority first. "Read",
+"unread", the priorities, and the focus concepts are the asking person's:
+the record files in a personal KB, that user's overlay in a shared one. Papers the
 read papers cite or mention but that are not in the knowledge base yet are
 listed too (`in_kb: false`), scored on the same terms."""
 from __future__ import annotations
 
 import json
-from . import index
+from . import index, personal
 from .query import concept_scope
 from .util import normalize_label, today
 
 TYPED = ("builds-on", "contradicts", "replicates", "extends", "compares-against")
 
 
-def reading_queue(kb, n: int = 20) -> list[dict]:
+def reading_queue(kb, n: int = 20, user=None) -> list[dict]:
     cfg = kb.config
+    state = personal.for_kb(kb, user)
     w = {k: float(cfg.get(f"queue.{k}")) for k in ("w_cited_by_read", "w_typed_mention_by_read", "w_focus_overlap", "w_recency")}
     horizon = float(cfg.get("queue.recency_years") or 5)
     this_year = int(today()[:4])
     con = index.open_read(kb)
     try:
         papers = {r["id"]: json.loads(r["json"]) for r in con.execute("SELECT id, json FROM nodes WHERE kind = 'paper'")}
-        read = {pid for pid, p in papers.items() if (p.get("reading") or {}).get("status") == "read"}
+        blocks = {pid: state.reading_for(p) or {} for pid, p in papers.items()}
+        read = {pid for pid, b in blocks.items() if b.get("status") == "read"}
         focus: set[str] = set()
-        for slug in cfg.get("focus.concepts") or []:
+        for slug in state.focus_concepts():
             focus |= set(concept_scope(con, slug))
 
         def recency(year) -> float:
@@ -41,7 +45,7 @@ def reading_queue(kb, n: int = 20) -> list[dict]:
 
         rows = []
         for pid, p in papers.items():
-            if (p.get("reading") or {}).get("status") != "unread":
+            if blocks[pid].get("status") != "unread":
                 continue
             citers = sorted({r["src"] for r in con.execute(
                 "SELECT src FROM edges WHERE dst = ? AND relation = 'cites'", (pid,)) if r["src"] in read})
@@ -55,7 +59,7 @@ def reading_queue(kb, n: int = 20) -> list[dict]:
             score = (w["w_cited_by_read"] * len(citers) + w["w_typed_mention_by_read"] * len(typed)
                      + w["w_focus_overlap"] * len(overlap) + w["w_recency"] * rec)
             rows.append({"id": pid, "in_kb": True, "title": p.get("title"), "year": p.get("year"),
-                         "priority": (p.get("reading") or {}).get("priority"), "score": round(score, 3),
+                         "priority": blocks[pid].get("priority"), "score": round(score, 3),
                          "breakdown": parts, "cited_by": citers, "typed_by": [f"{s} {r}" for s, r in typed],
                          "focus_concepts": overlap})
         if cfg.get("queue.include_external"):
