@@ -10,7 +10,7 @@ from .util import dump_json, now_utc, short_hash, today
 OPEN = "proposals/open"
 RESOLVED = "proposals/resolved"
 KINDS = ("merge-concepts", "split-concept", "add-alias", "reparent", "merge-challenges",
-         "challenge-status", "dedupe-papers", "retire-pending", "promote-challenge")
+         "challenge-status", "dedupe-papers", "retire-pending", "promote-challenge", "reuse-card")
 
 
 def proposal_id(kind: str, patch: dict) -> str:

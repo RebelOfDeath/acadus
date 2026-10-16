@@ -150,6 +150,21 @@ worked examples.
 | `card.evidence_ratio` | `0.90` | Fuzzy threshold for finding a quote in the text |
 | `card.max_rejected_fraction` | `0.40` | Above this share of rejected quotes, the card is retried once |
 | `card.expected_output_tokens` | `3000` | Output size assumed by cost estimates |
+| `card.on_text_change` | `verify` | What happens to a paper's card when its text changes (a new arXiv version replaced the old text). `verify`: keep the card when at least `card.evidence_ratio` of its quotes are in the new text (and there is at least one quote); otherwise card the paper again. `ask`: file a `reuse-card` proposal and wait for your decision. `recard`: always card again, as releases before the paper cache did. Needs no cache backend; see [paper-cache.md](paper-cache.md#your-own-card-when-the-text-changes) |
+
+## The paper cache
+
+Off by default. See [paper-cache.md](paper-cache.md) for what a record stores,
+exact and near hits, and the policies.
+
+| Key | Default | Meaning |
+|---|---|---|
+| `cache.backend` | `none` | `none` or `folder`. With `none` the card stage behaves as it did before the cache existed |
+| `cache.path` | `""` | The folder backend's directory, shared by every knowledge base that names it. `~` is expanded; a relative path is relative to the knowledge base |
+| `cache.url` | `""` | Reserved for the server backend |
+| `cache.publish` | `true` | Publish the cards this knowledge base pays for (only when a backend is set) |
+| `cache.near_hit` | `ask` | `ask`: a near hit becomes a `reuse-card` proposal and the paper waits. `verify`: a near hit that shares a work id with the paper and keeps at least `card.evidence_ratio` of its quotes is reused automatically, any other becomes a proposal. `off`: no near hits. A paper's own card when its text changes follows `card.on_text_change` instead |
+| `cache.near_hit_jaccard` | `0.80` | Estimated text similarity at or above which a cached record is a near hit without a matching id or title |
 
 ## Vocabulary
 

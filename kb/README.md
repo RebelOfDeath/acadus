@@ -168,6 +168,7 @@ the project's agents to it; see its
 | [Architecture](docs/architecture.md) | The data model, the pipeline, promotion, proposals, the index |
 | [Commands](docs/cli.md) | Every `acadus-kb` command and flag |
 | [Configuration](docs/configuration.md) | Every key in `acadus-kb.toml` |
+| [Paper cache](docs/paper-cache.md) | Reusing cards between knowledge bases, near hits, the ledger |
 | [MCP server](docs/mcp.md) | Tools, resources, and client setup |
 | [Agents](docs/agents.md) | The skill, `agent install`, and the Claude Code plugin |
 | [Web UI](docs/web-ui.md) | Views, healing, duplicates, the API, security |

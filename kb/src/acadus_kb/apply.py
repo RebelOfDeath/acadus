@@ -284,6 +284,11 @@ def _retire_pending(ctx, patch, data) -> dict:
     return {"retired": patch["key"]}
 
 
+def _reuse_card(ctx, patch, data) -> dict:
+    from .reuse import apply_reuse_card
+    return apply_reuse_card(ctx, patch, data)
+
+
 APPLIERS = {
     "add-alias": _add_alias,
     "merge-concepts": _merge_concepts,
@@ -294,4 +299,5 @@ APPLIERS = {
     "dedupe-papers": _dedupe_papers,
     "retire-pending": _retire_pending,
     "promote-challenge": _promote_challenge,
+    "reuse-card": _reuse_card,
 }

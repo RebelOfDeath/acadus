@@ -87,6 +87,46 @@ def _ask_duplicate(item: dict, likely: list[dict]) -> str:
             return f"attach:{likely[int(answer) - 1]['paper_id']}"
 
 
+def _say_cache_plan(p: dict) -> None:
+    """The paper cache lines of a plan: reuse, savings, and the near hits a person decides."""
+    if p.get("cards_reused"):
+        say(f"Cards from the cache:  {p['cards_reused']} (saves about ${p['estimated_saving_usd']:.2f})")
+    if p.get("cards_deferred"):
+        say(f"Cards awaiting a decision: {p['cards_deferred']} (about ${p['deferred_cost_usd']:.2f} if carded fresh)")
+    for h in p.get("near_hits") or []:
+        who = h.get("paper_id") or h.get("origin")
+        versions = h.get("versions")
+        bits = [h["relation"]]
+        if versions:
+            bits.append(f"{versions['cached'] or '?'} cached, {versions['local'] or '?'} here")
+        if h.get("jaccard") is not None:
+            bits.append(f"text {round(h['jaccard'] * 100)}% similar")
+        if h.get("survival") is not None:
+            bits.append(f"{h['quotes_found']} of {h['quotes_total']} quotes found")
+        elif h.get("survival_note"):
+            bits.append(f"quotes: {h['survival_note']}")
+        if h.get("year_diff"):
+            bits.append(f"years differ by {h['year_diff']}")
+        say(f"  near hit  {who}: {'; '.join(bits)}; {h['decision']}")
+    for w in p.get("cache_warnings") or []:
+        say(f"cache warning: {w}")
+
+
+def _say_cache_run(res: dict) -> None:
+    cache = (res.get("card") or {}).get("cache") or {}
+    reused, retained = cache.get("reused") or [], cache.get("retained") or []
+    if reused or retained:
+        say(f"Reused {len(reused)} cards from the cache and kept {len(retained)} after a text change; "
+            f"saved about ${cache.get('saved_usd', 0):.2f}.")
+    if cache.get("deferred"):
+        say(f"Waiting for your decision ({len(cache['deferred'])}): one reuse-card proposal per paper, "
+            "see `acadus-kb proposals`. No card was paid for these:")
+        for d in cache["deferred"]:
+            say(f"  {d['paper_id']}: {d['proposal']}")
+    for w in cache.get("warnings") or []:
+        say(f"cache warning: {w}")
+
+
 def cmd_add(args) -> dict:
     from .intake import check_duplicates
     from .kb import Store
@@ -137,10 +177,12 @@ def cmd_add(args) -> dict:
         res["plan"] = {**res["plan"], "candidates": len(cands)}
         say(f"Papers to add:         {res['plan']['intake']} new of {len(cands)} items")
         say(f"Estimated cost:        ${res['plan']['estimated_cost_usd']:.2f}")
+        _say_cache_plan(res["plan"])
         return res
     res = sync(kb, budget_usd=args.budget_usd, offline=args.offline, extra_candidates=cands, only=set(),
                include_sources=False, command="add", user=_user(args))
     say(f"Added {len(res.get('new_papers') or [])} new papers; merged {res.get('intake', {}).get('merged', 0)} into existing records.")
+    _say_cache_run(res)
     return res
 
 
@@ -227,9 +269,24 @@ def cmd_sync(args) -> dict:
             say(f"Models without a [pricing] entry: {', '.join(p['unpriced_models'])}; estimates use the Sonnet 5.5 price")
         say(f"Estimated cost:        ${p['estimated_cost_usd']:.2f}" +
             (f" (calibrated x{p['calibration']})" if p.get("calibration") else " (list price, uncalibrated)"))
+        _say_cache_plan(p)
     elif res.get("status") == "success":
         say(f"Sync finished: {len(res.get('new_papers') or [])} new papers, cost ${res.get('cost_usd', 0):.4f}. "
             f"Run log: {res.get('run_log')}")
+        _say_cache_run(res)
+    return res
+
+
+def cmd_ledger(args) -> dict:
+    from .ledger import ledger
+    kb = _kb(args)
+    res = ledger(kb, by=args.by)
+    _table([[r["key"], r["cards_paid"], f"${r['card_usd']:.2f}", f"${r['other_usd']:.2f}", r["cards_reused"],
+             r["cards_retained"], f"${r['saved_usd']:.2f}"] for r in res["rows"]],
+           [args.by, "cards paid", "card cost", "other cost", "reused", "kept", "saved"])
+    t = res["total"]
+    say(f"Total: {t['cards_paid']} cards paid (${t['card_usd']:.2f}), {t['cards_reused']} reused and "
+        f"{t['cards_retained']} kept after a text change, saved about ${t['saved_usd']:.2f}.")
     return res
 
 
@@ -579,6 +636,10 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--retry-failed", action="store_true", help="run the acquire ladder again for every paper without full text")
     _user_option(s, "shared KB: the person who receives reading statuses that sources set on new papers")
     s.set_defaults(func=cmd_sync)
+
+    s = sub.add_parser("ledger", help="what cards cost this knowledge base and what the paper cache saved")
+    s.add_argument("--by", choices=["kb", "model", "day"], default="kb", help="group the sums (default: kb)")
+    s.set_defaults(func=cmd_ledger)
 
     s = sub.add_parser("recard", help="run the card stage again for current cards, for example after a model change")
     s.add_argument("--older-than-model", action="store_true",

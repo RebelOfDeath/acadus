@@ -9,11 +9,16 @@ from __future__ import annotations
 from .acquire import needs_acquire
 from .card import build_input, card_status, older_model_cards, paper_text
 from .intake import DedupeIndex
+from .papercache import CacheSession
 from .kb import Store
 from .llm import calibration, estimate_cost, unpriced_models
 from .net import Net
 
 TYPICAL_PAPER_CHARS = 60_000
+
+
+def paper_text_ok(fm: dict) -> bool:
+    return bool((fm.get("extraction") or {}).get("text_hash"))
 
 
 def make_plan(kb, offline: bool = False, stale_limit: int | None = None, extra_candidates=None,
@@ -35,7 +40,17 @@ def make_plan(kb, offline: bool = False, stale_limit: int | None = None, extra_c
             except Exception:
                 pass
     index = DedupeIndex(store)
-    new_intake = sum(1 for c in cands if index.match(c.ids(), c.title, c.authors, c.year)[0] is None)
+    session = CacheSession(kb)
+    near_hits: list[dict] = []
+    reused = deferred = 0
+    saving = deferred_cost = 0.0
+    new_cands = [c for c in cands if index.match(c.ids(), c.title, c.authors, c.year)[0] is None]
+    new_intake = len(new_cands)
+    if session.lookups:
+        from .reuse import plan_unacquired
+        for c in new_cands:
+            near_hits += plan_unacquired(session, {"source_ids": c.ids(), "title": c.title, "authors": c.authors,
+                                                   "year": c.year, "extraction": {}}, {"origin": c.origin})
     acquire = new_intake
     cards_new = new_intake
     cards_stale = 0
@@ -49,17 +64,33 @@ def make_plan(kb, offline: bool = False, stale_limit: int | None = None, extra_c
             acquire += 1
             cards_new += 1
             cost += estimate_cost(kb, "card", "x" * TYPICAL_PAPER_CHARS)
+            if session.lookups:
+                from .reuse import plan_unacquired
+                near_hits += plan_unacquired(session, fm, {"paper_id": fm["paper_id"]})
             continue
         status = card_status(kb, fm, recard=fm["paper_id"] in (recard or ()))
         if status:
             text, _ = paper_text(kb, fm)
             est = estimate_cost(kb, "card", build_input(kb, fm, text)[0] if text else "x" * TYPICAL_PAPER_CHARS)
+            charge = est
+            if text and paper_text_ok(fm) and fm["paper_id"] not in (recard or ()):
+                from .reuse import plan_paper
+                verdict = plan_paper(session, kb, store, fm, text, est)
+                near_hits += verdict["hits"]
+                if verdict["action"] == "reuse":
+                    reused += 1
+                    saving += verdict["saving_usd"]
+                    charge = 0.0
+                elif verdict["action"] == "defer":
+                    deferred += 1
+                    deferred_cost += est
+                    charge = 0.0
             if status == "new":
                 cards_new += 1
-                cost += est
+                cost += charge
             else:
                 cards_stale += 1
-                stale_costs.append(est)
+                stale_costs.append(charge)
         from .link import needs_citations
         if needs_citations(kb, fm):
             links += 1
@@ -83,6 +114,9 @@ def make_plan(kb, offline: bool = False, stale_limit: int | None = None, extra_c
         "cards_planned": cards_new + len(planned_stale), "links_to_fetch": 0 if offline else links,
         "synth_stale": len(stale), "estimated_cost_usd": round(cost, 4), "calibration": factor,
         "cards_older_model": {"count": len(older), "models": older_models},
+        "cards_reused": reused, "cards_deferred": deferred, "near_hits": near_hits,
+        "estimated_saving_usd": round(saving, 4), "deferred_cost_usd": round(deferred_cost, 4),
+        "cache_warnings": list(session.warnings),
         "unpriced_models": unpriced_models(kb),
         "pricing": {m: kb.config.get("pricing").get(m) for m in {kb.config.get("provider.model_card"),
                                                                   kb.config.get("provider.model_light"),

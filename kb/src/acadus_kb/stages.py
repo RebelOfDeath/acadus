@@ -5,6 +5,7 @@ run concurrently; every write happens on the main thread through the
 Store, and each batch passes the validation gate before it lands."""
 from __future__ import annotations
 
+import copy
 import time
 from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 
@@ -51,7 +52,7 @@ def settle_vocabulary(ctx, vocab: Vocabulary) -> dict:
             "promoted": {k: [s for s in v if s not in before[k]] for k, v in vocab.promoted.items()}}
 
 
-def apply_card(ctx, vocab: Vocabulary, pid: str, card: dict) -> str:
+def apply_card(ctx, vocab: Vocabulary, pid: str, card: dict, reuse: dict | None = None) -> str:
     store = ctx.store
     rel = store.paper_rel(pid)
     fm, _ = store.doc(rel)
@@ -63,7 +64,7 @@ def apply_card(ctx, vocab: Vocabulary, pid: str, card: dict) -> str:
     # papers with an external id keep theirs.
     guessed_id = first and not any(ids.get(k) for k in ("doi", "arxiv", "zotero", "openalex", "s2")) and \
         fm["paper_id"] == derive_paper_id(fm.get("authors") or [], fm.get("year"), fm.get("title") or "", ids)
-    fm = apply_card_fields(ctx.kb, fm, card)
+    fm = apply_card_fields(ctx.kb, fm, card, reuse)
     if guessed_id:
         new_id = rederived_id(fm)
         if new_id and store.paper_rel(new_id) is None:
@@ -73,7 +74,7 @@ def apply_card(ctx, vocab: Vocabulary, pid: str, card: dict) -> str:
             rename_paper(store, pid, new_id, ctx.labels())
             ctx.log.event("paper-renamed", old=pid, new=new_id, reason="first card firmed up guessed metadata")
             pid = new_id
-            fm = apply_card_fields(ctx.kb, store.doc(store.paper_rel(pid))[0], card)
+            fm = apply_card_fields(ctx.kb, store.doc(store.paper_rel(pid))[0], card, reuse)
     concepts, challenges = vocab.resolve_paper(pid, fm["extraction"]["text_hash"], card["concept_candidates"],
                                                card["challenge_candidates"])
     set_links(fm, concepts, challenges)
@@ -106,22 +107,53 @@ def _evaluate(ctx, pid: str, attempt: int, card: dict, texts: dict, out: dict) -
     return ("ok", clean, rejected, attempt)
 
 
-def _apply(ctx, vocab, pid: str, outcome: tuple, out: dict) -> bool:
+def _apply(ctx, vocab, pid: str, outcome: tuple, out: dict, texts: dict | None = None) -> bool:
+    """Writes one outcome. An outcome is ('ok', card, rejected, attempt[, reuse]),
+    ('retain', info) for a card kept for a changed text, ('defer', proposal id),
+    ('fail', reason), or ('skip',)."""
     if outcome[0] == "fail":
         out["failed"].append({"paper_id": pid, "reason": outcome[1]})
         return False
+    if outcome[0] == "retain":
+        from .reuse import retain_card
+        text, page_map = texts[pid]
+        try:
+            retain_card(ctx, vocab, pid, outcome[1], text, page_map)
+        except Frozen:
+            return False
+        out["written"] += 1
+        return True
     if outcome[0] != "ok":
         return False
-    _, clean, rejected, attempt = outcome
+    _, clean, rejected, attempt, *rest = outcome
+    reuse = rest[0] if rest else None
     for r in rejected:
         ctx.log.rejected({"paper_id": pid, "attempt": attempt, "card_rejected": False, **r})
     out["rejected_items"] += len(rejected)
     try:
-        apply_card(ctx, vocab, pid, clean)
+        new_pid = apply_card(ctx, vocab, pid, clean, reuse)
     except Frozen:
         return False
     out["written"] += 1
+    if reuse:
+        from .reuse import record_reuse
+        record_reuse(ctx, new_pid, reuse)
+    elif ctx.cache.enabled and texts is not None:
+        _queue_publish(ctx, pid, new_pid, clean, texts[pid][0])
     return True
+
+
+def _queue_publish(ctx, old_pid: str, pid: str, card: dict, text: str) -> None:
+    """Queues the card for the paper cache. It is published after the commit
+    that stores it, so the cache never holds a card this knowledge base rejected."""
+    from .llm import stage_model
+    from .papercache import build_record, producer_name
+    fm, _ = ctx.store.doc(ctx.store.paper_rel(pid))
+    calls = [c for c in ctx.log.data["calls"] if c.get("label") == f"card:{old_pid}"]
+    cost = sum(c.get("total_cost_usd") or 0.0 for c in calls) if any(c.get("total_cost_usd") is not None for c in calls) else None
+    model, effort = stage_model(ctx.kb, "card")
+    ctx.cache.queue(build_record(fm, text, fm["extraction"]["text_hash"], ctx.cache.card_version, copy.deepcopy(card),
+                                 model, effort, producer_name(ctx.user), cost))
 
 
 def _inputs(ctx, pid: str, texts: dict, rejected) -> tuple[str, str, str]:
@@ -149,17 +181,27 @@ def stage_card(ctx, vocab: Vocabulary, only=None, stale_limit=None) -> dict:
             continue
         texts[pid] = (text, page_map)
         order.append(pid)
-    provider = ctx.runner.provider
-    batch_min = int(ctx.kb.config.get("provider.batch_min") or 20)
-    if getattr(provider, "supports_batch", False) and ctx.kb.config.get("provider.batch") and len(order) >= batch_min:
-        _card_batches(ctx, vocab, order, texts, out)
+    from .reuse import prepass
+    pre = prepass(ctx, vocab, order, texts)
+    if ctx.cache.configured:
+        out["cache"] = ctx.cache.summary
+    batched = False
+    if len(pre) < len(order):  # a run that reuses every card never touches the provider
+        provider = ctx.runner.provider
+        batch_min = int(ctx.kb.config.get("provider.batch_min") or 20)
+        batched = (getattr(provider, "supports_batch", False) and ctx.kb.config.get("provider.batch")
+                   and len(order) - len(pre) >= batch_min)
+    if batched:
+        _card_batches(ctx, vocab, order, texts, out, pre)
     else:
-        _card_concurrent(ctx, vocab, order, texts, out)
+        _card_concurrent(ctx, vocab, order, texts, out, pre)
+    if "cache" not in out and (ctx.cache.summary["retained"] or ctx.cache.summary["deferred"]):
+        out["cache"] = ctx.cache.summary  # a card kept or deferred after a text change, with no backend
     ctx.log.save()
     return out
 
 
-def _card_concurrent(ctx, vocab, order: list[str], texts: dict, out: dict) -> None:
+def _card_concurrent(ctx, vocab, order: list[str], texts: dict, out: dict, pre: dict | None = None) -> None:
     """Calls run concurrently; results are applied in planned order, whatever
     order the calls finish in, so a run's registry labels and pending
     entries are deterministic."""
@@ -169,8 +211,9 @@ def _card_concurrent(ctx, vocab, order: list[str], texts: dict, out: dict) -> No
         user, anc, full_user = _inputs(ctx, pid, texts, rejected)
         return ctx.runner.call("card", user, anc, label=f"card:{pid}", estimate_text=full_user)
 
-    queue = [(pid, 1, None) for pid in order]
-    results: dict[str, tuple] = {}
+    pre = pre or {}
+    queue = [(pid, 1, None) for pid in order if pid not in pre]
+    results: dict[str, tuple] = dict(pre)
     next_i = 0
     pending_writes, last_commit = 0, time.time()
     with ThreadPoolExecutor(max_workers=concurrency) as pool:
@@ -206,7 +249,7 @@ def _card_concurrent(ctx, vocab, order: list[str], texts: dict, out: dict) -> No
             while next_i < len(order) and order[next_i] in results:
                 pid = order[next_i]
                 next_i += 1
-                if _apply(ctx, vocab, pid, results.pop(pid), out):
+                if _apply(ctx, vocab, pid, results.pop(pid), out, texts):
                     pending_writes += 1
             if pending_writes >= COMMIT_EVERY or (pending_writes and time.time() - last_commit > COMMIT_SECONDS):
                 settle_vocabulary(ctx, vocab)
@@ -216,12 +259,12 @@ def _card_concurrent(ctx, vocab, order: list[str], texts: dict, out: dict) -> No
                 results[order[next_i]] = ("skip",)
 
 
-def _card_batches(ctx, vocab, order: list[str], texts: dict, out: dict) -> None:
+def _card_batches(ctx, vocab, order: list[str], texts: dict, out: dict, pre: dict | None = None) -> None:
     """One Message Batch for every card, then one for the retries."""
     retry: dict[str, list] = {}
-    results: dict[str, tuple] = {}
+    results: dict[str, tuple] = dict(pre or {})
     for attempt in (1, 2):
-        pids = order if attempt == 1 else [p for p in order if p in retry]
+        pids = [p for p in order if p not in results] if attempt == 1 else [p for p in order if p in retry]
         if not pids:
             break
         items = []
@@ -251,7 +294,7 @@ def _card_batches(ctx, vocab, order: list[str], texts: dict, out: dict) -> None:
                 else:
                     results[pid] = outcome
     for i, pid in enumerate(order, 1):
-        _apply(ctx, vocab, pid, results.get(pid, ("skip",)), out)
+        _apply(ctx, vocab, pid, results.get(pid, ("skip",)), out, texts)
         if i % COMMIT_EVERY == 0:
             settle_vocabulary(ctx, vocab)
             ctx.commit("card")

@@ -32,8 +32,13 @@ DEFAULTS: dict = {
         "max_input_tokens": 60000,
         "evidence_ratio": 0.90,
         "max_rejected_fraction": 0.40,
+        # What happens to a card when the paper's text changes: verify (keep it when its quotes survive,
+        # else re-card), ask (file a reuse-card proposal), recard (always re-card).
+        "on_text_change": "verify",
         "expected_output_tokens": 3000,
     },
+    # The paper cache (docs/paper-cache.md). `backend = "none"` is today's behaviour.
+    "cache": {"backend": "none", "path": "", "url": "", "publish": True, "near_hit": "ask", "near_hit_jaccard": 0.80},
     "index": {"fulltext": True, "chunk_chars": 2000},
     "promotion": {"min_papers": 2, "complete": True, "challenge_stances": ["raises", "evidences", "reframes"]},
     "resolve": {"fuzzy_accept": 0.92, "fuzzy_cutoff": 0.85, "adjudicate": True, "adjudicate_neighbors": 10},
@@ -155,6 +160,11 @@ isolation = "auto"                 # auto | bare | safe-mode
 
 [index]
 fulltext = true
+
+# [cache]                          # share cards between knowledge bases; see docs/paper-cache.md
+# backend = "folder"               # none | folder
+# path = "~/.cache/acadus-kb/papers"
+# near_hit = "ask"                 # ask | verify | off
 
 [promotion]
 min_papers = 2

@@ -198,9 +198,11 @@ def prose_sections(card: dict) -> dict[str, str]:
             "Conclusions": card["conclusions"].strip()}
 
 
-def apply_card_fields(kb, fm: dict, card: dict) -> dict:
+def apply_card_fields(kb, fm: dict, card: dict, reuse: dict | None = None) -> dict:
     """The card writer's fields: affiliations, missing metadata, claims, and
-    the stage record. Links are written by resolve and link."""
+    the stage record. Links are written by resolve and link. A reused card
+    (`reuse`, from the paper cache) records the model that made it, and
+    under `reused` where it came from and what it saved."""
     ex = fm["extraction"]
     if card.get("affiliations"):
         fm["affiliations"] = card["affiliations"]
@@ -216,8 +218,11 @@ def apply_card_fields(kb, fm: dict, card: dict) -> dict:
     if meta.get("venue") and not fm.get("venue"):
         fm["venue"] = meta["venue"].strip()
     fm["claims"] = merge_claims(fm["paper_id"], fm.get("claims") or [], card["claims"])
-    ex.setdefault("stages", {})["card"] = {"version": stage_version(kb, "card"), "model": stage_model(kb, "card")[0],
-                                           "at": now_utc(), "input": ex["text_hash"]}
+    record = {"version": stage_version(kb, "card"), "model": (reuse or {}).get("model") or stage_model(kb, "card")[0],
+              "at": now_utc(), "input": ex["text_hash"]}
+    if reuse:
+        record["reused"] = {k: v for k, v in reuse.items() if k != "model" and v is not None}
+    ex.setdefault("stages", {})["card"] = record
     return fm
 
 

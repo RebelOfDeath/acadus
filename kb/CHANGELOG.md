@@ -90,6 +90,47 @@ knowledge base between people.
   through a path such as `papers/../overlay/personal.sqlite`; the resolved
   path must now sit in an allowed folder.
 
+A paper cache, so a card paid for once is not paid for again
+([docs/paper-cache.md](docs/paper-cache.md)). Off until `[cache] backend` is
+set; without it nothing changes.
+
+- `[cache]` keys `backend` (`none` or `folder`), `path`, `url`, `publish`,
+  `near_hit` (`ask`, `verify`, `off`), and `near_hit_jaccard` (0.80). The
+  `folder` backend is a directory of JSON files that several knowledge bases
+  on one machine can share; files are written atomically and the first
+  writer of a key wins.
+- A cache record is keyed by the text hash and the model-free card version
+  and holds the card (after the evidence check, before vocabulary
+  resolution), the model, producer, cost, the paper's metadata, and a
+  MinHash fingerprint of the text. It never holds the text.
+- The card stage reuses an exact hit with no model call, through the usual
+  vocabulary resolution and evidence check. The card stage record notes
+  where the card came from (`reused`) and what it saved. `recard` never
+  takes a card from the cache.
+- Near hits (another arXiv version, a journal version of a preprint, a
+  report that kept its title) are scored on the paper's own text: relation,
+  arXiv versions, text similarity, and the share of the cached card's quotes
+  found in the text. `verify` reuses a hit that shares a work id and keeps at
+  least `card.evidence_ratio` of its quotes; every other near hit becomes a
+  `reuse-card` proposal and the paper waits, so nothing is paid before you
+  decide. The run summary lists the deferred papers. Approving keeps the
+  quotes that are in the text; rejecting cards the paper on the next sync.
+- A paper with a card whose text changed (a new arXiv version replaced the
+  old text) gets a quote check on its own card before it is called stale,
+  with or without a cache backend. Behaviour change: a card whose quotes
+  survive is now kept by default, where it used to be carded again. New key
+  `card.on_text_change`: `verify` (default; keep the card at survival of at
+  least `card.evidence_ratio`, else card again), `ask` (file a `reuse-card`
+  proposal), or `recard` (the earlier behaviour).
+- Cards a sync pays for are published after the commit that stores them. A
+  damaged cache file is skipped with a warning, and a cache that cannot be
+  written produces one warning; neither fails a sync.
+- New command `acadus-kb ledger [--by kb|model|day]` sums what cards cost and
+  what reuse saved. `sync --plan` and `add --plan` report `cards_reused`,
+  `cards_deferred`, `near_hits`, `estimated_saving_usd`, and
+  `deferred_cost_usd`.
+- New proposal kind `reuse-card`.
+
 ## 1.1.0 (2026-10-04)
 
 Fixes and additions for running several knowledge bases side by side, as

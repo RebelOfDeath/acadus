@@ -26,6 +26,7 @@ PAGES = [
     ("architecture", "docs/architecture.md", "Architecture"),
     ("cli", "docs/cli.md", "Commands"),
     ("configuration", "docs/configuration.md", "Configuration"),
+    ("paper-cache", "docs/paper-cache.md", "Paper cache"),
     ("mcp", "docs/mcp.md", "MCP server"),
     ("agents", "docs/agents.md", "Agents"),
     ("web-ui", "docs/web-ui.md", "Web UI"),

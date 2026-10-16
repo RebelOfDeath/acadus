@@ -37,6 +37,7 @@ class Context:
         self.budget_usd = budget_usd
         self.delta_for: list[str] = []
         self.recard: set[str] = set()
+        self._cache = None
 
     @property
     def runner(self):
@@ -45,6 +46,14 @@ class Context:
             from .providers import get_provider
             self._runner = Runner(self.kb, self._provider or get_provider(self.kb), self.log, self.budget_usd)
         return self._runner
+
+    @property
+    def cache(self):
+        """The paper cache as this run sees it (a no-op session when none is configured)."""
+        if self._cache is None:
+            from .papercache import CacheSession
+            self._cache = CacheSession(self.kb, self.log, self.user)
+        return self._cache
 
     def labels(self) -> Labels:
         return Labels.from_store(self.store)
@@ -58,6 +67,8 @@ class Context:
         if res["written"] or res["deleted"]:
             self.log.event("commit", stage=stage, written=len(res["written"]), deleted=len(res["deleted"]))
             reset_attempts(self.kb)
+        if self._cache is not None:
+            self._cache.flush()
         return res
 
 

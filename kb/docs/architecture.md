@@ -93,7 +93,7 @@ they were. A writer lock (`.acadus-kb/lock`) keeps two writers apart.
 |---|---|---|
 | intake | Candidates from `inbox/`, `add` arguments, and Zotero. Enriches ids from Crossref, arXiv, OpenAlex, and Semantic Scholar. Merges a candidate into an existing paper on the same DOI, arXiv, OpenAlex, S2, or Zotero id, the same file hash, or the same title, first author, and year; files a dedupe proposal for a likely duplicate | none |
 | acquire | The text ladder: local PDF (pymupdf4llm, headings and page map kept), pasted text, Zotero's full-text cache, arXiv, Unpaywall, a PDF URL, a publisher proxy, and finally the abstract. Every rung tried is logged | none |
-| card | One call per paper. The card's quotes are checked against the cached text (fuzzy ratio 0.90 after normalization); items that fail are dropped and logged, and a card with more than 40 percent failures is retried once with the rejection list | card |
+| card | One call per paper. The card's quotes are checked against the cached text (fuzzy ratio 0.90 after normalization); items that fail are dropped and logged, and a card with more than 40 percent failures is retried once with the rejection list. With a [paper cache](paper-cache.md) configured, the stage first looks for the card there: an exact hit is reused with no call, a near hit (another version of the same work) is reused under `cache.near_hit = "verify"` when its quotes are still in the text and otherwise becomes a `reuse-card` proposal, and the paper waits for your decision. A paper whose text changed gets the same quote check on its own card before it is called stale. Cards the stage pays for are published to the cache after the commit that stores them | card |
 | resolve | Matches candidate labels to the registry, queues the rest in `pending.json`, promotes what qualifies (below), and back-fills links on the supporting papers | light |
 | link | Reference lists from OpenAlex (Semantic Scholar as a fallback), typed mentions resolved to papers in the knowledge base, and claim pairs for contradicts, replicates, and extends edges | light, per pair |
 | delta | For papers added after the knowledge base had `delta.min_existing` carded papers: compares the new paper with its nearest neighbours | synth |
@@ -162,6 +162,7 @@ a patch:
 | `challenge-status` | synthesize | sets addressed, contested, or retired |
 | `dedupe-papers` | intake, acquire, heal, `dedupe` | merges two paper records |
 | `promote-challenge` | resolve | promotes a challenge only addressing papers support |
+| `reuse-card` | card | reuses a cached card for a near-hit text, or keeps a paper's own card after its text changed; quotes that are not in the text are dropped. Rejecting leaves the paper stale, so the next sync cards it with a model |
 
 `acadus-kb proposals approve <id>` applies the patch through the same writers
 the pipeline uses. A rejected proposal is never filed again from the same
@@ -269,6 +270,22 @@ and notes by (user, node id), focus concepts by user, and two maintenance
 calls that act on every user of the knowledge base, `merge_papers` and
 `rename_paper`. `SqliteOverlayBackend` is the local one; a server sets
 `kb.personal_backend` to an implementation over its own database.
+
+## The paper cache
+
+A cache record is keyed by the hash of a paper's text and the model-free card
+stage version, and holds the card (after the evidence check, before
+vocabulary resolution), the model, producer, and cost, the paper's metadata,
+and a MinHash fingerprint of the text; never the text. `papercache.py` has the
+record format, the near-hit description, and the `folder` backend; a backend
+implements `lookup_exact(text_hash, card_version)`, `candidates(card_version,
+work_ids, fingerprint, title, authors, year, jaccard_min, limit)`,
+`publish(record)`, and `stats()`. `reuse.py` is the card stage's side:
+`prepass` finds the papers that need no model call, `retain_card` keeps a
+paper's own card for a changed text, and `apply_reuse_card` is the proposal's
+applier. Everything that decides what to do with a hit (relation, quote
+survival, policy) runs in the knowledge base that asks. See
+[paper-cache.md](paper-cache.md).
 
 ## The validation gate
 
