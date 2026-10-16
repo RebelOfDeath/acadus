@@ -41,7 +41,10 @@ class AcadusSettings : PersistentStateComponent<AcadusSettings.State> {
         // acadus-kb (literature knowledge base): a bare name is looked up on PATH and in ~/.local/bin.
         var acadusKbExecutablePath: String = "acadus-kb",
         // Cap on what one sync or add started from the IDE may spend on model calls, in USD.
-        var knowledgeBaseBudgetUsd: Double = 5.0
+        var knowledgeBaseBudgetUsd: Double = 5.0,
+        // acadus-kb org servers the user signed in to. Addresses and account names only: the
+        // access tokens are in PasswordSafe (KbServerCredentials).
+        var knowledgeBaseServers: MutableList<KbServerEntry> = mutableListOf()
     )
 
     private var myState = State()

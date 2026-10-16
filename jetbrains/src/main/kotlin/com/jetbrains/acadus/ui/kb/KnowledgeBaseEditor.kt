@@ -28,7 +28,9 @@ import com.intellij.ui.jcef.JBCefApp
 import com.intellij.ui.jcef.JBCefBrowser
 import com.intellij.util.ui.JBUI
 import com.intellij.util.ui.UIUtil
+import com.jetbrains.acadus.adapters.kb.KbServers
 import com.jetbrains.acadus.adapters.kb.KbWebServer
+import com.jetbrains.acadus.engine.kb.HostedKb
 import com.jetbrains.acadus.engine.kb.KnowledgeBaseService
 import org.cef.browser.CefBrowser
 import org.cef.browser.CefFrame
@@ -47,8 +49,12 @@ import javax.swing.JComponent
 import javax.swing.JPanel
 import javax.swing.SwingConstants
 
-/** The editor-tab "file" for a project's knowledge base. Not on disk, so never restored on reopen. */
-class KnowledgeBaseVirtualFile(title: String, @Volatile var route: String) : LightVirtualFile(title) {
+/**
+ * The editor-tab "file" for a project's knowledge base. Not on disk, so never restored on reopen.
+ * [hosted] is set for a knowledge base on an org server, which has its own tab; null means the
+ * project's local one.
+ */
+class KnowledgeBaseVirtualFile(title: String, @Volatile var route: String, val hosted: HostedKb? = null) : LightVirtualFile(title) {
     init {
         isWritable = false
     }
@@ -64,36 +70,55 @@ class KnowledgeBaseFileEditorProvider : FileEditorProvider, DumbAware {
 object KnowledgeBaseTab {
 
     /**
-     * Opens the project's knowledge base in an editor tab, or focuses the open one, at [route]
-     * (`paper/<id>`, `concept/<slug>`, `challenge/<slug>`, `review`, or empty for Today).
+     * Opens a knowledge base in an editor tab, or focuses the open one, at [route]
+     * (`paper/<id>`, `concept/<slug>`, `challenge/<slug>`, `review`, or empty for Today). With no
+     * [hosted] it is the project's own: its local web server, or the hosted knowledge base of a
+     * server connection. A [hosted] knowledge base (a subscription, say) gets a tab of its own.
      */
-    fun open(project: Project, route: String = "") {
+    fun open(project: Project, route: String = "", hosted: HostedKb? = null) {
+        val service = KnowledgeBaseService.getInstance(project)
+        val target = hosted ?: service.defaultHosted()
         val manager = FileEditorManager.getInstance(project)
-        val existing = manager.openFiles.filterIsInstance<KnowledgeBaseVirtualFile>().firstOrNull()
+        val existing = manager.openFiles.filterIsInstance<KnowledgeBaseVirtualFile>().firstOrNull { it.hosted?.url == target?.url }
         if (existing != null) {
             existing.route = route
             manager.openFile(existing, true)
             manager.getEditors(existing).filterIsInstance<KnowledgeBaseEditor>().forEach { it.navigate(route) }
             return
         }
-        val name = KnowledgeBaseService.getInstance(project).status().name
-        manager.openFile(KnowledgeBaseVirtualFile(if (name != null) "Knowledge Base: $name" else "Knowledge Base", route), true)
+        val name = target?.name ?: service.status().name
+        manager.openFile(KnowledgeBaseVirtualFile(if (name != null) "Knowledge Base: $name" else "Knowledge Base", route, target), true)
     }
 }
 
 /**
- * The acadus-kb web UI in an embedded browser. The server starts in the background on first
- * open; the token rides on a request header added for this server's origin only, so the
- * browser's shared cookie jar never mixes up two knowledge bases. Links leaving the server open
- * in the system browser, and the page follows the IDE's light or dark theme.
+ * The acadus-kb web UI in an embedded browser. A local knowledge base's server starts in the
+ * background on first open; its token rides on an `X-Acadus-Token` header added for that
+ * server's origin only, so the browser's shared cookie jar never mixes up two knowledge bases.
+ * A hosted knowledge base is the org server's own UI at `<server>/kb/<slug>/`, and the personal
+ * access token goes in an `Authorization: Bearer` header, again for that server's origin only
+ * and only over https (or http to the local machine). A bearer request needs no CSRF token, so
+ * the page's calls work as they are. Links leaving the origin open in the system browser, and
+ * the page follows the IDE's light or dark theme.
  */
 class KnowledgeBaseEditor(private val project: Project, private val file: KnowledgeBaseVirtualFile) : UserDataHolderBase(), FileEditor {
 
     private val root = JPanel(BorderLayout())
     private val content = JPanel(BorderLayout())
 
+    /** How to reach and authenticate to what the tab shows. */
+    private class Source(
+        val ownsUrl: (String?) -> Boolean,
+        val headerName: String,
+        val headerValue: String,
+        val entryUrl: (String) -> String,
+        val externalUrl: String
+    )
+
     @Volatile
     private var server: KbWebServer? = null
+    @Volatile
+    private var source: Source? = null
     @Volatile
     private var disposed = false
     private var browser: JBCefBrowser? = null
@@ -109,7 +134,7 @@ class KnowledgeBaseEditor(private val project: Project, private val file: Knowle
                 ActionManager.getInstance().getAction("Acadus.KnowledgeBase.Sync")?.let { com.intellij.openapi.actionSystem.ex.ActionUtil.performAction(it, e) }
             },
             labeled("Reload", AllIcons.Actions.Refresh) { reload() },
-            labeled("Open in Browser", AllIcons.General.Web) { server?.let { BrowserUtil.browse(it.loginUrl()) } },
+            labeled("Open in Browser", AllIcons.General.Web) { source?.let { BrowserUtil.browse(it.externalUrl) } },
             labeled("Help", AllIcons.Actions.Help) {
                 BrowserUtil.browse(com.jetbrains.acadus.settings.AcadusWebHelpProvider.urlFor(com.jetbrains.acadus.settings.AcadusWebHelpProvider.TOPIC_KNOWLEDGE_BASE))
             },
@@ -126,9 +151,15 @@ class KnowledgeBaseEditor(private val project: Project, private val file: Knowle
 
     private fun start() {
         show(message("Starting the knowledge base…"))
-        object : Task.Backgroundable(project, "Starting the knowledge base", true) {
+        val hosted = file.hosted
+        object : Task.Backgroundable(project, if (hosted != null) "Opening the hosted knowledge base" else "Starting the knowledge base", true) {
             override fun run(indicator: ProgressIndicator) {
-                val started = runCatching { KnowledgeBaseService.getInstance(project).webServer(indicator) }
+                val service = KnowledgeBaseService.getInstance(project)
+                // PasswordSafe and the sign-in check run here, off the EDT; the token then lives in the closure only.
+                val started = runCatching {
+                    if (hosted != null) hostedSource(hosted, service.hostedAccess(hosted))
+                    else service.webServer(indicator).let { server -> this@KnowledgeBaseEditor.server = server; localSource(server) }
+                }
                 ApplicationManager.getApplication().invokeLater({
                     if (disposed) return@invokeLater
                     started.fold(onSuccess = { attach(it) }, onFailure = { show(failure(it.message ?: it.toString())) })
@@ -137,10 +168,20 @@ class KnowledgeBaseEditor(private val project: Project, private val file: Knowle
         }.queue()
     }
 
-    private fun attach(server: KbWebServer) {
-        this.server = server
+    private fun localSource(server: KbWebServer) = Source(
+        ownsUrl = { ownOrigin(server, it) }, headerName = TOKEN_HEADER, headerValue = server.token,
+        entryUrl = { server.url(it) }, externalUrl = server.loginUrl()
+    )
+
+    private fun hostedSource(hosted: HostedKb, pat: String) = Source(
+        ownsUrl = { KbServers.shouldSendToken(hosted.server, it) }, headerName = AUTHORIZATION_HEADER, headerValue = "Bearer $pat",
+        entryUrl = { route -> hosted.url + "/#/" + route.trim().removePrefix("#").removePrefix("/") }, externalUrl = hosted.url + "/"
+    )
+
+    private fun attach(source: Source) {
+        this.source = source
         if (!JBCefApp.isSupported()) {
-            show(message("This IDE cannot show web pages in an editor tab.", "Open in Browser") { BrowserUtil.browse(server.loginUrl()) })
+            show(message("This IDE cannot show web pages in an editor tab.", "Open in Browser") { BrowserUtil.browse(source.externalUrl) })
             return
         }
         browser?.let { Disposer.dispose(it) }
@@ -149,7 +190,7 @@ class KnowledgeBaseEditor(private val project: Project, private val file: Knowle
         val client = browser.jbCefClient
         val withToken = object : CefResourceRequestHandlerAdapter() {
             override fun onBeforeResourceLoad(b: CefBrowser?, frame: CefFrame?, request: CefRequest): Boolean {
-                request.setHeaderByName(TOKEN_HEADER, server.token, true)
+                request.setHeaderByName(source.headerName, source.headerValue, true)
                 return false
             }
         }
@@ -157,11 +198,11 @@ class KnowledgeBaseEditor(private val project: Project, private val file: Knowle
             override fun getResourceRequestHandler(
                 b: CefBrowser?, frame: CefFrame?, request: CefRequest, isNavigation: Boolean, isDownload: Boolean,
                 requestInitiator: String?, disableDefaultHandling: BoolRef?
-            ): CefResourceRequestHandler? = if (ownOrigin(server, request.url)) withToken else null
+            ): CefResourceRequestHandler? = if (source.ownsUrl(request.url)) withToken else null
 
             override fun onBeforeBrowse(b: CefBrowser?, frame: CefFrame?, request: CefRequest, userGesture: Boolean, isRedirect: Boolean): Boolean {
                 val url = request.url ?: return false
-                if (ownOrigin(server, url) || !(url.startsWith("http://") || url.startsWith("https://"))) return false
+                if (source.ownsUrl(url) || !(url.startsWith("http://") || url.startsWith("https://"))) return false
                 BrowserUtil.browse(url)
                 return true
             }
@@ -178,7 +219,7 @@ class KnowledgeBaseEditor(private val project: Project, private val file: Knowle
             }
         }, browser.cefBrowser)
         show(browser.component)
-        browser.loadURL(server.url(file.route))
+        browser.loadURL(source.entryUrl(file.route))
     }
 
     /** Moves the open page to [route] without reloading it; the UI routes on the hash. */
@@ -190,7 +231,8 @@ class KnowledgeBaseEditor(private val project: Project, private val file: Knowle
 
     private fun reload() {
         val server = server
-        if (server == null || !server.isAlive) start() else browser?.cefBrowser?.reload()
+        val dead = if (file.hosted != null) browser == null else server == null || !server.isAlive
+        if (dead) start() else browser?.cefBrowser?.reload()
     }
 
     private fun applyTheme() {
@@ -217,7 +259,7 @@ class KnowledgeBaseEditor(private val project: Project, private val file: Knowle
     }
 
     private fun failure(reason: String): JComponent =
-        message("<html><body style='width: 480px'>The knowledge base did not start: ${escape(reason)}</body></html>", "Retry") { start() }
+        message("<html><body style='width: 480px'>The knowledge base did not ${if (file.hosted != null) "open" else "start"}: ${escape(reason)}</body></html>", "Retry") { start() }
 
     override fun getComponent(): JComponent = root
     override fun getPreferredFocusedComponent(): JComponent? = browser?.component
@@ -233,11 +275,13 @@ class KnowledgeBaseEditor(private val project: Project, private val file: Knowle
     /** Closing the tab lets go of the server, so a knowledge base nobody looks at costs nothing. */
     override fun dispose() {
         disposed = true
-        if (!project.isDisposed) KnowledgeBaseService.getInstance(project).releaseWebServer()
+        // A hosted tab holds no local server, so closing it must not give up the project's lease on one.
+        if (file.hosted == null && !project.isDisposed) KnowledgeBaseService.getInstance(project).releaseWebServer()
     }
 
     private companion object {
         const val TOKEN_HEADER = "X-Acadus-Token"
+        const val AUTHORIZATION_HEADER = "Authorization"
 
         fun ownOrigin(server: KbWebServer, url: String?): Boolean =
             url != null && (url == server.origin || url.startsWith(server.origin + "/"))

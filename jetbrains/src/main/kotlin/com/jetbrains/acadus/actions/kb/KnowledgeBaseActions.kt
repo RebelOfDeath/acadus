@@ -23,9 +23,13 @@ import com.intellij.openapi.progress.Task
 import com.intellij.openapi.project.DumbAwareAction
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.ui.Messages
+import com.intellij.openapi.ui.popup.JBPopupFactory
+import com.intellij.ui.SimpleListCellRenderer
 import com.intellij.openapi.vfs.VirtualFile
 import com.jetbrains.acadus.adapters.kb.AcadusKbCli
 import com.jetbrains.acadus.engine.AcadusProjectDetector
+import com.jetbrains.acadus.engine.kb.HostedKb
+import com.jetbrains.acadus.engine.kb.KbConnectionKind
 import com.jetbrains.acadus.engine.kb.KnowledgeBasePlan
 import com.jetbrains.acadus.engine.kb.KnowledgeBaseService
 import com.jetbrains.acadus.engine.kb.KnowledgeBaseTool
@@ -75,7 +79,7 @@ private fun checkTool(project: Project): Boolean {
     val tool = ProgressManager.getInstance().runProcessWithProgressSynchronously<KnowledgeBaseTool, RuntimeException>(
         { service(project).tool() }, "Checking acadus-kb", false, project
     )
-    val problem = tool.problem() ?: return true
+    val problem = tool.problem(service(project).needsServerFeatures()) ?: return true
     if (tool.executable == null) {
         val copy = Messages.showOkCancelDialog(project, problem, TITLE, "Copy Install Command", "Close", Messages.getInformationIcon())
         if (copy == Messages.OK) CopyPasteManager.getInstance().setContents(StringSelection(AcadusKbCli.INSTALL_COMMAND))
@@ -182,22 +186,90 @@ class OpenKnowledgeBaseAction : DumbAwareAction("Open Knowledge Base", "Open the
 
     override fun actionPerformed(e: AnActionEvent) {
         val project = e.project ?: return
-        if (service(project).isPresent()) {
-            if (checkTool(project)) KnowledgeBaseTab.open(project)
-        } else {
-            SetUpKnowledgeBaseAction.run(project)
+        val kb = service(project)
+        when {
+            !kb.isPresent() -> SetUpKnowledgeBaseAction.run(project)
+            // A hosted knowledge base is the server's own page; no acadus-kb install is involved.
+            kb.connection().kind == KbConnectionKind.SERVER -> KnowledgeBaseTab.open(project)
+            kb.connection().kind == KbConnectionKind.COMMAND -> Messages.showInfoMessage(
+                project,
+                "This project reaches its knowledge base through a command (${kb.connection().describe()}). The IDE tab needs a web server " +
+                    "on this machine, which a command connection does not start. Sync, add, pull, and the agent tools work; to browse, " +
+                    "open the web UI the container publishes in your browser, or switch to a local folder in Settings.",
+                TITLE
+            )
+            checkTool(project) -> KnowledgeBaseTab.open(project)
         }
     }
 }
 
-/** Base for actions that only make sense once the project has a knowledge base. */
-abstract class KnowledgeBaseAction(text: String, description: String, icon: Icon?) : DumbAwareAction(text, description, icon) {
+/** Opens one of the hosted knowledge bases this project subscribes to (or its own, when hosted) in an editor tab. */
+class OpenHostedKnowledgeBaseAction : DumbAwareAction(
+    "Open Subscribed Knowledge Base…", "Open a shared knowledge base this project subscribes to, from its server", AllIcons.Nodes.PpLib
+) {
 
     override fun getActionUpdateThread() = ActionUpdateThread.BGT
 
     override fun update(e: AnActionEvent) {
         val project = e.project
-        e.presentation.isEnabledAndVisible = project?.basePath != null && service(project).isPresent()
+        e.presentation.isEnabledAndVisible = project?.basePath != null && service(project).hostedKbs().isNotEmpty()
+    }
+
+    override fun actionPerformed(e: AnActionEvent) {
+        val project = e.project ?: return
+        val choices = service(project).hostedKbs()
+        when (choices.size) {
+            0 -> notify(project, "No shared knowledge bases are subscribed. Subscribe in Settings > Tools > Acadus > Literature Knowledge Base.", NotificationType.WARNING)
+            1 -> KnowledgeBaseTab.open(project, hosted = choices.single())
+            else -> JBPopupFactory.getInstance().createPopupChooserBuilder(choices)
+                .setTitle("Open Knowledge Base")
+                .setRenderer(SimpleListCellRenderer.create<HostedKb> { label, value, _ -> label.text = "${value.name} (${value.url})" })
+                .setItemChosenCallback { KnowledgeBaseTab.open(project, hosted = it) }
+                .createPopup().showInFocusCenter()
+        }
+    }
+}
+
+/** `acadus-kb pull`: refreshes the mirrors of the shared knowledge bases this project subscribes to. */
+class PullKnowledgeBaseAction : DumbAwareAction(
+    "Pull Subscribed Knowledge Bases", "Fetch the latest snapshot of every shared knowledge base this project subscribes to", AllIcons.Actions.Download
+) {
+
+    override fun getActionUpdateThread() = ActionUpdateThread.BGT
+
+    override fun update(e: AnActionEvent) {
+        val project = e.project
+        e.presentation.isEnabledAndVisible = project?.basePath != null && service(project).upstreams().isNotEmpty()
+    }
+
+    override fun actionPerformed(e: AnActionEvent) {
+        val project = e.project ?: return
+        if (!checkTool(project)) return
+        val kb = service(project)
+        background(project, "Pulling subscribed knowledge bases", { kb.pull(null, it) }) { (res, pulls) ->
+            val summary = pulls.joinToString("<br>") { p ->
+                "${p.name}: ${p.status}" + (p.reason?.let { " (${it.replace("<", "&lt;")})" } ?: "")
+            }
+            if (res.ok) notify(project, "Pull finished.<br>$summary", openAction = false)
+            else notify(project, "Pull did not finish for every subscription.<br>${summary.ifEmpty { res.failureMessage() }}", NotificationType.WARNING)
+        }
+    }
+}
+
+/**
+ * Base for actions that only make sense once the project has a knowledge base. [forHosted] says
+ * whether a hosted knowledge base (a server connection) supports the action: syncing and adding
+ * run on the server there, so only connecting agents does.
+ */
+abstract class KnowledgeBaseAction(text: String, description: String, icon: Icon?, private val forHosted: Boolean = false) :
+    DumbAwareAction(text, description, icon) {
+
+    override fun getActionUpdateThread() = ActionUpdateThread.BGT
+
+    override fun update(e: AnActionEvent) {
+        val project = e.project
+        e.presentation.isEnabledAndVisible = project?.basePath != null && service(project).isPresent() &&
+            (forHosted || service(project).connection().kind != KbConnectionKind.SERVER)
     }
 }
 
@@ -250,7 +322,8 @@ class AddToKnowledgeBaseAction : KnowledgeBaseAction("Add to Knowledge Base", "A
 
 class ConnectAgentsToKnowledgeBaseAction : KnowledgeBaseAction(
     "Connect Agents to Knowledge Base",
-    "Give Claude Code in this project the acadus-kb skill and this knowledge base's MCP server", AllIcons.Nodes.Plugin
+    "Give Claude Code in this project the acadus-kb skill and this knowledge base's MCP server", AllIcons.Nodes.Plugin,
+    forHosted = true
 ) {
 
     override fun actionPerformed(e: AnActionEvent) {

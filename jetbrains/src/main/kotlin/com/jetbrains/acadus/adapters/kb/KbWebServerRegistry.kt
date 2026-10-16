@@ -53,9 +53,13 @@ class KbWebServerRegistry : Disposable {
      * The server for [root], started if needed. Each project takes one lease; pass
      * [alreadyLeased] when the caller holds one already, so a restart after a crash does not
      * count it twice. Blocks until the server answers, which on a first start includes building
-     * the knowledge base's index.
+     * the knowledge base's index. [environment] goes to the server process only: it carries the
+     * access tokens of the knowledge base's upstreams, which the web UI's Pull button needs.
      */
-    fun acquire(root: File, executable: String, alreadyLeased: Boolean = false, indicator: ProgressIndicator? = null): KbWebServer {
+    fun acquire(
+        root: File, executable: String, alreadyLeased: Boolean = false, indicator: ProgressIndicator? = null,
+        environment: Map<String, String> = emptyMap()
+    ): KbWebServer {
         val key = key(root)
         synchronized(locks.computeIfAbsent(key) { Any() }) {
             val entry = entries[key]
@@ -63,7 +67,7 @@ class KbWebServerRegistry : Disposable {
                 if (!alreadyLeased) entry.leases++
                 return entry.server
             }
-            val server = start(File(key), executable, indicator)
+            val server = start(File(key), executable, indicator, environment)
             if (entry != null) {
                 entry.server = server
                 if (!alreadyLeased) entry.leases++
@@ -95,12 +99,12 @@ class KbWebServerRegistry : Disposable {
         entries.clear()
     }
 
-    private fun start(root: File, executable: String, indicator: ProgressIndicator?): KbWebServer {
+    private fun start(root: File, executable: String, indicator: ProgressIndicator?, environment: Map<String, String>): KbWebServer {
         var lastFailure = ""
         repeat(START_ATTEMPTS) {
             val port = freePort()
             val token = newToken()
-            val cmd = AcadusKbCli.command(executable, root, listOf("serve", "web", "--port", port.toString(), "--token", token), root)
+            val cmd = AcadusKbCli.commandLine(executable, root.path, listOf("serve", "web", "--port", port.toString(), "--token", token), root, environment = environment)
             val output = StringBuffer()
             val handler = KillableProcessHandler(cmd)
             handler.addProcessListener(object : ProcessListener {

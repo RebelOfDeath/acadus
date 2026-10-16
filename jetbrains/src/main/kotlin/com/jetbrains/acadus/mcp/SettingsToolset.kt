@@ -121,7 +121,9 @@ internal class SettingsOps(private val project: Project) {
         stringSetting("zoteroBibPath", "project", ".bib file tracked references are written to, relative to the root document's folder.", { proj.zoteroBibPath }, { proj.zoteroBibPath = it }),
         stringSetting("acadusKbExecutablePath", "ide", "acadus-kb CLI for the literature knowledge base; a bare name is looked up on PATH and in ~/.local/bin.", { app.acadusKbExecutablePath }, { app.acadusKbExecutablePath = it }, choosesExecutable = true),
         Setting("knowledgeBaseBudgetUsd", "ide", "number", "Most a knowledge base sync or add may spend on model calls, in USD. Only the user can change it, in Settings > Tools > Acadus.", get = { app.knowledgeBaseBudgetUsd.toString() }),
-        Setting("knowledgeBaseExternalPath", "project", "string", "Absolute path of a knowledge base outside the project, or empty for the in-project folder. Set it with acadus_kb_link.", get = { proj.knowledgeBaseExternalPath })
+        Setting("knowledgeBaseExternalPath", "project", "string", "Absolute path of a knowledge base outside the project, or empty for the in-project folder. Set it with acadus_kb_link.", get = { proj.knowledgeBaseExternalPath }),
+        Setting("knowledgeBaseConnection", "project", "string", "How the knowledge base is reached: folder, command, or server. Only the user can change it, in Settings > Tools > Acadus.", get = { proj.knowledgeBaseConnection }),
+        Setting("knowledgeBaseServerUrl", "project", "string", "Address of the acadus-kb org server the project signs in to; the access token is in the IDE's password safe and never shown. Only the user can change it, in Settings > Tools > Acadus.", get = { proj.knowledgeBaseServerUrl })
     )
 
     fun setting(key: String): Setting =

@@ -6,7 +6,21 @@ import com.intellij.openapi.options.Configurable
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.ui.DialogPanel
 import com.intellij.ui.dsl.builder.*
+import com.intellij.openapi.options.ConfigurationException
+import com.intellij.openapi.ui.Messages
+import com.intellij.ui.CheckBoxList
+import com.intellij.ui.components.JBLabel
+import com.intellij.ui.components.JBPasswordField
+import com.intellij.ui.components.JBTextField
 import com.jetbrains.acadus.AcadusBundle
+import com.jetbrains.acadus.adapters.kb.KbServerKb
+import com.jetbrains.acadus.adapters.kb.KbServerResult
+import com.jetbrains.acadus.adapters.kb.KbServers
+import com.jetbrains.acadus.engine.kb.KbConnection
+import com.jetbrains.acadus.engine.kb.KbConnectionKind
+import com.jetbrains.acadus.engine.kb.KbServerSession
+import com.jetbrains.acadus.engine.kb.KnowledgeBaseException
+import com.jetbrains.acadus.engine.kb.KnowledgeBaseService
 import javax.swing.JComponent
 import javax.swing.JPasswordField
 
@@ -51,11 +65,25 @@ class AcadusConfigurable(openedFor: Project) : Configurable {
     private var acadusKbExecutablePath = "acadus-kb"
     private var knowledgeBaseBudget = "5.0"
     private var knowledgeBaseExternalPath = ""
+    private var kbConnection = KbConnectionKind.FOLDER
+    private var kbCommand = ""
+    private var kbRemoteRoot = ""
+    private var kbServerUrl = ""
+    private var kbServerSlug = ""
 
     private val apiKeyField = JPasswordField(30)
     private var apiKeyChanged = false
     private val overleafTokenField = JPasswordField(30)
     private var overleafTokenChanged = false
+
+    // The acadus-kb server sign-in. The token is never loaded into the field: an empty field
+    // keeps the stored token, and text in it replaces that token on Apply.
+    private val kbServerUrlField = JBTextField()
+    private val kbPatField = JBPasswordField()
+    private var kbPatChanged = false
+    private val kbServerStatus = JBLabel()
+    private val kbReadable = CheckBoxList<KbServerKb>()
+    private var kbSubscribed = emptySet<String>()
 
     override fun getDisplayName() = AcadusBundle.message("settings.displayName")
 
@@ -213,16 +241,190 @@ class AcadusConfigurable(openedFor: Project) : Configurable {
                         textField().bindText(::knowledgeBaseExternalPath)
                             .comment("Absolute path of a knowledge base outside the project, for you only. Empty uses the in-project folder.")
                     }
+                    knowledgeBaseConnectionRows()
                 }
             }
         }
         return panel
     }
 
-    override fun isModified(): Boolean = panel.isModified() || apiKeyChanged || overleafTokenChanged
+    /** How the project reaches its knowledge base, and the org server it signs in to. */
+    private fun Panel.knowledgeBaseConnectionRows() {
+        separator()
+        row("Connection:") {
+            comboBox(KbConnectionKind.entries, com.intellij.ui.SimpleListCellRenderer.create("") { it.label })
+                .bindItem(::kbConnection.toNullableProperty())
+                .comment("Local folder is the default. Command runs acadus-kb through a prefix such as <code>docker exec -i NAME</code>. Server uses a knowledge base hosted on an org server.")
+        }
+        row("Command prefix:") {
+            textField().bindText(::kbCommand)
+                .comment("Command connection: the program and arguments that run a command there, for example <code>docker exec -i roham-kb</code> or <code>ssh lab-box</code>. The acadus-kb arguments are appended.")
+        }
+        row("Knowledge base there:") {
+            textField().bindText(::kbRemoteRoot)
+                .comment("Command connection: the knowledge base folder as that command sees it, for example <code>/kb</code>.")
+        }
+        row("Server address:") {
+            cell(kbServerUrlField).align(AlignX.FILL).bindText(::kbServerUrl)
+                .comment("An acadus-kb org server such as https://kb.example.org. For a server connection and for subscribing your personal knowledge base to shared ones.")
+        }
+        row("Access token:") {
+            cell(kbPatField).align(AlignX.FILL)
+                .comment("A personal access token from the server's My tokens page. Stored in the system keychain, never written to a project file or passed on a command line. Leave empty to keep the stored one.")
+            kbPatField.document.addDocumentListener(object : javax.swing.event.DocumentListener {
+                override fun insertUpdate(e: javax.swing.event.DocumentEvent?) { kbPatChanged = true }
+                override fun removeUpdate(e: javax.swing.event.DocumentEvent?) { kbPatChanged = true }
+                override fun changedUpdate(e: javax.swing.event.DocumentEvent?) { kbPatChanged = true }
+            })
+        }
+        row("Knowledge base on the server:") {
+            textField().bindText(::kbServerSlug)
+                .comment("Server connection: the knowledge base's slug, the last part of <code>/kb/&lt;slug&gt;</code> in its address.")
+        }
+        row("") {
+            button("Test connection") { testKbServer() }
+            button("Sign out") { signOutOfKbServer() }
+            cell(kbServerStatus)
+        }
+        row("Shared knowledge bases:") {
+            scrollCell(kbReadable).align(AlignX.FILL)
+                .comment("The knowledge bases your token can read. Checked ones are subscribed to by your personal knowledge base (needs a local folder connection and acadus-kb 2.0.0 or later).")
+        }
+        row("") {
+            button("Refresh List") { refreshKbList() }
+            button("Update Subscriptions") { updateKbSubscriptions() }
+        }
+    }
+
+    private fun kbCurrentToken(): String? = String(kbPatField.password).trim().ifEmpty { null }
+
+    private fun showKbStatus(text: String, ok: Boolean) {
+        kbServerStatus.text = text
+        kbServerStatus.foreground = if (ok) com.intellij.util.ui.UIUtil.getLabelForeground() else com.intellij.ui.JBColor.RED
+    }
+
+    /** Asks `/api/me` who the token is: the typed token, or the stored one when the field is empty. */
+    private fun testKbServer() {
+        val url = kbServerUrlField.text.trim()
+        KbServers.problem(url)?.let { Messages.showWarningDialog(kbServerUrlField, it, "Acadus: server connection"); return }
+        val typed = kbCurrentToken()
+        ApplicationManager.getApplication().executeOnPooledThread {
+            val server = KbServers.normalize(url)!!
+            val res = if (typed != null) KbServerSession.client.me(server, typed)
+            else KbServerCredentials.resolvePat(server)?.let { KbServerSession.verify(server, it) }
+                ?: KbServerResult.Rejected("No access token is stored for $server. Enter one and test again.")
+            ApplicationManager.getApplication().invokeLater {
+                when (res) {
+                    is KbServerResult.Ok -> {
+                        val me = res.value
+                        showKbStatus("Signed in as ${me.email}; ${me.kbs.size} knowledge base(s) readable.", true)
+                        fillKbList(me.kbs)
+                    }
+                    else -> showKbStatus(res.problem() ?: "The server did not answer.", false)
+                }
+            }
+        }
+    }
+
+    private fun signOutOfKbServer() {
+        val url = kbServerUrlField.text.trim().let { KbServers.normalize(it) } ?: return
+        if (Messages.showYesNoDialog(kbServerUrlField, "Remove the stored access token for $url from the keychain? Your subscriptions stay in acadus-kb.toml, and pulling them needs a token again.", "Acadus: sign out", Messages.getQuestionIcon()) != Messages.YES) return
+        ApplicationManager.getApplication().executeOnPooledThread {
+            KbServerCredentials.storePat(url, null)
+            KbServerSettings.forget(url)
+            ApplicationManager.getApplication().invokeLater {
+                kbPatField.text = ""
+                kbPatChanged = false
+                kbPatField.emptyText.text = ""
+                showKbStatus("Signed out of $url.", true)
+                fillKbList(emptyList())
+            }
+        }
+    }
+
+    private fun fillKbList(kbs: List<KbServerKb>) {
+        kbReadable.clear()
+        for (kb in kbs) kbReadable.addItem(kb, "${kb.name} (${kb.slug}, ${kb.role})", kb.slug in kbSubscribed)
+    }
+
+    /** The readable list, from the typed token or else the stored one. */
+    private fun refreshKbList() {
+        val url = kbServerUrlField.text.trim()
+        KbServers.problem(url)?.let { Messages.showWarningDialog(kbServerUrlField, it, "Acadus: shared knowledge bases"); return }
+        val project = project
+        val typed = kbCurrentToken()
+        ApplicationManager.getApplication().executeOnPooledThread {
+            val server = KbServers.normalize(url)!!
+            val subscribed = project?.let { KnowledgeBaseService.getInstance(it).subscriptionsOn(server) }.orEmpty()
+                .mapNotNull { it.url?.let { u -> KbServers.split(u)?.second } }.toSet()
+            val res = if (typed != null) KbServerSession.client.me(server, typed)
+            else KbServerCredentials.resolvePat(server)?.let { KbServerSession.verify(server, it) }
+                ?: KbServerResult.Rejected("No access token is stored for $server. Enter one first.")
+            ApplicationManager.getApplication().invokeLater {
+                kbSubscribed = subscribed
+                when (res) {
+                    is KbServerResult.Ok -> { showKbStatus("Signed in as ${res.value.email}.", true); fillKbList(res.value.kbs) }
+                    else -> showKbStatus(res.problem() ?: "The server did not answer.", false)
+                }
+            }
+        }
+    }
+
+    /** Subscribes the checked knowledge bases and unsubscribes the unchecked ones that were subscribed. */
+    private fun updateKbSubscriptions() {
+        val project = project ?: return
+        if (isModified()) {
+            Messages.showWarningDialog(kbServerUrlField, "Apply your changes first; subscriptions use the saved server address and token.", "Acadus: subscriptions")
+            return
+        }
+        val kb = KnowledgeBaseService.getInstance(project)
+        val server = kb.serverUrl()
+        if (server == null) {
+            Messages.showWarningDialog(kbServerUrlField, "Enter and apply the server address first.", "Acadus: subscriptions")
+            return
+        }
+        val items = (0 until kbReadable.itemsCount).map { kbReadable.getItemAt(it)!! }
+        val wanted = items.filter { kbReadable.isItemSelected(it) }
+        val unwanted = items.filter { !kbReadable.isItemSelected(it) && it.slug in kbSubscribed }
+        ApplicationManager.getApplication().executeOnPooledThread {
+            val outcome = runCatching {
+                val added = kb.subscribe(server, wanted)
+                val names = unwanted.mapNotNull { kb.subscriptionsOn(server).firstOrNull { up -> up.url?.let { u -> KbServers.split(u)?.second } == it.slug }?.name }
+                kb.unsubscribe(names)
+                "Subscribed to ${added.size} knowledge base(s), unsubscribed from ${names.size}. Pull them with Tools > Acadus > Literature Knowledge Base > Pull Subscribed Knowledge Bases."
+            }
+            ApplicationManager.getApplication().invokeLater {
+                outcome.fold(
+                    onSuccess = {
+                        kbSubscribed = kb.subscriptionsOn(server).mapNotNull { up -> up.url?.let { u -> KbServers.split(u)?.second } }.toSet()
+                        Messages.showInfoMessage(kbServerUrlField, it, "Acadus: subscriptions")
+                    },
+                    onFailure = { Messages.showErrorDialog(kbServerUrlField, it.message ?: it.toString(), "Acadus: subscriptions") }
+                )
+            }
+        }
+    }
+
+    /** Refuses a connection whose required fields are empty or whose server address cannot carry a token. */
+    private fun validateKbConnection() {
+        when (kbConnection) {
+            KbConnectionKind.COMMAND -> if (KbConnection.parsePrefix(kbCommand).isEmpty()) {
+                throw ConfigurationException("A command connection needs the command prefix, for example docker exec -i NAME.", "Literature Knowledge Base")
+            }
+            KbConnectionKind.SERVER -> {
+                KbServers.problem(kbServerUrl)?.let { throw ConfigurationException(it, "Literature Knowledge Base") }
+                if (kbServerSlug.isBlank()) throw ConfigurationException("A server connection needs the knowledge base's slug.", "Literature Knowledge Base")
+            }
+            KbConnectionKind.FOLDER -> {}
+        }
+        if (kbServerUrl.isNotBlank()) KbServers.problem(kbServerUrl)?.let { throw ConfigurationException(it, "Literature Knowledge Base") }
+    }
+
+    override fun isModified(): Boolean = panel.isModified() || apiKeyChanged || overleafTokenChanged || kbPatChanged
 
     override fun apply() {
         panel.apply()
+        if (project != null) validateKbConnection()
         overleafRemoteUrl = com.jetbrains.acadus.adapters.OverleafUrlNormalizer.normalize(overleafRemoteUrl)
 
         AcadusSettings.getInstance().loadState(AcadusSettings.getInstance().state.copy(
@@ -257,6 +459,11 @@ class AcadusConfigurable(openedFor: Project) : Configurable {
             ps.zoteroAdditionalGroupIds = zoteroAdditionalGroupIds
             ps.zoteroBibPath = zoteroBibPath
             ps.knowledgeBaseExternalPath = knowledgeBaseExternalPath.trim()
+            ps.knowledgeBaseConnection = kbConnection.id
+            ps.knowledgeBaseCommand = kbCommand.trim()
+            ps.knowledgeBaseRemoteRoot = kbRemoteRoot.trim()
+            ps.knowledgeBaseServerUrl = KbServers.normalize(kbServerUrl).orEmpty()
+            ps.knowledgeBaseServerSlug = kbServerSlug.trim()
         }
 
         if (apiKeyChanged) {
@@ -265,6 +472,18 @@ class AcadusConfigurable(openedFor: Project) : Configurable {
                 AcadusConfig.getInstance(project).storeApiKey(enteredKey.ifBlank { null })
             }
             apiKeyChanged = false
+        }
+
+        if (kbPatChanged) {
+            val server = KbServers.normalize(kbServerUrl)
+            val entered = String(kbPatField.password).trim()
+            if (server != null && entered.isNotEmpty()) {
+                KbServerCredentials.storePat(server, entered)
+                KbServerSettings.remember(server, newToken = true)
+                kbPatField.text = ""
+                kbPatField.emptyText.text = "A token is stored; type to replace it"
+            }
+            kbPatChanged = false
         }
 
         if (overleafTokenChanged) {
@@ -281,6 +500,9 @@ class AcadusConfigurable(openedFor: Project) : Configurable {
         panel.reset()
         apiKeyChanged = false
         overleafTokenChanged = false
+        kbPatChanged = false
+        kbPatField.text = ""
+        kbPatChanged = false
     }
 
     private fun loadFromSettings() {
@@ -328,6 +550,29 @@ class AcadusConfigurable(openedFor: Project) : Configurable {
         acadusKbExecutablePath = s.acadusKbExecutablePath
         knowledgeBaseBudget = s.knowledgeBaseBudgetUsd.toString()
         knowledgeBaseExternalPath = ps?.knowledgeBaseExternalPath ?: ""
+        kbConnection = KbConnectionKind.of(ps?.knowledgeBaseConnection ?: "folder")
+        kbCommand = ps?.knowledgeBaseCommand ?: ""
+        kbRemoteRoot = ps?.knowledgeBaseRemoteRoot ?: ""
+        kbServerUrl = ps?.knowledgeBaseServerUrl ?: ""
+        kbServerSlug = ps?.knowledgeBaseServerSlug ?: ""
+        if (project != null) {
+            val server = KbServers.normalize(kbServerUrl)
+            val entry = server?.let { KbServerSettings.entry(it) }
+            kbServerStatus.text = when {
+                entry == null -> ""
+                entry.rejected -> "The server rejected the stored token (expired or revoked). Enter a new one."
+                entry.email.isNotBlank() -> "Signed in as ${entry.email}."
+                else -> ""
+            }
+            kbServerStatus.foreground = if (entry?.rejected == true) com.intellij.ui.JBColor.RED else com.intellij.util.ui.UIUtil.getLabelForeground()
+            // Whether a token is stored needs PasswordSafe, which stays off the EDT.
+            ApplicationManager.getApplication().executeOnPooledThread {
+                val stored = server != null && KbServerCredentials.resolvePat(server) != null
+                ApplicationManager.getApplication().invokeLater {
+                    kbPatField.emptyText.text = if (stored) "A token is stored; type to replace it" else ""
+                }
+            }
+        }
     }
 
     private fun validateLatexEngine(engine: LaTeXEngine) {

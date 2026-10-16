@@ -53,7 +53,18 @@ class AcadusProjectSettings(private val project: Project) :
         // The project directory and acadus-kb version agents were last connected for, so a moved
         // project or an upgraded acadus-kb shows up as needing a reconnect.
         var knowledgeBaseAgentsConnectedPath: String = "",
-        var knowledgeBaseAgentsConnectedVersion: String = ""
+        var knowledgeBaseAgentsConnectedVersion: String = "",
+        // How the knowledge base is reached: "folder" (the default, everything above), "command"
+        // (the acadus-kb CLI runs through a prefix such as `docker exec -i NAME`, with the
+        // knowledge base at knowledgeBaseRemoteRoot as that command sees it), or "server" (a
+        // hosted knowledge base: knowledgeBaseServerUrl plus knowledgeBaseServerSlug).
+        var knowledgeBaseConnection: String = "folder",
+        var knowledgeBaseCommand: String = "",
+        var knowledgeBaseRemoteRoot: String = "",
+        // The org server this project signs in to, for a server connection and for subscribing
+        // the personal knowledge base to shared ones. The token is in PasswordSafe, by address.
+        var knowledgeBaseServerUrl: String = "",
+        var knowledgeBaseServerSlug: String = ""
     )
 
     private var myState = State()

@@ -2,8 +2,15 @@ package com.jetbrains.acadus.mcp
 
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
 import com.jetbrains.acadus.adapters.kb.FakeAcadusKb
+import com.jetbrains.acadus.adapters.kb.FakeKbServer
+import com.jetbrains.acadus.adapters.kb.KbServerKb
+import com.jetbrains.acadus.engine.kb.KnowledgeBaseService
 import com.jetbrains.acadus.settings.AcadusProjectSettings
 import com.jetbrains.acadus.settings.AcadusSettings
+import com.jetbrains.acadus.settings.KbServerCredentials
+import com.jetbrains.acadus.settings.KbServerSettings
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
 import java.io.File
 import java.nio.file.Files
 
@@ -22,7 +29,10 @@ class KnowledgeBaseOpsTest : BasePlatformTestCase() {
         AcadusProjectSettings.getInstance(project).state.apply {
             knowledgeBaseExternalPath = ""
             knowledgeBaseAgentsConnectedPath = ""
+            knowledgeBaseConnection = "folder"
+            knowledgeBaseServerUrl = ""
         }
+        AcadusSettings.getInstance().state.knowledgeBaseServers.clear()
         File(base, "literature").deleteRecursively()
         File(base, ".acadus").deleteRecursively()
     }
@@ -77,5 +87,155 @@ class KnowledgeBaseOpsTest : BasePlatformTestCase() {
 
     fun testPlansNeedAKnowledgeBase() {
         assertThrows(AcadusToolException::class.java) { KnowledgeBaseOps(project).planSync(null) }
+    }
+
+    // --- Servers, subscriptions, pull, contribute ---------------------------------------------
+
+    /** A fake acadus-kb [version] and a signed-in fake server; the personal knowledge base is created and subscribed to "hax". */
+    private fun subscribed(server: FakeKbServer, version: String = "2.0.0", contribute: Boolean = false): FakeAcadusKb {
+        val fake = FakeAcadusKb(File(toolDir, "v$version$contribute").also { it.mkdirs() }, version, contribute)
+        AcadusSettings.getInstance().state.acadusKbExecutablePath = fake.executable.path
+        AcadusProjectSettings.getInstance(project).state.knowledgeBaseServerUrl = server.url
+        KbServerCredentials.storePat(server.url, FakeKbServer.GOOD_TOKEN)
+        KbServerSettings.signedIn(server.url, "alice@example.org")
+        val kb = KnowledgeBaseService.getInstance(project)
+        kb.create(null)
+        kb.subscribe(server.url, listOf(KbServerKb("hax", "HAX", "shared", "reader")))
+        return fake
+    }
+
+    private fun signOut(server: FakeKbServer) {
+        KbServerCredentials.storePat(server.url, null)
+        AcadusSettings.getInstance().state.knowledgeBaseServers.clear()
+    }
+
+    fun testStatusWithoutAServerReportsAFolderAndNothingElse() {
+        KnowledgeBaseService.getInstance(project).create(null)
+
+        val status = KnowledgeBaseOps(project).status()
+
+        assertEquals("folder", status.connection)
+        assertEquals("literature/", status.connectionDetail)
+        assertTrue(status.upstreams.isEmpty())
+        assertNull(status.server)
+        assertNull(status.canContribute)
+    }
+
+    fun testStatusReportsTheConnectionTheUpstreamsAndTheServerWithoutTheToken() {
+        FakeKbServer().use { server ->
+            subscribed(server)
+            try {
+                val status = KnowledgeBaseOps(project).status()
+
+                assertEquals("folder", status.connection)
+                val upstream = status.upstreams.single()
+                assertEquals("hax", upstream.name)
+                assertEquals("${server.url}/kb/hax", upstream.source)
+                assertTrue(upstream.hosted)
+                assertNull(upstream.pulledAt)
+                assertEquals(server.url, status.server!!.url)
+                assertTrue(status.server!!.signedIn)
+                assertFalse(status.server!!.tokenRejected)
+                assertEquals("alice@example.org", status.server!!.account)
+                assertTrue(status.nextSteps.toString(), status.nextSteps.any { it.contains("acadus_kb_pull") })
+                assertFalse("token in the status", Json.encodeToString(status).contains(FakeKbServer.GOOD_TOKEN))
+            } finally {
+                signOut(server)
+            }
+        }
+    }
+
+    fun testStatusSaysSoWhenTheServerRefusedTheToken() {
+        FakeKbServer().use { server ->
+            subscribed(server)
+            try {
+                KbServerSettings.markRejected(server.url)
+
+                val status = KnowledgeBaseOps(project).status()
+
+                assertTrue(status.server!!.tokenRejected)
+                assertTrue(status.nextSteps.toString(), status.nextSteps.any { it.contains("rejected the stored access token") })
+            } finally {
+                signOut(server)
+            }
+        }
+    }
+
+    fun testASubscribingProjectNeedsTheNewAcadusKbAndStatusSaysWhich() {
+        FakeKbServer().use { server ->
+            subscribed(server)
+            try {
+                val old = FakeAcadusKb(File(toolDir, "old").also { it.mkdirs() }, "1.1.0")
+                AcadusSettings.getInstance().state.acadusKbExecutablePath = old.executable.path
+
+                val status = KnowledgeBaseOps(project).status()
+
+                assertTrue(status.acadusKbProblem, status.acadusKbProblem!!.contains("2.0.0"))
+            } finally {
+                signOut(server)
+            }
+        }
+    }
+
+    fun testPullReportsEachSubscription() {
+        FakeKbServer().use { server ->
+            val fake = subscribed(server)
+            try {
+                val ok = KnowledgeBaseOps(project).pull(null, null)
+
+                assertTrue(ok.success)
+                assertEquals(listOf("hax"), ok.upstreams.map { it.name })
+                assertEquals("pulled", ok.upstreams.single().status)
+                assertTrue(fake.environments().last().contains(FakeKbServer.GOOD_TOKEN))
+
+                fake.pullMode("stale401")
+                val refused = KnowledgeBaseOps(project).pull("hax", null)
+                assertFalse(refused.success)
+                assertTrue(refused.message, refused.message.contains("hax: stale"))
+            } finally {
+                signOut(server)
+            }
+        }
+    }
+
+    fun testPullWithoutSubscriptionsExplainsHowToSubscribe() {
+        KnowledgeBaseService.getInstance(project).create(null)
+
+        val failure = assertThrows(AcadusToolException::class.java) { KnowledgeBaseOps(project).pull(null, null) }
+
+        assertNotNull(failure)
+    }
+
+    fun testContributeReportsThatTheInstalledAcadusKbHasNoSuchCommand() {
+        FakeKbServer().use { server ->
+            val fake = subscribed(server, contribute = false)
+            try {
+                val res = KnowledgeBaseOps(project).contribute("paper", "x2024y-abc", "hax", false, null)
+
+                assertFalse(res.success)
+                assertFalse(res.supported)
+                assertTrue(res.message, res.message.contains("does not have the `contribute` command"))
+                assertTrue(fake.calls().none { it.contains("\"contribute\"") && !it.contains("--help") })
+                assertEquals(false, KnowledgeBaseOps(project).status().canContribute)
+            } finally {
+                signOut(server)
+            }
+        }
+    }
+
+    fun testContributeSendsAPaperWhenTheCommandExists() {
+        FakeKbServer().use { server ->
+            val fake = subscribed(server, contribute = true)
+            try {
+                val res = KnowledgeBaseOps(project).contribute("paper", "x2024y-abc", "hax", false, null)
+
+                assertTrue(res.message, res.success)
+                assertTrue(res.supported)
+                assertTrue(fake.calls().last().endsWith("\"contribute\", \"paper\", \"x2024y-abc\", \"--to\", \"hax\"]"))
+                assertEquals(true, KnowledgeBaseOps(project).status().canContribute)
+            } finally {
+                signOut(server)
+            }
+        }
     }
 }

@@ -4,7 +4,7 @@ title: Knowledge Base Integration Plan
 
 # Knowledge Base Integration Plan
 
-**Written:** 2026-10-04, against Acadus 0.1.0 and acadus-kb 1.0.0.
+**Written:** 2026-10-04, against Acadus 0.1.0 and acadus-kb 1.0.0. Section 10 was added on 2026-10-16 for acadus-kb's multi-tenancy work (org servers, subscriptions); it replaces the decisions and non-goals marked "superseded" below.
 **Context:** [Acadus Vision](vision.md)
 
 This plan makes [acadus-kb](https://github.com/JetBrains-Research/acadus-kb) an optional part of Acadus. A project can start or link a knowledge base, browse it in an editor tab, and give its agents that knowledge base and no other. Projects that never turn it on pay nothing: no process, no startup work, no UI beyond one "Get started" entry.
@@ -30,7 +30,7 @@ This plan makes [acadus-kb](https://github.com/JetBrains-Research/acadus-kb) an 
 - **acadus-kb stays the authority** for papers, concepts, claims, and the pipeline. Acadus adds IDE placement, project scoping, and bridges to the manuscript. No Kotlin reimplementation of acadus-kb logic.
 - **One registration path per agent surface.** KB read tools reach agents through the native acadus-kb MCP server. The IDE MCP server gets only the tools that need the IDE: status, setup, opening a record for the user, and the paid operations behind a confirmation.
 - **Small upstream changes beat plugin workarounds** when they fix a real acadus-kb limitation for every user (both repositories have the same owner).
-- **Non-goals for this plan:** bundling Python or acadus-kb, a Swing rewrite of the web UI, Codex per-project isolation, Docker-hosted and team-server knowledge bases, Remote Development, and ideation itself.
+- **Non-goals for this plan:** bundling Python or acadus-kb, a Swing rewrite of the web UI, Codex per-project isolation, Remote Development, and ideation itself. (Docker-hosted and team-server knowledge bases were a non-goal here until 2026-10-16; section 10 builds them.)
 
 ## 3. Upstream changes in acadus-kb (phase 0)
 
@@ -102,7 +102,7 @@ New code, following existing layering (`adapters/` for processes, `engine/` for 
 | JCEF unsupported | Open the KB in the system browser with the `?token=` URL; U1 keeps several KBs working there |
 | Files dropped onto the JCEF page | Drag and drop from the OS into JCEF may not reach the page; check it during implementation. The Project view action covers adding files either way |
 | Long MCP calls | Sync and add run through `acadusTask`, so cancelling the call cancels the run; `docs/agents.md` already covers `MCP_TOOL_TIMEOUT` |
-| Docker-hosted or team-server KB | Out of scope. Host processes must not run against a folder a container writes (acadus-kb `docs/deployment.md`). The plugin cannot reliably detect this (a container's lock pid looks dead from the host), so the setup dialog and docs warn about it and point to the container commands. A later "connection" type (folder, command prefix such as `docker exec` or `ssh`, URL plus token) can absorb this |
+| Docker-hosted or team-server KB | Superseded by section 10. Host processes still must not run against a folder a container writes (acadus-kb `docs/deployment.md`), and the plugin cannot detect that (a container's lock pid looks dead from the host), so the docs warn about it. The connection types in section 10 are the supported way: a command prefix such as `docker exec -i NAME` runs acadus-kb inside the container, and a server connection uses the org server |
 | Remote Development, Windows | Untested; acadus-kb's Windows support is unverified. Gate behind a clear message until checked |
 
 ## 6. Agent tools on the IDE MCP server
@@ -133,7 +133,7 @@ New code, following existing layering (`adapters/` for processes, `engine/` for 
 - The Zotero tab: "Add to knowledge base" and "Open in knowledge base" per item, since Acadus's Zotero item keys are acadus-kb's `source_ids.zotero`.
 - The KB section in `CLAUDE.md` tells writing agents to check claims against the KB and cite claim ids.
 
-**Phase 3, later.** A literature support check: for each sentence with `\cite{k}`, ask whether `k`'s KB claims support it, extending today's ARS check (existence only, `ClaimGroundingService.checkCitations`) to support. The IDE passthrough if needed. Remote and container connections. The KB becomes the literature source for acadus-ideation.
+**Phase 3, later.** A literature support check: for each sentence with `\cite{k}`, ask whether `k`'s KB claims support it, extending today's ARS check (existence only, `ClaimGroundingService.checkCitations`) to support. The IDE passthrough if needed. The KB becomes the literature source for acadus-ideation. (Remote and container connections moved to section 10.)
 
 ## 8. Effect on the product backlog
 
@@ -144,6 +144,31 @@ acadus-kb already delivers much of the literature track in `product-backlog.md`:
 Settled on 2026-10-04:
 
 1. A knowledge base belongs to an Acadus project (one with `.acadus/`). It is offered from the Get Started panel and the Acadus actions; literature-first projects are revisited with ideation.
-2. One knowledge base per project. acadus-kb has no multi-tenancy either, so a list would add nothing today.
+2. One knowledge base per project. acadus-kb had no multi-tenancy then, so a list would have added nothing. **Superseded on 2026-10-16** (section 10): one personal knowledge base plus any number of subscribed shared ones.
 3. The in-project folder defaults to `literature/` and is configurable through `acadus.knowledge-base.path`.
 4. Projects with a knowledge base get the `acadus-kb` skill in `.claude/skills/` and a section in `CLAUDE.md` (setup flow 3).
+
+## 10. Connections and subscriptions (multi-tenancy, 2026-10-16)
+
+acadus-kb 2.0.0 adds an org server that hosts shared knowledge bases, personal access tokens (PATs), `[[upstreams]]` subscriptions with `acadus-kb pull`, and a hosted web UI at `<server>/kb/<slug>/`. This section records how the plugin uses them. Its design source is acadus-kb's `design/multi-tenancy.md`, milestone M10.
+
+### Decisions
+
+1. **One personal knowledge base per project, plus N subscribed shared ones.** The personal one is what section 4 describes and keeps working unchanged. Subscriptions are `[[upstreams]]` tables in its `acadus-kb.toml`, so they are acadus-kb's own concept and a terminal user sees the same thing. The plugin keeps no second list.
+2. **Three connections** (`KbConnection`, stored per user and project in `AcadusProjectSettings`): `folder` (default, today's behaviour), `command` (a prefix such as `docker exec -i NAME` or `ssh HOST`, then `acadus-kb --kb <remote path> -q ...`), and `server` (base URL, slug, PAT). Every `acadus-kb` run goes through one place (`KnowledgeBaseService.cli`) that applies the connection. A prefix is split like a shell would split it and executed directly, with no shell.
+3. **Tokens.** A PAT is stored in PasswordSafe like an Overleaf token: service "Acadus", key `acadus.kb.pat:<server url>`, one per server address, read only off the EDT. The IDE settings list the servers (address, account name, a "rejected" flag) and never a secret. A 401 sets the flag and keeps the stored token, so the settings can say "expired or revoked, enter a new one"; a later success clears it.
+4. **Tokens reach acadus-kb through the environment only.** An upstream's `token_env` is `ACADUS_PAT_<HOST>` (host and non-default port, upper-cased). For `pull`, `contribute`, and the local web server (whose Pull button needs it), the plugin sets that variable on the child process for upstreams that sit on a server the user signed in to, over https or plain http to localhost. No other call gets one, nothing is put in an argument list, and tests assert on the fake CLI's argument and environment logs. A command connection gets no token, since a prefix may not forward an environment.
+5. **Subscribing edits the TOML** because acadus-kb 2.0.0 only lists upstreams (`upstreams`) and has no add or remove command. `KbUpstreams` appends a table or removes its lines and nothing else, then `acadus-kb upstreams` re-reads the file and the original text comes back if acadus-kb refuses it. If acadus-kb later gains a subscribe command, `KnowledgeBaseService.subscribe` is the one place to switch.
+6. **Hosted UI in JCEF.** The editor tab loads `<server>/kb/<slug>/` and adds `Authorization: Bearer <PAT>` through the same request handler that adds `X-Acadus-Token` for a local server, for the server's origin only (exact scheme, host, effective port, no userinfo, https or loopback http). acadus-kb's `auth.py` makes `check_csrf` return early for any identity that is not `ambient` (a session cookie or the proxy header), and `Identity.csrf` is `None` for a PAT, so the hosted page's own `api.js` sends no `X-CSRF-Token` and needs none. A tab per hosted knowledge base, found by URL.
+7. **Version gates.** `MIN_VERSION` stays 1.1.0 for a project with one local folder. `MIN_VERSION_SERVER` (2.0.0) applies when the connection is `server` or the personal knowledge base has `[[upstreams]]`; the message names which. `contribute` is probed (`acadus-kb contribute --help`), not inferred from the version, since a development build can carry 2.0.0 before it has every command.
+
+### Agent tools
+
+`acadus_kb_status` reports `connection`, `upstreams` (source, last pull, stale reason), and `server` (address, signed in, rejected, account, MCP URL; no token). New: `acadus_kb_pull` (confirmation, since it reaches the network) and `acadus_kb_contribute` (confirmation; returns `supported = false` with an explanation when acadus-kb lacks the command). `acadus_kb_open` takes a `subscription` name.
+
+### Not built
+
+- Command connections have no editor tab, setup or link, connect-agents, subscribe, or local-file adds. Each reports why.
+- Server connections do not sync or add from the IDE; those run on the server (the hosted UI has them).
+- `contribute mapping` (acadus-kb M8) is not exposed.
+- A screenshot of the settings group (the documentation screenshots come from a sandbox driver that is not part of the repository).

@@ -4,37 +4,89 @@ import java.io.File
 
 /**
  * A scripted stand-in for the acadus-kb CLI: answers `--version`, `init`, `agent install`,
- * `sync --plan`, `add --plan`, and `serve web` (a tiny server with `/healthz`), and logs every
- * call's arguments, one JSON array per line, to [calls].
+ * `sync --plan`, `add --plan`, `kind show`, `upstreams`, `pull`, `contribute`, and `serve web`
+ * (a tiny server with `/healthz`). Every call's arguments go to [calls], one JSON array per line,
+ * and every call's access-token environment variables (names starting with `ACADUS_PAT_`) go to
+ * [environments], so a test can assert that a token reached the process through its environment
+ * and never through its arguments.
+ *
+ * [contribute] switches the `contribute` command on, as in a build that has it. `pull` behaves as
+ * the file `pull-mode` in the tool directory says: `ok` (default), `stale401` (the server refused
+ * the token), or `offline`. An `[[upstreams]]` entry named `reject-me` makes `upstreams` fail, to
+ * exercise the plugin undoing a change acadus-kb will not read.
  */
-class FakeAcadusKb(dir: File, version: String = "1.1.0") {
+class FakeAcadusKb(private val dir: File, version: String = "1.1.0", contribute: Boolean = false) {
 
     val executable: File = File(dir, "acadus-kb")
     private val log = File(dir, "calls.log")
+    private val envLog = File(dir, "env.log")
 
     init {
-        executable.writeText(SCRIPT.replace("@VERSION@", version))
+        executable.writeText(SCRIPT.replace("@VERSION@", version).replace("@CONTRIBUTE@", if (contribute) "True" else "False"))
         executable.setExecutable(true)
     }
 
     fun calls(): List<String> = if (log.isFile) log.readLines() else emptyList()
 
+    /** One JSON object per call: the call's token variables, name to value. */
+    fun environments(): List<String> = if (envLog.isFile) envLog.readLines() else emptyList()
+
+    fun pullMode(mode: String) = File(dir, "pull-mode").writeText(mode)
+
+    /**
+     * A `via` script that stands in for `docker exec -i NAME` or `ssh HOST`: it drops the
+     * `acadus-kb` word the plugin appends and runs this fake, logging what it was asked to run
+     * in `via.log`. Use `listOf(via.path)` as the command prefix.
+     */
+    fun via(): File {
+        val via = File(dir, "via")
+        via.writeText("#!/bin/sh\necho \"\$@\" >> \"${dir.path}/via.log\"\nshift\nexec \"${executable.path}\" \"\$@\"\n")
+        via.setExecutable(true)
+        return via
+    }
+
+    fun viaCalls(): List<String> = File(dir, "via.log").let { if (it.isFile) it.readLines() else emptyList() }
+
     private companion object {
         val SCRIPT = """
 #!/usr/bin/env python3
-import json, pathlib, sys
+import json, os, pathlib, re, sys
 here = pathlib.Path(__file__).resolve().parent
 with (here / "calls.log").open("a") as f:
     f.write(json.dumps(sys.argv[1:]) + "\n")
+with (here / "env.log").open("a") as f:
+    f.write(json.dumps({k: v for k, v in os.environ.items() if k.startswith("ACADUS_PAT_")}) + "\n")
 args = sys.argv[1:]
 if args == ["--version"]:
     print("acadus-kb @VERSION@")
     sys.exit(0)
+if len(args) == 2 and args[1] == "--help":
+    if args[0] == "contribute" and not @CONTRIBUTE@:
+        print("usage: acadus-kb [-h] ...\nacadus-kb: error: argument command: invalid choice: 'contribute'", file=sys.stderr)
+        sys.exit(2)
+    print("usage: acadus-kb " + args[0])
+    sys.exit(0)
+kb = None
 if args and args[0] == "--kb":
+    kb = pathlib.Path(args[1])
     args = args[2:]
 if args and args[0] == "-q":
     args = args[1:]
 cmd = args[0]
+
+def upstreams():
+    if kb is None or not (kb / "acadus-kb.toml").is_file():
+        return []
+    text = (kb / "acadus-kb.toml").read_text()
+    out = []
+    for block in text.split("[[upstreams]]")[1:]:
+        block = re.split(r"\n\[", block)[0]
+        entry = {}
+        for m in re.finditer(r'^(\w+)\s*=\s*"([^"]*)"', block, re.M):
+            entry[m.group(1)] = m.group(2)
+        out.append(entry)
+    return out
+
 if cmd == "init":
     root = pathlib.Path(args[1])
     root.mkdir(parents=True, exist_ok=True)
@@ -47,8 +99,37 @@ elif cmd == "agent":
     skill.mkdir(parents=True, exist_ok=True)
     (skill / "SKILL.md").write_text("---\nname: acadus-kb\n---\n")
     print(json.dumps({"status": "success", "steps": ["copy the skill", "claude mcp add --scope local acadus-kb"]}))
+elif cmd == "kind":
+    print(json.dumps({"status": "success", "kind": "personal"}))
 elif cmd in ("sync", "add") and "--plan" in args:
     print(json.dumps({"status": "success", "plan": {"intake": 2, "cards_planned": 3, "estimated_cost_usd": 0.75}}))
+elif cmd == "upstreams":
+    ups = upstreams()
+    if any(u.get("name") == "reject-me" for u in ups):
+        print(json.dumps({"status": "failure", "reason": "upstreams entry 1: the name reject-me is not accepted"}))
+        sys.exit(1)
+    print(json.dumps({"status": "success", "upstreams": [{"name": u.get("name"), "source": u.get("url") or u.get("path")} for u in ups]}))
+elif cmd == "pull":
+    mode = (here / "pull-mode").read_text().strip() if (here / "pull-mode").is_file() else "ok"
+    wanted = args[1] if len(args) > 1 else None
+    results = []
+    for u in upstreams():
+        if wanted and u.get("name") != wanted:
+            continue
+        env = u.get("token_env")
+        if mode == "ok" and u.get("url") and env and not os.environ.get(env):
+            results.append({"name": u["name"], "status": "failed", "reason": "the environment variable %s is not set" % env})
+        elif mode == "stale401":
+            results.append({"name": u["name"], "status": "stale", "reason": "127.0.0.1:1 answered 401 (the token is not accepted or cannot read this knowledge base)"})
+        elif mode == "offline":
+            results.append({"name": u["name"], "status": "offline", "reason": "offline: the network is switched off"})
+        else:
+            results.append({"name": u["name"], "status": "pulled", "papers": 3, "concepts": 2})
+    ok = all(r["status"] == "pulled" for r in results)
+    print(json.dumps({"status": "success" if ok else "partial", "upstreams": results, "pruned": []}))
+    sys.exit(0 if ok else 1)
+elif cmd == "contribute":
+    print(json.dumps({"status": "success", "message": "filed contribute-paper proposal in " + args[args.index("--to") + 1]}))
 elif cmd == "serve":
     from http.server import BaseHTTPRequestHandler, HTTPServer
     port = int(args[args.index("--port") + 1])

@@ -14,15 +14,24 @@ import com.intellij.openapi.roots.ProjectFileIndex
 import com.intellij.openapi.vfs.LocalFileSystem
 import com.intellij.openapi.vfs.VfsUtil
 import com.jetbrains.acadus.adapters.kb.AcadusKbCli
+import com.jetbrains.acadus.adapters.kb.KbServerKb
+import com.jetbrains.acadus.adapters.kb.KbServers
 import com.jetbrains.acadus.adapters.kb.KbWebServer
 import com.jetbrains.acadus.adapters.kb.KbWebServerRegistry
 import com.jetbrains.acadus.settings.AcadusConfig
 import com.jetbrains.acadus.settings.AcadusProjectSettings
 import com.jetbrains.acadus.settings.AcadusSettings
+import com.jetbrains.acadus.settings.KbServerCredentials
+import com.jetbrains.acadus.settings.KbServerSettings
+import com.intellij.execution.configurations.GeneralCommandLine
+import com.intellij.execution.process.CapturingProcessHandler
+import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.doubleOrNull
+import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.intOrNull
+import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap
@@ -38,22 +47,62 @@ data class KnowledgeBaseStatus(
     val openProposals: Int,
     val agentsConnected: Boolean,
     /** Agents were connected, but for another project directory or another acadus-kb version. */
-    val agentsNeedReconnect: Boolean
+    val agentsNeedReconnect: Boolean,
+    val connection: KbConnection = KbConnection(),
+    /** Where the knowledge base is, for display: the folder, the command, or the hosted address. */
+    val location: String = "",
+    /** The personal knowledge base's subscriptions, with what the last pull left behind. */
+    val upstreams: List<KbUpstreamState> = emptyList()
 ) {
     val external: Boolean get() = relativePath == null
 }
 
-/** The installed acadus-kb, or why it cannot be used. */
-data class KnowledgeBaseTool(val executable: String?, val version: String?) {
-    val usable: Boolean get() = executable != null && version != null && AcadusKbCli.isAtLeast(version, AcadusKbCli.MIN_VERSION)
+/** One subscription and the state of its mirror, read from the files acadus-kb leaves in `.acadus-kb/upstreams/`. */
+data class KbUpstreamState(
+    val upstream: KbUpstream,
+    val pulledAt: String?,
+    val stale: Boolean,
+    val staleReason: String?,
+    val papers: Int?,
+    val concepts: Int?
+)
 
-    fun problem(): String? = when {
+/** A hosted knowledge base the plugin can open: the server's address, the slug, and the name to show. */
+data class HostedKb(val server: String, val slug: String, val name: String) {
+    val url: String get() = KbServers.kbUrl(server, slug)
+}
+
+/** What `acadus-kb pull` said about one upstream. */
+data class UpstreamPull(val name: String, val status: String, val reason: String?, val papers: Int?, val concepts: Int?)
+
+/**
+ * The installed acadus-kb, or why it cannot be used. [prefix] is the command that reaches it
+ * when it runs in a container or on another host (empty for a local install).
+ */
+data class KnowledgeBaseTool(val executable: String?, val version: String?, val prefix: List<String> = emptyList()) {
+
+    /**
+     * Whether this version is recent enough. A project that uses one local knowledge base needs
+     * [AcadusKbCli.MIN_VERSION]; one that connects to a server or subscribes to shared knowledge
+     * bases needs [AcadusKbCli.MIN_VERSION_SERVER] (`serverFeatures`).
+     */
+    fun usable(serverFeatures: Boolean = false): Boolean =
+        executable != null && version != null && AcadusKbCli.isAtLeast(version, minimum(serverFeatures))
+
+    val usable: Boolean get() = usable(false)
+
+    fun problem(serverFeatures: Boolean = false): String? = when {
         executable == null -> "acadus-kb is not installed. Install it with `${AcadusKbCli.INSTALL_COMMAND}`, " +
             "or set its path in Settings > Tools > Acadus."
-        version == null -> "acadus-kb at $executable does not run (`acadus-kb --version` failed)."
-        !usable -> "acadus-kb $version is too old; Acadus needs ${AcadusKbCli.MIN_VERSION} or later. Upgrade with `uv tool upgrade acadus-kb`."
+        version == null -> "acadus-kb at ${(prefix + executable).joinToString(" ")} does not run (`acadus-kb --version` failed)."
+        !usable(serverFeatures) && serverFeatures ->
+            "acadus-kb $version is too old for a server connection or subscriptions; they need ${AcadusKbCli.MIN_VERSION_SERVER} or later. " +
+                "Upgrade with `uv tool upgrade acadus-kb`."
+        !usable(serverFeatures) -> "acadus-kb $version is too old; Acadus needs ${AcadusKbCli.MIN_VERSION} or later. Upgrade with `uv tool upgrade acadus-kb`."
         else -> null
     }
+
+    private fun minimum(serverFeatures: Boolean) = if (serverFeatures) AcadusKbCli.MIN_VERSION_SERVER else AcadusKbCli.MIN_VERSION
 }
 
 /** What a sync or an add would do, from acadus-kb's own `--plan`. */
@@ -62,9 +111,12 @@ data class KnowledgeBasePlan(val papers: Int, val cards: Int, val estimatedCostU
 class KnowledgeBaseException(message: String) : Exception(message)
 
 /**
- * This project's acadus-kb knowledge base (one per project). Resolves where it lives, runs the
- * CLI against it with an explicit `--kb`, and holds this project's lease on the shared web
- * server, released when the project closes. Nothing here runs unless a feature asks for it.
+ * This project's acadus-kb knowledge base: one personal knowledge base, reached as a local
+ * folder, through a command prefix, or as a hosted knowledge base on an org server, plus the
+ * shared knowledge bases it subscribes to (`[[upstreams]]` in its `acadus-kb.toml`). Resolves
+ * where it lives, runs the CLI against it with an explicit `--kb`, and holds this project's
+ * lease on the shared web server, released when the project closes. Nothing here runs unless a
+ * feature asks for it, and a project with no server configured behaves as it did before servers.
  */
 @Service(Service.Level.PROJECT)
 class KnowledgeBaseService(private val project: Project) : Disposable {
@@ -86,13 +138,49 @@ class KnowledgeBaseService(private val project: Project) : Disposable {
         return (if (file.isAbsolute) file else File(baseDir(), configured)).absoluteFile
     }
 
-    fun isPresent(): Boolean = File(root(), CONFIG_FILE).isFile
+    /** How this project reaches its knowledge base; a folder unless the project settings say otherwise. */
+    fun connection(): KbConnection {
+        val settings = AcadusProjectSettings.getInstance(project).state
+        return KbConnection(
+            kind = KbConnectionKind.of(settings.knowledgeBaseConnection),
+            commandPrefix = KbConnection.parsePrefix(settings.knowledgeBaseCommand),
+            remoteRoot = settings.knowledgeBaseRemoteRoot.trim(),
+            serverUrl = KbServers.normalize(settings.knowledgeBaseServerUrl).orEmpty(),
+            serverSlug = settings.knowledgeBaseServerSlug.trim()
+        )
+    }
+
+    /** The org server this project signs in to, if one is set. */
+    fun serverUrl(): String? = KbServers.normalize(AcadusProjectSettings.getInstance(project).state.knowledgeBaseServerUrl)
+
+    /** A local folder or not: only then are there files here to read, watch, or edit. */
+    private fun isFolder(): Boolean = connection().kind == KbConnectionKind.FOLDER
+
+    fun isPresent(): Boolean {
+        val connection = connection()
+        return when (connection.kind) {
+            KbConnectionKind.FOLDER -> File(root(), CONFIG_FILE).isFile
+            // Not probed: a process per status call would not be cheap. `probe()` asks the CLI.
+            else -> connection.configured
+        }
+    }
 
     fun status(): KnowledgeBaseStatus {
-        val root = root()
-        val present = File(root, CONFIG_FILE).isFile
+        val connection = connection()
         val settings = AcadusProjectSettings.getInstance(project).state
         val connectedPath = settings.knowledgeBaseAgentsConnectedPath
+        if (connection.kind != KbConnectionKind.FOLDER) {
+            val present = connection.configured
+            val connected = present && connectedPath.isNotEmpty()
+            return KnowledgeBaseStatus(
+                root = File(connection.describe()), relativePath = null, present = present,
+                name = if (connection.kind == KbConnectionKind.SERVER && present) connection.serverSlug else null,
+                papers = 0, openProposals = 0, agentsConnected = connected, agentsNeedReconnect = false,
+                connection = connection, location = connection.describe()
+            )
+        }
+        val root = root()
+        val present = File(root, CONFIG_FILE).isFile
         val connected = present && connectedPath.isNotEmpty()
         val stale = connected && (connectedPath != baseDir().path ||
             (cachedTool()?.version?.let { it != settings.knowledgeBaseAgentsConnectedVersion } ?: false))
@@ -104,29 +192,58 @@ class KnowledgeBaseService(private val project: Project) : Disposable {
             papers = if (present) countMarkdown(File(root, "papers")) else 0,
             openProposals = if (present) File(root, "proposals/open").listFiles()?.count { it.isFile && !it.name.startsWith(".") } ?: 0 else 0,
             agentsConnected = connected && !stale,
-            agentsNeedReconnect = stale
+            agentsNeedReconnect = stale,
+            connection = connection,
+            location = displayPath(root),
+            upstreams = if (present) upstreamStates(root) else emptyList()
         )
     }
 
-    /** The installed acadus-kb; runs `--version` once per executable path per IDE session. */
+    /**
+     * The installed acadus-kb; runs `--version` once per executable per IDE session. For a
+     * command connection it is the CLI the command reaches (`docker exec -i NAME acadus-kb`),
+     * which the IDE cannot locate, so it is addressed by its plain name.
+     */
     fun tool(): KnowledgeBaseTool {
+        val connection = connection()
+        if (connection.kind == KbConnectionKind.COMMAND) {
+            val prefix = connection.commandPrefix
+            if (prefix.isEmpty()) return KnowledgeBaseTool(null, null)
+            val exe = AcadusKbCli.REMOTE_EXECUTABLE
+            return versions.getOrPut(toolKey(prefix, exe)) { KnowledgeBaseTool(exe, AcadusKbCli.version(exe, prefix), prefix) }
+        }
         val exe = AcadusKbCli.resolveExecutable(AcadusSettings.getInstance().state.acadusKbExecutablePath)
             ?: return KnowledgeBaseTool(null, null)
-        return versions.getOrPut(exe) { KnowledgeBaseTool(exe, AcadusKbCli.version(exe)) }
+        return versions.getOrPut(toolKey(emptyList(), exe)) { KnowledgeBaseTool(exe, AcadusKbCli.version(exe)) }
     }
 
     private fun cachedTool(): KnowledgeBaseTool? {
         val exe = AcadusKbCli.resolveExecutable(AcadusSettings.getInstance().state.acadusKbExecutablePath) ?: return null
-        return versions[exe]
+        return versions[toolKey(emptyList(), exe)]
     }
 
-    fun requireTool(): String {
+    /**
+     * Whether this project uses what only acadus-kb 2.0.0 has: a server connection, or a personal
+     * knowledge base that subscribes to others. Everything else works with [AcadusKbCli.MIN_VERSION].
+     */
+    fun needsServerFeatures(): Boolean = when (connection().kind) {
+        KbConnectionKind.SERVER -> true
+        KbConnectionKind.COMMAND -> false
+        KbConnectionKind.FOLDER -> upstreams().isNotEmpty()
+    }
+
+    /** Why the installed acadus-kb cannot serve this project, or null. */
+    fun toolProblem(): String? = tool().problem(needsServerFeatures())
+
+    /** The executable, after checking its version against what this project needs (or [serverFeatures] when true). */
+    fun requireTool(serverFeatures: Boolean = needsServerFeatures()): String {
         val tool = tool()
-        tool.problem()?.let { throw KnowledgeBaseException(it) }
+        tool.problem(serverFeatures)?.let { throw KnowledgeBaseException(it) }
         return tool.executable!!
     }
 
     fun requirePresent(): File {
+        if (!isFolder()) throw KnowledgeBaseException(notAFolder())
         val root = root()
         if (!File(root, CONFIG_FILE).isFile) {
             throw KnowledgeBaseException("This project has no knowledge base at ${displayPath(root)}. Set one up first.")
@@ -134,7 +251,244 @@ class KnowledgeBaseService(private val project: Project) : Disposable {
         return root
     }
 
-    fun displayPath(root: File = root()): String = relativeToProject(root)?.let { "$it/" } ?: root.path
+    private fun notAFolder(): String = when (connection().kind) {
+        KbConnectionKind.SERVER -> "This project's knowledge base is hosted on a server, so it has no local folder. " +
+            "Use the hosted web UI (Open Knowledge Base) or switch the connection to a local folder in Settings."
+        else -> "This project reaches its knowledge base through a command, so it has no local folder here."
+    }
+
+    fun displayPath(root: File = root()): String {
+        val connection = connection()
+        if (connection.kind != KbConnectionKind.FOLDER) return connection.describe()
+        return relativeToProject(root)?.let { "$it/" } ?: root.path
+    }
+
+    // --- Subscriptions -------------------------------------------------------------------
+
+    /** The `[[upstreams]]` of this project's personal knowledge base folder; empty for any other connection. */
+    fun upstreams(): List<KbUpstream> {
+        if (!isFolder()) return emptyList()
+        val toml = File(root(), CONFIG_FILE)
+        if (!toml.isFile) return emptyList()
+        return runCatching { KbUpstreams.parse(toml.readText()) }.getOrDefault(emptyList())
+    }
+
+    /** The upstreams that point at a hosted knowledge base on [server]. */
+    fun subscriptionsOn(server: String): List<KbUpstream> =
+        upstreams().filter { up -> up.url?.let { KbServers.split(it)?.first == server } == true }
+
+    private fun upstreamStates(root: File): List<KbUpstreamState> {
+        val json = Json { ignoreUnknownKeys = true }
+        return runCatching { KbUpstreams.parse(File(root, CONFIG_FILE).readText()) }.getOrDefault(emptyList()).map { up ->
+            val meta = runCatching { json.parseToJsonElement(File(root, ".acadus-kb/upstreams/${up.name}.json").readText()).jsonObject }.getOrNull()
+            val stale = meta?.get("stale")
+            val staleObject = stale as? JsonObject
+            KbUpstreamState(
+                upstream = up,
+                pulledAt = (meta?.get("pulled_at") as? kotlinx.serialization.json.JsonPrimitive)?.contentOrNull,
+                stale = staleObject != null || (stale as? kotlinx.serialization.json.JsonPrimitive)?.contentOrNull == "true",
+                staleReason = (staleObject?.get("reason") as? kotlinx.serialization.json.JsonPrimitive)?.contentOrNull,
+                papers = (meta?.get("papers") as? kotlinx.serialization.json.JsonPrimitive)?.intOrNull,
+                concepts = (meta?.get("concepts") as? kotlinx.serialization.json.JsonPrimitive)?.intOrNull
+            )
+        }
+    }
+
+    /**
+     * Subscribes the personal knowledge base to the hosted knowledge bases [kbs] of [server]:
+     * appends an `[[upstreams]]` entry for each (name from the slug, `url`, and a `token_env`
+     * derived from the server's address), then lets `acadus-kb upstreams` parse the file and puts
+     * the original text back if acadus-kb refuses it. Returns the entries it added; a knowledge
+     * base already subscribed is left alone. Needs acadus-kb 2.0.0 and a local folder.
+     */
+    fun subscribe(server: String, kbs: List<KbServerKb>, indicator: ProgressIndicator? = null): List<KbUpstream> {
+        val exe = requireTool(serverFeatures = true)
+        val root = requirePresent()
+        KbServers.problem(server)?.let { throw KnowledgeBaseException(it) }
+        val file = File(root, CONFIG_FILE)
+        val original = file.readText()
+        val existing = KbUpstreams.parse(original)
+        val taken = existing.map { it.name }.toMutableSet()
+        val added = mutableListOf<KbUpstream>()
+        var text = original
+        for (kb in kbs) {
+            val url = KbServers.kbUrl(server, kb.slug)
+            if (existing.any { it.url == url }) continue
+            val up = KbUpstream(KbUpstreams.nameFor(kb.slug, taken), url = url, tokenEnv = KbServers.tokenEnv(server))
+            taken += up.name
+            text = KbUpstreams.add(text, up)
+            added += up
+        }
+        if (added.isEmpty()) return added
+        writeChecked(root, exe, original, text, indicator)
+        return added
+    }
+
+    /** Removes the subscriptions named [names] (their mirrors are deleted by the next `pull`). */
+    fun unsubscribe(names: List<String>, indicator: ProgressIndicator? = null) {
+        val exe = requireTool(serverFeatures = true)
+        val root = requirePresent()
+        val file = File(root, CONFIG_FILE)
+        val original = file.readText()
+        val text = names.fold(original) { acc, name -> KbUpstreams.remove(acc, name) }
+        if (text == original) return
+        writeChecked(root, exe, original, text, indicator)
+    }
+
+    /** Writes [text] to `acadus-kb.toml` and has acadus-kb read it back; a refusal restores [original]. */
+    private fun writeChecked(root: File, exe: String, original: String, text: String, indicator: ProgressIndicator?) {
+        val file = File(root, CONFIG_FILE)
+        file.writeText(text)
+        val res = runCatching { AcadusKbCli.run(AcadusKbCli.command(exe, root, listOf("upstreams"), root), SETUP_TIMEOUT_MS, indicator) }
+        if (res.getOrNull()?.ok != true) {
+            file.writeText(original)
+            refresh(file)
+            val why = res.exceptionOrNull()?.message ?: res.getOrNull()?.failureMessage() ?: "unknown error"
+            throw KnowledgeBaseException("acadus-kb did not accept the change to $CONFIG_FILE, so it was undone: $why")
+        }
+        refresh(file)
+    }
+
+    /**
+     * The access tokens the upstreams need, as `token_env` name to token. Only the upstreams on a
+     * server the user signed in to get one, and only where a token may travel (https, or http to
+     * the local machine). The result goes to a child process's environment, never to its arguments.
+     */
+    fun tokenEnvironment(upstreams: List<KbUpstream> = upstreams()): Map<String, String> {
+        val env = linkedMapOf<String, String>()
+        for (up in upstreams) {
+            val name = up.tokenEnv ?: continue
+            val server = up.url?.let { KbServers.split(it)?.first } ?: continue
+            if (KbServerSettings.entry(server) == null || !KbServers.mayCarryToken(server)) continue
+            KbServerCredentials.resolvePat(server)?.let { env[name] = it }
+        }
+        return env
+    }
+
+    // --- Hosted knowledge bases ----------------------------------------------------------
+
+    /** The hosted knowledge base of a server connection, or null for any other connection. */
+    fun defaultHosted(): HostedKb? {
+        val connection = connection()
+        val url = connection.hostedUrl ?: return null
+        return HostedKb(connection.serverUrl, connection.serverSlug, connection.serverSlug).takeIf { url.isNotEmpty() }
+    }
+
+    /** Every hosted knowledge base this project can open: its own, if hosted, and the subscribed ones. */
+    fun hostedKbs(): List<HostedKb> {
+        val out = linkedMapOf<String, HostedKb>()
+        defaultHosted()?.let { out[it.url] = it }
+        for (up in upstreams()) {
+            val (server, slug) = up.url?.let { KbServers.split(it) } ?: continue
+            out.putIfAbsent(up.url!!.trimEnd('/'), HostedKb(server, slug, up.name))
+        }
+        return out.values.toList()
+    }
+
+    /**
+     * What the editor needs to show [kb]: the token, after `/api/me` confirmed that the server
+     * accepts it. A 401 flags the server in the settings and says so. Blocking.
+     */
+    fun hostedAccess(kb: HostedKb): String {
+        if (!KbServers.mayCarryToken(kb.server)) throw KnowledgeBaseException(KbServers.problem(kb.server) ?: "This server address cannot be used.")
+        val pat = KbServerSession.requirePat(kb.server)
+        when (val res = KbServerSession.verify(kb.server, pat)) {
+            is com.jetbrains.acadus.adapters.kb.KbServerResult.Ok ->
+                if (res.value.kbs.none { it.slug == kb.slug }) {
+                    throw KnowledgeBaseException("Your token cannot read '${kb.slug}' on ${kb.server}. Ask its maintainers for access, or use a token that is not limited to another knowledge base.")
+                }
+            else -> throw KnowledgeBaseException(res.problem() ?: "The server did not answer.")
+        }
+        return pat
+    }
+
+    /** Asks the CLI whether the knowledge base answers: `kind show` over the command connection. */
+    fun probe(indicator: ProgressIndicator? = null): AcadusKbCli.Result {
+        val exe = requireTool()
+        return AcadusKbCli.run(cli(exe, listOf("kind", "show"), withTokens = false), PLAN_TIMEOUT_MS, indicator)
+    }
+
+    // --- Pull and contribute -------------------------------------------------------------
+
+    /**
+     * `acadus-kb pull [name]`: fetches each upstream's snapshot into the local mirror. The
+     * access tokens travel in the environment of that one process. A 401 flags the server in
+     * the settings; a pull that succeeds clears the flag. Returns what happened per upstream.
+     */
+    fun pull(name: String? = null, indicator: ProgressIndicator? = null): Pair<AcadusKbCli.Result, List<UpstreamPull>> {
+        val exe = requireTool(serverFeatures = true)
+        val ups = upstreams()
+        if (isFolder() && ups.isEmpty()) {
+            throw KnowledgeBaseException("This knowledge base has no subscriptions. Subscribe to shared knowledge bases in Settings > Tools > Acadus > Literature Knowledge Base.")
+        }
+        val targets = if (name == null) ups else ups.filter { it.name == name }
+        if (isFolder() && targets.isEmpty()) throw KnowledgeBaseException("No subscription named '$name'. Subscribed: ${ups.joinToString { it.name }}.")
+        for (up in targets) {
+            val server = up.url?.let { KbServers.split(it)?.first } ?: continue
+            if (up.tokenEnv != null && KbServerSettings.entry(server) == null) {
+                throw KnowledgeBaseException("You are not signed in to $server, which '${up.name}' comes from. Sign in under Settings > Tools > Acadus > Literature Knowledge Base.")
+            }
+        }
+        val res = AcadusKbCli.run(cli(exe, listOf("pull") + listOfNotNull(name), withTokens = true), PULL_TIMEOUT_MS, indicator)
+        val pulls = parsePulls(res)
+        recordPullOutcome(ups, pulls)
+        if (isFolder()) refresh(root())
+        return res to pulls
+    }
+
+    /** The upstream entries of a `pull` result. */
+    internal fun parsePulls(res: AcadusKbCli.Result): List<UpstreamPull> =
+        (res.json?.get("upstreams") as? JsonArray).orEmpty().mapNotNull { it as? JsonObject }.map { o ->
+            fun str(key: String) = (o[key] as? kotlinx.serialization.json.JsonPrimitive)?.contentOrNull
+            fun int(key: String) = (o[key] as? kotlinx.serialization.json.JsonPrimitive)?.intOrNull
+            UpstreamPull(str("name").orEmpty(), str("status").orEmpty(), str("reason"), int("papers"), int("concepts"))
+        }
+
+    /** A 401 in a pull flags the server whose upstream it was; a pull that went through clears the flag. */
+    private fun recordPullOutcome(ups: List<KbUpstream>, pulls: List<UpstreamPull>) {
+        for (pull in pulls) {
+            val server = ups.firstOrNull { it.name == pull.name }?.url?.let { KbServers.split(it)?.first } ?: continue
+            when {
+                pull.status == "stale" && pull.reason?.contains("answered 401") == true -> KbServerSettings.markRejected(server)
+                pull.status != "stale" && pull.status != "failed" && pull.status != "offline" ->
+                    KbServerSettings.entry(server)?.takeIf { it.rejected }?.let { it.rejected = false }
+            }
+        }
+    }
+
+    /** Whether the installed acadus-kb has `contribute`; probed once per executable per IDE session. */
+    fun contributeSupported(): Boolean {
+        val tool = tool()
+        val exe = tool.executable ?: return false
+        return contribute.getOrPut(toolKey(tool.prefix, exe)) { AcadusKbCli.hasCommand(exe, "contribute", tool.prefix) }
+    }
+
+    /** What to tell the user when the installed acadus-kb has no `contribute` command. */
+    fun contributeUnsupportedMessage(): String =
+        "The installed acadus-kb${tool().version?.let { " $it" } ?: ""} does not have the `contribute` command yet, so nothing was sent. " +
+            "Upgrade with `uv tool upgrade acadus-kb` once a release that has it is out."
+
+    /**
+     * `acadus-kb contribute <kind> <id> --to <upstream>`: sends a paper or a concept to a shared
+     * knowledge base, where its maintainers review it. Personal state is left out by acadus-kb
+     * unless [teamNotes] asks for the paper's notes to go as team notes.
+     */
+    fun contribute(kind: String, id: String, upstream: String, teamNotes: Boolean, indicator: ProgressIndicator? = null): AcadusKbCli.Result {
+        val exe = requireTool(serverFeatures = true)
+        if (!contributeSupported()) throw KnowledgeBaseException(contributeUnsupportedMessage())
+        if (kind != "paper" && kind != "concept") throw KnowledgeBaseException("Contribute a 'paper' or a 'concept', not '$kind'.")
+        if (id.isBlank()) throw KnowledgeBaseException("Pass the id of the $kind to contribute.")
+        val ups = upstreams()
+        if (isFolder() && ups.none { it.name == upstream }) {
+            throw KnowledgeBaseException("This knowledge base does not subscribe to '$upstream'. Subscribed: ${ups.joinToString { it.name }.ifEmpty { "none" }}.")
+        }
+        val args = mutableListOf("contribute", kind, id, "--to", upstream)
+        if (teamNotes && kind == "paper") args += "--team-notes"
+        val res = AcadusKbCli.run(cli(exe, args, withTokens = true), PLAN_TIMEOUT_MS, indicator)
+        val server = ups.firstOrNull { it.name == upstream }?.url?.let { KbServers.split(it)?.first }
+        if (server != null && res.failureMessage().contains("401")) KbServerSettings.markRejected(server)
+        return res
+    }
 
     // --- Setup ---------------------------------------------------------------------------
 
@@ -144,6 +498,7 @@ class KnowledgeBaseService(private val project: Project) : Disposable {
      * to commit with the rest of the project instead of committing on their own.
      */
     fun create(indicator: ProgressIndicator?): File {
+        requireFolderConnection("create a knowledge base")
         val exe = requireTool()
         AcadusProjectSettings.getInstance(project).state.knowledgeBaseExternalPath = ""
         val root = root()
@@ -158,6 +513,7 @@ class KnowledgeBaseService(private val project: Project) : Disposable {
 
     /** Points this project at an existing knowledge base folder. */
     fun link(folder: File) {
+        requireFolderConnection("link a folder")
         val root = folder.absoluteFile
         if (!File(root, CONFIG_FILE).isFile) throw KnowledgeBaseException("${root.path} has no $CONFIG_FILE, so it is not an acadus-kb knowledge base.")
         val relative = relativeToProject(root)
@@ -178,6 +534,14 @@ class KnowledgeBaseService(private val project: Project) : Disposable {
      * CLAUDE.md section pointing at the skill.
      */
     fun connectAgents(indicator: ProgressIndicator?): List<String> {
+        when (connection().kind) {
+            KbConnectionKind.SERVER -> return connectHostedAgents(indicator)
+            KbConnectionKind.COMMAND -> throw KnowledgeBaseException(
+                "Agents cannot be connected from the IDE to a knowledge base reached through a command. In a terminal, run " +
+                    "`acadus-kb agent install claude --docker <container>` for a container, or register `serve mcp` with Claude Code by hand."
+            )
+            KbConnectionKind.FOLDER -> {}
+        }
         val exe = requireTool()
         val root = requirePresent()
         val res = AcadusKbCli.run(
@@ -197,6 +561,43 @@ class KnowledgeBaseService(private val project: Project) : Disposable {
         return if (res.status == "success") steps else steps + "Claude Code was not reachable, so the server was not registered; run the command above, or Connect Agents again once `claude` is on PATH."
     }
 
+    /**
+     * Registers the hosted knowledge base's MCP endpoint (`<server>/kb/<slug>/mcp`) with Claude
+     * Code at local scope. The Authorization header holds the variable's name, `${ENV}`, in place of the token: Claude
+     * Code expands it from its own environment when it connects, so the token is in no config
+     * file and on no command line. The user exports the variable where Claude Code starts.
+     */
+    private fun connectHostedAgents(indicator: ProgressIndicator?): List<String> {
+        val connection = connection()
+        val url = connection.hostedUrl ?: throw KnowledgeBaseException("Set the server address and the knowledge base's slug in Settings first.")
+        KbServers.problem(connection.serverUrl)?.let { throw KnowledgeBaseException(it) }
+        val env = KbServers.tokenEnv(connection.serverUrl)
+        val claude = AcadusSettings.getInstance().state.claudeCliExecutablePath.ifBlank { "claude" }
+        fun claudeCmd(vararg args: String) = GeneralCommandLine(listOf(claude) + args)
+            .withParentEnvironmentType(GeneralCommandLine.ParentEnvironmentType.CONSOLE).withWorkDirectory(baseDir())
+        val manual = "claude mcp add --scope local --transport http $SERVER_NAME $url/mcp --header 'Authorization: Bearer \$$env'"
+        // A server of that name from an earlier connection is replaced; a failure here only means there was none.
+        runCatching { CapturingProcessHandler(claudeCmd("mcp", "remove", "--scope", "local", SERVER_NAME)).runProcess(30_000, true) }
+        val added = runCatching {
+            CapturingProcessHandler(claudeCmd("mcp", "add", "--scope", "local", "--transport", "http", SERVER_NAME, "$url/mcp",
+                "--header", "Authorization: Bearer \${$env}")).runProcess(60_000, true)
+        }.getOrNull()
+        if (added == null || added.exitCode != 0) {
+            throw KnowledgeBaseException("Claude Code was not reachable, so the server was not registered. Once `claude` is on PATH, run: $manual")
+        }
+        val settings = AcadusProjectSettings.getInstance(project).state
+        settings.knowledgeBaseAgentsConnectedPath = baseDir().path
+        settings.knowledgeBaseAgentsConnectedVersion = ""
+        return listOf(
+            "claude mcp add --scope local --transport http $SERVER_NAME $url/mcp (the header names \${$env}, not the token)",
+            "Set $env to your access token in the environment Claude Code starts in; Claude Code reads it when it connects."
+        )
+    }
+
+    private fun requireFolderConnection(what: String) {
+        if (!isFolder()) throw KnowledgeBaseException("Cannot $what: this project's knowledge base is reached by a ${connection().kind.id} connection. Switch to a local folder in Settings first.")
+    }
+
     private fun afterSetup(root: File) {
         AcadusConfig.getInstance(project).invalidate()
         refresh(root)
@@ -209,22 +610,59 @@ class KnowledgeBaseService(private val project: Project) : Disposable {
         plan(run(listOf("sync", "--plan"), PLAN_TIMEOUT_MS, indicator))
 
     fun sync(indicator: ProgressIndicator?, budgetUsd: Double = budget()): AcadusKbCli.Result =
-        run(listOf("sync", "--budget-usd", budgetUsd.toString()), LONG_TIMEOUT_MS, indicator).also { refresh(root()) }
+        run(listOf("sync", "--budget-usd", budgetUsd.toString()), LONG_TIMEOUT_MS, indicator).also { refreshIfFolder() }
 
-    fun planAdd(items: List<String>, indicator: ProgressIndicator?): KnowledgeBasePlan =
-        plan(run(listOf("add", "--plan", "--on-duplicate", "skip") + items, PLAN_TIMEOUT_MS, indicator))
+    fun planAdd(items: List<String>, indicator: ProgressIndicator?): KnowledgeBasePlan {
+        requireReadableByCli(items)
+        return plan(run(listOf("add", "--plan", "--on-duplicate", "skip") + items, PLAN_TIMEOUT_MS, indicator))
+    }
 
     /** Adds papers; an item that likely duplicates one already there is skipped. */
-    fun add(items: List<String>, indicator: ProgressIndicator?, budgetUsd: Double = budget()): AcadusKbCli.Result =
-        run(listOf("add", "--on-duplicate", "skip", "--budget-usd", budgetUsd.toString()) + items, LONG_TIMEOUT_MS, indicator)
-            .also { refresh(root()) }
+    fun add(items: List<String>, indicator: ProgressIndicator?, budgetUsd: Double = budget()): AcadusKbCli.Result {
+        requireReadableByCli(items)
+        return run(listOf("add", "--on-duplicate", "skip", "--budget-usd", budgetUsd.toString()) + items, LONG_TIMEOUT_MS, indicator)
+            .also { refreshIfFolder() }
+    }
 
     fun budget(): Double = AcadusSettings.getInstance().state.knowledgeBaseBudgetUsd.takeIf { it > 0 } ?: 5.0
 
+    /** A command connection runs acadus-kb elsewhere, where this machine's files do not exist. */
+    private fun requireReadableByCli(items: List<String>) {
+        if (connection().kind == KbConnectionKind.COMMAND && items.any { File(it).exists() }) {
+            throw KnowledgeBaseException(
+                "A knowledge base reached through a command cannot read files from this machine. Add DOIs, arXiv ids, or URLs, " +
+                    "or copy the files into the container or host first."
+            )
+        }
+    }
+
+    private fun refreshIfFolder() {
+        if (isFolder()) refresh(root())
+    }
+
     private fun run(args: List<String>, timeoutMs: Int, indicator: ProgressIndicator?): AcadusKbCli.Result {
         val exe = requireTool()
-        val root = requirePresent()
-        return AcadusKbCli.run(AcadusKbCli.command(exe, root, args, root), timeoutMs, indicator)
+        return AcadusKbCli.run(cli(exe, args, withTokens = false), timeoutMs, indicator)
+    }
+
+    /**
+     * The command line for one CLI call on this project's knowledge base: through the command
+     * prefix for a command connection, with the upstreams' tokens in the child's environment when
+     * [withTokens] is set (folder connections only, since a prefix may not pass an environment on).
+     */
+    private fun cli(exe: String, args: List<String>, withTokens: Boolean): GeneralCommandLine {
+        val connection = connection()
+        return when (connection.kind) {
+            KbConnectionKind.FOLDER -> {
+                val root = requirePresent()
+                AcadusKbCli.commandLine(exe, root.path, args, root, environment = if (withTokens) tokenEnvironment() else emptyMap())
+            }
+            KbConnectionKind.COMMAND -> {
+                if (connection.commandPrefix.isEmpty()) throw KnowledgeBaseException("Set the command that reaches acadus-kb in Settings first.")
+                AcadusKbCli.commandLine(exe, connection.remoteRoot.ifBlank { null }, args, prefix = connection.commandPrefix)
+            }
+            KbConnectionKind.SERVER -> throw KnowledgeBaseException(notAFolder())
+        }
     }
 
     private fun plan(res: AcadusKbCli.Result): KnowledgeBasePlan {
@@ -241,8 +679,15 @@ class KnowledgeBaseService(private val project: Project) : Disposable {
      * with every other project in this IDE that uses the same knowledge base. Blocking.
      */
     fun webServer(indicator: ProgressIndicator? = null): KbWebServer {
+        if (connection().kind == KbConnectionKind.COMMAND) {
+            throw KnowledgeBaseException(
+                "A knowledge base reached through a command has no web UI in the IDE: its server would run inside the container or on the remote host. " +
+                    "Open the web UI it publishes in a browser, or switch to a local folder in Settings."
+            )
+        }
         val exe = requireTool()
         val root = requirePresent()
+        val environment = tokenEnvironment()
         val registry = service<KbWebServerRegistry>()
         val key = KbWebServerRegistry.key(root)
         synchronized(this) {
@@ -252,7 +697,7 @@ class KnowledgeBaseService(private val project: Project) : Disposable {
                 registry.release(held)
                 leasedKey = null
             }
-            val server = registry.acquire(root, exe, alreadyLeased = leasedKey != null, indicator = indicator)
+            val server = registry.acquire(root, exe, alreadyLeased = leasedKey != null, indicator = indicator, environment = environment)
             leasedKey = key
             return server
         }
@@ -324,10 +769,14 @@ class KnowledgeBaseService(private val project: Project) : Disposable {
         const val CLAUDE_MD_HEADING = "## Literature knowledge base"
 
         private const val SETUP_TIMEOUT_MS = 120_000
+        private const val PULL_TIMEOUT_MS = 10 * 60 * 1000
         private const val PLAN_TIMEOUT_MS = 300_000
         private const val LONG_TIMEOUT_MS = 6 * 60 * 60 * 1000
 
         private val versions = ConcurrentHashMap<String, KnowledgeBaseTool>()
+        private val contribute = ConcurrentHashMap<String, Boolean>()
+
+        private fun toolKey(prefix: List<String>, executable: String) = (prefix + executable).joinToString("\u0000")
 
         fun getInstance(project: Project): KnowledgeBaseService = project.service()
 

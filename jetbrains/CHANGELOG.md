@@ -4,6 +4,28 @@
 
 ### Added
 
+- Org servers and shared knowledge bases (acadus-kb 2.0.0), for projects that choose them. A
+  project's knowledge base can be reached as a **local folder** (as before), through a **command**
+  prefix such as `docker exec -i NAME` or `ssh HOST`, or as a **server** connection (address,
+  knowledge base slug, access token). In Settings > Tools > Acadus > Literature Knowledge Base,
+  sign in to a server with **Test connection** (calls `/api/me`), list the knowledge bases the
+  token can read, and subscribe the personal knowledge base to some: the plugin appends
+  `[[upstreams]]` tables to its `acadus-kb.toml` (acadus-kb has no command for it) and has
+  `acadus-kb upstreams` re-read the file, restoring it if acadus-kb refuses. Access tokens are
+  kept in the IDE's password safe like Overleaf tokens (key `acadus.kb.pat:<server address>`) and
+  reach acadus-kb only through the environment variable each subscription's `token_env` names,
+  never an argument. A server that answers 401 is flagged in the settings, the stored token is
+  kept, and the message says to enter a new one.
+- A hosted knowledge base opens in the editor tab at `<server>/kb/<slug>/`, with
+  `Authorization: Bearer` added for the server's origin only (https, or http to localhost). New
+  actions: **Open Subscribed Knowledge Base…** and **Pull Subscribed Knowledge Bases**.
+- Agent tools `acadus_kb_pull` and `acadus_kb_contribute`; `acadus_kb_status` reports the
+  connection, the subscriptions and their last pull, and the server (never the token);
+  `acadus_kb_open` takes a `subscription`. `acadus_kb_contribute` tells the agent when the
+  installed acadus-kb has no `contribute` command.
+- acadus-kb 1.1.0 stays the minimum for one local knowledge base. A server connection or a
+  knowledge base with `[[upstreams]]` needs 2.0.0, and the message says so.
+
 - An Overview tab, first in the Acadus tool window: where the project stands (artifacts,
   producers, bindings, what is stale, the PDF), the Get Started checklist, and every area of
   Acadus in one line each with the action that starts it and a link to its documentation.

@@ -156,8 +156,12 @@
                         class="com.jetbrains.acadus.actions.kb.OpenKnowledgeBaseAction"/>
                 <action id="Acadus.KnowledgeBase.SetUp"
                         class="com.jetbrains.acadus.actions.kb.SetUpKnowledgeBaseAction"/>
+                <action id="Acadus.KnowledgeBase.OpenHosted"
+                        class="com.jetbrains.acadus.actions.kb.OpenHostedKnowledgeBaseAction"/>
                 <action id="Acadus.KnowledgeBase.Sync"
                         class="com.jetbrains.acadus.actions.kb.SyncKnowledgeBaseAction"/>
+                <action id="Acadus.KnowledgeBase.Pull"
+                        class="com.jetbrains.acadus.actions.kb.PullKnowledgeBaseAction"/>
                 <action id="Acadus.KnowledgeBase.ConnectAgents"
                         class="com.jetbrains.acadus.actions.kb.ConnectAgentsToKnowledgeBaseAction"/>
             </group>

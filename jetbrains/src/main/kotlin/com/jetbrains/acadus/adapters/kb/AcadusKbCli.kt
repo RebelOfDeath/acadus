@@ -23,6 +23,16 @@ object AcadusKbCli {
     /** The first version with per-port web cookies, `agent install --scope local`, and `add --plan`. */
     const val MIN_VERSION = "1.1.0"
 
+    /**
+     * The first version with `[[upstreams]]`, `pull`, and the org server's API. Needed only when
+     * a project connects to a server or subscribes to shared knowledge bases; a project that
+     * uses one local knowledge base keeps working with [MIN_VERSION].
+     */
+    const val MIN_VERSION_SERVER = "2.0.0"
+
+    /** What the CLI is called inside a container or on a remote host reached by a command prefix. */
+    const val REMOTE_EXECUTABLE = "acadus-kb"
+
     const val INSTALL_COMMAND = "uv tool install git+ssh://git@github.com/JetBrains-Research/acadus-kb.git"
 
     /** The outcome of one command: its exit code and the final JSON line, when it printed one. */
@@ -53,13 +63,31 @@ object AcadusKbCli {
         return uvTool.path.takeIf { uvTool.canExecute() }
     }
 
-    fun command(executable: String, kbRoot: File?, args: List<String>, workDirectory: File? = null): GeneralCommandLine {
-        val argv = mutableListOf(executable)
-        if (kbRoot != null) argv += listOf("--kb", kbRoot.path)
+    fun command(executable: String, kbRoot: File?, args: List<String>, workDirectory: File? = null): GeneralCommandLine =
+        commandLine(executable, kbRoot?.path, args, workDirectory)
+
+    /**
+     * [prefix] is a command that runs the CLI somewhere else, such as `docker exec -i NAME` or
+     * `ssh HOST`: the argument list becomes `prefix executable [--kb root] -q args`. [environment]
+     * is added to the child process only, which is how access tokens reach the CLI: never as an
+     * argument, since arguments show up in process listings and logs.
+     */
+    fun commandLine(
+        executable: String,
+        kbRoot: String?,
+        args: List<String>,
+        workDirectory: File? = null,
+        prefix: List<String> = emptyList(),
+        environment: Map<String, String> = emptyMap()
+    ): GeneralCommandLine {
+        val argv = prefix.toMutableList()
+        argv += executable
+        if (kbRoot != null) argv += listOf("--kb", kbRoot)
         argv += "-q"
         argv += args
         val cmd = GeneralCommandLine(argv).withParentEnvironmentType(GeneralCommandLine.ParentEnvironmentType.CONSOLE)
         if (workDirectory != null) cmd.withWorkDirectory(workDirectory)
+        if (environment.isNotEmpty()) cmd.withEnvironment(environment)
         return cmd
     }
 
@@ -80,11 +108,23 @@ object AcadusKbCli {
     }
 
     /** `acadus-kb --version` prints `acadus-kb 1.1.0`; null when the executable does not run. */
-    fun version(executable: String): String? {
-        val cmd = GeneralCommandLine(executable, "--version").withParentEnvironmentType(GeneralCommandLine.ParentEnvironmentType.CONSOLE)
+    fun version(executable: String, prefix: List<String> = emptyList()): String? {
+        val cmd = GeneralCommandLine(prefix + executable + "--version").withParentEnvironmentType(GeneralCommandLine.ParentEnvironmentType.CONSOLE)
         val output = runCatching { CapturingProcessHandler(cmd).runProcess(20_000, true) }.getOrNull() ?: return null
         if (output.exitCode != 0) return null
         return output.stdout.trim().removePrefix("acadus-kb").trim().takeIf { it.isNotEmpty() }
+    }
+
+    /**
+     * Whether the installed CLI has the subcommand [name], probed with `name --help`, which every
+     * argparse subcommand answers with exit code 0 and an unknown one with 2. Keyed on the
+     * command, not the version, since a build can carry a version number before it has every
+     * command of that release.
+     */
+    fun hasCommand(executable: String, name: String, prefix: List<String> = emptyList()): Boolean {
+        val cmd = GeneralCommandLine(prefix + executable + name + "--help").withParentEnvironmentType(GeneralCommandLine.ParentEnvironmentType.CONSOLE)
+        val output = runCatching { CapturingProcessHandler(cmd).runProcess(20_000, true) }.getOrNull() ?: return false
+        return output.exitCode == 0
     }
 
     /** Numeric comparison of dotted versions; a suffix such as `rc1` on a part is ignored. */

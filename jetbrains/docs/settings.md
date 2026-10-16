@@ -50,6 +50,14 @@ These apply to all projects (stored in the IDE's own `acadus.xml`, not per-proje
 | **Additional group ids** (Zotero) | Comma-separated fallback for a group library that doesn't show up via automatic discovery; usually left blank |
 | **.bib file path** (Zotero) | Where tracked references are propagated, relative to the LaTeX root document's directory (falling back to the manuscript root, then the project root, if no root document exists yet); default `references.bib` |
 | **External knowledge base** | Absolute path of a knowledge base outside the project, for you only; empty uses the in-project folder, `acadus.knowledge-base.path` in `.acadus/acadus.conf` (default `literature`). See [Knowledge base](knowledge-base.md) |
+| **Connection** (Knowledge base) | How the project reaches its knowledge base: **Local folder** (default), **Command (Docker, SSH)**, or **Server**. See [Ways to reach a knowledge base](knowledge-base.md#ways-to-reach-a-knowledge-base) |
+| **Command prefix** (Knowledge base) | Command connection: the program and arguments that run a command there, such as `docker exec -i roham-kb` or `ssh lab-box`; the acadus-kb arguments are appended. Quotes group an argument with spaces; no shell runs it |
+| **Knowledge base there** (Knowledge base) | Command connection: the knowledge base folder as that command sees it, such as `/kb` |
+| **Server address** (Knowledge base) | An acadus-kb org server, such as `https://kb.example.org`; plain `http` only for `localhost`. Used by a server connection and for subscribing to shared knowledge bases |
+| **Access token** (Knowledge base) | A personal access token from the server's My tokens page, kept in the system keychain under the key `acadus.kb.pat:<server address>`. Empty keeps the stored one; typing replaces it. Never written to a project file, logged, or put on a command line |
+| **Knowledge base on the server** (Knowledge base) | Server connection: the knowledge base's slug, the last part of `<server>/kb/<slug>` |
+| **Test connection**, **Sign out** (Knowledge base) | **Test connection** calls the server's `/api/me` and shows the account and the knowledge bases the token can read. **Sign out** removes the stored token |
+| **Shared knowledge bases** (Knowledge base) | The knowledge bases the token can read, with **Refresh List** and **Update Subscriptions**. Checked ones are written as `[[upstreams]]` in the personal knowledge base's `acadus-kb.toml` (needs a local folder connection and acadus-kb 2.0.0 or later). Apply other changes first: the button uses the saved address and token |
 
 See [Overleaf](overleaf.md) for the Overleaf settings, [References](references.md)
 for the Zotero settings, and [AI rewrites](ai-rewrites.md) for the HOCON layer that can override

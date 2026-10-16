@@ -58,4 +58,40 @@ class AcadusKbCliTest : TestCase() {
             dir.deleteRecursively()
         }
     }
+
+    fun testACommandPrefixRunsTheCliSomewhereElseAndTokensGoInTheEnvironmentOnly() {
+        val cmd = AcadusKbCli.commandLine(
+            "acadus-kb", "/kb", listOf("pull", "hax"),
+            prefix = listOf("docker", "exec", "-i", "roham-kb"), environment = mapOf("ACADUS_PAT_KB_EXAMPLE_ORG" to "acadus_pat_secret")
+        )
+
+        assertEquals(listOf("docker", "exec", "-i", "roham-kb", "acadus-kb", "--kb", "/kb", "-q", "pull", "hax"), cmd.getCommandLineList(null))
+        assertFalse(cmd.commandLineString.contains("acadus_pat_secret"))
+        assertEquals("acadus_pat_secret", cmd.environment["ACADUS_PAT_KB_EXAMPLE_ORG"])
+    }
+
+    fun testWithoutPrefixOrEnvironmentTheCommandIsExactlyWhatItWas() {
+        val cmd = AcadusKbCli.commandLine("/opt/acadus-kb", "/work/literature", listOf("sync", "--plan"))
+
+        assertEquals(AcadusKbCli.command("/opt/acadus-kb", File("/work/literature"), listOf("sync", "--plan")).getCommandLineList(null), cmd.getCommandLineList(null))
+        assertNull(cmd.environment["ACADUS_PAT_KB_EXAMPLE_ORG"])
+    }
+
+    fun testMinimumVersionsAreOneOneForFoldersAndTwoForServers() {
+        assertEquals("1.1.0", AcadusKbCli.MIN_VERSION)
+        assertEquals("2.0.0", AcadusKbCli.MIN_VERSION_SERVER)
+    }
+
+    fun testACommandIsProbedByAskingForItsHelp() {
+        val dir = Files.createTempDirectory("acadus-kb-cli").toFile()
+        try {
+            val without = FakeAcadusKb(dir, version = "2.0.0")
+            assertFalse(AcadusKbCli.hasCommand(without.executable.path, "contribute"))
+            assertTrue(AcadusKbCli.hasCommand(without.executable.path, "pull"))
+            FakeAcadusKb(dir, version = "2.0.0", contribute = true)
+            assertTrue(AcadusKbCli.hasCommand(File(dir, "acadus-kb").path, "contribute"))
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
 }

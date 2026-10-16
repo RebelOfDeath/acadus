@@ -104,7 +104,9 @@ gives agents an `acadus` skill and a `CLAUDE.md` section. See
 | **[acadus-kb](https://github.com/JetBrains-Research/acadus-kb)** | A knowledge graph of the papers you read: concepts, claims, open challenges, each backed by a quote. CLI, web UI, MCP server | [acadus-kb docs](https://didactic-adventure-wn74pkr.pages.github.io/) |
 
 The plugin opens a project's acadus-kb knowledge base in an editor tab and
-connects the project's agents to it; see
+connects the project's agents to it. With acadus-kb 2.0.0 it can also sign in
+to an org server, subscribe the project's personal knowledge base to shared
+ones, and open a hosted knowledge base in the tab; see
 [Knowledge base](docs/knowledge-base.md).
 
 ## Documentation
@@ -119,7 +121,7 @@ connects the project's agents to it; see
 | [Templates](docs/templates.md) | The bundled venue templates and migrating between them |
 | [Overleaf](docs/overleaf.md) | Git-based sync with an Overleaf project, and conflict review |
 | [References](docs/references.md) | Zotero libraries, the tracked `.bib` file, and citation checking |
-| [Knowledge base](docs/knowledge-base.md) | A project's acadus-kb knowledge base, in the IDE and for agents |
+| [Knowledge base](docs/knowledge-base.md) | A project's acadus-kb knowledge base, shared knowledge bases on an org server, in the IDE and for agents |
 | [AI rewrites](docs/ai-rewrites.md) | Rewrite backends and the HOCON configuration layers |
 | [Agents](docs/agents.md) | The `acadus_*` MCP tools, reviews as call pairs, and safety |
 | [Settings](docs/settings.md) | Every setting, IDE-wide and per project |

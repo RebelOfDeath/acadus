@@ -36,7 +36,7 @@ timeout (Claude Code reads the `MCP_TOOL_TIMEOUT` environment variable, in milli
 | Settings | `acadus_get_settings`, `acadus_update_setting`, `acadus_set_secret`, `acadus_check_environment` |
 | Overleaf | `acadus_overleaf_connect`, `acadus_overleaf_pull`, `acadus_overleaf_push`, `acadus_overleaf_show_conflict`, `acadus_overleaf_resolve_conflicts` |
 | References | `acadus_zotero_list_libraries`, `acadus_zotero_search`, `acadus_zotero_list_collections`, `acadus_zotero_collection_items`, `acadus_bib_add_references`, `acadus_bib_remove_reference`, `acadus_bib_status`, `acadus_bib_resolve_conflicts`, `acadus_check_citations` |
-| Knowledge base | `acadus_kb_status`, `acadus_kb_create`, `acadus_kb_link`, `acadus_kb_connect_agents`, `acadus_kb_open`, `acadus_kb_plan_sync`, `acadus_kb_sync`, `acadus_kb_plan_add`, `acadus_kb_add` |
+| Knowledge base | `acadus_kb_status`, `acadus_kb_create`, `acadus_kb_link`, `acadus_kb_connect_agents`, `acadus_kb_open`, `acadus_kb_plan_sync`, `acadus_kb_sync`, `acadus_kb_plan_add`, `acadus_kb_add`, `acadus_kb_pull`, `acadus_kb_contribute` |
 | Project setup | `acadus_list_templates`, `acadus_initialize_project`, `acadus_prepare_template_migration`, `acadus_apply_template_migration`, `acadus_discard_template_migration`, `acadus_list_skills`, `acadus_install_skill` |
 
 `acadus_status` is the entry point: it reports whether the project is initialized, what is
@@ -48,10 +48,31 @@ A project's [knowledge base](knowledge-base.md) has its own MCP server, `acadus-
 `acadus_kb_connect_agents` registers with Claude Code for that project only. Its tools (`search`,
 `get`, `neighbors`, `challenges`, `contradictions`, `timeline`, `queue`, `sql`, `mark`, `propose`)
 answer questions about the papers; the `acadus_kb_*` tools here do what needs the IDE: setting the
-knowledge base up, showing a paper or the Review page to you in its editor tab, and syncing or
-adding papers. Those two spend money on model calls, so they ask you first unless MCP brave mode
-is on, run under the budget from the settings, and an agent can lower that budget for a run but
-never raise it. Call `acadus_kb_plan_sync` or `acadus_kb_plan_add` first for the estimate.
+knowledge base up, showing a paper or the Review page to you in its editor tab, syncing or
+adding papers, and working with shared knowledge bases. Syncing and adding spend money on model
+calls, so they ask you first unless MCP brave mode is on, run under the budget from the settings,
+and an agent can lower that budget for a run but never raise it. Call `acadus_kb_plan_sync` or
+`acadus_kb_plan_add` first for the estimate.
+
+When the project's personal knowledge base subscribes to shared ones on an org server
+([Knowledge base](knowledge-base.md#subscribing-to-shared-knowledge-bases)):
+
+- `acadus_kb_status` reports the `connection` (`folder`, `command`, or `server`), the `upstreams`
+  with their last pull and whether each is stale, and the `server` (its address, whether a token
+  is stored, whether the server refused it, the account). It never includes the token.
+- `acadus_kb_pull` runs `acadus-kb pull` for one subscription or all of them. It costs nothing, asks
+  you first (it reaches the network), and passes the stored token to that one process through its
+  environment. A subscription the server refused comes back as `stale` and stays readable.
+- `acadus_kb_contribute` runs `acadus-kb contribute paper|concept <id> --to <subscription>`, which
+  files the record for review by the shared knowledge base's maintainers. It asks you first. When
+  the installed acadus-kb has no `contribute` command, the result has `supported: false` and says
+  so, and nothing is sent. Personal reading state and notes are left out unless `teamNotes` is set
+  for a paper.
+- `acadus_kb_open` takes a `subscription` name to show a subscribed knowledge base's hosted page
+  in its own tab.
+
+Agents never see the access token, and the tools cannot set the connection or the server: those
+are yours, in Settings.
 
 The IDE's MCP server serves every open project, and each call acts on one of them: the server
 takes it from the client's project path, and asks when several projects are open and the client
