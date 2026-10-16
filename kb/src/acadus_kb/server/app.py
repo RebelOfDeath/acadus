@@ -273,6 +273,10 @@ def build_app(cfg, db: D.DB | None = None, worker_command: list[str] | None = No
             return PlainTextResponse("database unavailable", status_code=503)
         return PlainTextResponse("ok")
 
+    async def livez(request: Request):
+        # The process answers: no database, so an outage there never restarts the pod.
+        return PlainTextResponse("ok")
+
     def limited(request: Request) -> Response | None:
         if srv.login_limit.allow(request.client.host if request.client else "?"):
             return None
@@ -588,6 +592,7 @@ def build_app(cfg, db: D.DB | None = None, worker_command: list[str] | None = No
 
     routes = [
         Route("/healthz", healthz),
+        Route("/livez", livez),
         Route("/", landing),
         Route("/auth/login", login, methods=["GET", "POST"]),
         Route("/auth/logout", logout, methods=["POST"]),
@@ -630,7 +635,7 @@ def build_app(cfg, db: D.DB | None = None, worker_command: list[str] | None = No
         Route("/assets/{name}", assets),
         *kbweb.routes(srv, require, resolve_kb),
     ]
-    for public in (healthz, landing, login, callback, assets):
+    for public in (healthz, livez, landing, login, callback, assets):
         public.acadus_level = "public"
     if cfg.mode == "oidc":
         routes.insert(2, Route(cfg.oidc.redirect_path, callback))

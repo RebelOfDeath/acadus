@@ -1,0 +1,22 @@
+# Only the acadus-kb pod reaches Postgres.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: acadus-kb-postgres
+  labels:
+    app.kubernetes.io/name: acadus-kb-postgres
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: acadus-kb-postgres
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: acadus-kb
+              app.kubernetes.io/component: server
+      ports:
+        - protocol: TCP
+          port: 5432

@@ -1,0 +1,105 @@
+# The org server on one machine, for trying it out and for deploy/smoke.sh:
+# the server in token mode, Postgres, and a volume for the hosted KBs.
+#
+#   docker compose -f docker-compose.server.yml up -d --build --wait
+#   docker compose -f docker-compose.server.yml exec server acadus-kb server user list
+#   docker compose -f docker-compose.server.yml down -v
+#
+# The "header" profile adds a second server in `header` auth mode behind a
+# small fake proxy that sets the identity and proxy-secret headers (see
+# deploy/compose/fake_proxy.py), with its own database and volume:
+#
+#   docker compose -f docker-compose.server.yml --profile header up -d --build --wait
+#
+# Every credential below is a local placeholder; the ports listen on 127.0.0.1.
+# Set ACADUS_SERVER_TOKEN, ACADUS_SESSION_SECRET, ACADUS_PROXY_SECRET, and
+# ACADUS_MODEL_KEY in the environment or a .env file to use your own.
+name: acadus-server
+
+x-server-image: &server-image
+  build:
+    context: .
+    dockerfile: docker/Dockerfile
+    target: server
+  image: acadus-kb:server
+
+x-server-runtime: &server-runtime
+  read_only: true                        # as in the Kubernetes deployment
+  tmpfs:
+    - /tmp
+  restart: unless-stopped
+
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: acadus
+      POSTGRES_PASSWORD: acadus
+      POSTGRES_DB: acadus
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./deploy/compose/initdb.sql:/docker-entrypoint-initdb.d/10-header-db.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "psql -U acadus -d acadus_header -c 'select 1' >/dev/null"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  server:
+    <<: [*server-image, *server-runtime]
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      HOME: /tmp
+      ACADUS_DATABASE_URL: postgresql://acadus:acadus@db:5432/acadus
+      ACADUS_SERVER_TOKEN: ${ACADUS_SERVER_TOKEN:-local-token-change-me-0123456789abcdef}
+      ACADUS_SESSION_SECRET: ${ACADUS_SESSION_SECRET:-local-session-secret-change-me-0123456789}
+      ACADUS_MODEL_KEY: ${ACADUS_MODEL_KEY:-}
+    volumes:
+      - data:/data
+      - ./deploy/compose/server.toml:/config/server.toml:ro
+    ports:
+      - "127.0.0.1:${ACADUS_SERVER_PORT:-8480}:8480"
+
+  server-header:
+    <<: [*server-image, *server-runtime]
+    profiles: [header]
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      HOME: /tmp
+      ACADUS_DATABASE_URL: postgresql://acadus:acadus@db:5432/acadus_header
+      ACADUS_SESSION_SECRET: ${ACADUS_SESSION_SECRET:-local-session-secret-change-me-0123456789}
+      ACADUS_PROXY_SECRET: ${ACADUS_PROXY_SECRET:-local-proxy-secret-change-me-0123456789}
+      ACADUS_MODEL_KEY: ${ACADUS_MODEL_KEY:-}
+    volumes:
+      - data-header:/data
+      - ./deploy/compose/server-header.toml:/config/server.toml:ro
+
+  proxy:
+    image: acadus-kb:server
+    profiles: [header]
+    depends_on:
+      server-header:
+        condition: service_healthy
+    read_only: true
+    entrypoint: ["python", "/proxy/fake_proxy.py"]
+    command: []
+    healthcheck:
+      disable: true
+    environment:
+      FAKE_PROXY_UPSTREAM: http://server-header:8480
+      FAKE_PROXY_PORT: "8481"
+      FAKE_PROXY_EMAIL: ${FAKE_PROXY_EMAIL:-alice@example.org}
+      ACADUS_PROXY_SECRET: ${ACADUS_PROXY_SECRET:-local-proxy-secret-change-me-0123456789}
+    volumes:
+      - ./deploy/compose/fake_proxy.py:/proxy/fake_proxy.py:ro
+    ports:
+      - "127.0.0.1:${ACADUS_PROXY_PORT:-8481}:8481"
+
+volumes:
+  pgdata:
+  data:
+  data-header:

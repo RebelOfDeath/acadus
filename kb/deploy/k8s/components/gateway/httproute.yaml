@@ -1,0 +1,25 @@
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: acadus-kb
+  labels:
+    app.kubernetes.io/name: acadus-kb
+spec:
+  parentRefs:
+    # The Gateway to attach to; its namespace must allow routes from hax.
+    - name: gateway
+      namespace: istio-system
+      sectionName: https
+  hostnames:
+    - acadus-kb.example.org
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /
+      # Ask answers and job logs stream for minutes.
+      timeouts:
+        request: 1800s
+      backendRefs:
+        - name: acadus-kb
+          port: 80

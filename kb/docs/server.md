@@ -29,6 +29,12 @@ run at every start, so an upgrade needs no separate step. `serve server`
 listens on 127.0.0.1:8480 by default. `ACADUS_SERVER_CONFIG` can stand in
 for `--config` on every command.
 
+To run it on one machine with Postgres and a fake proxy, see [Local org server
+with Docker Compose](deployment.md#local-org-server-with-docker-compose). For
+the hax namespace, see [Org server on
+Kubernetes](deployment.md#org-server-on-kubernetes), which covers the manifests,
+the Google OAuth client, secrets, upgrades, and backups.
+
 The data dir holds:
 
 | Path | What it is |
@@ -36,6 +42,7 @@ The data dir holds:
 | `kbs/<slug>/` | One hosted KB, a git repository |
 | `jobs/<id>.log` | The output of each job |
 | `deleted/` | Folders of deleted KBs, kept until `server kb purge` removes them ([Deleted KBs](#deleted-kbs)) |
+| `backups/` | The default folder for `server backup` archives ([Backup and restore](#backup-and-restore)) |
 | `snapshots/<slug>/` | The snapshot tarball of each KB's current commit, built once per commit |
 | `control.sqlite` | The database, when `database_url` is empty |
 
@@ -459,6 +466,8 @@ no server running, and writes the same audit rows as the API with the actor
 | `server token create EMAIL [--name N] [--kb SLUG] [--read-only] [--expires-days N]` | Creates a token and prints it once |
 | `server token list [EMAIL]` | Tokens with their prefix, scope, expiry, and state |
 | `server token revoke ID` | Revokes a token |
+| `server backup [--out FILE] [--format native\|json]` | Writes a `.tar.gz` with a dump of the control-plane database and a manifest of the KB folders ([Backup and restore](#backup-and-restore)) |
+| `server restore FILE` | Loads a JSON backup into an empty database |
 
 ```sh
 acadus-kb server group add research
@@ -512,7 +521,8 @@ or 413 on failure). Bodies are JSON objects of at most 1 MB.
 
 | Method and path | Who | What |
 |---|---|---|
-| `GET /healthz` | anyone | `ok`, or 503 when the database is down |
+| `GET /healthz` | anyone | `ok`, or 503 when the database is down (the readiness probe) |
+| `GET /livez` | anyone | `ok` whenever the process answers, without touching the database (the liveness probe) |
 | `GET /auth/login`, `POST /auth/login` | anyone | Starts sign-in (OIDC redirect, or the token form) |
 | `GET /auth/callback` | anyone | The OIDC callback |
 | `POST /auth/logout` | signed in | Ends the session |
@@ -667,6 +677,39 @@ body. The same commit always gives the same bytes: the tarball is built once
 per commit into `<data_dir>/snapshots/<slug>/` and served from there, and
 the file of the previous commit is removed.
 
+## Backup and restore
+
+`acadus-kb server backup [--out FILE] [--format native|json]` writes one
+`.tar.gz` (default `<data_dir>/backups/acadus-kb-backup-<UTC time>.tar.gz`,
+mode 0600) with:
+
+- `manifest.json`: the time, the schema version, the dump's form, row counts per
+  table, and each hosted KB's slug, kind, folder, export remote, whether the
+  folder exists, and its git HEAD;
+- one dump of the database. SQLite: `control.sqlite` from SQLite's online backup
+  API, a consistent copy while the server runs. Postgres: `control.sql` from
+  `pg_dump` when it is on `PATH` and succeeds, otherwise `control.json`, a
+  logical export of every table read in one `REPEATABLE READ` read-only
+  transaction (the manifest says why). `--format json` always writes
+  `control.json`.
+
+Browser sessions and sign-in states are left out of the JSON export, so people
+sign in again after a restore. The archive holds personal reading state, notes,
+Ask history, and token hashes. The KB folders are not in it: back them up with
+volume snapshots and git export ([Git export](#git-export)). The backup writes a
+`server.backup` audit row after the dump.
+
+`acadus-kb server restore FILE` reads the JSON form (the archive, or a bare
+`control.json`) into an **empty** database of either kind: SQLite from a
+Postgres backup and the reverse both work. It refuses a database that already
+has rows, a backup from a newer schema than this release knows, and unknown
+tables or columns. The load is one transaction, so a failure changes nothing;
+on Postgres it then resets the id sequences. It writes a `server.restore` audit
+row and compares each KB in the manifest with the folder on disk: `same`,
+`differs` (another HEAD), or `missing`. The other two forms restore directly: copy
+`control.sqlite` over the database file with the server stopped, or load
+`control.sql` with `psql -f` into an empty database.
+
 ## The audit log
 
 Every state change writes a row in the same transaction as the change:
@@ -674,7 +717,7 @@ users, admin flags, groups, memberships, KBs, imports, export remotes,
 grants, tokens, sign-ins and sign-outs, job starts, interrupted and
 timed-out jobs, failed exports, proposal decisions (`proposal.approve`,
 `proposal.reject`), team notes edits (`kb.team_notes`), Ask runs (`ask`,
-with the model and cost), and purges (`kb.purge`). An admin reading a KB
+with the model and cost), and purges (`kb.purge`), backups (`server.backup`), and restores (`server.restore`). An admin reading a KB
 they hold no grant on is recorded as `admin.read` with the route, at most
 once per KB and route every ten minutes. A row has the time, the actor (an
 email, `cli:<login>`, or `system`), the action, the target, and a JSON

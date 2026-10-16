@@ -1,0 +1,8 @@
+# The base behind a Gateway API HTTPRoute.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: hax
+resources:
+  - ../../base
+components:
+  - ../../components/gateway

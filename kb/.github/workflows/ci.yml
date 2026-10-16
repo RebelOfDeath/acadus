@@ -35,3 +35,17 @@ jobs:
       - run: uv pip install -e ".[dev,server]"   # setup-uv has created and activated .venv
       - run: .venv/bin/ruff check --select F,E9 src tests
       - run: .venv/bin/pytest
+  # The Kubernetes manifests: every kustomization renders, the YAML parses, and
+  # the rendered server.toml loads through the server's config loader. kubectl
+  # is on the runner image; nothing here talks to a cluster.
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.12"
+      - run: uv pip install -e ".[server]" pyyaml   # setup-uv has created and activated .venv
+      - run: kubectl version --client
+      - run: .venv/bin/python deploy/k8s/check.py
+      - run: docker compose -f docker-compose.server.yml --profile header config --quiet

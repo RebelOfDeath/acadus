@@ -1,0 +1,24 @@
+# The token-mode server for docker-compose.server.yml. Local testing only: the
+# bootstrap token signs in as an admin. Secrets come from the environment.
+
+[server]
+data_dir = "/data"
+database_url_env = "ACADUS_DATABASE_URL"
+public_base_url = "http://127.0.0.1:8480"
+admins = ["alice@example.org"]
+allowed_domains = ["example.org"]
+session_secret_env = "ACADUS_SESSION_SECRET"
+
+[auth]
+mode = "token"
+token_env = "ACADUS_SERVER_TOKEN"
+token_user = "admin@example.org"
+
+[jobs]
+max_concurrent = 2
+model_key_env = "ACADUS_MODEL_KEY"
+
+[provider]
+kind = "anthropic-sdk"
+base_url = ""
+api_key_env = "ANTHROPIC_API_KEY"

@@ -44,6 +44,37 @@ work). See `docs/vocabulary.md`.
   `candidates`, `batch`, `prefix`, `license`.
 - `tests/helpers.py`: `FakeModel` answers the `map` stage (`mapper=`).
 
+Deployment of the org server (milestone 9 of the multi-tenancy work).
+
+- `deploy/k8s/`: kustomize manifests for the `hax` namespace. The base has a
+  Deployment (one replica, `Recreate`, non-root, read-only root filesystem,
+  startup and readiness probes on `/healthz`, liveness on `/livez`, a 60 second
+  grace period), a Service, a PVC, a ConfigMap with `server.toml` (OIDC mode,
+  Google issuer, `allowed_domains = ["jetbrains.com"]`, `anthropic-sdk` provider
+  with the base URL and key from the environment, export prefixes for
+  JetBrains-Research), and a NetworkPolicy (ingress from the controller's
+  namespace only; egress to DNS, Postgres, and HTTPS). Components add an
+  Ingress (`internal-nginx`, TLS), a Gateway API `HTTPRoute`, or a Postgres
+  StatefulSet; overlays render each alone, `overlays/hax` composes them with a
+  placeholder host, and `overlays/secrets-template` holds placeholder Secrets.
+  `deploy/k8s/check.py` renders every kustomization and checks it, and CI runs it
+  in a separate `deploy` job.
+- `docker/Dockerfile` has a `server` target (non-root, `server` and `sdk` extras,
+  no Node.js or Claude CLI) next to the default `local` target, which also gains
+  the `server` extra. The entrypoint runs `acadus-kb serve server` when
+  `ACADUS_MODE=server`.
+- `docker-compose.server.yml` (server in token mode, Postgres, volumes; a
+  `header` profile with a fake proxy) and `deploy/smoke.sh`, which starts it,
+  creates a user, a group, a KB, a grant, and a token with the admin CLI, checks
+  `/healthz`, a KB page, and the snapshot with curl, and tears it down.
+- `acadus-kb server backup [--out FILE] [--format native|json]` writes the
+  control-plane database (SQLite online backup, `pg_dump`, or a logical JSON
+  export) with a manifest of the KB folders and their HEADs. `server restore FILE`
+  loads the JSON form into an empty SQLite or Postgres database.
+- `GET /livez` answers without touching the database.
+- Docs: "Local org server with Docker Compose" and "Org server on Kubernetes" in
+  `docs/deployment.md`, and "Backup and restore" in `docs/server.md`.
+
 Subscriptions to shared knowledge bases (milestone 6 of the multi-tenancy work).
 
 - `[[upstreams]]` in `acadus-kb.toml` (`name`, `url` or `path`, `token_env`,

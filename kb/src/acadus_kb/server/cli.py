@@ -59,6 +59,8 @@ def cmd_server(args) -> dict:
                 "schema_version": version}
     cfg, A = _open(args)
     actor = _actor()
+    if action in ("backup", "restore"):
+        return _backup_restore(args, cfg, A, actor)
     sub = getattr(args, "action", None)
     if action == "user":
         if sub == "list":
@@ -137,6 +139,24 @@ def cmd_server(args) -> dict:
     raise KBError(f"usage: acadus-kb server {action} ...")
 
 
+def _backup_restore(args, cfg, A, actor) -> dict:
+    from ..cli import say
+    from . import backup, db as D
+    if args.server_command == "backup":
+        res = backup.backup(cfg, A.db, args.out, args.format)
+        with A.db.tx() as con:
+            D.audit_row(con, actor, "server.backup", res["file"], form=res["form"], kbs=len(res["kbs"]))
+        say(f"Wrote {res['file']} ({res['form']} form, {len(res['kbs'])} KB folder{'s' if len(res['kbs']) != 1 else ''} listed)."
+            + (f"\nNote: {res['note']}." if res["note"] else ""))
+        return {"status": "success", **res}
+    res = backup.restore(cfg, A.db, args.file, actor)
+    problems = [k for k in res["kbs"] if k["state"] != "same"]
+    say(f"Restored {sum(res['row_counts'].values())} rows from {args.file}."
+        + (f"\n{len(problems)} KB folder{'s' if len(problems) != 1 else ''} to check: "
+           + ", ".join(f"{k['slug']} ({k['state']})" for k in problems) if problems else ""))
+    return {"status": "success", **res}
+
+
 def _principal(args) -> tuple[str, str | None]:
     given = [x for x in (("user", args.user), ("group", args.group), ("org", "org" if args.org else None)) if x[1]]
     if len(given) != 1:
@@ -156,7 +176,7 @@ class _Sub:
 
 def add_parser(sub, cmd) -> None:
     """Adds `server` to the top-level subparsers; `cmd` wraps the handler."""
-    s = sub.add_parser("server", help="the org server's admin commands: init, user, group, kb, grant, token")
+    s = sub.add_parser("server", help="the org server's admin commands: init, user, group, kb, grant, token, backup, restore")
     s.add_argument("--config", help=f"server.toml (default: ${CONFIG_ENV}, else ./server.toml)")
     # --config is accepted after any subcommand too.
     common = argparse.ArgumentParser(add_help=False)
@@ -239,6 +259,13 @@ def add_parser(sub, cmd) -> None:
     a.add_argument("email", nargs="?")
     a = t.add_parser("revoke")
     a.add_argument("id", type=int)
+    a = ss.add_parser("backup", help="write a consistent dump of the control-plane database and a manifest of the KB folders")
+    a.add_argument("--out", type=Path, metavar="FILE", help="the .tar.gz to write (default: <data_dir>/backups/acadus-kb-backup-<UTC time>.tar.gz)")
+    a.add_argument("--format", choices=["native", "json"], default="native",
+                   help="native: SQLite's online backup, or pg_dump for Postgres (JSON when pg_dump is missing or fails); "
+                        "json: the logical export that `server restore` reads")
+    a = ss.add_parser("restore", help="load a JSON backup into an empty database")
+    a.add_argument("file", type=Path, help="a backup .tar.gz made with --format json (or by Postgres without pg_dump), or its control.json")
     s.set_defaults(func=cmd)
 
 
