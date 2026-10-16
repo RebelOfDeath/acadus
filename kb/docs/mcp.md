@@ -87,6 +87,16 @@ path that leaves the record folders is refused. A knowledge base you cannot
 read, or one a KB-scoped token does not cover, answers 404. Only a bearer
 token works here, never a browser session.
 
+A tool call that fails for a reason a person can act on (an unknown id, a
+status that is not one of the four, SQL that is not a `SELECT`) returns that
+message with the error, so a client can show it or correct the call. The
+server's folder paths are replaced by `<knowledge base>`, and a call refused
+because a job holds the knowledge base says only that a job or another change
+is writing to it. Any other failure, a bug or an unreachable dependency,
+returns `Error executing tool <name>` and nothing else: no path, stack trace,
+or setting. The server logs the details. A local `serve mcp` keeps the
+generic reply for every failure.
+
 ## Tools
 
 | Tool | Arguments | Use it for |

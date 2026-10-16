@@ -2,8 +2,109 @@
 
 acadus-kb is a pipeline of deterministic Python stages around a few model
 calls, writing plain files that a validation gate checks before they land.
-This page describes what is stored, how each stage works, and which parts
-a human owns.
+This page describes what is stored, how each stage works, which parts a
+human owns, and how personal, shared, and hosted knowledge bases fit
+together ([Teams and organizations](#teams-and-organizations-how-the-pieces-fit)).
+
+## Teams and organizations: how the pieces fit
+
+A single knowledge base is a folder, and everything above and below this
+section describes that folder. Sharing adds four things around it, and none of
+them changes the folder format: an org server that hosts folders, upstream
+mirrors that a folder reads next to its own records, a paper cache that lets a
+card be paid for once, and a path for sending records back. A knowledge base
+with no upstream, no cache backend, and no server works as it did before any
+of this existed.
+
+```
+ your machine                                        the org server (acadus-kb serve server)
+ ------------                                        ----------------------------------------
+ my-kb/  (kb.kind = personal)                        control-plane database (SQLite or Postgres)
+   papers/ concepts/ registry/ ...                     users, groups, grants, tokens, sessions
+   registry/mappings/<upstream>.json                   per-person overlays (reading, notes, focus)
+   overlay/reading.json, notes/<layer>/                jobs, asks, contributions waiting to be filed
+   .acadus-kb/upstreams/hax/   (mirror)  <-- pull --   paper cache, ledger, audit log
+   .acadus-kb/upstreams/lab/   (mirror)              hosted KB folders (each a git repository)
+                                                       kbs/hax/   kbs/research-commons/   kbs/u-alice/
+ paper cache (folder)  --- lookup / publish --->        web UI, JSON API, MCP at /kb/<slug>/...
+ paper cache (server)  --- lookup / publish --->        job worker: sync, heal, promote, recard
+ contribute paper|concept  --- POST ---------->        proposals for maintainers, then git export
+```
+
+**The hybrid server.** A hosted knowledge base is an ordinary acadus-kb folder
+and git repository under the server's data directory (`kbs/<slug>/`). The
+pipeline, the validator, the renderer, and the SQLite index run on it
+unchanged, as subprocesses (jobs) or in the server process (reads and small
+writes). Everything that spans knowledge bases or belongs to a person lives in
+a control-plane database instead: users, groups with parents, memberships,
+grants, personal access tokens, browser sessions, each person's overlay rows
+for each KB, jobs, Ask history, the paper cache and the ledger, contributions
+waiting to be filed, and the audit log. SQLAlchemy Core talks to SQLite or
+Postgres, and numbered migrations run at every start (`server/db.py`). The
+folders can be copied, cloned, and pushed to a git remote without the
+database; the database holds nothing a record needs. See
+[The org server](server.md).
+
+**Layers and mirrors.** A knowledge base lists `[[upstreams]]`. `acadus-kb
+pull` unpacks each upstream's snapshot (a tarball of its committed records,
+vocabulary, and config, never `overlay/`, `.acadus-kb/`, or `.env`) into
+`.acadus-kb/upstreams/<name>/`, which is a knowledge base of its own with its
+own index. A read names a layer: `local`, an upstream's name, a comma list, or
+`all`. `layered.py` runs the ordinary query on each selected layer and merges,
+so a paper that two layers hold under the same DOI, arXiv id, OpenAlex id, or
+Semantic Scholar id appears once, with `also_in`. The `sql` tool attaches each
+mirror as `up_<name>`. On the server, an upstream that is another hosted KB is
+read in place, with the acting person's role there, and needs no mirror. See
+[Subscriptions](federation.md).
+
+**Personal state, per kind.** Reading status, priority, personal notes, and
+focus concepts belong to a person. Where they live depends on the kind of
+knowledge base and on whose record they describe:
+
+| | The knowledge base's own records | An upstream's records |
+|---|---|---|
+| Personal knowledge base on your machine | The `reading` block and `## Notes` in the record files, `[focus] concepts` in `acadus-kb.toml` | `overlay/reading.json` and `overlay/notes/<layer>/<id>.md`, committed with the knowledge base |
+| Shared knowledge base on your machine | The owner's rows in `overlay/personal.sqlite` (git-ignored); `## Notes` is the team's | The same SQLite file, keyed `<layer>/<paper id>` |
+| Hosted knowledge base on the org server | Rows in the control-plane database, one per person and record; `## Notes` is the team's | The same table, keyed `<layer>/<paper id>` |
+| A hosted personal knowledge base | The owner's reading block and notes in the files, as on a laptop; it accepts one grant, its owner's | The database rows |
+
+Every reader and writer goes through the `PersonalState` interface in
+`personal.py` ([Personal state and knowledge base kinds](#personal-state-and-knowledge-base-kinds)).
+
+**The paper cache.** A cache record is keyed by the hash of a paper's text and
+the model-free card version, and holds the card, its producer and cost, the
+paper's metadata, and a MinHash fingerprint of the text, never the text. The
+`folder` backend is a directory that several knowledge bases on one machine
+share; the `server` backend reads and publishes through the org server's
+`/api/cache/...` with a personal access token. A hosted knowledge base uses the
+server's cache in process, with no setting. An exact hit costs no model call; a
+near hit (another arXiv version, a preprint and its journal version) becomes a
+`reuse-card` proposal, or is reused when `cache.near_hit = "verify"` and its
+quotes survive. The ledger records who paid for each card and what each reuse
+saved. See [Paper cache](paper-cache.md).
+
+**Mappings.** Each knowledge base keeps its own registry. The relations between
+your entries and an upstream's are rows in `registry/mappings/<upstream>.json`
+with SKOS predicates and SSSOM fields, suggested by label match and by a light
+model call, approved as `map-concept` proposals, and kept current after each
+pull (`remap` proposals for a deleted target). See [Vocabulary](vocabulary.md).
+
+**Contributions.** `acadus-kb contribute paper|concept|challenge --to UPSTREAM`
+builds a payload from a record with the personal state removed and sends it
+over HTTP to the upstream's server, or files it into an upstream folder. It
+arrives as a `contribute-paper` or `contribute-concept` proposal that
+maintainers approve or reject through the usual appliers; an accepted concept
+is mapped back to the contributor's entry on their next pull. See
+[Teams](teams.md#contributing-and-reviewing-in-detail).
+
+| Page | What it covers |
+|---|---|
+| [The org server](server.md) | The control plane, sign-in, roles, tokens, the admin CLI and API, jobs, git export, snapshots, backup |
+| [Teams](teams.md) | The organization model in plain terms, contributing and reviewing, an example organization |
+| [Subscriptions](federation.md) | Upstreams, pull, layers, your state on their papers, `copy` |
+| [Paper cache](paper-cache.md) | Records, exact and near hits, plans, the ledger |
+| [Vocabulary](vocabulary.md) | Mappings, suggestions, review, SSSOM export |
+| [Deployment](deployment.md) | Docker Compose, Kubernetes, backups |
 
 ## The knowledge base on disk
 
@@ -24,19 +125,24 @@ my-kb/
 ├── briefs/<date>.md         dated summaries of what moved
 ├── prompts/, schema/        the literal model instructions and output schemas
 ├── inbox/                   drop PDFs and .bib files here
-├── overlay/                 state on records you do not own: per-person state (shared knowledge bases, git-ignored)
-│   ├── personal.sqlite      or, in a personal knowledge base, committed files:
-│   ├── reading.json         your reading state on an upstream's papers
-│   └── notes/<layer>/       your notes on them
+├── overlay/                 state on records you do not own
+│   ├── personal.sqlite      shared knowledge base: per-person state (git-ignored)
+│   ├── reading.json         personal knowledge base: your reading state on an upstream's papers
+│   └── notes/<layer>/       personal knowledge base: your notes on them (both committed)
 └── .acadus-kb/              derived state, never committed
     ├── index.sqlite         the query index
     ├── upstreams/<name>/    the mirror of each upstream (a knowledge base, with its own index)
-    └── upstreams/<name>.json  the ETag, time, and HEAD of its last pull
-    ├── mappings/<upstream>.asked.json  what `mappings suggest` already asked the model about
+    ├── upstreams/<name>.json   the ETag, time, and HEAD of its last pull
+    ├── mappings/<upstream>.asked.json   what `mappings suggest` already asked the model about
+    ├── contributions.json   what you contributed to each upstream, and its last known status
+    ├── exports/             SSSOM files written by `mappings export`
     ├── cache/text/          acquired full text, by hash
     ├── cache/pdf/           PDFs from inbox/, by SHA-256
     ├── cache/meta/          per-paper extras: pasted text, PDF URLs, acquire logs
     ├── cache/refs/          reference lists from OpenAlex and Semantic Scholar
+    ├── cache/provider-capabilities.json   the structured-output mode and token limit that worked per endpoint and model
+    ├── staging/             files of a run the validation gate rejected
+    ├── lock                 the writer lock
     └── runs/                one JSON log per run: calls, costs, rejected quotes
 ```
 
@@ -103,12 +209,15 @@ they were. A writer lock (`.acadus-kb/lock`) keeps two writers apart.
 | intake | Candidates from `inbox/`, `add` arguments, and Zotero. Enriches ids from Crossref, arXiv, OpenAlex, and Semantic Scholar. Merges a candidate into an existing paper on the same DOI, arXiv, OpenAlex, S2, or Zotero id, the same file hash, or the same title, first author, and year; files a dedupe proposal for a likely duplicate | none |
 | acquire | The text ladder: local PDF (pymupdf4llm, headings and page map kept), pasted text, Zotero's full-text cache, arXiv, Unpaywall, a PDF URL, a publisher proxy, and finally the abstract. Every rung tried is logged | none |
 | card | One call per paper. The card's quotes are checked against the cached text (fuzzy ratio 0.90 after normalization); items that fail are dropped and logged, and a card with more than 40 percent failures is retried once with the rejection list. With a [paper cache](paper-cache.md) configured, the stage first looks for the card there: an exact hit is reused with no call, a near hit (another version of the same work) is reused under `cache.near_hit = "verify"` when its quotes are still in the text and otherwise becomes a `reuse-card` proposal, and the paper waits for your decision. A paper whose text changed gets the same quote check on its own card before it is called stale. Cards the stage pays for are published to the cache after the commit that stores them | card |
-| resolve | Matches candidate labels to the registry, queues the rest in `pending.json`, promotes what qualifies (below), and back-fills links on the supporting papers | light |
+| resolve | Matches candidate labels to the registry, queues the rest in `pending.json`, promotes what qualifies (below), and back-fills links on the supporting papers. Two light calls belong to it: the alias review (`adjudicate`, once per sync) and the completion of candidates at the threshold (`complete`, `promotion.complete`; see Promotion and Aliases below) | light |
 | link | Reference lists from OpenAlex (Semantic Scholar as a fallback), typed mentions resolved to papers in the knowledge base, and claim pairs for contradicts, replicates, and extends edges | light, per pair |
 | delta | For papers added after the knowledge base had `delta.min_existing` carded papers: compares the new paper with its nearest neighbours | synth |
 | synthesize | Rewrites a concept's state when its paper count crosses a step or a new contradiction touches it, and a challenge's narrative when an addressing paper arrives | synth |
 | index | Updates the SQLite index incrementally | none |
 | map | Not part of a sync: runs on `acadus-kb mappings suggest` and after a `pull` that fetched something ([vocabulary.md](vocabulary.md)). Lexical matches between your registry and an upstream's become `exactMatch` rows with no call. One call per batch of up to 30 entries, each with its nearest eight upstream entries and the papers both link to, proposes a SKOS predicate or none, and each proposal waits for approval | light |
+| hygiene | Not part of a sync: runs on `acadus-kb hygiene`. Deterministic checks for near-duplicate labels, concepts that always co-occur, oversized concepts, and stale candidates, then light calls (pair review and split design) unless `--no-model`. Files `merge-concepts`, `merge-challenges`, `reparent`, `split-concept`, and `retire-pending` proposals | light |
+| brief | Not part of a sync: runs on `acadus-kb brief`. Writes `briefs/<date>.md` on what moved since a date | synth |
+| reuse | Part of the card stage, with no call of its own: looks up a cached card, scores near hits, and keeps a paper's own card when its text changed. `copy` runs it with the upstream's mirror as the cache, and `recard` skips it, so a re-card is always a fresh call | none |
 
 Every model-backed stage is keyed on a hash of its input and a version over
 its prompt file, its schema, and the code that builds the prompt. The model
@@ -177,6 +286,11 @@ a patch:
 | `reuse-card` | card | reuses a cached card for a near-hit text, or keeps a paper's own card after its text changed; quotes that are not in the text are dropped. Rejecting leaves the paper stale, so the next sync cards it with a model |
 | `contribute-paper` | `acadus-kb contribute paper` (another person's knowledge base) | adds the paper through intake (a paper already here gets the ids it lacks and the shared team notes, never a second record), with the contributor's card when it was made with this knowledge base's card prompt: checked against the contributed PDF's text, or with its quotes taken as sent and marked `text_source: contributed`. Otherwise the next sync cards it. The record gets `contributed_by` and `contributed_at` |
 | `contribute-concept` | `acadus-kb contribute concept` or `contribute challenge` | adds the concept or challenge to the registry with the contributor's definition, under the parents (or scope concepts) that exist here, or the one the approver picks (`--target`); the contributor's next pull maps their entry to it |
+
+An agent can file any kind but the two contribution kinds through the MCP
+`propose` tool. `reuse-card` is also filed when `card.on_text_change = "ask"`
+and a paper's text changes. A proposal's id is `<date>-<kind>-<hash of its
+patch>`, so the same call never files twice.
 
 `acadus-kb proposals approve <id>` applies the patch through the same writers
 the pipeline uses. A rejected proposal is never filed again from the same

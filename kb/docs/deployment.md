@@ -286,8 +286,8 @@ component match nothing and are skipped.
 ### Step 1: Build and push the image
 
 ```sh
-docker build -f docker/Dockerfile --target server -t <registry>/hax/acadus-kb:1.1.0 .
-docker push <registry>/hax/acadus-kb:1.1.0
+docker build -f docker/Dockerfile --target server -t <registry>/hax/acadus-kb:2.0.0 .
+docker push <registry>/hax/acadus-kb:2.0.0
 ```
 
 Set `<registry>/hax/acadus-kb` and the tag in the `images:` entry of

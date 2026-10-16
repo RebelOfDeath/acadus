@@ -4,8 +4,8 @@ Every command finds its knowledge base by walking up from the current
 directory to the nearest `acadus-kb.toml`; `--kb PATH` or the
 `ACADUS_KB_ROOT` environment variable overrides that. Every command prints
 one machine-readable JSON line as the last line of its output, so scripts
-and agents can drive it; `-q` prints only that line. The exit code is 0 on
-success and 1 otherwise.
+and agents can drive it; `-q` prints only that line. `--version` prints the installed version. The
+exit code is 0 on success and 1 otherwise.
 
 ## Setting up
 
@@ -21,7 +21,7 @@ success and 1 otherwise.
 |---|---|
 | `add ITEM... [--status S] [--user EMAIL] [--on-duplicate ask\|skip\|attach\|add] [--plan] [--budget-usd X] [--offline]` | Intake for PDFs, DOIs, arXiv ids, URLs, `.bib` files, directories, or a `.txt` list of ids, then the pipeline for those items. In a shared knowledge base `--status` and a `.bib` reading status go to the overlay of `--user`. An item that likely duplicates a paper stops the command (in a terminal it asks) until `--on-duplicate` says what to do. `--plan` runs the duplicate check, then prints how many papers would be added, the estimated cost, and the paper cache's near hits for them (the same fields as `sync --plan`), and stops |
 | `sync [--plan] [--budget-usd X] [--stale-limit N] [--retry-failed] [--offline] [--pr] [--user EMAIL]` | Every stage over whatever is new or stale. `--plan` prints what would run and its estimated cost, then stops, and lists cards made with another model than `provider.model_card` (`cards_older_model` in the JSON: a count and the models) and any models missing from `[pricing]` (`unpriced_models`). With a paper cache configured it also reports `cards_reused`, `cards_deferred`, `near_hits` (each with the relation, the arXiv versions, the text similarity, the quote survival, and the title and year differences), `estimated_saving_usd`, and `deferred_cost_usd`; survival and similarity need the paper's text and read `after acquire` for a paper whose text is not cached yet (see [paper-cache.md](paper-cache.md#plans)). A sync prints the papers it deferred to a `reuse-card` proposal and how much the cache saved `--retry-failed` runs the text ladder again for every paper without full text. `--pr` pushes a branch and opens a pull request. `--user` matters only in a shared knowledge base, where it receives the reading statuses that sources set on the papers the run creates (otherwise they are dropped and the summary says so) |
-| `heal ID [--retry \| --pdf FILE \| --text FILE \| --doi D \| --arxiv A \| --url U] [--budget-usd X]` | Gives a paper without full text a new source, then runs the pipeline for that paper alone. A source that already belongs to another paper stops the heal and files a dedupe proposal. `heal --list` shows the papers that need it; `--text -` reads stdin |
+| `heal ID [--retry \| --pdf FILE \| --text FILE \| --doi D \| --arxiv A \| --url U] [--budget-usd X] [--offline]` | Gives a paper without full text a new source, then runs the pipeline for that paper alone. A source that already belongs to another paper stops the heal and files a dedupe proposal. `heal --list` shows the papers that need it; `--text -` reads stdin |
 | `promote [--kind concept\|challenge --key KEY]... [--budget-usd X]` | Completes the candidates at the promotion threshold that lack a definition, a parent, or a scope, then promotes them. With `--key`, completes those candidates even if they were tried before |
 | `dedupe [--dry-run] [--include-possible]` | Scans the library for duplicate papers and files `dedupe-papers` proposals for the same and likely ones |
 | `ledger [--by kb\|model\|day] [--server [--by kb\|user\|day\|producer] [--hosted SLUG] [--days N]]` | What cards cost this knowledge base and what the paper cache saved: cards paid and their cost, other model cost, cards reused and kept after a text change, and the saving, summed from the run logs and the card stage records. With `--server`, the org server's ledger instead (needs `cache.url` and the token in `cache.token_env`): your own rows, the rows of the hosted KBs you maintain, or everything for an admin, grouped by KB, person, day, or card producer, for one hosted KB with `--hosted` and for the last N days with `--days`. See [paper-cache.md](paper-cache.md#the-ledger) |
@@ -74,10 +74,10 @@ How your concepts and challenges relate to an upstream's; see
 
 | Command | What it does |
 |---|---|
-| `brief [--since DATE] [--out FILE] [--offline]` | Writes `briefs/<date>.md` on what moved since a date; never overwrites an earlier brief |
-| `synth concept\|challenge SLUG` or `synth --stale` | Regenerates a concept's state or a challenge's narrative |
-| `delta ID...` or `delta --missing` | Writes or rewrites the "What's new here" breakdown |
-| `hygiene [--no-model]` | Vocabulary checks: near-duplicate labels, concepts that always co-occur, oversized concepts, stale candidates. Files merge, reparent, split, and retire proposals |
+| `brief [--since DATE] [--out FILE] [--budget-usd X] [--offline]` | Writes `briefs/<date>.md` on what moved since a date; never overwrites an earlier brief. `--offline` writes the computed skeleton without the model's prose |
+| `synth concept\|challenge SLUG [--budget-usd X]` or `synth --stale` | Regenerates a concept's state or a challenge's narrative |
+| `delta ID... [--budget-usd X]` or `delta --missing` | Writes or rewrites the "What's new here" breakdown |
+| `hygiene [--no-model] [--budget-usd X] [--offline]` | Vocabulary checks: near-duplicate labels, concepts that always co-occur, oversized concepts, stale candidates. Files merge, reparent, split, and retire proposals |
 | `proposals [list\|show\|approve\|reject] [ID] [--note TEXT] [--user EMAIL] [--target SLUG \| --drop]` | The review loop. `--user` (default `ACADUS_USER`, else the repository's git email) is recorded as the author of a mapping that an approval writes. `--target` and `--drop` answer a `remap` proposal: the upstream entry the mapping should point to, or removing the mapping. `--target SLUG` also places a contributed concept or challenge whose parents (or scope concepts) are not in this knowledge base |
 | `validate` | The full validation gate; a pass resets the attempt budget |
 | `reindex` | Rebuilds the index from the files |
@@ -90,7 +90,7 @@ How your concepts and challenges relate to an upstream's; see
 | `serve web [--host H] [--port P] [--token T] [--open] [--user EMAIL]` | The web UI and its JSON API; see [web-ui.md](web-ui.md). `--user` names whose reading state the UI shows and changes in a shared knowledge base |
 | `serve server [--config FILE] [--host H] [--port P]` | The org server (needs the `server` extra), on 127.0.0.1:8480 by default; see [server.md](server.md) |
 | `server init\|user\|group\|kb\|grant\|token ... [--config FILE]` | The org server's admin commands; see [server.md](server.md#the-admin-cli) |
-| `agent install\|uninstall claude\|codex [--scope user\|project] [--docker CONTAINER] [--name NAME] [--dry-run]` | The skill and the MCP registration for Claude Code or Codex; see [agents.md](agents.md) |
+| `agent install\|uninstall claude\|codex [--scope user\|project\|local] [--docker CONTAINER] [--name NAME] [--dry-run]` | The skill and the MCP registration for Claude Code or Codex; see [agents.md](agents.md) |
 | `quartz export DIR` | Copies the records into a Quartz checkout, with a home page and a starter config |
 
 ## Budgets

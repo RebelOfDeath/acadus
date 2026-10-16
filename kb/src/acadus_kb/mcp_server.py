@@ -7,7 +7,7 @@ from __future__ import annotations
 import inspect
 
 from . import __version__
-from .kb import KBError, Store
+from .kb import KBError, LockBusy, Store
 from .tools import (REQUIRED_PATCH_KEYS, Ctx, Tool, advertised_description, advertised_params,  # noqa: F401  (re-exported)
                     federated, file_external_proposal, select)
 
@@ -57,13 +57,44 @@ def _load_server_class():
         return FastMCP, False
 
 
-def _wrap(kb, t: Tool, who, layers=(), role=None, source: str = "mcp"):
+def _tool_error_class():
+    try:
+        from mcp.server.mcpserver.exceptions import ToolError
+    except ImportError:
+        from mcp.server.fastmcp.exceptions import ToolError
+    return ToolError
+
+
+def user_facing_error(kb, e: KBError) -> str:
+    """The text of a `KBError` for the client of an MCP tool. These errors are
+    written for people ("no paper 'x'", "status must be one of ..."), so the
+    caller gets them. The one that names a lock file, a pid, and a command
+    line gets the fixed public sentence instead, and the KB's folder is never
+    shown (on the org server it is the server's disk)."""
+    if isinstance(e, LockBusy):
+        return LockBusy.public
+    text = str(e)
+    for root in {str(kb.root), str(kb.root.resolve())}:
+        text = text.replace(root, "<knowledge base>")
+    return text
+
+
+def _wrap(kb, t: Tool, who, layers=(), role=None, source: str = "mcp", explain_errors: bool = False):
     """The MCP function for a registry tool: the handler's own signature
     minus `kb` and `ctx` (and minus `layer` for a KB without upstreams), so
     the framework derives the input schema the registry advertises, and each
-    call builds a Ctx for the current user."""
+    call builds a Ctx for the current user. With `explain_errors` a `KBError`
+    reaches the client with its message; every other exception stays generic
+    (the framework answers `Error executing tool <name>` and logs the
+    traceback). Without it, as on a local stdio server, every failure is
+    generic, as it always was."""
     def fn(**kwargs):
-        return t.handler(kb, Ctx(user=who(), role=role, layers=layers, source=source), **kwargs)
+        try:
+            return t.handler(kb, Ctx(user=who(), role=role, layers=layers, source=source), **kwargs)
+        except KBError as e:
+            if not explain_errors:
+                raise
+            raise _tool_error_class()(user_facing_error(kb, e)) from None
 
     sig = inspect.signature(t.handler)
     params = advertised_params(kb, t)
@@ -73,7 +104,7 @@ def _wrap(kb, t: Tool, who, layers=(), role=None, source: str = "mcp"):
     return fn
 
 
-def build_server(kb, user=None, role=None, tools=None, layers=(), source: str = "mcp"):
+def build_server(kb, user=None, role=None, tools=None, layers=(), source: str = "mcp", explain_errors: bool = False):
     """`user` is the person whose reading state and notes `get`, `queue`, and
     `mark` use in a shared KB: an email, or a function returning the current
     one (a server resolves it per request). A personal KB ignores it.
@@ -81,7 +112,9 @@ def build_server(kb, user=None, role=None, tools=None, layers=(), source: str = 
     local KB); `tools` names the ones to offer (None: all). `layers` is the
     layer selection a call uses when it names none (see layered.py); it
     matters only for a KB with upstreams. `source` is who a filed proposal
-    says it came from (the org server passes the email)."""
+    says it came from (the org server passes the email). `explain_errors`
+    makes a tool's `KBError` reach the client with its message (the org server
+    sets it); the default keeps the local server's replies as they were."""
     def who():
         return user() if callable(user) else user
 
@@ -91,7 +124,7 @@ def build_server(kb, user=None, role=None, tools=None, layers=(), source: str = 
         kwargs["version"] = __version__
     server = Server(**kwargs)
     for t in select(names=tools, role=role):
-        server.tool(description=advertised_description(kb, t))(_wrap(kb, t, who, tuple(layers or ()), role, source))
+        server.tool(description=advertised_description(kb, t))(_wrap(kb, t, who, tuple(layers or ()), role, source, explain_errors))
     _register_resources(server, kb, v2)
     return server
 

@@ -497,7 +497,9 @@ over. The server builds the MCP server (the tools and the list of the KB's
 the KB's HEAD, its index file, or its `acadus-kb.toml` changes; a commit by a
 sync, a decision, or a `propose` call makes the next request rebuild it.
 `server.mcp_cache_size` (default 64) bounds how many are kept, least recently
-used first out.
+used first out. A tool that fails with a message written for people (an
+unknown id, a bad argument) returns it; any other failure answers `Error
+executing tool <name>` ([mcp.md](mcp.md#on-the-org-server)).
 
 ```sh
 export ACADUS_PAT=acadus_pat_...      # from My tokens; limit it to the KB, read-only for reading

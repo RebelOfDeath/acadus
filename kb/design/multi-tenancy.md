@@ -1,8 +1,78 @@
 # Multi-tenancy: design and milestones
 
-Status: working design for the `multi-tenancy` branch, 2026-10-16. Every
-implementer reads this file first. Where code and this file disagree, ask;
-do not silently pick one.
+Status: implemented in acadus-kb 2.0.0 (2026-10-16). Milestones 1 to 9 and 11
+are in this repository; the plugin work of milestone 10 lives in the
+acadus-plugin repository. The text below is the design record as it stood
+before the work, and the next section lists where the code differs from it.
+The user documentation (`docs/`) and the code describe what was built.
+
+## What changed during implementation
+
+- **Native OIDC.** The server does its own sign-in (the `oidc` mode) because
+  ingress-nginx is retired and an `oauth2-proxy` annotation route would also
+  block personal access tokens. `header` mode exists for installs that already
+  run a proxy, and `token` mode for local use. Sign-in state is kept in an
+  `oidc_states` table, not only in the signed cookie.
+- **CLI as built.** `contribute` takes `paper`, `concept`, or `challenge`
+  (there is no `contribute mapping`: a contributed concept the upstream
+  accepts gives the contributor an `exactMatch` mapping on their next pull).
+  Locally `ledger --by` is `kb`, `model`, or `day`, and `ledger --server` adds
+  `user` and `producer` with `--hosted SLUG` and `--days N`. `kind set shared`
+  takes `--owner` and `kind set personal` takes `--from-user`. `copy` takes
+  `UPSTREAM:ID`. `mappings` has `suggest`, `list`, `export --sssom`, and
+  `reconcile`. `serve mcp --http` carries the HTTP transport. The admin
+  commands are `server init|user|group|kb|grant|token|cache|backup|restore`.
+  Every command that shows personal state takes `--user`.
+- **The overlay file format for personal KBs.** A personal KB's state on an
+  upstream's records is `overlay/reading.json` (one object keyed by
+  `<layer>/<paper id>`, sorted keys), `overlay/notes/<layer>/<id>.md`, and
+  `overlay/focus.json`, committed with the KB. A shared KB keeps the SQLite
+  file `overlay/personal.sqlite` (git-ignored), and the server keeps rows in
+  its database. An `overlay/personal.sqlite` that a personal KB already had is
+  migrated into the files on first use, except other people's rows, which stay
+  in the SQLite file.
+- **Layer defaults and names.** A read with no layer uses `all` when the KB has
+  upstreams and `local` when it has none. `local` and `all` are reserved
+  upstream names, a name is at most 40 characters, and an upstream may be
+  another hosted KB on the same server, read in place with the acting person's
+  role. `contradictions`, `sql`, and `mark` take a layer too.
+- **Migrations 1 to 5.** The control-plane database applies versioned
+  migrations at every start: 1 the base schema (users, groups, memberships,
+  KBs, grants, tokens, sessions, OIDC state, overlays, audit, jobs), 2 `asks`,
+  3 the paper cache and ledger (`cache_entries`, `cache_index`, `cache_daily`,
+  `ledger`), 4 `contributions`, and 5 the ledger's `producer` column.
+- **Proposal kinds.** The built kinds beyond the original set are `reuse-card`,
+  `map-concept`, `remap`, `contribute-paper`, and `contribute-concept`; there
+  is no `contribute-mapping`.
+- **Providers.** Beyond the design: `provider.base_url_env` (a gateway URL can
+  hold a secret), `provider.stream`, `provider.send_effort`, a 64000 default
+  for `provider.max_output_tokens` with streaming above the SDK's threshold, a
+  retry after an output-limit 400, and billing of failed calls. `--budget-usd`
+  refuses an unpriced model for the SDK and OpenAI-compatible providers.
+- **The server beyond the design.** The `[provider]` table of `server.toml`
+  forces the endpoint, key variable, models, and headers for every job and Ask;
+  `[limits]` caps Ask on hosted KBs; jobs get an allowlisted environment and can
+  use a database role limited to the overlay tables; Ask runs in the server
+  process; `server.trusted_proxies` makes the sign-in rate limit see the real
+  client; git export is debounced; and the MCP server of each KB is cached. A
+  hosted personal KB accepts one grant, its owner's, because its owner's state
+  lives in its files.
+- **The paper cache.** A hosted KB uses the server's cache in process with no
+  setting. The `server` backend needs a personal access token that is not
+  limited to one KB or read-only to publish; any token may look up.
+  `cache.token_env` names the variable that holds it.
+- **Snapshots.** The tarball leaves out `overlay/` as well as `.acadus-kb/` and
+  `.env`, and is cached per commit.
+- **Deployment.** The Kubernetes base has no Ingress and no Secret: the
+  exposure (an `internal-nginx` Ingress or a Gateway API `HTTPRoute`) is a
+  component the platform team chooses, and `overlays/secrets-template` holds
+  placeholders. `acadus-kb server backup` also has a `--format json` form, and
+  `server restore` loads it.
+- **Documentation.** The cache, subscriptions, and vocabulary have pages of
+  their own (`paper-cache.md`, `federation.md`, `vocabulary.md`) beside
+  `server.md` and `teams.md`, where the design put them in `teams.md`.
+  Tests guard the command, configuration, and server.toml documentation
+  (`tests/test_docs_cli.py`, `tests/test_docs.py`).
 
 ## 1. Goal
 

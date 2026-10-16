@@ -185,6 +185,43 @@ once it gains papers, or at once with `promote --kind concept --key <key>`.
 the registry, and a paper that raises, evidences, or reframes it. One that
 only addressing papers support waits as a `promote-challenge` proposal.
 
+## Teams and the org server
+
+Each of these pages has its own troubleshooting detail; this is where to start.
+
+**`acadus-kb pull` reports `stale`, or a token error.** The upstream answered
+401, 403, or 404, or the token variable is not set where the command runs. The
+mirror stays readable until a pull succeeds. The table in
+[federation.md](federation.md#troubleshooting) lists each message and its fix.
+
+**A sync warns `cache warning: paper cache unavailable`.** The cache server
+cannot be reached or refused the token. The run cards the papers without the
+cache and publishes nothing; check the variable `cache.token_env` names
+([paper-cache.md](paper-cache.md#when-the-server-cannot-be-used)).
+
+**A paper waits and was not carded.** A near hit became a `reuse-card`
+proposal under `cache.near_hit = "ask"`, so nothing is paid until you decide.
+Approve it to reuse the cached card, or reject it to have the next sync card
+the paper ([paper-cache.md](paper-cache.md#near-hits)).
+
+**A contribution shows `queued`.** A job holds the shared knowledge base. It
+is filed when the job ends or the server restarts
+([teams.md](teams.md#following-up)).
+
+**A knowledge base on the server answers 404.** The server answers 404 for a
+knowledge base you hold no grant on, the same as for one that does not exist.
+Ask an owner of the knowledge base, or an admin, for a grant
+([server.md](server.md#roles)).
+
+**A write on the server answers 409.** A job or another change holds the
+knowledge base. Try again when it finishes; the answer names no path or
+process.
+
+**A hosted MCP tool call returns an error with a message.** The message is
+the tool's own explanation (an unknown id, a bad argument); correct the call.
+A reply that says only `Error executing tool <name>` is a failure inside the
+server, whose log has the details ([mcp.md](mcp.md#on-the-org-server)).
+
 ## The knowledge base
 
 **`sync` says the validation attempt budget is exhausted.** Five runs in a

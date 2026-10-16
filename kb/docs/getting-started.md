@@ -255,3 +255,85 @@ zotero-mcp uses too.
    filter (see [web-ui.md](web-ui.md#healing-a-paper)).
 5. Mark what you read (`acadus-kb mark <id> read`, or the paper page), and
    write your own notes under `## Notes` in the paper's file.
+
+## Upgrading from 1.x
+
+Version 2.0 adds the org server, subscriptions, the paper cache, vocabulary
+mappings, and contributions (see [Teams and organizations in the
+README](../README.md#teams-and-organizations)). None of them is on until you
+configure it, and a knowledge base that does not use them works as before.
+The changes you may notice on a knowledge base that stays local:
+
+- **Existing knowledge bases open unchanged.** There is no migration. Your
+  records, registry, and `acadus-kb.toml` are read as they were, and
+  `kb.kind` defaults to `personal`, which keeps reading status, notes, and
+  focus concepts in the records as before.
+- **Model pins in your `acadus-kb.toml` stay.** A file written by 1.x names
+  `claude-sonnet-5` for cards, light calls, and synthesis, and
+  `effort = "medium"`, and both keep applying. A key your file does not set
+  takes the new default (below). Check the cost of that with `acadus-kb sync
+  --plan` before the next sync.
+- **New knowledge bases default to Sonnet 5.5 and Opus 5.5.** `init` writes
+  `claude-sonnet-5-5` for cards, light calls, and synthesis, `claude-opus-5-5`
+  for Ask, and the per-stage efforts `effort_card = "high"`, `effort_light =
+  "low"`, `effort_synth = "medium"`, and `effort_ask = "high"`. Opus 5.5 is
+  used only by the Ask harness (any provider but `claude-cli`); Ask through
+  `claude -p` still uses `model_synth`. A card at high effort costs more than
+  one at medium, and `sync --plan` shows the estimate.
+- **A model change no longer re-cards.** Editing `provider.model_card` leaves
+  every card current, so a config edit cannot raise your costs. `sync --plan`
+  reports `cards_older_model`, and `acadus-kb recard --older-than-model
+  --plan` prices a re-card with the new model before you run it. Cards made
+  by 1.x, whose version hash included the model, still count as current.
+  Editing a prompt or a schema marks cards stale as before.
+- **A paper's card survives a text change.** `card.on_text_change` is
+  `verify` by default: when a paper's text changes (a new arXiv version
+  replaced the old one) and at least `card.evidence_ratio` (0.90) of the
+  card's quotes are still in the new text, the card is kept. 1.x cards the
+  paper again. Set `card.on_text_change = "recard"` for the earlier
+  behaviour, or `"ask"` to file a `reuse-card` proposal and decide each case.
+- **`mappings.auto` spends light calls after a pull.** It applies only once
+  you list `[[upstreams]]`. After a `pull` that fetched something, `mappings
+  suggest` runs for that upstream: label matches are free, and the rest go to
+  the light model in batches, capped at `mappings.auto_budget_usd` (default
+  $0.25) for each upstream fetched. Each result is a proposal you approve.
+  Set `mappings.auto = false` to run `acadus-kb mappings suggest` yourself
+  (`--plan` prices it), or pass `pull --offline`, which never suggests.
+- **The `anthropic-sdk` provider sends a different request.** It now asks for
+  structured output through `output_config.format`, passes the effort as
+  `output_config.effort`, sends no `thinking` parameter, and no longer forces
+  `tool_choice`, which Sonnet 5.5 and Opus 5.5 reject. It needs
+  `anthropic>=1.15` (`pip install -U 'acadus-kb[sdk]'`). `provider.max_output_tokens`
+  defaults to 64000 and larger requests stream. A model missing from
+  `[pricing]` now has no cost (the run log records `null`) where it used to
+  be priced as Sonnet, so add it under `[pricing]` before using
+  `--budget-usd`, which refuses to start without a price.
+- **Metadata from OpenAlex and Semantic Scholar is checked.** A record whose
+  title is less than 0.90 similar to the paper's, or whose year is more than
+  one year away, no longer contributes ids; the run says so under
+  `metadata_warnings`. See
+  [troubleshooting.md](troubleshooting.md) for repairing a record that
+  already has a wrong id.
+
+### Trying the org server
+
+On one machine, with Postgres and placeholder credentials:
+
+```sh
+docker compose -f docker-compose.server.yml up -d --build --wait
+```
+
+Sign in at `http://127.0.0.1:8480/auth/login` with the bootstrap token, and
+create users, groups, and knowledge bases with `acadus-kb server ...` (see
+[Local org server with Docker
+Compose](deployment.md#local-org-server-with-docker-compose)). Without
+Docker, `pip install 'acadus-kb[server]'`, `acadus-kb server init`, and
+`acadus-kb serve server` run it against SQLite ([The org server](server.md#install-and-start)).
+
+For a cluster, `deploy/k8s/` holds kustomize manifests for the `hax` namespace:
+`kubectl kustomize deploy/k8s/overlays/hax` renders them, and [Org server on
+Kubernetes](deployment.md#org-server-on-kubernetes) covers the Google OAuth
+client, the secrets, the exposure choice, upgrades, and backups.
+
+To read a hosted knowledge base from your own, add an `[[upstreams]]` entry
+with a personal access token and run `acadus-kb pull` ([Subscriptions](federation.md)).

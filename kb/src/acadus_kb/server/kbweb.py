@@ -652,7 +652,8 @@ class HostedMCP:
 
         def build():
             kb = hosting.open_kb(srv.cfg, srv.db, kb_row, user=ident.email, kb_scope=ident.kb_scope)
-            server = build_server(kb, user=ident.email, role=role, tools=names, layers=layers, source=ident.email)
+            server = build_server(kb, user=ident.email, role=role, tools=names, layers=layers, source=ident.email,
+                                  explain_errors=True)
             return kb, getattr(server, "_lowlevel_server", None) or getattr(server, "_mcp_server")
 
         def cached():

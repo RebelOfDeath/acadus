@@ -252,7 +252,7 @@ license = "https://w3id.org/sssom/license/unspecified"
 | Key | Default | Meaning |
 |---|---|---|
 | `mappings.auto` | `true` | After `acadus-kb pull` fetched something new from an upstream, run `mappings suggest` for it: lexical matches are free, and the model calls are light ones. `false` leaves suggestions to the command. `pull --offline` never suggests |
-| `mappings.auto_budget_usd` | `0.25` | The most that the run after a pull may spend |
+| `mappings.auto_budget_usd` | `0.25` | The most that the run after a pull may spend, for each upstream the pull fetched |
 | `mappings.min_confidence` | `0.5` | The model's matches below this confidence are dropped |
 | `mappings.candidates` | `8` | Upstream entries shown to the model with each of yours |
 | `mappings.batch` | `30` | Entries per model call, at most 30 |
@@ -305,6 +305,7 @@ also the label similarity at which a lexical match becomes an `exactMatch`.
 |---|---|---|
 | `sources.email` | `""` | Contact sent to Crossref, OpenAlex, and Unpaywall (Unpaywall needs it) |
 | `sources.bibtex.reading_status_field` | `readstatus` | BibTeX field read as the reading status |
+| `sources.bibtex.default_status` | `unread` | The reading status of a `.bib` entry that has no such field |
 | `sources.zotero.enabled` | `false` | Include Zotero in every sync |
 | `sources.zotero.mode` | `local` | `local` (read-only SQLite) or `api` |
 | `sources.zotero.library` | `user` | `user` or `group:<id>` |
@@ -316,6 +317,14 @@ also the label similarity at which a lexical match becomes an `exactMatch`.
 | `acquire.publisher_headers` | `{}` | Extra headers (cookies) for the proxy |
 | `acquire.timeout_s` | `60` | Download timeout |
 | `network.offline` | `false` | Same as `--offline` everywhere |
+| `network.user_agent` | `acadus-kb/1.0 (+https://github.com/JetBrains-Research/acadus-kb)` | The `User-Agent` of lookups and downloads, with ` mailto:<sources.email>` appended when that is set. Requests to upstreams and the paper cache server send it too |
+
+## Index
+
+| Key | Default | Meaning |
+|---|---|---|
+| `index.fulltext` | `true` | Index the cached full text of each paper in chunks, which `search` reads along with the records. Switching it rebuilds the index on the next read |
+| `index.chunk_chars` | `2000` | The size a text chunk stays near: chunks start at headings and break at paragraph ends. Applies to papers indexed after the change; `acadus-kb reindex` rebuilds all |
 
 ## Git, validation, and the web UI
 
