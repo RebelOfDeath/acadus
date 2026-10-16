@@ -33,6 +33,11 @@ provider), or `"claude-cli"`, or choose `anthropic-sdk` or
 caps spending with `web.ask_budget_usd`, which needs prices. Add `[pricing."<model>"]`
 with `input` and `output` for the `provider.model_ask` model.
 
+**An Ask disappeared after the server restarted.** An Ask runs inside the
+server process and its answer is saved to your history only when it finishes.
+A restart or crash while it was running loses the stream and the answer, so
+ask the question again. Finished answers are kept.
+
 **Ask stops with a note about turns, budget, or time.** The model did not
 finish inside `web.ask_max_turns`, `web.ask_budget_usd`, or `web.ask_timeout_s`.
 The answer shown is what it had written. Raise the limit, or narrow the
@@ -60,8 +65,33 @@ validation message. A weaker model in `text` mode is the usual cause; try
 `tool` or `json_schema` if the endpoint supports them, or a larger model.
 
 **"the reply was cut off".** The output hit `provider.max_output_tokens`
-(default 16000). Thinking tokens count against it; raise it, or lower the
-effort.
+(default 64000; it was 16000, and a card at `effort_card = "high"`
+could run out). Thinking tokens count against it; raise it, or lower the
+effort. With `anthropic-sdk`, a limit above 21333 tokens streams the request
+(the SDK refuses long non-streaming requests); an endpoint that cannot stream
+needs a limit at or below that. The call was billed, and the run log records
+its tokens and cost.
+
+**A 400 about `max_tokens` or `max_completion_tokens`.** Some models allow
+fewer output tokens than the 64000 default. When an endpoint rejects the
+request with a 400 that names the parameter and says the value is over a
+limit, the provider retries once: with the limit the error states, else with
+half the value, never below 4096. The value that works is remembered per
+endpoint and model in `.acadus-kb/cache/provider-capabilities.json` (key
+`max_tokens`), and later calls start from it, held to the lower of that and
+`provider.max_output_tokens`. This applies to `openai-compatible` (structured
+calls and Ask) and to `anthropic-sdk`. A model whose real limit is below 4096
+is still asked for 4096; set `provider.max_output_tokens` and delete the
+remembered entry if the endpoint keeps refusing. If the retry is refused too,
+the error is raised and nothing is remembered.
+
+**A failed call shows a cost.** A call that reached the model and failed (cut
+off, refused, invalid after the repair turn) is billed by the provider. The run
+log entry has `ok: false`, the call's `usage` and `total_cost_usd`, the run's
+`cost_usd` includes it, and `--budget-usd` counts it. A call that failed before
+the model answered (an authentication error, a network error) costs nothing and
+shows `0`. For `claude-cli`, a retry that succeeds carries the cost of the
+attempts before it.
 
 **A 400 that names `reasoning_effort`.** The call is retried once without
 the field and the endpoint is remembered as not accepting it. To never send
@@ -123,6 +153,26 @@ full text, its ids were merged and its text was not used. If it matched a
 **Two records for the same paper.** Run `acadus-kb dedupe` and approve the
 `dedupe-papers` proposal it files. The kept record is the one with more
 extracted work.
+
+**A paper has the title or DOI of a different paper.** Enrichment services
+sometimes answer for an id with another paper's record (OpenAlex work
+`W3177813494`, the Codex paper, carried the DOI and title of an unrelated
+paper). A new record is protected: the primary source's title and authors
+(arXiv for an arXiv id, Crossref for a DOI, the PDF or Zotero record when
+that is the input) are authoritative, and a record from OpenAlex, Semantic
+Scholar, or a search joins only when its title is at least 90% similar after
+normalization and its year is within one year. A record that does not match is
+dropped with its ids, and the run summary (`metadata_warnings`), the run log
+(`metadata-identity-mismatch` events), and the paper's source panel
+(`.acadus-kb/cache/meta/<paper_id>.acquire.json`, `warnings`) name it. To
+repair a record made before this check, edit its frontmatter: correct
+`title`, `authors`, and `year`, remove the wrong `doi` (and `openalex`) from
+`source_ids`, and set `human_reviewed: false`. Then run `acadus-kb heal
+<paper_id> --arxiv <id>` (or `--doi`) to attach the right id and retry the
+text ladder. The paper id stays as it is. `acadus-kb dedupe` and `validate`
+read such records without error. When the paper that really owns the wrong DOI
+is also in the library, `dedupe` proposes merging the two; reject that proposal
+before you edit the record.
 
 ## Vocabulary
 

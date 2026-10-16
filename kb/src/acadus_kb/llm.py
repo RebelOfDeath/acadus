@@ -237,15 +237,19 @@ class Runner:
             parsed, usage = self.provider.complete_structured(system_prompt, user_text, schema, model, effort,
                                                               call_budget, anchor)
         except ProviderError as e:
-            cost = sum((a.get("total_cost_usd") or 0) for a in e.attempts)
+            usage = e.usage
+            cost = usage.total_cost_usd if usage is not None and usage.total_cost_usd is not None else \
+                sum((a.get("total_cost_usd") or 0) for a in e.attempts)
             with self.lock:
                 self.spent += cost
                 self.failures += 1
                 if e.fatal:
                     self.fatal_error = str(e)[:300]
                 if self.log:
+                    # A call that reached the model is billed even when its output is unusable.
                     self.log.call({**entry, "ok": False, "error": str(e), "attempts": e.attempts,
-                                   "total_cost_usd": cost, "duration_s": round(time.time() - started, 2)})
+                                   "total_cost_usd": cost, "duration_s": round(time.time() - started, 2),
+                                   **({"usage": usage.as_dict(), "session_id": usage.session_id} if usage else {})})
             raise
         with self.lock:
             self.spent += usage.total_cost_usd or 0.0
@@ -286,9 +290,12 @@ class Runner:
                          "duration_s": round(time.time() - started, 2)}
                 if error:
                     self.failures += 1
-                    out[c["custom_id"]] = ProviderError(error)
+                    out[c["custom_id"]] = ProviderError(error, usage=usage)
+                    cost = (usage.total_cost_usd or 0.0) if usage is not None else 0.0
+                    self.spent += cost
                     if self.log:
-                        self.log.call({**entry, "ok": False, "error": error, "total_cost_usd": 0.0})
+                        self.log.call({**entry, "ok": False, "error": error, "total_cost_usd": cost,
+                                       **({"usage": usage.as_dict(), "session_id": usage.session_id} if usage else {})})
                     continue
                 self.spent += usage.total_cost_usd or 0.0
                 out[c["custom_id"]] = parsed

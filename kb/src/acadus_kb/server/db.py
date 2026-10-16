@@ -231,6 +231,8 @@ _schema_v1(metadata)
 _schema_v2(metadata)
 _schema_v3(metadata)
 _schema_v4(metadata)
+# Added by migration 5 (`_m5`) to the table migration 3 made, so it is appended here and not in `_schema_v3`.
+metadata.tables["ledger"].append_column(sa.Column("producer", sa.String(320)))
 T = metadata.tables
 users, groups, memberships, kbs, grants, tokens = (T[n] for n in ("users", "groups", "memberships", "kbs", "grants", "tokens"))
 sessions, oidc_states, overlays, overlay_focus, audit, jobs = (
@@ -276,7 +278,15 @@ def _m4(con) -> None:
     md.tables["contributions"].create(con)
 
 
-MIGRATIONS = [(1, _m1), (2, _m2), (3, _m3), (4, _m4)]
+def _m5(con) -> None:
+    # Who paid for the card a reuse used (the contributor, for a contributed card). The column is
+    # added to the existing table; a fresh database created it a moment ago in m3 without it.
+    cols = {c["name"] for c in sa.inspect(con).get_columns("ledger")}
+    if "producer" not in cols:
+        con.exec_driver_sql("ALTER TABLE ledger ADD COLUMN producer VARCHAR(320)")
+
+
+MIGRATIONS = [(1, _m1), (2, _m2), (3, _m3), (4, _m4), (5, _m5)]
 
 
 # The database ------------------------------------------------------------------------------

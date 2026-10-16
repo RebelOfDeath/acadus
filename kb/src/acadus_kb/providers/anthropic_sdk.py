@@ -9,7 +9,13 @@ reply is a JSON text block. Sonnet 5.5 and Opus 5.5 reject a forced
 `tool_choice`, which an earlier version of this provider sent, so no tool is
 declared. The stage effort goes in `output_config.effort`. No `thinking`
 parameter is sent, because Opus 5.5 rejects `thinking: {type: "disabled"}`.
-The reply is validated again with jsonschema. The SDK reports tokens but not
+The reply is validated again with jsonschema. A request whose `max_tokens`
+is above the SDK's non-streaming limit (21333, or a model's own lower limit)
+is streamed with `client.messages.stream` and read with `get_final_message()`;
+`provider.max_output_tokens` defaults to 64000 because thinking tokens count
+against it. A call that reached the model and still failed (cut off, refused,
+invalid reply) raises a `ProviderError` that carries its usage and computed
+cost, since the API billed it. The SDK reports tokens but not
 cost, so `total_cost_usd` is computed from the [pricing] table (halved for
 batch requests) and is None for a model that is not listed there.
 
@@ -36,9 +42,15 @@ import time
 
 import jsonschema
 
-from . import ChatTurn, Provider, ProviderError, ToolCall, ToolResult, Usage, public_endpoint, scrub_url
+from . import (DEFAULT_MAX_OUTPUT_TOKENS, CapabilityStore, ChatTurn, Provider, ProviderError, ToolCall, ToolResult,
+               Usage, names_token_limit, public_endpoint, reduced_limit, scrub_url)
 
 EFFORTS = ("low", "medium", "high", "xhigh", "max")
+
+# The SDK refuses a non-streaming request whose max_tokens could run past ten
+# minutes (3600 s * max_tokens / 128000 > 600 s, so above 21333 tokens), and
+# some models have a lower limit of their own (`anthropic._constants`).
+NONSTREAMING_MAX_TOKENS = 21333
 
 
 def _output_schema(anthropic, schema: dict) -> dict:
@@ -59,7 +71,7 @@ class AnthropicSDK(Provider):
     supports_batch = True
     reports_cost = False
 
-    def __init__(self, config):
+    def __init__(self, config, capabilities_path=None):
         try:
             import anthropic
         except ImportError as e:
@@ -87,8 +99,10 @@ class AnthropicSDK(Provider):
         self._secrets = [self.api_key] if len(self.api_key) >= 6 else []
         self.pricing = config.get("pricing") or {}
         self.send_effort = config.get("provider.send_effort", True) is not False
-        self.max_tokens = int(config.get("provider.max_output_tokens") or 16000)
+        self.max_tokens = int(config.get("provider.max_output_tokens") or DEFAULT_MAX_OUTPUT_TOKENS)
         self.poll_s = float(config.get("provider.batch_poll_s") or 30)
+        self.capabilities = CapabilityStore(capabilities_path, self.base_url, self.endpoint_id().split(" (")[0])
+        self._bad_request = getattr(anthropic, "BadRequestError", ())
 
     def version(self) -> str:
         return f"anthropic-sdk {getattr(self.anthropic, '__version__', '?')}"
@@ -104,12 +118,31 @@ class AnthropicSDK(Provider):
         SDK's default when no URL is configured."""
         return public_endpoint(self.base_url) if self.base_url else "the SDK default (ANTHROPIC_BASE_URL or api.anthropic.com)"
 
+    def _limit(self, model: str, wanted: int | None = None) -> int:
+        """The output-token limit for a call: the configured (or asked-for) value, held to the limit this
+        endpoint was found to accept for this model."""
+        value = wanted or self.max_tokens
+        learned = self.capabilities.get(model).get("max_tokens")
+        return min(value, int(learned)) if learned else value
+
+    def _shrink(self, params: dict, error) -> int | None:
+        """After a 400 about the output-token value: lowers `max_tokens` in `params` (to the limit the
+        message states, else half) and returns it; None when the error is about something else."""
+        text = str(error)
+        if not names_token_limit(text, "max_tokens"):
+            return None
+        new = reduced_limit(text, int(params["max_tokens"]))
+        if new >= int(params["max_tokens"]):
+            return None
+        params["max_tokens"] = new
+        return new
+
     def _params(self, system_prompt, user_text, schema, model, anchor, effort=None) -> dict:
         output_config: dict = {"format": {"type": "json_schema", "schema": _output_schema(self.anthropic, schema)}}
         if self.send_effort and effort in EFFORTS:
             output_config["effort"] = effort
         return {
-            "model": model, "max_tokens": self.max_tokens, "system": system_prompt,
+            "model": model, "max_tokens": self._limit(model), "system": system_prompt,
             "messages": [{"role": "user", "content": f"{anchor}\n\n{user_text}"}],
             "output_config": output_config,
         }
@@ -122,38 +155,80 @@ class AnthropicSDK(Provider):
             + (getattr(u, "cache_read_input_tokens", 0) or 0) * 0.1
         return round(discount * (tokens_in * p["input"] + (u.output_tokens or 0) * p["output"]) / 1_000_000, 6)
 
-    def _parse(self, message, schema, model, discount=1.0, request_id=None) -> tuple[dict, Usage]:
-        if getattr(message, "stop_reason", None) == "refusal":
-            raise ProviderError("the model declined to answer (stop_reason refusal)")
-        if getattr(message, "stop_reason", None) == "max_tokens":
-            raise ProviderError(f"the reply was cut off at {self.max_tokens} tokens; raise provider.max_output_tokens")
-        block = next((b for b in message.content if getattr(b, "type", None) == "text"), None)
-        if block is None:
-            raise ProviderError(f"no text block in the response (stop_reason {message.stop_reason})")
-        try:
-            parsed = json.loads(block.text)
-        except ValueError as e:
-            raise ProviderError(f"the reply is not JSON: {e}")
-        try:
-            jsonschema.validate(parsed, schema)
-        except jsonschema.ValidationError as e:
-            raise ProviderError(f"the reply fails the schema: {e.message}")
+    def _usage(self, message, model, discount=1.0, request_id=None) -> Usage:
         u = message.usage
-        return parsed, Usage(
+        cost = self._cost(model, u, discount)
+        return Usage(
             input_tokens=u.input_tokens or 0, output_tokens=u.output_tokens or 0,
             cache_read_input_tokens=getattr(u, "cache_read_input_tokens", 0) or 0,
             cache_creation_input_tokens=getattr(u, "cache_creation_input_tokens", 0) or 0,
-            total_cost_usd=self._cost(model, u, discount), session_id=request_id or message.id,
-            model_usage={"cost_source": "computed from [pricing]" if self._cost(model, u) is not None else "unknown",
+            total_cost_usd=cost, session_id=request_id or message.id,
+            model_usage={"cost_source": "computed from [pricing]" if cost is not None else "unknown",
                          "batch": discount != 1.0}, provider=self.name)
+
+    def _parse(self, message, schema, model, discount=1.0, request_id=None) -> tuple[dict, Usage]:
+        usage = self._usage(message, model, discount, request_id)
+
+        def fail(text: str) -> ProviderError:
+            # The call ran, so it was billed: the error carries its usage and cost.
+            return ProviderError(text, [{"attempt": 1, "error": text, "total_cost_usd": usage.total_cost_usd}],
+                                 usage=usage)
+
+        if getattr(message, "stop_reason", None) == "refusal":
+            raise fail("the model declined to answer (stop_reason refusal)")
+        if getattr(message, "stop_reason", None) == "max_tokens":
+            raise fail(f"the reply was cut off at {self.max_tokens} tokens; raise provider.max_output_tokens")
+        block = next((b for b in message.content if getattr(b, "type", None) == "text"), None)
+        if block is None:
+            raise fail(f"no text block in the response (stop_reason {message.stop_reason})")
+        try:
+            parsed = json.loads(block.text)
+        except ValueError as e:
+            raise fail(f"the reply is not JSON: {e}")
+        try:
+            jsonschema.validate(parsed, schema)
+        except jsonschema.ValidationError as e:
+            raise fail(f"the reply fails the schema: {e.message}")
+        return parsed, usage
+
+    def _nonstreaming_limit(self, model: str) -> int:
+        consts = getattr(self.anthropic, "_constants", None)
+        per_model = getattr(consts, "MODEL_NONSTREAMING_TOKENS", None) or {}
+        return min(NONSTREAMING_MAX_TOKENS, per_model.get(model) or NONSTREAMING_MAX_TOKENS)
+
+    def _message(self, params: dict):
+        """The final message for `params`. A request whose max_tokens is above
+        the SDK's non-streaming limit must stream, so it goes through
+        `client.messages.stream` and `get_final_message()`; the result is the
+        same Message object `create` would return. A 400 that says max_tokens
+        is over the model's limit is retried once with the limit it states
+        (else half, never below 4096), and the value that works is remembered
+        for this endpoint and model."""
+        params = dict(params)
+        try:
+            message = self._dispatch(params)
+        except self._bad_request as e:
+            new = self._shrink(params, e)
+            if new is None:
+                raise
+            message = self._dispatch(params)
+            self.capabilities.remember(params["model"], max_tokens=new)
+        return message
+
+    def _dispatch(self, params: dict):
+        if (params.get("max_tokens") or 0) > self._nonstreaming_limit(params["model"]):
+            with self.client.messages.stream(**params) as stream:
+                return stream.get_final_message()
+        return self.client.messages.create(**params)
 
     def complete_structured(self, system_prompt, user_text, schema, model, effort, budget_usd, anchor):
         try:
-            message = self.client.messages.create(
-                **self._params(system_prompt, user_text, schema, model, anchor, effort))
+            message = self._message(self._params(system_prompt, user_text, schema, model, anchor, effort))
         except self.anthropic.AuthenticationError as e:
             raise ProviderError(self._redact(e), fatal=True)
         except self.anthropic.APIError as e:
+            raise ProviderError(self._redact(e))
+        except ValueError as e:   # the SDK's own refusal to send a long request without streaming
             raise ProviderError(self._redact(e))
         return self._parse(message, schema, model)
 
@@ -183,7 +258,7 @@ class AnthropicSDK(Provider):
                                             request_id=f"{batch.id}:{entry.custom_id}")
                 out[entry.custom_id] = (parsed, usage, None)
             except ProviderError as e:
-                out[entry.custom_id] = (None, None, str(e))
+                out[entry.custom_id] = (None, e.usage, str(e))
         for cid in by_id:
             out.setdefault(cid, (None, None, "missing from batch results"))
         return out
@@ -203,7 +278,7 @@ class AnthropicSDK(Provider):
         return [{"role": "user", "content": blocks}]
 
     def _chat_params(self, messages, tools, model, effort, system, max_tokens) -> dict:
-        params: dict = {"model": model, "max_tokens": max_tokens or self.max_tokens, "messages": messages}
+        params: dict = {"model": model, "max_tokens": self._limit(model, max_tokens), "messages": messages}
         if system:
             params["system"] = system
         if tools:
@@ -218,26 +293,37 @@ class AnthropicSDK(Provider):
         params = self._chat_params(messages, tools, model, effort, system, max_tokens)
         try:
             message = None
-            if self.stream_chat:
+            shrunk = None
+            for _ in range(2):
                 try:
-                    with self.client.messages.stream(**params) as stream:
-                        for piece in stream.text_stream:
-                            if on_text and piece:
-                                on_text(piece)
-                        message = stream.get_final_message()
-                except self.anthropic.BadRequestError as e:
-                    if "stream" not in str(e).lower():
-                        raise
-                    self.stream_chat = False  # the endpoint does not stream; plain requests from now on
-            if message is None:
-                message = self.client.messages.create(**params)
-                text = "".join(b.text for b in message.content if getattr(b, "type", None) == "text")
-                if text and on_text:
-                    on_text(text)
+                    if self.stream_chat:
+                        try:
+                            with self.client.messages.stream(**params) as stream:
+                                for piece in stream.text_stream:
+                                    if on_text and piece:
+                                        on_text(piece)
+                                message = stream.get_final_message()
+                        except self._bad_request as e:
+                            if "stream" not in str(e).lower():
+                                raise
+                            self.stream_chat = False  # the endpoint does not stream; plain requests from now on
+                    if message is None:
+                        message = self.client.messages.create(**params)
+                        text = "".join(b.text for b in message.content if getattr(b, "type", None) == "text")
+                        if text and on_text:
+                            on_text(text)
+                    break
+                except self._bad_request as e:
+                    if shrunk is not None or (shrunk := self._shrink(params, e)) is None:
+                        raise    # once: the limit the endpoint stated, else half
+            if shrunk is not None and message is not None:
+                self.capabilities.remember(model, max_tokens=shrunk)
         except self.anthropic.AuthenticationError as e:
             raise ProviderError(self._redact(e), fatal=True)
         except self.anthropic.APIError as e:
             raise ProviderError(self._redact(e))
+        except ValueError as e:   # a request this long must stream, and this endpoint does not
+            raise ProviderError(self._redact(e) + "; lower provider.max_output_tokens or use an endpoint that streams")
         return self._turn(message, model)
 
     def _turn(self, message, model: str) -> ChatTurn:

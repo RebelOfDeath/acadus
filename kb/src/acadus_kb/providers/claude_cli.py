@@ -13,7 +13,7 @@ import time
 
 import jsonschema
 
-from . import Provider, ProviderError, Usage
+from . import Provider, ProviderError, Usage, add_usage
 
 MIN_VERSION = (2, 1, 217)
 MAX_TURNS_CEILING = 4
@@ -93,6 +93,7 @@ class ClaudeCLI(Provider):
 
     def complete_structured(self, system_prompt, user_text, schema, model, effort, budget_usd, anchor):
         attempts = []
+        billed: Usage | None = None   # what the failed attempts cost, as `claude -p` reported it
         turns = self.max_turns
         for attempt in range(1, self.retries + 1):
             workdir = tempfile.mkdtemp(prefix="acadus-kb-call-")
@@ -115,12 +116,13 @@ class ClaudeCLI(Provider):
                 parsed, usage, error = self._read(proc, schema, elapsed)
                 if error is None:
                     usage.attempts = attempt
-                    return parsed, usage
+                    return parsed, add_usage(usage, billed)   # a retry pays for the attempts before it
+                billed = add_usage(billed, usage)
                 attempts.append({"attempt": attempt, "exit_code": proc.returncode, "error": error,
                                  "result": _tail(proc.stdout), "stderr": _tail(proc.stderr),
                                  "total_cost_usd": usage.total_cost_usd if usage else None})
                 if FATAL_PATTERNS.search(error + (proc.stdout or "")[-2000:] + (proc.stderr or "")[-2000:]):
-                    raise ProviderError(f"claude -p cannot authenticate: {error}", attempts, fatal=True)
+                    raise ProviderError(f"claude -p cannot authenticate: {error}", attempts, fatal=True, usage=billed)
                 if "error_max_budget_usd" in error or ("budget" in error.lower() and "exceed" in error.lower()):
                     break
                 if "error_max_turns" in error:
@@ -133,7 +135,8 @@ class ClaudeCLI(Provider):
                 time.sleep(min(self.backoff * 2 ** (attempt - 1), 30))
             finally:
                 shutil.rmtree(workdir, ignore_errors=True)
-        raise ProviderError(f"claude -p failed after {len(attempts)} attempts: {attempts[-1]['error'] if attempts else 'unknown'}", attempts)
+        raise ProviderError(f"claude -p failed after {len(attempts)} attempts: {attempts[-1]['error'] if attempts else 'unknown'}",
+                            attempts, usage=billed)
 
     def _read(self, proc, schema, elapsed_ms) -> tuple[dict | None, Usage | None, str | None]:
         try:

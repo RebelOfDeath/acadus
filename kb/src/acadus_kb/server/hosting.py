@@ -56,6 +56,8 @@ def open_kb(cfg, db, kb_row: dict, user: str | None = None, kb_scope: int | None
     kb = KB(kb_folder(cfg, kb_row["slug"]))
     kb.personal_backend = DbOverlayBackend(db, kb_row["id"], bound_user=user)
     attach_cache(kb, db, kb_row, user, cfg.cache_max_record_kb * 1024)
+    from .export import exporter
+    kb.after_commit = lambda _sha, slug=kb_row["slug"]: exporter(cfg, db).notify(slug)
     if upstreams:
         kb.upstream_resolver = lambda up: resolve_upstream(cfg, db, up, user, kb_scope)
     return kb
@@ -443,7 +445,8 @@ def commit_changes(kb, message: str) -> str | None:
     proposal filed over MCP) changed in the record folders, so the snapshot
     and the export see it. Personal state is never in those folders in a
     shared KB. Skipped while another writer holds the KB's lock: its own
-    commit picks the change up."""
+    commit picks the change up. A KB opened by `open_kb` then schedules its
+    git export (`export.Exporter`)."""
     from ..kb import Lock
     from ..team import owned_paths
     paths = [p for p in owned_paths(kb) if (kb.root / p).exists()]
@@ -456,9 +459,13 @@ def commit_changes(kb, message: str) -> str | None:
             _git_identity(kb.root)
             _git(kb.root, "add", "-A", "--", *paths)
             _git(kb.root, "commit", "-q", "-m", message, check=False)
-            return head(kb.root)
+            sha = head(kb.root)
     except KBError:
         return None
+    hook = getattr(kb, "after_commit", None)
+    if hook is not None and sha:
+        hook(sha)   # the debounced git export
+    return sha
 
 
 # Snapshot ----------------------------------------------------------------------------------

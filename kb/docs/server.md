@@ -102,6 +102,8 @@ allowed_domains = ["example.org"]
 session_secret_env = "ACADUS_SESSION_SECRET"
 session_hours = 168
 import_dirs = []
+trusted_proxies = []
+mcp_cache_size = 64
 job_database_url = ""
 job_database_url_env = ""
 
@@ -145,9 +147,16 @@ model_card = "claude-sonnet-5-5"
 model_light = "claude-sonnet-5-5"
 model_synth = "claude-sonnet-5-5"
 model_ask = "claude-opus-5-5"
+# extra_headers = { "x-team" = "research" }
+
+# [limits]                       # ceilings for Ask on hosted KBs; leave a key out for no ceiling
+# ask_max_turns = 16
+# ask_budget_usd = 1.0
+# ask_timeout_s = 600
 
 [export]
 branch = "main"
+debounce_s = 60
 token_env = "ACADUS_EXPORT_TOKEN"
 token_user = "x-access-token"
 ssh_key_file = ""
@@ -168,6 +177,8 @@ allowed_remote_prefixes = ["https://github.com/JetBrains-Research/"]
 | `server.session_secret_env` | `ACADUS_SESSION_SECRET` | The key that signs browser cookies (at least 16 characters). Required in `oidc` mode; elsewhere a missing key means a random one per process, and sessions end at restart |
 | `server.session_hours` | `168` | How long a browser session lasts |
 | `server.import_dirs` | `[]` | Folders the HTTP API may import KBs from. The CLI can import from anywhere |
+| `server.trusted_proxies` | `[]` | CIDRs (or single addresses) of reverse proxies in front of the server. Only when a request's immediate peer is inside one of them is `X-Forwarded-For` read: the right-most address in it that is not itself a trusted proxy becomes the client address the sign-in rate limit keys on. A request from any other peer is keyed on its own address, whatever the header says, so a client cannot pick its own key. An unparseable header, or one with only trusted addresses, falls back to the peer |
+| `server.mcp_cache_size` | `64` | Built MCP servers kept in memory for `/kb/<slug>/mcp`, one per KB, role, user, and token scope; at least 1 |
 | `server.job_database_url` | empty | The database URL job processes use, for a role limited to the overlay tables ([Jobs](#a-database-role-for-jobs)). Empty: the server's own |
 | `server.job_database_url_env` | empty | Read that URL from this variable instead |
 | `auth.mode` | `token` | `oidc`, `header`, or `token` (below) |
@@ -178,7 +189,7 @@ allowed_remote_prefixes = ["https://github.com/JetBrains-Research/"]
 | `auth.token_user` | `admin@localhost` | Token mode: the account the bootstrap token signs in as (always an admin) |
 | `auth.pat_default_days`, `auth.pat_max_days` | `90`, `365` | Personal access token lifetime when none is given, and the longest allowed |
 | `auth.pat_max_per_user` | `50` | Live (not revoked, not expired) tokens one person may hold |
-| `auth.login_rate_per_minute` | `30` | Requests to `/auth/login` and the OIDC callback per client address per minute; more get 429. Behind a proxy the address is the proxy's, so set this for the whole organization |
+| `auth.login_rate_per_minute` | `30` | Requests to `/auth/login` and the OIDC callback per client address per minute; more get 429. Behind a reverse proxy the address is the proxy's unless `server.trusted_proxies` names it; without that, set this for the whole organization |
 | `auth.oidc.issuer` | empty | The OIDC issuer; its discovery document is read from `<issuer>/.well-known/openid-configuration`. Must be `https://` (plain `http://` only on a loopback address) |
 | `auth.oidc.client_id` | empty | The OAuth client id |
 | `auth.oidc.client_secret_env` | `ACADUS_OIDC_CLIENT_SECRET` | The variable that holds the client secret |
@@ -196,7 +207,10 @@ allowed_remote_prefixes = ["https://github.com/JetBrains-Research/"]
 | `provider.base_url`, `provider.base_url_env` | empty | The endpoint, or a variable that holds it (when the URL carries a secret). `openai-compatible` needs one of them |
 | `provider.api_key_env` | `ANTHROPIC_API_KEY`, or `OPENAI_API_KEY` for `openai-compatible` | The name a job reads the key under |
 | `provider.model_card`, `model_light`, `model_synth`, `model_ask` | `claude-sonnet-5-5` (three), `claude-opus-5-5` | The models jobs and Ask use |
+| `provider.extra_headers` | `{}` | Headers sent with every model request. The table replaces the KB's own `provider.extra_headers`, empty or not, so a KB cannot add a header to the server's endpoint. The values sit in this file and are removed from job output; put a secret in `provider.base_url_env` instead |
+| `limits.ask_max_turns`, `limits.ask_budget_usd`, `limits.ask_timeout_s` | unset | Ceilings for Ask on hosted KBs. The effective value is the smaller of the ceiling and the KB's `web.ask_max_turns`, `web.ask_budget_usd`, or `web.ask_timeout_s` (the KB's default when it sets none). Unset means no ceiling. Each must be positive |
 | `export.branch` | `main` | The branch pushed to when a KB names none |
+| `export.debounce_s` | `60` | At most one push per KB per this many seconds for commits made in the server process; the last change is always pushed. `0` pushes after every change |
 | `export.token_env` | `ACADUS_EXPORT_TOKEN` | HTTPS remotes: a token sent as basic auth with `export.token_user` |
 | `export.token_user` | `x-access-token` | The user name that goes with the token (GitHub's convention) |
 | `export.ssh_key_file` | empty | SSH remotes: a deploy key file, for example a mounted secret |
@@ -347,8 +361,8 @@ web UI described in [web-ui.md](web-ui.md), with these differences:
   notes and reading state. The audit log records who asked and what it
   cost, never the question.
 - Proposal decisions, team notes, and proposals filed over MCP are
-  committed to the KB's git repository, so the snapshot and the next export
-  carry them.
+  committed to the KB's git repository, so the snapshot carries them, and
+  exported to the KB's remote after a short debounce ([Git export](#git-export)).
 
 ![A paper with team notes and my notes](images/paper-notes.png)
 
@@ -478,7 +492,12 @@ caller's role: readers get the read tools and `mark`, contributors also
 `propose`; a read-only token gets no write tools. A KB the caller cannot
 read, or one outside a KB-scoped token, is 404. The transport is stateless
 (each request stands alone), so there is no server-side session to take
-over.
+over. The server builds the MCP server (the tools and the list of the KB's
+`kb://` files) once per KB, role, user, and token scope, and reuses it until
+the KB's HEAD, its index file, or its `acadus-kb.toml` changes; a commit by a
+sync, a decision, or a `propose` call makes the next request rebuild it.
+`server.mcp_cache_size` (default 64) bounds how many are kept, least recently
+used first out.
 
 ```sh
 export ACADUS_PAT=acadus_pat_...      # from My tokens; limit it to the KB, read-only for reading
@@ -663,7 +682,7 @@ Storage and limits:
 | `cache_entries` | One row per card: key, text hash, card version, model, effort, producer (email text), cost, time, fingerprint, metadata, card |
 | `cache_index` | Work ids, the 32 LSH bands of the fingerprint, and the bands of the title, under one index on kind and value |
 | `cache_daily` | Lookups, hits, candidate searches, and publishes per day |
-| `ledger` | One row per card paid, reused, or kept: time, person, knowledge base, event, cost or saving, model, paper id |
+| `ledger` | One row per card paid, reused, or kept: time, person, knowledge base, event, cost or saving, model, paper id, and the producer of a reused card |
 
 - The first write of a key wins, on SQLite and on Postgres. Two jobs that card
   the same text at once leave one record; the second publish returns `stored: false`.
@@ -694,7 +713,7 @@ still appear in the ledger, and publish nothing.
 knowledge base's rail), and `acadus-kb ledger --server` show who paid for
 cards and what reuse saved. A person sees their own rows, a knowledge base's
 maintainers see every row of that knowledge base, and admins see everything.
-The page groups by knowledge base, person, or day, over all time or the last 7
+The page groups by knowledge base, person, day, or card producer, over all time or the last 7
 or 30 days, and shows the totals and your own. Details of what is recorded are in
 [paper-cache.md](paper-cache.md#the-servers-ledger).
 
@@ -732,9 +751,11 @@ after `jobs.timeout_s` is killed with every process it started.
 
 Server-run jobs and Ask bill the server's model key and use the `[provider]`
 table of server.toml: its `kind`, `base_url`, `base_url_env`, `api_key_env`,
-and models replace the KB's own, so a KB's `acadus-kb.toml` cannot send the
-key to another endpoint or read it under another name. Everything else in
-the KB's config (efforts, budgets, pricing) still applies.
+models, and `extra_headers` replace the KB's own, so a KB's `acadus-kb.toml`
+cannot send the key to another endpoint, read it under another name, or add
+headers to the server's endpoint. Everything else in the KB's config (efforts,
+budgets, pricing) still applies, except that `[limits]` caps the KB's Ask
+limits.
 
 A job's environment is built from an allowlist: `PATH`, `HOME`, `LANG`,
 `TZ`, the variables in `jobs.pass_env`, `$ACADUS_MODEL_KEY` under the name
@@ -775,6 +796,17 @@ committed, for example), the worker pushes `HEAD` to the remote's branch
 (`export_branch`, else `export.branch`). The outcome is stored on the job as
 `export_status` (`pushed`, `failed`, or `none` when no remote is set) and
 `export_error`, which maintainers see; a failed push never fails the job.
+
+Commits the server makes itself (a proposal decision, a team-notes edit, a
+proposal or contribution filed over MCP or the API) are exported too, but not
+one push each. The first change after a quiet period pushes at once, in the
+background; further changes inside `export.debounce_s` (default 60 seconds)
+of that push wait and go out together when the window ends, so a KB is pushed
+at most once per `export.debounce_s` and the last change always reaches the
+remote. A change still waiting when the server stops is pushed during
+shutdown. A push that fails has no job row to hold its error, so it is written
+to the audit log as `export.failed` (target the KB's slug, with the error and
+`source: web-commit`); the request that made the change is not affected. A successful push is logged at debug level only (logger `acadus_kb.server.export`), with no audit row.
 
 Only a server admin sets a KB's export remote (`PUT /kb/<slug>/api/export`,
 `PATCH /api/admin/kbs/<slug>`, or `server kb export`), because the server's
@@ -883,10 +915,11 @@ audit row listing the folders it removed.
 | What | Limit |
 |---|---|
 | Request bodies | 1 MB (uploads to the inbox and for healing: 80 MB; a contribution's payload 1 MB, its PDF 80 MB) |
-| Sign-in requests | `auth.login_rate_per_minute` per client address |
+| Sign-in requests | `auth.login_rate_per_minute` per client address (the proxy's own address, or the client's behind a proxy listed in `server.trusted_proxies`) |
 | Live tokens per person | `auth.pat_max_per_user` |
-| Questions answered at once | `jobs.max_concurrent_asks`; each one is capped by the KB's `web.ask_max_turns`, `web.ask_budget_usd`, and `web.ask_timeout_s` |
+| Questions answered at once | `jobs.max_concurrent_asks`; each one is capped by the KB's `web.ask_max_turns`, `web.ask_budget_usd`, and `web.ask_timeout_s`, each held to the server's `limits.ask_*` ceiling when one is set |
 | Job run time | `jobs.timeout_s` |
+| Ask across a restart | An Ask in progress does not survive one. It runs in the server process and streams through memory, and its answer is saved to the person's history only when it finishes. A restart or crash while a question is running ends the stream and drops the answer: nothing is saved, and the person asks again. Finished answers are in the database and stay |
 | Email addresses | 320 characters |
 
 In header mode, a request reads the database and writes only to create a

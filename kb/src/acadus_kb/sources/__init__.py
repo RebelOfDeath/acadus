@@ -30,6 +30,7 @@ class Candidate:
     decision: str | None = None
     enriched: bool = False
     arxiv_version: str | None = None   # the `v3` of `2401.00001v3`, which `source_ids` leaves out
+    warnings: list[str] = field(default_factory=list)   # enrichment records dropped by the identity guard
 
     def ids(self) -> dict:
         return {k: v for k, v in self.source_ids.items() if v}

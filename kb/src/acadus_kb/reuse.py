@@ -282,7 +282,7 @@ def record_reuse(ctx, pid: str, reuse: dict) -> None:
     session.summary["saved_usd"] = round(session.summary["saved_usd"] + reuse["saving_usd"], 6)
     session.event("card-reused", **entry)
     session.report("reused", {"paper_id": pid, "key": reuse.get("key"), "model": reuse.get("model"),
-                              "saving_usd": reuse["saving_usd"]})
+                              "saving_usd": reuse["saving_usd"], "producer": reuse.get("from")})
 
 
 def retain_card(ctx, vocab, pid: str, info: dict, text: str, page_map, source: str = "sync") -> dict:

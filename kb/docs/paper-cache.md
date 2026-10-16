@@ -442,7 +442,7 @@ total, plus the cache's record count when a backend is set.
 ### The server's ledger
 
 ```
-acadus-kb ledger --server [--by kb|user|day] [--hosted SLUG] [--days N]
+acadus-kb ledger --server [--by kb|user|day|producer] [--hosted SLUG] [--days N]
 ```
 
 The org server keeps a ledger of its own: who paid for which cards, and
@@ -453,7 +453,11 @@ which reuses saved how much, per person and per knowledge base. It records:
 - a card that someone publishes from a laptop (credited to the producer, with
   no knowledge base);
 - a card that a hosted knowledge base reuses or keeps after a text change, with
-  the saving (credited to the person who ran the job or approved the proposal).
+  the saving (credited to the person who ran the job or approved the proposal);
+- the reuse when a maintainer approves a contributed paper whose card is taken
+  as the contributor made it: a `reused` row for the approver's knowledge base
+  with the saving the card's estimate gives, and the contributor as the row's
+  producer (see below).
 
 A reuse by a knowledge base on a laptop is not recorded on the server, since
 the server does not know who looks things up; that knowledge base's own
@@ -469,8 +473,11 @@ prints them for the person whose token `cache.token_env` names.
 
 A row stores the time, the person's email and the knowledge base's slug as
 text (so the history outlives an account or a knowledge base), the event
-(`paid`, `reused`, `retained`), the cost or saving, the model, and a paper
-id. It stores nothing about what was looked up.
+(`paid`, `reused`, `retained`), the cost or saving, the model, a paper id, and,
+for a reuse, the producer: whoever paid for the card that was reused (the
+contributor of a contributed card, the publisher of a cached one). `--by
+producer` groups by it, and a row without one counts for its own person. Rows
+written before the column existed have no producer. It stores nothing about what was looked up.
 
 ## When the cache is damaged or cannot be written
 

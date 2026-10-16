@@ -115,6 +115,14 @@ def fetch_text(kb, fm: dict, net, attempts: list | None = None) -> tuple[str | N
     def tried(source, outcome, detail=""):
         log.append({"source": source, "outcome": outcome, "detail": detail})
 
+    stashed = kb.meta_cache / f"{pid}.metadata-warnings.json"
+    if stashed.exists():
+        try:
+            for w in json.loads(stashed.read_text(encoding="utf-8")):
+                tried("metadata", "warning", w)
+        except ValueError:
+            pass
+
     def parse_blob(source, blob, where):
         if not blob:
             tried(source, "failed", f"no PDF at {where}")
@@ -180,7 +188,9 @@ def fetch_text(kb, fm: dict, net, attempts: list | None = None) -> tuple[str | N
         tried("publisher", "skipped", "acquire.publisher_proxy is not configured")
     abstract = fm.get("abstract")
     if not abstract and online:
-        meta = metadata.lookup(net, ids)
+        meta = metadata.lookup(net, ids, title=fm.get("title"), year=fm.get("year"), authors=fm.get("authors"))
+        for w in meta.get("warnings") or []:
+            tried("metadata", "warning", w)
         abstract = meta.get("abstract")
     if abstract:
         tried("abstract-only", "ok", "only the abstract was found")
@@ -196,7 +206,9 @@ def acquire_paper(kb, store, pid: str, net, labels) -> dict:
     text, page_map, source, status = fetch_text(kb, fm, net, attempts)
     kb.meta_cache.mkdir(parents=True, exist_ok=True)
     attempts_path(kb, pid).write_text(dump_json({"at": now_utc(), "status": status, "source": source,
-                                                 "attempts": attempts}), encoding="utf-8")
+                                                 "attempts": attempts,
+                                                 "warnings": [a["detail"] for a in attempts
+                                                              if a["outcome"] == "warning"]}), encoding="utf-8")
     text_hash = sha256_text(text) if text else None
     if text:
         kb.text_cache.mkdir(parents=True, exist_ok=True)

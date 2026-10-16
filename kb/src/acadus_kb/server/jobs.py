@@ -324,6 +324,7 @@ class Worker:
         if prov.base_url_env and os.environ.get(prov.base_url_env):
             env[prov.base_url_env] = os.environ[prov.base_url_env]
             hidden.append(os.environ[prov.base_url_env])   # a gateway URL can carry a secret path segment
+        hidden.extend(v for v in prov.extra_headers.values() if len(v) >= 6)   # header values may carry a token
         key = self.cfg.secret(self.cfg.model_key_env)
         if key:
             env[prov.key_env()] = key

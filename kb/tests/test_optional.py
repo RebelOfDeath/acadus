@@ -70,6 +70,21 @@ def fake_anthropic(monkeypatch):
                                     cache_creation_input_tokens=0)
             return SimpleNamespace(content=[block], usage=usage, id="msg_1", stop_reason="end_turn")
 
+        def stream(self, **params):
+            # The provider streams above the SDK's non-streaming limit, which the new 64000 default is.
+            message = self.create(**params)
+
+            class Stream:
+                def __enter__(self):
+                    return self
+
+                def __exit__(self, *exc):
+                    return False
+
+                def get_final_message(self):
+                    return message
+            return Stream()
+
     class Anthropic:
         def __init__(self, **kw):
             self.messages = Messages()

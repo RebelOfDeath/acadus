@@ -13,7 +13,11 @@ because Claude Code runs its own loop. Providers: claude-cli (Claude Code in pri
 Anthropic API), openai-compatible (any chat-completions endpoint)."""
 from __future__ import annotations
 
+import hashlib
+import json
+import os
 import re
+import threading
 from dataclasses import dataclass, field
 from urllib.parse import parse_qsl, urlsplit
 
@@ -51,14 +55,91 @@ def scrub_url(text: str, *urls: str) -> str:
     return text
 
 
+# Thinking tokens count against `max_tokens`, so the default leaves room for a
+# card written at `effort_card = "high"`.
+DEFAULT_MAX_OUTPUT_TOKENS = 64000
+
+
+MIN_OUTPUT_TOKENS = 4096
+_LIMIT_WORDS = re.compile(r"exceed|too large|too high|too many|greater than|larger than|less than|at most|maximum|"
+                          r"must be <=|not more than|upper limit|limit", re.I)
+
+
+def names_token_limit(message: str, *params: str) -> bool:
+    """True when a 400 message complains about an output-token parameter's value (it names one of
+    `params`, such as max_tokens, and says the value is over a limit)."""
+    text = (message or "").lower()
+    return any(p in text for p in params) and bool(_LIMIT_WORDS.search(text))
+
+
+def reduced_limit(message: str, current: int) -> int:
+    """The limit to retry with after a 400 about the output-token value: the limit the message states
+    (the largest number in it below `current`, so the rejected value itself is skipped), else half of
+    `current`, and never below MIN_OUTPUT_TOKENS (nor above `current`)."""
+    stated = [int(n.replace(",", "")) for n in re.findall(r"\d[\d,]*", message or "") if n.replace(",", "").isdigit()]
+    below = [n for n in stated if MIN_OUTPUT_TOKENS <= n < current]
+    new = max(below) if below else current // 2
+    return min(current, max(new, MIN_OUTPUT_TOKENS))
+
+
+class CapabilityStore:
+    """What an endpoint taught us about a model, kept per (endpoint, model) in the provider capabilities
+    file (the same file and key format `openai-compatible` uses for its ladder rung)."""
+
+    def __init__(self, path, base_url: str, endpoint_id: str):
+        self.path = path
+        self.key_prefix = f"{endpoint_id}#{hashlib.sha256((base_url or '').encode()).hexdigest()[:10]}"
+        self.memory: dict = {}
+        self.lock = threading.Lock()
+
+    def _read(self) -> dict:
+        if not self.path:
+            return self.memory
+        try:
+            with open(self.path, encoding="utf-8") as f:
+                data = json.load(f)
+            return data if isinstance(data, dict) else {}
+        except (OSError, ValueError):
+            return {}
+
+    def get(self, model: str) -> dict:
+        with self.lock:
+            return dict(self._read().get(f"{self.key_prefix}|{model}") or {})
+
+    def remember(self, model: str, **values) -> None:
+        with self.lock:
+            data = self._read()
+            entry = dict(data.get(f"{self.key_prefix}|{model}") or {})
+            if all(entry.get(k) == v for k, v in values.items()):
+                return
+            entry.update(values)
+            data[f"{self.key_prefix}|{model}"] = entry
+            if not self.path:
+                self.memory = data
+                return
+            try:
+                os.makedirs(os.path.dirname(self.path), exist_ok=True)
+                tmp = f"{self.path}.{os.getpid()}.tmp"
+                with open(tmp, "w", encoding="utf-8") as f:
+                    json.dump(data, f, indent=2, sort_keys=True)
+                os.replace(tmp, self.path)
+            except OSError:
+                pass  # the memory is an optimization
+
+
 class ProviderError(RuntimeError):
     """A failed call. `fatal` marks errors no retry can fix (no binary, no
-    login, a bad key), so a stage stops starting new calls."""
+    login, a bad key), so a stage stops starting new calls. `usage` is what
+    the failed call was billed for, when it reached the model (a reply cut
+    off, refused, or invalid after repair is still billed): tokens and, when
+    known, cost, summed over every attempt that was billed."""
 
-    def __init__(self, message: str, attempts: list[dict] | None = None, fatal: bool = False):
+    def __init__(self, message: str, attempts: list[dict] | None = None, fatal: bool = False,
+                 usage: "Usage | None" = None):
         super().__init__(message)
         self.attempts = attempts or []
         self.fatal = fatal
+        self.usage = usage
 
 
 @dataclass
@@ -77,6 +158,21 @@ class Usage:
 
     def as_dict(self) -> dict:
         return dict(self.__dict__)
+
+
+def add_usage(total: Usage | None, u: Usage | None) -> Usage | None:
+    """`total` plus `u`, in place; cost stays None until some attempt has one."""
+    if u is None:
+        return total
+    if total is None:
+        return u
+    total.input_tokens += u.input_tokens
+    total.output_tokens += u.output_tokens
+    total.cache_read_input_tokens += u.cache_read_input_tokens
+    total.cache_creation_input_tokens += u.cache_creation_input_tokens
+    if u.total_cost_usd is not None:
+        total.total_cost_usd = (total.total_cost_usd or 0.0) + u.total_cost_usd
+    return total
 
 
 @dataclass
@@ -154,7 +250,7 @@ def get_provider(kb) -> Provider:
         return ClaudeCLI(kb.config)
     if kind == "anthropic-sdk":
         from .anthropic_sdk import AnthropicSDK
-        return AnthropicSDK(kb.config)
+        return AnthropicSDK(kb.config, capabilities_path=kb.state / "cache" / "provider-capabilities.json")
     if kind == "openai-compatible":
         from .openai_compat import OpenAICompatible
         return OpenAICompatible(kb.config, capabilities_path=kb.state / "cache" / "provider-capabilities.json")

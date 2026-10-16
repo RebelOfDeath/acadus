@@ -3,6 +3,7 @@ deduplication ladder, into paper records."""
 from __future__ import annotations
 
 import hashlib
+import json
 import shutil
 import tempfile
 from pathlib import Path
@@ -95,7 +96,10 @@ def enrich(cand: Candidate, net) -> Candidate:
     if ids.get("doi") or ids.get("arxiv"):
         need = not cand.title or not cand.authors or not cand.abstract or not cand.year or cand.metadata_guessed
         if need:
-            meta = metadata.lookup(net, ids)
+            known = not cand.metadata_guessed and cand.title
+            meta = metadata.lookup(net, ids, title=cand.title if known else None, year=cand.year if known else None,
+                                   authors=cand.authors if known else None)
+            cand.warnings.extend(meta.get("warnings") or [])
             if meta.get("title") and cand.metadata_guessed and cand.pdf_path:
                 from .pdf import first_pages_text
                 page_one = normalize_label(first_pages_text(cand.pdf_path, pages=1))
@@ -155,8 +159,18 @@ def stash_pdf(kb, path: Path) -> str:
     return sha
 
 
+def warnings_path(kb, pid: str):
+    return kb.meta_cache / f"{pid}.metadata-warnings.json"
+
+
 def stash_extras(kb, pid: str, cand: Candidate) -> None:
     kb.meta_cache.mkdir(parents=True, exist_ok=True)
+    if cand.warnings:
+        # The acquire stage copies these into the paper's attempt log.
+        known = []
+        if warnings_path(kb, pid).exists():
+            known = json.loads(warnings_path(kb, pid).read_text(encoding="utf-8"))
+        warnings_path(kb, pid).write_text(json.dumps(list(dict.fromkeys(known + cand.warnings))), encoding="utf-8")
     if cand.fulltext:
         (kb.meta_cache / f"{pid}.zotero-fulltext.txt").write_text(cand.fulltext, encoding="utf-8")
     if cand.pdf_url:
@@ -204,6 +218,7 @@ def intake(kb, store, candidates: list[Candidate], net, log=None) -> dict:
                                           "reason": f"matches {pid}, which is human_reviewed; nothing was attached"})
                 continue
             stash_extras(kb, pid, cand)
+            _note_warnings(result, pid, cand)
             index.add(pid, store.doc(store.paper_rel(pid))[0])
             result["merged"].append({"paper_id": pid, "by": step, "origin": cand.origin})
             result["consumed"].extend(str(p) for p in cand.consume)
@@ -220,6 +235,7 @@ def intake(kb, store, candidates: list[Candidate], net, log=None) -> dict:
                                                   if m.level == "likely"]
         put_paper(store, fm, labels, initial_prose(cand.abstract))
         stash_extras(kb, new_id, cand)
+        _note_warnings(result, new_id, cand)
         index.add(new_id, fm)
         result["new"].append(new_id)
         result["origins"][new_id] = cand.origin   # lets a choice made on the Drop page find its paper
@@ -235,6 +251,11 @@ def intake(kb, store, candidates: list[Candidate], net, log=None) -> dict:
             )
             result["proposals"].append(p["id"])
     return result
+
+
+def _note_warnings(result: dict, pid: str, cand: Candidate) -> None:
+    for w in cand.warnings:
+        result.setdefault("metadata_warnings", []).append({"paper_id": pid, "origin": cand.origin, "warning": w})
 
 
 def _merge_into(store, pid: str, cand: Candidate, ids: dict, labels: Labels) -> bool:

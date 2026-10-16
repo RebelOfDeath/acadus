@@ -36,6 +36,7 @@ class Context:
         self._runner = None
         self.budget_usd = budget_usd
         self.delta_for: list[str] = []
+        self.metadata_warnings: list[dict] = []   # enrichment records the identity guard dropped, from intake
         self.recard: set[str] = set()
         self.near_origins: dict[str, str] = {}   # candidate origin -> reuse | fresh | different, chosen on the Drop page
         self.near_choice: dict[str, str] = {}    # paper id -> the same, once intake has made the paper
@@ -104,6 +105,9 @@ def discover(ctx: Context, extra=None, include_sources: bool = True) -> tuple[li
 
 def stage_intake(ctx: Context, candidates, sources_state) -> dict:
     res = intake(ctx.kb, ctx.store, candidates, ctx.net, ctx.log)
+    ctx.metadata_warnings = res.pop("metadata_warnings", [])
+    for w in ctx.metadata_warnings:
+        ctx.log.event("metadata-identity-mismatch", **w)
     origins = res.pop("origins", {})
     ctx.near_choice = {pid: ctx.near_origins[o] for pid, o in origins.items() if o in ctx.near_origins}
     requests = res.pop("reading_requests", {})
@@ -204,6 +208,8 @@ def sync(kb, plan: bool = False, stale_limit: int | None = None, budget_usd: flo
                 ctx.delta_for = list(res["new"]) + sorted(set(delta_also or ()) - set(res["new"]))
             summary["intake"] = {k: (len(v) if isinstance(v, list) else v) for k, v in res.items()}
             summary["new_papers"] = res["new"]
+            if ctx.metadata_warnings:
+                summary["metadata_warnings"] = ctx.metadata_warnings
             if only is not None:
                 only = set(only) | set(res["new"]) | {m["paper_id"] for m in res["merged"]}
             log.event("stage", stage="acquire", state="start")

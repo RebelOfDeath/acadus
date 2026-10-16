@@ -350,7 +350,10 @@ the validation gate. Approving a concept or challenge adds it to the
 registry with the contributor's definition, under the parents that exist
 here; when none of them does, the maintainer picks one (`acadus-kb proposals
 approve ID --target SLUG`, or the picker on the Review page). Approving
-never calls a model or the network.
+never calls a model or the network. On the org server, taking a contributor's
+card is a reuse in the server's [ledger](paper-cache.md#the-servers-ledger):
+a `reused` row for the maintainer who approved, in the approving knowledge
+base, with the saving and the contributor as the card's producer.
 
 A record that arrived by contribution carries `contributed_by` and
 `contributed_at`, and its page says so:

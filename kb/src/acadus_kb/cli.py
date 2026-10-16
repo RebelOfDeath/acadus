@@ -304,9 +304,9 @@ def _ledger_from_server(args, kb) -> dict:
     """`ledger --server`: the org server's ledger for the person whose token `cache.token_env` names."""
     from .cacheclient import ServerBackend
     from .papercache import CacheError
-    by = args.by if args.by in ("user", "kb", "day") else "kb"
+    by = args.by if args.by in ("user", "kb", "day", "producer") else "kb"
     if args.by == "model":
-        raise KBError("the server's ledger groups by user, kb, or day")
+        raise KBError("the server's ledger groups by user, kb, day, or producer")
     try:
         res = ServerBackend.from_config(kb).get_json("/api/ledger", {"by": by, "kb": args.hosted, "days": args.days})
     except CacheError as e:
@@ -925,8 +925,8 @@ def build_parser() -> argparse.ArgumentParser:
     s.set_defaults(func=cmd_sync)
 
     s = sub.add_parser("ledger", help="what cards cost this knowledge base and what the paper cache saved")
-    s.add_argument("--by", choices=["kb", "model", "day", "user"], default="kb",
-                   help="group the sums (default: kb; model for this knowledge base only, user for --server only)")
+    s.add_argument("--by", choices=["kb", "model", "day", "user", "producer"], default="kb",
+                   help="group the sums (default: kb; model for this knowledge base only, user and producer for --server only)")
     s.add_argument("--server", action="store_true",
                    help="read the org server's ledger instead: your cards and savings, plus those of the KBs you maintain "
                         "(needs cache.url and the token in cache.token_env)")

@@ -50,7 +50,7 @@ Ask harness.
 | `provider.max_turns` | `2` | Passed as `--max-turns`; raised by one per retry (up to 4) after `error_max_turns` (`claude-cli`) |
 | `provider.timeout_s` | `600` | Per-call timeout |
 | `provider.stream` | `true` | `anthropic-sdk` and `openai-compatible` stream the Ask harness's replies so text reaches the page as it is written. `false` sends plain requests. An endpoint that rejects streaming is detected and gets plain requests automatically |
-| `provider.max_output_tokens` | `16000` | Output limit per call for `anthropic-sdk` and `openai-compatible` (thinking tokens count against it) |
+| `provider.max_output_tokens` | `64000` | Output limit per call for `anthropic-sdk` and `openai-compatible`. Thinking tokens count against it, so a card at `effort_card = "high"` needs the room. `anthropic-sdk` streams every request whose limit is above the SDK's non-streaming threshold (21333 tokens, or a model's own lower limit), which includes the default; `openai-compatible` sends it as `max_tokens` or `max_completion_tokens`, whichever the endpoint accepts. An endpoint's 400 that says the value is over the model's limit is retried once with the stated limit (else half, at least 4096) and the working value is remembered per endpoint and model |
 | `provider.batch`, `provider.batch_min` | `false`, `20` | Message Batches for cards, with the `anthropic-sdk` provider |
 | `pricing."<model>"` | see below | `input` and `output` USD per million tokens, for estimates, budgets, and costs computed by `anthropic-sdk` and `openai-compatible` |
 
@@ -113,7 +113,8 @@ a gateway such as JetBrains Central's Anthropic wire:
 | `provider.base_url_env` | unset | Name of an environment variable that holds the URL. Use it when the URL carries a secret, as Central's does (`.../wire/<secret>/<agent>/<route>`). The variable wins over `provider.base_url` when it is set; a named variable that is empty and has no `base_url` to fall back on is an error that names it |
 | `provider.api_key_env` | unset | Name of the environment variable that holds the key, passed to the SDK client. Unset means `ANTHROPIC_API_KEY` or `ANTHROPIC_AUTH_TOKEN` |
 
-`provider.retries`, `provider.max_output_tokens`, `provider.send_effort`,
+`provider.retries`, `provider.max_output_tokens` (default 64000; requests above
+21333 tokens are streamed, which the SDK requires), `provider.send_effort`,
 `provider.stream`, and `provider.batch*` apply as in the table above. Structured
 calls (cards and the other stages) use native structured outputs with the effort
 in `output_config.effort`. The Ask harness uses the same client for a tool loop

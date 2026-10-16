@@ -489,6 +489,59 @@ behind the server's sign-in and roles. See `docs/server.md`,
   there; Pull reports `hosted`, and Copy into my KB is a `copy` job
   (contributor here, reader on the upstream).
 
+M11a fixes and polish (multi-tenancy work).
+- Metadata identity guard (also a fix for main). A paper's title and authors come from its primary
+  source: the PDF or Zotero record when that is the input, else Crossref for a DOI, else arXiv for
+  an arXiv id. An OpenAlex, Semantic Scholar, or search record contributes ids and fields only when
+  its normalized title is at least 0.90 similar (the dedupe scorer's normalization) and its year is
+  within one year; otherwise its ids are dropped and a warning goes to the paper's acquire log
+  (`warnings`), the run log, and the run summary (`metadata_warnings`). This stops a corrupted
+  OpenAlex work (W3177813494 answered for `arXiv:2107.03374` with another paper's DOI and title)
+  from renaming a paper or changing its id. `docs/troubleshooting.md` explains how to repair a
+  record that already has the mismatch.
+- `provider.max_output_tokens` now defaults to 64000 for `anthropic-sdk` and `openai-compatible`
+  (it was 16000, and thinking tokens count against it, so a card at `effort_card = "high"` could be
+  cut off). `anthropic-sdk` streams (`client.messages.stream` and `get_final_message()`) whenever
+  `max_tokens` is above the SDK's non-streaming threshold of 21333 tokens (or a model's lower
+  limit). The cut-off error still names `provider.max_output_tokens`. Existing configs that set the
+  key keep their value; configs that did not now allow longer, costlier replies up to that limit.
+- Failed calls that reached the model are billed in the run log. A reply that was cut off, refused,
+  or invalid after repair now records its tokens and computed cost (`ProviderError.usage`), adds
+  the cost to the run total, and counts against `--budget-usd`, for `anthropic-sdk`,
+  `openai-compatible`, and, where it reports cost, `claude-cli`. A `claude-cli` call that succeeds
+  on a retry includes the cost of the attempts before it. Failed batch entries carry their usage too.
+- Server-forced settings: `server.toml`'s `[provider]` now also forces `extra_headers` (a hosted KB
+  cannot add headers to the server's endpoint), and a new `[limits]` table with `ask_max_turns`,
+  `ask_budget_usd`, and `ask_timeout_s` caps what a hosted KB's `web.ask_*` keys allow (the
+  effective value is the smaller of the two).
+- Git export after in-process commits: proposal decisions, team-notes edits, and proposals or
+  contributions filed over MCP or the API on a hosted KB now trigger the KB's export, debounced.
+  The first change after a quiet period pushes in the background; changes inside `export.debounce_s`
+  (new, default 60) wait and go out together, with a final push guaranteed after the last change
+  and at shutdown. A failed push is written to the audit log as `export.failed` and never fails the
+  request.
+- Hosted MCP performance: `/kb/<slug>/mcp` builds the MCP server and lists the KB's files once per
+  KB, role, user, layer selection, tool set, and token scope, then reuses it until the KB's HEAD,
+  index file, or config file changes. `server.mcp_cache_size` (new, default 64) bounds the cache.
+- Rate limits behind a proxy: `server.trusted_proxies` (CIDR list, default empty). When a request's
+  immediate peer is in the list, the sign-in rate limit keys on the right-most `X-Forwarded-For`
+  address that is not itself a trusted proxy; a request from any other peer is keyed on its own
+  address, so a spoofed header buys nothing.
+- Server ledger rows for contribution approvals: when a maintainer approves a contributed paper and
+  its card is taken as sent or re-checked against a contributed PDF, the server ledger gets a
+  `reused` row for the approver and the approving KB with the saving. The ledger has a new nullable
+  `producer` column (migration 5, an `ALTER TABLE ... ADD COLUMN`): the contributor for a
+  contributed card, the publisher for a cached card. `GET /api/ledger?by=producer`,
+  `acadus-kb ledger --server --by producer`, and the Ledger page group by it.
+- Documented that an Ask in progress is lost when the server restarts (its stream ends and the
+  answer is not saved); see `docs/server.md` Limits and `docs/troubleshooting.md`.
+- Output-limit 400s are retried once. For `openai-compatible` (structured calls and Ask) and
+  `anthropic-sdk` (structured calls and Ask), a 400 that names `max_tokens` or `max_completion_tokens`
+  and says the value is over the model's limit is retried with the limit the error states, else
+  half the value (never below 4096). The working value is remembered per (endpoint, model) as
+  `max_tokens` in `.acadus-kb/cache/provider-capabilities.json`, which `anthropic-sdk` now writes
+  too. Successful in-process export pushes are logged at debug level only.
+
 ## 1.1.0 (2026-10-04)
 
 Fixes and additions for running several knowledge bases side by side, as

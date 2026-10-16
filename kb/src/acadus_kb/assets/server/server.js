@@ -123,7 +123,7 @@ bearer_token_env_var = "ACADUS_PAT"</pre></div>
     const scope = { own: "your own cards", maintained: "your own cards and every card in the KBs you maintain", all: "every card on the server" }[d.scope];
     const t = d.total;
     const stat = (n, what, sub, hot) => `<div class="stat${hot ? " hot" : ""}"><span class="num">${n}</span><span class="what">${what}</span><span class="sub">${sub}</span></div>`;
-    const heads = { user: "Person", kb: "Knowledge base", day: "Day" };
+    const heads = { user: "Person", kb: "Knowledge base", day: "Day", producer: "Card producer" };
     return `
       <div class="eyebrow"><b>Ledger</b><span>${esc(scope)}</span><span>${days ? `last ${plural(+days, "day")}` : "all time"}</span></div>
       <h1 class="title">Cards and savings</h1>
@@ -136,7 +136,7 @@ bearer_token_env_var = "ACADUS_PAT"</pre></div>
         ${stat(d.mine.cards_paid, "Your cards", `${usd(d.mine.card_usd)} paid, ${usd(d.mine.saved_usd)} saved`)}
       </div>
       <div class="filters"><span class="label">Group by</span>
-        ${["kb", "user", "day"].map((g) => `<a class="opt" href="${link({ by: g })}" aria-pressed="${by === g}">${g === "kb" ? "knowledge base" : g === "user" ? "person" : "day"}</a>`).join("")}
+        ${["kb", "user", "day", "producer"].map((g) => `<a class="opt" href="${link({ by: g })}" aria-pressed="${by === g}">${g === "kb" ? "knowledge base" : g === "user" ? "person" : g === "producer" ? "card producer" : "day"}</a>`).join("")}
         <span class="label" style="margin-left:24px">Period</span>
         ${[["", "all time"], ["7", "7 days"], ["30", "30 days"]].map(([v, l]) => `<a class="opt" href="${link({ days: v })}" aria-pressed="${days === v}">${l}</a>`).join("")}</div>
       <section class="section">${sectionHead(`By ${heads[by].toLowerCase()}`, plural(d.rows.length, "row"))}

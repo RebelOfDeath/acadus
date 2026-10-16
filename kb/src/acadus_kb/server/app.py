@@ -25,6 +25,7 @@ from __future__ import annotations
 import contextlib
 import html
 import inspect
+import ipaddress
 import json
 import secrets
 import threading
@@ -82,6 +83,34 @@ class RateLimit:
             return True
 
 
+def client_address(request, networks: list) -> str:
+    """The address a request's rate limit keys on. The immediate peer, unless
+    it is inside one of the trusted proxy networks: then the right-most
+    address of `X-Forwarded-For` that is not itself a trusted proxy (each
+    proxy appends the address it received from, so the right-most untrusted
+    one is the first hop nobody on our side vouches for). An untrusted peer's
+    header is ignored, so a client cannot choose its own key; so is a header
+    whose address does not parse."""
+    peer = request.client.host if request.client else "?"
+    if not networks:
+        return peer
+    try:
+        ip = ipaddress.ip_address(peer)
+    except ValueError:
+        return peer
+    if not any(ip in n for n in networks):
+        return peer
+    hops = [h.strip() for value in request.headers.getlist("x-forwarded-for") for h in value.split(",") if h.strip()]
+    for hop in reversed(hops):
+        try:
+            addr = ipaddress.ip_address(hop)
+        except ValueError:
+            return peer
+        if not any(addr in n for n in networks):
+            return str(addr)
+    return peer
+
+
 @dataclass
 class Ctx:
     ident: Identity
@@ -107,11 +136,14 @@ class Server:
         self.oidc = OIDC(cfg, self.db, self.signer) if cfg.mode == "oidc" else None
         self.worker = Worker(cfg, self.db, worker_command)
         self.worker.recover()
+        from .export import exporter
+        self.exporter = exporter(cfg, self.db)
         from . import contrib
         self.worker.after_job = lambda kb_id: contrib.after_job(self, kb_id)
         self.hub = web.Hub()                                   # Ask streams
         self.ask_slots = threading.BoundedSemaphore(cfg.max_concurrent_asks)
         self.login_limit = RateLimit(cfg.login_rate_per_minute)
+        self.trusted_networks = cfg.trusted_networks()
         self._admin_reads: dict[tuple, float] = {}
         self._admin_lock = threading.Lock()
         with self.db.tx() as con:
@@ -284,7 +316,7 @@ def build_app(cfg, db: D.DB | None = None, worker_command: list[str] | None = No
         return PlainTextResponse("ok")
 
     def limited(request: Request) -> Response | None:
-        if srv.login_limit.allow(request.client.host if request.client else "?"):
+        if srv.login_limit.allow(client_address(request, srv.trusted_networks)):
             return None
         return _err(429, "too many sign-in requests from this address; wait a minute")
 
@@ -795,6 +827,7 @@ def build_app(cfg, db: D.DB | None = None, worker_command: list[str] | None = No
     async def lifespan(app):
         yield
         await run_in_threadpool(W.shutdown)
+        await run_in_threadpool(srv.exporter.flush)   # the last change before a stop still reaches the remote
 
     app = Starlette(routes=routes, lifespan=lifespan)
     app.state.server = srv

@@ -29,6 +29,7 @@ import json
 import threading
 import time
 import uuid
+from collections import OrderedDict
 
 import sqlalchemy as sa
 from starlette.concurrency import run_in_threadpool
@@ -98,11 +99,14 @@ def server_display(cfg, slug: str) -> dict:
 
 
 def force_provider(cfg, kb) -> None:
-    """The server's `[provider]` in place of the KB's own, with the key read
-    in this process from `jobs.model_key_env`."""
+    """The server's `[provider]` in place of the KB's own (headers included),
+    with the key read in this process from `jobs.model_key_env`, and the
+    KB's Ask limits held to the server's `[limits]` ceilings."""
     for key, value in cfg.provider.overrides(key_env=cfg.model_key_env).items():
         kb.config.set(key, value)
     kb.config.set("web.ask_engine", "harness")
+    for key, value in cfg.capped_ask_limits(kb).items():
+        kb.config.set(key, value)
 
 
 class HostedEnv:
@@ -566,16 +570,65 @@ def error_page(status: int, message: str) -> str:
 
 # MCP ------------------------------------------------------------------------------------------
 
+class McpCache:
+    """Built MCP servers, so a request does not rebuild the server and list
+    every file of the KB. An entry is keyed by what shapes the server (KB,
+    role, user, layer selection, the tools offered, the token's scope) and is
+    valid while its stamp (the KB's HEAD, the index file's mtime, the config
+    file's mtime) is unchanged. Least recently used entries go first once
+    `size` is reached."""
+
+    def __init__(self, size: int = 64):
+        self.size = max(1, int(size))
+        self.items: "OrderedDict[tuple, tuple]" = OrderedDict()
+        self.lock = threading.Lock()
+        self.builds = 0     # how many times a server was built, for tests and diagnostics
+
+    def get(self, key: tuple, stamp: tuple, build):
+        with self.lock:
+            hit = self.items.get(key)
+            if hit is not None and hit[0] == stamp:
+                self.items.move_to_end(key)
+                return hit[1]
+        value = build()
+        with self.lock:
+            self.builds += 1
+            self.items[key] = (stamp, value)
+            self.items.move_to_end(key)
+            while len(self.items) > self.size:
+                self.items.popitem(last=False)
+        return value
+
+
+def kb_stamp(root) -> tuple:
+    """(HEAD, index mtime, config mtime) of a KB folder: changes when a
+    commit, an index update, or a config edit makes a built MCP server out
+    of date."""
+    from ..config import CONFIG_NAME
+    from ..kb import STATE_DIR
+
+    def mtime(path):
+        try:
+            return path.stat().st_mtime_ns
+        except OSError:
+            return None
+    return (hosting.head(root), mtime(root / STATE_DIR / "index.sqlite"), mtime(root / CONFIG_NAME))
+
+
 class HostedMCP:
-    """`/kb/<slug>/mcp`: the KB's MCP server over streamable HTTP, built per
-    request for the caller (stateless mode: no server-side session to
-    hijack). Only a bearer token authenticates here: cookies and the proxy's
-    identity header are ambient, and a cross-site page could send them."""
+    """`/kb/<slug>/mcp`: the KB's MCP server over streamable HTTP for the
+    caller (stateless mode: no server-side session to hijack). The built
+    server is cached per (KB, role, user, layer selection, tools, token
+    scope) until the KB's HEAD or index changes (`McpCache`); each request
+    still gets its own transport. Only a bearer token authenticates here:
+    cookies and the proxy's identity header are ambient, and a cross-site
+    page could send them."""
 
     def __init__(self, srv, resolve_kb):
         self.srv = srv
         self.resolve_kb = resolve_kb
         self.acadus_level = "reader"
+        self.cache = McpCache(srv.cfg.mcp_cache_size)
 
     async def __call__(self, scope, receive, send):
         from mcp.server.streamable_http_manager import StreamableHTTPSessionManager
@@ -593,10 +646,20 @@ class HostedMCP:
         except AuthError as e:
             headers = {"www-authenticate": "Bearer"} if e.status == 401 else None
             return await JSONResponse({"error": e.message}, status_code=e.status, headers=headers)(scope, receive, send)
-        kb = await run_in_threadpool(lambda: hosting.open_kb(srv.cfg, srv.db, kb_row, user=ident.email, kb_scope=ident.kb_scope))
         names = [t.name for t in T.select(role=role, writes=not ident.read_only)]
-        server = await run_in_threadpool(lambda: build_server(kb, user=ident.email, role=role, tools=names, source=ident.email))
-        low = getattr(server, "_lowlevel_server", None) or getattr(server, "_mcp_server")
+        layers: tuple = ()      # the hosted endpoint takes no layer selection of its own
+        key = (kb_row["id"], role, ident.email, layers, tuple(names), ident.kb_scope)
+
+        def build():
+            kb = hosting.open_kb(srv.cfg, srv.db, kb_row, user=ident.email, kb_scope=ident.kb_scope)
+            server = build_server(kb, user=ident.email, role=role, tools=names, layers=layers, source=ident.email)
+            return kb, getattr(server, "_lowlevel_server", None) or getattr(server, "_mcp_server")
+
+        def cached():
+            stamp = kb_stamp(hosting.kb_folder(srv.cfg, kb_row["slug"]))
+            return self.cache.get(key, stamp, build)
+
+        kb, low = await run_in_threadpool(cached)
         manager = StreamableHTTPSessionManager(app=low, stateless=True, json_response=True,
                                                security_settings=TransportSecuritySettings(enable_dns_rebinding_protection=False))
         async with manager.run():

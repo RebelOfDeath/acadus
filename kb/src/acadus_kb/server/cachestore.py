@@ -283,13 +283,16 @@ class CacheStore:
     # Ledger --------------------------------------------------------------------------
 
     def record_event(self, user: str, event: str, kb: dict | None = None, cost_usd: float = 0.0, saving_usd: float = 0.0,
-                     model: str | None = None, paper_id: str | None = None) -> None:
+                     model: str | None = None, paper_id: str | None = None, producer: str | None = None) -> None:
+        """One ledger row. `producer` is who paid for the card a reuse used (a contributed card's
+        contributor, a cached card's producer); None for a card this person paid for."""
         assert event in EVENTS, event
         with self.db.tx() as con:
             con.execute(D.ledger.insert().values(
                 at=now_utc(), kb_id=kb["id"] if kb else None, kb_slug=kb["slug"] if kb else None, user=user[:320],
                 event=event, cost_usd=float(cost_usd or 0.0), saving_usd=float(saving_usd or 0.0),
-                model=(model or None) and model[:100], paper_id=(paper_id or None) and paper_id[:200]))
+                model=(model or None) and model[:100], paper_id=(paper_id or None) and paper_id[:200],
+                producer=(producer or None) and producer[:320]))
 
 
 class DbCacheBackend(pc.CacheBackend):
@@ -329,12 +332,12 @@ class DbCacheBackend(pc.CacheBackend):
             return
         self.store.record_event(self.actor, kind, self.kb, cost_usd=entry.get("cost_usd") or 0.0,
                                 saving_usd=entry.get("saving_usd") or 0.0, model=entry.get("model"),
-                                paper_id=entry.get("paper_id"))
+                                paper_id=entry.get("paper_id"), producer=entry.get("producer"))
 
 
 # The ledger report -----------------------------------------------------------------------
 
-LEDGER_GROUPS = ("user", "kb", "day")
+LEDGER_GROUPS = ("user", "kb", "day", "producer")
 SUMS = ("cards_paid", "card_usd", "cards_reused", "cards_retained", "saved_usd")
 
 
@@ -365,7 +368,8 @@ def ledger_report(db: D.DB, email: str, admin: bool, maintained: list[int], by: 
     if by not in LEDGER_GROUPS:
         raise KBError(f"by must be one of {', '.join(LEDGER_GROUPS)}")
     L = D.ledger
-    key = {"user": L.c.user, "kb": sa.func.coalesce(L.c.kb_slug, "(a laptop)"), "day": sa.func.substr(L.c.at, 1, 10)}[by]
+    key = {"user": L.c.user, "kb": sa.func.coalesce(L.c.kb_slug, "(a laptop)"), "day": sa.func.substr(L.c.at, 1, 10),
+           "producer": sa.func.coalesce(L.c.producer, L.c.user)}[by]
     since = [L.c.at >= D.iso_in(days=-int(days))] if days else []
     where = list(since)
     if not admin:

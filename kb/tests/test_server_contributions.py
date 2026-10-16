@@ -429,3 +429,26 @@ def test_full_leak_audit_contribution_without_team_notes(world, tmp_path):
         server.thread.join(15)
     for where, text in places.items():
         assert leaks(text) == [], (where, leaks(text))
+
+
+# The ledger -------------------------------------------------------------------------------------
+
+def test_approving_a_contributed_card_is_a_ledger_reuse_with_the_contributor_as_producer(world):
+    o = world
+    assert o.as_user(ALICE).post("/kb/hax/api/contributions", json=payload(o)).status_code == 201
+    [p] = open_props(o)
+    r = o.as_user(MAINT).post(f"/kb/hax/api/proposals/{p['id']}/approve", json={})
+    assert r.status_code == 200 and r.json()["applied"]["card"] in ("contributed", "reused"), r.text
+    saving = r.json()["applied"]["saving_usd"]
+    assert saving > 0
+    with o.db.read() as con:
+        ledger_rows = [D.row_dict(x) for x in con.execute(sa.select(D.ledger))]
+    [row] = ledger_rows
+    assert (row["event"], row["kb_slug"], row["user"], row["producer"]) == ("reused", "hax", MAINT, ALICE)
+    assert row["saving_usd"] == pytest.approx(saving) and row["paper_id"] == r.json()["applied"]["paper_id"]
+    # The approver's KB shows the saving, and grouping by producer credits the contributor.
+    by_kb = o.as_user(MAINT).get("/api/ledger", params={"by": "kb"}).json()
+    assert by_kb["rows"][0]["key"] == "hax" and by_kb["rows"][0]["cards_reused"] == 1
+    assert by_kb["rows"][0]["saved_usd"] == pytest.approx(saving, abs=1e-4)
+    by_producer = o.as_user(MAINT).get("/api/ledger", params={"by": "producer"}).json()
+    assert [(x["key"], x["cards_reused"]) for x in by_producer["rows"]] == [(ALICE, 1)]
