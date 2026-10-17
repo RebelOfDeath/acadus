@@ -144,6 +144,10 @@ h1.title.wide { max-width: 24ch; }
   position: sticky; top: 0; height: 100vh; border-right: var(--rule); display: flex; flex-direction: column;
   padding: 22px 0 18px; overflow-y: auto; z-index: 5; background: var(--paper);
 }
+/* Placed explicitly: a browser extension that inserts an element into <body>
+   would otherwise take the first cell and push the rail over the page. */
+body > .rail { grid-area: 1 / 1; }
+body > .rail ~ main { grid-area: 1 / 2; }
 .brand { padding: 0 20px 22px; display: block; }
 .brand:hover { text-decoration: none; }
 .brand .word { font: 900 2.6rem/.8 var(--f-display); font-stretch: 62%; letter-spacing: -.02em; text-transform: uppercase; display: block; }
@@ -567,6 +571,7 @@ sup.cite a:hover { background: var(--signal); color: var(--on-signal); text-deco
 }
 @media (max-width: 820px) {
   body { grid-template-columns: 1fr; }
+  body > .rail ~ main { grid-area: 2 / 1; }
   .rail { position: static; height: auto; flex-direction: row; flex-wrap: wrap; align-items: center; padding: 12px 0; border-right: 0; border-bottom: var(--rule); }
   .brand { padding: 0 16px; }
   .brand .kbname, .rail-foot { display: none; }
