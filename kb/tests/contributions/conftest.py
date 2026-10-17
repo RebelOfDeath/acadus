@@ -2,16 +2,24 @@ import shutil
 
 import pytest
 from contribscenario import scenario
+from helpers import assert_unchanged, tree_state
 
 from acadus_kb.kb import KB
 
 
-@pytest.fixture(scope="module")
+@pytest.fixture(scope="session")
 def template(tmp_path_factory):
+    """Built once per session (per xdist worker); tests only ever read it, `world` copies it."""
     mp = pytest.MonkeyPatch()
     mp.delenv("ACADUS_USER", raising=False)
-    yield scenario(tmp_path_factory.mktemp("contrib"))
-    mp.undo()
+    base = tmp_path_factory.mktemp("contrib")
+    try:
+        hax, mine = scenario(base)
+    finally:
+        mp.undo()
+    before = tree_state(base)
+    yield hax, mine
+    assert_unchanged(base, before)
 
 
 @pytest.fixture

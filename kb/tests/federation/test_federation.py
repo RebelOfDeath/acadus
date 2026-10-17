@@ -19,13 +19,19 @@ def hub():
     h.stop()
 
 
-@pytest.fixture
-def hax(tmp_path):
-    """An upstream KB with one carded paper, committed."""
-    kb = make_kb(tmp_path, "hax", None)
+@pytest.fixture(scope="session")
+def hax_template(tmp_path_factory):
+    """An upstream KB with one carded paper, committed; built once, copied for each test."""
+    kb = make_kb(tmp_path_factory.mktemp("hax1"), "hax", None)
     paper_pdf(kb.root / "inbox", "p", doi="10.1000/hax.1")
     run_sync(kb)
     return kb
+
+
+@pytest.fixture
+def hax(hax_template, tmp_path):
+    shutil.copytree(hax_template.root, tmp_path / "hax", symlinks=True)
+    return KB(tmp_path / "hax")
 
 
 @pytest.fixture

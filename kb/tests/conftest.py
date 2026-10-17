@@ -7,10 +7,10 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).parent))
 
-from acadus_kb import util  # noqa: E402
 from acadus_kb.cli import main  # noqa: E402
 from acadus_kb.init import init  # noqa: E402
 from acadus_kb.kb import KB  # noqa: E402
+from helpers import freeze_today  # noqa: E402
 
 # The org server's fixtures (server_support.py) need the `server` extra; a
 # core install skips the server tests instead of failing to collect them.
@@ -20,6 +20,21 @@ try:
     pytest_plugins = ["server_support"]
 except ImportError:
     pass
+
+
+# Under `pytest -n auto --dist loadgroup` the tests that share one expensive scenario run on one worker,
+# so the scenario is built once for the run instead of once per worker. Everything else is spread freely.
+SCENARIO_GROUPS = (("federation", "federation"), ("mappings", "mappings"), ("contributions", "contributions"),
+                   ("test_server_contributions", "server-contributions"))
+
+
+@pytest.hookimpl(tryfirst=True)      # xdist reads the marks in its own tryfirst hook
+def pytest_collection_modifyitems(items):
+    for item in items:
+        parts = Path(str(item.fspath)).relative_to(Path(__file__).parent).with_suffix("").parts
+        for part, group in SCENARIO_GROUPS:
+            if part in parts:
+                item.add_marker(pytest.mark.xdist_group(group))
 
 
 @pytest.fixture
@@ -57,11 +72,7 @@ def golden_kb(tmp_path, monkeypatch):
     edges, notes) with today's date frozen, so output is stable."""
     root = tmp_path / "kb"
     shutil.copytree(GOLDEN_DIR / "kb", root)
-    today = "2026-10-16"
-    for name, mod in list(sys.modules.items()):
-        if name.startswith("acadus_kb") and getattr(mod, "today", None) is util.today:
-            monkeypatch.setattr(mod, "today", lambda: today)
-    monkeypatch.setattr(util, "today", lambda: today)
+    freeze_today(monkeypatch, "2026-10-16")
     monkeypatch.setenv("ACADUS_KB_ROOT", str(root))
     monkeypatch.delenv("ACADUS_USER", raising=False)
     monkeypatch.chdir(root)

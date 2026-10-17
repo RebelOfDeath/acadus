@@ -1022,6 +1022,7 @@ STEPS = [build_org, step1_sign_in, step2_alice_cards_hax, step3_carol_reuses_ali
          step9_restart_mid_job, step10_leak_audit, step11_backup_and_restore]
 
 
+@pytest.mark.slow     # about a minute: one real server process walked through the whole story; CI runs it too
 def test_the_org_scenario(world):
     t0 = time.time()
     for step in STEPS:

@@ -135,7 +135,7 @@ def stream_events(client, stream_id):
     return events
 
 
-def wait_for_asks(client, n=1, timeout=10):
+def wait_for_asks(client, n=1, timeout=60):
     end = time.time() + timeout
     while time.time() < end:
         got = client.get("/api/asks").json()

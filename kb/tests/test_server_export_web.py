@@ -2,7 +2,9 @@
 notes, MCP proposals): debounced, with a final push after the last change, to a
 local bare repository standing in for the remote."""
 import subprocess
+import threading
 import time
+import types
 
 import pytest
 from server_support import build_org, git, make_cfg
@@ -27,6 +29,9 @@ def remote_head(path):
 def hosted(tmp_path, db_url, golden_kb, debounce, remote):  # noqa: F811
     cfg = make_cfg(tmp_path, db_url, export={"debounce_s": debounce})
     o = hosted_org(build_org(cfg), golden_kb)
+    # Importing the KB notifies the exporter; let that timer fire (with no remote yet, so it pushes
+    # nothing) before the remote is set, or a loaded machine fires it afterwards and pushes an extra time.
+    assert o.srv.exporter.wait_idle(10)
     o.admin.update_kb("test", "hax", export_remote=f"file://{remote}")
     return o
 
@@ -48,20 +53,53 @@ def pushes(monkeypatch):
     return log
 
 
+class ManualTimers:
+    """Stands in for `threading.Timer` inside the exporter: a timer is recorded, never started, and
+    the test fires it. The window's length is then a number the test reads, not a race against how
+    long three requests take on a busy machine."""
+
+    def __init__(self, monkeypatch):
+        self.armed = []
+        timers = self
+
+        class Timer:
+            daemon = True
+
+            def __init__(self, wait, fn, args=()):
+                self.wait, self.fn, self.args, self.live = wait, fn, args, True
+
+            def start(self):
+                timers.armed.append(self)
+
+            def cancel(self):
+                self.live = False
+        monkeypatch.setattr(E, "threading", types.SimpleNamespace(Lock=threading.Lock, Timer=Timer))
+
+    def fire(self):
+        [t] = [t for t in self.armed if t.live]
+        t.live = False
+        t.fn(*t.args)
+        return t.wait
+
+
 def test_a_team_notes_edit_reaches_the_remote_and_changes_inside_the_window_wait_for_it(
-        tmp_path, db_url, server_env, golden_kb, pushes):  # noqa: F811
+        tmp_path, db_url, server_env, golden_kb, pushes, monkeypatch):  # noqa: F811
     remote = bare(tmp_path)
     o = hosted(tmp_path, db_url, golden_kb, 1.0, remote)
+    timers = ManualTimers(monkeypatch)
+    now = time.monotonic()
+    o.srv.exporter.clock = lambda: now          # a clock that stands still: the window never runs out by itself
     try:
         team_note(o, "first")
-        assert o.srv.exporter.wait_idle(10) and len(pushes) == 1
+        assert timers.fire() <= 1.0, "the first change is pushed without waiting out more than one window"
+        assert len(pushes) == 1
         assert remote_head(remote) == git(o.folder("hax"), "rev-parse", "HEAD").strip()
         for text in ("second", "third", "fourth"):
             team_note(o, text)
         assert len(pushes) == 1, "changes inside export.debounce_s do not push at once"
-        assert o.srv.exporter.wait_idle(10)
+        assert len([t for t in timers.armed if t.live]) == 1, "the three edits share one timer"
+        assert timers.fire() == 1.0, "that timer waits out the window"
         assert len(pushes) == 2, "one push covers the three edits"
-        assert pushes[1] - pushes[0] >= 0.9
         local = git(o.folder("hax"), "rev-parse", "HEAD").strip()
         assert remote_head(remote) == local, "the last change is on the remote"
         assert "fourth" in subprocess.run(["git", "--git-dir", str(remote), "log", "-p", "-1", "main"],

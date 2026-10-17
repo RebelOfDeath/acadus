@@ -12,13 +12,12 @@ import json
 import os
 import re
 import shutil
-import sys
 from pathlib import Path
 
 import mcp.client.stdio  # noqa: F401  (binds sys.stderr at import time; import it outside capsys so test_query_mcp keeps working)
 import pytest
+from helpers import freeze_today
 
-from acadus_kb import util
 from acadus_kb.cli import main
 from acadus_kb.kb import KB
 
@@ -36,10 +35,7 @@ IDS = {
 def golden_kb(tmp_path, monkeypatch):
     root = tmp_path / "kb"
     shutil.copytree(GOLDEN_DIR / "kb", root)
-    for name, mod in list(sys.modules.items()):
-        if name.startswith("acadus_kb") and getattr(mod, "today", None) is util.today:
-            monkeypatch.setattr(mod, "today", lambda: TODAY)
-    monkeypatch.setattr(util, "today", lambda: TODAY)
+    freeze_today(monkeypatch, TODAY)
     monkeypatch.setenv("ACADUS_KB_ROOT", str(root))
     monkeypatch.setenv("ACADUS_DISPLAY_ROOT", "/golden/kb")
     monkeypatch.delenv("ACADUS_USER", raising=False)

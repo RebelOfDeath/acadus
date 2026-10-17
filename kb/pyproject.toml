@@ -30,7 +30,7 @@ Documentation = "https://github.com/JetBrains-Research/acadus-kb/tree/main/docs"
 [project.optional-dependencies]
 sdk = ["anthropic>=1.15"]
 server = ["sqlalchemy>=2.0.30", "psycopg[binary]>=3.2"]
-dev = ["pytest>=8", "ruff>=0.6", "httpx>=0.27", "markdown>=3.5"]
+dev = ["pytest>=8", "pytest-xdist>=3.5", "pytest-testmon>=2.1", "ruff>=0.6", "httpx>=0.27", "markdown>=3.5"]
 
 [project.scripts]
 acadus-kb = "acadus_kb.cli:main"
@@ -47,4 +47,5 @@ include = ["src", "skills", "tests", "docs", "README.md", "LICENSE", "CHANGELOG.
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-q"
+markers = ["slow: takes more than 10 seconds on a laptop; CI runs it like every other test"]
 filterwarnings = ["ignore::DeprecationWarning"]

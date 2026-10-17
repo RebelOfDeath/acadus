@@ -652,6 +652,13 @@ The org server in containers and on Kubernetes. See `docs/deployment.md`.
   `network.user_agent`, and `sources.bibtex.default_status` keys were
   undocumented and are now in the docs.
 
+### Development
+
+The test suite runs in parallel with `pytest -n auto` (pytest-xdist), scenario
+fixtures are built once per run, CI runs the Postgres variants only in the
+Python 3.13 job, and `pytest --testmon` selects the tests a local change touches
+(see `CONTRIBUTING.md`).
+
 ## 1.1.0 (2026-10-04)
 
 Fixes and additions for running several knowledge bases side by side, as

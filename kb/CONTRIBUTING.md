@@ -5,8 +5,8 @@
 ```sh
 git clone git@github.com:JetBrains-Research/acadus-kb.git
 cd acadus-kb
-uv venv && uv pip install -e ".[dev]"
-.venv/bin/pytest
+uv venv && uv pip install -e ".[dev,server]"
+.venv/bin/pytest -n auto
 .venv/bin/ruff check --select F,E9 src tests
 ```
 
@@ -14,6 +14,32 @@ The tests never reach a real model. `tests/helpers.py` has `make_pdf`, which
 writes synthetic papers, and `FakeModel`, which answers every stage from a
 per-paper spec through the scripted provider. Write a test for any change
 to a stage, the validator, or a writer.
+
+## Running the tests
+
+| Command | When |
+|---|---|
+| `pytest --testmon` | Fast iteration while you work. The first run records which tests touch which code; later runs repeat only the tests that your edits affect. |
+| `pytest -n auto --dist loadgroup` | A full run before you push. It spreads the tests over one worker per core. |
+| `pytest -m "not slow"` | Skips the few tests that take more than 10 seconds. |
+
+`--testmon` is for local use. It keeps its record in `.testmondata` (ignored by git) and may not notice a
+change to a file that tests read without importing it, such as a prompt or a golden file. CI never uses it and always runs every test,
+the slow ones included.
+
+The org server's tests run on SQLite and on Postgres. The Postgres variants skip unless
+`ACADUS_TEST_PG_URL` points at a database, for example
+`postgresql://acadus:acadus@127.0.0.1:5432/acadus`. Each test creates and drops its own schema, so
+workers never see each other's rows. CI runs the Postgres variants in the Python 3.13 job only.
+
+Tests run in parallel without sharing state: every test works in its own `tmp_path`, the servers listen on
+port 0, and the expensive scenarios (`tests/federation`, `tests/mappings`, `tests/contributions`,
+`tests/test_server_contributions.py`) are built once per run into a template folder that each test
+copies. `loadgroup` keeps each scenario's tests on one worker, so it is built once. A test must never
+write into a template; a check at the end of the run fails if one did. Keep new tests free of fixed
+ports, fixed file names outside `tmp_path`, and timing windows measured in wall-clock seconds.
+
+A test that takes more than 10 seconds gets `@pytest.mark.slow`. The marker only labels it.
 
 ## Layout
 

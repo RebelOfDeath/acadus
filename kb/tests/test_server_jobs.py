@@ -24,6 +24,11 @@ FAKE_JOB = textwrap.dedent("""
     import json, os, subprocess, sys, time
     out = os.environ.get("FAKE_JOB_OUT")
     start = time.time()
+    gate = os.environ.get("FAKE_JOB_GATE")
+    if gate:        # say that this job is running, then hold it until the test creates the gate file
+        open(gate + ".started-" + str(os.getpid()), "w").close()
+        while not os.path.exists(gate) and time.time() - start < 300:
+            time.sleep(0.02)
     time.sleep(float(os.environ.get("FAKE_JOB_SLEEP", "0")))
     print("argv", sys.argv[1:], flush=True)
     print("model key:", os.environ.get("ANTHROPIC_API_KEY"), os.environ.get("OPENAI_API_KEY"), flush=True)
@@ -49,11 +54,30 @@ def fake(tmp_path, monkeypatch):
     script.write_text(FAKE_JOB)
     out = tmp_path / "times.jsonl"
     monkeypatch.setenv("FAKE_JOB_OUT", str(out))
-    return {"command": [sys.executable, str(script)], "out": out}
+    return {"command": [sys.executable, str(script)], "out": out, "gate": tmp_path / "gate"}
+
+
+def hold_jobs(fake, monkeypatch) -> None:
+    """Every job started from here on waits for `release(fake)`, however long the machine takes."""
+    monkeypatch.setenv("FAKE_JOB_GATE", str(fake["gate"]))
+
+
+def wait_started(fake, n: int, timeout: float = 120) -> None:
+    """Waits until `n` held jobs have begun running."""
+    end = time.time() + timeout
+    while time.time() < end:
+        if len(list(fake["gate"].parent.glob("gate.started-*"))) >= n:
+            return
+        time.sleep(0.02)
+    raise AssertionError(f"fewer than {n} jobs started within {timeout}s")
+
+
+def release(fake) -> None:
+    fake["gate"].write_text("go")
 
 
 # Jobs see only an allowlisted environment (review finding 7); the fake job's knobs pass through jobs.pass_env.
-FAKE_ENV = ["FAKE_JOB_OUT", "FAKE_JOB_SLEEP", "FAKE_JOB_COMMIT", "FAKE_JOB_EXIT"]
+FAKE_ENV = ["FAKE_JOB_OUT", "FAKE_JOB_SLEEP", "FAKE_JOB_COMMIT", "FAKE_JOB_EXIT", "FAKE_JOB_GATE"]
 
 
 def jorg(tmp_path, db_url, fake, **jobs):
@@ -85,10 +109,11 @@ def start(o, slug, kind="validate", args=None, who=ALICE):
 
 
 def test_two_jobs_on_one_kb_serialize(jo, fake, monkeypatch):
-    monkeypatch.setenv("FAKE_JOB_SLEEP", "0.6")
+    hold_jobs(fake, monkeypatch)
     a, b = start(jo, "hax"), start(jo, "hax")
     assert a["status"] == "running" and b["status"] == "queued"
-    assert jo.worker.wait_idle(30)
+    release(fake)
+    assert jo.worker.wait_idle(120)
     t = times(fake)
     assert len(t) == 2 and not overlap(t[0], t[1])
     rows = jo.as_user(ALICE).get("/kb/hax/api/jobs").json()["jobs"]
@@ -118,10 +143,12 @@ def test_simultaneous_starts_on_one_kb(jo, fake, monkeypatch):
 
 
 def test_jobs_on_two_kbs_run_in_parallel(jo, fake, monkeypatch):
-    monkeypatch.setenv("FAKE_JOB_SLEEP", "0.8")
+    hold_jobs(fake, monkeypatch)
     start(jo, "hax")
     start(jo, "ml4se")
-    assert jo.worker.wait_idle(30)
+    wait_started(fake, 2)       # both are running at once; only then are they let go
+    release(fake)
+    assert jo.worker.wait_idle(120)
     a, b = times(fake)
     assert {a["kb"], b["kb"]} == {"hax", "ml4se"} and overlap(a, b)
 
@@ -130,10 +157,11 @@ def test_the_global_cap(tmp_path, db_url, server_env, fake, monkeypatch):
     o = jorg(tmp_path, db_url, fake, max_concurrent=1)
     o.kb("a", owner=ALICE)
     o.kb("b", owner=ALICE)
-    monkeypatch.setenv("FAKE_JOB_SLEEP", "0.5")
+    hold_jobs(fake, monkeypatch)
     start(o, "a")
     assert start(o, "b")["status"] == "queued"
-    assert o.worker.wait_idle(30)
+    release(fake)
+    assert o.worker.wait_idle(120)
     x, y = times(fake)
     assert not overlap(x, y)
     o.db.dispose()
@@ -142,27 +170,26 @@ def test_the_global_cap(tmp_path, db_url, server_env, fake, monkeypatch):
 def test_restart_marks_running_and_queued_jobs_interrupted(tmp_path, db_url, server_env, fake, monkeypatch):
     first = jorg(tmp_path, db_url, fake)
     first.kb("hax", owner=ALICE)
-    monkeypatch.setenv("FAKE_JOB_SLEEP", "30")
+    hold_jobs(fake, monkeypatch)
     running, queued = start(first, "hax"), start(first, "hax")
-    time.sleep(0.3)
+    wait_started(fake, 1)
     second = jorg(tmp_path, db_url, fake)   # a new process on the same database
     rows = {r["id"]: r for r in second.as_user(ALICE).get("/kb/hax/api/jobs").json()["jobs"]}
     assert rows[running["id"]]["status"] == "interrupted" and rows[queued["id"]]["status"] == "interrupted"
     assert rows[running["id"]]["finished_at"]
     assert any(a["action"] == "job.interrupted" for a in second.admin.list_audit())
-    first.worker.shutdown(timeout=10)
-    second.worker.shutdown(timeout=10)
+    first.worker.shutdown(timeout=60)
+    second.worker.shutdown(timeout=60)
     first.db.dispose()
     second.db.dispose()
 
 
-def test_shutdown_interrupts_a_running_job(jo, monkeypatch):
-    monkeypatch.setenv("FAKE_JOB_SLEEP", "30")
+def test_shutdown_interrupts_a_running_job(jo, fake, monkeypatch):
+    hold_jobs(fake, monkeypatch)        # the job is never released: only the shutdown can end it
     job = start(jo, "hax")
-    time.sleep(0.3)
-    t0 = time.time()
-    jo.worker.shutdown(timeout=10)
-    assert time.time() - t0 < 10
+    wait_started(fake, 1)
+    jo.worker.shutdown(timeout=60)
+    assert not jo.worker.running, "the job's process was stopped, not waited for"
     assert jo.worker.get(job["id"])["status"] == "interrupted"
     # A graceful stop is audited like a crash found at the next start (docs/server.md, The audit log).
     rows = [a for a in jo.admin.list_audit() if a["action"] == "job.interrupted"]
@@ -230,7 +257,7 @@ def test_job_arguments_are_checked(jo):
     assert J.build_argv("sync", {"budget_usd": 2, "retry_failed": True, "stale_limit": 3}) == \
         ["sync", "--retry-failed", "--stale-limit", "3", "--budget-usd", "2.0"]
     assert J.build_argv("recard", {"only": ["a2020x-abc"], "budget_usd": 1}) == ["recard", "--budget-usd", "1.0", "--only", "a2020x-abc"]
-    assert jo.worker.wait_idle(5)
+    assert jo.worker.wait_idle(60)
 
 
 def test_shared_kb_sync_carries_the_acting_user(jo):
@@ -254,12 +281,13 @@ def test_job_visibility(jo, monkeypatch):
     assert any(a["action"] == "job.start" and a["detail"]["job"] == job["id"] for a in jo.admin.list_audit())
 
 
-def test_a_kb_with_a_running_job_cannot_be_deleted(jo, monkeypatch):
-    monkeypatch.setenv("FAKE_JOB_SLEEP", "2")
+def test_a_kb_with_a_running_job_cannot_be_deleted(jo, fake, monkeypatch):
+    hold_jobs(fake, monkeypatch)
     start(jo, "hax")
     r = jo.as_user(ALICE).delete("/kb/hax/api/kb")
     assert r.status_code == 409
-    assert jo.worker.wait_idle(30)
+    release(fake)
+    assert jo.worker.wait_idle(120)
     assert jo.as_user(ALICE).delete("/kb/hax/api/kb").status_code == 200
 
 
