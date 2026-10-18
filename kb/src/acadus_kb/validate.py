@@ -20,8 +20,11 @@ from .render import (
 )
 from .util import atomic_write, dump_json, load_json
 
+# A location: a section word, or a numbered heading in parentheses such as
+# "(4 Why Self-Attention)", which GPT models write in place of "(Section 4)".
 LIMITATIONS_CITATION_RE = re.compile(
-    r"(section|sec\.|§|chapter|threats to validity|limitations|discussion|conclusion|appendix|p\.|pp\.|page)\s*\d*",
+    r"(section|sec\.|§|chapter|threats to validity|limitations|discussion|conclusion|appendix|p\.|pp\.|page)\s*\d*"
+    r"|(?-i:\(\s*(?:[A-Z]\.)?\d+(?:\.\d+)*\.?\s+[A-Z][a-z][^()]{0,80}\))",
     re.IGNORECASE)
 NONE_STATED_RE = re.compile(r"\b(no|not|none)\b.{0,30}\b(limitation|stated|mentioned|discussed|reported)", re.IGNORECASE)
 

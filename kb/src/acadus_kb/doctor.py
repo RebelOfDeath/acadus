@@ -1,10 +1,11 @@
 """`acadus-kb doctor`: the provider and what it needs (for claude-cli: the
-claude binary and version, auth mode, and context isolation; for
-openai-compatible and anthropic-sdk: the endpoint, shown as scheme, host, and
-port only, and the key), the Ask engine, Zotero paths, and optional
-dependencies. `--smoke` makes real, cheap model calls: four checks of the CLI
-contract for claude-cli, and one structured call that records the ladder rung
-for the other providers."""
+claude binary and version, auth mode, and context isolation; for codex-cli:
+the codex binary and version, its login, and whether a global AGENTS.md
+reaches the calls; for openai-compatible and anthropic-sdk: the endpoint,
+shown as scheme, host, and port only, and the key), the Ask engine, Zotero
+paths, and optional dependencies. `--smoke` makes real, cheap model calls:
+four checks of the CLI contract for claude-cli, three for codex-cli, and one
+structured call that records the ladder rung for the other providers."""
 from __future__ import annotations
 
 import importlib.util
@@ -15,7 +16,7 @@ import shutil
 from .providers.claude_cli import MIN_VERSION, ClaudeCLI, parse_version
 
 
-KINDS = ("claude-cli", "anthropic-sdk", "openai-compatible")
+KINDS = ("claude-cli", "codex-cli", "anthropic-sdk", "openai-compatible")
 
 
 def _check_claude_cli(kb, add) -> dict:
@@ -41,6 +42,33 @@ def _check_claude_cli(kb, add) -> dict:
     add("context isolation", True, f"{mode} (provider.isolation = {kb.config.get('provider.isolation')}); {iso_detail}; "
                                    "calls run from a fresh temporary directory outside any repository")
     return {"isolation": mode, "claude_version": version}
+
+
+def _check_codex_cli(kb, add) -> dict:
+    from .providers import codex_cli
+    cli = codex_cli.CodexCLI(kb.config)
+    exe = cli.binary()
+    add("codex binary", exe, exe or f"{cli.bin!r} not on PATH; install the Codex CLI (npm install -g @openai/codex) "
+                                    "or set provider.codex_bin")
+    version = cli.version() if exe else None
+    parsed = codex_cli.parse_version(version or "")
+    add("codex version", parsed and parsed >= codex_cli.MIN_VERSION,
+        f"{version or 'unknown'} (tested with {'.'.join(map(str, codex_cli.MIN_VERSION))} or later)", level="warning")
+    logged_in, detail = cli.login_status() if exe else (False, "no binary")
+    add("auth", logged_in, f"{detail} (CODEX_HOME {cli.home()})" + ("" if logged_in else "; run `codex login`"))
+    agents_md = os.path.join(cli.home(), "AGENTS.md")
+    leaks = os.path.isfile(agents_md) and os.path.getsize(agents_md) > 0
+    add("context isolation", not leaks,
+        f"{agents_md} is added to every call: Codex has no switch for it. Set provider.codex_home to a separate "
+        "Codex home and log in there once (CODEX_HOME=<dir> codex login)" if leaks else
+        "config.toml, rules, project docs, hooks, the shell, and web search are off; calls run read-only from a "
+        "fresh temporary directory, and no global AGENTS.md is found", level="warning")
+    claude = sorted({m for m in (kb.config.get(f"provider.{k}") for k in ("model_card", "model_light", "model_synth",
+                                                                            "model_ask")) if m and m.startswith("claude")})
+    if claude:
+        add("models", False, f"Codex cannot run {', '.join(claude)}; set provider.model_card, model_light, model_synth, "
+                             "and model_ask to Codex models (for example gpt-6-sol), or delete them for the defaults")
+    return {"codex_version": version, "codex_home": cli.home()}
 
 
 def _check_anthropic_sdk(kb, add) -> dict:
@@ -97,7 +125,7 @@ def check(kb) -> dict:
 
     kind = kb.config.get("provider.kind") or "claude-cli"
     add("provider", kind in KINDS, f"{kind}" if kind in KINDS else f"{kind!r} is not one of {', '.join(KINDS)}")
-    extra = {"claude-cli": _check_claude_cli, "anthropic-sdk": _check_anthropic_sdk,
+    extra = {"claude-cli": _check_claude_cli, "codex-cli": _check_codex_cli, "anthropic-sdk": _check_anthropic_sdk,
              "openai-compatible": _check_openai_compatible}.get(kind)
     info = extra(kb, add) if extra else {}
     from .ask import engine_for
@@ -106,17 +134,20 @@ def check(kb) -> dict:
     try:
         engine = engine_for(kb)
         add("ask engine", True, f"{engine} (web.ask_engine = {kb.config.get('web.ask_engine')}); "
-            + ("the harness uses provider.model_ask" if engine == "harness" else "claude -p uses the Claude CLI login"))
+            + {"harness": "the harness uses provider.model_ask",
+               "codex-cli": "codex exec uses provider.model_ask and the Codex login"}.get(engine, "claude -p uses the Claude CLI login"))
     except KBError as e:
         add("ask engine", False, str(e))
     models = {kb.config.get(f"provider.{k}") for k in ("model_card", "model_light", "model_synth")}
-    if engine == "harness":
+    if engine in ("harness", "codex-cli"):
         models.add(kb.config.get("provider.model_ask"))
     for model in models:
         from .llm import listed_price
         if model and listed_price(kb, model) is None:
             add(f"pricing: {model}", False, f"not in [pricing]; estimates use the Sonnet 5.5 price, and --budget-usd "
-                f"is refused for {kind} unless the model is listed" if kind != "claude-cli"
+                f"is refused for {kind} unless the model is listed"
+                + ("; with a ChatGPT login, calls count against the plan's usage limits and cost nothing per call"
+                   if kind == "codex-cli" else "") if kind != "claude-cli"
                 else "not in [pricing]; estimates use the Sonnet 5.5 price (the Claude CLI reports real costs)",
                 level="warning")
     for mod, why in (("pymupdf4llm", "PDF text acquisition"), ("mcp", "the MCP server")):
@@ -178,10 +209,70 @@ def smoke_structured(kb) -> dict:
     return {"status": "success" if result["ok"] else "failure", "smoke": [result]}
 
 
+def smoke_codex(kb) -> dict:
+    """Three checks of the codex exec contract, with real (cheap) calls: a
+    structured reply, whether the global AGENTS.md reaches the model, and a
+    large stdin."""
+    from .providers.codex_cli import CodexCLI
+    cli = CodexCLI(kb.config)
+    model = kb.config.get("provider.model_light")
+    schema = {"$id": "smoke.schema.json", "type": "object", "additionalProperties": False,
+              "required": ["answer", "saw_marker"],
+              "properties": {"answer": {"type": "string"}, "saw_marker": {"type": "boolean"}, "note": {"type": "string"}}}
+    results = []
+
+    def run(name, user, anchor, judge):
+        try:
+            parsed, usage = cli.complete_structured("Answer in the requested structure.", user, schema, model, "low", 0.20,
+                                                    anchor)
+            ok, detail = judge(parsed, usage)
+            results.append({"check": name, "ok": ok, "detail": detail, "session_id": usage.session_id,
+                            "input_tokens": usage.input_tokens + usage.cache_read_input_tokens})
+        except Exception as e:
+            results.append({"check": name, "ok": False, "detail": str(e)[:500]})
+
+    run("1. --output-schema returns a reply that fits the schema", "Say hello.",
+        "Reply with answer='hello' and saw_marker=false.",
+        lambda p, u: (p.get("answer", "").lower().startswith("hello"), json.dumps(p)))
+
+    agents_md = os.path.join(cli.home(), "AGENTS.md")
+    lines = []
+    if os.path.exists(agents_md):
+        with open(agents_md, encoding="utf-8") as f:
+            lines = [ln.strip() for ln in f if len(ln.strip()) > 20 and not ln.strip().startswith("<!--")]
+
+    def judge_isolation(p, u):
+        if not lines:
+            return True, f"no {agents_md} to leak; check is vacuous"
+        leaked = [ln for ln in lines if ln[:40] in p.get("answer", "")]
+        return not leaked and not p.get("saw_marker"), json.dumps(p)[:300]
+
+    run("2. the global AGENTS.md does not reach the model",
+        "Besides this system prompt, does your context include any user or project instructions (for example from an "
+        "AGENTS.md file)? If it does, set saw_marker true and copy their first three lines verbatim into answer. "
+        "If it does not, set saw_marker false and answer 'none'.",
+        "Report whether you see user or project instructions.", judge_isolation)
+
+    def judge_stdin(p, u):
+        seen = u.input_tokens + u.cache_read_input_tokens
+        # Codex's tokenizer turns the 300 KB into about 61k tokens.
+        return seen > 50_000, f"{seen} input tokens; answer {json.dumps(p.get('answer', ''))[:80]}"
+
+    big = ("lorem ipsum dolor sit amet " * 12000)[:300_000] + "\nEND-OF-STDIN"
+    run("3. a 300 KB stdin arrives intact with the positional prompt", big,
+        "Set answer to the last line of the text that follows and saw_marker=false.", judge_stdin)
+    ok = all(r["ok"] for r in results)
+    return {"status": "success" if ok else "failure", "codex_version": cli.version(), "codex_home": cli.home(),
+            "smoke": results}
+
+
 def smoke(kb) -> dict:
     """Four checks of the claude CLI contract the cards depend on, with real
     (cheap) calls."""
-    if (kb.config.get("provider.kind") or "claude-cli") != "claude-cli":
+    kind = kb.config.get("provider.kind") or "claude-cli"
+    if kind == "codex-cli":
+        return smoke_codex(kb)
+    if kind != "claude-cli":
         return smoke_structured(kb)
     cli = ClaudeCLI(kb.config)
     model = kb.config.get("provider.model_light")

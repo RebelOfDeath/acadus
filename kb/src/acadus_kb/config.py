@@ -13,6 +13,8 @@ DEFAULTS: dict = {
     "provider": {
         "kind": "claude-cli",
         "claude_bin": "claude",
+        "codex_bin": "codex",
+        "codex_home": "",
         "model_card": "claude-sonnet-5-5",
         "model_light": "claude-sonnet-5-5",
         "model_synth": "claude-sonnet-5-5",
@@ -88,7 +90,7 @@ DEFAULTS: dict = {
     "network": {"offline": False, "user_agent": "acadus-kb/1.0 (+https://github.com/JetBrains-Research/acadus-kb)"},
     "team": {"mode": "solo", "auto_commit": True, "remote": "origin", "base_branch": "main"},
     "validate": {"max_attempts": 5},
-    # Ask. `ask_engine`: auto (the harness unless provider.kind is claude-cli) | claude-cli | harness.
+    # Ask. `ask_engine`: auto (the CLI of a claude-cli or codex-cli provider, else the harness) | claude-cli | codex-cli | harness.
     "web": {"ask_engine": "auto", "ask_max_turns": 16, "ask_budget_usd": 1.0, "ask_timeout_s": 600},
     # USD per million tokens. Users add any model under [pricing].
     "pricing": {
@@ -99,6 +101,16 @@ DEFAULTS: dict = {
         "claude-opus-5": {"input": 5.0, "output": 25.0},
         "claude-haiku-4-5-20251001": {"input": 1.0, "output": 5.0},
     },
+}
+
+
+# The models a `codex-cli` knowledge base uses when its file names none: Codex
+# with a ChatGPT login cannot run the Claude models above.
+CODEX_MODELS = {
+    "model_card": "gpt-6-sol",
+    "model_light": "gpt-6-luna",
+    "model_synth": "gpt-6-sol",
+    "model_ask": "gpt-6-astra",
 }
 
 
@@ -115,6 +127,11 @@ def _merge(base: dict, over: dict) -> dict:
 class Config:
     def __init__(self, data: dict):
         self.data = _merge(DEFAULTS, data)
+        given = data.get("provider") if isinstance(data.get("provider"), dict) else {}
+        if given.get("kind") == "codex-cli":
+            for key, model in CODEX_MODELS.items():
+                if key not in given:
+                    self.data["provider"][key] = model
 
     @classmethod
     def load(cls, path: Path) -> "Config":
@@ -151,7 +168,7 @@ shard_papers_by_year = false
 kind = "personal"                  # personal | shared: where reading state and notes live
 
 [provider]
-kind = "claude-cli"                # claude-cli | anthropic-sdk | openai-compatible
+kind = "claude-cli"                # claude-cli | codex-cli | anthropic-sdk | openai-compatible
 claude_bin = "claude"
 model_card = "claude-sonnet-5-5"
 model_light = "claude-sonnet-5-5"  # claim pairing, alias adjudication, hygiene

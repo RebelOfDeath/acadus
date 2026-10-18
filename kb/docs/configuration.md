@@ -19,6 +19,7 @@ starter file with the common ones.
 | Kind | Calls go through | Needs |
 |---|---|---|
 | `claude-cli` (default) | `claude -p`, one subprocess per call | Claude Code logged in, or `ANTHROPIC_API_KEY` |
+| `codex-cli` | `codex exec`, one subprocess per call | The Codex CLI logged in with a ChatGPT plan (`codex login`) or an OpenAI API key |
 | `anthropic-sdk` | The Anthropic Messages API, with Message Batches for large backfills | The `sdk` extra (`pip install acadus-kb[sdk]`) and `ANTHROPIC_API_KEY`, or `provider.base_url` and `provider.api_key_env` for a gateway |
 | `openai-compatible` | A chat-completions endpoint: OpenAI, a LiteLLM proxy, vLLM, JetBrains Central's OpenAI wire, or any other | `provider.base_url` (or `provider.base_url_env`) and usually an API key |
 
@@ -30,12 +31,14 @@ Ask harness.
 
 | Key | Default | Meaning |
 |---|---|---|
-| `provider.kind` | `claude-cli` | `claude-cli`, `anthropic-sdk`, or `openai-compatible` |
+| `provider.kind` | `claude-cli` | `claude-cli`, `codex-cli`, `anthropic-sdk`, or `openai-compatible` |
 | `provider.claude_bin` | `claude` | Path or name of the Claude Code binary (`claude-cli`) |
+| `provider.codex_bin` | `codex` | Path or name of the Codex CLI binary (`codex-cli`) |
+| `provider.codex_home` | unset | A Codex home for the calls, set as `CODEX_HOME` (`codex-cli`). Unset means your own `~/.codex` login; see [the `codex-cli` provider](#the-codex-cli-provider) |
 | `provider.model_card` | `claude-sonnet-5-5` | Model for cards |
 | `provider.model_light` | `claude-sonnet-5-5` | Alias adjudication, completion, claim pairing, hygiene |
 | `provider.model_synth` | `claude-sonnet-5-5` | Concept state, challenge narratives, deltas, briefs |
-| `provider.model_ask` | `claude-opus-5-5` | Model for the Ask harness (`web.ask_engine`, below). Ask through `claude -p` keeps using `model_synth` and `effort`, as before |
+| `provider.model_ask` | `claude-opus-5-5` | Model for the Ask harness and for Ask through `codex exec` (`web.ask_engine`, below). Ask through `claude -p` keeps using `model_synth` and `effort`, as before |
 | `provider.effort_card` | `high` | Effort for cards: `low`, `medium`, `high`, `xhigh`, or `max`. Without this key the older `provider.effort` applies, then `high` |
 | `provider.effort_light` | `low` | Effort for the light calls |
 | `provider.effort_synth` | `medium` | Effort for synthesis, deltas, and briefs. Without this key the older `provider.effort` applies, then `medium` |
@@ -43,7 +46,7 @@ Ask harness.
 | `provider.effort` | unset | The effort of releases before the per-stage keys. A config that sets only this key keeps its meaning: it applies to cards and synthesis |
 | `provider.send_effort` | `true` | `false` stops `anthropic-sdk` and `openai-compatible` from sending the effort at all |
 | `provider.concurrency` | `4` | Card calls at once |
-| `provider.retries` | `3` | Attempts per call. `claude-cli` retries the process; `openai-compatible` retries a request after a 429, a 5xx, or a network error |
+| `provider.retries` | `3` | Attempts per call. `claude-cli` and `codex-cli` retry the process; `openai-compatible` retries a request after a 429, a 5xx, or a network error |
 | `provider.retry_backoff_s` | `2` | Base of the exponential backoff between retries |
 | `provider.max_budget_usd_per_call` | `0.50` | Passed as `--max-budget-usd` (`claude-cli`); raise it for long papers |
 | `provider.isolation` | `auto` | `bare` when `ANTHROPIC_API_KEY` is set, else `safe-mode`. Both keep your own Claude Code customizations out of the calls (`claude-cli`) |
@@ -60,6 +63,12 @@ New knowledge bases start with Sonnet 5.5 for cards, the light calls, and
 synthesis, and Opus 5.5 for Ask. `acadus-kb init` writes these into
 `acadus-kb.toml`. An existing knowledge base keeps the models its file pins;
 a key the file omits takes the default above.
+
+With `provider.kind = "codex-cli"`, the model keys the file omits default to
+Codex models instead, since Codex with a ChatGPT login refuses Claude model
+ids: `gpt-6-sol` for cards and synthesis, `gpt-6-luna` for the light calls,
+and `gpt-6-astra` for Ask. `acadus-kb init --provider codex-cli` writes these
+into the file. Run `codex` and type `/model` to see the models your plan offers.
 
 The built-in `[pricing]` table lists these models (USD per million input and
 output tokens):
@@ -84,7 +93,7 @@ output = 4.0
 `sync --plan` estimates a model that is not listed at the Sonnet 5.5 price
 and names it under `unpriced_models`. The Claude CLI reports each call's real
 cost, so a budget works with any model there. `anthropic-sdk` and
-`openai-compatible` compute cost from this table: a model that is not listed
+`openai-compatible` (and `codex-cli`) compute cost from this table: a model that is not listed
 has no cost (the run log records `null`), and a run with `--budget-usd` and
 such a model refuses to start, naming the model and the key to add. With
 `openai-compatible`, a LiteLLM proxy's `x-litellm-response-cost` header
@@ -100,6 +109,49 @@ and which). Each stage record in a paper's frontmatter stores the `model`
 that produced it. To redo cards with the new model on purpose, use
 `acadus-kb recard` (see [cli.md](cli.md)). Records written before this rule,
 whose version hash included the model id, still count as current.
+
+### The `codex-cli` provider
+
+`codex-cli` runs each call as `codex exec`, so a ChatGPT plan that includes
+Codex can build the knowledge base. Log in once with `codex login`; an OpenAI
+API key login works too. Each call runs from a fresh temporary directory with
+a read-only sandbox, the stage's prompt in place of Codex's own instructions
+(`model_instructions_file`), the paper text on stdin, and `--output-schema`
+for the reply. Your `config.toml`, exec-policy rules, project `AGENTS.md`
+files, hooks, the shell tool, web search, and Codex's other agent features
+are switched off for the call.
+
+| Key | Default | Meaning |
+|---|---|---|
+| `provider.codex_bin` | `codex` | The binary. Tested with Codex CLI 0.157.1 |
+| `provider.codex_home` | unset | A separate Codex home, passed as `CODEX_HOME` |
+| `provider.timeout_s` | `600` | Per-call timeout |
+
+Codex always adds the global `AGENTS.md` in its home (`~/.codex/AGENTS.md`)
+to a call, and has no switch to turn that off. When that file holds coding
+instructions you would rather keep out of extraction, give the calls their
+own home and log in there once:
+
+```sh
+mkdir -p ~/.acadus-kb/codex-home
+CODEX_HOME=~/.acadus-kb/codex-home codex login
+```
+
+```toml
+[provider]
+kind = "codex-cli"
+codex_home = "~/.acadus-kb/codex-home"
+```
+
+`acadus-kb doctor` warns when a global `AGENTS.md` would reach the calls, and
+`doctor --smoke` checks whether the model can see it. `--output-schema`
+accepts only OpenAI strict schemas, so optional properties are sent as
+nullable and the added nulls are removed before the reply is validated, as
+with `openai-compatible`. The effort keys are passed as
+`model_reasoning_effort`. Codex reports tokens but no cost, so cost comes from
+`[pricing]` when the model is listed and is unknown otherwise. With a ChatGPT
+login the calls count against the plan's usage limits and are not billed per
+token; a usage-limit error stops the stage.
 
 ### The `anthropic-sdk` provider
 
@@ -333,9 +385,9 @@ also the label similarity at which a lexical match becomes an `exactMatch`.
 | `team.mode` | `solo` | `solo` commits to the current branch; `pr` pushes a branch and opens a pull request |
 | `team.auto_commit`, `team.remote`, `team.base_branch` | `true`, `origin`, `main` | Git behaviour after a sync |
 | `validate.max_attempts` | `5` | Failed gates in a row before `sync` refuses to run |
-| `web.ask_engine` | `auto` | What answers Ask, in the web page and in `acadus-kb ask`. `auto` uses the harness when `provider.kind` is not `claude-cli`, else `claude -p`. `claude-cli` always runs Claude Code (which needs its own login, whatever `provider.kind` says). `harness` always runs the agent harness, and is an error with `provider.kind = "claude-cli"` because that provider has no chat API |
+| `web.ask_engine` | `auto` | What answers Ask, in the web page and in `acadus-kb ask`. `auto` uses `claude -p` with `provider.kind = "claude-cli"`, `codex exec` with `"codex-cli"`, and the harness otherwise. `claude-cli` and `codex-cli` always run that CLI (which needs its own login, whatever `provider.kind` says). `harness` always runs the agent harness, and is an error with either CLI provider because neither has a chat API |
 | `web.ask_budget_usd` | `1.00` | Spend cap per question. With `claude -p` it is `--max-budget-usd`. The harness checks it after each model turn, so one turn can overshoot. Through `anthropic-sdk` and `openai-compatible` it needs `provider.model_ask` under `[pricing]`; without a price the question is refused with a message naming the key to add |
-| `web.ask_max_turns` | `16` | Model turns per question. When the harness reaches the limit it returns whatever the model had written, with a note, instead of failing |
+| `web.ask_max_turns` | `16` | Model turns per question. When the harness reaches the limit it returns whatever the model had written, with a note, instead of failing. `codex exec` has no turn limit of its own, so a Codex run is stopped after this many tool calls |
 | `web.ask_timeout_s` | `600` | Wall-clock limit per question for the harness, also enforced while text streams. The partial answer is kept, with a note |
 
 ## Environment variables

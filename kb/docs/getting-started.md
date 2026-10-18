@@ -34,11 +34,14 @@ acadus-kb doctor
 `init` writes `acadus-kb.toml`, the folders, the prompts and schemas the
 stages use, and a git repository with a first commit. `doctor` checks the
 provider (for `claude-cli`: the `claude` binary, its version and
-authentication, and the context isolation mode; for `openai-compatible`: the
+authentication, and the context isolation mode; for `codex-cli`: the `codex`
+binary, its version and login, and whether a global `AGENTS.md` reaches the
+calls; for `openai-compatible`: the
 endpoint and the key), the Python dependencies, and, when enabled, the Zotero
 paths. `doctor --smoke` also makes a few small real calls (a few cents): four
-for the CLI contract the cards need, or one structured call for the other
-providers, which also records the structured-output mode that worked.
+for the Claude CLI contract the cards need, three for the Codex CLI, or one
+structured call for the other providers, which also records the
+structured-output mode that worked.
 
 Set a contact email so Crossref, OpenAlex, and Unpaywall answer politely
 (Unpaywall requires one):
@@ -215,10 +218,32 @@ and the other `provider.*` keys work is in
 [configuration.md](configuration.md#the-openai-compatible-provider), and
 [troubleshooting.md](troubleshooting.md#model-calls) covers the errors.
 
+### Codex with a ChatGPT plan
+
+A ChatGPT plan that includes Codex can run every stage through the Codex CLI:
+
+```sh
+npm install -g @openai/codex
+codex login
+acadus-kb init ~/research/code-translation --provider codex-cli
+acadus-kb doctor
+```
+
+`--provider codex-cli` writes `provider.kind = "codex-cli"` and the Codex
+models: `gpt-6-sol` for cards and synthesis, `gpt-6-luna` for the light calls,
+and `gpt-6-astra` for Ask. For an existing knowledge base, set
+`kind = "codex-cli"` under `[provider]` and delete the `model_*` keys, or set
+them to models your plan offers. Ask runs through `codex exec` with the
+knowledge base's MCP server. The calls count against the plan's usage limits;
+Codex reports no cost, so `--budget-usd` needs the models under `[pricing]`.
+`doctor` warns when your `~/.codex/AGENTS.md` would reach the calls, and
+[configuration.md](configuration.md#the-codex-cli-provider) shows how to give
+them a separate Codex home.
+
 ### Ask without Claude Code
 
-With any provider other than `claude-cli`, Ask runs in acadus-kb's own agent
-harness: a loop that gives the model the same read tools the MCP server offers
+With `anthropic-sdk` or `openai-compatible`, Ask runs in acadus-kb's own agent
+harness (with `codex-cli` it runs through `codex exec`, above): a loop that gives the model the same read tools the MCP server offers
 (`search`, `get`, `neighbors`, `path`, `challenges`, `contradictions`,
 `timeline`, `queue`, `sql`) and runs them in process. It uses `provider.model_ask`
 at `provider.effort_ask`, and it needs that model under `[pricing]`, because

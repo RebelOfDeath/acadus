@@ -1,17 +1,20 @@
 """Ask: answering a question over the knowledge base, shared by the web page
-and `acadus-kb ask`. Two engines produce the same events:
+and `acadus-kb ask`. Three engines produce the same events:
 
 - `claude-cli`: `claude -p` with this KB's MCP server attached, read-only
   (the engine until now);
+- `codex-cli`: `codex exec` with the same MCP server, for the `codex-cli`
+  provider;
 - `harness`: the tool-calling loop in agent.py over the configured provider,
-  for `anthropic-sdk` and `openai-compatible`, with no Claude CLI.
+  for `anthropic-sdk` and `openai-compatible`, with no CLI.
 
-`web.ask_engine` picks one: `auto` (default) uses the harness when
-`provider.kind` is not `claude-cli`; `claude-cli` forces Claude Code (which
-then needs its own login, whatever `provider.kind` says); `harness` forces
-the loop and is an error with the `claude-cli` provider, which has no chat.
-The harness uses `provider.model_ask` and `provider.effort_ask`; `claude -p`
-keeps `provider.model_synth` and `provider.effort`, as before."""
+`web.ask_engine` picks one: `auto` (default) uses the CLI that matches
+`provider.kind` and the harness for the API providers; `claude-cli` and
+`codex-cli` force that CLI (which then needs its own login, whatever
+`provider.kind` says); `harness` forces the loop and is an error with a CLI
+provider, which has no chat. The harness and `codex exec` use
+`provider.model_ask` and `provider.effort_ask`; `claude -p` keeps
+`provider.model_synth` and `provider.effort`, as before."""
 from __future__ import annotations
 
 import json
@@ -20,6 +23,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 from dataclasses import dataclass
 from pathlib import Path
@@ -27,7 +31,8 @@ from pathlib import Path
 from .kb import KBError
 from .tools import ASK_TOOLS, summarize_result
 
-ENGINES = ("auto", "claude-cli", "harness")
+ENGINES = ("auto", "claude-cli", "codex-cli", "harness")
+CLI_KINDS = ("claude-cli", "codex-cli")
 
 
 def engine_for(kb) -> str:
@@ -38,17 +43,17 @@ def engine_for(kb) -> str:
     if setting not in ENGINES:
         raise KBError(f"web.ask_engine must be one of {', '.join(ENGINES)}, not {setting!r}")
     if setting == "auto":
-        return "claude-cli" if kind == "claude-cli" else "harness"
-    if setting == "harness" and kind == "claude-cli":
-        raise KBError("web.ask_engine = \"harness\" needs provider.kind = \"anthropic-sdk\" or \"openai-compatible\": "
-                      "the claude-cli provider has no chat API. Use web.ask_engine = \"auto\" or \"claude-cli\" "
-                      "to ask through Claude Code")
+        return kind if kind in CLI_KINDS else "harness"
+    if setting == "harness" and kind in CLI_KINDS:
+        raise KBError(f"web.ask_engine = \"harness\" needs provider.kind = \"anthropic-sdk\" or \"openai-compatible\": "
+                      f"the {kind} provider has no chat API. Use web.ask_engine = \"auto\" or \"{kind}\" "
+                      f"to ask through the {'Claude Code' if kind == 'claude-cli' else 'Codex'} CLI")
     return setting
 
 
 def ask_model(kb, engine: str) -> tuple[str, str]:
-    """(model, effort) for an engine. The harness uses `model_ask` and
-    `effort_ask`. `claude -p` keeps what it has always used, `model_synth`
+    """(model, effort) for an engine. The harness and `codex exec` use
+    `model_ask` and `effort_ask`. `claude -p` keeps what it has always used, `model_synth`
     and `effort`, so a local KB's Ask costs what it did before."""
     if engine == "claude-cli":
         return kb.config.get("provider.model_synth"), kb.config.get("provider.effort") or "medium"
@@ -89,7 +94,7 @@ def prepare(kb) -> Plan:
     from .providers import ProviderError, get_provider
     engine = engine_for(kb)
     model, effort = ask_model(kb, engine)
-    if engine == "claude-cli":
+    if engine in CLI_KINDS:
         return Plan(engine, model, effort)
     try:
         provider = get_provider(kb)
@@ -128,6 +133,8 @@ def run(kb, plan: Plan, question: str, user=None, emit=lambda event: None, layer
         if out["result"] is None:
             return None
         return _record(out["answer"], events, out["result"])
+    if plan.engine == "codex-cli":
+        return _run_codex_cli(kb, plan, question, user, tap, events, layers)
     return _run_claude_cli(kb, plan, question, user, tap, events, layers)
 
 
@@ -166,12 +173,17 @@ def _layer_args(layers) -> list[str]:
     return ["--layer", ",".join(layers)] if layers else []
 
 
+def _mcp_command(kb, user, layers) -> tuple[str, list[str]]:
+    """The command that starts this KB's MCP server, read-only, for one asker."""
+    return sys.executable, ["-m", "acadus_kb", "--kb", str(kb.root), "serve", "mcp", *_user_args(kb, user),
+                            *_layer_args(layers)]
+
+
 def ask_args(kb, question: str, workdir: str, user=None, layers=()) -> list[str]:
     from .providers.claude_cli import ClaudeCLI
     cli = ClaudeCLI(kb.config)
-    mcp = {"mcpServers": {"acadus-kb": {"command": sys.executable,
-                                        "args": ["-m", "acadus_kb", "--kb", str(kb.root), "serve", "mcp",
-                                                 *_user_args(kb, user), *_layer_args(layers)]}}}
+    command, args = _mcp_command(kb, user, layers)
+    mcp = {"mcpServers": {"acadus-kb": {"command": command, "args": args}}}
     cfg = Path(workdir) / "mcp.json"
     cfg.write_text(json.dumps(mcp), encoding="utf-8")
     prompt = Path(workdir) / "ask.md"
@@ -239,6 +251,100 @@ def _run_claude_cli(kb, plan: Plan, question: str, user, emit, events: list, lay
             err = (proc.stderr.read() or "")[-500:]
             emit({"type": "error", "text": f"claude -p exited {proc.returncode}: {err}"})
             return None
+        if final and final.strip():
+            emit({"type": "final", "text": final})
+            text = final
+        emit({"type": "result", **result})
+        return _record(text, events, result)
+    except OSError as e:
+        emit({"type": "error", "text": str(e)})
+        return None
+    finally:
+        shutil.rmtree(workdir, ignore_errors=True)
+
+
+# codex exec with the MCP server -------------------------------------------------------
+
+def codex_ask_args(kb, question: str, workdir: str, user=None, layers=()) -> list[str]:
+    """`codex exec` with Codex's own tools off and the Ask tools of this KB's
+    MCP server approved, so a run never stops to ask for permission."""
+    from .providers.codex_cli import CodexCLI, toml_value
+    prompt = Path(workdir) / "ask.md"
+    prompt.write_text(kb.load_prompt("ask"), encoding="utf-8")
+    model, effort = ask_model(kb, "codex-cli")
+    command, args = _mcp_command(kb, user, layers)
+    server = "mcp_servers.acadus-kb"
+    return [*CodexCLI(kb.config).base_args(model, effort, str(prompt), mcp=True),
+            "-c", f"{server}.command={toml_value(command)}", "-c", f"{server}.args={toml_value(args)}",
+            "-c", f"{server}.enabled_tools={toml_value(list(ASK_TOOLS))}",
+            "-c", f'{server}.default_tools_approval_mode="approve"',
+            question]
+
+
+def _mcp_summary(item: dict) -> str:
+    if item.get("error"):
+        return summarize_result((item["error"] or {}).get("message") or "error", True)
+    content = (item.get("result") or {}).get("content") or []
+    return summarize_result(" ".join(c.get("text", "") for c in content if isinstance(c, dict)), False)
+
+
+def _run_codex_cli(kb, plan: Plan, question: str, user, emit, events: list, layers=()) -> dict | None:
+    """Translates `codex exec --json` events into Ask events. Codex has no
+    turn or budget limit of its own: the run stops after `web.ask_max_turns`
+    tool calls or `web.ask_timeout_s` seconds."""
+    from .providers.codex_cli import CodexCLI, error_text
+    workdir = tempfile.mkdtemp(prefix="acadus-kb-ask-")
+    cli = CodexCLI(kb.config)
+    max_calls, _ = limits(kb)
+    deadline = time.time() + float(kb.config.get("web.ask_timeout_s") or 600)
+    started, calls, tools = time.time(), 0, {}
+    text, final, failure, usage = "", None, None, None
+    try:
+        proc = subprocess.Popen(codex_ask_args(kb, question, workdir, user, layers), stdin=subprocess.DEVNULL,
+                                stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, cwd=workdir, env=cli.env())
+        timer = threading.Timer(max(deadline - time.time(), 1), proc.kill)
+        timer.start()
+        try:
+            for line in proc.stdout:
+                try:
+                    ev = json.loads(line)
+                except ValueError:
+                    continue
+                t, item = ev.get("type"), ev.get("item") or {}
+                if item.get("type") == "mcp_tool_call" and t == "item.started":
+                    tools[item.get("id")] = time.time()
+                    emit({"type": "tool_use", "name": item.get("tool", "tool"), "input": item.get("arguments") or {}})
+                elif item.get("type") == "mcp_tool_call" and t == "item.completed":
+                    began = tools.pop(item.get("id"), time.time())
+                    emit({"type": "tool_result", "name": item.get("tool", "tool"), "summary": _mcp_summary(item),
+                          "ms": int((time.time() - began) * 1000)})
+                    calls += 1
+                    if calls >= max_calls:
+                        failure = f"stopped after {calls} tool calls (web.ask_max_turns)"
+                        proc.kill()
+                        break
+                elif item.get("type") == "agent_message" and t == "item.completed":
+                    piece = item.get("text") or ""
+                    if piece:
+                        emit({"type": "text", "delta": piece if not text else "\n\n" + piece})
+                        text += piece if not text else "\n\n" + piece
+                        final = piece
+                elif t == "turn.completed":
+                    usage = cli.usage_of(ev.get("usage") or {}, plan.model, None, int((time.time() - started) * 1000))
+                elif t == "turn.failed":
+                    failure = error_text((ev.get("error") or {}).get("message"))
+            proc.wait()
+        finally:
+            timer.cancel()
+        if usage is None:
+            if failure is None and time.time() >= deadline:
+                failure = f"timed out after {kb.config.get('web.ask_timeout_s') or 600}s (web.ask_timeout_s)"
+            err = failure or (proc.stderr.read() or "")[-500:]
+            emit({"type": "error", "text": f"codex exec exited {proc.returncode}: {err}"})
+            return None
+        result = {"model": plan.model, "turns": calls + 1, "duration_ms": usage.duration_ms,
+                  "cost_usd": usage.total_cost_usd or 0.0, "is_error": False, "subtype": "success",
+                  "engine": "codex exec"}
         if final and final.strip():
             emit({"type": "final", "text": final})
             text = final

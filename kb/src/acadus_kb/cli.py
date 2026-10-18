@@ -68,7 +68,7 @@ def _table(rows: list[list], headers: list[str]) -> None:
 
 def cmd_init(args) -> dict:
     from .init import init
-    res = init(Path(args.path or "."), name=args.name, git=not args.no_git, kind=args.kind)
+    res = init(Path(args.path or "."), name=args.name, git=not args.no_git, kind=args.kind, provider=args.provider)
     say(f"Initialized acadus-kb at {res['root']} ({len(res['created'])} items created, git {res['git']}).")
     return res
 
@@ -871,11 +871,13 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--no-git", action="store_true")
     s.add_argument("--kind", choices=["personal", "shared"], default="personal",
                    help="shared: reading state and notes live in per-person overlays that git ignores")
+    s.add_argument("--provider", choices=["claude-cli", "codex-cli", "anthropic-sdk", "openai-compatible"],
+                   default="claude-cli", help="provider.kind to write; codex-cli also writes the Codex models")
     s.set_defaults(func=cmd_init)
 
-    s = sub.add_parser("doctor", help="check the provider (claude CLI, API key, or endpoint), dependencies, Zotero paths")
+    s = sub.add_parser("doctor", help="check the provider (claude or codex CLI, API key, or endpoint), dependencies, Zotero paths")
     s.add_argument("--smoke", action="store_true",
-                   help="make real, cheap model calls: the claude CLI contract checks, or one structured call that records the working mode")
+                   help="make real, cheap model calls: the claude or codex CLI contract checks, or one structured call that records the working mode")
     s.set_defaults(func=cmd_doctor)
 
     s = sub.add_parser("add", help="intake PDFs, DOIs, arXiv ids, URLs, or .bib files, then run the pipeline for them")

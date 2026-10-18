@@ -24,10 +24,26 @@ once, and the sync ends as `partial`. `acadus-kb doctor` shows whether the
 variable is set without printing it, and no log or error contains the key.
 
 **"web.ask_engine = harness needs provider.kind ...".** The harness is a
-tool loop over a provider's chat API, and `claude-cli` has none. Set
-`web.ask_engine = "auto"` (the default; it picks `claude -p` for that
-provider), or `"claude-cli"`, or choose `anthropic-sdk` or
+tool loop over a provider's chat API, and `claude-cli` and `codex-cli` have
+none. Set `web.ask_engine = "auto"` (the default; it picks that provider's
+CLI), or `"claude-cli"` or `"codex-cli"`, or choose `anthropic-sdk` or
 `openai-compatible` as the provider.
+
+**"The 'claude-...' model is not supported when using Codex with a ChatGPT
+account".** The file still names Claude models after `provider.kind` changed
+to `codex-cli`. Delete the `provider.model_*` keys to get the Codex defaults,
+or set them to models your plan offers (`/model` in `codex` lists them).
+`acadus-kb doctor` reports this before any call is made.
+
+**Codex calls fail with "401 Unauthorized" or "usage limit".** The Codex
+login has expired or the plan's limit is reached. Run `codex login` (with
+`CODEX_HOME` set to `provider.codex_home` when you use one), or wait for the
+limit to reset. Both stop the stage at once, and the sync ends as `partial`.
+
+**doctor warns that `~/.codex/AGENTS.md` is added to every call.** Codex reads
+the global `AGENTS.md` of its home on every run. Point `provider.codex_home`
+at a separate home and log in there; see
+[configuration.md](configuration.md#the-codex-cli-provider).
 
 **Ask through the harness says a model is not in `[pricing]`.** The harness
 caps spending with `web.ask_budget_usd`, which needs prices. Add `[pricing."<model>"]`

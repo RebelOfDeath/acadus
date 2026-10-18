@@ -8,9 +8,10 @@
 `complete_structured` is what the pipeline uses: the parsed object has
 already been validated against `schema` by the provider; callers validate it
 again with their own semantic checks. `chat` is one turn of a tool-calling
-conversation for the Ask harness (agent.py); `claude-cli` has no `chat`
-because Claude Code runs its own loop. Providers: claude-cli (Claude Code in print mode), anthropic-sdk (the
-Anthropic API), openai-compatible (any chat-completions endpoint)."""
+conversation for the Ask harness (agent.py); `claude-cli` and `codex-cli`
+have no `chat` because the CLI runs its own loop. Providers: claude-cli (Claude Code in print mode), codex-cli
+(the Codex CLI in exec mode), anthropic-sdk (the Anthropic API), openai-compatible (any chat-completions
+endpoint)."""
 from __future__ import annotations
 
 import hashlib
@@ -236,7 +237,7 @@ class Provider:
 
 
 # provider.kind -> whether the backend reports each call's cost itself.
-KINDS = {"claude-cli": True, "anthropic-sdk": False, "openai-compatible": False}
+KINDS = {"claude-cli": True, "codex-cli": False, "anthropic-sdk": False, "openai-compatible": False}
 
 
 def reports_cost(kind: str) -> bool:
@@ -248,6 +249,9 @@ def get_provider(kb) -> Provider:
     if kind == "claude-cli":
         from .claude_cli import ClaudeCLI
         return ClaudeCLI(kb.config)
+    if kind == "codex-cli":
+        from .codex_cli import CodexCLI
+        return CodexCLI(kb.config)
     if kind == "anthropic-sdk":
         from .anthropic_sdk import AnthropicSDK
         return AnthropicSDK(kb.config, capabilities_path=kb.state / "cache" / "provider-capabilities.json")

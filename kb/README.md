@@ -87,7 +87,8 @@ overlay/                                                           your state on
   label match and by a light model call, approved by a person, and exportable
   as SSSOM. See [Vocabulary](docs/vocabulary.md).
 - **Your choice of model.** Calls go through the Claude CLI by default.
-  `provider.kind = "openai-compatible"` points them at OpenAI, a LiteLLM
+  `provider.kind = "codex-cli"` runs them through the Codex CLI on a ChatGPT
+  plan. `provider.kind = "openai-compatible"` points them at OpenAI, a LiteLLM
   proxy, vLLM, or JetBrains Central's OpenAI wire, and `anthropic-sdk` uses
   the Anthropic API or a gateway such as Central's Anthropic wire (the route
   to Claude models there). With either, Ask runs in acadus-kb's own agent
@@ -159,8 +160,8 @@ See [MCP server](docs/mcp.md) and [Agents](docs/agents.md).
 Drop PDFs anywhere on the page, see the plan and its cost, and watch the
 stages run. Papers without full text get a Source panel to retry, upload the
 PDF, set a DOI or arXiv id, or paste the text. Ask answers questions over the
-knowledge base's read tools, citing claims: with `claude -p`, or with
-acadus-kb's own agent harness when the provider is not `claude-cli`. See
+knowledge base's read tools, citing claims: with `claude -p`, with
+`codex exec`, or with acadus-kb's own agent harness for the API providers. See
 [Web UI](docs/web-ui.md).
 
 ## Teams and organizations
@@ -213,7 +214,9 @@ light calls, synthesis, Ask (in acadus-kb's own agent harness), and
 `acadus-kb ask` through an API key and an endpoint you name, for example
 JetBrains Central, a LiteLLM proxy, or OpenAI. [Getting
 started](docs/getting-started.md#running-without-claude-code) has a worked
-configuration for each.
+configuration for each. `provider.kind = "codex-cli"` runs everything,
+Ask included, through the Codex CLI and a ChatGPT login; start with
+`acadus-kb init --provider codex-cli`.
 
 ## Deploy
 

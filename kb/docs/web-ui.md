@@ -161,13 +161,14 @@ every one. A challenge waiting for review links to its proposal.
 
 Ask answers a question from the knowledge base's read tools (`search`,
 `get`, `neighbors`, `path`, `challenges`, `contradictions`, `timeline`,
-`queue`, `sql`). Two engines can run it, chosen by `web.ask_engine`:
+`queue`, `sql`). Three engines can run it, chosen by `web.ask_engine`:
 
 | `web.ask_engine` | What runs |
 |---|---|
-| `auto` (default) | The harness when `provider.kind` is `anthropic-sdk` or `openai-compatible`, else `claude -p` |
+| `auto` (default) | `claude -p` when `provider.kind` is `claude-cli`, `codex exec` when it is `codex-cli`, and the harness for `anthropic-sdk` and `openai-compatible` |
 | `claude-cli` | `claude -p` with this knowledge base's MCP server attached and only its read tools allowed. It needs its own Claude Code login (or `ANTHROPIC_API_KEY`), whatever `provider.kind` is. It uses `provider.model_synth` and `provider.effort`, as it always has |
-| `harness` | acadus-kb's own tool loop over the configured provider, with no Claude CLI. It uses `provider.model_ask` (default `claude-opus-5-5`) at `provider.effort_ask` (`high`). It is an error with `provider.kind = "claude-cli"`, which has no chat API |
+| `codex-cli` | `codex exec` with the same MCP server and read tools, approved in advance so the run never waits for a prompt. It needs a Codex login and uses `provider.model_ask` at `provider.effort_ask`. Codex's code mode stays on for Ask, since current models call MCP tools through it; the shell tool stays off and the sandbox read-only. Codex shows each reply when it is complete, so text arrives a message at a time. The run stops after `web.ask_max_turns` tool calls or `web.ask_timeout_s` seconds; `web.ask_budget_usd` does not apply, since Codex reports no cost |
+| `harness` | acadus-kb's own tool loop over the configured provider, with no CLI. It uses `provider.model_ask` (default `claude-opus-5-5`) at `provider.effort_ask` (`high`). It is an error with `provider.kind = "claude-cli"` or `"codex-cli"`, which have no chat API |
 
 The harness gives the model the tool definitions, runs each tool call in
 process (the same code the MCP server runs), and answers every call of a turn

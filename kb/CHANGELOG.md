@@ -1,5 +1,24 @@
 # Changelog
 
+## Unreleased
+
+- New `codex-cli` provider: cards, light calls, synthesis, and Ask run
+  through the Codex CLI (`codex exec`), so a ChatGPT plan with Codex can build
+  a knowledge base. Calls run from a temporary directory with a read-only
+  sandbox, the stage prompt as Codex's instructions, `--output-schema` for the
+  reply, and the user's Codex config, rules, hooks, and tools switched off.
+  Without model keys in the file it uses `gpt-6-sol` (cards, synthesis),
+  `gpt-6-luna` (light calls), and `gpt-6-astra` (Ask). New keys
+  `provider.codex_bin` and `provider.codex_home`; see
+  `docs/configuration.md`.
+- `web.ask_engine = "codex-cli"`, the default with that provider, answers Ask
+  through `codex exec` with the knowledge base's MCP server.
+- `acadus-kb init --provider KIND` writes the provider kind, and the Codex
+  models for `codex-cli`.
+- `acadus-kb doctor` checks the Codex binary, version, and login, warns when
+  `~/.codex/AGENTS.md` would reach the calls, and flags Claude model ids under
+  `codex-cli`; `doctor --smoke` runs three Codex contract checks.
+
 ## 2.0.0 (2026-10-16)
 
 Version 2.0 lets a research organization share knowledge bases while each

@@ -1,11 +1,12 @@
 """`acadus-kb init`: config, folders, schemas, prompts, and a git repository."""
 from __future__ import annotations
 
+import re
 import subprocess
 from pathlib import Path
 
 from .assets import asset_names, asset_text
-from .config import CONFIG_NAME, TEMPLATE
+from .config import CODEX_MODELS, CONFIG_NAME, TEMPLATE
 from .util import dump_json
 
 FOLDERS = ["papers", "concepts", "challenges", "briefs", "registry", "proposals/open", "proposals/resolved",
@@ -44,7 +45,26 @@ Open this folder as an Obsidian vault to browse it. Start with
 """
 
 
-def init(path: Path, name: str | None = None, git: bool = True, kind: str = "personal") -> dict:
+def provider_template(text: str, provider: str) -> str:
+    """The config template with `provider.kind` set to `provider`; `codex-cli`
+    also gets its binary key and the Codex models."""
+    from .providers import KINDS
+    if provider not in KINDS:
+        raise ValueError(f"provider must be one of {', '.join(KINDS)}")
+    text = text.replace('kind = "claude-cli"', f'kind = "{provider}"', 1)
+    if provider == "codex-cli":
+        text = text.replace('claude_bin = "claude"', 'codex_bin = "codex"', 1)
+        # Claude Code's own keys; Codex has no budget flag and its isolation is fixed.
+        text = re.sub(r'^(max_budget_usd_per_call|isolation) = .*\n', "", text, flags=re.M)
+        for key, model in CODEX_MODELS.items():
+            def swap(m, new=f'{key} = "{model}"'):
+                return new + (" " * max(len(m.group(0)) - len(new), 1) if m.group(1) else "")
+            text = re.sub(rf'^{key} = "[^"]*"( *)(?=#|$)', swap, text, count=1, flags=re.M)
+    return text
+
+
+def init(path: Path, name: str | None = None, git: bool = True, kind: str = "personal",
+         provider: str = "claude-cli") -> dict:
     if kind not in ("personal", "shared"):
         raise ValueError("kind must be personal or shared")
     root = Path(path).resolve()
@@ -52,7 +72,7 @@ def init(path: Path, name: str | None = None, git: bool = True, kind: str = "per
     created = []
     cfg = root / CONFIG_NAME
     if not cfg.exists():
-        text = TEMPLATE.format(name=(name or root.name).replace('"', "'"))
+        text = provider_template(TEMPLATE.format(name=(name or root.name).replace('"', "'")), provider)
         cfg.write_text(text.replace('kind = "personal"', f'kind = "{kind}"', 1), encoding="utf-8")
         created.append(CONFIG_NAME)
     for folder in FOLDERS:
