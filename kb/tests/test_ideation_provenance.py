@@ -11,12 +11,12 @@ import subprocess
 import pytest
 
 from acadus_kb import doctor, extensions, index, kbid, tools, upstreams
-from acadus_kb.ideation import model, ops, refs, results, sessions, trajectory
+from acadus_kb.ideation import model, ops, refs, results, sessions
 from acadus_kb.init import init
 from acadus_kb.kb import KB, KBError, Store
 from acadus_kb.markdown import split_doc
 from acadus_kb.mcp_server import build_server
-from acadus_kb.proposals import open_proposals, resolved_proposals
+from acadus_kb.proposals import open_proposals
 from acadus_kb.tools import Ctx, ToolError
 from acadus_kb.validate import Validator
 
@@ -445,7 +445,6 @@ def test_a_kb_id_in_the_export_must_be_this_kbs(ikb, run, tmp_path):
 def test_every_validation_rule_for_results(ikb, run, tmp_path):
     iid = new(run)
     rid = add(run, iid, export(tmp_path))["result"]["id"]
-    store = Store(ikb)
 
     def put(mutate):
         from acadus_kb.markdown import join_doc, render_sections
@@ -529,7 +528,7 @@ def test_a_result_whose_idea_disappears_is_orphaned_on_read_and_never_invalid(ik
     fm, notes = ops.load(Store(ikb), other)
     fm["version"], fm["versions"] = 1, []
     p = ikb.root / "results" / f"{r2}.md"
-    p.write_text(p.read_text().replace(f"{other}@1", f"{other}@7").replace(f"version 1.", "version 7."))
+    p.write_text(p.read_text().replace(f"{other}@1", f"{other}@7").replace("version 1.", "version 7."))
     row = [r for r in run("ideation", "result", "list", "--idea", other)["results"] if r["id"] == r2][0]
     assert row["orphaned"] is True
     assert run("ideation", "result", "list", "--idea", "nope")["status"] == "failure"
