@@ -29,7 +29,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from .kb import KBError
-from .tools import ASK_TOOLS, summarize_result
+from .tools import ASK_TOOLS, ask_tools_for, summarize_result  # noqa: F401  (ASK_TOOLS: re-exported, web.py imports it from here)
 
 ENGINES = ("auto", "claude-cli", "codex-cli", "harness")
 CLI_KINDS = ("claude-cli", "codex-cli")
@@ -198,7 +198,7 @@ def ask_args(kb, question: str, workdir: str, user=None, layers=()) -> list[str]
             "--model", model, "--effort", effort,
             "--output-format", "stream-json", "--verbose", "--include-partial-messages",
             "--mcp-config", str(cfg), "--strict-mcp-config", "--tools", "",
-            "--allowedTools", ",".join(f"mcp__acadus-kb__{t}" for t in ASK_TOOLS),
+            "--allowedTools", ",".join(f"mcp__acadus-kb__{t}" for t in ask_tools_for(kb)),
             "--system-prompt-file", str(prompt), "--max-turns", str(max_turns),
             "--max-budget-usd", f"{budget:.2f}", "--no-session-persistence",
             question]
@@ -276,7 +276,7 @@ def codex_ask_args(kb, question: str, workdir: str, user=None, layers=()) -> lis
     server = "mcp_servers.acadus-kb"
     return [*CodexCLI(kb.config).base_args(model, effort, str(prompt), mcp=True),
             "-c", f"{server}.command={toml_value(command)}", "-c", f"{server}.args={toml_value(args)}",
-            "-c", f"{server}.enabled_tools={toml_value(list(ASK_TOOLS))}",
+            "-c", f"{server}.enabled_tools={toml_value(list(ask_tools_for(kb)))}",
             "-c", f'{server}.default_tools_approval_mode="approve"',
             question]
 

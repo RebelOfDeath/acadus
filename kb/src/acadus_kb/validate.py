@@ -11,6 +11,7 @@ import re
 import jsonschema
 
 from . import evidence as ev
+from . import extensions
 from .markdown import FrontmatterError, blocks_intact, split_doc
 from .model import Snapshot
 from .records import challenge_text, concept_text, order_paper_fm
@@ -47,15 +48,23 @@ def is_valid_method(text: str) -> bool:
     return bool(text) and not re.search(r"^(not enough|insufficient|cannot determine|unclear)", text, re.IGNORECASE)
 
 
-def with_packaged_additions(schema: dict, name: str) -> dict:
+def with_packaged_additions(schema: dict, name: str, ext=None) -> dict:
     """A knowledge base keeps its own copy of each schema. What a newer
     packaged schema adds is merged in, so an older copy accepts records the
     current code writes: properties and definitions it lacks, at any depth,
     and values added to an enum (a new text source or proposal kind).
-    Nothing in the local copy is removed or overridden."""
+    Nothing in the local copy is removed or overridden. For an extension's
+    schema, `ext` names the extension whose package holds the packaged copy."""
     from .assets import asset_text
     try:
-        packaged = json.loads(asset_text(f"schema/{name}.schema.json"))
+        if ext is not None:
+            from .extensions import packaged_text
+            text = packaged_text(ext, f"schema/{name}.schema.json")
+            if text is None:
+                return schema
+            packaged = json.loads(text)
+        else:
+            packaged = json.loads(asset_text(f"schema/{name}.schema.json"))
     except (FileNotFoundError, ValueError):
         return schema
     _merge_additions(schema, packaged)
@@ -96,6 +105,20 @@ class Validator:
             req = self.schemas["paper"].get("required") or []
             self.schemas["paper"]["required"] = [k for k in req if k != "reading"]
         self.ratio = float(kb.config.get("card.evidence_ratio") or 0.90)
+        # Extensions this KB enables: their proposal kinds join the proposal schema's enum (on this copy only),
+        # and each one's schemas load from schema/<ext>/ with the same additive merge the core uses.
+        from . import extensions
+        self.extensions = extensions.enabled(kb)
+        self.ext_schemas: dict[str, dict] = {}
+        for ext in self.extensions:
+            kinds = self.schemas["proposal"]["properties"]["kind"]["enum"]
+            kinds += [k for k in ext.proposal_kinds if k not in kinds]
+            self.ext_schemas[ext.name] = {}
+            for name in ext.schemas:
+                try:
+                    self.ext_schemas[ext.name][name] = with_packaged_additions(extensions.load_schema(kb, ext, name), name, ext)
+                except Exception as e:
+                    extensions.report(ext.name, f"schema {name!r} cannot be loaded: {extensions.describe(e)}", kind="schema", kb=kb)
 
     def __call__(self, store, changed: list[str] | None = None) -> list[str]:
         return self.run(store, changed)
@@ -180,8 +203,13 @@ class Validator:
             if not full and rel not in changed_set:
                 continue
             data = store.read_json(rel)
+            schema = self.schemas["proposal"]
+            if rel.startswith("proposals/resolved") and isinstance(data, dict) and data.get("kind") not in schema["properties"]["kind"]["enum"]:
+                # History is not re-validated against a closed list: a resolved proposal of a kind this KB
+                # does not know (an extension that is now disabled) is checked with the kind left open.
+                schema = {**schema, "properties": {**schema["properties"], "kind": {"type": "string"}}}
             try:
-                jsonschema.validate(data, self.schemas["proposal"])
+                jsonschema.validate(data, schema)
             except jsonschema.ValidationError as e:
                 errors.append(f"{rel}: {e.message}")
                 continue
@@ -198,6 +226,19 @@ class Validator:
 
         # Human-reviewed records stay byte-identical to their committed version.
         errors += self._human_reviewed(store, changed)
+
+        # Enabled extensions check their own records last.
+        # An extension's checks run only when this run has something of its own to check, so a broken
+        # validator cannot block a core write.
+        for ext in self.extensions:
+            if not extensions.touches(self.kb, store, ext, changed):
+                continue
+            for check in ext.validators:
+                try:
+                    errors += list(check(self.kb, store, changed, self.ext_schemas.get(ext.name, {})))
+                except Exception as e:
+                    extensions.report(ext.name, f"a validator raised {extensions.describe(e)}", kind="validator", kb=self.kb)
+                    errors.append(f"extension {ext.name}: a validator raised {type(e).__name__}: {e}")
         return errors
 
     # Checks -------------------------------------------------------------------

@@ -118,6 +118,9 @@ class KB:
         return self.root / "schema" / f"{name}.schema.json"
 
     def load_schema(self, name: str) -> dict:
+        if "." in name:       # `<extension>.<stage>`: the extension's own schema (extensions.py)
+            from .extensions import load_stage_schema
+            return load_stage_schema(self, name)
         p = self.schema_path(name)
         if not p.exists():
             from .assets import asset_text
@@ -125,6 +128,9 @@ class KB:
         return json.loads(p.read_text(encoding="utf-8"))
 
     def load_prompt(self, stage: str) -> str:
+        if "." in stage:      # `<extension>.<stage>`: the extension's own prompt
+            from .extensions import load_prompt
+            return load_prompt(self, stage)
         p = self.prompt_path(stage)
         if not p.exists():
             from .assets import asset_text

@@ -371,6 +371,15 @@ also the label similarity at which a lexical match becomes an `exactMatch`.
 | `network.offline` | `false` | Same as `--offline` everywhere |
 | `network.user_agent` | `acadus-kb/1.0 (+https://github.com/JetBrains-Research/acadus-kb)` | The `User-Agent` of lookups and downloads, with ` mailto:<sources.email>` appended when that is set. Requests to upstreams and the paper cache server send it too |
 
+## Extensions
+
+| Key | Default | Meaning |
+|---|---|---|
+| `extensions.enabled` | `[]` | The extensions this knowledge base uses, by name, in the order their tools are offered. `acadus-kb extensions enable NAME` and `disable NAME` edit it. A name that is not installed, or whose version range excludes this acadus-kb, is skipped and reported by `doctor` |
+| `<name>.*` | the extension's defaults | An enabled extension reads its own settings from a table named after it, for example `[ideation]`. Its defaults apply under any key the table leaves out. An extension's model stages take `model` and `effort` keys there and fall back to a `provider` key (for example `model_synth`) |
+
+A knowledge base that enables nothing is unaffected by the extensions installed next to it.
+
 ## Index
 
 | Key | Default | Meaning |

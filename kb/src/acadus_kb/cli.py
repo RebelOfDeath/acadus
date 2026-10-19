@@ -392,6 +392,11 @@ def cmd_reindex(args) -> dict:
 def cmd_search(args) -> dict:
     from .layered import search
     kb = _kb(args)
+    if args.kind and args.kind not in ("paper", "concept", "challenge", "claim"):
+        from . import extensions
+        if not any(args.kind in e.node_kinds for e in extensions.enabled(kb)):
+            raise KBError(f"--kind {args.kind!r} is not a kind of this knowledge base; its kinds are paper, concept, "
+                          f"challenge, claim, and those of its enabled extensions")
     res = search(kb, args.query, kind=args.kind, limit=args.limit, raw=args.raw, layer=_layer(args))
     layered = "layers" in res
     _table([([r["layer"]] if layered else []) + [r["kind"], r["id"], (r["label"] or "")[:50], r.get("section") or "",
@@ -843,13 +848,138 @@ def cmd_update_assets(args) -> dict:
     return {"status": "success", "written": written}
 
 
+def _extension_rows(kb) -> dict:
+    from . import extensions
+    from . import __version__
+    on = set(extensions.enabled_names(kb)) if kb else set()
+    rows = [{"name": e.name, "version": e.version, "requires": e.requires, "compatible": extensions.compatible(e),
+             "enabled": e.name in on, "description": e.description}
+            for e in extensions.installed().values()]
+    return {"acadus_kb": __version__, "extensions": rows, "missing": extensions.missing(kb) if kb else [],
+            "problems": extensions.problems(kb)}
+
+
+def _set_enabled(kb, names: list[str]) -> None:
+    from . import tomledit
+    from .config import CONFIG_NAME
+    path = kb.root / CONFIG_NAME
+    text = path.read_text(encoding="utf-8") if path.exists() else ""
+    path.write_text(tomledit.set_value(text, "extensions", "enabled", names), encoding="utf-8")
+
+
+def cmd_extensions(args) -> dict:
+    from . import extensions, index
+    from .init import copy_extension_assets
+    from .kb import Lock, Store
+    from .proposals import open_proposals
+    action = args.action or "list"
+    if action == "list":
+        try:
+            kb = _kb(args)
+        except KBError:
+            kb = None
+        res = _extension_rows(kb)
+        _table([[e["name"], e["version"], e["requires"], "yes" if e["compatible"] else "NO", "yes" if e["enabled"] else "no",
+                 e["description"][:50]] for e in res["extensions"]],
+               ["name", "version", "requires", "compatible", "enabled", "description"])
+        for m in res["missing"]:
+            say(f"missing: {m['name']} ({m['reason']})")
+        for p in res["problems"]:
+            say(f"problem: {p['name']}: {p['reason']}")
+        return {"status": "success", **res}
+    if not args.name:
+        raise KBError(f"usage: acadus-kb extensions {action} NAME")
+    kb = _kb(args)
+    have = extensions.installed()
+    current = extensions.enabled_names(kb)
+    if action == "enable":
+        ext = have.get(args.name)
+        if ext is None:
+            raise KBError(f"no extension named {args.name!r} is installed; installed: {', '.join(have) or 'none'}")
+        if not extensions.compatible(ext):
+            from . import __version__
+            raise KBError(f"extension {ext.name} needs acadus-kb {ext.requires}; this is {__version__}")
+        if args.name in current:
+            return {"status": "no-op", "enabled": current, "reason": f"{args.name} is already enabled"}
+        with Lock(kb, f"extensions enable {args.name}"):
+            _set_enabled(kb, current + [args.name])
+            kb = KB(kb.root)
+            written = copy_extension_assets(kb.root, ext)
+            res = index.update(kb, full=True)
+        say(f"Enabled {args.name}: {len(written)} schema and prompt files copied.")
+        return {"status": "success", "enabled": extensions.enabled_names(kb), "written": written, "index": res}
+    if action == "disable":
+        if args.name not in current:
+            return {"status": "no-op", "enabled": current, "reason": f"{args.name} is not enabled"}
+        with Lock(kb, f"extensions disable {args.name}"):
+            ext = have.get(args.name)
+            _set_enabled(kb, [n for n in current if n != args.name])
+            kb = KB(kb.root)
+            res = index.update(kb, full=True)
+        out = {"status": "success", "enabled": extensions.enabled_names(kb), "index": res,
+               "note": "its record folders and schema copies stay on disk"}
+        left = [p["id"] for p in open_proposals(Store(kb)) if ext and p["kind"] in ext.proposal_kinds]
+        if left:
+            out["warning"] = f"{len(left)} open {args.name} proposals remain; `acadus-kb validate` fails on them until the extension is enabled again or they are rejected or removed (resolved ones are not re-checked)"
+            out["open_proposals"] = left
+        say(f"Disabled {args.name}.")
+        return out
+    raise KBError(f"unknown extensions action {action!r}")
+
+
+def _require_extension(args) -> None:
+    """A command that belongs to an extension runs only in a KB that enables it."""
+    from . import extensions
+    name = getattr(args, "command", None)
+    if name in _CORE_NAMES:       # a core command never involves an extension (and needs no discovery)
+        return
+    if name in extensions.installed():
+        kb = _kb(args)
+        if name not in {e.name for e in extensions.enabled(kb)}:
+            broken = next((m for m in extensions.missing(kb) if m["name"] == name), None)
+            if broken:
+                raise KBError(f"the {name} extension is enabled but cannot be used: {broken['reason']}")
+            raise KBError(f"the {name} extension is not enabled in this knowledge base; "
+                          f"run `acadus-kb extensions enable {name}`")
+
+
 # Parser ------------------------------------------------------------------------------
 
 def _user_option(parser, what: str) -> None:
     parser.add_argument("--user", metavar="EMAIL", help=f"{what} (default: ACADUS_USER; a personal KB ignores it)")
 
 
-def build_parser() -> argparse.ArgumentParser:
+_CORE_NAMES: list[str] | None = None
+
+
+def _subcommand_names(parser) -> list[str]:
+    for action in parser._actions:
+        if isinstance(action, argparse._SubParsersAction):
+            return list(action.choices)
+    return []
+
+
+def core_command_names() -> list[str]:
+    """The core's commands, without any extension's. Built once per process."""
+    global _CORE_NAMES
+    if _CORE_NAMES is None:
+        build_parser(with_extensions=False)
+    return list(_CORE_NAMES or [])
+
+
+class _SearchKinds(tuple):
+    """The kinds `search --kind` offers in `--help` (the core's), which also
+    accepts a node kind an installed extension declares; `cmd_search` then
+    checks it against the KB's enabled extensions."""
+
+    def __contains__(self, item) -> bool:
+        if tuple.__contains__(self, item):
+            return True
+        from . import extensions
+        return any(item in e.node_kinds for e in extensions.installed().values())
+
+
+def build_parser(with_extensions: bool = True) -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="acadus-kb", description="Turn the papers you read into a maintained knowledge graph.")
     p.add_argument("--kb", help="knowledge base root (default: nearest directory with acadus-kb.toml)")
     p.add_argument("-q", "--quiet", action="store_true", help="print only the final JSON line")
@@ -960,7 +1090,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     s = sub.add_parser("search", help="lexical search with alias expansion")
     s.add_argument("query")
-    s.add_argument("--kind", choices=["paper", "concept", "challenge", "claim"])
+    s.add_argument("--kind", choices=_SearchKinds(["paper", "concept", "challenge", "claim"]))
     s.add_argument("--limit", type=int, default=20)
     s.add_argument("--raw", action="store_true", help="pass the query to FTS5 unchanged")
     _layer_option(s)
@@ -1152,16 +1282,61 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--force", action="store_true", help="overwrite local edits")
     s.set_defaults(func=cmd_update_assets)
 
+    s = sub.add_parser("extensions", help="list the installed extensions, or enable or disable one in this knowledge base")
+    s.add_argument("action", nargs="?", choices=["list", "enable", "disable"])
+    s.add_argument("name", nargs="?", help="the extension, for enable and disable")
+    s.set_defaults(func=cmd_extensions)
+
     from .server.cli import add_parser as add_server_parser, cmd_server
     add_server_parser(sub, cmd_server)
+    if with_extensions:
+        from . import extensions
+        for name, ext in extensions.installed().items():
+            if ext.cli is None:
+                continue
+            s = sub.add_parser(name, help=ext.description or f"the {name} extension")
+            inner = s.add_subparsers(dest=f"{name}_command", required=True)
+            plain = inner.add_parser
+
+            def add_inner(cmd, plain=plain, **kw):
+                return plain(cmd, parents=[common], **kw)
+            inner.add_parser = add_inner
+            try:
+                ext.cli(inner)
+            except Exception as e:      # a broken extension loses its command, nothing else
+                sub._name_parser_map.pop(name, None)
+                sub._choices_actions[:] = [a for a in sub._choices_actions if a.dest != name]
+                extensions.report(name, f"its CLI hook raised {extensions.describe(e)}", kind="cli")
+    else:
+        global _CORE_NAMES
+        _CORE_NAMES = _subcommand_names(p)
     return p
+
+
+def _command_word(argv: list[str]) -> str | None:
+    """The first non-option word of the command line, which names the command."""
+    skip = False
+    for tok in argv:
+        if skip:
+            skip = False
+        elif tok == "--kb":
+            skip = True
+        elif not tok.startswith("-"):
+            return tok
+    return None
 
 
 def main(argv: list[str] | None = None) -> int:
     global QUIET
-    args = build_parser().parse_args(argv)
+    words = list(sys.argv[1:] if argv is None else argv)
+    # A core command never needs the installed extensions, so discovery (which imports them) is skipped.
+    parser = build_parser(with_extensions=False)
+    if _command_word(words) not in _CORE_NAMES:
+        parser = build_parser()
+    args = parser.parse_args(argv)
     QUIET = args.quiet
     try:
+        _require_extension(args)
         result = args.func(args)
     except KBError as e:
         return emit({"status": "failure", "reason": str(e)})

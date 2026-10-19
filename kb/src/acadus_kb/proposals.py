@@ -16,6 +16,12 @@ KINDS = ("merge-concepts", "split-concept", "add-alias", "reparent", "merge-chal
 CONTRIBUTION_KINDS = ("contribute-paper", "contribute-concept")
 
 
+def kinds(kb) -> tuple[str, ...]:
+    """The proposal kinds this KB accepts: the core's, then those of its enabled extensions."""
+    from . import extensions
+    return KINDS + tuple(extensions.proposal_kinds(kb))
+
+
 def proposal_id(kind: str, patch: dict) -> str:
     return f"{today()}-{kind}-{short_hash(kind, json.dumps(patch, sort_keys=True))}"
 
@@ -50,7 +56,7 @@ def file_proposal(store, kind: str, summary: str, rationale: str, evidence: list
     """Files a proposal unless an identical open one already exists, or an
     identical one was rejected before (a rejection is not re-litigated by
     the same evidence)."""
-    assert kind in KINDS, kind
+    assert kind in KINDS or kind in kinds(store.kb), kind
     existing = same_patch_open(store, kind, patch)
     if existing:
         return existing

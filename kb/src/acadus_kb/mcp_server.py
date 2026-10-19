@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import inspect
 
-from . import __version__
+from . import __version__, extensions
 from .kb import KBError, LockBusy, Store
 from .tools import (REQUIRED_PATCH_KEYS, Ctx, Tool, advertised_description, advertised_params,  # noqa: F401  (re-exported)
                     federated, file_external_proposal, select)
@@ -119,11 +119,12 @@ def build_server(kb, user=None, role=None, tools=None, layers=(), source: str = 
         return user() if callable(user) else user
 
     Server, v2 = _load_server_class()
-    kwargs = {"name": "acadus-kb", "instructions": INSTRUCTIONS + (LAYER_INSTRUCTIONS if federated(kb) else "")}
+    kwargs = {"name": "acadus-kb", "instructions": INSTRUCTIONS + (LAYER_INSTRUCTIONS if federated(kb) else "")
+              + "".join("\n\n" + e.mcp_instructions for e in extensions.enabled(kb) if e.mcp_instructions)}
     if v2:
         kwargs["version"] = __version__
     server = Server(**kwargs)
-    for t in select(names=tools, role=role):
+    for t in select(names=tools, role=role, kb=kb):
         server.tool(description=advertised_description(kb, t))(_wrap(kb, t, who, tuple(layers or ()), role, source, explain_errors))
     _register_resources(server, kb, v2)
     return server
@@ -136,7 +137,7 @@ def _read_rel(kb, rel: str) -> str:
     root = kb.root.resolve()
     # The resolved path, not the one asked for, must sit in an allowed folder:
     # `papers/../overlay/personal.sqlite` starts in `papers`.
-    allowed = RESOURCE_DIRS + ("registry",)
+    allowed = RESOURCE_DIRS + extensions.record_dirs(kb) + ("registry",)
     inside = target.relative_to(root).parts[0] in allowed if root in target.parents else False
     if top not in allowed or not inside or not target.is_file():
         raise KBError(f"no knowledge base file {rel!r}")
@@ -145,7 +146,8 @@ def _read_rel(kb, rel: str) -> str:
 
 def _register_resources(server, kb, v2: bool) -> None:
     store = Store(kb)
-    rels = [r for d in RESOURCE_DIRS for r in store.list(d)] + store.list("registry", ".json")
+    dirs = RESOURCE_DIRS + extensions.record_dirs(kb)
+    rels = [r for d in dirs for r in store.list(d)] + store.list("registry", ".json")
     if v2:
         from mcp.server.mcpserver.resources import FunctionResource, ResourceSecurity
         for rel in rels:
@@ -158,7 +160,7 @@ def _register_resources(server, kb, v2: bool) -> None:
         def read_file(path: str) -> str:
             return _read_rel(kb, path)
     else:
-        for d in RESOURCE_DIRS:
+        for d in dirs:
             def make(d=d):
                 @server.resource(f"kb://{d}/{{name}}", name=f"{d} record", mime_type="text/markdown")
                 def read(name: str) -> str:

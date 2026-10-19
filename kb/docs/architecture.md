@@ -514,6 +514,39 @@ process. `ask.py` chooses between the harness and `claude -p` and is shared by
 the web page and `acadus-kb ask`. See [web-ui.md](web-ui.md#ask) and
 [mcp.md](mcp.md).
 
+## Extensions
+
+An extension is an optional part of a knowledge base that lives outside the
+core: one `Extension` object (`extensions.py`) that names its record
+folders, schemas, validator checks, index tables, tools, proposal kinds, CLI
+command, sync hooks, and model stages. A separately installed Python package
+offers one through the entry point group `acadus_kb.extensions`; a knowledge
+base turns it on with `[extensions] enabled = ["name"]`. Every core seam reads
+the same object and only for an enabled extension: the tool list of the MCP
+server and of Ask (`tools.for_kb`), the proposal kinds, appliers, and the
+`kind` enum of the proposal schema, the validator, the folders a run commits
+(`team.owned_paths`) and the MCP resources, `get` on an id of the extension's
+kind, and the index.
+
+An extension may create tables named `<name>_...` in the index and write rows
+into `nodes`, `edges`, and `nodes_fts` with the node kinds it declares, so
+`search`, `neighbors`, and `path` reach its records unchanged. It records its
+own schema version in `meta` as `ext:<name>:schema_version`; a change rebuilds
+that extension's rows and nothing else. Its edges carry `source_paper` set to
+`<name>:<record id>`. Disabling an extension removes its rows and tables;
+its record folders stay on disk. An `after_index` hook runs after an index
+update that changed something, and an `after_sync` hook runs at the end of a
+sync and reports under `extensions.<name>` in the summary.
+
+A knowledge base that enables nothing is unchanged: no extra file, index row,
+tool, proposal kind, or check, and no `meta` row. A broken extension (an
+import error, a name clash, a bad declaration) is listed by `doctor` and
+`acadus-kb extensions` and is otherwise skipped. One that fails while
+serving (an index hook, a validator, a sync hook, a getter) is reported
+for that knowledge base and never blocks reading or writing core records:
+its index work is rolled back alone, and its validator runs only when a
+change touches its own folders or proposal kinds.
+
 ## Costs
 
 The card is the expensive call: about $0.25 per paper with Sonnet 5 at

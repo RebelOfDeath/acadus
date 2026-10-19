@@ -652,7 +652,9 @@ class HostedMCP:
 
         def build():
             kb = hosting.open_kb(srv.cfg, srv.db, kb_row, user=ident.email, kb_scope=ident.kb_scope)
-            server = build_server(kb, user=ident.email, role=role, tools=names, layers=layers, source=ident.email,
+            # The extension tools of this KB follow the core's; `names` was chosen before the KB was open.
+            offered = names + [t.name for t in T.select(role=role, writes=not ident.read_only, kb=kb) if t.name not in T.REGISTRY]
+            server = build_server(kb, user=ident.email, role=role, tools=offered, layers=layers, source=ident.email,
                                   explain_errors=True)
             return kb, getattr(server, "_lowlevel_server", None) or getattr(server, "_mcp_server")
 

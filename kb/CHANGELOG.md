@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+- Extensions: an optional part of a knowledge base that a separately
+  installed package can provide through the entry point group
+  `acadus_kb.extensions`. An extension can add record folders and schemas,
+  validator checks, index tables and graph nodes, tools for MCP and Ask,
+  proposal kinds, a CLI command, sync hooks, and model stages with their own
+  `model` and `effort` keys. A knowledge base enables one with
+  `[extensions] enabled = [...]`; one that enables none behaves exactly as
+  before.
+- New command `acadus-kb extensions [list|enable NAME|disable NAME]`.
+  `doctor` checks each enabled extension and reports extensions that failed to
+  load. See `docs/architecture.md` and `docs/configuration.md`.
 - New `codex-cli` provider: cards, light calls, synthesis, and Ask run
   through the Codex CLI (`codex exec`), so a ChatGPT plan with Codex can build
   a knowledge base. Calls run from a temporary directory with a read-only

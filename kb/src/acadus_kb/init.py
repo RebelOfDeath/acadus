@@ -121,8 +121,24 @@ def init(path: Path, name: str | None = None, git: bool = True, kind: str = "per
     return {"status": "success", "root": str(root), "created": created, "git": git_status}
 
 
+def copy_extension_assets(root: Path, ext, force: bool = False) -> list[str]:
+    """Copies an extension's packaged schemas to `schema/<ext>/` and its stage
+    prompts to `prompts/<ext>/` in the KB, the ones that are missing (or all,
+    with force). Returns the KB-relative paths written."""
+    from .extensions import packaged_files
+    written = []
+    for rel, text in packaged_files(ext).items():
+        p = root / rel
+        if force or not p.exists():
+            p.parent.mkdir(parents=True, exist_ok=True)
+            p.write_text(text, encoding="utf-8")
+            written.append(rel)
+    return written
+
+
 def update_assets(root: Path, force: bool = False) -> list[str]:
-    """Copies packaged prompts and schemas that are missing (or all, with force)."""
+    """Copies packaged prompts and schemas that are missing (or all, with
+    force), and the same for each extension the KB enables."""
     written = []
     for folder in ("prompts", "schema"):
         for fname in asset_names(folder):
@@ -131,4 +147,9 @@ def update_assets(root: Path, force: bool = False) -> list[str]:
                 p.parent.mkdir(parents=True, exist_ok=True)
                 p.write_text(asset_text(f"{folder}/{fname}"), encoding="utf-8")
                 written.append(f"{folder}/{fname}")
+    from .extensions import enabled
+    from .kb import KB
+    if (root / CONFIG_NAME).exists():
+        for ext in enabled(KB(root)):
+            written += copy_extension_assets(root, ext, force=force)
     return written

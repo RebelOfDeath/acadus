@@ -223,6 +223,10 @@ def sync(kb, plan: bool = False, stale_limit: int | None = None, budget_usd: flo
             log.event("stage", stage="index", state="start")
             summary["index"] = idx.update(kb, Store(kb))
             log.event("stage", stage="index", state="done")
+            from . import extensions
+            ext_results = extensions.run_hook(kb, "after_sync", summary, log)
+            if ext_results:
+                summary["extensions"] = ext_results
             if ctx._runner is not None and ctx._runner.fatal_error:
                 summary["status"] = "partial"
                 summary["reason"] = f"model provider unavailable, model stages skipped: {ctx._runner.fatal_error}"

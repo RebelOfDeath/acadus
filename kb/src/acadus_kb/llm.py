@@ -65,8 +65,21 @@ def stage_effort(kb, key: str) -> str:
 
 
 def stage_model(kb, stage: str) -> tuple[str, str]:
+    if "." in stage:      # `<extension>.<stage>`: resolved from the extension's declaration
+        from . import extensions
+        ext, short, _ = extensions.split_stage(stage)
+        return extensions.stage_model(kb, ext, short), extensions.stage_effort(kb, ext, short)
     mkey, ekey = STAGE_MODEL[stage]
     return kb.config.get(f"provider.{mkey}"), stage_effort(kb, ekey)
+
+
+def code_version(stage: str) -> str:
+    """The prompt-building code version of a stage: the core's table, or the
+    declaration of an extension stage (`<extension>.<stage>`)."""
+    if "." in stage:
+        from . import extensions
+        return extensions.split_stage(stage)[2].code_version
+    return CODE_VERSIONS[stage]
 
 
 def _version_parts(kb, stage: str) -> tuple[str, str, str]:
@@ -83,7 +96,7 @@ def stage_version(kb, stage: str) -> str:
     a model must not mark finished work stale (`recard` re-runs work on
     purpose). The Claude Code version is logged per run and left out."""
     prefix, prompt, schema = _version_parts(kb, stage)
-    return f"{prefix}-{hex_hash(prompt, schema, CODE_VERSIONS[stage])}"
+    return f"{prefix}-{hex_hash(prompt, schema, code_version(stage))}"
 
 
 def legacy_stage_version(kb, stage: str, model: str) -> str:
@@ -107,7 +120,7 @@ def legacy_versions(kb, stage: str, model: str | None = None) -> dict[str, str]:
     none is recorded, for every candidate. The prompt and schema are read once."""
     prefix, prompt, schema = _version_parts(kb, stage)
     models = [model] if model else legacy_model_candidates(kb, stage)
-    return {m: f"{prefix}-{hex_hash(prompt, schema, m, CODE_VERSIONS[stage])}" for m in models}
+    return {m: f"{prefix}-{hex_hash(prompt, schema, m, code_version(stage))}" for m in models}
 
 
 def version_is_current(kb, stage: str, record: dict) -> bool:

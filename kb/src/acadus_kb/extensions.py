@@ -1,0 +1,627 @@
+"""Extensions: optional parts of a knowledge base that live outside the core.
+
+An extension is one `Extension` object: a name, a version, the acadus-kb
+versions it supports, and any of: record folders, schemas, validator checks,
+an index hook, tools, proposal kinds, a CLI command, sync hooks, and model
+stages. Every core seam reads that one object, so a reader learns everything
+an extension adds in one place.
+
+Discovery is through the entry point group `acadus_kb.extensions`; an entry
+names an `Extension` or a function that returns one. A KB turns an extension
+on with `[extensions] enabled = ["name"]` in acadus-kb.toml, and only then
+does any seam see it. A KB that enables nothing has no extra files, tools,
+index rows, proposal kinds, or checks; the core's output for it is unchanged.
+
+A broken package must not stop a KB from opening: an entry point that fails
+to import, returns the wrong type, or declares something invalid is reported
+by `problems()` (which `doctor` and `acadus-kb extensions` print) and is
+otherwise skipped."""
+from __future__ import annotations
+
+import copy
+import importlib.metadata
+import importlib.resources
+import json
+import re
+import threading
+from contextlib import contextmanager
+from dataclasses import dataclass, field
+from typing import Any, Callable
+
+from . import __version__
+
+GROUP = "acadus_kb.extensions"
+NAME_RE = re.compile(r"^[a-z][a-z0-9-]{0,39}$")
+RESERVED_NAMES = frozenset({"local", "all", "x", "api", "extensions"})
+CORE_NODE_KINDS = frozenset({"paper", "concept", "challenge", "claim"})
+MAX_RUNTIME_PROBLEMS = 50
+# Folders the core owns; an extension cannot claim them as its record folders.
+CORE_DIRS = frozenset({"papers", "concepts", "challenges", "briefs", "registry", "proposals", "overlay", "schema",
+                       "prompts", "inbox", "skills"})
+HOOK_NAMES = ("after_index", "after_sync")
+
+
+# The declaration ------------------------------------------------------------------------
+
+@dataclass(frozen=True)
+class ProposalKind:
+    """A proposal kind an extension adds. `applier(ctx, patch, data)` is
+    called like a core applier (it may raise `apply.Obsolete`);
+    `agent_may_file` lets the `propose` tool (and so an agent) file it."""
+    required_keys: tuple
+    applier: Callable
+    agent_may_file: bool = False
+
+
+@dataclass(frozen=True)
+class Stage:
+    """A model stage of an extension. `[<ext>] <model_key>` names its model,
+    else the core provider key `provider.<fallback_model>` applies; the same
+    for effort. `code_version` is bumped like `llm.CODE_VERSIONS` when the
+    code that builds the stage's prompt changes."""
+    model_key: str
+    effort_key: str
+    fallback_model: str
+    fallback_effort: str
+    code_version: str = "1"
+
+
+@dataclass(frozen=True)
+class IndexHook:
+    """What an extension adds to the index.
+
+    `schema_sql` creates its tables, which must be named `<name with _>_...`
+    and be created with IF NOT EXISTS (it runs on every update). `version` is
+    recorded in `meta` as `ext:<name>:schema_version`; when it differs from
+    the recorded one, the extension's rows are deleted and `update` is called
+    with `full=True`. `update(kb, con, store, full)` brings the extension's
+    rows in line with its files and returns whether it changed anything; it
+    runs inside the index's transaction and must not commit. Edges it writes
+    use `source_paper = '<name>:<record id>'`, which is how a rebuild finds
+    them; nodes and `nodes_fts` rows use one of the extension's `node_kinds`."""
+    version: str
+    schema_sql: str
+    update: Callable
+
+
+@dataclass(frozen=True, eq=False)
+class Extension:
+    name: str
+    version: str
+    requires: str
+    description: str = ""
+    record_dirs: tuple = ()
+    schemas: tuple = ()
+    schema_package: str = ""
+    defaults: dict = field(default_factory=dict)
+    validators: tuple = ()
+    index: IndexHook | None = None
+    tools: tuple = ()
+    ask_tools: tuple = ()
+    mcp_instructions: str = ""
+    proposal_kinds: dict = field(default_factory=dict)
+    cli: Callable | None = None
+    hooks: dict = field(default_factory=dict)
+    stages: dict = field(default_factory=dict)
+    node_kinds: dict = field(default_factory=dict)
+    node_kind_of: Callable | None = None
+    # Declared for the web UI, the org server, and jobs (wired in later units).
+    web_routes: tuple = ()
+    web_assets_package: str = ""
+    nav: tuple = ()
+    server_routes: tuple = ()
+    jobs: dict = field(default_factory=dict)
+    migrations: tuple = ()
+    server_tables: tuple = ()
+
+    @property
+    def table_prefix(self) -> str:
+        return self.name.replace("-", "_") + "_"
+
+
+# Versions -------------------------------------------------------------------------------
+
+_CLAUSE_RE = re.compile(r"^(>=|<=|==|!=|>|<)\s*(\d+(?:\.\d+)*)")
+_VERSION_RE = re.compile(r"^\s*(\d+(?:\.\d+)*)")
+
+
+def parse_version(text: str) -> tuple[int, ...]:
+    """The numeric part of a dotted version; a pre-release suffix is ignored."""
+    m = _VERSION_RE.match(str(text))
+    if not m:
+        raise ValueError(f"not a version: {text!r}")
+    return tuple(int(p) for p in m.group(1).split("."))
+
+
+def _pad(a: tuple, b: tuple) -> tuple[tuple, tuple]:
+    n = max(len(a), len(b))
+    return a + (0,) * (n - len(a)), b + (0,) * (n - len(b))
+
+
+def satisfies(version: str, spec: str) -> bool:
+    """True when `version` meets every clause of `spec`, a comma-joined list
+    of `>=`, `>`, `<=`, `<`, `==`, `!=` over dotted integers (`>=2.1,<3`).
+    Raises ValueError for a clause it cannot read."""
+    have = parse_version(version)
+    clauses = [c.strip() for c in str(spec).split(",") if c.strip()]
+    if not clauses:
+        raise ValueError("an empty version range")
+    for clause in clauses:
+        m = _CLAUSE_RE.match(clause)
+        if not m or m.end() != len(clause):
+            raise ValueError(f"not a version clause: {clause!r}")
+        a, b = _pad(have, parse_version(m.group(2)))
+        ok = {">=": a >= b, ">": a > b, "<=": a <= b, "<": a < b, "==": a == b, "!=": a != b}[m.group(1)]
+        if not ok:
+            return False
+    return True
+
+
+def compatible(ext: Extension) -> bool:
+    try:
+        return satisfies(__version__, ext.requires)
+    except ValueError:
+        return False
+
+
+# Discovery ------------------------------------------------------------------------------
+
+_lock = threading.RLock()
+_found: tuple[dict[str, Extension], list[dict]] | None = None
+_extra: dict[str, Extension] = {}
+_extra_problems: list[dict] = []
+_process_problems: list[dict] = []          # about packages, not a KB: a parser hook that raised, an unreadable package
+_runtime: dict[str, list[dict]] = {}        # by KB root: what went wrong while serving that KB
+_core_commands: frozenset | None = None
+_core_tables: frozenset | None = None
+
+
+def core_commands() -> frozenset:
+    """The names of the core's CLI commands (cached; an extension cannot take one)."""
+    global _core_commands
+    if _core_commands is None:
+        from . import cli
+        _core_commands = frozenset(cli.core_command_names())
+    return _core_commands
+
+
+def core_table_names() -> frozenset:
+    """Every table and index name of the core's index schema, FTS shadow tables included."""
+    global _core_tables
+    if _core_tables is None:
+        import sqlite3
+        from . import index
+        con = sqlite3.connect(":memory:")
+        try:
+            con.executescript(index.SCHEMA)
+            _core_tables = frozenset(r[0] for r in con.execute("SELECT name FROM sqlite_master"))
+        finally:
+            con.close()
+    return _core_tables
+
+
+def describe(e: BaseException) -> str:
+    return f"{type(e).__name__}: {e}"
+
+
+def report(name: str, reason: str, kind: str = "runtime", kb=None) -> None:
+    """Notes a problem found while serving: a tool name clash, a hook that
+    raised. With a `kb` it belongs to that KB (keyed by its root, the root
+    replaced by `<knowledge base>` in the text, the newest 50 kept); without
+    one it is about a package and is process-wide. Repeats are kept once."""
+    with _lock:
+        if kb is None:
+            entry = {"name": name, "kind": kind, "reason": reason}
+            if entry not in _process_problems:
+                _process_problems.append(entry)
+            return
+        for root in {str(kb.root), str(kb.root.resolve())}:
+            reason = reason.replace(root, "<knowledge base>")
+        entry = {"name": name, "kind": kind, "reason": reason}
+        mine = _runtime.setdefault(str(kb.root), [])
+        if entry in mine:
+            mine.remove(entry)
+        mine.append(entry)
+        del mine[:-MAX_RUNTIME_PROBLEMS]
+
+
+def invalid(ext: Any) -> str | None:
+    """Why `ext` cannot be an extension, or None."""
+    if not isinstance(ext, Extension):
+        return f"expected an acadus_kb.extensions.Extension, got {type(ext).__name__}"
+    name = ext.name
+    if not isinstance(name, str) or not NAME_RE.match(name):
+        return f"name {name!r} must match {NAME_RE.pattern}"
+    if name in RESERVED_NAMES or name in core_commands():
+        return f"name {name!r} is a core command or reserved word"
+    prefix = ext.table_prefix
+    if prefix.startswith("sqlite") or any(t.startswith(prefix) for t in core_table_names()):
+        return f"name {name!r} would give its tables names the core's index already uses ({prefix}...)"
+    if not isinstance(ext.version, str) or not ext.version:
+        return "version must be a non-empty string"
+    try:
+        parse_version(ext.version)
+        satisfies(__version__, ext.requires)
+    except ValueError as e:
+        return f"bad version or `requires`: {e}"
+    from .proposals import KINDS
+    for kind in ext.proposal_kinds:
+        if not kind.startswith(name + "-") or kind in KINDS:
+            return f"proposal kind {kind!r} must start with {name + '-'!r} and not be a core kind"
+        if not isinstance(ext.proposal_kinds[kind], ProposalKind):
+            return f"proposal kind {kind!r} must be a ProposalKind"
+    for d in ext.record_dirs:
+        if not isinstance(d, str) or not re.match(r"^[a-z][a-z0-9_-]*$", d) or d in CORE_DIRS:
+            return f"record folder {d!r} must be a plain lower-case name and not one of the core's folders"
+    for key in ext.hooks:
+        if key not in HOOK_NAMES:
+            return f"unknown hook {key!r}; the hooks are {', '.join(HOOK_NAMES)}"
+    for stage, st in ext.stages.items():
+        if not isinstance(st, Stage) or not re.match(r"^[a-z][a-z0-9_]*$", stage):
+            return f"stage {stage!r} must be a Stage with a name of lower-case letters, digits, and underscores"
+    for kind in ext.node_kinds:
+        if not isinstance(kind, str) or not kind or kind in CORE_NODE_KINDS:
+            return f"node kind {kind!r} must be a non-empty string and not a core kind"
+    bad = _bad_shape(ext)
+    if bad:
+        return bad
+    if ext.index is not None:
+        return _bad_index_sql(ext)
+    return None
+
+
+def _bad_shape(ext: Extension) -> str | None:
+    """Wrong types in the parts the core will call or read, found before any of it is used."""
+    from .tools import Tool
+    for t in ext.tools:
+        if not isinstance(t, Tool):
+            return f"tools must be Tool objects (build them with acadus_kb.tools.ext_tool), got {type(t).__name__}"
+    for label, items in (("validators", ext.validators), ("hooks", ext.hooks.values()),
+                         ("node_kinds", ext.node_kinds.values())):
+        if not all(callable(f) for f in items):
+            return f"every entry of {label} must be callable"
+    if ext.node_kind_of is not None and not callable(ext.node_kind_of):
+        return "node_kind_of must be callable"
+    if ext.cli is not None and not callable(ext.cli):
+        return "cli must be callable"
+    for kind, pk in ext.proposal_kinds.items():
+        if not callable(pk.applier) or not isinstance(pk.required_keys, (tuple, list)):
+            return f"proposal kind {kind!r} needs a callable applier and a tuple of required keys"
+    if not all(isinstance(n, str) for n in ext.ask_tools):
+        return "ask_tools must be tool names"
+    return None
+
+
+def _clash(ext: Extension, others) -> str | None:
+    """A record folder or node kind an extension found earlier already claims."""
+    for other in others:
+        if other.name == ext.name:
+            continue
+        dirs = set(ext.record_dirs) & set(other.record_dirs)
+        kinds = set(ext.node_kinds) & set(other.node_kinds)
+        if dirs or kinds:
+            return f"{'record folder' if dirs else 'node kind'} {sorted(dirs or kinds)[0]!r} is already claimed by {other.name}"
+    return None
+
+
+_CREATE_RE = re.compile(r"^\s*CREATE\s+(?:VIRTUAL\s+)?(TABLE|INDEX)\s+(IF\s+NOT\s+EXISTS\s+)?[\"`\[]?(\w+)",
+                        re.IGNORECASE)
+_ON_RE = re.compile(r"\bON\s+[\"`\[]?(\w+)", re.IGNORECASE)
+
+
+def index_statements(sql: str) -> list[str]:
+    import sqlite3
+    out, buf = [], ""
+    for line in sql.splitlines(keepends=True):
+        buf += line
+        if sqlite3.complete_statement(buf):
+            if buf.strip().rstrip(";").strip():
+                out.append(buf.strip())
+            buf = ""
+    if buf.strip():
+        out.append(buf.strip())
+    return out
+
+
+def index_tables(ext: Extension) -> list[str]:
+    """The tables an extension's `schema_sql` creates."""
+    tables = []
+    for stmt in index_statements(ext.index.schema_sql):
+        m = _CREATE_RE.match(stmt)
+        if m and m.group(1).upper() == "TABLE":
+            tables.append(m.group(3))
+    return tables
+
+
+def _bad_index_sql(ext: Extension) -> str | None:
+    hook = ext.index
+    if not isinstance(hook, IndexHook) or not hook.version or not callable(hook.update):
+        return "index must be an IndexHook with a version and an update function"
+    for stmt in index_statements(hook.schema_sql):
+        m = _CREATE_RE.match(stmt)
+        if not m:
+            return f"index schema_sql may only contain CREATE TABLE and CREATE INDEX statements, not {stmt[:40]!r}"
+        if not m.group(2):
+            return f"index statement for {m.group(3)!r} must use IF NOT EXISTS, since it runs on every update"
+        if not m.group(3).startswith(ext.table_prefix):
+            return f"index object {m.group(3)!r} must be named {ext.table_prefix}..."
+        if m.group(1).upper() == "INDEX":
+            on = _ON_RE.search(stmt)
+            if not on or not on.group(1).startswith(ext.table_prefix):
+                return f"index {m.group(3)!r} must be on one of the extension's own tables"
+    return None
+
+
+def _discover() -> tuple[dict[str, Extension], list[dict]]:
+    found: dict[str, Extension] = {}
+    problems: list[dict] = []
+    for ep in importlib.metadata.entry_points(group=GROUP):
+        try:
+            obj = ep.load()
+            if not isinstance(obj, Extension) and callable(obj):
+                obj = obj()
+        except Exception as e:  # a broken third-party package must not stop the core
+            problems.append({"name": ep.name, "kind": "entry-point", "reason": f"could not load: {type(e).__name__}: {e}"})
+            continue
+        try:
+            why = invalid(obj) or _clash(obj, found.values())
+        except Exception as e:  # a malformed declaration must not stop discovery
+            why = f"could not be checked: {describe(e)}"
+        if why:
+            problems.append({"name": ep.name, "kind": "entry-point", "reason": why})
+        elif obj.name in found:
+            problems.append({"name": obj.name, "kind": "entry-point", "reason": "another entry point already provides this name"})
+        else:
+            found[obj.name] = obj
+    return found, problems
+
+
+def _cached() -> tuple[dict[str, Extension], list[dict]]:
+    global _found
+    with _lock:
+        if _found is None:
+            _found = _discover()
+        return _found
+
+
+def installed() -> dict[str, Extension]:
+    """Every usable extension of this process, by name (cached)."""
+    return {**_cached()[0], **_extra}
+
+
+def problems(kb=None) -> list[dict]:
+    """What went wrong, as `{name, kind, reason}`: discovery and package
+    problems for the whole process, and with a `kb` also what went wrong
+    while serving that KB."""
+    with _lock:
+        mine = _runtime.get(str(kb.root), []) if kb is not None else []
+        return [*_cached()[1], *_extra_problems, *_process_problems, *mine]
+
+
+def _reset_for_tests() -> None:
+    global _found
+    with _lock:
+        _found = None
+        _extra.clear()
+        _extra_problems.clear()
+        _process_problems.clear()
+        _runtime.clear()
+    importlib.invalidate_caches()
+
+
+@contextmanager
+def registered(ext):
+    """Makes `ext` installed for the duration of a `with` block without an
+    entry point, for tests. An invalid one lands in `problems()`."""
+    try:
+        why = invalid(ext) or _clash(ext, installed().values())
+    except Exception as e:
+        why = f"could not be checked: {describe(e)}"
+    name = getattr(ext, "name", repr(ext))
+    with _lock:
+        if why:
+            _extra_problems.append({"name": name, "kind": "registered", "reason": why})
+        else:
+            _extra[name] = ext
+    try:
+        yield ext
+    finally:
+        with _lock:
+            _extra.pop(name, None)
+            _extra_problems[:] = [p for p in _extra_problems if not (p["name"] == name and p["kind"] == "registered")]
+
+
+# What a KB enables -----------------------------------------------------------------------
+
+def enabled_names(kb) -> list[str]:
+    """The names `[extensions] enabled` lists, in order, whether or not they are usable."""
+    raw = kb.config.get("extensions.enabled")
+    if not isinstance(raw, list):
+        return []
+    return list(dict.fromkeys(n for n in raw if isinstance(n, str)))
+
+
+def enabled(kb) -> list[Extension]:
+    """The extensions this KB enables that are installed and compatible, in
+    the order the config lists them. Read from the config on every call, so a
+    reloaded config is noticed."""
+    names = enabled_names(kb)
+    if not names:
+        return []
+    have = installed()
+    return [have[n] for n in names if n in have and compatible(have[n])]
+
+
+def missing(kb) -> list[dict]:
+    """The names listed but not usable here, each with the reason."""
+    have = installed()
+    out = []
+    for n in enabled_names(kb):
+        if n not in have:
+            out.append({"name": n, "reason": "not installed"})
+        elif not compatible(have[n]):
+            out.append({"name": n, "reason": f"needs acadus-kb {have[n].requires}; this is {__version__}"})
+    return out
+
+
+def ext_config(kb, ext: Extension) -> dict:
+    """The extension's defaults with the KB's `[<name>]` table laid over them."""
+    from .config import _merge
+    own = kb.config.get(ext.name)
+    return _merge(copy.deepcopy(ext.defaults), own if isinstance(own, dict) else {})
+
+
+def record_dirs(kb) -> tuple[str, ...]:
+    return tuple(d for e in enabled(kb) for d in e.record_dirs)
+
+
+def proposal_kinds(kb) -> dict[str, ProposalKind]:
+    return {k: pk for e in enabled(kb) for k, pk in e.proposal_kinds.items()}
+
+
+def applier(kb, kind: str):
+    pk = proposal_kinds(kb).get(kind)
+    return pk.applier if pk else None
+
+
+def node_getter(kb, node_id: str):
+    """`(extension, getter)` of the enabled extension that claims `node_id`, or None.
+    An extension whose `node_kind_of` raises is reported and passed over."""
+    for e in enabled(kb):
+        if e.node_kind_of is None:
+            continue
+        try:
+            kind = e.node_kind_of(node_id)
+        except Exception as ex:
+            report(e.name, f"node_kind_of raised {describe(ex)}", kind="node-kind", kb=kb)
+            continue
+        if kind and kind in e.node_kinds:
+            return e, e.node_kinds[kind]
+    return None
+
+
+def touches(kb, store, ext: Extension, changed) -> bool:
+    """True when a validation run has something of this extension to check:
+    a full run, a changed file in one of its record folders, or a changed
+    proposal of one of its kinds."""
+    if changed is None:
+        return True
+    for rel in changed:
+        if any(rel.startswith(d + "/") for d in ext.record_dirs):
+            return True
+        if rel.startswith("proposals/") and ext.proposal_kinds:
+            try:
+                data = store.read_json(rel)
+            except Exception:
+                continue
+            if isinstance(data, dict) and data.get("kind") in ext.proposal_kinds:
+                return True
+    return False
+
+
+# Stages ---------------------------------------------------------------------------------
+
+def split_stage(stage: str) -> tuple[Extension, str, Stage]:
+    """`ideation.converse` to its extension, short name, and `Stage`."""
+    name, _, short = stage.partition(".")
+    ext = installed().get(name)
+    st = ext.stages.get(short) if ext else None
+    if st is None:
+        raise KeyError(stage)
+    return ext, short, st
+
+
+def stage_model(kb, ext: Extension, stage: str) -> str | None:
+    st = ext.stages[stage]
+    return ext_config(kb, ext).get(st.model_key) or kb.config.get(f"provider.{st.fallback_model}")
+
+
+def stage_effort(kb, ext: Extension, stage: str) -> str:
+    from . import llm
+    st = ext.stages[stage]
+    return ext_config(kb, ext).get(st.effort_key) or llm.stage_effort(kb, st.fallback_effort)
+
+
+# Packaged files ---------------------------------------------------------------------------
+
+def packaged_text(ext: Extension, rel: str) -> str | None:
+    """A file of the extension's package (its `schema/` or `prompts/` folder), or None."""
+    if not ext.schema_package:
+        return None
+    try:
+        return importlib.resources.files(ext.schema_package).joinpath(rel).read_text(encoding="utf-8")
+    except (FileNotFoundError, NotADirectoryError):
+        return None
+    except Exception as e:  # importing the package may run any code
+        report(ext.name, f"its package {ext.schema_package!r} cannot be read: {describe(e)}", kind="package")
+        return None
+
+
+def load_schema(kb, ext: Extension, name: str) -> dict:
+    """The KB's copy of one of the extension's schemas, else the packaged one."""
+    p = kb.root / "schema" / ext.name / f"{name}.schema.json"
+    if p.exists():
+        return json.loads(p.read_text(encoding="utf-8"))
+    text = packaged_text(ext, f"schema/{name}.schema.json")
+    if text is None:
+        raise FileNotFoundError(f"extension {ext.name} has no schema {name!r}")
+    return json.loads(text)
+
+
+def load_prompt(kb, stage: str) -> str:
+    """The prompt of an extension stage: `prompts/<ext>/<stage>.md` in the
+    KB, else the one packaged next to the extension's schemas."""
+    ext, short, _ = split_stage(stage)
+    p = kb.root / "prompts" / ext.name / f"{short}.md"
+    if p.exists():
+        return p.read_text(encoding="utf-8")
+    text = packaged_text(ext, f"prompts/{short}.md")
+    if text is None:
+        raise FileNotFoundError(f"extension {ext.name} has no prompt for stage {short!r}")
+    return text
+
+
+def load_stage_schema(kb, stage: str) -> dict:
+    ext, short, _ = split_stage(stage)
+    return load_schema(kb, ext, short)
+
+
+def packaged_files(ext: Extension) -> dict[str, str]:
+    """KB-relative path -> text for everything the extension packages: its
+    schemas as `schema/<ext>/<name>.schema.json` and the prompts of its
+    stages as `prompts/<ext>/<stage>.md`."""
+    out = {}
+    for name in ext.schemas:
+        text = packaged_text(ext, f"schema/{name}.schema.json")
+        if text is not None:
+            out[f"schema/{ext.name}/{name}.schema.json"] = text
+    for short in ext.stages:
+        text = packaged_text(ext, f"prompts/{short}.md")
+        if text is not None:
+            out[f"prompts/{ext.name}/{short}.md"] = text
+    return out
+
+
+# Hooks ----------------------------------------------------------------------------------
+
+def run_hook(kb, key: str, *args) -> dict[str, Any]:
+    """Calls each enabled extension's hook `key` and collects the non-None
+    results by name. A hook that raises is reported, not propagated: a
+    broken extension must not break a sync or a read."""
+    out = {}
+    for e in enabled(kb):
+        fn = e.hooks.get(key)
+        if fn is None:
+            continue
+        try:
+            res = fn(kb, *args)
+        except Exception as ex:
+            report(e.name, f"{key} raised {describe(ex)}", kind="hook", kb=kb)
+            res = {"status": "failure", "error": f"{type(ex).__name__}: {ex}"} if key == "after_sync" else None
+        if res is not None:
+            out[e.name] = res
+    return out
+
+
+def signature(exts) -> str:
+    return ",".join(sorted(e.name for e in exts))
