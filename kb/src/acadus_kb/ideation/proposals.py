@@ -46,7 +46,8 @@ PATCH_SCHEMAS = {
         "properties": {"idea_id": {"type": "string", "pattern": model.ID_RE.pattern}, **ENTRY_PROPS}},
     "ideation-status": {
         "type": "object", "additionalProperties": False, "required": ["idea_id", "status"],
-        "properties": {"idea_id": {"type": "string", "pattern": model.ID_RE.pattern}, "status": {"enum": list(STATUSES)}}},
+        "properties": {"idea_id": {"type": "string", "pattern": model.ID_RE.pattern}, "status": {"enum": list(STATUSES)},
+                       "result": {"type": "string", "pattern": "^result-[a-z0-9-]+-[a-z2-7]{6}$"}}},
 }
 KINDS_REQUIRED = {k: tuple(v["required"]) for k, v in PATCH_SCHEMAS.items()}
 
@@ -142,6 +143,9 @@ def _status(ctx, patch, data) -> dict:
         raise KBError(why)
     if not ops.exists(ctx.store, patch["idea_id"]):
         raise Obsolete(f"idea {patch['idea_id']!r} no longer exists")
+    fm, _ = ops.load(ctx.store, patch["idea_id"])
+    if fm["status"] == patch["status"]:
+        raise Obsolete(f"{patch['idea_id']} already has the status {patch['status']!r}")
     res = ops.set_status(ctx.store, patch["idea_id"], patch["status"], ops.who(ctx.kb, ctx.user))
     return {"idea": patch["idea_id"], "status": patch["status"], "previous": res["previous"]}
 

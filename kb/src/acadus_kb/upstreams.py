@@ -243,12 +243,34 @@ def status(kb, up: Upstream) -> dict:
     hosted = kb.upstream_resolver is not None
     pulled = hosted or has_mirror(kb, up.name)
     stale = meta.get("stale") or None
-    return {"name": up.name, "source": up.source, "hosted": hosted, "pulled": pulled,
-            "pulled_at": meta.get("pulled_at"), "checked_at": meta.get("checked_at"), "etag": meta.get("etag"),
-            "head": meta.get("head"), "stale": bool(stale), "stale_since": (stale or {}).get("since"),
-            "stale_reason": (stale or {}).get("reason"), "last_error": meta.get("last_error"),
-            "papers": meta.get("papers"), "concepts": meta.get("concepts"), "kind": meta.get("kind"),
-            "bytes": meta.get("bytes")}
+    out = {"name": up.name, "source": up.source, "hosted": hosted, "pulled": pulled,
+           "pulled_at": meta.get("pulled_at"), "checked_at": meta.get("checked_at"), "etag": meta.get("etag"),
+           "head": meta.get("head"), "stale": bool(stale), "stale_since": (stale or {}).get("since"),
+           "stale_reason": (stale or {}).get("reason"), "last_error": meta.get("last_error"),
+           "papers": meta.get("papers"), "concepts": meta.get("concepts"), "kind": meta.get("kind"),
+           "bytes": meta.get("bytes")}
+    kb_id = _upstream_id(kb, up, meta)
+    if kb_id:
+        out["id"] = kb_id        # only when the upstream has one, so the output for upstreams without ids is unchanged
+    return out
+
+
+def _upstream_id(kb, up: Upstream, meta: dict) -> str | None:
+    """The `[kb] id` of the upstream: from the config its mirror kept (a pull keeps the snapshot's `acadus-kb.toml`), or, on a server
+    that reads an upstream in place, from that KB's own config."""
+    if kb.upstream_resolver is not None:
+        try:
+            hosted = kb.upstream_resolver(up)
+            value = hosted.config.get("kb.id") if hosted is not None else None
+        except Exception:
+            return None
+        return value if isinstance(value, str) and value else None
+    from .config import CONFIG_NAME, Config
+    try:                                        # the mirror keeps the upstream's own config, so even an unchanged pull has it
+        value = Config.load(mirror_root(kb, up.name) / CONFIG_NAME).get("kb.id")
+    except Exception:
+        return None
+    return value if isinstance(value, str) and value else None
 
 
 def statuses(kb) -> list[dict]:

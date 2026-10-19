@@ -381,7 +381,8 @@ def test_get_returns_versions_grounding_labels_links_and_the_flag(ikb, run):
 def test_tools_are_offered_only_when_enabled_and_by_role(ikb, golden_kb, run):
     server = build_server(ikb)
     names = tool_names(server)
-    assert names[-6:] == ["ideas", "idea_suggest", "idea_ground", "sessions", "session_new", "session_say"]
+    assert names[-9:] == ["ideas", "idea_suggest", "idea_ground", "sessions", "session_new", "session_say", "results",
+                          "result_record", "trajectory"]
     assert server.instructions.endswith("\n\n" + extensions.installed()["ideation"].mcp_instructions)
     reader = tool_names(build_server(ikb, role="reader"))
     assert {"ideas", "sessions"} <= set(reader) and not {"idea_suggest", "idea_ground", "session_new", "session_say"} & set(reader)
@@ -677,7 +678,7 @@ def test_the_command_fails_in_a_kb_that_does_not_enable_ideation(golden_kb, run)
 
 def test_the_extension_declaration(ikb):
     ext = extensions.installed()["ideation"]
-    assert (ext.name, ext.version, ext.requires, ext.record_dirs, ext.schemas) == ("ideation", "0.1.0", ">=2.0,<3", ("ideas", "sessions"), ("idea", "session", "extract", "recheck"))
+    assert (ext.name, ext.version, ext.requires, ext.record_dirs, ext.schemas) == ("ideation", "0.1.0", ">=2.0,<3", ("ideas", "sessions", "results"), ("idea", "session", "result", "run-export", "extract", "recheck"))
     assert extensions.problems() == []
     assert set(ext.proposal_kinds) == {"ideation-suggest", "ideation-ground", "ideation-status"}
     assert [k for k, v in ext.proposal_kinds.items() if v.agent_may_file] == ["ideation-suggest", "ideation-ground"]

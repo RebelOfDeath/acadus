@@ -10,7 +10,7 @@ Machines suggest and a person decides. An agent can read ideas and file suggesti
 acadus-kb extensions enable ideation
 ```
 
-This adds `ideation` to `[extensions] enabled` in `acadus-kb.toml`, copies the record schema to `schema/ideation/`, and rebuilds the index. After that the `acadus-kb ideation` command, the tools `ideas`, `idea_suggest`, `idea_ground`, `sessions`, `session_new`, and `session_say`, the proposal kinds `ideation-suggest`, `ideation-ground`, and `ideation-status`, and the folders `ideas/` and `sessions/` exist for this knowledge base. `acadus-kb extensions disable ideation` removes the index rows and tools again and leaves the files in `ideas/` and `sessions/` where they are.
+This adds `ideation` to `[extensions] enabled` in `acadus-kb.toml`, copies the record schema to `schema/ideation/`, and rebuilds the index. After that the `acadus-kb ideation` command, the tools `ideas`, `idea_suggest`, `idea_ground`, `sessions`, `session_new`, and `session_say`, the proposal kinds `ideation-suggest`, `ideation-ground`, and `ideation-status`, and the folders `ideas/`, `sessions/`, and `results/` exist for this knowledge base. The tools `results`, `result_record`, and `trajectory` and the id described under [Ids and links](#ids-and-links) come with it. `acadus-kb extensions disable ideation` removes the index rows and tools again and leaves the files in `ideas/`, `sessions/`, and `results/` where they are.
 
 A knowledge base that enabled ideation before sessions existed gets the session schema and the conversation prompts with `acadus-kb update-assets`; until then the packaged copies are used and `doctor` warns about the missing ones.
 
@@ -70,7 +70,7 @@ An agent never creates an idea. `idea_suggest` files an `ideation-suggest` propo
 - `ideation accept PROPOSAL_ID` creates the idea (you are its author, and the filer is recorded in `suggested_by`). With `--label`, `--statement`, or `--type` the edits are applied on top of the proposal and recorded in the decision as `applied.edits`. Grounding entries in a suggestion are accepted only if their quote passes the check; the others are dropped and listed in the decision (`grounding_dropped`).
 - `ideation drop PROPOSAL_ID` rejects it. As for every proposal, the same suggestion is not filed again after a rejection.
 - `acadus-kb proposals approve` and `reject` work on these proposals too, without edits.
-- `ideation-status` proposals (a status change) are filed by software, not by agents; approving one sets the status.
+- `ideation-status` proposals (a status change) are filed by software, not by agents: recording a [result](#results) files one when the result earns it. Approving one sets the status.
 
 ## Conversations
 
@@ -133,6 +133,166 @@ When a sync brings new papers, an `after_sync` hook looks for ideas they may bea
 
 With `[ideation] recheck = true`, the light model also judges each pair, in batches of up to 10 (`ideation.recheck`): supports, contests, extends, or none, with a quote from the claim. Code checks the quote against the claim and files an `ideation-ground` proposal (`created_by: "ideation-recheck"`) for each judgment that holds; you accept or drop those like any other. The re-check stops when it has spent `[ideation] recheck_budget_usd` (default `$0.25`) in one sync.
 
+## Ids and links
+
+A knowledge base that needs to be named from outside has an id, `[kb] id` in `acadus-kb.toml`: `kb-` and 26 characters of Crockford base32 from 128 random bits, for example `kb-01jb3k9x4q8m2r7t5v6w0y1z2a`. It names the knowledge base, never its folder, server, or slug, so it survives a move, a rename, and a clone.
+
+- `acadus-kb extensions enable ideation` writes one when there is none. `init` does not, and a knowledge base that never enables ideation never gets one. `acadus-kb id` prints it (or `null` with a hint), `acadus-kb id --create` writes one anywhere, and nothing else in `acadus-kb.toml` changes. When the knowledge base is a git repository and `acadus-kb.toml` has no other uncommitted change, `id --create`, `id --reset`, and enabling ideation commit that file alone ("Give this knowledge base a stable id", or "... a new stable id" for a reset; enabling also commits the `[extensions]` line it just added). Otherwise they print that the file must be committed, because a mirror, the org server, and a clone read the id from the committed config. A config that declares `[kb]` in a form that cannot be edited safely (an inline table, dotted `kb.x` keys, a header with spaces or quotes) is left alone, and the message prints the id and says to add `id = "..."` under `[kb]` by hand. A file with CRLF line endings keeps them.
+- A copy of a folder carries the same id. If the copy becomes its own knowledge base, run `acadus-kb id --reset` in it. `doctor` warns when this knowledge base and an upstream, or two upstreams, report the same id. A mirror keeps its upstream's id from the config the snapshot carried, and `acadus-kb upstreams` lists it.
+
+Two names cross systems:
+
+| Name | Form | Short form |
+|---|---|---|
+| An idea version | `acadus-kb:<kb id>/<idea id>@<n>` | `<idea id>@<n>` inside one knowledge base |
+| A plugin run | `acadus:<project>/<producer id>/<run id>` | none |
+
+`<project>` is the name the plugin's project declares, `<producer id>` is the producer's id, and `<run id>` is the run record's file prefix, such as `calibration-2026-10-19T09-14-22-481`. Each side holds the other's name and never a copy of its record: the plugin stores which idea version a producer tests, and the knowledge base stores what a result means. `get` on an idea has `ref`, the long form of its current version when the knowledge base has an id and the short form when it has none.
+
+## Results
+
+A result is what one or more runs showed about one version of an idea. It is `results/<id>.md`: frontmatter, a body rendered from it, and your `## Notes`.
+
+```sh
+acadus-kb ideation result add --tests idea-trust-calibration-probe-k3x5q2@2 --outcome supports \
+    --statement "Calibration error fell by a third when uncertainty was shown." --run runs/calibration.json
+acadus-kb ideation result list --idea idea-trust-calibration-probe-k3x5q2
+acadus-kb ideation result show result-calibration-error-fell-by-third-nk2cvj
+```
+
+| Field | Meaning |
+|---|---|
+| `result_id` | `result-`, the first words of the statement, and six characters of a hash, fixed at creation |
+| `tests` | `<idea id>@<n>`, the version of the idea that was tested. Required |
+| `outcome` | `supports`, `contradicts`, `mixed`, or `inconclusive` |
+| `statement` | What the result shows, in a person's words. A statement cannot start a line with `## ` |
+| `runs` | One entry per cited run (below). At least one |
+| `authors`, `created_at`, `created_by` | Who recorded it, and when |
+
+Each run entry copies what makes the result checkable without the project:
+
+| Field | Meaning |
+|---|---|
+| `ref` | `acadus:<project>/<producer id>/<run id>`. Required, and it must agree with the next three fields |
+| `project`, `producer_id`, `run_id` | The parts of the reference. `producer_id` and `run_id` are required |
+| `script`, `inputs` | What ran: the producer's script and its declared inputs, relative paths inside the project |
+| `exit_code`, `at`, `duration_ms` | How and when the run ended |
+| `timed_out`, `cancelled`, `failed` | Written only when true. `failed` is true exactly when the exit code is nonzero or the run timed out or was cancelled |
+| `artifacts` | `{id, kind, path}` for each artifact the producer declares (`kind` is `figure` or `value`; `path` is relative, with no `..`) |
+| `fingerprint` | `inputs_hash` (required), `outputs_hash` (artifact id to hash, kept here once; the body's table reads it, and every key must be a declared artifact), `produced_at_commit` (required, a full object id or null), `produced_at`, and `produced_dirty` |
+| `env` | `python_version` and `deps_hash` of the run's environment, when the plugin recorded them |
+| `in_git` | Written as `false` only for a project that is not under git |
+
+With the fingerprint, anyone who holds the project at `produced_at_commit` can rerun the producer and compare the hashes. A run can be cited by several results, and a result can cite several runs (seeds, configurations).
+
+**Reproducibility.** `get` and `result show` add a note to each run. A run from a clean tree at a recorded commit is reproducible from that commit. A run whose tree was dirty is allowed and says so ("produced with uncommitted changes on top of commit ..."). A run with no commit is marked "not reproducible from a commit". The commit is the full object id (40 hex characters, or 64 in a SHA-256 repository) and may be null only when `produced_dirty` is true or `in_git` is `false`; the validator refuses a null commit with neither, an abbreviated commit, and `in_git: false` together with a commit.
+
+**Failed runs.** A run that exited with a nonzero code, timed out, or was cancelled is refused by `result add` and `result_record` unless you pass `--allow-failed-runs` (or `allow_failed_runs: true`). It is then stored with `failed: true` and shown as failed, and a result with any failed run files no status proposal.
+
+**What is checked.** Every write through `acadus-kb` (the command, the `result_record` tool) checks the schema, that the outcome is one of the four, each run's reference against its parts, the fingerprint, a fresh render of the body, and the commit rule above. For a result that is new or changed against the file on disk it also checks that the idea exists and has that version, as the current version or in its `versions`. A result whose idea has gone since (a deleted file, a version a hand edit removed) is **orphaned** on read: `result list`, `result show`, `get`, and the idea's results list say `orphaned` with the reason, and nothing fails. This is the same rule as stale grounding.
+
+**Which idea version.** `--tests` may be left out when the run exports name exactly one idea version in their `tests` list. When an export names an idea version, it must be the one `--tests` gives. When an export's `tests` names a knowledge base id, it must be this one's. An export that names only other knowledge bases is refused with a message naming both ids (this knowledge base's, or that it has none). When an export lists several knowledge bases, the entries for other knowledge bases are ignored.
+
+**Status proposals.** Recording a result files an `ideation-status` proposal, with the result's id in its rationale, its evidence (`{paper_id: <result id>, kind: "result", quote}`), and its patch (`result`), and never sets the status itself:
+
+| Idea status | Result outcome | Proposal |
+|---|---|---|
+| `draft` or `active` | any | `tested` |
+| `tested` | `contradicts` | `revised` |
+| anything else | any | none |
+
+A person approves it with `ideation accept` (or `proposals approve`) or drops it. Because the result is in the patch, each result has its own proposal, and dropping one never suppresses the proposal of another result. Approving a proposal for a status the idea already has marks it obsolete. The evidence `kind` is owned by the extension (`Extension.evidence_kinds`): the validator looks up an evidence item without a kind, or with `paper`, as a paper, hands a `result` item to ideation's check (the result must exist), and refuses any other kind.
+
+**In the index.** A result is a node of kind `result` (its label is the first line of the statement, its status the outcome, and `search` finds the statement), with an edge `tests` to its idea while that idea is in the index, so `neighbors` and `path` walk from an idea to its results. `get` on an idea lists its results (id, outcome, statement, version tested, run count, and the `orphaned` flag).
+
+### The run export format
+
+The Acadus plugin writes one JSON file per finished run. The format is `acadus-run/1`, described by the JSON Schema `schema/ideation/run-export.schema.json` (copied into the knowledge base when ideation is enabled; packaged in `acadus_kb/ideation/schema/`). `acadus-kb ideation result add` and the tool `result_record` validate every export against it before mapping it, and the error names the field (for example `producer.artifacts.1.kind: 'chart' is not one of ['figure', 'value']`). Any other `format` value is refused.
+
+```json
+{
+  "format": "acadus-run/1",
+  "project": "trust-study",
+  "producer": {
+    "id": "calibration",
+    "script": "scripts/calibration.py",
+    "inputs": ["data/sessions.csv"],
+    "artifacts": [
+      {"id": "calibration-error", "kind": "value", "path": "out/calibration.json", "selector": "$.error"},
+      {"id": "calibration-plot", "kind": "figure", "path": "out/calibration.png"}
+    ]
+  },
+  "run": {
+    "run_id": "calibration-2026-10-19T09-14-22-481",
+    "exit_code": 0,
+    "timestamp": "2026-10-19T09:14:22.481Z",
+    "duration_ms": 8120,
+    "env_signature": {
+      "python_version": "3.12.4",
+      "interpreter_path": "/home/ana/.venv/bin/python",
+      "deps_hash": "c0ffee11d00d"
+    }
+  },
+  "fingerprint": {
+    "producerId": "calibration",
+    "inputsHash": "9f2b7c1e04a8d3f6",
+    "outputsHash": {"calibration-error": "41d0a9c2b7e8f351", "calibration-plot": "77aa10be5c29d4e0"},
+    "producedAtCommit": "3f1c9a7b52e04d8a6c1f90b3e7d2a4c58b6e0f19",
+    "producedAtIso": "2026-10-19T09:14:30.002Z",
+    "producedDirty": false
+  },
+  "tests": [
+    {"kb": "kb-01jb3k9x4q8m2r7t5v6w0y1z2a", "idea": "idea-trust-calibration-probe-k3x5q2", "version": 2}
+  ]
+}
+```
+
+Names follow the plugin: the `producer` object uses the manifest's names, the `run` object uses `RunRecord`'s names unchanged (`run_id`, `exit_code`, `timestamp`, `duration_ms`, `env_signature`, `timed_out`, `cancelled`), and the `fingerprint` object uses `Fingerprint`'s camelCase names.
+
+| Field | JSON type | Required | Null | If absent |
+|---|---|---|---|---|
+| `format` | string, exactly `acadus-run/1` | yes | no | refused |
+| `project` | string | yes | no | refused |
+| `producer.id` | string | yes | no | refused |
+| `producer.script` | string, relative path | no | no | not recorded |
+| `producer.inputs` | array of relative paths | no | no | none recorded |
+| `producer.artifacts[]` | `{id, kind, path, selector?, format?}`; `kind` is `figure` or `value`; `path` is relative | no | no | no artifacts |
+| `run.run_id` | string | yes | no | refused |
+| `run.exit_code` | integer | no | no | 0 |
+| `run.timestamp` | string (UTC, ISO 8601) | no | yes | not recorded |
+| `run.duration_ms` | integer, 0 or more | no | yes | not recorded |
+| `run.timed_out`, `run.cancelled` | boolean | no | no | false |
+| `run.in_git` | boolean | no | no | true. `false` for a project that is not under git (then the commit is null) |
+| `run.env_signature` | object `{python_version, interpreter_path, deps_hash}` | no | yes | not recorded. The interpreter path is never copied into a result |
+| `fingerprint.producerId` | string, equal to `producer.id` | no | no | not checked |
+| `fingerprint.inputsHash` | string | yes | no | refused |
+| `fingerprint.outputsHash` | object from a declared artifact id to a hash | no | no | no output hashes. A key that is not a declared artifact is refused |
+| `fingerprint.producedAtCommit` | the full commit id: 40 lower-case hex characters (64 for a SHA-256 repository) | yes | yes, only with `producedDirty: true` or `run.in_git: false` | refused. An abbreviated id is refused |
+| `fingerprint.producedAtIso` | string | no | yes | not recorded |
+| `fingerprint.producedDirty` | boolean | no | no | false |
+| `tests[]` | `{kb?, idea, version}` | no | `kb` may be null | no idea version is named, and `--tests` says which |
+
+A Kotlin serializer with `encodeDefaults = false` leaves out `exit_code` when it is 0, `producedDirty` when it is false, and `timed_out` and `cancelled` when they are false. That is allowed: an absent key means the default in the last column, which acadus-kb applies explicitly. Keys the schema does not name (the producer's `interpreter`, `args`, `env`, `cwd`, for instance) are allowed and ignored, so a later plugin can add some; a change to what the named keys mean is a new `format` value.
+
+Limits and characters: a file is at most 1 MB (the exports of one `result_record` call together as well). `project`, `producer.id`, `producer.artifacts[].id`, and `run.run_id` are 1 to 128 characters of letters, digits, and `. _ : + -`, starting with a letter or digit (they go into the run reference `acadus:<project>/<producer id>/<run id>`, so no slash). A path is a relative path with forward slashes: no leading `/`, no drive letter, no backslash, and no `..` segment. There are at most 200 artifacts, 1000 inputs, and 100 `tests` entries.
+
+acadus-kb maps these names to the result's in one function (`run_from_export`): `run_id`, `producer.id`, and `project` give the run `ref`; `producedAtCommit` becomes `produced_at_commit`, `inputsHash` becomes `inputs_hash`, `outputsHash` becomes `outputs_hash`, `producedAtIso` becomes `produced_at`, and `producedDirty` becomes `produced_dirty`. Each output hash is stored once, in the fingerprint, and the body renders the artifacts' hashes from it.
+
+## The trajectory
+
+`acadus-kb ideation trajectory IDEA` and the tool `trajectory(idea)` list what an idea grew from and what became of it, in time order. They are read-only and cost nothing. Each event is `{at, kind, ...}`:
+
+| `kind` | What it is |
+|---|---|
+| `version` | Each version of the idea with its type, statement, and author, at the time it was written |
+| `grounding` | Each accepted grounding entry (target, layer, relation, evidence, and who accepted it), at its acceptance time |
+| `session` | A conversation the idea came from, with the turns it cites (number, speaker, time), at the time of the first cited turn. `missing: true` when the session record is gone |
+| `related-idea` | An idea it derives from (`direction: ancestor`) or that derives from it (`descendant`), following `derived-from`, `refines`, and `supersedes` in both directions to three steps (`depth`), at the time the other idea was created. Each idea appears once, whichever way it was reached, with every relation that connects it in `relations`. `depends-on` links are not followed |
+| `result` | A result that tests it, with its outcome, statement, the version tested, whether it is orphaned, and its runs (reference, exit code, time, commit, dirty flag, whether it failed, and whether it is reproducible) |
+| `status` | A status change that was proposed, from a resolved `ideation-status` proposal: its outcome (`approved` or `rejected`), the status proposed, the previous one, who proposed it, and the decision's note |
+
+An idea with no accepted grounding adds the note `No grounding yet.`.
+
 ## From the command line
 
 ```sh
@@ -154,11 +314,14 @@ The MCP server and Ask add these tools for a knowledge base that enables ideatio
 | Tool | Role | What it does |
 |---|---|---|
 | `ideas` | reader (Ask may call it) | Lists ideas, newest change first. Filters: `type`, `status`, `author`, `about` (a concept slug), `stale`, and `limit` (default 50) |
-| `get` | reader | On an idea id: the frontmatter, the current version, every earlier version, the `grounding` (accepted entries, each with the target's label, kind, and layer, and `stale` with a reason, or `verified: false` when the layer cannot be read), the `suggested_grounding`, the links with their titles (`missing: true` for one whose idea has gone), and `grounded` |
+| `get` | reader | On an idea id: the frontmatter, the current version, every earlier version, the `grounding` (accepted entries, each with the target's label, kind, and layer, and `stale` with a reason, or `verified: false` when the layer cannot be read), the `suggested_grounding`, the links with their titles (`missing: true` for one whose idea has gone), `grounded`, `ref` (the idea version's link, see [Ids and links](#ids-and-links)), and `results` |
 | `idea_suggest` | contributor | Files an `ideation-suggest` proposal: `type`, `label` (the title), `statement`, `rationale`, and optionally `grounding` entries, `session`, and `turns`. The whole patch is checked before it is filed. The argument is `label` because the tool schema tidy drops a property named `title`. The result lists grounding entries whose quote does not check today |
 | `sessions` | reader (Ask may call it) | Lists conversation sessions, newest first, with participants and counts. `get` on a session id returns its turns and suggestion statuses |
 | `session_new` | contributor | Starts a session titled `label` for the acting user |
 | `session_say` | contributor | Runs a [conversation turn](#a-turn) for the acting user and returns the reply, the filed suggestions, what was dropped, and the cost |
+| `results` | reader (Ask may call it) | Lists results, newest first, with the idea and version each tests, its outcome, statement, run count, and `orphaned`. Filters: `idea` and `limit` (default 50). `get` on a result id returns it with each run's reproducibility note |
+| `result_record` | contributor | Records a result from run exports: `tests` (`<idea id>@<n>`, or empty when the exports name exactly one), `outcome`, `statement`, and `runs`, a list of `acadus-run/1` objects. Files an `ideation-status` proposal when the result earns one and never changes a status. The result is `{status, result, status_proposal}`, or a failure with the reason |
+| `trajectory` | reader (Ask may call it) | The time-ordered events of an idea: versions, grounding, sessions, related ideas, results, and decided status proposals |
 | `idea_ground` | contributor | Files an `ideation-ground` proposal: `idea_id`, `target`, `relation`, `evidence`, `rationale`, and optionally `layer` (local or a configured upstream), `location`, and `target_kind` |
 
 A suggestion an agent filed that a person already dropped is not filed again; the result says `filed: false`.

@@ -1,7 +1,10 @@
 """The ideation index tables and rows.
 
 Tables: `ideation_ideas` (one row per idea), `ideation_versions` (every version, current and earlier),
-`ideation_grounding` (every grounding entry), and `ideation_sessions` (one row per session). Each idea is also a
+`ideation_grounding` (every grounding entry), `ideation_sessions` (one row per session), and `ideation_results`
+(one row per result). A result is a node of kind `result` (label the first line of its statement, status its
+outcome, the statement in `nodes_fts`) with an edge to the idea it tests (relation `tests`, present while that idea
+is in the index). Each idea is also a
 node of kind `idea` (label the title, status the status, the statement and notes in `nodes_fts`), so `search`
 finds it. A session is a node of kind `session` (label the title, the turn text in `nodes_fts`), and an idea whose
 `sources` names a session has an edge to it with the relation `from-session`. Accepted grounding on a record of
@@ -17,7 +20,7 @@ import json
 
 from acadus_kb.extensions import IndexHook
 
-from . import model, sessions
+from . import model, results, sessions
 from .model import DIR, LOCAL
 
 SCHEMA_SQL = """
@@ -30,6 +33,9 @@ CREATE TABLE IF NOT EXISTS ideation_grounding(idea_id TEXT, target TEXT, layer T
 CREATE INDEX IF NOT EXISTS ideation_grounding_target ON ideation_grounding(target);
 CREATE TABLE IF NOT EXISTS ideation_sessions(id TEXT PRIMARY KEY, title TEXT, kind TEXT, created_at TEXT, turns INT,
     suggested INT, json TEXT);
+CREATE TABLE IF NOT EXISTS ideation_results(id TEXT PRIMARY KEY, idea_id TEXT, version INT, outcome TEXT,
+    statement TEXT, runs INT, created_at TEXT, json TEXT);
+CREATE INDEX IF NOT EXISTS ideation_results_idea ON ideation_results(idea_id);
 """
 SOURCE = "ideation:"
 
@@ -78,6 +84,30 @@ def _insert_session(con, rel: str, fm: dict, notes: str) -> None:
                 (sid, fm["title"], "\n".join(t["text"] for t in fm["turns"]), notes))
 
 
+def _drop_result(con, result_id: str) -> None:
+    con.execute("DELETE FROM ideation_results WHERE id = ?", (result_id,))
+    con.execute("DELETE FROM nodes WHERE id = ? AND kind = 'result'", (result_id,))
+    con.execute("DELETE FROM nodes_fts WHERE id = ? AND kind = 'result'", (result_id,))
+    con.execute("DELETE FROM edges WHERE source_paper = ?", (SOURCE + result_id,))
+
+
+def _result_label(statement: str) -> str:
+    line = " ".join(statement.split())
+    return line if len(line) <= 90 else line[:89].rstrip() + "…"
+
+
+def _insert_result(con, rel: str, fm: dict, notes: str) -> None:
+    rid = fm["result_id"]
+    idea_id, version = results.parse_tests(fm["tests"])
+    data = json.dumps({**fm, "path": rel})
+    con.execute("INSERT INTO ideation_results VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                (rid, idea_id, version, fm["outcome"], fm["statement"], len(fm["runs"]), fm["created_at"], data))
+    con.execute("INSERT OR REPLACE INTO nodes VALUES (?, 'result', ?, ?, NULL, ?)",
+                (rid, _result_label(fm["statement"]), fm["outcome"], data))
+    con.execute("INSERT INTO nodes_fts(id, kind, label, aliases, summary, claims, notes, discussion) "
+                "VALUES (?, 'result', ?, '', ?, '', ?, '')", (rid, _result_label(fm["statement"]), fm["statement"], notes))
+
+
 def _target_exists(con, target: str) -> bool:
     return bool(con.execute("SELECT 1 FROM nodes WHERE id = ?", (target,)).fetchone()
                 or con.execute("SELECT 1 FROM claims WHERE id = ? AND superseded = 0", (target,)).fetchone())
@@ -113,10 +143,20 @@ def _sync_edges(con) -> bool:
             for src, dst, rel, ev, loc in sorted(want, key=str):
                 con.execute("INSERT OR REPLACE INTO edges VALUES (?, ?, ?, ?, ?, ?)", (src, dst, rel, SOURCE + r["id"], ev, loc))
             changed = True
+    for r in con.execute("SELECT id, idea_id FROM ideation_results").fetchall():
+        want = {(r["id"], r["idea_id"], "tests", None, None)} if con.execute(
+            "SELECT 1 FROM nodes WHERE id = ? AND kind = 'idea'", (r["idea_id"],)).fetchone() else set()
+        have = {(r["id"], d, rel, ev, loc) for d, rel, ev, loc in con.execute(
+            "SELECT dst, relation, evidence, location FROM edges WHERE source_paper = ?", (SOURCE + r["id"],))}
+        if want != have:
+            con.execute("DELETE FROM edges WHERE source_paper = ?", (SOURCE + r["id"],))
+            for src, dst, rel, ev, loc in sorted(want, key=str):
+                con.execute("INSERT OR REPLACE INTO edges VALUES (?, ?, ?, ?, ?, ?)", (src, dst, rel, SOURCE + r["id"], ev, loc))
+            changed = True
     return changed
 
 
-def _sync_dir(kb, con, store, full: bool, directory: str, drop, insert, key: str, id_of) -> bool:
+def _sync_dir(kb, con, store, full: bool, directory: str, drop, insert, key: str, id_of, parse) -> bool:
     """Brings the rows of one record folder in line with its files; one savepoint per file."""
     from acadus_kb import extensions
     known = {r["path"]: r for r in con.execute("SELECT path, hash, node_id FROM files WHERE path LIKE ?", (f"{directory}/%",))}
@@ -138,7 +178,7 @@ def _sync_dir(kb, con, store, full: bool, directory: str, drop, insert, key: str
             if old and old["hash"] == digest and not full:
                 con.execute("RELEASE record_file")
                 continue
-            fm, sections = (model if directory == DIR else sessions).parse(text)
+            fm, sections = parse(text)
             rid = fm[key]
             if not isinstance(rid, str):
                 raise ValueError(f"{key} is not text")
@@ -162,10 +202,12 @@ def _sync_dir(kb, con, store, full: bool, directory: str, drop, insert, key: str
 
 
 def update(kb, con, store, full: bool) -> bool:
-    changed = _sync_dir(kb, con, store, full, DIR, _drop, _insert, "idea_id", model.id_of)
+    changed = _sync_dir(kb, con, store, full, DIR, _drop, _insert, "idea_id", model.id_of, model.parse)
     changed = _sync_dir(kb, con, store, full, sessions.DIR, _drop_session, _insert_session, "session_id",
-                        sessions.id_of) or changed
+                        sessions.id_of, sessions.parse) or changed
+    changed = _sync_dir(kb, con, store, full, results.DIR, _drop_result, _insert_result, "result_id", results.id_of,
+                        results.parse) or changed
     return _sync_edges(con) or changed
 
 
-INDEX = IndexHook(version="3", schema_sql=SCHEMA_SQL, update=update)
+INDEX = IndexHook(version="4", schema_sql=SCHEMA_SQL, update=update)

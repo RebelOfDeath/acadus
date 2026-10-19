@@ -11,6 +11,8 @@ from acadus_kb.tools import ext_tool
 from acadus_kb.validate import Validator
 
 from . import converse, model, ops, view
+from . import results as rres
+from . import trajectory as traj
 from . import sessions as srec
 from .grounding import MISMATCH, MISSING, Grounder, entry_of
 from .proposals import entry_problem, patch_problem
@@ -24,9 +26,15 @@ def get_session(kb, node_id, user):
     return view.session_view(kb, node_id, user, turns_limit=converse.settings(kb)["get_turns"])
 
 
+def get_result(kb, node_id, user):
+    return view.result_view(kb, node_id, user)
+
+
 def node_kind_of(node_id):
     if model.is_idea_id(node_id):
         return "idea"
+    if rres.is_result_id(node_id):
+        return "result"
     return "session" if srec.is_session_id(node_id) else None
 
 
@@ -171,8 +179,42 @@ def session_say(kb, ctx, session: str, text: str) -> dict:
     return converse.turn(kb, session, text, ctx.user, role=ctx.role)
 
 
-TOOLS = (ideas, idea_suggest, idea_ground, sessions, session_new, session_say)
-ASK_TOOLS = ("ideas", "sessions")
+@ext_tool("List the results of this knowledge base, newest first: what runs showed about an idea version. Each row has "
+          "the result id, the idea and version tested, the outcome (supports, contradicts, mixed, inconclusive), the "
+          "statement, how many runs it cites, and `orphaned` when that idea version is gone. `idea` keeps the results "
+          "of one idea. `get` on a result id returns its runs, each with the fingerprint and a reproducibility note.")
+def results(kb, ctx, idea: str | None = None, limit: int = 50) -> dict:
+    return view.list_results(kb, idea=idea, limit=limit)
+
+
+@ext_tool("Record a result: what one or more runs showed about one version of an idea. `tests` is `<idea id>@<n>` "
+          "(or `acadus-kb:<kb id>/<idea id>@<n>`; leave it empty when the run exports name exactly one idea version), "
+          "`outcome` is supports, contradicts, mixed, or inconclusive, `statement` says what the result shows in a "
+          "person's words, and `runs` is a list of run exports (JSON objects with `format` set to `acadus-run/1`, "
+          "which the Acadus plugin writes). It files an `ideation-status` proposal when the result earns one (a draft "
+          "or active idea to tested; a contradiction of a tested idea to revised) and never changes the status "
+          "itself. A run that failed (a nonzero exit code, a timeout, a cancellation) is refused unless "
+          "`allow_failed_runs` is true; it is then stored as failed and files no status proposal.", writes=True, min_role="contributor")
+def result_record(kb, ctx, tests: str, outcome: str, statement: str, runs: list[dict],
+                  allow_failed_runs: bool = False) -> dict:
+    who = ops.who(kb, ctx.user)
+    try:
+        return rres.record(kb, tests=tests or None, outcome=outcome, statement=statement, exports=list(runs or []), who=who,
+                           allow_failed=bool(allow_failed_runs))
+    except KBError as e:
+        return {"status": "failure", "error": str(e)}
+
+
+@ext_tool("The trajectory of an idea as a time-ordered list of events, each `{at, kind, ...}`: its versions with their "
+          "statements, the grounding a person accepted, the conversation turns it came from, the ideas it derives from "
+          "and the ideas derived from it (derived-from, refines, supersedes, three steps each way), its results with "
+          "their outcome and runs, and the status changes that were proposed and decided. Read-only.")
+def trajectory(kb, ctx, idea: str) -> dict:
+    return traj.trajectory(kb, idea)
+
+
+TOOLS = (ideas, idea_suggest, idea_ground, sessions, session_new, session_say, results, result_record, trajectory)
+ASK_TOOLS = ("ideas", "sessions", "results", "trajectory")
 
 INSTRUCTIONS = """\
 Ideation is on for this knowledge base. An idea is a question, idea, hypothesis, assumption, or decision, stored as
@@ -188,4 +230,14 @@ Conversations are sessions, stored as `sessions/<id>.md` with an id like `sessio
 kb://sessions/<id>.md). A session is a node of kind `session`: `search` finds its turns, `get` returns its turns and
 the status of each suggestion drawn from it, and `sessions` lists them. An idea that came from a session has an edge
 to it with the relation `from-session`. `session_new` and `session_say` (contributor) start a session and talk in it as
-the acting user; `session_say` calls a model and files suggestions, and never creates an idea."""
+the acting user; `session_say` calls a model and files suggestions, and never creates an idea.
+
+Results are `results/<id>.md` with an id like `result-triage-cut-latency-q7m2xa`: what runs showed about one version
+of an idea (`tests` is `<idea id>@<n>`), with an outcome (supports, contradicts, mixed, inconclusive), a statement a
+person wrote, and the runs it cites, each with the fingerprint (inputs hash, outputs hashes, commit, whether the
+tree was dirty) that makes it checkable without the project. A run is named `acadus:<project>/<producer id>/<run
+id>`; an idea version across systems is `acadus-kb:<kb id>/<idea id>@<n>`. Results are nodes of kind `result` with an
+edge `tests` to the idea; `results` lists them, `get` returns one with a reproducibility note per run, and a result
+whose idea version has gone is `orphaned`. `result_record` (contributor) records one from run exports and files an
+`ideation-status` proposal when it earns one; it never changes a status. `trajectory` lists an idea's versions,
+grounding, sessions, related ideas, results, and decided status proposals in time order."""

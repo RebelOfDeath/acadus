@@ -215,8 +215,12 @@ class Validator:
                 continue
             if rel.startswith("proposals/open"):
                 for item in data.get("evidence") or []:
-                    if item.get("paper_id") and item["paper_id"] not in paper_ids:
-                        errors.append(f"{rel}: evidence names unknown paper {item['paper_id']!r}")
+                    kind = item.get("kind")
+                    if kind in (None, "paper"):
+                        if item.get("paper_id") and item["paper_id"] not in paper_ids:
+                            errors.append(f"{rel}: evidence names unknown paper {item['paper_id']!r}")
+                        continue
+                    errors += self._evidence_kind(rel, store, item, kind)
                 for key in ("keep", "drop"):
                     pid = (data.get("patch") or {}).get(key)
                     if data["kind"] == "dedupe-papers" and pid not in paper_ids:
@@ -328,6 +332,21 @@ class Validator:
             if not ok:
                 errors.append(f"{rel}: {kind} {key!r} evidence not found in the cached text (ratio {ratio})")
         return errors
+
+    def _evidence_kind(self, rel: str, store, item: dict, kind) -> list[str]:
+        """An evidence item with a `kind` other than `paper` belongs to an enabled extension that registered that
+        kind (`Extension.evidence_kinds`); its checker says whether the item holds. Any other kind is an error."""
+        for ext in self.extensions:
+            check = ext.evidence_kinds.get(kind) if isinstance(kind, str) else None
+            if check is None:
+                continue
+            try:
+                why = check(self.kb, store, item)
+            except Exception as e:
+                extensions.report(ext.name, f"an evidence checker raised {extensions.describe(e)}", kind="validator", kb=self.kb)
+                return [f"{rel}: evidence of kind {kind!r}: the {ext.name} extension's check raised {type(e).__name__}"]
+            return [f"{rel}: evidence of kind {kind!r}: {why}"] if why else []
+        return [f"{rel}: evidence has unknown kind {kind!r}"]
 
     def _vocab_file(self, store, snap, kind, rel, reg, blocks) -> list[str]:
         errors = []

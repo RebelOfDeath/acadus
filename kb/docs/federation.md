@@ -61,7 +61,7 @@ it, and nothing else is read until it is fixed.
 into `.acadus-kb/upstreams/<name>/`, builds its index with the ordinary
 indexer, and records what it fetched in `.acadus-kb/upstreams/<name>.json`:
 the ETag, the upstream's HEAD commit, when it was pulled and last checked, and
-how many papers and concepts it holds. Fetching a snapshot makes no model call
+how many papers and concepts it holds, and the upstream's `[kb] id` when its config has one (`acadus-kb upstreams` lists it, and `doctor` warns when two upstreams, or an upstream and this knowledge base, report the same id). Fetching a snapshot makes no model call
 and costs nothing. When a pull brought something new from an upstream, the
 command goes on to your [vocabulary mappings](vocabulary.md): it follows
 mappings whose target was merged upstream (free), and with `mappings.auto` (on

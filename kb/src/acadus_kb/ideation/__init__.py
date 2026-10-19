@@ -9,17 +9,29 @@ See design/ideation.md and docs/ideation.md."""
 from acadus_kb.extensions import Extension, Stage
 
 from . import cli, recheck, tools
-from .check import check
+from .check import check, check_result_evidence
 from .indexhook import INDEX
 from .proposals import PROPOSAL_KINDS
+
+def on_enable(kb) -> dict:
+    """Results and the links to them from outside name this KB by its id, so enabling ideation gives it one."""
+    from acadus_kb import kbid
+    had = kbid.get(kb) is not None
+    clean = getattr(kb, "config_clean_before_enable", kbid.config_clean(kb))
+    value = kbid.ensure(kb)
+    out = {"kb_id": value, "kb_id_created": not had}
+    if not had:
+        out["git"] = kbid.commit_config(kb, "Give this knowledge base a stable id", clean)
+    return out
+
 
 EXTENSION = Extension(
     name="ideation",
     version="0.1.0",
     requires=">=2.0,<3",
     description="Questions, ideas, hypotheses, assumptions, and decisions, grounded on the knowledge base",
-    record_dirs=("ideas", "sessions"),
-    schemas=("idea", "session", "extract", "recheck"),
+    record_dirs=("ideas", "sessions", "results"),
+    schemas=("idea", "session", "result", "run-export", "extract", "recheck"),
     defaults={"model": "", "effort": "", "model_extract": "", "effort_extract": "", "context_turns": 20,
               "turn_budget_usd": 0.5, "recheck": False, "recheck_budget_usd": 0.25, "reply_lock_wait_s": 120,
               "max_turn_chars": 8000, "get_turns": 40},
@@ -35,6 +47,8 @@ EXTENSION = Extension(
     mcp_instructions=tools.INSTRUCTIONS,
     proposal_kinds=PROPOSAL_KINDS,
     cli=cli.register,
-    node_kinds={"idea": tools.get_idea, "session": tools.get_session},
+    node_kinds={"idea": tools.get_idea, "session": tools.get_session, "result": tools.get_result},
+    on_enable=on_enable,
+    evidence_kinds={"result": check_result_evidence},
     node_kind_of=tools.node_kind_of,
 )

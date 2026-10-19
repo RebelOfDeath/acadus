@@ -12,6 +12,8 @@ from acadus_kb.proposals import open_proposals
 from acadus_kb.validate import Validator
 
 from . import converse, model, ops, sessions, view
+from . import results as rres
+from . import trajectory as traj
 from .grounding import Grounder, entry_of
 from .proposals import KINDS_REQUIRED
 
@@ -332,6 +334,59 @@ def cmd_say(args) -> dict:
     return res
 
 
+# Results and the trajectory ----------------------------------------------------------------
+
+def cmd_result_add(args) -> dict:
+    kb = _kb(args)
+    who = ops.who(kb, _user(args))
+    exports = [rres.load_export(f) for f in args.run]
+    res = rres.record(kb, tests=args.tests, outcome=args.outcome, statement=args.statement, exports=exports, who=who,
+                       allow_failed=args.allow_failed_runs)
+    if res["status"] != "success":
+        return res
+    r, prop = res["result"], res["status_proposal"]
+    say(f"Recorded {r['id']}: {r['outcome']} for {r['tests_ref']} ({r['runs']} run{'s' if r['runs'] != 1 else ''}).")
+    if prop and prop["filed"]:
+        say(f"Filed {prop['proposal']}: {prop['previous']} to {prop['status']} for a person to approve.")
+    elif prop:
+        say(f"No new proposal: the same status proposal was already {prop['already']}.")
+    return res
+
+
+def cmd_result_list(args) -> dict:
+    res = view.list_results(_kb(args), idea=args.idea, limit=args.limit)
+    _table([[r["id"], r["idea"], f"v{r['version']}", r["outcome"], r["runs"], "orphaned" if r["orphaned"] else "",
+             " ".join(r["statement"].split())] for r in res["results"]],
+           ["id", "idea", "version", "outcome", "runs", "note", "statement"])
+    return {"status": "success", **res}
+
+
+def cmd_result_show(args) -> dict:
+    res = view.result_view(_kb(args), args.id)
+    say(res["markdown"].rstrip())
+    for r in res["runs"]:
+        say(f"{r['ref']}: {r['reproducibility']['note']}")
+    if res.get("note"):
+        say(f"\n{res['note']}")
+    return {"status": "success", **{k: v for k, v in res.items() if k != "markdown"}}
+
+
+def cmd_trajectory(args) -> dict:
+    res = traj.trajectory(_kb(args), args.id)
+    say(f"{res['idea']['id']}: {res['idea']['title']} ({res['idea']['status']}, version {res['idea']['version']})")
+    for e in res["events"]:
+        detail = {"version": lambda: f"version {e['version']} ({e['type']}) by {e['by']}: {' '.join(e['statement'].split())[:100]}",
+                  "grounding": lambda: f"grounded {e['relation']} {e['target']} ({e['layer']})",
+                  "session": lambda: f"came from {e['session']}" + (f" turns {', '.join(str(t['n']) for t in e['turns'])}" if e["turns"] else ""),
+                  "related-idea": lambda: f"{e['direction']}: {', '.join(e['relations'])} {e['idea']} ({e.get('title')})",
+                  "result": lambda: f"{e['result']}: {e['outcome']}, {len(e['runs'])} run(s)" + (", orphaned" if e["orphaned"] else ""),
+                  "status": lambda: f"status {e.get('previous') or '?'} to {e['status']} proposed, {e['outcome']} ({e['proposal']})"}[e["kind"]]()
+        say(f"{e['at']}  {e['kind']:<12} {detail}")
+    if res.get("note"):
+        say(res["note"])
+    return res
+
+
 def register(sub) -> None:
     def user(s):
         s.add_argument("--user", metavar="EMAIL", help="who is acting (default: ACADUS_USER, then the KB repository's git user.email)")
@@ -439,6 +494,29 @@ def register(sub) -> None:
     s.add_argument("--plan", action="store_true", help="print the estimated cost and the fact pack size; call no model and store nothing")
     user(s)
     s.set_defaults(func=cmd_say)
+
+    s = sub.add_parser("result", help="results: what runs showed about an idea version (add, list, show)")
+    rs = s.add_subparsers(dest="result_command", required=True)
+    n = rs.add_parser("add", help="record a result from one or more run exports; files the status proposal it earns")
+    n.add_argument("--tests", metavar="IDEA@N", help="the idea version tested (default: the one the run exports name, when exactly one)")
+    n.add_argument("--outcome", required=True, choices=rres.OUTCOMES)
+    n.add_argument("--statement", required=True, help="what the result shows, in your words")
+    n.add_argument("--allow-failed-runs", action="store_true",
+                   help="accept runs that exited nonzero, timed out, or were cancelled (stored as failed; no status proposal)")
+    n.add_argument("--run", action="append", required=True, metavar="FILE", help="a run export (acadus-run/1 JSON); repeat for several runs")
+    user(n)
+    n.set_defaults(func=cmd_result_add)
+    n = rs.add_parser("list", help="list results, newest first")
+    n.add_argument("--idea", metavar="ID", help="only the results of this idea")
+    n.add_argument("--limit", type=int, default=50)
+    n.set_defaults(func=cmd_result_list)
+    n = rs.add_parser("show", help="show a result with each run's reproducibility note")
+    n.add_argument("id")
+    n.set_defaults(func=cmd_result_show)
+
+    s = sub.add_parser("trajectory", help="an idea's versions, grounding, sessions, related ideas, results, and decided status proposals in time order")
+    s.add_argument("id", metavar="IDEA")
+    s.set_defaults(func=cmd_trajectory)
 
     s = sub.add_parser("check", help="re-check every accepted grounding entry against its target (free, read-only)")
     s.add_argument("id", nargs="?", help="one idea (default: all)")

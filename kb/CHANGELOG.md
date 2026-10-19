@@ -2,6 +2,44 @@
 
 ## Unreleased
 
+- Provenance for ideation. `[kb] id` names a knowledge base (`kb-` and 26
+  Crockford base32 characters from 128 random bits); `acadus-kb id` prints it,
+  `id --create` writes one without touching another byte of
+  `acadus-kb.toml`, and `id --reset` gives a copy its own. `init` writes none;
+  `extensions enable ideation` does, through a new optional
+  `Extension.on_enable(kb)` hook. A pulled mirror keeps its upstream's id,
+  `acadus-kb upstreams` lists it only when there is one, and `doctor` warns
+  when this knowledge base and an upstream, or two upstreams, share an id.
+- Ideation results: `results/<id>.md` records what runs showed about one idea
+  version (`tests` is `<idea id>@<n>`, an outcome of `supports`, `contradicts`,
+  `mixed`, or `inconclusive`, and a statement), copying each cited run's
+  reference, artifacts, and fingerprint (inputs and outputs hashes, commit,
+  time, dirty flag) so a result stays checkable without the project. Runs come
+  from `acadus-run/1` exports (documented in `docs/ideation.md`):
+  `acadus-kb ideation result add|list|show` and the tools `result_record`
+  (contributor) and `results` (reader, offered to Ask). A result whose idea
+  version has gone is orphaned on read, never invalid. Recording a result files
+  an `ideation-status` proposal (draft or active to tested; `contradicts` on a
+  tested idea to revised) and never sets a status. Results are index nodes with
+  an edge `tests` to their idea, and `get` on an idea lists its results and its
+  `ref` (`acadus-kb:<kb id>/<idea id>@<n>`, or the short form without an id).
+- `acadus-kb ideation trajectory IDEA` and the tool `trajectory` (reader,
+  offered to Ask): an idea's versions, accepted grounding, sessions and turns,
+  related ideas (`derived-from`, `refines`, `supersedes`, three steps each
+  way), results with their runs, and decided status proposals, in time order.
+- `Extension.evidence_kinds`: an extension registers kinds of proposal
+  evidence with a check. Evidence without a `kind` (or `paper`) is looked up as
+  a paper as before, a registered kind goes to its extension, and any other
+  kind is an error. `Extension.on_enable` runs once when an extension is
+  enabled. `tomledit.set_value` keeps CRLF line endings and refuses a table
+  declared as an inline table, with dotted keys, or with a spaced or quoted
+  header (`UnsafeEdit`). `id --create`, `id --reset`, and enabling ideation
+  commit `acadus-kb.toml` alone when it has no other uncommitted change.
+- The run export `acadus-run/1` has a JSON Schema (`run-export.schema.json`);
+  failed runs (nonzero exit, timeout, cancellation) are refused unless
+  `--allow-failed-runs`, commits must be full object ids, and each result's
+  `ideation-status` proposal carries the result id in its patch.
+
 - Ideation, the first extension (`acadus_kb.ideation`, enabled with
   `acadus-kb extensions enable ideation`): questions, ideas, hypotheses,
   assumptions, and decisions as `ideas/<id>.md` records with stable ids,

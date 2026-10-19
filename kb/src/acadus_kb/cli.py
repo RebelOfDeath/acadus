@@ -712,6 +712,9 @@ def cmd_upstreams(args) -> dict:
     _table([[r["name"], r["source"], "yes" if r["pulled"] else "no", upstreams.age_text(r["pulled_at"]),
              (r["head"] or "")[:10], "stale: " + (r["stale_reason"] or "") if r["stale"] else ""] for r in rows],
            ["name", "source", "pulled", "when", "head", "note"])
+    for r in rows:
+        if r.get("id"):
+            say(f"{r['name']} is {r['id']}")
     if not rows:
         say("No [[upstreams]] in acadus-kb.toml.")
     return {"status": "success", "upstreams": rows}
@@ -818,6 +821,42 @@ def cmd_kind(args) -> dict:
     return res
 
 
+def cmd_id(args) -> dict:
+    from . import kbid
+    from .kb import Lock
+    kb = _kb(args)
+    if args.create and args.reset:
+        raise KBError("use --create or --reset, not both")
+    if args.create or args.reset:
+        with Lock(kb, "id"):
+            before = kbid.get(kb)
+            clean = kbid.config_clean(kb)
+            if args.reset:
+                value, created = kbid.reset(kb), True
+            else:
+                value, created = kbid.ensure(kb), before is None
+            git = kbid.commit_config(
+                kb, "Give this knowledge base a new stable id" if args.reset else "Give this knowledge base a stable id",
+                clean) if created else {"committed": False}
+        say(f"{value}" + ("" if created else " (already set; nothing changed)"))
+        if git.get("note"):
+            say(f"note: {git['note']}")
+        out = {"status": "success", "id": value, "created": created, **({"git": git} if created else {})}
+        if args.reset and before:
+            out["previous"] = before
+        return out
+    value = kbid.get(kb)
+    if value is None:
+        say("This knowledge base has no id. `acadus-kb id --create` writes one to acadus-kb.toml.")
+        return {"status": "success", "id": None, "hint": "run `acadus-kb id --create`, or enable an extension that needs one (ideation)"}
+    say(value)
+    out = {"status": "success", "id": value}
+    if not kbid.valid(value):
+        out["warning"] = "this is not a well-formed knowledge base id; `acadus-kb id --reset` writes a new one"
+        say(f"warning: {out['warning']}")
+    return out
+
+
 def cmd_focus(args) -> dict:
     from . import personal
     from .kb import Store
@@ -863,8 +902,12 @@ def _set_enabled(kb, names: list[str]) -> None:
     from . import tomledit
     from .config import CONFIG_NAME
     path = kb.root / CONFIG_NAME
-    text = path.read_text(encoding="utf-8") if path.exists() else ""
-    path.write_text(tomledit.set_value(text, "extensions", "enabled", names), encoding="utf-8")
+    text = path.read_bytes().decode("utf-8") if path.exists() else ""
+    try:
+        edited = tomledit.set_value(text, "extensions", "enabled", names)
+    except tomledit.UnsafeEdit as e:
+        raise KBError(f"acadus-kb.toml cannot be edited safely ({e}); set `enabled = {tomledit.literal(names)}` under [extensions] by hand")
+    path.write_bytes(edited.encode("utf-8"))
 
 
 def cmd_extensions(args) -> dict:
@@ -902,14 +945,18 @@ def cmd_extensions(args) -> dict:
         if args.name in current:
             return {"status": "no-op", "enabled": current, "reason": f"{args.name} is already enabled"}
         with Lock(kb, f"extensions enable {args.name}"):
+            from . import kbid
+            clean = kbid.config_clean(kb)           # before the edit: an extension that commits its own config change needs it
             _set_enabled(kb, current + [args.name])
             kb = KB(kb.root)
+            kb.config_clean_before_enable = clean
             written = copy_extension_assets(kb.root, ext)
             ignored = extensions.ignore_private(kb, ext)
+            hook = extensions.run_on_enable(kb, ext)
             res = index.update(kb, full=True)
         say(f"Enabled {args.name}: {len(written)} schema and prompt files copied.")
         return {"status": "success", "enabled": extensions.enabled_names(kb), "written": written, "index": res,
-                **({"gitignored": ignored} if ignored else {})}
+                **({"gitignored": ignored} if ignored else {}), **({"on_enable": hook} if hook else {})}
     if action == "disable":
         if args.name not in current:
             return {"status": "no-op", "enabled": current, "reason": f"{args.name} is not enabled"}
@@ -1283,6 +1330,11 @@ def build_parser(with_extensions: bool = True) -> argparse.ArgumentParser:
     s = sub.add_parser("update-assets", help="copy packaged prompts and schemas into the knowledge base")
     s.add_argument("--force", action="store_true", help="overwrite local edits")
     s.set_defaults(func=cmd_update_assets)
+
+    s = sub.add_parser("id", help="print this knowledge base's id (kb-...), or write one with --create")
+    s.add_argument("--create", action="store_true", help="write an id to acadus-kb.toml when there is none")
+    s.add_argument("--reset", action="store_true", help="write a new id (for a copy that became its own knowledge base)")
+    s.set_defaults(func=cmd_id)
 
     s = sub.add_parser("extensions", help="list the installed extensions, or enable or disable one in this knowledge base")
     s.add_argument("action", nargs="?", choices=["list", "enable", "disable"])

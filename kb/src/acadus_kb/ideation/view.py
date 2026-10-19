@@ -2,11 +2,11 @@
 `ideation list` share. Staleness is computed here, on read, from the other files; it is never stored."""
 from __future__ import annotations
 
-from acadus_kb import index
+from acadus_kb import index, kbid
 from acadus_kb.kb import KBError, Store
 from acadus_kb.query import concept_scope
 
-from . import model, ops, sessions
+from . import model, ops, refs, results, sessions
 from .grounding import Grounder
 
 
@@ -40,12 +40,104 @@ def idea_view(kb, node_id: str, user=None) -> dict:
                        "at": fm["version_at"], "by": fm["version_by"]},
            "versions": list(fm.get("versions") or []),
            "grounding": accepted, "suggested_grounding": [e for e in described if e["state"] != "accepted"],
-           "links": links, "grounded": grounded}
+           "links": links, "grounded": grounded, "ref": refs.idea_ref(fm["idea_id"], fm["version"], kbid.get(kb)),
+           "results": results_of(store, fm)}
     if not accepted:
         out["note"] = model.NO_GROUNDING
     elif not grounded:
         out["note"] = model.ALL_STALE
     return out
+
+
+def result_row(store, fm: dict, idea: dict | None = None) -> dict:
+    """One result as a list shows it: its outcome, statement, the version tested, how many runs, and `orphaned` with
+    the reason when the idea version it names cannot be found now (computed here, on read)."""
+    idea_id, n = results.parse_tests(fm["tests"])
+    why = results.idea_problem(store, idea_id, n) if idea is None else (
+        None if n == idea["version"] or n in {v["version"] for v in idea.get("versions") or []}
+        else f"{idea_id} has no version {n} (it is at version {idea['version']})")
+    row = {"id": fm["result_id"], "idea": idea_id, "outcome": fm["outcome"], "statement": fm["statement"],
+           "version": n, "runs": len(fm["runs"]), "created_at": fm["created_at"], "orphaned": why is not None}
+    if why:
+        row["orphaned_reason"] = why
+    return row
+
+
+def results_with_records(store, idea: dict) -> list[tuple[dict, dict]]:
+    """`(row, frontmatter)` of each result that tests this idea (any version), oldest first. Results are found by their
+    `tests` field, so a file whose name does not match its `result_id` is still found. An unreadable file is skipped
+    here; the validator names it."""
+    out = []
+    for rel in store.list(results.DIR):
+        try:
+            fm, _ = results.parse(store.read(rel))
+            if results.parse_tests(fm["tests"])[0] == idea["idea_id"]:
+                out.append((result_row(store, fm, idea), fm))
+        except (ValueError, KeyError, TypeError, AttributeError):
+            continue
+    return sorted(out, key=lambda r: (r[0]["created_at"], r[0]["id"]))
+
+
+def results_of(store, idea: dict) -> list[dict]:
+    """The results that test this idea, as `result_row`s."""
+    return [row for row, _ in results_with_records(store, idea)]
+
+
+def result_view(kb, node_id: str, user=None) -> dict:
+    """A result with its idea (if it still exists), each run with its reproducibility note, and `orphaned` when the
+    idea version it names cannot be found now."""
+    store = Store(kb)
+    node_id = node_id.strip()
+    if not results.is_result_id(node_id):
+        raise KBError(f"no result {node_id!r}")
+    rel = results.rel_of(node_id)
+    text = store.read(rel)
+    if text is None:
+        raise KBError(f"no result {node_id!r}")
+    fm, sections = results.parse(text)
+    idea_id, n = results.parse_tests(fm["tests"])
+    kb_id = kbid.get(kb)
+    try:
+        idea, _ = ops.load(store, idea_id)
+        idea_row = {"id": idea_id, "title": idea["title"], "status": idea["status"], "current_version": idea["version"],
+                    "statement_tested": next((v["statement"] for v in [*idea["versions"], {"version": idea["version"],
+                                              "statement": idea["statement"]}] if v["version"] == n), None)}
+    except KBError:
+        idea_row = None
+    why = results.orphan_reason(store, fm["tests"])
+    out = {"kind": "result", "id": fm["result_id"], "path": rel, "frontmatter": fm, "sections": sections, "markdown": text,
+           "tests": fm["tests"], "tests_ref": refs.idea_ref(idea_id, n, kb_id), "outcome": fm["outcome"],
+           "statement": fm["statement"], "idea": idea_row, "orphaned": why is not None,
+           "runs": [{**r, "reproducibility": results.reproducibility(r)} for r in fm["runs"]]}
+    if why:
+        out["note"] = f"Orphaned: {why}. The result stays readable; it no longer points at an idea version here."
+    return out
+
+
+def list_results(kb, idea: str | None = None, limit: int = 50) -> dict:
+    """The results of this KB, newest first, from the index; `idea` keeps those that test one idea. Each row says
+    whether it is orphaned (its idea version is gone)."""
+    if idea is not None and not model.is_idea_id(idea.strip()):
+        raise KBError(f"{idea!r} is not an idea id")
+    con = index.open_read(kb)
+    try:
+        sql = ("SELECT r.id, r.idea_id, r.version, r.outcome, r.statement, r.runs, r.created_at, "
+               "EXISTS(SELECT 1 FROM ideation_versions v WHERE v.idea_id = r.idea_id AND v.version = r.version) AS found, "
+               "(SELECT i.version FROM ideation_ideas i WHERE i.id = r.idea_id) AS current "
+               "FROM ideation_results r")
+        rows = con.execute(sql + (" WHERE r.idea_id = ?" if idea else "") + " ORDER BY r.created_at DESC, r.id",
+                           (idea.strip(),) if idea else ()).fetchall()
+    finally:
+        con.close()
+    out = []
+    for r in rows:
+        row = {"id": r["id"], "idea": r["idea_id"], "version": r["version"], "outcome": r["outcome"],
+               "statement": r["statement"], "runs": r["runs"], "created_at": r["created_at"], "orphaned": not r["found"]}
+        if not r["found"]:
+            row["orphaned_reason"] = (f"no idea {r['idea_id']!r} in this knowledge base" if r["current"] is None else
+                                      f"{r['idea_id']} has no version {r['version']} (it is at version {r['current']})")
+        out.append(row)
+    return {"results": out[:max(1, int(limit))], "total": len(out)}
 
 
 def list_ideas(kb, type=None, status=None, author=None, about=None, stale=None, limit: int = 50) -> dict:

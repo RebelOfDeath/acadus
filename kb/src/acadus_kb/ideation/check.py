@@ -14,7 +14,7 @@ import jsonschema
 from acadus_kb.ideation import model
 from acadus_kb.markdown import FrontmatterError
 
-from . import sessions
+from . import refs, results, sessions
 from .grounding import MISMATCH, MISSING, Grounder, new_entries
 from .model import DIR
 
@@ -80,6 +80,7 @@ def check(kb, store, changed, schemas) -> list[str]:
             if res.status in (MISSING, MISMATCH):
                 errors.append(f"{rel}: grounding on {entry['target']!r} in layer {entry['layer']!r}: {res.message}")
     errors += _sessions(store, changed, schemas.get("session"))
+    errors += _results(store, changed, schemas.get("result"))
     errors += _proposals(store, changed)
     return errors
 
@@ -122,6 +123,91 @@ def _sessions(store, changed, schema) -> list[str]:
         if "Notes" not in secs:
             errors.append(f"{rel}: missing the human-owned ## Notes section")
     return errors
+
+
+def _results(store, changed, schema) -> list[str]:
+    """Result records: the schema, the file name, the outcome, the shape of each run (a reference that matches its
+    parts, a fingerprint with its inputs hash, and a commit unless the run was dirty or the project is not under
+    git), a fresh render, and, for a result that is new or changed against the file on disk, that the idea version it
+    tests exists. A result whose idea has gone since is orphaned on read, never an error here."""
+    rels = store.list(results.DIR)
+    if not rels:
+        return []
+    if schema is None:
+        return ["extension ideation: its schema result.schema.json could not be loaded"]
+    errors: list[str] = []
+    for rel in rels:
+        if changed is not None and rel not in changed:
+            continue
+        try:
+            text = store.read(rel)
+            if text is None:
+                continue
+            fm, secs = results.parse(text)
+        except (ValueError, FrontmatterError) as e:
+            errors.append(f"{rel}: {e}")
+            continue
+        try:
+            jsonschema.validate(fm, schema)
+        except jsonschema.ValidationError as e:
+            errors.append(f"{rel}: {e.message} at {'/'.join(map(str, e.absolute_path))}")
+            continue
+        if results.id_of(rel) != fm["result_id"]:
+            errors.append(f"{rel}: file name does not match result_id {fm['result_id']!r}")
+        bad = model.check_text(statement=fm["statement"])
+        if bad:
+            errors.append(f"{rel}: {bad}")
+        seen = set()
+        for run in fm["runs"]:
+            where = f"{rel}: run {run['ref']}"
+            try:
+                project, producer, run_id = refs.parse_run_ref(run["ref"])
+            except ValueError as e:
+                errors.append(f"{where}: {e}")
+                continue
+            if (producer, run_id) != (run["producer_id"], run["run_id"]) or run.get("project") not in (None, project):
+                errors.append(f"{where}: the reference does not match the run's project, producer_id, and run_id")
+            if run["ref"] in seen:
+                errors.append(f"{where}: cited twice")
+            seen.add(run["ref"])
+            for why in results.entry_problems(run):
+                errors.append(f"{where}: {why}")
+            ids = [a["id"] for a in run.get("artifacts") or []]
+            if len(set(ids)) != len(ids):
+                errors.append(f"{where}: duplicate artifact ids")
+        for name in results.drift(fm, secs):
+            errors.append(f"{rel}: ## {name} does not match a fresh render from frontmatter")
+        if "Notes" not in secs:
+            errors.append(f"{rel}: missing the human-owned ## Notes section")
+        if _committed_result(store, rel) == fm:
+            continue                                  # unchanged against the file on disk: its idea may have gone since
+        try:
+            idea_id, n = results.parse_tests(fm["tests"])
+        except ValueError as e:
+            errors.append(f"{rel}: {e}")
+            continue
+        why = results.idea_problem(store, idea_id, n)
+        if why:
+            errors.append(f"{rel}: tests {fm['tests']}: {why}")
+    return errors
+
+
+def check_result_evidence(kb, store, item) -> str | None:
+    """An evidence item of kind `result` names a result record of this knowledge base."""
+    rid = item.get("paper_id")
+    if not isinstance(rid, str) or not results.is_result_id(rid) or store.read(results.rel_of(rid)) is None:
+        return f"names an unknown result {rid!r}"
+    return None
+
+
+def _committed_result(store, rel: str) -> dict | None:
+    text = store.read_committed(rel)
+    if text is None:
+        return None
+    try:
+        return results.parse(text)[0]
+    except (ValueError, FrontmatterError):
+        return None
 
 
 def _committed_session(store, rel: str) -> dict | None:

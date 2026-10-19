@@ -550,7 +550,7 @@ through `AcadusExt.register` ([web-ui.md](web-ui.md#extension-views)). On the
 server it can add tables named `x_<name>_...` (`server_tables`) with its own
 numbered `migrations`, recorded in `ext_migrations` and included in backups
 ([server.md](server.md#extension-migrations)), and job kinds `<name>.<kind>`
-that run `acadus-kb <name> ...`. `private_dirs` names record folders that are
+that run `acadus-kb <name> ...`. `on_enable(kb)`, if given, runs once when `extensions enable` turns the extension on, after the config edit and the copy of its assets, and returns a dict to report under `on_enable` (ideation uses it to give the knowledge base an id). `evidence_kinds` maps a kind of proposal evidence the extension owns to a check `(kb, store, item) -> error or None`; the validator looks up evidence without a kind (or `paper`) as a paper, hands a registered kind to its extension, and refuses any other. `private_dirs` names record folders that are
 never MCP resources, never indexed, never committed (`.gitignore`d, and `validate` fails if git tracks them), and never in a snapshot. `server_routes`, routes outside
 a KB, is declared and not used yet.
 

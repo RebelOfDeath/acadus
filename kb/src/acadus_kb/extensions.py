@@ -141,6 +141,14 @@ class Extension:
     # Record folders (a subset of `record_dirs`) whose files are never served as MCP `kb://` resources and
     # never enter an org server snapshot, for records only some people may read.
     private_dirs: tuple = ()
+    # `on_enable(kb)` runs once when `extensions enable` turns the extension on, after the config edit and the
+    # copy of its assets, inside the same lock. It returns a dict to report (or None) and must not raise for
+    # anything a person could fix; a hook that raises is reported and does not undo the enable.
+    on_enable: Callable | None = None
+    # Kinds of proposal evidence the extension owns: `{kind: check(kb, store, item) -> error text or None}`. The
+    # validator looks up an evidence item without a `kind` (or `paper`) as a paper, hands an item of a registered
+    # kind to its checker, and rejects any other kind.
+    evidence_kinds: dict = field(default_factory=dict)
 
     @property
     def table_prefix(self) -> str:
@@ -318,6 +326,11 @@ def _bad_shape(ext: Extension) -> str | None:
         return "node_kind_of must be callable"
     if ext.cli is not None and not callable(ext.cli):
         return "cli must be callable"
+    if not isinstance(ext.evidence_kinds, dict) or not all(
+            isinstance(k, str) and k != "paper" and callable(f) for k, f in ext.evidence_kinds.items()):
+        return "evidence_kinds must map kind names (not 'paper') to callables"
+    if ext.on_enable is not None and not callable(ext.on_enable):
+        return "on_enable must be callable"
     for kind, pk in ext.proposal_kinds.items():
         if not callable(pk.applier) or not isinstance(pk.required_keys, (tuple, list)):
             return f"proposal kind {kind!r} needs a callable applier and a tuple of required keys"
@@ -815,6 +828,19 @@ def packaged_files(ext: Extension) -> dict[str, str]:
 
 
 # Hooks ----------------------------------------------------------------------------------
+
+def run_on_enable(kb, ext: Extension) -> dict | None:
+    """Calls the extension's `on_enable(kb)` hook, if it has one. A hook that raises is reported (to `doctor`) and
+    its error is returned; it never undoes the enable."""
+    if ext.on_enable is None:
+        return None
+    try:
+        out = ext.on_enable(kb)
+    except Exception as e:
+        report(ext.name, f"on_enable raised {describe(e)}", kind="hook", kb=kb)
+        return {"error": describe(e)}
+    return out if isinstance(out, dict) and out else None
+
 
 def has_hook(kb, key: str) -> bool:
     return any(e.hooks.get(key) for e in enabled(kb))
