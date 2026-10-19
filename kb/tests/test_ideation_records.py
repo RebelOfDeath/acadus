@@ -29,6 +29,12 @@ QUOTE = "Review latency dropped by half when bots triaged pull requests in our f
 ME = "roham@example.org"
 
 
+@pytest.fixture(autouse=True)
+def _acting_user(monkeypatch):
+    """Every test acts as ME, so none depends on the machine's git identity (tests about identity delenv it)."""
+    monkeypatch.setenv("ACADUS_USER", ME)
+
+
 @pytest.fixture
 def ikb(golden_kb, run, monkeypatch):
     """The golden KB (six papers) with ideation enabled, and ACADUS_USER set (the fixture clears it)."""
