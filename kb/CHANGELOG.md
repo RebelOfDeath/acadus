@@ -16,6 +16,34 @@
   proposals, and `acadus-kb ideation` has `new`, `list`, `show`, `edit`,
   `status`, `link`, `ground`, `unground`, `fork`, `suggestions`, `accept`, and
   `drop`. It works in a knowledge base with no papers. See `docs/ideation.md`.
+- Ideation conversations: `acadus-kb ideation session new|list|show` and
+  `ideation say SESSION TEXT`. A session is `sessions/<id>.md` with append-only
+  numbered turns (the validator compares a write with the file on disk), a
+  node of kind `session` in the index, and an edge `from-session` from each
+  idea that came from it. A turn stores what you said, answers through the Ask
+  engines (`claude -p`, `codex exec`, or the harness) from the knowledge base's
+  tools over every layer, citing claim ids, and then a separate structured call
+  draws questions, ideas, hypotheses, assumptions, and decisions out of your
+  turn as `ideation-suggest` proposals. Code drops grounding whose target the
+  call was not given or whose quote the target does not hold, and items that
+  cite turns that are not yours; a dropped suggestion is not filed again.
+  The lock is not held during a model call, both calls stay inside
+  `[ideation] turn_budget_usd`, and `say --plan` prices a turn without calling a
+  model. New MCP tools `sessions` (reader), `session_new` and `session_say`
+  (contributor, not offered to Ask); `get` on a session id returns its turns and
+  the status of each suggestion. With `[ideation] recheck = true` a sync that
+  brings new papers also asks the light model how their claims bear on active
+  and draft ideas and files `ideation-ground` proposals; without it the sync
+  summary lists the lexical candidates for free. New keys `[ideation] model`,
+  `effort`, `model_extract`, `effort_extract`, `context_turns`,
+  `turn_budget_usd`, `recheck`, and `recheck_budget_usd`. See
+  `docs/ideation.md`.
+- Hosted knowledge bases run extensions under the server's provider: the server marks a KB it opens or a job it runs as
+  forced, an extension's own model and effort keys are ignored there, and its budget keys are held to
+  `limits.ask_budget_usd` (`extensions.server_forced`, `extensions.capped_budget`). See `docs/server.md`.
+- `ask.prepare` and `ask.run` take an optional `system` prompt, `tools`,
+  `model`, `effort`, and `budget_usd` (and `run` an optional `report` that Ask does not use), so an extension can run its own
+  conversation through the same three engines; without them Ask is unchanged.
 - `acadus_kb.apply.approve` takes `edits`, patch keys laid over a proposal's
   patch before its applier runs and recorded in the decision as
   `applied.edits`.

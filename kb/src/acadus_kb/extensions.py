@@ -726,15 +726,32 @@ def split_stage(stage: str) -> tuple[Extension, str, Stage]:
     return ext, short, st
 
 
+def server_forced(kb) -> bool:
+    """True when an org server has forced its provider on this KB (`server.forced`, set by `server/kbweb.force_provider`
+    and by the job runner). A hosted KB then picks neither models nor spend of its own."""
+    return bool(kb.config.get("server.forced"))
+
+
+def capped_budget(kb, value: float) -> float:
+    """`value` (an extension's own budget key) held to the server's `limits.ask_budget_usd` on a forced KB, the
+    smaller of the two. Anywhere else it is `value`."""
+    ceiling = kb.config.get("server.ask_budget_ceiling") if server_forced(kb) else None
+    return min(float(value), float(ceiling)) if ceiling else float(value)
+
+
 def stage_model(kb, ext: Extension, stage: str) -> str | None:
+    """The stage's model: the extension's own key, else the core fallback. On a KB the server forced, the extension's
+    own key is ignored (the server forces the core keys), so a hosted KB cannot choose a model."""
     st = ext.stages[stage]
-    return ext_config(kb, ext).get(st.model_key) or kb.config.get(f"provider.{st.fallback_model}")
+    own = None if server_forced(kb) else ext_config(kb, ext).get(st.model_key)
+    return own or kb.config.get(f"provider.{st.fallback_model}")
 
 
 def stage_effort(kb, ext: Extension, stage: str) -> str:
     from . import llm
     st = ext.stages[stage]
-    return ext_config(kb, ext).get(st.effort_key) or llm.stage_effort(kb, st.fallback_effort)
+    own = None if server_forced(kb) else ext_config(kb, ext).get(st.effort_key)
+    return own or llm.stage_effort(kb, st.fallback_effort)
 
 
 # Packaged files ---------------------------------------------------------------------------
@@ -798,6 +815,10 @@ def packaged_files(ext: Extension) -> dict[str, str]:
 
 
 # Hooks ----------------------------------------------------------------------------------
+
+def has_hook(kb, key: str) -> bool:
+    return any(e.hooks.get(key) for e in enabled(kb))
+
 
 def run_hook(kb, key: str, *args) -> dict[str, Any]:
     """Calls each enabled extension's hook `key` and collects the non-None

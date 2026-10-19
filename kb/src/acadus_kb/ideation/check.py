@@ -14,6 +14,7 @@ import jsonschema
 from acadus_kb.ideation import model
 from acadus_kb.markdown import FrontmatterError
 
+from . import sessions
 from .grounding import MISMATCH, MISSING, Grounder, new_entries
 from .model import DIR
 
@@ -78,8 +79,59 @@ def check(kb, store, changed, schemas) -> list[str]:
                 continue
             if res.status in (MISSING, MISMATCH):
                 errors.append(f"{rel}: grounding on {entry['target']!r} in layer {entry['layer']!r}: {res.message}")
+    errors += _sessions(store, changed, schemas.get("session"))
     errors += _proposals(store, changed)
     return errors
+
+
+def _sessions(store, changed, schema) -> list[str]:
+    """Session records: the schema, the file name, turns numbered from 1 and only ever appended to (against the
+    file on disk), `suggested` only growing, and a transcript that is a fresh render of the turns."""
+    rels = store.list(sessions.DIR)
+    if not rels:
+        return []
+    if schema is None:
+        return ["extension ideation: its schema session.schema.json could not be loaded"]
+    errors: list[str] = []
+    for rel in rels:
+        if changed is not None and rel not in changed:
+            continue
+        try:
+            text = store.read(rel)
+            if text is None:
+                continue
+            fm, secs = sessions.parse(text)
+        except (ValueError, FrontmatterError) as e:
+            errors.append(f"{rel}: {e}")
+            continue
+        try:
+            jsonschema.validate(fm, schema)
+        except jsonschema.ValidationError as e:
+            errors.append(f"{rel}: {e.message} at {'/'.join(map(str, e.absolute_path))}")
+            continue
+        if sessions.id_of(rel) != fm["session_id"]:
+            errors.append(f"{rel}: file name does not match session_id {fm['session_id']!r}")
+        if sessions.check_title(fm["title"]):
+            errors.append(f"{rel}: {sessions.check_title(fm['title'])}")
+        errors += [f"{rel}: {why}" for why in sessions.turn_problems(fm["turns"])]
+        old = _committed_session(store, rel)
+        if old is not None:
+            errors += [f"{rel}: {why}" for why in sessions.history_problems(old, fm)]
+        for name in sessions.drift(fm, secs):
+            errors.append(f"{rel}: ## {name} does not match a fresh render from frontmatter")
+        if "Notes" not in secs:
+            errors.append(f"{rel}: missing the human-owned ## Notes section")
+    return errors
+
+
+def _committed_session(store, rel: str) -> dict | None:
+    text = store.read_committed(rel)
+    if text is None:
+        return None
+    try:
+        return sessions.parse(text)[0]
+    except (ValueError, FrontmatterError):
+        return None
 
 
 def _record(rel: str, fm: dict, sections: dict, present: set, store, old: dict | None) -> list[str]:

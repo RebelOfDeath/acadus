@@ -26,6 +26,8 @@ from .providers import ProviderError, ToolCall, ToolResult
 from .tools import (ASK_TOOLS, Ctx, ask_tools_for, advertised_description, advertised_schema, call as call_tool, render_result, select,
                     summarize_result)
 
+NO_ANSWER = "(No answer was produced."      # the start of the placeholder answer of a run that ended with no text
+
 STOP_SUBTYPES = {
     "end": "success", "max_turns": "error_max_turns", "budget": "error_max_budget_usd", "timeout": "error_timeout",
     "refusal": "error_refusal", "max_tokens": "error_max_tokens",
@@ -135,7 +137,7 @@ def run_agent(kb, provider, question: str, *, system: str, model: str, effort: s
     else:
         answer = "\n\n".join(t.strip() for t in spoken)
     if not answer.strip():
-        answer = f"(No answer was produced. {note or 'The model returned no text.'})"
+        answer = f"{NO_ANSWER} {note or 'The model returned no text.'})"
     emit({"type": "final", "text": answer})
     duration_ms = int((clock() - started) * 1000)
     result = {"model": model, "turns": turns, "duration_ms": duration_ms, "cost_usd": round(spent, 6),

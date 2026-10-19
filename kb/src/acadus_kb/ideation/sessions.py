@@ -1,0 +1,242 @@
+"""Session records: a conversation as `sessions/<id>.md`.
+
+The frontmatter holds the turns (`{n, speaker, text, at}`), the participants, and `suggested`, the ids of the
+proposals filed from the session. The body is rendered from it (the transcript, each turn quoted so no line of a
+turn can start a `## ` heading), followed by the human-owned `## Notes`. Turns are append-only and numbered from 1,
+so an item that cites turn 3 keeps pointing at the same words; the validator compares a changed file with the file
+on disk to hold that. Nothing here touches a model."""
+from __future__ import annotations
+
+import re
+
+from acadus_kb.kb import KBError
+from acadus_kb.markdown import join_doc, render_sections, split_doc, split_sections
+from acadus_kb.util import now_utc, short_hash, today
+
+DIR = "sessions"
+ID_RE = re.compile(r"^session-\d{8}-[a-z2-7]{6}$")
+KINDS = ("chat", "transcript", "group")
+ASSISTANT = "assistant"
+SECTIONS = ["Transcript", "Notes"]
+DERIVED = ["Transcript"]
+KEY_ORDER = ["session_id", "title", "kind", "participants", "created_at", "turns", "suggested"]
+NO_TURNS = "_No turns yet._"
+
+
+def rel_of(session_id: str) -> str:
+    return f"{DIR}/{session_id}.md"
+
+
+def id_of(rel: str) -> str:
+    return rel.rsplit("/", 1)[-1][:-3]
+
+
+def is_session_id(node_id: str) -> bool:
+    return bool(ID_RE.match(node_id or ""))
+
+
+def new_id(title: str, seed: str, taken: set[str]) -> str:
+    day = today().replace("-", "")
+    n = 0
+    while True:
+        sid = f"session-{day}-{short_hash(title, seed, str(n))}"
+        if sid not in taken:
+            return sid
+        n += 1
+
+
+def order(fm: dict) -> dict:
+    out = {k: fm[k] for k in KEY_ORDER if k in fm}
+    out.update({k: v for k, v in fm.items() if k not in out})
+    return out
+
+
+def blank(session_id: str, *, title: str, who: str, now: str, kind: str = "chat") -> dict:
+    return order({"session_id": session_id, "title": title.strip(), "kind": kind, "participants": [{"id": who}],
+                  "created_at": now, "turns": [], "suggested": []})
+
+
+def check_title(title: str) -> str | None:
+    if not title.strip() or "\n" in title.strip():
+        return "a title is one non-empty line"
+    return None
+
+
+def normalize_text(text: str) -> str:
+    """A turn's text as it is stored: line endings are `\\n` (a `\\r\\n` or `\\r` would not survive the YAML round trip,
+    and the rendered transcript would not match the frontmatter), and the ends are trimmed."""
+    return str(text or "").replace("\r\n", "\n").replace("\r", "\n").strip()
+
+
+def check_turn_text(text: str) -> str | None:
+    if not isinstance(text, str) or not text.strip():
+        return "a turn cannot be empty"
+    return None
+
+
+def is_person(turn: dict) -> bool:
+    return turn.get("speaker") != ASSISTANT
+
+
+# Rendering -------------------------------------------------------------------------
+
+def _quote(text: str) -> str:
+    return "\n".join(f"> {line}".rstrip() for line in text.strip().split("\n"))
+
+
+def derived_sections(fm: dict) -> dict[str, str]:
+    turns = fm.get("turns") or []
+    if not turns:
+        return {"Transcript": NO_TURNS}
+    blocks = [f"**Turn {t['n']}, {t['speaker']}, {t['at']}**\n\n{_quote(t['text'])}" for t in turns]
+    return {"Transcript": "\n\n".join(blocks)}
+
+
+def render(fm: dict, notes: str = "") -> str:
+    fm = order(fm)
+    return join_doc(fm, render_sections({**derived_sections(fm), "Notes": notes}, SECTIONS, tail="Notes"))
+
+
+def parse(text: str) -> tuple[dict, dict[str, str]]:
+    fm, body = split_doc(text)
+    return fm, split_sections(body, SECTIONS, tail="Notes")
+
+
+def drift(fm: dict, sections: dict[str, str]) -> list[str]:
+    fresh = derived_sections(fm)
+    return [n for n in DERIVED if sections.get(n, "").strip() != fresh[n].strip()]
+
+
+def history_problems(old: dict, new: dict) -> list[str]:
+    """How `new` breaks the append-only rules against `old`, the file as it is on disk now: earlier turns are
+    unchanged, new turns are only appended, and `suggested` only grows."""
+    out = []
+    ot, nt = old.get("turns"), new.get("turns")
+    if isinstance(ot, list) and isinstance(nt, list) and nt[:len(ot)] != ot:
+        out.append("an earlier turn was changed or removed; turns are only appended to (a correction is a new turn)")
+    os_, ns = old.get("suggested"), new.get("suggested")
+    if isinstance(os_, list) and isinstance(ns, list) and ns[:len(os_)] != os_:
+        out.append("suggested only grows: an earlier entry was changed or removed")
+    for key in ("session_id", "kind", "created_at"):
+        if old.get(key) != new.get(key):
+            out.append(f"{key} cannot change after the session is created")
+    return out
+
+
+def turn_problems(turns: list[dict]) -> list[str]:
+    out = []
+    for i, t in enumerate(turns, start=1):
+        if t.get("n") != i:
+            out.append(f"turn numbers must run 1 to {len(turns)} without gaps; the turn at position {i} is numbered {t.get('n')}")
+            break
+    persons = {t.get("n") for t in turns if is_person(t)}
+    for t in turns:
+        bad = check_turn_text(t.get("text"))
+        if bad:
+            out.append(f"turn {t.get('n')}: {bad}")
+        if "reply_to" in t and (t["reply_to"] not in persons or t["reply_to"] >= t.get("n", 0) or is_person(t)):
+            out.append(f"turn {t.get('n')}: reply_to must name an earlier turn of a person, and only an assistant turn has one")
+    return out
+
+
+# Writers (onto a Store, so the validation gate sees every change) -----------------------------
+
+def ids(store) -> list[str]:
+    return [id_of(r) for r in store.list(DIR)]
+
+
+def exists(store, session_id: str) -> bool:
+    return is_session_id(session_id) and store.exists(rel_of(session_id))
+
+
+def load(store, session_id: str) -> tuple[dict, str]:
+    text = store.read(rel_of(session_id)) if is_session_id(session_id) else None
+    if text is None:
+        raise KBError(f"no session {session_id!r}")
+    try:
+        fm, sections = parse(text)
+    except ValueError as e:
+        raise KBError(f"{rel_of(session_id)}: {e}")
+    return fm, sections.get("Notes", "")
+
+
+def put(store, fm: dict, notes: str = "") -> bool:
+    return store.write(rel_of(fm["session_id"]), render(fm, notes))
+
+
+def create(store, *, title: str, who: str, kind: str = "chat", now: str | None = None) -> dict:
+    bad = check_title(title)
+    if bad:
+        raise KBError(bad)
+    if kind not in KINDS:
+        raise KBError(f"kind must be one of {', '.join(KINDS)}")
+    now = now or now_utc()
+    sid = new_id(title, f"{now}|{who}", taken=set(ids(store)))
+    fm = blank(sid, title=title, who=who, now=now, kind=kind)
+    put(store, fm)
+    return fm
+
+
+def append_turn(store, session_id: str, speaker: str, text: str, now: str | None = None,
+                reply_to: int | None = None) -> dict:
+    """Appends one turn and returns it. A new speaker joins the participants (the assistant does not). An assistant
+    turn records `reply_to`, the number of the person turn it answers."""
+    bad = check_turn_text(text)
+    if bad:
+        raise KBError(bad)
+    fm, notes = load(store, session_id)
+    turn = {"n": len(fm["turns"]) + 1, "speaker": speaker, "text": normalize_text(text), "at": now or now_utc()}
+    if reply_to is not None:
+        turn["reply_to"] = reply_to
+    fm = {**fm, "turns": [*fm["turns"], turn]}
+    if speaker != ASSISTANT and speaker not in {p["id"] for p in fm["participants"]}:
+        fm["participants"] = [*fm["participants"], {"id": speaker}]
+    put(store, fm, notes)
+    return turn
+
+
+def add_suggested(store, session_id: str, proposal_ids: list[str]) -> list[str]:
+    """Adds proposal ids that are not there yet, at the end. Returns the ones added."""
+    fm, notes = load(store, session_id)
+    fresh = [p for p in dict.fromkeys(proposal_ids) if p not in fm["suggested"]]
+    if fresh:
+        put(store, {**fm, "suggested": [*fm["suggested"], *fresh]}, notes)
+    return fresh
+
+
+# Replies that could not be written yet ----------------------------------------------------------
+
+def pending_path(kb, session_id: str):
+    return kb.state / "ideation" / "pending" / f"{session_id}.json"
+
+
+def pending_replies(kb, session_id: str) -> list[dict]:
+    import json
+    p = pending_path(kb, session_id)
+    try:
+        data = json.loads(p.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return []
+    return [d for d in data if isinstance(d, dict) and d.get("text")] if isinstance(data, list) else []
+
+
+def add_pending(kb, session_id: str, reply: dict) -> None:
+    """Keeps a paid reply that the lock kept from being written. Derived state under `.acadus-kb/`, outside git."""
+    import json
+    from acadus_kb.util import atomic_write
+    p = pending_path(kb, session_id)
+    p.parent.mkdir(parents=True, exist_ok=True)
+    atomic_write(p, json.dumps([*pending_replies(kb, session_id), reply], ensure_ascii=False, indent=1))
+
+
+def flush_pending(store, session_id: str) -> int:
+    """Appends the pending replies of a session, in order, to the staged store (the caller holds the lock and
+    commits, then calls `clear_pending`). Returns how many."""
+    items = pending_replies(store.kb, session_id)
+    for d in items:
+        append_turn(store, session_id, ASSISTANT, d["text"], now=d.get("at"), reply_to=d.get("reply_to"))
+    return len(items)
+
+
+def clear_pending(kb, session_id: str) -> None:
+    pending_path(kb, session_id).unlink(missing_ok=True)

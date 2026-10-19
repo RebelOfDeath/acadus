@@ -10,7 +10,8 @@ from acadus_kb.proposals import file_proposal
 from acadus_kb.tools import ext_tool
 from acadus_kb.validate import Validator
 
-from . import model, ops, view
+from . import converse, model, ops, view
+from . import sessions as srec
 from .grounding import MISMATCH, MISSING, Grounder, entry_of
 from .proposals import entry_problem, patch_problem
 
@@ -19,8 +20,14 @@ def get_idea(kb, node_id, user):
     return view.idea_view(kb, node_id, user)
 
 
+def get_session(kb, node_id, user):
+    return view.session_view(kb, node_id, user, turns_limit=converse.settings(kb)["get_turns"])
+
+
 def node_kind_of(node_id):
-    return "idea" if model.is_idea_id(node_id) else None
+    if model.is_idea_id(node_id):
+        return "idea"
+    return "session" if srec.is_session_id(node_id) else None
 
 
 @ext_tool("List ideas (questions, ideas, hypotheses, assumptions, decisions) of this knowledge base, newest change "
@@ -132,8 +139,40 @@ def idea_ground(kb, ctx, idea_id: str, target: str, relation: str, evidence: str
     return res
 
 
-TOOLS = (ideas, idea_suggest, idea_ground)
-ASK_TOOLS = ("ideas",)
+@ext_tool("List the conversation sessions of this knowledge base, newest first, with their participants, how many turns "
+          "each has, and how many suggestions were drawn from it. `get` on a session id returns its turns and the "
+          "status of each suggestion (open, accepted with the idea it became, or dropped). Sessions are visible to "
+          "every reader of the knowledge base.")
+def sessions(kb, ctx, limit: int = 20) -> dict:
+    return view.list_sessions(kb, limit=limit)
+
+
+@ext_tool("Start a conversation session titled `label`, for the acting user. Returns its id; `session_say` talks in it.",
+          writes=True, min_role="contributor")
+def session_new(kb, ctx, label: str) -> dict:
+    who = ops.who(kb, ctx.user)
+    try:
+        fm = converse._write(kb, "session new", lambda s: srec.create(s, title=label, who=who))
+    except KBError as e:
+        return {"status": "failure", "error": str(e)}
+    out = {"status": "success", "session": fm["session_id"], "title": fm["title"]}
+    if kb.is_shared:
+        out["visibility"] = "every reader of this knowledge base can read this session"
+    return out
+
+
+@ext_tool("Say something in a conversation session as the acting user and get the reply. The turn is stored, the "
+          "assistant answers from the knowledge base (citing claim ids), and questions, ideas, hypotheses, assumptions, "
+          "and decisions found in what was said are filed as suggestions for a person to accept or drop; nothing is "
+          "created. The result has `reply`, `suggested` (the filed proposals), `dropped` (what was refused and why), "
+          "`notes`, and `cost_usd`. A turn calls a model, so it costs money and takes a while.",
+          writes=True, min_role="contributor")
+def session_say(kb, ctx, session: str, text: str) -> dict:
+    return converse.turn(kb, session, text, ctx.user, role=ctx.role)
+
+
+TOOLS = (ideas, idea_suggest, idea_ground, sessions, session_new, session_say)
+ASK_TOOLS = ("ideas", "sessions")
 
 INSTRUCTIONS = """\
 Ideation is on for this knowledge base. An idea is a question, idea, hypothesis, assumption, or decision, stored as
@@ -143,4 +182,10 @@ earlier version is cited as `<id>@<n>` and every earlier statement is kept in `g
 so `search`, `get`, `neighbors`, and `path` reach them, and `ideas` lists and filters them. An idea's grounding is
 the claims, papers, concepts, and challenges it supports, contests, extends, or is about, each backed by a quote; an
 idea with no accepted grounding says "No grounding yet." and is not support for anything. `idea_suggest` and
-`idea_ground` file suggestions for a person to accept or drop; they never create or change an idea."""
+`idea_ground` file suggestions for a person to accept or drop; they never create or change an idea.
+
+Conversations are sessions, stored as `sessions/<id>.md` with an id like `session-20261019-k3x9q2` (readable as
+kb://sessions/<id>.md). A session is a node of kind `session`: `search` finds its turns, `get` returns its turns and
+the status of each suggestion drawn from it, and `sessions` lists them. An idea that came from a session has an edge
+to it with the relation `from-session`. `session_new` and `session_say` (contributor) start a session and talk in it as
+the acting user; `session_say` calls a model and files suggestions, and never creates an idea."""

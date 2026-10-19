@@ -107,6 +107,16 @@ def force_provider(cfg, kb) -> None:
     kb.config.set("web.ask_engine", "harness")
     for key, value in cfg.capped_ask_limits(kb).items():
         kb.config.set(key, value)
+    mark_forced(kb, cfg.limit_ask_budget_usd)
+
+
+def mark_forced(kb, budget_ceiling) -> None:
+    """Tells the core (and every extension through it) that this KB runs under the server's provider: an
+    extension's own model keys are ignored and its budgets are held to `limits.ask_budget_usd` (see
+    `extensions.server_forced` and `extensions.capped_budget`)."""
+    kb.config.set("server.forced", True)
+    if budget_ceiling is not None:
+        kb.config.set("server.ask_budget_ceiling", float(budget_ceiling))
 
 
 class HostedEnv:

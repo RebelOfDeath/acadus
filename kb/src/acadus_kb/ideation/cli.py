@@ -3,6 +3,7 @@ change on a `Store`, and lets the validation gate decide before anything lands; 
 leaves the git commit to the person (or to the next sync)."""
 from __future__ import annotations
 
+import sys
 from pathlib import Path
 
 from acadus_kb import apply, cli as core_cli, index
@@ -10,7 +11,7 @@ from acadus_kb.kb import KB, KBError, Lock, Store
 from acadus_kb.proposals import open_proposals
 from acadus_kb.validate import Validator
 
-from . import model, ops, view
+from . import converse, model, ops, sessions, view
 from .grounding import Grounder, entry_of
 from .proposals import KINDS_REQUIRED
 
@@ -252,6 +253,85 @@ def cmd_drop(args) -> dict:
     return res
 
 
+# Sessions --------------------------------------------------------------------------------
+
+def cmd_session_new(args) -> dict:
+    kb = _kb(args)
+    who = ops.who(kb, _user(args))
+    title = args.title or f"Conversation of {model.stamp()[:10]}"
+    res = _write(kb, "session new", lambda s: {"session": sessions.create(s, title=title, who=who)})
+    if res["status"] != "success":
+        return res
+    fm = res.pop("session")
+    res.update(session=fm["session_id"], title=fm["title"])
+    say(f"Started {fm['session_id']}: {fm['title']}.")
+    if kb.is_shared:
+        res["visibility"] = "visible to every reader of this knowledge base"
+        say(f"This knowledge base is shared: the session is {res['visibility']}. "
+            "Keep private thinking in a personal knowledge base that subscribes to it.")
+    say(f"Talk with: acadus-kb ideation say {fm['session_id']} \"...\"")
+    return res
+
+
+def cmd_session_list(args) -> dict:
+    res = view.list_sessions(_kb(args), limit=args.limit)
+    _table([[s["id"], s["kind"], s["turns"], s["suggested"], s["title"]] for s in res["sessions"]],
+           ["id", "kind", "turns", "suggested", "title"])
+    return {"status": "success", **res}
+
+
+def cmd_session_show(args) -> dict:
+    kb = _kb(args)
+    if sessions.exists(Store(kb), args.id):
+        converse.flush(kb, args.id)         # a reply an earlier turn could not write goes in first
+    res = view.session_view(kb, args.id)
+    for t in res["turns"]:
+        say(f"[{t['n']}] {t['speaker']} ({t['at']})\n{t['text']}\n")
+    for s in res["suggestions"]:
+        say(f"suggestion {s['proposal']}: {s['status']}" + (f" ({s['idea']})" if s.get("idea") else "")
+            + (f": {s['summary']}" if s.get("summary") else ""))
+    return {"status": "success", **{k: v for k, v in res.items() if k != "sections"}}
+
+
+def cmd_say(args) -> dict:
+    kb = _kb(args)
+    text = sys.stdin.read() if args.text == "-" else args.text
+    if args.plan:
+        res = converse.plan(kb, args.session, text, _user(args))
+        say(f"Plan for {args.session}: reply by {res['reply_model']} through {res['engine']}, extraction by "
+            f"{res['extract_model']}.")
+        say(f"The model would read {res['context_turns']} earlier turns and a fact pack of {res['fact_pack']['records']} "
+            f"records ({res['fact_pack']['chars']} characters; {res['fact_pack']['note']}).")
+        e = res["estimate"]
+        say(f"Estimated cost ${e['total_usd']:.3f} (reply ${e['reply_usd']:.3f}, extraction ${e['extract_usd']:.3f}); "
+            f"the turn budget is ${res['turn_budget_usd']:.2f}. No model was called and nothing was stored.")
+        return res
+
+    def tap(ev: dict) -> None:
+        if core_cli.QUIET:
+            return
+        if ev["type"] == "tool_use":
+            print(f"  tool: {ev['name']}({', '.join(f'{k}={v!r}' for k, v in (ev.get('input') or {}).items())[:160]})",
+                  file=sys.stderr, flush=True)
+    res = converse.turn(kb, args.session, text, _user(args), emit=tap)      # appends any pending reply first
+    if res["status"] != "success":
+        say(f"Failed: {res.get('error')}")
+        for n in res.get("notes") or []:
+            say(n)
+        return res
+    say(f"[{res['reply']['turn']}] assistant\n{res['reply']['text']}\n")
+    for f in res["suggested"]:
+        say(f"suggested {f['proposal']}: {f['type']}, {f['label']} ({f['grounding']} grounding)")
+    for d in res["dropped"]:
+        say(f"not filed ({d['what']}): {d['label']}" + (f" on {d['target']}" if d.get("target") else "") + f": {d['reason']}")
+    for n in res["notes"]:
+        say(f"note: {n}")
+    if res["suggested"]:
+        say("See them with `acadus-kb ideation suggestions`; accept or drop each by its id.")
+    say(f"[${res['cost_usd']:.3f} of ${res['budget_usd']:.2f}]")
+    return res
+
+
 def register(sub) -> None:
     def user(s):
         s.add_argument("--user", metavar="EMAIL", help="who is acting (default: ACADUS_USER, then the KB repository's git user.email)")
@@ -339,6 +419,26 @@ def register(sub) -> None:
     s.add_argument("--note")
     user(s)
     s.set_defaults(func=cmd_accept)
+
+    s = sub.add_parser("session", help="conversation sessions: new, list, show")
+    ss = s.add_subparsers(dest="session_command", required=True)
+    n = ss.add_parser("new", help="start a conversation session")
+    n.add_argument("--title", help="a short title (default: the date)")
+    user(n)
+    n.set_defaults(func=cmd_session_new)
+    n = ss.add_parser("list", help="list sessions, newest first")
+    n.add_argument("--limit", type=int, default=20)
+    n.set_defaults(func=cmd_session_list)
+    n = ss.add_parser("show", help="show a session's turns and the status of each suggestion drawn from it")
+    n.add_argument("id")
+    n.set_defaults(func=cmd_session_show)
+
+    s = sub.add_parser("say", help="say something in a session: stores the turn, prints the reply, files suggestions")
+    s.add_argument("session", help="the session id")
+    s.add_argument("text", help="what you say, or - to read it from stdin")
+    s.add_argument("--plan", action="store_true", help="print the estimated cost and the fact pack size; call no model and store nothing")
+    user(s)
+    s.set_defaults(func=cmd_say)
 
     s = sub.add_parser("check", help="re-check every accepted grounding entry against its target (free, read-only)")
     s.add_argument("id", nargs="?", help="one idea (default: all)")

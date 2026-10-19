@@ -354,7 +354,9 @@ class Worker:
                     "ACADUS_SERVER_KB_SLUG": kb_row["slug"], "ACADUS_SERVER_ACTOR": actor or "",
                     "ACADUS_SERVER_CACHE_MAX": str(self.cfg.cache_max_record_kb * 1024),
                     "ACADUS_SERVER_DB_URL": self.cfg.job_db_url(), "PYTHONUNBUFFERED": "1",
-                    "ACADUS_SERVER_PROVIDER": json.dumps(prov.overrides())})
+                    "ACADUS_SERVER_PROVIDER": json.dumps({**prov.overrides(), "server.forced": True,
+                                                          **({"server.ask_budget_ceiling": self.cfg.limit_ask_budget_usd}
+                                                             if self.cfg.limit_ask_budget_usd is not None else {})})})
         if job_id in self.job_upstreams:
             env["ACADUS_SERVER_UPSTREAMS"] = json.dumps(self.job_upstreams.pop(job_id))
         hidden = []

@@ -73,7 +73,7 @@ How your concepts and challenges relate to an upstream's; see
 
 ## Ideation
 
-The `ideation` command exists once the [ideation extension](ideation.md) is installed, and works in a knowledge base that enables it (`acadus-kb extensions enable ideation`). Every writing command takes the lock, goes through the validation gate, and leaves the git commit to you, as `proposals approve` does. `--user EMAIL` names who is acting; the default is `ACADUS_USER`, then the git `user.email` of the knowledge base's repository (never the placeholder `init` writes); with none of them the command refuses. A login name is never recorded. None of these commands calls a model.
+The `ideation` command exists once the [ideation extension](ideation.md) is installed, and works in a knowledge base that enables it (`acadus-kb extensions enable ideation`). Every writing command takes the lock, goes through the validation gate, and leaves the git commit to you, as `proposals approve` does. `--user EMAIL` names who is acting; the default is `ACADUS_USER`, then the git `user.email` of the knowledge base's repository (never the placeholder `init` writes); with none of them the command refuses. A login name is never recorded. Only `say` calls a model (`--plan` shows what it would cost first); the others do not.
 
 | Command | What it does |
 |---|---|
@@ -90,6 +90,10 @@ The `ideation` command exists once the [ideation extension](ideation.md) is inst
 | `ideation suggestions` | The open `ideation-suggest`, `ideation-ground`, and `ideation-status` proposals |
 | `ideation accept ID [--label TITLE] [--statement TEXT] [--type TYPE] [--note TEXT] [--user EMAIL]` | Approves an ideation proposal. `--label`, `--statement`, and `--type` change a suggested idea before it is created; the edits are recorded in the decision as `applied.edits`. `acadus-kb proposals approve` does the same without edits |
 | `ideation drop ID [--note TEXT] [--user EMAIL]` | Rejects an ideation proposal. The same suggestion is not filed again. `acadus-kb proposals reject` does the same |
+| `ideation session new [--title TITLE] [--user EMAIL]` | Starts a conversation session, `sessions/session-<date>-<six characters>.md`, and prints its id. On a shared knowledge base it says the session is visible to every reader |
+| `ideation session list [--limit N]` | The sessions, newest first, with their turn and suggestion counts |
+| `ideation session show ID` | The turns of a session and the status of each suggestion drawn from it: `open`, `accepted` (with the idea), or `dropped` |
+| `ideation say SESSION TEXT [--plan] [--user EMAIL]` | Says something in a session (`TEXT` of `-` reads stdin). Stores your turn, prints the assistant's reply (with the tool calls it made on stderr), files the questions, ideas, hypotheses, assumptions, and decisions found in your turn as suggestions, and prints their proposal ids and what was dropped and why. Costs a reply call and an extraction call, together inside `[ideation] turn_budget_usd`. `--plan` prints the estimated cost and the fact pack size, calls no model, and stores nothing. See [Ideation](ideation.md#conversations) |
 
 ## Synthesis and upkeep
 

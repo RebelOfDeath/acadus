@@ -80,22 +80,36 @@ def scoped_question(kb, question: str, about: str | None, user=None) -> str:
 
 @dataclass
 class Plan:
+    """What `prepare` chose. `system` (the prompt text), `tools` (tool names), and `budget_usd` are an extension's
+    overrides of Ask's own; None keeps what Ask has always used (the `ask` prompt, `ask_tools_for`, and
+    `web.ask_budget_usd`)."""
     engine: str
     model: str
     effort: str
     provider: object = None
+    system: str | None = None
+    tools: tuple | None = None
+    budget_usd: float | None = None
 
 
-def prepare(kb) -> Plan:
+def prepare(kb, system: str | None = None, tools=None, model: str | None = None, effort: str | None = None,
+            budget_usd: float | None = None) -> Plan:
     """Chooses the engine and builds what it needs, so a configuration
     problem (a missing key, an unpriced model) is a clear error before any
-    work starts."""
+    work starts. An extension that runs its own conversation through the same
+    engines passes its `system` prompt, its `tools` (names), its `model` and
+    `effort`, and a `budget_usd`; with none of them this is Ask exactly."""
     from .llm import listed_price
     from .providers import ProviderError, get_provider
     engine = engine_for(kb)
-    model, effort = ask_model(kb, engine)
+    default_model, default_effort = ask_model(kb, engine)
+    model, effort = model or default_model, effort or default_effort
+    from .extensions import server_forced
+    if budget_usd is not None and server_forced(kb):      # a hosted KB's turn never spends more than the server's Ask cap
+        budget_usd = min(budget_usd, limits(kb)[1])
+    extra = {"system": system, "tools": tuple(tools) if tools is not None else None, "budget_usd": budget_usd}
     if engine in CLI_KINDS:
-        return Plan(engine, model, effort)
+        return Plan(engine, model, effort, **extra)
     try:
         provider = get_provider(kb)
     except (ProviderError, ValueError) as e:
@@ -107,17 +121,25 @@ def prepare(kb) -> Plan:
                       f"and {model!r} is not in [pricing]. Add it to acadus-kb.toml, for example:\n\n"
                       f"[pricing.\"{model}\"]\ninput = 1.0   # USD per million input tokens\n"
                       f"output = 5.0  # USD per million output tokens")
-    return Plan(engine, model, effort, provider)
+    return Plan(engine, model, effort, provider, **extra)
 
 
-def run(kb, plan: Plan, question: str, user=None, emit=lambda event: None, layers=(), role: str | None = None) -> dict | None:
+def run(kb, plan: Plan, question: str, user=None, emit=lambda event: None, layers=(), role: str | None = None,
+        system: str | None = None, tools=None, report: dict | None = None) -> dict | None:
     """Answers `question` (already scoped), emitting events. `layers` is the
     layer selection its tool calls use when they name none (a KB with
     upstreams answers from all of them by default). Returns
     {answer, tools, result} for a finished run, or None when the run failed
     (an `error` event was emitted). `role` is the asker's role on a hosted
-    KB, which limits the tools the harness offers."""
+    KB, which limits the tools the harness offers. `system` and `tools`
+    override the plan's (and Ask's own) prompt text and tool names. `report`,
+    when given, is filled in (Ask passes none): `cost_usd` spent so far, even by
+    a run that failed (the harness knows it; a CLI that died reports none), and
+    `spoken`, whether the model wrote any text."""
     events: list[dict] = []
+    system = system if system is not None else plan.system
+    tools = tuple(tools) if tools is not None else plan.tools
+    budget = plan.budget_usd
 
     def tap(event: dict) -> None:
         events.append(event)
@@ -126,16 +148,21 @@ def run(kb, plan: Plan, question: str, user=None, emit=lambda event: None, layer
     if plan.engine == "harness":
         from .agent import run_agent
         from .tools import Ctx
-        out = run_agent(kb, plan.provider, question, system=kb.load_prompt("ask"), model=plan.model, effort=plan.effort,
+        out = run_agent(kb, plan.provider, question, system=system if system is not None else kb.load_prompt("ask"),
+                        model=plan.model, effort=plan.effort, tool_names=tools,
                         ctx=Ctx(user=user, role=role, source="ask", layers=tuple(layers or ())), emit=tap,
-                        max_turns=limits(kb)[0], budget_usd=limits(kb)[1],
+                        max_turns=limits(kb)[0], budget_usd=limits(kb)[1] if budget is None else budget,
                         timeout_s=float(kb.config.get("web.ask_timeout_s") or 600))
+        if report is not None:
+            from .agent import NO_ANSWER
+            report.update(cost_usd=float(out.get("cost_usd") or 0.0), stop=out.get("stop"),
+                          spoken=not (out["answer"] or "").startswith(NO_ANSWER))
         if out["result"] is None:
             return None
         return _record(out["answer"], events, out["result"])
     if plan.engine == "codex-cli":
-        return _run_codex_cli(kb, plan, question, user, tap, events, layers)
-    return _run_claude_cli(kb, plan, question, user, tap, events, layers)
+        return _run_codex_cli(kb, plan, question, user, tap, events, layers, system, tools)
+    return _run_claude_cli(kb, plan, question, user, tap, events, layers, system, tools)
 
 
 def merge_calls(events: list[dict]) -> list[dict]:
@@ -179,7 +206,10 @@ def _mcp_command(kb, user, layers) -> tuple[str, list[str]]:
                             *_layer_args(layers)]
 
 
-def ask_args(kb, question: str, workdir: str, user=None, layers=()) -> list[str]:
+def ask_args(kb, question: str, workdir: str, user=None, layers=(), system: str | None = None, tools=None,
+             model: str | None = None, effort: str | None = None, budget_usd: float | None = None) -> list[str]:
+    """The `claude -p` command line. `system`, `tools`, `model`, `effort`, and `budget_usd` are an extension's
+    overrides; left out, the arguments are Ask's own."""
     from .providers.claude_cli import ClaudeCLI
     cli = ClaudeCLI(kb.config)
     command, args = _mcp_command(kb, user, layers)
@@ -187,9 +217,11 @@ def ask_args(kb, question: str, workdir: str, user=None, layers=()) -> list[str]
     cfg = Path(workdir) / "mcp.json"
     cfg.write_text(json.dumps(mcp), encoding="utf-8")
     prompt = Path(workdir) / "ask.md"
-    prompt.write_text(kb.load_prompt("ask"), encoding="utf-8")
-    model, effort = ask_model(kb, "claude-cli")
+    prompt.write_text(system if system is not None else kb.load_prompt("ask"), encoding="utf-8")
+    default_model, default_effort = ask_model(kb, "claude-cli")
+    model, effort = model or default_model, effort or default_effort
     max_turns, budget = limits(kb)
+    budget = budget if budget_usd is None else budget_usd
     # --safe-mode drops every MCP server, --mcp-config included (checked on
     # CLI 2.1.274), so Ask runs bare with an API key and unflagged otherwise;
     # the container has no user settings or CLAUDE.md to pick up.
@@ -198,7 +230,7 @@ def ask_args(kb, question: str, workdir: str, user=None, layers=()) -> list[str]
             "--model", model, "--effort", effort,
             "--output-format", "stream-json", "--verbose", "--include-partial-messages",
             "--mcp-config", str(cfg), "--strict-mcp-config", "--tools", "",
-            "--allowedTools", ",".join(f"mcp__acadus-kb__{t}" for t in ask_tools_for(kb)),
+            "--allowedTools", ",".join(f"mcp__acadus-kb__{t}" for t in (ask_tools_for(kb) if tools is None else tools)),
             "--system-prompt-file", str(prompt), "--max-turns", str(max_turns),
             "--max-budget-usd", f"{budget:.2f}", "--no-session-persistence",
             question]
@@ -211,13 +243,16 @@ def _tool_summary(block: dict) -> str:
     return summarize_result(content, bool(block.get("is_error")))
 
 
-def _run_claude_cli(kb, plan: Plan, question: str, user, emit, events: list, layers=()) -> dict | None:
+def _run_claude_cli(kb, plan: Plan, question: str, user, emit, events: list, layers=(), system=None,
+                    offered=None) -> dict | None:
     workdir = tempfile.mkdtemp(prefix="acadus-kb-ask-")
     tools: dict[str, dict] = {}
     text, final, result = "", None, None
     try:
-        proc = subprocess.Popen(ask_args(kb, question, workdir, user, layers), stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                                text=True, cwd=workdir, env=os.environ.copy())
+        proc = subprocess.Popen(ask_args(kb, question, workdir, user, layers, system, offered, plan.model, plan.effort,
+                                                 plan.budget_usd),
+                                stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, cwd=workdir,
+                                env=os.environ.copy())
         for line in proc.stdout:
             try:
                 ev = json.loads(line)
@@ -265,18 +300,21 @@ def _run_claude_cli(kb, plan: Plan, question: str, user, emit, events: list, lay
 
 # codex exec with the MCP server -------------------------------------------------------
 
-def codex_ask_args(kb, question: str, workdir: str, user=None, layers=()) -> list[str]:
+def codex_ask_args(kb, question: str, workdir: str, user=None, layers=(), system: str | None = None, tools=None,
+                   model: str | None = None, effort: str | None = None) -> list[str]:
     """`codex exec` with Codex's own tools off and the Ask tools of this KB's
-    MCP server approved, so a run never stops to ask for permission."""
+    MCP server approved, so a run never stops to ask for permission. `system`,
+    `tools`, `model`, and `effort` are an extension's overrides."""
     from .providers.codex_cli import CodexCLI, toml_value
     prompt = Path(workdir) / "ask.md"
-    prompt.write_text(kb.load_prompt("ask"), encoding="utf-8")
-    model, effort = ask_model(kb, "codex-cli")
+    prompt.write_text(system if system is not None else kb.load_prompt("ask"), encoding="utf-8")
+    default_model, default_effort = ask_model(kb, "codex-cli")
+    model, effort = model or default_model, effort or default_effort
     command, args = _mcp_command(kb, user, layers)
     server = "mcp_servers.acadus-kb"
     return [*CodexCLI(kb.config).base_args(model, effort, str(prompt), mcp=True),
             "-c", f"{server}.command={toml_value(command)}", "-c", f"{server}.args={toml_value(args)}",
-            "-c", f"{server}.enabled_tools={toml_value(list(ask_tools_for(kb)))}",
+            "-c", f"{server}.enabled_tools={toml_value(list(ask_tools_for(kb) if tools is None else tools))}",
             "-c", f'{server}.default_tools_approval_mode="approve"',
             question]
 
@@ -288,7 +326,8 @@ def _mcp_summary(item: dict) -> str:
     return summarize_result(" ".join(c.get("text", "") for c in content if isinstance(c, dict)), False)
 
 
-def _run_codex_cli(kb, plan: Plan, question: str, user, emit, events: list, layers=()) -> dict | None:
+def _run_codex_cli(kb, plan: Plan, question: str, user, emit, events: list, layers=(), system=None,
+                   offered=None) -> dict | None:
     """Translates `codex exec --json` events into Ask events. Codex has no
     turn or budget limit of its own: the run stops after `web.ask_max_turns`
     tool calls or `web.ask_timeout_s` seconds."""
@@ -300,7 +339,8 @@ def _run_codex_cli(kb, plan: Plan, question: str, user, emit, events: list, laye
     started, calls, tools = time.time(), 0, {}
     text, final, failure, usage = "", None, None, None
     try:
-        proc = subprocess.Popen(codex_ask_args(kb, question, workdir, user, layers), stdin=subprocess.DEVNULL,
+        proc = subprocess.Popen(codex_ask_args(kb, question, workdir, user, layers, system, offered, plan.model, plan.effort),
+                                stdin=subprocess.DEVNULL,
                                 stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, cwd=workdir, env=cli.env())
         timer = threading.Timer(max(deadline - time.time(), 1), proc.kill)
         timer.start()

@@ -1,0 +1,42 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "session.schema.json",
+  "title": "Session record frontmatter",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["session_id", "title", "kind", "participants", "created_at", "turns", "suggested"],
+  "properties": {
+    "session_id": { "type": "string", "pattern": "^session-[0-9]{8}-[a-z2-7]{6}$" },
+    "title": { "type": "string", "minLength": 1 },
+    "kind": { "enum": ["chat", "transcript", "group"] },
+    "participants": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id"],
+        "properties": {
+          "id": { "type": "string", "minLength": 1 },
+          "name": { "type": ["string", "null"] }
+        }
+      }
+    },
+    "created_at": { "type": "string" },
+    "turns": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["n", "speaker", "text", "at"],
+        "properties": {
+          "n": { "type": "integer", "minimum": 1 },
+          "speaker": { "type": "string", "minLength": 1 },
+          "text": { "type": "string", "minLength": 1 },
+          "at": { "type": "string" },
+          "reply_to": { "type": "integer", "minimum": 1 }
+        }
+      }
+    },
+    "suggested": { "type": "array", "items": { "type": "string" } }
+  }
+}

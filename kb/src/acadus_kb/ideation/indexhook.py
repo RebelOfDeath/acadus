@@ -1,8 +1,10 @@
 """The ideation index tables and rows.
 
-Tables: `ideation_ideas` (one row per idea), `ideation_versions` (every version, current and earlier), and
-`ideation_grounding` (every grounding entry). Each idea is also a node of kind `idea` (label the title, status
-the status, the statement and notes in `nodes_fts`), so `search` finds it. Accepted grounding on a record of
+Tables: `ideation_ideas` (one row per idea), `ideation_versions` (every version, current and earlier),
+`ideation_grounding` (every grounding entry), and `ideation_sessions` (one row per session). Each idea is also a
+node of kind `idea` (label the title, status the status, the statement and notes in `nodes_fts`), so `search`
+finds it. A session is a node of kind `session` (label the title, the turn text in `nodes_fts`), and an idea whose
+`sources` names a session has an edge to it with the relation `from-session`. Accepted grounding on a record of
 this KB and every idea-to-idea link are edges with `source_paper = 'ideation:<idea id>'`, so `neighbors` and
 `path` walk from an idea into the literature. Suggested entries are never edges, and neither is grounding on an
 upstream's record: the edge table has no layer and that target is not a node here.
@@ -15,7 +17,7 @@ import json
 
 from acadus_kb.extensions import IndexHook
 
-from . import model
+from . import model, sessions
 from .model import DIR, LOCAL
 
 SCHEMA_SQL = """
@@ -26,6 +28,8 @@ CREATE TABLE IF NOT EXISTS ideation_versions(idea_id TEXT, version INT, type TEX
 CREATE TABLE IF NOT EXISTS ideation_grounding(idea_id TEXT, target TEXT, layer TEXT, relation TEXT, state TEXT,
     evidence TEXT, location TEXT, PRIMARY KEY (idea_id, target, layer, relation));
 CREATE INDEX IF NOT EXISTS ideation_grounding_target ON ideation_grounding(target);
+CREATE TABLE IF NOT EXISTS ideation_sessions(id TEXT PRIMARY KEY, title TEXT, kind TEXT, created_at TEXT, turns INT,
+    suggested INT, json TEXT);
 """
 SOURCE = "ideation:"
 
@@ -57,6 +61,23 @@ def _insert(con, rel: str, fm: dict, notes: str) -> None:
                     (iid, e["target"], e["layer"], e["relation"], e["state"], e["evidence"], e.get("location")))
 
 
+def _drop_session(con, session_id: str) -> None:
+    con.execute("DELETE FROM ideation_sessions WHERE id = ?", (session_id,))
+    con.execute("DELETE FROM nodes WHERE id = ? AND kind = 'session'", (session_id,))
+    con.execute("DELETE FROM nodes_fts WHERE id = ? AND kind = 'session'", (session_id,))
+
+
+def _insert_session(con, rel: str, fm: dict, notes: str) -> None:
+    sid = fm["session_id"]
+    data = json.dumps({**fm, "path": rel})
+    con.execute("INSERT INTO ideation_sessions VALUES (?, ?, ?, ?, ?, ?, ?)",
+                (sid, fm["title"], fm["kind"], fm["created_at"], len(fm["turns"]), len(fm["suggested"]), data))
+    con.execute("INSERT OR REPLACE INTO nodes VALUES (?, 'session', ?, ?, NULL, ?)", (sid, fm["title"], fm["kind"], data))
+    con.execute("INSERT INTO nodes_fts(id, kind, label, aliases, summary, claims, notes, discussion) "
+                "VALUES (?, 'session', ?, '', ?, '', ?, '')",
+                (sid, fm["title"], "\n".join(t["text"] for t in fm["turns"]), notes))
+
+
 def _target_exists(con, target: str) -> bool:
     return bool(con.execute("SELECT 1 FROM nodes WHERE id = ?", (target,)).fetchone()
                 or con.execute("SELECT 1 FROM claims WHERE id = ? AND superseded = 0", (target,)).fetchone())
@@ -72,6 +93,9 @@ def _edges(con, fm: dict) -> set:
     for link in fm["links"]:
         if _target_exists(con, link["idea"]):
             out.add((fm["idea_id"], link["idea"], link["relation"], None, None))
+    for src in fm.get("sources") or []:
+        if con.execute("SELECT 1 FROM nodes WHERE id = ? AND kind = 'session'", (src["session"],)).fetchone():
+            out.add((fm["idea_id"], src["session"], "from-session", None, None))
     return out
 
 
@@ -92,48 +116,56 @@ def _sync_edges(con) -> bool:
     return changed
 
 
-def update(kb, con, store, full: bool) -> bool:
+def _sync_dir(kb, con, store, full: bool, directory: str, drop, insert, key: str, id_of) -> bool:
+    """Brings the rows of one record folder in line with its files; one savepoint per file."""
     from acadus_kb import extensions
-    known = {r["path"]: r for r in con.execute("SELECT path, hash, node_id FROM files WHERE path LIKE ?", (f"{DIR}/%",))}
-    seen = set(store.list(DIR))
+    known = {r["path"]: r for r in con.execute("SELECT path, hash, node_id FROM files WHERE path LIKE ?", (f"{directory}/%",))}
+    seen = set(store.list(directory))
     changed = False
-    # Removals first: a file renamed to another path (same idea id) must not have its new rows dropped by the
+    # Removals first: a file renamed to another path (same record id) must not have its new rows dropped by the
     # cleanup of its old path.
     for rel, old in known.items():
         if rel not in seen:
-            _drop(con, old["node_id"] or model.id_of(rel))
+            drop(con, old["node_id"] or id_of(rel))
             con.execute("DELETE FROM files WHERE path = ?", (rel,))
             changed = True
     for rel in sorted(seen):
         old = known.get(rel)
-        con.execute("SAVEPOINT idea_file")
+        con.execute("SAVEPOINT record_file")
         try:
             text = kb.path(rel).read_text(encoding="utf-8")
             digest = hashlib.sha256(text.encode()).hexdigest()
             if old and old["hash"] == digest and not full:
-                con.execute("RELEASE idea_file")
+                con.execute("RELEASE record_file")
                 continue
-            fm, sections = model.parse(text)
-            iid = fm["idea_id"]
-            if not isinstance(iid, str):
-                raise ValueError("idea_id is not text")
-            if old and old["node_id"] != iid:
-                _drop(con, old["node_id"] or "")
-            _drop(con, iid)
-            _insert(con, rel, fm, sections.get("Notes", ""))
+            fm, sections = (model if directory == DIR else sessions).parse(text)
+            rid = fm[key]
+            if not isinstance(rid, str):
+                raise ValueError(f"{key} is not text")
+            if old and old["node_id"] != rid:
+                drop(con, old["node_id"] or "")
+            drop(con, rid)
+            insert(con, rel, fm, sections.get("Notes", ""))
             con.execute("INSERT OR REPLACE INTO files(path, mtime_ns, size, hash, aux, node_id) VALUES (?, 0, 0, ?, '', ?)",
-                        (rel, digest, iid))
-            con.execute("RELEASE idea_file")
+                        (rel, digest, rid))
+            con.execute("RELEASE record_file")
             changed = True
         except Exception as e:      # one unreadable or malformed file must not stop the others; the validator names the cause
-            con.execute("ROLLBACK TO idea_file")
-            con.execute("RELEASE idea_file")
+            con.execute("ROLLBACK TO record_file")
+            con.execute("RELEASE record_file")
             extensions.report("ideation", f"{rel} is not indexed: {extensions.describe(e)}", kind="index", kb=kb)
             if old:
-                _drop(con, old["node_id"] or model.id_of(rel))
+                drop(con, old["node_id"] or id_of(rel))
                 con.execute("DELETE FROM files WHERE path = ?", (rel,))
                 changed = True
+    return changed
+
+
+def update(kb, con, store, full: bool) -> bool:
+    changed = _sync_dir(kb, con, store, full, DIR, _drop, _insert, "idea_id", model.id_of)
+    changed = _sync_dir(kb, con, store, full, sessions.DIR, _drop_session, _insert_session, "session_id",
+                        sessions.id_of) or changed
     return _sync_edges(con) or changed
 
 
-INDEX = IndexHook(version="2", schema_sql=SCHEMA_SQL, update=update)
+INDEX = IndexHook(version="3", schema_sql=SCHEMA_SQL, update=update)

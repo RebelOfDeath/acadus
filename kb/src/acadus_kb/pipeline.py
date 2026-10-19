@@ -224,6 +224,8 @@ def sync(kb, plan: bool = False, stale_limit: int | None = None, budget_usd: flo
             summary["index"] = idx.update(kb, Store(kb))
             log.event("stage", stage="index", state="done")
             from . import extensions
+            if extensions.has_hook(kb, "after_sync"):
+                log.data["budget_usd"] = budget_usd      # in the run log only, so a plain KB's summary and log are unchanged
             ext_results = extensions.run_hook(kb, "after_sync", summary, log)
             if ext_results:
                 summary["extensions"] = ext_results

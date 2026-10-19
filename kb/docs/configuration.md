@@ -378,6 +378,24 @@ also the label similarity at which a lexical match becomes an `exactMatch`.
 | `extensions.enabled` | `[]` | The extensions this knowledge base uses, by name, in the order their tools are offered. `acadus-kb extensions enable NAME` and `disable NAME` edit it. A name that is not installed, or whose version range excludes this acadus-kb, is skipped and reported by `doctor` |
 | `<name>.*` | the extension's defaults | An enabled extension reads its own settings from a table named after it, for example `[ideation]`. Its defaults apply under any key the table leaves out. An extension's model stages take `model` and `effort` keys there and fall back to a `provider` key (for example `model_synth`) |
 
+### Ideation
+
+The `[ideation]` table, read when the [ideation extension](ideation.md) is enabled. Every key is optional.
+
+| Key | Default | Meaning |
+|---|---|---|
+| `ideation.model` | the Ask model | The model that answers in a conversation (`ideation.converse`). Left out, it is what Ask uses on the same engine: `provider.model_ask` for the harness and `codex exec`, `provider.model_synth` for `claude -p` |
+| `ideation.effort` | the Ask effort | The reasoning effort of the reply. Left out, `provider.effort_ask` (or `provider.effort` for `claude -p`) |
+| `ideation.model_extract` | `provider.model_light` | The model that draws questions, ideas, hypotheses, assumptions, and decisions out of a turn (`ideation.extract`), and judges new claims in the re-check (`ideation.recheck`) |
+| `ideation.effort_extract` | `provider.effort_light` | Its reasoning effort |
+| `ideation.context_turns` | `20` | How many earlier turns of the session the reply sees, most recent last. The extraction always sees up to 4 |
+| `ideation.turn_budget_usd` | `0.50` | The cap on one turn: the reply and the extraction together, as far as the engine can enforce it (the harness checks after each model turn, so the last turn can overshoot; `claude -p` gets `--max-budget-usd`; `codex exec` has no budget flag and is limited by `web.ask_max_turns` and `web.ask_timeout_s`). The extraction is skipped, with a note, when the reply used the cap or the rest cannot cover the call. On a hosted knowledge base it is held to the server's `limits.ask_budget_usd` |
+| `ideation.recheck` | `false` | When `true`, a sync that brings new papers asks the light model whether their claims support, contest, or extend your active and draft ideas, and files `ideation-ground` proposals. Left `false`, the sync only lists the lexical candidates in its summary, which costs nothing |
+| `ideation.recheck_budget_usd` | `0.25` | The most one sync spends on the re-check, held to what is left of the sync's own `--budget-usd` and, on a hosted knowledge base, to `limits.ask_budget_usd` |
+| `ideation.reply_lock_wait_s` | `120` | How long a turn waits for the writer lock to store the reply it paid for, before it keeps the reply in `.acadus-kb/ideation/pending/` for the next write to the session |
+| `ideation.max_turn_chars` | `8000` | The longest turn accepted (CLI, MCP, and the web later) |
+| `ideation.get_turns` | `40` | How many turns `get` on a session returns (the last ones); the whole record is the resource `kb://sessions/<id>.md` |
+
 A knowledge base that enables nothing is unaffected by the extensions installed next to it.
 
 ## Index

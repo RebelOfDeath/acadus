@@ -1,0 +1,39 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "extract.schema.json",
+  "title": "Ideas drawn from a conversation turn",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["items"],
+  "properties": {
+    "items": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["type", "label", "statement", "turns", "grounding"],
+        "properties": {
+          "type": { "enum": ["question", "idea", "hypothesis", "assumption", "decision"] },
+          "label": { "type": "string" },
+          "statement": { "type": "string" },
+          "turns": { "type": "array", "items": { "type": "integer" } },
+          "grounding": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["target", "layer", "kind", "relation", "quote"],
+              "properties": {
+                "target": { "type": "string" },
+                "layer": { "type": "string" },
+                "kind": { "type": "string" },
+                "relation": { "enum": ["supports", "contests", "extends", "about"] },
+                "quote": { "type": "string" }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

@@ -6,7 +6,7 @@ from acadus_kb import index
 from acadus_kb.kb import KBError, Store
 from acadus_kb.query import concept_scope
 
-from . import model, ops
+from . import model, ops, sessions
 from .grounding import Grounder
 
 
@@ -93,3 +93,63 @@ def list_ideas(kb, type=None, status=None, author=None, about=None, stale=None, 
         out.append(row)
     total = len(out)
     return {"ideas": out[:max(1, int(limit))], "total": total}
+
+
+# Sessions ------------------------------------------------------------------------------------
+
+def suggestion_status(store: Store, proposal_id: str) -> dict:
+    """One suggestion of a session: still `open`, `accepted` (with the idea it became), `dropped` (a person rejected
+    it), `obsolete`, or `missing` (the proposal file is gone)."""
+    from acadus_kb.proposals import find
+    found = find(store, proposal_id)
+    if found is None:
+        return {"proposal": proposal_id, "status": "missing"}
+    _, p = found
+    row = {"proposal": proposal_id, "kind": p["kind"], "summary": p["summary"]}
+    decision = p.get("decision")
+    if not decision:
+        return {**row, "status": "open"}
+    outcome = decision.get("outcome")
+    if outcome == "approved":
+        return {**row, "status": "accepted", "idea": (decision.get("applied") or {}).get("idea")}
+    return {**row, "status": {"rejected": "dropped"}.get(outcome, outcome or "closed")}
+
+
+def session_view(kb, node_id: str, user=None, turns_limit: int | None = None) -> dict:
+    """A session as `get` presents it: its turns once (the last `turns_limit` of them, with `truncated` and the total
+    when there are more; all of them when it is None), who took part, and each suggestion with its status. The
+    frontmatter here has no `turns` and there is no rendered transcript, so nothing is said twice; the whole record is
+    readable as the resource kb://sessions/<id>.md."""
+    store = Store(kb)
+    node_id = node_id.strip()
+    if not sessions.is_session_id(node_id):
+        raise KBError(f"no session {node_id!r}")
+    text = store.read(sessions.rel_of(node_id))
+    if text is None:
+        raise KBError(f"no session {node_id!r}")
+    fm, secs = sessions.parse(text)
+    ideas = [i for i in ops.ids(store) if any(s.get("session") == node_id for s in ops.load(store, i)[0].get("sources") or [])]
+    turns = fm["turns"]
+    shown = turns if turns_limit is None or len(turns) <= turns_limit else turns[-turns_limit:]
+    out = {"kind": "session", "id": fm["session_id"], "path": sessions.rel_of(node_id),
+           "frontmatter": {k: v for k, v in fm.items() if k != "turns"}, "sections": {"Notes": secs.get("Notes", "")},
+           "title": fm["title"], "participants": fm["participants"], "turns": shown, "total_turns": len(turns),
+           "truncated": len(shown) < len(turns), "pending_replies": len(sessions.pending_replies(kb, node_id)),
+           "suggestions": [suggestion_status(store, p) for p in fm["suggested"]], "ideas": ideas}
+    if out["truncated"]:
+        out["note"] = f"the last {len(shown)} of {len(turns)} turns; the whole record is the resource kb://{out['path']}"
+    return out
+
+
+def list_sessions(kb, limit: int = 20) -> dict:
+    con = index.open_read(kb)
+    try:
+        rows = con.execute("SELECT id, title, kind, created_at, turns, suggested, json FROM ideation_sessions "
+                           "ORDER BY created_at DESC, id").fetchall()
+    finally:
+        con.close()
+    import json
+    out = [{"id": r["id"], "title": r["title"], "kind": r["kind"], "created_at": r["created_at"], "turns": r["turns"],
+            "suggested": r["suggested"], "participants": [p["id"] for p in json.loads(r["json"])["participants"]]}
+           for r in rows]
+    return {"sessions": out[:max(1, int(limit))], "total": len(out)}
