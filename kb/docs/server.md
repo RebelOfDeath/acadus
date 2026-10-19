@@ -432,7 +432,18 @@ page names a script only for a KB that enables its extension, and a lookup on
 the file would tell anyone which KBs exist and what they enable. The page
 loads those scripts from its own origin, so the content security policy
 (`script-src 'self'`) is unchanged. Extension routes outside a KB
-(`server_routes` of the declaration) are not served yet.
+(`server_routes` of the declaration) are declared by the mechanism and not
+served.
+
+An extension route that writes commits the extension's record folders to the
+KB's repository (so the snapshot and the export carry them) and adds an
+`ext.write` audit row with a message made of ids, never text. An extension route that calls
+a model (ideation's `POST .../api/x/ideation/sessions/{id}/say`, `.../recap`,
+and `.../transcripts/{id}/suggest`) needs the server's model key, takes a slot
+of `jobs.max_concurrent_asks` for the length of the run, and answers through
+`GET .../api/stream/{id}`, which only the person who started it can read, a
+maintainer included. Its budgets are held to the server's ceilings, as
+[Limits](#limits) says.
 
 ### Upstreams on the server
 
@@ -995,7 +1006,7 @@ audit row listing the folders it removed.
 | Request bodies | 1 MB (uploads to the inbox and for healing: 80 MB; a contribution's payload 1 MB, its PDF 80 MB) |
 | Sign-in requests | `auth.login_rate_per_minute` per client address (the proxy's own address, or the client's behind a proxy listed in `server.trusted_proxies`) |
 | Live tokens per person | `auth.pat_max_per_user` |
-| Extensions on a hosted KB | The server marks every hosted KB it opens, and every job it runs, as forced (`server.forced`). An extension's own model and effort keys (for example `[ideation] model`) are then ignored and its stages use the core `provider` keys, which the server forces. An extension's own budget keys (`[ideation] turn_budget_usd` and `recheck_budget_usd`) are held to `limits.ask_budget_usd` when it is set, the smaller of the two wins, and no turn's engine budget is larger than that cap. The rule lives in `extensions.stage_model`, `extensions.stage_effort`, and `extensions.capped_budget`, so every extension gets it |
+| Extensions on a hosted KB | The server marks every hosted KB it opens, and every job it runs, as forced (`server.forced`). An extension's own model and effort keys (for example `[ideation] model`) are then ignored and its stages use the core `provider` keys, which the server forces. Each of an extension's own budget keys is held to `limits.ask_budget_usd` when it is set, and the smaller of the two wins. For ideation these are `[ideation] turn_budget_usd`, `recheck_budget_usd`, `recap_budget_usd`, and `transcript_budget_usd`; a caller's `budget_usd` can only lower what remains, never raise it. No turn's engine budget is larger than `web.ask_budget_usd`, which is itself held to the same ceiling. The rule lives in `extensions.stage_model`, `extensions.stage_effort`, and `extensions.capped_budget`, so every extension gets it |
 | Questions answered at once | `jobs.max_concurrent_asks`; each one is capped by the KB's `web.ask_max_turns`, `web.ask_budget_usd`, and `web.ask_timeout_s`, each held to the server's `limits.ask_*` ceiling when one is set |
 | Job run time | `jobs.timeout_s` |
 | Ask across a restart | An Ask in progress does not survive one. It runs in the server process and streams through memory, and its answer is saved to the person's history only when it finishes. A restart or crash while a question is running ends the stream and drops the answer: nothing is saved, and the person asks again. Finished answers are in the database and stay |

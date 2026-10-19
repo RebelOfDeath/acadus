@@ -175,7 +175,7 @@ def register(sub, user) -> None:
     user(n)
     n.set_defaults(func=cmd_import)
 
-    n = ts.add_parser("list", help="list the unpublished transcripts, with their status")
+    n = ts.add_parser("list", help="list the unpublished transcripts, with their state")
     n.set_defaults(func=cmd_list)
 
     n = ts.add_parser("show", help="show a transcript's turns with labels and redactions applied, and the suggested redactions")

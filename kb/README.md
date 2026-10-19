@@ -254,7 +254,7 @@ the project's agents to it; see its
 | [Paper cache](docs/paper-cache.md) | Reusing cards between knowledge bases, near hits, the ledger |
 | [Subscriptions](docs/federation.md) | Reading shared knowledge bases next to your own: pull, layers, your state on their papers, copy |
 | [Vocabulary](docs/vocabulary.md) | Mapping your concepts to an upstream's: the SKOS predicates, suggestions and their cost, review, SSSOM export, and what happens when the upstream changes |
-| [Ideation](docs/ideation.md) | The optional ideation extension: questions, ideas, hypotheses, assumptions, and decisions with versions, statuses, and quote-checked grounding on your claims, papers, concepts, and challenges (or an upstream's); suggestions an agent files and a person accepts |
+| [Ideation](docs/ideation.md) | The optional ideation extension: questions, ideas, hypotheses, assumptions, and decisions with versions, statuses, and quote-checked grounding; conversations and group sessions that draw them out as suggestions you accept or drop; meeting transcripts reviewed before they are published; sharing rules for a group's knowledge base and contributing an idea to it; results that cite runs of the Acadus plugin, and the trajectory of an idea; the tools, proposal kinds, and web routes |
 | [MCP server](docs/mcp.md) | Tools, resources, and client setup |
 | [Agents](docs/agents.md) | The skill, `agent install`, and the Claude Code plugin |
 | [Web UI](docs/web-ui.md) | Views, healing, duplicates, the API, security |

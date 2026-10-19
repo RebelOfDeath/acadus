@@ -2,247 +2,42 @@
 
 ## Unreleased
 
-- A non-finite or negative `--budget-usd` (`nan`, `inf`, `-1`) is now refused at the command line; it previously meant no limit.
-- A knowledge base that enables no extension behaves, renders, and indexes as before. Two things a plain knowledge base user still notices:
-  `acadus-kb --help` lists the `id` and `extensions` commands and one command for each installed extension, and the org server's route table includes
-  every installed extension's routes, which answer 404 for a knowledge base that does not enable that extension.
-- Ideation review fixes. The web UI has a trajectory view of an idea
-  (`#/x/ideation/idea/<id>/trajectory`) and a view of a result
-  (`#/x/ideation/result/<id>`). A mirror keeps an extension's folders and a
-  hosted snapshot leaves out an extension's private folders only for a
-  knowledge base that enables the extension. A conversion checks that
-  `acadus-kb.toml` can be edited before it writes anything, and `kind set` moves
-  ideas' and results' notes like sessions'. Hosted MCP runs a paid ideation tool
-  under the server's provider, ceilings, and run slots. The speakers of a
-  published transcript decide nothing (its publisher and the maintainers do),
-  only a chat's starter may speak in it, a transcript extraction holds the
-  session's turn lock, a turn lock is stale only after the whole turn's time
-  limit, and every budget is a finite number that a caller may lower and never
-  raise. `-q` works after any nested ideation subcommand, `transcript list`
-  and `show` give the transcript's `state`, and the boolean keys of `[ideation]`
-  are read strictly. See `design/ideation.md`, "Decided in the integration review".
-- Group sessions over time. `ideation session new --group` (also the web and
-  `session_new` with `group`) starts a session of kind `group` on a shared
-  knowledge base; a personal one refuses it. One turn runs at a time, and
-  `GET /sessions/<id>` reports `in_progress: {by, since, what}`, which the page
-  shows as "<name> is speaking". The session page looks again every 15 seconds
-  while open and visible and draws new turns and suggestion states in place
-  without touching what is being typed; live streaming is not built.
-  `ideation session recap` (also the `session_recap` tool and a button) writes a
-  short "where we are" through one structured call (`ideation.recap`, capped by
-  the new `[ideation] recap_budget_usd`, default 0.10), citing turns as
-  `[[turn:N]]` with citations of missing turns removed, stored as an assistant
-  turn with `kind: "recap"`; it is never automatic and has a `--plan`.
-  Each person's private notes on a session live in their own overlay
-  (`PUT /sessions/<id>/my-notes`, returned as `my_notes`), never in the record,
-  index, snapshot, git, or another person's view. `ideation session close` and
-  `reopen` (a maintainer, or whoever started or first spoke in the session)
-  set `status: closed`, which refuses new turns and recaps but not deciding
-  suggestions. The session schema gains optional `status` and a turn `kind`.
-  Review fixes: a shared turn's reply runs with no user, so no private notes or
-  reading state reach a record; `kind set` moves session notes with the kind
-  through a new extension hook, `Extension.on_convert`, and `notes_restored`
-  counts papers only; the page polls a light `/sessions/<id>/state` route,
-  slows to 15 s after two minutes of one turn, stops on 401, 403, 404 with a
-  reason, backs off on other errors, never disables the text box, and keeps
-  drafts across a redraw; a recap names no speaker; closing takes the turn
-  lock; recap settings are parsed like the turn's, and its citations are kept
-  only for the turns the model saw.
+### Knowledge bases that enable no extension
 
-- Meeting transcripts for ideation. `ideation transcript import` reads WebVTT,
-  SRT, `Name: text` text, or JSON into the new private folder `transcripts/`
-  (git-ignored, never indexed, never in a snapshot, an export, an MCP
-  resource, or a core route; `validate` fails when git tracks a file in it;
-  `update-assets` adds the `.gitignore` line to a knowledge base that enabled
-  ideation earlier, and `doctor` says when it is missing). A person maps each
-  speaker label to a person, `external`, or `unknown`, accepts or ignores
-  deterministic redaction suggestions (emails, phone numbers, URLs with
-  credentials or tokens, names of external speakers), redacts spans, drops
-  turns, and publishes with `--participants-agreed` as a session of kind
-  `transcript` (consent and source recorded, `[redacted]` spans, external
-  speakers as `external-1`, `external-2`, the raw folder deleted unless
-  `--keep-raw`). `transcript extract` files `ideation-suggest` proposals from
-  batches of turns with `--plan` and `--budget-usd`; external and unknown
-  speakers never become authors. An optional light-model redaction pass
-  (`transcript_redact_model`, off by default) only suggests. New tools
-  `transcripts` (status only) and `transcript_extract`; none reads raw text.
-  The web page gains a Transcripts view with an upload route, speaker mapping,
-  selection redaction, and the publish form. Importing needs the contributor
-  role, and only the importer and the maintainers review, publish, or discard a
-  transcript. Publishing needs every suggested redaction decided (also for the
-  title, which is reviewed like a turn), with `--accept-all-like` and
-  `--ignore-all-like` for every occurrence of one text; suggestions cover
-  emails, phones, IBANs, URLs with credentials or secret query parameters, and
-  the words and organisation of external labels. New `[ideation]` keys: `transcript_max_mb`,
-  `transcript_max_turns`, `transcript_max_turn_chars`, `transcript_batch_turns`, `transcript_budget_usd`,
-  `transcript_redact_model`. See `docs/ideation.md#meeting-transcripts`.
-- Sharing ideas on a shared knowledge base. One function, `ideation.sharing.may`,
-  decides every ideation write for the CLI, the MCP tools, and the web routes:
-  readers write nothing, maintainers and owners do everything, and a
-  contributor creates ideas and sessions, speaks in sessions, and edits only
-  the ideas they author. A contributor's change to someone else's idea files an
-  `ideation-edit` proposal (new kind, also filed by the new `idea_edit` tool)
-  that an author or a maintainer accepts; accepting makes the proposer an
-  author, and a change to the statement is obsolete when the idea has moved on.
-  A session's suggestion is decided by whoever spoke in it or a maintainer.
-  Idea authors gain `since` and `how` (`created`, `accepted`, `edited`,
-  `contributed`, `spoke`), unique by id, and accepting a suggestion makes the
-  speakers of the cited turns authors. The idea page shows the authors and the
-  open proposed changes and disables what a person may not do, with the reason;
-  the core Approve and Reject stay maintainer-only. A personal knowledge base,
-  the local app, and the CLI on a folder are unchanged. See
-  `docs/ideation.md#sharing-and-roles`. Session suggestions are decided by
-  those who were in the conversation up to the turns cited, only when the
-  session lists them; `ideation-edit` records the base value of each field it
-  changes and is obsolete when any moved; machine filers never become authors;
-  a filer can withdraw their own proposal; `ideation authors map OLD NEW` maps
-  declared ids to sign-in emails before a folder is hosted. `propose` kinds can
-  carry an `on_file` hook.
-- Contributing an idea to a group knowledge base, and reading a group's ideas.
-  `acadus-kb ideation contribute IDEA --to UPSTREAM [--plan] [--user]` (also the
-  MCP tool `idea_contribute`, the idea page's Contribute button, and
-  `POST /kb/<own>/api/contribute` with `kind: "idea"`) sends the idea's type,
-  title, current statement, earlier versions, authors, and accepted grounding on
-  the upstream's own records; sessions, turn text, notes, suggested grounding,
-  results, and grounding on other records never leave, and `--plan` lists what
-  was left out and why. It arrives as an `ideation-contribute` proposal that
-  only the contribution path files; approving creates a new draft idea with the
-  versions kept, its grounding checked again, and `contributed_by`,
-  `contributed_at`, and `contributed_from`, and the contributor's next pull
-  links their idea to it (`contributed-as`; an idea's links may now name a
-  layer). The core gains a seam for this, `Extension.contribution_kinds`: the
-  core's privacy refusal and size caps run on every payload before the
-  extension's own check, a knowledge base that does not enable the extension
-  refuses the kind, and the server's table, the statuses, and `acadus-kb
-  contributions` treat it like a core kind. Mirrors keep the public record
-  folders of the extensions the pulling knowledge base enables (never a private one), and the `ideas`
-  tool, `ideation list` and `show`, `get`, and the web list and page take a
-  `layer` and show a layer badge. A mirror of a personal knowledge base drops
-  its sessions and its ideas' notes and suggested grounding
-  (`Extension.strip_personal`). The first pull after upgrading fetches again
-  each mirror of a knowledge base that enables ideation, because what a mirror
-  keeps changed; a knowledge base that enables nothing does not refetch. See
-  `docs/ideation.md#contributing-an-idea`.
-- Ideation in the web UI: **Ideas** and **Sessions** in the rail for a
-  knowledge base that enables it. The ideas list filters by type, status,
-  author, and stale grounding; an idea page shows its versions, a grounding
-  table with links to the core record pages and stale and unverified marks,
-  links, sources that open the session at the turn, and editable notes, and says
-  before saving that a change of statement or type makes a new version. A
-  session page is the conversation: the reply streams in through the same
-  stream route as Ask, citations render as in Ask, and each suggestion sits under
-  the turn that produced it with Accept, Edit and accept, and Drop, followed by
-  the grounding and items the extraction dropped and why. Ideation proposals
-  have a readable summary on the Review page. The JSON routes are under
-  `/api/x/ideation` with reader and contributor roles, every write calls the
-  function the command line calls, and on the org server a turn's stream can be
-  read only by the person who started it. For extension authors:
-  `AcadusExt.register` takes `proposals: {kind: render}` for the Review page,
-  `AcadusExt.ui` gives the markdown, citation, and link helpers, `api.run` and
-  `api.stream` read a stream an extension route started, and a route function
-  gets `env.start_run` and `env.wrote`, and a proposal kind can carry a `check` that `propose` runs. See `docs/ideation.md#in-the-web-ui`.
-- Provenance for ideation. `[kb] id` names a knowledge base (`kb-` and 26
-  Crockford base32 characters from 128 random bits); `acadus-kb id` prints it,
-  `id --create` writes one without touching another byte of
-  `acadus-kb.toml`, and `id --reset` gives a copy its own. `init` writes none;
-  `extensions enable ideation` does, through a new optional
-  `Extension.on_enable(kb)` hook. A pulled mirror keeps its upstream's id,
-  `acadus-kb upstreams` lists it only when there is one, and `doctor` warns
-  when this knowledge base and an upstream, or two upstreams, share an id.
-- Ideation results: `results/<id>.md` records what runs showed about one idea
-  version (`tests` is `<idea id>@<n>`, an outcome of `supports`, `contradicts`,
-  `mixed`, or `inconclusive`, and a statement), copying each cited run's
-  reference, artifacts, and fingerprint (inputs and outputs hashes, commit,
-  time, dirty flag) so a result stays checkable without the project. Runs come
-  from `acadus-run/1` exports (documented in `docs/ideation.md`):
-  `acadus-kb ideation result add|list|show` and the tools `result_record`
-  (contributor) and `results` (reader, offered to Ask). A result whose idea
-  version has gone is orphaned on read, never invalid. Recording a result files
-  an `ideation-status` proposal (draft or active to tested; `contradicts` on a
-  tested idea to revised) and never sets a status. Results are index nodes with
-  an edge `tests` to their idea, and `get` on an idea lists its results and its
-  `ref` (`acadus-kb:<kb id>/<idea id>@<n>`, or the short form without an id).
-- `acadus-kb ideation trajectory IDEA` and the tool `trajectory` (reader,
-  offered to Ask): an idea's versions, accepted grounding, sessions and turns,
-  related ideas (`derived-from`, `refines`, `supersedes`, three steps each
-  way), results with their runs, and decided status proposals, in time order.
-- `Extension.evidence_kinds`: an extension registers kinds of proposal
-  evidence with a check. Evidence without a `kind` (or `paper`) is looked up as
-  a paper as before, a registered kind goes to its extension, and any other
-  kind is an error. `Extension.on_enable` runs once when an extension is
-  enabled. `tomledit.set_value` keeps CRLF line endings and refuses a table
-  declared as an inline table, with dotted keys, or with a spaced or quoted
-  header (`UnsafeEdit`). `id --create`, `id --reset`, and enabling ideation
-  commit `acadus-kb.toml` alone when it has no other uncommitted change.
-- The run export `acadus-run/1` has a JSON Schema (`run-export.schema.json`);
-  failed runs (nonzero exit, timeout, cancellation) are refused unless
-  `--allow-failed-runs`, commits must be full object ids, and each result's
-  `ideation-status` proposal carries the result id in its patch.
+A knowledge base that enables no extension behaves, renders, and indexes as before: the same tool list, routes, pages, index rows, mirrors, snapshots, validator results, and `kind set` output. A pull of such a knowledge base stores and refetches what it did before extensions existed. Three things a plain knowledge base user still notices:
 
-- Ideation, the first extension (`acadus_kb.ideation`, enabled with
-  `acadus-kb extensions enable ideation`): questions, ideas, hypotheses,
-  assumptions, and decisions as `ideas/<id>.md` records with stable ids,
-  versions (a new statement or type makes one), statuses, typed links between
-  ideas, and grounding on claims, papers, concepts, and challenges of the
-  knowledge base or an upstream, each backed by a quote that is checked against
-  the target. An idea with no accepted grounding says "No grounding yet."; a
-  grounding entry whose target has since changed is reported as stale and
-  never fails validation. Ideas are index nodes (`search`, `neighbors`, `path`
-  reach them), the tools `ideas`, `idea_suggest`, and `idea_ground` file or
-  read them, suggestions are `ideation-suggest` and `ideation-ground`
-  proposals, and `acadus-kb ideation` has `new`, `list`, `show`, `edit`,
-  `status`, `link`, `ground`, `unground`, `fork`, `suggestions`, `accept`, and
-  `drop`. It works in a knowledge base with no papers. See `docs/ideation.md`.
-- Ideation conversations: `acadus-kb ideation session new|list|show` and
-  `ideation say SESSION TEXT`. A session is `sessions/<id>.md` with append-only
-  numbered turns (the validator compares a write with the file on disk), a
-  node of kind `session` in the index, and an edge `from-session` from each
-  idea that came from it. A turn stores what you said, answers through the Ask
-  engines (`claude -p`, `codex exec`, or the harness) from the knowledge base's
-  tools over every layer, citing claim ids, and then a separate structured call
-  draws questions, ideas, hypotheses, assumptions, and decisions out of your
-  turn as `ideation-suggest` proposals. Code drops grounding whose target the
-  call was not given or whose quote the target does not hold, and items that
-  cite turns that are not yours; a dropped suggestion is not filed again.
-  The lock is not held during a model call, both calls stay inside
-  `[ideation] turn_budget_usd`, and `say --plan` prices a turn without calling a
-  model. New MCP tools `sessions` (reader), `session_new` and `session_say`
-  (contributor, not offered to Ask); `get` on a session id returns its turns and
-  the status of each suggestion. With `[ideation] recheck = true` a sync that
-  brings new papers also asks the light model how their claims bear on active
-  and draft ideas and files `ideation-ground` proposals; without it the sync
-  summary lists the lexical candidates for free. New keys `[ideation] model`,
-  `effort`, `model_extract`, `effort_extract`, `context_turns`,
-  `turn_budget_usd`, `recheck`, and `recheck_budget_usd`. See
-  `docs/ideation.md`.
-- Hosted knowledge bases run extensions under the server's provider: the server marks a KB it opens or a job it runs as
-  forced, an extension's own model and effort keys are ignored there, and its budget keys are held to
-  `limits.ask_budget_usd` (`extensions.server_forced`, `extensions.capped_budget`). See `docs/server.md`.
-- `ask.prepare` and `ask.run` take an optional `system` prompt, `tools`,
-  `model`, `effort`, and `budget_usd` (and `run` an optional `report` that Ask does not use), so an extension can run its own
-  conversation through the same three engines; without them Ask is unchanged.
-- `acadus_kb.apply.approve` takes `edits`, patch keys laid over a proposal's
-  patch before its applier runs and recorded in the decision as
-  `applied.edits`.
-- Extensions: an optional part of a knowledge base that a separately
-  installed package can provide through the entry point group
-  `acadus_kb.extensions`. An extension can add record folders and schemas,
-  validator checks, index tables and graph nodes, tools for MCP and Ask,
-  proposal kinds, a CLI command, sync hooks, and model stages with their own
-  `model` and `effort` keys. A knowledge base enables one with
-  `[extensions] enabled = [...]`; one that enables none behaves exactly as
-  before.
-- Extensions can add web views and org server parts: JSON routes under
-  `/api/x/<name>/` (on the org server each with a minimum role, and a 404 for a
-  KB that does not enable the extension), a page script that registers views
-  and rail entries through `AcadusExt.register`, control-plane tables and
-  numbered migrations of their own (`ext_migrations`, included in backup and
-  restore), job kinds `<name>.<kind>`, and `private_dirs`, record folders
-  that are never MCP resources and never in a snapshot. A KB that enables no
-  extension has the same routes, page, overview, and responses as before.
-- New command `acadus-kb extensions [list|enable NAME|disable NAME]`.
-  `doctor` checks each enabled extension and reports extensions that failed to
-  load. See `docs/architecture.md` and `docs/configuration.md`.
+- `acadus-kb --help` lists the new `id` and `extensions` commands and one command for each installed extension. `serve mcp --no-user` is hidden from the help.
+- The org server's route table includes every installed extension's routes, which answer 404 for a knowledge base that does not enable that extension.
+- A non-finite or negative `--budget-usd` (`nan`, `inf`, `-1`) is refused at the command line in every command. It previously meant no limit.
+
+### Extensions
+
+- An extension is an optional part of a knowledge base that a separately installed package can provide through the entry point group `acadus_kb.extensions`. One `Extension` object can add record folders and schemas, validator checks, index tables and graph nodes, tools for MCP and Ask, proposal kinds, a CLI command, sync hooks, model stages with their own `model` and `effort` keys, evidence kinds, contribution kinds, and hooks for enabling a knowledge base and for converting its kind. A knowledge base enables one with `[extensions] enabled = [...]` and configures it in a table named after it.
+- `acadus-kb extensions [list|enable NAME|disable NAME]` lists, enables, and disables extensions. Enabling copies the extension's schemas and prompts into the knowledge base and runs the extension's own setup. `doctor` checks each enabled extension and reports extensions that failed to load. A broken extension is skipped and never stops the core.
+- An extension can add web views and org server parts. JSON routes live under `/api/x/<name>/` (on the org server each with a minimum role, and a 404 for a knowledge base that does not enable the extension), and a page script registers views, rail entries, and Review page renderers through `AcadusExt.register`. A route function gets `env.start_run` to stream a model run and `env.wrote` to commit a write. `serve web` mounts the routes of the extensions the knowledge base enables when it starts: an `extensions enable` made while it runs needs a restart, and a disable answers 404 on the next request.
+- On the org server an extension can add control-plane tables with numbered migrations of its own (`ext_migrations`, included in backup and restore) and job kinds `<name>.<kind>`. `private_dirs` names record folders that are never MCP resources, never indexed, never committed, and never in a snapshot. A mirror keeps an extension's public record folders only when the pulling knowledge base enables the extension, and enabling one later makes the next pull fetch again.
+- Hosted knowledge bases run extensions under the server's provider. The server marks a knowledge base it opens, and a job it runs, as forced: an extension's own model and effort keys are ignored there, and each of its budget keys is held to `limits.ask_budget_usd` (`extensions.server_forced`, `extensions.capped_budget`). A hosted MCP server forces the same provider and ceilings, and a tool marked paid takes a slot of `jobs.max_concurrent_asks` and needs the server's model key. See `docs/server.md`.
+- Core changes that extensions use: `ask.prepare` and `ask.run` take an optional `system` prompt, `tools`, `model`, `effort`, and `budget_usd`, so an extension can run its own conversation through the three engines. `acadus_kb.apply.approve` takes `edits`, patch keys laid over a proposal's patch and recorded in the decision as `applied.edits`. A proposal kind can carry a `check` that `propose` runs and an `on_file` hook. `Extension.evidence_kinds` registers kinds of proposal evidence with a check: evidence without a `kind` (or `paper`) is looked up as a paper as before, and an unknown kind is an error. `Extension.contribution_kinds` lets an extension send and receive its own kind of contribution through the core's path, with the core's privacy refusal and size caps run first. `Extension.strip_personal` lets an extension clean its folders in a mirror of a personal knowledge base. `Extension.on_convert` moves an extension's notes when `kind set` changes the kind.
+- `tomledit.set_value` keeps CRLF line endings and refuses a table declared as an inline table, with dotted keys, or with a spaced or quoted header (`UnsafeEdit`). `kind set` and `focus` check that `acadus-kb.toml` can be edited before they write anything.
+- Boolean keys of an extension's table are read as TOML booleans (a string or a number is an error that names the key), and every budget is a finite number of 0 or more that a caller may lower and never raise. See `docs/architecture.md` and `docs/configuration.md`.
+
+### Ideation
+
+Ideation is the first extension (`acadus_kb.ideation`, enabled with `acadus-kb extensions enable ideation`). It registers fourteen tools (five readers, of which Ask may call four, and nine for contributors, three of them paid), five proposal kinds, five model stages, twenty `[ideation]` settings, and 35 web routes. See `docs/ideation.md` for all of it and `design/ideation.md` for the decisions and their reasons.
+
+- **Ideas.** Questions, ideas, hypotheses, assumptions, and decisions are `ideas/<id>.md` records with stable ids, versions (a new statement or type makes one), statuses, typed links between ideas, and grounding on claims, papers, concepts, and challenges of the knowledge base or an upstream, each backed by a quote that is checked against the target. An idea with no accepted grounding says "No grounding yet."; grounding whose target has since changed is reported as stale and never fails validation. Ideas are index nodes (`search`, `neighbors`, and `path` reach them). Suggestions are `ideation-suggest` and `ideation-ground` proposals, and `acadus-kb ideation` has `new`, `list`, `show`, `edit`, `status`, `link`, `ground`, `unground`, `fork`, `contribute`, `suggestions`, `accept`, `drop`, `session`, `say`, `result`, `trajectory`, `check`, `authors`, and `transcript`. It works in a knowledge base with no papers.
+- **Conversations.** A session is `sessions/<id>.md` with append-only numbered turns and an edge `from-session` from each idea that came from it. A turn stores what you said, answers through the Ask engines from the knowledge base's tools over every layer, and then a separate structured call draws questions, ideas, hypotheses, assumptions, and decisions out of it as `ideation-suggest` proposals. Code drops grounding whose target the call was not given or whose quote the target does not hold, and items that cite turns that are not yours. The lock is not held during a model call, both calls stay inside `[ideation] turn_budget_usd`, and `say --plan` prices a turn. With `[ideation] recheck = true`, a sync that brings new papers also asks the light model how their claims bear on active and draft ideas and files `ideation-ground` proposals; without it the sync summary lists the lexical candidates for free.
+- **Group sessions.** `ideation session new --group` starts a session of kind `group` on a shared knowledge base. One turn runs at a time, and `GET /sessions/<id>` reports `in_progress`. `ideation session recap` (also the `session_recap` tool and a button) writes a short "where we are" through one structured call, capped by `[ideation] recap_budget_usd`, never automatic. Each person's private notes on a session live in their own overlay. `session close` and `reopen` set `status: closed`, which refuses new turns and recaps but not deciding suggestions. The session page looks again every 15 seconds while open; live streaming of other people's turns is not built.
+- **Sharing.** One function, `ideation.sharing.may`, decides every ideation write for the CLI, the MCP tools, and the web routes. Readers write nothing, maintainers and owners do everything, and a contributor creates ideas and sessions, speaks in sessions, forks any idea, and edits only the ideas they author. A contributor's change to someone else's idea files an `ideation-edit` proposal (also filed by the `idea_edit` tool) that an author or a maintainer decides. A session's suggestion is decided by whoever spoke in it up to the cited turns, or a maintainer. Authors carry `since` and `how` (`created`, `accepted`, `edited`, `contributed`, `spoke`). `ideation authors map OLD NEW` maps declared ids to sign-in emails before a folder is hosted. A personal knowledge base, the local app, and the CLI on a folder are unchanged.
+- **Contributing an idea.** `acadus-kb ideation contribute IDEA --to UPSTREAM [--plan]` (also the `idea_contribute` tool, the idea page, and `POST /kb/<own>/api/contribute` with `kind: "idea"`) sends the idea's type, title, current statement, earlier versions, authors, and accepted grounding on the upstream's own records. Sessions, turn text, notes, suggested grounding, results, and grounding on other records never leave. It arrives as an `ideation-contribute` proposal that only the contribution path files. Approving creates a new draft idea with the versions kept and its grounding checked again, and the contributor's next pull links their idea to it with a `contributed-as` link that may name a layer. The `ideas` tool, `ideation list` and `show`, `get`, and the web pages take a `layer` and show a layer badge. A mirror of a personal knowledge base drops its sessions, its ideas' and results' notes, suggested grounding, and the resolved proposals that quote conversations.
+- **Meeting transcripts.** `ideation transcript import` reads WebVTT, SRT, `Name: text` text, or JSON into the private folder `transcripts/` (git-ignored; `validate` fails when git tracks a file in it; `update-assets` adds the `.gitignore` line to a knowledge base that enabled ideation earlier, and `doctor` says when it is missing). A person maps each speaker label to a person, `external`, or `unknown`, decides every suggested redaction (emails, phone numbers, IBANs, URLs with credentials or secret query parameters, the words and organisation of external labels), redacts spans, drops turns, and publishes with `--participants-agreed` as a session of kind `transcript`. `transcript extract` files `ideation-suggest` proposals from batches of turns with `--plan` and `--budget-usd`, and external and unknown speakers never become authors. An optional light-model redaction pass (`transcript_redact_model`, off by default) only suggests. The tools `transcripts` (status only) and `transcript_extract` never read raw text, and importing needs the contributor role. The publisher and the maintainers decide a transcript's suggestions, since its speakers are names the importer mapped.
+- **Provenance.** `[kb] id` names a knowledge base (`kb-` and 26 Crockford base32 characters). `acadus-kb id` prints it, `id --create` writes one without touching another byte of `acadus-kb.toml`, and `id --reset` gives a copy its own. `init` writes none; `extensions enable ideation` does. The write is committed on its own when the file has no other uncommitted change. `acadus-kb upstreams` shows an upstream's id, read from the mirror's configuration, only to a knowledge base that enables an extension or has an id of its own, and `doctor` warns when this knowledge base and an upstream, or two upstreams, share an id.
+- **Results and the trajectory.** `results/<id>.md` records what runs showed about one idea version (`tests` is `<idea id>@<n>`, with an outcome of `supports`, `contradicts`, `mixed`, or `inconclusive`, and a statement), copying each cited run's reference, artifacts, and fingerprint so a result stays checkable without the project. Runs come from `acadus-run/1` exports, which have a JSON Schema (`run-export.schema.json`). A failed run (nonzero exit, timeout, cancellation) is refused unless `--allow-failed-runs`, and commits must be full object ids. `acadus-kb ideation result add|list|show` and the tools `result_record` and `results` read and write them, and a result whose idea version has gone is orphaned on read, never invalid. Recording a result files an `ideation-status` proposal (draft or active to tested; `contradicts` on a tested idea to revised) and never sets a status. `acadus-kb ideation trajectory IDEA` and the tool `trajectory` list an idea's versions, grounding, sessions and turns, related ideas, results with their runs, and decided status proposals in time order.
+- **Web UI.** **Ideas** and **Sessions** appear in the rail for a knowledge base that enables ideation. An idea page shows versions, a grounding table with stale and unverified marks, links, the sessions it came from, authors, open proposed changes, and editable notes. It links to a trajectory view (`#/x/ideation/idea/<id>/trajectory`) and to a view of each result (`#/x/ideation/result/<id>`). A session page is the conversation, with the reply streamed through the same stream route as Ask and each suggestion under the turn that produced it. A Transcripts view has an upload, speaker mapping, selection redaction, and the publish form. Ideation proposals have a readable summary on the Review page.
+- **Command line.** `-q` works after any nested ideation subcommand. `transcript list` and `transcript show` give the transcript's own state as `state`, and `status` is always the command's result.
+
+### Codex provider
+
 - New `codex-cli` provider: cards, light calls, synthesis, and Ask run
   through the Codex CLI (`codex exec`), so a ChatGPT plan with Codex can build
   a knowledge base. Calls run from a temporary directory with a read-only

@@ -61,6 +61,8 @@ its owner.
 
 When a shared knowledge base enables the ideation extension, contributors create ideas and sessions and edit the ideas they author, a change to someone else's idea goes to that idea's authors as a proposal, and maintainers do everything. See [Sharing and roles](ideation.md#sharing-and-roles) for the full table.
 
+A group can also keep [group sessions](ideation.md#group-sessions), where any contributor may speak and one turn runs at a time, and publish [meeting transcripts](ideation.md#meeting-transcripts) as sessions after a review. A subscriber's mirror holds the group's `ideas/`, `sessions/`, and `results/` only when the subscribing knowledge base enables ideation as well ([What the mirror keeps](federation.md#what-the-mirror-keeps)). A personal knowledge base that others subscribe to publishes none of its sessions, notes, or suggested grounding.
+
 ## An example organization
 
 Take a research organization shaped like JetBrains Research. The server's

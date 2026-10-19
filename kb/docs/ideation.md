@@ -10,7 +10,14 @@ Machines suggest and a person decides. An agent can read ideas and file suggesti
 acadus-kb extensions enable ideation
 ```
 
-This adds `ideation` to `[extensions] enabled` in `acadus-kb.toml`, copies the record schema to `schema/ideation/`, and rebuilds the index. After that the `acadus-kb ideation` command, the tools `ideas`, `idea_suggest`, `idea_ground`, `idea_edit`, `sessions`, `session_new`, and `session_say`, the proposal kinds `ideation-suggest`, `ideation-ground`, `ideation-status`, and `ideation-edit`, and the folders `ideas/`, `sessions/`, and `results/` exist for this knowledge base. The tools `results`, `result_record`, and `trajectory` and the id described under [Ids and links](#ids-and-links) come with it. `acadus-kb extensions disable ideation` removes the index rows and tools again and leaves the files in `ideas/`, `sessions/`, and `results/` where they are.
+This adds `ideation` to `[extensions] enabled` in `acadus-kb.toml`, copies the extension's schemas to `schema/ideation/` and its prompts to `prompts/ideation/`, adds `transcripts/` to `.gitignore`, writes a [knowledge base id](#ids-and-links) when there is none, and rebuilds the index. After that this knowledge base has:
+
+- the `acadus-kb ideation` command ([Commands](cli.md#ideation));
+- fourteen [tools](#from-an-agent) for MCP, of which four are offered to Ask;
+- five [proposal kinds](#proposal-kinds);
+- the record folders `ideas/`, `sessions/`, and `results/`, and the private folder `transcripts/` ([Meeting transcripts](#meeting-transcripts)), which hold the extension's records once something is written.
+
+`acadus-kb extensions disable ideation` removes the index rows and the tools again and leaves the record folders and the schema copies where they are.
 
 A knowledge base that enabled ideation before sessions existed gets the session schema and the conversation prompts with `acadus-kb update-assets`; until then the packaged copies are used and `doctor` warns about the missing ones. The same command adds `transcripts/` to `.gitignore` for a knowledge base that enabled ideation before [meeting transcripts](#meeting-transcripts) existed.
 
@@ -31,7 +38,8 @@ The id is `idea-`, the first words of the title (without stopwords, at most five
 | `authors` | `{id, name?, since?, how?}` entries, unique by `id`; an id is an email or a plain name, `since` is when they became an author, and `how` is `created`, `accepted`, `edited`, `contributed`, or `spoke`. Entries without `since` and `how` (older records) stay valid. See [Sharing and roles](#sharing-and-roles) |
 | `created_at`, `created_by`, `updated_at`, `suggested_by` | `suggested_by` is who filed the suggestion an idea came from (an agent, for example) |
 | `grounding` | Links to claims, papers, concepts, and challenges, described below |
-| `links` | `{idea, relation, version?}` to another idea of this knowledge base: `refines`, `derived-from`, `supersedes`, or `depends-on` |
+| `links` | `{idea, relation, version?, layer?}` to another idea: `refines`, `derived-from`, `supersedes`, `depends-on`, or `contributed-as`. A link without `layer` points at an idea of this knowledge base. `layer` (the name of one of your upstreams) is allowed only with `contributed-as`, which says the same idea now also lives in that upstream ([Contributing an idea](#contributing-an-idea)). `derived-from` is a fork of an idea here, and the [trajectory](#the-trajectory) follows it; it leaves `contributed-as` out |
+| `contributed_by`, `contributed_at`, `contributed_from` | Set on an idea that was created from another knowledge base's contribution: who sent it, when it was approved, and the sender's `acadus-kb:<kb id>/<idea id>@<n>` |
 | `sources` | `{session, turns}` for the conversation an idea came from, when a suggestion names one (a conversation turn always does). In the index the idea has an edge to that session with the relation `from-session` |
 
 The body has four sections that come from the frontmatter alone (`## Statement`, `## Grounding`, `## Versions`, `## Links`) and your `## Notes`. The validator compares each machine-owned section with a fresh render, as it does for papers, so edit the frontmatter through the commands and write your own text under `## Notes`. Because the render never depends on other files, a change to a paper cannot make an idea's file drift.
@@ -67,6 +75,20 @@ An idea is a node of kind `idea` in the index. Accepted grounding on a record of
 
 An agent never creates an idea. `idea_suggest` files an `ideation-suggest` proposal, and `idea_ground` files an `ideation-ground` proposal. `ideation suggestions` lists what is waiting.
 
+### Proposal kinds
+
+Ideation adds five proposal kinds. Each is prefixed with the extension's name, and each is known only to a knowledge base that enables ideation.
+
+| Kind | Required patch keys | Filed by | Accepting it | `propose` may file it |
+|---|---|---|---|---|
+| `ideation-suggest` | `type`, `title`, `statement` | `idea_suggest`, a conversation turn, a transcript extraction | Creates the idea | yes |
+| `ideation-ground` | `idea_id`, `target`, `relation`, `evidence` | `idea_ground`, the re-check after a sync | Adds an accepted grounding entry to the idea | yes |
+| `ideation-status` | `idea_id`, `status` | Recording a [result](#results) | Sets the idea's status | no |
+| `ideation-edit` | `idea_id`, `base_version`, `changes` | `idea_edit`, and the web route when a contributor edits an idea they do not author | Applies the changes through the same operations as a direct edit | yes |
+| `ideation-contribute` | `contributor`, `extension`, `contribution`, `body` | The contribution path only ([Contributing an idea](#contributing-an-idea)) | Creates a new draft idea | no |
+
+`ideation suggestions` lists the open proposals of the first four kinds. An `ideation-contribute` proposal is decided from the core `proposals` command or the Review page, by a maintainer.
+
 - `ideation accept PROPOSAL_ID` creates the idea (you are its author, as is everyone who spoke the turns the suggestion cites, and the filer is recorded in `suggested_by`). With `--label`, `--statement`, or `--type` the edits are applied on top of the proposal and recorded in the decision as `applied.edits`. Grounding entries in a suggestion are accepted only if their quote passes the check; the others are dropped and listed in the decision (`grounding_dropped`).
 - `ideation drop PROPOSAL_ID` rejects it. As for every proposal, the same suggestion is not filed again after a rejection.
 - `acadus-kb proposals approve` and `reject` work on these proposals too, without edits.
@@ -87,7 +109,7 @@ acadus-kb ideation session show SESSION_ID
 
 ### The session record
 
-The frontmatter holds `session_id`, `title`, `kind` (`chat` now; `transcript` and `group` are reserved), `participants`, `created_at`, `turns`, and `suggested`. A turn is `{n, speaker, text, at}`; the speaker is a person's id or `assistant`. `suggested` lists the ids of the proposals filed from the session. The body is the transcript rendered from the turns (each turn quoted, so nothing a person types can break the file's sections) followed by your own `## Notes`.
+The frontmatter holds `session_id`, `title`, `kind` (`chat`, `group`, or `transcript`), `status` (`closed`, written only when the session is closed), `participants`, `created_at`, `turns`, and `suggested`; a transcript session also has `consent` and `source`. A turn is `{n, speaker, text, at}` with `reply_to` (on an assistant turn, the person turn it answers), `kind` (`recap` for a [recap](#group-sessions)), and `start` (seconds into a meeting, for a transcript) when they apply. The speaker is a person's id or `assistant`. `suggested` lists the ids of the proposals filed from the session. The body is the transcript rendered from the turns (each turn quoted, so nothing a person types can break the file's sections) followed by your own `## Notes`.
 
 Turns are **append-only**. Items cite turns by number, so a turn's number and text must stay what they were: the validator compares a written file with the file on disk and refuses a change to an earlier turn, a gap in the numbering, a removed turn, or a `suggested` list that shrinks. A correction is a new turn. A session is a node of kind `session` in the index: `search` finds words from its turns, `get` on its id returns the turns and the status of each suggestion (`open`, `accepted` with the idea it became, or `dropped`), and `sessions` lists them.
 
@@ -106,7 +128,7 @@ The fact pack does not depend on the engine and is built by code, never from wha
 
 **A paid reply is not thrown away.** The reply is written under the lock, waiting up to `[ideation] reply_lock_wait_s` (default 120) for another writer to finish. If the lock is still held, the reply is kept in `.acadus-kb/ideation/pending/<session>.json` (derived state, outside git), returned with a note, and appended to the session, before anything else, by the next write to it (`say` or `session show`). A reply that ends with no text (the model stopped with nothing to say) is a failed reply: no assistant turn is stored and no extraction runs.
 
-**Limits.** A turn is at most `[ideation] max_turn_chars` characters (default 8000); a longer one is refused with a message saying so, and meeting transcripts will have their own path. Line endings in a turn are normalized to `\n`. `get` on a session returns each turn once, the last `[ideation] get_turns` (default 40) with `truncated` and `total_turns` when there are more; the whole record is the resource `kb://sessions/<id>.md`.
+**Limits.** A turn is at most `[ideation] max_turn_chars` characters (default 8000); a longer one is refused with a message saying so, and meeting transcripts have their own path ([Meeting transcripts](#meeting-transcripts)). Line endings in a turn are normalized to `\n`. `get` on a session returns each turn once, the last `[ideation] get_turns` (default 40) with `truncated` and `total_turns` when there are more; the whole record is the resource `kb://sessions/<id>.md`.
 
 Why two calls: the reply uses tools freely and streams; the extraction has to be a strict structured output that code can check. One call for both would weaken one of them.
 
@@ -215,7 +237,7 @@ An agent has two tools for this and no more. `transcripts` lists what waits for 
 
 ### In the web UI
 
-**Meeting transcripts** (`#/x/ideation/transcripts`, linked from Sessions) lists the unpublished transcripts you may review and takes an upload (the `POST /api/x/ideation/transcripts` upload route, contributor role). The review page (`#/x/ideation/transcript/<id>`) has the speaker mapping controls, the suggested redactions with **Redact it** and **Keep it**, the turns (select text and press **Redact selection**, or redact or drop a whole turn; cut text is struck through and suggestions are highlighted), and the publish form with the agreement checkbox. The routes are `GET /transcripts`, `GET /transcripts/<id>`, `PUT /transcripts/<id>/map`, `POST /transcripts/<id>/redact`, `/suggest`, `/publish`, and `/discard`, all at the contributor role; the importer-or-maintainer rule is enforced inside the operations, and a refusal answers 400 with the reason.
+**Meeting transcripts** (`#/x/ideation/transcripts`, linked from Sessions) lists the unpublished transcripts you may review and takes an upload (the `POST /api/x/ideation/transcripts` upload route, contributor role). The review page (`#/x/ideation/transcript/<id>`) has the speaker mapping controls, the suggested redactions with **Redact it** and **Keep it**, the turns (select text and press **Redact selection**, or redact or drop a whole turn; cut text is struck through and suggestions are highlighted), and the publish form with the agreement checkbox. The routes are in the [table below](#roles-in-the-web-ui); all are at the contributor role, and the importer-or-maintainer rule is enforced inside the operations.
 
 ![The review page of a meeting transcript](images/ideation-transcript.png)
 
@@ -284,7 +306,7 @@ Every author carries `since` and `how`. The person who writes an idea down is `c
 A knowledge base that needs to be named from outside has an id, `[kb] id` in `acadus-kb.toml`: `kb-` and 26 characters of Crockford base32 from 128 random bits, for example `kb-01jb3k9x4q8m2r7t5v6w0y1z2a`. It names the knowledge base, never its folder, server, or slug, so it survives a move, a rename, and a clone.
 
 - `acadus-kb extensions enable ideation` writes one when there is none. `init` does not, and a knowledge base that never enables ideation never gets one. `acadus-kb id` prints it (or `null` with a hint), `acadus-kb id --create` writes one anywhere, and nothing else in `acadus-kb.toml` changes. When the knowledge base is a git repository and `acadus-kb.toml` has no other uncommitted change, `id --create`, `id --reset`, and enabling ideation commit that file alone ("Give this knowledge base a stable id", or "... a new stable id" for a reset; enabling also commits the `[extensions]` line it just added). Otherwise they print that the file must be committed, because a mirror, the org server, and a clone read the id from the committed config. A config that declares `[kb]` in a form that cannot be edited safely (an inline table, dotted `kb.x` keys, a header with spaces or quotes) is left alone, and the message prints the id and says to add `id = "..."` under `[kb]` by hand. A file with CRLF line endings keeps them.
-- A copy of a folder carries the same id. If the copy becomes its own knowledge base, run `acadus-kb id --reset` in it. `doctor` warns when this knowledge base and an upstream, or two upstreams, report the same id. A mirror keeps its upstream's id from the config the snapshot carried, and `acadus-kb upstreams` lists it.
+- A copy of a folder carries the same id. If the copy becomes its own knowledge base, run `acadus-kb id --reset` in it. `doctor` warns when this knowledge base and an upstream, or two upstreams, report the same id. A mirror carries its upstream's `acadus-kb.toml`, and the id is read from it when you ask. `acadus-kb upstreams` and `doctor` show an upstream's id only to a knowledge base that enables an extension or has an id of its own.
 
 Two names cross systems:
 
@@ -331,7 +353,7 @@ After the approval and your next `acadus-kb pull`, your idea gets a link `{idea:
 
 ## Reading a group's ideas
 
-A snapshot carries the public record folders of every extension (`ideas/`, `sessions/`, and `results/` for ideation), and never a private one. A pull keeps those folders in the mirror when the pulling knowledge base has the extension installed, whether or not it enables it: the files are harmless, and enabling it later needs them. Installing an extension after a pull makes the next pull fetch the snapshot again. The mirror is a knowledge base of its own, so its index builds the idea rows when the mirror's own configuration enables ideation.
+A snapshot carries the public record folders of every extension (`ideas/`, `sessions/`, and `results/` for ideation), and never a private one. A pull keeps those folders in the mirror only when the pulling knowledge base enables the extension, so a knowledge base that enables nothing stores, indexes, and refetches exactly what it did before. Enabling an extension after a pull changes what the mirror should keep, and the next pull fetches the snapshot again. The mirror is indexed with the extensions the pulling knowledge base enables, without editing the mirror's own `acadus-kb.toml`.
 
 With upstreams, the ideas tool, `acadus-kb ideation list`, and the ideas list in the web UI read every layer unless told otherwise:
 
@@ -502,6 +524,8 @@ acadus-kb ideation show IDEA_ID
 
 The commands are in [Commands](cli.md#ideation). `--user EMAIL` names who is acting; the default is `ACADUS_USER`, then the `user.email` of the knowledge base's git repository (never the placeholder `init` writes). With none of them the command asks for `--user` or `ACADUS_USER`; a login name is never recorded. Like `proposals approve`, the writing commands leave the git commit to you or to the next sync.
 
+Four commands can call a model: `ideation say`, `ideation session recap`, `ideation transcript extract`, and `ideation transcript suggest-redactions --model`. Each has `--plan`, which prints the estimate and calls nothing. Every other `ideation` command, including `result add`, `trajectory`, and `check`, calls no model. The re-check after a sync is the one more place ideation spends on a model, and only when `[ideation] recheck` is on.
+
 ## In the web UI
 
 `acadus-kb serve web` and the org server show an **Ideas** and a **Sessions** entry in the rail after the core ones, for a knowledge base that enables ideation. The views are one script, `ideation.js`, which the page loads only for such a knowledge base, with the core's own styles and a small stylesheet beside the script. Everything a role cannot do is left out of the page and refused by the server as well: readers read, and contributors write (see [Roles](#roles-in-the-web-ui)).
@@ -541,12 +565,46 @@ Ideation suggestions are proposals, so they also appear on the core **Review** p
 
 ### Roles in the web UI
 
-The routes are under `/api/x/ideation` ([JSON API](web-ui.md#json-api)) and every write calls the function the command line calls, with the signed-in person as the actor.
+The routes are under `/api/x/ideation` ([JSON API](web-ui.md#json-api)) and every write calls the function the command line calls, with the signed-in person as the actor. The extension has 35 routes. The role is the minimum the org server's gate asks for; the [sharing rules](#sharing-and-roles) inside each operation can narrow it. A route with no role answers 403 on the org server.
 
-| Role | Routes |
-|---|---|
-| reader | `GET /ideas` (filters `type`, `status`, `author`, `about`, `stale`, `limit`), `GET /ideas/<id>`, `GET /sessions`, `GET /sessions/<id>` (all turns, each suggestion's state, the drops recorded for each turn), `GET /suggestions` (open ideation proposals), `PUT /sessions/<id>/my-notes` (your own private notes on a session) |
-| contributor | `POST /ideas`, `PUT /ideas/<id>` (the answer says whether the version moved; for someone who does not author the idea, it files an `ideation-edit` proposal and answers `status: filed`), `PUT /ideas/<id>/status`, `POST /ideas/<id>/ground` and `/unground` (`replace` is accepted), `POST /ideas/<id>/link` (`remove` unlinks), `POST /ideas/<id>/fork`, `PUT /ideas/<id>/notes`, `POST /sessions`, `POST /sessions/<id>/say`, `PUT /sessions/<id>/notes`, `POST /sessions/<id>/recap` (`plan: true` answers with the estimate), `POST /sessions/<id>/close` and `/reopen` (a maintainer, or the person who started or first spoke in it), `POST /suggestions/<id>/accept` (optional `label`, `statement`, `type`) and `/drop` |
+| Route | Role | What it does |
+|---|---|---|
+| `GET /ideas` | reader | The ideas, with filters `type`, `status`, `author`, `about`, `stale`, `layer`, and `limit` |
+| `POST /ideas` | contributor | Creates an idea |
+| `GET /ideas/<id>` | reader | One idea, with `can`, the open `proposed_changes`, and `layer` for an upstream's idea |
+| `PUT /ideas/<id>` | contributor | Edits the title, type, or statement; the answer says whether the version moved. For someone who does not author the idea it files an `ideation-edit` proposal and answers `status: filed` |
+| `PUT /ideas/<id>/status` | contributor | Sets the status (a proposal for someone who does not author the idea) |
+| `POST /ideas/<id>/ground` | contributor | Adds grounding (`replace` is accepted) |
+| `POST /ideas/<id>/unground` | contributor | Removes the grounding for a target |
+| `POST /ideas/<id>/link` | contributor | Adds a link (`remove` unlinks) |
+| `POST /ideas/<id>/fork` | contributor | Creates an idea that derives from this one |
+| `POST /ideas/<id>/contribute` | contributor | Contributes the idea to an upstream (`to`, `plan`); its authors and the maintainers only |
+| `PUT /ideas/<id>/notes` | contributor | Sets the idea's `## Notes`; its authors and the maintainers only |
+| `GET /ideas/<id>/trajectory` | reader | The idea's [trajectory](#the-trajectory) |
+| `GET /results` | reader | The results, with filters `idea` and `limit` |
+| `GET /results/<id>` | reader | One result with each run's reproducibility note |
+| `GET /sessions` | reader | The sessions, newest first |
+| `POST /sessions` | contributor | Starts a session (`kind: "group"` for a group session) |
+| `GET /sessions/<id>` | reader | All turns, each suggestion's state and decision, the drops recorded for each turn, `turn_records`, `in_progress`, `closed`, `my_notes`, and a digest |
+| `GET /sessions/<id>/state` | reader | The number of turns, `closed`, `in_progress`, and the digest, for polling |
+| `POST /sessions/<id>/say` | contributor | Starts a [turn](#a-turn) and answers `{"id": ...}` for the stream; calls a model |
+| `PUT /sessions/<id>/notes` | contributor | Sets the session's `## Notes`; people who spoke in it and the maintainers only |
+| `PUT /sessions/<id>/my-notes` | reader | Your own private notes on a session (empty text clears them) |
+| `POST /sessions/<id>/recap` | contributor | Writes a recap (`plan: true` answers with the estimate); calls a model |
+| `POST /sessions/<id>/close`, `POST /sessions/<id>/reopen` | contributor | Closes or reopens a session; a maintainer, or the person who started or first spoke in it |
+| `GET /suggestions` | reader | The open ideation proposals, each with `can` |
+| `POST /suggestions/<id>/accept` | contributor | Accepts a proposal (optional `label`, `statement`, `type`) |
+| `POST /suggestions/<id>/drop` | contributor | Drops a proposal |
+| `GET /transcripts` | contributor | The unpublished transcripts you may review |
+| `POST /transcripts` | contributor | Uploads a transcript (an upload route taking `file`, `title`, `format`) |
+| `GET /transcripts/<id>` | contributor | A transcript's turns, mapping, redactions, and suggestions |
+| `PUT /transcripts/<id>/map` | contributor | Maps a speaker label |
+| `POST /transcripts/<id>/redact` | contributor | One redaction step |
+| `POST /transcripts/<id>/suggest` | contributor | The model redaction pass (`plan: true` answers with the estimate); calls a model and needs `transcript_redact_model = true` |
+| `POST /transcripts/<id>/publish` | contributor | Publishes the transcript as a session |
+| `POST /transcripts/<id>/discard` | contributor | Deletes the unpublished transcript |
+
+The transcript routes are at the contributor role even for reading, since a transcript holds raw meeting text. The rule that only the importer and the maintainers may review one is enforced inside the operations, and a refusal answers 400 with the reason. There is no route that records a result or extracts ideas from a transcript: the CLI and the tools do those.
 
 A write that an operation refuses answers 400 with its message, and so does a write the [roles](#sharing-and-roles) do not allow that person (the route's own role check answers 403 first). `GET /ideas/<id>`, `GET /sessions/<id>`, and `GET /suggestions` carry a `can` object (`{allowed, reason}` per action) that the page uses to hide and disable controls, and `GET /ideas/<id>` lists the open `proposed_changes`. On the org server, the change is committed to the knowledge base's repository like any other write made in the server, and the audit log records who and which record, never the text.
 
@@ -554,22 +612,26 @@ A write that an operation refuses answers 400 with its message, and so does a wr
 
 ## From an agent
 
-The MCP server and Ask add these tools for a knowledge base that enables ideation, and an instruction paragraph that explains ids, versions, statuses, and grounding.
+The MCP server and Ask add these tools for a knowledge base that enables ideation, and an instruction paragraph that explains ids, versions, statuses, grounding, sessions, results, and transcripts. The extension registers fourteen tools. Five are read-only and need the reader role, and Ask may call four of them (`transcripts` is not offered to Ask). The other nine need the contributor role. Three of them call a model and are marked paid: on the org server a paid tool needs the server's model key and takes one of the `jobs.max_concurrent_asks` slots, and its budget is held to `limits.ask_budget_usd`.
 
-| Tool | Role | What it does |
-|---|---|---|
-| `ideas` | reader (Ask may call it) | Lists ideas, newest change first. Filters: `type`, `status`, `author`, `about` (a concept slug), `stale`, and `limit` (default 50); with upstreams also `layer` |
-| `get` | reader | On an idea id: the frontmatter, the current version, every earlier version, the `grounding` (accepted entries, each with the target's label, kind, and layer, and `stale` with a reason, or `verified: false` when the layer cannot be read), the `suggested_grounding`, the links with their titles (`missing: true` for one whose idea has gone), `grounded`, `ref` (the idea version's link, see [Ids and links](#ids-and-links)), and `results` |
-| `idea_suggest` | contributor | Files an `ideation-suggest` proposal: `type`, `label` (the title), `statement`, `rationale`, and optionally `grounding` entries, `session`, and `turns`. The whole patch is checked before it is filed. The argument is `label` because the tool schema tidy drops a property named `title`. The result lists grounding entries whose quote does not check today |
-| `sessions` | reader (Ask may call it) | Lists conversation sessions, newest first, with participants and counts. `get` on a session id returns its turns and suggestion statuses |
-| `session_new` | contributor | Starts a session titled `label` for the acting user |
-| `session_say` | contributor | Runs a [conversation turn](#a-turn) for the acting user and returns the reply, the filed suggestions, what was dropped, and the cost |
-| `results` | reader (Ask may call it) | Lists results, newest first, with the idea and version each tests, its outcome, statement, run count, and `orphaned`. Filters: `idea` and `limit` (default 50). `get` on a result id returns it with each run's reproducibility note |
-| `result_record` | contributor | Records a result from run exports: `tests` (`<idea id>@<n>`, or empty when the exports name exactly one), `outcome`, `statement`, and `runs`, a list of `acadus-run/1` objects. Files an `ideation-status` proposal when the result earns one and never changes a status. The result is `{status, result, status_proposal}`, or a failure with the reason |
-| `trajectory` | reader (Ask may call it) | The time-ordered events of an idea: versions, grounding, sessions, related ideas, results, and decided status proposals |
-| `idea_edit` | contributor | Files an `ideation-edit` proposal for an author or a maintainer to accept: `idea_id`, `rationale`, and any of `label` (the title), `statement`, `type`, `status`, `add_links`, `remove_links`. It never changes the idea. A change to the statement or type is refused at acceptance when the idea has moved to a later version |
-| `idea_contribute` | contributor | Contributes an idea to an upstream (`idea_id`, `to`, `plan`); see [Contributing an idea](#contributing-an-idea) |
-| `idea_ground` | contributor | Files an `ideation-ground` proposal: `idea_id`, `target`, `relation`, `evidence`, `rationale`, and optionally `layer` (local or a configured upstream), `location`, and `target_kind` |
+| Tool | Role | Ask may call | What it does |
+|---|---|---|---|
+| `ideas` | reader | yes | Lists ideas, newest change first. Filters: `type`, `status`, `author`, `about` (a concept slug), `stale`, and `limit` (default 50); with upstreams also `layer` |
+| `sessions` | reader | yes | Lists conversation sessions, newest first, with participants and counts. `get` on a session id returns its turns and suggestion statuses |
+| `results` | reader | yes | Lists results, newest first, with the idea and version each tests, its outcome, statement, run count, and `orphaned`. Filters: `idea` and `limit` (default 50). `get` on a result id returns it with each run's reproducibility note |
+| `trajectory` | reader | yes | The time-ordered events of an idea: versions, grounding, sessions, related ideas, results, and decided status proposals |
+| `transcripts` | reader | no | Lists the meeting transcripts waiting for review (id, title, state, counts, importer), never any text. A contributor sees only their own, a maintainer sees all |
+| `idea_suggest` | contributor | no | Files an `ideation-suggest` proposal: `type`, `label` (the title), `statement`, `rationale`, and optionally `grounding` entries, `session`, and `turns`. The whole patch is checked before it is filed. The argument is `label` because the tool schema tidy drops a property named `title`. The result lists grounding entries whose quote does not check today |
+| `idea_ground` | contributor | no | Files an `ideation-ground` proposal: `idea_id`, `target`, `relation`, `evidence`, `rationale`, and optionally `layer` (local or a configured upstream), `location`, and `target_kind` |
+| `idea_edit` | contributor | no | Files an `ideation-edit` proposal for an author or a maintainer to accept: `idea_id`, `rationale`, and any of `label` (the title), `statement`, `type`, `status`, `add_links`, `remove_links`. It never changes the idea. A change to the statement or type is refused at acceptance when the idea has moved to a later version |
+| `idea_contribute` | contributor | no | Contributes an idea to an upstream (`idea_id`, `to`, `plan`); see [Contributing an idea](#contributing-an-idea) |
+| `session_new` | contributor | no | Starts a session titled `label` for the acting user; `group` true starts a [group session](#group-sessions) |
+| `session_say` | contributor, paid | no | Runs a [conversation turn](#a-turn) for the acting user and returns the reply, the filed suggestions, what was dropped, and the cost |
+| `session_recap` | contributor, paid | no | Writes a [recap](#group-sessions) of a session (`session`, `plan`); `plan` true returns the estimate and calls no model |
+| `result_record` | contributor | no | Records a result from run exports: `tests` (`<idea id>@<n>`, or empty when the exports name exactly one), `outcome`, `statement`, and `runs`, a list of `acadus-run/1` objects; `allow_failed_runs` accepts failed runs. Files an `ideation-status` proposal when the result earns one and never changes a status. The result is `{status, result, status_proposal}`, or a failure with the reason |
+| `transcript_extract` | contributor, paid | no | Files `ideation-suggest` proposals from a published transcript session (`session`, `plan`, `budget_usd`); see [Drawing ideas out of a transcript](#drawing-ideas-out-of-a-transcript) |
+
+`get` is a core tool: on an idea id it returns the frontmatter, the current version, every earlier version, the `grounding` (accepted entries, each with the target's label, kind, and layer, and `stale` with a reason, or `verified: false` when the layer cannot be read), the `suggested_grounding`, the links with their titles (`missing: true` for one whose idea has gone), `grounded`, `ref` (the idea version's link, see [Ids and links](#ids-and-links)), and `results`. There is no separate `idea` tool.
 
 A suggestion an agent filed that a person already dropped is not filed again; the result says `filed: false`.
 

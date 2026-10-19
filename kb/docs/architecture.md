@@ -123,8 +123,11 @@ my-kb/
 ├── proposals/open/          judgment calls waiting for you
 ├── proposals/resolved/      decided proposals, with the decision and what it applied
 ├── briefs/<date>.md         dated summaries of what moved
-├── ideas/<id>.md            one record per idea (only with the ideation extension enabled)
-├── prompts/, schema/        the literal model instructions and output schemas
+├── ideas/<id>.md            one record per idea (the ideation extension's records, only when it is enabled)
+├── sessions/<id>.md         one record per conversation or published meeting transcript (ideation)
+├── results/<id>.md          one record per result: what runs showed about an idea version (ideation)
+├── transcripts/<id>/        unpublished meeting transcripts: private, git-ignored, never indexed (ideation)
+├── prompts/, schema/        the literal model instructions and output schemas (an extension's are in prompts/<name>/ and schema/<name>/)
 ├── inbox/                   drop PDFs and .bib files here
 ├── overlay/                 state on records you do not own
 │   ├── personal.sqlite      shared knowledge base: per-person state (git-ignored)
@@ -143,6 +146,7 @@ my-kb/
     ├── cache/refs/          reference lists from OpenAlex and Semantic Scholar
     ├── cache/provider-capabilities.json   the structured-output mode and token limit that worked per endpoint and model
     ├── staging/             files of a run the validation gate rejected
+    ├── ideation/            ideation's derived state: locks/, pending/ (paid replies not yet stored), turns/ (what each turn dropped)
     ├── lock                 the writer lock
     └── runs/                one JSON log per run: calls, costs, rejected quotes
 ```
@@ -541,7 +545,7 @@ sync and reports under `extensions.<name>` in the summary.
 
 An extension also declares its part of the web UI and the org server. Its JSON
 routes (`web_routes`, `WebRoute`s with paths relative to `/api/x/<name>` and a
-`role` each) are mounted by `serve web` for every installed extension (404 unless the KB enables it), and
+`role` each) are mounted by `serve web` for the extensions the KB enables when it starts, and
 under `/kb/<slug>/api/x/<name>/` on the org server for every installed
 extension, where a KB that does not enable it answers 404 after the role
 check. Its files (`web_assets_package`) are served at `/x/<name>/<file>`, and
@@ -569,8 +573,18 @@ package would use. It adds one record type, `ideas/<id>.md` (a question, idea,
 hypothesis, assumption, or decision with versions, a status, typed links, and
 quote-checked grounding on claims, papers, concepts, and challenges of this
 knowledge base or an upstream), index nodes of kind `idea` with edges for
-accepted local grounding, three tools, three proposal kinds, and the
-`acadus-kb ideation` command.
+accepted local grounding. It also owns `sessions/` and `results/`, which are
+indexed (node kinds `session` and `result`), and the private `transcripts/`,
+which is not. Its own index tables are `ideation_ideas`, `ideation_versions`,
+`ideation_grounding`, `ideation_sessions`, and `ideation_results`, and it gives
+the knowledge base an id that results and contributions link to. It registers fourteen tools (five readers, of which Ask
+may call four, and nine for contributors, three of them paid), five proposal
+kinds, five model stages (`ideation.converse`, `ideation.extract`,
+`ideation.recheck`, `ideation.redact`, and `ideation.recap`), twenty `[ideation]`
+settings, thirty-five web routes, and the `acadus-kb ideation` command. It also
+adds a contribution kind (`idea`), an `after_sync` hook for the re-check, an
+`on_convert` hook for `kind set`, and a `strip_personal` hook for mirrors of a personal
+knowledge base. [Ideation](ideation.md) has the details.
 
 ## Costs
 

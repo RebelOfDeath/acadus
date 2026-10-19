@@ -101,8 +101,8 @@ folders of the extensions your knowledge base enables (`ideas/`, `sessions/`, an
 exactly the core folders, as before extensions existed, and its layered reads
 never return an extension's records. A private folder of an extension is never
 kept, even if it was committed by mistake. Enabling an extension after a pull
-makes the next pull fetch the snapshot again instead of answering "unchanged". The mirror's own index builds an extension's rows when
-the mirror's configuration enables it. Everything else in a
+makes the next pull fetch the snapshot again instead of answering "unchanged". The mirror is indexed with the extensions your
+knowledge base enables, and its own `acadus-kb.toml` is not edited. Everything else in a
 snapshot is dropped: `overlay/`, `.env`, prompts, schemas, the inbox, open
 proposals. There is no full text in a mirror, so full-text search covers only
 your own papers.
@@ -112,6 +112,12 @@ blocks and notes. The mirror rewrites each such record the way a shared
 knowledge base keeps it, with the `reading` block replaced by a top-level
 `added_at` and the notes emptied, so no one's reading state or private notes
 reach your index. A record that cannot be rewritten is removed from the mirror.
+An extension does the same for its own folders through `Extension.strip_personal`, and it
+also runs over the resolved proposals of the extension's kinds. For a personal knowledge base that
+enables ideation, the mirror drops `sessions/`, empties the `## Notes` of ideas and results,
+removes an idea's `sources` and suggested grounding, and removes the resolved
+`ideation-suggest`, `ideation-edit`, and `ideation-ground` proposals, which quote conversations.
+A shared knowledge base is mirrored as written.
 
 ### The tarball is untrusted
 
