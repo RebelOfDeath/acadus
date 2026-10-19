@@ -10,7 +10,7 @@ from acadus_kb.proposals import file_proposal
 from acadus_kb.tools import ext_tool
 from acadus_kb.validate import Validator
 
-from . import converse, model, ops, view
+from . import converse, model, ops, sharing, view
 from . import results as rres
 from . import trajectory as traj
 from . import sessions as srec
@@ -47,11 +47,13 @@ def ideas(kb, ctx, type: str | None = None, status: str | None = None, author: s
     return view.list_ideas(kb, type=type, status=status, author=author, about=about, stale=stale, limit=limit)
 
 
-def _file(kb, ctx, kind: str, summary: str, rationale: str, patch: dict) -> dict:
+def _file(kb, ctx, kind: str, summary: str, rationale: str, patch: dict, hook=None) -> dict:
     with Lock(kb, f"{kind} filing"):
         store = Store(kb)
         p = file_proposal(store, kind, summary=summary, rationale=rationale, evidence=[], patch=patch,
                           created_by=ctx.source)
+        if hook:
+            hook(store, p)
         res = store.commit(Validator(kb))
         if res["status"] != "success":
             return {"status": "failure", "errors": res["errors"]}
@@ -92,6 +94,7 @@ def _unverified(kb, entries: list[dict]) -> list[dict]:
           "`session` and `turns` name the conversation it came from.", writes=True, min_role="contributor")
 def idea_suggest(kb, ctx, type: str, label: str, statement: str, rationale: str, grounding: list[dict] | None = None,
                  session: str | None = None, turns: list[int] | None = None) -> dict:
+    sharing.check_ctx(kb, ctx, "create_idea")
     if type not in model.TYPES:
         raise KBError(f"type must be one of {', '.join(model.TYPES)}")
     bad = model.check_text(label, statement)
@@ -115,7 +118,8 @@ def idea_suggest(kb, ctx, type: str, label: str, statement: str, rationale: str,
     why = patch_problem("ideation-suggest", patch)
     if why:
         raise KBError(why)
-    res = _file(kb, ctx, "ideation-suggest", f"Suggest {type}: {label.strip()[:100]}", rationale, patch)
+    res = _file(kb, ctx, "ideation-suggest", f"Suggest {type}: {label.strip()[:100]}", rationale, patch,
+                hook=lambda store, p: sharing.on_file_suggest(kb, store, p, ctx.user))
     flagged = _unverified(kb, entries) if entries and res.get("filed") else []
     if flagged:
         res["unverified_grounding"] = flagged
@@ -147,6 +151,28 @@ def idea_ground(kb, ctx, idea_id: str, target: str, relation: str, evidence: str
     return res
 
 
+@ext_tool("Suggest a change to an existing idea for its authors to accept or drop: any of `label` (the title), "
+          "`statement`, `type`, `status`, `add_links` (a list of {idea, relation, version?}; relation is refines, "
+          "derived-from, supersedes, or depends-on), and `remove_links` (a list of {idea, relation?}). It files an "
+          "`ideation-edit` proposal written against the idea's current version and never changes the idea, whoever "
+          "you are acting for; an author or a maintainer accepts it, and the person who filed it becomes an author "
+          "when it is applied. A change to the statement or type is refused when the idea has moved to a later "
+          "version by then.", writes=True, min_role="contributor")
+def idea_edit(kb, ctx, idea_id: str, rationale: str, label: str | None = None, statement: str | None = None,
+              type: str | None = None, status: str | None = None, add_links: list[dict] | None = None,
+              remove_links: list[dict] | None = None) -> dict:
+    who = ops.who(kb, ctx.user)
+    sharing.check_ctx(kb, ctx, "create_idea")          # a reader files nothing; anyone who may write may propose
+    changes = {"title": label.strip() if label else label, "statement": statement.strip() if statement else statement,
+               "type": type, "status": status, "add_links": add_links, "remove_links": remove_links}
+    if not any(v not in (None, []) for v in changes.values()):
+        raise KBError("nothing to change: give label, statement, type, status, add_links, or remove_links")
+    try:
+        return sharing.file_edit(kb, who, idea_id, changes, rationale)
+    except KBError as e:
+        return {"status": "failure", "error": str(e)}
+
+
 @ext_tool("List the conversation sessions of this knowledge base, newest first, with their participants, how many turns "
           "each has, and how many suggestions were drawn from it. `get` on a session id returns its turns and the "
           "status of each suggestion (open, accepted with the idea it became, or dropped). Sessions are visible to "
@@ -159,6 +185,7 @@ def sessions(kb, ctx, limit: int = 20) -> dict:
           writes=True, min_role="contributor")
 def session_new(kb, ctx, label: str) -> dict:
     who = ops.who(kb, ctx.user)
+    sharing.check_ctx(kb, ctx, "create_session")
     try:
         fm = converse._write(kb, "session new", lambda s: srec.create(s, title=label, who=who))
     except KBError as e:
@@ -176,6 +203,7 @@ def session_new(kb, ctx, label: str) -> dict:
           "`notes`, and `cost_usd`. A turn calls a model, so it costs money and takes a while.",
           writes=True, min_role="contributor")
 def session_say(kb, ctx, session: str, text: str) -> dict:
+    sharing.check_ctx(kb, ctx, "say")
     return converse.turn(kb, session, text, ctx.user, role=ctx.role)
 
 
@@ -198,6 +226,7 @@ def results(kb, ctx, idea: str | None = None, limit: int = 50) -> dict:
 def result_record(kb, ctx, tests: str, outcome: str, statement: str, runs: list[dict],
                   allow_failed_runs: bool = False) -> dict:
     who = ops.who(kb, ctx.user)
+    sharing.check_ctx(kb, ctx, "record-result")
     try:
         return rres.record(kb, tests=tests or None, outcome=outcome, statement=statement, exports=list(runs or []), who=who,
                            allow_failed=bool(allow_failed_runs))
@@ -213,7 +242,7 @@ def trajectory(kb, ctx, idea: str) -> dict:
     return traj.trajectory(kb, idea)
 
 
-TOOLS = (ideas, idea_suggest, idea_ground, sessions, session_new, session_say, results, result_record, trajectory)
+TOOLS = (ideas, idea_suggest, idea_ground, idea_edit, sessions, session_new, session_say, results, result_record, trajectory)
 ASK_TOOLS = ("ideas", "sessions", "results", "trajectory")
 
 INSTRUCTIONS = """\
@@ -223,8 +252,8 @@ is draft, active, tested, revised, or abandoned, and its `version` rises when it
 earlier version is cited as `<id>@<n>` and every earlier statement is kept in `get`. Ideas are nodes of kind `idea`,
 so `search`, `get`, `neighbors`, and `path` reach them, and `ideas` lists and filters them. An idea's grounding is
 the claims, papers, concepts, and challenges it supports, contests, extends, or is about, each backed by a quote; an
-idea with no accepted grounding says "No grounding yet." and is not support for anything. `idea_suggest` and
-`idea_ground` file suggestions for a person to accept or drop; they never create or change an idea.
+idea with no accepted grounding says "No grounding yet." and is not support for anything. `idea_suggest`,
+`idea_ground`, and `idea_edit` file suggestions for a person to accept or drop; they never create or change an idea.
 
 Conversations are sessions, stored as `sessions/<id>.md` with an id like `session-20261019-k3x9q2` (readable as
 kb://sessions/<id>.md). A session is a node of kind `session`: `search` finds its turns, `get` returns its turns and

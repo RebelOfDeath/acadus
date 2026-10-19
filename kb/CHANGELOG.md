@@ -2,6 +2,28 @@
 
 ## Unreleased
 
+- Sharing ideas on a shared knowledge base. One function, `ideation.sharing.may`,
+  decides every ideation write for the CLI, the MCP tools, and the web routes:
+  readers write nothing, maintainers and owners do everything, and a
+  contributor creates ideas and sessions, speaks in sessions, and edits only
+  the ideas they author. A contributor's change to someone else's idea files an
+  `ideation-edit` proposal (new kind, also filed by the new `idea_edit` tool)
+  that an author or a maintainer accepts; accepting makes the proposer an
+  author, and a change to the statement is obsolete when the idea has moved on.
+  A session's suggestion is decided by whoever spoke in it or a maintainer.
+  Idea authors gain `since` and `how` (`created`, `accepted`, `edited`,
+  `contributed`, `spoke`), unique by id, and accepting a suggestion makes the
+  speakers of the cited turns authors. The idea page shows the authors and the
+  open proposed changes and disables what a person may not do, with the reason;
+  the core Approve and Reject stay maintainer-only. A personal knowledge base,
+  the local app, and the CLI on a folder are unchanged. See
+  `docs/ideation.md#sharing-and-roles`. Session suggestions are decided by
+  those who were in the conversation up to the turns cited, only when the
+  session lists them; `ideation-edit` records the base value of each field it
+  changes and is obsolete when any moved; machine filers never become authors;
+  a filer can withdraw their own proposal; `ideation authors map OLD NEW` maps
+  declared ids to sign-in emails before a folder is hosted. `propose` kinds can
+  carry an `on_file` hook.
 - Ideation in the web UI: **Ideas** and **Sessions** in the rail for a
   knowledge base that enables it. The ideas list filters by type, status,
   author, and stale grounding; an idea page shows its versions, a grounding

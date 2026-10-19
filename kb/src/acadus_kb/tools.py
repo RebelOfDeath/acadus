@@ -348,7 +348,7 @@ def mark(kb, ctx, paper_id: str, status: str, layer: LayerArg = None) -> dict:
       "challenge-status, dedupe-papers, retire-pending, promote-challenge) for a human to review. Never applies it.",
       writes=True, min_role="contributor")
 def propose(kb, ctx, kind: str, patch: dict, rationale: str, evidence: list[dict] | None = None) -> dict:
-    return file_external_proposal(kb, kind, patch, rationale, evidence or [], created_by=ctx.source)
+    return file_external_proposal(kb, kind, patch, rationale, evidence or [], created_by=ctx.source, actor=ctx.user)
 
 
 REQUIRED_PATCH_KEYS = {
@@ -361,7 +361,8 @@ REQUIRED_PATCH_KEYS = {
 }
 
 
-def file_external_proposal(kb, kind: str, patch: dict, rationale: str, evidence: list[dict], created_by: str = "mcp") -> dict:
+def file_external_proposal(kb, kind: str, patch: dict, rationale: str, evidence: list[dict], created_by: str = "mcp",
+                           actor=None) -> dict:
     from . import extensions
     from .proposals import CONTRIBUTION_KINDS, KINDS, file_proposal
     from .validate import Validator
@@ -391,6 +392,8 @@ def file_external_proposal(kb, kind: str, patch: dict, rationale: str, evidence:
         store = Store(kb)
         p = file_proposal(store, kind, summary=f"{kind}: {json.dumps(patch, ensure_ascii=False)[:120]}",
                           rationale=rationale, evidence=evidence, patch=patch, created_by=created_by)
+        if ext_kinds.get(kind) is not None and ext_kinds[kind].on_file is not None:
+            ext_kinds[kind].on_file(kb, store, p, actor)
         res = store.commit(Validator(kb))
         if res["status"] != "success":
             return {"status": "failure", "errors": res["errors"]}

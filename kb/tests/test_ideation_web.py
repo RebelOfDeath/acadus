@@ -64,7 +64,7 @@ def test_an_idea_is_created_read_edited_and_filtered_through_the_routes(ikb):
     assert c.get(f"{PREFIX}/ideas").json()["ideas"][0]["id"] == iid
     got = c.get(f"{PREFIX}/ideas/{iid}").json()
     assert got["grounded"] is False and got["note"] == "No grounding yet." and got["grounding"] == [] and "markdown" not in got
-    assert got["current"]["version"] == 1 and got["frontmatter"]["authors"] == [{"id": ME}]
+    assert got["current"]["version"] == 1 and [a["id"] for a in got["frontmatter"]["authors"]] == [ME]
     assert [i["id"] for i in c.get(f"{PREFIX}/ideas?type=question").json()["ideas"]] == []
     assert [i["id"] for i in c.get(f"{PREFIX}/ideas?status=draft&author={ME}").json()["ideas"]] == [iid]
     # a title edit keeps the version, a statement edit moves it, and the answer says which
@@ -218,7 +218,7 @@ def test_roles_on_the_server_reader_reads_contributor_writes(hx):
     assert reader.post(f"{B}{PREFIX}/ideas", json={"type": "idea", "title": "t", "statement": "s"}).status_code == 403
     iid = make_idea(contrib, B)
     got = reader.get(f"{B}{PREFIX}/ideas/{iid}").json()
-    assert got["frontmatter"]["authors"] == [{"id": CAROL}], "the acting person is the signed-in one"
+    assert [a["id"] for a in got["frontmatter"]["authors"]] == [CAROL], "the acting person is the signed-in one"
     for method, path, body in (("put", f"/ideas/{iid}", {"title": "x"}), ("put", f"/ideas/{iid}/status", {"status": "active"}),
                                ("post", f"/ideas/{iid}/ground", {}), ("post", f"/ideas/{iid}/unground", {}),
                                ("post", f"/ideas/{iid}/link", {}), ("post", f"/ideas/{iid}/fork", {}),
@@ -286,7 +286,8 @@ def test_a_turn_on_the_server_streams_to_its_owner_only(tmp_path, db_url, server
         done = dave.post(f"{B}{PREFIX}/suggestions/{pid}/accept", json={})
         assert done.status_code == 200, done.text
         idea = o.as_user(BOB).get(f"{B}{PREFIX}/ideas/{done.json()['applied']['idea']}").json()
-        assert idea["frontmatter"]["authors"] == [{"id": DAVE}]
+        # the acceptor, then the speaker of the cited turn
+        assert [(a["id"], a["how"]) for a in idea["frontmatter"]["authors"]] == [(DAVE, "accepted"), (CAROL, "spoke")]
     finally:
         o.worker.shutdown(timeout=5)
         o.db.dispose()

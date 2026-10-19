@@ -381,11 +381,11 @@ def test_get_returns_versions_grounding_labels_links_and_the_flag(ikb, run):
 def test_tools_are_offered_only_when_enabled_and_by_role(ikb, golden_kb, run):
     server = build_server(ikb)
     names = tool_names(server)
-    assert names[-9:] == ["ideas", "idea_suggest", "idea_ground", "sessions", "session_new", "session_say", "results",
+    assert names[-10:] == ["ideas", "idea_suggest", "idea_ground", "idea_edit", "sessions", "session_new", "session_say", "results",
                           "result_record", "trajectory"]
     assert server.instructions.endswith("\n\n" + extensions.installed()["ideation"].mcp_instructions)
     reader = tool_names(build_server(ikb, role="reader"))
-    assert {"ideas", "sessions"} <= set(reader) and not {"idea_suggest", "idea_ground", "session_new", "session_say"} & set(reader)
+    assert {"ideas", "sessions"} <= set(reader) and not {"idea_suggest", "idea_ground", "idea_edit", "session_new", "session_say"} & set(reader)
     assert {"idea_suggest", "idea_ground", "session_new", "session_say"} <= set(tool_names(build_server(ikb, role="contributor")))
     offered = tools.for_kb(ikb)
     for name in ("idea_suggest", "idea_ground"):
@@ -423,6 +423,18 @@ def test_the_ideas_tool_filters(ikb, run):
 
 # Suggestions as proposals --------------------------------------------------------------------
 
+def my_session(kb, turns=4):
+    """A session of ME's own turns, so a suggestion can cite some of them (a tool refuses another person's turns)."""
+    from acadus_kb.ideation import sessions
+    from acadus_kb.ideation.cli import _write
+    def go(store):
+        fm = sessions.create(store, title="Mine", who=ME)
+        for i in range(turns):
+            sessions.append_turn(store, fm["session_id"], ME, f"turn {i + 1}")
+        return {"id": fm["session_id"]}
+    return _write(kb, "test", go)["id"]
+
+
 def suggest(kb, label="Triage by risk", **more):
     args = {"type": "hypothesis", "label": label, "statement": "Triage pull requests by estimated risk.", "rationale": "Seen in two papers."}
     args.update(more)
@@ -430,7 +442,7 @@ def suggest(kb, label="Triage by risk", **more):
 
 
 def test_a_suggestion_is_a_proposal_and_never_an_idea(ikb, run):
-    res = suggest(ikb, grounding=[{"target": CLAIM, "relation": "supports", "evidence": QUOTE}], session="s1", turns=[3, 4])
+    res = suggest(ikb, grounding=[{"target": CLAIM, "relation": "supports", "evidence": QUOTE}], session=my_session(ikb), turns=[3, 4])
     assert res["status"] == "success" and res["filed"] is True and "nothing was applied" in res["note"]
     assert not (ikb.root / "ideas").exists() or not list((ikb.root / "ideas").iterdir())
     (p,) = open_proposals(Store(ikb))
@@ -447,7 +459,7 @@ def test_suggest_then_accept_with_edits_then_drop_another_and_refiling_stays_rej
         {"target": CLAIM, "relation": "supports", "evidence": QUOTE},
         {"target": CLAIM, "relation": "contests", "evidence": "Invented words which the claim never contained anywhere."},
         {"target": "nonexistent-slug", "relation": "about", "evidence": "words that no record anywhere holds at all"}],
-        session="sess", turns=[2])
+        session=(sess := my_session(ikb)), turns=[2])
     assert first["unverified_grounding"] and len(first["unverified_grounding"]) == 2
     second = suggest(ikb, label="A weaker idea", statement="Do something vague.")
     res = run("ideation", "accept", first["proposal"], "--label", "Risk based triage", "--statement", "Edited statement on risk.",
@@ -458,9 +470,9 @@ def test_suggest_then_accept_with_edits_then_drop_another_and_refiling_stays_rej
     assert res["applied"]["edits"] == {"title": "Risk based triage", "statement": "Edited statement on risk.", "type": "idea"}
     fm = frontmatter(ikb, iid)
     assert (fm["title"], fm["statement"], fm["type"], fm["version"]) == ("Risk based triage", "Edited statement on risk.", "idea", 1)
-    assert fm["authors"] == [{"id": "ada@example.org"}] and fm["suggested_by"] == "mcp" and fm["created_by"] == "ada@example.org"
+    assert [(a["id"], a["how"]) for a in fm["authors"]] == [("ada@example.org", "accepted"), (ME, "spoke")] and fm["suggested_by"] == "mcp" and fm["created_by"] == "ada@example.org"
     assert [(e["target"], e["relation"], e["state"]) for e in fm["grounding"]] == [(CLAIM, "supports", "accepted")]
-    assert fm["sources"] == [{"session": "sess", "turns": [2]}]
+    assert fm["sources"] == [{"session": sess, "turns": [2]}]
     decided = {p["id"]: p for p in resolved_proposals(Store(ikb))}[first["proposal"]]
     assert decided["decision"]["outcome"] == "approved" and decided["decision"]["applied"]["edits"]["title"] == "Risk based triage"
     assert decided["patch"]["title"] == "Triage by risk"          # the proposal itself is as it was filed
@@ -680,8 +692,8 @@ def test_the_extension_declaration(ikb):
     ext = extensions.installed()["ideation"]
     assert (ext.name, ext.version, ext.requires, ext.record_dirs, ext.schemas) == ("ideation", "0.1.0", ">=2.0,<3", ("ideas", "sessions", "results"), ("idea", "session", "result", "run-export", "extract", "recheck"))
     assert extensions.problems() == []
-    assert set(ext.proposal_kinds) == {"ideation-suggest", "ideation-ground", "ideation-status"}
-    assert [k for k, v in ext.proposal_kinds.items() if v.agent_may_file] == ["ideation-suggest", "ideation-ground"]
+    assert set(ext.proposal_kinds) == {"ideation-suggest", "ideation-ground", "ideation-status", "ideation-edit"}
+    assert [k for k, v in ext.proposal_kinds.items() if v.agent_may_file] == ["ideation-suggest", "ideation-ground", "ideation-edit"]
     assert (ikb.root / "schema" / "ideation" / "idea.schema.json").exists()
     from acadus_kb import team
     assert "ideas" in team.owned_paths(ikb)

@@ -16,7 +16,7 @@ from acadus_kb.apply import Obsolete
 from acadus_kb.extensions import ProposalKind
 from acadus_kb.kb import KBError
 
-from . import model, ops
+from . import model, ops, sharing
 from .grounding import MISMATCH, MISSING, UNAVAILABLE, Grounder, entry_of, key_of, quote_problem
 from .model import STATUSES, TYPES
 
@@ -50,6 +50,30 @@ PATCH_SCHEMAS = {
         "properties": {"idea_id": {"type": "string", "pattern": model.ID_RE.pattern}, "status": {"enum": list(STATUSES)},
                        "result": {"type": "string", "pattern": "^result-[a-z0-9-]+-[a-z2-7]{6}$"}}},
 }
+_IDEA_ID = {"type": "string", "pattern": model.ID_RE.pattern}
+PATCH_SCHEMAS["ideation-edit"] = {
+    "type": "object", "additionalProperties": False, "required": ["idea_id", "base_version", "changes"],
+    "properties": {
+        "idea_id": _IDEA_ID, "base_version": {"type": "integer", "minimum": 1},
+        "base": {"type": "object", "additionalProperties": False, "properties": {
+            "statement": {"type": "string"}, "type": {"enum": list(TYPES)}, "title": {"type": "string"},
+            "status": {"enum": list(STATUSES)},
+            "links": {"type": "array", "items": {"type": "object", "required": ["idea", "relation"]}}}},
+        "changes": {
+            "type": "object", "additionalProperties": False, "minProperties": 1,
+            "properties": {
+                "statement": {"type": "string", "minLength": 1, "maxLength": 20000},
+                "type": {"enum": list(TYPES)},
+                "title": {"type": "string", "minLength": 1, "maxLength": 300},
+                "status": {"enum": list(STATUSES)},
+                "add_links": {"type": "array", "maxItems": 50, "items": {
+                    "type": "object", "additionalProperties": False, "required": ["idea", "relation"],
+                    "properties": {"idea": _IDEA_ID, "relation": {"enum": list(model.LINK_RELATIONS)},
+                                   "version": {"type": "integer", "minimum": 1}}}},
+                "remove_links": {"type": "array", "maxItems": 50, "items": {
+                    "type": "object", "additionalProperties": False, "required": ["idea"],
+                    "properties": {"idea": _IDEA_ID, "relation": {"enum": list(model.LINK_RELATIONS)}}}},
+            }}}}
 KINDS_REQUIRED = {k: tuple(v["required"]) for k, v in PATCH_SCHEMAS.items()}
 
 
@@ -62,6 +86,10 @@ def patch_problem(kind: str, patch) -> str | None:
         return f"a {kind} patch is not valid{' at ' + where if where else ''}: {e.message}"
     if kind == "ideation-suggest":
         bad = model.check_text(patch["title"], patch["statement"])
+        if bad:
+            return bad
+    if kind == "ideation-edit":
+        bad = model.check_text(patch["changes"].get("title"), patch["changes"].get("statement"))
         if bad:
             return bad
     for e in patch.get("grounding") or ([patch] if kind == "ideation-ground" else []):
@@ -107,7 +135,8 @@ def _suggest(ctx, patch, data) -> dict:
     sources = [{"session": patch["session"], **({"turns": list(patch["turns"])} if patch.get("turns") else {})}] \
         if patch.get("session") else []
     fm = ops.create(ctx.store, type=patch["type"], title=patch["title"], statement=patch["statement"], who=who,
-                    grounding=accepted, sources=sources, suggested_by=data.get("created_by"), seed=data["id"])
+                    grounding=accepted, sources=sources, suggested_by=data.get("created_by"), seed=data["id"],
+                    how="accepted", speakers=sharing.speakers_of(ctx.store, patch.get("session"), patch.get("turns"), data["id"]))
     out = {"idea": fm["idea_id"], "grounding_accepted": len(accepted)}
     if dropped:
         out["grounding_dropped"] = dropped
@@ -151,10 +180,54 @@ def _status(ctx, patch, data) -> dict:
     return {"idea": patch["idea_id"], "status": patch["status"], "previous": res["previous"]}
 
 
+def _edit(ctx, patch, data) -> dict:
+    """A teammate's change to an idea they do not author, applied by an author or a maintainer. It goes through the
+    same ops as a direct edit, so the version rules hold, and it refuses (obsolete) a change to the statement or type
+    when the idea has moved past the version it was written against. The proposer becomes an author."""
+    why = patch_problem("ideation-edit", patch)
+    if why:
+        raise KBError(why)
+    iid, changes = patch["idea_id"], patch["changes"]
+    if not ops.exists(ctx.store, iid):
+        raise Obsolete(f"idea {iid!r} no longer exists")
+    fm, _ = ops.load(ctx.store, iid)
+    moved = sharing.moved_fields(fm, patch)
+    if moved:
+        raise Obsolete(f"{iid} has moved on since this was written (version {patch['base_version']}, now {fm['version']}): "
+                       f"{', '.join(moved)} changed")
+    source = data.get("created_by")
+    proposer = ops._name(source) if sharing.is_person(ctx.store, source) else None
+    who = proposer or ops.who(ctx.kb, ctx.user)         # a machine is never an author: the person who accepts is
+    changed = False
+    if any(k in changes for k in ("statement", "type", "title")):
+        changed |= ops.edit(ctx.store, iid, who=who, statement=changes.get("statement"), type=changes.get("type"),
+                            title=changes.get("title"))["changed"]
+    if "status" in changes:
+        changed |= ops.set_status(ctx.store, iid, changes["status"], who)["changed"]
+    for link in changes.get("add_links") or []:
+        changed |= ops.add_link(ctx.store, iid, link["idea"], link["relation"], link.get("version"))["changed"]
+    for link in changes.get("remove_links") or []:
+        current, _ = ops.load(ctx.store, iid)
+        if any(l["idea"] == link["idea"] and link.get("relation") in (None, l["relation"]) for l in current["links"]):
+            ops.remove_link(ctx.store, iid, link["idea"], link.get("relation"))
+            changed = True
+    if not changed:
+        raise Obsolete(f"{iid} already has every change this proposal makes")
+    ops.add_author(ctx.store, iid, proposer or who, "edited" if proposer else "accepted")
+    fm, _ = ops.load(ctx.store, iid)
+    out = {"idea": iid, "version": fm["version"], "proposer": proposer}
+    if not proposer and source:
+        out["proposed_by"] = source
+    return out
+
+
 PROPOSAL_KINDS = {
     "ideation-suggest": ProposalKind(KINDS_REQUIRED["ideation-suggest"], _suggest, agent_may_file=True,
-                                     check=lambda patch: patch_problem("ideation-suggest", patch)),
+                                     check=lambda patch: patch_problem("ideation-suggest", patch),
+                                     on_file=sharing.on_file_suggest),
     "ideation-ground": ProposalKind(KINDS_REQUIRED["ideation-ground"], _ground, agent_may_file=True,
                                     check=lambda patch: patch_problem("ideation-ground", patch)),
     "ideation-status": ProposalKind(KINDS_REQUIRED["ideation-status"], _status, agent_may_file=False),
+    "ideation-edit": ProposalKind(KINDS_REQUIRED["ideation-edit"], _edit, agent_may_file=True,
+                                  check=lambda patch: patch_problem("ideation-edit", patch)),
 }

@@ -12,7 +12,7 @@ from acadus_kb.kb import KBError, Store
 from acadus_kb.proposals import find, open_proposals
 from acadus_kb.web import NOTES_MAX, WebRoute
 
-from . import converse, model, ops, sessions, view
+from . import converse, model, ops, sessions, sharing, view
 from .cli import _write as write_through
 from .grounding import Grounder, entry_of
 from .proposals import KINDS_REQUIRED
@@ -59,6 +59,35 @@ def _write(env, request, label: str, fn, what: str, **audit) -> dict:
     return res
 
 
+# Roles ------------------------------------------------------------------------------------------------------
+# The org server gives `env` a `role`; the local app has none, and then the person acting may do everything
+# (`sharing.may`).
+
+def _role(env):
+    return getattr(env, "role", None)
+
+
+def _can(env, request, action: str, idea=None, proposal=None) -> dict:
+    ok, why = sharing.may(env.kb, ops.who(env.kb, env.who(request)), _role(env), action, idea=idea, proposal=proposal)
+    return {"allowed": ok, "reason": why}
+
+
+def _gate(env, request, who: str, action: str, iid: str | None = None, *, proposal=None, changes=None, body=None,
+          session=None):
+    """Refuses (a KBError with the reason) a write the person may not make. For a change an `ideation-edit` proposal
+    can carry, a contributor's refusal files that proposal instead and returns its answer; None means go ahead."""
+    ok, why = sharing.may(env.kb, who, _role(env), action, idea=iid, proposal=proposal, session=session)
+    if ok:
+        return None
+    if not (changes and action in sharing.FILEABLE and _role(env) == "contributor"):
+        raise KBError(why)
+    res = sharing.file_edit(env.kb, who, iid, changes, _text(body or {}, "rationale"),
+                            note=f"An ideation-edit proposal was filed instead of changing the idea: {why}.")
+    if res["status"] != "success":
+        raise KBError("the change was refused: " + "; ".join((res.get("errors") or ["validation failed"])[:3])[:600])
+    return {**res, "status": "filed", "refused": why}
+
+
 # Reading ---------------------------------------------------------------------------------------
 
 def list_ideas(env, request, body) -> dict:
@@ -77,6 +106,14 @@ def get_idea(env, request, body) -> dict:
         except KBError:
             titles[src["session"]] = None           # the session record is gone: the page marks the link
     out["source_sessions"] = titles
+    fm = out["frontmatter"]
+    out["can"] = {a: _can(env, request, a, idea=fm) for a in sharing.EDIT}
+    out["proposed_changes"] = [
+        {"id": p["id"], "created_by": p.get("created_by"), "created_at": p["created_at"], "rationale": p["rationale"],
+         "patch": p["patch"], "stale": bool(sharing.moved_fields(fm, p["patch"])),
+         "moved": sharing.moved_fields(fm, p["patch"]),
+         "can": {a: _can(env, request, a, proposal=p) for a in sharing.PROPOSAL}}
+        for p in open_proposals(store) if p["kind"] == "ideation-edit" and p["patch"].get("idea_id") == fm["idea_id"]]
     return out
 
 
@@ -114,6 +151,10 @@ def get_session(env, request, body) -> dict:
     out = view.session_view(kb, sid, user=env.who(request))
     store = Store(kb)
     out["suggestions"] = [_suggestion(store, s) for s in out["suggestions"]]
+    for row in out["suggestions"]:
+        if row.get("status") == "open":
+            found = find(store, row["proposal"])
+            row["can"] = {a: _can(env, request, a, proposal=found[1]) for a in sharing.PROPOSAL} if found else {}
     out["turn_records"] = {str(n): r for n, r in sessions.turn_records(kb, sid).items()}
     out["in_progress"] = converse.turn_in_progress(kb, sid)
     out["shared"] = kb.is_shared
@@ -123,13 +164,15 @@ def get_session(env, request, body) -> dict:
 def list_suggestions(env, request, body) -> dict:
     rows = sorted((p for p in open_proposals(Store(env.kb)) if p["kind"] in KINDS_REQUIRED), key=lambda p: p["created_at"])
     return {"suggestions": [{"id": p["id"], "kind": p["kind"], "summary": p["summary"], "created_by": p.get("created_by"),
-                             "created_at": p["created_at"], "rationale": p["rationale"], "patch": p["patch"]} for p in rows]}
+                             "created_at": p["created_at"], "rationale": p["rationale"], "patch": p["patch"],
+                             "can": {a: _can(env, request, a, proposal=p) for a in sharing.PROPOSAL}} for p in rows]}
 
 
 # Ideas -----------------------------------------------------------------------------------------
 
 def new_idea(env, request, body) -> dict:
     who = ops.who(env.kb, env.who(request))
+    _gate(env, request, who, "create_idea")
     res = _write(env, request, "new", lambda s: {"idea": _brief(ops.create(
         s, type=_text(body, "type", True), title=_text(body, "title", True), statement=_text(body, "statement", True),
         who=who, status=body.get("status") or "draft"))}, "new idea")
@@ -140,6 +183,11 @@ def edit_idea(env, request, body) -> dict:
     iid, who = request.path_params["id"], ops.who(env.kb, env.who(request))
     if all(body.get(k) is None for k in ("statement", "type", "title")):
         raise KBError("nothing to change: send statement, type, or title")
+    changes = {"statement": _text(body, "statement"), "type": _text(body, "type"), "title": _text(body, "title")}
+    filed = _gate(env, request, who, "edit", iid, changes=changes, body=body)
+    if filed:
+        env.wrote(request, f"propose edit of {iid}")
+        return filed
     res = _write(env, request, "edit", lambda s: ops.edit(s, iid, who=who, statement=_text(body, "statement"),
                                                           type=_text(body, "type"), title=_text(body, "title")),
                  f"edit {iid}")
@@ -149,12 +197,17 @@ def edit_idea(env, request, body) -> dict:
 
 def set_status(env, request, body) -> dict:
     iid, who = request.path_params["id"], ops.who(env.kb, env.who(request))
+    filed = _gate(env, request, who, "status", iid, changes={"status": _text(body, "status", True)}, body=body)
+    if filed:
+        env.wrote(request, f"propose status of {iid}")
+        return filed
     res = _write(env, request, "status", lambda s: ops.set_status(s, iid, _text(body, "status", True), who), f"status of {iid}")
     return {**res, "idea": _brief(res.pop("frontmatter"))}
 
 
 def ground(env, request, body) -> dict:
     kb, iid, who = env.kb, request.path_params["id"], ops.who(env.kb, env.who(request))
+    _gate(env, request, who, "ground", iid)
     entry = entry_of(_text(body, "target", True), _text(body, "relation", True), _text(body, "evidence", True),
                      _text(body, "layer") or model.LOCAL, _text(body, "location"), target_kind=_text(body, "target_kind"),
                      by=who, at=model.stamp())
@@ -172,7 +225,7 @@ def ground(env, request, body) -> dict:
 
 def unground(env, request, body) -> dict:
     iid = request.path_params["id"]
-    ops.who(env.kb, env.who(request))
+    _gate(env, request, ops.who(env.kb, env.who(request)), "unground", iid)
 
     def run(store):
         out = ops.unground(store, iid, _text(body, "target", True), _text(body, "layer"), _text(body, "relation"))
@@ -181,15 +234,23 @@ def unground(env, request, body) -> dict:
 
 
 def link(env, request, body) -> dict:
-    iid = request.path_params["id"]
-    ops.who(env.kb, env.who(request))
+    iid, who = request.path_params["id"], ops.who(env.kb, env.who(request))
     target, relation = _text(body, "target", True), _text(body, "relation")
+    version = body.get("version")
+    if body.get("remove"):
+        changes = {"remove_links": [{"idea": target, **({"relation": relation} if relation else {})}]}
+    else:
+        changes = {"add_links": [{"idea": target, "relation": relation, **({"version": int(version)} if version else {})}]} \
+            if relation else None
+    filed = _gate(env, request, who, "link", iid, changes=changes, body=body)
+    if filed:
+        env.wrote(request, f"propose link on {iid}")
+        return filed
     if body.get("remove"):
         res = _write(env, request, "link", lambda s: ops.remove_link(s, iid, target, relation), f"unlink {iid}")
     else:
         if not relation:
             raise KBError(f"relation is required: one of {', '.join(model.LINK_RELATIONS)}")
-        version = body.get("version")
         res = _write(env, request, "link", lambda s: ops.add_link(s, iid, target, relation, int(version) if version else None),
                      f"link {iid}")
     fm = res.pop("frontmatter")
@@ -198,6 +259,7 @@ def link(env, request, body) -> dict:
 
 def fork(env, request, body) -> dict:
     iid, who = request.path_params["id"], ops.who(env.kb, env.who(request))
+    _gate(env, request, who, "create_idea")          # a fork is a new idea; the one it derives from is not touched
 
     def run(store):
         old, _ = ops.load(store, iid)
@@ -210,7 +272,7 @@ def fork(env, request, body) -> dict:
 
 def idea_notes(env, request, body) -> dict:
     iid = request.path_params["id"]
-    ops.who(env.kb, env.who(request))
+    _gate(env, request, ops.who(env.kb, env.who(request)), "notes", iid)
     text = _notes(body)
     res = _write(env, request, "notes", lambda s: ops.set_notes(s, iid, text), f"notes on {iid}")
     res.pop("frontmatter", None)
@@ -222,6 +284,7 @@ def idea_notes(env, request, body) -> dict:
 def new_session(env, request, body) -> dict:
     kb = env.kb
     who = ops.who(kb, env.who(request))
+    _gate(env, request, who, "create_session")
     title = _text(body, "title") or f"Conversation of {model.stamp()[:10]}"
     res = _write(env, request, "session new", lambda s: {"session": sessions.create(s, title=title, who=who)}, "new session")
     fm = res.pop("session")
@@ -233,7 +296,7 @@ def new_session(env, request, body) -> dict:
 
 def session_notes(env, request, body) -> dict:
     sid = request.path_params["id"]
-    ops.who(env.kb, env.who(request))
+    _gate(env, request, ops.who(env.kb, env.who(request)), "session-notes", session=sid)
     text = _notes(body)
     res = _write(env, request, "session notes", lambda s: sessions.set_notes(s, sid, text), f"notes on {sid}")
     res.pop("session", None)
@@ -246,6 +309,7 @@ def say(env, request, body) -> dict:
     `reply_error`), then one `ideation` event with the turn's result, which ends the stream."""
     kb, sid = env.kb, request.path_params["id"]
     who = ops.who(kb, env.who(request))
+    _gate(env, request, who, "say")
     text = converse.check_text(kb, _text(body, "text", True))
     if not sessions.exists(Store(kb), sid):
         raise KBError(f"no session {sid!r}")
@@ -280,6 +344,7 @@ def accept(env, request, body) -> dict:
     kb, pid = env.kb, request.path_params["id"]
     who = ops.who(kb, env.who(request))
     p = _suggestion_proposal(env, pid)
+    _gate(env, request, who, "accept", proposal=p)
     edits = {}
     for key, name in (("label", "title"), ("statement", "statement"), ("type", "type")):
         if body.get(key) is not None:
@@ -289,6 +354,8 @@ def accept(env, request, body) -> dict:
     res = apply.approve(kb, pid, note=_text(body, "note"), user=who, edits=edits or None)
     if res.get("status") == "failure":
         raise KBError("the change was refused: " + "; ".join(res.get("errors") or [])[:600])
+    if res.get("status") == "obsolete":            # the page tells it from an accepted one, with the reason
+        res["note"] = (apply.show(kb, pid).get("decision") or {}).get("note")
     env.wrote(request, f"accept {pid}")
     return res
 
@@ -296,9 +363,9 @@ def accept(env, request, body) -> dict:
 def drop(env, request, body) -> dict:
     kb, pid = env.kb, request.path_params["id"]
     who = ops.who(kb, env.who(request))
-    _suggestion_proposal(env, pid)
-    note = _text(body, "note")
-    res = apply.reject(kb, pid, note=f"dropped by {who}" + (f": {note}" if note else ""))
+    p = _suggestion_proposal(env, pid)
+    _gate(env, request, who, "drop", proposal=p)
+    res = apply.reject(kb, pid, note=sharing.drop_note(p, who, _text(body, "note")))
     if res.get("status") == "failure":
         raise KBError("the change was refused: " + "; ".join(res.get("errors") or [])[:600])
     env.wrote(request, f"drop {pid}")

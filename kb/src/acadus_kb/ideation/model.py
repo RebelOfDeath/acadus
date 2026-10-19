@@ -69,14 +69,35 @@ def order(fm: dict) -> dict:
     return out
 
 
-def author(who: str) -> dict:
-    return {"id": who}
+AUTHOR_HOWS = ("created", "accepted", "edited", "contributed", "spoke")
+
+
+def author(who: str, how: str | None = None, since: str | None = None) -> dict:
+    """An author entry: `how` they became one (`AUTHOR_HOWS`) and `since` when. Old records have only the id."""
+    out = {"id": who}
+    if since:
+        out["since"] = since
+    if how:
+        out["how"] = how
+    return out
+
+
+def add_author(fm: dict, who: str, how: str, now: str) -> dict:
+    """The frontmatter with `who` as an author, unless they already are (the first `how` stays)."""
+    if who.lower() in {a["id"].lower() for a in fm["authors"]}:
+        return fm
+    return {**fm, "authors": [*fm["authors"], author(who, how, now)]}
+
+
+def is_author(fm: dict, who: str | None) -> bool:
+    return bool(who) and who.strip().lower() in {a["id"].lower() for a in fm.get("authors") or []}
 
 
 def blank(idea_id: str, *, type: str, title: str, statement: str, who: str, now: str, status: str = "draft",
-          suggested_by: str | None = None) -> dict:
+          suggested_by: str | None = None, authors: list[dict] | None = None) -> dict:
     fm = {"idea_id": idea_id, "type": type, "title": title.strip(), "statement": statement.strip(), "status": status,
-          "version": 1, "version_at": now, "version_by": who, "versions": [], "authors": [author(who)]}
+          "version": 1, "version_at": now, "version_by": who, "versions": [],
+          "authors": authors or [author(who, "created", now)]}
     if suggested_by:
         fm["suggested_by"] = suggested_by
     fm.update({"created_at": now, "created_by": who, "updated_at": now, "grounding": [], "links": [], "sources": []})
@@ -96,8 +117,7 @@ def change(fm: dict, *, who: str, now: str, statement: str | None = None, type: 
         fm["versions"] = [*fm["versions"], {"version": fm["version"], "type": fm["type"], "statement": fm["statement"],
                                             "at": fm["version_at"], "by": fm["version_by"]}]
         fm.update(statement=new_statement, type=new_type, version=fm["version"] + 1, version_at=now, version_by=who)
-        if who not in {a["id"] for a in fm["authors"]}:
-            fm["authors"] = [*fm["authors"], author(who)]
+        fm = add_author(fm, who, "edited", now)
     for key, value in (("title", title.strip() if title is not None else None), ("status", status)):
         if value is not None and value != fm[key]:
             fm[key] = value
@@ -174,10 +194,14 @@ def check_text(title: str | None = None, statement: str | None = None) -> str | 
     return None
 
 
-def history_problems(old: dict, new: dict) -> list[str]:
+def history_problems(old: dict, new: dict, renaming: bool = False) -> list[str]:
     """How `new` breaks the version rules against `old`, the same file as it is on disk now. The version never
     goes down; earlier `versions` entries are never changed, only appended to; a new statement or type is
-    exactly one new version whose old values are the last `versions` entry; nothing else moves the version."""
+    exactly one new version whose old values are the last `versions` entry; nothing else moves the version.
+    `renaming` is set only for `ideation authors map`: it lets `by` and `version_by` change (a rename of who wrote
+    a version), and nothing else."""
+    def anon(v):
+        return {k: x for k, x in v.items() if k != "by"} if renaming else v
     try:
         ov, nv = old["version"], new["version"]
         oh, nh = list(old["versions"]), list(new["versions"])
@@ -186,17 +210,18 @@ def history_problems(old: dict, new: dict) -> list[str]:
         return []
     if nv < ov:
         return [f"version goes down from {ov} to {nv}"]
-    if nh[:len(oh)] != oh:
+    if [anon(v) for v in nh[:len(oh)]] != [anon(v) for v in oh]:
         return ["an earlier entry of versions was changed; versions are only appended to"]
     if moved:
         last = {"version": ov, "type": old["type"], "statement": old["statement"],
                 "at": old.get("version_at"), "by": old.get("version_by")}
-        if nv != ov + 1 or nh != [*oh, last]:
+        if nv != ov + 1 or [anon(v) for v in nh] != [anon(v) for v in [*oh, last]] or nh[-1].get("by") != last["by"]:
             return [f"a new statement or type must be version {ov + 1} and append the old statement, type, time, and author "
                     f"of version {ov} to versions"]
         return []
-    if nv != ov or nh != oh:
+    if nv != ov or [anon(v) for v in nh] != [anon(v) for v in oh]:
         return ["the version moved without a change of statement or type"]
-    if (old.get("version_at"), old.get("version_by")) != (new.get("version_at"), new.get("version_by")):
+    if old.get("version_at") != new.get("version_at") or (
+            not renaming and old.get("version_by") != new.get("version_by")):
         return ["version_at and version_by changed without a new version"]
     return []

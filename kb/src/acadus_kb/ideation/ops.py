@@ -64,9 +64,11 @@ def _check_enum(name: str, value: str, allowed: tuple) -> None:
 
 
 def create(store, *, type: str, title: str, statement: str, who: str, status: str = "draft", grounding=(), links=(),
-           sources=(), suggested_by: str | None = None, seed: str | None = None, now: str | None = None) -> dict:
+           sources=(), suggested_by: str | None = None, seed: str | None = None, now: str | None = None,
+           how: str = "created", speakers=()) -> dict:
     """Writes a new idea and returns its frontmatter. `grounding` entries are written as given (the caller
-    has checked them)."""
+    has checked them). `who` becomes an author (`how`: created, or accepted when they accepted a suggestion), and so
+    do the `speakers` of the conversation it came from."""
     _check_enum("type", type, model.TYPES)
     _check_enum("status", status, model.STATUSES)
     bad = model.check_text(title, statement)
@@ -74,8 +76,13 @@ def create(store, *, type: str, title: str, statement: str, who: str, status: st
         raise KBError(bad)
     now = now or model.stamp()
     idea_id = model.new_id(title, seed or f"{now}|{who}", taken=set(ids(store)))
+    said = {str(x).lower() for x in speakers}
+    authors = [model.author(who, "spoke" if who.lower() in said else how, now)]
+    for name in dict.fromkeys(speakers):
+        if name.lower() not in {a["id"].lower() for a in authors}:
+            authors.append(model.author(name, "spoke", now))
     fm = model.blank(idea_id, type=type, title=title, statement=statement, who=who, now=now, status=status,
-                     suggested_by=suggested_by)
+                     suggested_by=suggested_by, authors=authors)
     fm["grounding"], fm["links"], fm["sources"] = list(grounding), list(links), list(sources)
     for link in fm["links"]:
         check_link(store, idea_id, link)
@@ -95,6 +102,15 @@ def edit(store, idea_id: str, *, who: str, statement=None, type=None, title=None
     if changed:
         put(store, new, notes)
     return {"frontmatter": new, "changed": changed, "version_moved": moved, "previous_version": fm["version"]}
+
+
+def add_author(store, idea_id: str, who: str, how: str) -> dict:
+    """Makes `who` an author of the idea unless they already are."""
+    fm, notes = load(store, idea_id)
+    new = model.add_author(fm, who, how, model.stamp())
+    if new is not fm:
+        put(store, new, notes)
+    return new
 
 
 def set_status(store, idea_id: str, status: str, who: str) -> dict:
@@ -202,5 +218,5 @@ def unground(store, idea_id: str, target: str, layer: str | None = None, relatio
     return {"frontmatter": fm, "removed": removed}
 
 
-__all__ = ["who", "create", "edit", "set_status", "set_notes", "add_link", "remove_link", "ground", "unground", "load", "put",
+__all__ = ["who", "create", "edit", "add_author", "set_status", "set_notes", "add_link", "remove_link", "ground", "unground", "load", "put",
            "exists", "ids", "verify", "entry_of"]

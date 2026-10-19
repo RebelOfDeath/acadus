@@ -57,6 +57,10 @@ A **personal** knowledge base keeps that state in its files, as on your own
 machine. A hosted personal knowledge base therefore has one person on it,
 its owner.
 
+## Ideation on a shared knowledge base
+
+When a shared knowledge base enables the ideation extension, contributors create ideas and sessions and edit the ideas they author, a change to someone else's idea goes to that idea's authors as a proposal, and maintainers do everything. See [Sharing and roles](ideation.md#sharing-and-roles) for the full table.
+
 ## An example organization
 
 Take a research organization shaped like JetBrains Research. The server's

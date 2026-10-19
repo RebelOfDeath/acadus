@@ -107,12 +107,14 @@ def drift(fm: dict, sections: dict[str, str]) -> list[str]:
     return [n for n in DERIVED if sections.get(n, "").strip() != fresh[n].strip()]
 
 
-def history_problems(old: dict, new: dict) -> list[str]:
+def history_problems(old: dict, new: dict, renaming: bool = False) -> list[str]:
     """How `new` breaks the append-only rules against `old`, the file as it is on disk now: earlier turns are
     unchanged, new turns are only appended, and `suggested` only grows."""
     out = []
     ot, nt = old.get("turns"), new.get("turns")
-    if isinstance(ot, list) and isinstance(nt, list) and nt[:len(ot)] != ot:
+    def words(turns):           # `renaming` (only `ideation authors map`) compares what a turn said, not who said it
+        return [{k: v for k, v in t.items() if k != "speaker"} if renaming and isinstance(t, dict) else t for t in turns]
+    if isinstance(ot, list) and isinstance(nt, list) and words(nt[:len(ot)]) != words(ot):
         out.append("an earlier turn was changed or removed; turns are only appended to (a correction is a new turn)")
     os_, ns = old.get("suggested"), new.get("suggested")
     if isinstance(os_, list) and isinstance(ns, list) and ns[:len(os_)] != os_:

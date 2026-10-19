@@ -57,6 +57,7 @@ class ProposalKind:
     applier: Callable
     agent_may_file: bool = False
     check: Callable | None = None       # patch -> why it cannot be applied, or None; run when `propose` files the kind
+    on_file: Callable | None = None     # (kb, store, proposal, actor) while `propose` files it, in the lock; may raise KBError
 
 
 @dataclass(frozen=True)

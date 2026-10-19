@@ -42,6 +42,12 @@ def _list(fm: dict | None, key: str) -> list[dict]:
     return [e for e in items if isinstance(e, dict)] if isinstance(items, list) else []
 
 
+def _renaming(store) -> bool:
+    """True only inside `ideation authors map`, which sets the flag on the store it rewrites through: the one write
+    that may change who is named on an earlier version or turn. Every other write is held to the strict rules."""
+    return bool(getattr(store, "ideation_renaming", False))
+
+
 def check(kb, store, changed, schemas) -> list[str]:
     schema = schemas.get("idea")
     if schema is None:
@@ -117,7 +123,7 @@ def _sessions(store, changed, schema) -> list[str]:
         errors += [f"{rel}: {why}" for why in sessions.turn_problems(fm["turns"])]
         old = _committed_session(store, rel)
         if old is not None:
-            errors += [f"{rel}: {why}" for why in sessions.history_problems(old, fm)]
+            errors += [f"{rel}: {why}" for why in sessions.history_problems(old, fm, _renaming(store))]
         for name in sessions.drift(fm, secs):
             errors.append(f"{rel}: ## {name} does not match a fresh render from frontmatter")
         if "Notes" not in secs:
@@ -223,7 +229,7 @@ def _committed_session(store, rel: str) -> dict | None:
 def _record(rel: str, fm: dict, sections: dict, present: set, store, old: dict | None) -> list[str]:
     errors = []
     if old is not None:
-        errors += [f"{rel}: {why}" for why in model.history_problems(old, fm)]
+        errors += [f"{rel}: {why}" for why in model.history_problems(old, fm, _renaming(store))]
     iid = fm["idea_id"]
     if model.id_of(rel) != iid:
         errors.append(f"{rel}: file name does not match idea_id {iid!r}")
@@ -232,6 +238,9 @@ def _record(rel: str, fm: dict, sections: dict, present: set, store, old: dict |
     bad = model.check_text(fm["title"], fm["statement"])
     if bad:
         errors.append(f"{rel}: {bad}")
+    ids = [a["id"].lower() for a in fm["authors"]]
+    for dup in sorted({i for i in ids if ids.count(i) > 1}):
+        errors.append(f"{rel}: author {dup!r} is listed more than once; authors are unique by id")
     seen = set()
     fresh_links = new_entries(_list(old, "links"), fm["links"])       # a link whose target vanished later is not an error
     for link in fm["links"]:

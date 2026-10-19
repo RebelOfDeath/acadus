@@ -63,6 +63,42 @@
     if (el && root.contains(el) && handlers[el.dataset.ix]) { e.preventDefault(); handlers[el.dataset.ix](el, e); }
   });
 
+  // What a person may do here is decided by the server (`can`: {allowed, reason} per action); a control they may not use is
+  // disabled with the reason as its tooltip.
+  const may = (can, action) => !can || !can[action] || can[action].allowed !== false;
+  const whyNot = (can, action) => (may(can, action) ? "" : can[action].reason || "");
+  const lock = (can, action) => (may(can, action) ? "" : ` disabled title="${ui().esc(whyNot(can, action))}"`);
+  const HOW = { created: "created it", accepted: "accepted it", edited: "edited it", contributed: "contributed it", spoke: "spoke in the conversation it came from" };
+  const authorsSection = (authors = []) => {
+    const { esc, sectionHead, plural, fmtDate } = ui();
+    return `<section class="section ix-authors">${sectionHead("Authors", plural(authors.length, "author"), true)}
+      ${authors.map((a) => `<div class="edge"><span class="rel">${esc(a.name || a.id)}</span>
+        <span class="muted">${esc(HOW[a.how] || "author")}${a.since ? `, ${esc(fmtDate(a.since))}` : ""}</span></div>`).join("")}</section>`;
+  };
+  const CHANGE_LABELS = { statement: "statement", type: "type", title: "title", status: "status" };
+  function changeLines(changes = {}) {
+    const { esc } = ui();
+    const out = Object.keys(CHANGE_LABELS).filter((k) => changes[k] !== undefined)
+      .map((k) => `<div class="g"><span class="label">${CHANGE_LABELS[k]}</span> ${esc(changes[k])}</div>`);
+    for (const l of changes.add_links || []) out.push(`<div class="g"><span class="label">add link</span> ${esc(l.relation)} <a href="${ideaHref(l.idea)}">${esc(l.idea)}</a></div>`);
+    for (const l of changes.remove_links || []) out.push(`<div class="g"><span class="label">remove link</span> ${esc(l.relation || "any")} <a href="${ideaHref(l.idea)}">${esc(l.idea)}</a></div>`);
+    return out.join("");
+  }
+  // Changes teammates proposed to this idea: an author or a maintainer accepts or drops each.
+  const proposedSection = (list = []) => {
+    const { esc, sectionHead, plural, fmtDate } = ui();
+    if (!list.length) return "";
+    return `<section class="section ix-proposed">${sectionHead("Proposed changes", plural(list.length, "proposal"))}
+      ${list.map((c) => `<div class="ix-sugg" data-proposal="${esc(c.id)}">
+        <div class="row-meta"><span class="tag ghost">by ${esc(c.created_by || "someone")}</span><span class="loc">${esc(fmtDate(c.created_at))}</span>
+          ${c.stale ? `<span class="tag ix-warn">out of date</span>` : ""}</div>
+        ${changeLines(c.patch.changes)}${c.rationale ? `<p class="st">${esc(c.rationale)}</p>` : ""}
+        ${c.stale ? `<p class="loc">${esc((c.moved || []).join(", ") || "The idea")} changed since this was written, so accepting it makes it obsolete.</p>` : ""}
+        <div class="ix-bar"><button class="btn small primary" data-ix="accept-change" data-id="${esc(c.id)}"${lock(c.can, "accept")}>Accept</button>
+          <button class="btn small" data-ix="drop-change" data-id="${esc(c.id)}"${lock(c.can, "drop")}>Drop</button></div></div>`).join("")}</section>`;
+  };
+  const savedMessage = (r) => (r.status === "filed" ? r.note : r.version_moved ? `Saved as version ${r.idea.version}` : `Saved, the version stays ${r.idea.version}`);
+
   // Ideas -------------------------------------------------------------------------------------
   async function viewIdeas({ params }) {
     const { esc, plural, ago, can } = ui();
@@ -124,7 +160,7 @@
   }
 
   // One idea -----------------------------------------------------------------------------------
-  const groundingRow = (e, layers, can) => {
+  const groundingRow = (e, layers, can, perm) => {
     const { esc, fmtDate } = ui();
     const stale = e.state === "accepted" && e.stale;
     return `<tr class="${stale ? "stale" : e.state === "accepted" ? "" : "suggested"}">
@@ -134,7 +170,7 @@
         ${stale ? `<span class="why"><span class="tag ix-warn">stale</span> ${esc(e.reason || "")}</span>` : ""}
         ${e.verified === false ? `<span class="why"><span class="tag ghost">unverified</span> ${esc(e.reason || "")}</span>` : ""}</td>
       <td class="who">${e.accepted_by ? `${esc(e.accepted_by)}<br>${esc(fmtDate(e.accepted_at))}` : ""}</td>
-      <td>${can ? `<button class="copy" data-ix="unground" data-target="${esc(e.target)}" data-layer="${esc(e.layer)}" data-relation="${esc(e.relation)}">remove</button>` : ""}</td></tr>`;
+      <td>${can ? `<button class="copy" data-ix="unground"${lock(perm, "unground")} data-target="${esc(e.target)}" data-layer="${esc(e.layer)}" data-relation="${esc(e.relation)}">remove</button>` : ""}</td></tr>`;
   };
   const notesBlock = (id, kind, text, editable, empty) => {
     const { esc, md, sectionHead } = ui();
@@ -163,7 +199,8 @@
     const { esc, enc, can, fmtDate, ago, sectionHead, plural } = ui();
     const id = decodeURIComponent(rest);
     const rec = await X().get(`/ideas/${enc(id)}`);
-    const fm = rec.frontmatter, cur = rec.current, write = can("contributor");
+    const fm = rec.frontmatter, cur = rec.current, write = can("contributor"), perm = rec.can || {};
+    const direct = may(perm, "edit");                  // an author or a maintainer edits; anyone else proposes
     const derived = (rec.links || []).filter((l) => l.relation === "derived-from");
     const grounding = [...rec.grounding, ...rec.suggested_grounding];
     const layers = grounding.some((e) => e.layer !== "local");     // layer badges once any entry comes from an upstream
@@ -176,7 +213,7 @@
           <div class="row-meta">${typeTag(cur.type)}${stateTag(fm.status)}
             ${derived.map((l) => `<span class="tag ghost">derived from <a href="${ideaHref(l.idea)}">${esc(l.title || l.idea)}</a>${l.version ? ` v${esc(l.version)}` : ""}</span>`).join("")}</div>
           <div class="actions"><a class="btn" href="#/x/${NAME}/ideas">All ideas</a>
-            ${write ? `<button class="btn" data-ix="toggle-edit">Edit</button><button class="btn" data-ix="fork">Fork</button>` : ""}</div>
+            ${write ? `<button class="btn" data-ix="toggle-edit"${direct ? "" : ` title="${esc(whyNot(perm, "edit"))}"`}>${direct ? "Edit" : "Propose a change"}</button><button class="btn" data-ix="fork">Fork</button>` : ""}</div>
         </header>
         <div class="two">
           <div>
@@ -186,16 +223,17 @@
               <label class="field"><span class="label">Title</span><input type="text" name="title" value="${esc(fm.title)}" maxlength="300"></label>
               <label class="field"><span class="label">Statement</span><textarea name="statement" rows="5">${esc(cur.statement)}</textarea></label>
               <div class="ix-note" id="ix-newversion" hidden>Changing the statement or the type makes version ${esc(cur.version + 1)}. Version ${esc(cur.version)} stays in the history below.</div>
-              <div class="ix-bar"><button class="btn primary small" type="submit">Save</button><button class="btn small" type="button" data-ix="toggle-edit">Cancel</button>
+              <div class="ix-bar"><button class="btn primary small" type="submit">${direct ? "Save" : "Propose this change"}</button><button class="btn small" type="button" data-ix="toggle-edit">Cancel</button>
                 <span class="loc">a new title alone keeps version ${esc(cur.version)}</span></div></form>` : ""}
             <div class="ix-status"><span class="label">Status</span>
-              ${write ? `<span class="seg">${STATUSES.map((s) => `<button data-ix="status" data-value="${s}" aria-pressed="${fm.status === s}">${s}</button>`).join("")}</span>` : stateTag(fm.status)}</div>
+              ${write ? `<span class="seg">${STATUSES.map((s) => `<button data-ix="status" data-value="${s}" aria-pressed="${fm.status === s}"${direct ? "" : ` title="${esc(whyNot(perm, "status"))}"`}>${s}</button>`).join("")}</span>` : stateTag(fm.status)}</div>
             <section class="section ix-g">${sectionHead("Grounding", rec.grounding.length ? plural(rec.grounding.length, "entry", "entries") : "")}
               ${rec.note ? `<p class="empty">${esc(rec.note)}</p>` : ""}
               ${grounding.length ? `<table class="table"><thead><tr><th>Target</th><th>Relation</th><th>Evidence</th><th>Accepted</th><th></th></tr></thead>
-                <tbody>${grounding.map((e) => groundingRow(e, layers, write && e.state === "accepted")).join("")}</tbody></table>` : ""}
+                <tbody>${grounding.map((e) => groundingRow(e, layers, write && e.state === "accepted", perm)).join("")}</tbody></table>` : ""}
               ${rec.note ? `<p class="loc" style="margin-top:12px">Add grounding with <code>acadus-kb ideation ground</code>, or let a conversation suggest it.</p>` : ""}
             </section>
+            ${proposedSection(rec.proposed_changes)}
             ${resultsSection(rec)}
             <section class="section">${sectionHead("Versions", plural(rec.versions.length + 1, "version"), true)}
               <div class="ix-ver now"><span class="n">${esc(cur.version)}</span><div class="st">${esc(cur.statement)}</div>
@@ -210,6 +248,7 @@
                 ${l.missing ? `<span class="muted">${esc(l.idea)}</span> <span class="tag ix-warn">missing</span>`
                   : `<a class="l" href="${ideaHref(l.idea)}">${esc(l.title)}</a> ${stateTag(l.status)}`}</div>`).join("") || `<p class="empty">No links.</p>`}
             </section>
+            ${authorsSection(fm.authors)}
             <section class="section ix-src">${sectionHead("Came from", "", true)}
               ${(fm.sources || []).map((s) => {
                 const title = rec.source_sessions[s.session];
@@ -219,7 +258,7 @@
                   <div class="ev">${(s.turns || []).map((n) => `<a href="${sessionHref(s.session, n)}">turn ${esc(n)}</a>`).join(", ")}</div></div>`;
               }).join("") || `<p class="empty">Written down directly, not drawn from a conversation.</p>`}
             </section>
-            ${notesBlock(id, "idea", rec.sections.Notes, write, "No notes yet.")}
+            ${notesBlock(id, "idea", rec.sections.Notes, write && may(perm, "notes"), "No notes yet.")}
           </aside>
         </div></div>`,
       mount() {
@@ -235,11 +274,14 @@
           if (form.elements.title.value !== fm.title) body.title = form.elements.title.value;
           if (!Object.keys(body).length) return ui().toast("Nothing changed");
           act(form.querySelector("button[type=submit]"), () => X().put(`/ideas/${enc(id)}`, body),
-            (r) => (r.version_moved ? `Saved as version ${r.idea.version}` : `Saved, the version stays ${r.idea.version}`));
+            savedMessage);
         });
         listen(root, {
           "toggle-edit": () => { form.hidden = !form.hidden; if (!form.hidden) form.elements.statement.focus(); },
-          status: (el) => act(el, () => X().put(`/ideas/${enc(id)}/status`, { status: el.dataset.value }), `Status is now ${el.dataset.value}`),
+          status: (el) => act(el, () => X().put(`/ideas/${enc(id)}/status`, { status: el.dataset.value }),
+            (r) => (r.status === "filed" ? r.note : `Status is now ${el.dataset.value}`)),
+          "accept-change": (el) => act(el, () => X().post(`/suggestions/${enc(el.dataset.id)}/accept`, {}), acceptedMessage),
+          "drop-change": (el) => act(el, () => X().post(`/suggestions/${enc(el.dataset.id)}/drop`, {}), "Dropped"),
           fork: (el) => act(el, async () => { const r = await X().post(`/ideas/${enc(id)}/fork`, {}); location.hash = ideaHref(r.idea.id); return r; }, "Forked, with no grounding"),
           unground: (el) => confirm("Remove this grounding entry?") && act(el, () => X().post(`/ideas/${enc(id)}/unground`,
             { target: el.dataset.target, layer: el.dataset.layer, relation: el.dataset.relation }), "Grounding removed"),
@@ -301,9 +343,10 @@
       <div class="t">${esc(p.title)}</div><p class="st">${esc(p.statement)}</p>
       ${(p.grounding || []).length ? groundingList(p.grounding) : `<div class="g"><span class="muted">No grounding yet.</span></div>`}
       ${lost.map((d) => `<div class="g"><span class="tag ix-warn">dropped</span> Grounding dropped: ${esc(d.reason)} <code>${esc(d.target)}</code></div>`).join("")}
-      ${open && write ? `<div class="ix-bar"><button class="btn small primary" data-ix="accept" data-id="${esc(s.proposal)}">Accept</button>
-        <button class="btn small" data-ix="edit-accept" data-id="${esc(s.proposal)}">Edit and accept</button>
-        <button class="btn small" data-ix="drop" data-id="${esc(s.proposal)}">Drop</button></div>
+      ${open && write && !may(s.can, "accept") && !may(s.can, "drop") ? `<p class="loc">${esc(whyNot(s.can, "accept"))}</p>` : ""}
+      ${open && write && (may(s.can, "accept") || may(s.can, "drop")) ? `<div class="ix-bar"><button class="btn small primary" data-ix="accept" data-id="${esc(s.proposal)}"${lock(s.can, "accept")}>Accept</button>
+        <button class="btn small" data-ix="edit-accept" data-id="${esc(s.proposal)}"${lock(s.can, "accept")}>Edit and accept</button>
+        <button class="btn small" data-ix="drop" data-id="${esc(s.proposal)}"${lock(s.can, "drop")}>Drop</button></div>
         <form class="ix-form" hidden data-id="${esc(s.proposal)}">
           <label class="field"><span class="label">Type</span><select name="type">${options(TYPES, p.type)}</select></label>
           <label class="field"><span class="label">Label</span><input type="text" name="label" value="${esc(p.title)}"></label>
@@ -413,7 +456,7 @@
   function acceptedMessage(r) {
     const a = r.applied || {};
     const dropped = (a.grounding_dropped || []).length;
-    if (r.outcome && r.outcome !== "approved") return `This suggestion is ${r.outcome}.`;
+    if (r.outcome && r.outcome !== "approved") return `Not applied: this is ${r.outcome}${r.note ? `. ${r.note}` : ""}.`;
     return `Accepted${a.idea ? ` as ${a.idea}` : ""}${dropped ? `. ${ui().plural(dropped, "grounding entry", "grounding entries")} did not hold and ${dropped === 1 ? "was" : "were"} left out` : ""}`;
   }
 
@@ -484,6 +527,12 @@
     "ideation-ground": (p) => {
       const q = p.patch || {}, { esc } = ui();
       return `<div class="ix-review"><div class="row-meta"><span class="tag ghost">idea</span><a href="${ideaHref(q.idea_id)}">${esc(q.idea_id)}</a></div>${groundingList([q])}</div>${resultEvidence(p)}`;
+    },
+    "ideation-edit": (p) => {
+      const q = p.patch || {}, { esc } = ui();
+      return `<div class="ix-review"><div class="row-meta"><span class="tag ghost">idea</span><a href="${ideaHref(q.idea_id)}">${esc(q.idea_id)}</a>
+        <span class="label">written against version</span><b>${esc(q.base_version)}</b></div>${changeLines(q.changes)}
+        <div class="loc">An author of the idea or a maintainer accepts it on <a href="${ideaHref(q.idea_id)}">the idea's page</a>; the proposer becomes an author.</div></div>`;
     },
     "ideation-status": (p) => {
       const q = p.patch || {}, { esc } = ui();

@@ -11,7 +11,7 @@ from acadus_kb.kb import KB, KBError, Lock, Store
 from acadus_kb.proposals import open_proposals
 from acadus_kb.validate import Validator
 
-from . import converse, model, ops, sessions, view
+from . import converse, model, ops, sessions, sharing, view
 from . import results as rres
 from . import trajectory as traj
 from .grounding import Grounder, entry_of
@@ -26,6 +26,12 @@ def _kb(args) -> KB:
 
 def _user(args) -> str | None:
     return getattr(args, "user", None) or None
+
+
+def _may(kb: KB, who: str, action: str, **what) -> None:
+    """The CLI runs on a folder and knows no role, so the person acting counts as a maintainer (docs/ideation.md,
+    "Sharing and roles"); the check is here so every write path asks `sharing.may` the same way."""
+    sharing.check(kb, who, None, action, **what)
 
 
 def _write(kb: KB, label: str, fn) -> dict:
@@ -56,6 +62,7 @@ def _brief(fm: dict) -> dict:
 def cmd_new(args) -> dict:
     kb = _kb(args)
     who = ops.who(kb, _user(args))
+    _may(kb, who, "create_idea")
     res = _write(kb, "new", lambda s: {"idea": _brief(ops.create(
         s, type=args.type, title=args.title, statement=args.statement, who=who, status=args.status))})
     if res["status"] == "success":
@@ -89,6 +96,7 @@ def cmd_edit(args) -> dict:
     if args.statement is None and args.type is None and args.title is None:
         raise KBError("nothing to change: give --statement, --type, or --title")
     who = ops.who(kb, _user(args))
+    _may(kb, who, "edit", idea=args.id)
     res = _write(kb, "edit", lambda s: ops.edit(s, args.id, who=who, statement=args.statement, type=args.type,
                                                   title=args.title))
     if res["status"] != "success":
@@ -108,6 +116,7 @@ def cmd_edit(args) -> dict:
 def cmd_status(args) -> dict:
     kb = _kb(args)
     who = ops.who(kb, _user(args))
+    _may(kb, who, "status", idea=args.id)
     res = _write(kb, "status", lambda s: ops.set_status(s, args.id, args.value, who))
     if res["status"] == "success":
         fm = res.pop("frontmatter")
@@ -118,7 +127,7 @@ def cmd_status(args) -> dict:
 
 def cmd_link(args) -> dict:
     kb = _kb(args)
-    ops.who(kb, _user(args))             # a person acts: an unidentified call is refused
+    _may(kb, ops.who(kb, _user(args)), "link", idea=args.id)       # a person acts: an unidentified call is refused
     if args.remove:
         res = _write(kb, "link", lambda s: ops.remove_link(s, args.id, args.target, args.relation))
     else:
@@ -136,6 +145,7 @@ def cmd_link(args) -> dict:
 def cmd_ground(args) -> dict:
     kb = _kb(args)
     who = ops.who(kb, _user(args))
+    _may(kb, who, "ground", idea=args.id)
     entry = entry_of(args.target, args.relation, args.evidence, args.layer or model.LOCAL, args.location,
                      target_kind=args.target_kind, by=who, at=model.stamp())
 
@@ -157,7 +167,7 @@ def cmd_ground(args) -> dict:
 
 def cmd_unground(args) -> dict:
     kb = _kb(args)
-    ops.who(kb, _user(args))
+    _may(kb, ops.who(kb, _user(args)), "unground", idea=args.id)
 
     def run(store):
         out = ops.unground(store, args.id, args.target, args.layer, args.relation)
@@ -171,6 +181,7 @@ def cmd_unground(args) -> dict:
 def cmd_fork(args) -> dict:
     kb = _kb(args)
     who = ops.who(kb, _user(args))
+    _may(kb, who, "create_idea")
 
     def run(store):
         old, _ = ops.load(store, args.id)
@@ -238,7 +249,9 @@ def cmd_accept(args) -> dict:
             if p["kind"] != "ideation-suggest":
                 raise KBError(f"--{flag} edits an ideation-suggest proposal; {args.id} is {p['kind']}")
             edits[key] = value
-    res = apply.approve(kb, args.id, note=args.note, user=ops.who(kb, _user(args)), edits=edits or None)
+    who = ops.who(kb, _user(args))
+    _may(kb, who, "accept", proposal=p)
+    res = apply.approve(kb, args.id, note=args.note, user=who, edits=edits or None)
     if res.get("status") == "success":
         idea = (res.get("applied") or {}).get("idea")
         say(f"Accepted {args.id}" + (f": {idea}." if idea else "."))
@@ -248,10 +261,11 @@ def cmd_accept(args) -> dict:
 def cmd_drop(args) -> dict:
     kb = _kb(args)
     who = ops.who(kb, _user(args))
-    _ideation_proposal(kb, args.id)
-    res = apply.reject(kb, args.id, note=f"dropped by {who}" + (f": {args.note}" if args.note else ""))
+    p = _ideation_proposal(kb, args.id)
+    _may(kb, who, "drop", proposal=p)
+    res = apply.reject(kb, args.id, note=sharing.drop_note(p, who, args.note))
     if res.get("status") == "success":
-        say(f"Dropped {args.id}.")
+        say(f"{'Withdrew' if sharing.drop_note(p, who, None).startswith('withdrawn') else 'Dropped'} {args.id}.")
     return res
 
 
@@ -260,6 +274,7 @@ def cmd_drop(args) -> dict:
 def cmd_session_new(args) -> dict:
     kb = _kb(args)
     who = ops.who(kb, _user(args))
+    _may(kb, who, "create_session")
     title = args.title or f"Conversation of {model.stamp()[:10]}"
     res = _write(kb, "session new", lambda s: {"session": sessions.create(s, title=title, who=who)})
     if res["status"] != "success":
@@ -297,6 +312,7 @@ def cmd_session_show(args) -> dict:
 
 def cmd_say(args) -> dict:
     kb = _kb(args)
+    _may(kb, ops.who(kb, _user(args)), "say")
     text = sys.stdin.read() if args.text == "-" else args.text
     if args.plan:
         res = converse.plan(kb, args.session, text, _user(args))
@@ -334,11 +350,35 @@ def cmd_say(args) -> dict:
     return res
 
 
+# Author ids ----------------------------------------------------------------------------------
+
+def cmd_authors_map(args) -> dict:
+    """Rewrites one recorded person id into another everywhere ideation records people (see `authors.map_ids`)."""
+    from . import authors
+    kb = _kb(args)
+    who = ops.who(kb, _user(args))
+    _may(kb, who, "map-authors")
+    old, new = args.old.strip(), args.new.strip()
+    if not old or not new:
+        raise KBError("give the id to replace and the id that replaces it")
+    if args.plan:
+        counts = authors.map_ids(Store(kb), old, new)
+        say(f"Would rewrite {sum(counts.values())} place(s) from {old} to {new}: "
+            + (", ".join(f"{n} in {k}" for k, n in counts.items() if n) or "nothing found") + ". Nothing was written.")
+        return {"status": "success", "plan": True, "old": old, "new": new, "counts": counts}
+    res = _write(kb, "authors map", lambda s: {"counts": authors.map_ids(s, old, new)})
+    if res["status"] == "success":
+        say(f"Rewrote {sum(res['counts'].values())} place(s) from {old} to {new}: "
+            + (", ".join(f"{n} in {k}" for k, n in res["counts"].items() if n) or "nothing found") + ".")
+    return {**res, "old": old, "new": new}
+
+
 # Results and the trajectory ----------------------------------------------------------------
 
 def cmd_result_add(args) -> dict:
     kb = _kb(args)
     who = ops.who(kb, _user(args))
+    _may(kb, who, "record-result")
     exports = [rres.load_export(f) for f in args.run]
     res = rres.record(kb, tests=args.tests, outcome=args.outcome, statement=args.statement, exports=exports, who=who,
                        allow_failed=args.allow_failed_runs)
@@ -521,6 +561,15 @@ def register(sub) -> None:
     s = sub.add_parser("check", help="re-check every accepted grounding entry against its target (free, read-only)")
     s.add_argument("id", nargs="?", help="one idea (default: all)")
     s.set_defaults(func=cmd_check)
+
+    s = sub.add_parser("authors", help="author ids: map one id to another (for a folder knowledge base about to be hosted)")
+    au = s.add_subparsers(dest="authors_command", required=True)
+    n = au.add_parser("map", help="rewrite author ids, version authors, accepters, session speakers, and proposal filers from OLD to NEW")
+    n.add_argument("old", metavar="OLD")
+    n.add_argument("new", metavar="NEW")
+    n.add_argument("--plan", action="store_true", help="count what would change and write nothing")
+    user(n)
+    n.set_defaults(func=cmd_authors_map)
 
     s = sub.add_parser("drop", help="drop an ideation proposal")
     s.add_argument("id", help="the proposal id")

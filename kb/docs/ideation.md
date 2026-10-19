@@ -10,7 +10,7 @@ Machines suggest and a person decides. An agent can read ideas and file suggesti
 acadus-kb extensions enable ideation
 ```
 
-This adds `ideation` to `[extensions] enabled` in `acadus-kb.toml`, copies the record schema to `schema/ideation/`, and rebuilds the index. After that the `acadus-kb ideation` command, the tools `ideas`, `idea_suggest`, `idea_ground`, `sessions`, `session_new`, and `session_say`, the proposal kinds `ideation-suggest`, `ideation-ground`, and `ideation-status`, and the folders `ideas/`, `sessions/`, and `results/` exist for this knowledge base. The tools `results`, `result_record`, and `trajectory` and the id described under [Ids and links](#ids-and-links) come with it. `acadus-kb extensions disable ideation` removes the index rows and tools again and leaves the files in `ideas/`, `sessions/`, and `results/` where they are.
+This adds `ideation` to `[extensions] enabled` in `acadus-kb.toml`, copies the record schema to `schema/ideation/`, and rebuilds the index. After that the `acadus-kb ideation` command, the tools `ideas`, `idea_suggest`, `idea_ground`, `idea_edit`, `sessions`, `session_new`, and `session_say`, the proposal kinds `ideation-suggest`, `ideation-ground`, `ideation-status`, and `ideation-edit`, and the folders `ideas/`, `sessions/`, and `results/` exist for this knowledge base. The tools `results`, `result_record`, and `trajectory` and the id described under [Ids and links](#ids-and-links) come with it. `acadus-kb extensions disable ideation` removes the index rows and tools again and leaves the files in `ideas/`, `sessions/`, and `results/` where they are.
 
 A knowledge base that enabled ideation before sessions existed gets the session schema and the conversation prompts with `acadus-kb update-assets`; until then the packaged copies are used and `doctor` warns about the missing ones.
 
@@ -28,7 +28,7 @@ The id is `idea-`, the first words of the title (without stopwords, at most five
 | `title`, `statement` | A short title (one line) and the full text. A statement cannot start a line with `## ` |
 | `status` | `draft`, `active`, `tested`, `revised`, or `abandoned`. People set it with `ideation status`; a machine can only propose a change (`ideation-status`) |
 | `version`, `version_at`, `version_by`, `versions` | The current version and when and by whom it was written, and every earlier version's `version`, `type`, `statement`, `at`, and `by` |
-| `authors` | `{id, name?}` entries; an id is an email or a plain name |
+| `authors` | `{id, name?, since?, how?}` entries, unique by `id`; an id is an email or a plain name, `since` is when they became an author, and `how` is `created`, `accepted`, `edited`, `contributed`, or `spoke`. Entries without `since` and `how` (older records) stay valid. See [Sharing and roles](#sharing-and-roles) |
 | `created_at`, `created_by`, `updated_at`, `suggested_by` | `suggested_by` is who filed the suggestion an idea came from (an agent, for example) |
 | `grounding` | Links to claims, papers, concepts, and challenges, described below |
 | `links` | `{idea, relation, version?}` to another idea of this knowledge base: `refines`, `derived-from`, `supersedes`, or `depends-on` |
@@ -67,9 +67,10 @@ An idea is a node of kind `idea` in the index. Accepted grounding on a record of
 
 An agent never creates an idea. `idea_suggest` files an `ideation-suggest` proposal, and `idea_ground` files an `ideation-ground` proposal. `ideation suggestions` lists what is waiting.
 
-- `ideation accept PROPOSAL_ID` creates the idea (you are its author, and the filer is recorded in `suggested_by`). With `--label`, `--statement`, or `--type` the edits are applied on top of the proposal and recorded in the decision as `applied.edits`. Grounding entries in a suggestion are accepted only if their quote passes the check; the others are dropped and listed in the decision (`grounding_dropped`).
+- `ideation accept PROPOSAL_ID` creates the idea (you are its author, as is everyone who spoke the turns the suggestion cites, and the filer is recorded in `suggested_by`). With `--label`, `--statement`, or `--type` the edits are applied on top of the proposal and recorded in the decision as `applied.edits`. Grounding entries in a suggestion are accepted only if their quote passes the check; the others are dropped and listed in the decision (`grounding_dropped`).
 - `ideation drop PROPOSAL_ID` rejects it. As for every proposal, the same suggestion is not filed again after a rejection.
 - `acadus-kb proposals approve` and `reject` work on these proposals too, without edits.
+- `idea_edit` files an `ideation-edit` proposal: a change to an idea's statement, type, title, status, or links, written against the idea's current version. Anyone who edits an idea they do not author is in the same position as an agent: the change is filed, and an author or a maintainer accepts it (see [Sharing and roles](#sharing-and-roles)).
 - `ideation-status` proposals (a status change) are filed by software, not by agents: recording a [result](#results) files one when the result earns it. Approving one sets the status.
 
 ## Conversations
@@ -132,6 +133,56 @@ Failures never take the command down. If the reply fails, no assistant turn is s
 When a sync brings new papers, an `after_sync` hook looks for ideas they may bear on. It pairs each active or draft idea's statement with the claims of the new papers by words (an FTS5 match, at least two shared significant terms, at most 20 pairs per sync) and lists the pairs in the sync summary as `extensions.ideation.recheck_candidates`. That costs nothing.
 
 With `[ideation] recheck = true`, the light model also judges each pair, in batches of up to 10 (`ideation.recheck`): supports, contests, extends, or none, with a quote from the claim. Code checks the quote against the claim and files an `ideation-ground` proposal (`created_by: "ideation-recheck"`) for each judgment that holds; you accept or drop those like any other. The re-check stops when it has spent `[ideation] recheck_budget_usd` (default `$0.25`) in one sync.
+
+## Sharing and roles
+
+A **personal** knowledge base holds one person's ideas, and that person does everything. A **shared** knowledge base (on the org server or in a shared folder) holds a group's ideas, and its roles decide who changes what. An ideation-only personal knowledge base can subscribe to a group's knowledge base as an upstream and read it through layers.
+
+One function, `may(kb, actor, role, action, idea=None, proposal=None)` in `acadus_kb.ideation.sharing`, decides every write. The CLI, the MCP tools, and the web routes all ask it, and it returns whether the action is allowed and, if not, a reason in a sentence. Where the role comes from:
+
+| Surface | Role |
+|---|---|
+| Org server, web routes and hosted MCP | The signed-in person's role on the knowledge base |
+| Local web app (`serve web`) and the `acadus-kb` command line on a folder | None: the person acting may do everything, as on a personal knowledge base. A folder that several people share through git has no server to tell their roles apart, so each of them is treated as a maintainer; use the org server when roles matter |
+| A turn started from the web | The signed-in person, checked before the turn starts |
+
+On a shared knowledge base with a role:
+
+| | reader | contributor | maintainer, owner |
+|---|---|---|---|
+| Read ideas, sessions, results, open proposals | yes | yes | yes |
+| Create ideas, start sessions, speak in sessions, fork an idea | no | yes | yes |
+| Record a result on an idea (`result add`, `result_record`) | no | yes, on any idea (the authors still decide the status it proposes) | yes |
+| Edit a session's notes | no | people who spoke in it | yes |
+| `ideation authors map` | no | no | yes |
+| Edit an idea (statement, type, title, status, links) | no | their own ideas; for others, an `ideation-edit` proposal is filed instead | yes |
+| Add or remove grounding, edit notes | no | their own ideas only | yes |
+| Accept or drop an `ideation-suggest` that its session lists | no | whoever spoke a person turn numbered at or before the last turn it cites (speaking later grants nothing) | yes |
+| Accept or drop an `ideation-suggest` with no session, or one its session does not list | no | no | yes |
+| Accept or drop `ideation-ground`, `ideation-edit`, `ideation-status` | no | the idea's authors | yes |
+| Drop (withdraw) your own `ideation-suggest` or `ideation-edit` | no | yes; the decision says "withdrawn by <you>" | yes |
+| `proposals approve` and `reject`, and the Review page's Approve and Reject | no | no | yes (unchanged) |
+
+"Their own ideas" means ideas where they are listed as an author. A person's `ideation-edit` proposal can be decided by an author or a maintainer, never by the person who filed it unless they are one. The assistant never counts as a speaker. A suggestion belongs to a session only when the session lists it in `suggested`; `idea_suggest` and `propose` with a `session` must cite turns the acting person spoke and then add the suggestion to that list, so nobody can attach a suggestion to a conversation they were not in. A personal knowledge base, or one with no role, allows everything to the person acting. Forking an idea creates a new idea that the forker authors and leaves the original untouched, so a contributor may fork any idea.
+
+When a contributor edits, sets the status of, or links an idea they do not author, the web route refuses the direct change and files an `ideation-edit` proposal in its place (the CLI knows no role, so it never reaches this); the answer is `{"status": "filed", "proposal": ..., "note": ...}` and the note says so. Grounding and notes on someone else's idea are refused with the reason (an agent can still file `idea_ground`). The MCP tool `idea_edit` always files, whoever calls it, since an agent never changes an idea.
+
+The `ideation-edit` patch is `{idea_id, base_version, base, changes}` where `base` holds the current value of every field the change touches (`statement`, `type`, `title`, `status`, `links`) and `changes` holds any of `statement`, `type`, `title`, `status`, `add_links` (`{idea, relation, version?}`), and `remove_links` (`{idea, relation?}`). The idea's page shows open ones under "Proposed changes" with Accept and Drop for those who may decide them, and the Review page shows them too. Accepting applies the changes through the same operations as a direct edit, so the version rules hold. Accepting is `obsolete`, with a note naming the fields, when any of those base values has changed since (for the statement and type that includes a later version), and the idea page marks such a proposal as out of date. Filing refuses what accepting would refuse: a link to a missing idea or to the idea itself, a link to remove that is not there, and a change that changes nothing. The proposer becomes an author (`how: edited`). A proposal whose filer is not a person (`mcp`, `ask`, `pipeline`, `ideation-extract`, `ideation-recheck`, or any name without `@` that the knowledge base does not know) never makes an author: the person who accepts becomes the version's `by` and an author, and the source is kept as `suggested_by` (suggestions) or `proposed_by` in the decision (edits).
+
+### From a folder to the server
+
+On a folder (the CLI, the local web app) no identity is checked, so every id recorded in a record is what its writer declared with `--user`, `ACADUS_USER`, or the repository's git email. Before hosting the folder on the org server, map each declared id to the person's sign-in email:
+
+```sh
+acadus-kb ideation authors map ada ada@example.org --plan   # counts what would change, writes nothing
+acadus-kb ideation authors map ada ada@example.org
+```
+
+It rewrites, through the validation gate, the author entries (kept once when the new id is already there), the versions' `by`, `created_by`, `suggested_by`, accepter of grounding, session participants and the speaker of every turn, results' authors, and the filer of every proposal, matching the old id without regard to case. It changes only who is named: statements, versions, and what turns said are untouched, and the validator accepts a changed `by` or speaker for that reason. It is a maintainer's command (a folder counts as one).
+
+### Authors
+
+Every author carries `since` and `how`. The person who writes an idea down is `created`. Accepting a suggestion makes the acceptor an author (`accepted`) and also every person who spoke one of the turns the suggestion cites (`spoke`); a person who is both is listed once, as `spoke`. An accepted edit proposal adds its proposer (`edited`), and so does a direct change of the statement or type by someone who is not yet an author. An author who edits stays as they were. Each version entry keeps `by`, so who wrote each statement stays visible. The idea page lists the authors with how and when each became one, hides the controls a person may not use or disables them with the reason as a tooltip, and the session page shows Accept and Drop only to those who may decide a suggestion.
 
 ## Ids and links
 
@@ -347,9 +398,9 @@ The routes are under `/api/x/ideation` ([JSON API](web-ui.md#json-api)) and ever
 | Role | Routes |
 |---|---|
 | reader | `GET /ideas` (filters `type`, `status`, `author`, `about`, `stale`, `limit`), `GET /ideas/<id>`, `GET /sessions`, `GET /sessions/<id>` (all turns, each suggestion's state, the drops recorded for each turn), `GET /suggestions` (open ideation proposals) |
-| contributor | `POST /ideas`, `PUT /ideas/<id>` (the answer says whether the version moved), `PUT /ideas/<id>/status`, `POST /ideas/<id>/ground` and `/unground` (`replace` is accepted), `POST /ideas/<id>/link` (`remove` unlinks), `POST /ideas/<id>/fork`, `PUT /ideas/<id>/notes`, `POST /sessions`, `POST /sessions/<id>/say`, `PUT /sessions/<id>/notes`, `POST /suggestions/<id>/accept` (optional `label`, `statement`, `type`) and `/drop` |
+| contributor | `POST /ideas`, `PUT /ideas/<id>` (the answer says whether the version moved; for someone who does not author the idea, it files an `ideation-edit` proposal and answers `status: filed`), `PUT /ideas/<id>/status`, `POST /ideas/<id>/ground` and `/unground` (`replace` is accepted), `POST /ideas/<id>/link` (`remove` unlinks), `POST /ideas/<id>/fork`, `PUT /ideas/<id>/notes`, `POST /sessions`, `POST /sessions/<id>/say`, `PUT /sessions/<id>/notes`, `POST /suggestions/<id>/accept` (optional `label`, `statement`, `type`) and `/drop` |
 
-A write that an operation refuses answers 400 with its message. On the org server, the change is committed to the knowledge base's repository like any other write made in the server, and the audit log records who and which record, never the text.
+A write that an operation refuses answers 400 with its message, and so does a write the [roles](#sharing-and-roles) do not allow that person (the route's own role check answers 403 first). `GET /ideas/<id>`, `GET /sessions/<id>`, and `GET /suggestions` carry a `can` object (`{allowed, reason}` per action) that the page uses to hide and disable controls, and `GET /ideas/<id>` lists the open `proposed_changes`. On the org server, the change is committed to the knowledge base's repository like any other write made in the server, and the audit log records who and which record, never the text.
 
 `POST /sessions/<id>/say` starts the turn in the background and answers `{"id": ...}`; the page reads `GET /api/stream/<id>`, the stream Ask uses. The events are the reply's `text` deltas, `tool_use`, `tool_result`, `notice`, and `final`, the reply's own end as `reply_result` (or `reply_error`), and then one `ideation` event with the turn's result (`status`, `reply`, `suggested`, `dropped`, `notes`, `cost_usd`), which ends the stream. On the org server only the person who started the turn can read the stream, a maintainer included, and the turn runs on the server's provider within `limits.ask_budget_usd` and `jobs.max_concurrent_asks`, as Ask does.
 
@@ -368,6 +419,7 @@ The MCP server and Ask add these tools for a knowledge base that enables ideatio
 | `results` | reader (Ask may call it) | Lists results, newest first, with the idea and version each tests, its outcome, statement, run count, and `orphaned`. Filters: `idea` and `limit` (default 50). `get` on a result id returns it with each run's reproducibility note |
 | `result_record` | contributor | Records a result from run exports: `tests` (`<idea id>@<n>`, or empty when the exports name exactly one), `outcome`, `statement`, and `runs`, a list of `acadus-run/1` objects. Files an `ideation-status` proposal when the result earns one and never changes a status. The result is `{status, result, status_proposal}`, or a failure with the reason |
 | `trajectory` | reader (Ask may call it) | The time-ordered events of an idea: versions, grounding, sessions, related ideas, results, and decided status proposals |
+| `idea_edit` | contributor | Files an `ideation-edit` proposal for an author or a maintainer to accept: `idea_id`, `rationale`, and any of `label` (the title), `statement`, `type`, `status`, `add_links`, `remove_links`. It never changes the idea. A change to the statement or type is refused at acceptance when the idea has moved to a later version |
 | `idea_ground` | contributor | Files an `ideation-ground` proposal: `idea_id`, `target`, `relation`, `evidence`, `rationale`, and optionally `layer` (local or a configured upstream), `location`, and `target_kind` |
 
 A suggestion an agent filed that a person already dropped is not filed again; the result says `filed: false`.
