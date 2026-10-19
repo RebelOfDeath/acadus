@@ -33,6 +33,9 @@ class FakeAcadusKb(private val dir: File, version: String = "1.1.0", contribute:
     /** One JSON object per call: the call's token variables, name to value. */
     fun environments(): List<String> = if (envLog.isFile) envLog.readLines() else emptyList()
 
+    /** The `--statement` of the last `ideation result add`, as the fake's parser read it. */
+    fun lastStatement(): String? = File(dir, "statement.log").takeIf { it.isFile }?.readText()
+
     fun pullMode(mode: String) = File(dir, "pull-mode").writeText(mode)
 
     /**
@@ -136,13 +139,23 @@ elif cmd == "pull":
 elif cmd == "contribute":
     print(json.dumps({"status": "success", "message": "filed contribute-paper proposal in " + args[args.index("--to") + 1]}))
 elif cmd == "ideation" and args[1:3] == ["result", "add"]:
+    # argparse takes `--name=value` and `--name value`; a value that starts with "-" only works in the first form.
     def opt(name):
-        return args[args.index(name) + 1] if name in args else None
+        for i, a in enumerate(args):
+            if a.startswith(name + "="):
+                return a[len(name) + 1:]
+            if a == name:
+                if i + 1 >= len(args) or args[i + 1].startswith("-"):
+                    print(json.dumps({"status": "failure", "reason": "argument %s: expected one argument" % name}))
+                    sys.exit(2)
+                return args[i + 1]
+        return None
     export = json.loads(pathlib.Path(opt("--run")).read_text())
     if "FAIL" in opt("--statement"):
         print(json.dumps({"status": "failure", "reason": "result add: the run did not pass"}))
         sys.exit(1)
     tests = opt("--tests") or "%s@%d" % (export["tests"][0]["idea"], export["tests"][0]["version"])
+    pathlib.Path(here / "statement.log").write_text(opt("--statement"))
     print(json.dumps({"status": "success", "result": {"id": "result-fake-nk2cvj", "outcome": opt("--outcome"), "tests_ref": tests, "runs": 1},
                       "status_proposal": {"filed": True, "proposal": "prop-1", "previous": "draft", "status": "tested"}}))
 elif cmd == "serve":

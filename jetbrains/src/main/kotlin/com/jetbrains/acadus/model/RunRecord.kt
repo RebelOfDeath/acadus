@@ -31,7 +31,14 @@ data class RunRecord(
     @SerialName("produced_at") val producedAt: String? = null,
     @SerialName("produced_dirty") val producedDirty: Boolean = false,
     /** False for a project that is not under git. Older records read as true. */
-    @SerialName("in_git") val inGit: Boolean = true
+    @SerialName("in_git") val inGit: Boolean = true,
+    /**
+     * Where the commit and dirty flag came from, when the repository that holds the producer's
+     * script is not the project root's own: that repository's folder relative to the project root.
+     */
+    @SerialName("repo_root") val repoRoot: String? = null,
+    /** The producer's `tests` declaration as the manifest had it when the run started; an export reads it from here. */
+    val tests: List<ProducerTest> = emptyList()
 )
 
 @Serializable

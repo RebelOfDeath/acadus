@@ -12,8 +12,12 @@
   Run for acadus-kb** in the Runs tab, and the agent tool `acadus_export_run`, write
   `.acadus/exports/<run id>.json` in the `acadus-run/1` format. The agent tool
   `acadus_record_result` exports the run and runs `acadus-kb ideation result add` on a knowledge
-  base in a local folder, behind the usual confirmation. The graph's seven-character commits are
-  unchanged.
+  base in a local folder, behind a confirmation that names the idea version. The graph's
+  seven-character commits are unchanged. A run is dirty when its script or an input is untracked or
+  ignored, the commit comes from the repository that holds the script, outputs the run did not write
+  have no hash, runs of one producer take turns, and `.acadus/exports/` is ignored by the plugin's
+  file watcher and in new projects' `.gitignore`. The manifest may name the project (`project:`) for
+  exports, and `python -m acadus.runner emit-manifest` keeps a producer's `tests`.
 
 - Org servers and shared knowledge bases (acadus-kb 2.0.0), for projects that choose them. A
   project's knowledge base can be reached as a **local folder** (as before), through a **command**

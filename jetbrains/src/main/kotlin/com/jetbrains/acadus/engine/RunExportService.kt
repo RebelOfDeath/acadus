@@ -4,7 +4,6 @@ import com.intellij.openapi.project.Project
 import com.intellij.openapi.vfs.LocalFileSystem
 import com.jetbrains.acadus.adapters.GitHead
 import com.jetbrains.acadus.model.ArtifactDecl
-import com.jetbrains.acadus.model.EnvSignature
 import com.jetbrains.acadus.model.Fingerprint
 import com.jetbrains.acadus.model.ProducerTest
 import com.jetbrains.acadus.model.RunRecord
@@ -12,6 +11,11 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.jsonObject
+import org.yaml.snakeyaml.Yaml
 import java.io.File
 
 /** The `acadus-run/1` file: what acadus-kb reads to record a result (see docs/ideation.md in acadus-kb). */
@@ -29,22 +33,30 @@ data class RunExport(
 @Serializable
 data class ExportProducer(
     val id: String,
-    val script: String?,
+    val script: String,
     val inputs: List<String>,
     val artifacts: List<ArtifactDecl>
 )
 
-/** The run record's own names, unchanged, plus `in_git`. */
+/** The interpreter of a run without its path, which belongs to one machine. */
+@Serializable
+data class ExportEnv(
+    @SerialName("python_version") val pythonVersion: String? = null,
+    @SerialName("deps_hash") val depsHash: String? = null
+)
+
+/** The run record's own names, unchanged, plus `in_git` and, for a nested repository, `repo`. */
 @Serializable
 data class ExportRun(
     @SerialName("run_id") val runId: String,
     @SerialName("exit_code") val exitCode: Int,
     val timestamp: String?,
     @SerialName("duration_ms") val durationMs: Long?,
-    @SerialName("env_signature") val envSignature: EnvSignature?,
+    @SerialName("env_signature") val envSignature: ExportEnv?,
     @SerialName("timed_out") val timedOut: Boolean,
     val cancelled: Boolean,
-    @SerialName("in_git") val inGit: Boolean
+    @SerialName("in_git") val inGit: Boolean,
+    val repo: String? = null
 )
 
 /** A run that cannot be exported; the message says why and what to do. */
@@ -54,9 +66,10 @@ class RunExportException(message: String) : Exception(message)
 data class ExportedRun(val file: File, val export: RunExport, val bytes: Int)
 
 /**
- * Writes `.acadus/exports/<run id>.json` for a finished run. The export carries the run record's
- * own fingerprint (taken right after the run), so exporting an earlier run stays true after the
- * producer has run again. Only the `tests` declaration is read from the current manifest.
+ * Writes `.acadus/exports/<run id>.json` for a finished run. The export is built from the run
+ * record alone: its fingerprint (taken right after the run) and its `tests` declaration (as the
+ * manifest had it then), so exporting an earlier run stays true after the producer or the
+ * manifest has changed. Only the project's name is read from the current manifest.
  */
 class RunExportService(private val project: Project) {
 
@@ -64,8 +77,7 @@ class RunExportService(private val project: Project) {
     fun export(runId: String): ExportedRun {
         val base = File(project.basePath ?: throw RunExportException("This project has no base directory on disk."))
         val (record, fileId) = findRecord(base, runId)
-        val tests = declaredTests(base, record.producerId)
-        val export = build(project.name, record, fileId, tests)
+        val export = build(declaredProjectName(base), record, fileId, record.tests)
         val text = encode(export)
         val bytes = text.toByteArray(Charsets.UTF_8).size
         if (bytes > MAX_BYTES) throw RunExportException("The export of run '${export.run.runId}' is $bytes bytes, over the $MAX_BYTES-byte limit of the format.")
@@ -76,11 +88,14 @@ class RunExportService(private val project: Project) {
         return ExportedRun(file, export, bytes)
     }
 
-    /** The `tests` the manifest on disk declares for [producerId]; read from the file so a manifest edited a moment ago counts. */
-    private fun declaredTests(base: File, producerId: String): List<ProducerTest> {
-        val manifest = File(base, ".acadus/manifest.yaml").takeIf { it.isFile } ?: return emptyList()
-        val parsed = runCatching { ArtifactManifestParser(project).parseYamlContent(manifest.readText(), manifest.path) }.getOrNull() ?: return emptyList()
-        return parsed.producers.firstOrNull { it.id == producerId }?.tests.orEmpty()
+    /** The run record of [runId], for a caller that wants to show what an export will say before writing it. */
+    fun loadRecord(runId: String): RunRecord = findRecord(File(project.basePath ?: throw RunExportException("This project has no base directory on disk.")), runId).first
+
+    /** The manifest's top-level `project:` when it has one, else the project root folder's name. */
+    private fun declaredProjectName(base: File): String {
+        val manifest = File(base, ".acadus/manifest.yaml").takeIf { it.isFile }
+        val declared = manifest?.let { runCatching { (Yaml().load<Any?>(it.readText()) as? Map<*, *>)?.get("project") as? String }.getOrNull() }
+        return declared?.takeIf { it.isNotBlank() } ?: base.name
     }
 
     /** The record whose `run_id` or file name is [runId]; they agree for every run the plugin wrote. */
@@ -98,7 +113,8 @@ class RunExportService(private val project: Project) {
 
     companion object {
         const val FORMAT = "acadus-run/1"
-        const val MAX_BYTES = 1_048_576
+        /** The size acadus-kb accepts (its `MAX_EXPORT_BYTES`): 1,000,000 bytes, not 2^20. */
+        const val MAX_BYTES = 1_000_000
 
         /** The run export's name rule (a project, producer, artifact, or run id). */
         val NAME = Regex("^[A-Za-z0-9][A-Za-z0-9._:+-]{0,127}$")
@@ -106,17 +122,28 @@ class RunExportService(private val project: Project) {
         private val DRIVE = Regex("^[A-Za-z]:")
 
         /**
-         * Every field is written, including defaults and nulls: acadus-kb accepts an absent key as
-         * its default, and an explicit file is easier to read and to check against the schema.
+         * Defaults are written, so `exit_code`, `timed_out`, `cancelled`, `in_git`, and `producedDirty`
+         * are always there. Absent optional values (a selector, a duration, an interpreter version)
+         * are left out, since acadus-kb reads a missing key as "not recorded" and a `null` as noise.
          */
-        private val json = Json { prettyPrint = true; encodeDefaults = true; explicitNulls = true }
+        private val json = Json { prettyPrint = true; encodeDefaults = true; explicitNulls = false }
 
-        fun encode(export: RunExport): String = json.encodeToString(export) + "\n"
+        fun encode(export: RunExport): String {
+            val tree = json.encodeToJsonElement(RunExport.serializer(), export).jsonObject
+            // `producedAtCommit` is a required key of the format, and null is its value outside git.
+            val fp = tree.getValue("fingerprint").jsonObject
+            val ordered = LinkedHashMap<String, JsonElement>()
+            for (key in listOf("producerId", "inputsHash", "outputsHash")) fp[key]?.let { ordered[key] = it }
+            ordered["producedAtCommit"] = fp["producedAtCommit"] ?: JsonNull
+            for (key in listOf("producedAtIso", "producedDirty")) fp[key]?.let { ordered[key] = it }
+            val full = LinkedHashMap(tree).also { it["fingerprint"] = JsonObject(ordered) }
+            return json.encodeToString(JsonElement.serializer(), JsonObject(full)) + "\n"
+        }
 
         /**
-         * The project name for the export: the IDE project's name (the folder name unless it was
-         * renamed), with characters outside `A-Za-z0-9._:+-` replaced by `-`, a first character
-         * that is not a letter or digit dropped, and at most 128 characters.
+         * The project name for the export: the manifest's `project:` or the project folder's name,
+         * with characters outside `A-Za-z0-9._:+-` replaced by `-`, leading characters that are not
+         * letters or digits dropped, and at most 128 characters.
          */
         fun projectName(raw: String): String {
             val cleaned = raw.trim().replace(Regex("[^A-Za-z0-9._:+-]"), "-").trimStart('.', '_', ':', '+', '-').take(128)
@@ -144,7 +171,8 @@ class RunExportService(private val project: Project) {
             if (artifacts.size > 200) throw RunExportException("Run '$runId' declares ${artifacts.size} artifacts; the format allows 200.")
             if (record.inputs.size > 1000) throw RunExportException("Run '$runId' declares ${record.inputs.size} inputs; the format allows 1000.")
             val inputs = record.inputs.map { relativePath("input", it) }
-            val script = record.script?.let { relativePath("script", it) }
+            val script = relativePath("script", record.script?.takeIf { it.isNotBlank() }
+                ?: throw RunExportException("Run '$runId' has no script recorded, so there is nothing to say about what ran. Run the producer again from the IDE."))
 
             val commit = when {
                 !record.inGit -> null
@@ -160,6 +188,9 @@ class RunExportService(private val project: Project) {
             val declared = artifacts.mapTo(mutableSetOf()) { it.id }
             val outputs = record.outputsHash.filterKeys { it in declared }
 
+            val repo = record.repoRoot?.replace('\\', '/')?.takeIf { it.length <= 500 && it.isNotBlank() && !it.startsWith("/") && !DRIVE.containsMatchIn(it) && it.split('/').none { seg -> seg == ".." } }
+            val env = record.envSignature?.let { ExportEnv(it.pythonVersion, it.depsHash) }?.takeIf { it.pythonVersion != null || it.depsHash != null }
+
             if (tests.size > 100) throw RunExportException("The producer declares ${tests.size} tests entries; the format allows 100.")
 
             return RunExport(
@@ -170,10 +201,11 @@ class RunExportService(private val project: Project) {
                     exitCode = record.exitCode,
                     timestamp = record.timestamp,
                     durationMs = record.durationMs,
-                    envSignature = record.envSignature,
+                    envSignature = env,
                     timedOut = record.timedOut,
                     cancelled = record.cancelled,
-                    inGit = record.inGit
+                    inGit = record.inGit,
+                    repo = repo
                 ),
                 fingerprint = Fingerprint(
                     producerId = record.producerId,

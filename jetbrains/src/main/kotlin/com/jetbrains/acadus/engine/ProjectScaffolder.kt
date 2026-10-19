@@ -89,7 +89,7 @@ producer (script + inputs)  -->  artifact (id, kind, path)  -->  binding (id ref
   or its inputs, not this file.
 - `.acadus/graph.json` — cached fingerprints (input/output hashes, git commit). Never hand-edit;
   it is rebuilt from `manifest.yaml` and the filesystem.
-- `.acadus/latex-state.json`, `.acadus/runs/` — local caches; safe to ignore, already gitignored.
+- `.acadus/latex-state.json`, `.acadus/runs/`, `.acadus/exports/` — local caches; safe to ignore, already gitignored.
 
 ## Declaring a producer + artifact (`.acadus/manifest.yaml`)
 
@@ -413,6 +413,7 @@ print("Done.")
         appendFile(".gitignore", """
 # Acadus plugin caches
 .acadus/runs/
+.acadus/exports/
 .acadus/graph.json
 .acadus/latex-state.json
 .acadus/migration-shadow/

@@ -49,18 +49,22 @@ def emit_manifest(project_root="."):
 
         existing_ids = {p["id"] for p in existing["producers"]}
         for pid, record in records_by_id.items():
-            producer = {
-                "id": pid,
+            fresh = {
                 "script": record.get("script", ""),
                 "inputs": record.get("inputs", []),
                 "artifacts": record.get("artifacts", []),
             }
             if pid in existing_ids:
+                # Keep what only the manifest knows (interpreter, args, env, cwd, tests).
                 existing["producers"] = [
-                    producer if p["id"] == pid else p
+                    {**p, **fresh} if p["id"] == pid else p
                     for p in existing["producers"]
                 ]
             else:
+                producer = {"id": pid, **fresh}
+                tests = [{k: v for k, v in t.items() if v is not None} for t in record.get("tests", []) if isinstance(t, dict)]
+                if tests:
+                    producer["tests"] = tests
                 existing["producers"].append(producer)
 
     os.makedirs(os.path.dirname(manifest_path), exist_ok=True)

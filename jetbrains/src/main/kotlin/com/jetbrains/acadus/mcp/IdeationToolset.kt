@@ -30,7 +30,7 @@ data class RunExportInfo(
     val commit: String?,
     val dirty: Boolean,
     val artifacts: List<String>,
-    /** The idea versions the producer's manifest declares under `tests`; empty when it declares none. */
+    /** The idea versions the run record carries (the manifest's `tests` when the run started); empty when none. */
     val tests: List<RunExportTestInfo>
 )
 
@@ -81,7 +81,9 @@ internal class IdeationOps(private val project: Project) {
         if (cleanOutcome !in OUTCOMES) toolError("Unknown outcome '$outcome'. Use one of: ${OUTCOMES.joinToString(", ")}.")
         if (statement.isBlank()) toolError("Pass the statement: what the run showed, in a person's words.")
         val cleanTests = tests.trim()
-        if (cleanTests.isNotEmpty() && !TESTS.matches(cleanTests)) toolError("'tests' is <idea id>@<version>, for example idea-trust-calibration-probe-k3x5q2@2.")
+        if (cleanTests.isNotEmpty() && !TESTS.matches(cleanTests)) {
+            toolError("'tests' is <idea id>@<version>, for example idea-trust-calibration-probe-k3x5q2@2, or acadus-kb:<kb id>/<idea id>@<version>.")
+        }
 
         // The connection and the installed acadus-kb decide before anything is written.
         kb.recordResultProblem()?.let { return RecordResultInfo(success = false, supported = false, message = it) }
@@ -106,6 +108,21 @@ internal class IdeationOps(private val project: Project) {
         )
     }
 
+    /**
+     * What the confirmation prompt says: the run, the idea version(s) the result will test (the
+     * `tests` argument, else the record's declaration), and that a status proposal follows. Refuses
+     * an unknown run before anything is asked.
+     */
+    fun confirmationDetails(runId: String, outcome: String, statement: String, tests: String): String {
+        project.requireAcadusProject()
+        val record = guarded { RunExportService(project).loadRecord(runId.trim()) }
+        val versions = tests.trim().ifEmpty {
+            record.tests.joinToString(", ") { "${it.idea}@${it.version}" }.ifEmpty { "the idea version the export names (none is declared)" }
+        }
+        return "An AI agent wants to record the run '${runId.trim()}' as a '$outcome' result testing $versions in the knowledge base: $statement\n" +
+            "acadus-kb will file a status proposal for a person to decide; the idea's status is not changed."
+    }
+
     private fun <T> guarded(block: () -> T): T = try {
         block()
     } catch (e: RunExportException) {
@@ -114,7 +131,8 @@ internal class IdeationOps(private val project: Project) {
 
     companion object {
         internal val OUTCOMES = listOf("supports", "contradicts", "mixed", "inconclusive")
-        private val TESTS = Regex("^idea-[a-z0-9-]+-[a-z2-7]{6}@[1-9][0-9]*$")
+        /** What `acadus-kb ideation result add --tests` accepts: the short form, or the long form with the knowledge base's id. */
+        private val TESTS = Regex("^(acadus-kb:kb-[0-9a-hjkmnp-tv-z]{26}/)?idea-[a-z0-9-]+-[a-z2-7]{6}@[1-9][0-9]*$")
     }
 }
 
@@ -125,7 +143,7 @@ class AcadusIdeationToolset : McpToolset {
         "Writes the export of a finished run for acadus-kb to .acadus/exports/<run id>.json, in the " +
         "acadus-run/1 format: the producer, the run, the fingerprint taken right after the run (the " +
         "inputs and outputs hashes, the full commit, whether the tree was dirty), and the idea " +
-        "versions the producer's manifest lists under tests. Paths are relative to the project. A run " +
+        "versions the producer's manifest listed under tests when the run started. Paths are relative to the project. A run " +
         "recorded before runs kept a fingerprint, or whose script or output lies outside the project, " +
         "is refused with the reason. Writes one file inside the project and changes nothing else."
     )
@@ -147,12 +165,10 @@ class AcadusIdeationToolset : McpToolset {
         @McpDescription("The run id: the runId acadus_list_runs returns.") runId: String,
         @McpDescription("supports, contradicts, mixed, or inconclusive.") outcome: String,
         @McpDescription("What the run showed, in a person's words. A line cannot start with '## '.") statement: String,
-        @McpDescription("The idea version tested, as <idea id>@<version>. Leave empty when the producer's tests declaration names exactly one.") tests: String = ""
+        @McpDescription("The idea version tested, as <idea id>@<version> or acadus-kb:<kb id>/<idea id>@<version>. Leave empty when the run's record names exactly one.") tests: String = ""
     ): RecordResultInfo {
-        confirmWithUser(
-            "Acadus: record a result in the knowledge base",
-            "An AI agent wants to record the run '$runId' as a '$outcome' result in the knowledge base: $statement"
-        )
+        val details = acadusCall { IdeationOps(it).confirmationDetails(runId, outcome, statement, tests) }
+        confirmWithUser("Acadus: record a result in the knowledge base", details)
         return acadusTask("Acadus: recording a result") { project, indicator ->
             IdeationOps(project).recordResult(runId, outcome, statement, tests, indicator)
         }

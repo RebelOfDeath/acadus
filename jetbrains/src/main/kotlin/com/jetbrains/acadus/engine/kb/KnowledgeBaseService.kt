@@ -520,8 +520,10 @@ class KnowledgeBaseService(private val project: Project) : Disposable {
     fun recordResult(exportFile: File, outcome: String, statement: String, tests: String?, indicator: ProgressIndicator? = null): AcadusKbCli.Result {
         requireFolderConnection("record a result")
         recordResultProblem()?.let { throw KnowledgeBaseException(it) }
-        val args = mutableListOf("ideation", "result", "add", "--run", exportFile.path, "--outcome", outcome, "--statement", statement)
-        if (!tests.isNullOrBlank()) args += listOf("--tests", tests.trim())
+        // `--flag=value` for every value, so one that starts with `-` (a statement such as "-0.3 on
+        // the error") is never read as a flag.
+        val args = mutableListOf("ideation", "result", "add", "--run=${exportFile.path}", "--outcome=$outcome", "--statement=$statement")
+        if (!tests.isNullOrBlank()) args += "--tests=${tests.trim()}"
         return run(args, PLAN_TIMEOUT_MS, indicator).also { refreshIfFolder() }
     }
 

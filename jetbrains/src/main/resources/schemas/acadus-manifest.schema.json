@@ -10,6 +10,10 @@
       "enum": [1],
       "description": "Manifest format version. Must be 1."
     },
+    "project": {
+      "type": "string",
+      "description": "The project's name in acadus-kb run exports (letters, digits, and . _ : + -). Optional; the project folder's name is used without it."
+    },
     "producers": {
       "type": "array",
       "description": "Scripts that produce artifacts.",
@@ -64,7 +68,7 @@
               "properties": {
                 "idea": { "type": "string", "pattern": "^idea-[a-z0-9-]+-[a-z2-7]{6}$", "description": "The idea's id in the knowledge base." },
                 "version": { "type": "integer", "minimum": 1, "description": "The version of the idea that is tested." },
-                "kb": { "type": "string", "pattern": "^kb-[0-9a-hjkmnp-tv-z]{26}$", "description": "The knowledge base's id, as `acadus-kb id` prints it. Optional." }
+                "kb": { "type": ["string", "null"], "pattern": "^kb-[0-9a-hjkmnp-tv-z]{26}$", "description": "The knowledge base's id, as `acadus-kb id` prints it. Optional." }
               },
               "additionalProperties": false
             }

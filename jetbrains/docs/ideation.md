@@ -14,7 +14,7 @@ extension, behaves as before.
 | Acadus (the project) | acadus-kb (the knowledge base) |
 |---|---|
 | The run record in `.acadus/runs/`, with the run's id and its fingerprint as it stood right after the run | The idea, its versions, and its status |
-| The `tests` declaration of a producer in the manifest | The result: its outcome, its statement, and a copy of what made the run checkable (script, inputs, hashes, commit) |
+| The `tests` declaration of a producer in the manifest, copied into each run record when the run starts | The result: its outcome, its statement, and a copy of what made the run checkable (script, inputs, hashes, commit) |
 | The export of a run, `.acadus/exports/<run id>.json` | The status proposal a result earns, which a person approves |
 
 Acadus never writes into the knowledge base and acadus-kb never reads the project. Each side holds
@@ -51,30 +51,52 @@ fields are. The [manifest page](manifest.md#producer-fields) has the field rules
 
 ## Exporting a run
 
-Every run of a producer now writes its record with a `run_id` (the same as the file's name in
-`.acadus/runs/`), and the fingerprint of that run: the hash of the inputs, the hash of each output
-that was written, the full commit id, the time, and whether the working tree had uncommitted changes.
-Exporting an earlier run stays true after the producer has run again, because the record keeps its own
-fingerprint. A run recorded by an older version of Acadus has none of this and cannot be exported;
-run the producer again.
+Every run of a producer writes its record with a `run_id` (the same as the file's name in
+`.acadus/runs/`, claimed when the run starts) and the fingerprint of that run:
+
+- the hash of the inputs;
+- the hash of each output the run wrote. An output file last modified before the run started is not
+  this run's, and has no hash;
+- the full commit id and whether the tree was dirty, taken from the git repository that holds the
+  producer's script (when that repository is not the project root's own, the record says where it
+  is in `repo_root`, relative to the project);
+- the time of the run, and the producer's `tests` declaration as the manifest had it at that moment.
+
+A tree counts as dirty when a tracked file has uncommitted changes, and also when the producer's
+script, a declared input, or a file named in its `args` is untracked, ignored by git, or changed: the
+run used code that no commit holds. Other untracked files, such as the outputs, do not count.
+
+Exporting an earlier run stays true after the producer or the manifest has changed, because the
+export is built from the record alone. A run recorded by an older version of Acadus has none of this
+and cannot be exported (its `tests` read as empty); run the producer again.
+
+Runs of one producer take turns, so two runs never read each other's half-written outputs.
 
 To export a run, right-click it in the **Runs** tab and choose **Export Run for acadus-kb**, or let an
 agent call `acadus_export_run`. The file is `.acadus/exports/<run id>.json` in the `acadus-run/1`
-format, at most 1 MB. It holds:
+format, at most 1,000,000 bytes (acadus-kb's limit). `.acadus/exports/` is local, like `runs/`: a
+project made by Acadus ignores it in git, and an existing project's `.gitignore` needs the line
+`.acadus/exports/`. The file holds:
 
-- `project`: the IDE project's name (the folder name unless you renamed the project), with
-  characters other than letters, digits, and `. _ : + -` replaced by `-`.
+- `project`: the manifest's top-level `project:` name when it has one, else the project folder's
+  name, with characters other than letters, digits, and `. _ : + -` replaced by `-`.
 - `producer`: the id, the script, the inputs, and the artifacts, as the run record kept them.
-- `run`: the run record's fields, with `in_git`, `timed_out`, and `cancelled`.
+- `run`: the run record's fields, with `in_git`, `timed_out`, and `cancelled`, and `repo` for a
+  nested repository. The interpreter's path is left out, since it belongs to one machine; the
+  Python version and the dependency hash are kept when the record has them.
 - `fingerprint`: as the graph's fingerprint, with the full commit. A project outside git has a null
   commit and `in_git: false`.
-- `tests`: the producer's manifest declaration.
+- `tests`: the declaration the record carries.
+
+A value that is absent is left out of the file. The one `null` is `producedAtCommit` outside git or
+before the first commit, since the format requires the key.
 
 Every path in the file is relative to the project with forward slashes. A run whose script or
 outputs are outside the project (a script registered by absolute path, for instance) is refused with
 the reason, since acadus-kb needs paths that make sense in a clone of the project. A run with no
-commit and a clean tree is refused too: commit once and run the producer again. A run that failed
-is exported as it is (with its exit code); acadus-kb decides whether to accept it.
+script recorded is refused, and so is a run with no commit and a clean tree: commit once and run the
+producer again. A run that failed is exported as it is (with its exit code); acadus-kb decides
+whether to accept it.
 
 The graph's own fingerprints keep their seven-character commits. Only the run record and the export
 use the full id.
@@ -89,14 +111,17 @@ acadus-kb ideation result add --run .acadus/exports/calibration-2026-10-19T09-14
     --tests idea-trust-calibration-probe-k3x5q2@2
 ```
 
-`--tests` can be left out when the export's `tests` names exactly one idea version. acadus-kb checks
+`--tests` takes the short form above or `acadus-kb:<kb id>/<idea id>@<n>`, and can be left out when
+the export's `tests` names exactly one idea version. acadus-kb checks
 the export against its schema, that the idea has that version, and the fingerprint, then files a
 status proposal.
 
 An agent can do the same with `acadus_record_result(runId, outcome, statement, tests)`. The tool
 exports the run, runs the command above against the project's knowledge base, and returns the result
 id and acadus-kb's own answer, which includes the status proposal. It asks you first, unless MCP
-brave mode is on, because it writes into the knowledge base. The knowledge base has to be a local
+brave mode is on, because it writes into the knowledge base. The prompt names the idea version the
+result will test and says that a status proposal will be filed for a person to decide. Acadus passes
+each value as `--flag=value`, so a statement that starts with `-` reaches acadus-kb intact. The knowledge base has to be a local
 folder with the ideation extension enabled. For a command or a server connection, and for an
 acadus-kb without `ideation`, the result has `supported: false` and a message that says why, and
 nothing is written. Run the command where the knowledge base lives instead.

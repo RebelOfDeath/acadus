@@ -85,12 +85,12 @@ When the project's knowledge base has the `ideation` extension ([Ideas and resul
 
 - `acadus_export_run(runId)` writes `.acadus/exports/<run id>.json` for a finished run, in the
   `acadus-run/1` format, and returns its path, size, commit, artifacts, and the idea versions the
-  producer's manifest declares. `runId` comes from `acadus_list_runs`. A run from before runs kept a
+  run record carries (the producer's `tests` as the manifest had them when the run started). `runId` comes from `acadus_list_runs`. A run from before runs kept a
   fingerprint, or one with a path outside the project, is refused with the reason.
 - `acadus_record_result(runId, outcome, statement, tests)` exports the run and runs
   `acadus-kb ideation result add` on the project's knowledge base. `outcome` is `supports`,
-  `contradicts`, `mixed`, or `inconclusive`, and `tests` is `<idea id>@<version>` (leave it empty when
-  the producer declares exactly one). It asks you first, since it writes into the knowledge base, and
+  `contradicts`, `mixed`, or `inconclusive`, and `tests` is `<idea id>@<version>` or `acadus-kb:<kb id>/<idea id>@<version>` (leave it empty when
+  the run's record names exactly one). It asks you first, naming the idea version and saying a status proposal will follow, since it writes into the knowledge base, and
   returns the result id and acadus-kb's answer, including the status proposal it filed. It works
   with a knowledge base in a local folder. For a command or server connection, or an acadus-kb
   without `ideation`, `supported` is `false` and the message says why. The agent should ask you for

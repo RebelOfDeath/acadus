@@ -56,7 +56,10 @@ class GitHeadTest : TestCase() {
     fun testRepositoryWithoutACommitIsInGitWithNoCommit() {
         val dir = repo()
 
-        assertEquals(GitHead.State(inGit = true, commit = null, dirty = false), GitHead.inspect(dir))
+        val state = GitHead.inspect(dir)
+        assertTrue(state.inGit)
+        assertNull(state.commit)
+        assertFalse(state.dirty)
     }
 
     fun testFolderOutsideGitIsNotInGit() {
@@ -79,5 +82,79 @@ class GitHeadTest : TestCase() {
         assertNull(GitHead.normalize(sha1 + "0"))
         assertNull(GitHead.normalize(null))
         assertNull(GitHead.normalize("zz" + sha1.drop(2)))
+    }
+
+    private fun commitAll(dir: File) {
+        git(dir, "add", ".")
+        git(dir, "commit", "-q", "-m", "c")
+    }
+
+    fun testUntrackedScriptMakesTheRunDirty() {
+        val dir = repo()
+        File(dir, "README.md").writeText("r")
+        commitAll(dir)
+        File(dir, "scripts").mkdirs()
+        File(dir, "scripts/new.py").writeText("print(1)")
+        // Output files and the like that are untracked do not count: only the producer's own files do.
+        File(dir, "out.txt").writeText("x")
+
+        assertFalse(GitHead.inspect(File(dir, "scripts/new.py")).dirty)
+        assertTrue(GitHead.inspect(File(dir, "scripts/new.py"), listOf("scripts/new.py"), dir).dirty)
+        assertFalse(GitHead.inspect(File(dir, "scripts/new.py"), listOf("README.md"), dir).dirty)
+    }
+
+    fun testUntrackedInputAndGlobAreDirtyToo() {
+        val dir = repo()
+        File(dir, "scripts").mkdirs()
+        File(dir, "scripts/a.py").writeText("a")
+        commitAll(dir)
+        File(dir, "data").mkdirs()
+        File(dir, "data/x.csv").writeText("1")
+
+        assertTrue(GitHead.inspect(File(dir, "scripts/a.py"), listOf("scripts/a.py", "data/x.csv"), dir).dirty)
+        assertTrue(GitHead.inspect(File(dir, "scripts/a.py"), listOf("scripts/a.py", "data/*.csv"), dir).dirty)
+        assertFalse(GitHead.inspect(File(dir, "scripts/a.py"), listOf("scripts/a.py"), dir).dirty)
+    }
+
+    fun testIgnoredScriptIsDirty() {
+        val dir = repo()
+        File(dir, ".gitignore").writeText("local/\n")
+        commitAll(dir)
+        File(dir, "local").mkdirs()
+        File(dir, "local/run.py").writeText("print(1)")
+
+        assertTrue(GitHead.inspect(File(dir, "local/run.py"), listOf("local/run.py"), dir).dirty)
+    }
+
+    fun testModifiedTrackedScriptIsDirtyAndACleanOneIsNot() {
+        val dir = repo()
+        File(dir, "s.py").writeText("1")
+        commitAll(dir)
+        assertFalse(GitHead.inspect(File(dir, "s.py"), listOf("s.py"), dir).dirty)
+
+        File(dir, "s.py").writeText("2")
+
+        assertTrue(GitHead.inspect(File(dir, "s.py"), listOf("s.py"), dir).dirty)
+    }
+
+    fun testTheRepositoryOfTheScriptIsTheOneAskedNotTheProjectsOwn() {
+        val outer = repo()
+        File(outer, "a.txt").writeText("a")
+        commitAll(outer)
+        val inner = File(outer, "tools/inner").also { it.mkdirs() }
+        git(inner, "init", "-q")
+        git(inner, "config", "user.email", "test@example.com")
+        git(inner, "config", "user.name", "Test")
+        File(inner, "s.py").writeText("1")
+        commitAll(inner)
+
+        val fromInner = GitHead.inspect(File(inner, "s.py"))
+        val fromOuter = GitHead.inspect(File(outer, "a.txt"))
+
+        assertEquals(inner.canonicalFile, fromInner.root)
+        assertEquals(outer.canonicalFile, fromOuter.root)
+        assertEquals(git(inner, "rev-parse", "HEAD"), fromInner.commit)
+        assertEquals(git(outer, "rev-parse", "HEAD"), fromOuter.commit)
+        assertTrue(fromInner.commit != fromOuter.commit)
     }
 }

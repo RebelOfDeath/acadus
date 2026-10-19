@@ -33,7 +33,9 @@ class RunExportServiceTest : BasePlatformTestCase() {
         commit: String? = this.commit,
         dirty: Boolean = false,
         inputsHash: String? = "sha256:9f2b",
-        runId: String? = this.runId
+        runId: String? = this.runId,
+        tests: List<ProducerTest> = emptyList(),
+        repoRoot: String? = null
     ) = RunRecord(
         producerId = "calibration",
         script = script,
@@ -49,7 +51,9 @@ class RunExportServiceTest : BasePlatformTestCase() {
         producedAtCommit = commit,
         producedAt = "2026-10-19T09:14:30.002Z",
         producedDirty = dirty,
-        inGit = inGit
+        inGit = inGit,
+        repoRoot = repoRoot,
+        tests = tests
     )
 
     private val schema by lazy {
@@ -96,6 +100,7 @@ class RunExportServiceTest : BasePlatformTestCase() {
         assertEquals(0, run["exit_code"]!!.jsonPrimitive.content.toInt())
         assertEquals(8120L, run["duration_ms"]!!.jsonPrimitive.content.toLong())
         assertEquals("c0ffee11d00d", run["env_signature"]!!.jsonObject["deps_hash"]!!.jsonPrimitive.content)
+        assertFalse(text, "/home/ana" in text)
         assertTrue(run["in_git"]!!.jsonPrimitive.boolean)
 
         val fp = json["fingerprint"]!!.jsonObject
@@ -116,6 +121,8 @@ class RunExportServiceTest : BasePlatformTestCase() {
             setOf("run_id", "exit_code", "timestamp", "duration_ms", "env_signature", "timed_out", "cancelled", "in_git"),
             json["run"]!!.jsonObject.keys
         )
+        // The interpreter's path belongs to one machine and is not exported.
+        assertEquals(setOf("python_version", "deps_hash"), json["run"]!!.jsonObject["env_signature"]!!.jsonObject.keys)
         assertEquals(
             setOf("producerId", "inputsHash", "outputsHash", "producedAtCommit", "producedAtIso", "producedDirty"),
             json["fingerprint"]!!.jsonObject.keys
@@ -168,6 +175,45 @@ class RunExportServiceTest : BasePlatformTestCase() {
 
     fun testOlderRecordUsesItsFileNameAsTheRunId() {
         assertEquals("file-id", build(record(runId = null)).run.runId)
+    }
+
+    fun testNoOptionalValueIsWrittenAsNullAndOnlyTheCommitMayBe() {
+        val sparse = RunRecord(
+            producerId = "calibration",
+            script = "scripts/calibration.py",
+            artifacts = listOf(ArtifactDecl("calibration_plot", ArtifactKind.FIGURE, "out/calibration.png")),
+            runId = runId,
+            inputsHash = "sha256:9f2b",
+            inGit = false
+        )
+        val text = RunExportService.encode(build(sparse, listOf(ProducerTest(null, ideaId, 1))))
+        assertMatchesSchema(text)
+
+        fun nulls(e: kotlinx.serialization.json.JsonElement, at: String): List<String> = when (e) {
+            is JsonNull -> listOf(at)
+            is kotlinx.serialization.json.JsonObject -> e.flatMap { (k, v) -> nulls(v, "$at/$k") }
+            is kotlinx.serialization.json.JsonArray -> e.flatMapIndexed { i, v -> nulls(v, "$at/$i") }
+            else -> emptyList()
+        }
+        assertEquals(listOf("/fingerprint/producedAtCommit"), nulls(Json.parseToJsonElement(text), ""))
+        val json = Json.parseToJsonElement(text).jsonObject
+        assertFalse("kb" in kotlinx.serialization.json.JsonArray(json["tests"]!!.let { it as kotlinx.serialization.json.JsonArray }).first().jsonObject)
+        assertFalse("timestamp" in json["run"]!!.jsonObject)
+        assertFalse("env_signature" in json["run"]!!.jsonObject)
+    }
+
+    fun testRecordWithoutAScriptIsRefused() {
+        assertRefused("no script recorded") { build(record(script = null)) }
+        assertRefused("no script recorded") { build(record(script = "  ")) }
+    }
+
+    fun testNestedRepositoryIsNamedInTheRunOnlyWhenItIsInsideTheProject() {
+        val nested = build(record(repoRoot = "tools/inner"))
+        assertEquals("tools/inner", nested.run.repo)
+        assertMatchesSchema(RunExportService.encode(nested))
+        assertNull(build(record()).run.repo)
+        assertNull(build(record(repoRoot = "../elsewhere")).run.repo)
+        assertNull(build(record(repoRoot = "/abs")).run.repo)
     }
 
     // --- Names, paths, limits -------------------------------------------------------------------
@@ -244,11 +290,13 @@ class RunExportServiceTest : BasePlatformTestCase() {
         }
     }
 
-    fun testServiceWritesTheFileUnderExportsAndTakesTestsFromTheManifest() {
+    fun testServiceWritesTheFileUnderExportsAndTakesTestsFromTheRecordNotTheManifest() {
         writeProject(
+            // The manifest changed after the run: it now declares another version, which must not leak into the export.
             "version: 1\nproducers:\n  - id: calibration\n    script: scripts/calibration.py\n" +
-                "    tests: [{idea: $ideaId, version: 2, kb: $kbId}]\n" +
-                "    artifacts: [{id: calibration_plot, kind: figure, path: out/calibration.png}]\n"
+                "    tests: [{idea: $ideaId, version: 9}]\n" +
+                "    artifacts: [{id: calibration_plot, kind: figure, path: out/calibration.png}]\n",
+            record(tests = listOf(ProducerTest(kbId, ideaId, 2)))
         )
 
         val exported = RunExportService(project).export(runId)
@@ -258,13 +306,19 @@ class RunExportServiceTest : BasePlatformTestCase() {
         assertEquals(text.toByteArray().size, exported.bytes)
         assertMatchesSchema(text)
         assertEquals(listOf(ProducerTest(kbId, ideaId, 2)), exported.export.tests)
-        // The record's own artifacts, not whatever the manifest declares now.
         assertEquals(2, exported.export.producer.artifacts.size)
-        assertEquals(RunExportService.projectName(project.name), exported.export.project)
     }
 
-    fun testExportOfAProducerWithoutADeclarationHasEmptyTests() {
-        writeProject("version: 1\nproducers:\n  - id: calibration\n    script: scripts/calibration.py\n    artifacts: [{id: a, kind: figure, path: a.png}]\n")
+    fun testProjectNameIsTheManifestsOrTheFolderNotTheIdeProjectName() {
+        writeProject()
+        assertEquals(RunExportService.projectName(baseDir.name), RunExportService(project).export(runId).export.project)
+
+        writeProject("version: 1\nproject: Trust Study 2026\nproducers: []\n")
+        assertEquals("Trust-Study-2026", RunExportService(project).export(runId).export.project)
+    }
+
+    fun testExportOfARecordWithoutTestsHasEmptyTests() {
+        writeProject("version: 1\nproducers:\n  - id: calibration\n    script: scripts/calibration.py\n    tests: [{idea: $ideaId, version: 2}]\n    artifacts: [{id: a, kind: figure, path: a.png}]\n")
 
         assertEquals(emptyList<ProducerTest>(), RunExportService(project).export(runId).export.tests)
     }
@@ -289,7 +343,8 @@ class RunExportServiceTest : BasePlatformTestCase() {
     }
 
     fun testExportOverTheSizeLimitIsRefusedAndNothingIsWritten() {
-        val huge = record().copy(envSignature = EnvSignature("x", "p".repeat(RunExportService.MAX_BYTES), "d"))
+        assertEquals(1_000_000, RunExportService.MAX_BYTES)
+        val huge = record(artifacts = listOf(ArtifactDecl("a", ArtifactKind.VALUE, "out/a.json", "s".repeat(RunExportService.MAX_BYTES))))
         writeProject(rec = huge)
 
         assertRefused("limit") { RunExportService(project).export(runId) }

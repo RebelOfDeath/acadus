@@ -157,9 +157,64 @@ class ExecutionServiceTest : BasePlatformTestCase() {
             assertFalse(first.inGit)
             assertNull(first.producedAtCommit)
         }
-        assertTrue(runsDir.listFiles { f -> f.extension == "json" }!!.first().readText().contains("\"in_git\""))
+        if (!first.inGit) assertTrue(runsDir.listFiles { f -> f.extension == "json" }!!.first().readText().contains("\"in_git\": false"))
     }
 
-    private fun records(): List<RunRecord> = runsDir.listFiles { f -> f.extension == "json" }!!.sortedBy { it.name }
+
+    fun testRunsOfOneProducerAreSerializedAndGetDistinctIds() {
+        if (!pythonOnPath()) return
+        val marks = File(baseDir, "work/marks.txt").also { it.parentFile.mkdirs(); it.delete() }
+        val producer = Producer(
+            id = "serial",
+            script = script("serial.py", "import time\nf = open('${marks.path.replace("\\", "/")}', 'a')\nf.write('S')\nf.flush()\ntime.sleep(0.6)\nf.write('E')\nf.close()"),
+            artifacts = emptyList()
+        )
+
+        val threads = (1..2).map { Thread { ExecutionService(project).runScript(producer, EmptyProgressIndicator()) }.also { it.start() } }
+        // The test runs on the EDT, which the runs' file refresh needs, so keep it turning while they work.
+        while (threads.any { it.isAlive }) {
+            com.intellij.testFramework.PlatformTestUtil.dispatchAllEventsInIdeEventQueue()
+            Thread.sleep(20)
+        }
+
+        // Never "SS": the second run waited for the first to finish.
+        assertEquals("SESE", marks.readText())
+        val ids = records().map { it.runId }
+        assertEquals(2, ids.toSet().size)
+    }
+
+    fun testReservedRunNameHoldsTheIdAndNoEmptyPlaceholderSurvivesARun() {
+        runsDir.mkdirs()
+        val at = Instant.parse("2026-09-29T10:15:30.123Z")
+
+        val prefix = ExecutionService.uniqueRunPrefix(runsDir, "train", at)
+
+        // The claim is the empty file itself, created atomically.
+        assertTrue(File(runsDir, "$prefix.json").isFile)
+        assertEquals(0L, File(runsDir, "$prefix.json").length())
+
+        if (!pythonOnPath()) return
+        ExecutionService(project).runScript(Producer(id = "q", script = script("q.py", "print(1)"), artifacts = emptyList()), EmptyProgressIndicator())
+        assertTrue(runsDir.listFiles { f -> f.extension == "json" && f.name.startsWith("q-") }!!.all { it.length() > 0 })
+    }
+
+    fun testOnlyOutputsModifiedSinceTheRunStartedCount() {
+        val out = File(baseDir, "out").also { it.mkdirs() }
+        val old = File(out, "old.txt").also { it.writeText("o"); it.setLastModified(1_000_000L) }
+        val fresh = File(out, "fresh.txt").also { it.writeText("f") }
+        val missing = ArtifactDecl("gone", ArtifactKind.FIGURE, "out/gone.txt")
+        val artifacts = listOf(
+            ArtifactDecl("old", ArtifactKind.FIGURE, "out/old.txt"),
+            ArtifactDecl("fresh", ArtifactKind.FIGURE, "out/fresh.txt"),
+            missing
+        )
+
+        val written = ExecutionService.artifactsWrittenSince(baseDir, artifacts, fresh.lastModified())
+
+        assertEquals(listOf("fresh"), written.map { it.id })
+        assertTrue(old.exists())
+    }
+
+    private fun records(): List<RunRecord> = runsDir.listFiles { f -> f.extension == "json" && f.length() > 0 }!!.sortedBy { it.name }
         .map { Json { ignoreUnknownKeys = true }.decodeFromString<RunRecord>(it.readText()) }
 }

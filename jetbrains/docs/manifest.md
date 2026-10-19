@@ -8,8 +8,12 @@ Optional fields left out take the defaults listed here.
 
 ```yaml
 version: 1      # required, must be 1
+project: my-paper  # optional: the name acadus-kb run exports use
 producers: []   # the producer declarations
 ```
+
+`project` is optional. Without it, run exports use the project folder's name. Either way the
+name is cut down to letters, digits, and `. _ : + -`, the characters acadus-kb allows.
 
 ## Producer fields
 
@@ -58,7 +62,8 @@ export names it (see [Ideas and results](ideation.md)):
 | `kb` | string | The knowledge base's id (`kb-` and 26 characters, as `acadus-kb id` prints it); optional |
 
 An entry with a wrong id, a version that is not a positive integer, or a missing field is reported as
-a manifest problem and left out. At most 100 entries are used.
+a manifest problem and left out. At most 100 entries are used. Each run copies the list into its run
+record when it starts, so a later edit does not change what an earlier run's export says.
 
 ## The values block
 

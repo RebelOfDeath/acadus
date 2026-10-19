@@ -52,7 +52,7 @@ class IdeationOpsTest : BasePlatformTestCase() {
         }
     }
 
-    private fun record(exit: Int = 0) = RunRecord(
+    private fun record(exit: Int = 0, tests: List<com.jetbrains.acadus.model.ProducerTest> = emptyList()) = RunRecord(
         producerId = "calibration",
         script = "scripts/calibration.py",
         inputs = listOf("data/sessions.csv"),
@@ -64,7 +64,8 @@ class IdeationOpsTest : BasePlatformTestCase() {
         inputsHash = "sha256:9f2b",
         outputsHash = mapOf("calibration_plot" to "sha256:77aa"),
         producedAtCommit = "3f1c9a7b52e04d8a6c1f90b3e7d2a4c58b6e0f19",
-        producedAt = "2026-10-19T09:14:30.002Z"
+        producedAt = "2026-10-19T09:14:30.002Z",
+        tests = tests
     )
 
     /** A fake acadus-kb and a knowledge base folder it made. */
@@ -123,28 +124,67 @@ class IdeationOpsTest : BasePlatformTestCase() {
         assertEquals("-q", call[2])
         assertEquals(
             listOf(
-                "ideation", "result", "add", "--run", File(base, ".acadus/exports/$runId.json").path,
-                "--outcome", "supports", "--statement", "Calibration error fell by a third.", "--tests", "$ideaId@1"
+                "ideation", "result", "add", "--run=" + File(base, ".acadus/exports/$runId.json").path,
+                "--outcome=supports", "--statement=Calibration error fell by a third.", "--tests=$ideaId@1"
             ),
             call.drop(3)
         )
         assertTrue(File(base, ".acadus/exports/$runId.json").isFile)
     }
 
-    fun testRecordResultWithoutTestsLeavesTheFlagOut() {
+    fun testRecordResultWithoutTestsLeavesTheFlagOutAndUsesTheRecordsDeclaration() {
         val fake = withKnowledgeBase()
-        // The fake reads the idea from the export's tests, so declare one in the manifest.
-        File(base, ".acadus/manifest.yaml").writeText(
-            "version: 1\nproducers:\n  - id: calibration\n    script: scripts/calibration.py\n    tests: [{idea: $ideaId, version: 3}]\n" +
-                "    artifacts: [{id: calibration_plot, kind: figure, path: out/calibration.png}]\n"
-        )
+        writeRecord(record(tests = listOf(com.jetbrains.acadus.model.ProducerTest(null, ideaId, 3))))
 
         val res = IdeationOps(project).recordResult(runId, "mixed", "Unclear.", "", null)
 
         assertTrue(res.message, res.success)
-        assertFalse("--tests" in lastCall(fake))
-        // The fake took the idea version from the export's tests, which the manifest declared.
+        assertTrue(lastCall(fake).none { it.startsWith("--tests") })
+        // The fake took the idea version from the export's tests, which the record carried.
         assertTrue(res.acadusKbResult!!, "\"tests_ref\": \"$ideaId@3\"" in res.acadusKbResult!!)
+    }
+
+    private fun writeRecord(rec: RunRecord) {
+        File(base, ".acadus/runs/$runId.json").writeText(Json { encodeDefaults = true }.encodeToString(rec))
+    }
+
+    fun testStatementsThatStartWithADashReachTheCliIntact() {
+        val fake = withKnowledgeBase()
+        writeRecord(record(tests = listOf(com.jetbrains.acadus.model.ProducerTest(null, ideaId, 1))))
+        for (statement in listOf("-0.3 on the error", "--x", "-")) {
+            val res = IdeationOps(project).recordResult(runId, "supports", statement, "", null)
+
+            assertTrue("$statement: ${res.message}", res.success)
+            assertEquals(statement, fake.lastStatement())
+            assertTrue(lastCall(fake).contains("--statement=$statement"))
+        }
+    }
+
+    fun testTheLongFormOfTestsIsPassedAsGiven() {
+        val fake = withKnowledgeBase()
+        val long = "acadus-kb:kb-2v1a5886hregby94f0xway64b8/$ideaId@2"
+
+        val res = IdeationOps(project).recordResult(runId, "supports", "S", long, null)
+
+        assertTrue(res.message, res.success)
+        assertTrue(lastCall(fake).contains("--tests=$long"))
+    }
+
+    fun testTheConfirmationNamesTheIdeaVersionsAndTheProposal() {
+        writeRecord(record(tests = listOf(com.jetbrains.acadus.model.ProducerTest(null, ideaId, 3))))
+        val ops = IdeationOps(project)
+
+        val fromRecord = ops.confirmationDetails(runId, "supports", "It held.", "")
+        val given = ops.confirmationDetails(runId, "supports", "It held.", "$ideaId@5")
+
+        assertTrue(fromRecord, "$ideaId@3" in fromRecord && "status proposal for a person to decide" in fromRecord && "It held." in fromRecord)
+        assertTrue(given, "$ideaId@5" in given && "$ideaId@3" !in given)
+        try {
+            ops.confirmationDetails("nope-1", "supports", "S", "")
+            fail("an unknown run is refused before anything is asked")
+        } catch (e: AcadusToolException) {
+            assertTrue(e.message, "No run" in e.message!!)
+        }
     }
 
     fun testAFailureOfTheCliIsReportedWithItsReason() {

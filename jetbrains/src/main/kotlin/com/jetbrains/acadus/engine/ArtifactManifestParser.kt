@@ -44,6 +44,8 @@ class ArtifactManifestParser(private val project: Project) {
             if (!child.name.endsWith(".json") || child.isDirectory) continue
             try {
                 val content = String(child.contentsToByteArray(), Charsets.UTF_8)
+                // An empty file is a run that has started and not finished: it holds its id until the record replaces it.
+                if (content.isBlank()) continue
                 val record = json.decodeFromString<RunRecord>(content)
                 if (record.exitCode == 0 && !record.timedOut && !record.cancelled) {
                     val existing = recordsByProducer[record.producerId]
