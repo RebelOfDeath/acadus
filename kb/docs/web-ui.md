@@ -199,10 +199,10 @@ gets what the extension adds to the UI, and nothing else changes: with none
 enabled the page, the rail, and every view are as described above.
 
 - The extension's JSON routes are `/api/x/<name>/...` and its files
-  `/x/<name>/<file>`. `serve web` mounts those of every installed extension and
-  answers 404 unless the KB enables it at that moment; it reads
-  `acadus-kb.toml` again when it changes, so `extensions enable` works while the
-  server runs. JSON bodies of POST, PUT, PATCH, and DELETE are parsed as on the
+  `/x/<name>/<file>`. `serve web` mounts those of the extensions the KB enables
+  when it starts, so a KB that enables nothing has exactly the core routes;
+  `extensions enable` or `disable` shows after a restart, and an extension
+  disabled while the server runs answers 404. JSON bodies of POST, PUT, PATCH, and DELETE are parsed as on the
   org server, and a handler that misses a field answers 400.
 - The page loads each script the extension declares (`web_scripts`) after
   `api.js` and before `app.js`. A script calls `AcadusExt.register({name, nav,

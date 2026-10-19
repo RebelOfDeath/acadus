@@ -1077,24 +1077,21 @@ def test_a_kb_without_extensions_installed_gets_exactly_the_core_routes(golden_k
     assert [p for p, _ in route_list(golden_kb)] == [r.path for r in web.ROUTES]
 
 
-def test_every_installed_extensions_routes_are_mounted_and_answer_404_where_not_enabled(golden_kb, installed):
-    """The route list of a KB gains the installed extensions' routes (as on the org server); the answers do not change."""
-    paths = route_list(golden_kb)
-    assert ("/api/x/testext/memos", ["GET", "HEAD"]) in paths and ("/x/{ext}/{name}", ["GET", "HEAD"]) in paths
-    c = local_client(golden_kb)
-    for r in (c.get("/api/x/testext/memos"), c.post("/api/x/testext/memos", json={}), c.get("/x/testext/testext.js")):
-        assert r.status_code == 404 and r.text in ("Not Found", "not found")
+def test_a_kb_that_enables_nothing_gets_core_routes_even_with_an_extension_installed(golden_kb, installed):
+    from acadus_kb import web
+    assert [p for p, _ in route_list(golden_kb)] == [r.path for r in web.ROUTES]
+    assert local_client(golden_kb).get("/api/x/testext/memos").status_code == 404
 
 
-def test_enabling_an_extension_while_the_server_runs_works_for_its_routes_and_page(golden_kb, installed, run):
-    c = local_client(golden_kb)
-    assert c.get("/api/x/testext/memos").status_code == 404 and "x/testext" not in c.get("/").text
+def test_enabling_then_restarting_serves_the_routes_and_disabling_while_running_answers_404(golden_kb, installed, run):
     assert run("extensions", "enable", "testext")["status"] == "success"
+    c = local_client(KB(golden_kb.root))                                 # a new build_app on a fresh KB, as after a restart
     assert c.get("/api/x/testext/memos").json() == {"memos": []}
     assert 'src="x/testext/testext.js"' in c.get("/").text and c.get("/x/testext/testext.js").status_code == 200
     assert "extensions" in c.get("/api/overview").json()
     assert run("extensions", "disable", "testext")["status"] == "success"
-    assert c.get("/api/x/testext/memos").status_code == 404
+    for r in (c.get("/api/x/testext/memos"), c.post("/api/x/testext/memos", json={}), c.get("/x/testext/testext.js")):
+        assert r.status_code == 404
 
 
 def test_the_local_app_reads_json_bodies_of_every_writing_method_and_answers_a_bad_one_with_400(golden_kb):

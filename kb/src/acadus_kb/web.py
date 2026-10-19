@@ -977,9 +977,9 @@ def build_app(kb, token: str, user=None):
         return PlainTextResponse("ok")
 
     special = {"page": index_page, "static": static, "stream": events, "health": healthz}
-    # Every installed extension's routes are mounted, as on the org server, and answer 404 per request unless this
-    # KB enables the extension then: so enabling one while the server runs works. Nothing installed, nothing added.
-    have = list(extensions.installed().values())
+    # Only the extensions this KB enables now get routes, so a KB that enables nothing has exactly `ROUTES`. A
+    # change to the config while the server runs shows after a restart; an extension disabled meanwhile answers 404.
+    have = extensions.enabled(kb)
     table = ROUTES if not have else [*ROUTES[:-1], *(wr for e in have for wr in ext_routes(e)),
                                      WebRoute("/x/{ext}/{name}", "ext-static"), ROUTES[-1]]
     special["ext-static"] = ext_static
