@@ -18,7 +18,7 @@ window.api = (() => {
     if (csrf && opts.method && opts.method !== "GET") headers["x-csrf-token"] = csrf;
     const r = await fetch(path, { credentials: "same-origin", ...opts, headers });
     const d = await r.json().catch(() => ({ error: r.statusText }));
-    if (!r.ok) throw new Error(d.error || r.statusText);
+    if (!r.ok) throw Object.assign(new Error(d.error || r.statusText), { status: r.status });   // `status` lets a page tell 401, 403, and 404 apart
     return d;
   }
   const post = (path, body) => j(path, { method: "POST", body: JSON.stringify(body || {}) });

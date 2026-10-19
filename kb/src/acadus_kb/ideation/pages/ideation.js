@@ -396,27 +396,38 @@
       }).join("")}</div>` : ""}`;
   }
 
-  async function viewSession({ rest, params }) {
-    const { esc, enc, can, ago, plural, usd, fmtDate } = ui();
-    const id = decodeURIComponent(rest);
-    const rec = await X().get(`/sessions/${enc(id)}`);
-    const write = can("contributor");
-    const names = Object.fromEntries((rec.participants || []).map((p) => [p.id, p.name]));
+  // A recap turn: its paragraphs, with each [[turn:N]] a link to that turn. Code has already dropped citations of turns that do not
+  // exist. A click scrolls to the turn and marks it in place, so what a person is typing stays; the address also works in a new tab.
+  function recapHtml(text, sid) {
+    const { esc } = ui();
+    return esc(text).split(/\n{2,}/).map((p) => `<p>${p.replace(/\[\[turn:(\d+)\]\]/g, (_, n) =>
+      `<a class="ix-cite" href="${sessionHref(sid, n)}" data-turn="${n}">turn ${n}</a>`).replace(/\n/g, "<br>")}</p>`).join("");
+  }
+  const nameOf = (rec, id) => ((rec.participants || []).find((p) => p.id === id) || {}).name || id;
+  const speaking = (rec) => {
+    const w = rec.in_progress;
+    if (!w) return "";
+    return w.what === "recap" ? "A recap is being written" : `${w.by ? nameOf(rec, w.by) : "Someone"} is speaking`;
+  };
+
+  // The thread: the turns in order, each person turn with the suggestions it produced, and the suggestions that cite none at the end.
+  function threadHtml(rec, write, hl) {
+    const { esc, usd, fmtDate } = ui();
     const person = (t) => t.speaker !== "assistant";
     const personTurns = new Set(rec.turns.filter(person).map((t) => t.n));
     // A suggestion sits under the last person turn it cites (the extraction runs on the turn it has just seen).
     const anchor = (s) => Math.max(0, ...(s.turns || []).filter((n) => personTurns.has(n)));
     const under = {}, loose = [];
     for (const s of rec.suggestions) (anchor(s) ? (under[anchor(s)] ||= []) : loose).push(s);
-    const hl = +params.get("turn") || 0;
     const records = rec.turn_records || {};
     // The grounding the extraction dropped from a suggestion, found by its label in the record of the turn it sits under.
     const lostOf = (s) => ((records[anchor(s)] || {}).dropped || []).filter((d) => d.what === "grounding" && d.label === (s.patch || {}).title);
-    const busy = rec.in_progress;
-    const reason = !write ? "Your role on this knowledge base lets you read this conversation, not add to it."
-      : busy ? "A turn is in progress in this session. This page refreshes when it ends." : "";
-    const turnHtml = (t) => person(t)
-      ? `<article class="ix-turn${t.n === hl ? " hl" : ""}" id="ix-turn-${t.n}"><div class="ix-who"><span class="n">${esc(t.n)}</span>${esc(names[t.speaker] || t.speaker)}
+    const turnHtml = (t) => t.kind === "recap"
+      ? `<article class="ix-turn assistant recap${t.n === hl ? " hl" : ""}" id="ix-turn-${t.n}"><div class="ix-who"><span class="n">${esc(t.n)}</span>Recap
+          <span class="at">${esc(fmtDate(t.at))}</span></div>
+          <div><div class="answer ix-recap">${recapHtml(t.text, rec.id)}</div></div></article>`
+      : person(t)
+      ? `<article class="ix-turn${t.n === hl ? " hl" : ""}" id="ix-turn-${t.n}"><div class="ix-who"><span class="n">${esc(t.n)}</span>${esc(nameOf(rec, t.speaker))}
           <span class="at">${esc(fmtDate(t.at))}</span></div>
           <div><p class="ix-said">${esc(t.text)}</p>
           ${(under[t.n] || []).length ? `<div class="ix-suggs">${under[t.n].map((s) => suggestionHtml(s, write, lostOf(s))).join("")}</div>` : ""}
@@ -425,65 +436,247 @@
           <span class="at">${esc(fmtDate(t.at))}</span></div>
           <div>${assistantHtml(t.text, false)}
           ${records[t.reply_to]?.cost_usd != null ? `<div class="ix-cost">this turn cost ${esc(usd(records[t.reply_to].cost_usd))}</div>` : ""}</div></article>`;
+    return `${rec.turns.map(turnHtml).join("") || `<p class="empty" style="padding:22px 0">Nothing said yet. Say what you are thinking about.</p>`}
+      ${loose.length ? `<div class="ix-suggs" style="padding:18px 0">${loose.map((s) => suggestionHtml(s, write, lostOf(s))).join("")}</div>` : ""}`;
+  }
+  function metaHtml(rec) {
+    const { esc, plural, ago } = ui();
+    return `<b>Session</b><button class="copy" data-action="copy" data-text="${esc(rec.id)}">${esc(rec.id)}</button>
+      ${rec.frontmatter.kind === "group" ? `<span class="tag fill">group</span>` : ""}${rec.closed ? `<span class="tag ghost">closed</span>` : ""}
+      <span>${esc(plural(rec.total_turns, "turn"))}</span><span>${esc((rec.participants || []).map((p) => p.name || p.id).join(", "))}</span>
+      <span>started ${esc(ago(rec.frontmatter.created_at))}</span>`;
+  }
+  // Who is speaking and what this person may do about it: the recap and close buttons, and the reason the box is disabled.
+  function controlsHtml(rec, write) {
+    const { esc } = ui();
+    const mayDo = (a) => may(rec.can, a);
+    return `${speaking(rec) ? `<span class="ix-speaking" role="status">${esc(speaking(rec))}</span>` : ""}
+      <a class="btn" href="#/x/${NAME}/sessions">All sessions</a>
+      ${write && !rec.closed ? `<button class="btn" data-ix="recap"${lock(rec.can, "recap")}${rec.in_progress ? " disabled" : ""}
+        title="${esc(whyNot(rec.can, "recap") || "One model call, never automatic: a short where-we-are from the turns, citing them")}">Recap</button>` : ""}
+      ${write ? `<button class="btn" data-ix="${rec.closed ? "reopen" : "close"}"${lock(rec.can, "close")}>${rec.closed ? "Reopen" : "Close"}</button>` : ""}
+      ${rec.ideas.length ? `<span class="loc">ideas from it: ${rec.ideas.map((i) => `<a href="${ideaHref(i)}">${esc(i)}</a>`).join(", ")}</span>` : ""}`;
+  }
+  const reasonOf = (rec, write) => !write ? "Your role on this knowledge base lets you read this conversation, not add to it."
+    : rec.closed ? "This session is closed: it takes no new turns. Its suggestions can still be decided."
+    : rec.in_progress ? `${speaking(rec)}. Say it when that ends: you can keep typing, and this page refreshes by itself.` : "";
+  // My private notes: kept in the person's own space on the server, never in the session, the index, git, or an export.
+  const mineHtml = (rec) => {
+    if (!rec.shared) return "";
+    const { esc, sectionHead } = ui();
+    return `<section class="section ix-mine">${sectionHead("My notes", "private to you", true)}
+      <p class="loc">Only you can read these. They are not part of the session, the index, a snapshot, git, or any export, and the group's Notes below stay the group's.</p>
+      <textarea id="ix-mine" rows="5" aria-label="My private notes on this session">${esc(drafts[rec.id]?.mine ?? rec.my_notes ?? "")}</textarea>
+      <div class="ix-bar"><button class="btn" data-ix="save-mine">Save my notes</button></div></section>`;
+  };
+
+  const POLL_MS = 15000, BUSY_POLL_MS = 3000, BUSY_FAST_MS = 120000, BACKOFF_MAX_MS = 120000;
+  const drafts = {};      // by session id: what a person has typed and not sent (`say`) or saved (`mine`), kept across a redraw of the page
+  const sig = (rec) => JSON.stringify([rec.total_turns, rec.closed, rec.in_progress, rec.participants.length, rec.ideas,
+    rec.suggestions.map((s) => [s.proposal, s.status, s.idea]), rec.turn_records]);
+  // What the light state route and the whole session both say, so the page can tell whether it has seen the latest.
+  const known = (r) => JSON.stringify([r.digest, typeof r.turns === "number" ? r.turns : r.total_turns, r.closed, r.in_progress]);
+  const GONE = { 401: "Your sign-in expired. Reload the page to sign in again.", 403: "You no longer have access to this session.",
+    404: "This session no longer exists." };
+  let watcher = null;
+  // The page asks the server for a few numbers about the session (turns, who is speaking, closed, a digest of the suggestions) every
+  // 15 seconds while it is open and visible, and every 3 while someone is speaking (for two minutes of one turn, then every 15). Only
+  // when they differ from what it drew does it fetch the whole session, and it draws what changed in place: the thread, who is
+  // speaking, the buttons. The boxes a person types in are never redrawn. Nothing is pushed from the server; leaving the page ends the
+  // watch, an answer of 401, 403, or 404 ends it with the reason, and other errors slow it down.
+  function watch(id, state) {
+    watcher?.stop();
+    let timer = null, stopped = false, running = false, failures = 0, busyFrom = null;
+    const here = () => document.querySelector(`#ix-root[data-id="${CSS.escape(id)}"]`);
+    const esc = (v) => ui().esc(v);
+    const set = (elId, html) => { const e = document.getElementById(elId); if (e) e.innerHTML = html; };
+    function paint(rec) {
+      const { toast, plural } = ui();
+      state.rec = rec;
+      if (sig(rec) === state.sig) { state.known = known(rec); return; }
+      const thread = document.getElementById("ix-thread");
+      let drawn = true;
+      if (thread) {
+        if (thread.querySelector(".ix-form:not([hidden])")) drawn = false;       // an edit is open in the thread: draw it at the next look
+        else {
+          const added = rec.turns.filter((t) => t.n > state.shown);
+          thread.innerHTML = threadHtml(rec, state.write, 0);
+          if (added.length && state.shown) {
+            const who = [...new Set(added.filter((t) => t.speaker !== "assistant").map((t) => nameOf(rec, t.speaker)))];
+            toast(`${plural(added.length, "new turn")}${who.length ? ` from ${who.join(", ")}` : ""}`);
+          }
+          state.shown = rec.total_turns;
+        }
+      }
+      set("ix-meta", metaHtml(rec));
+      set("ix-controls", controlsHtml(rec, state.write));
+      const reason = reasonOf(rec, state.write);
+      const form = document.getElementById("ix-say");
+      if (form) {                                                                  // only the Say button is ever disabled: typing never is
+        if (form.elements.say) form.elements.say.disabled = !!reason;
+        set("ix-why", reason ? esc(reason) : "cmd or ctrl + enter sends. A turn calls a model and costs money.");
+      }
+      if (drawn) { state.sig = sig(rec); state.known = known(rec); }
+    }
+    function gone(status) {
+      const why = GONE[status];
+      state.stopped = why;
+      const form = document.getElementById("ix-say");
+      if (form?.elements.say) form.elements.say.disabled = true;
+      set("ix-why", esc(why));
+      ui().toast(why);
+      stop();
+    }
+    async function refresh() {                                                     // the whole session, now
+      if (running) return;
+      running = true;
+      try {
+        const rec = await X().get(`/sessions/${ui().enc(id)}`);
+        failures = 0;
+        if (here() && !stopped) paint(rec);
+      } catch (e) {
+        if (GONE[e.status]) gone(e.status); else failures++;
+      } finally { running = false; }
+    }
+    async function look() {                                                        // the few numbers; the whole session only if they moved
+      if (running) return;
+      try {
+        const st = await X().get(`/sessions/${ui().enc(id)}/state`);
+        failures = 0;
+        if (!here() || stopped) return;
+        state.rec.in_progress = st.in_progress;
+        if (known(st) !== state.known) await refresh();
+      } catch (e) {
+        if (GONE[e.status]) gone(e.status); else failures++;
+      }
+    }
+    const delay = () => {
+      if (failures) return Math.min(POLL_MS * 2 ** failures, BACKOFF_MAX_MS);
+      if (!state.rec.in_progress) { busyFrom = null; return POLL_MS; }
+      busyFrom ??= Date.now();
+      return Date.now() - busyFrom < BUSY_FAST_MS ? BUSY_POLL_MS : POLL_MS;
+    };
+    function tick() {
+      clearTimeout(timer);
+      if (stopped || !here()) return stop();
+      const next = () => { if (!stopped) timer = setTimeout(tick, delay()); };
+      if (document.visibilityState === "hidden" || state.sending) return next();
+      look().then(next);
+    }
+    const onVisible = () => { if (document.visibilityState === "visible" && !stopped && !state.sending) { clearTimeout(timer); tick(); } };
+    function stop() { stopped = true; clearTimeout(timer); document.removeEventListener("visibilitychange", onVisible); if (watcher === handle) watcher = null; }
+    const handle = { stop, refresh };
+    state.refresh = refresh;
+    document.addEventListener("visibilitychange", onVisible);
+    timer = setTimeout(tick, delay());
+    watcher = handle;
+    return handle;
+  }
+
+  async function viewSession({ rest, params }) {
+    const { esc, enc, can } = ui();
+    const id = decodeURIComponent(rest);
+    const rec = await X().get(`/sessions/${enc(id)}`);
+    const write = can("contributor");
+    const hl = +params.get("turn") || 0;
+    const reason = reasonOf(rec, write);
+    const state = { rec, write, sending: false, sig: sig(rec), known: known(rec), shown: rec.total_turns, refresh: null, stopped: "" };
+    const draft = (drafts[id] ||= {});
     return {
-      html: `<div id="ix-root" data-id="${esc(id)}" data-busy="${busy}">
+      html: `<div id="ix-root" data-id="${esc(id)}">
         <header class="record-head ix-head">
-          <div class="eyebrow"><b>Session</b><button class="copy" data-action="copy" data-text="${esc(id)}">${esc(id)}</button>
-            <span>${esc(plural(rec.total_turns, "turn"))}</span><span>${esc((rec.participants || []).map((p) => p.name || p.id).join(", "))}</span>
-            <span>started ${esc(ago(rec.frontmatter.created_at))}</span></div>
+          <div class="eyebrow" id="ix-meta">${metaHtml(rec)}</div>
           <h1 class="title wide">${esc(rec.title)}</h1>
           ${rec.shared ? `<div class="ix-note ix-shared">Every reader of this knowledge base can read this session and its suggestions.</div>` : ""}
           ${(window.AcadusIdeation || {}).sessionNote?.(rec) || ""}
-          <div class="actions"><a class="btn" href="#/x/${NAME}/sessions">All sessions</a>
-            ${rec.ideas.length ? `<span class="loc">ideas from it: ${rec.ideas.map((i) => `<a href="${ideaHref(i)}">${esc(i)}</a>`).join(", ")}</span>` : ""}</div>
+          <div class="actions" id="ix-controls">${controlsHtml(rec, write)}</div>
         </header>
-        <div class="ix-thread" id="ix-thread">${rec.turns.map(turnHtml).join("")
-          || `<p class="empty" style="padding:22px 0">Nothing said yet. Say what you are thinking about.</p>`}
-          ${loose.length ? `<div class="ix-suggs" style="padding:18px 0">${loose.map((s) => suggestionHtml(s, write, lostOf(s))).join("")}</div>` : ""}</div>
+        <div class="ix-thread" id="ix-thread">${threadHtml(rec, write, hl)}</div>
         <form class="ix-say" id="ix-say">
-          <textarea name="text" rows="3" aria-label="What you want to say" ${reason ? "disabled" : ""}
-            placeholder="Say what you think. Questions, ideas, hypotheses, assumptions, and decisions you state come back as suggestions."></textarea>
-          <div class="ix-bar"><button class="btn signal" type="submit" ${reason ? "disabled" : ""}>Say</button>
-            ${reason ? `<span class="why">${esc(reason)}</span>` : `<span class="loc">cmd or ctrl + enter sends. A turn calls a model and costs money.</span>`}</div>
+          <textarea name="text" rows="3" aria-label="What you want to say"
+            placeholder="Say what you think. Questions, ideas, hypotheses, assumptions, and decisions you state come back as suggestions.">${esc(draft.say || "")}</textarea>
+          <div class="ix-bar"><button class="btn signal" type="submit" name="say" ${reason ? "disabled" : ""}>Say</button>
+            <span class="why" id="ix-why">${reason ? esc(reason) : "cmd or ctrl + enter sends. A turn calls a model and costs money."}</span></div>
         </form>
+        ${mineHtml(rec)}
         ${notesBlockSession(id, rec, write)}
       </div>`,
       mount() {
         const root = document.getElementById("ix-root"), thread = document.getElementById("ix-thread");
         const target = hl && document.getElementById(`ix-turn-${hl}`);
         if (target) target.scrollIntoView({ block: "center" }); else if (rec.turns.length) document.getElementById("ix-say").scrollIntoView({ block: "end" });
-        if (busy) pollUntilIdle(id);
+        watch(id, state);
         const form = document.getElementById("ix-say");
         const area = form.elements.text;
-        if (restore.text && !area.disabled) { area.value = restore.text; restore.text = ""; }
+        area.addEventListener("input", () => { draft.say = area.value; });
+        document.getElementById("ix-mine")?.addEventListener("input", (e) => { draft.mine = e.target.value; });
         area.addEventListener("keydown", (e) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) { e.preventDefault(); form.requestSubmit(); } });
         form.addEventListener("submit", (e) => {
           e.preventDefault();
           const text = area.value.trim();
-          if (!text || area.disabled) return;
-          send(id, text, form, thread, rec.turns.length + 1, names);
+          if (!text || form.elements.say.disabled) return;
+          send(id, text, form, thread, state.rec.turns.length + 1, state);
         });
         root.addEventListener("submit", (e) => {
           const f = e.target.closest(".ix-form");
           if (!f) return;
           e.preventDefault();
-          const p = rec.suggestions.find((s) => s.proposal === f.dataset.id)?.patch || {};
+          const p = state.rec.suggestions.find((s) => s.proposal === f.dataset.id)?.patch || {};
           const body = {};
           if (f.elements.type.value !== p.type) body.type = f.elements.type.value;
           if (f.elements.label.value !== p.title) body.label = f.elements.label.value;
           if (f.elements.statement.value !== p.statement) body.statement = f.elements.statement.value;
           act(f.querySelector("button[type=submit]"), () => X().post(`/suggestions/${enc(f.dataset.id)}/accept`, body), acceptedMessage);
         });
+        root.addEventListener("click", (e) => {
+          const a = e.target.closest("a.ix-cite");
+          if (!a || !root.contains(a)) return;
+          const t = document.getElementById(`ix-turn-${a.dataset.turn}`);
+          if (!t) return;
+          e.preventDefault();
+          root.querySelectorAll(".ix-turn.hl").forEach((x) => x.classList.remove("hl"));
+          t.classList.add("hl");
+          t.scrollIntoView({ block: "center" });
+        });
         listen(root, {
           accept: (el) => act(el, () => X().post(`/suggestions/${enc(el.dataset.id)}/accept`, {}), acceptedMessage),
           drop: (el) => act(el, () => X().post(`/suggestions/${enc(el.dataset.id)}/drop`, {}), "Dropped. It will not be suggested again."),
           "edit-accept": (el) => { const f = root.querySelector(`.ix-form[data-id="${CSS.escape(el.dataset.id)}"]`); f.hidden = !f.hidden; },
           "save-notes": (el) => act(el, () => X().put(`/sessions/${enc(id)}/notes`, { text: el.closest(".notes-block").querySelector("textarea").value }), "Notes saved"),
+          "save-mine": (el) => inPlace(el, state, async () => { await X().put(`/sessions/${enc(id)}/my-notes`, { text: document.getElementById("ix-mine").value }); delete draft.mine; },
+            "Saved. Only you can read your notes."),
+          recap: (el) => runRecap(el, id, state),
+          close: (el) => inPlace(el, state, () => X().post(`/sessions/${enc(id)}/close`, {}), "Closed. It takes no new turns."),
+          reopen: (el) => inPlace(el, state, () => X().post(`/sessions/${enc(id)}/reopen`, {}), "Reopened."),
         });
       },
     };
   }
   const notesBlockSession = (id, rec, write) => notesBlock(id, "session", rec.sections.Notes, write, "No notes yet.");
+
+  // An action that changes the session but not what the person is typing: run it, say what happened, and look again in place.
+  async function inPlace(el, state, fn, done) {
+    el.disabled = true;
+    try { await fn(); ui().toast(done); await state.refresh?.(); }
+    catch (e) { ui().toast(e.message); }
+    finally { el.disabled = false; }
+  }
+  // A recap is one model call: it streams no text, ends with one `ideation` event, and the page then looks again in place.
+  function runRecap(el, id, state) {
+    const { api, toast } = ui();
+    el.disabled = true;
+    state.sending = true;
+    const finish = () => { state.sending = false; el.disabled = false; state.refresh?.(); };
+    X().post(`/sessions/${ui().enc(id)}/recap`, {})
+      .then((r) => api.stream(r.id, (ev) => {
+        if (ev.type !== "ideation") return;
+        if (ev.status !== "success") toast(`The recap failed: ${ev.error || "no reason given"}`);
+        else toast(`Recap added as turn ${ev.turn}`);
+        for (const n of ev.notes || []) toast(n);
+        finish();
+      }, () => { toast("The recap was interrupted; looking at the session again."); finish(); }))
+      .catch((e) => { toast(e.message); finish(); });
+  }
   function acceptedMessage(r) {
     const a = r.applied || {};
     const dropped = (a.grounding_dropped || []).length;
@@ -491,19 +684,14 @@
     return `Accepted${a.idea ? ` as ${a.idea}` : ""}${dropped ? `. ${ui().plural(dropped, "grounding entry", "grounding entries")} did not hold and ${dropped === 1 ? "was" : "were"} left out` : ""}`;
   }
 
-  // While another tab or person runs a turn here, look again until it ends.
-  function pollUntilIdle(id, n = 0) {
-    setTimeout(async () => {
-      if (!document.querySelector(`#ix-root[data-id="${CSS.escape(id)}"]`) || n > 100) return;
-      try { if (!(await X().get(`/sessions/${ui().enc(id)}`)).in_progress) return ui().reload(); } catch (e) { /* keep looking */ }
-      pollUntilIdle(id, n + 1);
-    }, 3000);
-  }
-
   // Say something: the person's turn appears at once, the reply streams in, and the page is drawn again when the turn ends.
-  function send(id, text, form, thread, next, names) {
+  function send(id, text, form, thread, next, state) {
     const { esc, api, toast, reload, fmtDate } = ui();
-    form.querySelectorAll("textarea, button").forEach((el) => { el.disabled = true; });
+    state.sending = true;                                                   // the page's own look at the session waits for the turn
+    const area = form.elements.text;
+    area.value = "";                                                        // the words are in the thread now; the box stays open for the next ones
+    (drafts[id] ||= {}).say = "";
+    form.querySelectorAll("button").forEach((el) => { el.disabled = true; });
     thread.querySelector("p.empty")?.remove();
     thread.insertAdjacentHTML("beforeend", `<article class="ix-turn" id="ix-turn-${next}"><div class="ix-who"><span class="n">${next}</span>You</div><div><p class="ix-said">${esc(text)}</p></div></article>
       <article class="ix-turn assistant" id="ix-live"><div class="ix-who"><span class="n">${next + 1}</span>Assistant</div><div id="ix-live-body"><p class="ix-trace"></p>
@@ -516,7 +704,8 @@
       body.innerHTML = `<p class="ix-trace">${t.tools.map((n) => `<span>${esc(n)}</span>`).join("")}</p>${assistantHtml(t.text, true)}`;
     };
     const failed = (msg) => { document.getElementById("ix-live")?.remove(); document.getElementById(`ix-turn-${next}`)?.remove(); toast(msg);
-      form.querySelectorAll("textarea, button").forEach((el) => { el.disabled = false; }); };
+      if (!area.value) { area.value = text; drafts[id].say = text; }
+      form.querySelectorAll("button").forEach((el) => { el.disabled = false; }); state.sending = false; };
     const lost = () => { toast("The turn was interrupted; reloading the session."); reload(); };
     const onEvent = (ev) => {
       if (ev.type === "tool_use") { t.tools.push(ev.name); paint(); }
@@ -528,7 +717,7 @@
         if (ev.status !== "success") toast(`The reply failed: ${ev.error || "no reason given"}. ${ev.stored === false ? "Nothing was stored." : "What you said is kept."}`);
         else if (ev.suggested?.length) toast(`${ui().plural(ev.suggested.length, "suggestion")} filed from this turn`);
         for (const n of ev.notes || []) toast(n);                           // notes are for the person who ran the turn, not the record
-        if (ev.stored === false) restore.text = text;                       // the server kept nothing: give the text back
+        if (ev.stored === false && !drafts[id].say) drafts[id].say = text;  // the server kept nothing: give the text back
         reload();
       }
     };
@@ -536,7 +725,6 @@
       .then((r) => api.stream(r.id, onEvent, lost))
       .catch((e) => failed(e.message));                                     // refused before it started: nothing was stored
   }
-  const restore = { text: "" };
 
   // The Review page: what an ideation proposal says, readable, above the patch the core shows ---------
   function sessionLine(patch) {

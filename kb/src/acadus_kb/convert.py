@@ -19,7 +19,7 @@ from __future__ import annotations
 
 import shutil
 
-from . import fileoverlay, index, personal, recordtext, tomledit
+from . import extensions, fileoverlay, index, personal, recordtext, tomledit
 from .config import CONFIG_NAME
 from .kb import KBError, Lock, Store
 from .markdown import split_doc
@@ -75,6 +75,25 @@ def _to_personal_text(text: str, block: dict | None, notes: str | None) -> str:
     return new
 
 
+def _run_hooks(kb, direction: str, email: str, store) -> dict:
+    """What each enabled extension's `on_convert` returned, by extension name. A hook that fails stops the conversion."""
+    out = {}
+    for ext in extensions.enabled(kb):
+        if ext.on_convert is None:
+            continue
+        try:
+            res = ext.on_convert(kb, direction, email, store)
+        except KBError as e:
+            store.discard()
+            raise KBError(f"extension {ext.name}: {e}; nothing was written")
+        except Exception as e:
+            store.discard()
+            raise KBError(f"extension {ext.name} could not convert its state ({type(e).__name__}: {e}); nothing was written")
+        if res:
+            out[ext.name] = res
+    return out
+
+
 def to_shared(kb, owner, keep_notes_as_team_notes: bool = False) -> dict:
     email = personal.user_email(owner)
     if email is None:
@@ -107,6 +126,8 @@ def to_shared(kb, owner, keep_notes_as_team_notes: bool = False) -> dict:
                 moved_notes[pid] = notes
             elif keep_notes_as_team_notes and (recordtext.split_notes(text) or ("", ""))[1]:
                 kept_notes += 1
+        from_ext = _run_hooks(kb, "shared", email, store)
+        ext_rows = {k: v for res in from_ext.values() for k, v in (res.pop("notes", None) or {}).items()}
         errors = Validator(kb, kind="shared", converting=True).run(store, store.changed())
         if errors:
             store.discard()
@@ -115,7 +136,7 @@ def to_shared(kb, owner, keep_notes_as_team_notes: bool = False) -> dict:
         try:
             for pid, block in moved_reading.items():
                 backend.set_reading(email, pid, block)
-            for pid, notes in moved_notes.items():
+            for pid, notes in {**moved_notes, **ext_rows}.items():
                 backend.set_notes(email, pid, notes)
             if focus:
                 backend.set_focus(email, focus)
@@ -125,6 +146,8 @@ def to_shared(kb, owner, keep_notes_as_team_notes: bool = False) -> dict:
             for pid in moved_reading:
                 backend.set_reading(email, pid, None)
                 backend.set_notes(email, pid, None)
+            for key in ext_rows:
+                backend.set_notes(email, key, None)
             if focus:
                 backend.set_focus(email, [])
             if hasattr(backend, "remove_if_empty"):
@@ -140,7 +163,8 @@ def to_shared(kb, owner, keep_notes_as_team_notes: bool = False) -> dict:
     return {"status": "success", "kind": "shared", "owner": email, "papers": len(moved_reading),
             "reading_moved": len(moved_reading), "notes_moved": len(moved_notes),
             "notes_kept_as_team_notes": kept_notes, "focus_concepts_moved": len(focus), "upstream_state_moved": upstream_state,
-            "overlay": f"{personal.OVERLAY_DIR}/{personal.OVERLAY_FILE}", "git": tree, "commit": sha}
+            "overlay": f"{personal.OVERLAY_DIR}/{personal.OVERLAY_FILE}", "git": tree, "commit": sha,
+            **({"extensions": from_ext} if from_ext else {})}
 
 
 def to_personal(kb, from_user) -> dict:
@@ -159,16 +183,18 @@ def to_personal(kb, from_user) -> dict:
         readings = backend.list_reading(email)
         notes = backend.list_notes(email)
         focus = backend.get_focus(email)
-        restored = 0
+        restored, paper_ids = 0, set()
         for rel in store.list("papers"):
             text = store.read(rel)
             pid = split_doc(text)[0]["paper_id"]
+            paper_ids.add(pid)
             try:
                 new = _to_personal_text(text, readings.get(pid), notes.get(pid))
             except KBError as e:
                 raise KBError(f"{rel}: {e}")
             store.write(rel, new)
             restored += 1
+        from_ext = _run_hooks(kb, "personal", email, store)
         errors = Validator(kb, kind="personal", converting=True).run(store, store.changed())
         if errors:
             store.discard()
@@ -187,9 +213,9 @@ def to_personal(kb, from_user) -> dict:
         sha = _commit(kb, f"acadus-kb: convert to a personal knowledge base (state of {email} moved into the records)")
     return {"status": "success", "kind": "personal", "from_user": email, "papers": restored,
             "reading_restored": sum(1 for k in readings if "/" not in k),
-            "notes_restored": sum(1 for k in notes if "/" not in k), "focus_concepts_restored": len(focus),
+            "notes_restored": sum(1 for k in notes if k in paper_ids and notes[k]), "focus_concepts_restored": len(focus),
             "upstream_state_restored": upstream_state,
-            "left_in_overlay": others, "git": tree, "commit": sha}
+            "left_in_overlay": others, "git": tree, "commit": sha, **({"extensions": from_ext} if from_ext else {})}
 
 
 def _write_config(kb, kind: str, focus: list[str] | None) -> None:

@@ -9,6 +9,7 @@
     "session_id": { "type": "string", "pattern": "^session-[0-9]{8}-[a-z2-7]{6}$" },
     "title": { "type": "string", "minLength": 1 },
     "kind": { "enum": ["chat", "transcript", "group"] },
+    "status": { "enum": ["open", "closed"] },
     "participants": {
       "type": "array",
       "items": {
@@ -34,6 +35,7 @@
           "text": { "type": "string", "minLength": 1 },
           "at": { "type": "string" },
           "reply_to": { "type": "integer", "minimum": 1 },
+          "kind": { "enum": ["recap"] },
           "start": { "type": "number", "minimum": 0 }
         }
       }

@@ -178,6 +178,14 @@ class Extension:
     # validator looks up an evidence item without a `kind` (or `paper`) as a paper, hands an item of a registered
     # kind to its checker, and rejects any other kind.
     evidence_kinds: dict = field(default_factory=dict)
+    # `on_convert(kb, direction, user, store)` runs inside `kind set`, in both directions, after the core has moved the
+    # papers' state and before anything is committed. `direction` is `shared` or `personal`; `user` is the owner (to
+    # shared) or `--from-user` (to personal), an email; `store` stages record changes the conversion validates and
+    # commits with its own. It returns a dict to report under `extensions.<name>` (or None). Going shared it may
+    # include `notes`, `{node id: text}` rows the conversion writes into the owner's overlay and takes back out if
+    # the conversion fails; going personal it reads that user's overlay itself (the conversion deletes it after).
+    # A KBError stops the whole conversion with nothing written.
+    on_convert: Callable | None = None
     # Kinds of contribution the extension adds to the core's contribution path: `{name: ContributionKind}`.
     contribution_kinds: dict = field(default_factory=dict)
     # `strip_personal(rel, text) -> str | None`: what a mirror of a personal KB keeps of one file of the extension's
@@ -377,6 +385,8 @@ def _bad_shape(ext: Extension) -> str | None:
         return "evidence_kinds must map kind names (not 'paper') to callables"
     if ext.on_enable is not None and not callable(ext.on_enable):
         return "on_enable must be callable"
+    if ext.on_convert is not None and not callable(ext.on_convert):
+        return "on_convert must be callable"
     if ext.strip_personal is not None and not callable(ext.strip_personal):
         return "strip_personal must be callable"
     for kind, pk in ext.proposal_kinds.items():

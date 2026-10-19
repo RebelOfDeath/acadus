@@ -17,10 +17,10 @@ from acadus_kb.tools import ROLES
 
 from . import model, ops, sessions
 
-CREATE = ("create_idea", "create_session", "say", "record-result", "transcript-import", "transcript-extract")
+CREATE = ("create_idea", "create_session", "say", "record-result", "recap", "transcript-import", "transcript-extract")
 EDIT = ("edit", "status", "ground", "unground", "link", "notes", "contribute")      # on an idea: its authors and maintainers
 PROPOSAL = ("accept", "drop")
-OTHER = ("session-notes", "map-authors")
+OTHER = ("session-notes", "map-authors", "close")
 REVIEW = ("transcript-review", "transcript-publish", "transcript-discard")     # a transcript's importer and the maintainers
 ACTIONS = (*CREATE, *EDIT, *PROPOSAL, *OTHER, *REVIEW)
 # What an `ideation-edit` proposal can carry; the other edit actions (grounding, notes) have no proposal form here.
@@ -54,12 +54,16 @@ def is_person(store, name: str | None) -> bool:
     return name.lower() in known
 
 
-def listed(store, session_id: str | None, proposal_id: str | None) -> bool:
+def listed(store, session_id: str | None, proposal_id: str | None, fm: dict | None = None) -> bool:
     """Whether a proposal is on the `suggested` list of the session it names: a suggestion that is not has no session
     as far as who decides it and who becomes an author."""
-    if not session_id or not proposal_id or not sessions.exists(store, session_id):
+    if not session_id or not proposal_id:
         return False
-    return proposal_id in sessions.load(store, session_id)[0].get("suggested", [])
+    if fm is None:
+        if not sessions.exists(store, session_id):
+            return False
+        fm = sessions.load(store, session_id)[0]
+    return proposal_id in fm.get("suggested", [])
 
 
 def speakers_of(store, session_id: str | None, turns=None, proposal_id: str | None = None) -> list[str]:
@@ -73,13 +77,28 @@ def speakers_of(store, session_id: str | None, turns=None, proposal_id: str | No
                               if t["n"] in want and sessions.is_person(t) and not sessions.is_anonymous(t["speaker"])))
 
 
-def spoke_in(store, session_id: str, actor: str, upto: int | None = None) -> bool:
-    """Whether `actor` spoke a person turn of the session, numbered `upto` or lower when given."""
+def spoke_in(store, session_id: str, actor: str, upto: int | None = None, fm: dict | None = None) -> bool:
+    """Whether `actor` spoke a person turn of the session, numbered `upto` or lower when given. `fm` is the session's
+    frontmatter when the caller has it loaded."""
+    if fm is None:
+        if not sessions.exists(store, session_id):
+            return False
+        fm, _ = sessions.load(store, session_id)
+    return any(sessions.is_person(t) and _same(t["speaker"], actor) and (upto is None or t["n"] <= upto)
+               for t in fm["turns"])
+
+
+def opened_by(store, session_id: str, actor: str) -> bool:
+    """Whether `actor` may close or reopen the session besides a maintainer: the person who started it (the first
+    participant), whoever spoke first in it (an unnamed speaker of a transcript never counts), or, for a transcript,
+    the person who published it (`consent.by`)."""
     if not sessions.exists(store, session_id):
         return False
     fm, _ = sessions.load(store, session_id)
-    return any(sessions.is_person(t) and _same(t["speaker"], actor) and (upto is None or t["n"] <= upto)
-               for t in fm["turns"])
+    first = next((t["speaker"] for t in fm["turns"] if sessions.is_person(t) and not sessions.is_anonymous(t["speaker"])), None)
+    started = (fm.get("participants") or [{}])[0].get("id")
+    publisher = (fm.get("consent") or {}).get("by")
+    return any(_same(actor, who) for who in (first, started, publisher))
 
 
 def _idea(store, idea):
@@ -113,11 +132,12 @@ def _not_author(action: str, iid: str) -> str:
 
 
 def may(kb, actor: str | None, role: str | None, action: str, idea=None, proposal=None,
-        session: str | None = None, transcript=None) -> tuple[bool, str]:
+        session: str | None = None, transcript=None, session_fm: dict | None = None) -> tuple[bool, str]:
     """`(allowed, reason)`: whether `actor`, who holds `role` on `kb`, may do `action` (one of `ACTIONS`).
     `idea` is an idea's frontmatter or id, for the edit actions; `proposal` is a proposal or its id, for accept and
     drop; `session` is a session id, for `session-notes`; `transcript` is a transcript's review record, for the `REVIEW`
-    actions. The reason is empty when allowed, else a sentence."""
+    actions; `session_fm` is the session of a suggestion when the caller has it loaded (a page checking every
+    suggestion of one session reads it once). The reason is empty when allowed, else a sentence."""
     if action not in ACTIONS:
         raise ValueError(f"unknown action {action!r}")
     if role is None or not kb.is_shared:
@@ -137,6 +157,10 @@ def may(kb, actor: str | None, role: str | None, action: str, idea=None, proposa
         return False, (f"only the person who imported {(transcript or {}).get('id', 'this transcript')} and the maintainers "
                        "can review, publish, or discard it")
     store = Store(kb)
+    if action == "close":
+        if session and actor and opened_by(store, session, actor):
+            return True, ""
+        return False, f"only a maintainer, or the person who started {session}, spoke first in it, or published it can close or reopen it"
     if action == "session-notes":
         if session and actor and spoke_in(store, session, actor):
             return True, ""
@@ -156,9 +180,10 @@ def may(kb, actor: str | None, role: str | None, action: str, idea=None, proposa
         return True, ""
     if kind == "ideation-suggest":
         sid = patch.get("session")
-        if listed(store, sid, p.get("id")):
+        fm = session_fm if session_fm is not None and session_fm.get("session_id") == sid else None
+        if listed(store, sid, p.get("id"), fm):
             cited = [n for n in patch.get("turns") or [] if isinstance(n, int)]
-            if actor and spoke_in(store, sid, actor, upto=max(cited) if cited else None):
+            if actor and spoke_in(store, sid, actor, upto=max(cited) if cited else None, fm=fm):
                 return True, ""
             return False, (f"only the people who were in {sid} up to the turns this came from, and the maintainers, "
                            "decide what came out of it")

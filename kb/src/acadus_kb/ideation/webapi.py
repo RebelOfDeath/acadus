@@ -9,10 +9,10 @@ from __future__ import annotations
 
 from acadus_kb import apply, ask
 from acadus_kb.kb import KBError, Store
-from acadus_kb.proposals import find, open_proposals
+from acadus_kb.proposals import open_proposals
 from acadus_kb.web import NOTES_MAX, WebRoute
 
-from . import converse, model, ops, sessions, sharing, view
+from . import converse, groups, model, ops, recap, sessions, sharing, view
 from .cli import _write as write_through
 from .grounding import Grounder, entry_of
 from .proposals import KINDS_REQUIRED
@@ -67,8 +67,9 @@ def _role(env):
     return getattr(env, "role", None)
 
 
-def _can(env, request, action: str, idea=None, proposal=None) -> dict:
-    ok, why = sharing.may(env.kb, ops.who(env.kb, env.who(request)), _role(env), action, idea=idea, proposal=proposal)
+def _can(env, request, action: str, idea=None, proposal=None, session=None, session_fm=None) -> dict:
+    ok, why = sharing.may(env.kb, ops.who(env.kb, env.who(request)), _role(env), action, idea=idea, proposal=proposal,
+                          session=session, session_fm=session_fm)
     return {"allowed": ok, "reason": why}
 
 
@@ -132,12 +133,10 @@ def list_sessions(env, request, body) -> dict:
     return view.list_sessions(env.kb, limit=int(_q(request, "limit", 200)))
 
 
-def _suggestion(store, row: dict) -> dict:
+def _suggestion(row: dict, p: dict | None) -> dict:
     """A session's suggestion as the page needs it: its state, what it proposes, and which turns it came from."""
-    found = find(store, row["proposal"])
-    if found is None:
+    if p is None:
         return row
-    p = found[1]
     patch = p.get("patch") or {}
     out = {**row, "created_at": p.get("created_at"), "created_by": p.get("created_by"), "patch": patch,
            "turns": patch.get("turns") or []}
@@ -148,18 +147,39 @@ def _suggestion(store, row: dict) -> dict:
 
 
 def get_session(env, request, body) -> dict:
+    """The whole session for the page. The session, the proposals behind its suggestions, and the ideas index are each
+    read once for the request."""
     kb, sid = env.kb, request.path_params["id"]
-    out = view.session_view(kb, sid, user=env.who(request))
-    store = Store(kb)
-    out["suggestions"] = [_suggestion(store, s) for s in out["suggestions"]]
+    loaded: dict = {}
+    out = view.session_view(kb, sid, user=env.who(request), loaded=loaded)
+    fm, proposals = loaded["session"], loaded.get("proposals", {})
+    out["suggestions"] = [_suggestion(row, proposals.get(row["proposal"])) for row in out["suggestions"]]
     for row in out["suggestions"]:
-        if row.get("status") == "open":
-            found = find(store, row["proposal"])
-            row["can"] = {a: _can(env, request, a, proposal=found[1]) for a in sharing.PROPOSAL} if found else {}
-    out["turn_records"] = {str(n): r for n, r in sessions.turn_records(kb, sid).items()}
-    out["in_progress"] = converse.turn_in_progress(kb, sid)
+        p = proposals.get(row["proposal"])
+        if row.get("status") == "open" and p is not None:
+            row["can"] = {a: _can(env, request, a, proposal=p, session_fm=fm) for a in sharing.PROPOSAL}
+        elif row.get("status") == "open":
+            row["can"] = {}
+    records = sessions.turn_records(kb, sid)
+    out["turn_records"] = {str(n): r for n, r in records.items()}
+    out["digest"] = view.session_digest(fm, [{"proposal": r["proposal"], "status": r["status"], "idea": r.get("idea")}
+                                             for r in out["suggestions"]], records)
+    out["in_progress"] = converse.turn_state(kb, sid) or False        # {by, since, what} while someone is speaking
     out["shared"] = kb.is_shared
+    out["can"] = {a: _can(env, request, a, session=sid) for a in ("recap", "close")}
     return out
+
+
+def get_session_state(env, request, body) -> dict:
+    """What a page polls: how many turns, whether anyone is speaking, whether the session is closed, and a digest of
+    the suggestions' states and the turns' recorded drops. The page fetches the whole session only when it changes."""
+    kb, sid = env.kb, request.path_params["id"]
+    store = Store(kb)
+    fm, _ = sessions.load(store, sid)
+    rows = [view.suggestion_status(store, pid) for pid in fm["suggested"]]
+    records = sessions.turn_records(kb, sid)
+    return {"id": sid, "turns": len(fm["turns"]), "closed": sessions.status_of(fm) == "closed",
+            "in_progress": converse.turn_state(kb, sid) or False, "digest": view.session_digest(fm, rows, records)}
 
 
 def list_suggestions(env, request, body) -> dict:
@@ -297,9 +317,13 @@ def new_session(env, request, body) -> dict:
     who = ops.who(kb, env.who(request))
     _gate(env, request, who, "create_session")
     title = _text(body, "title") or f"Conversation of {model.stamp()[:10]}"
-    res = _write(env, request, "session new", lambda s: {"session": sessions.create(s, title=title, who=who)}, "new session")
+    kind = _text(body, "kind") or "chat"
+    if kind not in ("chat", "group"):
+        raise KBError("a session made here is a chat or a group session")
+    res = _write(env, request, "session new", lambda s: {"session": sessions.create(s, title=title, who=who, kind=kind)},
+                 "new session")
     fm = res.pop("session")
-    res.update(session=fm["session_id"], title=fm["title"])
+    res.update(session=fm["session_id"], title=fm["title"], kind=fm["kind"])
     if kb.is_shared:
         res["visibility"] = "visible to every reader of this knowledge base"
     return res
@@ -324,6 +348,7 @@ def say(env, request, body) -> dict:
     text = converse.check_text(kb, _text(body, "text", True))
     if not sessions.exists(Store(kb), sid):
         raise KBError(f"no session {sid!r}")
+    converse.check_open(Store(kb), sid)
     if converse.turn_in_progress(kb, sid):
         raise KBError("a turn is already in progress in this session")
     role = getattr(env, "role", None)
@@ -342,6 +367,56 @@ def say(env, request, body) -> dict:
             res.setdefault("notes", []).append(f"the change was not committed: {type(e).__name__}: {e}")
         emit({**res, "type": "ideation", "final": True})
     return env.start_run(request, "ideation", run, session=sid)
+
+
+def recap_session(env, request, body) -> dict:
+    """Writes a recap turn (see `recap.recap`) in the background and ends the stream with one `ideation` event whose
+    `status` says how it went; with `plan` true it answers at once with the estimate and starts nothing."""
+    kb, sid = env.kb, request.path_params["id"]
+    who = ops.who(kb, env.who(request))
+    _gate(env, request, who, "recap")
+    if not sessions.exists(Store(kb), sid):
+        raise KBError(f"no session {sid!r}")
+    if body.get("plan"):
+        return recap.plan(kb, sid, who)
+    converse.check_open(Store(kb), sid, recap=True)
+    if converse.turn_in_progress(kb, sid):
+        raise KBError("a turn is already in progress in this session")
+    role = getattr(env, "role", None)
+
+    def run(emit):
+        res = recap.recap(kb, sid, who, role=role)
+        try:
+            env.wrote(request, f"recap of {sid}", cost_usd=res.get("cost_usd"))
+        except Exception as e:      # the recap is stored in the KB's files whether or not the commit worked
+            res.setdefault("notes", []).append(f"the change was not committed: {type(e).__name__}: {e}")
+        emit({**res, "type": "ideation", "final": True})
+    return env.start_run(request, "ideation", run, session=sid)
+
+
+def _close(env, request, status: str) -> dict:
+    kb, sid = env.kb, request.path_params["id"]
+    _gate(env, request, ops.who(kb, env.who(request)), "close", session=sid)
+    with converse.exclusive(kb, sid, ops.who(kb, env.who(request))):
+        res = _write(env, request, f"session {status}", lambda s: sessions.set_status(s, sid, status),
+                     f"{'close' if status == 'closed' else 'reopen'} {sid}")
+    fm = res.pop("session")
+    return {**res, "session": sid, "closed": sessions.status_of(fm) == "closed"}
+
+
+def close_session(env, request, body) -> dict:
+    return _close(env, request, "closed")
+
+
+def reopen_session(env, request, body) -> dict:
+    return _close(env, request, "open")
+
+
+def my_notes(env, request, body) -> dict:
+    """The acting person's own notes on a session, kept in their overlay and never in the record (reader: everyone may
+    keep their own). A personal KB has none: its session Notes are the owner's."""
+    sid = request.path_params["id"]
+    return groups.set_my_notes(env.kb, sid, env.who(request), _notes(body))
 
 
 def _suggestion_proposal(env, pid: str) -> dict:
@@ -402,8 +477,13 @@ def routes() -> tuple:
         R("/sessions", fn=list_sessions, role="reader"),
         R("/sessions", fn=new_session, method="POST", role="contributor"),
         R("/sessions/{id}", fn=get_session, role="reader"),
+        R("/sessions/{id}/state", fn=get_session_state, role="reader"),
         R("/sessions/{id}/say", fn=say, method="POST", role="contributor"),
         R("/sessions/{id}/notes", fn=session_notes, method="PUT", role="contributor"),
+        R("/sessions/{id}/my-notes", fn=my_notes, method="PUT", role="reader"),
+        R("/sessions/{id}/recap", fn=recap_session, method="POST", role="contributor"),
+        R("/sessions/{id}/close", fn=close_session, method="POST", role="contributor"),
+        R("/sessions/{id}/reopen", fn=reopen_session, method="POST", role="contributor"),
         R("/suggestions", fn=list_suggestions, role="reader"),
         R("/suggestions/{id}/accept", fn=accept, method="POST", role="contributor"),
         R("/suggestions/{id}/drop", fn=drop, method="POST", role="contributor"),

@@ -2,6 +2,34 @@
 
 ## Unreleased
 
+- Group sessions over time. `ideation session new --group` (also the web and
+  `session_new` with `group`) starts a session of kind `group` on a shared
+  knowledge base; a personal one refuses it. One turn runs at a time, and
+  `GET /sessions/<id>` reports `in_progress: {by, since, what}`, which the page
+  shows as "<name> is speaking". The session page looks again every 15 seconds
+  while open and visible and draws new turns and suggestion states in place
+  without touching what is being typed; live streaming is not built.
+  `ideation session recap` (also the `session_recap` tool and a button) writes a
+  short "where we are" through one structured call (`ideation.recap`, capped by
+  the new `[ideation] recap_budget_usd`, default 0.10), citing turns as
+  `[[turn:N]]` with citations of missing turns removed, stored as an assistant
+  turn with `kind: "recap"`; it is never automatic and has a `--plan`.
+  Each person's private notes on a session live in their own overlay
+  (`PUT /sessions/<id>/my-notes`, returned as `my_notes`), never in the record,
+  index, snapshot, git, or another person's view. `ideation session close` and
+  `reopen` (a maintainer, or whoever started or first spoke in the session)
+  set `status: closed`, which refuses new turns and recaps but not deciding
+  suggestions. The session schema gains optional `status` and a turn `kind`.
+  Review fixes: a shared turn's reply runs with no user, so no private notes or
+  reading state reach a record; `kind set` moves session notes with the kind
+  through a new extension hook, `Extension.on_convert`, and `notes_restored`
+  counts papers only; the page polls a light `/sessions/<id>/state` route,
+  slows to 15 s after two minutes of one turn, stops on 401, 403, 404 with a
+  reason, backs off on other errors, never disables the text box, and keeps
+  drafts across a redraw; a recap names no speaker; closing takes the turn
+  lock; recap settings are parsed like the turn's, and its citations are kept
+  only for the turns the model saw.
+
 - Meeting transcripts for ideation. `ideation transcript import` reads WebVTT,
   SRT, `Name: text` text, or JSON into the new private folder `transcripts/`
   (git-ignored, never indexed, never in a snapshot, an export, an MCP

@@ -10,7 +10,7 @@ from acadus_kb.proposals import file_proposal
 from acadus_kb.tools import LayerArg, ext_tool
 from acadus_kb.validate import Validator
 
-from . import converse, model, ops, sharing, view
+from . import converse, model, ops, recap, sharing, view
 from . import transcript_tools
 from . import results as rres
 from . import trajectory as traj
@@ -184,16 +184,18 @@ def sessions(kb, ctx, limit: int = 20) -> dict:
     return view.list_sessions(kb, limit=limit)
 
 
-@ext_tool("Start a conversation session titled `label`, for the acting user. Returns its id; `session_say` talks in it.",
-          writes=True, min_role="contributor")
-def session_new(kb, ctx, label: str) -> dict:
+@ext_tool("Start a conversation session titled `label`, for the acting user. Returns its id; `session_say` talks in it. "
+          "`group` true starts a group session, which any contributor may speak in, one turn at a time; it needs a "
+          "shared knowledge base.", writes=True, min_role="contributor")
+def session_new(kb, ctx, label: str, group: bool = False) -> dict:
     who = ops.who(kb, ctx.user)
     sharing.check_ctx(kb, ctx, "create_session")
     try:
-        fm = converse._write(kb, "session new", lambda s: srec.create(s, title=label, who=who))
+        fm = converse._write(kb, "session new", lambda s: srec.create(s, title=label, who=who,
+                                                                       kind="group" if group else "chat"))
     except KBError as e:
         return {"status": "failure", "error": str(e)}
-    out = {"status": "success", "session": fm["session_id"], "title": fm["title"]}
+    out = {"status": "success", "session": fm["session_id"], "title": fm["title"], "kind": fm["kind"]}
     if kb.is_shared:
         out["visibility"] = "every reader of this knowledge base can read this session"
     return out
@@ -208,6 +210,19 @@ def session_new(kb, ctx, label: str) -> dict:
 def session_say(kb, ctx, session: str, text: str) -> dict:
     sharing.check_ctx(kb, ctx, "say")
     return converse.turn(kb, session, text, ctx.user, role=ctx.role)
+
+
+@ext_tool("Write a recap of a session: a short \"where we are\" over its latest turns and the ideas accepted from it, "
+          "citing turns as [[turn:N]], stored in the session as an assistant turn of kind `recap`. It calls a model "
+          "once, is never automatic, and is held to `[ideation] recap_budget_usd`. A closed session takes none. "
+          "`plan` true returns the estimated cost and what would be read, calls no model, and stores nothing.",
+          writes=True, min_role="contributor")
+def session_recap(kb, ctx, session: str, plan: bool = False) -> dict:
+    sharing.check_ctx(kb, ctx, "recap")
+    try:
+        return recap.plan(kb, session, ctx.user) if plan else recap.recap(kb, session, ctx.user, role=ctx.role)
+    except KBError as e:
+        return {"status": "failure", "error": str(e)}
 
 
 @ext_tool("List the results of this knowledge base, newest first: what runs showed about an idea version. Each row has "
@@ -258,7 +273,7 @@ def idea_contribute(kb, ctx, idea_id: str, to: str, plan: bool = False) -> dict:
     return contribute_extension(kb, "ideation", "idea", idea_id, to, plan=bool(plan), user=ctx.user)
 
 
-TOOLS = (ideas, idea_suggest, idea_ground, idea_edit, sessions, session_new, session_say, results, result_record, trajectory,
+TOOLS = (ideas, idea_suggest, idea_ground, idea_edit, sessions, session_new, session_say, session_recap, results, result_record, trajectory,
          idea_contribute, *transcript_tools.TOOLS)
 ASK_TOOLS = ("ideas", "sessions", "results", "trajectory")
 
@@ -279,7 +294,10 @@ Conversations are sessions, stored as `sessions/<id>.md` with an id like `sessio
 kb://sessions/<id>.md). A session is a node of kind `session`: `search` finds its turns, `get` returns its turns and
 the status of each suggestion drawn from it, and `sessions` lists them. An idea that came from a session has an edge
 to it with the relation `from-session`. `session_new` and `session_say` (contributor) start a session and talk in it as
-the acting user; `session_say` calls a model and files suggestions, and never creates an idea.
+the acting user; `session_say` calls a model and files suggestions, and never creates an idea. A group session
+(`session_new` with `group`, on a shared knowledge base) is one any contributor may speak in, one turn at a time; its
+`get` says who is speaking (`in_progress`) and whether it is `closed`, and `session_recap` (contributor) writes a short
+"where we are" into it on request. A closed session takes no new turns.
 
 Results are `results/<id>.md` with an id like `result-triage-cut-latency-q7m2xa`: what runs showed about one version
 of an idea (`tests` is `<idea id>@<n>`), with an outcome (supports, contradicts, mixed, inconclusive), a statement a

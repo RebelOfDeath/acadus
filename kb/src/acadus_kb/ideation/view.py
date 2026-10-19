@@ -249,7 +249,7 @@ def _list_one(kb, type=None, status=None, author=None, about=None, stale=None, l
 
 # Sessions ------------------------------------------------------------------------------------
 
-def suggestion_status(store: Store, proposal_id: str) -> dict:
+def suggestion_status(store: Store, proposal_id: str, loaded: dict | None = None) -> dict:
     """One suggestion of a session: still `open`, `accepted` (with the idea it became), `dropped` (a person rejected
     it), `obsolete`, or `missing` (the proposal file is gone)."""
     from acadus_kb.proposals import find
@@ -257,6 +257,8 @@ def suggestion_status(store: Store, proposal_id: str) -> dict:
     if found is None:
         return {"proposal": proposal_id, "status": "missing"}
     _, p = found
+    if loaded is not None:
+        loaded.setdefault("proposals", {})[proposal_id] = p        # the caller needs the proposal too: read it once
     row = {"proposal": proposal_id, "kind": p["kind"], "summary": p["summary"]}
     decision = p.get("decision")
     if not decision:
@@ -267,7 +269,33 @@ def suggestion_status(store: Store, proposal_id: str) -> dict:
     return {**row, "status": {"rejected": "dropped"}.get(outcome, outcome or "closed")}
 
 
-def session_view(kb, node_id: str, user=None, turns_limit: int | None = None) -> dict:
+def ideas_from(kb, session_id: str) -> list[str]:
+    """The ids of the ideas whose `sources` name this session, from the index (one query, not a read of every idea)."""
+    import json
+    try:
+        con = index.open_read(kb)
+        try:
+            rows = con.execute("SELECT id, json FROM ideation_ideas ORDER BY id").fetchall()
+        finally:
+            con.close()
+        return [r["id"] for r in rows if any(s.get("session") == session_id for s in json.loads(r["json"]).get("sources") or [])]
+    except Exception:           # no index yet (or one without the ideation tables): read the idea files
+        store = Store(kb)
+        return [i for i in ops.ids(store) if any(s.get("session") == session_id for s in ops.load(store, i)[0].get("sources") or [])]
+
+
+def session_digest(fm: dict, rows: list[dict], records: dict) -> str:
+    """A short fingerprint of what a session page draws that can change: the number of turns, whether it is closed,
+    each suggestion's state, and what the turns' extractions recorded. A page that holds the same digest has nothing
+    new to draw."""
+    import hashlib
+    import json
+    keyed = json.dumps([len(fm["turns"]), sessions.status_of(fm), [[r["proposal"], r["status"], r.get("idea")] for r in rows],
+                        {str(k): v for k, v in sorted(records.items())}], sort_keys=True, default=str)
+    return hashlib.sha1(keyed.encode()).hexdigest()[:16]
+
+
+def session_view(kb, node_id: str, user=None, turns_limit: int | None = None, loaded: dict | None = None) -> dict:
     """A session as `get` presents it: its turns once (the last `turns_limit` of them, with `truncated` and the total
     when there are more; all of them when it is None), who took part, and each suggestion with its status. The
     frontmatter here has no `turns` and there is no rendered transcript, so nothing is said twice; the whole record is
@@ -280,14 +308,20 @@ def session_view(kb, node_id: str, user=None, turns_limit: int | None = None) ->
     if text is None:
         raise KBError(f"no session {node_id!r}")
     fm, secs = sessions.parse(text)
-    ideas = [i for i in ops.ids(store) if any(s.get("session") == node_id for s in ops.load(store, i)[0].get("sources") or [])]
+    if loaded is not None:
+        loaded["session"] = fm
+    ideas = ideas_from(kb, node_id)
     turns = fm["turns"]
     shown = turns if turns_limit is None or len(turns) <= turns_limit else turns[-turns_limit:]
     out = {"kind": "session", "id": fm["session_id"], "path": sessions.rel_of(node_id),
            "frontmatter": {k: v for k, v in fm.items() if k != "turns"}, "sections": {"Notes": secs.get("Notes", "")},
            "title": fm["title"], "participants": fm["participants"], "turns": shown, "total_turns": len(turns),
            "truncated": len(shown) < len(turns), "pending_replies": len(sessions.pending_replies(kb, node_id)),
-           "suggestions": [suggestion_status(store, p) for p in fm["suggested"]], "ideas": ideas}
+           "suggestions": [suggestion_status(store, p, loaded) for p in fm["suggested"]], "ideas": ideas}
+    out["closed"] = sessions.status_of(fm) == "closed"
+    from . import groups
+    if kb.is_shared and groups.person(user):
+        out["my_notes"] = groups.my_notes(kb, node_id, user)       # the acting person's own, from their overlay; nobody else's
     if out["truncated"]:
         out["note"] = f"the last {len(shown)} of {len(turns)} turns; the whole record is the resource kb://{out['path']}"
     return out
@@ -301,7 +335,8 @@ def list_sessions(kb, limit: int = 20) -> dict:
     finally:
         con.close()
     import json
-    out = [{"id": r["id"], "title": r["title"], "kind": r["kind"], "created_at": r["created_at"], "turns": r["turns"],
+    out = [{"id": r["id"], "title": r["title"], "kind": r["kind"], "status": sessions.status_of(json.loads(r["json"])),
+            "created_at": r["created_at"], "turns": r["turns"],
             "suggested": r["suggested"], "participants": [p["id"] for p in json.loads(r["json"])["participants"]]}
            for r in rows]
     return {"sessions": out[:max(1, int(limit))], "total": len(out)}

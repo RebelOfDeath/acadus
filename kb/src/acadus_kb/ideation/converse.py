@@ -16,6 +16,7 @@ Four steps (design/ideation.md, "A turn, step by step"):
 Nothing raises past `turn`: a failure is a result with `status: failure`, and the person's turn stays."""
 from __future__ import annotations
 
+import contextlib
 import json
 import os
 import re
@@ -106,10 +107,10 @@ class TurnLock(Lock):
     gone, when the same pid has another start token (a restart reused the pid), or when it is older than the turn's
     time limit (`web.ask_timeout_s`) plus a margin, so a hung or killed turn never locks a session for good."""
 
-    def __init__(self, kb: KB, session_id: str):
-        super().__init__(kb, "ideation turn")
+    def __init__(self, kb: KB, session_id: str, who: str | None = None, what: str = "turn"):
+        super().__init__(kb, f"ideation {what}")
         self.path = kb.state / "ideation" / "locks" / f"{session_id}.lock"
-        self.extra = {"token": PROCESS_TOKEN}
+        self.extra = {"token": PROCESS_TOKEN, **({"by": who} if who else {}), "what": what}
         self.limit_s = _num({"x": kb.config.get("web.ask_timeout_s")}, "x", 600, float) + LOCK_MARGIN_S
 
     def _stale(self) -> bool:
@@ -128,13 +129,62 @@ class TurnLock(Lock):
         try:
             return super().__enter__()
         except LockBusy:
-            raise KBError("a turn is already in progress in this session") from None
+            raise TurnBusy("a turn is already in progress in this session") from None
+
+
+class TurnBusy(KBError):
+    """Another turn (or a recap) holds the session's turn lock."""
+
+
+@contextlib.contextmanager
+def exclusive(kb: KB, session_id: str, who: str | None, what: str = "close", wait_s: float | None = None):
+    """The session's turn lock for a change that must not interleave with a turn (closing or reopening). A turn
+    that holds it is waited for, up to `reply_lock_wait_s`, so a turn either started before the change and finishes
+    first, or starts after it and sees it."""
+    deadline = time.monotonic() + (settings(kb)["reply_lock_wait_s"] if wait_s is None else wait_s)
+    while True:
+        try:
+            lock = TurnLock(kb, session_id, who, what)
+            lock.__enter__()
+            break
+        except TurnBusy:
+            if time.monotonic() >= deadline:
+                raise
+            time.sleep(0.25)
+    try:
+        yield
+    finally:
+        lock.__exit__(None, None, None)
 
 
 def turn_in_progress(kb: KB, session_id: str) -> bool:
     """Whether a live process is in the middle of a turn of this session (its lock file names a process that exists)."""
     lock = TurnLock(kb, session_id)
     return lock.path.exists() and not lock._stale()
+
+
+def turn_state(kb: KB, session_id: str) -> dict | None:
+    """Who is speaking in a session right now: `{by, since, what}` (`what` is `turn` or `recap`; `by` is absent for a
+    turn that was started with no name), or None when no live process holds the session's turn lock."""
+    lock = TurnLock(kb, session_id)
+    if not lock.path.exists() or lock._stale():
+        return None
+    info = lock._info()
+    what = info.get("what") or "turn"
+    if what == "close":
+        return None             # a status change holds the lock for a moment; nobody is speaking
+    return {"by": info.get("by") if what == "turn" else None, "since": info.get("at"), "what": what}
+
+
+def check_open(store: Store, session_id: str, recap: bool = False) -> None:
+    """Raises a KBError when nothing may be added to the session: it is closed (its suggestions can still be decided),
+    or it is a published transcript, which takes a recap and nothing else. Every path that adds a turn calls this
+    under the session's turn lock."""
+    fm, _ = sessions.load(store, session_id)
+    if sessions.status_of(fm) == "closed":
+        raise KBError(sessions.closed_message(session_id))
+    if fm.get("kind") == "transcript" and not recap:
+        raise KBError("a transcript session takes no new turns: it records a meeting as it was published (a recap can be added)")
 
 
 def flush(kb: KB, session_id: str) -> int:
@@ -426,6 +476,7 @@ def plan(kb: KB, session_id: str, text: str, user=None) -> dict:
     text = check_text(kb, text)
     store = Store(kb)
     fm, _ = sessions.load(store, session_id)
+    check_open(store, session_id)
     prior = fm["turns"][-settings(kb)["context_turns"]:] if settings(kb)["context_turns"] else []
     person = {"n": len(fm["turns"]) + 1, "speaker": who, "text": text}
     question = render_question(prior, person)
@@ -460,7 +511,8 @@ def _turn(kb: KB, session_id: str, text: str, user, emit, role, state: dict) -> 
     text = check_text(kb, text)
     if not sessions.exists(Store(kb), session_id):
         raise KBError(f"no session {session_id!r}")
-    with TurnLock(kb, session_id):
+    with TurnLock(kb, session_id, who):
+        check_open(Store(kb), session_id)           # under the lock: a close either came before this turn or waits for it
         return _locked_turn(kb, session_id, text, who, cfg, emit, role, state)
 
 
@@ -551,8 +603,10 @@ def _reply(kb, log, fm, prior, person, who, cfg, emit, role) -> dict:
         entry.update(model=model, effort=effort, version=llm.stage_version(kb, STAGE_CONVERSE), engine=engine)
         plan = ask.prepare(kb, system=kb.load_prompt(STAGE_CONVERSE), tools=ask_tools_for(kb), model=model, effort=effort,
                            budget_usd=cfg["budget"])
-        result = ask.run(kb, plan, render_question(prior, person), user=who if "@" in who else None, emit=tap, role=role,
-                         report=report)
+        # In a shared KB the reply runs with no user: what it reads is written into a record every reader sees, so it
+        # must not see the speaker's private notes or reading state. A personal KB's owner's state may inform it.
+        reader = who if "@" in who and not kb.is_shared else None
+        result = ask.run(kb, plan, render_question(prior, person), user=reader, emit=tap, role=role, report=report)
     except Exception as e:
         return failed(str(e) if isinstance(e, KBError) else f"{type(e).__name__}: {e}")
     if result is None:

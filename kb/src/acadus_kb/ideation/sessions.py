@@ -19,9 +19,13 @@ KINDS = ("chat", "transcript", "group")
 ASSISTANT = "assistant"
 SECTIONS = ["Transcript", "Notes"]
 DERIVED = ["Transcript"]
-KEY_ORDER = ["session_id", "title", "kind", "participants", "created_at", "consent", "source", "turns", "suggested"]
+KEY_ORDER = ["session_id", "title", "kind", "status", "participants", "created_at", "consent", "source", "turns", "suggested"]
+STATUSES = ("open", "closed")
+RECAP = "recap"                  # the `kind` of an assistant turn that sums up where a session stands
 ANONYMOUS_RE = re.compile(r"^(external-\d+|unknown)$")        # the speakers of a transcript no one can name: never authors
 NO_TURNS = "_No turns yet._"
+NOT_SHARED = ("a group session needs a shared knowledge base, and this one is personal; a personal knowledge base keeps "
+              "its owner's own conversations (`acadus-kb kind set shared` makes it a group's)")
 
 
 def rel_of(session_id: str) -> str:
@@ -100,9 +104,10 @@ def derived_sections(fm: dict) -> dict[str, str]:
     turns = fm.get("turns") or []
     if not turns:
         return {"Transcript": NO_TURNS}
-    def head(t):        # a transcript turn also says how far into the meeting it was said
+    def head(t):        # a transcript turn also says how far into the meeting it was said; a recap says so
         into = f", {_clock(t['start'])} into the meeting" if isinstance(t.get("start"), (int, float)) else ""
-        return f"**Turn {t['n']}, {t['speaker']}, {t['at']}{into}**"
+        recap = ", recap" if t.get("kind") == RECAP else ""
+        return f"**Turn {t['n']}, {t['speaker']}, {t['at']}{into}{recap}**"
     blocks = [f"{head(t)}\n\n{_quote(t['text'])}" for t in turns]
     return {"Transcript": "\n\n".join(blocks)}
 
@@ -131,8 +136,11 @@ def history_problems(old: dict, new: dict, renaming: bool = False) -> list[str]:
         return [{k: v for k, v in t.items() if k != "speaker"} if renaming and isinstance(t, dict) else t for t in turns]
     if isinstance(ot, list) and isinstance(nt, list) and words(nt[:len(ot)]) != words(ot):
         out.append("an earlier turn was changed or removed; turns are only appended to (a correction is a new turn)")
-    if old.get("kind") == "transcript" and isinstance(ot, list) and isinstance(nt, list) and len(nt) != len(ot):
-        out.append("a transcript session's turns are fixed when it is published; nothing is appended to it")
+    if old.get("kind") == "transcript" and isinstance(ot, list) and isinstance(nt, list):
+        # the meeting is fixed when it is published; the only thing a later write adds is a recap of it
+        added = nt[len(ot):]
+        if len(nt) < len(ot) or any(not isinstance(t, dict) or t.get("kind") != RECAP for t in added):
+            out.append("a transcript session's turns are fixed when it is published; only a recap is appended to it")
     os_, ns = old.get("suggested"), new.get("suggested")
     if isinstance(os_, list) and isinstance(ns, list) and ns[:len(os_)] != os_:
         out.append("suggested only grows: an earlier entry was changed or removed")
@@ -161,6 +169,8 @@ def turn_problems(turns: list[dict]) -> list[str]:
         bad = check_turn_text(t.get("text"))
         if bad:
             out.append(f"turn {t.get('n')}: {bad}")
+        if t.get("kind") == RECAP and is_person(t):
+            out.append(f"turn {t.get('n')}: only an assistant turn can be a recap")
         if "reply_to" in t and (t["reply_to"] not in persons or t["reply_to"] >= t.get("n", 0) or is_person(t)):
             out.append(f"turn {t.get('n')}: reply_to must name an earlier turn of a person, and only an assistant turn has one")
     return out
@@ -197,6 +207,8 @@ def create(store, *, title: str, who: str, kind: str = "chat", now: str | None =
         raise KBError(bad)
     if kind not in KINDS:
         raise KBError(f"kind must be one of {', '.join(KINDS)}")
+    if kind == "group" and not store.kb.is_shared:
+        raise KBError(NOT_SHARED)
     now = now or now_utc()
     sid = new_id(title, f"{now}|{who}", taken=set(ids(store)))
     fm = blank(sid, title=title, who=who, now=now, kind=kind)
@@ -205,18 +217,20 @@ def create(store, *, title: str, who: str, kind: str = "chat", now: str | None =
 
 
 def append_turn(store, session_id: str, speaker: str, text: str, now: str | None = None,
-                reply_to: int | None = None) -> dict:
+                reply_to: int | None = None, kind: str | None = None) -> dict:
     """Appends one turn and returns it. A new speaker joins the participants (the assistant does not). An assistant
-    turn records `reply_to`, the number of the person turn it answers."""
+    turn records `reply_to`, the number of the person turn it answers; a recap (`kind="recap"`) answers none."""
     bad = check_turn_text(text)
     if bad:
         raise KBError(bad)
     fm, notes = load(store, session_id)
-    if fm.get("kind") == "transcript":
+    if fm.get("kind") == "transcript" and kind != RECAP:
         raise KBError("a transcript session takes no new turns: it records a meeting as it was published")
     turn = {"n": len(fm["turns"]) + 1, "speaker": speaker, "text": normalize_text(text), "at": now or now_utc()}
     if reply_to is not None:
         turn["reply_to"] = reply_to
+    if kind is not None:
+        turn["kind"] = kind
     fm = {**fm, "turns": [*fm["turns"], turn]}
     if speaker != ASSISTANT and speaker not in {p["id"] for p in fm["participants"]}:
         fm["participants"] = [*fm["participants"], {"id": speaker}]
@@ -232,6 +246,30 @@ def set_notes(store, session_id: str, text: str) -> dict:
     if changed:
         put(store, fm, f"\n{text}\n" if text else "")
     return {"session": fm, "changed": changed}
+
+
+def status_of(fm: dict) -> str:
+    return fm.get("status") or "open"
+
+
+def set_status(store, session_id: str, status: str) -> dict:
+    """Closes or reopens a session (`status` is `closed` or `open`). A reopened session drops the key, so a record that
+    was never closed and one that was reopened read the same. Returns `{session, changed}`."""
+    if status not in STATUSES:
+        raise KBError(f"status must be one of {', '.join(STATUSES)}")
+    fm, notes = load(store, session_id)
+    changed = status_of(fm) != status
+    if changed:
+        fm = {k: v for k, v in fm.items() if k != "status"}
+        if status == "closed":
+            fm["status"] = "closed"
+        put(store, fm, notes)
+    return {"session": fm, "changed": changed}
+
+
+def closed_message(session_id: str) -> str:
+    return (f"{session_id} is closed, so it takes no new turns; reopen it first "
+            f"(`acadus-kb ideation session reopen {session_id}`). Its suggestions can still be decided")
 
 
 def add_suggested(store, session_id: str, proposal_ids: list[str]) -> list[str]:

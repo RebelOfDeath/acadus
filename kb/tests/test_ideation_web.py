@@ -175,7 +175,8 @@ def test_a_second_turn_while_one_runs_is_refused(ikb, use):
     c = local(kb)
     sid = c.post(f"{PREFIX}/sessions", json={"title": "x"}).json()["session"]
     with converse.TurnLock(kb, sid):
-        assert c.get(f"{PREFIX}/sessions/{sid}").json()["in_progress"] is True
+        busy = c.get(f"{PREFIX}/sessions/{sid}").json()["in_progress"]
+        assert busy["by"] is None and busy["since"] and busy["what"] == "turn"
         r = c.post(f"{PREFIX}/sessions/{sid}/say", json={"text": SAID})
         assert r.status_code == 400 and "already in progress" in r.json()["error"]
 

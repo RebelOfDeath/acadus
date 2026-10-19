@@ -12,7 +12,7 @@ from acadus_kb.kb import KB, KBError, Lock, Store
 from acadus_kb.proposals import open_proposals
 from acadus_kb.validate import Validator
 
-from . import converse, model, ops, sessions, sharing, view
+from . import converse, model, ops, recap, sessions, sharing, view
 from . import results as rres
 from . import trajectory as traj
 from .grounding import Grounder, entry_of
@@ -281,12 +281,15 @@ def cmd_session_new(args) -> dict:
     who = ops.who(kb, _user(args))
     _may(kb, who, "create_session")
     title = args.title or f"Conversation of {model.stamp()[:10]}"
-    res = _write(kb, "session new", lambda s: {"session": sessions.create(s, title=title, who=who)})
+    kind = "group" if getattr(args, "group", False) else "chat"
+    if kind == "group" and not kb.is_shared:
+        raise KBError(sessions.NOT_SHARED)
+    res = _write(kb, "session new", lambda s: {"session": sessions.create(s, title=title, who=who, kind=kind)})
     if res["status"] != "success":
         return res
     fm = res.pop("session")
-    res.update(session=fm["session_id"], title=fm["title"])
-    say(f"Started {fm['session_id']}: {fm['title']}.")
+    res.update(session=fm["session_id"], title=fm["title"], kind=fm["kind"])
+    say(f"Started {'group session ' if kind == 'group' else ''}{fm['session_id']}: {fm['title']}.")
     if kb.is_shared:
         res["visibility"] = "visible to every reader of this knowledge base"
         say(f"This knowledge base is shared: the session is {res['visibility']}. "
@@ -297,8 +300,8 @@ def cmd_session_new(args) -> dict:
 
 def cmd_session_list(args) -> dict:
     res = view.list_sessions(_kb(args), limit=args.limit)
-    _table([[s["id"], s["kind"], s["turns"], s["suggested"], s["title"]] for s in res["sessions"]],
-           ["id", "kind", "turns", "suggested", "title"])
+    _table([[s["id"], s["kind"], s["status"], s["turns"], s["suggested"], s["title"]] for s in res["sessions"]],
+           ["id", "kind", "status", "turns", "suggested", "title"])
     return {"status": "success", **res}
 
 
@@ -306,13 +309,71 @@ def cmd_session_show(args) -> dict:
     kb = _kb(args)
     if sessions.exists(Store(kb), args.id):
         converse.flush(kb, args.id)         # a reply an earlier turn could not write goes in first
-    res = view.session_view(kb, args.id)
+    try:
+        me = ops.who(kb, _user(args)) if kb.is_shared else None        # to show your own private notes; no identity is no notes
+    except KBError:
+        me = None
+    res = view.session_view(kb, args.id, user=me)
+    if res.get("my_notes"):
+        say(f"Your private notes on this session:\n{res['my_notes'].strip()}\n")
+    if res["closed"]:
+        say(f"{args.id} is closed: it takes no new turns.\n")
+    state = converse.turn_state(kb, args.id)
+    if state:
+        say(f"{state.get('by') or 'someone'} is speaking here now (since {state['since']}).\n")
     for t in res["turns"]:
-        say(f"[{t['n']}] {t['speaker']} ({t['at']})\n{t['text']}\n")
+        say(f"[{t['n']}] {t['speaker']}{' (recap)' if t.get('kind') == sessions.RECAP else ''} ({t['at']})\n{t['text']}\n")
     for s in res["suggestions"]:
         say(f"suggestion {s['proposal']}: {s['status']}" + (f" ({s['idea']})" if s.get("idea") else "")
             + (f": {s['summary']}" if s.get("summary") else ""))
     return {"status": "success", **{k: v for k, v in res.items() if k != "sections"}}
+
+
+def cmd_session_recap(args) -> dict:
+    kb = _kb(args)
+    who = ops.who(kb, _user(args))
+    _may(kb, who, "recap")
+    if args.plan:
+        res = recap.plan(kb, args.id, who)
+        say(f"Plan for a recap of {args.id}: {res['model']} would read {res['turns_read']} turns"
+            f"{' and the last recap' if res['earlier_recap'] else ''} and {res['ideas']} accepted ideas "
+            f"({res['input_chars']} characters).")
+        say(f"Estimated cost ${res['estimate_usd']:.3f}; the recap budget is ${res['recap_budget_usd']:.2f}"
+            f"{'' if res['within_budget'] else ' (the estimate is over it, so the call would be refused)'}. "
+            "No model was called and nothing was stored.")
+        return res
+    res = recap.recap(kb, args.id, who)
+    if res["status"] != "success":
+        say(f"Failed: {res.get('error')}")
+        return res
+    say(f"[{res['turn']}] recap\n{res['text']}\n")
+    for n in res["notes"]:
+        say(f"note: {n}")
+    say(f"[${res['cost_usd']:.3f} of ${res['budget_usd']:.2f}]")
+    return res
+
+
+def _cmd_session_status(args, status: str) -> dict:
+    kb = _kb(args)
+    who = ops.who(kb, _user(args))
+    _may(kb, who, "close", session=args.id)
+    with converse.exclusive(kb, args.id, who):
+        res = _write(kb, f"session {status}", lambda s: sessions.set_status(s, args.id, status))
+    if res["status"] != "success":
+        return res
+    fm = res.pop("session")
+    res.update(session=args.id, closed=sessions.status_of(fm) == "closed")
+    verb = "Closed" if status == "closed" else "Reopened"
+    say(f"{verb} {args.id}." if res["changed"] else f"{args.id} is already {'closed' if status == 'closed' else 'open'}.")
+    return res
+
+
+def cmd_session_close(args) -> dict:
+    return _cmd_session_status(args, "closed")
+
+
+def cmd_session_reopen(args) -> dict:
+    return _cmd_session_status(args, "open")
 
 
 def cmd_say(args) -> dict:
@@ -555,10 +616,12 @@ def register(sub) -> None:
     user(s)
     s.set_defaults(func=cmd_accept)
 
-    s = sub.add_parser("session", help="conversation sessions: new, list, show")
+    s = sub.add_parser("session", help="conversation sessions: new, list, show, recap, close, reopen")
     ss = s.add_subparsers(dest="session_command", required=True)
     n = ss.add_parser("new", help="start a conversation session")
     n.add_argument("--title", help="a short title (default: the date)")
+    n.add_argument("--group", action="store_true",
+                   help="a group session: any contributor speaks in it, one turn at a time (needs a shared knowledge base)")
     user(n)
     n.set_defaults(func=cmd_session_new)
     n = ss.add_parser("list", help="list sessions, newest first")
@@ -566,7 +629,21 @@ def register(sub) -> None:
     n.set_defaults(func=cmd_session_list)
     n = ss.add_parser("show", help="show a session's turns and the status of each suggestion drawn from it")
     n.add_argument("id")
+    user(n)
     n.set_defaults(func=cmd_session_show)
+    n = ss.add_parser("recap", help="write a short \"where we are\" into the session (one model call, only when asked)")
+    n.add_argument("id")
+    n.add_argument("--plan", action="store_true", help="print the estimated cost and what would be read; call no model and store nothing")
+    user(n)
+    n.set_defaults(func=cmd_session_recap)
+    n = ss.add_parser("close", help="close a session: it takes no new turns (a maintainer, or the person who started it or spoke first)")
+    n.add_argument("id")
+    user(n)
+    n.set_defaults(func=cmd_session_close)
+    n = ss.add_parser("reopen", help="reopen a closed session")
+    n.add_argument("id")
+    user(n)
+    n.set_defaults(func=cmd_session_reopen)
 
     s = sub.add_parser("say", help="say something in a session: stores the turn, prints the reply, files suggestions")
     s.add_argument("session", help="the session id")

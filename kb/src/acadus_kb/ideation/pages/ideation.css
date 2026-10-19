@@ -86,6 +86,19 @@
 .ix-say .why { font: 500 .8rem/1.4 var(--f-mono); color: var(--ink-2); }
 .ix-thinking::after { content: ""; display: inline-block; width: .55em; height: 1em; background: var(--signal); vertical-align: -2px; margin-left: 3px; animation: blink .8s steps(2) infinite; }
 
+/* A group session: who is speaking, a recap, and my private notes */
+.ix-speaking { font: 700 .78rem/1 var(--f-mono); text-transform: uppercase; letter-spacing: .05em; color: var(--on-signal); background: var(--signal);
+  padding: 8px 10px; display: inline-flex; align-items: center; gap: 8px; }
+.ix-speaking::before { content: ""; width: .5em; height: .9em; background: currentColor; animation: blink .8s steps(2) infinite; }
+.ix-turn.recap { background: color-mix(in srgb, var(--ink) 4%, transparent); box-shadow: inset 4px 0 0 var(--signal); }
+.ix-turn.recap.hl { background: color-mix(in srgb, var(--signal) 10%, transparent); }
+.ix-turn.recap .ix-who { padding-left: 14px; }
+.ix-recap p { margin: 0 0 10px; font: 400 1.08rem/1.5 var(--f-text); }
+a.ix-cite { font: 700 .72rem/1 var(--f-mono); text-transform: uppercase; letter-spacing: .04em; text-decoration: underline; text-underline-offset: 2px; white-space: nowrap; }
+.ix-mine textarea { border: 2px solid var(--ink); background: transparent; padding: 10px 12px; font: 400 1.02rem/1.45 var(--f-text); resize: vertical;
+  min-height: 84px; width: 100%; outline: none; color: inherit; margin: 8px 0 10px; }
+.ix-mine textarea:focus { border-color: var(--signal); }
+
 /* A suggestion on the Review page */
 .ix-review { display: grid; gap: 8px; margin: 4px 0 12px; }
 .ix-review .st { font: 400 1.05rem/1.45 var(--f-text); margin: 0; white-space: pre-wrap; max-width: 64ch; }
@@ -97,6 +110,7 @@
   .ix-row .when { text-align: left; }
   .ix-turn { grid-template-columns: 1fr; gap: 8px; }
 }
+.ix-mine .loc { white-space: normal; max-width: 70ch; line-height: 1.45; }
 
 /* Meeting transcripts: the review page */
 .tr-turn .tr-text { white-space: pre-wrap; user-select: text; }
