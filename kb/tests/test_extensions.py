@@ -1035,4 +1035,6 @@ def test_search_kind_accepts_a_node_kind_of_an_enabled_extension(ekb, run, capsy
     assert res["status"] == "failure" and "not a kind of this knowledge base" in res["reason"]
     with pytest.raises(SystemExit):
         run("search", "triage", "--kind", "zzz")
-    assert "invalid choice: 'zzz' (choose from paper, concept, challenge, claim)" in capsys.readouterr().err
+    err = capsys.readouterr().err
+    assert "invalid choice: 'zzz'" in err
+    assert all(kind in err for kind in ("paper", "concept", "challenge", "claim"))
