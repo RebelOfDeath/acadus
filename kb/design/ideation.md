@@ -153,3 +153,70 @@ Decisions are recorded here as they are made, each with its reason.
 - Edges an extension writes carry `source_paper = '<ext>:<record id>'`, which is how its edges are found and dropped. `meta['ext:<name>:owned']` records its kinds, folders, and tables, so its rows can be dropped after the package is uninstalled.
 - In a full validation, a resolved proposal of a kind no enabled extension knows is checked with its kind left open, and an open one still fails. Reason: decided history is not re-validated against a list that changed after the decision.
 - Still open: MCP `kb://` resources expose every file in an enabled extension's record folders to any reader. Private record types (meeting transcripts) need per-folder roles before they exist.
+
+### Unit 2: idea records, tools, and CLI
+
+**Where it lives.**
+
+- The package is `acadus_kb.ideation`, inside this distribution, registered as the entry point `ideation = "acadus_kb.ideation:EXTENSION"`. It imports from the core only through what an external package could import. Reason: it proves the extension seams; moving it to its own distribution later is a packaging change.
+
+**One record type for all five items.**
+
+- Questions, ideas, hypotheses, assumptions, and decisions are one record type, `ideas/<id>.md`, with a `type` field. Reason: they share every field (statement, authors, links, versions, status), they turn into each other (a question becomes a hypothesis), and one record type keeps the index, the tools, and the views small.
+- The index node kind is `idea`, so `search`, `neighbors`, and `path` reach ideas.
+
+**Ids.**
+
+- An idea id is `idea-`, a slug of the first words of its title, and a six-character hash, for example `idea-trust-calibration-probe-k3x9q2`, fixed at creation. A later title change keeps the id. Reason: readable in a link and stable for the plugin to point at, like paper ids; the `idea-` prefix tells the kind from the id alone and can never equal a paper id (those start with a surname and a year).
+- A version reference is `<idea id>@<n>`.
+
+**Versions (settles the fourth open question).**
+
+- An idea's version is an integer starting at 1. It increases when the statement or the type changes. A change to the title, links, status, authors, or notes does not make a new version. Reason: a run tests a claim, and the claim is the statement; a retitle or a new link does not change what was tested.
+- Every earlier version's statement, type, time, and author stay in the record (`versions:` in the frontmatter), so a run's `@n` reference can be checked from the record alone, without git history (a snapshot or a mirror has none).
+- A change becomes a new idea only when a person says so ("fork"): the new idea gets a `derived-from` link to the old one at its current version. The machine never decides this. Reason: humans decide judgment calls.
+
+**Status.**
+
+- `draft`, `active`, `tested`, `revised`, `abandoned`. People set it with `ideation status`; the machine only proposes a change (`ideation-status` proposals, filed from results in unit 8). Reason: the plan's lifecycle, and "machines propose, humans decide".
+
+**Links.**
+
+- `grounding`: links to papers, claims, concepts, and challenges, each `{target, layer, relation, evidence, location, state}`. `relation` is `supports`, `contests`, `extends`, or `about`. `evidence` must be text the target's record holds (a claim's text or quote, an edge's quote, a concept's definition), checked by the validator for local targets and when the layer's mirror is present. `state` is `suggested` or `accepted`.
+- An idea with no accepted grounding shows "No grounding yet" in every view and in `get`, never an empty list presented as support.
+- `links`: idea to idea, `{idea, relation, version}` with `refines`, `derived-from`, `supersedes`, `depends-on`.
+- `sources`: `{session, turns}`, the sessions and turns the idea came from (unit 3).
+- In the index, accepted grounding to a record of this KB and every idea-to-idea link are edges (`source_paper = 'ideation:<idea id>'`), so `neighbors` and `path` walk from an idea into the literature. Grounding to an upstream's record is listed by `get` with its layer but is not an edge, since the edge table has no layer and the target is not a node here. Suggested links are never edges. Reason: the graph holds only what a person accepted.
+- The record body is rendered from the frontmatter (statement, versions, links, results), followed by a human-owned `## Notes` section, and the validator checks the render as it does for papers. Reason: the same split between machine-owned and human-owned text as the rest of the KB.
+
+**Tools (MCP and Ask).**
+
+- Read: `ideas` (list and filter by type, status, author, concept), `idea` (one idea, every version, its links, results) through `get` as well.
+- Write: `idea_suggest` (contributor) files a suggestion, never an idea; `idea_ground` (contributor) files a grounding suggestion. Accepting is a person's action in the CLI or the UI. Reason: agents are first-class users, but machine output stays a suggestion.
+
+**Suggestions are proposals.**
+
+- A suggested item is a proposal of kind `ideation-suggest` (patch: the item, and the session and turns it came from, when there are any); a suggested grounding link is `ideation-ground`. Accepting approves it, optionally with edits (`ideation accept ID --title ... --statement ...`, applied on top of the patch and recorded in the decision); dropping rejects it. Reason: proposals already give a review queue, a decision record, a commit, MCP filing, and the rule that a rejected proposal is never filed again from the same evidence, which is what "dropped" should mean.
+
+**CLI.**
+
+- `acadus-kb ideation new|list|show|edit|status|link|ground|fork|accept|drop`.
+
+**Decided while building 2.**
+
+- Evidence means containment: the quote, normalized with `util.normalize_for_match` (whitespace, case, quotes, dashes, ligatures), must occur inside one of the target's texts, each tried alone and never joined. A quote needs at least 4 words and 20 characters. There is no fuzzy ratio. Reason: a fuzzy match accepts a reworded quote as "text the target holds", and a joined text accepts a quote that spans two unrelated passages.
+- Target texts: a claim's text and quote; a paper's claim texts and quotes, concept and challenge link quotes, and summary; a concept's definition and every paper link quote into it; a challenge's statement and stance quotes. A challenge `about` a concept and a concept-to-concept edge carry no quote in the index, so they add nothing. A slug that is both a concept and a challenge needs `target_kind` on the entry (an optional field, required when ambiguous); without it the check reports the ambiguity.
+- The write rule: evidence and target checks are errors only for entries new or changed in the file being written (compared with the file on disk before the write), and the same holds for links. A full validation checks neither. An accepted entry whose target or quote has since gone is stale, and a link whose idea has gone is `missing: true`; `get` and `show` compute both on read, and nothing fails. The rendered body never depends on staleness. Reason: a re-card or a pull changes other files, and that must never block a core write.
+- The gate enforces version history for a changed file with an earlier version on disk: the version never goes down, earlier `versions` entries are unchanged and only appended to, a new statement or type is exactly version + 1 with the old values appended last, and nothing else moves the version. In any file the `versions` numbers run 1 to version - 1, and `authors` has at least one entry. Reason: runs cite `<id>@<n>`, so a hand edit must not rewrite what version n said.
+- Reads never raise for a layer. An upstream removed from the configuration, never pulled, or not available to the user makes the entry `verified: false` with a reason (not stale). Writes refuse an upstream that is not configured; `ideation ground` keeps an entry for a configured but unreadable layer with a warning. Reason: a read must work on a KB whose upstream list changed.
+- Proposals: tools refuse a layer that is not `local` or configured, and check the whole patch against a JSON schema before filing, so a filed proposal can reach its applier. At acceptance, a configured layer that cannot be read leaves the proposal open with an error; `obsolete` is only for a gone target or a quote that no longer holds in a readable layer. An agent's `ideation-ground` never replaces a person's entry: identical is obsolete, different fails with a message. A person replaces with `ideation ground --replace`, and the result records who replaced which entry.
+- Identity follows the core (`mappings.approver`): `--user`, `ACADUS_USER`, then the KB repository's git `user.email` except the `init` placeholder. A plain name is accepted only when given explicitly. Nothing found is an error; a login name is never recorded. Accepted grounding records `accepted_by` and `accepted_at`.
+- Edges: only for accepted local grounding and idea links whose target is in the index at indexing time; the hook recomputes every idea's edges on each update, so an edge appears when its target arrives and goes when it leaves. `acadus-kb ideation check [ID]` re-checks accepted entries now (free, read-only). Hand edits are a person's own decision, and `check` shows what no longer holds.
+- Index hook: removals run before insertions (a renamed file keeps its rows), and each file is indexed under its own savepoint, so a malformed file is skipped, reported with its name, and does not stop the others.
+- `get` returns `grounding` (accepted entries only) and `suggested_grounding` separately, so an idea with only suggested entries still has `"grounding": []`. `grounded` is true when at least one accepted entry is not stale. The one wording is `No grounding yet.` (with the period); when every accepted entry is stale the note is `Every accepted grounding entry is stale.`
+- The concepts an idea is about are derived: accepted grounding with relation `about`, on the concept or a sub-concept. There is no `concepts` field.
+- The current version's time and author are `version_at` and `version_by`, so each `versions` entry says when and by whom that version was written. A person who changes a statement or type becomes an author.
+- The tool argument for the title is `label` (the schema tidy drops `title`). `idea_suggest` also takes `session` and `turns`, and stores them in `sources` when given.
+- `apply.approve` takes `edits`, laid over the patch before the applier runs and recorded as `applied.edits`; `ideation accept` uses it. The proposal file keeps the patch as it was filed.
+- Writing commands do not commit to git: `proposals approve` writes through the Store and leaves the commit to the next sync or the person, and the ideation commands do the same.
+- `ideation fork` copies the statement, title, and type unless given, and no grounding, since a changed statement may no longer be backed by the same quotes.

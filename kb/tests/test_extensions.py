@@ -117,7 +117,8 @@ def test_a_broken_entry_point_is_reported_and_skipped(tmp_path, monkeypatch):
     monkeypatch.syspath_prepend(str(site))
     monkeypatch.syspath_prepend(str(FIXTURE_DIR))
     extensions._reset_for_tests()
-    assert list(extensions.installed()) == ["testext"]
+    # `ideation` is installed for real in the test environment (its entry point); it is not what this test is about.
+    assert [n for n in extensions.installed() if n != "ideation"] == ["testext"]
     by_name = {p["name"]: p["reason"] for p in extensions.problems()}
     assert "could not load" in by_name["gone"] and "no_such_module_anywhere" in by_name["gone"]
     assert "expected" in by_name["wrong"]
@@ -243,11 +244,12 @@ def test_list_shows_installed_missing_and_problems(golden_kb, installed, run):
     cfg = golden_kb.root / "acadus-kb.toml"
     cfg.write_text(cfg.read_text() + '\n[extensions]\nenabled = ["ghost"]\n')
     res = run("extensions")
-    (row,) = res["extensions"]
+    (row,) = [r for r in res["extensions"] if r["name"] != "ideation"]       # `ideation` is installed for real
     assert row == {"name": "testext", "version": "0.1.0", "requires": ">=2.0,<3", "compatible": True, "enabled": False,
                    "description": "Memos for the tests"}
     assert res["missing"] == [{"name": "ghost", "reason": "not installed"}] and res["problems"] == []
     assert run("extensions", "list")["extensions"] == res["extensions"]
+    assert {r["name"]: r["enabled"] for r in res["extensions"]} == {"testext": False, "ideation": False}
 
 
 def test_disable_warns_about_open_proposals_of_the_extension(ekb, run):
@@ -773,6 +775,22 @@ def test_an_installed_but_disabled_extension_changes_nothing(synced_template, tm
     assert shadowed == plain
     assert "extensions" not in plain["sync"] and "testext_memos" not in plain["index"]
     assert [t["name"] for t in plain["tools"]] == list(tools.REGISTRY)
+
+
+def test_ideation_installed_but_not_enabled_changes_nothing(synced_template, tmp_path, monkeypatch, late_pdf, frozen_now):
+    """The real `ideation` extension is installed through its entry point; a KB that does not enable it must be
+    byte for byte what it is with ideation left out of discovery."""
+    extensions._reset_for_tests()
+    found, problems = extensions._cached()
+    monkeypatch.setattr(extensions, "_found", ({k: v for k, v in found.items() if k != "ideation"}, problems))
+    assert "ideation" not in extensions.installed()
+    without = observe(build_copy(synced_template, tmp_path / "without"), late_pdf)
+    extensions._reset_for_tests()
+    assert "ideation" in extensions.installed()
+    installed = observe(build_copy(synced_template, tmp_path / "installed"), late_pdf)
+    assert installed == without
+    assert not any(t["name"].startswith("idea") for t in installed["tools"])
+    assert "ideation" not in json.dumps(installed["index"])
 
 
 def test_an_extension_installed_through_an_entry_point_changes_nothing_either(synced_template, tmp_path, monkeypatch, late_pdf, frozen_now):

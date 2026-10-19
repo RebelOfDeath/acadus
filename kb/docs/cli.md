@@ -71,6 +71,26 @@ How your concepts and challenges relate to an upstream's; see
 | `mappings export [UPSTREAM] [--sssom] [--out FILE]` | Writes the mappings as SSSOM TSV, one file per upstream (default `.acadus-kb/exports/<kb>-to-<upstream>.sssom.tsv`; `--out` takes one upstream). SSSOM is the only format |
 | `mappings reconcile [UPSTREAM]` | After a pull: follows a mapping whose target was merged upstream, updates a renamed target's label, and files a `remap` proposal for a deleted one. No model call. `pull` runs it for every upstream it fetched |
 
+## Ideation
+
+The `ideation` command exists once the [ideation extension](ideation.md) is installed, and works in a knowledge base that enables it (`acadus-kb extensions enable ideation`). Every writing command takes the lock, goes through the validation gate, and leaves the git commit to you, as `proposals approve` does. `--user EMAIL` names who is acting; the default is `ACADUS_USER`, then the git `user.email` of the knowledge base's repository (never the placeholder `init` writes); with none of them the command refuses. A login name is never recorded. None of these commands calls a model.
+
+| Command | What it does |
+|---|---|
+| `ideation new --type TYPE --title TITLE --statement TEXT [--status STATUS] [--user EMAIL]` | Records a `question`, `idea`, `hypothesis`, `assumption`, or `decision` at version 1 with the status `draft` (or `--status`). Prints the new id, `idea-<words of the title>-<six characters>`. An idea with no grounding says "No grounding yet." |
+| `ideation list [--type TYPE] [--status STATUS] [--author EMAIL] [--about CONCEPT] [--stale] [--limit N]` | The ideas, newest change first, with the number of accepted grounding entries. `--about` keeps ideas grounded as `about` that concept or one of its sub-concepts. `--stale` keeps ideas with an accepted entry whose target or quote has since gone, which reads the targets |
+| `ideation show ID` | The record, its earlier versions, its grounding with each target's label and layer (and `stale` with a reason where it applies), its links, and `grounded` |
+| `ideation edit ID [--statement TEXT] [--type TYPE] [--title TITLE] [--user EMAIL]` | Changes the statement, type, or title. A new statement or type moves the version up and keeps the old values in `versions`; a new title does not. The result says `version_moved` |
+| `ideation status ID STATUS [--user EMAIL]` | Sets the status: `draft`, `active`, `tested`, `revised`, or `abandoned` |
+| `ideation link ID TARGET [--relation RELATION] [--version N] [--remove] [--user EMAIL]` | Links an idea to another idea of this knowledge base with `refines`, `derived-from`, `supersedes`, or `depends-on`; `--version` names the version of the other idea. `--remove` takes the link away (with `--relation`, only that one) |
+| `ideation ground ID TARGET --relation RELATION --evidence QUOTE [--layer LAYER] [--location TEXT] [--target-kind concept\|challenge] [--replace] [--user EMAIL]` | Adds accepted grounding: a claim id, paper id, concept slug, or challenge slug, with `supports`, `contests`, `extends`, or `about`. The quote (at least 4 words and 20 characters) must occur in a text the target's record holds, after the core's text normalization; there is no fuzzy match. `--layer` is `local` (the default) or an upstream's name; a layer that was never pulled keeps the entry with a warning. `--target-kind` is needed when the slug is both a concept and a challenge. The entry records `accepted_by` and `accepted_at`. An accepted entry for the same target and relation is changed only with `--replace` |
+| `ideation check [ID]` | Re-checks every accepted grounding entry (of one idea, or all) against its target now, and lists those whose target is gone or whose quote no longer holds, and those whose layer cannot be read. Free, and changes nothing. Hand edits are a person's own decision; this shows what no longer holds |
+| `ideation unground ID TARGET [--layer LAYER] [--relation RELATION] [--user EMAIL]` | Removes the grounding entries for a target |
+| `ideation fork ID [--title TITLE] [--statement TEXT] [--type TYPE] [--user EMAIL]` | A new idea (defaults to the old title, statement, and type) with a `derived-from` link to the old one at its current version. It starts with no grounding |
+| `ideation suggestions` | The open `ideation-suggest`, `ideation-ground`, and `ideation-status` proposals |
+| `ideation accept ID [--label TITLE] [--statement TEXT] [--type TYPE] [--note TEXT] [--user EMAIL]` | Approves an ideation proposal. `--label`, `--statement`, and `--type` change a suggested idea before it is created; the edits are recorded in the decision as `applied.edits`. `acadus-kb proposals approve` does the same without edits |
+| `ideation drop ID [--note TEXT] [--user EMAIL]` | Rejects an ideation proposal. The same suggestion is not filed again. `acadus-kb proposals reject` does the same |
+
 ## Synthesis and upkeep
 
 | Command | What it does |

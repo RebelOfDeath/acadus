@@ -1,0 +1,137 @@
+"""The validator's checks on idea records and on open ideation proposals.
+
+Structure is checked every time an idea file is written: the schema, the file
+name, the version history, the links, and that the body is a fresh render of
+the frontmatter. Grounding evidence is checked only for entries that are new
+or changed in the file being written (compared with the file on disk before
+this write). An entry already there whose target has since changed is stale,
+which `get` reports; it never fails a validation, so a re-card or a pull cannot
+block a core write."""
+from __future__ import annotations
+
+import jsonschema
+
+from acadus_kb.ideation import model
+from acadus_kb.markdown import FrontmatterError
+
+from .grounding import MISMATCH, MISSING, Grounder, new_entries
+from .model import DIR
+
+
+def _read(store, rel: str):
+    text = store.read(rel)
+    if text is None:
+        return None
+    return model.parse(text)
+
+
+def _committed(store, rel: str) -> dict | None:
+    """The file as it is on disk now (the write being validated is not in yet), or None if it is new or unreadable."""
+    text = store.read_committed(rel)
+    if text is None:
+        return None
+    try:
+        return model.parse(text)[0]
+    except (ValueError, FrontmatterError):
+        return None
+
+
+def _list(fm: dict | None, key: str) -> list[dict]:
+    items = (fm or {}).get(key)
+    return [e for e in items if isinstance(e, dict)] if isinstance(items, list) else []
+
+
+def check(kb, store, changed, schemas) -> list[str]:
+    schema = schemas.get("idea")
+    if schema is None:
+        return ["extension ideation: its schema idea.schema.json could not be loaded"]
+    errors: list[str] = []
+    present = {model.id_of(r) for r in store.list(DIR)}
+    grounder = None
+    for rel in store.list(DIR):
+        if changed is not None and rel not in changed:
+            continue
+        try:
+            parsed = _read(store, rel)
+        except (ValueError, FrontmatterError) as e:
+            errors.append(f"{rel}: {e}")
+            continue
+        if parsed is None:
+            continue
+        fm, sections = parsed
+        try:
+            jsonschema.validate(fm, schema)
+        except jsonschema.ValidationError as e:
+            errors.append(f"{rel}: {e.message} at {'/'.join(map(str, e.absolute_path))}")
+            continue
+        old = _committed(store, rel)
+        errors += _record(rel, fm, sections, present, store, old)
+        fresh = new_entries(_list(old, "grounding"), fm["grounding"])
+        for entry in fresh:
+            if entry["state"] != "accepted":
+                continue
+            grounder = grounder or Grounder(kb, store)
+            try:
+                res = grounder.check(entry)
+            except Exception as e:        # an upstream name that is not configured
+                errors.append(f"{rel}: grounding on {entry['target']!r} in layer {entry['layer']!r}: {e}")
+                continue
+            if res.status in (MISSING, MISMATCH):
+                errors.append(f"{rel}: grounding on {entry['target']!r} in layer {entry['layer']!r}: {res.message}")
+    errors += _proposals(store, changed)
+    return errors
+
+
+def _record(rel: str, fm: dict, sections: dict, present: set, store, old: dict | None) -> list[str]:
+    errors = []
+    if old is not None:
+        errors += [f"{rel}: {why}" for why in model.history_problems(old, fm)]
+    iid = fm["idea_id"]
+    if model.id_of(rel) != iid:
+        errors.append(f"{rel}: file name does not match idea_id {iid!r}")
+    if [v["version"] for v in fm["versions"]] != list(range(1, fm["version"])):
+        errors.append(f"{rel}: versions must hold every earlier version, 1 to {fm['version'] - 1}, in order")
+    bad = model.check_text(fm["title"], fm["statement"])
+    if bad:
+        errors.append(f"{rel}: {bad}")
+    seen = set()
+    fresh_links = new_entries(_list(old, "links"), fm["links"])       # a link whose target vanished later is not an error
+    for link in fm["links"]:
+        key = (link["idea"], link["relation"])
+        if key in seen:
+            errors.append(f"{rel}: duplicate link {link['relation']} {link['idea']}")
+        seen.add(key)
+        if link["idea"] == iid:
+            errors.append(f"{rel}: an idea cannot link to itself")
+        elif link not in fresh_links:
+            continue
+        elif link["idea"] not in present:
+            errors.append(f"{rel}: link names unknown idea {link['idea']!r}")
+        elif link.get("version"):
+            try:
+                top = model.parse(store.read(model.rel_of(link["idea"])))[0].get("version")
+            except (ValueError, FrontmatterError, TypeError):
+                top = None
+            if isinstance(top, int) and link["version"] > top:
+                errors.append(f"{rel}: link to {link['idea']} names version {link['version']}, which does not exist")
+    for name in model.drift(fm, sections):
+        errors.append(f"{rel}: ## {name} does not match a fresh render from frontmatter")
+    if "Notes" not in sections:
+        errors.append(f"{rel}: missing the human-owned ## Notes section")
+    return errors
+
+
+def _proposals(store, changed) -> list[str]:
+    """The patch of an open ideation proposal has its required keys and legal values."""
+    from .proposals import KINDS_REQUIRED, patch_problem
+    errors = []
+    for rel in store.list("proposals/open", ".json"):
+        if changed is not None and rel not in changed:
+            continue
+        data = store.read_json(rel)
+        if not isinstance(data, dict) or data.get("kind") not in KINDS_REQUIRED:
+            continue
+        why = patch_problem(data["kind"], data.get("patch"))
+        if why:
+            errors.append(f"{rel}: {why}")
+    return errors

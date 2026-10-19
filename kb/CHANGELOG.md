@@ -2,6 +2,23 @@
 
 ## Unreleased
 
+- Ideation, the first extension (`acadus_kb.ideation`, enabled with
+  `acadus-kb extensions enable ideation`): questions, ideas, hypotheses,
+  assumptions, and decisions as `ideas/<id>.md` records with stable ids,
+  versions (a new statement or type makes one), statuses, typed links between
+  ideas, and grounding on claims, papers, concepts, and challenges of the
+  knowledge base or an upstream, each backed by a quote that is checked against
+  the target. An idea with no accepted grounding says "No grounding yet."; a
+  grounding entry whose target has since changed is reported as stale and
+  never fails validation. Ideas are index nodes (`search`, `neighbors`, `path`
+  reach them), the tools `ideas`, `idea_suggest`, and `idea_ground` file or
+  read them, suggestions are `ideation-suggest` and `ideation-ground`
+  proposals, and `acadus-kb ideation` has `new`, `list`, `show`, `edit`,
+  `status`, `link`, `ground`, `unground`, `fork`, `suggestions`, `accept`, and
+  `drop`. It works in a knowledge base with no papers. See `docs/ideation.md`.
+- `acadus_kb.apply.approve` takes `edits`, patch keys laid over a proposal's
+  patch before its applier runs and recorded in the decision as
+  `applied.edits`.
 - Extensions: an optional part of a knowledge base that a separately
   installed package can provide through the entry point group
   `acadus_kb.extensions`. An extension can add record folders and schemas,

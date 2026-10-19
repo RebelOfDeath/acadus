@@ -1,0 +1,351 @@
+"""`acadus-kb ideation ...`: what a person does with ideas. Every writing command takes the KB's lock, stages its
+change on a `Store`, and lets the validation gate decide before anything lands; like `proposals approve`, it
+leaves the git commit to the person (or to the next sync)."""
+from __future__ import annotations
+
+from pathlib import Path
+
+from acadus_kb import apply, cli as core_cli, index
+from acadus_kb.kb import KB, KBError, Lock, Store
+from acadus_kb.proposals import open_proposals
+from acadus_kb.validate import Validator
+
+from . import model, ops, view
+from .grounding import Grounder, entry_of
+from .proposals import KINDS_REQUIRED
+
+say = core_cli.say
+
+
+def _kb(args) -> KB:
+    return KB.find(Path(args.kb) if getattr(args, "kb", None) else None)
+
+
+def _user(args) -> str | None:
+    return getattr(args, "user", None) or None
+
+
+def _write(kb: KB, label: str, fn) -> dict:
+    """Runs `fn(store)` under the lock, commits it through the validator, and refreshes the index. `fn` returns
+    the result dict; a validation failure is a failure result with the errors."""
+    with Lock(kb, f"ideation {label}"):
+        store = Store(kb)
+        result = fn(store)
+        res = store.commit(Validator(kb))
+        if res["status"] != "success":
+            return {"status": "failure", "errors": res["errors"][:50], "staging": res.get("staging")}
+    index.update(kb)
+    return {"status": "success", **result}
+
+
+def _table(rows: list[list], headers: list[str]) -> None:
+    if not rows:
+        return
+    widths = [min(60, max(len(str(h)), *(len(str(r[i])) for r in rows))) for i, h in enumerate(headers)]
+    for r in [headers, *rows]:
+        say("  ".join(str(v)[:w].ljust(w) for v, w in zip(r, widths)).rstrip())
+
+
+def _brief(fm: dict) -> dict:
+    return {"id": fm["idea_id"], "type": fm["type"], "status": fm["status"], "version": fm["version"], "title": fm["title"]}
+
+
+def cmd_new(args) -> dict:
+    kb = _kb(args)
+    who = ops.who(kb, _user(args))
+    res = _write(kb, "new", lambda s: {"idea": _brief(ops.create(
+        s, type=args.type, title=args.title, statement=args.statement, who=who, status=args.status))})
+    if res["status"] == "success":
+        say(f"Created {res['idea']['id']} ({res['idea']['type']}, {res['idea']['status']}). {model.NO_GROUNDING}")
+    return res
+
+
+def cmd_list(args) -> dict:
+    kb = _kb(args)
+    res = view.list_ideas(kb, type=args.type, status=args.status, author=args.author, about=args.about,
+                          stale=True if args.stale else None, limit=args.limit)
+    _table([[i["id"], i["type"], i["status"], f"v{i['version']}", i["title"], i["accepted_grounding"]]
+            for i in res["ideas"]], ["id", "type", "status", "version", "title", "grounding"])
+    return {"status": "success", **res}
+
+
+def cmd_show(args) -> dict:
+    kb = _kb(args)
+    res = view.idea_view(kb, args.id)
+    say(res["markdown"].rstrip())
+    if res.get("note"):
+        say(f"\n{res['note']}")
+    stale = [e for e in res["grounding"] if e.get("stale")]
+    for e in stale:
+        say(f"stale: {e['target']} ({e['layer']}): {e['reason']}")
+    return {"status": "success", **{k: v for k, v in res.items() if k != "markdown"}}
+
+
+def cmd_edit(args) -> dict:
+    kb = _kb(args)
+    if args.statement is None and args.type is None and args.title is None:
+        raise KBError("nothing to change: give --statement, --type, or --title")
+    who = ops.who(kb, _user(args))
+    res = _write(kb, "edit", lambda s: ops.edit(s, args.id, who=who, statement=args.statement, type=args.type,
+                                                  title=args.title))
+    if res["status"] != "success":
+        return res
+    fm = res.pop("frontmatter")
+    res["idea"] = _brief(fm)
+    if not res["changed"]:
+        res["status"] = "no-op"
+        say(f"{args.id}: nothing changed.")
+    elif res["version_moved"]:
+        say(f"{args.id}: version {res['previous_version']} to {fm['version']}.")
+    else:
+        say(f"{args.id}: changed; the version stays {fm['version']}.")
+    return res
+
+
+def cmd_status(args) -> dict:
+    kb = _kb(args)
+    who = ops.who(kb, _user(args))
+    res = _write(kb, "status", lambda s: ops.set_status(s, args.id, args.value, who))
+    if res["status"] == "success":
+        fm = res.pop("frontmatter")
+        res["idea"] = _brief(fm)
+        say(f"{args.id}: {res['previous']} to {fm['status']}.")
+    return res
+
+
+def cmd_link(args) -> dict:
+    kb = _kb(args)
+    ops.who(kb, _user(args))             # a person acts: an unidentified call is refused
+    if args.remove:
+        res = _write(kb, "link", lambda s: ops.remove_link(s, args.id, args.target, args.relation))
+    else:
+        if not args.relation:
+            raise KBError(f"--relation is required: one of {', '.join(model.LINK_RELATIONS)}")
+        res = _write(kb, "link", lambda s: ops.add_link(s, args.id, args.target, args.relation, args.version))
+    if res["status"] == "success":
+        fm = res.pop("frontmatter")
+        res["idea"] = _brief(fm)
+        res["links"] = fm["links"]
+        say(f"{args.id}: {len(fm['links'])} link(s).")
+    return res
+
+
+def cmd_ground(args) -> dict:
+    kb = _kb(args)
+    who = ops.who(kb, _user(args))
+    entry = entry_of(args.target, args.relation, args.evidence, args.layer or model.LOCAL, args.location,
+                     target_kind=args.target_kind, by=who, at=model.stamp())
+
+    def run(store):
+        out = ops.ground(store, Grounder(kb, store), args.id, entry, replace=args.replace)
+        res = {"idea": _brief(out["frontmatter"]), "changed": out["changed"]}
+        if out["warning"]:
+            res["warnings"] = [out["warning"]]
+        if out["replaced"]:
+            res["replaced"] = {"by": who, "entry": out["replaced"]}
+        return res
+    res = _write(kb, "ground", run)
+    if res["status"] == "success":
+        say(f"{args.id}: grounded on {args.target} ({args.relation}).")
+        for w in res.get("warnings") or []:
+            say(f"warning: {w}")
+    return res
+
+
+def cmd_unground(args) -> dict:
+    kb = _kb(args)
+    ops.who(kb, _user(args))
+
+    def run(store):
+        out = ops.unground(store, args.id, args.target, args.layer, args.relation)
+        return {"idea": _brief(out["frontmatter"]), "removed": out["removed"]}
+    res = _write(kb, "unground", run)
+    if res["status"] == "success":
+        say(f"{args.id}: removed {res['removed']} grounding entr{'y' if res['removed'] == 1 else 'ies'}.")
+    return res
+
+
+def cmd_fork(args) -> dict:
+    kb = _kb(args)
+    who = ops.who(kb, _user(args))
+
+    def run(store):
+        old, _ = ops.load(store, args.id)
+        fm = ops.create(store, type=args.type or old["type"], title=args.title or old["title"],
+                        statement=args.statement or old["statement"], who=who,
+                        links=[{"idea": args.id, "relation": "derived-from", "version": old["version"]}])
+        return {"idea": _brief(fm), "derived_from": {"idea": args.id, "version": old["version"]}}
+    res = _write(kb, "fork", run)
+    if res["status"] == "success":
+        say(f"Forked {args.id}@{res['derived_from']['version']} into {res['idea']['id']}. {model.NO_GROUNDING}")
+    return res
+
+
+def cmd_check(args) -> dict:
+    """Re-checks every accepted grounding entry against its target now. Free and read-only."""
+    kb = _kb(args)
+    store = Store(kb)
+    ids = [args.id] if args.id else ops.ids(store)
+    grounder, problems, checked = Grounder(kb, store), [], 0
+    for iid in ids:
+        fm, _ = ops.load(store, iid)
+        for e in fm["grounding"]:
+            if e["state"] != "accepted":
+                continue
+            checked += 1
+            res = grounder.check(e, strict=False)
+            if res.status != "ok":
+                problems.append({"idea": iid, "target": e["target"], "layer": e["layer"], "relation": e["relation"],
+                                 "problem": {"missing": "stale: the target is gone", "mismatch": "stale: the quote does not hold",
+                                             "unavailable": "unverified: the layer cannot be read"}[res.status],
+                                 "reason": res.message})
+    for p in problems:
+        say(f"{p['idea']}: {p['target']} ({p['layer']}, {p['relation']}): {p['problem']}; {p['reason']}")
+    say(f"Checked {checked} accepted entries in {len(ids)} ideas: {len(problems)} do not hold.")
+    return {"status": "success", "ideas": len(ids), "checked": checked, "problems": problems}
+
+
+def _ideation_proposals(kb) -> list[dict]:
+    return sorted((p for p in open_proposals(Store(kb)) if p["kind"] in KINDS_REQUIRED), key=lambda p: p["created_at"])
+
+
+def cmd_suggestions(args) -> dict:
+    kb = _kb(args)
+    rows = [{"id": p["id"], "kind": p["kind"], "summary": p["summary"], "created_by": p.get("created_by"),
+             "created_at": p["created_at"], "rationale": p["rationale"], "patch": p["patch"]}
+            for p in _ideation_proposals(kb)]
+    _table([[p["id"], p["kind"], p["summary"]] for p in rows], ["id", "kind", "summary"])
+    return {"status": "success", "suggestions": rows}
+
+
+def _ideation_proposal(kb, pid: str) -> dict:
+    p = apply.show(kb, pid)
+    if p["kind"] not in KINDS_REQUIRED:
+        raise KBError(f"{pid} is a {p['kind']} proposal, not an ideation one; use `acadus-kb proposals`")
+    return p
+
+
+def cmd_accept(args) -> dict:
+    kb = _kb(args)
+    p = _ideation_proposal(kb, args.id)
+    edits = {}
+    for flag, key in (("label", "title"), ("statement", "statement"), ("type", "type")):
+        value = getattr(args, flag)
+        if value is not None:
+            if p["kind"] != "ideation-suggest":
+                raise KBError(f"--{flag} edits an ideation-suggest proposal; {args.id} is {p['kind']}")
+            edits[key] = value
+    res = apply.approve(kb, args.id, note=args.note, user=ops.who(kb, _user(args)), edits=edits or None)
+    if res.get("status") == "success":
+        idea = (res.get("applied") or {}).get("idea")
+        say(f"Accepted {args.id}" + (f": {idea}." if idea else "."))
+    return res
+
+
+def cmd_drop(args) -> dict:
+    kb = _kb(args)
+    who = ops.who(kb, _user(args))
+    _ideation_proposal(kb, args.id)
+    res = apply.reject(kb, args.id, note=f"dropped by {who}" + (f": {args.note}" if args.note else ""))
+    if res.get("status") == "success":
+        say(f"Dropped {args.id}.")
+    return res
+
+
+def register(sub) -> None:
+    def user(s):
+        s.add_argument("--user", metavar="EMAIL", help="who is acting (default: ACADUS_USER, then the KB repository's git user.email)")
+
+    s = sub.add_parser("new", help="record a question, idea, hypothesis, assumption, or decision")
+    s.add_argument("--type", required=True, choices=model.TYPES)
+    s.add_argument("--title", required=True, help="a short title (one line)")
+    s.add_argument("--statement", required=True, help="the full statement")
+    s.add_argument("--status", choices=model.STATUSES, default="draft")
+    user(s)
+    s.set_defaults(func=cmd_new)
+
+    s = sub.add_parser("list", help="list ideas")
+    s.add_argument("--type", choices=model.TYPES)
+    s.add_argument("--status", choices=model.STATUSES)
+    s.add_argument("--author", help="an author's email or name")
+    s.add_argument("--about", metavar="CONCEPT", help="ideas grounded as about this concept or a sub-concept")
+    s.add_argument("--stale", action="store_true", help="only ideas with a stale accepted grounding entry")
+    s.add_argument("--limit", type=int, default=50)
+    s.set_defaults(func=cmd_list)
+
+    s = sub.add_parser("show", help="show an idea with its versions, grounding, and links")
+    s.add_argument("id")
+    s.set_defaults(func=cmd_show)
+
+    s = sub.add_parser("edit", help="change an idea's statement, type, or title; says whether the version moved")
+    s.add_argument("id")
+    s.add_argument("--statement")
+    s.add_argument("--type", choices=model.TYPES)
+    s.add_argument("--title")
+    user(s)
+    s.set_defaults(func=cmd_edit)
+
+    s = sub.add_parser("status", help="set an idea's status")
+    s.add_argument("id")
+    s.add_argument("value", choices=model.STATUSES)
+    user(s)
+    s.set_defaults(func=cmd_status)
+
+    s = sub.add_parser("link", help="link an idea to another idea (or remove a link)")
+    user(s)
+    s.add_argument("id")
+    s.add_argument("target", help="the other idea's id")
+    s.add_argument("--relation", choices=model.LINK_RELATIONS)
+    s.add_argument("--version", type=int, help="the version of the other idea this link is about")
+    s.add_argument("--remove", action="store_true", help="remove the link(s) to the target (with --relation, only that one)")
+    s.set_defaults(func=cmd_link)
+
+    s = sub.add_parser("ground", help="add accepted grounding: a claim, paper, concept, or challenge, with a verbatim quote")
+    s.add_argument("id")
+    s.add_argument("target", help="a claim id, paper id, concept slug, or challenge slug")
+    s.add_argument("--relation", required=True, choices=model.RELATIONS)
+    s.add_argument("--evidence", required=True, help="a verbatim quote from the target's record")
+    s.add_argument("--layer", metavar="LAYER", help="local (default) or an upstream's name")
+    s.add_argument("--location", help="where in the target the quote is")
+    s.add_argument("--target-kind", choices=["concept", "challenge"], help="when the slug is both a concept and a challenge")
+    s.add_argument("--replace", action="store_true", help="change an accepted entry for the same target and relation")
+    user(s)
+    s.set_defaults(func=cmd_ground)
+
+    s = sub.add_parser("unground", help="remove grounding entries for a target")
+    s.add_argument("id")
+    s.add_argument("target")
+    s.add_argument("--layer", metavar="LAYER")
+    s.add_argument("--relation", choices=model.RELATIONS)
+    user(s)
+    s.set_defaults(func=cmd_unground)
+
+    s = sub.add_parser("fork", help="a new idea derived from this one at its current version")
+    s.add_argument("id")
+    s.add_argument("--title")
+    s.add_argument("--statement")
+    s.add_argument("--type", choices=model.TYPES)
+    user(s)
+    s.set_defaults(func=cmd_fork)
+
+    s = sub.add_parser("suggestions", help="list the open ideation proposals")
+    s.set_defaults(func=cmd_suggestions)
+
+    s = sub.add_parser("accept", help="accept an ideation proposal, optionally editing it first")
+    s.add_argument("id", help="the proposal id")
+    s.add_argument("--label", help="a new title for a suggested idea")
+    s.add_argument("--statement", help="a new statement for a suggested idea")
+    s.add_argument("--type", choices=model.TYPES, help="a new type for a suggested idea")
+    s.add_argument("--note")
+    user(s)
+    s.set_defaults(func=cmd_accept)
+
+    s = sub.add_parser("check", help="re-check every accepted grounding entry against its target (free, read-only)")
+    s.add_argument("id", nargs="?", help="one idea (default: all)")
+    s.set_defaults(func=cmd_check)
+
+    s = sub.add_parser("drop", help="drop an ideation proposal")
+    s.add_argument("id", help="the proposal id")
+    s.add_argument("--note")
+    user(s)
+    s.set_defaults(func=cmd_drop)

@@ -123,6 +123,7 @@ my-kb/
 ├── proposals/open/          judgment calls waiting for you
 ├── proposals/resolved/      decided proposals, with the decision and what it applied
 ├── briefs/<date>.md         dated summaries of what moved
+├── ideas/<id>.md            one record per idea (only with the ideation extension enabled)
 ├── prompts/, schema/        the literal model instructions and output schemas
 ├── inbox/                   drop PDFs and .bib files here
 ├── overlay/                 state on records you do not own
@@ -546,6 +547,15 @@ serving (an index hook, a validator, a sync hook, a getter) is reported
 for that knowledge base and never blocks reading or writing core records:
 its index work is rolled back alone, and its validator runs only when a
 change touches its own folders or proposal kinds.
+
+The first extension is [ideation](ideation.md), which ships in this
+distribution and registers through the same entry point group an outside
+package would use. It adds one record type, `ideas/<id>.md` (a question, idea,
+hypothesis, assumption, or decision with versions, a status, typed links, and
+quote-checked grounding on claims, papers, concepts, and challenges of this
+knowledge base or an upstream), index nodes of kind `idea` with edges for
+accepted local grounding, three tools, three proposal kinds, and the
+`acadus-kb ideation` command.
 
 ## Costs
 

@@ -1,0 +1,95 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "idea.schema.json",
+  "title": "Idea record frontmatter",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["idea_id", "type", "title", "statement", "status", "version", "version_at", "version_by", "versions",
+               "authors", "created_at", "created_by", "updated_at", "grounding", "links", "sources"],
+  "properties": {
+    "idea_id": { "type": "string", "pattern": "^idea-[a-z0-9-]+-[a-z2-7]{6}$" },
+    "type": { "enum": ["question", "idea", "hypothesis", "assumption", "decision"] },
+    "title": { "type": "string", "minLength": 1 },
+    "statement": { "type": "string", "minLength": 1 },
+    "status": { "enum": ["draft", "active", "tested", "revised", "abandoned"] },
+    "version": { "type": "integer", "minimum": 1 },
+    "version_at": { "type": "string" },
+    "version_by": { "type": "string" },
+    "versions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["version", "type", "statement", "at", "by"],
+        "properties": {
+          "version": { "type": "integer", "minimum": 1 },
+          "type": { "enum": ["question", "idea", "hypothesis", "assumption", "decision"] },
+          "statement": { "type": "string" },
+          "at": { "type": "string" },
+          "by": { "type": "string" }
+        }
+      }
+    },
+    "authors": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id"],
+        "properties": {
+          "id": { "type": "string", "minLength": 1 },
+          "name": { "type": ["string", "null"] }
+        }
+      }
+    },
+    "suggested_by": { "type": "string" },
+    "created_at": { "type": "string" },
+    "created_by": { "type": "string" },
+    "updated_at": { "type": "string" },
+    "grounding": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["target", "layer", "relation", "evidence", "state"],
+        "properties": {
+          "target": { "type": "string", "minLength": 1 },
+          "layer": { "type": "string", "pattern": "^[a-z0-9][a-z0-9_-]{0,39}$" },
+          "relation": { "enum": ["supports", "contests", "extends", "about"] },
+          "evidence": { "type": "string", "minLength": 20 },
+          "location": { "type": ["string", "null"] },
+          "target_kind": { "enum": ["concept", "challenge"] },
+          "state": { "enum": ["suggested", "accepted"] },
+          "accepted_by": { "type": "string" },
+          "accepted_at": { "type": "string" }
+        }
+      }
+    },
+    "links": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["idea", "relation"],
+        "properties": {
+          "idea": { "type": "string" },
+          "relation": { "enum": ["refines", "derived-from", "supersedes", "depends-on"] },
+          "version": { "type": ["integer", "null"], "minimum": 1 }
+        }
+      }
+    },
+    "sources": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["session"],
+        "properties": {
+          "session": { "type": "string" },
+          "turns": { "type": "array", "items": { "type": "integer" } }
+        }
+      }
+    }
+  }
+}
