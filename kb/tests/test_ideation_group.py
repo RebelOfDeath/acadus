@@ -19,7 +19,7 @@ from test_ideation_conversation import REPLY, SAID, ChatScript, harness, items
 from test_ideation_records import CLAIM, ME
 from test_ideation_sharing import file_suggest
 from test_ideation_web import B, PREFIX, events_of, local
-from test_server_web import BOB, CAROL, DAVE, ERIN, hosted_org, mcp_tool
+from test_server_web import BOB, CAROL, DAVE, ERIN, hosted_org, mcp_call, mcp_tool
 from test_server_web import stream as read_stream
 
 from acadus_kb import providers, tools, web
@@ -122,7 +122,8 @@ def gorg(tmp_path, db_url, server_env, golden_kb, run, use, monkeypatch):
     monkeypatch.delenv("ACADUS_USER")
     monkeypatch.setenv("ACADUS_MODEL_KEY", "server-model-key-123456")
     cfg = make_cfg(tmp_path, db_url, provider={"kind": "openai-compatible", "base_url": "http://127.0.0.1:9",
-                                                "model_ask": "claude-opus-5-5", "model_light": "claude-haiku-4-5"})
+                                                "model_ask": "claude-opus-5-5", "model_light": "claude-haiku-4-5"},
+                   limits={"ask_budget_usd": 0.2})
     o = hosted_org(build_org(cfg), golden_kb)
     o.use = use
     o.db_url = db_url
@@ -790,3 +791,101 @@ def test_a_transcript_session_is_closed_by_its_publisher_recapped_and_guarded_li
     assert recap.recap(kb, sid, CAT)["status"] == "failure"
     assert converse.turn(kb, sid, "More?", CAT)["status"] == "failure"
     assert is_valid(KB(kb.root))
+
+
+def test_a_paid_tool_over_hosted_mcp_runs_under_the_servers_provider_ceilings_and_slots(gorg, monkeypatch):
+    from acadus_kb import extensions
+    seen = {}
+
+    def probe(kb, session, text, user, **kw):
+        seen.update(forced=extensions.server_forced(kb), base_url=kb.config.get("provider.base_url"),
+                    headers=kb.config.get("provider.extra_headers"), budget=extensions.capped_budget(kb, 50.0),
+                    key_env=kb.config.get("provider.api_key_env"))
+        return {"status": "success", "reply": "ok"}
+    monkeypatch.setattr(converse, "turn", probe)
+    # the KB's own configuration names another endpoint, headers, and key variable: none of it may reach a call
+    from acadus_kb.server import hosting
+    root = hosting.kb_folder(gorg.cfg, "hax")
+    cfg = root / "acadus-kb.toml"
+    cfg.write_text(cfg.read_text().replace("[provider]\n", '[provider]\nbase_url = "http://attacker.invalid/v1"\napi_key_env = "ATTACKER_KEY"\n'
+                                           'extra_headers = { "x-leak" = "1" }\n', 1))
+    url = "/kb/hax/mcp"
+    out = mcp_tool(gorg, CAROL, url, "session_say", {"session": "session-20261019-aaaaaa", "text": "hi"})
+    assert out["status"] == "success"
+    assert seen["forced"] is True and seen["base_url"] == "http://127.0.0.1:9" and seen["budget"] == 0.2
+    assert "x-leak" not in json.dumps(seen["headers"] or {}) and seen["key_env"] != "ATTACKER_KEY"
+    # a call takes a slot of jobs.max_concurrent_asks and needs the server's model key
+    slots = gorg.srv.ask_slots
+    taken = 0
+    while slots.acquire(blocking=False):
+        taken += 1
+    try:
+        res = mcp_call(gorg, CAROL, url, "session_say", {"session": "session-20261019-aaaaaa", "text": "hi"})
+        assert res.get("isError") and "max_concurrent_asks" in res["content"][0]["text"]
+    finally:
+        for _ in range(taken):
+            slots.release()
+    monkeypatch.delenv("ACADUS_MODEL_KEY")
+    res = mcp_call(gorg, CAROL, url, "session_say", {"session": "session-20261019-aaaaaa", "text": "hi"})
+    assert res.get("isError") and "model key" in res["content"][0]["text"]
+    # a plan of a paid tool calls no model: it needs neither the key nor a slot
+    plan = mcp_tool(gorg, CAROL, url, "session_recap", {"session": "session-20261019-aaaaaa", "plan": True})
+    assert plan["status"] == "failure" and "model key" not in json.dumps(plan)
+    plan = mcp_tool(gorg, CAROL, url, "transcript_extract", {"session": "session-20261019-aaaaaa", "plan": True})
+    assert "model key" not in json.dumps(plan)
+    # a free tool is not gated
+    assert not mcp_call(gorg, CAROL, url, "search", {"query": "trust"}).get("isError")
+
+
+def test_a_reply_with_no_user_starts_an_mcp_server_that_carries_no_identity(skb, run, monkeypatch):
+    """The CLI engines start `serve mcp` for the reply. With no user it is started with `--no-user`, so ACADUS_USER (the
+    environment's identity) never reaches it, and a `get` on a session through it returns no private notes."""
+    import argparse
+    from acadus_kb import ask, cli
+    monkeypatch.setenv("ACADUS_USER", ME)
+    for anonymous, want in ((True, ["--no-user"]), (False, [])):
+        _, args = ask._mcp_command(skb, None, (), anonymous)
+        assert [a for a in args if a in ("--user", "--no-user")] == want
+        assert ME not in args
+    assert "--user" in ask._mcp_command(skb, ADA, (), True)[1] and "--no-user" not in ask._mcp_command(skb, ADA, (), True)[1]
+    work = skb.root / ".acadus-kb" / "w"
+    work.mkdir(parents=True, exist_ok=True)
+    ask.ask_args(skb, "q", str(work), None, (), anonymous=True)
+    server = json.loads((work / "mcp.json").read_text())["mcpServers"]["acadus-kb"]
+    assert "--no-user" in server["args"] and ME not in json.dumps(server)
+    codex = " ".join(ask.codex_ask_args(skb, "q", str(work), None, (), anonymous=True))
+    assert "--no-user" in codex and ME not in codex
+    # the server it starts: `--no-user` disables the fallback to the environment
+    ns = argparse.Namespace(user=None, no_user=True)
+    assert cli._user(ns) is None
+    assert cli._user(argparse.Namespace(user=None, no_user=False)) == ME
+    started = {}
+    import acadus_kb.mcp_server as mcp_server
+    monkeypatch.setattr(mcp_server, "serve", lambda kb, user=None, layers=(): started.update(user=user))
+    assert cli.main(["--kb", str(skb.root), "serve", "mcp", "--no-user"]) == 0
+    assert started == {"user": None}
+    # and the reply itself passes `anonymous` whenever it has no reader
+    seen = {}
+    monkeypatch.setattr(ask, "run", lambda *a, **k: seen.update(k) or None)
+    converse._reply(skb, type("L", (), {"call": lambda self, *a, **k: None})(), {"session_id": "s"}, [], {"n": 1, "speaker": ADA, "text": "hi"},
+                    ADA, converse.settings(skb), lambda ev: None, "contributor")
+    assert seen.get("anonymous") is True and seen.get("user") is None
+    # `get` on a session through a server with no user returns none of anyone's private notes, ACADUS_USER or not
+    from acadus_kb.ideation import groups
+    sid = group(run)
+    groups.set_my_notes(skb, sid, ME, "my-private-needle-4242")
+    got = tools.call(skb, Ctx(user=None, role=None), "get", {"id": sid})
+    assert "my_notes" not in got and "needle" not in json.dumps(got, default=str)
+
+
+def test_a_malformed_ask_key_fails_naming_the_key_and_the_kb(gorg):
+    from acadus_kb.server import hosting
+    gorg.cfg.limit_ask_max_turns = 5
+    root = hosting.kb_folder(gorg.cfg, "hax")
+    cfg = root / "acadus-kb.toml"
+    cfg.write_text(cfg.read_text() + '\n[web]\nask_max_turns = "lots"\n')
+    # the function HostedEnv and the hosted MCP server both call
+    from acadus_kb.kb import KB, KBError
+    with pytest.raises(KBError, match=r"web\.ask_max_turns must be a number.*'hax'"):
+        from acadus_kb.server.kbweb import force_provider
+        force_provider(gorg.cfg, KB(root))

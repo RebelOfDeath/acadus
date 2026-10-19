@@ -60,7 +60,7 @@
         </form>
         <div class="ix-list">${rows.map((r) => `<div class="ix-row srow">
           <div><a class="t" href="${href(r.id)}">${esc(r.title)}</a><div class="s">imported by ${esc(r.imported_by)}</div></div>
-          ${statusTag(r.status)}<span class="ver">${plural(r.turns, "turn")}</span>
+          ${statusTag(r.state)}<span class="ver">${plural(r.turns, "turn")}</span>
           <span class="loc">${r.unmapped ? `${plural(r.unmapped, "speaker")} to map` : "every speaker mapped"}, ${plural(r.suggestions_pending, "suggestion")}</span>
           <span class="when">${esc(ago(r.imported_at))}</span></div>`).join("") || `<p class="empty" style="padding:20px 0">No transcripts waiting for review.</p>`}</div></div>`,
       mount() {
@@ -125,7 +125,7 @@
     const { esc, enc, plural } = ui();
     const id = decodeURIComponent(rest);
     const v = await X().get(`/transcripts/${enc(id)}`);
-    const published = v.status === "published";
+    const published = v.state === "published";
     const writable = may(v.can, "transcript-review") && !published;
     const pending = v.suggestion_list.filter((s) => s.state === "pending");
     const labelRows = v.label_list.map((l) => `<div class="edge tr-label" data-label="${esc(l.label)}">
@@ -154,7 +154,7 @@
             <span>${esc(v.format)}</span><span>${esc(plural(v.turns, "turn"))}</span><span>imported by ${esc(v.imported_by)}</span></div>
           <h1 class="title wide">${esc(v.title)}</h1>
           <div class="ix-note">Kept in transcripts/${esc(id)}/ on the machine that runs this knowledge base. Git ignores it, the index and snapshots leave it out, and only ${esc(v.imported_by)} and the maintainers can open this page.</div>
-          <div class="actions"><a class="btn" href="${LIST}">All transcripts</a>${statusTag(v.status)}
+          <div class="actions"><a class="btn" href="${LIST}">All transcripts</a>${statusTag(v.state)}
             ${published ? `<span class="loc">published as <a href="${sessionHref(v.published.session)}">${esc(v.published.session)}</a>; the raw folder was kept</span>` : ""}</div>
         </header>
         <section class="section">${ui().sectionHead("Speakers", plural(v.label_list.length, "label"), true)}
@@ -246,9 +246,18 @@
         try {
           const plan = await X().post(`/transcripts/${enc(id)}/suggest`, { plan: true });
           if (!confirm(`Ask ${plan.model} about ${plan.batches} batch(es)? Estimated $${plan.estimate_usd.toFixed(3)} (limit $${plan.budget_usd.toFixed(2)}). The text is sent to the model provider with your accepted redactions applied and dropped turns left out. It only suggests; nothing is cut.`)) { el.disabled = false; return; }
-          const out = await X().post(`/transcripts/${enc(id)}/suggest`, {});
-          toast(`The model added ${out.added} suggestion(s)`);
-          ui().reload();
+          // The run streams like a recap: one `ideation` event ends it (or an `error`), and the page reloads only then.
+          const start = await X().post(`/transcripts/${enc(id)}/suggest`, {});
+          el.textContent = "Asking the model...";
+          const fail = (why) => { el.disabled = false; el.textContent = "Ask the model for more suggestions"; toast(why); };
+          ui().api.stream(start.id, (ev) => {
+            if (ev.type === "error") return fail(`The model pass failed: ${ev.text || "no reason given"}`);
+            if (ev.type !== "ideation") return;
+            if (ev.status !== "success") return fail(`The model pass failed: ${ev.error || ev.reason || "no reason given"}`);
+            toast(`The model added ${ev.added} suggestion(s)`);
+            for (const n of ev.notes || []) toast(n);
+            ui().reload();
+          }, () => { toast("The model pass was interrupted; looking at the transcript again."); ui().reload(); });
         } catch (e) { el.disabled = false; toast(e.message); }
       },
       discard: async (el) => {

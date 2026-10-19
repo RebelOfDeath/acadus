@@ -231,7 +231,8 @@ PROPOSAL_KINDS = {
                                     check=lambda patch: patch_problem("ideation-ground", patch)),
     "ideation-status": ProposalKind(KINDS_REQUIRED["ideation-status"], _status, agent_may_file=False),
     "ideation-edit": ProposalKind(KINDS_REQUIRED["ideation-edit"], _edit, agent_may_file=True,
-                                  check=lambda patch: patch_problem("ideation-edit", patch)),
+                                  check=lambda patch: patch_problem("ideation-edit", patch),
+                                  on_file=sharing.on_file_edit),
     # Filed only by the core's contribution path, which checks the payload first (see contribute.py).
     CONTRIBUTE: ProposalKind(("contributor", "extension", "contribution", "body"), apply_contribute, agent_may_file=False),
 }

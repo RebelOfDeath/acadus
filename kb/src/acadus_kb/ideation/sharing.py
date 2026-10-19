@@ -79,11 +79,15 @@ def speakers_of(store, session_id: str | None, turns=None, proposal_id: str | No
 
 def spoke_in(store, session_id: str, actor: str, upto: int | None = None, fm: dict | None = None) -> bool:
     """Whether `actor` spoke a person turn of the session, numbered `upto` or lower when given. `fm` is the session's
-    frontmatter when the caller has it loaded."""
+    frontmatter when the caller has it loaded. In a `transcript` session nobody did: its speakers are names the
+    importer mapped, not people who took part here, so being named in one grants no say over what came out of it
+    (the publisher and the maintainers decide)."""
     if fm is None:
         if not sessions.exists(store, session_id):
             return False
         fm, _ = sessions.load(store, session_id)
+    if fm.get("kind") == "transcript":
+        return False
     return any(sessions.is_person(t) and _same(t["speaker"], actor) and (upto is None or t["n"] <= upto)
                for t in fm["turns"])
 
@@ -147,6 +151,15 @@ def may(kb, actor: str | None, role: str | None, action: str, idea=None, proposa
         return False, "readers cannot change anything in this knowledge base"
     if rank >= ROLES.index("maintainer"):
         return True, ""
+    if action == "say" and session:
+        store = Store(kb)
+        if sessions.exists(store, session):
+            fm, _ = sessions.load(store, session)
+            starter = (fm.get("participants") or [{}])[0].get("id")
+            if fm.get("kind") == "chat" and not _same(starter, actor):
+                return False, (f"{session} is a chat: only the person who started it (and the maintainers) can speak in it; "
+                               "start a group session to think together")
+        return True, ""
     if action in CREATE:
         return True, ""
     if action == "map-authors":
@@ -182,6 +195,12 @@ def may(kb, actor: str | None, role: str | None, action: str, idea=None, proposa
         sid = patch.get("session")
         fm = session_fm if session_fm is not None and session_fm.get("session_id") == sid else None
         if listed(store, sid, p.get("id"), fm):
+            held = fm if fm is not None else (sessions.load(store, sid)[0] if sessions.exists(store, sid) else {})
+            if held.get("kind") == "transcript":
+                if _same((held.get("consent") or {}).get("by"), actor):
+                    return True, ""
+                return False, (f"{sid} is a published transcript: the person who published it and the maintainers decide what "
+                               "came out of it; being named in the meeting grants no say")
             cited = [n for n in patch.get("turns") or [] if isinstance(n, int)]
             if actor and spoke_in(store, sid, actor, upto=max(cited) if cited else None, fm=fm):
                 return True, ""
@@ -248,6 +267,21 @@ def base_of(fm: dict, changes: dict) -> dict:
     if changes.get("add_links") or changes.get("remove_links"):
         base["links"] = fm["links"]
     return base
+
+
+def on_file_edit(kb, store, p: dict, actor) -> None:
+    """Called while an `ideation-edit` is filed through the core `propose` tool, inside the filing lock: the patch's
+    `base_version` and `base` are completed from the idea as it is now, whatever the caller wrote, so stale-field
+    detection (`moved_fields`) works for every filing path and a patch is never trusted for what it says it was
+    written against."""
+    from acadus_kb.proposals import OPEN
+    from acadus_kb.util import dump_json
+    patch = p.get("patch") or {}
+    if p.get("decision") or not isinstance(patch.get("changes"), dict):
+        return
+    fm, _ = ops.load(store, patch.get("idea_id", ""))
+    p["patch"] = {**patch, "base_version": fm["version"], "base": base_of(fm, patch["changes"])}
+    store.write(f"{OPEN}/{p['id']}.json", dump_json(p))
 
 
 def moved_fields(fm: dict, patch: dict) -> list[str]:

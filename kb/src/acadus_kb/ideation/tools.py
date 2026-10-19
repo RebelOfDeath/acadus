@@ -206,9 +206,9 @@ def session_new(kb, ctx, label: str, group: bool = False) -> dict:
           "and decisions found in what was said are filed as suggestions for a person to accept or drop; nothing is "
           "created. The result has `reply`, `suggested` (the filed proposals), `dropped` (what was refused and why), "
           "`notes`, and `cost_usd`. A turn calls a model, so it costs money and takes a while.",
-          writes=True, min_role="contributor")
+          writes=True, min_role="contributor", paid=True)
 def session_say(kb, ctx, session: str, text: str) -> dict:
-    sharing.check_ctx(kb, ctx, "say")
+    sharing.check_ctx(kb, ctx, "say", session=session)
     return converse.turn(kb, session, text, ctx.user, role=ctx.role)
 
 
@@ -216,7 +216,7 @@ def session_say(kb, ctx, session: str, text: str) -> dict:
           "citing turns as [[turn:N]], stored in the session as an assistant turn of kind `recap`. It calls a model "
           "once, is never automatic, and is held to `[ideation] recap_budget_usd`. A closed session takes none. "
           "`plan` true returns the estimated cost and what would be read, calls no model, and stores nothing.",
-          writes=True, min_role="contributor")
+          writes=True, min_role="contributor", paid=True)
 def session_recap(kb, ctx, session: str, plan: bool = False) -> dict:
     sharing.check_ctx(kb, ctx, "recap")
     try:

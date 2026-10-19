@@ -5,18 +5,21 @@ const path = require("path");
 const vm = require("vm");
 
 const dir = process.argv[2];
-const el = () => ({ innerHTML: "", textContent: "", hidden: false, dataset: {}, style: {}, append() {}, insertAdjacentHTML() {}, addEventListener() {} });
+const el = () => { const o = { innerHTML: "", textContent: "", hidden: false, dataset: {}, style: {}, classes: [], scrolled: false, append() {}, insertAdjacentHTML() {}, addEventListener() {},
+  scrollIntoView() { o.scrolled = true; } };
+  o.classList = { add: (c) => o.classes.push(c), remove() {}, toggle() {}, contains: (c) => o.classes.includes(c) };
+  return o; };
 const els = {};
 const listeners = {};
 const ctx = {
   console: { error() {}, log() {}, warn() {} },
-  location: { hash: "" },
+  location: { hash: "" }, CSS: { escape: (s) => String(s) },
   localStorage: { getItem: () => null, setItem() {} },
   URLSearchParams, encodeURIComponent, setTimeout, clearTimeout, Promise, Object, Array, Map, String, JSON, Math, Date, Number, RegExp, Error,
   document: {
     getElementById: (id) => (els[id] ||= el()),
     querySelector: () => null, querySelectorAll: () => [],
-    addEventListener() {}, body: { dataset: {} }, documentElement: { dataset: {}, removeAttribute() {} },
+    addEventListener() {}, removeEventListener() {}, body: { dataset: {} }, documentElement: { dataset: {}, removeAttribute() {} },
     activeElement: null, createElement: el, head: el(),
   },
 };
@@ -43,11 +46,29 @@ const UPSTREAM_IDEA = { id: "idea-up-aaaaaa", layer: "hax", frontmatter: { title
     { target: "t-third", layer: "hax/lab", relation: "supports", state: "accepted", evidence: "a quote of four words or more", kind: "concept", label: "Third one" }],
   suggested_grounding: [], source_sessions: {}, results: [], can: {},
   links: [{ idea: "idea-base-bbbbbb", relation: "derived-from", layer: "hax", title: "Base", status: "draft", exists: true, missing: false }] };
+const CLAIM_PAPER = { id: "pap-claim", layer: null, frontmatter: { title: "P", authors: [], challenges: [], concepts: [], cites: [], related_work: [], delta: [], year: 2024, claims: [{ id: "pap-claim#c3", text: "claim three", kind: "finding", strength: "strong", evidence: "a quote", location: "p1" }],
+    extraction: { status: "full", stages: { card: true } } }, sections: {}, also_in: [] };
+const BAD = '<img src=x onerror=alert(1)>';
+const TRAJECTORY = { status: "success", total: 7, idea: { id: "idea-t-aaaaaa", title: `T ${BAD}`, status: "tested", version: 2 }, events: [
+  { at: "2026-01-01T00:00:00Z", kind: "version", version: 1, type: "idea", statement: `first ${BAD}`, by: "a@x" },
+  { at: "2026-01-02T00:00:00Z", kind: "grounding", target: "p1#c3", layer: "local", relation: "supports", evidence: `a quote of enough words ${BAD}`, by: "a@x" },
+  { at: "2026-01-03T00:00:00Z", kind: "session", session: "session-20260103-aaaaaa", title: `Talk ${BAD}`, turns: [{ n: 2, speaker: "a@x", at: "2026-01-03T00:00:00Z" }], missing: false },
+  { at: "2026-01-04T00:00:00Z", kind: "related-idea", layer: "local", direction: "ancestor", relations: ["derived-from"], idea: "idea-base-bbbbbb", title: `Base ${BAD}`, status: "draft", depth: 1, missing: false },
+  { at: "2026-01-05T00:00:00Z", kind: "result", result: "result-r-cccccc", outcome: "supports", statement: `It held ${BAD}`, version: 2, orphaned: false,
+    runs: [{ ref: "run-1", exit_code: 0, at: null, commit: "abc", dirty: true, reproducible: false, failed: false }, { ref: "run-2", exit_code: 1, commit: null, dirty: false, reproducible: false, failed: true }] },
+  { at: "2026-01-06T00:00:00Z", kind: "status", outcome: "approved", status: "tested", previous: "draft", proposal: "p-1", proposed_by: "a@x", note: `ok ${BAD}` },
+  { at: "2026-01-07T00:00:00Z", kind: "session", session: "session-20260107-zzzzzz", title: null, turns: [], missing: true }] };
+const RESULT = { kind: "result", id: "result-r-cccccc", tests: "idea-t-aaaaaa@2", outcome: "contradicts", statement: `Did not hold ${BAD}`, orphaned: false,
+  frontmatter: { created_at: "2026-01-05T00:00:00Z" }, idea: { id: "idea-t-aaaaaa", title: `T ${BAD}`, status: "tested", current_version: 3, statement_tested: `v2 ${BAD}` },
+  runs: [{ ref: "run-1", script: "train.py", exit_code: 0, at: "2026-01-05T00:00:00Z", duration_ms: 4200, reproducibility: { reproducible: false, commit: "abcdef0123456789", dirty: true, failed: false, note: `Produced with uncommitted changes ${BAD}` } },
+    { ref: "run-2", exit_code: 1, reproducibility: { reproducible: false, commit: null, dirty: false, failed: true, note: "This run failed." } }] };
 const empty = new Proxy(async () => [], {});
 ctx.api = new Proxy({}, { get: (_, k) => k === "overview"
   ? async () => ({ kb: { name: "T", version: "1", root: "/", provider: "claude-cli", model: "m", claude: "1" }, counts: {}, runs: [] })
   : k === "mode" ? "http"
-  : k === "x" ? () => ({ get: async (p) => (p.startsWith("/sessions/") ? SESSION : p.startsWith("/ideas/") ? UPSTREAM_IDEA : []), post: async () => ({}), put: async () => ({}) })
+  : k === "get" ? async (id) => (id === "pap-claim" ? CLAIM_PAPER : [])
+  : k === "neighbors" ? async (id) => (id === "pap-claim" || id.startsWith("pap-claim#") ? { nodes: [], edges: [] } : [])
+  : k === "x" ? () => ({ get: async (p) => (p.endsWith("/trajectory") ? TRAJECTORY : p.startsWith("/results/") ? RESULT : p.startsWith("/sessions/") ? SESSION : p.startsWith("/ideas/") ? UPSTREAM_IDEA : []), post: async () => ({}), put: async () => ({}) })
   : k === "proposals" ? async () => ({ resolved: [], open: ["prop-memo", "prop-bad", "prop-none", "ideation-suggest", "ideation-ground", "ideation-status", "other-kind", "merge-concepts"].map((kind, i) => (
     { id: `p${i}`, kind, summary: `sum ${i}`, rationale: "why",
       patch: { type: "<b>hypothesis</b>", title: "T <i>1</i>", statement: "S", idea_id: "idea-a-aaaaaa", status: "tested", relation: "supports", target: HOSTILE,
@@ -91,12 +112,36 @@ async function visit(hash) {
   out.review = await visit("#/review");
   out.session = await visit("#/x/ideation/session/session-20261019-aaaaaa?turn=1");
   out.upstreamIdea = await visit("#/x/ideation/idea/idea-up-aaaaaa?layer=hax");
+  out.trajectory = await visit("#/x/ideation/idea/idea-t-aaaaaa/trajectory");
+  out.resultPage = await visit("#/x/ideation/result/result-r-cccccc");
   out.lost = await new Promise((resolve) => {
     ctx.EventSource = class { static CLOSED = 2; constructor() { this.readyState = 2; setTimeout(() => this.onerror(), 0); } addEventListener() {} close() {} };
     const seen = [];
     realApi.stream("gone", (ev) => seen.push(ev), () => resolve({ lost: true, seen }));
     setTimeout(() => resolve({ lost: false, seen }), 200);
   });
+  // a claim link opens its paper with that claim highlighted, and every core id links where main's href did
+  const ui = ctx.AcadusExt.ui;
+  out.claimHref = ui.href("pap-claim#c3", "claim");
+  out.claimHrefLayer = ui.href("pap-claim#c3", "claim", "hax");
+  out.claimHrefHostile = ui.href(HOSTILE, "claim");
+  const mainHref = (id, kind, layer) => {
+    const lq = layer && layer !== "local" ? `layer=${encodeURIComponent(layer)}` : "";
+    const enc = encodeURIComponent;
+    if (kind === "claim") { const [p, c] = id.split("#"); return `#/paper/${enc(p)}?claim=${c}${lq ? `&${lq}` : ""}`; }
+    const path = kind === "concept" ? `#/concept/${enc(id)}` : kind === "challenge" ? `#/challenge/${enc(id)}` : `#/paper/${enc(id)}`;
+    return lq ? `${path}?${lq}` : path;
+  };
+  out.hrefDiffs = [];
+  for (const [id, kind] of [["lovelace2024trust-5nqmw5", "paper"], ["trust-calibration", "concept"], ["over-reliance", "challenge"], ["lovelace2024trust-5nqmw5#c1", "claim"],
+      ["smith2020x-abc123#c12", "claim"], ["a.b_c-d#c7", "claim"]]) {
+    for (const layer of [undefined, "local", "hax", "hax/lab"]) {
+      const want = mainHref(id, kind, layer === undefined ? "" : layer), got = ui.href(id, kind, layer === undefined ? "" : layer);
+      if (want !== got) out.hrefDiffs.push([id, kind, layer, want, got]);
+    }
+  }
+  out.claimPage = await visit(out.claimHref);
+  out.claimEl = els["claim-c3"] ? { classes: els["claim-c3"].classes, scrolled: els["claim-c3"].scrolled } : null;
   out.core = await visit("#/papers");
   out.coreRailAfter = els.rail.innerHTML.includes("Today") && els.rail.innerHTML.includes("Papers");
   out.before = await visit("#/x/late/p");

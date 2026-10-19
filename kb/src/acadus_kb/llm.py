@@ -238,7 +238,7 @@ class Runner:
             # A call cut off by --max-budget-usd is still billed for reading
             # its input, so one that the rest of the budget cannot cover is
             # not started at all.
-            if rem is not None and (rem <= 0 or rem < est * BUDGET_HEADROOM):
+            if rem is not None and not (rem > 0 and rem >= est * BUDGET_HEADROOM):       # written so that NaN does not fit
                 raise BudgetExhausted(f"run budget of ${self.budget:.2f} spent (${max(rem, 0):.2f} left)")
             call_budget = per_call if rem is None else min(per_call, rem)
         system_prompt = self.kb.load_prompt(stage)
@@ -284,7 +284,7 @@ class Runner:
         for it in items:
             est = estimate_cost(self.kb, stage, it.get("estimate_text") or it["user_text"]) * 0.5
             rem = self.remaining()
-            if rem is not None and planned + est > rem:
+            if rem is not None and not (rem >= planned + est):       # written so that NaN does not fit
                 break
             planned += est
             chosen.append({**it, "estimated_cost_usd": round(est, 6)})

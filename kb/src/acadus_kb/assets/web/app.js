@@ -57,7 +57,7 @@
     const l = layer === undefined ? S.layer : layer;
     const lq = l && l !== "local" ? `layer=${enc(l)}` : "";
     const claim = kind === "claim" && CLAIM_ID.exec(id);
-    if (claim) return `#/paper/${enc(claim[1])}?claim=${enc(claim[2])}${lq ? `&${lq}` : ""}`;
+    if (claim) return `#/paper/${enc(claim[1])}?claim=c${claim[2]}${lq ? `&${lq}` : ""}`;
     const path = kind === "concept" ? `#/concept/${enc(id)}` : kind === "challenge" ? `#/challenge/${enc(id)}` : `#/paper/${enc(id)}`;
     return lq ? `${path}?${lq}` : path;
   }

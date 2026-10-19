@@ -522,7 +522,12 @@ class FilePersonalState(PersonalState):
         from .config import CONFIG_NAME
         from .util import atomic_write
         path = self.kb.root / CONFIG_NAME
-        atomic_write(path, tomledit.set_value(path.read_text(encoding="utf-8"), "focus", "concepts", list(slugs)))
+        try:
+            text = tomledit.set_value(path.read_text(encoding="utf-8"), "focus", "concepts", list(slugs))
+        except tomledit.UnsafeEdit as e:
+            raise KBError(f"{CONFIG_NAME} cannot be edited safely ({e}); the focus was not changed. Write `[focus]` as an "
+                          "ordinary table by hand")
+        atomic_write(path, text)
         self.kb.config.set("focus.concepts", list(slugs))
 
 

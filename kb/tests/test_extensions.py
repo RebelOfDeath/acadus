@@ -1049,8 +1049,9 @@ def test_search_kind_accepts_a_node_kind_of_an_enabled_extension(ekb, run, capsy
     assert res["status"] == "success" and res["results"][0]["id"] == "memo-a"
     cfg = ekb.root / "acadus-kb.toml"
     cfg.write_text(cfg.read_text().replace('enabled = ["testext"]', "enabled = []"))
-    res = run("search", "triage", "--kind", "memo")
-    assert res["status"] == "failure" and "not a kind of this knowledge base" in res["reason"]
+    with pytest.raises(SystemExit) as e:                      # nothing enabled: the parser's own error, as on main
+        run("search", "triage", "--kind", "memo")
+    assert e.value.code == 2 and "invalid choice: 'memo'" in capsys.readouterr().err
     with pytest.raises(SystemExit):
         run("search", "triage", "--kind", "zzz")
     err = capsys.readouterr().err
@@ -1111,6 +1112,32 @@ def test_the_local_app_reads_json_bodies_of_every_writing_method_and_answers_a_b
         assert bad.status_code == 400 and "not valid JSON" in bad.json()["error"]
         arr = c.put("/api/x/testext/p", json=[1])
         assert arr.status_code == 400 and "JSON object" in arr.json()["error"]
+
+
+def test_a_core_route_answers_errors_and_bodies_exactly_as_on_main(golden_kb, monkeypatch):
+    """A handler's KeyError, TypeError, or ValueError is a 500 on a core route, a bad JSON body is a 500, a PUT body is
+    not read; only a KBError is a 400. The 400 mapping and the other methods' bodies belong to extension routes."""
+    from starlette.testclient import TestClient
+
+    from acadus_kb import web
+    seen = {}
+
+    def boom(kind):
+        def fn(e, r, b):
+            seen["body"] = b
+            raise kind("x")
+        return fn
+    table = [web.WebRoute("/api/boom-key", fn=boom(KeyError), method="POST"), web.WebRoute("/api/boom-type", fn=boom(TypeError), method="POST"),
+             web.WebRoute("/api/boom-value", fn=boom(ValueError), method="POST"), web.WebRoute("/api/boom-kb", fn=boom(KBError), method="POST"),
+             web.WebRoute("/api/echo", fn=lambda e, r, b: {"body": b}, method="PUT"), *web.ROUTES]
+    monkeypatch.setattr(web, "ROUTES", table)
+    c = TestClient(web.build_app(golden_kb, "tok"), base_url="http://127.0.0.1", headers={"x-acadus-token": "tok"}, raise_server_exceptions=False)
+    for name in ("key", "type", "value"):
+        assert c.post(f"/api/boom-{name}", json={}).status_code == 500
+    assert c.post("/api/boom-kb", json={}).status_code == 400
+    bad = c.post("/api/boom-kb", content=b"{not json", headers={"content-type": "application/json"})
+    assert bad.status_code == 500
+    assert c.put("/api/echo", json={"a": 1}).json() == {"body": {}}, "the body of a PUT is not read on a core route"
 
 
 def test_an_enabled_extension_adds_its_routes_and_an_asset_route(ekb):
@@ -1222,6 +1249,25 @@ def test_the_page_script_survives_a_broken_extension():
     assert "sum 1" in out["review"] and "sum 2" in out["review"] and "<i>memo p1</i>" not in out["review"]   # a throwing or absent one costs nothing else
     assert "Every paper" in out["core"] and out["coreRailAfter"]
     assert "Nothing at" in out["before"] and "late view" in out["afterRegister"] and out["lateRail"]
+
+
+def test_a_claim_link_opens_its_paper_with_the_claim_highlighted_and_core_links_are_main_s():
+    """href() for core ids equals main's, and a claim link's value is the id of the claim's element on the paper page."""
+    import subprocess
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("node is not installed")
+    from acadus_kb import web
+    res = subprocess.run([node, str(Path(__file__).parent / "page_harness.js"), str(web._web_dir())], capture_output=True, text=True)
+    assert res.returncode == 0, res.stderr
+    out = json.loads(res.stdout)
+    assert out["claimHref"] == "#/paper/pap-claim?claim=c3"
+    assert out["claimHrefLayer"] == "#/paper/pap-claim?claim=c3&layer=hax"
+    assert out["hrefDiffs"] == []
+    assert 'id="claim-c3"' in out["claimPage"]
+    assert out["claimEl"] == {"classes": ["hl"], "scrolled": True}
+    # a hostile claim id never reaches the markup unencoded
+    assert '"' not in out["claimHrefHostile"] and "<" not in out["claimHrefHostile"]
 
 
 def test_a_bad_web_declaration_is_a_problem_and_is_skipped():
@@ -1361,3 +1407,91 @@ def test_extensions_whose_table_prefixes_overlap_are_not_both_installed():
     c = replace(a, name="memo")           # `memo_` is not a prefix of `notes_`
     with extensions.registered(a), extensions.registered(c):
         assert {"notes", "memo"} <= set(extensions.installed())
+
+
+def test_the_trajectory_and_result_views_escape_every_value_and_link_what_they_name():
+    import subprocess
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("node is not installed")
+    from acadus_kb import web
+    res = subprocess.run([node, str(Path(__file__).parent / "page_harness.js"), str(web._web_dir())], capture_output=True, text=True)
+    assert res.returncode == 0, res.stderr
+    out = json.loads(res.stdout)
+    t, r = out["trajectory"], out["resultPage"]
+    for page in (t, r):
+        assert "<img" not in page and "&lt;img src=x onerror=alert(1)&gt;" in page, "values are escaped"
+    # the trajectory: a time-ordered list whose names are links
+    assert t.index("2026") < t.index("derived from") < t.index("status") and "Trajectory" in t
+    assert 'href="#/paper/p1?claim=c3"' in t, "a claim target opens its paper at the claim"
+    assert 'href="#/x/ideation/session/session-20260103-aaaaaa"' in t and 'href="#/x/ideation/session/session-20260103-aaaaaa?turn=2"' in t
+    assert 'href="#/x/ideation/idea/idea-base-bbbbbb"' in t and 'href="#/x/ideation/result/result-r-cccccc"' in t
+    assert "tag ix-warn\">failed" in t and ">dirty<" in t and "missing" in t
+    assert 'href="#/x/ideation/idea/idea-t-aaaaaa"' in t, "back to the idea"
+    # a result: the statement, outcome, version tested, and each run with its reproducibility note
+    assert "contradicts" in r and "tested version 2" in r and "Did not hold" in r and "now at version 3" in r
+    assert "Produced with uncommitted changes" in r and ">dirty<" in r and "failed" in r and "train.py" in r and "commit abcdef012345" in r
+    assert 'href="#/x/ideation/idea/idea-t-aaaaaa"' in r and 'href="#/x/ideation/idea/idea-t-aaaaaa/trajectory"' in r
+
+
+def test_the_idea_page_links_each_result_and_has_a_trajectory_button():
+    from acadus_kb import web
+    js = (Path(web.__file__).parent / "ideation" / "pages" / "ideation.js").read_text()
+    assert "data-ix-trajectory" in js and 'href="${resultHref(r.id)}"' in js
+    assert "result: viewResult" in js
+
+
+def test_search_kind_of_an_extension_is_the_parsers_own_error_for_a_kb_that_enables_nothing(golden_kb, capsys):
+    """Ideation is installed here, so the parser takes `--kind idea`; a KB that enables nothing still gets main's answer:
+    the usage and `invalid choice` on stderr, exit 2, nothing on stdout."""
+    from acadus_kb.cli import main
+    with pytest.raises(SystemExit) as e:
+        main(["--kb", str(golden_kb.root), "search", "--kind", "idea", "trust"])
+    out = capsys.readouterr()
+    assert e.value.code == 2 and out.out == ""
+    assert "invalid choice: 'idea'" in out.err and "usage: acadus-kb search" in out.err
+
+
+def test_the_transcript_page_follows_the_model_pass_through_its_stream():
+    from acadus_kb import web
+    js = (Path(web.__file__).parent / "ideation" / "pages" / "transcripts.js").read_text()
+    block = js[js.index("model: async (el)"):js.index("discard: async")]
+    assert "api.stream(start.id" in block and "ev.added" in block and "ev.status" in block and 'ev.type === "error"' in block
+    assert block.index("api.stream") < block.index("ui().reload()"), "the page reloads only after the end event"
+    assert "out.added" not in block
+
+
+def test_budget_usd_flags_refuse_nan_infinity_and_negatives(golden_kb, capsys):
+    from acadus_kb.cli import main
+    for argv in (["sync"], ["promote"], ["brief"], ["hygiene"], ["synth"], ["ideation", "transcript", "extract", "s"]):
+        for bad in ("nan", "inf", "-1"):
+            with pytest.raises(SystemExit) as e:
+                main(["--kb", str(golden_kb.root), *argv, "--budget-usd", bad])
+            assert e.value.code == 2 and "--budget-usd must be a finite number" in capsys.readouterr().err, (argv, bad)
+
+
+def test_the_batch_gate_does_not_read_nan_as_fitting(monkeypatch):
+    import acadus_kb.llm as llm
+    from acadus_kb.llm import BudgetExhausted, Runner
+    kb = type("K", (), {"load_prompt": lambda self, st: "p", "load_schema": lambda self, st: {}})()
+    runner = Runner.__new__(Runner)
+    runner.kb, runner.budget, runner.spent, runner.provider = kb, float("nan"), 0.0, object()
+    monkeypatch.setattr(llm, "estimate_cost", lambda *a, **k: 0.01)
+    monkeypatch.setattr(llm, "stage_model", lambda *a, **k: ("m", "e"))
+    monkeypatch.setattr(llm, "stage_version", lambda *a, **k: "1")
+    with pytest.raises(BudgetExhausted):
+        runner.call_batch("ideation.extract", [{"custom_id": "a", "user_text": "x", "anchor": "a", "label": "a"}])
+
+
+def test_core_routes_see_a_disable_while_the_app_runs(ekb):
+    from acadus_kb import layered
+    c = local_client(ekb)
+    assert "memo" not in layered.hidden_kinds(ekb)
+    assert c.get("/api/overview").status_code == 200
+    cfg = ekb.root / "acadus-kb.toml"
+    import os, time
+    cfg.write_text(cfg.read_text().replace('enabled = ["testext"]', "enabled = []"))
+    os.utime(cfg, (time.time() + 5, time.time() + 5))             # a different mtime, however fast the test is
+    assert c.get("/api/overview").status_code == 200              # a core route: the next request reads the config as it is now
+    assert "memo" in layered.hidden_kinds(ekb)
+    assert 'src="x/testext/testext.js"' not in c.get("/").text

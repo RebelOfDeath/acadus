@@ -12,7 +12,7 @@ from __future__ import annotations
 import json
 import re
 
-from acadus_kb import extensions, index, providers
+from acadus_kb import extensions, index
 from acadus_kb.kb import KB, KBError, LockBusy, Store
 
 from . import converse, ops, sessions
@@ -39,7 +39,9 @@ def settings(kb) -> dict:
     `context_turns`, or the last 20 when that is 0. A value that is not a number is a KBError that names the key."""
     cfg = extensions.ext_config(kb, extensions.installed()["ideation"])
     turns = _number(cfg, "context_turns", DEFAULT_TURNS, int)
-    return {"budget": extensions.capped_budget(kb, _number(cfg, "recap_budget_usd", DEFAULT_BUDGET_USD)),
+    return {"budget": extensions.capped_budget(kb, extensions.config_budget(cfg, "recap_budget_usd", DEFAULT_BUDGET_USD),
+                                               "[ideation] recap_budget_usd"),
+            "timeout_s": max(1.0, _number(cfg, "recap_timeout_s", 300)),
             "turns": turns or DEFAULT_TURNS, "lock_wait_s": converse.settings(kb)["reply_lock_wait_s"]}
 
 
@@ -126,7 +128,7 @@ def _recap(kb: KB, session_id: str, user) -> dict:
         spent = 0.0
         out: dict = {"status": "success", "session": session_id, "notes": []}
         try:
-            runner = Runner(kb, providers.get_provider(kb), log, budget_usd=cfg["budget"])
+            runner = Runner(kb, converse.bounded_provider(kb, cfg["timeout_s"]), log, budget_usd=cfg["budget"])
             try:
                 answer = runner.call(STAGE, json.dumps(data, ensure_ascii=False, indent=1),
                                      "Write the recap of this conversation. The JSON follows.", label=f"{session_id}#recap")

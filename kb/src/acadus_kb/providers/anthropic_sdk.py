@@ -90,6 +90,9 @@ class AnthropicSDK(Provider):
                                 "provider.api_key_env), which is not set", fatal=True)
         self.anthropic = anthropic
         client_args: dict = {"max_retries": int(config.get("provider.retries") or 3)}
+        timeout = float(config.get("provider.timeout_s") or 600)
+        if timeout != 600:             # each request is bounded by it, as the other providers' calls are (600 is the SDK's own default)
+            client_args["timeout"] = timeout
         if self.base_url:
             client_args["base_url"] = self.base_url
         if self.api_key:

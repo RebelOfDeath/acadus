@@ -54,6 +54,7 @@
         "format": { "enum": ["vtt", "srt", "txt", "json"] },
         "imported_at": { "type": "string" },
         "imported_by": { "type": "string", "minLength": 1 },
+        "mapped_by": { "type": "string", "minLength": 1 },
         "redactions": { "type": "integer", "minimum": 0 },
         "dropped_turns": { "type": "integer", "minimum": 0 }
       }

@@ -40,13 +40,14 @@ def settings(kb: KB) -> dict:
     def num(key, default, cast):
         v = cfg.get(key)
         return cast(default if v is None or v == "" else v)
+    own = extensions.config_budget(cfg, "transcript_budget_usd", 2.0)
     return {"max_bytes": int(max(0.001, num("transcript_max_mb", 5, float)) * MEGABYTE),
             "max_mb": max(0.001, num("transcript_max_mb", 5, float)),
             "max_turns": max(1, num("transcript_max_turns", 5000, int)),
             "max_turn_chars": max(100, num("transcript_max_turn_chars", 20000, int)),
-            "redact_model": bool(cfg.get("transcript_redact_model")),
+            "redact_model": extensions.config_flag(cfg, "transcript_redact_model"),
             "batch_turns": max(1, num("transcript_batch_turns", 30, int)),
-            "budget": extensions.capped_budget(kb, num("transcript_budget_usd", 2.0, float))}
+            "own_budget": own, "budget": extensions.capped_budget(kb, own, "[ideation] transcript_budget_usd")}
 
 
 def is_id(value: str) -> bool:
@@ -272,9 +273,9 @@ def status_of(review: dict) -> str:
 
 
 def row(review: dict) -> dict:
-    """What a list shows: counts and status, never text."""
+    """What a list shows: counts and the transcript's `state`, never text. (`status` is the result of a command.)"""
     sugg = all_suggestions(review)
-    return {"id": review["id"], "title": review["title"], "format": review["format"], "status": status_of(review),
+    return {"id": review["id"], "title": review["title"], "format": review["format"], "state": status_of(review),
             "turns": len(review["turns"]), "labels": len(review["labels"]), "unmapped": len(unmapped(review)),
             "redactions": sum(1 for r in review["redactions"] if r["kind"] == "span"),
             "dropped_turns": sum(1 for r in review["redactions"] if r["kind"] == "drop-turn"),
@@ -325,7 +326,7 @@ def view(kb: KB, tid: str, *, who: str, role=None) -> dict:
 def show_text(kb: KB, tid: str, *, who: str, role=None, limit: int = 0) -> tuple[list[str], dict]:
     """The lines `transcript show` prints, and the view."""
     v = view(kb, tid, who=who, role=role)
-    lines = [f"Title: {v['title_turn']['preview']} ({tid}, {v['format']}, {v['status']}), imported by {v['imported_by']} at {v['imported_at']}",
+    lines = [f"Title: {v['title_turn']['preview']} ({tid}, {v['format']}, {v['state']}), imported by {v['imported_by']} at {v['imported_at']}",
              "Speakers:"]
     for l in v["label_list"]:
         lines.append(f"  {l['label']}: {l['turns']} turn(s), " + (f"mapped to {l['mapped']}" if l["mapped"] else "not mapped yet"))
@@ -555,7 +556,8 @@ def publish(kb: KB, tid: str, *, who: str, role=None, agreed: bool = False, keep
             fm.update(participants=[{"id": p} for p in participants], turns=turns,
                       consent={"by": who, "at": now},
                       source={"format": review["format"], "imported_at": review["imported_at"],
-                              "imported_by": review["imported_by"], "redactions": spans, "dropped_turns": dropped})
+                              "imported_by": review["imported_by"], "mapped_by": review["imported_by"],
+                              "redactions": spans, "dropped_turns": dropped})
             sessions.put(store, fm)
             res = store.commit(Validator(kb))
         if res["status"] != "success":

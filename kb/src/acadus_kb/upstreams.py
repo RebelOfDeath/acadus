@@ -45,7 +45,8 @@ NAME_RE = re.compile(r"^[a-z0-9][a-z0-9_-]{0,39}$")
 RESERVED = {LOCAL, "all"}
 # What a mirror keeps from a snapshot: the records, the vocabulary, resolved proposals (for timelines),
 # and the config (for the KB's kind). Everything else (overlay/, .env, prompts, inbox) is dropped. The public
-# record folders of every installed extension are kept too (`keep_dirs`), enabled here or not.
+# record folders of the extensions the pulling KB enables are kept too (`keep_dirs`); a KB that enables none keeps what
+# main kept.
 KEEP_FILES = ("acadus-kb.toml",)
 KEEP_DIRS = ("papers/", "concepts/", "challenges/", "registry/", "proposals/resolved/")
 DROP_FILES = ("registry/sources.json",)
@@ -217,7 +218,17 @@ def has_mirror(kb, name: str) -> bool:
 
 def mirror_kb(kb, name: str) -> KB | None:
     """The mirror as a KB (None when it was never pulled)."""
-    return KB(mirror_root(kb, name)) if has_mirror(kb, name) else None
+    return limited_mirror(kb, mirror_root(kb, name)) if has_mirror(kb, name) else None
+
+
+def limited_mirror(kb, root: Path) -> KB:
+    """A mirror's KB, with the extensions it uses limited to those the pulling `kb` enables: its own `acadus-kb.toml`
+    (kept as the upstream wrote it) may enable more, and a plain KB's mirror must index, store, and answer as it did
+    before extensions existed."""
+    from . import extensions
+    m = KB(root)
+    m.extensions_limit = frozenset(e.name for e in extensions.enabled(kb))
+    return m
 
 
 def layer_kb(kb, name: str) -> KB:
@@ -258,7 +269,11 @@ def status(kb, up: Upstream) -> dict:
 
 def _upstream_id(kb, up: Upstream, meta: dict) -> str | None:
     """The `[kb] id` of the upstream: from the config its mirror kept (a pull keeps the snapshot's `acadus-kb.toml`), or, on a server
-    that reads an upstream in place, from that KB's own config."""
+    that reads an upstream in place, from that KB's own config. A KB that enables no extension and has no id of its own
+    has no use for the upstream's, so it sees none: its `upstreams` output and its doctor are what they were."""
+    from . import extensions
+    if not extensions.enabled(kb) and not kb.config.get("kb.id"):
+        return None
     if kb.upstream_resolver is not None:
         try:
             hosted = kb.upstream_resolver(up)
@@ -378,19 +393,21 @@ def _clean_name(name: str) -> str:
     return "/".join(parts)
 
 
-def keep_dirs() -> tuple[str, ...]:
-    """The folders a mirror keeps: the core's, then the public record folders of every installed extension. Installed
-    is enough (a later `extensions enable` needs the files, which are harmless until then); a private folder of any
-    installed extension is never kept, whatever else claims it."""
+def keep_dirs(kb=None) -> tuple[str, ...]:
+    """The folders a mirror keeps: the core's, then the public record folders of the extensions `kb` enables. A KB
+    that enables nothing keeps the core's folders only, so its mirrors, its refetch decisions, and its layered reads
+    are what they were before extensions existed. Without a KB, every installed extension counts (a reader that has
+    no KB to ask). A private folder of any installed extension is never kept, whatever else claims it."""
     from . import extensions
     private = set(extensions.installed_private_dirs())
-    return KEEP_DIRS + tuple(f"{d}/" for e in extensions.installed().values() for d in e.record_dirs if d not in private)
+    exts = extensions.installed().values() if kb is None else extensions.enabled(kb)
+    return KEEP_DIRS + tuple(f"{d}/" for e in exts for d in e.record_dirs if d not in private)
 
 
-def keep_signature() -> str:
-    """What a pull records about the extension folders it kept, so installing an extension later makes the next
-    pull fetch the snapshot again instead of answering 'unchanged'. Empty when no extension adds a folder."""
-    extra = keep_dirs()[len(KEEP_DIRS):]
+def keep_signature(kb=None) -> str:
+    """What a pull records about the extension folders it kept, so enabling an extension later makes the next
+    pull fetch the snapshot again instead of answering 'unchanged'. Empty when no enabled extension adds a folder."""
+    extra = keep_dirs(kb)[len(KEEP_DIRS):]
     return hashlib.sha256("\0".join(extra).encode()).hexdigest()[:12] if extra else ""
 
 
@@ -398,14 +415,14 @@ def _wanted(rel: str, dirs: tuple[str, ...] | None = None) -> bool:
     return rel not in DROP_FILES and (rel in KEEP_FILES or any(rel.startswith(d) for d in (dirs or KEEP_DIRS)))
 
 
-def extract_snapshot(tar_path: Path, dest: Path, max_bytes: int) -> dict:
+def extract_snapshot(tar_path: Path, dest: Path, max_bytes: int, kb=None) -> dict:
     """Unpacks the records of a snapshot into `dest`. Raises UnsafeArchive for
     a path outside `dest`, a size above `max_bytes`, or too many files; links,
     devices, and anything outside the allow-list are skipped, and never
     written, so nothing in the tarball can point the mirror at another place."""
     stats = {"files": 0, "bytes": 0, "skipped_links": 0, "ignored": 0}
     declared = 0
-    keep = keep_dirs()
+    keep = keep_dirs(kb)
     dest.mkdir(parents=True, exist_ok=True)
     root = dest.resolve()
     try:
@@ -495,12 +512,35 @@ def _strip_personal_state(root: Path) -> int:
 
 def _strip_extension_files(root: Path) -> int:
     """Runs each installed extension's `strip_personal` over the files of its record folders in a mirror of a
-    personal KB. A hook that raises on a file removes that file, since it may hold what cannot be separated."""
+    personal KB, and over the resolved proposals of the kinds the extension adds (`proposals/resolved/*.json`), so a
+    conversation quoted in one does not outlive the idea it became. A hook that raises on a file removes that file,
+    since it may hold what cannot be separated."""
     from . import extensions
     changed = 0
     for ext in extensions.installed().values():
         if ext.strip_personal is None:
             continue
+        kinds = set(ext.proposal_kinds)
+        proposals = [p for p in sorted((root / "proposals" / "resolved").glob("*.json")) if p.is_file()] if kinds else []
+        for p in proposals:
+            try:
+                kind = json.loads(p.read_text(encoding="utf-8")).get("kind")
+            except (ValueError, AttributeError, OSError):
+                continue
+            if kind not in kinds:
+                continue
+            rel = p.relative_to(root).as_posix()
+            try:
+                text = p.read_text(encoding="utf-8")
+                new = ext.strip_personal(rel, text)
+            except Exception:
+                new = None
+            if new is None:
+                p.unlink()
+                changed += 1
+            elif new != text:
+                p.write_text(new, encoding="utf-8")
+                changed += 1
         for d in ext.record_dirs:
             for p in sorted((root / d).rglob("*")) if (root / d).is_dir() else []:
                 if not p.is_file():
@@ -520,7 +560,7 @@ def _strip_extension_files(root: Path) -> int:
     return changed
 
 
-def _build_mirror(tmp: Path) -> dict:
+def _build_mirror(tmp: Path, kb=None) -> dict:
     """Checks that `tmp` is a knowledge base snapshot, strips personal state,
     and builds its index."""
     from . import index
@@ -530,7 +570,7 @@ def _build_mirror(tmp: Path) -> dict:
     for d in ("papers", "concepts", "challenges"):
         (tmp / d).mkdir(exist_ok=True)
     _strip_personal_state(tmp)
-    mkb = KB(tmp)
+    mkb = limited_mirror(kb, tmp) if kb is not None else KB(tmp)
     res = index.update(mkb, full=True)
     # The mirror's own config says whether it is shared or personal; keep that for the status line.
     kind = Config.load(tmp / CONFIG_NAME).get("kb.kind") or "personal"
@@ -639,7 +679,7 @@ def _folder_snapshot(kb, up: Upstream, dest: Path, known_etag: str | None) -> di
                 return {"status": "failed", "reason": "git archive failed: " + (r.stderr.strip().splitlines() or ["?"])[-1][:200]}
             return {"status": "ok", "etag": etag}
     files = []
-    keep = keep_dirs()
+    keep = keep_dirs(kb)
     for rel in sorted(p.relative_to(src).as_posix() for p in src.rglob("*") if p.is_file() and not p.is_symlink()):
         if _wanted(rel, keep):
             st = (src / rel).stat()
@@ -669,7 +709,7 @@ def pull_one(kb, up: Upstream, force: bool = False, offline: bool = False) -> di
     recover(kb, up.name)
     meta = read_meta(kb, up.name)
     present = has_mirror(kb, up.name)
-    etag = meta.get("etag") if present and not force and (meta.get("keep") or "") == keep_signature() else None
+    etag = meta.get("etag") if present and not force and (meta.get("keep") or "") == keep_signature(kb) else None
     work = Path(tempfile.mkdtemp(prefix=f".tmp-{up.name}-", dir=base))
     tar_path = work / "snapshot.tar"
     tree = work / "tree"
@@ -693,8 +733,8 @@ def pull_one(kb, up: Upstream, force: bool = False, offline: bool = False) -> di
                 write_meta(kb, up.name, {**meta, "checked_at": now, "last_error": got["reason"]})
             return {"name": up.name, "status": got["status"], "reason": got["reason"]}
         try:
-            stats = extract_snapshot(tar_path, tree, int(up.max_mb * (1 << 20)))
-            info = _build_mirror(tree)
+            stats = extract_snapshot(tar_path, tree, int(up.max_mb * (1 << 20)), kb)
+            info = _build_mirror(tree, kb)
         except KBError as e:
             if present:
                 write_meta(kb, up.name, {**meta, "checked_at": now, "last_error": str(e)})
@@ -704,7 +744,7 @@ def pull_one(kb, up: Upstream, force: bool = False, offline: bool = False) -> di
         write_meta(kb, up.name, {"name": up.name, "source": up.source, "etag": new_etag, "head": _etag_head(new_etag),
                                  "pulled_at": now, "checked_at": now, "stale": None, "last_error": None,
                                  "papers": info["papers"], "concepts": info["concepts"], "kind": info["kind"],
-                                 "bytes": stats["bytes"], **({"keep": keep_signature()} if keep_signature() else {})})
+                                 "bytes": stats["bytes"], **({"keep": keep_signature(kb)} if keep_signature(kb) else {})})
         res = {"name": up.name, "status": "pulled", "etag": new_etag, "head": _etag_head(new_etag),
                "papers": info["papers"], "concepts": info["concepts"], "files": stats["files"], "bytes": stats["bytes"]}
         if stats["skipped_links"]:

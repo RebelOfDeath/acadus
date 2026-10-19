@@ -676,3 +676,118 @@ def test_only_authors_map_may_change_who_an_earlier_version_or_turn_names(skb, r
     sfm, snotes = sessions.load(store, sid)
     sessions.put(store, {**sfm, "turns": [{**sfm["turns"][0], "text": "Changed"}, *sfm["turns"][1:]]}, snotes)
     assert store.commit(Validator(skb))["status"] == "failure"
+
+
+def test_a_transcripts_speakers_have_no_say_over_what_came_out_of_it(skb, run):
+    """Being named in a published transcript grants nothing: the publisher (`consent.by`) and the maintainers decide its
+    suggestions, and `session-notes` is the maintainers'. A mapped speaker still becomes an author on accept."""
+    now = "2026-10-19T10:00:00Z"
+
+    def publish_like(store):
+        sid_ = sessions.new_id("Meeting", "seed", taken=set())
+        fm = sessions.blank(sid_, title="Meeting", who=CAT, now=now, kind="transcript")
+        fm.update(participants=[{"id": ADA}, {"id": BEN}],
+                  turns=[{"n": 1, "speaker": ADA, "text": "Triage by risk could cut latency.", "at": now},
+                         {"n": 2, "speaker": BEN, "text": "Try it on one team.", "at": now}],
+                  consent={"by": CAT, "at": now},
+                  source={"format": "vtt", "imported_at": now, "imported_by": CAT, "mapped_by": CAT, "redactions": 0, "dropped_turns": 0})
+        sessions.put(store, fm)
+        return {"id": sid_}
+    done = cli._write(skb, "a published transcript", publish_like)
+    assert done["status"] == "success", done
+    sid = done["id"]
+    pid = file_suggest(skb, "From the meeting", session=sid, turns=[1, 2])
+    p = open_one(skb, pid)
+    assert sharing.spoke_in(Store(skb), sid, ADA) is False
+    for who in (ADA, BEN):
+        ok, why = sharing.may(skb, who, "contributor", "accept", proposal=p)
+        assert not ok and "published transcript" in why, who
+        assert sharing.may(skb, who, "contributor", "session-notes", session=sid)[0] is False
+    assert sharing.may(skb, CAT, "contributor", "accept", proposal=p) == (True, ""), "the publisher decides"
+    assert sharing.may(skb, "maint@example.org", "maintainer", "accept", proposal=p)[0] is True
+    assert sharing.speakers_of(Store(skb), sid, [1, 2], pid) == [ADA, BEN], "attribution is the point: mapped speakers become authors"
+
+
+def test_on_a_shared_kb_only_a_chats_starter_may_say_in_it_and_a_group_is_open(skb, run):
+    chat = session_with(skb, [(ADA, "Hello")])                                      # started by ADA
+    grp = cli._write(skb, "g", lambda s: {"id": sessions.create(s, title="Team", who=ADA, kind="group")["session_id"]})["id"]
+    assert sharing.may(skb, ADA, "contributor", "say", session=chat) == (True, "")
+    ok, why = sharing.may(skb, BEN, "contributor", "say", session=chat)
+    assert not ok and "chat" in why and chat in why
+    assert sharing.may(skb, "maint@example.org", "maintainer", "say", session=chat)[0] is True
+    assert sharing.may(skb, BEN, "contributor", "say", session=grp) == (True, "")
+    assert sharing.may(skb, BEN, "contributor", "say", session="session-20260101-aaaaaa")[0] is True, "no such session: the turn says so"
+    with pytest.raises(KBError, match="chat"):
+        tools.call(skb, Ctx(user=BEN, role="contributor"), "session_say", {"session": chat, "text": "hi"})
+    assert sharing.may(skb, BEN, "reader", "say", session=grp)[0] is False
+
+
+def test_authors_map_also_rewrites_consent_importer_contributor_pending_transcripts_and_decisions(skb, run, tmp_path):
+    from acadus_kb.ideation import authors, transcripts
+    now = "2026-10-19T10:00:00Z"
+
+    def publish_like(store):
+        sid_ = sessions.new_id("Meeting", "seed", taken=set())
+        fm = sessions.blank(sid_, title="Meeting", who="ada", now=now, kind="transcript")
+        fm.update(participants=[{"id": ADA}], turns=[{"n": 1, "speaker": ADA, "text": "A thought.", "at": now}],
+                  consent={"by": "ada", "at": now},
+                  source={"format": "vtt", "imported_at": now, "imported_by": "ada", "mapped_by": "ada", "redactions": 0, "dropped_turns": 0})
+        sessions.put(store, fm)
+        return {"id": sid_}
+    sid = cli._write(skb, "published", publish_like)["id"]
+    iid = new_idea(run, "ada")
+    path = skb.root / "ideas" / f"{iid}.md"
+    path.write_text(path.read_text().replace("created_by: ada", "created_by: ada\ncontributed_by: ada", 1))
+    pid = sharing.file_edit(skb, "ada", iid, {"title": "Ada's title"})["proposal"]
+    prop = skb.root / "proposals" / "open" / f"{pid}.json"
+    data = json.loads(prop.read_text())
+    resolved = skb.root / "proposals" / "resolved"
+    resolved.mkdir(parents=True, exist_ok=True)
+    (resolved / f"{pid}.json").write_text(json.dumps({**data, "decision": {"outcome": "approved", "by": "ada", "at": now}}))
+    prop.unlink()
+    # a pending transcript in the private folder
+    imp = tmp_path / "m.txt"
+    imp.write_text("Ada: hello there\n")
+    tid = run("ideation", "transcript", "import", str(imp), "--user", "ada")["transcript"]
+    review = transcripts.load(skb, tid)
+    review["mapping"] = {"Ada": "ada", "Ben": "external"}
+    review["redactions"] = [{"id": "r1", "kind": "drop-turn", "turn": 1, "by": "ada", "at": now, "source": None}]
+    transcripts.save(skb, review)
+    plan = run("ideation", "authors", "map", "ada", ADA, "--plan", "--user", ME)
+    assert plan["counts"]["transcripts"] == 1 and transcripts.load(skb, tid)["imported_by"] == "ada", "a plan writes nothing"
+    res = run("ideation", "authors", "map", "ada", ADA, "--user", ME)
+    assert res["status"] == "success" and res["counts"]["transcripts"] == 1, res
+    sfm = sessions.load(Store(skb), sid)[0]
+    assert sfm["consent"]["by"] == ADA and sfm["source"]["imported_by"] == ADA and sfm["source"]["mapped_by"] == ADA
+    assert frontmatter(skb, iid)["contributed_by"] == ADA
+    decision = json.loads((resolved / f"{pid}.json").read_text())
+    assert decision["decision"]["by"] == ADA and decision["created_by"] == ADA
+    after = transcripts.load(skb, tid)
+    assert after["imported_by"] == ADA and after["redactions"][0]["by"] == ADA
+    assert after["mapping"] == {"Ada": ADA, "Ben": "external"}
+    listed = " ".join(f for fields in authors.FIELDS.values() for f in fields)
+    for field in ("consent.by", "source.imported_by", "contributed_by", "imported_by", "decision.by"):
+        assert field in listed
+
+
+def test_an_ideation_edit_filed_through_propose_gets_its_base_completed_at_filing(skb, run):
+    from acadus_kb.proposals import find
+    iid = new_idea(run, ADA)
+    fm = ops.load(Store(skb), iid)[0]
+    out = tools.call(skb, Ctx(user=BEN, role="contributor", source=BEN), "propose",
+                     {"kind": "ideation-edit", "rationale": "clearer",
+                      "patch": {"idea_id": iid, "base_version": 99, "base": {"title": "a lie about what it was written against"},
+                                "changes": {"title": "A clearer title", "statement": "Uncertainty displayed as a bar helps."}}})
+    assert out["status"] == "success", out
+    patch = find(Store(skb), out["proposal"])[1]["patch"]
+    assert patch["base_version"] == fm["version"], "the version is the idea's, not the caller's claim"
+    assert patch["base"] == {"title": fm["title"], "statement": fm["statement"]}, "base values come from the idea now"
+    # stale-field detection works on it: the title moves, so the proposal is out of date
+    ok = run("ideation", "edit", iid, "--title", "Someone else's title", "--user", ADA)
+    assert ok["status"] == "success"
+    assert sharing.moved_fields(ops.load(Store(skb), iid)[0], patch) == ["title"]
+    # a patch with no base at all is completed too
+    out2 = tools.call(skb, Ctx(user=BEN, role="contributor", source=BEN), "propose",
+                      {"kind": "ideation-edit", "rationale": "r",
+                       "patch": {"idea_id": iid, "base_version": 1, "changes": {"status": "active"}}})
+    assert find(Store(skb), out2["proposal"])[1]["patch"]["base"] == {"status": ops.load(Store(skb), iid)[0]["status"]}

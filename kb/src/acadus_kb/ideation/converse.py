@@ -54,8 +54,10 @@ def _num(cfg: dict, key: str, default, cast=float):
 def settings(kb) -> dict:
     """The `[ideation]` limits. The turn budget is held to the server's Ask ceiling on a hosted KB."""
     cfg = extensions.ext_config(kb, extensions.installed()["ideation"])
+    own = extensions.config_budget(cfg, "turn_budget_usd", 0.5)
     return {"context_turns": max(0, _num(cfg, "context_turns", 20, int)),
-            "budget": extensions.capped_budget(kb, _num(cfg, "turn_budget_usd", 0.5)),
+            "own_budget": own, "budget": extensions.capped_budget(kb, own, "[ideation] turn_budget_usd"),
+            "extract_timeout_s": max(1.0, _num(cfg, "extract_timeout_s", 300)),
             "reply_lock_wait_s": max(0.0, _num(cfg, "reply_lock_wait_s", 120)),
             "max_turn_chars": max(1, _num(cfg, "max_turn_chars", 8000, int)),
             "get_turns": max(1, _num(cfg, "get_turns", 40, int))}
@@ -101,17 +103,57 @@ PROCESS_TOKEN = uuid.uuid4().hex        # names this process; a lock file from t
 LOCK_MARGIN_S = 60
 
 
+def bounded_provider(kb: KB, timeout_s: float):
+    """The KB's provider with each attempt of a call held to `timeout_s` (`provider.timeout_s`), on a copy of the
+    configuration, so a call that hangs ends and the turn lock's time bound holds."""
+    import copy
+    view = copy.copy(kb)
+    view.config = copy.deepcopy(kb.config)
+    view.config.set("provider.timeout_s", max(1, int(timeout_s)))
+    return providers.get_provider(view)
+
+
+def _attempts(kb: KB) -> int:
+    try:
+        return max(1, int(kb.config.get("provider.retries") or 3))
+    except (TypeError, ValueError):
+        return 3
+
+
+def time_bound_s(kb: KB, what: str, batches: int = 1) -> float:
+    """How long a holder of the session's turn lock may take, in seconds, by what it does: a turn is the reply
+    (`web.ask_timeout_s`) plus the extraction (`[ideation] extract_timeout_s` for each attempt of the call), a recap is
+    its own call (`recap_timeout_s`), an extraction over a transcript is that call once per batch, and a close takes
+    the longest of them. The lock is stale only after this and a margin."""
+    ask = _num({"x": kb.config.get("web.ask_timeout_s")}, "x", 600, float)
+    cfg = extensions.ext_config(kb, extensions.installed()["ideation"])
+    extract = max(1.0, _num(cfg, "extract_timeout_s", 300)) * _attempts(kb)
+    recap = max(1.0, _num(cfg, "recap_timeout_s", 300)) * _attempts(kb)
+    if what == "recap":
+        return recap + LOCK_MARGIN_S
+    if what == "extract":
+        return extract * max(1, batches) + LOCK_MARGIN_S
+    if what == "close":
+        return max(ask + extract, recap) + LOCK_MARGIN_S
+    return ask + extract + LOCK_MARGIN_S
+
+
 class TurnLock(Lock):
     """One turn at a time in a session: a lock file per session under `.acadus-kb/ideation/locks/`. Held for the
     whole turn, model calls included, which is why it is not the writer lock. The lock is stale when its process is
-    gone, when the same pid has another start token (a restart reused the pid), or when it is older than the turn's
-    time limit (`web.ask_timeout_s`) plus a margin, so a hung or killed turn never locks a session for good."""
+    gone, when the same pid has another start token (a restart reused the pid), or when it is older than the bound
+    its holder wrote into it (`time_bound_s`: the whole turn's time limit plus a margin), so a hung or killed turn
+    never locks a session for good and a live one is never cut short. Only the holder whose token is in the file
+    releases it: a holder whose lock went stale and was taken over never deletes the new holder's file."""
 
-    def __init__(self, kb: KB, session_id: str, who: str | None = None, what: str = "turn"):
+    def __init__(self, kb: KB, session_id: str, who: str | None = None, what: str = "turn", batches: int = 1):
         super().__init__(kb, f"ideation {what}")
         self.path = kb.state / "ideation" / "locks" / f"{session_id}.lock"
-        self.extra = {"token": PROCESS_TOKEN, **({"by": who} if who else {}), "what": what}
-        self.limit_s = _num({"x": kb.config.get("web.ask_timeout_s")}, "x", 600, float) + LOCK_MARGIN_S
+        self.holder = uuid.uuid4().hex
+        self.limit_s = time_bound_s(kb, what, batches)
+        self.extra = {"token": PROCESS_TOKEN, "holder": self.holder, "limit_s": self.limit_s,
+                      **({"by": who} if who else {}), "what": what}
+        self.kb = kb
 
     def _stale(self) -> bool:
         if super()._stale():
@@ -123,13 +165,22 @@ class TurnLock(Lock):
             started = datetime.fromisoformat(str(info.get("at")).replace("Z", "+00:00"))
         except ValueError:
             return True
-        return (datetime.now(timezone.utc) - started).total_seconds() > self.limit_s
+        limit = info.get("limit_s")
+        if not isinstance(limit, (int, float)) or not limit > 0:
+            limit = time_bound_s(self.kb, str(info.get("what") or "turn"))
+        return (datetime.now(timezone.utc) - started).total_seconds() > limit
 
     def __enter__(self):
         try:
             return super().__enter__()
         except LockBusy:
             raise TurnBusy("a turn is already in progress in this session") from None
+
+    def __exit__(self, *exc):
+        if self.held:
+            if self._info().get("holder") in (None, self.holder):       # None: a lock file written before holders had tokens
+                self.path.unlink(missing_ok=True)
+            self.held = False
 
 
 class TurnBusy(KBError):
@@ -164,7 +215,7 @@ def turn_in_progress(kb: KB, session_id: str) -> bool:
 
 
 def turn_state(kb: KB, session_id: str) -> dict | None:
-    """Who is speaking in a session right now: `{by, since, what}` (`what` is `turn` or `recap`; `by` is absent for a
+    """Who is speaking in a session right now: `{by, since, what}` (`what` is `turn`, `recap`, or `extract`; `by` is absent for a
     turn that was started with no name), or None when no live process holds the session's turn lock."""
     lock = TurnLock(kb, session_id)
     if not lock.path.exists() or lock._stale():
@@ -173,7 +224,7 @@ def turn_state(kb: KB, session_id: str) -> dict | None:
     what = info.get("what") or "turn"
     if what == "close":
         return None             # a status change holds the lock for a moment; nobody is speaking
-    return {"by": info.get("by") if what == "turn" else None, "since": info.get("at"), "what": what}
+    return {"by": info.get("by") if what in ("turn", "extract") else None, "since": info.get("at"), "what": what}
 
 
 def check_open(store: Store, session_id: str, recap: bool = False) -> None:
@@ -606,7 +657,8 @@ def _reply(kb, log, fm, prior, person, who, cfg, emit, role) -> dict:
         # In a shared KB the reply runs with no user: what it reads is written into a record every reader sees, so it
         # must not see the speaker's private notes or reading state. A personal KB's owner's state may inform it.
         reader = who if "@" in who and not kb.is_shared else None
-        result = ask.run(kb, plan, render_question(prior, person), user=reader, emit=tap, role=role, report=report)
+        result = ask.run(kb, plan, render_question(prior, person), user=reader, emit=tap, role=role, report=report,
+                         anonymous=reader is None)
     except Exception as e:
         return failed(str(e) if isinstance(e, KBError) else f"{type(e).__name__}: {e}")
     if result is None:
@@ -644,7 +696,7 @@ def _extract(kb, log, session_id: str, person: dict, reply: dict, remaining: flo
     out["notes"] += pack.notes
     dropped_before = dropped_suggestions(store, session_id)
     data = extraction_input(fm, person, reply, session_ideas(store, session_id), pending(store, fm), dropped_before, pack)
-    provider = providers.get_provider(kb)
+    provider = bounded_provider(kb, settings(kb)["extract_timeout_s"])
     runner = Runner(kb, provider, log, budget_usd=remaining)
     try:
         answer = runner.call(STAGE_EXTRACT, json.dumps(data, ensure_ascii=False, indent=1),

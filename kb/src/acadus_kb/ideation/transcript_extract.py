@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import json
 
-from acadus_kb import extensions, index, providers
+from acadus_kb import extensions, index
 from acadus_kb.kb import KB, KBError, LockBusy, Store
 from acadus_kb.llm import BudgetExhausted, Runner
 from acadus_kb.providers import ProviderError
@@ -50,8 +50,8 @@ def batches(turns: list, size: int, overlap: int = OVERLAP) -> list[list]:
 
 
 def _budget(kb: KB, given: float | None) -> float:
-    cfg = transcripts.settings(kb)
-    return cfg["budget"] if given is None else extensions.capped_budget(kb, float(given))
+    """What one call may spend: the smaller of `given`, `[ideation] transcript_budget_usd`, and the server's ceiling."""
+    return extensions.effective_budget(kb, transcripts.settings(kb)["own_budget"], given, "budget_usd")
 
 
 def _transcript_session(store, session_id: str) -> dict:
@@ -60,7 +60,15 @@ def _transcript_session(store, session_id: str) -> dict:
     fm, _ = sessions.load(store, session_id)
     if fm.get("kind") != "transcript":
         raise KBError(f"{session_id} is a {fm.get('kind')} session; `transcript extract` takes a published meeting transcript")
+    if sessions.status_of(fm) == "closed":
+        raise KBError(sessions.closed_message(session_id))
     return fm
+
+
+def meeting_turns(fm: dict) -> list[dict]:
+    """The turns of the meeting itself: a recap added to a transcript session is the assistant's summary, not something
+    a participant said, so no batch ever carries one."""
+    return [t for t in fm["turns"] if t.get("kind") != sessions.RECAP]
 
 
 def batch_input(fm: dict, batch: list[dict], store, pack, dropped: list[dict]) -> dict:
@@ -85,7 +93,7 @@ def gate(estimates: list[float], budget: float) -> int | None:
     from acadus_kb.llm import BUDGET_HEADROOM
     left = budget
     for i, est in enumerate(estimates):
-        if left <= 0 or left < est * BUDGET_HEADROOM:
+        if not (left > 0 and left >= est * BUDGET_HEADROOM):          # written so that NaN does not fit
             return i
         left -= est
     return None
@@ -100,7 +108,7 @@ def plan(kb: KB, session_id: str, *, who: str, role=None, budget_usd: float | No
     size = transcripts.settings(kb)["batch_turns"]
     rows, total = [], 0.0
     dropped = converse.dropped_suggestions(store, session_id)
-    for b in batches(fm["turns"], size):
+    for b in batches(meeting_turns(fm), size):
         pack = converse.FactPack(kb, store)
         pack.add_search(" ".join(t["text"] for t in b))
         data = serialize(batch_input(fm, b, store, pack, dropped))
@@ -110,7 +118,7 @@ def plan(kb: KB, session_id: str, *, who: str, role=None, budget_usd: float | No
                      "estimate_usd": round(cost, 4)})
     budget = _budget(kb, budget_usd)
     stop = gate([r["estimate_usd"] for r in rows], budget)
-    return {"status": "success", "plan": True, "session": session_id, "turns": len(fm["turns"]), "batch_turns": size,
+    return {"status": "success", "plan": True, "session": session_id, "turns": len(meeting_turns(fm)), "batch_turns": size,
             "overlap": OVERLAP, "batches": rows, "model": llm.stage_model(kb, STAGE_EXTRACT)[0],
             "estimate_usd": round(total, 4), "budget_usd": budget,
             "fits_budget": stop is None, **({"stops_before_batch": stop + 1} if stop is not None else {}),
@@ -128,11 +136,20 @@ def extract(kb: KB, session_id: str, *, who: str, role=None, budget_usd: float |
     fm = _transcript_session(store, session_id)
     budget = _budget(kb, budget_usd)
     size = transcripts.settings(kb)["batch_turns"]
-    windows = batches(fm["turns"], size)
+    windows = batches(meeting_turns(fm), size)
+    # The session's turn lock for the whole run: a turn or a recap in progress refuses it with the usual message, and
+    # two extractions cannot both pay for the same batches.
+    with converse.TurnLock(kb, session_id, who, "extract", batches=len(windows)):
+        fm = _transcript_session(Store(kb), session_id)          # under the lock: a close either came first or waits
+        windows = batches(meeting_turns(fm), size)
+        return _extract_locked(kb, session_id, windows, budget, emit)
+
+
+def _extract_locked(kb: KB, session_id: str, windows: list, budget: float, emit) -> dict:
     log = converse._run_log(kb, "ideation transcript extract")
     out: dict = {"status": "success", "session": session_id, "batches": len(windows), "ran": 0, "failed": 0,
                  "suggested": [], "dropped": [], "notes": [], "budget_usd": budget}
-    provider = providers.get_provider(kb)
+    provider = converse.bounded_provider(kb, converse.settings(kb)["extract_timeout_s"])
     runner = Runner(kb, provider, log, budget_usd=budget)
     try:
         for k, window in enumerate(windows, start=1):
@@ -226,7 +243,7 @@ def suggest_redactions(kb: KB, tid: str, *, who: str, role=None, plan: bool = Fa
     if plan:
         return {"status": "success", "plan": True, **base}
     log = converse._run_log(kb, "ideation transcript redact")
-    runner = Runner(kb, providers.get_provider(kb), log, budget_usd=budget)
+    runner = Runner(kb, converse.bounded_provider(kb, converse.settings(kb)["extract_timeout_s"]), log, budget_usd=budget)
     found, notes, ran = [], [], 0
     try:
         for k, w in enumerate(windows, start=1):

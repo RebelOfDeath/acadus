@@ -9,6 +9,7 @@ from pathlib import Path
 
 from acadus_kb import cli as core_cli
 from acadus_kb.kb import KB, KBError
+from acadus_kb.util import budget_arg
 
 from . import ops, transcript_extract as tx, transcripts
 from . import transcript_parse as parse
@@ -50,8 +51,8 @@ def cmd_import(args) -> dict:
 def cmd_list(args) -> dict:
     kb = _kb(args)
     rows = transcripts.list_rows(kb)
-    core_cli._table([[r["id"], r["status"], r["turns"], r["unmapped"], r["suggestions_pending"], r["title"]] for r in rows],
-                    ["id", "status", "turns", "unmapped", "suggestions", "title"])
+    core_cli._table([[r["id"], r["state"], r["turns"], r["unmapped"], r["suggestions_pending"], r["title"]] for r in rows],
+                    ["id", "state", "turns", "unmapped", "suggestions", "title"])
     return {"status": "success", "transcripts": rows}
 
 
@@ -60,7 +61,7 @@ def cmd_show(args) -> dict:
     lines, v = transcripts.show_text(kb, args.id, who=_who(kb, args), limit=args.limit or 0)
     for line in lines:
         say(line)
-    return {**v, "status": "success", "transcript_status": v["status"]}
+    return {**v, "status": "success"}
 
 
 def cmd_map(args) -> dict:
@@ -207,7 +208,7 @@ def register(sub, user) -> None:
     n.add_argument("id", metavar="TRANSCRIPT")
     n.add_argument("--model", action="store_true", help="run the model pass (needs [ideation] transcript_redact_model = true)")
     n.add_argument("--plan", action="store_true", help="with --model: print the batches and the estimated cost, call no model")
-    n.add_argument("--budget-usd", type=float, metavar="USD", help="with --model: the most to spend (default [ideation] transcript_budget_usd)")
+    n.add_argument("--budget-usd", type=budget_arg, metavar="USD", help="with --model: the most to spend (default [ideation] transcript_budget_usd)")
     user(n)
     n.set_defaults(func=cmd_suggest)
 
@@ -228,6 +229,6 @@ def register(sub, user) -> None:
     n = ts.add_parser("extract", help="draw ideas out of a published transcript session, in batches of turns")
     n.add_argument("session", metavar="SESSION")
     n.add_argument("--plan", action="store_true", help="print the batches and the estimated cost; call no model")
-    n.add_argument("--budget-usd", type=float, metavar="USD", help="the most to spend (default [ideation] transcript_budget_usd)")
+    n.add_argument("--budget-usd", type=budget_arg, metavar="USD", help="the most to spend (default [ideation] transcript_budget_usd)")
     user(n)
     n.set_defaults(func=cmd_extract)

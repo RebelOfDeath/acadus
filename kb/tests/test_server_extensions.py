@@ -585,6 +585,12 @@ def test_the_snapshot_etag_follows_the_private_folders(tmp_path, db_url, server_
         plain = o.as_user(BOB).get("/kb/hax/api/snapshot")
         assert plain.headers["etag"].count("-") == 0
         with extensions.registered(replace(EXT, record_dirs=("memos", "vault"), private_dirs=("vault",))):
+            # a KB that does not enable the extension keeps the folder in its snapshot, and the name does not move
+            still = o.as_user(BOB).get("/kb/hax/api/snapshot", headers={"if-none-match": plain.headers["etag"]})
+            assert still.status_code == 304
+            cfg = o.folder("hax") / "acadus-kb.toml"
+            cfg.write_text(cfg.read_text() + '\n[extensions]\nenabled = ["testext"]\n')
+            git(o.folder("hax"), "commit", "-qam", "enable testext")
             tagged = o.as_user(BOB).get("/kb/hax/api/snapshot", headers={"if-none-match": plain.headers["etag"]})
             assert tagged.status_code == 200 and tagged.headers["etag"] != plain.headers["etag"]       # a mirror refetches
             again = o.as_user(BOB).get("/kb/hax/api/snapshot", headers={"if-none-match": tagged.headers["etag"]})

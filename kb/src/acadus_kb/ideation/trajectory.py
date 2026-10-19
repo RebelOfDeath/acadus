@@ -58,7 +58,7 @@ def _related(store, fm: dict) -> list[dict]:
                     continue
                 other = everyone.get(nxt)
                 found[nxt] = {"at": (other or {}).get("created_at") or fm["created_at"], "kind": "related-idea",
-                              "direction": direction, "relations": [link["relation"]], "idea": nxt,
+                              "layer": "local", "direction": direction, "relations": [link["relation"]], "idea": nxt,
                               "title": other["title"] if other else None, "status": other["status"] if other else None,
                               **({"version": link["version"]} if link.get("version") else {}),
                               "depth": depth + 1, "via": cur, "missing": other is None}

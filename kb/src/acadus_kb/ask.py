@@ -125,7 +125,7 @@ def prepare(kb, system: str | None = None, tools=None, model: str | None = None,
 
 
 def run(kb, plan: Plan, question: str, user=None, emit=lambda event: None, layers=(), role: str | None = None,
-        system: str | None = None, tools=None, report: dict | None = None) -> dict | None:
+        system: str | None = None, tools=None, report: dict | None = None, anonymous: bool = False) -> dict | None:
     """Answers `question` (already scoped), emitting events. `layers` is the
     layer selection its tool calls use when they name none (a KB with
     upstreams answers from all of them by default). Returns
@@ -135,7 +135,8 @@ def run(kb, plan: Plan, question: str, user=None, emit=lambda event: None, layer
     override the plan's (and Ask's own) prompt text and tool names. `report`,
     when given, is filled in (Ask passes none): `cost_usd` spent so far, even by
     a run that failed (the harness knows it; a CLI that died reports none), and
-    `spoken`, whether the model wrote any text."""
+    `spoken`, whether the model wrote any text. `anonymous` makes the MCP server a CLI engine starts carry no identity
+    at all when `user` is None (no ACADUS_USER fallback), for a reply written into a record every reader sees."""
     events: list[dict] = []
     system = system if system is not None else plan.system
     tools = tuple(tools) if tools is not None else plan.tools
@@ -161,8 +162,8 @@ def run(kb, plan: Plan, question: str, user=None, emit=lambda event: None, layer
             return None
         return _record(out["answer"], events, out["result"])
     if plan.engine == "codex-cli":
-        return _run_codex_cli(kb, plan, question, user, tap, events, layers, system, tools)
-    return _run_claude_cli(kb, plan, question, user, tap, events, layers, system, tools)
+        return _run_codex_cli(kb, plan, question, user, tap, events, layers, system, tools, anonymous)
+    return _run_claude_cli(kb, plan, question, user, tap, events, layers, system, tools, anonymous)
 
 
 def merge_calls(events: list[dict]) -> list[dict]:
@@ -188,11 +189,15 @@ def _record(answer: str, events: list[dict], result: dict) -> dict:
 
 # claude -p with the MCP server --------------------------------------------------------
 
-def _user_args(kb, user) -> list[str]:
-    """`--user EMAIL` for a subprocess, only where the KB is shared."""
+def _user_args(kb, user, anonymous: bool = False) -> list[str]:
+    """`--user EMAIL` for a subprocess, only where the KB is shared. `anonymous` (a run that must carry no identity,
+    such as an extension's reply that is written into a record every reader sees) adds `--no-user` when there is no
+    user, so the server it starts does not fall back to ACADUS_USER or any other identity of the environment."""
     from .personal import user_email
     email = user_email(user) if kb.is_shared else None
-    return ["--user", email] if email else []
+    if email:
+        return ["--user", email]
+    return ["--no-user"] if anonymous and kb.is_shared else []
 
 
 def _layer_args(layers) -> list[str]:
@@ -200,19 +205,20 @@ def _layer_args(layers) -> list[str]:
     return ["--layer", ",".join(layers)] if layers else []
 
 
-def _mcp_command(kb, user, layers) -> tuple[str, list[str]]:
+def _mcp_command(kb, user, layers, anonymous: bool = False) -> tuple[str, list[str]]:
     """The command that starts this KB's MCP server, read-only, for one asker."""
-    return sys.executable, ["-m", "acadus_kb", "--kb", str(kb.root), "serve", "mcp", *_user_args(kb, user),
+    return sys.executable, ["-m", "acadus_kb", "--kb", str(kb.root), "serve", "mcp", *_user_args(kb, user, anonymous),
                             *_layer_args(layers)]
 
 
 def ask_args(kb, question: str, workdir: str, user=None, layers=(), system: str | None = None, tools=None,
-             model: str | None = None, effort: str | None = None, budget_usd: float | None = None) -> list[str]:
+             model: str | None = None, effort: str | None = None, budget_usd: float | None = None,
+             anonymous: bool = False) -> list[str]:
     """The `claude -p` command line. `system`, `tools`, `model`, `effort`, and `budget_usd` are an extension's
     overrides; left out, the arguments are Ask's own."""
     from .providers.claude_cli import ClaudeCLI
     cli = ClaudeCLI(kb.config)
-    command, args = _mcp_command(kb, user, layers)
+    command, args = _mcp_command(kb, user, layers, anonymous)
     mcp = {"mcpServers": {"acadus-kb": {"command": command, "args": args}}}
     cfg = Path(workdir) / "mcp.json"
     cfg.write_text(json.dumps(mcp), encoding="utf-8")
@@ -244,13 +250,13 @@ def _tool_summary(block: dict) -> str:
 
 
 def _run_claude_cli(kb, plan: Plan, question: str, user, emit, events: list, layers=(), system=None,
-                    offered=None) -> dict | None:
+                    offered=None, anonymous: bool = False) -> dict | None:
     workdir = tempfile.mkdtemp(prefix="acadus-kb-ask-")
     tools: dict[str, dict] = {}
     text, final, result = "", None, None
     try:
         proc = subprocess.Popen(ask_args(kb, question, workdir, user, layers, system, offered, plan.model, plan.effort,
-                                                 plan.budget_usd),
+                                                 plan.budget_usd, anonymous),
                                 stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, cwd=workdir,
                                 env=os.environ.copy())
         for line in proc.stdout:
@@ -301,7 +307,7 @@ def _run_claude_cli(kb, plan: Plan, question: str, user, emit, events: list, lay
 # codex exec with the MCP server -------------------------------------------------------
 
 def codex_ask_args(kb, question: str, workdir: str, user=None, layers=(), system: str | None = None, tools=None,
-                   model: str | None = None, effort: str | None = None) -> list[str]:
+                   model: str | None = None, effort: str | None = None, anonymous: bool = False) -> list[str]:
     """`codex exec` with Codex's own tools off and the Ask tools of this KB's
     MCP server approved, so a run never stops to ask for permission. `system`,
     `tools`, `model`, and `effort` are an extension's overrides."""
@@ -310,7 +316,7 @@ def codex_ask_args(kb, question: str, workdir: str, user=None, layers=(), system
     prompt.write_text(system if system is not None else kb.load_prompt("ask"), encoding="utf-8")
     default_model, default_effort = ask_model(kb, "codex-cli")
     model, effort = model or default_model, effort or default_effort
-    command, args = _mcp_command(kb, user, layers)
+    command, args = _mcp_command(kb, user, layers, anonymous)
     server = "mcp_servers.acadus-kb"
     return [*CodexCLI(kb.config).base_args(model, effort, str(prompt), mcp=True),
             "-c", f"{server}.command={toml_value(command)}", "-c", f"{server}.args={toml_value(args)}",
@@ -327,7 +333,7 @@ def _mcp_summary(item: dict) -> str:
 
 
 def _run_codex_cli(kb, plan: Plan, question: str, user, emit, events: list, layers=(), system=None,
-                   offered=None) -> dict | None:
+                   offered=None, anonymous: bool = False) -> dict | None:
     """Translates `codex exec --json` events into Ask events. Codex has no
     turn or budget limit of its own: the run stops after `web.ask_max_turns`
     tool calls or `web.ask_timeout_s` seconds."""
@@ -339,7 +345,7 @@ def _run_codex_cli(kb, plan: Plan, question: str, user, emit, events: list, laye
     started, calls, tools = time.time(), 0, {}
     text, final, failure, usage = "", None, None, None
     try:
-        proc = subprocess.Popen(codex_ask_args(kb, question, workdir, user, layers, system, offered, plan.model, plan.effort),
+        proc = subprocess.Popen(codex_ask_args(kb, question, workdir, user, layers, system, offered, plan.model, plan.effort, anonymous),
                                 stdin=subprocess.DEVNULL,
                                 stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, cwd=workdir, env=cli.env())
         timer = threading.Timer(max(deadline - time.time(), 1), proc.kill)

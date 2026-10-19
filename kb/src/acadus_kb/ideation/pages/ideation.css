@@ -125,3 +125,11 @@ a.ix-cite { font: 700 .72rem/1 var(--f-mono); text-transform: uppercase; letter-
 .tr-note { display: block; max-width: 72ch; margin-top: 8px; }
 .tr-help { white-space: normal; max-width: 80ch; margin: 6px 0 10px; }
 .ix-note { white-space: normal; max-width: 100%; }
+
+/* The trajectory and a result */
+.ix-ev { display: grid; grid-template-columns: 96px 130px minmax(0, 1fr); gap: 4px 14px; padding: 12px 0; border-bottom: var(--hairline); align-items: baseline; }
+.ix-ev .when { font: 500 .72rem/1.4 var(--f-mono); color: var(--ink-2); }
+.ix-ev-body .st { font: 400 1rem/1.4 var(--f-text); }
+.ix-ev-body .by, .ix-run .by { font: 500 .72rem/1.4 var(--f-mono); color: var(--ink-2); }
+.ix-run { padding: 12px 0; border-bottom: var(--hairline); }
+@media (max-width: 720px) { .ix-ev { grid-template-columns: 1fr; } }

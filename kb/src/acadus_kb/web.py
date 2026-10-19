@@ -182,6 +182,13 @@ def nodes(kb) -> list[dict]:
         con.close()
 
 
+def _visible_nodes(env, rows: list[dict]) -> list[dict]:
+    """A layer's nodes without the kinds of extensions this KB does not enable (`layered.hidden_kinds`)."""
+    from . import layered
+    hidden = layered.hidden_kinds(env.kb)
+    return [n for n in rows if n["kind"] not in hidden] if hidden else rows
+
+
 def _local_papers(kb, status: str | None, text: str | None, user) -> list[dict]:
     from . import index, personal
     state = personal.for_kb(kb, user)
@@ -787,7 +794,7 @@ def _routes() -> list[WebRoute]:
         R("/", "page"),
         R("/healthz", "health"),
         R("/api/overview", fn=lambda e, r, b: overview(e.kb, user=e.who(r))),
-        R("/api/nodes", fn=lambda e, r, b: nodes(_one_kb(e, r))),
+        R("/api/nodes", fn=lambda e, r, b: _visible_nodes(e, nodes(_one_kb(e, r)))),
         R("/api/papers", fn=lambda e, r, b: papers(e.kb, _q(r, "status"), _q(r, "sort", "added"), _q(r, "text"), user=e.who(r),
                                                    layer=_layer(r))),
         R("/api/source/{id:path}", fn=lambda e, r, b: source_info(_one_kb(e, r), r.path_params["id"])),
@@ -917,11 +924,19 @@ def build_app(kb, token: str, user=None):
                     request.headers.get("x-acadus-token")]
         return any(s and secrets.compare_digest(s, token) for s in supplied)
 
+    # Only the extensions this KB enables when the server starts get routes, so a KB that enables nothing has exactly
+    # `ROUTES`. `live` then follows the config for those: an extension disabled while the server runs answers 404 and
+    # loads no script; one enabled meanwhile has no routes until the server restarts, so it is not loaded either.
+    have = extensions.enabled(kb)
+    mounted = {e.name for e in have}
     stamp = [None]
 
     def live() -> None:
-        """Reads `acadus-kb.toml` again when it changed since the last request, so enabling or disabling an
-        extension while `serve web` runs shows without a restart."""
+        """Reads `acadus-kb.toml` again when it changed since the last request, but only for a KB that enabled an
+        extension at start (a plain KB's config is read once, as ever). The routes are mounted at start: disabling an
+        extension while `serve web` runs stops its routes and its script at once, and enabling one needs a restart."""
+        if not mounted:
+            return
         from .config import CONFIG_NAME, Config
         path = kb.root / CONFIG_NAME
         try:
@@ -938,8 +953,18 @@ def build_app(kb, token: str, user=None):
         async def handler(request: Request):
             if not authed(request):
                 return JSONResponse({"error": "unauthorized"}, status_code=401)
+            if ext is None:         # a core route answers exactly as it always did
+                live()          # a KB that enabled an extension at start sees a disable at once (nothing happens for a plain KB)
+                try:
+                    body = await request.json() if request.method == "POST" and \
+                        request.headers.get("content-type", "").startswith("application/json") else {}
+                    import anyio
+                    res = await anyio.to_thread.run_sync(lambda: fn(env, request, body))
+                    return res if isinstance(res, Response) else JSONResponse(res)
+                except KBError as e:
+                    return JSONResponse({"error": str(e)}, status_code=400)
             live()
-            if ext is not None and ext not in {e.name for e in extensions.enabled(kb)}:
+            if ext not in {e.name for e in extensions.enabled(kb)}:
                 return PlainTextResponse("Not Found", status_code=404)
             try:
                 body = {}
@@ -964,9 +989,10 @@ def build_app(kb, token: str, user=None):
         async def handler(request: Request):
             if not authed(request):
                 return JSONResponse({"error": "unauthorized"}, status_code=401)
-            live()
-            if ext is not None and ext not in {e.name for e in extensions.enabled(kb)}:
-                return PlainTextResponse("Not Found", status_code=404)
+            if ext is not None:
+                live()
+                if ext not in {e.name for e in extensions.enabled(kb)}:
+                    return PlainTextResponse("Not Found", status_code=404)
             form = await request.form(max_part_size=UPLOAD_MAX)
             try:
                 import anyio
@@ -989,7 +1015,7 @@ def build_app(kb, token: str, user=None):
             return resp
         if not authed(request):
             return HTMLResponse(LOGIN_PAGE, status_code=401)
-        return HTMLResponse(index_html(extensions.enabled(kb)), headers={"Cache-Control": "no-store"})
+        return HTMLResponse(index_html([e for e in extensions.enabled(kb) if e.name in mounted]), headers={"Cache-Control": "no-store"})
 
     async def static(request: Request):
         f = read_asset(request.path_params["name"])
@@ -1000,7 +1026,7 @@ def build_app(kb, token: str, user=None):
 
     async def ext_static(request: Request):
         live()
-        ext = next((e for e in extensions.enabled(kb) if e.name == request.path_params["ext"]), None)
+        ext = next((e for e in extensions.enabled(kb) if e.name in mounted and e.name == request.path_params["ext"]), None)
         f = ext_asset(ext, request.path_params["name"]) if ext else None
         if f is None:
             return PlainTextResponse("not found", status_code=404)
@@ -1019,9 +1045,6 @@ def build_app(kb, token: str, user=None):
         return PlainTextResponse("ok")
 
     special = {"page": index_page, "static": static, "stream": events, "health": healthz}
-    # Only the extensions this KB enables now get routes, so a KB that enables nothing has exactly `ROUTES`. A
-    # change to the config while the server runs shows after a restart; an extension disabled meanwhile answers 404.
-    have = extensions.enabled(kb)
     table = ROUTES if not have else [*ROUTES[:-1], *(wr for e in have for wr in ext_routes(e)),
                                      WebRoute("/x/{ext}/{name}", "ext-static"), ROUTES[-1]]
     special["ext-static"] = ext_static

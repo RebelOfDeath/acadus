@@ -64,6 +64,36 @@ def sections_notes(kb, pid):
 
 # Conversion -------------------------------------------------------------------------
 
+@pytest.mark.parametrize("form", ['[ kb ]\nname = "Golden KB"\n', 'kb = { name = "Golden KB" }\n'])
+def test_kind_set_refuses_a_config_it_cannot_edit_before_writing_anything(gkb, capsys, form):
+    cfg = gkb.root / "acadus-kb.toml"
+    cfg.write_text(form + cfg.read_text().split("shard_papers_by_year = false\n", 1)[1].replace("[provider]", "[provider]", 1)
+                   if form.startswith("[") else form + "[provider]\nkind = \"claude-cli\"\nclaude_bin = \"/nonexistent/claude\"\n")
+    git(gkb.root, "add", "-A")
+    git(gkb.root, "commit", "-qm", "odd config")
+    before = tree(gkb.root)
+    with pytest.raises(KBError, match="cannot be edited safely"):
+        from acadus_kb import convert
+        convert.to_shared(KB(gkb.root), ALICE)
+    assert tree(gkb.root) == before and git(gkb.root, "status", "--porcelain").strip() == ""
+    assert not (gkb.root / "overlay").exists()
+
+
+def test_kind_set_personal_refuses_an_uneditable_config_with_the_overlay_and_records_untouched(shared):
+    from acadus_kb import convert
+    mark_as(shared, ALICE, IDS["r2"], "read")
+    cfg = shared.root / "acadus-kb.toml"
+    cfg.write_text(cfg.read_text().replace("[kb]", "[ kb ]", 1))
+    git(shared.root, "add", "-A")
+    git(shared.root, "commit", "-qm", "odd config")
+    before = tree(shared.root)
+    overlay_before = personal.for_kb(KB(shared.root), ALICE).get_notes(IDS["r1"])
+    with pytest.raises(KBError, match="cannot be edited safely"):
+        convert.to_personal(KB(shared.root), ALICE)
+    assert tree(shared.root) == before and personal.for_kb(KB(shared.root), ALICE).get_notes(IDS["r1"]) == overlay_before
+    assert ALICE in personal.backend_for(KB(shared.root)).users()
+
+
 def test_round_trip_restores_every_byte(gkb, capsys):
     before = tree(gkb.root)
     assert "human_reviewed: true" in before[f"papers/{IDS['r3']}.md"].decode()

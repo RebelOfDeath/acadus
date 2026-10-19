@@ -378,7 +378,7 @@ def cmd_session_reopen(args) -> dict:
 
 def cmd_say(args) -> dict:
     kb = _kb(args)
-    _may(kb, ops.who(kb, _user(args)), "say")
+    _may(kb, ops.who(kb, _user(args)), "say", session=args.session)
     text = sys.stdin.read() if args.text == "-" else args.text
     if args.plan:
         res = converse.plan(kb, args.session, text, _user(args))
@@ -429,11 +429,13 @@ def cmd_authors_map(args) -> dict:
         raise KBError("give the id to replace and the id that replaces it")
     if args.plan:
         counts = authors.map_ids(Store(kb), old, new)
+        counts["transcripts"] = authors.map_transcripts(kb, old, new, write=False)
         say(f"Would rewrite {sum(counts.values())} place(s) from {old} to {new}: "
             + (", ".join(f"{n} in {k}" for k, n in counts.items() if n) or "nothing found") + ". Nothing was written.")
         return {"status": "success", "plan": True, "old": old, "new": new, "counts": counts}
     res = _write(kb, "authors map", lambda s: {"counts": authors.map_ids(s, old, new)})
     if res["status"] == "success":
+        res["counts"]["transcripts"] = authors.map_transcripts(kb, old, new)
         say(f"Rewrote {sum(res['counts'].values())} place(s) from {old} to {new}: "
             + (", ".join(f"{n} in {k}" for k, n in res["counts"].items() if n) or "nothing found") + ".")
     return {**res, "old": old, "new": new}

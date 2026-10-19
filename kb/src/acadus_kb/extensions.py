@@ -77,7 +77,11 @@ class ContributionKind:
     - `item(body)` is the id in the contributor's KB and `title(body)` a short label, for lists.
     - `followup(kb, upstream, entry, result)` is optional: called after a pull for a contribution the upstream
       approved (`result` is what the approving applier reported), it returns a dict with `status` `linked` or
-      `waiting` (with a `reason`) and is called again until it links."""
+      `waiting` (with a `reason`) and is called again until it links.
+    - `may(kb, actor, role, ref)` is optional: `(allowed, reason)` for sending `ref` from this KB. Every sending
+      path of the core (the CLI, the local web page, MCP, and the hosted route) asks it before it builds anything
+      but a plan, with `role` the actor's role on this KB (None on a local one), so the extension's own
+      permissions hold wherever the contribution starts."""
     build: Callable
     sanitize: Callable
     file: Callable
@@ -85,6 +89,7 @@ class ContributionKind:
     item: Callable
     title: Callable
     followup: Callable | None = None
+    may: Callable | None = None
 
 
 @dataclass(frozen=True)
@@ -183,8 +188,10 @@ class Extension:
     # shared) or `--from-user` (to personal), an email; `store` stages record changes the conversion validates and
     # commits with its own. It returns a dict to report under `extensions.<name>` (or None). Going shared it may
     # include `notes`, `{node id: text}` rows the conversion writes into the owner's overlay and takes back out if
-    # the conversion fails; going personal it reads that user's overlay itself (the conversion deletes it after).
-    # A KBError stops the whole conversion with nothing written.
+    # the conversion fails; going personal it reads that user's overlay itself (the conversion deletes it after) and may
+    # include `overlay_keys`, the overlay note keys that are its own, which the core then leaves out of `notes_restored`
+    # (that count is the papers', as ever). A hook that declares a `keep_notes` parameter is told whether
+    # `--keep-notes-as-team-notes` was given. A KBError stops the whole conversion with nothing written.
     on_convert: Callable | None = None
     # Kinds of contribution the extension adds to the core's contribution path: `{name: ContributionKind}`.
     contribution_kinds: dict = field(default_factory=dict)
@@ -622,6 +629,9 @@ def enabled(kb) -> list[Extension]:
     the order the config lists them. Read from the config on every call, so a
     reloaded config is noticed."""
     names = enabled_names(kb)
+    limit = getattr(kb, "extensions_limit", None)
+    if limit is not None:        # a mirror: only what the KB that pulled it enables, whatever its own toml says
+        names = [n for n in names if n in limit]
     if not names:
         return []
     have = installed()
@@ -834,11 +844,43 @@ def server_forced(kb) -> bool:
     return bool(kb.config.get("server.forced"))
 
 
-def capped_budget(kb, value: float) -> float:
+def config_flag(cfg: dict, key: str, label: str = "[ideation]") -> bool:
+    """A boolean key of an extension's table, read strictly: a TOML `true` or `false`, or absent (false). A string
+    or a number is a KBError that names the key, so `"false"` never switches a paid or private step on."""
+    from .kb import KBError
+    value = cfg.get(key)
+    if value is None:
+        return False
+    if not isinstance(value, bool):
+        raise KBError(f"{label} {key} must be true or false (a TOML boolean), not {value!r}")
+    return value
+
+
+def config_budget(cfg: dict, key: str, default: float, label: str = "[ideation]") -> float:
+    """A budget key of an extension's table, parsed by `util.parse_budget`: the default when absent or empty, else a
+    finite number of 0 or more, else a KBError that names the key."""
+    from .util import parse_budget
+    value = cfg.get(key)
+    return float(default) if value is None or value == "" else parse_budget(value, f"{label} {key}")
+
+
+def capped_budget(kb, value, field: str = "budget") -> float:
     """`value` (an extension's own budget key) held to the server's `limits.ask_budget_usd` on a forced KB, the
-    smaller of the two. Anywhere else it is `value`."""
+    smaller of the two. Anywhere else it is `value`. A value that is not a finite number of 0 or more is a KBError
+    naming `field` (`util.parse_budget`), so NaN never reads as a budget that fits."""
+    from .util import parse_budget
+    value = parse_budget(value, field)
     ceiling = kb.config.get("server.ask_budget_ceiling") if server_forced(kb) else None
-    return min(float(value), float(ceiling)) if ceiling else float(value)
+    return min(value, parse_budget(ceiling, "server.ask_budget_ceiling")) if ceiling else value
+
+
+def effective_budget(kb, own, given=None, field: str = "budget_usd") -> float:
+    """The most one call may spend: the smaller of what the caller gave (`given`, a route body, a tool argument, or
+    a flag; None when it gave none), the KB's own budget key (`own`), and the server's ceiling. A caller may lower
+    the KB's budget and never raise it."""
+    from .util import parse_budget
+    base = capped_budget(kb, own, field)
+    return base if given is None else min(base, parse_budget(given, field))
 
 
 def stage_model(kb, ext: Extension, stage: str) -> str | None:

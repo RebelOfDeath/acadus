@@ -140,9 +140,9 @@ A group session (`kind: group`) is a conversation a whole team has in one shared
 
 ![A group session with two speakers, a recap, and private notes](images/ideation-group.png)
 
-**Who may speak.** Any contributor, as in any session on a shared knowledge base. Readers read. The turns are stored under each person's own address, and the people who spoke decide the suggestions that came out of the conversation, as in [Sharing and roles](#sharing-and-roles).
+**Who may speak.** On a shared knowledge base, any contributor may speak in a group session, and only the person who started a chat session (and the maintainers) may speak in it; start a group session to think together. Readers read. The turns are stored under each person's own address, and the people who spoke decide the suggestions that came out of the conversation, as in [Sharing and roles](#sharing-and-roles).
 
-**One turn at a time.** A turn holds the session's turn lock from the person's words to the end of the extraction. A second turn, or a recap, in the same session is refused with "a turn is already in progress" until the first ends. While it runs, `GET /sessions/<id>` reports `in_progress: {by, since, what}` (`false` when nobody is speaking) and the page shows "Ada is speaking". A recap names no one (`what: recap`, `by: null`). `session show` says the same. Closing waits for a running turn: a turn either started before the close and finishes, or starts after it and is refused. In a shared knowledge base the reply of a turn runs with no user, so private notes and reading state never reach it, and so never reach the session record every reader sees.
+**One turn at a time.** A turn holds the session's turn lock from the person's words to the end of the extraction, and so does a recap and a transcript extraction (`what: extract`). The lock is stale only when its process is gone or when it is older than the whole turn's time limit written into it: the Ask timeout, plus the extraction's `[ideation] extract_timeout_s` for each attempt of its call, plus a minute (a recap's is its own `recap_timeout_s`; an extraction's is that call once per batch). Only the holder whose token is in the lock file releases it, so a holder that was taken over never deletes the new holder's lock. A second turn, or a recap, in the same session is refused with "a turn is already in progress" until the first ends. While it runs, `GET /sessions/<id>` reports `in_progress: {by, since, what}` (`false` when nobody is speaking) and the page shows "Ada is speaking". A recap names no one (`what: recap`, `by: null`). `session show` says the same. Closing waits for a running turn: a turn either started before the close and finishes, or starts after it and is refused. In a shared knowledge base the reply of a turn runs with no user, so private notes and reading state never reach it, and so never reach the session record every reader sees.
 
 **Polling.** Live streaming of other people's turns is not built. The session page asks `GET /sessions/<id>/state` (the number of turns, `in_progress`, `closed`, and a digest of the suggestions' states and the turns' recorded drops) every 15 seconds while it is open and the tab is visible, and every 3 seconds while someone is speaking (for the first two minutes of one turn, then every 15 again). It fetches the whole session only when those numbers differ from what it drew, and draws new turns, suggestion states, and who is speaking in place. The Say box and your private notes are never redrawn, never disabled (only the Say button is, with the reason beside it), and any redraw of the page keeps what you had typed in both. An open "Edit and accept" form holds the redraw of the thread until you close it. Leaving the page or hiding the tab stops the looking. An answer of 401, 403, or 404 stops it with the reason ("Your sign-in expired", "You no longer have access to this session", "This session no longer exists"); other errors slow it down. Nothing is pushed from the server.
 
@@ -198,17 +198,20 @@ source:
   format: vtt
   imported_at: 2026-10-19T13:40:02Z
   imported_by: roham@example.org
+  mapped_by: roham@example.org
   redactions: 6
   dropped_turns: 1
 ```
 
-The raw folder is deleted after publishing unless you pass `--keep-raw`. A transcript session takes no new turns and `say` refuses it; its `## Notes` stay editable. The session page says "From a meeting transcript" with who agreed and when. External and unknown speakers can be cited by a suggestion, but they never become authors of an idea ([Authors](#authors)).
+The speakers of a transcript are names the importer mapped, not people who took part here, so being named in one grants no say over what came out of it: the suggestions drawn from a published transcript are decided by the person who published it (`consent.by`) and the maintainers, and its notes are the maintainers'. A mapped speaker still becomes an author when a suggestion citing their turns is accepted, because attribution is the point; the mapping is the importer's statement, recorded as `source.mapped_by`. The raw folder is deleted after publishing unless you pass `--keep-raw`. A transcript session takes no new turns and `say` refuses it; its `## Notes` stay editable. The session page says "From a meeting transcript" with who agreed and when. External and unknown speakers can be cited by a suggestion, but they never become authors of an idea ([Authors](#authors)).
 
 ### Drawing ideas out of a transcript
 
+Extraction takes the session's turn lock for the whole run: a turn or a recap in progress refuses it with "a turn is already in progress", and two extractions cannot both pay for the same batches. A closed session takes none. A recap stored in the transcript session is the assistant's summary and is never part of a batch.
+
 `transcript extract SESSION` runs the extraction stage (`ideation.extract`) over batches of turns (`[ideation] transcript_batch_turns`, default `30`, each batch overlapping the one before by 3 turns), with no reply calls. Each batch gets a fact pack from a search over its own text, and what comes back goes through the same checks as a conversation turn: a quote the record does not hold is dropped, an item that cites no turn or a turn that does not exist is dropped, and a suggestion a person dropped earlier is never filed again. The survivors are `ideation-suggest` proposals that cite their turns and are listed on the session. Accepting one makes the speakers of the cited turns authors, except external and unknown ones. `--plan` uses the estimator the budget gate uses, so `fits_budget: true` means no batch is refused for budget when each costs what was estimated. The run is capped by `--budget-usd` (default `[ideation] transcript_budget_usd`, `$2`, and the server's ceiling on a hosted knowledge base); a batch the rest of the budget cannot cover is not started. `--plan` lists the batches and the estimated cost and calls nothing. Run the plan first to see the number of batches and the estimated cost.
 
-An agent has two tools for this and no more. `transcripts` lists what waits for review (id, title, status, and counts, never text) and `transcript_extract` files suggestions from a published transcript. There is no tool to import, map, redact, or publish, and none returns raw transcript text: those steps put a person between a recording and everyone who can read the knowledge base, and an agent that read raw meeting text or decided who agreed would remove that person.
+An agent has two tools for this and no more. `transcripts` lists what waits for review (id, title, state, and counts, never text) and `transcript_extract` files suggestions from a published transcript. There is no tool to import, map, redact, or publish, and none returns raw transcript text: those steps put a person between a recording and everyone who can read the knowledge base, and an agent that read raw meeting text or decided who agreed would remove that person.
 
 ### In the web UI
 
@@ -235,13 +238,13 @@ On a shared knowledge base with a role:
 | Read ideas, sessions, results, open proposals | yes | yes | yes |
 | Create ideas, start sessions, speak in sessions, fork an idea | no | yes | yes |
 | Record a result on an idea (`result add`, `result_record`) | no | yes, on any idea (the authors still decide the status it proposes) | yes |
-| Edit a session's notes | no | people who spoke in it | yes |
+| Edit a session's notes | no | people who spoke in it (nobody in a published transcript) | yes |
 | `ideation authors map` | no | no | yes |
 | Edit an idea (statement, type, title, status, links) | no | their own ideas; for others, an `ideation-edit` proposal is filed instead | yes |
 | Add or remove grounding, edit notes | no | their own ideas only | yes |
 | Contribute an idea to an upstream (`ideation contribute`, `idea_contribute`, the idea page) | no | their own ideas only | yes |
 | Decide an `ideation-contribute` proposal (an idea another knowledge base sent) | no | no | yes |
-| Accept or drop an `ideation-suggest` that its session lists | no | whoever spoke a person turn numbered at or before the last turn it cites (speaking later grants nothing) | yes |
+| Accept or drop an `ideation-suggest` that its session lists | no | whoever spoke a person turn numbered at or before the last turn it cites (speaking later grants nothing); in a published transcript, only the person who published it | yes |
 | Accept or drop an `ideation-suggest` with no session, or one its session does not list | no | no | yes |
 | Accept or drop `ideation-ground`, `ideation-edit`, `ideation-status` | no | the idea's authors | yes |
 | Drop (withdraw) your own `ideation-suggest` or `ideation-edit` | no | yes; the decision says "withdrawn by <you>" | yes |
@@ -262,7 +265,15 @@ acadus-kb ideation authors map ada ada@example.org --plan   # counts what would 
 acadus-kb ideation authors map ada ada@example.org
 ```
 
-It rewrites, through the validation gate, the author entries (kept once when the new id is already there), the versions' `by`, `created_by`, `suggested_by`, accepter of grounding, session participants and the speaker of every turn, results' authors, and the filer of every proposal, matching the old id without regard to case. It changes only who is named: statements, versions, and what turns said are untouched, and the validator accepts a changed `by` or speaker for that reason. It is a maintainer's command (a folder counts as one).
+It rewrites, through the validation gate, every place a person is recorded, and prints how many records changed by kind:
+
+- ideas: the `authors` entries (kept once when the new id is already there), the versions' `by`, `version_by`, `created_by`, `suggested_by`, `contributed_by`, and the `accepted_by` of grounding;
+- sessions: the `participants` and the `speaker` of every turn, a transcript's `consent.by` (its publisher), and its `source.imported_by` and `source.mapped_by`;
+- results: the `authors` and `created_by`;
+- proposals, open and resolved: `created_by`, and a resolved proposal's `decision.by` when it has one (free text in a decision's note is left as written);
+- pending transcripts in the private `transcripts/` folder: each `review.json`'s `imported_by`, the person ids in its speaker `mapping`, the `by` of each redaction, and `published.by`.
+
+It matches the old id without regard to case. It changes only who is named: statements, versions, and what turns said are untouched, and the validator accepts a changed `by` or speaker for that reason. It is a maintainer's command (a folder counts as one).
 
 ### Authors
 
@@ -331,7 +342,7 @@ acadus-kb ideation show IDEA_ID --layer hax
 
 Each row carries its `layer`, the result says which `layers` it drew on, and the web list shows a layer badge and a layer filter. `get` on an upstream idea's id returns it with its `layer`, and `search`, `neighbors`, and `path` reach its node through the mirror's index. In an upstream idea, grounding on that upstream's own records shows that upstream as the layer (it is `local` inside the upstream). An idea of an upstream is read-only here. A personal knowledge base that holds no papers and enables only ideation lists the group's ideas this way, and its own next to them.
 
-A mirror of a **personal** knowledge base holds none of its owner's private ideation content, the same rule as for paper notes: sessions are removed, an idea keeps its record with its `## Notes` emptied and its suggested grounding removed, and results stay. A mirror of a shared knowledge base is kept as written. An extension sets this rule for its own folders with `Extension.strip_personal(rel, text)`, which returns the text to keep or `None` to remove the file.
+A mirror of a **personal** knowledge base holds none of its owner's private ideation content, the same rule as for paper notes: sessions are removed; an idea keeps its record with its `## Notes` emptied, its `sources` (the sessions and turns it came from) removed, and its suggested grounding removed; a result keeps its record with its `## Notes` emptied; and the resolved `ideation-suggest`, `ideation-edit`, and `ideation-ground` proposals, which quote conversations, are removed. A mirror of a shared knowledge base is kept as written. An extension sets this rule for its own folders and for its resolved proposals with `Extension.strip_personal(rel, text)`, which returns the text to keep or `None` to remove the file. A mirror also keeps an extension's folders only when the pulling knowledge base enables that extension, and reads of a layer never return the node kinds of an extension the reading knowledge base does not enable.
 
 ## Results
 
@@ -511,6 +522,10 @@ The commands are in [Commands](cli.md#ideation). `--user EMAIL` names who is act
 ![An idea whose grounding has gone stale](images/ideation-idea-stale.png)
 
 ![An idea with no grounding](images/ideation-idea-ungrounded.png)
+
+**The trajectory** (`#/x/ideation/idea/<id>/trajectory`, the **Trajectory** button on an idea) lists what the [trajectory](#the-trajectory) returns as one time-ordered page: each version, the grounding that was accepted (a claim opens its paper at the claim), the conversation turns the idea came from, the ideas it derives from and led to (with their layer), each result with its outcome and runs (marked failed, dirty, or not reproducible), and the status changes that were proposed and decided. Every id is a link. Each result in an idea's **Results** section opens **a result** (`#/x/ideation/result/<id>`): the statement, the outcome, the version tested with its statement, and each run with its reproducibility note and its dirty or failed marks.
+
+![The trajectory of an idea](images/ideation-trajectory.png)
 
 **Edit** changes the title, type, and statement. Before you save, the page says when the change makes a new version ("Changing the statement or the type makes version 3. Version 2 stays in the history below"); a new title alone keeps the version. **Fork** creates an idea with a `derived-from` link and no grounding. Adding grounding and links stays on the command line (`ideation ground`, `ideation link`) or comes from a conversation.
 

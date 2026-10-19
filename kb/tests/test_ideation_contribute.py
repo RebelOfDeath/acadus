@@ -393,25 +393,86 @@ def test_a_mirror_keeps_the_ideas_of_an_installed_extension_and_indexes_them(wor
         con.close()
 
 
-def test_a_kb_that_does_not_enable_ideation_still_keeps_and_indexes_the_mirrors_ideas(world, tmp_path):
+def test_a_kb_that_does_not_enable_ideation_keeps_none_of_the_mirrors_ideas_and_never_refetches(world, tmp_path):
+    hax = world["hax"]
+    reader = init(tmp_path / "reader", name="Reader")
+    kb = subscribe(KB(reader["root"]), {"name": "hax", "path": str(hax.root)})
+    assert upstreams.pull(kb)["status"] == "success"
+    mirror_root = upstreams.mirror_root(kb, "hax")
+    assert not (mirror_root / "ideas").exists() and not (mirror_root / "sessions").exists()
+    assert "keep" not in upstreams.read_meta(kb, "hax") and upstreams.keep_signature(kb) == ""
+    assert upstreams.pull(kb)["upstreams"][0]["status"] == "unchanged", "an upgrade alone never refetches"
+    assert not (kb.root / "ideas").exists()
+    # enabling the extension later changes the signature, so the next pull fetches again and keeps the ideas
+    enable(kb)
+    kb = KB(kb.root)
+    assert upstreams.pull(kb)["upstreams"][0]["status"] == "pulled"
+    assert (upstreams.mirror_root(kb, "hax") / "ideas").is_dir() and upstreams.read_meta(kb, "hax")["keep"]
+
+
+def test_a_plain_kbs_mirror_index_has_no_extension_tables_or_meta_rows(world, tmp_path):
     hax = world["hax"]
     reader = init(tmp_path / "reader", name="Reader")
     kb = subscribe(KB(reader["root"]), {"name": "hax", "path": str(hax.root)})
     assert upstreams.pull(kb)["status"] == "success"
     mirror = upstreams.mirror_kb(kb, "hax")
-    assert (mirror.root / "ideas").is_dir() and "ideation" in {e.name for e in extensions.enabled(mirror)}
+    assert "ideation" in (mirror.root / "acadus-kb.toml").read_text(), "the mirror's own toml is kept as written"
+    assert not extensions.enabled(mirror)
     con = sqlite3.connect(mirror.index_path)
     try:
-        assert con.execute("SELECT count(*) FROM ideation_ideas").fetchone()[0] == 1, "the mirror's index runs the hook"
+        tables = {r[0] for r in con.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
+        keys = {r[0] for r in con.execute("SELECT key FROM meta")}
     finally:
         con.close()
-    assert not (kb.root / "ideas").exists()
+    assert not [t for t in tables if t.startswith("ideation")] and "extensions" not in keys
+    assert not [k for k in keys if k.startswith("ext:")]
+    # a KB that enables ideation gets them
+    on = enable(subscribe(KB(init(tmp_path / "reader2", name="Reader2")["root"]), {"name": "hax", "path": str(hax.root)}))
+    assert upstreams.pull(on)["status"] == "success"
+    con = sqlite3.connect(upstreams.mirror_kb(on, "hax").index_path)
+    try:
+        assert "ideation_ideas" in {r[0] for r in con.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
+    finally:
+        con.close()
 
 
-def test_a_kb_without_a_git_folder_snapshot_keeps_them_too(world, tmp_path):
+def test_layered_reads_of_a_kb_that_does_not_enable_ideation_never_return_its_node_kinds(world, tmp_path):
+    """A mirror pulled earlier (or a hosted upstream) may hold ideas; the reading KB, which does not enable ideation,
+    does not see them in search, get, neighbors, path, or the node list."""
+    hax = world["hax"]
+    [hid] = ops.ids(Store(hax))
+    reader = init(tmp_path / "reader", name="Reader")
+    enabling = enable(subscribe(KB(reader["root"]), {"name": "hax", "path": str(hax.root)}))
+    assert upstreams.pull(enabling)["status"] == "success"
+    # the same mirror, read by a KB that enables nothing
+    plain = init(tmp_path / "plain", name="Plain")
+    kb = subscribe(KB(plain["root"]), {"name": "hax", "path": str(hax.root)})
+    shutil.copytree(upstreams.upstreams_dir(enabling), upstreams.upstreams_dir(kb), dirs_exist_ok=True)
+    assert (upstreams.mirror_root(kb, "hax") / "ideas").is_dir()
+    found = layered.search(kb, "slows reviews", kind="idea", layer="hax")
+    assert found["results"] == []
+    assert hid not in {r["id"] for r in layered.search(kb, "slows reviews", layer="hax")["results"]}
+    with pytest.raises(KBError):
+        layered.get(kb, hid, layer="hax")
+    with pytest.raises(KBError):
+        layered.neighbors(kb, hid, layer="hax")
+    near = layered.neighbors(kb, CONCEPT, layer="hax")
+    assert hid not in {n["id"] for n in near["nodes"]} and all(hid not in (e["src"], e["dst"]) for e in near["edges"])
+    try:
+        assert not layered.path(kb, hid, CONCEPT, layer="hax")["found"]
+    except KBError:
+        pass                                    # the node is not there for this KB at all
+    from acadus_kb import web
+    from starlette.testclient import TestClient
+    c = TestClient(web.build_app(kb, "tok"), base_url="http://127.0.0.1", headers={"x-acadus-token": "tok"})
+    assert hid not in {n["id"] for n in c.get("/api/nodes?layer=hax").json()}
+    assert hid in {r["id"] for r in layered.search(enabling, "slows reviews", layer="hax")["results"]}, "an enabling KB still sees it"
+
+
+def test_a_kb_without_a_git_folder_snapshot_keeps_them_too_when_it_enables_ideation(world, tmp_path):
     shutil.rmtree(world["hax"].root / ".git")
     reader = init(tmp_path / "reader", name="Reader")
-    kb = subscribe(KB(reader["root"]), {"name": "hax", "path": str(world["hax"].root)})
+    kb = enable(subscribe(KB(reader["root"]), {"name": "hax", "path": str(world["hax"].root)}))
     assert upstreams.pull(kb)["status"] == "success"
     assert len(ops.ids(Store(upstreams.mirror_kb(kb, "hax")))) == 1
 
@@ -487,15 +548,20 @@ def test_private_folders_are_never_kept_and_a_new_extension_makes_the_next_pull_
     first = upstreams.pull(reader)["upstreams"][0]
     assert first["status"] == "pulled"
     mirror = upstreams.mirror_root(reader, "up")
-    assert not (mirror / "pubrecs").exists(), "no installed extension names the folder yet"
+    assert not (mirror / "pubrecs").exists(), "no enabled extension names the folder yet"
     assert upstreams.pull(reader)["upstreams"][0]["status"] == "unchanged"
     with extensions.registered(scribe):
-        assert upstreams.pull(reader)["upstreams"][0]["status"] == "pulled", "installing an extension changes what is kept"
+        assert upstreams.pull(reader)["upstreams"][0]["status"] == "unchanged", "installed is not enough"
+        assert not (mirror / "pubrecs").exists()
+        cfg = reader.root / "acadus-kb.toml"
+        cfg.write_text(cfg.read_text() + '\n[extensions]\nenabled = ["scribe"]\n')
+        reader = KB(reader.root)
+        assert upstreams.pull(reader)["upstreams"][0]["status"] == "pulled", "enabling an extension changes what is kept"
         assert (mirror / "pubrecs" / "a.md").is_file() and not (mirror / "privrecs").exists()
         assert upstreams.pull(reader)["upstreams"][0]["status"] == "unchanged"
         tar = tmp_path / "s.tar"
         tar.write_bytes(tar_of([("pubrecs/c.md", b"x"), ("privrecs/d.md", b"y"), ("acadus-kb.toml", b"")]))
-        stats = upstreams.extract_snapshot(tar, tmp_path / "out", 1 << 20)
+        stats = upstreams.extract_snapshot(tar, tmp_path / "out", 1 << 20, reader)
         assert stats["files"] == 2 and not (tmp_path / "out" / "privrecs").exists()
     assert up["status"] == "success"
 
@@ -635,6 +701,45 @@ def test_a_hosted_personal_kb_contributes_an_idea_to_a_shared_kb(hosted):
     assert {x["layer"] for x in listing["ideas"]} == {"local", "hax"}, listing
 
 
+def test_the_core_contribute_routes_ask_the_extensions_own_permission(hosted, monkeypatch):
+    """`ContributionKind.may` is asked by the hosted core route, the local core function, and the page route alike; a
+    plan is a read and is not asked."""
+    import dataclasses
+    from acadus_kb import contribute as core
+    ext = extensions.installed()["ideation"]
+    asked = []
+
+    def deny(kb, actor, role, ref):
+        asked.append((actor, role, ref))
+        return False, f"{actor} may not send {ref}"
+    monkeypatch.setitem(ext.contribution_kinds, "idea", dataclasses.replace(ext.contribution_kinds["idea"], may=deny))
+    o = hosted
+    url = "/kb/u-alice/api/contribute"
+    r = o.as_user(ALICE).post(url, json={"kind": "idea", "id": o.iid, "to": "hax"})
+    assert r.status_code == 403 and f"{ALICE} may not send {o.iid}" in r.json()["error"], r.text
+    assert asked == [(ALICE, "owner", o.iid)]
+    assert o.as_user(ALICE).post(url, json={"kind": "idea", "id": o.iid, "to": "hax", "plan": True}).status_code == 200
+    assert len(asked) == 1, "a plan is not asked"
+    with pytest.raises(KBError, match="may not send"):
+        core.contribute_extension(o.mine, "ideation", "idea", o.iid, "hax", user=ALICE)
+    assert rows(o) == [], "nothing was filed"
+
+
+def test_ideations_may_lets_authors_and_maintainers_send_and_not_other_contributors(world, tmp_path, monkeypatch):
+    from acadus_kb.ideation import contribute as icon
+    hax = world["hax"]
+    kb = KB(hax.root)
+    monkeypatch.setattr(type(kb), "kind", property(lambda self: "shared"))
+    [iid] = ops.ids(Store(hax))
+    fm, _ = ops.load(Store(hax), iid)
+    author = fm["authors"][0]["id"]
+    assert icon.may(kb, author, "contributor", iid)[0] is True
+    ok, why = icon.may(kb, "other@example.org", "contributor", iid)
+    assert not ok and iid in why
+    assert icon.may(kb, "other@example.org", "maintainer", iid)[0] is True
+    assert icon.may(kb, None, None, iid)[0] is True, "no role: a folder or a personal KB"
+
+
 def test_nothing_of_a_conversation_reaches_the_server_anywhere(org, tmp_path):
     """The idea's session, its turn text, its notes, and the suggested grounding appear nowhere on the server: the
     database, the shared KB's folder and history, the snapshot, the audit log, the job logs, the data folder; the
@@ -706,7 +811,7 @@ def test_a_mirror_of_a_personal_kb_holds_no_sessions_notes_or_suggestions(world,
     gets the idea and its accepted grounding, and nothing the owner kept to themselves."""
     mine = world["mine"]
     reader = init(tmp_path / "reader", name="Reader")
-    kb = subscribe(KB(reader["root"]), {"name": "mine", "path": str(mine.root)})
+    kb = enable(subscribe(KB(reader["root"]), {"name": "mine", "path": str(mine.root)}))
     assert upstreams.pull(kb)["status"] == "success"
     mirror = upstreams.mirror_kb(kb, "mine")
     assert not (mirror.root / "sessions").exists() or list((mirror.root / "sessions").iterdir()) == []
@@ -715,13 +820,34 @@ def test_a_mirror_of_a_personal_kb_holds_no_sessions_notes_or_suggestions(world,
     assert leaked(everything_under(mirror.root)) == []
     assert [e for e in Validator(mirror).run(Store(mirror)) if e.startswith("ideas/")] == [], "the idea is still a valid record"
     from acadus_kb.ideation.contribute import strip_personal
-    assert strip_personal("results/result-x-aaaaaa.md", "kept as written") == "kept as written"
+    assert strip_personal("results/result-x-aaaaaa.md", "---\nresult_id: x\n---\n\n# R\n\n## Notes\n\nmine\n") == "---\nresult_id: x\n---\n\n# R\n\n## Notes\n"
     assert strip_personal("sessions/session-x-aaaaaa.md", "turns") is None
+
+
+def test_a_mirror_of_a_personal_kb_drops_results_notes_ideas_sources_and_conversational_resolved_proposals(world, tmp_path):
+    root = tmp_path / "personal-copy"
+    shutil.copytree(world["mine"].root, root, symlinks=True)
+    idea_path = root / "ideas" / f"{world['iid']}.md"
+    assert ops.load(Store(KB(root)), world["iid"])[0]["sources"], "the idea came from a session"
+    (root / "results").mkdir(exist_ok=True)
+    result = root / "results" / "result-x-aaaaaa.md"
+    result.write_text("---\nresult_id: result-x-aaaaaa\n---\n\n# R\n\nbody stays\n\n## Notes\n\nRESULT-NOTE-SECRET\n")
+    resolved = root / "proposals" / "resolved"
+    resolved.mkdir(parents=True, exist_ok=True)
+    for kind in ("ideation-suggest", "ideation-edit", "ideation-ground", "ideation-status", "add-alias"):
+        (resolved / f"p-{kind}.json").write_text(json.dumps({"id": f"p-{kind}", "kind": kind, "patch": {"statement": "CONVERSATION-QUOTE-SECRET"}}))
+    upstreams._strip_personal_state(root)
+    text = result.read_text()
+    assert "RESULT-NOTE-SECRET" not in text and "body stays" in text and "## Notes" in text
+    assert ops.load(Store(KB(root)), world["iid"])[0]["sources"] == []
+    left = sorted(p.name for p in resolved.glob("*.json"))
+    assert left == ["p-add-alias.json", "p-ideation-status.json"], left
+    assert "IDEA-NOTE-SECRET" not in idea_path.read_text()
 
 
 def test_a_shared_upstreams_ideas_are_kept_as_written(world, tmp_path):
     reader = init(tmp_path / "reader", name="Reader")
-    kb = subscribe(KB(reader["root"]), {"name": "hax", "path": str(world["hax"].root)})
+    kb = enable(subscribe(KB(reader["root"]), {"name": "hax", "path": str(world["hax"].root)}))
     upstreams.pull(kb)
     [hid] = ops.ids(Store(world["hax"]))
     assert (upstreams.mirror_root(kb, "hax") / "ideas" / f"{hid}.md").read_text() == \

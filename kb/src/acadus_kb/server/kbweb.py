@@ -119,6 +119,31 @@ def mark_forced(kb, budget_ceiling) -> None:
         kb.config.set("server.ask_budget_ceiling", float(budget_ceiling))
 
 
+def claim_run_slot(srv):
+    """What every paid run an extension starts on the server goes through, a streamed route and an MCP tool alike:
+    the server's model key must be set and a slot of `jobs.max_concurrent_asks` must be free. Returns the function
+    that gives the slot back; raises a `KBError` (an `OpError` 429 when the slots are taken) otherwise."""
+    if not srv.cfg.secret(srv.cfg.model_key_env):
+        raise KBError(f"this needs the server's model key in ${srv.cfg.model_key_env} (jobs.model_key_env)")
+    if not srv.ask_slots.acquire(blocking=False):
+        raise OpError(429, "the server is answering as many questions as jobs.max_concurrent_asks allows; try again shortly")
+    return srv.ask_slots.release
+
+
+def paid_gate(srv):
+    """The `paid_gate` of a hosted MCP server: a context manager that holds a slot for the length of one call."""
+    import contextlib
+
+    @contextlib.contextmanager
+    def gate():
+        release = claim_run_slot(srv)
+        try:
+            yield
+        finally:
+            release()
+    return gate
+
+
 class HostedEnv:
     """One request's environment: the KB opened for the acting person."""
 
@@ -226,7 +251,7 @@ class HostedEnv:
         """An extension's contribution to an upstream on this server (`contrib.from_hosted`)."""
         from types import SimpleNamespace
         from . import contrib
-        return contrib.from_hosted(self.srv, SimpleNamespace(ident=self.ident, kb=self.kb_row),
+        return contrib.from_hosted(self.srv, SimpleNamespace(ident=self.ident, kb=self.kb_row, role=self.role),
                                    {"kind": kind, "extension": extension, "id": ref, "to": to, "plan": bool(plan)})
 
     # Ask ----------------------------------------------------------------------------------------
@@ -274,17 +299,13 @@ class HostedEnv:
         """What an extension's route uses to stream a model run, as Ask is streamed: a slot of
         `jobs.max_concurrent_asks`, the server's model key required, and a stream only this person can read."""
         web.check_meta(meta)
-        if not self.cfg.secret(self.cfg.model_key_env):
-            raise KBError(f"this needs the server's model key in ${self.cfg.model_key_env} (jobs.model_key_env)")
-        srv = self.srv
-        if not srv.ask_slots.acquire(blocking=False):
-            raise OpError(429, "the server is answering as many questions as jobs.max_concurrent_asks allows; try again shortly")
+        release = claim_run_slot(self.srv)
         try:
-            _prune(srv.hub)
-            item = srv.hub.new(kind, owner=self.email, kb_id=self.kb_row["id"], at=time.time(), **meta)
-            return {"id": web._spawn(srv.hub, item, run, after=srv.ask_slots.release)}
+            _prune(self.srv.hub)
+            item = self.srv.hub.new(kind, owner=self.email, kb_id=self.kb_row["id"], at=time.time(), **meta)
+            return {"id": web._spawn(self.srv.hub, item, run, after=release)}
         except BaseException:
-            srv.ask_slots.release()
+            release()
             raise
 
     def wrote(self, request, message: str, **audit) -> None:
@@ -736,10 +757,11 @@ class HostedMCP:
 
         def build():
             kb = hosting.open_kb(srv.cfg, srv.db, kb_row, user=ident.email, kb_scope=ident.kb_scope)
+            force_provider(srv.cfg, kb)       # the server's provider and ceilings, as on every other hosted path
             # The extension tools of this KB follow the core's; `names` was chosen before the KB was open.
             offered = names + [t.name for t in T.select(role=role, writes=not ident.read_only, kb=kb) if t.name not in T.REGISTRY]
             server = build_server(kb, user=ident.email, role=role, tools=offered, layers=layers, source=ident.email,
-                                  explain_errors=True)
+                                  explain_errors=True, paid_gate=paid_gate(srv))
             return kb, getattr(server, "_lowlevel_server", None) or getattr(server, "_mcp_server")
 
         def cached():

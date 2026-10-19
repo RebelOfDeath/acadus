@@ -96,15 +96,16 @@ def after_sync(kb: KB, summary: dict, log) -> dict | None:
     papers = summary.get("new_papers") or []
     if not papers:
         return None
+    cfg = extensions.ext_config(kb, extensions.installed()["ideation"])
+    enabled = extensions.config_flag(cfg, "recheck")      # a bad value is an error whether or not there is a pair to check
+    budget = extensions.capped_budget(kb, extensions.config_budget(cfg, "recheck_budget_usd", 0.25), "[ideation] recheck_budget_usd")
     store = Store(kb)
     ideas = watched_ideas(store)
     claims = new_claims(store, papers)
     pairs = candidates(ideas, claims)
     out: dict = {"recheck_candidates": pairs}
-    cfg = extensions.ext_config(kb, extensions.installed()["ideation"])
-    if not pairs or not cfg.get("recheck"):
+    if not pairs or not enabled:
         return out
-    budget = extensions.capped_budget(kb, cfg.get("recheck_budget_usd") if cfg.get("recheck_budget_usd") is not None else 0.25)
     sync_budget = log.data.get("budget_usd") if log is not None else None     # the sync's own `--budget-usd`, if it has one
     if sync_budget is not None:
         left = float(sync_budget) - log.total_cost()

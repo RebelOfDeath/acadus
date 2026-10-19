@@ -93,11 +93,23 @@ def redact(env, request, body) -> dict:
 
 
 def suggest(env, request, body) -> dict:
-    res = tx.suggest_redactions(env.kb, request.path_params["id"], who=_who(env, request), role=_role(env),
-                                plan=bool(body.get("plan")), budget_usd=body.get("budget_usd"))
-    if not body.get("plan"):
-        env.wrote(request, f"model redaction suggestions for {request.path_params['id']}", cost_usd=res.get("cost_usd"))
-    return res
+    """The model pass over a transcript. A plan answers at once. A run goes through `env.start_run`, as a turn and a
+    recap do (on the org server: a slot of `jobs.max_concurrent_asks`, the server's model key required, a stream only
+    the caller reads), and ends its stream with one `ideation` event holding the result."""
+    kb, tid, who, role = env.kb, request.path_params["id"], _who(env, request), _role(env)
+    budget = body.get("budget_usd")
+    plan = tx.suggest_redactions(kb, tid, who=who, role=role, plan=True, budget_usd=budget)     # the refusals, before anything starts
+    if body.get("plan"):
+        return plan
+
+    def run(emit):
+        res = tx.suggest_redactions(kb, tid, who=who, role=role, budget_usd=budget)
+        try:
+            env.wrote(request, f"model redaction suggestions for {tid}", cost_usd=res.get("cost_usd"))
+        except Exception as e:
+            res.setdefault("notes", []).append(f"the change was not committed: {type(e).__name__}: {e}")
+        emit({**res, "type": "ideation", "final": True})
+    return env.start_run(request, "ideation", run, transcript=tid)
 
 
 def publish(env, request, body) -> dict:

@@ -195,6 +195,22 @@ def test_an_extension_without_the_hook_enables_as_before_and_a_failing_hook_does
     assert "callable" in extensions.invalid(extensions.Extension(name="demo", version="1.0", requires=">=2.0,<3", on_enable=5))
 
 
+def test_a_kb_that_enables_nothing_and_has_no_id_sees_no_upstream_id(tmp_path, monkeypatch, run):
+    from fedhelpers import commit_all, subscribe
+    from fedscenario import build_lab
+    lab = build_lab(tmp_path)
+    kbid.ensure(KB(lab.root))
+    commit_all(KB(lab.root), "give the lab an id")
+    root = tmp_path / "plain-reader"
+    init(root, name="Plain")
+    monkeypatch.chdir(root)
+    monkeypatch.setenv("ACADUS_KB_ROOT", str(root))
+    subscribe(KB(root), {"name": "lab", "path": str(lab.root)})
+    assert upstreams.pull(KB(root))["status"] == "success"
+    assert "id" not in run("upstreams")["upstreams"][0], "output as before ids existed"
+    assert not [c for c in doctor.check(KB(root))["checks"] if c["check"] == "kb id"]
+
+
 def test_a_mirror_keeps_its_upstream_id_and_upstreams_lists_it_only_when_present(tmp_path, monkeypatch, run):
     from fedhelpers import commit_all, subscribe
     from fedscenario import build_lab
@@ -203,6 +219,7 @@ def test_a_mirror_keeps_its_upstream_id_and_upstreams_lists_it_only_when_present
     init(root, name="Mine")
     monkeypatch.chdir(root)
     monkeypatch.setenv("ACADUS_KB_ROOT", str(root))
+    assert run("extensions", "enable", "ideation")["status"] == "success"        # a KB that enables an extension is shown ids
     subscribe(KB(root), {"name": "lab", "path": str(lab.root)})
     assert upstreams.pull(KB(root))["status"] == "success"
     plain_rows = run("upstreams")["upstreams"]
@@ -230,6 +247,7 @@ def test_doctor_warns_when_an_upstream_and_this_kb_or_two_upstreams_share_an_id(
     init(root, name="Mine")
     monkeypatch.chdir(root)
     monkeypatch.setenv("ACADUS_KB_ROOT", str(root))
+    assert run("extensions", "enable", "ideation")["status"] == "success"
     subscribe(KB(root), {"name": "lab", "path": str(lab.root)}, {"name": "copy", "path": str(copy_root)})
     assert upstreams.pull(KB(root))["status"] == "success"
     found = [c for c in doctor.check(KB(root))["checks"] if c["check"] == "kb id"]
@@ -1123,3 +1141,59 @@ def test_tomledit_keeps_crlf_and_refuses_forms_it_cannot_edit(tmp_path):
         assert 'id = "kb-' in message and "by hand" in message and cfg.read_text() == form, form
         with pytest.raises(tomledit.UnsafeEdit):
             tomledit.set_value(form, "kb", "id", "v")
+
+
+# kind set moves every record's notes ---------------------------------------------------------
+
+def _kb_with_notes(ikb, run, tmp_path):
+    from acadus_kb.ideation import sessions
+    from acadus_kb.ideation.cli import _write
+    iid = new(run)
+    res = add(run, iid, export(tmp_path, kb=kbid.get(ikb), idea=iid, version=1))
+    rid = res["result"]["id"]
+    rpath = ikb.root / "results" / f"{rid}.md"
+    rpath.write_text(rpath.read_text().rstrip("\n") + "\nresult-note-needle-1.\n")
+    _write(ikb, "n", lambda s: ops.set_notes(s, iid, "idea-note-needle-2"))
+    sid = run("ideation", "session", "new", "--title", "Mine")["session"]
+    _write(ikb, "n", lambda s: sessions.set_notes(s, sid, "session-note-needle-3"))
+    paths = {k: ikb.root / d / f"{i}.md" for k, d, i in (("idea", "ideas", iid), ("result", "results", rid), ("session", "sessions", sid))}
+    return iid, rid, sid, paths
+
+
+def test_kind_set_moves_ideas_and_results_notes_like_sessions_and_restores_them_byte_for_byte(ikb, run, tmp_path):
+    from acadus_kb import personal
+    iid, rid, sid, paths = _kb_with_notes(ikb, run, tmp_path)
+    before = {k: p.read_bytes() for k, p in paths.items()}
+    plain_notes = run("kind", "set", "shared", "--owner", ME)
+    assert plain_notes["status"] == "success", plain_notes
+    for p in paths.values():
+        assert "needle" not in p.read_text(), "every record's Notes are emptied"
+    backend = personal.for_kb(KB(ikb.root), ME)
+    assert "idea-note-needle-2" in backend.get_notes(iid) and "result-note-needle-1" in backend.get_notes(rid)
+    assert "session-note-needle-3" in backend.get_notes(sid)
+    ext = plain_notes["extensions"]["ideation"]
+    assert (ext["session_notes_moved"], ext["idea_notes_moved"], ext["result_notes_moved"]) == (1, 1, 1)
+    back = run("kind", "set", "personal", "--from-user", ME)
+    assert back["status"] == "success", back
+    assert {k: p.read_bytes() for k, p in paths.items()} == before
+    assert back["notes_restored"] == 2, "papers' notes only, as on main (the golden KB has two)"
+    assert back["extensions"]["ideation"]["idea_notes_restored"] == 1
+
+
+def test_keep_notes_as_team_notes_keeps_every_records_notes(ikb, run, tmp_path):
+    iid, rid, sid, paths = _kb_with_notes(ikb, run, tmp_path)
+    res = run("kind", "set", "shared", "--owner", ME, "--keep-notes-as-team-notes")
+    assert res["status"] == "success", res
+    assert "extensions" not in res
+    assert "idea-note-needle-2" in paths["idea"].read_text() and "result-note-needle-1" in paths["result"].read_text()
+    assert "session-note-needle-3" in paths["session"].read_text()
+
+
+def test_dash_q_works_after_any_nested_ideation_subcommand(ikb, capsys):
+    from acadus_kb.cli import main
+    for argv in (["ideation", "session", "new", "--title", "X", "-q"], ["ideation", "session", "list", "-q"],
+                 ["ideation", "result", "list", "-q"], ["ideation", "authors", "map", "a@x.org", "b@x.org", "-q"],
+                 ["ideation", "transcript", "list", "-q"], ["ideation", "list", "-q"]):
+        code = main(argv)
+        out = capsys.readouterr().out.strip().splitlines()
+        assert code == 0 and len(out) == 1 and json.loads(out[0])["status"] == "success", (argv, out)

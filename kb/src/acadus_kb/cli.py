@@ -10,6 +10,7 @@ import sys
 from pathlib import Path
 
 from .kb import KB, KBError
+from .util import budget_arg
 
 QUIET = False
 
@@ -30,7 +31,10 @@ def _kb(args) -> KB:
 
 def _user(args) -> str | None:
     """The person on whose behalf a command reads or writes personal state:
-    `--user`, else ACADUS_USER. A personal KB ignores it."""
+    `--user`, else ACADUS_USER. A personal KB ignores it. `serve mcp --no-user` (which a run that must carry no
+    identity starts its server with) disables the fallback to the environment."""
+    if getattr(args, "no_user", False):
+        return None
     return getattr(args, "user", None) or os.environ.get("ACADUS_USER") or None
 
 
@@ -394,6 +398,12 @@ def cmd_search(args) -> dict:
     kb = _kb(args)
     if args.kind and args.kind not in ("paper", "concept", "challenge", "claim"):
         from . import extensions
+        if not extensions.enabled(kb):          # a KB that enables nothing answers as the parser always did
+            parser = next(a for a in build_parser(with_extensions=False)._actions if isinstance(a, argparse._SubParsersAction)).choices["search"]
+            for action in parser._actions:
+                if action.dest == "kind":
+                    action.choices = ("paper", "concept", "challenge", "claim")
+            parser.parse_args(["--kind", args.kind, args.query])
         if not any(args.kind in e.node_kinds for e in extensions.enabled(kb)):
             raise KBError(f"--kind {args.kind!r} is not a kind of this knowledge base; its kinds are paper, concept, "
                           f"challenge, claim, and those of its enabled extensions")
@@ -1069,7 +1079,7 @@ def build_parser(with_extensions: bool = True) -> argparse.ArgumentParser:
     s.add_argument("--on-duplicate", choices=["ask", "skip", "attach", "add"], default="ask",
                    help="what to do with an item that likely duplicates a paper (default: ask in a terminal, else stop)")
     s.add_argument("--decisions", help=argparse.SUPPRESS)
-    s.add_argument("--budget-usd", type=float)
+    s.add_argument("--budget-usd", type=budget_arg)
     s.add_argument("--offline", action="store_true")
     s.add_argument("--plan", action="store_true", help="print how many papers would be added and the estimated cost, then stop")
     _user_option(s, "shared KB: the person who receives --status and .bib reading statuses")
@@ -1084,14 +1094,14 @@ def build_parser(with_extensions: bool = True) -> argparse.ArgumentParser:
     s.add_argument("--doi")
     s.add_argument("--arxiv")
     s.add_argument("--url", help="a URL that serves the paper's PDF")
-    s.add_argument("--budget-usd", type=float)
+    s.add_argument("--budget-usd", type=budget_arg)
     s.add_argument("--offline", action="store_true")
     s.set_defaults(func=cmd_heal)
 
     s = sub.add_parser("promote", help="complete candidates at the promotion threshold and promote them now")
     s.add_argument("--kind", choices=["concept", "challenge"])
     s.add_argument("--key", action="append", help="a pending key (repeatable); completes it even if tried before")
-    s.add_argument("--budget-usd", type=float)
+    s.add_argument("--budget-usd", type=budget_arg)
     s.set_defaults(func=cmd_promote)
 
     s = sub.add_parser("dedupe", help="find papers that duplicate each other and file merge proposals")
@@ -1102,7 +1112,7 @@ def build_parser(with_extensions: bool = True) -> argparse.ArgumentParser:
     s = sub.add_parser("sync", help="run every stage over whatever is missing or stale")
     s.add_argument("--plan", action="store_true", help="print what would run and its estimated cost, then stop")
     s.add_argument("--stale-limit", type=int, help="cap re-extraction of stale cards per run")
-    s.add_argument("--budget-usd", type=float, help="stop starting model calls once this much is spent")
+    s.add_argument("--budget-usd", type=budget_arg, help="stop starting model calls once this much is spent")
     s.add_argument("--offline", action="store_true")
     s.add_argument("--pr", action="store_true", help="push a branch and open a PR (team mode)")
     s.add_argument("--retry-failed", action="store_true", help="run the acquire ladder again for every paper without full text")
@@ -1125,7 +1135,7 @@ def build_parser(with_extensions: bool = True) -> argparse.ArgumentParser:
     s.add_argument("--only", nargs="+", metavar="ID", help="these paper ids")
     s.add_argument("--all", action="store_true", help="every card (needed when neither of the others is given)")
     s.add_argument("--plan", action="store_true", help="print how many cards would be redone and the estimated cost, then stop")
-    s.add_argument("--budget-usd", type=float, help="stop starting model calls once this much is spent")
+    s.add_argument("--budget-usd", type=budget_arg, help="stop starting model calls once this much is spent")
     s.add_argument("--offline", action="store_true")
     s.set_defaults(func=cmd_recard)
 
@@ -1186,7 +1196,7 @@ def build_parser(with_extensions: bool = True) -> argparse.ArgumentParser:
     s = sub.add_parser("brief", help="write briefs/<date>.md: what moved since a date")
     s.add_argument("--since")
     s.add_argument("--out")
-    s.add_argument("--budget-usd", type=float)
+    s.add_argument("--budget-usd", type=budget_arg)
     s.add_argument("--offline", action="store_true", help="write the computed skeleton without model prose")
     s.set_defaults(func=cmd_brief)
 
@@ -1194,17 +1204,17 @@ def build_parser(with_extensions: bool = True) -> argparse.ArgumentParser:
     s.add_argument("kind", nargs="?", choices=["concept", "challenge"])
     s.add_argument("slug", nargs="?")
     s.add_argument("--stale", action="store_true")
-    s.add_argument("--budget-usd", type=float)
+    s.add_argument("--budget-usd", type=budget_arg)
     s.set_defaults(func=cmd_synth)
 
     s = sub.add_parser("delta", help="what a paper changes relative to the rest of the knowledge base")
     s.add_argument("ids", nargs="*")
     s.add_argument("--missing", action="store_true", help="every carded paper without a breakdown")
-    s.add_argument("--budget-usd", type=float)
+    s.add_argument("--budget-usd", type=budget_arg)
     s.set_defaults(func=cmd_delta)
 
     s = sub.add_parser("hygiene", help="run the vocabulary checks and file proposals")
-    s.add_argument("--budget-usd", type=float)
+    s.add_argument("--budget-usd", type=budget_arg)
     s.add_argument("--offline", action="store_true")
     s.add_argument("--no-model", action="store_true", help="deterministic checks only")
     s.set_defaults(func=cmd_hygiene)
@@ -1230,6 +1240,7 @@ def build_parser(with_extensions: bool = True) -> argparse.ArgumentParser:
     s.add_argument("--open", action="store_true", help="web: open the browser")
     s.add_argument("--layer", metavar="LAYER", help="mcp: the layers a tool reads when its call names none (default: all)")
     _user_option(s, "shared KB: whose reading state and notes the server shows and changes")
+    s.add_argument("--no-user", action="store_true", help=argparse.SUPPRESS)     # no identity, not even ACADUS_USER (a reply with no user)
     s.set_defaults(func=cmd_serve)
 
     s = sub.add_parser("ask", help="answer a question from the knowledge base and print the tool calls it made")
@@ -1282,7 +1293,7 @@ def build_parser(with_extensions: bool = True) -> argparse.ArgumentParser:
     s.add_argument("action", choices=["suggest", "list", "export", "reconcile"])
     s.add_argument("upstream", nargs="?", help="an upstream's name (default: every upstream)")
     s.add_argument("--plan", action="store_true", help="suggest: show how many entries go to the model and what it would cost, then stop")
-    s.add_argument("--budget-usd", type=float, help="suggest: stop calling the model when this much is spent")
+    s.add_argument("--budget-usd", type=budget_arg, help="suggest: stop calling the model when this much is spent")
     s.add_argument("--again", action="store_true", help="suggest: ask the model again about entries it already saw with the same input")
     s.add_argument("--subject", metavar="SLUG", help="list: only the mappings of this local concept or challenge")
     s.add_argument("--sssom", action="store_true", help="export: write SSSOM TSV (the only format)")
@@ -1297,7 +1308,7 @@ def build_parser(with_extensions: bool = True) -> argparse.ArgumentParser:
     s.add_argument("ref", metavar="UPSTREAM:PAPER_ID", help="the upstream and the paper's id there (the upstream may be left out when only one holds it)")
     s.add_argument("--pdf", metavar="FILE", help="your own copy of the paper, used for its text instead of fetching it")
     s.add_argument("--plan", action="store_true", help="say whether the card can come from the upstream and what a fresh card would cost, then stop")
-    s.add_argument("--budget-usd", type=float)
+    s.add_argument("--budget-usd", type=budget_arg)
     s.add_argument("--offline", action="store_true")
     _user_option(s, "shared KB: the person who receives the copy's reading status")
     s.set_defaults(func=cmd_copy)
@@ -1356,9 +1367,21 @@ def build_parser(with_extensions: bool = True) -> argparse.ArgumentParser:
             inner = s.add_subparsers(dest=f"{name}_command", required=True)
             plain = inner.add_parser
 
-            def add_inner(cmd, plain=plain, **kw):
-                return plain(cmd, parents=[common], **kw)
-            inner.add_parser = add_inner
+            def with_common(add):
+                """`add` (a subparsers action's `add_parser`) made to give each parser it adds the `--kb` and `-q`
+                options, and the same to the subparsers that parser makes, so `-q` works after any nested command."""
+                def add_with(cmd, **kw):
+                    parser = add(cmd, **{**kw, "parents": [*kw.get("parents", []), common]})
+                    make = parser.add_subparsers
+
+                    def nested(**skw):
+                        action = make(**skw)
+                        action.add_parser = with_common(action.add_parser)
+                        return action
+                    parser.add_subparsers = nested
+                    return parser
+                return add_with
+            inner.add_parser = with_common(plain)
             try:
                 ext.cli(inner)
             except Exception as e:      # a broken extension loses its command, nothing else

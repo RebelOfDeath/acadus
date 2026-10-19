@@ -19,6 +19,8 @@
   }
 
   const ideaHref = (id, layer) => `#/x/${NAME}/idea/${encodeURIComponent(id)}${layer && layer !== "local" ? `?layer=${encodeURIComponent(layer)}` : ""}`;
+  const trajectoryHref = (id) => `#/x/${NAME}/idea/${encodeURIComponent(id)}/trajectory`;
+  const resultHref = (id) => `#/x/${NAME}/result/${encodeURIComponent(id)}`;
   const sessionHref = (id, turn) => `#/x/${NAME}/session/${encodeURIComponent(id)}${turn ? `?turn=${encodeURIComponent(turn)}` : ""}`;
   const typeTag = (t) => `<span class="tag ix-type">${ui().esc(t)}</span>`;
   const stateTag = (s) => `<span class="tag st-${ui().esc(s)}">${ui().esc(s)}</span>`;
@@ -196,11 +198,12 @@
       ${[...results].reverse().map((r) => `<div class="ix-ver"><span class="n">v${esc(r.version)}</span>
         <div class="st"><span class="tag ${OUTCOME[r.outcome] || "ghost"}">${esc(r.outcome)}</span> ${esc(r.statement)}
           ${r.orphaned ? `<div class="ix-note" style="margin-top:8px"><b>orphaned</b> ${esc(r.orphaned_reason || "the version tested cannot be found")}</div>` : ""}</div>
-        <div class="by">${esc(r.id)}, tested version ${esc(r.version)}, ${esc(plural(r.runs, "run"))}${r.created_at ? `, ${esc(fmtDate(r.created_at))}` : ""}</div></div>`).join("")}
+        <div class="by"><a href="${resultHref(r.id)}">${esc(r.id)}</a>, tested version ${esc(r.version)}, ${esc(plural(r.runs, "run"))}${r.created_at ? `, ${esc(fmtDate(r.created_at))}` : ""}</div></div>`).join("")}
     </section>`;
   };
 
   async function viewIdea({ rest, params }) {
+    if (/\/trajectory$/.test(rest)) return viewTrajectory({ rest: rest.replace(/\/trajectory$/, "") });
     const { esc, enc, can, fmtDate, ago, sectionHead, plural } = ui();
     const id = decodeURIComponent(rest);
     const layer = params?.get("layer") || null;            // an idea of an upstream is read here and never edited
@@ -220,7 +223,7 @@
           <div class="row-meta">${layerMark(layer)}${typeTag(cur.type)}${stateTag(fm.status)}
             ${fm.contributed_by ? `<span class="tag ghost">contributed by ${esc(fm.contributed_by)}</span>` : ""}
             ${derived.map((l) => `<span class="tag ghost">derived from ${layerMark(l.layer)}<a href="${ideaHref(l.idea, l.layer)}">${esc(l.title || l.idea)}</a>${l.version ? ` v${esc(l.version)}` : ""}</span>`).join("")}</div>
-          <div class="actions"><a class="btn" href="#/x/${NAME}/ideas">All ideas</a>
+          <div class="actions"><a class="btn" href="#/x/${NAME}/ideas">All ideas</a>${layer ? "" : `<a class="btn" href="${trajectoryHref(id)}" data-ix-trajectory>Trajectory</a>`}
             ${write ? `<button class="btn" data-ix="toggle-edit"${direct ? "" : ` title="${esc(whyNot(perm, "edit"))}"`}>${direct ? "Edit" : "Propose a change"}</button><button class="btn" data-ix="fork">Fork</button>` : ""}
             ${upstreams.length ? `<button class="btn" data-ix="toggle-contribute">Contribute</button>` : ""}</div>
           ${upstreams.length ? `<div class="ix-edit" id="ix-contribute" hidden>
@@ -318,6 +321,80 @@
           "save-notes": (el) => act(el, () => X().put(`/ideas/${enc(id)}/notes`, { text: el.closest(".notes-block").querySelector("textarea").value }), "Notes saved"),
         });
       },
+    };
+  }
+
+  // The trajectory of an idea: what it grew from and what became of it, newest last, one line per event, every id a link. It reads
+  // `/ideas/<id>/trajectory`, which is the same list `acadus-kb ideation trajectory` prints.
+  const OUTCOME_TAG = { supports: "fill", contradicts: "signal", mixed: "ghost", inconclusive: "ghost" };
+  function trajectoryEvent(e) {
+    const { esc, fmtDate, trunc } = ui();
+    const when = `<span class="when">${esc(fmtDate(e.at))}</span>`;
+    const head = (kind, body) => `<div class="ix-ev ix-ev-${esc(e.kind)}">${when}<span class="tag ghost">${esc(kind)}</span><div class="ix-ev-body">${body}</div></div>`;
+    if (e.kind === "version") return head(`version ${e.version}`, `${typeTag(e.type)} <span class="st">${esc(trunc(e.statement, 400))}</span> <span class="by">by ${esc(e.by)}</span>`);
+    if (e.kind === "grounding") return head("grounding", `${relationTag(e.relation)} ${layerMark(e.layer)}${targetLink({ target: e.target, layer: e.layer, label: null })}
+      <div class="ev">${ui().quote(e.evidence, null)}</div>${e.by ? `<span class="by">accepted by ${esc(e.by)}</span>` : ""}`);
+    if (e.kind === "session") {
+      if (e.missing) return head("conversation", `<span class="muted">${esc(e.session)}</span> <span class="tag ix-warn">missing</span>`);
+      return head("conversation", `<a class="l" href="${sessionHref(e.session)}">${esc(e.title)}</a>
+        <span class="by">${(e.turns || []).map((t) => `<a href="${sessionHref(e.session, t.n)}">turn ${esc(t.n)}</a> (${esc(t.speaker)})`).join(", ") || "no turns cited"}</span>`);
+    }
+    if (e.kind === "related-idea") return head(e.direction === "ancestor" ? "derived from" : "led to",
+      e.missing ? `<span class="muted">${esc(e.idea)}</span> <span class="tag ix-warn">missing</span>`
+        : `${layerMark(e.layer)}<a class="l" href="${ideaHref(e.idea, e.layer)}">${esc(e.title)}</a> ${stateTag(e.status)}
+          <span class="by">${esc((e.relations || []).join(", "))}${e.version ? `, version ${esc(e.version)}` : ""}</span>`);
+    if (e.kind === "result") return head("result", `<span class="tag ${OUTCOME_TAG[e.outcome] || "ghost"}">${esc(e.outcome)}</span>
+      <a class="l" href="${resultHref(e.result)}">${esc(trunc(e.statement, 300))}</a> <span class="by">tested version ${esc(e.version)}</span>
+      ${e.orphaned ? `<span class="tag ix-warn">orphaned</span>` : ""}
+      <div class="by">${(e.runs || []).map((r) => `${esc(r.ref)}${r.failed ? ` <span class="tag ix-warn">failed</span>` : ""}${r.dirty ? ` <span class="tag ghost">dirty</span>` : ""}${r.reproducible ? "" : ` <span class="tag ghost">not reproducible</span>`}`).join("; ")}</div>`);
+    if (e.kind === "status") return head("status", `${stateTag(e.status)} proposed${e.previous ? `, from ${esc(e.previous)}` : ""}: <b>${esc(e.outcome || "open")}</b>
+      <span class="by">${esc(e.proposal)}${e.proposed_by ? `, by ${esc(e.proposed_by)}` : ""}</span>${e.note ? `<div class="by">${esc(e.note)}</div>` : ""}`);
+    return head(esc(e.kind), "");
+  }
+  async function viewTrajectory({ rest }) {
+    const { esc, enc, plural, sectionHead } = ui();
+    const id = decodeURIComponent(rest);
+    const t = await X().get(`/ideas/${enc(id)}/trajectory`);
+    return {
+      html: `<div id="ix-root" data-id="${esc(id)}"><header class="record-head ix-head">
+        <div class="eyebrow"><b>Trajectory</b><span>${esc(t.idea.id)}</span><span>version ${esc(t.idea.version)}</span></div>
+        <h1 class="title wide">${esc(t.idea.title)}</h1>
+        <div class="row-meta">${stateTag(t.idea.status)}</div>
+        <div class="actions"><a class="btn" href="${ideaHref(id)}">Back to the idea</a><a class="btn" href="#/x/${NAME}/ideas">All ideas</a></div></header>
+        <section class="section">${sectionHead("Events", plural(t.total, "event"))}
+          ${t.note ? `<p class="ix-note">${esc(t.note)}</p>` : ""}
+          ${t.events.length ? t.events.map(trajectoryEvent).join("") : `<p class="empty">Nothing has happened to this idea yet.</p>`}</section></div>`,
+    };
+  }
+
+  // One result: the statement, the outcome, the idea version it tested, and each run with its reproducibility note.
+  async function viewResult({ rest }) {
+    const { esc, enc, plural, sectionHead, fmtDate, trunc } = ui();
+    const id = decodeURIComponent(rest);
+    const r = await X().get(`/results/${enc(id)}`);
+    const idea = r.idea;
+    return {
+      html: `<div id="ix-root" data-id="${esc(id)}"><header class="record-head ix-head">
+        <div class="eyebrow"><b>Result</b><button class="copy" data-action="copy" data-text="${esc(id)}">${esc(id)}</button>
+          ${r.frontmatter.created_at ? `<span>${esc(fmtDate(r.frontmatter.created_at))}</span>` : ""}</div>
+        <h1 class="title wide">${esc(trunc(r.statement, 300))}</h1>
+        <div class="row-meta"><span class="tag ${OUTCOME_TAG[r.outcome] || "ghost"}">${esc(r.outcome)}</span>
+          <span class="tag ghost">tested version ${esc(r.tests.split("@")[1])}</span>${r.orphaned ? `<span class="tag ix-warn">orphaned</span>` : ""}</div>
+        <div class="actions">${idea ? `<a class="btn" href="${ideaHref(idea.id)}">The idea</a><a class="btn" href="${trajectoryHref(idea.id)}">Its trajectory</a>` : ""}<a class="btn" href="#/x/${NAME}/ideas">All ideas</a></div></header>
+        ${r.note ? `<p class="ix-note">${esc(r.note)}</p>` : ""}
+        <section class="section">${sectionHead("The idea tested", "")}
+          ${idea ? `<div class="edge"><a class="l" href="${ideaHref(idea.id)}">${esc(idea.title)}</a> ${stateTag(idea.status)}
+            <span class="by">now at version ${esc(idea.current_version)}</span>
+            ${idea.statement_tested ? `<div class="ix-ver"><span class="n">v${esc(r.tests.split("@")[1])}</span><div class="st">${esc(idea.statement_tested)}</div></div>` : ""}</div>`
+            : `<p class="empty"><code>${esc(r.tests)}</code> is not in this knowledge base.</p>`}</section>
+        <section class="section">${sectionHead("Runs", plural(r.runs.length, "run"))}
+          ${r.runs.map((run) => { const n = run.reproducibility || {}; return `<div class="ix-run edge">
+            <div class="row-meta"><b>${esc(run.ref)}</b>${n.failed ? `<span class="tag ix-warn">failed</span>` : ""}${n.dirty ? `<span class="tag ghost">dirty</span>` : ""}
+              <span class="tag ${n.reproducible ? "fill" : "ghost"}">${n.reproducible ? "reproducible" : "not reproducible"}</span></div>
+            <p class="loc">${esc(n.note || "")}</p>
+            <div class="by">${[run.script && `script ${esc(run.script)}`, run.exit_code != null && `exit code ${esc(run.exit_code)}`, run.at && esc(fmtDate(run.at)),
+              run.duration_ms != null && `${esc(Math.round(run.duration_ms / 1000))} s`, n.commit && `commit ${esc(String(n.commit).slice(0, 12))}`].filter(Boolean).join(", ")}</div></div>`; }).join("")
+            || `<p class="empty">No runs.</p>`}</section></div>`,
     };
   }
 
@@ -773,7 +850,7 @@
   window.AcadusExt.register({
     name: NAME,
     nav: [{ path: "ideas", label: "Ideas" }, { path: "sessions", label: "Sessions" }],
-    views: { "": viewIdeas, ideas: viewIdeas, idea: viewIdea, sessions: viewSessions, session: viewSession, ...((window.AcadusIdeation || {}).views || {}) },
+    views: { "": viewIdeas, ideas: viewIdeas, idea: viewIdea, result: viewResult, sessions: viewSessions, session: viewSession, ...((window.AcadusIdeation || {}).views || {}) },
     proposals,
   });
 })();

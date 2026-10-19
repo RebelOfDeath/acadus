@@ -119,3 +119,31 @@ def first_author_surname(authors: list[str]) -> str:
     if "," in name:
         return name.split(",")[0].strip()
     return name.split()[-1] if name.split() else ""
+
+
+def parse_budget(value, field: str = "budget") -> float:
+    """A spend limit in USD, from a caller, a route body, a tool argument, or a config: a finite number of 0 or more.
+    A string that reads as one is accepted (the config and the command line give strings); NaN, infinity, a negative
+    number, a boolean, or anything else is a KBError that names `field`, so no limit can be a value every comparison
+    answers 'fits' to."""
+    import math
+    from .kb import KBError
+    if isinstance(value, bool) or not isinstance(value, (int, float, str)):
+        raise KBError(f"{field} must be a number of dollars, 0 or more, not {value!r}")
+    try:
+        number = float(value)
+    except ValueError:
+        raise KBError(f"{field} must be a number of dollars, 0 or more, not {value!r}") from None
+    if not math.isfinite(number) or number < 0:
+        raise KBError(f"{field} must be a finite number of dollars, 0 or more, not {value!r}")
+    return number
+
+
+def budget_arg(text: str) -> float:
+    """argparse `type` for `--budget-usd`: `parse_budget`, with the refusal shown as a usage error."""
+    import argparse
+    from .kb import KBError
+    try:
+        return parse_budget(text, "--budget-usd")
+    except KBError as e:
+        raise argparse.ArgumentTypeError(str(e)) from None

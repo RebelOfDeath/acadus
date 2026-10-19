@@ -2,6 +2,25 @@
 
 ## Unreleased
 
+- A non-finite or negative `--budget-usd` (`nan`, `inf`, `-1`) is now refused at the command line; it previously meant no limit.
+- A knowledge base that enables no extension behaves, renders, and indexes as before. Two things a plain knowledge base user still notices:
+  `acadus-kb --help` lists the `id` and `extensions` commands and one command for each installed extension, and the org server's route table includes
+  every installed extension's routes, which answer 404 for a knowledge base that does not enable that extension.
+- Ideation review fixes. The web UI has a trajectory view of an idea
+  (`#/x/ideation/idea/<id>/trajectory`) and a view of a result
+  (`#/x/ideation/result/<id>`). A mirror keeps an extension's folders and a
+  hosted snapshot leaves out an extension's private folders only for a
+  knowledge base that enables the extension. A conversion checks that
+  `acadus-kb.toml` can be edited before it writes anything, and `kind set` moves
+  ideas' and results' notes like sessions'. Hosted MCP runs a paid ideation tool
+  under the server's provider, ceilings, and run slots. The speakers of a
+  published transcript decide nothing (its publisher and the maintainers do),
+  only a chat's starter may speak in it, a transcript extraction holds the
+  session's turn lock, a turn lock is stale only after the whole turn's time
+  limit, and every budget is a finite number that a caller may lower and never
+  raise. `-q` works after any nested ideation subcommand, `transcript list`
+  and `show` give the transcript's `state`, and the boolean keys of `[ideation]`
+  are read strictly. See `design/ideation.md`, "Decided in the integration review".
 - Group sessions over time. `ideation session new --group` (also the web and
   `session_new` with `group`) starts a session of kind `group` on a shared
   knowledge base; a personal one refuses it. One turn runs at a time, and
@@ -96,12 +115,13 @@
   extension's own check, a knowledge base that does not enable the extension
   refuses the kind, and the server's table, the statuses, and `acadus-kb
   contributions` treat it like a core kind. Mirrors keep the public record
-  folders of every installed extension (never a private one), and the `ideas`
+  folders of the extensions the pulling knowledge base enables (never a private one), and the `ideas`
   tool, `ideation list` and `show`, `get`, and the web list and page take a
   `layer` and show a layer badge. A mirror of a personal knowledge base drops
   its sessions and its ideas' notes and suggested grounding
-  (`Extension.strip_personal`). The first pull after upgrading fetches every
-  mirror again, because what a mirror keeps changed. See
+  (`Extension.strip_personal`). The first pull after upgrading fetches again
+  each mirror of a knowledge base that enables ideation, because what a mirror
+  keeps changed; a knowledge base that enables nothing does not refetch. See
   `docs/ideation.md#contributing-an-idea`.
 - Ideation in the web UI: **Ideas** and **Sessions** in the rail for a
   knowledge base that enables it. The ideas list filters by type, status,

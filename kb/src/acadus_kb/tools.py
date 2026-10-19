@@ -56,6 +56,7 @@ class Tool:
     handler: Callable
     writes: bool = False
     min_role: str = "reader"
+    paid: bool = False           # calls a model: a hosting server gates it as it gates Ask (a slot, the server's key)
 
     def params(self) -> list[inspect.Parameter]:
         """The handler's parameters after `kb` and `ctx`."""
@@ -137,7 +138,7 @@ def tool(description: str, writes: bool = False, min_role: str = "reader"):
     return register
 
 
-def ext_tool(description: str, writes: bool = False, min_role: str = "reader"):
+def ext_tool(description: str, writes: bool = False, min_role: str = "reader", paid: bool = False):
     """Builds a `Tool` for an extension without touching `REGISTRY`: the
     decorated name becomes the `Tool` (its function is `.handler`), which the
     extension lists in `Extension.tools`. `for_kb` offers it only to a KB that
@@ -147,7 +148,7 @@ def ext_tool(description: str, writes: bool = False, min_role: str = "reader"):
     assert min_role in ROLES, min_role
 
     def build(fn):
-        return Tool(fn.__name__, description, schema_from_signature(fn), fn, writes, min_role)
+        return Tool(fn.__name__, description, schema_from_signature(fn), fn, writes, min_role, paid)
     return build
 
 

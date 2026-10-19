@@ -263,6 +263,17 @@ def _copy_state_caches(src: Path, dest: Path) -> None:
             shutil.copytree(s, dest / ".acadus-kb" / name, symlinks=True, dirs_exist_ok=True)
 
 
+def _ignore_private_dirs(root: Path) -> None:
+    """Writes the `.gitignore` line of each private folder of the extensions the imported KB enables, and commits it
+    when the repository already has a commit, so the hosted copy keeps those folders out of git as a local one does."""
+    from .. import extensions
+    kb = KB(root)
+    added = [line for ext in extensions.enabled(kb) for line in extensions.ignore_private(kb, ext)]
+    if added and head(root) is not None:
+        _git(root, "add", ".gitignore")
+        _git(root, "commit", "-q", "-m", "acadus-kb server: keep private folders out of git", check=False)
+
+
 def import_folder(cfg, db, kb_id: int, slug: str, source: Path, kind: str, owner: str | None,
                   keep_history: bool = False) -> dict:
     """Copies an acadus-kb folder in as a hosted KB.
@@ -327,11 +338,14 @@ def import_folder(cfg, db, kb_id: int, slug: str, source: Path, kind: str, owner
                                   + "; ".join(problems) + ". Import without --keep-history to start a fresh history")
                 info["history"] = "kept"
         else:
+            from .. import extensions
+            private = set(extensions.private_dirs(KB(src)))     # not copied: a private folder never depends on .gitignore
             shutil.copytree(src, tmp, symlinks=True,
                             ignore=lambda d, names: [n for n in names if n in COPY_SKIP or
-                                                     (Path(d) == src and n == ".acadus-kb")])
+                                                     (Path(d) == src and (n == ".acadus-kb" or n in private))])
             _git(tmp, "init", "-q")
         _git_identity(tmp)
+        _ignore_private_dirs(tmp)
         _copy_state_caches(src, tmp)
         if head(tmp) is None:
             _git(tmp, "add", "-A")
@@ -480,13 +494,25 @@ def snapshot_excluded(name: str, private: tuple = ()) -> bool:
     return parts[0] in SNAPSHOT_EXCLUDE_TOP or parts[0] in private or any(p == ".env" or p.startswith(".env.") for p in parts) or ".." in parts
 
 
+def enabled_private_dirs(root: Path) -> tuple[str, ...]:
+    """The private folders of the extensions the KB at `root` enables, which are the ones its snapshot leaves out.
+    A KB that enables nothing has none, so its snapshot, name, and ETag are what they were before extensions existed
+    and a `transcripts/` folder it commits for its own reasons stays in. When the config cannot be read, every
+    installed extension's private folders are left out."""
+    from .. import extensions
+    from ..kb import KB
+    try:
+        return extensions.private_dirs(KB(root))
+    except Exception:
+        return extensions.installed_private_dirs()
+
+
 def snapshot_tag(root: Path | None = None, sha: str | None = None) -> str:
-    """What the snapshot's file name and ETag carry for the private folders left out of it: a digest of the installed
+    """What the snapshot's file name and ETag carry for the private folders left out of it: a digest of the enabled
     extensions' private folders that are present at the top level of the commit being archived (`git ls-tree`). The
     name and the ETag change only when the snapshot's content does, so an older cached tarball that holds such a folder
-    is never served for the same commit, and a server whose commits hold none keeps the names it has always had."""
-    from .. import extensions
-    private = extensions.installed_private_dirs()
+    is never served for the same commit, and a KB that enables nothing keeps the names it has always had."""
+    private = enabled_private_dirs(root) if root is not None else ()
     if not private or root is None:
         return ""
     sha = sha or head(root)
@@ -504,8 +530,7 @@ def cached_snapshot(cfg, slug: str, root: Path) -> tuple[str, Path]:
     sha = head(root)
     if sha is None:
         raise KBError("this KB has no commits yet")
-    from .. import extensions
-    private = extensions.installed_private_dirs()
+    private = enabled_private_dirs(root)
     tag = snapshot_tag(root, sha)
     folder = cfg.snapshots_dir / check_slug(slug)
     path = folder / f"{sha}{tag}.tar.gz"

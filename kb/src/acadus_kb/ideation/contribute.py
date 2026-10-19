@@ -39,6 +39,7 @@ PROPOSAL = "ideation-contribute"
 ORIGIN_NOTE = "drawn from a conversation in the contributor's knowledge base"
 NOT_SENT = ["sessions and the turns an idea came from", "notes", "suggested grounding", "results",
             "grounding on records of this knowledge base or of any other than the upstream"]
+CONVERSATIONAL_PROPOSALS = ("ideation-suggest", "ideation-edit", "ideation-ground")     # their patches quote a conversation
 MAX_VERSIONS = 200
 ID_MAX = 320     # "idea-" + a slug of at most 300 characters (a title is one line of at most 300) + "-" + 6, rounded up
 MAX_GROUNDING = 50
@@ -234,16 +235,29 @@ def apply_contribute(ctx, patch: dict, data: dict) -> dict:
 
 def strip_personal(rel: str, text: str) -> str | None:
     """What a mirror of a personal KB keeps of one ideation file (`Extension.strip_personal`): sessions are the
-    owner's conversations and are removed; an idea keeps its record, with its notes emptied and its suggested
-    grounding removed (nobody accepted it); results stay, since they are statements the owner recorded to be read."""
+    owner's conversations and are removed; an idea keeps its record, with its notes emptied, its `sources` (the
+    sessions and turns it came from) removed, and its suggested grounding removed (nobody accepted it); a result
+    keeps its record with its `## Notes` emptied, since the statement and the runs are what the owner recorded to be
+    read and the notes are the owner's; the resolved proposals that carry a conversation's words (`ideation-suggest`,
+    `ideation-edit`, `ideation-ground`) are removed, and the rest are kept."""
+    import json
     top = rel.split("/", 1)[0]
     if top in ("sessions", "transcripts"):         # a transcript folder is private and never mirrored; this is the belt to that brace
         return None
+    if top == "proposals":
+        try:
+            kind = json.loads(text).get("kind")
+        except (ValueError, AttributeError):
+            return None
+        return None if kind in CONVERSATIONAL_PROPOSALS else text
+    if top == "results":
+        from acadus_kb import recordtext
+        return recordtext.with_notes(text, "") if recordtext.split_notes(text) is not None else text
     if top != model.DIR:
         return text
     fm, _ = model.parse(text)
     kept = [e for e in fm.get("grounding") or [] if e.get("state") == "accepted"]
-    return model.render({**fm, "grounding": kept}, "")
+    return model.render({**fm, "grounding": kept, "sources": []}, "")
 
 
 # The follow-up on the contributor's side ----------------------------------------------------------
@@ -276,6 +290,15 @@ def followup(kb, upstream: str, entry: dict, result: dict) -> dict:
     return {"status": "linked", "object_id": rid, "layer": upstream, "changed": changed}
 
 
+def may(kb, actor, role, ref: str) -> tuple[bool, str]:
+    """Whether `actor` may send idea `ref` from `kb`: its authors and the maintainers (`sharing.may`, action
+    `contribute`). The core asks this on every sending path."""
+    from . import sharing
+    if role is None or not kb.is_shared:
+        return True, ""
+    return sharing.may(kb, ops.who(kb, actor), role, "contribute", idea=ref)
+
+
 CONTRIBUTION = ContributionKind(
     build=build, sanitize=sanitize_body, file=file_idea, kind=PROPOSAL,
-    item=lambda body: body["origin"]["idea"], title=lambda body: body["title"], followup=followup)
+    item=lambda body: body["origin"]["idea"], title=lambda body: body["title"], followup=followup, may=may)

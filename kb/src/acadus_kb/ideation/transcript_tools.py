@@ -1,4 +1,4 @@
-"""The MCP tools for meeting transcripts: `transcripts` lists what is waiting for review (status and counts, never
+"""The MCP tools for meeting transcripts: `transcripts` lists what is waiting for review (state and counts, never
 text) and `transcript_extract` draws ideas out of a published transcript session.
 
 There is no tool to import, map, redact, publish, or read a transcript: those are person actions (the CLI and the web
@@ -14,7 +14,7 @@ from . import transcript_extract as tx
 from . import transcripts as store
 
 
-@ext_tool("List the meeting transcripts waiting to be reviewed, newest first: each has an id, a title, its status "
+@ext_tool("List the meeting transcripts waiting to be reviewed, newest first: each has an id, a title, its state "
           "(`unmapped` while a speaker label is not mapped to a person, `ready` when every one is, `published` when the "
           "raw folder was kept after publishing), how many turns, speaker labels, redactions, and pending suggested "
           "redactions it has, and who imported it. On a shared knowledge base only the transcripts the caller may review "
@@ -30,7 +30,7 @@ def transcripts(kb, ctx) -> dict:
           "person to accept or drop; nothing is created. With `plan` set it only lists the batches and the estimated "
           "cost and calls no model. `budget_usd` caps the spend (default `[ideation] transcript_budget_usd`). Speakers "
           "who are external or unknown never become authors. The result has `suggested`, `dropped` (what was refused "
-          "and why), `notes`, and `cost_usd`.", writes=True, min_role="contributor")
+          "and why), `notes`, and `cost_usd`.", writes=True, min_role="contributor", paid=True)
 def transcript_extract(kb, ctx, session: str, plan: bool = False, budget_usd: float | None = None) -> dict:
     try:
         who = ops.who(kb, ctx.user)

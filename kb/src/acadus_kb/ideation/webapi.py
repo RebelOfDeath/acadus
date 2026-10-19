@@ -13,6 +13,7 @@ from acadus_kb.proposals import open_proposals
 from acadus_kb.web import NOTES_MAX, WebRoute
 
 from . import converse, groups, model, ops, recap, sessions, sharing, view
+from . import trajectory as traj
 from .cli import _write as write_through
 from .grounding import Grounder, entry_of
 from .proposals import KINDS_REQUIRED
@@ -123,6 +124,11 @@ def get_result(env, request, body) -> dict:
     out = view.result_view(env.kb, request.path_params["id"], user=env.who(request))
     out.pop("markdown", None)
     return out
+
+
+def get_trajectory(env, request, body) -> dict:
+    """The idea's trajectory (`trajectory.trajectory`): a time-ordered list of events, read-only."""
+    return traj.trajectory(env.kb, request.path_params["id"])
 
 
 def list_results(env, request, body) -> dict:
@@ -344,7 +350,7 @@ def say(env, request, body) -> dict:
     `reply_error`), then one `ideation` event with the turn's result, which ends the stream."""
     kb, sid = env.kb, request.path_params["id"]
     who = ops.who(kb, env.who(request))
-    _gate(env, request, who, "say")
+    _gate(env, request, who, "say", session=sid)
     text = converse.check_text(kb, _text(body, "text", True))
     if not sessions.exists(Store(kb), sid):
         raise KBError(f"no session {sid!r}")
@@ -472,6 +478,7 @@ def routes() -> tuple:
         R("/ideas/{id}/fork", fn=fork, method="POST", role="contributor"),
         R("/ideas/{id}/contribute", fn=contribute, method="POST", role="contributor"),
         R("/ideas/{id}/notes", fn=idea_notes, method="PUT", role="contributor"),
+        R("/ideas/{id}/trajectory", fn=get_trajectory, role="reader"),
         R("/results", fn=list_results, role="reader"),
         R("/results/{id}", fn=get_result, role="reader"),
         R("/sessions", fn=list_sessions, role="reader"),

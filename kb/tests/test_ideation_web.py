@@ -442,5 +442,11 @@ def test_an_idea_lists_its_results_and_one_result_is_readable(ikb, run, tmp_path
     assert one["id"] == rid and one["orphaned"] is False and one["idea"]["id"] == iid and "markdown" not in one
     assert [r["id"] for r in c.get(f"{PREFIX}/results?idea={iid}").json()["results"]] == [rid]
     assert c.get(f"{PREFIX}/results/result-nothing-aaaaaa").status_code == 400
+    traj = c.get(f"{PREFIX}/ideas/{iid}/trajectory")
+    assert traj.status_code == 200, traj.text
+    t = traj.json()
+    assert t["idea"]["id"] == iid and [e["kind"] for e in t["events"]] == ["version", "result"] or "result" in {e["kind"] for e in t["events"]}
+    assert [e["result"] for e in t["events"] if e["kind"] == "result"] == [rid] and t["total"] == len(t["events"])
+    assert c.get(f"{PREFIX}/ideas/idea-nothing-aaaaaa/trajectory").status_code == 400
     # the page script draws the Results section from `results` (see tests/page_harness.js); the idea page itself needs a browser
     assert "ix-results" in c.get("/x/ideation/ideation.js").text

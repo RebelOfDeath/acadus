@@ -311,7 +311,7 @@ def contribute(kb, what: str, ref: str, to: str, team_notes: bool = False, pdf: 
     return {**{k: v for k, v in res.items() if k not in ("status", "state")}, "status": status, **out, "state": state}
 
 
-def contribute_extension(kb, extension: str, kind: str, ref: str, to: str, plan: bool = False, user=None) -> dict:
+def contribute_extension(kb, extension: str, kind: str, ref: str, to: str, plan: bool = False, user=None, role=None) -> dict:
     """Sends what an enabled extension's contribution kind builds for `ref` to the upstream `to`. The payload is
     checked here with the same `contributions.sanitize` the receiving side runs (which refuses personal state and
     oversize text before the extension's own check)."""
@@ -324,6 +324,10 @@ def contribute_extension(kb, extension: str, kind: str, ref: str, to: str, plan:
     ext, ck = found
     _hosted(kb)
     up = get_upstream(kb, to)
+    if not plan and ck.may is not None:
+        ok, why = ck.may(kb, user, role, ref)
+        if not ok:
+            raise KBError(why)
     body, info = ck.build(kb, ref, up, plan)
     try:
         clean = sanitize({"format": 1, "kind": kind, "extension": ext.name, "body": body}, kb)

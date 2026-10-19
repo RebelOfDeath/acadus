@@ -200,7 +200,7 @@ def test_import_writes_the_raw_file_and_a_review_file_in_a_private_folder(ikb, r
     assert {s["kind"] for s in rv["suggestions"]} == {"email", "phone", "url"}        # no external name yet
     assert "transcripts/" in (ikb.root / ".gitignore").read_text().splitlines()
     listed = run("ideation", "transcript", "list")["transcripts"]
-    assert [(r["id"], r["status"], r["unmapped"], r["turns"]) for r in listed] == [(tid, "unmapped", 3, 5)]
+    assert [(r["id"], r["state"], r["unmapped"], r["turns"]) for r in listed] == [(tid, "unmapped", 3, 5)]
     assert "text" not in json.dumps(listed) and SECRET not in json.dumps(listed)
 
 
@@ -270,7 +270,9 @@ def test_a_person_accepts_ignores_and_undoes_suggestions(ikb, run, tmp_path):
     tid = import_vtt(run, tmp_path)
     map_all(run, tid)
     sugg = {s["kind"]: s for s in run("ideation", "transcript", "show", tid)["suggestion_list"]}
-    assert run("ideation", "transcript", "show", tid)["transcript_status"] == "ready"
+    shown_ = run("ideation", "transcript", "show", tid)
+    assert shown_["state"] == "ready" and shown_["status"] == "success" and "transcript_status" not in shown_
+    assert run("ideation", "transcript", "list")["transcripts"][0]["state"] == shown_["state"]
     res = run("ideation", "transcript", "redact", tid, "--accept", sugg["email"]["id"])
     assert res["redactions"] == 1 and res["redaction"]["source"] == sugg["email"]["id"]
     assert run("ideation", "transcript", "redact", tid, "--accept", sugg["email"]["id"])["status"] == "failure"      # already
@@ -323,7 +325,7 @@ def test_publish_writes_the_reviewed_turns_with_consent_and_source_and_deletes_t
     fm = front(ikb, res["session"])
     assert fm["kind"] == "transcript" and fm["title"] == "Triage bots meeting" and fm["participants"] == [{"id": ADA}, {"id": BEN}]
     assert fm["consent"]["by"] == ME and fm["consent"]["at"] == res["consent"]["at"]
-    assert fm["source"] == {"format": "vtt", "imported_at": fm["source"]["imported_at"], "imported_by": ME, "redactions": 2, "dropped_turns": 1}
+    assert fm["source"] == {"format": "vtt", "imported_at": fm["source"]["imported_at"], "imported_by": ME, "mapped_by": ME, "redactions": 2, "dropped_turns": 1}
     assert re.fullmatch(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ", fm["source"]["imported_at"])
     assert [(t["n"], t["speaker"]) for t in fm["turns"]] == [(1, ADA), (2, "external-1"), (3, BEN), (4, BEN), (5, "unknown"),
                                                              (6, "external-2")]
@@ -349,7 +351,7 @@ def test_keep_raw_keeps_the_folder_marks_it_published_and_a_second_publish_is_re
     res = publish(run, tid, "--keep-raw")
     assert res["raw"] == "kept" and (ikb.root / "transcripts" / tid / "raw.vtt").exists()
     assert review(ikb, tid)["published"]["session"] == res["session"]
-    assert run("ideation", "transcript", "list")["transcripts"][0]["status"] == "published"
+    assert run("ideation", "transcript", "list")["transcripts"][0]["state"] == "published"
     assert publish(run, tid)["status"] == "failure"
     assert run("ideation", "transcript", "map", tid, "Ben Cox", "unknown")["status"] == "failure"
     assert run("ideation", "transcript", "discard", tid)["discarded"] is True
@@ -428,6 +430,38 @@ def test_a_git_tracked_file_in_transcripts_fails_validate_and_importing_never_st
     assert res["status"] == "failure" and any(f"transcripts/{tid}/raw.vtt" in e and "private folder" in e for e in res["errors"])
 
 
+def test_an_import_of_a_folder_without_git_copies_no_private_folder_and_writes_the_ignore_line(hx, tmp_path):       # noqa: F811
+    import shutil
+    src = tmp_path / "nogit"
+    shutil.copytree(hx.folder("hax"), src, ignore=shutil.ignore_patterns(".git", ".acadus-kb"))
+    (src / "transcripts" / "t1").mkdir(parents=True)
+    (src / "transcripts" / "t1" / "raw.vtt").write_text("WEBVTT RAW-SECRET\n")
+    gi = src / ".gitignore"
+    gi.write_text("\n".join(l for l in gi.read_text().splitlines() if l.strip() != "transcripts/") + "\n")
+    assert "ideation" in (src / "acadus-kb.toml").read_text()
+    hx.admin.create_kb("test", None, "plainimp", "Plainimp", "shared", "maint@example.org", str(src))
+    folder = hx.folder("plainimp")
+    assert not (folder / "transcripts").exists(), "the private folder is not copied"
+    assert "transcripts/" in (folder / ".gitignore").read_text().splitlines()
+    assert "RAW-SECRET" not in git(folder, "log", "-p", "--all")
+
+
+def test_a_conversion_commits_with_the_private_folder_excluded_by_name(ikb, run):
+    git(ikb.root, "init", "-q")
+    git(ikb.root, "config", "user.email", "t@example.org")
+    git(ikb.root, "config", "user.name", "t")
+    (ikb.root / "transcripts" / "t9").mkdir(parents=True)
+    (ikb.root / "transcripts" / "t9" / "raw.vtt").write_text("RAW-SECRET\n")
+    gi = ikb.root / ".gitignore"
+    gi.write_text("\n".join(l for l in gi.read_text().splitlines() if l.strip() != "transcripts/") + "\n")
+    git(ikb.root, "add", "-A", "--", ".", ":(exclude)transcripts")
+    git(ikb.root, "commit", "-qm", "base")
+    res = run("kind", "set", "shared", "--owner", ME)
+    assert res["status"] == "success" and res["commit"], res
+    assert git(ikb.root, "ls-files", "--", "transcripts").strip() == ""
+    assert "RAW-SECRET" not in git(ikb.root, "log", "-p", "--all")
+
+
 def test_the_index_search_resources_and_snapshot_never_hold_the_raw_text(ikb, run, tmp_path):
     import sqlite3
     tid = import_vtt(run, tmp_path)
@@ -477,6 +511,49 @@ def test_a_snapshot_never_holds_the_folder_even_when_it_is_committed(hx, tmp_pat
     assert r.status_code == 200
     names = tarfile.open(fileobj=io.BytesIO(r.content)).getnames()
     assert not any(n.startswith("transcripts") for n in names) and any(n.startswith("papers") for n in names)
+
+
+def test_the_web_model_pass_streams_its_run_like_a_turn_and_a_plan_answers_at_once(ikb, use):
+    from test_ideation_web import events_of
+    cfg = ikb.root / "acadus-kb.toml"
+    cfg.write_text(cfg.read_text() + "\n[ideation]\ntranscript_redact_model = true\n")
+    script = use(ChatScript([], extract=lambda stage, pack: {"suggestions": [{"turn": 3, "text": "reviewers trust", "why": "an opinion"}]}))
+    harness(ikb)
+    kb = KB(ikb.root)
+    c = TestClient(web.build_app(kb, "tok"), base_url="http://127.0.0.1", headers={"x-acadus-token": "tok"})
+    tid = c.post(f"{PREFIX}/transcripts", files={"file": ("m.vtt", VTT.encode(), "text/vtt")}).json()["transcript"]
+    plan = c.post(f"{PREFIX}/transcripts/{tid}/suggest", json={"plan": True})
+    assert plan.status_code == 200 and plan.json()["plan"] is True and script.calls == []
+    r = c.post(f"{PREFIX}/transcripts/{tid}/suggest", json={})
+    assert r.status_code == 200 and set(r.json()) == {"id"}, r.text
+    last = events_of(c, r.json()["id"])[-1]
+    assert last["type"] == "ideation" and last["status"] == "success" and last["added"] == 1 and last.get("final") is True
+
+
+def test_the_hosted_model_pass_takes_a_run_slot_and_needs_the_servers_model_key(hx):                      # noqa: F811
+    from acadus_kb.server import hosting
+    root = hosting.kb_folder(hx.cfg, "hax")
+    cfg = root / "acadus-kb.toml"
+    cfg.write_text(cfg.read_text() + "\n[ideation]\ntranscript_redact_model = true\n")
+    carol = hx.as_user(CAROL)
+    tid = upload(carol).json()["transcript"]
+    url = f"/kb/hax{PREFIX}/transcripts/{tid}/suggest"
+    assert carol.post(url, json={"plan": True}).status_code == 200, "a plan needs neither"
+    r = carol.post(url, json={})
+    assert r.status_code == 400 and "model key" in r.json()["error"], r.text
+    import os
+    os.environ["ACADUS_MODEL_KEY"] = "server-model-key-123456"
+    slots = hx.srv.ask_slots
+    taken = 0
+    try:
+        while slots.acquire(blocking=False):
+            taken += 1
+        r = carol.post(url, json={})
+        assert r.status_code == 429 and "max_concurrent_asks" in r.json()["error"], r.text
+    finally:
+        for _ in range(taken):
+            slots.release()
+        os.environ.pop("ACADUS_MODEL_KEY")
 
 
 # Who may review ----------------------------------------------------------------------------------------------
@@ -803,7 +880,7 @@ def test_the_transcripts_tool_lists_status_and_never_text_and_extraction_is_a_co
     assert {"transcripts", "transcript_extract"} <= names
     assert not {n for n in names if "import" in n or "publish" in n or "redact" in n or "map" in n.split("_")}
     listed = tools.call(kb, Ctx(), "transcripts", {})
-    assert [(r["id"], r["status"], r["turns"]) for r in listed["transcripts"]] == [(tid, "unmapped", 5)]
+    assert [(r["id"], r["state"], r["turns"]) for r in listed["transcripts"]] == [(tid, "unmapped", 5)]
     blob = json.dumps(listed)
     assert SECRET not in blob and "Jane" not in blob and "pull requests" not in blob
     assert tools.for_kb(kb)["transcripts"].min_role == "reader" and not tools.for_kb(kb)["transcripts"].writes
@@ -1020,6 +1097,7 @@ def test_the_snapshot_tag_follows_the_private_folders_present_in_the_commit(tmp_
     git(root, "config", "user.email", "t@example.org")
     git(root, "config", "user.name", "t")
     (root / "a.md").write_text("x\n")
+    (root / "acadus-kb.toml").write_text('[extensions]\nenabled = ["ideation"]\n')
     git(root, "add", "-A")
     git(root, "commit", "-qm", "one")
     assert "transcripts" in extensions.installed_private_dirs() and hosting.snapshot_tag(root) == ""
@@ -1030,6 +1108,31 @@ def test_the_snapshot_tag_follows_the_private_folders_present_in_the_commit(tmp_
     tag = hosting.snapshot_tag(root)
     assert tag.startswith("-") and len(tag) == 9
     assert hosting.snapshot_tag(root, git(root, "rev-parse", "HEAD~1").strip()) == ""
+
+
+def test_a_hosted_kb_that_enables_nothing_keeps_its_own_transcripts_folder_in_its_snapshot(tmp_path):
+    """Only the private folders of extensions the hosted KB enables are left out: a plain KB's snapshot, name, and ETag
+    are as on main, whatever extensions are installed."""
+    from acadus_kb.server import hosting
+    root = tmp_path / "r"
+    root.mkdir()
+    git(root, "init", "-q")
+    git(root, "config", "user.email", "t@example.org")
+    git(root, "config", "user.name", "t")
+    (root / "acadus-kb.toml").write_text('name = "plain"\n')
+    (root / "transcripts").mkdir()
+    (root / "transcripts" / "meeting.txt").write_text("our own notes\n")
+    git(root, "add", "-A")
+    git(root, "commit", "-qm", "one")
+    sha = hosting.head(root)
+    assert hosting.enabled_private_dirs(root) == () and hosting.snapshot_tag(root, sha) == ""
+    names = tarfile.open(fileobj=io.BytesIO(hosting.snapshot(root, sha, hosting.enabled_private_dirs(root))[1])).getnames()
+    assert "transcripts/meeting.txt" in names
+    # enabling the extension leaves the folder out, and the name changes with it
+    (root / "acadus-kb.toml").write_text('name = "plain"\n[extensions]\nenabled = ["ideation"]\n')
+    assert hosting.enabled_private_dirs(root) == ("transcripts",) and hosting.snapshot_tag(root, sha).startswith("-")
+    names = tarfile.open(fileobj=io.BytesIO(hosting.snapshot(root, sha, hosting.enabled_private_dirs(root))[1])).getnames()
+    assert not any(n.startswith("transcripts") for n in names)
 
 
 def test_a_stale_cached_snapshot_is_replaced_when_its_tag_no_longer_matches(hx):                       # noqa: F811
@@ -1181,3 +1284,148 @@ def test_contributing_an_idea_drawn_from_a_transcript_sends_a_note_and_no_transc
     blob = json.dumps({"body": body, "info": info}, ensure_ascii=False)
     assert body["conversation"] is True and info["conversation_note"]
     assert "Remark number" not in blob and sid not in blob and "external-1" not in blob and BOTS not in blob
+
+
+def test_boolean_keys_of_the_ideation_table_are_read_strictly(ikb):
+    from acadus_kb.ideation import recheck
+    assert transcripts.settings(ikb)["redact_model"] is False
+    for bad in ("false", "true", 1, 0, "no"):
+        ikb.config.set("ideation.transcript_redact_model", bad)
+        with pytest.raises(KBError, match="transcript_redact_model must be true or false"):
+            transcripts.settings(ikb)
+        ikb.config.set("ideation.recheck", bad)
+        with pytest.raises(KBError, match="recheck must be true or false"):
+            recheck.after_sync(ikb, {"new_papers": ["p1"]}, None)
+        ikb.config.set("ideation.recheck", False)
+    ikb.config.set("ideation.transcript_redact_model", True)
+    assert transcripts.settings(ikb)["redact_model"] is True
+
+
+# Extraction holds the session's turn lock ------------------------------------------------------------------------
+
+def test_extraction_takes_the_turn_lock_refuses_a_closed_session_and_never_batches_a_recap(ikb, run, use, tmp_path):
+    from acadus_kb.ideation import converse
+    seen = {}
+
+    def script(stage, pack):
+        seen.setdefault("turn_ns", []).append([t["n"] for t in pack["batch"]["turns"]])
+        seen["lock_during"] = converse.turn_state(ikb, sid)
+        try:                                               # a second extraction while this one pays
+            tx.extract(ikb, sid, who=ME)
+        except KBError as e:
+            seen["second"] = str(e)
+        return {"items": []}
+    use(ChatScript([], extract=script))
+    harness(ikb)
+    sid = meeting(run, tmp_path)
+    # a recap stored in the transcript session is the assistant's summary, never a batch turn
+    from acadus_kb.ideation.cli import _write
+    _write(ikb, "recap", lambda s: sessions.append_turn(s, sid, sessions.ASSISTANT, "A recap of the meeting.", kind=sessions.RECAP))
+    res = run("ideation", "transcript", "extract", sid)
+    assert res["status"] == "success", res
+    assert seen["turn_ns"] == [list(range(1, 11))], "ten meeting turns; the recap (turn 11) is not among them"
+    assert seen["lock_during"]["what"] == "extract" and seen["lock_during"]["by"] == ME
+    assert "already in progress" in seen["second"], "two extractions cannot both pay"
+    assert converse.turn_state(ikb, sid) is None, "released at the end"
+    assert tx.plan(ikb, sid, who=ME)["turns"] == 10
+    # a turn or a recap in progress refuses an extraction with the usual message
+    with converse.TurnLock(ikb, sid, ME, "recap"):
+        with pytest.raises(KBError, match="already in progress"):
+            tx.extract(ikb, sid, who=ME)
+    # a closed session takes none
+    _write(ikb, "close", lambda s: sessions.set_status(s, sid, "closed"))
+    with pytest.raises(KBError, match="closed"):
+        tx.extract(ikb, sid, who=ME)
+    with pytest.raises(KBError, match="closed"):
+        tx.plan(ikb, sid, who=ME)
+
+
+def test_the_turn_lock_is_stale_only_after_the_whole_turns_bound_and_only_its_holder_releases_it(ikb, tmp_path):
+    import json as _json
+    from datetime import datetime, timedelta, timezone
+    from acadus_kb.ideation import converse
+    ikb.config.set("web.ask_timeout_s", 100)
+    ikb.config.set("ideation.extract_timeout_s", 50)
+    ikb.config.set("ideation.recap_timeout_s", 20)
+    ikb.config.set("provider.retries", 2)
+    assert converse.time_bound_s(ikb, "turn") == 100 + 50 * 2 + 60
+    assert converse.time_bound_s(ikb, "recap") == 20 * 2 + 60
+    assert converse.time_bound_s(ikb, "extract", batches=3) == 50 * 2 * 3 + 60
+
+    def age(lock, seconds):
+        info = _json.loads(lock.path.read_text())
+        info["at"] = (datetime.now(timezone.utc) - timedelta(seconds=seconds)).strftime("%Y-%m-%dT%H:%M:%SZ")
+        lock.path.write_text(_json.dumps(info))
+    held = converse.TurnLock(ikb, "session-20261019-aaaaaa", ME)
+    with held:
+        age(held, 100 + 60 + 1)                    # past the reply's bound and margin, inside the extraction's
+        assert not converse.TurnLock(ikb, "session-20261019-aaaaaa")._stale(), "the turn is still extracting"
+        age(held, 100 + 100 + 60 + 1)
+        assert converse.TurnLock(ikb, "session-20261019-aaaaaa")._stale()
+        # the lock is taken over by another holder; the first holder leaving never deletes the new holder's file
+        other = converse.TurnLock(ikb, "session-20261019-aaaaaa", "other@example.org")
+        with other:
+            assert held.path.exists()
+            held.__exit__(None, None, None)
+            assert other.path.exists() and _json.loads(other.path.read_text())["holder"] == other.holder
+    assert not other.path.exists()
+
+
+def test_the_extraction_and_the_recap_calls_run_under_an_explicit_timeout(ikb, run, use, tmp_path, monkeypatch):
+    from acadus_kb.ideation import converse
+    ikb.config.set("ideation.extract_timeout_s", 77)
+    got = []
+    script = ChatScript([], extract=by_batch())
+    monkeypatch.setattr(providers, "get_provider", lambda kb: (got.append(kb.config.get("provider.timeout_s")), script)[1])
+    harness(ikb)
+    converse.bounded_provider(ikb, 77)
+    assert got[-1] == 77 and ikb.config.get("provider.timeout_s") != 77, "a copy of the configuration, not the KB's own"
+
+
+# Budgets ---------------------------------------------------------------------------------------------------------
+
+def test_every_budget_is_a_finite_number_of_zero_or_more_and_a_caller_only_lowers_the_kbs(ikb, run, use, tmp_path):
+    import math
+    from acadus_kb.llm import BudgetExhausted, Runner
+    from acadus_kb.util import parse_budget
+    for bad in (float("nan"), float("inf"), -float("inf"), -0.5, "nan", "inf", "-1", True, None, [1], "x"):
+        with pytest.raises(KBError, match="my_field"):
+            parse_budget(bad, "my_field")
+    assert parse_budget("0.5", "f") == 0.5 and parse_budget(0, "f") == 0.0 and parse_budget(3, "f") == 3.0
+    with pytest.raises(KBError):
+        extensions.capped_budget(ikb, float("nan"))
+    # the config keys name themselves
+    for key in ("transcript_budget_usd", "turn_budget_usd", "recap_budget_usd", "recheck_budget_usd"):
+        ikb.config.set(f"ideation.{key}", float("nan"))
+    with pytest.raises(KBError, match="transcript_budget_usd"):
+        transcripts.settings(ikb)
+    from acadus_kb.ideation import converse, recap, recheck
+    with pytest.raises(KBError, match="turn_budget_usd"):
+        converse.settings(ikb)
+    with pytest.raises(KBError, match="recap_budget_usd"):
+        recap.settings(ikb)
+    with pytest.raises(KBError, match="recheck_budget_usd"):
+        recheck.after_sync(ikb, {"new_papers": ["p"]}, None)
+    # a caller lowers the KB's budget and never raises it; the server's ceiling caps both
+    ikb.config.set("ideation.transcript_budget_usd", 1.0)
+    for given, want in ((None, 1.0), (0.25, 0.25), (5.0, 1.0), ("0.5", 0.5), (0, 0.0)):
+        assert tx._budget(ikb, given) == want, given
+    for bad in (float("nan"), float("inf"), -1):
+        with pytest.raises(KBError, match="budget_usd"):
+            tx._budget(ikb, bad)
+    ikb.config.set("server.forced", True)
+    ikb.config.set("server.ask_budget_ceiling", 0.4)
+    assert tx._budget(ikb, None) == 0.4 and tx._budget(ikb, 0.1) == 0.1 and tx._budget(ikb, 9) == 0.4
+    # the tool and the plan refuse a NaN too, and nothing runs
+    harness(ikb)
+    sid = meeting(run, tmp_path)
+    with pytest.raises(KBError, match="budget_usd"):
+        tx.plan(ikb, sid, who=ME, budget_usd=float("nan"))
+    with pytest.raises(KBError, match="budget_usd"):
+        tx.extract(ikb, sid, who=ME, budget_usd=float("nan"))
+    # the run gate never reads NaN as "fits"
+    assert tx.gate([0.01, 0.01], float("nan")) == 0
+    runner = Runner(ikb, ChatScript([], extract=by_batch()), None, budget_usd=float("nan"))
+    with pytest.raises(BudgetExhausted):
+        runner.call("ideation.extract", "{}", "go", label="x")
+    assert math.isnan(runner.budget)

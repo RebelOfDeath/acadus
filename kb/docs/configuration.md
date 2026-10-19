@@ -381,7 +381,7 @@ also the label similarity at which a lexical match becomes an `exactMatch`.
 
 ### Ideation
 
-The `[ideation]` table, read when the [ideation extension](ideation.md) is enabled. Every key is optional.
+The `[ideation]` table, read when the [ideation extension](ideation.md) is enabled. Every key is optional. A budget key is a finite number of dollars, 0 or more, and a boolean key is a TOML `true` or `false`: a string such as `"false"`, a number, NaN, infinity, or a negative budget is an error that names the key. A caller's `--budget-usd` (or a route's or a tool's `budget_usd`) lowers the budget key and never raises it; the smallest of the caller's, the key's, and the server's ceiling applies.
 
 | Key | Default | Meaning |
 |---|---|---|
@@ -400,6 +400,8 @@ The `[ideation]` table, read when the [ideation extension](ideation.md) is enabl
 | `ideation.transcript_redact_model` | `false` | When `true`, `transcript suggest-redactions --model` may ask the light model (`ideation.redact`, which uses `model_extract` and `effort_extract`) for more spans to redact. It sends the transcript text to the model provider, with your accepted redactions applied and dropped turns left out, and only adds suggestions, so it is off unless you turn it on |
 | `ideation.recheck_budget_usd` | `0.25` | The most one sync spends on the re-check, held to what is left of the sync's own `--budget-usd` and, on a hosted knowledge base, to `limits.ask_budget_usd` |
 | `ideation.recap_budget_usd` | `0.10` | The most one session recap (`ideation.recap`, which uses `model_extract` and `effort_extract`) may cost. A call the budget cannot cover is not made. On a hosted knowledge base it is held to `limits.ask_budget_usd` |
+| `ideation.extract_timeout_s` | `300` | How long each attempt of an extraction call (a turn's, a transcript batch's, the model redaction pass) may take (`provider.timeout_s` for that call). The session's turn lock counts it, with the Ask timeout and a minute's margin, as the whole turn's time limit |
+| `ideation.recap_timeout_s` | `300` | The same for the recap call |
 | `ideation.reply_lock_wait_s` | `120` | How long a turn waits for the writer lock to store the reply it paid for, before it keeps the reply in `.acadus-kb/ideation/pending/` for the next write to the session |
 | `ideation.max_turn_chars` | `8000` | The longest turn accepted (CLI, MCP, and the web later) |
 | `ideation.get_turns` | `40` | How many turns `get` on a session returns (the last ones); the whole record is the resource `kb://sessions/<id>.md` |

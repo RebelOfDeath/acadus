@@ -508,7 +508,7 @@ proxy to any request, so they do not count here. The caller is the acting
 user, so `get`, `queue`, and `mark` use their own reading state and notes,
 and a proposal filed with `propose` names them. The tools offered follow the
 caller's role: readers get the read tools and `mark`, contributors also
-`propose`; a read-only token gets no write tools. A KB the caller cannot
+`propose`; a read-only token gets no write tools. A malformed `web.ask_*` key in the KB's own `acadus-kb.toml` makes the call fail with an error that names the key and the KB (as it does for Ask and the page routes), so the maintainer can fix it. Every tool runs under the server's provider and ceilings (the KB's own provider, endpoint, headers, key variable, and budgets are ignored, as on every hosted path), and an extension's tool that calls a model (ideation's `session_say`, `session_recap`, and `transcript_extract`) takes a slot of `jobs.max_concurrent_asks` for the length of the call and needs the server's model key, like Ask. A KB the caller cannot
 read, or one outside a KB-scoped token, is 404. The transport is stateless
 (each request stands alone), so there is no server-side session to take
 over. The server builds the MCP server (the tools and the list of the KB's
@@ -902,11 +902,11 @@ imported KB starts with a fresh history for the same reason
 committed tree at HEAD (`git archive`), for subscribers that mirror a KB.
 The archive never contains `overlay/`, `.acadus-kb/`, any `.env` file, or a
 link, even when one was committed by mistake. It also leaves out the
-`private_dirs` of every installed extension, enabled for this KB or not
-(disabling an extension leaves its files on disk, and they stay private); the
-file name and the `ETag` then carry a short digest of those folders, so
-installing an extension later never serves, or lets a mirror keep, an older
-snapshot that holds them. Its `ETag` is the HEAD commit;
+`private_dirs` of the extensions this KB enables (a KB that enables nothing
+leaves nothing out, so its snapshot, file name, and `ETag` are as before
+extensions existed); the file name and the `ETag` then carry a short digest of
+the folders left out, so enabling an extension later never serves, or lets a
+mirror keep, an older snapshot that holds them. Its `ETag` is the HEAD commit;
 a request with a matching `If-None-Match` gets `304 Not Modified` and no
 body. The same commit always gives the same bytes: the tarball is built once
 per commit into `<data_dir>/snapshots/<slug>/` and served from there, and

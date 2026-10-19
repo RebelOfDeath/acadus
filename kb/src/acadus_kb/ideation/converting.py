@@ -25,28 +25,50 @@ def _restore(text: str, notes: str, who: str) -> str:
     return text + ("" if text.endswith("\n") else "\n") + "\n" + body
 
 
-def on_convert(kb, direction: str, user: str, store) -> dict | None:
+def _kinds():
+    from . import model, results
+    return ((sessions.DIR, sessions.is_session_id, "session"), (model.DIR, model.is_idea_id, "idea"),
+            (results.DIR, results.is_result_id, "result"))
+
+
+def on_convert(kb, direction: str, user: str, store, keep_notes: bool = False) -> dict | None:
+    """Sessions', ideas', and results' notes move with the kind. `keep_notes` (`--keep-notes-as-team-notes`) leaves
+    all of them in the records as team notes, as for papers."""
     if direction == "shared":
-        rows = {}
-        for rel in store.list(sessions.DIR):
-            text = store.read(rel)
-            parts = recordtext.split_notes(text)
-            if parts is None or parts[1] == "":
-                continue
-            sid = sessions.id_of(rel)
-            new = recordtext.with_notes(text, "")
-            if _restore(new, parts[1], user) != text:
-                raise KBError(f"{rel}: cannot be converted without changing bytes (unusual formatting in the notes section)")
-            store.write(rel, new)
-            rows[sid] = parts[1]
-        return {"session_notes_moved": len(rows), "notes": rows} if rows else None
+        if keep_notes:
+            return None
+        rows, counts = {}, {}
+        for folder, _, label in _kinds():
+            for rel in store.list(folder):
+                text = store.read(rel)
+                parts = recordtext.split_notes(text)
+                if parts is None or parts[1] == "":
+                    continue
+                rid = sessions.id_of(rel)
+                new = recordtext.with_notes(text, "")
+                if _restore(new, parts[1], user) != text:
+                    raise KBError(f"{rel}: cannot be converted without changing bytes (unusual formatting in the notes section)")
+                store.write(rel, new)
+                rows[rid] = parts[1]
+                counts[label] = counts.get(label, 0) + 1
+        if not rows:
+            return None
+        return {"session_notes_moved": counts.get("session", 0), **{f"{k}_notes_moved": v for k, v in counts.items() if k != "session"},
+                "notes": rows}
     backend = personal.backend_for(kb)
-    mine = {k: v for k, v in backend.list_notes(user).items() if sessions.is_session_id(k) and v}
-    restored = 0
-    for rel in store.list(sessions.DIR):
-        sid = sessions.id_of(rel)
-        if sid in mine:
-            store.write(rel, _restore(store.read(rel), mine[sid], user))
-            restored += 1
-    left = len(mine) - restored         # notes on a session that no longer exists stay in the overlay row that is deleted
-    return {"session_notes_restored": restored, **({"session_notes_without_a_session": left} if left else {})} if mine else None
+    ours = lambda k: any(is_id(k) for _, is_id, _ in _kinds())            # noqa: E731
+    mine = {k: v for k, v in backend.list_notes(user).items() if ours(k) and v}
+    restored, counts = 0, {}
+    for folder, _, label in _kinds():
+        for rel in store.list(folder):
+            rid = sessions.id_of(rel)
+            if rid in mine:
+                store.write(rel, _restore(store.read(rel), mine[rid], user))
+                restored += 1
+                counts[label] = counts.get(label, 0) + 1
+    left = len(mine) - restored         # notes on a record that no longer exists stay in the overlay row that is deleted
+    claimed = sorted(k for k in backend.list_notes(user) if ours(k))        # the core does not count these as papers' notes
+    if not mine and not claimed:
+        return None
+    return {"session_notes_restored": counts.get("session", 0), **{f"{k}_notes_restored": v for k, v in counts.items() if k != "session"},
+            **({"session_notes_without_a_session": left} if left else {}), "overlay_keys": claimed}

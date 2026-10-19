@@ -302,6 +302,13 @@ def from_hosted(srv, ctx, body: dict) -> dict:
     if found is not None:
         if team_notes:
             raise OpError(400, "team_notes go with a paper")
+        if found[1].may is not None and not body.get("plan"):
+            try:
+                ok, why = found[1].may(kb, ctx.ident.email, getattr(ctx, "role", None), ref)
+            except KBError as e:
+                raise OpError(400, str(e))
+            if not ok:
+                raise AuthError(403, why)
         try:
             ext_body, info = found[1].build(kb, ref, up, bool(body.get("plan")))
         except KBError as e:
