@@ -704,13 +704,20 @@ class HiddenStore:
         return getattr(self._store, name)
 
 
+def ignored_folders(kb) -> set[str]:
+    """The top-level folders `.gitignore` names, with `name`, `name/`, `/name`, and `/name/` taken as one line."""
+    path = kb.root / ".gitignore"
+    lines = path.read_text(encoding="utf-8").splitlines() if path.exists() else []
+    return {l.strip().strip("/") for l in lines if l.strip() and not l.lstrip().startswith("#")}
+
+
 def ignore_private(kb, ext: Extension) -> list[str]:
     """Adds `<folder>/` for each private folder of `ext` to the KB's .gitignore, once each. Disabling leaves
     the lines, as `kind set` leaves `overlay/`. Returns the lines added."""
     path = kb.root / ".gitignore"
     text = path.read_text(encoding="utf-8") if path.exists() else ""
-    have = set(text.splitlines())
-    add = [f"{d}/" for d in ext.private_dirs if f"{d}/" not in have]
+    have = ignored_folders(kb)
+    add = [f"{d}/" for d in ext.private_dirs if d not in have]
     if add:
         path.write_text(text + ("" if not text or text.endswith("\n") else "\n") + "\n".join(add) + "\n", encoding="utf-8")
     return add

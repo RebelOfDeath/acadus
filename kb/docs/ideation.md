@@ -12,7 +12,7 @@ acadus-kb extensions enable ideation
 
 This adds `ideation` to `[extensions] enabled` in `acadus-kb.toml`, copies the record schema to `schema/ideation/`, and rebuilds the index. After that the `acadus-kb ideation` command, the tools `ideas`, `idea_suggest`, `idea_ground`, `idea_edit`, `sessions`, `session_new`, and `session_say`, the proposal kinds `ideation-suggest`, `ideation-ground`, `ideation-status`, and `ideation-edit`, and the folders `ideas/`, `sessions/`, and `results/` exist for this knowledge base. The tools `results`, `result_record`, and `trajectory` and the id described under [Ids and links](#ids-and-links) come with it. `acadus-kb extensions disable ideation` removes the index rows and tools again and leaves the files in `ideas/`, `sessions/`, and `results/` where they are.
 
-A knowledge base that enabled ideation before sessions existed gets the session schema and the conversation prompts with `acadus-kb update-assets`; until then the packaged copies are used and `doctor` warns about the missing ones.
+A knowledge base that enabled ideation before sessions existed gets the session schema and the conversation prompts with `acadus-kb update-assets`; until then the packaged copies are used and `doctor` warns about the missing ones. The same command adds `transcripts/` to `.gitignore` for a knowledge base that enabled ideation before [meeting transcripts](#meeting-transcripts) existed.
 
 Ideation works in a knowledge base with no papers, concepts, or challenges. You can record and link ideas right away, and ground them later on your own papers or on an upstream's.
 
@@ -133,6 +133,68 @@ Failures never take the command down. If the reply fails, no assistant turn is s
 When a sync brings new papers, an `after_sync` hook looks for ideas they may bear on. It pairs each active or draft idea's statement with the claims of the new papers by words (an FTS5 match, at least two shared significant terms, at most 20 pairs per sync) and lists the pairs in the sync summary as `extensions.ideation.recheck_candidates`. That costs nothing.
 
 With `[ideation] recheck = true`, the light model also judges each pair, in batches of up to 10 (`ideation.recheck`): supports, contests, extends, or none, with a quote from the claim. Code checks the quote against the claim and files an `ideation-ground` proposal (`created_by: "ideation-recheck"`) for each judgment that holds; you accept or drop those like any other. The re-check stops when it has spent `[ideation] recheck_budget_usd` (default `$0.25`) in one sync.
+
+## Meeting transcripts
+
+A recorded meeting can become a session, so what the group said is searchable, citable, and a source of suggestions like a conversation is. A transcript passes a person's review before it reaches the records.
+
+### Where a transcript lives, and why
+
+`acadus-kb ideation transcript import FILE` reads a WebVTT (Zoom and Teams style, with `<v Name>` voice tags or `Name:` prefixes), SRT, plain text (`Name: text` lines, optionally starting with a time stamp), or JSON (a list of `{speaker, text, start?, end?}`) file and writes `transcripts/<id>/raw.<ext>` and `transcripts/<id>/review.json`, with an id like `transcript-20261019-k3x9q2`. Consecutive cues of one speaker become one turn, and a turn keeps its start time when the format has one. The folder is a **private folder** of the extension: `extensions enable` adds `transcripts/` to `.gitignore`, git never tracks it (`validate` fails when it does), no index row, snapshot, git export, MCP resource, or core route holds it, and the importing command publishes nothing. Committing is publishing to every reader of the knowledge base and its history, so the commit comes after a person has read and cut the transcript.
+
+Import a transcript into a personal knowledge base when only you were in the meeting, or when everyone who was agreed. Import it into a group's knowledge base only when the group agreed to keep its meetings there. `transcript discard` deletes the folder.
+
+A knowledge base that enabled ideation before `transcripts/` was a private folder has no `.gitignore` line for it. `doctor` warns, `acadus-kb update-assets` adds the line, and `transcript import` adds it too before it writes anything (`transcripts`, `transcripts/`, `/transcripts`, and `/transcripts/` count as the same line), so a missing line never leaves a transcript where `git add -A` can reach it.
+
+`[ideation] transcript_max_mb` (default `5`) caps the file and `transcript_max_turns` (default `5000`) caps the turns; a larger file is refused with the numbers. A run of cues by one speaker that is longer than `transcript_max_turn_chars` (default `20000`) becomes several turns of that speaker, cut after a sentence end or at whitespace.
+
+What the import notes about the file, it says in its result: a start or end time that is not a number of at least 0 (or an end before its start) is left out of that turn, and a JSON speaker that is a number or a boolean (`0`, `1`, `true`) is read as the text "0", "1", "true". Only a missing or empty speaker is "(no speaker)". The title is "Meeting on <date of import>" unless `--title` gives one; it is never the file's name, which often names a person or a customer.
+
+### Review
+
+1. **Speakers.** Each label found in the file maps to a person (`transcript map ID LABEL EMAIL`, or a name you give), to `external`, or to `unknown`. On a shared knowledge base use the sign-in email, since that is how people are recognised. Publishing needs every label mapped and names the ones that are not.
+2. **Redactions.** `transcript show ID` prints the title and the turns with their labels and the redactions applied as `[redacted]`, and the suggested redactions with ids. Suggestions are deterministic, computed over the title (turn 0) and every turn, and recomputed whenever the mapping changes. The kinds:
+   - `email`: an email address;
+   - `phone`: a number that starts with `+` (8 to 15 digits, or 9 to 15 written with no separators), starts with `0` (9 to 15 digits with no separators, 7 to 15 with them), or has a separator pattern typical of phones (`555 123 4567`, `(555) 123-4567`); dates, clock times, and plain digit runs without a leading `+` or `0` are left alone;
+   - `iban`: an IBAN (two capital letters, two check digits, groups of four, and a valid mod 97 check), which takes the place of the phone number its digits would otherwise suggest;
+   - `url`: a URL of any scheme that carries `user:password@`, or a query parameter whose name contains `token`, `key`, `secret`, `signature`, `sig`, `password`, `auth`, or `credential`;
+   - `external-name`: the label of each speaker mapped to `external` without its parenthesised part, and each word of it of two letters or more; a word that is capitalized in the label matches only capitalized (so "Will" does not match "will"), and a generic label such as `Speaker 2` stands for nobody;
+   - `external-org`: a name in parentheses in such a label, usually the organisation (`Jane Roe (Acme)`), and each word of it, with the same case rule.
+
+   The patterns are linear in the length of the text (bounded quantifiers, and a bounded scan around each `@` for emails), so a long turn does not slow the page. Nothing is cut until you accept it, and **every suggestion has to be decided before publishing**: `transcript redact ID --accept SUGGESTION_ID` or `--ignore SUGGESTION_ID`, or `--accept-all-like SUGGESTION_ID` and `--ignore-all-like SUGGESTION_ID` for every pending suggestion with the same text and kind (all the occurrences of one name or address). Publishing refuses while any is pending and names the count and the first ids. You can also redact any span yourself, `--turn N --span START:END` (character offsets; the whole text without `--span`; turn 0 is the title), `--drop-turn N` (the turn leaves the session), and `--undo ID`. A suggestion counts as covered when the union of the accepted spans covers it. With `[ideation] transcript_redact_model = true`, `transcript suggest-redactions ID --model` also asks the light model (`ideation.redact`) for spans such as private remarks. It only adds suggestions, never applies one, and sends the transcript to the model provider with your accepted redactions applied and dropped turns left out (anything you have not redacted yet is sent), which is why it is off by default; `--plan` shows the batches and the estimated cost first.
+3. **Publish.** `transcript publish ID --participants-agreed` writes the session, with the title as redacted. `--title` at publish sets a new title, which is then reviewed like the first. The flag says that the people in the meeting agreed to the transcript being kept in this knowledge base; the knowledge base cannot know, so the person publishing says so and the record keeps who did.
+
+On a shared knowledge base, importing needs the contributor role, and only the person who imported a transcript and the maintainers can review, publish, or discard it. Readers see nothing of it. On a personal knowledge base its owner does everything.
+
+### The published session
+
+A session of `kind: transcript`, from the reviewed turns: redactions applied (a span becomes `[redacted]`), dropped turns removed and the rest numbered from 1, each turn with its `start` (seconds from the start of the recording) when known. Speakers come from the mapping: a person's id, `external-1`, `external-2`, and so on for labels mapped to `external` (numbered by first appearance among the turns that are not dropped, the same numbers the review page shows), and `unknown`. The original labels of external speakers are not recorded anywhere in the session. `participants` are the mapped people. Two more frontmatter fields say where it came from:
+
+```yaml
+consent:
+  by: roham@example.org
+  at: 2026-10-19T14:02:11Z
+source:
+  format: vtt
+  imported_at: 2026-10-19T13:40:02Z
+  imported_by: roham@example.org
+  redactions: 6
+  dropped_turns: 1
+```
+
+The raw folder is deleted after publishing unless you pass `--keep-raw`. A transcript session takes no new turns and `say` refuses it; its `## Notes` stay editable. The session page says "From a meeting transcript" with who agreed and when. External and unknown speakers can be cited by a suggestion, but they never become authors of an idea ([Authors](#authors)).
+
+### Drawing ideas out of a transcript
+
+`transcript extract SESSION` runs the extraction stage (`ideation.extract`) over batches of turns (`[ideation] transcript_batch_turns`, default `30`, each batch overlapping the one before by 3 turns), with no reply calls. Each batch gets a fact pack from a search over its own text, and what comes back goes through the same checks as a conversation turn: a quote the record does not hold is dropped, an item that cites no turn or a turn that does not exist is dropped, and a suggestion a person dropped earlier is never filed again. The survivors are `ideation-suggest` proposals that cite their turns and are listed on the session. Accepting one makes the speakers of the cited turns authors, except external and unknown ones. `--plan` uses the estimator the budget gate uses, so `fits_budget: true` means no batch is refused for budget when each costs what was estimated. The run is capped by `--budget-usd` (default `[ideation] transcript_budget_usd`, `$2`, and the server's ceiling on a hosted knowledge base); a batch the rest of the budget cannot cover is not started. `--plan` lists the batches and the estimated cost and calls nothing. Run the plan first to see the number of batches and the estimated cost.
+
+An agent has two tools for this and no more. `transcripts` lists what waits for review (id, title, status, and counts, never text) and `transcript_extract` files suggestions from a published transcript. There is no tool to import, map, redact, or publish, and none returns raw transcript text: those steps put a person between a recording and everyone who can read the knowledge base, and an agent that read raw meeting text or decided who agreed would remove that person.
+
+### In the web UI
+
+**Meeting transcripts** (`#/x/ideation/transcripts`, linked from Sessions) lists the unpublished transcripts you may review and takes an upload (the `POST /api/x/ideation/transcripts` upload route, contributor role). The review page (`#/x/ideation/transcript/<id>`) has the speaker mapping controls, the suggested redactions with **Redact it** and **Keep it**, the turns (select text and press **Redact selection**, or redact or drop a whole turn; cut text is struck through and suggestions are highlighted), and the publish form with the agreement checkbox. The routes are `GET /transcripts`, `GET /transcripts/<id>`, `PUT /transcripts/<id>/map`, `POST /transcripts/<id>/redact`, `/suggest`, `/publish`, and `/discard`, all at the contributor role; the importer-or-maintainer rule is enforced inside the operations, and a refusal answers 400 with the reason.
+
+![The review page of a meeting transcript](images/ideation-transcript.png)
 
 ## Sharing and roles
 

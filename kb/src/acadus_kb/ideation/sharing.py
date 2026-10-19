@@ -17,11 +17,12 @@ from acadus_kb.tools import ROLES
 
 from . import model, ops, sessions
 
-CREATE = ("create_idea", "create_session", "say", "record-result")
+CREATE = ("create_idea", "create_session", "say", "record-result", "transcript-import", "transcript-extract")
 EDIT = ("edit", "status", "ground", "unground", "link", "notes", "contribute")      # on an idea: its authors and maintainers
 PROPOSAL = ("accept", "drop")
 OTHER = ("session-notes", "map-authors")
-ACTIONS = (*CREATE, *EDIT, *PROPOSAL, *OTHER)
+REVIEW = ("transcript-review", "transcript-publish", "transcript-discard")     # a transcript's importer and the maintainers
+ACTIONS = (*CREATE, *EDIT, *PROPOSAL, *OTHER, *REVIEW)
 # What an `ideation-edit` proposal can carry; the other edit actions (grounding, notes) have no proposal form here.
 FILEABLE = ("edit", "status", "link")
 # Where a proposal comes from when no person filed it: never an author.
@@ -68,7 +69,8 @@ def speakers_of(store, session_id: str | None, turns=None, proposal_id: str | No
         return []
     fm, _ = sessions.load(store, session_id)
     want = set(turns)
-    return list(dict.fromkeys(t["speaker"] for t in fm["turns"] if t["n"] in want and sessions.is_person(t)))
+    return list(dict.fromkeys(t["speaker"] for t in fm["turns"]
+                              if t["n"] in want and sessions.is_person(t) and not sessions.is_anonymous(t["speaker"])))
 
 
 def spoke_in(store, session_id: str, actor: str, upto: int | None = None) -> bool:
@@ -111,10 +113,11 @@ def _not_author(action: str, iid: str) -> str:
 
 
 def may(kb, actor: str | None, role: str | None, action: str, idea=None, proposal=None,
-        session: str | None = None) -> tuple[bool, str]:
+        session: str | None = None, transcript=None) -> tuple[bool, str]:
     """`(allowed, reason)`: whether `actor`, who holds `role` on `kb`, may do `action` (one of `ACTIONS`).
     `idea` is an idea's frontmatter or id, for the edit actions; `proposal` is a proposal or its id, for accept and
-    drop; `session` is a session id, for `session-notes`. The reason is empty when allowed, else a sentence."""
+    drop; `session` is a session id, for `session-notes`; `transcript` is a transcript's review record, for the `REVIEW`
+    actions. The reason is empty when allowed, else a sentence."""
     if action not in ACTIONS:
         raise ValueError(f"unknown action {action!r}")
     if role is None or not kb.is_shared:
@@ -128,6 +131,11 @@ def may(kb, actor: str | None, role: str | None, action: str, idea=None, proposa
         return True, ""
     if action == "map-authors":
         return False, "only a maintainer can map author ids"
+    if action in REVIEW:
+        if transcript and _same(transcript.get("imported_by"), actor):
+            return True, ""
+        return False, (f"only the person who imported {(transcript or {}).get('id', 'this transcript')} and the maintainers "
+                       "can review, publish, or discard it")
     store = Store(kb)
     if action == "session-notes":
         if session and actor and spoke_in(store, session, actor):
@@ -163,9 +171,9 @@ def may(kb, actor: str | None, role: str | None, action: str, idea=None, proposa
     return False, f"a {kind} proposal is decided by a maintainer"
 
 
-def check(kb, actor, role, action, idea=None, proposal=None, session=None) -> None:
+def check(kb, actor, role, action, idea=None, proposal=None, session=None, transcript=None) -> None:
     """Raises a KBError with the reason when `may` says no."""
-    ok, why = may(kb, actor, role, action, idea=idea, proposal=proposal, session=session)
+    ok, why = may(kb, actor, role, action, idea=idea, proposal=proposal, session=session, transcript=transcript)
     if not ok:
         raise KBError(why)
 

@@ -19,7 +19,8 @@ KINDS = ("chat", "transcript", "group")
 ASSISTANT = "assistant"
 SECTIONS = ["Transcript", "Notes"]
 DERIVED = ["Transcript"]
-KEY_ORDER = ["session_id", "title", "kind", "participants", "created_at", "turns", "suggested"]
+KEY_ORDER = ["session_id", "title", "kind", "participants", "created_at", "consent", "source", "turns", "suggested"]
+ANONYMOUS_RE = re.compile(r"^(external-\d+|unknown)$")        # the speakers of a transcript no one can name: never authors
 NO_TURNS = "_No turns yet._"
 
 
@@ -78,17 +79,31 @@ def is_person(turn: dict) -> bool:
     return turn.get("speaker") != ASSISTANT
 
 
+def is_anonymous(speaker: str) -> bool:
+    """`external-1`, `external-2`, and `unknown`: speakers of a published meeting transcript who are not people of this
+    knowledge base. They can be cited, but they never become authors of an idea."""
+    return bool(ANONYMOUS_RE.match(speaker or ""))
+
+
 # Rendering -------------------------------------------------------------------------
 
 def _quote(text: str) -> str:
     return "\n".join(f"> {line}".rstrip() for line in text.strip().split("\n"))
 
 
+def _clock(seconds: float) -> str:
+    s = int(seconds)
+    return f"{s // 3600}:{s % 3600 // 60:02d}:{s % 60:02d}"
+
+
 def derived_sections(fm: dict) -> dict[str, str]:
     turns = fm.get("turns") or []
     if not turns:
         return {"Transcript": NO_TURNS}
-    blocks = [f"**Turn {t['n']}, {t['speaker']}, {t['at']}**\n\n{_quote(t['text'])}" for t in turns]
+    def head(t):        # a transcript turn also says how far into the meeting it was said
+        into = f", {_clock(t['start'])} into the meeting" if isinstance(t.get("start"), (int, float)) else ""
+        return f"**Turn {t['n']}, {t['speaker']}, {t['at']}{into}**"
+    blocks = [f"{head(t)}\n\n{_quote(t['text'])}" for t in turns]
     return {"Transcript": "\n\n".join(blocks)}
 
 
@@ -116,6 +131,8 @@ def history_problems(old: dict, new: dict, renaming: bool = False) -> list[str]:
         return [{k: v for k, v in t.items() if k != "speaker"} if renaming and isinstance(t, dict) else t for t in turns]
     if isinstance(ot, list) and isinstance(nt, list) and words(nt[:len(ot)]) != words(ot):
         out.append("an earlier turn was changed or removed; turns are only appended to (a correction is a new turn)")
+    if old.get("kind") == "transcript" and isinstance(ot, list) and isinstance(nt, list) and len(nt) != len(ot):
+        out.append("a transcript session's turns are fixed when it is published; nothing is appended to it")
     os_, ns = old.get("suggested"), new.get("suggested")
     if isinstance(os_, list) and isinstance(ns, list) and ns[:len(os_)] != os_:
         out.append("suggested only grows: an earlier entry was changed or removed")
@@ -123,6 +140,14 @@ def history_problems(old: dict, new: dict, renaming: bool = False) -> list[str]:
         if old.get(key) != new.get(key):
             out.append(f"{key} cannot change after the session is created")
     return out
+
+
+def kind_problems(fm: dict) -> list[str]:
+    """What the session's kind requires: a transcript says who agreed (`consent`) and where it came from (`source`),
+    and no other kind has either."""
+    if fm.get("kind") == "transcript":
+        return [f"a transcript session needs {k}" for k in ("consent", "source") if k not in fm]
+    return [f"only a transcript session has {k}" for k in ("consent", "source") if k in fm]
 
 
 def turn_problems(turns: list[dict]) -> list[str]:
@@ -187,6 +212,8 @@ def append_turn(store, session_id: str, speaker: str, text: str, now: str | None
     if bad:
         raise KBError(bad)
     fm, notes = load(store, session_id)
+    if fm.get("kind") == "transcript":
+        raise KBError("a transcript session takes no new turns: it records a meeting as it was published")
     turn = {"n": len(fm["turns"]) + 1, "speaker": speaker, "text": normalize_text(text), "at": now or now_utc()}
     if reply_to is not None:
         turn["reply_to"] = reply_to

@@ -574,6 +574,14 @@ def test_jobrun_refuses_a_second_kb_flag(capsys):
 def test_the_snapshot_etag_follows_the_private_folders(tmp_path, db_url, server_env, golden_kb):  # noqa: F811
     o = hosted_org(build_org(make_cfg(tmp_path, db_url)), golden_kb)
     try:
+        # The name follows the private folders that the commit holds: with none, a later extension changes nothing.
+        unchanged = o.as_user(BOB).get("/kb/hax/api/snapshot")
+        with extensions.registered(replace(EXT, record_dirs=("memos", "vault"), private_dirs=("vault",))):
+            assert o.as_user(BOB).get("/kb/hax/api/snapshot", headers={"if-none-match": unchanged.headers["etag"]}).status_code == 304
+        (o.folder("hax") / "vault").mkdir()
+        (o.folder("hax") / "vault" / "t1.md").write_text("committed by mistake\n")
+        git(o.folder("hax"), "add", "-A")
+        git(o.folder("hax"), "commit", "-qm", "vault")
         plain = o.as_user(BOB).get("/kb/hax/api/snapshot")
         assert plain.headers["etag"].count("-") == 0
         with extensions.registered(replace(EXT, record_dirs=("memos", "vault"), private_dirs=("vault",))):

@@ -640,13 +640,13 @@ def build_app(cfg, db: D.DB | None = None, worker_command: list[str] | None = No
         sha = hosting.head(root)
         if sha is None:
             raise OpError(409, "this KB has no commits yet")
-        etag = f'"{sha}{hosting.snapshot_tag()}"'
+        etag = f'"{sha}{hosting.snapshot_tag(root, sha)}"'
         wanted = [t.strip().removeprefix("W/") for t in (request.headers.get("if-none-match") or "").split(",")]
         if etag in wanted or "*" in wanted:
             return Response(status_code=304, headers={"etag": etag, "cache-control": "private, no-cache"})
         sha, path = hosting.cached_snapshot(cfg, ctx.kb["slug"], root)
         return FileResponse(path, media_type="application/gzip", headers={
-            "etag": f'"{sha}{hosting.snapshot_tag()}"', "cache-control": "private, no-cache",
+            "etag": f'"{sha}{hosting.snapshot_tag(root, sha)}"', "cache-control": "private, no-cache",
             "content-disposition": f'attachment; filename="{ctx.kb["slug"]}-{sha[:12]}.tar.gz"'})
 
     @require("reader")

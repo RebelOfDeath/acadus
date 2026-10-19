@@ -11,6 +11,7 @@ from acadus_kb.tools import LayerArg, ext_tool
 from acadus_kb.validate import Validator
 
 from . import converse, model, ops, sharing, view
+from . import transcript_tools
 from . import results as rres
 from . import trajectory as traj
 from . import sessions as srec
@@ -258,7 +259,7 @@ def idea_contribute(kb, ctx, idea_id: str, to: str, plan: bool = False) -> dict:
 
 
 TOOLS = (ideas, idea_suggest, idea_ground, idea_edit, sessions, session_new, session_say, results, result_record, trajectory,
-         idea_contribute)
+         idea_contribute, *transcript_tools.TOOLS)
 ASK_TOOLS = ("ideas", "sessions", "results", "trajectory")
 
 INSTRUCTIONS = """\
@@ -288,4 +289,9 @@ id>`; an idea version across systems is `acadus-kb:<kb id>/<idea id>@<n>`. Resul
 edge `tests` to the idea; `results` lists them, `get` returns one with a reproducibility note per run, and a result
 whose idea version has gone is `orphaned`. `result_record` (contributor) records one from run exports and files an
 `ideation-status` proposal when it earns one; it never changes a status. `trajectory` lists an idea's versions,
-grounding, sessions, related ideas, results, and decided status proposals in time order."""
+grounding, sessions, related ideas, results, and decided status proposals in time order.
+
+Meeting transcripts are imported, reviewed, and published by a person (CLI or web page); no tool reads raw transcript text.
+A published transcript is a session of kind `transcript`, whose speakers who are not people of the group appear as
+`external-1`, `external-2`, and `unknown`. `transcripts` lists what waits for review (status and counts, never text), and
+`transcript_extract` (contributor) files suggestions from a published transcript's turns, citing them."""

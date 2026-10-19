@@ -2,6 +2,33 @@
 
 ## Unreleased
 
+- Meeting transcripts for ideation. `ideation transcript import` reads WebVTT,
+  SRT, `Name: text` text, or JSON into the new private folder `transcripts/`
+  (git-ignored, never indexed, never in a snapshot, an export, an MCP
+  resource, or a core route; `validate` fails when git tracks a file in it;
+  `update-assets` adds the `.gitignore` line to a knowledge base that enabled
+  ideation earlier, and `doctor` says when it is missing). A person maps each
+  speaker label to a person, `external`, or `unknown`, accepts or ignores
+  deterministic redaction suggestions (emails, phone numbers, URLs with
+  credentials or tokens, names of external speakers), redacts spans, drops
+  turns, and publishes with `--participants-agreed` as a session of kind
+  `transcript` (consent and source recorded, `[redacted]` spans, external
+  speakers as `external-1`, `external-2`, the raw folder deleted unless
+  `--keep-raw`). `transcript extract` files `ideation-suggest` proposals from
+  batches of turns with `--plan` and `--budget-usd`; external and unknown
+  speakers never become authors. An optional light-model redaction pass
+  (`transcript_redact_model`, off by default) only suggests. New tools
+  `transcripts` (status only) and `transcript_extract`; none reads raw text.
+  The web page gains a Transcripts view with an upload route, speaker mapping,
+  selection redaction, and the publish form. Importing needs the contributor
+  role, and only the importer and the maintainers review, publish, or discard a
+  transcript. Publishing needs every suggested redaction decided (also for the
+  title, which is reviewed like a turn), with `--accept-all-like` and
+  `--ignore-all-like` for every occurrence of one text; suggestions cover
+  emails, phones, IBANs, URLs with credentials or secret query parameters, and
+  the words and organisation of external labels. New `[ideation]` keys: `transcript_max_mb`,
+  `transcript_max_turns`, `transcript_max_turn_chars`, `transcript_batch_turns`, `transcript_budget_usd`,
+  `transcript_redact_model`. See `docs/ideation.md#meeting-transcripts`.
 - Sharing ideas on a shared knowledge base. One function, `ideation.sharing.may`,
   decides every ideation write for the CLI, the MCP tools, and the web routes:
   readers write nothing, maintainers and owners do everything, and a

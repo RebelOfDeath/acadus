@@ -332,7 +332,7 @@
         <p class="lede">Talk a question or an idea through. The assistant answers from the knowledge base, and what you state comes back as suggestions you accept or drop.</p>
         ${can("contributor") ? `<form class="ix-new" id="ix-new" style="max-width:640px">
           <label class="field"><span class="label">Title</span><input type="text" name="title" placeholder="Review latency" maxlength="300"></label>
-          <div class="ix-bar"><button class="btn signal" type="submit">Start a session</button></div></form>` : ""}
+          <div class="ix-bar"><button class="btn signal" type="submit">Start a session</button>${(window.AcadusIdeation || {}).sessionsLink?.() || ""}</div></form>` : ""}
         <div class="ix-list">${sessions.map((s) => `<div class="ix-row srow">
           <div><a class="t" href="${sessionHref(s.id)}">${esc(s.title)}</a><div class="s">${esc(s.participants.join(", "))}</div></div>
           <span class="tag ghost">${esc(s.kind)}</span><span class="ver">${plural(s.turns, "turn")}</span>
@@ -433,6 +433,7 @@
             <span>started ${esc(ago(rec.frontmatter.created_at))}</span></div>
           <h1 class="title wide">${esc(rec.title)}</h1>
           ${rec.shared ? `<div class="ix-note ix-shared">Every reader of this knowledge base can read this session and its suggestions.</div>` : ""}
+          ${(window.AcadusIdeation || {}).sessionNote?.(rec) || ""}
           <div class="actions"><a class="btn" href="#/x/${NAME}/sessions">All sessions</a>
             ${rec.ideas.length ? `<span class="loc">ideas from it: ${rec.ideas.map((i) => `<a href="${ideaHref(i)}">${esc(i)}</a>`).join(", ")}</span>` : ""}</div>
         </header>
@@ -584,7 +585,7 @@
   window.AcadusExt.register({
     name: NAME,
     nav: [{ path: "ideas", label: "Ideas" }, { path: "sessions", label: "Sessions" }],
-    views: { "": viewIdeas, ideas: viewIdeas, idea: viewIdea, sessions: viewSessions, session: viewSession },
+    views: { "": viewIdeas, ideas: viewIdeas, idea: viewIdea, sessions: viewSessions, session: viewSession, ...((window.AcadusIdeation || {}).views || {}) },
     proposals,
   });
 })();

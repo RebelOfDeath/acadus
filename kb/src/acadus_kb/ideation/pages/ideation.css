@@ -97,3 +97,17 @@
   .ix-row .when { text-align: left; }
   .ix-turn { grid-template-columns: 1fr; gap: 8px; }
 }
+
+/* Meeting transcripts: the review page */
+.tr-turn .tr-text { white-space: pre-wrap; user-select: text; }
+.tr-cut { background: color-mix(in srgb, var(--ink) 18%, transparent); text-decoration: line-through; }
+.tr-sugg { background: color-mix(in srgb, var(--signal) 28%, transparent); border-bottom: 2px solid var(--signal); }
+.tr-dropped .tr-text { opacity: .45; text-decoration: line-through; }
+.tr-bar { margin-top: 8px; }
+.tr-bar .tag { cursor: pointer; }
+.tr-label { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; padding: 8px 0; border-top: var(--hairline); }
+.tr-label .tr-to { min-width: 220px; }
+.tr-publish .check { display: flex; gap: 10px; align-items: flex-start; font: 400 1rem/1.4 var(--f-text); }
+.tr-note { display: block; max-width: 72ch; margin-top: 8px; }
+.tr-help { white-space: normal; max-width: 80ch; margin: 6px 0 10px; }
+.ix-note { white-space: normal; max-width: 100%; }

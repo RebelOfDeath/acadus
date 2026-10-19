@@ -616,3 +616,6 @@ def register(sub) -> None:
     s.add_argument("--note")
     user(s)
     s.set_defaults(func=cmd_drop)
+
+    from . import transcript_cli
+    transcript_cli.register(sub, user)

@@ -136,6 +136,13 @@ def _check_extensions(kb, add) -> None:
         if ext.schemas:
             add(f"extension: {name} schemas", not absent, "present in schema/" + name + "/" if not absent else
                 f"missing {', '.join(absent)}; run `acadus-kb update-assets`", level="warning")
+    lines = extensions.ignored_folders(kb)
+    for ext in extensions.enabled(kb):
+        absent = [f"{d}/" for d in ext.private_dirs if d not in lines]
+        if absent:
+            add(f"extension: {ext.name} private folders", False,
+                f"{', '.join(absent)} missing from .gitignore, so git could track what no one has reviewed; "
+                "run `acadus-kb update-assets` (it adds the line)", level="warning")
     for p in extensions.problems(kb):
         add(f"extension problem: {p['name']}", False, f"{p['kind']}: {p['reason']}", level="warning")
 

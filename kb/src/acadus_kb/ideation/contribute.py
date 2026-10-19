@@ -237,7 +237,7 @@ def strip_personal(rel: str, text: str) -> str | None:
     owner's conversations and are removed; an idea keeps its record, with its notes emptied and its suggested
     grounding removed (nobody accepted it); results stay, since they are statements the owner recorded to be read."""
     top = rel.split("/", 1)[0]
-    if top == "sessions":
+    if top in ("sessions", "transcripts"):         # a transcript folder is private and never mirrored; this is the belt to that brace
         return None
     if top != model.DIR:
         return text

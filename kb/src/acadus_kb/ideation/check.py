@@ -122,6 +122,7 @@ def _sessions(store, changed, schema) -> list[str]:
         if sessions.check_title(fm["title"]):
             errors.append(f"{rel}: {sessions.check_title(fm['title'])}")
         errors += [f"{rel}: {why}" for why in sessions.turn_problems(fm["turns"])]
+        errors += [f"{rel}: {why}" for why in sessions.kind_problems(fm)]
         old = _committed_session(store, rel)
         if old is not None:
             errors += [f"{rel}: {why}" for why in sessions.history_problems(old, fm, _renaming(store))]

@@ -147,9 +147,12 @@ def update_assets(root: Path, force: bool = False) -> list[str]:
                 p.parent.mkdir(parents=True, exist_ok=True)
                 p.write_text(asset_text(f"{folder}/{fname}"), encoding="utf-8")
                 written.append(f"{folder}/{fname}")
-    from .extensions import enabled
+    from .extensions import enabled, ignore_private
     from .kb import KB
     if (root / CONFIG_NAME).exists():
-        for ext in enabled(KB(root)):
+        kb = KB(root)
+        for ext in enabled(kb):
             written += copy_extension_assets(root, ext, force=force)
+            if ext.private_dirs and ignore_private(kb, ext):       # a KB that enabled it before the folder was private
+                written.append(".gitignore")
     return written

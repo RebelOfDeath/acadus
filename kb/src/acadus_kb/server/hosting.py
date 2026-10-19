@@ -480,13 +480,22 @@ def snapshot_excluded(name: str, private: tuple = ()) -> bool:
     return parts[0] in SNAPSHOT_EXCLUDE_TOP or parts[0] in private or any(p == ".env" or p.startswith(".env.") for p in parts) or ".." in parts
 
 
-def snapshot_tag() -> str:
-    """What the snapshot's file name and ETag carry for the private folders left out of it, so installing an
-    extension later cannot serve (or let a mirror keep) an older snapshot that holds them. Empty with none
-    installed, so the name and the ETag are what they have been."""
+def snapshot_tag(root: Path | None = None, sha: str | None = None) -> str:
+    """What the snapshot's file name and ETag carry for the private folders left out of it: a digest of the installed
+    extensions' private folders that are present at the top level of the commit being archived (`git ls-tree`). The
+    name and the ETag change only when the snapshot's content does, so an older cached tarball that holds such a folder
+    is never served for the same commit, and a server whose commits hold none keeps the names it has always had."""
     from .. import extensions
     private = extensions.installed_private_dirs()
-    return "-" + hashlib.sha256("\0".join(private).encode()).hexdigest()[:8] if private else ""
+    if not private or root is None:
+        return ""
+    sha = sha or head(root)
+    if sha is None:
+        return ""
+    out = subprocess.run(["git", "-C", str(root), "ls-tree", "--name-only", sha], capture_output=True, text=True,
+                         stdin=subprocess.DEVNULL)
+    present = sorted(set(out.stdout.splitlines()) & set(private)) if out.returncode == 0 else []
+    return "-" + hashlib.sha256("\0".join(present).encode()).hexdigest()[:8] if present else ""
 
 
 def cached_snapshot(cfg, slug: str, root: Path) -> tuple[str, Path]:
@@ -497,7 +506,7 @@ def cached_snapshot(cfg, slug: str, root: Path) -> tuple[str, Path]:
         raise KBError("this KB has no commits yet")
     from .. import extensions
     private = extensions.installed_private_dirs()
-    tag = snapshot_tag()
+    tag = snapshot_tag(root, sha)
     folder = cfg.snapshots_dir / check_slug(slug)
     path = folder / f"{sha}{tag}.tar.gz"
     if not path.is_file():

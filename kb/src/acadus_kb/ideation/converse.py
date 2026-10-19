@@ -362,7 +362,8 @@ def vet(items: list[dict], fm: dict, pack: FactPack, dropped_before: list[dict] 
     return keep, dropped
 
 
-def file_items(store: Store, patches: list[dict], session_id: str) -> tuple[list[dict], list[dict], list[str]]:
+def file_items(store: Store, patches: list[dict], session_id: str,
+               created_by: str = CREATED_BY) -> tuple[list[dict], list[dict], list[str]]:
     """Files each patch as a proposal. Returns what was filed, what was not (and why), and the ids to add to the
     session's `suggested`. A suggestion a person dropped before is not filed again (the proposal machinery keeps a
     rejected proposal for the same patch), one already accepted is not either, and one still open is not duplicated."""
@@ -379,7 +380,7 @@ def file_items(store: Store, patches: list[dict], session_id: str) -> tuple[list
         was_open = same_patch_open(store, "ideation-suggest", patch)
         p = file_proposal(store, "ideation-suggest", summary=f"Suggest {patch['type']}: {label[:100]}",
                           rationale=f"Drawn from turn {', '.join(map(str, patch['turns']))} of {session_id}.",
-                          evidence=[], patch=patch, created_by=CREATED_BY)
+                          evidence=[], patch=patch, created_by=created_by)
         if p.get("decision"):
             skipped.append({"what": "item", "label": label, "reason": "dropped before, so it is not suggested again",
                             "proposal": p["id"]})

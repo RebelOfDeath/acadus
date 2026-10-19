@@ -8,7 +8,7 @@ in the CLI. This package imports from the core only what an external package cou
 See design/ideation.md and docs/ideation.md."""
 from acadus_kb.extensions import Extension, Stage
 
-from . import cli, recheck, tools, webapi
+from . import cli, recheck, tools, transcript_web, webapi
 from .contribute import CONTRIBUTION, strip_personal
 from .check import check, check_result_evidence
 from .indexhook import INDEX
@@ -31,14 +31,17 @@ EXTENSION = Extension(
     version="0.1.0",
     requires=">=2.0,<3",
     description="Questions, ideas, hypotheses, assumptions, and decisions, grounded on the knowledge base",
-    record_dirs=("ideas", "sessions", "results"),
-    schemas=("idea", "session", "result", "run-export", "extract", "recheck"),
+    record_dirs=("ideas", "sessions", "results", "transcripts"),
+    private_dirs=("transcripts",),
+    schemas=("idea", "session", "result", "run-export", "extract", "recheck", "redact"),
     defaults={"model": "", "effort": "", "model_extract": "", "effort_extract": "", "context_turns": 20,
               "turn_budget_usd": 0.5, "recheck": False, "recheck_budget_usd": 0.25, "reply_lock_wait_s": 120,
-              "max_turn_chars": 8000, "get_turns": 40},
+              "max_turn_chars": 8000, "get_turns": 40, "transcript_max_mb": 5, "transcript_max_turns": 5000, "transcript_max_turn_chars": 20000,
+              "transcript_batch_turns": 30, "transcript_budget_usd": 2.0, "transcript_redact_model": False},
     stages={"converse": Stage("model", "effort", "model_ask", "effort_ask"),
             "extract": Stage("model_extract", "effort_extract", "model_light", "effort_light"),
-            "recheck": Stage("model_extract", "effort_extract", "model_light", "effort_light")},
+            "recheck": Stage("model_extract", "effort_extract", "model_light", "effort_light"),
+            "redact": Stage("model_extract", "effort_extract", "model_light", "effort_light")},
     hooks={"after_sync": recheck.after_sync},
     schema_package="acadus_kb.ideation",
     validators=(check,),
@@ -54,8 +57,8 @@ EXTENSION = Extension(
     contribution_kinds={"idea": CONTRIBUTION},
     strip_personal=strip_personal,
     node_kind_of=tools.node_kind_of,
-    web_routes=webapi.routes(),
+    web_routes=(*webapi.routes(), *transcript_web.routes()),
     web_assets_package="acadus_kb.ideation.pages",
-    web_scripts=("ideation.js",),
+    web_scripts=("transcripts.js", "ideation.js"),
     nav=(("ideas", "Ideas"), ("sessions", "Sessions")),
 )

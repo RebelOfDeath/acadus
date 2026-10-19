@@ -33,8 +33,27 @@
           "speaker": { "type": "string", "minLength": 1 },
           "text": { "type": "string", "minLength": 1 },
           "at": { "type": "string" },
-          "reply_to": { "type": "integer", "minimum": 1 }
+          "reply_to": { "type": "integer", "minimum": 1 },
+          "start": { "type": "number", "minimum": 0 }
         }
+      }
+    },
+    "consent": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["by", "at"],
+      "properties": { "by": { "type": "string", "minLength": 1 }, "at": { "type": "string" } }
+    },
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["format", "imported_at", "imported_by", "redactions", "dropped_turns"],
+      "properties": {
+        "format": { "enum": ["vtt", "srt", "txt", "json"] },
+        "imported_at": { "type": "string" },
+        "imported_by": { "type": "string", "minLength": 1 },
+        "redactions": { "type": "integer", "minimum": 0 },
+        "dropped_turns": { "type": "integer", "minimum": 0 }
       }
     },
     "suggested": { "type": "array", "items": { "type": "string" } }

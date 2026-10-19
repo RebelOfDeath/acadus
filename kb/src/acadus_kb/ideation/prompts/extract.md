@@ -37,3 +37,18 @@ Rules:
 - Cite only turns of the researcher. Never cite the assistant's turns.
 - Return an empty `items` list when the new turn holds nothing to record. That is common.
 - Do not use em dashes.
+
+## A stretch of a meeting transcript
+
+When the input has `batch` and no `new_turn`, it is a stretch of a recorded meeting with several people:
+
+- `batch.turns`: the turns of the stretch, each with `n`, `speaker`, and `text`. The first few repeat the end of the
+  previous stretch, so an item may be one you already know of (see `existing_ideas`, `pending_suggestions`, and
+  `dropped_suggestions`);
+- `batch.note`: what the speaker names mean. `external-1`, `external-2`, and `unknown` are people who are not part of
+  the research group; what they said can be recorded, but they are never the author of an item.
+
+Find the items the participants stated in the stretch, with the same fields as above. `turns` are the numbers of the
+turns the item comes from (any turn of `batch.turns`). Meetings hold a lot of small talk, scheduling, and status
+updates; skip those and keep only questions, ideas, hypotheses, assumptions, and decisions. There is no `reply`, and
+nothing was said to an assistant.
