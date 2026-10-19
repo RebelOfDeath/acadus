@@ -106,6 +106,17 @@ def set_status(store, idea_id: str, status: str, who: str) -> dict:
     return {"frontmatter": new, "changed": changed, "previous": fm["status"]}
 
 
+def set_notes(store, idea_id: str, text: str) -> dict:
+    """Replaces the human-owned `## Notes` of an idea. Notes are no part of the version history and the statement is
+    not touched, so nothing else in the record moves."""
+    fm, notes = load(store, idea_id)
+    text = text.replace("\r\n", "\n").strip()
+    changed = text != notes.strip()
+    if changed:
+        put(store, fm, f"\n{text}\n" if text else "")
+    return {"frontmatter": fm, "changed": changed}
+
+
 def check_link(store, idea_id: str, link: dict) -> None:
     _check_enum("relation", link["relation"], model.LINK_RELATIONS)
     target = link["idea"]
@@ -191,5 +202,5 @@ def unground(store, idea_id: str, target: str, layer: str | None = None, relatio
     return {"frontmatter": fm, "removed": removed}
 
 
-__all__ = ["who", "create", "edit", "set_status", "add_link", "remove_link", "ground", "unground", "load", "put",
+__all__ = ["who", "create", "edit", "set_status", "set_notes", "add_link", "remove_link", "ground", "unground", "load", "put",
            "exists", "ids", "verify", "entry_of"]

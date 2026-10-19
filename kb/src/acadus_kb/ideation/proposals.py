@@ -21,7 +21,8 @@ from .grounding import MISMATCH, MISSING, UNAVAILABLE, Grounder, entry_of, key_o
 from .model import STATUSES, TYPES
 
 ENTRY_PROPS = {
-    "target": {"type": "string", "minLength": 1, "maxLength": 300},
+    # A paper id, a claim id (`<paper id>#c<n>`), or a concept or challenge slug: nothing a page could take for markup.
+    "target": {"type": "string", "pattern": r"^[A-Za-z0-9][A-Za-z0-9._-]*(#c[0-9]+)?$", "maxLength": 300},
     "layer": {"type": "string", "pattern": "^[a-z0-9][a-z0-9_-]{0,39}$"},
     "relation": {"enum": list(model.RELATIONS)},
     "evidence": {"type": "string", "minLength": 20, "maxLength": 4000},
@@ -151,7 +152,9 @@ def _status(ctx, patch, data) -> dict:
 
 
 PROPOSAL_KINDS = {
-    "ideation-suggest": ProposalKind(KINDS_REQUIRED["ideation-suggest"], _suggest, agent_may_file=True),
-    "ideation-ground": ProposalKind(KINDS_REQUIRED["ideation-ground"], _ground, agent_may_file=True),
+    "ideation-suggest": ProposalKind(KINDS_REQUIRED["ideation-suggest"], _suggest, agent_may_file=True,
+                                     check=lambda patch: patch_problem("ideation-suggest", patch)),
+    "ideation-ground": ProposalKind(KINDS_REQUIRED["ideation-ground"], _ground, agent_may_file=True,
+                                    check=lambda patch: patch_problem("ideation-ground", patch)),
     "ideation-status": ProposalKind(KINDS_REQUIRED["ideation-status"], _status, agent_may_file=False),
 }

@@ -373,6 +373,10 @@ def file_external_proposal(kb, kind: str, patch: dict, rationale: str, evidence:
         if not ext_kinds[kind].agent_may_file:
             raise KBError(f"{kind} proposals are not filed through propose; the extension files them itself")
         required = ext_kinds[kind].required_keys
+        if ext_kinds[kind].check is not None:
+            why = ext_kinds[kind].check(patch or {}) if all(k in (patch or {}) for k in required) else None
+            if why:
+                raise KBError(why)
     elif kind not in KINDS:
         fileable = [k for k in KINDS if k not in CONTRIBUTION_KINDS] + [k for k, pk in ext_kinds.items() if pk.agent_may_file]
         raise KBError(f"kind must be one of {', '.join(fileable)}")

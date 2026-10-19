@@ -2,6 +2,24 @@
 
 ## Unreleased
 
+- Ideation in the web UI: **Ideas** and **Sessions** in the rail for a
+  knowledge base that enables it. The ideas list filters by type, status,
+  author, and stale grounding; an idea page shows its versions, a grounding
+  table with links to the core record pages and stale and unverified marks,
+  links, sources that open the session at the turn, and editable notes, and says
+  before saving that a change of statement or type makes a new version. A
+  session page is the conversation: the reply streams in through the same
+  stream route as Ask, citations render as in Ask, and each suggestion sits under
+  the turn that produced it with Accept, Edit and accept, and Drop, followed by
+  the grounding and items the extraction dropped and why. Ideation proposals
+  have a readable summary on the Review page. The JSON routes are under
+  `/api/x/ideation` with reader and contributor roles, every write calls the
+  function the command line calls, and on the org server a turn's stream can be
+  read only by the person who started it. For extension authors:
+  `AcadusExt.register` takes `proposals: {kind: render}` for the Review page,
+  `AcadusExt.ui` gives the markdown, citation, and link helpers, `api.run` and
+  `api.stream` read a stream an extension route started, and a route function
+  gets `env.start_run` and `env.wrote`, and a proposal kind can carry a `check` that `propose` runs. See `docs/ideation.md#in-the-web-ui`.
 - Provenance for ideation. `[kb] id` names a knowledge base (`kb-` and 26
   Crockford base32 characters from 128 random bits); `acadus-kb id` prints it,
   `id --create` writes one without touching another byte of

@@ -646,6 +646,9 @@ def step7_personal_state_isolation(world: World):
             path = fill(route, "hax", pid, jobs[-1]["id"], "trust-calibration")
             if path.endswith("/log") or path.endswith("/snapshot"):
                 continue
+            if "/api/x/" in path:      # an installed extension's route (ideation) on a KB that does not enable it
+                assert client.get(path).status_code == 404, path
+                continue
             r = client.get(path)
             for leak in (world.server_state[other][1], ASK[other], *map(str, UNIQUE_READING[other])):
                 assert leak not in r.text, (me, path, leak)

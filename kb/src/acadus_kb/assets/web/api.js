@@ -23,16 +23,18 @@ window.api = (() => {
   }
   const post = (path, body) => j(path, { method: "POST", body: JSON.stringify(body || {}) });
   const put = (path, body) => j(path, { method: "PUT", body: JSON.stringify(body || {}) });
-  function stream(id, onEvent) {
+  // `onLost`, when given, is called if the stream closes without its end event (the server forgot it, or went away).
+  function stream(id, onEvent, onLost) {
     const es = new EventSource(`api/stream/${enc(id)}`);
+    let ended = false;
     es.onmessage = (e) => onEvent(JSON.parse(e.data));
-    es.addEventListener("end", () => es.close());
-    es.onerror = () => { if (es.readyState === EventSource.CLOSED) return; };
+    es.addEventListener("end", () => { ended = true; es.close(); });
+    es.onerror = () => { if (es.readyState === EventSource.CLOSED && !ended && onLost) { ended = true; onLost(); } };
     return () => es.close();
   }
-  function run(start, onEvent) {
+  function run(start, onEvent, onLost) {
     let close = null, cancelled = false;
-    start.then((r) => { if (!cancelled) close = stream(r.id, onEvent); })
+    start.then((r) => { if (!cancelled) close = stream(r.id, onEvent, onLost); })
       .catch((e) => onEvent({ type: "error", text: e.message }));
     return () => { cancelled = true; close?.(); };
   }
@@ -83,6 +85,10 @@ window.api = (() => {
     asks: () => j("api/asks"),
     ask: (question, { about = null, layer = null } = {}, onEvent) => run(post("api/ask", { question, about, layer }), onEvent),
     // An extension's own routes, /api/x/<name>/...: api.x("name").get("/memos", { status }), .post("/memos", body).
+    // A run an extension's route started (it answered {id}) streams the way Ask does: api.run(api.x("name").post(...), onEvent) returns
+    // a cancel function; api.stream(id, onEvent) reads a stream whose id is already known.
+    run,
+    stream,
     x: (name) => ({
       get: (path, params = {}) => j(`api/x/${name}${path}${qs(params)}`),
       post: (path, body) => post(`api/x/${name}${path}`, body),

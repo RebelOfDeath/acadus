@@ -55,16 +55,28 @@ def cookie_name(request) -> str:
     return f"acadus_token_{port}" if port else "acadus_token"
 
 
+NOTES_MAX = 100_000        # the longest notes text any notes route takes
+RESERVED_META = ("id", "events", "done", "owner", "kb_id", "kind", "at")      # what a run's own `meta` may not set
+
+
+def check_meta(meta: dict) -> None:
+    bad = [k for k in meta if k in RESERVED_META]
+    if bad:
+        raise KBError(f"start_run: {', '.join(bad)} cannot be passed as meta; the server sets them")
+
+
 class Hub:
     """In-memory event logs for jobs and asks; a client replays from the
-    start, so reconnecting or opening the page late loses nothing."""
+    start, so reconnecting or opening the page late loses nothing. An item
+    is done at a `done`, `result`, or `error` event, or at one with
+    `final: true` (a run whose own events include those types before its end)."""
 
     def __init__(self):
         self.items: dict[str, dict] = {}
         self.lock = threading.Lock()
 
     def new(self, kind: str, **meta) -> dict:
-        item = {"id": uuid.uuid4().hex[:12], "kind": kind, "events": [], "done": False, **meta}
+        item = {**meta, "id": uuid.uuid4().hex[:12], "kind": kind, "events": [], "done": False}
         with self.lock:
             self.items[item["id"]] = item
         return item
@@ -72,7 +84,7 @@ class Hub:
     def push(self, item: dict, event: dict) -> None:
         with self.lock:
             item["events"].append(event)
-            if event.get("type") in ("done", "result", "error"):
+            if event.get("type") in ("done", "result", "error") or event.get("final") is True:
                 item["done"] = True
 
 
@@ -571,6 +583,31 @@ class LocalEnv:
 
     def asks(self, request):
         return asks(self.kb)
+
+    def start_run(self, request, kind: str, run, **meta) -> dict:
+        """Runs `run(emit)` in a background thread and streams the events it emits, as Ask is streamed (the page
+        reads `/api/stream/<id>`). For an extension's routes: the run must end with an event that has `final: true`
+        (or `done`, `result`, `error`); a run that raises ends with an `error` event."""
+        check_meta(meta)
+        item = self.hub.new(kind, **meta)
+        return {"id": _spawn(self.hub, item, run)}
+
+    def wrote(self, request, message: str, **audit) -> None:
+        """Called after an in-process write. Nothing to do locally; the org server commits the change."""
+
+
+def _spawn(hub: Hub, item: dict, run, after=None) -> str:
+    def go():
+        try:
+            run(lambda ev: hub.push(item, ev))
+        except Exception as e:  # the page must always get an end event
+            hub.push(item, {"type": "error", "text": f"{type(e).__name__}: {e}"})
+        finally:
+            if after:
+                after()
+
+    threading.Thread(target=go, daemon=True).start()
+    return item["id"]
 
 
 class WebRoute:

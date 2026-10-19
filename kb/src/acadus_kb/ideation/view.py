@@ -140,9 +140,9 @@ def list_results(kb, idea: str | None = None, limit: int = 50) -> dict:
     return {"results": out[:max(1, int(limit))], "total": len(out)}
 
 
-def list_ideas(kb, type=None, status=None, author=None, about=None, stale=None, limit: int = 50) -> dict:
+def list_ideas(kb, type=None, status=None, author=None, about=None, stale=None, limit: int = 50, with_stale: bool = False) -> dict:
     """The ideas of this KB, newest change first, from the index. `about` is a concept slug: ideas with accepted
-    `about` grounding on it or on a sub-concept. `stale` True or False keeps only ideas that have (or have not) a
+    `about` grounding on it or on a sub-concept. `with_stale` adds `stale` to each row returned. `stale` True or False keeps only ideas that have (or have not) a
     stale accepted entry, which reads the targets and so is slower."""
     for name, value, allowed in (("type", type, model.TYPES), ("status", status, model.STATUSES)):
         if value is not None and value not in allowed:
@@ -163,7 +163,7 @@ def list_ideas(kb, type=None, status=None, author=None, about=None, stale=None, 
     finally:
         con.close()
     import json
-    out, grounder = [], None
+    out, grounder, fms = [], None, {}
     want = author.strip().lower() if author else None
     for r in rows:
         fm = json.loads(r["json"])
@@ -183,8 +183,15 @@ def list_ideas(kb, type=None, status=None, author=None, about=None, stale=None, 
             if row["stale"] != bool(stale):
                 continue
         out.append(row)
+        fms[fm["idea_id"]] = fm
     total = len(out)
-    return {"ideas": out[:max(1, int(limit))], "total": total}
+    shown = out[:max(1, int(limit))]
+    if with_stale:          # the cost is bounded by `limit`: each shown row reads the targets of its accepted entries once
+        grounder = grounder or Grounder(kb)
+        for row in shown:
+            if "stale" not in row:
+                row["stale"] = any(grounder.describe(e).get("stale") for e in fms[row["id"]]["grounding"] if e["state"] == "accepted")
+    return {"ideas": shown, "total": total}
 
 
 # Sessions ------------------------------------------------------------------------------------

@@ -375,7 +375,7 @@ class Lock:
                     f"`{info.get('command')}` since {info.get('at')}); wait for it or remove the lock if it is dead"
                 )
             with os.fdopen(fd, "w") as f:
-                json.dump({"pid": os.getpid(), "command": self.command, "at": now_utc()}, f)
+                json.dump({"pid": os.getpid(), "command": self.command, "at": now_utc(), **getattr(self, "extra", {})}, f)
             self.held = True
             return self
         raise KBError(f"could not take {self.path}")

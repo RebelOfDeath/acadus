@@ -220,10 +220,28 @@ enabled the page, the rail, and every view are as described above.
   core view.
 - `AcadusExt.ui` gives a view the helpers the core views use (`api`, `esc`,
   `enc`, `sectionHead`, `link`, `toast`, `plural`, `trunc`, `human`, `fmtDate`,
-  `ago`, `statusTag`, `can`, `$`, `$$`, and `reload` to render the page again).
+  `ago`, `statusTag`, `can`, `$`, `$$`, and `reload` to render the page again,
+  and the markdown, citation, and link helpers `md`, `inline`, `answerHtml`,
+  `href`, `layerTag`, `quote`, `usd`, `paperShort`, `labelOf`, and `kindOf`).
   Read it inside `render`, not when the script loads. `api.x("<name>")` has
   `get(path, params)`, `post(path, body)`, and `put(path, body)` for the
-  extension's own routes.
+  extension's own routes. A route that starts a model run answers `{id}`, and
+  `api.run(api.x("<name>").post(...), onEvent)` reads its stream the way Ask
+  does and returns a cancel function. The org server lets only the person who
+  started the run read it. On the Python side a route function can call
+  `env.start_run(request, kind, run)` to stream a run (`run(emit)` ends with an
+  event that has `final: true`) and `env.wrote(request, message)` after a
+  write, which the org server uses to commit the change.
+- A script may also pass `proposals: {kind: render(p)}` to `register`. The
+  Review page shows the returned HTML under the summary of an open proposal of
+  that kind (an extension's kinds are prefixed with its name, so the core
+  kinds render exactly as before), and a renderer that throws is skipped.
+- A script that needs styles can add a `<link>` to a stylesheet of its package
+  (`x/<name>/<file>.css`, served like the script) when it loads. The ideation
+  page does.
+- Ideation is the extension that ships with acadus-kb: its views, the Review
+  summaries, and its JSON routes are described in
+  [ideation.md](ideation.md#in-the-web-ui).
 - `GET /api/overview` has an `extensions` list (`name`, `version`, `nav`) only
   when one is enabled.
 

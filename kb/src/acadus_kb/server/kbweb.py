@@ -45,7 +45,7 @@ from .admin import OpError
 from .auth import AuthError
 from .jobs import ACTIVE, job_public, min_role
 
-NOTES_MAX = 100_000
+NOTES_MAX = web.NOTES_MAX
 HUB_KEEP_S = 3600
 PAGE_CSP = ("default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; "
             "connect-src 'self'; font-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'")
@@ -262,6 +262,29 @@ class HostedEnv:
 
         threading.Thread(target=run, daemon=True, name=f"ask-{item['id']}").start()
         return {"id": item["id"]}
+
+    def start_run(self, request, kind: str, run, **meta) -> dict:
+        """What an extension's route uses to stream a model run, as Ask is streamed: a slot of
+        `jobs.max_concurrent_asks`, the server's model key required, and a stream only this person can read."""
+        web.check_meta(meta)
+        if not self.cfg.secret(self.cfg.model_key_env):
+            raise KBError(f"this needs the server's model key in ${self.cfg.model_key_env} (jobs.model_key_env)")
+        srv = self.srv
+        if not srv.ask_slots.acquire(blocking=False):
+            raise OpError(429, "the server is answering as many questions as jobs.max_concurrent_asks allows; try again shortly")
+        try:
+            _prune(srv.hub)
+            item = srv.hub.new(kind, owner=self.email, kb_id=self.kb_row["id"], at=time.time(), **meta)
+            return {"id": web._spawn(srv.hub, item, run, after=srv.ask_slots.release)}
+        except BaseException:
+            srv.ask_slots.release()
+            raise
+
+    def wrote(self, request, message: str, **audit) -> None:
+        """Commits what an in-process write changed in the record folders, and audits it (who and what, never text)."""
+        hosting.commit_changes(self.kb, f"acadus-kb server: {message} ({self.email})")
+        with self.srv.db.tx() as con:
+            D.audit_row(con, self.email, "ext.write", self.kb_row["slug"], what=message, **audit)
 
     def asks(self, request):
         with self.srv.db.read() as con:

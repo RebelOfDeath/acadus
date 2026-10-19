@@ -1,0 +1,502 @@
+// The ideation extension's page: ideas, one idea, sessions, and one session (the conversation), plus how the Review page shows an
+// ideation proposal. Loaded by the page between api.js and app.js; everything it needs from the page comes through AcadusExt.ui,
+// which exists only after app.js has run, so it is read inside the render functions. Every value from data goes through esc.
+(() => {
+  "use strict";
+  const NAME = "ideation";
+  const TYPES = ["question", "idea", "hypothesis", "assumption", "decision"];
+  const STATUSES = ["draft", "active", "tested", "revised", "abandoned"];
+  const ui = () => window.AcadusExt.ui;
+  const X = () => ui().api.x(NAME);
+
+  // The stylesheet is a file of this package, served beside this script; a relative address works at / and at /kb/<slug>/.
+  if (!document.querySelector(`link[data-ext="${NAME}"]`)) {
+    const l = document.createElement("link");
+    l.rel = "stylesheet";
+    l.href = `x/${NAME}/ideation.css`;
+    l.dataset.ext = NAME;
+    document.head.append(l);
+  }
+
+  const ideaHref = (id) => `#/x/${NAME}/idea/${encodeURIComponent(id)}`;
+  const sessionHref = (id, turn) => `#/x/${NAME}/session/${encodeURIComponent(id)}${turn ? `?turn=${encodeURIComponent(turn)}` : ""}`;
+  const typeTag = (t) => `<span class="tag ix-type">${ui().esc(t)}</span>`;
+  const stateTag = (s) => `<span class="tag st-${ui().esc(s)}">${ui().esc(s)}</span>`;
+  const options = (list, current) => list.map((v) => `<option value="${ui().esc(v)}"${v === current ? " selected" : ""}>${ui().esc(v)}</option>`).join("");
+  const turnsLabel = (turns = []) => (turns.length ? `turn${turns.length === 1 ? "" : "s"} ${turns.join(", ")}` : "");
+
+  // A grounding target as a link to its record page in its layer (a claim opens its paper at the claim).
+  function targetLink(e) {
+    const { esc, href, kindOf, labelOf, paperShort, trunc } = ui();
+    const kind = e.kind || e.target_kind || kindOf(e.target);
+    const label = e.label ? trunc(e.label, 110)
+      : kind === "claim" ? `${paperShort(e.target.split("#")[0])} #${e.target.split("#")[1]}` : trunc(labelOf(e.target), 110);
+    if (e.kind === null) return `<span>${esc(e.target)}</span>`;
+    return `<a class="l" href="${href(e.target, kind, e.layer || "local")}" data-peek="${esc(e.target)}">${esc(label)}</a>`;
+  }
+  const layerMark = (layer) => (layer && layer !== "local" ? ui().layerTag(layer) : "");
+  const relationTag = (r) => `<span class="tag ${r === "contests" ? "signal" : "ghost"}">${ui().esc(r)}</span>`;
+
+  // The grounding of a suggestion or a proposal: each entry's target, relation, and the quote that backs it.
+  function groundingList(entries = []) {
+    const { esc, quote } = ui();
+    return entries.map((e) => `<div class="g"><div class="row-meta">${layerMark(e.layer)}${relationTag(e.relation)}${targetLink(e)}</div>
+      ${quote(e.evidence, e.location)}</div>`).join("");
+  }
+
+  // Run an action from a button: disable it while it runs, say what happened, and redraw the page.
+  async function act(el, fn, done) {
+    const { toast, reload } = ui();
+    el.disabled = true;
+    try {
+      const out = await fn();
+      const msg = typeof done === "function" ? done(out) : done;
+      if (msg) toast(msg);
+      reload();
+    } catch (e) {
+      el.disabled = false;
+      toast(e.message);
+    }
+  }
+  const listen = (root, handlers) => root.addEventListener("click", (e) => {
+    const el = e.target.closest("[data-ix]");
+    if (el && root.contains(el) && handlers[el.dataset.ix]) { e.preventDefault(); handlers[el.dataset.ix](el, e); }
+  });
+
+  // Ideas -------------------------------------------------------------------------------------
+  async function viewIdeas({ params }) {
+    const { esc, plural, ago, can } = ui();
+    const type = params.get("type"), status = params.get("status"), author = params.get("author"), stale = params.get("stale") === "1";
+    const all = (await X().get("/ideas")).ideas;
+    const base = stale ? (await X().get("/ideas", { stale: true })).ideas : all;
+    const rows = base.filter((i) => (!type || i.type === type) && (!status || i.status === status) && (!author || i.authors.includes(author)));
+    const q = (o) => {
+      const p = new URLSearchParams({ ...(type ? { type } : {}), ...(status ? { status } : {}), ...(author ? { author } : {}), ...(stale ? { stale: "1" } : {}), ...o });
+      for (const [k, v] of [...p]) if (!v) p.delete(k);
+      return `#/x/${NAME}/ideas${p.toString() ? `?${p}` : ""}`;
+    };
+    const opts = (label, key, cur, values, count) => `<div class="filters"><span class="label muted">${label}</span>
+      <a class="opt" href="${q({ [key]: "" })}" aria-pressed="${!cur}">All <span class="mono">${all.length}</span></a>
+      ${values.map((v) => `<a class="opt" href="${q({ [key]: v })}" aria-pressed="${cur === v}">${esc(v)} <span class="mono">${count(v)}</span></a>`).join("")}</div>`;
+    const authors = [...new Set(all.flatMap((i) => i.authors))].sort();
+    return {
+      html: `<div id="ix-root">
+        <div class="eyebrow"><b>Ideas</b><span>ideas/*.md</span><span>${plural(all.length, "idea")}</span></div>
+        <h1 class="title">${stale ? "Ideas with stale grounding" : type || status ? `${esc(type || "")} ${esc(status || "")} ideas`.replace(/\s+/g, " ").trim().replace(/^./, (c) => c.toUpperCase()) : "Every idea"}</h1>
+        ${can("contributor") ? `<div class="ix-bar"><button class="btn primary" data-ix="toggle-new">New idea</button>
+          <a class="btn" href="#/x/${NAME}/sessions">Talk it through</a></div>
+          <form class="ix-new" id="ix-new" hidden>
+            <label class="field"><span class="label">Type</span><select name="type">${options(TYPES, "idea")}</select></label>
+            <label class="field"><span class="label">Title</span><input type="text" name="title" required maxlength="300"></label>
+            <label class="field"><span class="label">Statement</span><textarea name="statement" required></textarea></label>
+            <div class="ix-bar"><button class="btn signal" type="submit">Create</button><span class="loc">it starts as a draft with no grounding</span></div>
+          </form>` : ""}
+        ${opts("Type", "type", type, TYPES, (v) => all.filter((i) => i.type === v).length)}
+        ${opts("Status", "status", status, STATUSES, (v) => all.filter((i) => i.status === v).length)}
+        ${authors.length > 1 ? opts("Author", "author", author, authors, (v) => all.filter((i) => i.authors.includes(v)).length) : ""}
+        <div class="filters"><span class="label muted">Grounding</span>
+          <a class="opt" href="${q({ stale: "" })}" aria-pressed="${!stale}">Any</a>
+          <a class="opt" href="${q({ stale: "1" })}" aria-pressed="${stale}">Stale only</a></div>
+        <div class="ix-list">${rows.map((i) => `<div class="ix-row">
+          <div>${typeTag(i.type)}</div>
+          <div><a class="t" href="${ideaHref(i.id)}">${esc(i.title)}</a><div class="s">${esc(ui().trunc(i.statement, 200))}</div></div>
+          <div class="row-meta">${stateTag(i.status)}<span class="ver">v${esc(i.version)}</span></div>
+          <div>${i.accepted_grounding ? `<span class="tag ghost">${plural(i.accepted_grounding, "grounding entry", "grounding entries")}</span>`
+            : `<span class="tag ix-warn">no grounding</span>`}${i.stale ? ` <span class="tag ix-warn">stale</span>` : ""}</div>
+          <span class="when">${esc(ago(i.updated_at))}</span></div>`).join("")
+          || `<p class="empty" style="padding:20px 0">${all.length ? "No ideas match these filters." : "No ideas yet. Write one down, or talk one through in a session."}</p>`}</div>
+        ${all.length ? `<p class="loc" style="margin-top:14px">${plural(rows.length, "idea")} shown.</p>` : ""}
+      </div>`,
+      mount() {
+        const root = document.getElementById("ix-root");
+        listen(root, { "toggle-new": () => { const f = document.getElementById("ix-new"); f.hidden = !f.hidden; if (!f.hidden) f.elements.title.focus(); } });
+        document.getElementById("ix-new")?.addEventListener("submit", async (e) => {
+          e.preventDefault();
+          const f = e.target, btn = f.querySelector("button[type=submit]");
+          btn.disabled = true;
+          try {
+            const r = await X().post("/ideas", { type: f.elements.type.value, title: f.elements.title.value, statement: f.elements.statement.value });
+            location.hash = ideaHref(r.idea.id);
+          } catch (err) { btn.disabled = false; ui().toast(err.message); }
+        });
+      },
+    };
+  }
+
+  // One idea -----------------------------------------------------------------------------------
+  const groundingRow = (e, layers, can) => {
+    const { esc, fmtDate } = ui();
+    const stale = e.state === "accepted" && e.stale;
+    return `<tr class="${stale ? "stale" : e.state === "accepted" ? "" : "suggested"}">
+      <td><div class="target">${layers ? ui().layerTag(e.layer) : ""}${targetLink(e)}<span class="tag ghost">${esc(e.kind || e.target_kind || "gone")}</span></div></td>
+      <td>${relationTag(e.relation)}${e.state === "accepted" ? "" : ` <span class="tag ghost">suggested</span>`}</td>
+      <td class="q">${ui().quote(e.evidence, e.location)}
+        ${stale ? `<span class="why"><span class="tag ix-warn">stale</span> ${esc(e.reason || "")}</span>` : ""}
+        ${e.verified === false ? `<span class="why"><span class="tag ghost">unverified</span> ${esc(e.reason || "")}</span>` : ""}</td>
+      <td class="who">${e.accepted_by ? `${esc(e.accepted_by)}<br>${esc(fmtDate(e.accepted_at))}` : ""}</td>
+      <td>${can ? `<button class="copy" data-ix="unground" data-target="${esc(e.target)}" data-layer="${esc(e.layer)}" data-relation="${esc(e.relation)}">remove</button>` : ""}</td></tr>`;
+  };
+  const notesBlock = (id, kind, text, editable, empty) => {
+    const { esc, md, sectionHead } = ui();
+    return `<section class="section notes-block" data-notes="team">
+      ${sectionHead("Notes", `human-owned${editable ? ` <button class="link-arrow" data-action="edit-notes" data-kind="team">edit</button>` : ""}`, true)}
+      <div class="notes-view">${text && text.trim() ? `<div class="notes">${md(text)}</div>` : `<p class="empty">${esc(empty)}</p>`}</div>
+      ${editable ? `<div class="paste notes-edit" hidden><textarea rows="6" aria-label="Notes">${esc((text || "").trim())}</textarea>
+        <button class="btn" data-ix="save-notes" data-kind="${esc(kind)}" data-id="${esc(id)}">Save</button></div>` : ""}</section>`;
+  };
+  // What runs showed about this idea (`get` lists them): the outcome, the statement, the version tested, how many runs, and an
+  // orphaned mark with its reason when that version cannot be found now. Shown only when the idea has any.
+  const resultsSection = (rec) => {
+    const { esc, plural, sectionHead, fmtDate } = ui();
+    const results = Array.isArray(rec.results) ? rec.results : [];
+    if (!results.length) return "";
+    const OUTCOME = { supports: "fill", contradicts: "signal", mixed: "ghost", inconclusive: "ghost" };
+    return `<section class="section" id="ix-results">${sectionHead("Results", plural(results.length, "result"))}
+      ${[...results].reverse().map((r) => `<div class="ix-ver"><span class="n">v${esc(r.version)}</span>
+        <div class="st"><span class="tag ${OUTCOME[r.outcome] || "ghost"}">${esc(r.outcome)}</span> ${esc(r.statement)}
+          ${r.orphaned ? `<div class="ix-note" style="margin-top:8px"><b>orphaned</b> ${esc(r.orphaned_reason || "the version tested cannot be found")}</div>` : ""}</div>
+        <div class="by">${esc(r.id)}, tested version ${esc(r.version)}, ${esc(plural(r.runs, "run"))}${r.created_at ? `, ${esc(fmtDate(r.created_at))}` : ""}</div></div>`).join("")}
+    </section>`;
+  };
+
+  async function viewIdea({ rest }) {
+    const { esc, enc, can, fmtDate, ago, sectionHead, plural } = ui();
+    const id = decodeURIComponent(rest);
+    const rec = await X().get(`/ideas/${enc(id)}`);
+    const fm = rec.frontmatter, cur = rec.current, write = can("contributor");
+    const derived = (rec.links || []).filter((l) => l.relation === "derived-from");
+    const grounding = [...rec.grounding, ...rec.suggested_grounding];
+    const layers = grounding.some((e) => e.layer !== "local");     // layer badges once any entry comes from an upstream
+    return {
+      html: `<div id="ix-root" data-id="${esc(id)}" data-version="${esc(cur.version)}" data-type="${esc(cur.type)}">
+        <header class="record-head ix-head">
+          <div class="eyebrow"><b>${esc(cur.type)}</b><button class="copy" data-action="copy" data-text="${esc(id)}">${esc(id)}</button>
+            <span>version ${esc(cur.version)}</span><span>by ${esc(cur.by)} ${esc(fmtDate(cur.at))}</span><span>updated ${esc(ago(fm.updated_at))}</span></div>
+          <h1 class="title wide">${esc(fm.title)}</h1>
+          <div class="row-meta">${typeTag(cur.type)}${stateTag(fm.status)}
+            ${derived.map((l) => `<span class="tag ghost">derived from <a href="${ideaHref(l.idea)}">${esc(l.title || l.idea)}</a>${l.version ? ` v${esc(l.version)}` : ""}</span>`).join("")}</div>
+          <div class="actions"><a class="btn" href="#/x/${NAME}/ideas">All ideas</a>
+            ${write ? `<button class="btn" data-ix="toggle-edit">Edit</button><button class="btn" data-ix="fork">Fork</button>` : ""}</div>
+        </header>
+        <div class="two">
+          <div>
+            <div class="prose-block"><h3>Statement, version ${esc(cur.version)}</h3><p class="ix-statement">${esc(cur.statement)}</p></div>
+            ${write ? `<form class="ix-edit" id="ix-edit" hidden>
+              <label class="field"><span class="label">Type</span><select name="type">${options(TYPES, cur.type)}</select></label>
+              <label class="field"><span class="label">Title</span><input type="text" name="title" value="${esc(fm.title)}" maxlength="300"></label>
+              <label class="field"><span class="label">Statement</span><textarea name="statement" rows="5">${esc(cur.statement)}</textarea></label>
+              <div class="ix-note" id="ix-newversion" hidden>Changing the statement or the type makes version ${esc(cur.version + 1)}. Version ${esc(cur.version)} stays in the history below.</div>
+              <div class="ix-bar"><button class="btn primary small" type="submit">Save</button><button class="btn small" type="button" data-ix="toggle-edit">Cancel</button>
+                <span class="loc">a new title alone keeps version ${esc(cur.version)}</span></div></form>` : ""}
+            <div class="ix-status"><span class="label">Status</span>
+              ${write ? `<span class="seg">${STATUSES.map((s) => `<button data-ix="status" data-value="${s}" aria-pressed="${fm.status === s}">${s}</button>`).join("")}</span>` : stateTag(fm.status)}</div>
+            <section class="section ix-g">${sectionHead("Grounding", rec.grounding.length ? plural(rec.grounding.length, "entry", "entries") : "")}
+              ${rec.note ? `<p class="empty">${esc(rec.note)}</p>` : ""}
+              ${grounding.length ? `<table class="table"><thead><tr><th>Target</th><th>Relation</th><th>Evidence</th><th>Accepted</th><th></th></tr></thead>
+                <tbody>${grounding.map((e) => groundingRow(e, layers, write && e.state === "accepted")).join("")}</tbody></table>` : ""}
+              ${rec.note ? `<p class="loc" style="margin-top:12px">Add grounding with <code>acadus-kb ideation ground</code>, or let a conversation suggest it.</p>` : ""}
+            </section>
+            ${resultsSection(rec)}
+            <section class="section">${sectionHead("Versions", plural(rec.versions.length + 1, "version"), true)}
+              <div class="ix-ver now"><span class="n">${esc(cur.version)}</span><div class="st">${esc(cur.statement)}</div>
+                <div class="by">current, ${esc(cur.type)}, ${esc(cur.by)}, ${esc(fmtDate(cur.at))}</div></div>
+              ${[...rec.versions].reverse().map((v) => `<div class="ix-ver"><span class="n">${esc(v.version)}</span><div class="st">${esc(v.statement)}</div>
+                <div class="by">${esc(v.type)}, ${esc(v.by)}, ${esc(fmtDate(v.at))}</div></div>`).join("")}
+            </section>
+          </div>
+          <aside class="side">
+            <section class="section">${sectionHead("Links", plural((rec.links || []).length, "link"), true)}
+              ${(rec.links || []).map((l) => `<div class="edge"><span class="rel">${esc(ui().human(l.relation))}${l.version ? `, version ${esc(l.version)}` : ""}</span>
+                ${l.missing ? `<span class="muted">${esc(l.idea)}</span> <span class="tag ix-warn">missing</span>`
+                  : `<a class="l" href="${ideaHref(l.idea)}">${esc(l.title)}</a> ${stateTag(l.status)}`}</div>`).join("") || `<p class="empty">No links.</p>`}
+            </section>
+            <section class="section ix-src">${sectionHead("Came from", "", true)}
+              ${(fm.sources || []).map((s) => {
+                const title = rec.source_sessions[s.session];
+                return `<div class="edge"><span class="rel">${esc(turnsLabel(s.turns) || "session")}</span>
+                  ${title === null ? `<span class="muted">${esc(s.session)}</span> <span class="tag ix-warn">missing</span>`
+                    : `<a class="l" href="${sessionHref(s.session)}">${esc(title)}</a>`}
+                  <div class="ev">${(s.turns || []).map((n) => `<a href="${sessionHref(s.session, n)}">turn ${esc(n)}</a>`).join(", ")}</div></div>`;
+              }).join("") || `<p class="empty">Written down directly, not drawn from a conversation.</p>`}
+            </section>
+            ${notesBlock(id, "idea", rec.sections.Notes, write, "No notes yet.")}
+          </aside>
+        </div></div>`,
+      mount() {
+        const root = document.getElementById("ix-root");
+        const form = document.getElementById("ix-edit");
+        const moves = () => form.elements.statement.value.trim() !== cur.statement.trim() || form.elements.type.value !== cur.type;
+        form?.addEventListener("input", () => { document.getElementById("ix-newversion").hidden = !moves(); });
+        form?.addEventListener("submit", (e) => {
+          e.preventDefault();
+          const body = {};
+          if (form.elements.statement.value.trim() !== cur.statement.trim()) body.statement = form.elements.statement.value;
+          if (form.elements.type.value !== cur.type) body.type = form.elements.type.value;
+          if (form.elements.title.value !== fm.title) body.title = form.elements.title.value;
+          if (!Object.keys(body).length) return ui().toast("Nothing changed");
+          act(form.querySelector("button[type=submit]"), () => X().put(`/ideas/${enc(id)}`, body),
+            (r) => (r.version_moved ? `Saved as version ${r.idea.version}` : `Saved, the version stays ${r.idea.version}`));
+        });
+        listen(root, {
+          "toggle-edit": () => { form.hidden = !form.hidden; if (!form.hidden) form.elements.statement.focus(); },
+          status: (el) => act(el, () => X().put(`/ideas/${enc(id)}/status`, { status: el.dataset.value }), `Status is now ${el.dataset.value}`),
+          fork: (el) => act(el, async () => { const r = await X().post(`/ideas/${enc(id)}/fork`, {}); location.hash = ideaHref(r.idea.id); return r; }, "Forked, with no grounding"),
+          unground: (el) => confirm("Remove this grounding entry?") && act(el, () => X().post(`/ideas/${enc(id)}/unground`,
+            { target: el.dataset.target, layer: el.dataset.layer, relation: el.dataset.relation }), "Grounding removed"),
+          "save-notes": (el) => act(el, () => X().put(`/ideas/${enc(id)}/notes`, { text: el.closest(".notes-block").querySelector("textarea").value }), "Notes saved"),
+        });
+      },
+    };
+  }
+
+  // Sessions ------------------------------------------------------------------------------------
+  async function viewSessions() {
+    const { esc, plural, ago, can } = ui();
+    const { sessions } = await X().get("/sessions");
+    return {
+      html: `<div id="ix-root">
+        <div class="eyebrow"><b>Sessions</b><span>sessions/*.md</span><span>${plural(sessions.length, "session")}</span></div>
+        <h1 class="title">Conversations</h1>
+        <p class="lede">Talk a question or an idea through. The assistant answers from the knowledge base, and what you state comes back as suggestions you accept or drop.</p>
+        ${can("contributor") ? `<form class="ix-new" id="ix-new" style="max-width:640px">
+          <label class="field"><span class="label">Title</span><input type="text" name="title" placeholder="Review latency" maxlength="300"></label>
+          <div class="ix-bar"><button class="btn signal" type="submit">Start a session</button></div></form>` : ""}
+        <div class="ix-list">${sessions.map((s) => `<div class="ix-row srow">
+          <div><a class="t" href="${sessionHref(s.id)}">${esc(s.title)}</a><div class="s">${esc(s.participants.join(", "))}</div></div>
+          <span class="tag ghost">${esc(s.kind)}</span><span class="ver">${plural(s.turns, "turn")}</span>
+          <span class="loc">${plural(s.suggested, "suggestion")}</span><span class="when">${esc(ago(s.created_at))}</span></div>`).join("")
+          || `<p class="empty" style="padding:20px 0">No sessions yet.</p>`}</div></div>`,
+      mount() {
+        document.getElementById("ix-new")?.addEventListener("submit", async (e) => {
+          e.preventDefault();
+          const btn = e.target.querySelector("button[type=submit]");
+          btn.disabled = true;
+          try { location.hash = sessionHref((await X().post("/sessions", { title: e.target.elements.title.value })).session); }
+          catch (err) { btn.disabled = false; ui().toast(err.message); }
+        });
+      },
+    };
+  }
+
+  // One session: the conversation ---------------------------------------------------------------
+  const droppedHtml = (record) => {
+    const { esc } = ui();
+    if (!record) return "";
+    const lines = (record.dropped || []).map((d) => d.what === "grounding"
+      ? `<li>Grounding on <code>${esc(d.target)}</code> for "${esc(d.label)}" was dropped: ${esc(d.reason)}</li>`
+      : `<li>"${esc(d.label)}" was not filed: ${esc(d.reason)}</li>`);
+    if (!lines.length) return "";
+    return `<div class="ix-drops"><span class="label">What was not filed, and why</span><ul>${lines.join("")}</ul></div>`;
+  };
+  function suggestionHtml(s, write, lost = []) {
+    const { esc } = ui();
+    const p = s.patch || {};
+    const state = { open: "", accepted: `<span class="tag fill">accepted</span>`, dropped: `<span class="tag ghost">dropped</span>`,
+      obsolete: `<span class="tag ghost">obsolete</span>`, missing: `<span class="tag ghost">gone</span>` }[s.status] ?? `<span class="tag ghost">${esc(s.status)}</span>`;
+    if (!s.patch) return `<div class="ix-sugg done"><div class="row-meta">${state}<span class="loc">${esc(s.proposal)}</span></div></div>`;
+    const open = s.status === "open";
+    return `<div class="ix-sugg${open ? "" : " done"}" data-proposal="${esc(s.proposal)}">
+      <div class="row-meta">${typeTag(p.type)}${state}${s.idea ? `<a class="tag ghost" href="${ideaHref(s.idea)}">${esc(s.idea)}</a>` : ""}
+        ${s.decision?.note ? `<span class="loc">${esc(s.decision.note)}</span>` : ""}</div>
+      <div class="t">${esc(p.title)}</div><p class="st">${esc(p.statement)}</p>
+      ${(p.grounding || []).length ? groundingList(p.grounding) : `<div class="g"><span class="muted">No grounding yet.</span></div>`}
+      ${lost.map((d) => `<div class="g"><span class="tag ix-warn">dropped</span> Grounding dropped: ${esc(d.reason)} <code>${esc(d.target)}</code></div>`).join("")}
+      ${open && write ? `<div class="ix-bar"><button class="btn small primary" data-ix="accept" data-id="${esc(s.proposal)}">Accept</button>
+        <button class="btn small" data-ix="edit-accept" data-id="${esc(s.proposal)}">Edit and accept</button>
+        <button class="btn small" data-ix="drop" data-id="${esc(s.proposal)}">Drop</button></div>
+        <form class="ix-form" hidden data-id="${esc(s.proposal)}">
+          <label class="field"><span class="label">Type</span><select name="type">${options(TYPES, p.type)}</select></label>
+          <label class="field"><span class="label">Label</span><input type="text" name="label" value="${esc(p.title)}"></label>
+          <label class="field"><span class="label">Statement</span><textarea name="statement" rows="4">${esc(p.statement)}</textarea></label>
+          <div class="ix-bar"><button class="btn small primary" type="submit">Accept with these edits</button>
+            <button class="btn small" type="button" data-ix="edit-accept" data-id="${esc(s.proposal)}">Cancel</button></div></form>` : ""}
+    </div>`;
+  }
+  function assistantHtml(text, streaming) {
+    const { esc, answerHtml, link, labelOf, kindOf } = ui();
+    const { html, cites } = answerHtml({ text, result: !streaming });
+    return `<div class="answer${streaming ? " streaming" : ""}">${html || `<p class="empty">Reading the knowledge base.</p>`}</div>
+      ${cites.length ? `<div class="sources">${cites.map((id, n) => {
+        const k = kindOf(id), pid = k === "claim" ? id.split("#")[0] : id;
+        return `<div class="src"><span class="n">${n + 1}</span><div>${link(pid, labelOf(pid), "t")}
+          ${k === "claim" ? `<div class="c"><span class="loc">#${esc(id.split("#")[1])}</span> ${esc(labelOf(id))}</div>` : ""}</div></div>`;
+      }).join("")}</div>` : ""}`;
+  }
+
+  async function viewSession({ rest, params }) {
+    const { esc, enc, can, ago, plural, usd, fmtDate } = ui();
+    const id = decodeURIComponent(rest);
+    const rec = await X().get(`/sessions/${enc(id)}`);
+    const write = can("contributor");
+    const names = Object.fromEntries((rec.participants || []).map((p) => [p.id, p.name]));
+    const person = (t) => t.speaker !== "assistant";
+    const personTurns = new Set(rec.turns.filter(person).map((t) => t.n));
+    // A suggestion sits under the last person turn it cites (the extraction runs on the turn it has just seen).
+    const anchor = (s) => Math.max(0, ...(s.turns || []).filter((n) => personTurns.has(n)));
+    const under = {}, loose = [];
+    for (const s of rec.suggestions) (anchor(s) ? (under[anchor(s)] ||= []) : loose).push(s);
+    const hl = +params.get("turn") || 0;
+    const records = rec.turn_records || {};
+    // The grounding the extraction dropped from a suggestion, found by its label in the record of the turn it sits under.
+    const lostOf = (s) => ((records[anchor(s)] || {}).dropped || []).filter((d) => d.what === "grounding" && d.label === (s.patch || {}).title);
+    const busy = rec.in_progress;
+    const reason = !write ? "Your role on this knowledge base lets you read this conversation, not add to it."
+      : busy ? "A turn is in progress in this session. This page refreshes when it ends." : "";
+    const turnHtml = (t) => person(t)
+      ? `<article class="ix-turn${t.n === hl ? " hl" : ""}" id="ix-turn-${t.n}"><div class="ix-who"><span class="n">${esc(t.n)}</span>${esc(names[t.speaker] || t.speaker)}
+          <span class="at">${esc(fmtDate(t.at))}</span></div>
+          <div><p class="ix-said">${esc(t.text)}</p>
+          ${(under[t.n] || []).length ? `<div class="ix-suggs">${under[t.n].map((s) => suggestionHtml(s, write, lostOf(s))).join("")}</div>` : ""}
+          ${droppedHtml(records[t.n])}</div></article>`
+      : `<article class="ix-turn assistant${t.n === hl ? " hl" : ""}" id="ix-turn-${t.n}"><div class="ix-who"><span class="n">${esc(t.n)}</span>Assistant
+          <span class="at">${esc(fmtDate(t.at))}</span></div>
+          <div>${assistantHtml(t.text, false)}
+          ${records[t.reply_to]?.cost_usd != null ? `<div class="ix-cost">this turn cost ${esc(usd(records[t.reply_to].cost_usd))}</div>` : ""}</div></article>`;
+    return {
+      html: `<div id="ix-root" data-id="${esc(id)}" data-busy="${busy}">
+        <header class="record-head ix-head">
+          <div class="eyebrow"><b>Session</b><button class="copy" data-action="copy" data-text="${esc(id)}">${esc(id)}</button>
+            <span>${esc(plural(rec.total_turns, "turn"))}</span><span>${esc((rec.participants || []).map((p) => p.name || p.id).join(", "))}</span>
+            <span>started ${esc(ago(rec.frontmatter.created_at))}</span></div>
+          <h1 class="title wide">${esc(rec.title)}</h1>
+          ${rec.shared ? `<div class="ix-note ix-shared">Every reader of this knowledge base can read this session and its suggestions.</div>` : ""}
+          <div class="actions"><a class="btn" href="#/x/${NAME}/sessions">All sessions</a>
+            ${rec.ideas.length ? `<span class="loc">ideas from it: ${rec.ideas.map((i) => `<a href="${ideaHref(i)}">${esc(i)}</a>`).join(", ")}</span>` : ""}</div>
+        </header>
+        <div class="ix-thread" id="ix-thread">${rec.turns.map(turnHtml).join("")
+          || `<p class="empty" style="padding:22px 0">Nothing said yet. Say what you are thinking about.</p>`}
+          ${loose.length ? `<div class="ix-suggs" style="padding:18px 0">${loose.map((s) => suggestionHtml(s, write, lostOf(s))).join("")}</div>` : ""}</div>
+        <form class="ix-say" id="ix-say">
+          <textarea name="text" rows="3" aria-label="What you want to say" ${reason ? "disabled" : ""}
+            placeholder="Say what you think. Questions, ideas, hypotheses, assumptions, and decisions you state come back as suggestions."></textarea>
+          <div class="ix-bar"><button class="btn signal" type="submit" ${reason ? "disabled" : ""}>Say</button>
+            ${reason ? `<span class="why">${esc(reason)}</span>` : `<span class="loc">cmd or ctrl + enter sends. A turn calls a model and costs money.</span>`}</div>
+        </form>
+        ${notesBlockSession(id, rec, write)}
+      </div>`,
+      mount() {
+        const root = document.getElementById("ix-root"), thread = document.getElementById("ix-thread");
+        const target = hl && document.getElementById(`ix-turn-${hl}`);
+        if (target) target.scrollIntoView({ block: "center" }); else if (rec.turns.length) document.getElementById("ix-say").scrollIntoView({ block: "end" });
+        if (busy) pollUntilIdle(id);
+        const form = document.getElementById("ix-say");
+        const area = form.elements.text;
+        if (restore.text && !area.disabled) { area.value = restore.text; restore.text = ""; }
+        area.addEventListener("keydown", (e) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) { e.preventDefault(); form.requestSubmit(); } });
+        form.addEventListener("submit", (e) => {
+          e.preventDefault();
+          const text = area.value.trim();
+          if (!text || area.disabled) return;
+          send(id, text, form, thread, rec.turns.length + 1, names);
+        });
+        root.addEventListener("submit", (e) => {
+          const f = e.target.closest(".ix-form");
+          if (!f) return;
+          e.preventDefault();
+          const p = rec.suggestions.find((s) => s.proposal === f.dataset.id)?.patch || {};
+          const body = {};
+          if (f.elements.type.value !== p.type) body.type = f.elements.type.value;
+          if (f.elements.label.value !== p.title) body.label = f.elements.label.value;
+          if (f.elements.statement.value !== p.statement) body.statement = f.elements.statement.value;
+          act(f.querySelector("button[type=submit]"), () => X().post(`/suggestions/${enc(f.dataset.id)}/accept`, body), acceptedMessage);
+        });
+        listen(root, {
+          accept: (el) => act(el, () => X().post(`/suggestions/${enc(el.dataset.id)}/accept`, {}), acceptedMessage),
+          drop: (el) => act(el, () => X().post(`/suggestions/${enc(el.dataset.id)}/drop`, {}), "Dropped. It will not be suggested again."),
+          "edit-accept": (el) => { const f = root.querySelector(`.ix-form[data-id="${CSS.escape(el.dataset.id)}"]`); f.hidden = !f.hidden; },
+          "save-notes": (el) => act(el, () => X().put(`/sessions/${enc(id)}/notes`, { text: el.closest(".notes-block").querySelector("textarea").value }), "Notes saved"),
+        });
+      },
+    };
+  }
+  const notesBlockSession = (id, rec, write) => notesBlock(id, "session", rec.sections.Notes, write, "No notes yet.");
+  function acceptedMessage(r) {
+    const a = r.applied || {};
+    const dropped = (a.grounding_dropped || []).length;
+    if (r.outcome && r.outcome !== "approved") return `This suggestion is ${r.outcome}.`;
+    return `Accepted${a.idea ? ` as ${a.idea}` : ""}${dropped ? `. ${ui().plural(dropped, "grounding entry", "grounding entries")} did not hold and ${dropped === 1 ? "was" : "were"} left out` : ""}`;
+  }
+
+  // While another tab or person runs a turn here, look again until it ends.
+  function pollUntilIdle(id, n = 0) {
+    setTimeout(async () => {
+      if (!document.querySelector(`#ix-root[data-id="${CSS.escape(id)}"]`) || n > 100) return;
+      try { if (!(await X().get(`/sessions/${ui().enc(id)}`)).in_progress) return ui().reload(); } catch (e) { /* keep looking */ }
+      pollUntilIdle(id, n + 1);
+    }, 3000);
+  }
+
+  // Say something: the person's turn appears at once, the reply streams in, and the page is drawn again when the turn ends.
+  function send(id, text, form, thread, next, names) {
+    const { esc, api, toast, reload, fmtDate } = ui();
+    form.querySelectorAll("textarea, button").forEach((el) => { el.disabled = true; });
+    thread.querySelector("p.empty")?.remove();
+    thread.insertAdjacentHTML("beforeend", `<article class="ix-turn" id="ix-turn-${next}"><div class="ix-who"><span class="n">${next}</span>You</div><div><p class="ix-said">${esc(text)}</p></div></article>
+      <article class="ix-turn assistant" id="ix-live"><div class="ix-who"><span class="n">${next + 1}</span>Assistant</div><div id="ix-live-body"><p class="ix-trace"></p>
+        <div class="answer streaming"><p class="empty">Reading the knowledge base.</p></div></div></article>`);
+    document.getElementById("ix-live").scrollIntoView({ block: "center" });
+    const t = { text: "", tools: [] };
+    const paint = () => {
+      const body = document.getElementById("ix-live-body");
+      if (!body) return;
+      body.innerHTML = `<p class="ix-trace">${t.tools.map((n) => `<span>${esc(n)}</span>`).join("")}</p>${assistantHtml(t.text, true)}`;
+    };
+    const failed = (msg) => { document.getElementById("ix-live")?.remove(); document.getElementById(`ix-turn-${next}`)?.remove(); toast(msg);
+      form.querySelectorAll("textarea, button").forEach((el) => { el.disabled = false; }); };
+    const lost = () => { toast("The turn was interrupted; reloading the session."); reload(); };
+    const onEvent = (ev) => {
+      if (ev.type === "tool_use") { t.tools.push(ev.name); paint(); }
+      else if (ev.type === "text") { t.text += ev.delta; paint(); }
+      else if (ev.type === "final") { t.text = ev.text; paint(); }
+      else if (ev.type === "notice") toast(ev.text);
+      else if (ev.type === "error") { toast(ev.text); reload(); }           // after the turn started: the session shows what was stored
+      else if (ev.type === "ideation") {
+        if (ev.status !== "success") toast(`The reply failed: ${ev.error || "no reason given"}. ${ev.stored === false ? "Nothing was stored." : "What you said is kept."}`);
+        else if (ev.suggested?.length) toast(`${ui().plural(ev.suggested.length, "suggestion")} filed from this turn`);
+        for (const n of ev.notes || []) toast(n);                           // notes are for the person who ran the turn, not the record
+        if (ev.stored === false) restore.text = text;                       // the server kept nothing: give the text back
+        reload();
+      }
+    };
+    X().post(`/sessions/${ui().enc(id)}/say`, { text })
+      .then((r) => api.stream(r.id, onEvent, lost))
+      .catch((e) => failed(e.message));                                     // refused before it started: nothing was stored
+  }
+  const restore = { text: "" };
+
+  // The Review page: what an ideation proposal says, readable, above the patch the core shows ---------
+  function sessionLine(patch) {
+    return patch.session ? `<div class="loc">from <a href="${sessionHref(patch.session, (patch.turns || [])[0])}">${ui().esc(patch.session)}${(patch.turns || []).length ? `, ${ui().esc(turnsLabel(patch.turns))}` : ""}</a></div>` : "";
+  }
+  // Evidence that is a result of a test run (`kind: "result"`) is shown as its id and quote, with no link: the core's evidence
+  // list leaves such items out, since it links every item to a paper.
+  function resultEvidence(p) {
+    const { esc, quote } = ui();
+    const rows = (p.evidence || []).filter((e) => e && e.kind === "result");
+    return rows.length ? `<div class="ev">${rows.map((e) => `<div><code>${esc(e.paper_id)}</code>: ${quote(e.quote || e.evidence, e.location)}</div>`).join("")}</div>` : "";
+  }
+  const proposals = {
+    "ideation-suggest": (p) => {
+      const q = p.patch || {}, { esc } = ui();
+      return `<div class="ix-review"><div class="row-meta">${typeTag(q.type)}<b>${esc(q.title)}</b></div><p class="st">${esc(q.statement)}</p>
+        ${(q.grounding || []).length ? groundingList(q.grounding) : `<div class="g"><span class="muted">No grounding yet.</span></div>`}${sessionLine(q)}</div>${resultEvidence(p)}`;
+    },
+    "ideation-ground": (p) => {
+      const q = p.patch || {}, { esc } = ui();
+      return `<div class="ix-review"><div class="row-meta"><span class="tag ghost">idea</span><a href="${ideaHref(q.idea_id)}">${esc(q.idea_id)}</a></div>${groundingList([q])}</div>${resultEvidence(p)}`;
+    },
+    "ideation-status": (p) => {
+      const q = p.patch || {}, { esc } = ui();
+      return `<div class="ix-review"><div class="row-meta"><span class="tag ghost">idea</span><a href="${ideaHref(q.idea_id)}">${esc(q.idea_id)}</a>
+        <span class="label">new status</span>${stateTag(q.status)}
+        ${q.result ? `<span class="label">because of</span><code>${esc(q.result)}</code>` : ""}</div></div>${resultEvidence(p)}`;
+    },
+  };
+
+  window.AcadusExt.register({
+    name: NAME,
+    nav: [{ path: "ideas", label: "Ideas" }, { path: "sessions", label: "Sessions" }],
+    views: { "": viewIdeas, ideas: viewIdeas, idea: viewIdea, sessions: viewSessions, session: viewSession },
+    proposals,
+  });
+})();

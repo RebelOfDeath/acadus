@@ -8,7 +8,7 @@ in the CLI. This package imports from the core only what an external package cou
 See design/ideation.md and docs/ideation.md."""
 from acadus_kb.extensions import Extension, Stage
 
-from . import cli, recheck, tools
+from . import cli, recheck, tools, webapi
 from .check import check, check_result_evidence
 from .indexhook import INDEX
 from .proposals import PROPOSAL_KINDS
@@ -51,4 +51,8 @@ EXTENSION = Extension(
     on_enable=on_enable,
     evidence_kinds={"result": check_result_evidence},
     node_kind_of=tools.node_kind_of,
+    web_routes=webapi.routes(),
+    web_assets_package="acadus_kb.ideation.pages",
+    web_scripts=("ideation.js",),
+    nav=(("ideas", "Ideas"), ("sessions", "Sessions")),
 )

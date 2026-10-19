@@ -52,10 +52,11 @@ JOBS_KIND_COLUMN = 32      # the width of jobs.kind in the control-plane databas
 class ProposalKind:
     """A proposal kind an extension adds. `applier(ctx, patch, data)` is
     called like a core applier (it may raise `apply.Obsolete`);
-    `agent_may_file` lets the `propose` tool (and so an agent) file it."""
+    `agent_may_file` lets the `propose` tool (and so an agent) file it, after `check(patch)` (when given) finds nothing wrong."""
     required_keys: tuple
     applier: Callable
     agent_may_file: bool = False
+    check: Callable | None = None       # patch -> why it cannot be applied, or None; run when `propose` files the kind
 
 
 @dataclass(frozen=True)

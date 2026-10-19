@@ -2,7 +2,7 @@
 
 Ideation keeps the questions, ideas, hypotheses, assumptions, and decisions of a research project next to the papers they come from. Each one is a record in the knowledge base with a stable id, a version history, a status, and links to the claims, papers, concepts, and challenges that support, contest, or extend it. It is an [extension](architecture.md#extensions): a knowledge base that does not turn it on has none of what this page describes.
 
-Machines suggest and a person decides. An agent can read ideas and file suggestions through MCP, and a person accepts or drops each suggestion in the CLI. What is checked, and when: every write through `acadus-kb` (a command, an accepted suggestion, a tool-filed proposal) confirms that a grounding quote occurs in its target's text, that links name real ideas, and that the version history only grows. An idea with no grounding says so. A person who edits a file by hand makes their own decision, and `acadus-kb ideation check` shows what no longer holds.
+Machines suggest and a person decides. An agent can read ideas and file suggestions through MCP, and a person accepts or drops each suggestion in the CLI or the [web UI](#in-the-web-ui). What is checked, and when: every write through `acadus-kb` (a command, an accepted suggestion, a tool-filed proposal) confirms that a grounding quote occurs in its target's text, that links name real ideas, and that the version history only grows. An idea with no grounding says so. A person who edits a file by hand makes their own decision, and `acadus-kb ideation check` shows what no longer holds.
 
 ## Turning it on
 
@@ -44,7 +44,7 @@ A change becomes a new idea only when a person says so with `ideation fork`, whi
 
 ### Grounding
 
-A grounding entry has a `target` (a claim id, paper id, concept slug, or challenge slug), a `layer` (`local`, or the name of an upstream), a `relation` (`supports`, `contests`, `extends`, or `about`), an `evidence` quote, an optional `location`, and a `state` (`suggested` or `accepted`).
+A grounding entry has a `target` (a claim id, paper id, concept slug, or challenge slug; filing checks it against an id pattern, letters, digits, `.`, `_`, `-`, and `#c<n>` for a claim), a `layer` (`local`, or the name of an upstream), a `relation` (`supports`, `contests`, `extends`, or `about`), an `evidence` quote, an optional `location`, and a `state` (`suggested` or `accepted`).
 
 The quote must be text the target's record holds, checked by containment. The quote and each of the target's texts are normalized the way the card evidence check does (whitespace, case, quotes, dashes, ligatures), and the quote must occur inside one of them. Each text is tried on its own, texts are never joined, and there is no fuzzy match: a reworded quote does not hold. A quote needs at least 4 words and 20 characters. The target's texts are:
 
@@ -117,7 +117,7 @@ Code drops:
 - a grounding entry whose quote the target does not hold (the same containment check as `ideation ground`: at least 4 words and 20 characters, no fuzzy match);
 - a whole item that cites a turn that is not one of your turns in this session (the assistant's turns, or turns that do not exist), or cites none.
 
-What survives is filed as an `ideation-suggest` proposal that names the session and turns, and its id is added to the session's `suggested`. The proposal machinery keeps a rejected proposal, so an item you dropped is not suggested again from the same turns, and one still open is not filed twice. An item with no surviving grounding is still suggested, and says "No grounding yet." once accepted. The result of `say` lists what was filed, and what was dropped and why (the session file does not record drops), plus notes such as a skipped extraction.
+What survives is filed as an `ideation-suggest` proposal that names the session and turns, and its id is added to the session's `suggested`. The proposal machinery keeps a rejected proposal, so an item you dropped is not suggested again from the same turns, and one still open is not filed twice. An item with no surviving grounding is still suggested, and says "No grounding yet." once accepted. The result of `say` lists what was filed, and what was dropped and why, plus notes such as a skipped extraction. The session file does not record the drops; the web page keeps what was filed and what was dropped or skipped, with the reasons, for each turn in `.acadus-kb/ideation/turns/<session>.json` (derived state outside git, so a turn made on another machine has none). Notes and error text, which can carry a provider's or a layer's exception message, are in the result and the live stream only.
 
 Failures never take the command down. If the reply fails, no assistant turn is stored and the error is returned; your turn stays. If the extraction fails, the reply is kept and a note says so.
 
@@ -306,6 +306,52 @@ acadus-kb ideation show IDEA_ID
 ```
 
 The commands are in [Commands](cli.md#ideation). `--user EMAIL` names who is acting; the default is `ACADUS_USER`, then the `user.email` of the knowledge base's git repository (never the placeholder `init` writes). With none of them the command asks for `--user` or `ACADUS_USER`; a login name is never recorded. Like `proposals approve`, the writing commands leave the git commit to you or to the next sync.
+
+## In the web UI
+
+`acadus-kb serve web` and the org server show an **Ideas** and a **Sessions** entry in the rail after the core ones, for a knowledge base that enables ideation. The views are one script, `ideation.js`, which the page loads only for such a knowledge base, with the core's own styles and a small stylesheet beside the script. Everything a role cannot do is left out of the page and refused by the server as well: readers read, and contributors write (see [Roles](#roles-in-the-web-ui)).
+
+**Ideas** (`#/x/ideation/ideas`) lists every idea with its type, title, status, version, how many accepted grounding entries it has, and when it changed. An idea with none carries a red "no grounding" mark, and one with a stale entry a "stale" mark. The filters are type, status, author, and "stale only". **New idea** opens a form for a type, a title, and a statement.
+
+![The ideas list](images/ideation-ideas.png)
+
+**An idea** (`#/x/ideation/idea/<id>`) shows the statement, the status control, and:
+
+- the **grounding** as a table: the target linked to its record page in its layer (a claim opens its paper at the claim, a concept or challenge its own page), the relation, the quote with its location, who accepted it and when, and a **stale** or **unverified** mark with its reason. A layer badge appears as soon as one entry comes from an upstream. Suggested entries are listed dimmed. An idea with no accepted grounding says `No grounding yet.`, and one whose every entry is stale says `Every accepted grounding entry is stale.`;
+- the **versions**, the current one first, each with its statement, type, author, and time;
+- **links** to other ideas (a link whose idea has gone is marked missing) and **came from**, which links the session and each turn the idea was drawn from (`#/x/ideation/session/<id>?turn=n` highlights that turn);
+- your **notes**, edited in place like the notes on a paper page.
+
+![An idea with grounding and two versions](images/ideation-idea.png)
+
+![An idea whose grounding has gone stale](images/ideation-idea-stale.png)
+
+![An idea with no grounding](images/ideation-idea-ungrounded.png)
+
+**Edit** changes the title, type, and statement. Before you save, the page says when the change makes a new version ("Changing the statement or the type makes version 3. Version 2 stays in the history below"); a new title alone keeps the version. **Fork** creates an idea with a `derived-from` link and no grounding. Adding grounding and links stays on the command line (`ideation ground`, `ideation link`) or comes from a conversation.
+
+**Sessions** (`#/x/ideation/sessions`) lists conversations and starts one. **A session** (`#/x/ideation/session/<id>`) is the conversation: the turns in order, each person by name or id, and the assistant's replies with the same numbered citations as Ask (each `[[claim id]]` links to the claim, and the sources are listed under the reply). Under the person turn that produced them, the suggestions show the type, label, statement, and grounding with its quotes, and **Accept**, **Edit and accept** (an inline form for the type, label, and statement), and **Drop**. What the extraction dropped for a turn is listed under it with the reasons (grounding whose quote the target does not hold, a target the fact pack did not contain, an item dropped or accepted earlier). On a shared knowledge base the page says: "Every reader of this knowledge base can read this session and its suggestions." A suggestion whose grounding was dropped says so on its card.
+
+![A conversation with suggestions under the turn that produced them](images/ideation-session.png)
+
+The input box sends a turn on **Say** (or cmd or ctrl and enter). The page shows your turn at once, then streams the reply with the tools it calls, and draws the session again when the turn ends, so the suggestions appear under your turn. The box is disabled, with the reason beside it, while a turn is in progress in the session and when your role cannot write.
+
+Ideation suggestions are proposals, so they also appear on the core **Review** page, with a readable summary above the patch: the type, label, statement, grounding with quotes, and a link to the session and turn.
+
+![An ideation suggestion on the Review page](images/ideation-review.png)
+
+### Roles in the web UI
+
+The routes are under `/api/x/ideation` ([JSON API](web-ui.md#json-api)) and every write calls the function the command line calls, with the signed-in person as the actor.
+
+| Role | Routes |
+|---|---|
+| reader | `GET /ideas` (filters `type`, `status`, `author`, `about`, `stale`, `limit`), `GET /ideas/<id>`, `GET /sessions`, `GET /sessions/<id>` (all turns, each suggestion's state, the drops recorded for each turn), `GET /suggestions` (open ideation proposals) |
+| contributor | `POST /ideas`, `PUT /ideas/<id>` (the answer says whether the version moved), `PUT /ideas/<id>/status`, `POST /ideas/<id>/ground` and `/unground` (`replace` is accepted), `POST /ideas/<id>/link` (`remove` unlinks), `POST /ideas/<id>/fork`, `PUT /ideas/<id>/notes`, `POST /sessions`, `POST /sessions/<id>/say`, `PUT /sessions/<id>/notes`, `POST /suggestions/<id>/accept` (optional `label`, `statement`, `type`) and `/drop` |
+
+A write that an operation refuses answers 400 with its message. On the org server, the change is committed to the knowledge base's repository like any other write made in the server, and the audit log records who and which record, never the text.
+
+`POST /sessions/<id>/say` starts the turn in the background and answers `{"id": ...}`; the page reads `GET /api/stream/<id>`, the stream Ask uses. The events are the reply's `text` deltas, `tool_use`, `tool_result`, `notice`, and `final`, the reply's own end as `reply_result` (or `reply_error`), and then one `ideation` event with the turn's result (`status`, `reply`, `suggested`, `dropped`, `notes`, `cost_usd`), which ends the stream. On the org server only the person who started the turn can read the stream, a maintainer included, and the turn runs on the server's provider within `limits.ask_budget_usd` and `jobs.max_concurrent_asks`, as Ask does.
 
 ## From an agent
 

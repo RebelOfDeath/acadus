@@ -1205,6 +1205,21 @@ def test_the_page_script_survives_a_broken_extension():
     assert "<i>s</i>" in out["mountThrows"]
     assert "Nothing at" in out["notAFunction"] and "Nothing at" in out["protoKey"]
     assert "memos a" in out["prefix"] and "good front" in out["front"]
+    assert "<i>memo p0</i>" in out["review"] and out["review"].count('<article class="prop">') == 8     # an extension's view of its own kind
+    assert "result-x-aaaaaa" not in out["review"] and 'href="#/paper/pap1"' in out["review"]   # evidence of kind result is left to the extension
+    # the ideation page script's renderers: values are escaped, a result is shown by id and quote and never linked
+    assert "T &lt;i&gt;1&lt;/i&gt;" in out["review"] and "<b>hypothesis</b>" not in out["review"] and "T <i>1</i>" not in out["review"]
+    assert 'href="#/x/ideation/idea/idea-a-aaaaaa"' in out["review"] and 'href="#/x/ideation/session/session-20261019-aaaaaa?turn=2"' in out["review"]
+    assert "<code>result-y-bbbbbb</code>" in out["review"] and "the result says so" in out["review"] and "#/paper/result-y-bbbbbb" not in out["review"]
+    # a kind that does not start with the extension's name is not rendered, and a core kind's evidence is listed as ever
+    assert "<i>other</i>" not in out["review"] and 'href="#/paper/result-z-cccccc"' in out["review"]
+    # a hostile grounding target is inert text on the Review page and on the session page (HTML injection)
+    for page in (out["review"], out["session"]):
+        assert '<button data-action="decide" data-outcome="approved" data-id="ZZZ">' not in page and "INJECTED</button>" not in page
+    assert "%22%3E%3Cbutton" in out["session"] and "Grounding dropped: the quote is not text the claim holds" in out["session"]
+    assert "Every reader of this knowledge base can read this session and its suggestions." in out["session"]
+    assert out["lost"]["lost"] is True and out["lost"]["seen"] == []        # a stream that closes without its end event is reported
+    assert "sum 1" in out["review"] and "sum 2" in out["review"] and "<i>memo p1</i>" not in out["review"]   # a throwing or absent one costs nothing else
     assert "Every paper" in out["core"] and out["coreRailAfter"]
     assert "Nothing at" in out["before"] and "late view" in out["afterRegister"] and out["lateRail"]
 

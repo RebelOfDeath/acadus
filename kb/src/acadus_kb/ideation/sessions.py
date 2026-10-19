@@ -195,6 +195,16 @@ def append_turn(store, session_id: str, speaker: str, text: str, now: str | None
     return turn
 
 
+def set_notes(store, session_id: str, text: str) -> dict:
+    """Replaces the human-owned `## Notes` of a session; the turns and everything else stay as they are."""
+    fm, notes = load(store, session_id)
+    text = text.replace("\r\n", "\n").strip()
+    changed = text != notes.strip()
+    if changed:
+        put(store, fm, f"\n{text}\n" if text else "")
+    return {"session": fm, "changed": changed}
+
+
 def add_suggested(store, session_id: str, proposal_ids: list[str]) -> list[str]:
     """Adds proposal ids that are not there yet, at the end. Returns the ones added."""
     fm, notes = load(store, session_id)
@@ -240,3 +250,37 @@ def flush_pending(store, session_id: str) -> int:
 
 def clear_pending(kb, session_id: str) -> None:
     pending_path(kb, session_id).unlink(missing_ok=True)
+
+
+# What each turn did with its extraction ----------------------------------------------------------------------
+
+def turns_path(kb, session_id: str):
+    return kb.state / "ideation" / "turns" / f"{session_id}.json"
+
+
+def turn_records(kb, session_id: str) -> dict[int, dict]:
+    """What each turn's extraction dropped, skipped, and noted, by the number of the person turn: `{filed, dropped,
+    cost_usd}`. Derived state under `.acadus-kb/`, outside git, so a turn made on another machine has none."""
+    import json
+    try:
+        data = json.loads(turns_path(kb, session_id).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return {int(k): v for k, v in data.items() if isinstance(v, dict)} if isinstance(data, dict) else {}
+
+
+def record_turn(kb, session_id: str, turn: int, result: dict) -> None:
+    """Keeps the drop reasons and notes of a turn so a page can show them later; the stream carries them live."""
+    import json
+    from acadus_kb.util import atomic_write
+    # Only what every reader of a shared KB may see: what was filed and what was dropped or skipped, with the
+    # reasons code wrote. Notes and errors can carry a provider's or a layer's exception text, so they stay in the live
+    # event for the person who ran the turn.
+    keep = {"filed": [{k: f.get(k) for k in ("proposal", "type", "label", "grounding")} for f in result.get("suggested") or []],
+            "dropped": [{k: d.get(k) for k in ("what", "label", "target", "reason", "proposal") if d.get(k) is not None}
+                        for d in result.get("dropped") or []],
+            "cost_usd": result.get("cost_usd"), "at": now_utc()}
+    p = turns_path(kb, session_id)
+    p.parent.mkdir(parents=True, exist_ok=True)
+    atomic_write(p, json.dumps({**{str(k): v for k, v in turn_records(kb, session_id).items()}, str(turn): keep},
+                               ensure_ascii=False, indent=1))

@@ -17,8 +17,11 @@ Nothing raises past `turn`: a failure is a result with `status: failure`, and th
 from __future__ import annotations
 
 import json
+import os
 import re
 import time
+import uuid
+from datetime import datetime, timezone
 
 from acadus_kb import ask, extensions, index, providers, upstreams
 from acadus_kb.kb import KB, KBError, Lock, LockBusy, RunLog, Store
@@ -93,19 +96,45 @@ def _write(kb: KB, label: str, fn, wait_s: float = 2.0, sid: str | None = None):
             time.sleep(0.25)
 
 
+PROCESS_TOKEN = uuid.uuid4().hex        # names this process; a lock file from the same pid with another token is a restart's leftover
+LOCK_MARGIN_S = 60
+
+
 class TurnLock(Lock):
-    """One turn at a time in a session: a lock file per session under `.acadus-kb/ideation/locks/`, stale-pid aware
-    like the core's lock. Held for the whole turn, model calls included, which is why it is not the writer lock."""
+    """One turn at a time in a session: a lock file per session under `.acadus-kb/ideation/locks/`. Held for the
+    whole turn, model calls included, which is why it is not the writer lock. The lock is stale when its process is
+    gone, when the same pid has another start token (a restart reused the pid), or when it is older than the turn's
+    time limit (`web.ask_timeout_s`) plus a margin, so a hung or killed turn never locks a session for good."""
 
     def __init__(self, kb: KB, session_id: str):
         super().__init__(kb, "ideation turn")
         self.path = kb.state / "ideation" / "locks" / f"{session_id}.lock"
+        self.extra = {"token": PROCESS_TOKEN}
+        self.limit_s = _num({"x": kb.config.get("web.ask_timeout_s")}, "x", 600, float) + LOCK_MARGIN_S
+
+    def _stale(self) -> bool:
+        if super()._stale():
+            return True
+        info = self._info()
+        if info.get("pid") == os.getpid() and info.get("token") not in (None, PROCESS_TOKEN):
+            return True
+        try:
+            started = datetime.fromisoformat(str(info.get("at")).replace("Z", "+00:00"))
+        except ValueError:
+            return True
+        return (datetime.now(timezone.utc) - started).total_seconds() > self.limit_s
 
     def __enter__(self):
         try:
             return super().__enter__()
         except LockBusy:
             raise KBError("a turn is already in progress in this session") from None
+
+
+def turn_in_progress(kb: KB, session_id: str) -> bool:
+    """Whether a live process is in the middle of a turn of this session (its lock file names a process that exists)."""
+    lock = TurnLock(kb, session_id)
+    return lock.path.exists() and not lock._stale()
 
 
 def flush(kb: KB, session_id: str) -> int:
@@ -413,29 +442,32 @@ def plan(kb: KB, session_id: str, text: str, user=None) -> dict:
 
 
 def turn(kb: KB, session_id: str, text: str, user=None, *, emit=None, role: str | None = None) -> dict:
-    """Runs one turn for the person `user` (see `ops.who`). Never raises."""
+    """Runs one turn for the person `user` (see `ops.who`). Never raises. A failure says in `stored` whether the
+    person's turn was written, so a page knows whether to keep what it showed."""
+    state = {"stored": False}
     try:
-        return _turn(kb, session_id, text, user, emit or (lambda ev: None), role)
+        return _turn(kb, session_id, text, user, emit or (lambda ev: None), role, state)
     except KBError as e:
-        return {"status": "failure", "session": session_id, "error": str(e)}
+        return {"status": "failure", "session": session_id, "error": str(e), "stored": state["stored"]}
     except Exception as e:      # a bug or a provider fault must not take the command or the MCP server down
-        return {"status": "failure", "session": session_id, "error": f"{type(e).__name__}: {e}"}
+        return {"status": "failure", "session": session_id, "error": f"{type(e).__name__}: {e}", "stored": state["stored"]}
 
 
-def _turn(kb: KB, session_id: str, text: str, user, emit, role) -> dict:
+def _turn(kb: KB, session_id: str, text: str, user, emit, role, state: dict) -> dict:
     who = ops.who(kb, user)
     cfg = settings(kb)
     text = check_text(kb, text)
     if not sessions.exists(Store(kb), session_id):
         raise KBError(f"no session {session_id!r}")
     with TurnLock(kb, session_id):
-        return _locked_turn(kb, session_id, text, who, cfg, emit, role)
+        return _locked_turn(kb, session_id, text, who, cfg, emit, role, state)
 
 
-def _locked_turn(kb: KB, session_id: str, text: str, who: str, cfg: dict, emit, role) -> dict:
+def _locked_turn(kb: KB, session_id: str, text: str, who: str, cfg: dict, emit, role, state: dict) -> dict:
     # 1. Store the person's turn (after any reply an earlier turn could not write); the lock is gone before any model call.
     person = _write(kb, "ideation say", lambda s: sessions.append_turn(s, session_id, who, text), sid=session_id)
-    out: dict = {"status": "success", "session": session_id, "turn": person["n"], "notes": []}
+    state["stored"] = True
+    out: dict = {"status": "success", "session": session_id, "turn": person["n"], "notes": [], "stored": True}
     log = _run_log(kb, "ideation say")
     spent = 0.0
     try:
@@ -480,6 +512,10 @@ def _locked_turn(kb: KB, session_id: str, text: str, who: str, cfg: dict, emit, 
     finally:
         log.finish({"session": session_id, "turn": person["n"], "cost_usd": round(spent, 6)})
         out["run_log"] = str(log.path.relative_to(kb.root))
+        try:
+            sessions.record_turn(kb, session_id, person["n"], out)
+        except OSError:
+            pass            # derived state: a page that cannot show the reasons later still has the stream
         try:
             index.update(kb)
         except Exception as e:
