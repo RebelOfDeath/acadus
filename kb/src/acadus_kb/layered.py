@@ -272,6 +272,16 @@ def _search_layer(kb, name: str, query_text: str, kind, limit: int, raw: bool) -
 
 # Records -----------------------------------------------------------------------------
 
+def as_layer(k, name: str):
+    """A copy of an upstream's KB that knows which layer of the reading KB it is (`layer_name`), so an extension's
+    getter can label what it returns: an idea of an upstream whose grounding names that upstream's own records
+    shows them in the upstream's layer. The reading KB's other code never looks at it."""
+    import copy
+    k = copy.copy(k)
+    k.layer_name = name
+    return k
+
+
 def get(kb, node_id: str, user=None, layer=None, ctx_layers=()) -> dict:
     sel = select_layers(kb, layer, ctx_layers)
     if not sel.federated:
@@ -279,6 +289,8 @@ def get(kb, node_id: str, user=None, layer=None, ctx_layers=()) -> dict:
     first_error = None
     for name in sel.names:
         k = layer_kb(kb, name)
+        if name != LOCAL:
+            k = as_layer(k, name)
         try:
             res = query.get(k, node_id, user=user if name == LOCAL else None)
         except KBError as e:

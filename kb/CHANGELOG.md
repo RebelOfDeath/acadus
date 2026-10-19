@@ -24,6 +24,30 @@
   a filer can withdraw their own proposal; `ideation authors map OLD NEW` maps
   declared ids to sign-in emails before a folder is hosted. `propose` kinds can
   carry an `on_file` hook.
+- Contributing an idea to a group knowledge base, and reading a group's ideas.
+  `acadus-kb ideation contribute IDEA --to UPSTREAM [--plan] [--user]` (also the
+  MCP tool `idea_contribute`, the idea page's Contribute button, and
+  `POST /kb/<own>/api/contribute` with `kind: "idea"`) sends the idea's type,
+  title, current statement, earlier versions, authors, and accepted grounding on
+  the upstream's own records; sessions, turn text, notes, suggested grounding,
+  results, and grounding on other records never leave, and `--plan` lists what
+  was left out and why. It arrives as an `ideation-contribute` proposal that
+  only the contribution path files; approving creates a new draft idea with the
+  versions kept, its grounding checked again, and `contributed_by`,
+  `contributed_at`, and `contributed_from`, and the contributor's next pull
+  links their idea to it (`contributed-as`; an idea's links may now name a
+  layer). The core gains a seam for this, `Extension.contribution_kinds`: the
+  core's privacy refusal and size caps run on every payload before the
+  extension's own check, a knowledge base that does not enable the extension
+  refuses the kind, and the server's table, the statuses, and `acadus-kb
+  contributions` treat it like a core kind. Mirrors keep the public record
+  folders of every installed extension (never a private one), and the `ideas`
+  tool, `ideation list` and `show`, `get`, and the web list and page take a
+  `layer` and show a layer badge. A mirror of a personal knowledge base drops
+  its sessions and its ideas' notes and suggested grounding
+  (`Extension.strip_personal`). The first pull after upgrading fetches every
+  mirror again, because what a mirror keeps changed. See
+  `docs/ideation.md#contributing-an-idea`.
 - Ideation in the web UI: **Ideas** and **Sessions** in the rail for a
   knowledge base that enables it. The ideas list filters by type, status,
   author, and stale grounding; an idea page shows its versions, a grounding

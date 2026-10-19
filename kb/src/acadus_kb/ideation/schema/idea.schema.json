@@ -46,6 +46,9 @@
       }
     },
     "suggested_by": { "type": "string" },
+    "contributed_by": { "type": "string" },
+    "contributed_at": { "type": "string" },
+    "contributed_from": { "type": "string" },
     "created_at": { "type": "string" },
     "created_by": { "type": "string" },
     "updated_at": { "type": "string" },
@@ -76,8 +79,9 @@
         "required": ["idea", "relation"],
         "properties": {
           "idea": { "type": "string" },
-          "relation": { "enum": ["refines", "derived-from", "supersedes", "depends-on"] },
-          "version": { "type": ["integer", "null"], "minimum": 1 }
+          "relation": { "enum": ["refines", "derived-from", "supersedes", "depends-on", "contributed-as"] },
+          "version": { "type": ["integer", "null"], "minimum": 1 },
+          "layer": { "type": "string", "pattern": "^[a-z0-9][a-z0-9_-]{0,39}$" }
         }
       }
     },

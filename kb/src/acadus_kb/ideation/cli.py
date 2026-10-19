@@ -3,6 +3,7 @@ change on a `Store`, and lets the validation gate decide before anything lands; 
 leaves the git commit to the person (or to the next sync)."""
 from __future__ import annotations
 
+import json
 import sys
 from pathlib import Path
 
@@ -73,15 +74,19 @@ def cmd_new(args) -> dict:
 def cmd_list(args) -> dict:
     kb = _kb(args)
     res = view.list_ideas(kb, type=args.type, status=args.status, author=args.author, about=args.about,
-                          stale=True if args.stale else None, limit=args.limit)
-    _table([[i["id"], i["type"], i["status"], f"v{i['version']}", i["title"], i["accepted_grounding"]]
-            for i in res["ideas"]], ["id", "type", "status", "version", "title", "grounding"])
+                          stale=True if args.stale else None, limit=args.limit, layer=core_cli._layer(args))
+    layered = "layers" in res
+    _table([[*([i["layer"]] if layered else []), i["id"], i["type"], i["status"], f"v{i['version']}", i["title"],
+             i["accepted_grounding"]] for i in res["ideas"]],
+           [*(["layer"] if layered else []), "id", "type", "status", "version", "title", "grounding"])
+    for w in res.get("warnings") or []:
+        say(f"warning: {w}")
     return {"status": "success", **res}
 
 
 def cmd_show(args) -> dict:
     kb = _kb(args)
-    res = view.idea_view(kb, args.id)
+    res = view.idea_view(kb, args.id, layer=core_cli._layer(args))
     say(res["markdown"].rstrip())
     if res.get("note"):
         say(f"\n{res['note']}")
@@ -129,11 +134,11 @@ def cmd_link(args) -> dict:
     kb = _kb(args)
     _may(kb, ops.who(kb, _user(args)), "link", idea=args.id)       # a person acts: an unidentified call is refused
     if args.remove:
-        res = _write(kb, "link", lambda s: ops.remove_link(s, args.id, args.target, args.relation))
+        res = _write(kb, "link", lambda s: ops.remove_link(s, args.id, args.target, args.relation, args.layer))
     else:
         if not args.relation:
             raise KBError(f"--relation is required: one of {', '.join(model.LINK_RELATIONS)}")
-        res = _write(kb, "link", lambda s: ops.add_link(s, args.id, args.target, args.relation, args.version))
+        res = _write(kb, "link", lambda s: ops.add_link(s, args.id, args.target, args.relation, args.version, args.layer))
     if res["status"] == "success":
         fm = res.pop("frontmatter")
         res["idea"] = _brief(fm)
@@ -411,6 +416,31 @@ def cmd_result_show(args) -> dict:
     return {"status": "success", **{k: v for k, v in res.items() if k != "markdown"}}
 
 
+def cmd_contribute(args) -> dict:
+    from acadus_kb.contribute import contribute_extension
+    kb = _kb(args)
+    if not args.plan:
+        _may(kb, ops.who(kb, _user(args)), "contribute", idea=args.id)
+    res = contribute_extension(kb, "ideation", "idea", args.id, args.to, plan=args.plan, user=_user(args))
+    if args.plan:
+        p = res["plan"]
+        say(f"Would send {args.id} (version {p['version']}) to {res['to']} ({res['transport']}) as {p['contributor']}.")
+        say(json.dumps(p["payload"], indent=2, ensure_ascii=False))
+        say(f"Grounding sent: {p['grounding_sent']}.")
+        for e in p["left_out"]:
+            say(f"Left out: {e['target']} ({e['layer']}, {e['relation']}): {e['reason']}.")
+        if p.get("conversation_note"):
+            say(f"Instead of the conversation it came from, the idea says it was {p['conversation_note']}.")
+        say("Not sent: " + "; ".join(p["not_sent"]) + ".")
+        return res
+    if res["status"] == "no-op":
+        say(res.get("reason") or "Nothing was sent.")
+    else:
+        where = f"proposal {res['proposal']}" if res.get("proposal") else "the server's queue (it is filed when the running job ends)"
+        say(f"Sent {args.id} to {res['to']}: {where}.")
+    return res
+
+
 def cmd_trajectory(args) -> dict:
     res = traj.trajectory(_kb(args), args.id)
     say(f"{res['idea']['id']}: {res['idea']['title']} ({res['idea']['status']}, version {res['idea']['version']})")
@@ -446,10 +476,12 @@ def register(sub) -> None:
     s.add_argument("--about", metavar="CONCEPT", help="ideas grounded as about this concept or a sub-concept")
     s.add_argument("--stale", action="store_true", help="only ideas with a stale accepted grounding entry")
     s.add_argument("--limit", type=int, default=50)
+    core_cli._layer_option(s, "list")
     s.set_defaults(func=cmd_list)
 
     s = sub.add_parser("show", help="show an idea with its versions, grounding, and links")
     s.add_argument("id")
+    s.add_argument("--layer", metavar="LAYER", help="read the idea from an upstream's mirror (default: this knowledge base)")
     s.set_defaults(func=cmd_show)
 
     s = sub.add_parser("edit", help="change an idea's statement, type, or title; says whether the version moved")
@@ -472,6 +504,7 @@ def register(sub) -> None:
     s.add_argument("target", help="the other idea's id")
     s.add_argument("--relation", choices=model.LINK_RELATIONS)
     s.add_argument("--version", type=int, help="the version of the other idea this link is about")
+    s.add_argument("--layer", metavar="UPSTREAM", help="the other idea lives in this upstream (default: this knowledge base)")
     s.add_argument("--remove", action="store_true", help="remove the link(s) to the target (with --relation, only that one)")
     s.set_defaults(func=cmd_link)
 
@@ -502,6 +535,13 @@ def register(sub) -> None:
     s.add_argument("--type", choices=model.TYPES)
     user(s)
     s.set_defaults(func=cmd_fork)
+
+    s = sub.add_parser("contribute", help="send an idea to an upstream knowledge base for its maintainers to approve")
+    s.add_argument("id", metavar="IDEA")
+    s.add_argument("--to", required=True, metavar="UPSTREAM", help="the name of an upstream in [[upstreams]]")
+    s.add_argument("--plan", action="store_true", help="print exactly what would be sent, and send nothing")
+    user(s)
+    s.set_defaults(func=cmd_contribute)
 
     s = sub.add_parser("suggestions", help="list the open ideation proposals")
     s.set_defaults(func=cmd_suggestions)

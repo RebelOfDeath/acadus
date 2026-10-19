@@ -463,6 +463,11 @@ knowledge base with `acadus-kb contribute ... --to <upstream>`
 browser session does). A hosted personal KB sends one of its records with
 `POST /kb/<own>/api/contribute`, which also needs the contributor role on the
 target KB; a token scoped to the personal KB does not reach the target.
+A kind an enabled extension adds (an `idea`, with `kind: "idea"`) takes the
+same routes, the same `contributions` table, statuses, and audit rows, and is
+accepted only by a KB that enables the extension (otherwise 400); its snapshot
+carries the extension's public record folders (`ideas/`) and never a private
+one.
 
 The server checks the payload with the same code a shared folder uses
 (`contributions.sanitize`): it is refused with 400 when it holds personal

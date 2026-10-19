@@ -2,8 +2,8 @@
 
 An extension is one `Extension` object: a name, a version, the acadus-kb
 versions it supports, and any of: record folders, schemas, validator checks,
-an index hook, tools, proposal kinds, a CLI command, sync hooks, and model
-stages. Every core seam reads that one object, so a reader learns everything
+an index hook, tools, proposal kinds, contribution kinds, a CLI command, sync
+hooks, and model stages. Every core seam reads that one object, so a reader learns everything
 an extension adds in one place.
 
 Discovery is through the entry point group `acadus_kb.extensions`; an entry
@@ -34,6 +34,7 @@ GROUP = "acadus_kb.extensions"
 NAME_RE = re.compile(r"^[a-z][a-z0-9-]{0,39}$")
 RESERVED_NAMES = frozenset({"local", "all", "x", "api", "extensions"})
 CORE_NODE_KINDS = frozenset({"paper", "concept", "challenge", "claim"})
+CONTRIBUTION_CORE_KINDS = frozenset({"paper", "concept", "challenge"})
 MAX_RUNTIME_PROBLEMS = 50
 # Folders the core owns; an extension cannot claim them as its record folders.
 CORE_DIRS = frozenset({"papers", "concepts", "challenges", "briefs", "registry", "proposals", "overlay", "schema",
@@ -58,6 +59,32 @@ class ProposalKind:
     agent_may_file: bool = False
     check: Callable | None = None       # patch -> why it cannot be applied, or None; run when `propose` files the kind
     on_file: Callable | None = None     # (kb, store, proposal, actor) while `propose` files it, in the lock; may raise KBError
+
+
+@dataclass(frozen=True)
+class ContributionKind:
+    """A kind of contribution an extension adds to `acadus-kb contribute` and to the server's
+    `/api/contributions`, named by the key it has in `Extension.contribution_kinds` (`idea`).
+
+    - `build(kb, ref, upstream, plan)` runs on the sender's side. It returns `(body, info)`: the extension's
+      payload body (plain JSON) and, for `--plan`, whatever else the person should see (what is left out and why).
+    - `sanitize(body)` runs on the receiving side after the core's own refusal of personal state and size caps.
+      It returns the checked body or raises `contributions.ContributionError` (a `KBError` is taken as one).
+    - `file(kb, store, patch, contributor)` files the proposal (`proposals.file_proposal` with `kind`) and returns
+      it, or returns `{"status": "no-op", "reason": ..., "state": ...}` when there is nothing to file. `patch` is
+      `{contributor, extension, contribution, body}`; the caller holds the lock and commits.
+    - `kind` is the proposal kind it files, one of the extension's `proposal_kinds` (never agent-fileable).
+    - `item(body)` is the id in the contributor's KB and `title(body)` a short label, for lists.
+    - `followup(kb, upstream, entry, result)` is optional: called after a pull for a contribution the upstream
+      approved (`result` is what the approving applier reported), it returns a dict with `status` `linked` or
+      `waiting` (with a `reason`) and is called again until it links."""
+    build: Callable
+    sanitize: Callable
+    file: Callable
+    kind: str
+    item: Callable
+    title: Callable
+    followup: Callable | None = None
 
 
 @dataclass(frozen=True)
@@ -151,6 +178,12 @@ class Extension:
     # validator looks up an evidence item without a `kind` (or `paper`) as a paper, hands an item of a registered
     # kind to its checker, and rejects any other kind.
     evidence_kinds: dict = field(default_factory=dict)
+    # Kinds of contribution the extension adds to the core's contribution path: `{name: ContributionKind}`.
+    contribution_kinds: dict = field(default_factory=dict)
+    # `strip_personal(rel, text) -> str | None`: what a mirror of a personal KB keeps of one file of the extension's
+    # record folders (`rel` is the KB-relative path). Text with the owner's private content removed, the same text
+    # when there is none, or None to remove the file. A mirror of a shared KB is not touched.
+    strip_personal: Callable | None = None
 
     @property
     def table_prefix(self) -> str:
@@ -294,6 +327,17 @@ def invalid(ext: Any) -> str | None:
             return f"proposal kind {kind!r} must start with {name + '-'!r} and not be a core kind"
         if not isinstance(ext.proposal_kinds[kind], ProposalKind):
             return f"proposal kind {kind!r} must be a ProposalKind"
+    for cname, ck in ext.contribution_kinds.items():
+        if not isinstance(cname, str) or not re.fullmatch(r"[a-z][a-z0-9-]{0,15}", cname) or cname in CONTRIBUTION_CORE_KINDS:
+            return f"contribution kind {cname!r} must be lower-case letters, digits, and hyphens (at most 16) and not a core kind"
+        if not isinstance(ck, ContributionKind) or not all(callable(f) for f in (ck.build, ck.sanitize, ck.file, ck.item, ck.title)) \
+                or not (ck.followup is None or callable(ck.followup)):
+            return f"contribution kind {cname!r} must be a ContributionKind with callable build, sanitize, file, item, and title"
+        pk = ext.proposal_kinds.get(ck.kind)
+        if pk is None or ck.kind in KINDS:
+            return f"contribution kind {cname!r} files the proposal kind {ck.kind!r}, which must be one of the extension's proposal_kinds"
+        if pk.agent_may_file:
+            return f"proposal kind {ck.kind!r} takes contributions, so it must not be fileable through propose (agent_may_file)"
     for d in ext.record_dirs:
         if not isinstance(d, str) or not re.match(r"^[a-z][a-z0-9_-]*$", d) or d in CORE_DIRS:
             return f"record folder {d!r} must be a plain lower-case name and not one of the core's folders"
@@ -333,6 +377,8 @@ def _bad_shape(ext: Extension) -> str | None:
         return "evidence_kinds must map kind names (not 'paper') to callables"
     if ext.on_enable is not None and not callable(ext.on_enable):
         return "on_enable must be callable"
+    if ext.strip_personal is not None and not callable(ext.strip_personal):
+        return "strip_personal must be callable"
     for kind, pk in ext.proposal_kinds.items():
         if not callable(pk.applier) or not isinstance(pk.required_keys, (tuple, list)):
             return f"proposal kind {kind!r} needs a callable applier and a tuple of required keys"
@@ -692,6 +738,30 @@ def proposal_kinds(kb) -> dict[str, ProposalKind]:
 def applier(kb, kind: str):
     pk = proposal_kinds(kb).get(kind)
     return pk.applier if pk else None
+
+
+def contribution_kind(kb, kind: str, extension: str | None = None) -> tuple[Extension, ContributionKind] | None:
+    """The `(extension, ContributionKind)` of an enabled extension that takes contributions named `kind`, or
+    None. `extension` picks one when two extensions use the same name."""
+    for e in enabled(kb):
+        if extension not in (None, e.name):
+            continue
+        ck = e.contribution_kinds.get(kind)
+        if ck is not None:
+            return e, ck
+    return None
+
+
+def installed_contribution(name: str, kind: str) -> ContributionKind | None:
+    """The `ContributionKind` an installed extension (enabled here or not) declares, for reading a contribution
+    that is already filed."""
+    ext = installed().get(name)
+    return ext.contribution_kinds.get(kind) if ext else None
+
+
+def contribution_proposal_kinds() -> frozenset:
+    """The proposal kinds that installed extensions file contributions as."""
+    return frozenset(ck.kind for e in installed().values() for ck in e.contribution_kinds.values())
 
 
 def node_getter(kb, node_id: str):

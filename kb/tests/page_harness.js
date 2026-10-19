@@ -36,11 +36,18 @@ const SESSION = { id: "session-20261019-aaaaaa", title: "S <b>x</b>", frontmatte
   suggestions: [{ proposal: "pp1", status: "open", turns: [1], patch: { type: "idea", title: "T1", statement: "S",
     grounding: [{ target: HOSTILE, relation: "supports", evidence: "a quote of enough words here", layer: "local" }] } }],
   turn_records: { 1: { dropped: [{ what: "grounding", label: "T1", target: "nowhere", reason: "the quote is not text the claim holds" }] } } };
+const UPSTREAM_IDEA = { id: "idea-up-aaaaaa", layer: "hax", frontmatter: { title: "Up", status: "draft", updated_at: "2026-01-01T00:00:00Z",
+    sources: [{ session: "session-20261001-zzzzzz", turns: [1] }], contributed_by: "a@x" },
+  current: { version: 1, type: "idea", statement: "S", at: "2026-01-01T00:00:00Z", by: "a@x" }, versions: [], sections: { Notes: "" },
+  grounding: [{ target: "t-local", layer: "hax", relation: "supports", state: "accepted", evidence: "a quote of four words or more", kind: "concept", label: "Local one" },
+    { target: "t-third", layer: "hax/lab", relation: "supports", state: "accepted", evidence: "a quote of four words or more", kind: "concept", label: "Third one" }],
+  suggested_grounding: [], source_sessions: {}, results: [], can: {},
+  links: [{ idea: "idea-base-bbbbbb", relation: "derived-from", layer: "hax", title: "Base", status: "draft", exists: true, missing: false }] };
 const empty = new Proxy(async () => [], {});
 ctx.api = new Proxy({}, { get: (_, k) => k === "overview"
   ? async () => ({ kb: { name: "T", version: "1", root: "/", provider: "claude-cli", model: "m", claude: "1" }, counts: {}, runs: [] })
   : k === "mode" ? "http"
-  : k === "x" ? () => ({ get: async (p) => (p.startsWith("/sessions/") ? SESSION : []), post: async () => ({}), put: async () => ({}) })
+  : k === "x" ? () => ({ get: async (p) => (p.startsWith("/sessions/") ? SESSION : p.startsWith("/ideas/") ? UPSTREAM_IDEA : []), post: async () => ({}), put: async () => ({}) })
   : k === "proposals" ? async () => ({ resolved: [], open: ["prop-memo", "prop-bad", "prop-none", "ideation-suggest", "ideation-ground", "ideation-status", "other-kind", "merge-concepts"].map((kind, i) => (
     { id: `p${i}`, kind, summary: `sum ${i}`, rationale: "why",
       patch: { type: "<b>hypothesis</b>", title: "T <i>1</i>", statement: "S", idea_id: "idea-a-aaaaaa", status: "tested", relation: "supports", target: HOSTILE,
@@ -83,6 +90,7 @@ async function visit(hash) {
   out.front = await visit("#/x/good");
   out.review = await visit("#/review");
   out.session = await visit("#/x/ideation/session/session-20261019-aaaaaa?turn=1");
+  out.upstreamIdea = await visit("#/x/ideation/idea/idea-up-aaaaaa?layer=hax");
   out.lost = await new Promise((resolve) => {
     ctx.EventSource = class { static CLOSED = 2; constructor() { this.readyState = 2; setTimeout(() => this.onerror(), 0); } addEventListener() {} close() {} };
     const seen = [];

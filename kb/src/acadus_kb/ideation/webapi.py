@@ -93,14 +93,15 @@ def _gate(env, request, who: str, action: str, iid: str | None = None, *, propos
 def list_ideas(env, request, body) -> dict:
     return view.list_ideas(env.kb, type=_q(request, "type"), status=_q(request, "status"), author=_q(request, "author"),
                            about=_q(request, "about"), stale=_flag(_q(request, "stale")), limit=int(_q(request, "limit", 300)),
-                           with_stale=True)
+                           with_stale=True, layer=_q(request, "layer"))
 
 
 def get_idea(env, request, body) -> dict:
-    out = view.idea_view(env.kb, request.path_params["id"], user=env.who(request))
+    layer = _q(request, "layer")
+    out = view.idea_view(env.kb, request.path_params["id"], user=env.who(request), layer=layer)
     out.pop("markdown", None)
     store, titles = Store(env.kb), {}
-    for src in out["frontmatter"].get("sources") or []:
+    for src in (out["frontmatter"].get("sources") or []) if layer in (None, "", model.LOCAL) else []:   # an upstream's sessions are not read here
         try:
             titles[src["session"]] = sessions.load(store, src["session"])[0]["title"]
         except KBError:
@@ -270,6 +271,16 @@ def fork(env, request, body) -> dict:
     return _write(env, request, "fork", run, f"fork {iid}")
 
 
+def contribute(env, request, body) -> dict:
+    """Sends the idea to an upstream (`to`), or with `plan` shows exactly what would be sent. On the org server the
+    upstream must be a KB on the same server (the core's `POST api/contribute`); the person is the contributor."""
+    iid = request.path_params["id"]
+    who = ops.who(env.kb, env.who(request))
+    if not body.get("plan"):
+        _gate(env, request, who, "contribute", iid)
+    return env.contribute_extension(request, "ideation", "idea", iid, _text(body, "to", True), bool(body.get("plan")))
+
+
 def idea_notes(env, request, body) -> dict:
     iid = request.path_params["id"]
     _gate(env, request, ops.who(env.kb, env.who(request)), "notes", iid)
@@ -384,6 +395,7 @@ def routes() -> tuple:
         R("/ideas/{id}/unground", fn=unground, method="POST", role="contributor"),
         R("/ideas/{id}/link", fn=link, method="POST", role="contributor"),
         R("/ideas/{id}/fork", fn=fork, method="POST", role="contributor"),
+        R("/ideas/{id}/contribute", fn=contribute, method="POST", role="contributor"),
         R("/ideas/{id}/notes", fn=idea_notes, method="PUT", role="contributor"),
         R("/results", fn=list_results, role="reader"),
         R("/results/{id}", fn=get_result, role="reader"),

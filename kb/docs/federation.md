@@ -95,7 +95,14 @@ upstream has not changed.
 
 A mirror is derived state and is never committed (`.acadus-kb/` is git-ignored).
 It keeps `acadus-kb.toml`, `papers/`, `concepts/`, `challenges/`, `registry/`
-(without `sources.json`), and `proposals/resolved/`. Everything else in a
+(without `sources.json`), and `proposals/resolved/`, and the public record
+folders of every installed extension (`ideas/`, `sessions/`, and `results/` for
+ideation), whether or not your knowledge base enables it: the files are
+harmless, and a later `extensions enable` needs them. A private folder of an
+extension is never kept, even if it was committed by mistake. Installing an
+extension after a pull makes the next pull fetch the snapshot again instead of
+answering "unchanged". The mirror's own index builds an extension's rows when
+the mirror's configuration enables it. Everything else in a
 snapshot is dropped: `overlay/`, `.env`, prompts, schemas, the inbox, open
 proposals. There is no full text in a mirror, so full-text search covers only
 your own papers.
@@ -267,7 +274,8 @@ action is the "Copy into my KB" button on an upstream paper in the web UI.
 
 ## Contributing back
 
-`acadus-kb contribute paper|concept|challenge REF --to UPSTREAM` sends one of
+`acadus-kb contribute paper|concept|challenge REF --to UPSTREAM` (and
+`acadus-kb ideation contribute IDEA --to UPSTREAM` for an idea) sends one of
 your own records to an upstream, where a maintainer approves or rejects it,
 and `acadus-kb contributions` shows what became of it. What is sent, what
 stays private, and how review works are in

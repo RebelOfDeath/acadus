@@ -157,6 +157,8 @@ On a shared knowledge base with a role:
 | `ideation authors map` | no | no | yes |
 | Edit an idea (statement, type, title, status, links) | no | their own ideas; for others, an `ideation-edit` proposal is filed instead | yes |
 | Add or remove grounding, edit notes | no | their own ideas only | yes |
+| Contribute an idea to an upstream (`ideation contribute`, `idea_contribute`, the idea page) | no | their own ideas only | yes |
+| Decide an `ideation-contribute` proposal (an idea another knowledge base sent) | no | no | yes |
 | Accept or drop an `ideation-suggest` that its session lists | no | whoever spoke a person turn numbered at or before the last turn it cites (speaking later grants nothing) | yes |
 | Accept or drop an `ideation-suggest` with no session, or one its session does not list | no | no | yes |
 | Accept or drop `ideation-ground`, `ideation-edit`, `ideation-status` | no | the idea's authors | yes |
@@ -199,6 +201,55 @@ Two names cross systems:
 | A plugin run | `acadus:<project>/<producer id>/<run id>` | none |
 
 `<project>` is the name the plugin's project declares, `<producer id>` is the producer's id, and `<run id>` is the run record's file prefix, such as `calibration-2026-10-19T09-14-22-481`. Each side holds the other's name and never a copy of its record: the plugin stores which idea version a producer tests, and the knowledge base stores what a result means. `get` on an idea has `ref`, the long form of its current version when the knowledge base has an id and the short form when it has none.
+
+## Contributing an idea
+
+A group's ideas live in a shared knowledge base with ideation enabled. Your own ideas start in your personal knowledge base, which subscribes to the group's as an upstream ([federation.md](federation.md)). To put one of them into the group's knowledge base:
+
+```sh
+acadus-kb ideation contribute IDEA_ID --to hax --plan    # prints exactly what would be sent, sends nothing
+acadus-kb ideation contribute IDEA_ID --to hax
+acadus-kb contributions                                   # what you sent and what became of it
+```
+
+It goes the way a paper does ([teams.md](teams.md#contributing-and-reviewing-in-detail)): to a server (`url` upstream) as `POST <url>/api/contributions` with your token, or straight into a shared folder (`path` upstream) under its lock, as the person `--user EMAIL`, `ACADUS_USER`, or `git config user.email` names. The same action is the **Contribute** button on an idea's page (with "Show what would be sent"), `POST /api/x/ideation/ideas/ID/contribute` with `{to, plan?}`, and the MCP tool `idea_contribute` (contributor role; `plan` shows the payload). A hosted personal knowledge base contributes to a knowledge base on the same server through `POST /kb/<own>/api/contribute` with `kind: "idea"`, or from its idea page; the MCP tool says to use the web page there.
+
+| Sent | Never sent |
+|---|---|
+| The type, title, and current statement, with its version, time, and author | Sessions, and the turn references in `sources` (a note says the idea was drawn from a conversation in your knowledge base) |
+| Every earlier version: its number, type, statement, time, and author | Notes |
+| The authors' ids | Suggested grounding that nobody accepted, and results |
+| The accepted grounding on records of the upstream you send to, each becoming `local` there | Grounding on records of your own knowledge base or of a third one; `--plan` lists each with the reason |
+| Where it came from: your knowledge base's id (when it has one), the idea's id, and its version | |
+
+The core refuses the payload before ideation looks at it when it carries personal state (a key named `notes`, `reading`, and the like, or text with a `## Notes` heading) or is too large, the same rule as for papers. A statement that has a line starting with `## ` is refused as well, since a record's body is split on those headings. The receiving knowledge base accepts the kind only when it enables ideation; otherwise the contribution is refused with that reason.
+
+At the other end it is an `ideation-contribute` proposal, filed only by the contribution path (an agent cannot file one through `propose`). Review shows its type, title, statement, versions, authors, and grounding. A maintainer approves or rejects it. Approving creates a **new** idea there, as a draft, with a fresh id and:
+
+- the versions kept, so the new idea is at the version you sent and its history reads as yours;
+- `contributed_by` (you), `contributed_at`, and `contributed_from` (`acadus-kb:<your kb id>/<idea id>@<n>`; without a knowledge base id the short form `<idea id>@<n>`, and a line in the notes says so);
+- grounding checked again against the receiving knowledge base's own records with the same quote check as everywhere else: an entry that does not hold there is dropped and listed in the decision (`grounding_dropped`), and an entry that holds is accepted by the maintainer who approved;
+- authors as sent, plus you.
+
+Sending the same idea version again after it was approved is a no-op that names the idea it became; a newer version is a new contribution and a new idea.
+
+After the approval and your next `acadus-kb pull`, your idea gets a link `{idea: <the new idea's id>, relation: contributed-as, layer: hax, version: <n>}`, once the mirror holds the new idea. The pull that does it is `acadus-kb pull`, the Pull button of the local web app (it runs the same command), or, on a hosted knowledge base, the Pull button, which links your idea from the upstream on the same server directly. An existing `contributed-as` link to that idea counts as the link (it gets the version when it has none), so the pull can run again safely. `acadus-kb ideation show` and the idea page show it with the upstream as its layer. Only a `contributed-as` link may name a layer (an upstream of your knowledge base); a link without one is local, as before, and any other relation with a layer is refused. `ideation link --layer UPSTREAM` writes one by hand, the validator checks that the layer is one of your upstreams, and an idea of an upstream is not checked for existence (the mirror may not hold it yet). Such a link is not an edge in the index, since the edge table has no layer.
+
+
+## Reading a group's ideas
+
+A snapshot carries the public record folders of every extension (`ideas/`, `sessions/`, and `results/` for ideation), and never a private one. A pull keeps those folders in the mirror when the pulling knowledge base has the extension installed, whether or not it enables it: the files are harmless, and enabling it later needs them. Installing an extension after a pull makes the next pull fetch the snapshot again. The mirror is a knowledge base of its own, so its index builds the idea rows when the mirror's own configuration enables ideation.
+
+With upstreams, the ideas tool, `acadus-kb ideation list`, and the ideas list in the web UI read every layer unless told otherwise:
+
+```sh
+acadus-kb ideation list --layer hax        # only the group's ideas
+acadus-kb ideation show IDEA_ID --layer hax
+```
+
+Each row carries its `layer`, the result says which `layers` it drew on, and the web list shows a layer badge and a layer filter. `get` on an upstream idea's id returns it with its `layer`, and `search`, `neighbors`, and `path` reach its node through the mirror's index. In an upstream idea, grounding on that upstream's own records shows that upstream as the layer (it is `local` inside the upstream). An idea of an upstream is read-only here. A personal knowledge base that holds no papers and enables only ideation lists the group's ideas this way, and its own next to them.
+
+A mirror of a **personal** knowledge base holds none of its owner's private ideation content, the same rule as for paper notes: sessions are removed, an idea keeps its record with its `## Notes` emptied and its suggested grounding removed, and results stay. A mirror of a shared knowledge base is kept as written. An extension sets this rule for its own folders with `Extension.strip_personal(rel, text)`, which returns the text to keep or `None` to remove the file.
 
 ## Results
 
@@ -410,7 +461,7 @@ The MCP server and Ask add these tools for a knowledge base that enables ideatio
 
 | Tool | Role | What it does |
 |---|---|---|
-| `ideas` | reader (Ask may call it) | Lists ideas, newest change first. Filters: `type`, `status`, `author`, `about` (a concept slug), `stale`, and `limit` (default 50) |
+| `ideas` | reader (Ask may call it) | Lists ideas, newest change first. Filters: `type`, `status`, `author`, `about` (a concept slug), `stale`, and `limit` (default 50); with upstreams also `layer` |
 | `get` | reader | On an idea id: the frontmatter, the current version, every earlier version, the `grounding` (accepted entries, each with the target's label, kind, and layer, and `stale` with a reason, or `verified: false` when the layer cannot be read), the `suggested_grounding`, the links with their titles (`missing: true` for one whose idea has gone), `grounded`, `ref` (the idea version's link, see [Ids and links](#ids-and-links)), and `results` |
 | `idea_suggest` | contributor | Files an `ideation-suggest` proposal: `type`, `label` (the title), `statement`, `rationale`, and optionally `grounding` entries, `session`, and `turns`. The whole patch is checked before it is filed. The argument is `label` because the tool schema tidy drops a property named `title`. The result lists grounding entries whose quote does not check today |
 | `sessions` | reader (Ask may call it) | Lists conversation sessions, newest first, with participants and counts. `get` on a session id returns its turns and suggestion statuses |
@@ -420,6 +471,7 @@ The MCP server and Ask add these tools for a knowledge base that enables ideatio
 | `result_record` | contributor | Records a result from run exports: `tests` (`<idea id>@<n>`, or empty when the exports name exactly one), `outcome`, `statement`, and `runs`, a list of `acadus-run/1` objects. Files an `ideation-status` proposal when the result earns one and never changes a status. The result is `{status, result, status_proposal}`, or a failure with the reason |
 | `trajectory` | reader (Ask may call it) | The time-ordered events of an idea: versions, grounding, sessions, related ideas, results, and decided status proposals |
 | `idea_edit` | contributor | Files an `ideation-edit` proposal for an author or a maintainer to accept: `idea_id`, `rationale`, and any of `label` (the title), `statement`, `type`, `status`, `add_links`, `remove_links`. It never changes the idea. A change to the statement or type is refused at acceptance when the idea has moved to a later version |
+| `idea_contribute` | contributor | Contributes an idea to an upstream (`idea_id`, `to`, `plan`); see [Contributing an idea](#contributing-an-idea) |
 | `idea_ground` | contributor | Files an `ideation-ground` proposal: `idea_id`, `target`, `relation`, `evidence`, `rationale`, and optionally `layer` (local or a configured upstream), `location`, and `target_kind` |
 
 A suggestion an agent filed that a person already dropped is not filed again; the result says `filed: false`.

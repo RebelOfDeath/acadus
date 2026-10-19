@@ -9,6 +9,7 @@ See design/ideation.md and docs/ideation.md."""
 from acadus_kb.extensions import Extension, Stage
 
 from . import cli, recheck, tools, webapi
+from .contribute import CONTRIBUTION, strip_personal
 from .check import check, check_result_evidence
 from .indexhook import INDEX
 from .proposals import PROPOSAL_KINDS
@@ -50,6 +51,8 @@ EXTENSION = Extension(
     node_kinds={"idea": tools.get_idea, "session": tools.get_session, "result": tools.get_result},
     on_enable=on_enable,
     evidence_kinds={"result": check_result_evidence},
+    contribution_kinds={"idea": CONTRIBUTION},
+    strip_personal=strip_personal,
     node_kind_of=tools.node_kind_of,
     web_routes=webapi.routes(),
     web_assets_package="acadus_kb.ideation.pages",

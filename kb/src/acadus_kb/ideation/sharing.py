@@ -18,7 +18,7 @@ from acadus_kb.tools import ROLES
 from . import model, ops, sessions
 
 CREATE = ("create_idea", "create_session", "say", "record-result")
-EDIT = ("edit", "status", "ground", "unground", "link", "notes")      # on an idea: its authors and maintainers
+EDIT = ("edit", "status", "ground", "unground", "link", "notes", "contribute")      # on an idea: its authors and maintainers
 PROPOSAL = ("accept", "drop")
 OTHER = ("session-notes", "map-authors")
 ACTIONS = (*CREATE, *EDIT, *PROPOSAL, *OTHER)
@@ -104,6 +104,8 @@ def _not_author(action: str, iid: str) -> str:
         return f"only the authors of {iid} or a maintainer can change its grounding"
     if action == "notes":
         return f"only the authors of {iid} or a maintainer can change its notes"
+    if action == "contribute":
+        return f"only the authors of {iid} or a maintainer can contribute it to another knowledge base"
     return (f"you are not an author of {iid}: its authors and the maintainers change it directly, "
             "and your change goes to them as an ideation-edit proposal")
 

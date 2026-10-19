@@ -7,7 +7,7 @@ This module must not use `from __future__ import annotations`: a tool's schema i
 from acadus_kb import upstreams
 from acadus_kb.kb import KBError, Lock, Store
 from acadus_kb.proposals import file_proposal
-from acadus_kb.tools import ext_tool
+from acadus_kb.tools import LayerArg, ext_tool
 from acadus_kb.validate import Validator
 
 from . import converse, model, ops, sharing, view
@@ -41,10 +41,12 @@ def node_kind_of(node_id):
 @ext_tool("List ideas (questions, ideas, hypotheses, assumptions, decisions) of this knowledge base, newest change "
           "first. Filter by type, status (draft, active, tested, revised, abandoned), author (an email or name), about "
           "(a concept slug; ideas grounded about it or its sub-concepts), and stale (ideas with a grounding entry "
-          "whose target or quote has since gone). `get` on an idea id returns its versions and grounding.")
+          "whose target or quote has since gone). `get` on an idea id returns its versions and grounding; with upstreams, "
+          "the ideas of a subscribed knowledge base are listed with their layer, and `get` reaches one by its id.")
 def ideas(kb, ctx, type: str | None = None, status: str | None = None, author: str | None = None,
-          about: str | None = None, stale: bool | None = None, limit: int = 50) -> dict:
-    return view.list_ideas(kb, type=type, status=status, author=author, about=about, stale=stale, limit=limit)
+          about: str | None = None, stale: bool | None = None, limit: int = 50, layer: LayerArg = None) -> dict:
+    return view.list_ideas(kb, type=type, status=status, author=author, about=about, stale=stale, limit=limit,
+                           layer=layer, ctx_layers=ctx.layers)
 
 
 def _file(kb, ctx, kind: str, summary: str, rationale: str, patch: dict, hook=None) -> dict:
@@ -242,7 +244,21 @@ def trajectory(kb, ctx, idea: str) -> dict:
     return traj.trajectory(kb, idea)
 
 
-TOOLS = (ideas, idea_suggest, idea_ground, idea_edit, sessions, session_new, session_say, results, result_record, trajectory)
+@ext_tool("Contribute an idea to an upstream knowledge base (`to` is the upstream's name) for its maintainers to approve. "
+          "It sends the idea's type, title, current statement, earlier versions, authors, and the accepted grounding on "
+          "that upstream's own records; it never sends sessions, turn text, notes, suggested grounding, or results, and "
+          "leaves out grounding on records the upstream does not have (listed in the plan). With `plan` true nothing is "
+          "sent and the result shows exactly what would be. Needs the contributor role on the upstream, and a hosted "
+          "knowledge base contributes from its web page.", writes=True, min_role="contributor")
+def idea_contribute(kb, ctx, idea_id: str, to: str, plan: bool = False) -> dict:
+    from acadus_kb.contribute import contribute_extension
+    if not plan:
+        sharing.check_ctx(kb, ctx, "contribute", idea=idea_id)
+    return contribute_extension(kb, "ideation", "idea", idea_id, to, plan=bool(plan), user=ctx.user)
+
+
+TOOLS = (ideas, idea_suggest, idea_ground, idea_edit, sessions, session_new, session_say, results, result_record, trajectory,
+         idea_contribute)
 ASK_TOOLS = ("ideas", "sessions", "results", "trajectory")
 
 INSTRUCTIONS = """\
@@ -253,7 +269,10 @@ earlier version is cited as `<id>@<n>` and every earlier statement is kept in `g
 so `search`, `get`, `neighbors`, and `path` reach them, and `ideas` lists and filters them. An idea's grounding is
 the claims, papers, concepts, and challenges it supports, contests, extends, or is about, each backed by a quote; an
 idea with no accepted grounding says "No grounding yet." and is not support for anything. `idea_suggest`,
-`idea_ground`, and `idea_edit` file suggestions for a person to accept or drop; they never create or change an idea.
+`idea_ground`, and `idea_edit` file suggestions for a person to accept or drop; they never create or change an idea. With upstreams,
+`ideas` takes a `layer` and lists a subscribed knowledge base's ideas too, each row with its `layer`; `get` on an
+upstream idea's id returns it with that layer. `idea_contribute` (contributor) sends an idea to an upstream for its
+maintainers to approve, with `plan` showing what would be sent; sessions, turn text, and notes never leave.
 
 Conversations are sessions, stored as `sessions/<id>.md` with an id like `session-20261019-k3x9q2` (readable as
 kb://sessions/<id>.md). A session is a node of kind `session`: `search` finds its turns, `get` returns its turns and

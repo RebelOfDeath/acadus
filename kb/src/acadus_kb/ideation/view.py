@@ -2,7 +2,7 @@
 `ideation list` share. Staleness is computed here, on read, from the other files; it is never stored."""
 from __future__ import annotations
 
-from acadus_kb import index, kbid
+from acadus_kb import extensions, index, kbid, upstreams
 from acadus_kb.kb import KBError, Store
 from acadus_kb.query import concept_scope
 
@@ -10,9 +10,29 @@ from . import model, ops, refs, results, sessions
 from .grounding import Grounder
 
 
-def idea_view(kb, node_id: str, user=None) -> dict:
+def _layer_kb(kb, layer: str | None):
+    """The KB behind a layer name (None or `local` is `kb` itself), marked with the layer it is of `kb`."""
+    if layer in (None, "", model.LOCAL):
+        return kb
+    from acadus_kb.layered import as_layer
+    return as_layer(upstreams.layer_kb(kb, layer), layer)
+
+
+def _has_ideation(kb) -> bool:
+    return any(e.name == "ideation" for e in extensions.enabled(kb))
+
+
+def idea_view(kb, node_id: str, user=None, layer: str | None = None) -> dict:
     """The record of one idea with its history, its grounding (each target's label and layer, and whether the
-    entry is stale), its links resolved, and the `grounded` flag. An idea with no accepted grounding says so."""
+    entry is stale), its links resolved, and the `grounded` flag. An idea with no accepted grounding says so.
+    With `layer` (an upstream) the idea is read from that upstream's mirror: its grounding on that upstream's own
+    records shows that upstream as the layer, and the result says which `layer` it came from. A KB that `layered.get`
+    marked (`layer_name`) reads the same way."""
+    if layer not in (None, "", model.LOCAL):
+        out = idea_view(_layer_kb(kb, layer), node_id, user)
+        out["layer"] = layer
+        return out
+    here = getattr(kb, "layer_name", None)
     store = Store(kb)
     node_id = node_id.strip()
     if not model.is_idea_id(node_id):
@@ -24,13 +44,22 @@ def idea_view(kb, node_id: str, user=None) -> dict:
     fm, sections = model.parse(text)
     grounder = Grounder(kb, store)
     described = [grounder.describe(e) for e in fm.get("grounding") or []]
+    if here:        # an upstream's idea: `local` there is that upstream, and its own other layers are named through it
+        described = [{**e, "layer": here if e["layer"] == model.LOCAL else f"{here}/{e['layer']}"} for e in described]
     accepted = [e for e in described if e["state"] == "accepted"]
     grounded = any(not e["stale"] for e in accepted)
     links = []
     for link in fm.get("links") or []:
         row = {**link}
+        target = store
+        if model.link_layer(link) != model.LOCAL:       # an idea of an upstream, read through that upstream's mirror
+            target = None if here else grounder.layer_store(link["layer"], strict=False)
+        elif here:
+            row["layer"] = here
         try:
-            other, _ = ops.load(store, link["idea"])
+            if target is None:
+                raise KBError("the layer cannot be read")
+            other, _ = ops.load(target, link["idea"])
             row.update(title=other["title"], status=other["status"], current_version=other["version"], exists=True, missing=False)
         except KBError:
             row.update(title=None, status=None, exists=False, missing=True)
@@ -140,8 +169,32 @@ def list_results(kb, idea: str | None = None, limit: int = 50) -> dict:
     return {"results": out[:max(1, int(limit))], "total": len(out)}
 
 
-def list_ideas(kb, type=None, status=None, author=None, about=None, stale=None, limit: int = 50, with_stale: bool = False) -> dict:
-    """The ideas of this KB, newest change first, from the index. `about` is a concept slug: ideas with accepted
+def list_ideas(kb, type=None, status=None, author=None, about=None, stale=None, limit: int = 50, with_stale: bool = False,
+               layer=None, ctx_layers=()) -> dict:
+    """The ideas of this KB and, when it has upstreams, of their mirrors (`layer` picks `local`, an upstream, a comma
+    list, or `all`, the default). A KB with no upstreams gets exactly `_list_one`'s result. With upstreams every row
+    has its `layer`, an upstream whose KB does not enable ideation has none to list, and the result says which
+    `layers` it drew on. Rows are newest change first across layers."""
+    sel = upstreams.select_layers(kb, layer, ctx_layers)
+    if not sel.federated:
+        return _list_one(kb, type, status, author, about, stale, limit, with_stale)
+    rows, total = [], 0
+    for name in sel.names:
+        k = _layer_kb(kb, name)
+        if not _has_ideation(k):
+            continue
+        res = _list_one(k, type, status, author, about, stale, limit, with_stale)
+        rows += [{**r, "layer": name} for r in res["ideas"]]
+        total += res["total"]
+    rows.sort(key=lambda r: (r["updated_at"], r["id"]), reverse=True)
+    out = {"ideas": rows[:max(1, int(limit))], "total": total, "layers": upstreams.layer_infos(kb, sel)}
+    if sel.warnings:
+        out["warnings"] = sel.warnings
+    return out
+
+
+def _list_one(kb, type=None, status=None, author=None, about=None, stale=None, limit: int = 50, with_stale: bool = False) -> dict:
+    """The ideas of one KB, newest change first, from the index. `about` is a concept slug: ideas with accepted
     `about` grounding on it or on a sub-concept. `with_stale` adds `stale` to each row returned. `stale` True or False keeps only ideas that have (or have not) a
     stale accepted entry, which reads the targets and so is slower."""
     for name, value, allowed in (("type", type, model.TYPES), ("status", status, model.STATUSES)):

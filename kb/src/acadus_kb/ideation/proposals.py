@@ -1,7 +1,8 @@
 """The ideation proposal kinds and their appliers.
 
 `ideation-suggest` creates an idea, `ideation-ground` adds an accepted grounding entry, and `ideation-status`
-sets a status (a person's, or one a result suggests in unit 8: agents do not file it). An applier runs when a
+sets a status (a person's, or one a result suggests in unit 8: agents do not file it). `ideation-contribute` is an
+idea another knowledge base sends (contribute.py); only the contribution path files it. An applier runs when a
 person approves, inside the approving command's lock, and writes through `ctx.store`.
 
 The whole patch of each kind is checked against a JSON schema when it is filed (`patch_problem`), so a filed
@@ -17,6 +18,7 @@ from acadus_kb.extensions import ProposalKind
 from acadus_kb.kb import KBError
 
 from . import model, ops, sharing
+from .contribute import PROPOSAL as CONTRIBUTE, apply_contribute
 from .grounding import MISMATCH, MISSING, UNAVAILABLE, Grounder, entry_of, key_of, quote_problem
 from .model import STATUSES, TYPES
 
@@ -230,4 +232,6 @@ PROPOSAL_KINDS = {
     "ideation-status": ProposalKind(KINDS_REQUIRED["ideation-status"], _status, agent_may_file=False),
     "ideation-edit": ProposalKind(KINDS_REQUIRED["ideation-edit"], _edit, agent_may_file=True,
                                   check=lambda patch: patch_problem("ideation-edit", patch)),
+    # Filed only by the core's contribution path, which checks the payload first (see contribute.py).
+    CONTRIBUTE: ProposalKind(("contributor", "extension", "contribution", "body"), apply_contribute, agent_may_file=False),
 }

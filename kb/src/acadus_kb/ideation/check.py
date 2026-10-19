@@ -12,6 +12,7 @@ from __future__ import annotations
 import jsonschema
 
 from acadus_kb.ideation import model
+from acadus_kb.kb import KBError
 from acadus_kb.markdown import FrontmatterError
 
 from . import refs, results, sessions
@@ -244,10 +245,21 @@ def _record(rel: str, fm: dict, sections: dict, present: set, store, old: dict |
     seen = set()
     fresh_links = new_entries(_list(old, "links"), fm["links"])       # a link whose target vanished later is not an error
     for link in fm["links"]:
-        key = (link["idea"], link["relation"])
+        layer = model.link_layer(link)
+        key = (link["idea"], link["relation"]) if layer == model.LOCAL else (link["idea"], link["relation"], layer)
         if key in seen:
             errors.append(f"{rel}: duplicate link {link['relation']} {link['idea']}")
         seen.add(key)
+        if layer != model.LOCAL:        # an idea of an upstream: the layer must exist; the idea may not be in the mirror yet
+            if link["relation"] != "contributed-as":
+                errors.append(f"{rel}: only a contributed-as link names a layer, not {link['relation']} {link['idea']}")
+            if link in fresh_links:
+                try:
+                    from acadus_kb import upstreams
+                    upstreams.get_upstream(store.kb, layer)
+                except Exception as e:
+                    errors.append(f"{rel}: link to {link['idea']!r} in layer {layer!r}: {e}")
+            continue
         if link["idea"] == iid:
             errors.append(f"{rel}: an idea cannot link to itself")
         elif link not in fresh_links:
@@ -270,12 +282,19 @@ def _record(rel: str, fm: dict, sections: dict, present: set, store, old: dict |
 
 def _proposals(store, changed) -> list[str]:
     """The patch of an open ideation proposal has its required keys and legal values."""
+    from .contribute import PROPOSAL as CONTRIBUTE, sanitize_body
     from .proposals import KINDS_REQUIRED, patch_problem
     errors = []
     for rel in store.list("proposals/open", ".json"):
         if changed is not None and rel not in changed:
             continue
         data = store.read_json(rel)
+        if isinstance(data, dict) and data.get("kind") == CONTRIBUTE and isinstance(data.get("patch"), dict):
+            try:
+                sanitize_body(data["patch"].get("body"))
+            except KBError as e:
+                errors.append(f"{rel}: {e}")
+            continue
         if not isinstance(data, dict) or data.get("kind") not in KINDS_REQUIRED:
             continue
         why = patch_problem(data["kind"], data.get("patch"))

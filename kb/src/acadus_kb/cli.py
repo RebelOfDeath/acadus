@@ -634,6 +634,10 @@ def cmd_pull(args) -> dict:
             say(f"{m['upstream']} accepted your {m['subject_type']} {m['subject_id']} as {m['object_id']}: mapped as the same")
         for m in got.get("waiting") or []:
             say(f"{m['upstream']} accepted {m['subject_id']}; the mapping waits: {m['reason']}")
+        for m in got.get("linked") or []:
+            say(f"{m['upstream']} accepted your {m['subject_type']} {m['subject_id']} as {m['object_id']}: linked")
+        for m in got.get("link_waiting") or []:
+            say(f"{m['upstream']} accepted {m['subject_id']}; the link waits: {m['reason']}")
         for w in got.get("warnings") or []:
             say(f"contributions: {w}")
     from .mappings import after_pull
@@ -773,7 +777,7 @@ def cmd_contributions(args) -> dict:
     kb = _kb(args)
     res = contributions(kb, args.to, user=_user(args), offline=args.offline)
     _table([[r["upstream"], r["kind"], r["item"], (r.get("title") or "")[:50], r["status"] + (" (last known)" if r.get("known") else ""),
-             (r.get("sent_at") or "")[:10], (r.get("result") or {}).get("paper_id") or (r.get("result") or {}).get("slug") or ""]
+             (r.get("sent_at") or "")[:10], (r.get("result") or {}).get("paper_id") or (r.get("result") or {}).get("slug") or (r.get("result") or {}).get("idea") or ""]
             for r in res["contributions"]], ["upstream", "kind", "item", "title", "status", "sent", "became"])
     if not res["contributions"]:
         say("No contributions.")

@@ -584,6 +584,11 @@ class LocalEnv:
     def asks(self, request):
         return asks(self.kb)
 
+    def contribute_extension(self, request, extension, kind, ref, to, plan=False) -> dict:
+        """An extension's contribution (`contribute.contribute_extension`) for the person acting."""
+        from .contribute import contribute_extension
+        return contribute_extension(self.kb, extension, kind, ref, to, plan=plan, user=self.who(request))
+
     def start_run(self, request, kind: str, run, **meta) -> dict:
         """Runs `run(emit)` in a background thread and streams the events it emits, as Ask is streamed (the page
         reads `/api/stream/<id>`). For an extension's routes: the run must end with an event that has `final: true`

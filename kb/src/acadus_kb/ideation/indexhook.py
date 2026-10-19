@@ -10,7 +10,7 @@ finds it. A session is a node of kind `session` (label the title, the turn text 
 `sources` names a session has an edge to it with the relation `from-session`. Accepted grounding on a record of
 this KB and every idea-to-idea link are edges with `source_paper = 'ideation:<idea id>'`, so `neighbors` and
 `path` walk from an idea into the literature. Suggested entries are never edges, and neither is grounding on an
-upstream's record: the edge table has no layer and that target is not a node here.
+upstream's record or a link to an idea of an upstream: the edge table has no layer and that target is not a node here.
 
 Incremental: the hash of each idea file is kept in `files`, and only changed files are redone."""
 from __future__ import annotations
@@ -121,7 +121,7 @@ def _edges(con, fm: dict) -> set:
         if e["state"] == "accepted" and e["layer"] == LOCAL and _target_exists(con, e["target"]):
             out.add((fm["idea_id"], e["target"], e["relation"], e["evidence"], e.get("location")))
     for link in fm["links"]:
-        if _target_exists(con, link["idea"]):
+        if model.link_layer(link) == LOCAL and _target_exists(con, link["idea"]):
             out.add((fm["idea_id"], link["idea"], link["relation"], None, None))
     for src in fm.get("sources") or []:
         if con.execute("SELECT 1 FROM nodes WHERE id = ? AND kind = 'session'", (src["session"],)).fetchone():

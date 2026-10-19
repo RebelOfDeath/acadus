@@ -18,7 +18,7 @@
     document.head.append(l);
   }
 
-  const ideaHref = (id) => `#/x/${NAME}/idea/${encodeURIComponent(id)}`;
+  const ideaHref = (id, layer) => `#/x/${NAME}/idea/${encodeURIComponent(id)}${layer && layer !== "local" ? `?layer=${encodeURIComponent(layer)}` : ""}`;
   const sessionHref = (id, turn) => `#/x/${NAME}/session/${encodeURIComponent(id)}${turn ? `?turn=${encodeURIComponent(turn)}` : ""}`;
   const typeTag = (t) => `<span class="tag ix-type">${ui().esc(t)}</span>`;
   const stateTag = (s) => `<span class="tag st-${ui().esc(s)}">${ui().esc(s)}</span>`;
@@ -32,6 +32,7 @@
     const label = e.label ? trunc(e.label, 110)
       : kind === "claim" ? `${paperShort(e.target.split("#")[0])} #${e.target.split("#")[1]}` : trunc(labelOf(e.target), 110);
     if (e.kind === null) return `<span>${esc(e.target)}</span>`;
+    if ((e.layer || "").includes("/")) return `<span>${esc(e.label ? trunc(e.label, 110) : e.target)}</span>`;    // a layer of an upstream's own upstream: not readable from here
     return `<a class="l" href="${href(e.target, kind, e.layer || "local")}" data-peek="${esc(e.target)}">${esc(label)}</a>`;
   }
   const layerMark = (layer) => (layer && layer !== "local" ? ui().layerTag(layer) : "");
@@ -103,11 +104,14 @@
   async function viewIdeas({ params }) {
     const { esc, plural, ago, can } = ui();
     const type = params.get("type"), status = params.get("status"), author = params.get("author"), stale = params.get("stale") === "1";
+    const layer = params.get("layer");
     const all = (await X().get("/ideas")).ideas;
     const base = stale ? (await X().get("/ideas", { stale: true })).ideas : all;
-    const rows = base.filter((i) => (!type || i.type === type) && (!status || i.status === status) && (!author || i.authors.includes(author)));
+    const layers = [...new Set(all.map((i) => i.layer || "local"))];     // a knowledge base with upstreams lists their ideas too
+    const rows = base.filter((i) => (!type || i.type === type) && (!status || i.status === status) && (!author || i.authors.includes(author))
+      && (!layer || (i.layer || "local") === layer));
     const q = (o) => {
-      const p = new URLSearchParams({ ...(type ? { type } : {}), ...(status ? { status } : {}), ...(author ? { author } : {}), ...(stale ? { stale: "1" } : {}), ...o });
+      const p = new URLSearchParams({ ...(type ? { type } : {}), ...(status ? { status } : {}), ...(author ? { author } : {}), ...(layer ? { layer } : {}), ...(stale ? { stale: "1" } : {}), ...o });
       for (const [k, v] of [...p]) if (!v) p.delete(k);
       return `#/x/${NAME}/ideas${p.toString() ? `?${p}` : ""}`;
     };
@@ -130,12 +134,13 @@
         ${opts("Type", "type", type, TYPES, (v) => all.filter((i) => i.type === v).length)}
         ${opts("Status", "status", status, STATUSES, (v) => all.filter((i) => i.status === v).length)}
         ${authors.length > 1 ? opts("Author", "author", author, authors, (v) => all.filter((i) => i.authors.includes(v)).length) : ""}
+        ${layers.length > 1 ? opts("Layer", "layer", layer, layers, (v) => all.filter((i) => (i.layer || "local") === v).length) : ""}
         <div class="filters"><span class="label muted">Grounding</span>
           <a class="opt" href="${q({ stale: "" })}" aria-pressed="${!stale}">Any</a>
           <a class="opt" href="${q({ stale: "1" })}" aria-pressed="${stale}">Stale only</a></div>
         <div class="ix-list">${rows.map((i) => `<div class="ix-row">
           <div>${typeTag(i.type)}</div>
-          <div><a class="t" href="${ideaHref(i.id)}">${esc(i.title)}</a><div class="s">${esc(ui().trunc(i.statement, 200))}</div></div>
+          <div>${layerMark(i.layer)}<a class="t" href="${ideaHref(i.id, i.layer)}">${esc(i.title)}</a><div class="s">${esc(ui().trunc(i.statement, 200))}</div></div>
           <div class="row-meta">${stateTag(i.status)}<span class="ver">v${esc(i.version)}</span></div>
           <div>${i.accepted_grounding ? `<span class="tag ghost">${plural(i.accepted_grounding, "grounding entry", "grounding entries")}</span>`
             : `<span class="tag ix-warn">no grounding</span>`}${i.stale ? ` <span class="tag ix-warn">stale</span>` : ""}</div>
@@ -195,12 +200,14 @@
     </section>`;
   };
 
-  async function viewIdea({ rest }) {
+  async function viewIdea({ rest, params }) {
     const { esc, enc, can, fmtDate, ago, sectionHead, plural } = ui();
     const id = decodeURIComponent(rest);
-    const rec = await X().get(`/ideas/${enc(id)}`);
-    const fm = rec.frontmatter, cur = rec.current, write = can("contributor"), perm = rec.can || {};
+    const layer = params?.get("layer") || null;            // an idea of an upstream is read here and never edited
+    const rec = await X().get(`/ideas/${enc(id)}`, layer ? { layer } : {});
+    const fm = rec.frontmatter, cur = rec.current, write = can("contributor") && !layer, perm = rec.can || {};
     const direct = may(perm, "edit");                  // an author or a maintainer edits; anyone else proposes
+    const upstreams = write && may(perm, "contribute") ? ((await ui().api.upstreams().catch(() => null))?.upstreams || []) : [];
     const derived = (rec.links || []).filter((l) => l.relation === "derived-from");
     const grounding = [...rec.grounding, ...rec.suggested_grounding];
     const layers = grounding.some((e) => e.layer !== "local");     // layer badges once any entry comes from an upstream
@@ -210,10 +217,18 @@
           <div class="eyebrow"><b>${esc(cur.type)}</b><button class="copy" data-action="copy" data-text="${esc(id)}">${esc(id)}</button>
             <span>version ${esc(cur.version)}</span><span>by ${esc(cur.by)} ${esc(fmtDate(cur.at))}</span><span>updated ${esc(ago(fm.updated_at))}</span></div>
           <h1 class="title wide">${esc(fm.title)}</h1>
-          <div class="row-meta">${typeTag(cur.type)}${stateTag(fm.status)}
-            ${derived.map((l) => `<span class="tag ghost">derived from <a href="${ideaHref(l.idea)}">${esc(l.title || l.idea)}</a>${l.version ? ` v${esc(l.version)}` : ""}</span>`).join("")}</div>
+          <div class="row-meta">${layerMark(layer)}${typeTag(cur.type)}${stateTag(fm.status)}
+            ${fm.contributed_by ? `<span class="tag ghost">contributed by ${esc(fm.contributed_by)}</span>` : ""}
+            ${derived.map((l) => `<span class="tag ghost">derived from ${layerMark(l.layer)}<a href="${ideaHref(l.idea, l.layer)}">${esc(l.title || l.idea)}</a>${l.version ? ` v${esc(l.version)}` : ""}</span>`).join("")}</div>
           <div class="actions"><a class="btn" href="#/x/${NAME}/ideas">All ideas</a>
-            ${write ? `<button class="btn" data-ix="toggle-edit"${direct ? "" : ` title="${esc(whyNot(perm, "edit"))}"`}>${direct ? "Edit" : "Propose a change"}</button><button class="btn" data-ix="fork">Fork</button>` : ""}</div>
+            ${write ? `<button class="btn" data-ix="toggle-edit"${direct ? "" : ` title="${esc(whyNot(perm, "edit"))}"`}>${direct ? "Edit" : "Propose a change"}</button><button class="btn" data-ix="fork">Fork</button>` : ""}
+            ${upstreams.length ? `<button class="btn" data-ix="toggle-contribute">Contribute</button>` : ""}</div>
+          ${upstreams.length ? `<div class="ix-edit" id="ix-contribute" hidden>
+            <label class="field"><span class="label">Send to</span><select name="to">${options(upstreams.map((u) => u.name), upstreams[0].name)}</select></label>
+            <p class="loc">The type, title, statement, earlier versions, authors, and grounding on that knowledge base's own records are sent. Sessions, notes, and turn text never are.</p>
+            <div class="ix-bar"><button class="btn small" data-ix="contribute-plan">Show what would be sent</button>
+              <button class="btn primary small" data-ix="contribute-send">Send</button></div>
+            <div id="ix-contribute-plan"></div></div>` : ""}
         </header>
         <div class="two">
           <div>
@@ -246,11 +261,12 @@
             <section class="section">${sectionHead("Links", plural((rec.links || []).length, "link"), true)}
               ${(rec.links || []).map((l) => `<div class="edge"><span class="rel">${esc(ui().human(l.relation))}${l.version ? `, version ${esc(l.version)}` : ""}</span>
                 ${l.missing ? `<span class="muted">${esc(l.idea)}</span> <span class="tag ix-warn">missing</span>`
-                  : `<a class="l" href="${ideaHref(l.idea)}">${esc(l.title)}</a> ${stateTag(l.status)}`}</div>`).join("") || `<p class="empty">No links.</p>`}
+                  : `<a class="l" href="${ideaHref(l.idea, l.layer)}">${layerMark(l.layer)}${esc(l.title)}</a> ${stateTag(l.status)}`}</div>`).join("") || `<p class="empty">No links.</p>`}
             </section>
             ${authorsSection(fm.authors)}
             <section class="section ix-src">${sectionHead("Came from", "", true)}
               ${(fm.sources || []).map((s) => {
+                if (layer) return `<div class="edge"><span class="rel">${esc(turnsLabel(s.turns) || "session")}</span><span class="muted">a conversation in ${esc(layer)}</span></div>`;
                 const title = rec.source_sessions[s.session];
                 return `<div class="edge"><span class="rel">${esc(turnsLabel(s.turns) || "session")}</span>
                   ${title === null ? `<span class="muted">${esc(s.session)}</span> <span class="tag ix-warn">missing</span>`
@@ -282,6 +298,20 @@
             (r) => (r.status === "filed" ? r.note : `Status is now ${el.dataset.value}`)),
           "accept-change": (el) => act(el, () => X().post(`/suggestions/${enc(el.dataset.id)}/accept`, {}), acceptedMessage),
           "drop-change": (el) => act(el, () => X().post(`/suggestions/${enc(el.dataset.id)}/drop`, {}), "Dropped"),
+          "toggle-contribute": () => { const f = document.getElementById("ix-contribute"); f.hidden = !f.hidden; },
+          "contribute-plan": async (el) => {
+            const to = document.querySelector("#ix-contribute select[name=to]").value, out = document.getElementById("ix-contribute-plan");
+            el.disabled = true;
+            try {
+              const { plan } = await X().post(`/ideas/${enc(id)}/contribute`, { to, plan: true });
+              out.innerHTML = `<p class="loc">${esc(plan.contributor)} would send this to ${esc(to)}${plan.grounding_sent != null ? `, with ${esc(plan.grounding_sent)} grounding ${plan.grounding_sent === 1 ? "entry" : "entries"}` : ""}.</p>
+                ${(plan.left_out || []).map((e) => `<div class="ix-note"><b>left out</b> ${esc(e.target)} (${esc(e.layer)}): ${esc(e.reason)}</div>`).join("")}
+                <pre>${esc(JSON.stringify(plan.payload, null, 2))}</pre>`;
+            } catch (e) { ui().toast(e.message); }
+            el.disabled = false;
+          },
+          "contribute-send": (el) => act(el, () => X().post(`/ideas/${enc(id)}/contribute`, { to: document.querySelector("#ix-contribute select[name=to]").value }),
+            (r) => (r.status === "no-op" ? (r.reason || "Nothing was sent") : r.proposal ? `Sent for review as ${r.proposal}` : "Sent; it is filed when the running job ends")),
           fork: (el) => act(el, async () => { const r = await X().post(`/ideas/${enc(id)}/fork`, {}); location.hash = ideaHref(r.idea.id); return r; }, "Forked, with no grounding"),
           unground: (el) => confirm("Remove this grounding entry?") && act(el, () => X().post(`/ideas/${enc(id)}/unground`,
             { target: el.dataset.target, layer: el.dataset.layer, relation: el.dataset.relation }), "Grounding removed"),
@@ -527,6 +557,15 @@
     "ideation-ground": (p) => {
       const q = p.patch || {}, { esc } = ui();
       return `<div class="ix-review"><div class="row-meta"><span class="tag ghost">idea</span><a href="${ideaHref(q.idea_id)}">${esc(q.idea_id)}</a></div>${groundingList([q])}</div>${resultEvidence(p)}`;
+    },
+    "ideation-contribute": (p) => {
+      const q = p.patch || {}, b = q.body || {}, { esc, fmtDate } = ui();
+      const grounding = (b.grounding || []).map((e) => ({ ...e, layer: "local" }));
+      return `<div class="ix-review"><div class="row-meta"><span class="tag ghost">from ${esc(q.contributor)}</span>${typeTag(b.type)}<b>${esc(b.title)}</b>
+        <span class="ver">v${esc(b.version)}</span></div><p class="st">${esc(b.statement)}</p>
+        ${(b.versions || []).length ? `<div class="loc">${esc((b.versions || []).length)} earlier version${b.versions.length === 1 ? "" : "s"} kept, the first by ${esc(b.versions[0].by)} on ${esc(fmtDate(b.versions[0].at))}</div>` : ""}
+        <div class="loc">authors ${esc((b.authors || []).join(", ") || "none given")}${b.conversation ? "; drawn from a conversation in their knowledge base" : ""}</div>
+        ${grounding.length ? groundingList(grounding) : `<div class="g"><span class="muted">No grounding.</span></div>`}</div>`;
     },
     "ideation-edit": (p) => {
       const q = p.patch || {}, { esc } = ui();

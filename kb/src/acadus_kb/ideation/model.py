@@ -15,7 +15,7 @@ from acadus_kb.util import normalize_label, now_utc, short_hash
 TYPES = ("question", "idea", "hypothesis", "assumption", "decision")
 STATUSES = ("draft", "active", "tested", "revised", "abandoned")
 RELATIONS = ("supports", "contests", "extends", "about")           # grounding
-LINK_RELATIONS = ("refines", "derived-from", "supersedes", "depends-on")
+LINK_RELATIONS = ("refines", "derived-from", "supersedes", "depends-on", "contributed-as")
 STATES = ("suggested", "accepted")
 LOCAL = "local"
 DIR = "ideas"
@@ -67,6 +67,11 @@ def order(fm: dict) -> dict:
     out = {k: fm[k] for k in KEY_ORDER if k in fm}
     out.update({k: v for k, v in fm.items() if k not in out})
     return out
+
+
+def link_layer(link: dict) -> str:
+    """The layer a link's idea lives in: `local` (this KB) unless the link names an upstream."""
+    return link.get("layer") or LOCAL
 
 
 AUTHOR_HOWS = ("created", "accepted", "edited", "contributed", "spoke")
@@ -155,8 +160,8 @@ def derived_sections(fm: dict) -> dict[str, str]:
         for v in reversed(versions)) or "_No earlier versions._"
     links = fm.get("links") or []
     out["Links"] = "\n".join(
-        f"- {l['relation']} [[ideas/{l['idea']}]]" + (f" (version {l['version']})" if l.get("version") else "")
-        for l in links) or "_No links._"
+        f"- {l['relation']} " + (f"[[ideas/{l['idea']}]]" if link_layer(l) == LOCAL else f"`{l['layer']}:{l['idea']}`")
+        + (f" (version {l['version']})" if l.get("version") else "") for l in links) or "_No links._"
     return out
 
 

@@ -136,6 +136,8 @@ def set_notes(store, idea_id: str, text: str) -> dict:
 def check_link(store, idea_id: str, link: dict) -> None:
     _check_enum("relation", link["relation"], model.LINK_RELATIONS)
     target = link["idea"]
+    if model.link_layer(link) != model.LOCAL:
+        return check_layer_link(store, link)
     if target == idea_id:
         raise KBError("an idea cannot link to itself")
     if not exists(store, target):
@@ -146,10 +148,28 @@ def check_link(store, idea_id: str, link: dict) -> None:
             raise KBError(f"{target} has no version {link['version']} (it is at version {top})")
 
 
-def add_link(store, idea_id: str, target: str, relation: str, version: int | None = None) -> dict:
+def check_layer_link(store, link: dict) -> None:
+    """A link to an idea of an upstream: the layer must be one of this KB's upstreams and the idea id well formed.
+    Whether the idea is there is not checked (the mirror may not be pulled, or may not hold it yet); `get` and the
+    idea's page report a link whose target cannot be found."""
+    from acadus_kb import upstreams
+    if link["relation"] != "contributed-as":
+        raise KBError(f"only a contributed-as link names a layer; a {link['relation']} link goes to an idea of this "
+                      "knowledge base")
+    if not model.is_idea_id(link["idea"]):
+        raise KBError(f"{link['idea']!r} is not an idea id")
+    try:
+        upstreams.get_upstream(store.kb, link["layer"])
+    except KBError as e:
+        raise KBError(f"a link to an idea of layer {link['layer']!r}: {e}")
+
+
+def add_link(store, idea_id: str, target: str, relation: str, version: int | None = None, layer: str | None = None) -> dict:
     link = {"idea": target, "relation": relation}
     if version:
         link["version"] = int(version)
+    if layer and layer != model.LOCAL:
+        link["layer"] = layer
     check_link(store, idea_id, link)
     fm, notes = load(store, idea_id)
     if link in fm["links"]:
@@ -159,15 +179,54 @@ def add_link(store, idea_id: str, target: str, relation: str, version: int | Non
     return {"frontmatter": fm, "changed": True}
 
 
-def remove_link(store, idea_id: str, target: str, relation: str | None = None) -> dict:
+def link_contributed(store, idea_id: str, target: str, layer: str, version: int | None = None) -> dict:
+    """The `contributed-as` link from `idea_id` to the idea `target` of the upstream `layer`. A link with the same
+    idea, relation, and layer that is already there counts: it gets the version when it has none, and is never
+    added twice (a second one would fail the validator's duplicate rule)."""
     fm, notes = load(store, idea_id)
-    keep = [l for l in fm["links"] if not (l["idea"] == target and (relation is None or l["relation"] == relation))]
+    same = [l for l in fm["links"] if (l["idea"], l["relation"], model.link_layer(l)) == (target, "contributed-as", layer)]
+    if not same:
+        return add_link(store, idea_id, target, "contributed-as", version, layer=layer)
+    if version and not same[0].get("version"):
+        links = [{**l, "version": int(version)} if l is same[0] else l for l in fm["links"]]
+        fm = {**fm, "links": links, "updated_at": model.stamp()}
+        put(store, fm, notes)
+        return {"frontmatter": fm, "changed": True}
+    return {"frontmatter": fm, "changed": False}
+
+
+def remove_link(store, idea_id: str, target: str, relation: str | None = None, layer: str | None = None) -> dict:
+    fm, notes = load(store, idea_id)
+    keep = [l for l in fm["links"] if not (l["idea"] == target and (relation is None or l["relation"] == relation)
+                                           and model.link_layer(l) == (layer or model.LOCAL))]
     if len(keep) == len(fm["links"]):
         raise KBError(f"{idea_id} has no link to {target}" + (f" with relation {relation}" if relation else ""))
     removed = len(fm["links"]) - len(keep)
     fm = {**fm, "links": keep, "updated_at": model.stamp()}
     put(store, fm, notes)
     return {"frontmatter": fm, "removed": removed}
+
+
+def import_idea(store, *, type: str, title: str, statement: str, version: int, version_at: str, version_by: str,
+                versions=(), authors=(), who: str, grounding=(), contributed_by: str, contributed_from: str,
+                notes: str = "", seed: str, now: str | None = None) -> dict:
+    """Writes a new idea that arrives from another knowledge base with its version history kept: `versions` are the
+    earlier versions as sent and `version` the current one, so the new idea is at the version its contributor sent.
+    The idea is a draft with a fresh id; `contributed_by`, `contributed_at`, and `contributed_from` say where it came
+    from. `grounding` entries are written as given (the caller has checked them). Returns the frontmatter."""
+    _check_enum("type", type, model.TYPES)
+    bad = model.check_text(title, statement)
+    if bad:
+        raise KBError(bad)
+    now = now or model.stamp()
+    idea_id = model.new_id(title, seed, taken=set(ids(store)))
+    fm = model.blank(idea_id, type=type, title=title, statement=statement, who=contributed_by, now=now)
+    fm.update(version=version, version_at=version_at, version_by=version_by, versions=[dict(v) for v in versions])
+    names = list(dict.fromkeys([*authors, contributed_by]))
+    fm["authors"] = [model.author(a, "contributed", now) for a in names]
+    fm.update(contributed_by=contributed_by, contributed_at=now, contributed_from=contributed_from, grounding=list(grounding))
+    put(store, model.order(fm), notes)
+    return fm
 
 
 def verify(grounder: Grounder, entry: dict, allow_unverified: bool = True) -> str | None:
@@ -219,4 +278,4 @@ def unground(store, idea_id: str, target: str, layer: str | None = None, relatio
 
 
 __all__ = ["who", "create", "edit", "add_author", "set_status", "set_notes", "add_link", "remove_link", "ground", "unground", "load", "put",
-           "exists", "ids", "verify", "entry_of"]
+           "exists", "ids", "verify", "entry_of", "import_idea"]

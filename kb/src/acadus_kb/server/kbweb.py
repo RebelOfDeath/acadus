@@ -222,6 +222,13 @@ class HostedEnv:
                                      upstreams={layer: {"root": str(source.root), "kb_id": row["id"]}})
         return {"id": f"job-{job['id']}", "job": job_public(job, self.kb_row["slug"])}
 
+    def contribute_extension(self, request, extension, kind, ref, to, plan=False) -> dict:
+        """An extension's contribution to an upstream on this server (`contrib.from_hosted`)."""
+        from types import SimpleNamespace
+        from . import contrib
+        return contrib.from_hosted(self.srv, SimpleNamespace(ident=self.ident, kb=self.kb_row),
+                                   {"kind": kind, "extension": extension, "id": ref, "to": to, "plan": bool(plan)})
+
     # Ask ----------------------------------------------------------------------------------------
     def start_ask(self, request, question, about, layer=None):
         from ..upstreams import select_layers

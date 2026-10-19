@@ -29,6 +29,11 @@ files it as the person the token belongs to. For a `path` upstream it is
 filed straight into that folder under its lock, as the person `--user`,
 `ACADUS_USER`, or the git email names.
 
+An enabled extension can add kinds (`extensions.ContributionKind`); its own command calls
+`contribute_extension`, which builds the extension's payload, runs the same checks and the same transport, and
+logs the contribution like the others. After a pull, the extension's `followup` runs for each one the upstream
+approved (ideation links the contributor's idea to the one that was created).
+
 What was sent is listed in `.acadus-kb/contributions.json` (derived state,
 never committed); `contributions` asks each upstream for the current status.
 After a pull, an accepted concept or challenge gets an `exactMatch` mapping
@@ -306,6 +311,41 @@ def contribute(kb, what: str, ref: str, to: str, team_notes: bool = False, pdf: 
     return {**{k: v for k, v in res.items() if k not in ("status", "state")}, "status": status, **out, "state": state}
 
 
+def contribute_extension(kb, extension: str, kind: str, ref: str, to: str, plan: bool = False, user=None) -> dict:
+    """Sends what an enabled extension's contribution kind builds for `ref` to the upstream `to`. The payload is
+    checked here with the same `contributions.sanitize` the receiving side runs (which refuses personal state and
+    oversize text before the extension's own check)."""
+    from . import extensions
+    from .contributions import receive
+    from .upstreams import get_upstream
+    found = extensions.contribution_kind(kb, kind, extension)
+    if found is None:
+        raise KBError(f"the {extension} extension is not enabled here, or has no {kind!r} contribution")
+    ext, ck = found
+    _hosted(kb)
+    up = get_upstream(kb, to)
+    body, info = ck.build(kb, ref, up, plan)
+    try:
+        clean = sanitize({"format": 1, "kind": kind, "extension": ext.name, "body": body}, kb)
+    except ContributionError as e:
+        raise KBError(f"this contribution cannot be sent: {e}")
+    target = _folder(kb, up) if up.path else None
+    who = _need_contributor(kb, user) if target is not None else None
+    out = {"to": up.name, "kind": kind, "item": ref, "transport": "path" if target is not None else "url"}
+    if plan:
+        return {"status": "success", **out, "plan": {
+            "contributor": who or f"the account of the token in ${up.token_env}", "payload": clean, **(info or {})}}
+    res = receive(target, clean, who) if target is not None else _send_url(kb, up, clean, None)
+    status = "no-op" if res.get("status") == "no-op" else "success"
+    state = res.get("state") or ("open" if status == "success" else "no-op")
+    entry = {"upstream": up.name, "kind": kind, "item": ref, "extension": ext.name, "title": ck.title(clean["body"]),
+             "proposal": res.get("proposal"), "id": res.get("id"), "status": state, "sent_at": now_utc(),
+             **({"sent_version": (info or {}).get("version")} if (info or {}).get("version") else {})}
+    if state in ("open", "queued", "rejected"):
+        _remember(kb, entry)
+    return {**{k: v for k, v in res.items() if k not in ("status", "state")}, "status": status, **out, "state": state}
+
+
 def _remote_rows(kb, up, user=None) -> list[dict]:
     from .contributions import mine
     if up.path:
@@ -362,7 +402,9 @@ def after_pull(kb, pulled: dict, user=None, offline: bool = False) -> dict:
     names = {r["name"] for r in pulled.get("upstreams") or [] if r.get("status") in ("pulled", "unchanged")}
     log = read_log(kb)
     todo = sorted({r["upstream"] for r in log if r.get("upstream") in names and r.get("kind") in ("concept", "challenge")
-                   and not r.get("mapped") and r.get("status") not in ("rejected", "obsolete")})
+                   and not r.get("mapped") and r.get("status") not in ("rejected", "obsolete")}
+                  | {r["upstream"] for r in log if r.get("upstream") in names and r.get("extension") and not r.get("mapped")
+                     and r.get("status") not in ("rejected", "obsolete")})
     if not todo:
         return {}
     from .upstreams import get_upstream
@@ -381,7 +423,31 @@ def after_pull(kb, pulled: dict, user=None, offline: bool = False) -> dict:
             if r.get("kind") in ("concept", "challenge") and r.get("status") == "approved" and (r.get("result") or {}).get("slug"):
                 res = record_mapping(kb, name, r["kind"], r["item"], r["result"]["slug"], r.get("proposal"), user)
                 out["mapped" if res["status"] == "mapped" else "waiting"].append({"upstream": name, **res})
+        _followups(kb, name, out)
     return {k: v for k, v in out.items() if v}
+
+
+def _followups(kb, name: str, out: dict) -> None:
+    """The `followup` of each extension contribution to `name` that the upstream approved and that is not done."""
+    from . import extensions
+    for r in read_log(kb):
+        if r.get("upstream") != name or not r.get("extension") or r.get("mapped") or r.get("status") != "approved":
+            continue
+        ck = extensions.installed_contribution(r["extension"], r["kind"])
+        if ck is None or ck.followup is None:
+            continue
+        try:
+            res = ck.followup(kb, name, r, r.get("result") or {})
+        except KBError as e:
+            res = {"status": "waiting", "reason": str(e)}
+        if res.get("status") == "linked":
+            rows = read_log(kb)
+            for row in rows:
+                if (row.get("upstream"), row.get("kind"), row.get("item"), row.get("proposal")) == (name, r["kind"], r["item"], r.get("proposal")):
+                    row["mapped"] = True
+            _save_log(kb, rows)
+        out.setdefault("linked" if res.get("status") == "linked" else "link_waiting", []).append(
+            {"upstream": name, "subject_type": r["kind"], "subject_id": r["item"], **res})
 
 
 def record_mapping(kb, upstream: str, kind: str, subject: str, target: str, proposal: str | None, user=None) -> dict:
