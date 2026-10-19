@@ -360,6 +360,8 @@ web UI described in [web-ui.md](web-ui.md), with these differences:
   database, never in the KB folder: an answer can quote the asker's own
   notes and reading state. The audit log records who asked and what it
   cost, never the question.
+- An extension a KB enables adds its own views and routes ([Roles per
+  route](#roles-per-route)); the page of a KB that enables none is unchanged.
 - Proposal decisions, team notes, and proposals filed over MCP are
   committed to the KB's git repository, so the snapshot carries them, and
   exported to the KB's remote after a short debounce ([Git export](#git-export)).
@@ -416,9 +418,21 @@ and a test checks that every registered route has one.
 | `POST .../api/near-hits/{id}` (reuse a cached card, card fresh, or mark a different paper), `POST .../api/proposals/{id}/approve` and `/reject`, `.../api/heal`, `.../api/heal-upload`, `.../api/retry-failed`, `.../api/promote`, `PUT .../api/team-notes/{id}`, `POST .../api/jobs` with any other kind, `GET .../api/jobs/{id}/log` | maintainer |
 | `.../api/grants`, `DELETE .../api/kb` | owner |
 | `PUT .../api/export` | owner and server admin |
-| `GET .../{asset}` (the UI's scripts, styles, fonts), `GET /assets/{name}` | none |
+| `.../api/x/<extension>/...` | the role the extension declares next to each route (`WebRoute(..., role="contributor")`); a route declared without one answers 403 |
+| `GET .../{asset}` (the UI's scripts, styles, fonts), `GET .../x/<extension>/<file>` (an installed extension's script), `GET /assets/{name}` | none |
 
 A KB the caller cannot read is 404 on all of them, the page included.
+
+Every installed extension's routes are mounted under `/kb/<slug>/api/x/<extension>/`
+for every KB, with their roles added to the table when the server starts. The
+role and the KB lookup come first; then a request for an extension the KB does
+not enable answers `404 Not Found`, the body of any unknown route. The
+extension's files are public, like the core's, and are not tied to a KB: the
+page names a script only for a KB that enables its extension, and a lookup on
+the file would tell anyone which KBs exist and what they enable. The page
+loads those scripts from its own origin, so the content security policy
+(`script-src 'self'`) is unchanged. Extension routes outside a KB
+(`server_routes` of the declaration) are not served yet.
 
 ### Upstreams on the server
 
@@ -496,6 +510,10 @@ over. The server builds the MCP server (the tools and the list of the KB's
 `kb://` files) once per KB, role, user, and token scope, and reuses it until
 the KB's HEAD, its index file, or its `acadus-kb.toml` changes; a commit by a
 sync, a decision, or a `propose` call makes the next request rebuild it.
+A KB that enables an extension also offers the extension's tools to the
+roles they allow (a reader does not get its write tool), and the extension's
+`private_dirs` are never `kb://` resources. Enabling or disabling an extension
+edits `acadus-kb.toml`, which rebuilds the entry.
 `server.mcp_cache_size` (default 64) bounds how many are kept, least recently
 used first out. A tool that fails with a message written for people (an
 unknown id, a bad argument) returns it; any other failure answers `Error
@@ -719,6 +737,33 @@ The page groups by knowledge base, person, day, or card producer, over all time 
 or 30 days, and shows the totals and your own. Details of what is recorded are in
 [paper-cache.md](paper-cache.md#the-servers-ledger).
 
+## Extension migrations
+
+An installed extension can number its own migrations (`Extension.migrations`,
+`(version, fn(connection))` pairs) and define its tables (`Extension.server_tables`,
+a function of a SQLAlchemy `MetaData` that already holds the core tables, so a
+foreign key to `kbs` or `users` resolves). Table names start with
+`x_<extension with underscores>_`; a declaration with another name is a problem
+and the extension is skipped. At start the server applies each installed
+extension's pending migrations after the core's, each in its own transaction
+under the same lock as the core's (an advisory lock on Postgres, `BEGIN
+IMMEDIATE` on SQLite), re-checking that no other process applied it first, and
+records it in `ext_migrations(extension, version, applied_at)`. That table is
+created when the first installed extension declares migrations; the core
+`schema_migrations` table and numbering never change for an extension. A
+migration may create only the tables `server_tables` declares (a backup dumps
+those and nothing else) and may not drop or change a table outside the
+extension's prefix; one that does fails and is rolled back.
+
+A failing core migration stops the server. A failing extension migration does
+not: it is rolled back and reported (`doctor` and the process-wide problems),
+and that extension is unavailable on this server until it is restarted with the
+migration fixed. KBs that enable it list it as missing with the reason, its
+routes answer 404 like a disabled extension's, its job kinds are refused, and
+its page script is not loaded. Other extensions go on. Two installed extensions
+whose names make one table prefix a prefix of the other's (`notes` and
+`notes-extra`) are not both installed: the later one is skipped.
+
 ## Jobs
 
 A job is one pipeline command on one hosted KB, run as a subprocess
@@ -735,6 +780,14 @@ wired to the database). These can run:
 | `hygiene` | `hygiene` | `no_model`, `budget_usd` |
 | `synth` | `synth --stale` | `budget_usd` |
 | `dedupe`, `reindex`, `validate` | the command | none |
+
+An extension adds kinds named `<extension>.<kind>` (`JobKind` in its
+declaration: a function that checks `args` and returns the command line, the
+argument names it accepts, and the minimum role). The command line must start
+with the extension's own name, so a job runs `acadus-kb <extension> ...` and
+nothing else. A KB that does not enable the extension refuses the kind with the
+error any unknown kind gets. The `jobs.kind` column holds 32 characters, so
+`<extension>.<kind>` is at most that long.
 
 Arguments are typed and checked; nothing else reaches the command line. An
 `add` item is a staged file in the KB's `inbox/` or an identifier, never
@@ -785,6 +838,11 @@ GRANT SELECT, INSERT ON cache_entries, cache_index, ledger TO acadus_job;
 GRANT SELECT, INSERT, UPDATE ON cache_daily TO acadus_job;
 GRANT USAGE ON SEQUENCE ledger_id_seq TO acadus_job;
 ```
+
+An installed extension's tables (`x_<extension>_...`) are not in that list.
+A job of the extension that reads or writes one needs its own grant, which the
+extension's documentation names; without it the job fails on that table and
+nothing else.
 
 ```toml
 [server]
@@ -838,7 +896,12 @@ imported KB starts with a fresh history for the same reason
 `GET /kb/<slug>/api/snapshot` returns a gzipped tarball of the KB's
 committed tree at HEAD (`git archive`), for subscribers that mirror a KB.
 The archive never contains `overlay/`, `.acadus-kb/`, any `.env` file, or a
-link, even when one was committed by mistake. Its `ETag` is the HEAD commit;
+link, even when one was committed by mistake. It also leaves out the
+`private_dirs` of every installed extension, enabled for this KB or not
+(disabling an extension leaves its files on disk, and they stay private); the
+file name and the `ETag` then carry a short digest of those folders, so
+installing an extension later never serves, or lets a mirror keep, an older
+snapshot that holds them. Its `ETag` is the HEAD commit;
 a request with a matching `If-None-Match` gets `304 Not Modified` and no
 body. The same commit always gives the same bytes: the tarball is built once
 per commit into `<data_dir>/snapshots/<slug>/` and served from there, and
@@ -859,6 +922,14 @@ mode 0600) with:
   logical export of every table read in one `REPEATABLE READ` read-only
   transaction (the manifest says why). `--format json` always writes
   `control.json`.
+
+Tables an installed extension adds (`x_<extension>_...`) and the `ext_migrations`
+rows that record which of its migrations ran are dumped with the core's, and
+the manifest lists them under `extension_tables`. A restore loads the tables of
+the extensions installed on the target and skips the others with a note in its
+result (`notes`); the target keeps the `ext_migrations` rows its own start-up
+wrote, and a backup that holds a newer migration of an extension than the
+target knows is refused.
 
 Browser sessions and sign-in states are left out of the JSON export, so people
 sign in again after a restore. The archive holds personal reading state, notes,

@@ -539,6 +539,21 @@ its record folders stay on disk. An `after_index` hook runs after an index
 update that changed something, and an `after_sync` hook runs at the end of a
 sync and reports under `extensions.<name>` in the summary.
 
+An extension also declares its part of the web UI and the org server. Its JSON
+routes (`web_routes`, `WebRoute`s with paths relative to `/api/x/<name>` and a
+`role` each) are mounted by `serve web` for every installed extension (404 unless the KB enables it), and
+under `/kb/<slug>/api/x/<name>/` on the org server for every installed
+extension, where a KB that does not enable it answers 404 after the role
+check. Its files (`web_assets_package`) are served at `/x/<name>/<file>`, and
+the page loads its `web_scripts`, which register views and rail entries
+through `AcadusExt.register` ([web-ui.md](web-ui.md#extension-views)). On the
+server it can add tables named `x_<name>_...` (`server_tables`) with its own
+numbered `migrations`, recorded in `ext_migrations` and included in backups
+([server.md](server.md#extension-migrations)), and job kinds `<name>.<kind>`
+that run `acadus-kb <name> ...`. `private_dirs` names record folders that are
+never MCP resources, never indexed, never committed (`.gitignore`d, and `validate` fails if git tracks them), and never in a snapshot. `server_routes`, routes outside
+a KB, is declared and not used yet.
+
 A knowledge base that enables nothing is unchanged: no extra file, index row,
 tool, proposal kind, or check, and no `meta` row. A broken extension (an
 import error, a name clash, a bad declaration) is listed by `doctor` and

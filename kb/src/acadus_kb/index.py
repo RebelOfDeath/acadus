@@ -250,6 +250,8 @@ def _sync_extensions(kb, con, store, full: bool) -> bool:
     A KB that enables nothing and never did writes no `meta` row for any of this."""
     from . import extensions
     exts = [e for e in extensions.enabled(kb) if e.index is not None]
+    if hidden := extensions.private_dirs(kb):
+        store = extensions.HiddenStore(store, hidden)       # nothing in a private folder may reach a row
     last = _meta(con, "extensions")
     if not exts and last is None:
         return False

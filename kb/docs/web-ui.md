@@ -192,6 +192,41 @@ engine and model. Scope a question to a paper, concept, or challenge with the
 "Ask about it" button on its page. `acadus-kb ask` runs the same engines from
 a terminal ([cli.md](cli.md)).
 
+## Extension views
+
+A knowledge base that enables an extension ([architecture.md](architecture.md#extensions))
+gets what the extension adds to the UI, and nothing else changes: with none
+enabled the page, the rail, and every view are as described above.
+
+- The extension's JSON routes are `/api/x/<name>/...` and its files
+  `/x/<name>/<file>`. `serve web` mounts those of every installed extension and
+  answers 404 unless the KB enables it at that moment; it reads
+  `acadus-kb.toml` again when it changes, so `extensions enable` works while the
+  server runs. JSON bodies of POST, PUT, PATCH, and DELETE are parsed as on the
+  org server, and a handler that misses a field answers 400.
+- The page loads each script the extension declares (`web_scripts`) after
+  `api.js` and before `app.js`. A script calls `AcadusExt.register({name, nav,
+  views})`: `nav` is `[{path, label}]` for entries that follow the core ones in
+  the rail, and `views` maps a path to `render({path, rest, params})`, which
+  returns HTML, or `{html, mount}` as a core view does. A view is at
+  `#/x/<name>/<path>` (the empty path is the extension's front page; a key
+  that is a prefix of the address, `memos` for `memos/a`, gets the rest in
+  `rest`). `app.js` takes over the registrations the script queued before it
+  loaded (the same `AcadusExt` object, now live), so the order of the scripts
+  does not matter, and a `register` after the page rendered redraws the rail
+  and, if the open page is the extension's, its view. Nav and views are
+  checked at registration, labels are escaped, and a view that throws shows a
+  small error box in its place; a broken extension never stops the rail or a
+  core view.
+- `AcadusExt.ui` gives a view the helpers the core views use (`api`, `esc`,
+  `enc`, `sectionHead`, `link`, `toast`, `plural`, `trunc`, `human`, `fmtDate`,
+  `ago`, `statusTag`, `can`, `$`, `$$`, and `reload` to render the page again).
+  Read it inside `render`, not when the script loads. `api.x("<name>")` has
+  `get(path, params)`, `post(path, body)`, and `put(path, body)` for the
+  extension's own routes.
+- `GET /api/overview` has an `extensions` list (`name`, `version`, `nav`) only
+  when one is enabled.
+
 ## Security
 
 - The server binds to 127.0.0.1 unless `--host` says otherwise. Bind to
@@ -256,9 +291,10 @@ contributions ([server.md](server.md#contributions)).
 
 | Method and path | Returns or does |
 |---|---|
-| `GET /api/overview` | Name, version, model, counts, recent runs, typical card cost |
+| `GET /api/overview` | Name, version, model, counts, recent runs, typical card cost; `extensions` when the KB enables any |
 | `GET /api/nodes` | Every node id, kind, label, status, and year, for labels and hover cards |
 | `GET /api/papers?status=&text=&sort=&layer=` | Papers, filtered by reading status and text status (`attention` for abstract-only and failed). With upstreams each row has a `layer` and possibly `also_in`, and `layer` (`local`, an upstream, `all`) limits the rows |
+| `.../api/x/<name>/...`, `GET /x/<name>/<file>` | What an enabled extension declares ([Extension views](#extension-views)); absent for a KB that does not enable it |
 | `GET /api/get/{id}?layer=` | A record, as `acadus-kb get` returns it; with an upstream's `layer`, that layer's record with your reading block and notes |
 | `GET /api/neighbors/{id}?relation=&direction=&depth=&layer=` | Typed neighbours with evidence, in this knowledge base unless `layer` names an upstream |
 | `GET /api/search?q=&kind=&limit=&layer=` | Search results; with upstreams, from every layer unless `layer` limits them |

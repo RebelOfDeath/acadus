@@ -905,9 +905,11 @@ def cmd_extensions(args) -> dict:
             _set_enabled(kb, current + [args.name])
             kb = KB(kb.root)
             written = copy_extension_assets(kb.root, ext)
+            ignored = extensions.ignore_private(kb, ext)
             res = index.update(kb, full=True)
         say(f"Enabled {args.name}: {len(written)} schema and prompt files copied.")
-        return {"status": "success", "enabled": extensions.enabled_names(kb), "written": written, "index": res}
+        return {"status": "success", "enabled": extensions.enabled_names(kb), "written": written, "index": res,
+                **({"gitignored": ignored} if ignored else {})}
     if action == "disable":
         if args.name not in current:
             return {"status": "no-op", "enabled": current, "reason": f"{args.name} is not enabled"}

@@ -1,16 +1,21 @@
 """A small extension used by the tests: memos, records of one kind that live in `memos/`, show up in the
 index as nodes of kind `memo` with an edge to a concept, and have two tools, a proposal kind, a check, a CLI
-command, a sync hook, and a model stage. It touches every seam of acadus_kb.extensions."""
+command, a sync hook, and a model stage. It also has two JSON routes, a page script, jobs, a server table with
+two migrations. It touches every seam of acadus_kb.extensions."""
 import hashlib
 import json
+from dataclasses import replace
 
 import jsonschema
 
 from acadus_kb.apply import Obsolete
-from acadus_kb.extensions import Extension, IndexHook, ProposalKind, Stage
+import sqlalchemy as sa
+
+from acadus_kb.extensions import Extension, IndexHook, JobKind, ProposalKind, Stage
 from acadus_kb.kb import KBError, Store
 from acadus_kb.markdown import join_doc, split_doc
 from acadus_kb.tools import ext_tool
+from acadus_kb.web import WebRoute
 
 INDEXED: list[dict] = []        # what the after_index hook saw, for the tests
 UPDATES: list[bool] = []        # the `full` flag of each IndexHook.update call
@@ -134,6 +139,41 @@ def _purge(ctx, patch, data) -> dict:
     return {"purged": patch["memo"]}
 
 
+# Web, server --------------------------------------------------------------------------------
+
+def _web_list(env, request, body) -> dict:
+    return memo_list.handler(env.kb, None, status=request.query_params.get("status"))
+
+
+def _web_add(env, request, body) -> dict:
+    return memo_add.handler(env.kb, None, body["id"], body["label"], body["concept"], body.get("text", ""))
+
+
+def _server_tables(md) -> None:
+    sa.Table("x_testext_notes", md,
+             sa.Column("id", sa.Integer, primary_key=True, autoincrement=True),
+             sa.Column("kb_id", sa.Integer, sa.ForeignKey("kbs.id", ondelete="CASCADE"), nullable=False),
+             sa.Column("body", sa.Text, nullable=False))
+
+
+def _m1(con) -> None:
+    md = sa.MetaData()
+    sa.Table("kbs", md, sa.Column("id", sa.Integer, primary_key=True))
+    sa.Table("x_testext_notes", md,
+             sa.Column("id", sa.Integer, primary_key=True, autoincrement=True),
+             sa.Column("kb_id", sa.Integer, sa.ForeignKey("kbs.id", ondelete="CASCADE"), nullable=False),
+             sa.Column("body", sa.Text, nullable=False))
+    md.tables["x_testext_notes"].create(con)
+
+
+def _m2(con) -> None:
+    con.exec_driver_sql("CREATE INDEX x_testext_notes_kb ON x_testext_notes (kb_id)")
+
+
+def _job_add(args: dict) -> list[str]:
+    return ["testext", "list"]
+
+
 # CLI, hooks, node kinds ------------------------------------------------------------------
 
 def _cli(sub) -> None:
@@ -184,4 +224,16 @@ EXTENSION = Extension(
     stages={"reply": Stage("model", "effort", "model_synth", "effort_synth", code_version="7")},
     node_kinds={"memo": _get_memo},
     node_kind_of=lambda node_id: "memo" if node_id.startswith("memo-") else None,
+    web_routes=(WebRoute("/memos", fn=_web_list, role="reader"),
+                WebRoute("/memos", fn=_web_add, method="POST", role="contributor")),
+    web_assets_package="acadus_kb_testext.web",
+    web_scripts=("testext.js",),
+    nav=(("memos", "Memos"),),
+    jobs={"list": JobKind(_job_add, frozenset(), "contributor"), "check": JobKind(lambda a: ["testext", "list"], frozenset({"status"}))},
+    private_dirs=(),
 )
+
+# The same with its server table and the migrations that create it, which must agree: a migration may create only
+# what `server_tables` declares. Kept apart because the table name is the extension's own, so a copy under another
+# name (several tests make one) would be refused for it.
+WITH_TABLES = replace(EXTENSION, server_tables=_server_tables, migrations=((1, _m1), (2, _m2)))

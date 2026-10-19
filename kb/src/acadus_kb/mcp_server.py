@@ -137,7 +137,7 @@ def _read_rel(kb, rel: str) -> str:
     root = kb.root.resolve()
     # The resolved path, not the one asked for, must sit in an allowed folder:
     # `papers/../overlay/personal.sqlite` starts in `papers`.
-    allowed = RESOURCE_DIRS + extensions.record_dirs(kb) + ("registry",)
+    allowed = RESOURCE_DIRS + extensions.public_record_dirs(kb) + ("registry",)
     inside = target.relative_to(root).parts[0] in allowed if root in target.parents else False
     if top not in allowed or not inside or not target.is_file():
         raise KBError(f"no knowledge base file {rel!r}")
@@ -146,7 +146,7 @@ def _read_rel(kb, rel: str) -> str:
 
 def _register_resources(server, kb, v2: bool) -> None:
     store = Store(kb)
-    dirs = RESOURCE_DIRS + extensions.record_dirs(kb)
+    dirs = RESOURCE_DIRS + extensions.public_record_dirs(kb)     # not an extension's private folders
     rels = [r for d in dirs for r in store.list(d)] + store.list("registry", ".json")
     if v2:
         from mcp.server.mcpserver.resources import FunctionResource, ResourceSecurity

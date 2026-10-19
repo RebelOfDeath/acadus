@@ -7,6 +7,12 @@ change is a new function. Each migration defines the tables it creates on its
 own `MetaData`, so it keeps creating the same tables after the module-level
 definitions grow.
 
+An installed extension (`acadus_kb.extensions`) may add its own tables, named
+`x_<extension>_...`, and its own numbered migrations. Those are recorded in
+`ext_migrations`, a table `migrate` creates the first time an installed
+extension declares migrations; the core `schema_migrations` table and the
+`MIGRATIONS` list never change for an extension.
+
 Timestamps are ISO 8601 UTC strings (`util.now_utc`), as in the KB files, so
 they compare as text on both databases.
 
@@ -246,6 +252,54 @@ migrations_table = sa.Table("schema_migrations", sa.MetaData(),
                             sa.Column("applied_at", sa.String(32), nullable=False))
 
 
+# What each extension has applied, by its own version numbers. Created by `DB.migrate` when an installed
+# extension declares migrations, so a server without such an extension has no such table.
+ext_migrations_table = sa.Table("ext_migrations", sa.MetaData(),
+                                sa.Column("extension", sa.String(40), primary_key=True),
+                                sa.Column("version", sa.Integer, primary_key=True),
+                                sa.Column("applied_at", sa.String(32), nullable=False))
+
+
+def scratch_metadata() -> sa.MetaData:
+    """A copy of the core tables to define an extension's tables on, so a foreign key to `kbs` or
+    `users` resolves, without touching `metadata`."""
+    md = sa.MetaData()
+    for table in metadata.tables.values():
+        table.to_metadata(md)
+    return md
+
+
+_full: dict[tuple, sa.MetaData] = {}
+
+
+def full_metadata(exts=None) -> sa.MetaData:
+    """The core tables, `ext_migrations`, and the tables of every installed extension (or of `exts`):
+    what a backup dumps and a restore loads. Cached per set of extensions."""
+    from .. import extensions
+    exts = list(extensions.installed().values()) if exts is None else list(exts)
+    key = tuple(sorted((e.name, id(e)) for e in exts if e.server_tables))
+    md = _full.get(key)
+    if md is None:
+        md = scratch_metadata()
+        ext_migrations_table.to_metadata(md)
+        for e in exts:
+            if e.server_tables:
+                e.server_tables(md)
+        _full[key] = md
+    return md
+
+
+def _shape(con) -> dict[str, list[str]]:
+    """Every table of the database with its column names, to see what a migration changed."""
+    insp = sa.inspect(con)
+    return {n: [c["name"] for c in insp.get_columns(n)] for n in insp.get_table_names()}
+
+
+def extensions_declared(ext) -> list[str]:
+    from .. import extensions
+    return extensions.server_table_names(ext) if ext.server_tables else []
+
+
 # Migrations --------------------------------------------------------------------------------
 
 def _m1(con) -> None:
@@ -299,6 +353,7 @@ class DB:
             kw["connect_args"] = {"check_same_thread": False, "timeout": 30}
         elif url.startswith("postgresql://"):
             url = "postgresql+psycopg://" + url[len("postgresql://"):]
+        self.extension_migrations: list[tuple[str, int]] = []   # what the last `migrate` applied for extensions
         self.engine = sa.create_engine(url, pool_pre_ping=True, **kw)
         self.dialect = self.engine.dialect.name
         if self.dialect == "sqlite":
@@ -365,7 +420,55 @@ class DB:
                 fn(con)
                 con.execute(migrations_table.insert().values(version=version, applied_at=now_utc()))
             applied.append(version)
+        self.extension_migrations = self.migrate_extensions()
         return applied
+
+    def migrate_extensions(self) -> list[tuple[str, int]]:
+        """Applies the pending migrations of every installed extension, each extension's in version order, each
+        in its own transaction under the same lock and re-check as the core's. Returns `(extension, version)`
+        pairs applied.
+
+        A migration is checked after it runs: it may add only the tables `server_tables` declares (which backup
+        dumps), and may not drop or change any table outside `x_<extension>_`. A migration that raises, or breaks
+        that rule, is rolled back and does not stop the server: the extension is reported and made unavailable
+        for this process (`extensions.mark_unavailable`), and the others go on. A failing core migration stays fatal."""
+        from .. import extensions
+        applied = []
+        for ext in extensions.installed().values():
+            if not ext.migrations:
+                continue
+            extensions.clear_unavailable(ext.name)
+            try:
+                with self.tx() as con:
+                    self._lock_migrations(con)
+                    ext_migrations_table.create(con, checkfirst=True)
+                for version, fn in sorted(ext.migrations, key=lambda m: m[0]):
+                    if self._apply_extension_migration(ext, version, fn):
+                        applied.append((ext.name, version))
+            except Exception as e:
+                extensions.mark_unavailable(ext.name, f"its server migration failed and was rolled back: {extensions.describe(e)}")
+        return applied
+
+    def _apply_extension_migration(self, ext, version: int, fn) -> bool:
+        with self.tx() as con:
+            self._lock_migrations(con)
+            t = ext_migrations_table.c
+            if con.execute(sa.select(t.version).where(t.extension == ext.name, t.version == version)).first():
+                return False
+            prefix = ext.server_table_prefix
+            before = _shape(con)
+            fn(con)
+            after = _shape(con)
+            declared = set(extensions_declared(ext))
+            for name in sorted(set(after) - set(before)):
+                if name not in declared:
+                    raise RuntimeError(f"migration {version} created the table {name!r}, which the extension does not declare in "
+                                       f"server_tables (a backup would not dump it); declare it, named {prefix}...")
+            for name in sorted(before):
+                if not name.startswith(prefix) and after.get(name) != before[name]:
+                    raise RuntimeError(f"migration {version} changed the table {name!r}, which is not the extension's own ({prefix}...)")
+            con.execute(ext_migrations_table.insert().values(extension=ext.name, version=version, applied_at=now_utc()))
+        return True
 
     def version(self) -> int:
         with self.read() as con:

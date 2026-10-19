@@ -22,7 +22,13 @@ data volume; snapshot the volume and use git export). The manifest records each
 HEAD so a restore can check the folders against it.
 
 A backup holds personal reading state, notes, Ask history, and token hashes.
-It is written readable by its owner only."""
+It is written readable by its owner only.
+
+Tables an installed extension adds (`x_<extension>_...`, from its `server_tables`) and the `ext_migrations`
+rows that say which of its migrations ran are dumped like the core's. A restore loads the tables of the
+extensions installed on the target and skips those of any that are not, with a note in the result; the
+target's own `ext_migrations` rows stay (its migrations ran when the database was set up), and an export
+made with a newer migration of an extension than the target knows is refused."""
 from __future__ import annotations
 
 import io
@@ -53,6 +59,15 @@ ROWS_PER_INSERT = 500
 
 # Dumping ----------------------------------------------------------------------------------
 
+def dumped_tables(db: D.DB) -> list[sa.Table]:
+    """The core tables, then the tables of the installed extensions that exist in this database,
+    parents before children."""
+    md = D.full_metadata()
+    core = set(D.metadata.tables)
+    present = set(sa.inspect(db.engine).get_table_names())
+    return [t for t in md.sorted_tables if t.name not in SKIPPED and (t.name in core or t.name in present)]
+
+
 def _export_tables(db: D.DB) -> dict[str, list[dict]]:
     """Every exported table, read in one transaction that sees one snapshot:
     SQLite's read transaction on a WAL database, REPEATABLE READ on Postgres."""
@@ -61,9 +76,7 @@ def _export_tables(db: D.DB) -> dict[str, list[dict]]:
             con = con.execution_options(isolation_level="REPEATABLE READ", postgresql_readonly=True)
         with con.begin():
             out = {}
-            for table in D.metadata.sorted_tables:
-                if table.name in SKIPPED:
-                    continue
+            for table in dumped_tables(db):
                 order = [c for c in table.primary_key.columns]
                 rows = con.execute(sa.select(table).order_by(*order)).mappings().all()
                 out[table.name] = [dict(r) for r in rows]
@@ -167,12 +180,14 @@ def backup(cfg, db: D.DB, out: Path | None = None, fmt: str = "native") -> dict:
             (tmp / MEMBERS["json"]).write_bytes(data)
         else:
             with db.read() as con:
-                counts = {t.name: con.execute(sa.select(sa.func.count()).select_from(t)).scalar() for t in D.metadata.sorted_tables
-                          if t.name not in SKIPPED}
+                counts = {t.name: con.execute(sa.select(sa.func.count()).select_from(t)).scalar() for t in dumped_tables(db)}
         manifest = {"format": FORMAT, "version": VERSION, "created_at": now_utc(), "acadus_kb_version": __version__,
                     "schema_version": version, "dialect": db.dialect,
                     "database": {"file": MEMBERS[kind], "form": kind, "note": note},
                     "row_counts": counts, "kbs": kb_manifest(cfg, db)}
+        mine = sorted(n for n in counts if n.startswith("x_") or n == "ext_migrations")
+        if mine:
+            manifest["extension_tables"] = mine
         part = out.with_name(out.name + ".part")
         fd = os.open(part, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
         try:
@@ -256,7 +271,7 @@ def _ordered(table: sa.Table, rows: list[dict]) -> list[dict]:
 def _reset_sequences(con, db: D.DB) -> None:
     if db.dialect != "postgresql":
         return
-    for table in D.metadata.sorted_tables:
+    for table in dumped_tables(db):
         pk = list(table.primary_key.columns)
         if len(pk) == 1 and pk[0].name == "id" and isinstance(pk[0].type, sa.Integer):
             con.exec_driver_sql(
@@ -273,30 +288,59 @@ def restore(cfg, db: D.DB, path: Path, actor: str) -> dict:
         raise KBError(f"the export has schema version {doc['schema_version']} and this release knows {newest}; "
                       "restore with the release that wrote it, or a newer one")
     tables = doc["tables"]
-    known = {t.name for t in D.metadata.sorted_tables}
-    for name in tables:
+    known = {t.name for t in D.full_metadata().sorted_tables}
+    notes = []
+    for name in list(tables):
         if name not in known:
+            if name.startswith("x_") or name == "ext_migrations":     # an extension this server does not have
+                tables.pop(name)
+                notes.append(f"skipped {name}: no extension installed here defines it")
+                continue
             raise KBError(f"the export has a table {name!r} this release does not know")
     for name in SKIPPED:
         tables.pop(name, None)
+    notes += _check_extension_versions(tables.pop("ext_migrations", None) or [])
     try:
         counts = _load(db, tables, path, actor, doc)
     except sa.exc.SQLAlchemyError as e:
         raise KBError(f"restore failed and nothing was loaded: {str(e.orig if hasattr(e, 'orig') else e).splitlines()[0]}")
-    return {"file": str(path), "row_counts": counts, "kbs": check_kbs(cfg, manifest)}
+    out = {"file": str(path), "row_counts": counts, "kbs": check_kbs(cfg, manifest)}
+    if notes:
+        out["notes"] = notes
+    return out
+
+
+def _check_extension_versions(rows: list[dict]) -> list[str]:
+    """Refuses an export whose extension ran a migration this install does not have, and notes the
+    extensions it holds rows for that are not installed."""
+    from .. import extensions
+    have = extensions.installed()
+    newest: dict[str, int] = {}
+    for r in rows:
+        newest[r["extension"]] = max(newest.get(r["extension"], 0), int(r["version"]))
+    notes = []
+    for name, version in sorted(newest.items()):
+        ext = have.get(name)
+        if ext is None:
+            notes.append(f"the export has migrations of the extension {name}, which is not installed here; its tables were skipped")
+        elif version > max((v for v, _ in ext.migrations), default=0):
+            raise KBError(f"the export has migration {version} of the extension {name} and this install knows "
+                          f"{max((v for v, _ in ext.migrations), default=0)}; restore with a newer {name}")
+    return notes
 
 
 def _load(db: D.DB, tables: dict, path: Path, actor: str, doc: dict) -> dict:
-    known = {t.name: t for t in D.metadata.sorted_tables}
+    present = dumped_tables(db)
+    known = {t.name: t for t in present}
     with db.tx() as con:
         db._lock_migrations(con)
-        used = [n for n, t in known.items() if n not in SKIPPED
+        used = [n for n, t in known.items() if n not in SKIPPED and n != "ext_migrations"
                 and con.execute(sa.select(sa.literal(1)).select_from(t).limit(1)).first()]
         if used:
             raise KBError("the database is not empty (rows in " + ", ".join(used) + "); restore into a new database or schema, "
                           "or one that `server init` just created")
         counts = {}
-        for table in D.metadata.sorted_tables:
+        for table in present:
             rows = tables.get(table.name) or []
             if not rows:
                 continue

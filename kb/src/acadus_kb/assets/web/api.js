@@ -1,6 +1,9 @@
 // The data layer: one method per endpoint of the JSON API in web.py. Long runs (add, ask) return a cancel function and deliver their
 // events through an EventSource that replays from the start. Paths are relative to the page, so the same calls work at / for
 // `serve web` and at /kb/<slug>/ on the org server, where `csrf` (from /api/me) goes with every request that changes something.
+// Extension scripts load before app.js and call AcadusExt.register; app.js replaces this stub with the real one and drains it.
+window.AcadusExt = window.AcadusExt || { pending: [], register(def) { this.pending.push(def); } };
+
 window.api = (() => {
   const enc = encodeURIComponent;
   const qs = (o) => {
@@ -79,6 +82,12 @@ window.api = (() => {
     retryFailed: (onEvent) => run(post("api/retry-failed", {}), onEvent),
     asks: () => j("api/asks"),
     ask: (question, { about = null, layer = null } = {}, onEvent) => run(post("api/ask", { question, about, layer }), onEvent),
+    // An extension's own routes, /api/x/<name>/...: api.x("name").get("/memos", { status }), .post("/memos", body).
+    x: (name) => ({
+      get: (path, params = {}) => j(`api/x/${name}${path}${qs(params)}`),
+      post: (path, body) => post(`api/x/${name}${path}`, body),
+      put: (path, body) => put(`api/x/${name}${path}`, body),
+    }),
     // The org server only: who is signed in, their role here, and notes.
     me: () => j("/api/me"),
     info: () => j("api/info"),

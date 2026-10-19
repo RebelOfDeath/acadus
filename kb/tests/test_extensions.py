@@ -1056,3 +1056,296 @@ def test_search_kind_accepts_a_node_kind_of_an_enabled_extension(ekb, run, capsy
     err = capsys.readouterr().err
     assert "invalid choice: 'zzz'" in err
     assert all(kind in err for kind in ("paper", "concept", "challenge", "claim"))
+
+
+# The local web UI: routes, assets, the page, and the overview ---------------------------------------------
+
+def local_client(kb):
+    from starlette.testclient import TestClient
+
+    from acadus_kb import web
+    return TestClient(web.build_app(kb, "tok"), base_url="http://127.0.0.1", headers={"x-acadus-token": "tok"})
+
+
+def route_list(kb):
+    from acadus_kb import web
+    return [(r.path, sorted(r.methods or [])) for r in web.build_app(kb, "tok").routes]
+
+
+def test_a_kb_without_extensions_installed_gets_exactly_the_core_routes(golden_kb):
+    from acadus_kb import web
+    assert [p for p, _ in route_list(golden_kb)] == [r.path for r in web.ROUTES]
+
+
+def test_every_installed_extensions_routes_are_mounted_and_answer_404_where_not_enabled(golden_kb, installed):
+    """The route list of a KB gains the installed extensions' routes (as on the org server); the answers do not change."""
+    paths = route_list(golden_kb)
+    assert ("/api/x/testext/memos", ["GET", "HEAD"]) in paths and ("/x/{ext}/{name}", ["GET", "HEAD"]) in paths
+    c = local_client(golden_kb)
+    for r in (c.get("/api/x/testext/memos"), c.post("/api/x/testext/memos", json={}), c.get("/x/testext/testext.js")):
+        assert r.status_code == 404 and r.text in ("Not Found", "not found")
+
+
+def test_enabling_an_extension_while_the_server_runs_works_for_its_routes_and_page(golden_kb, installed, run):
+    c = local_client(golden_kb)
+    assert c.get("/api/x/testext/memos").status_code == 404 and "x/testext" not in c.get("/").text
+    assert run("extensions", "enable", "testext")["status"] == "success"
+    assert c.get("/api/x/testext/memos").json() == {"memos": []}
+    assert 'src="x/testext/testext.js"' in c.get("/").text and c.get("/x/testext/testext.js").status_code == 200
+    assert "extensions" in c.get("/api/overview").json()
+    assert run("extensions", "disable", "testext")["status"] == "success"
+    assert c.get("/api/x/testext/memos").status_code == 404
+
+
+def test_the_local_app_reads_json_bodies_of_every_writing_method_and_answers_a_bad_one_with_400(golden_kb):
+    from acadus_kb.web import WebRoute
+    echo = replace(EXT, web_routes=(WebRoute("/p", fn=lambda e, r, b: {"got": b["a"]}, method="PUT", role="reader"),
+                                    WebRoute("/d", fn=lambda e, r, b: {"got": b}, method="DELETE", role="reader"),
+                                    *EXT.web_routes))
+    cfg = golden_kb.root / "acadus-kb.toml"
+    cfg.write_text(cfg.read_text() + '\n[extensions]\nenabled = ["testext"]\n')
+    with extensions.registered(echo):
+        c = local_client(KB(golden_kb.root))
+        assert c.put("/api/x/testext/p", json={"a": 1}).json() == {"got": 1}
+        assert c.request("DELETE", "/api/x/testext/d", json={"z": 2}).json() == {"got": {"z": 2}}
+        for r in (c.put("/api/x/testext/p", json={}), c.post("/api/x/testext/memos", json={})):
+            assert r.status_code == 400 and "bad request: KeyError" in r.json()["error"]
+        bad = c.put("/api/x/testext/p", content=b"{not json", headers={"content-type": "application/json"})
+        assert bad.status_code == 400 and "not valid JSON" in bad.json()["error"]
+        arr = c.put("/api/x/testext/p", json=[1])
+        assert arr.status_code == 400 and "JSON object" in arr.json()["error"]
+
+
+def test_an_enabled_extension_adds_its_routes_and_an_asset_route(ekb):
+    paths = route_list(ekb)
+    assert ("/api/x/testext/memos", ["GET", "HEAD"]) in paths and ("/api/x/testext/memos", ["POST"]) in paths
+    assert ("/x/{ext}/{name}", ["GET", "HEAD"]) in paths
+
+
+def test_extension_json_routes_read_and_write_through_the_extension(ekb):
+    c = local_client(ekb)
+    assert c.get("/api/x/testext/memos").json() == {"memos": []}
+    body = {"id": "memo-w", "label": "Written over HTTP", "concept": CONCEPT, "text": "A body."}
+    assert c.post("/api/x/testext/memos", json=body).json() == {"status": "success", "id": "memo-w"}
+    index.update(ekb)
+    assert [m["id"] for m in c.get("/api/x/testext/memos").json()["memos"]] == ["memo-w"]
+    assert c.get("/api/x/testext/memos", params={"status": "retired"}).json() == {"memos": []}
+
+
+def test_extension_routes_need_the_session_token(ekb):
+    from starlette.testclient import TestClient
+
+    from acadus_kb import web
+    c = TestClient(web.build_app(ekb, "tok"), base_url="http://127.0.0.1")
+    assert c.get("/api/x/testext/memos").status_code == 401 and c.post("/api/x/testext/memos", json={}).status_code == 401
+
+
+def test_extension_assets_are_served_only_for_files_of_the_package(ekb):
+    c = local_client(ekb)
+    r = c.get("/x/testext/testext.js")
+    assert r.status_code == 200 and "AcadusExt.register" in r.text
+    for bad in ("/x/testext/nope.js", "/x/testext/__init__.py", "/x/testext/..%2f__init__.py", "/x/other/testext.js", "/x/testext/TESTEXT.js"):
+        assert c.get(bad).status_code == 404, bad
+
+
+def test_extension_assets_are_404_where_it_is_not_enabled(tmp_path, golden_kb, installed):
+    copy = tmp_path / "plain"
+    shutil.copytree(golden_kb.root, copy)
+    c = local_client(KB(copy))
+    assert c.get("/x/testext/testext.js").status_code == 404
+    assert c.get("/api/x/testext/memos").status_code == 404
+
+
+def test_the_page_loads_an_enabled_extensions_script_between_api_js_and_app_js(ekb):
+    html = local_client(ekb).get("/").text
+    order = [html.index(s) for s in ('src="api.js"', 'src="x/testext/testext.js"', 'src="app.js"')]
+    assert order == sorted(order)
+
+
+def test_the_page_is_byte_for_byte_the_packaged_file_without_extensions(tmp_path, golden_kb, installed):
+    from acadus_kb import web
+    plain = (web._web_dir().joinpath("index.html")).read_bytes()
+    assert local_client(golden_kb).get("/").content == plain
+    assert web.index_html([]) == plain.decode()
+
+
+def test_overview_lists_the_enabled_extensions_and_is_otherwise_unchanged(golden_kb, installed, run):
+    from acadus_kb import web
+    plain = web.overview(golden_kb)
+    assert run("extensions", "enable", "testext")["status"] == "success"
+    on = web.overview(KB(golden_kb.root))
+    assert on["extensions"] == [{"name": "testext", "version": "0.1.0", "nav": [{"path": "memos", "label": "Memos"}]}]
+    assert "extensions" not in plain
+    assert {k: v for k, v in on.items() if k not in ("extensions",)} == plain
+
+
+def test_overview_is_identical_with_the_extension_installed_but_not_enabled(tmp_path, golden_kb):
+    from acadus_kb import web
+    plain = web.overview(golden_kb)
+    with extensions.registered(EXT):
+        assert web.overview(golden_kb) == plain and "extensions" not in plain
+        assert route_list(golden_kb) == route_list(KB(golden_kb.root))
+
+
+def test_the_page_script_survives_a_broken_extension():
+    """app.js in a stubbed browser (tests/page_harness.js), with extension scripts that throw, return nothing, carry
+    malformed nav and views, a `__proto__` key, and a nav label with markup."""
+    import subprocess
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("node is not installed")
+    from acadus_kb import web
+    res = subprocess.run([node, str(Path(__file__).parent / "page_harness.js"), str(web._web_dir())], capture_output=True, text=True)
+    assert res.returncode == 0, res.stderr
+    out = json.loads(res.stdout)
+    assert out["sameObject"]                                             # the stub is the live object
+    rail = out["rail"]
+    assert "Today" in rail and "Review" in rail and "Good" in rail and "Q" in rail      # core entries and valid extension ones
+    assert "&lt;b&gt;Bad&lt;/b&gt;" in rail and "<b>Bad</b>" not in rail                # labels are escaped
+    assert 'href="#/x/bad/5"' not in rail                                               # malformed entries are dropped
+    assert "could not show this page: boom" in out["throwing"]
+    assert out["nullView"] == '<div class="page"></div>'
+    assert "<i>s</i>" in out["mountThrows"]
+    assert "Nothing at" in out["notAFunction"] and "Nothing at" in out["protoKey"]
+    assert "memos a" in out["prefix"] and "good front" in out["front"]
+    assert "Every paper" in out["core"] and out["coreRailAfter"]
+    assert "Nothing at" in out["before"] and "late view" in out["afterRegister"] and out["lateRail"]
+
+
+def test_a_bad_web_declaration_is_a_problem_and_is_skipped():
+    from acadus_kb.web import WebRoute
+    good = WebRoute("/ok", fn=lambda e, r, b: {}, role="reader")
+    for changes in ({"web_routes": (WebRoute("memos", fn=len),)}, {"web_routes": (WebRoute("/a/../b", fn=len),)},
+                    {"web_routes": (WebRoute("/a", kind="stream", fn=len),)}, {"web_routes": (WebRoute("/a", fn=len, role="admin"),)},
+                    {"web_routes": (good, good)}, {"web_routes": (WebRoute("/a", fn=None),)},
+                    {"web_scripts": ("../app.js",)}, {"web_scripts": ("testext.css",)}, {"web_assets_package": "", "web_scripts": ("t.js",)},
+                    {"nav": (("only-one",),)}, {"private_dirs": ("elsewhere",)},
+                    {"jobs": {"Bad": extensions.JobKind(len)}}, {"jobs": {"x" * 40: extensions.JobKind(len)}},
+                    {"jobs": {"ok": extensions.JobKind(len, min_role="reader")}},
+                    {"migrations": ((0, len),)}, {"migrations": ((1, len), (1, len))}, {"server_tables": 5},
+                    {"server_tables": lambda md: 1 / 0}):
+        ext = replace(EXT, **changes)
+        with extensions.registered(ext):
+            assert "testext" not in extensions.installed(), changes
+            assert extensions.problems(), changes
+
+
+def test_server_tables_must_be_named_for_the_extension():
+    import sqlalchemy as sa
+
+    def wrong(md):
+        sa.Table("memos_extra", md, sa.Column("id", sa.Integer, primary_key=True))
+
+    def right(md):
+        sa.Table("x_testext_a", md, sa.Column("id", sa.Integer, primary_key=True))
+    with extensions.registered(replace(EXT, server_tables=wrong)):
+        assert "testext" not in extensions.installed()
+        assert any("x_testext_" in p["reason"] for p in extensions.problems())
+    with extensions.registered(replace(EXT, server_tables=right)):
+        assert "testext" in extensions.installed()
+
+
+def test_the_page_script_parses():
+    import subprocess
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("node is not installed")
+    from acadus_kb import web
+    for f in (web._web_dir().joinpath("app.js"), web._web_dir().joinpath("api.js"), FIXTURE_DIR / "acadus_kb_testext/web/testext.js"):
+        res = subprocess.run([node, "--check", str(f)], capture_output=True, text=True)
+        assert res.returncode == 0, res.stderr
+
+
+def test_private_dirs_are_not_served_as_mcp_resources(golden_kb):
+    ext = replace(EXT, record_dirs=("memos", "vault"), private_dirs=("vault",))
+    (golden_kb.root / "vault").mkdir()
+    (golden_kb.root / "vault" / "t1.md").write_text("---\n---\nsecret transcript\n")
+    cfg = golden_kb.root / "acadus-kb.toml"
+    cfg.write_text(cfg.read_text() + '\n[extensions]\nenabled = ["testext"]\n')
+    kb = KB(golden_kb.root)
+    from acadus_kb import mcp_server
+    with extensions.registered(ext):
+        assert extensions.record_dirs(kb) == ("memos", "vault") and extensions.public_record_dirs(kb) == ("memos",)
+        server = mcp(kb)
+        uris = {str(r.uri) for r in asyncio.run(server.list_resources())}
+        assert not any("vault" in u for u in uris)
+        with pytest.raises(KBError):
+            mcp_server._read_rel(kb, "vault/t1.md")
+
+
+# Private folders: never committed, never indexed, never served ----------------------------------------------
+
+def vault_ext(spy=None):
+    """The test extension with a `vault` folder that is private, and an index hook that reports what its store shows."""
+    hook = extensions.IndexHook("1", testext.SCHEMA_SQL, spy) if spy else EXT.index
+    return replace(EXT, record_dirs=("memos", "vault"), private_dirs=("vault",), index=hook)
+
+
+def test_private_folders_are_not_owned_paths_but_their_siblings_are(golden_kb):
+    from acadus_kb import team
+    cfg = golden_kb.root / "acadus-kb.toml"
+    cfg.write_text(cfg.read_text() + '\n[extensions]\nenabled = ["testext"]\n')
+    with extensions.registered(vault_ext()):
+        owned = team.owned_paths(KB(golden_kb.root))
+        assert "memos" in owned and "vault" not in owned
+
+
+def test_enabling_adds_private_folders_to_gitignore_once_and_disabling_leaves_them(golden_kb, run):
+    with extensions.registered(vault_ext()):
+        res = run("extensions", "enable", "testext")
+        assert res["gitignored"] == ["vault/"]
+        ignore = (golden_kb.root / ".gitignore").read_text().splitlines()
+        assert ignore.count("vault/") == 1
+        run("extensions", "disable", "testext")
+        assert run("extensions", "enable", "testext").get("gitignored") is None
+        run("extensions", "disable", "testext")
+        assert (golden_kb.root / ".gitignore").read_text().splitlines().count("vault/") == 1
+
+
+def test_validate_fails_when_git_tracks_a_private_file(golden_kb, run):
+    import subprocess
+    with extensions.registered(vault_ext()):
+        run("extensions", "enable", "testext")
+        root = golden_kb.root
+        (root / "vault").mkdir()
+        (root / "vault" / "t1.md").write_text("raw transcript\n")
+        git = lambda *a: subprocess.run(["git", "-C", str(root), *a], capture_output=True, text=True, check=True)
+        git("init", "-q"); git("config", "user.email", "t@e.org"); git("config", "user.name", "t")
+        git("add", "-f", "vault/t1.md"); git("commit", "-qm", "oops")
+        res = run("validate")
+        assert res["status"] == "failure" and any("vault/t1.md" in e and "private folder" in e for e in res["errors"]), res
+        git("rm", "-q", "--cached", "vault/t1.md"); git("commit", "-qm", "fix")
+        assert not any("private folder" in e for e in run("validate").get("errors", []))
+
+
+def test_an_index_hook_never_sees_a_private_folder(golden_kb, run):
+    seen = {}
+
+    def spy(kb, con, store, full):
+        seen["list"] = store.list("vault")
+        seen["all"] = [r for r in store.list("") if r.startswith("vault/")]
+        seen["read"] = store.read("vault/t1.md")
+        seen["exists"] = store.exists("vault/t1.md")
+        seen["memos"] = store.list("memos")
+        return False
+    (golden_kb.root / "vault").mkdir()
+    (golden_kb.root / "vault" / "t1.md").write_text("---\nx: 1\n---\nraw transcript\n")
+    (golden_kb.root / "memos").mkdir(exist_ok=True)
+    (golden_kb.root / "memos" / "m1.md").write_text("---\nx: 1\n---\nbody\n")
+    with extensions.registered(vault_ext(spy)):
+        run("extensions", "enable", "testext")
+        index.update(KB(golden_kb.root), full=True)
+    assert seen["list"] == [] and seen["all"] == [] and seen["read"] is None and seen["exists"] is False
+    assert seen["memos"] == ["memos/m1.md"]
+
+
+def test_extensions_whose_table_prefixes_overlap_are_not_both_installed():
+    a = replace(EXT, name="notes", record_dirs=(), schemas=(), index=None, proposal_kinds={}, hooks={}, stages={}, cli=None,
+                node_kinds={}, node_kind_of=None, validators=(), tools=(), ask_tools=(), web_routes=(), jobs={}, migrations=())
+    b = replace(a, name="notes-extra")
+    with extensions.registered(a), extensions.registered(b):
+        assert "notes" in extensions.installed() and "notes-extra" not in extensions.installed()
+        assert any("overlaps" in p["reason"] for p in extensions.problems())
+    c = replace(a, name="memo")           # `memo_` is not a prefix of `notes_`
+    with extensions.registered(a), extensions.registered(c):
+        assert {"notes", "memo"} <= set(extensions.installed())

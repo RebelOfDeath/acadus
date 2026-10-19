@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import calendar
 import gzip
+import hashlib
 import io
 import os
 import re
@@ -470,11 +471,22 @@ def commit_changes(kb, message: str) -> str | None:
 
 # Snapshot ----------------------------------------------------------------------------------
 
-def snapshot_excluded(name: str) -> bool:
+def snapshot_excluded(name: str, private: tuple = ()) -> bool:
+    """Whether a path of the tree stays out of a snapshot. `private` names top-level folders of installed
+    extensions whose records only some people may read."""
     parts = [p for p in name.split("/") if p not in ("", ".")]
     if not parts:
         return False
-    return parts[0] in SNAPSHOT_EXCLUDE_TOP or any(p == ".env" or p.startswith(".env.") for p in parts) or ".." in parts
+    return parts[0] in SNAPSHOT_EXCLUDE_TOP or parts[0] in private or any(p == ".env" or p.startswith(".env.") for p in parts) or ".." in parts
+
+
+def snapshot_tag() -> str:
+    """What the snapshot's file name and ETag carry for the private folders left out of it, so installing an
+    extension later cannot serve (or let a mirror keep) an older snapshot that holds them. Empty with none
+    installed, so the name and the ETag are what they have been."""
+    from .. import extensions
+    private = extensions.installed_private_dirs()
+    return "-" + hashlib.sha256("\0".join(private).encode()).hexdigest()[:8] if private else ""
 
 
 def cached_snapshot(cfg, slug: str, root: Path) -> tuple[str, Path]:
@@ -483,15 +495,18 @@ def cached_snapshot(cfg, slug: str, root: Path) -> tuple[str, Path]:
     sha = head(root)
     if sha is None:
         raise KBError("this KB has no commits yet")
+    from .. import extensions
+    private = extensions.installed_private_dirs()
+    tag = snapshot_tag()
     folder = cfg.snapshots_dir / check_slug(slug)
-    path = folder / f"{sha}.tar.gz"
+    path = folder / f"{sha}{tag}.tar.gz"
     if not path.is_file():
         folder.mkdir(parents=True, exist_ok=True)
-        built_sha, data = snapshot(root, sha)
+        built_sha, data = snapshot(root, sha, private)
         tmp = folder / f".{built_sha}-{secrets.token_hex(4)}.tmp"
         tmp.write_bytes(data)
-        os.replace(tmp, folder / f"{built_sha}.tar.gz")
-        path = folder / f"{built_sha}.tar.gz"
+        os.replace(tmp, folder / f"{built_sha}{tag}.tar.gz")
+        path = folder / f"{built_sha}{tag}.tar.gz"
         sha = built_sha
         for old in folder.iterdir():
             if old.name != path.name and not old.name.startswith("."):
@@ -499,7 +514,7 @@ def cached_snapshot(cfg, slug: str, root: Path) -> tuple[str, Path]:
     return sha, path
 
 
-def snapshot(root: Path, sha: str | None = None) -> tuple[str, bytes]:
+def snapshot(root: Path, sha: str | None = None, private: tuple = ()) -> tuple[str, bytes]:
     """(HEAD sha, a gzipped tarball of the committed tree at HEAD) without
     `overlay/`, `.acadus-kb/`, any `.env`, or links, even when one of them
     was committed by mistake. The archive is deterministic for a commit."""
@@ -513,7 +528,7 @@ def snapshot(root: Path, sha: str | None = None) -> tuple[str, bytes]:
             tarfile.open(fileobj=io.BytesIO(raw), mode="r:") as src, \
             tarfile.open(fileobj=gz, mode="w", format=tarfile.PAX_FORMAT) as dst:
         for m in src:
-            if snapshot_excluded(m.name) or not (m.isfile() or m.isdir()):
+            if snapshot_excluded(m.name, private) or not (m.isfile() or m.isdir()):
                 continue
             m.uname = m.gname = ""
             m.uid = m.gid = 0

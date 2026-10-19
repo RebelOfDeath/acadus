@@ -39,6 +39,11 @@ MAX_RUNTIME_PROBLEMS = 50
 CORE_DIRS = frozenset({"papers", "concepts", "challenges", "briefs", "registry", "proposals", "overlay", "schema",
                        "prompts", "inbox", "skills"})
 HOOK_NAMES = ("after_index", "after_sync")
+WEB_METHODS = ("GET", "POST", "PUT", "PATCH", "DELETE")
+WEB_ROLES = ("reader", "contributor", "maintainer", "owner")
+JOB_ROLES = ("contributor", "maintainer", "owner")
+ASSET_RE = re.compile(r"^[a-z0-9_.-]+\.(js|css|woff2|svg|png)$")
+JOBS_KIND_COLUMN = 32      # the width of jobs.kind in the control-plane database
 
 
 # The declaration ------------------------------------------------------------------------
@@ -84,6 +89,18 @@ class IndexHook:
     update: Callable
 
 
+@dataclass(frozen=True)
+class JobKind:
+    """A server job an extension adds, named `<extension>.<kind>`. `argv(args)`
+    checks the request's `args` (any `arg_keys` outside the set are refused
+    before it is called) and returns the command line, which must start with
+    the extension's own name: a job runs `acadus-kb <extension> ...` and
+    nothing else. `min_role` is the role on the KB that may start it."""
+    argv: Callable
+    arg_keys: frozenset = frozenset()
+    min_role: str = "maintainer"
+
+
 @dataclass(frozen=True, eq=False)
 class Extension:
     name: str
@@ -105,18 +122,34 @@ class Extension:
     stages: dict = field(default_factory=dict)
     node_kinds: dict = field(default_factory=dict)
     node_kind_of: Callable | None = None
-    # Declared for the web UI, the org server, and jobs (wired in later units).
+    # The web UI, the org server, and jobs. `web_routes` are `web.WebRoute`s (kind `json` or `upload`) whose
+    # paths are relative to `/api/x/<name>`; each carries its minimum role on the org server (`role=`).
+    # `web_assets_package` is a package whose files are served at `/x/<name>/<file>`, and `web_scripts` names
+    # the `.js` files among them the page loads. `nav` is `(path, label)` pairs, listed in `/api/overview`;
+    # the script's own `AcadusExt.register` draws the rail. `server_routes` is declared for routes outside
+    # a KB and nothing reads it yet. `jobs` is `{kind: JobKind}`. `migrations` is `(version, fn(con))`, numbered
+    # per extension. `server_tables` is `fn(metadata)` that defines the extension's `x_<name>_...` tables on
+    # the metadata it is given (the core's tables are already there, to point foreign keys at).
     web_routes: tuple = ()
     web_assets_package: str = ""
+    web_scripts: tuple = ()
     nav: tuple = ()
     server_routes: tuple = ()
     jobs: dict = field(default_factory=dict)
     migrations: tuple = ()
-    server_tables: tuple = ()
+    server_tables: Callable | None = None
+    # Record folders (a subset of `record_dirs`) whose files are never served as MCP `kb://` resources and
+    # never enter an org server snapshot, for records only some people may read.
+    private_dirs: tuple = ()
 
     @property
     def table_prefix(self) -> str:
         return self.name.replace("-", "_") + "_"
+
+    @property
+    def server_table_prefix(self) -> str:
+        """What the names of this extension's control-plane tables start with."""
+        return "x_" + self.table_prefix
 
 
 # Versions -------------------------------------------------------------------------------
@@ -172,6 +205,7 @@ _extra: dict[str, Extension] = {}
 _extra_problems: list[dict] = []
 _process_problems: list[dict] = []          # about packages, not a KB: a parser hook that raised, an unreadable package
 _runtime: dict[str, list[dict]] = {}        # by KB root: what went wrong while serving that KB
+_unavailable: dict[str, str] = {}           # name -> why: an extension whose server migration failed in this process
 _core_commands: frozenset | None = None
 _core_tables: frozenset | None = None
 
@@ -262,7 +296,7 @@ def invalid(ext: Any) -> str | None:
     for kind in ext.node_kinds:
         if not isinstance(kind, str) or not kind or kind in CORE_NODE_KINDS:
             return f"node kind {kind!r} must be a non-empty string and not a core kind"
-    bad = _bad_shape(ext)
+    bad = _bad_shape(ext) or _bad_web(ext) or _bad_server(ext)
     if bad:
         return bad
     if ext.index is not None:
@@ -292,11 +326,81 @@ def _bad_shape(ext: Extension) -> str | None:
     return None
 
 
+def _bad_web(ext: Extension) -> str | None:
+    seen = set()
+    for r in ext.web_routes:
+        path, method = getattr(r, "path", None), getattr(r, "method", None)
+        if not isinstance(path, str) or not re.fullmatch(r"/[A-Za-z0-9_{}:./-]*", path) or ".." in path:
+            return f"web route path {path!r} must start with / and be relative to /api/x/{ext.name}"
+        if method not in WEB_METHODS or getattr(r, "kind", None) not in ("json", "upload") or not callable(getattr(r, "fn", None)):
+            return f"web route {method} {path} must be a json or upload route with a function and one of {', '.join(WEB_METHODS)}"
+        if getattr(r, "role", None) not in (None, *WEB_ROLES):
+            return f"web route {method} {path}: role must be one of {', '.join(WEB_ROLES)}"
+        if (method, path) in seen:
+            return f"web route {method} {path} is declared twice"
+        seen.add((method, path))
+    if not isinstance(ext.web_assets_package, str) or not isinstance(ext.web_scripts, (tuple, list)):
+        return "web_assets_package must be a package name and web_scripts a tuple of file names"
+    for f in ext.web_scripts:
+        if not isinstance(f, str) or not ASSET_RE.fullmatch(f) or not f.endswith(".js") or not ext.web_assets_package:
+            return f"web script {f!r} must be a .js file name (lower-case letters, digits, _ . -) of web_assets_package"
+    for pair in ext.nav:
+        if not (isinstance(pair, (tuple, list)) and len(pair) == 2 and all(isinstance(x, str) for x in pair)):
+            return "nav entries must be (path, label) pairs of strings"
+    for d in ext.private_dirs:
+        if d not in ext.record_dirs:
+            return f"private folder {d!r} must be one of the extension's record_dirs"
+    return None
+
+
+def _bad_server(ext: Extension) -> str | None:
+    for kind, jk in ext.jobs.items():
+        if not isinstance(kind, str) or not re.fullmatch(r"[a-z][a-z0-9_-]*", kind) or not isinstance(jk, JobKind):
+            return f"job {kind!r} must be a JobKind named with lower-case letters, digits, _ and -"
+        if len(f"{ext.name}.{kind}") > JOBS_KIND_COLUMN:
+            return f"job kind {ext.name}.{kind} is longer than {JOBS_KIND_COLUMN} characters"
+        if not callable(jk.argv) or jk.min_role not in JOB_ROLES or not isinstance(jk.arg_keys, (set, frozenset)):
+            return f"job {kind!r} needs a callable argv, a set of arg_keys, and a min_role of {', '.join(JOB_ROLES)}"
+    versions = []
+    for m in ext.migrations:
+        if not (isinstance(m, (tuple, list)) and len(m) == 2 and isinstance(m[0], int) and not isinstance(m[0], bool)
+                and m[0] >= 1 and callable(m[1])):
+            return "migrations must be (version, fn) pairs with a positive integer version"
+        versions.append(m[0])
+    if len(set(versions)) != len(versions):
+        return "migration versions must be unique"
+    if ext.server_tables is not None:
+        if not callable(ext.server_tables):
+            return "server_tables must be a function of a sqlalchemy MetaData"
+        try:
+            names = server_table_names(ext)
+        except ImportError:      # the server extra is not installed: its tables cannot be used here either
+            return None
+        except Exception as e:
+            return f"server_tables raised {describe(e)}"
+        for n in names:
+            if not n.startswith(ext.server_table_prefix):
+                return f"server table {n!r} must be named {ext.server_table_prefix}..."
+    return None
+
+
+def server_table_names(ext: Extension) -> list[str]:
+    """The tables `server_tables` defines, found by running it on a copy of the core's metadata."""
+    from .server import db as D
+    md = D.scratch_metadata()
+    before = set(md.tables)
+    ext.server_tables(md)
+    return sorted(set(md.tables) - before)
+
+
 def _clash(ext: Extension, others) -> str | None:
-    """A record folder or node kind an extension found earlier already claims."""
+    """A record folder, node kind, or table prefix an extension found earlier already claims."""
     for other in others:
         if other.name == ext.name:
             continue
+        a, b = ext.table_prefix, other.table_prefix
+        if a.startswith(b) or b.startswith(a):       # `a_` would own `a_b_...`, so one of them would drop the other's rows
+            return f"its table prefix {a!r} overlaps {b!r} of {other.name}"
         dirs = set(ext.record_dirs) & set(other.record_dirs)
         kinds = set(ext.node_kinds) & set(other.node_kinds)
         if dirs or kinds:
@@ -406,6 +510,7 @@ def _reset_for_tests() -> None:
         _extra_problems.clear()
         _process_problems.clear()
         _runtime.clear()
+        _unavailable.clear()
     importlib.invalidate_caches()
 
 
@@ -449,7 +554,7 @@ def enabled(kb) -> list[Extension]:
     if not names:
         return []
     have = installed()
-    return [have[n] for n in names if n in have and compatible(have[n])]
+    return [have[n] for n in names if n in have and compatible(have[n]) and n not in _unavailable]
 
 
 def missing(kb) -> list[dict]:
@@ -461,7 +566,22 @@ def missing(kb) -> list[dict]:
             out.append({"name": n, "reason": "not installed"})
         elif not compatible(have[n]):
             out.append({"name": n, "reason": f"needs acadus-kb {have[n].requires}; this is {__version__}"})
+        elif n in _unavailable:
+            out.append({"name": n, "reason": _unavailable[n]})
     return out
+
+
+def mark_unavailable(name: str, reason: str) -> None:
+    """An extension the org server cannot use in this process (a migration of its failed): no KB sees it as
+    enabled, its routes answer 404, its jobs are refused, and `missing()` says why. Also a process-wide problem."""
+    with _lock:
+        _unavailable[name] = reason
+    report(name, reason, kind="migration")
+
+
+def clear_unavailable(name: str) -> None:
+    with _lock:
+        _unavailable.pop(name, None)
 
 
 def ext_config(kb, ext: Extension) -> dict:
@@ -473,6 +593,81 @@ def ext_config(kb, ext: Extension) -> dict:
 
 def record_dirs(kb) -> tuple[str, ...]:
     return tuple(d for e in enabled(kb) for d in e.record_dirs)
+
+
+def public_record_dirs(kb) -> tuple[str, ...]:
+    """The enabled extensions' record folders that may be served as MCP resources."""
+    return tuple(d for e in enabled(kb) for d in e.record_dirs if d not in e.private_dirs)
+
+
+def private_dirs(kb) -> tuple[str, ...]:
+    """The private folders of the extensions this KB enables."""
+    return tuple(d for e in enabled(kb) for d in e.private_dirs)
+
+
+class HiddenStore:
+    """A `Store` that does not see some top-level folders: `list` returns nothing under them, `read` returns
+    None, `exists` is False. What an index hook is handed, so nothing in a private folder can reach a row of
+    the index. Everything else (writes, `doc`, `registry`) is the store's own."""
+
+    def __init__(self, store, hidden):
+        self._store, self._hidden = store, frozenset(hidden)
+
+    def _hid(self, rel: str) -> bool:
+        return rel.lstrip("/").split("/", 1)[0] in self._hidden
+
+    def read(self, rel):
+        return None if self._hid(rel) else self._store.read(rel)
+
+    def read_committed(self, rel):
+        return None if self._hid(rel) else self._store.read_committed(rel)
+
+    def exists(self, rel):
+        return False if self._hid(rel) else self._store.exists(rel)
+
+    def list(self, prefix, suffix=".md"):
+        if self._hid(prefix):
+            return []
+        return [r for r in self._store.list(prefix, suffix) if not self._hid(r)]
+
+    def doc(self, rel):
+        if self._hid(rel):
+            from .kb import KBError
+            raise KBError(f"{rel} does not exist")
+        return self._store.doc(rel)
+
+    def read_json(self, rel, default=None):
+        return default if self._hid(rel) else self._store.read_json(rel, default)
+
+    def __getattr__(self, name):
+        return getattr(self._store, name)
+
+
+def ignore_private(kb, ext: Extension) -> list[str]:
+    """Adds `<folder>/` for each private folder of `ext` to the KB's .gitignore, once each. Disabling leaves
+    the lines, as `kind set` leaves `overlay/`. Returns the lines added."""
+    path = kb.root / ".gitignore"
+    text = path.read_text(encoding="utf-8") if path.exists() else ""
+    have = set(text.splitlines())
+    add = [f"{d}/" for d in ext.private_dirs if f"{d}/" not in have]
+    if add:
+        path.write_text(text + ("" if not text or text.endswith("\n") else "\n") + "\n".join(add) + "\n", encoding="utf-8")
+    return add
+
+
+def tracked_private_files(kb) -> list[str]:
+    """Files of the enabled extensions' private folders that git tracks (there should be none)."""
+    dirs = private_dirs(kb)
+    if not dirs or not kb.is_git():
+        return []
+    r = kb.git("ls-files", "--", *dirs, check=False)
+    return [l for l in r.stdout.splitlines() if l.strip()] if r.returncode == 0 else []
+
+
+def installed_private_dirs() -> tuple[str, ...]:
+    """The private folders of every installed extension, enabled here or not:
+    disabling an extension leaves its files on disk, and they stay private."""
+    return tuple(sorted({d for e in installed().values() for d in e.private_dirs}))
 
 
 def proposal_kinds(kb) -> dict[str, ProposalKind]:

@@ -37,7 +37,7 @@ from starlette.requests import Request
 from starlette.responses import FileResponse, HTMLResponse, JSONResponse, PlainTextResponse, RedirectResponse, Response
 from starlette.routing import Route
 
-from .. import ask as ask_mod, personal, web
+from .. import ask as ask_mod, extensions, personal, web
 from ..kb import KBError, Store
 from ..util import now_utc
 from . import authz, db as D, hosting
@@ -127,7 +127,7 @@ class HostedEnv:
 
     # Jobs ---------------------------------------------------------------------------------------
     def job(self, kind: str, args: dict) -> dict:
-        need = min_role(kind)
+        need = min_role(kind, self.kb)
         if not authz.at_least(self.role, need):
             raise AuthError(403, f"this needs the {need} role on this KB")
         job = self.srv.worker.submit(self.kb_row, kind, args, self.email)
@@ -449,12 +449,19 @@ def routes(srv, require, resolve_kb) -> list:
         handler.acadus_level = None
         return handler
 
+    def not_enabled(wr, env):
+        """A route of an extension this KB does not enable is as absent as any unknown route. Checked after the
+        role, so a KB the caller cannot read still answers as it always does."""
+        return wr.ext is not None and wr.ext not in {e.name for e in extensions.enabled(env.kb)}
+
     def json_route(wr, level):
         fn = OVERRIDES.get((wr.method, wr.path), wr.fn)
 
         @require(level)
         def handler(request, ctx):
             env = HostedEnv(srv, ctx.kb, ctx)
+            if not_enabled(wr, env):
+                return PlainTextResponse("Not Found", status_code=404)
             try:
                 return fn(env, request, ctx.body)
             except (KeyError, TypeError, ValueError) as e:
@@ -466,6 +473,8 @@ def routes(srv, require, resolve_kb) -> list:
         async def handler(request, ctx):
             form = await request.form(max_part_size=web.UPLOAD_MAX)
             env = await run_in_threadpool(HostedEnv, srv, ctx.kb, ctx)
+            if not_enabled(wr, env):
+                return PlainTextResponse("Not Found", status_code=404)
             (env.kb.root / "inbox").mkdir(exist_ok=True)   # git keeps no empty folder, so an imported KB may lack it
             return await run_in_threadpool(wr.fn, env, request, form)
         return handler
@@ -496,7 +505,14 @@ def routes(srv, require, resolve_kb) -> list:
                 return RedirectResponse(f"/auth/login?next=/kb/{slug}/", status_code=302)
             return HTMLResponse(error_page(status, getattr(e, "message", str(e))), status_code=status,
                                 headers={"content-security-policy": PAGE_CSP})
-        html = web._web_dir().joinpath("index.html").read_text(encoding="utf-8")
+        exts = []
+        if extensions.installed():      # open the KB only when there is an extension that it could enable
+            try:
+                kb = await run_in_threadpool(hosting.open_kb, cfg, srv.db, kb_row, ident.email)
+                exts = extensions.enabled(kb)
+            except Exception:           # a KB whose config cannot be read gets the page it always got
+                exts = []
+        html = web.index_html(exts)
         meta = f'<meta name="acadus-kb-server" content="{_attr(kb_row["slug"])}">\n'
         return HTMLResponse(html.replace("<head>\n", "<head>\n  " + meta, 1),
                             headers={"content-security-policy": PAGE_CSP, "cache-control": "no-store"})
@@ -514,12 +530,34 @@ def routes(srv, require, resolve_kb) -> list:
         return PlainTextResponse("ok")
     healthz.acadus_level = "public"
 
-    for wr in [*web.ROUTES, *HOSTED]:
+    async def ext_static(request: Request):
+        """An installed extension's asset. Public like the core's, and not tied to a KB: the page that loads
+        it is the one that checks the KB enables the extension, and a lookup here would tell anyone which
+        KBs exist and what they enable."""
+        try:
+            hosting.check_slug(request.path_params["slug"])
+        except KBError:
+            return PlainTextResponse("not found", status_code=404)
+        ext = extensions.installed().get(request.path_params["ext"])
+        f = web.ext_asset(ext, request.path_params["name"]) if ext else None
+        if f is None:
+            return PlainTextResponse("not found", status_code=404)
+        from importlib import resources
+        with resources.as_file(f) as path:
+            return FileResponse(path, headers={"cache-control": "no-cache"})
+    ext_static.acadus_level = "public"
+
+    ext_wrs = [wr for e in extensions.installed().values() for wr in web.ext_routes(e)]
+    roles = {**ROLES, **ext_role_entries(ext_wrs)}
+    table = [*web.ROUTES, *HOSTED, *ext_wrs]
+    if extensions.installed():
+        out.append(Route("/kb/{slug}/x/{ext}/{name}", ext_static))
+    for wr in table:
         key = (wr.method, wr.path)
         if key in SERVED_BY_APP:
             continue
         path = "/kb/{slug}" + wr.path
-        level = ROLES.get(key)
+        level = roles.get(key)
         if wr.kind == "static":
             out.append(Route("/kb/{slug}/mcp", HostedMCP(srv, resolve_kb), methods=["GET", "POST", "DELETE"]))
         if level is None:
@@ -532,6 +570,12 @@ def routes(srv, require, resolve_kb) -> list:
             endpoint = {"stream": stream, "page": page, "static": static, "health": healthz}[wr.kind]
         out.append(Route(path, endpoint, methods=[wr.method]))
     return out
+
+
+def ext_role_entries(wrs) -> dict:
+    """The `ROLES` entries of extension routes, each from the role declared next to the route. A route
+    declared without one has no entry, and so is refused."""
+    return {(wr.method, wr.path): wr.role for wr in wrs if wr.role}
 
 
 def _attr(text: str) -> str:

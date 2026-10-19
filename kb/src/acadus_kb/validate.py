@@ -223,6 +223,7 @@ class Validator:
                         errors.append(f"{rel}: patch.{key} names unknown paper {pid!r}")
 
         errors += self._overlay_untracked()
+        errors += self._private_untracked()
 
         # Human-reviewed records stay byte-identical to their committed version.
         errors += self._human_reviewed(store, changed)
@@ -371,6 +372,12 @@ class Validator:
         files = tracked_overlay_files(self.kb)
         return [f"{f}: tracked by git in a shared knowledge base; private state must stay out of git "
                 f"(run `git rm --cached -r overlay` and keep `overlay/` in .gitignore)" for f in files]
+
+    def _private_untracked(self) -> list[str]:
+        """An extension's private folders hold what no one has reviewed; git must not track them."""
+        from . import extensions
+        return [f"{f}: tracked by git in a private folder of an extension; it must stay out of git "
+                f"(run `git rm --cached -r {f.split('/')[0]}` and keep it in .gitignore)" for f in extensions.tracked_private_files(self.kb)]
 
     def _human_reviewed(self, store, changed: list[str] | None) -> list[str]:
         """Compares human_reviewed records with git HEAD, outside `reading`."""

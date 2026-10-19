@@ -27,6 +27,14 @@
   `model` and `effort` keys. A knowledge base enables one with
   `[extensions] enabled = [...]`; one that enables none behaves exactly as
   before.
+- Extensions can add web views and org server parts: JSON routes under
+  `/api/x/<name>/` (on the org server each with a minimum role, and a 404 for a
+  KB that does not enable the extension), a page script that registers views
+  and rail entries through `AcadusExt.register`, control-plane tables and
+  numbered migrations of their own (`ext_migrations`, included in backup and
+  restore), job kinds `<name>.<kind>`, and `private_dirs`, record folders
+  that are never MCP resources and never in a snapshot. A KB that enables no
+  extension has the same routes, page, overview, and responses as before.
 - New command `acadus-kb extensions [list|enable NAME|disable NAME]`.
   `doctor` checks each enabled extension and reports extensions that failed to
   load. See `docs/architecture.md` and `docs/configuration.md`.
