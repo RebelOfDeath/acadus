@@ -5,12 +5,14 @@ import com.intellij.execution.process.CapturingProcessHandler
 import com.intellij.execution.process.ProcessOutput
 import com.intellij.openapi.application.ReadAction
 import com.intellij.openapi.components.Service
+import com.intellij.openapi.components.service
 import com.intellij.openapi.module.ModuleUtil
 import com.intellij.openapi.progress.ProgressIndicator
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.projectRoots.Sdk
 import com.intellij.openapi.roots.ProjectRootManager
 import com.intellij.openapi.vfs.LocalFileSystem
+import com.jetbrains.acadus.engine.FingerprintService
 import com.jetbrains.acadus.model.ExecutionResult
 import com.jetbrains.acadus.model.Producer
 import com.jetbrains.acadus.model.RunRecord
@@ -25,7 +27,9 @@ import java.time.format.DateTimeFormatter
 @Service(Service.Level.PROJECT)
 open class ExecutionService(private val project: Project) {
 
-    private val json = Json { prettyPrint = true }
+    // encodeDefaults: every field of a run record is written, so `in_git: false` and the empty
+    // `outputs_hash` read as what they are rather than as missing.
+    private val json = Json { prettyPrint = true; encodeDefaults = true }
 
     /**
      * Runs [producer]'s script with its declared `args`, `env`, and `cwd`, under the producer's
@@ -64,10 +68,7 @@ open class ExecutionService(private val project: Project) {
             val duration = System.currentTimeMillis() - startTime
 
             val (stdoutPath, stderrPath) = writeRunRecord(
-                producerId = producer.id,
-                script = producer.script,
-                inputs = producer.inputs,
-                artifacts = producer.artifacts,
+                producer = producer,
                 output = output,
                 durationMs = duration
             )
@@ -135,13 +136,11 @@ open class ExecutionService(private val project: Project) {
      * Returns (stdoutFilePath, stderrFilePath) — null if empty.
      */
     private fun writeRunRecord(
-        producerId: String,
-        script: String,
-        inputs: List<String>,
-        artifacts: List<com.jetbrains.acadus.model.ArtifactDecl>,
+        producer: Producer,
         output: ProcessOutput,
         durationMs: Long
     ): Pair<String?, String?> {
+        val producerId = producer.id
         val basePath = project.basePath ?: return Pair(null, null)
         val runsDir = File(basePath, ".acadus/runs")
         runsDir.mkdirs()
@@ -161,18 +160,26 @@ open class ExecutionService(private val project: Project) {
             f.absolutePath
         } else null
 
+        val after = fingerprintAfterRun(producer)
         val record = RunRecord(
             producerId = producerId,
-            script = script,
-            inputs = inputs,
-            artifacts = artifacts,
+            script = producer.script,
+            inputs = producer.inputs,
+            artifacts = producer.artifacts,
             exitCode = output.exitCode,
             timestamp = now.toString(),
             durationMs = durationMs,
             stdoutFile = stdoutPath?.let { File(it).name },
             stderrFile = stderrPath?.let { File(it).name },
             timedOut = output.isTimeout,
-            cancelled = output.isCancelled
+            cancelled = output.isCancelled,
+            runId = prefix,
+            inputsHash = after?.inputsHash,
+            outputsHash = after?.outputsHash.orEmpty(),
+            producedAtCommit = after?.commit,
+            producedAt = after?.producedAt,
+            producedDirty = after?.dirty ?: false,
+            inGit = after?.inGit ?: true
         )
 
         try {
@@ -181,6 +188,47 @@ open class ExecutionService(private val project: Project) {
         }
 
         return Pair(stdoutPath, stderrPath)
+    }
+
+    private data class AfterRun(
+        val inputsHash: String,
+        val outputsHash: Map<String, String>,
+        val commit: String?,
+        val producedAt: String,
+        val dirty: Boolean,
+        val inGit: Boolean
+    )
+
+    /**
+     * The fingerprint right after a run: the hashes of what the producer reads and wrote, and the
+     * full commit and dirty flag of the project. The files are refreshed first, since the
+     * script has just written them behind the IDE's back. Null when it cannot be computed; the
+     * run record is then written without it and cannot be exported.
+     */
+    private fun fingerprintAfterRun(producer: Producer): AfterRun? = try {
+        val basePath = project.basePath
+        if (basePath != null) {
+            val fs = LocalFileSystem.getInstance()
+            val paths = producer.artifacts.map { it.path } + producer.inputs.filter { p -> p.none { it == '*' || it == '?' || it == '[' } } + producer.script
+            for (path in paths) {
+                val file = File(path).takeIf { it.isAbsolute } ?: File(basePath, path)
+                fs.refreshAndFindFileByPath(file.path)?.refresh(false, false)
+            }
+        }
+        val fingerprints = FingerprintService(project)
+        val vcs = project.service<VcsProvenanceService>()
+        val inputs = fingerprints.inputsHash(producer)
+        if (inputs.isEmpty()) null else AfterRun(
+            inputsHash = inputs,
+            // An artifact the run did not write has no hash to record.
+            outputsHash = producer.artifacts.associate { it.id to fingerprints.outputHash(it) }.filterValues { it.isNotEmpty() },
+            commit = vcs.currentCommitFull(),
+            producedAt = Instant.now().toString(),
+            dirty = vcs.isDirtyForRecord(),
+            inGit = vcs.inGit()
+        )
+    } catch (_: Exception) {
+        null
     }
 
     companion object {

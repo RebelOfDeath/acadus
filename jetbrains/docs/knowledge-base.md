@@ -7,6 +7,9 @@ concepts, claims, open challenges, and typed links between them, each backed by 
 paper that it checks against the text. Acadus opens that graph in an editor tab and connects the
 project's agents to it, so they can ground answers and manuscript claims in your literature.
 
+A knowledge base that has acadus-kb's ideation extension can also hold the results of a project's
+runs, linked to the idea versions they tested: see [Ideas and results](ideation.md).
+
 The knowledge base is optional. A project without one runs no acadus-kb code at all.
 
 A project has one personal knowledge base, which can also subscribe to shared knowledge bases on

@@ -114,4 +114,14 @@ object AcadusNotifications {
         })
         notification.notify(project)
     }
+
+    fun notifyRunExported(project: Project, path: String) {
+        val group = NotificationGroupManager.getInstance().getNotificationGroup("Acadus") ?: return
+        group.createNotification("Run exported for acadus-kb", path, NotificationType.INFORMATION).notify(project)
+    }
+
+    fun notifyRunExportFailed(project: Project, reason: String) {
+        val group = NotificationGroupManager.getInstance().getNotificationGroup("Acadus") ?: return
+        group.createNotification("Run not exported", reason, NotificationType.WARNING).notify(project)
+    }
 }

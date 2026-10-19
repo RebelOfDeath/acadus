@@ -24,6 +24,7 @@ producers: []   # the producer declarations
 | `inputs` | list of strings | `[]` | Input paths or globs (a single string works too); a change makes the artifacts stale. The script and any `args` that name existing files are always tracked as well |
 | `artifacts` | list of artifacts | required unless `values` is used | The outputs this producer writes |
 | `values` | a values block | none | Several values read from one file (below) |
+| `tests` | list of test entries | `[]` | The idea versions in an acadus-kb knowledge base that this producer's runs test (below) |
 
 ## Artifact fields
 
@@ -34,6 +35,30 @@ producers: []   # the producer declarations
 | `path` | string | required | The output path, relative to the project root |
 | `selector` | string | none | Required for values: `$.path` or `json:.path` (dotted keys and `[i]` indexes only), or `csv:col=X,row=Y`. Without one, nothing is rendered |
 | `format` | string | none | `.2%` (a percentage, 2 decimals), `.3f` (3 decimals), or a printf pattern starting with `%`, such as `%.4f` or `%.1f%%`. Non-numeric values pass through unformatted; other Python format specs such as `.3e` or `,.0f` are not supported |
+
+## The tests list
+
+A producer whose runs test an idea in an acadus-kb knowledge base can say which one, so a run
+export names it (see [Ideas and results](ideation.md)):
+
+```yaml
+- id: calibration
+  script: scripts/calibration.py
+  artifacts: [{id: err, kind: value, path: out/calibration.json, selector: "$.error"}]
+  tests:
+    - idea: idea-trust-calibration-probe-k3x5q2
+      version: 2
+      kb: kb-01jb3k9x4q8m2r7t5v6w0y1z2a   # optional
+```
+
+| Field | Type | Meaning |
+|---|---|---|
+| `idea` | string, required | The idea's id: `idea-`, lower-case words and digits joined by `-`, and a 6-character suffix |
+| `version` | positive integer, required | The version of the idea that is tested |
+| `kb` | string | The knowledge base's id (`kb-` and 26 characters, as `acadus-kb id` prints it); optional |
+
+An entry with a wrong id, a version that is not a positive integer, or a missing field is reported as
+a manifest problem and left out. At most 100 entries are used.
 
 ## The values block
 
@@ -77,5 +102,6 @@ This declares `m_acc` and `m_f1`. It mixes freely with ordinary
 ## Run records
 
 Every run writes three files to `.acadus/runs/`, which the Runs tab lists:
-`<producer>-<timestamp>.json` (exit code, duration, script, inputs), `.out`
-(stdout), and `.err` (stderr).
+`<producer>-<timestamp>.json` (run id, exit code, duration, script, inputs, and the fingerprint
+as it was after the run), `.out` (stdout), and `.err` (stderr). The run id is the file's name without
+`.json`. [Ideas and results](ideation.md) explains how a run is exported for acadus-kb.

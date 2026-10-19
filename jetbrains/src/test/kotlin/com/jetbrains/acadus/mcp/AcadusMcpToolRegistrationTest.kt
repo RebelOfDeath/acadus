@@ -57,4 +57,17 @@ class AcadusMcpToolRegistrationTest : BasePlatformTestCase() {
         val status = acadusTools().single { it.descriptor.name == "acadus_status" }
         assertTrue(status.descriptor.inputSchema.propertiesSchema.toString(), "reindex" in status.descriptor.inputSchema.propertiesSchema)
     }
+
+    fun testIdeationToolsAreRegisteredWithTheirArguments() {
+        // The server adds its own projectPath argument to every tool.
+        fun args(name: String) = acadusTools().single { it.descriptor.name == name }.descriptor.inputSchema.propertiesSchema.keys - "projectPath"
+        fun required(name: String) = acadusTools().single { it.descriptor.name == name }.descriptor.inputSchema.requiredProperties.toSet() - "projectPath"
+
+        assertEquals(setOf("runId"), args("acadus_export_run"))
+        assertEquals(setOf("runId"), required("acadus_export_run"))
+        assertEquals(setOf("runId", "outcome", "statement", "tests"), args("acadus_record_result"))
+        assertEquals(setOf("runId", "outcome", "statement"), required("acadus_record_result"))
+        val description = acadusTools().single { it.descriptor.name == "acadus_record_result" }.descriptor.description
+        assertTrue(description, "supported is false" in description)
+    }
 }

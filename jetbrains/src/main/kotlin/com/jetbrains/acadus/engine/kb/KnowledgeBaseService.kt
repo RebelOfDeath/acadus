@@ -490,6 +490,41 @@ class KnowledgeBaseService(private val project: Project) : Disposable {
         return res
     }
 
+    // --- Ideation results ----------------------------------------------------------------
+
+    /** Whether this project's knowledge base is a local folder, the only connection a run export can reach (the CLI reads the file from this machine). */
+    fun canRecordResults(): Boolean = isFolder()
+
+    /** Why a result cannot be recorded for this connection, or null when it can. */
+    fun recordResultProblem(): String? = when {
+        !isFolder() -> "This project's knowledge base is reached by a ${connection().kind.id} connection, and recording a result reads the run export from this machine, " +
+            "so it needs a local folder. Run `acadus-kb ideation result add --run <export>` where the knowledge base lives, or switch to a local folder in Settings."
+        else -> tool().problem(false) ?: if (!ideationSupported()) {
+            "The installed acadus-kb${tool().version?.let { " $it" } ?: ""} has no `ideation` command. Upgrade it with `uv tool upgrade acadus-kb`, " +
+                "then run `acadus-kb extensions enable ideation` in the knowledge base."
+        } else null
+    }
+
+    /** Whether the installed acadus-kb has `ideation`; probed once per executable per IDE session. */
+    private fun ideationSupported(): Boolean {
+        val tool = tool()
+        val exe = tool.executable ?: return false
+        return ideation.getOrPut(toolKey(tool.prefix, exe)) { AcadusKbCli.hasCommand(exe, "ideation", tool.prefix) }
+    }
+
+    /**
+     * `acadus-kb ideation result add --run <export> --outcome ... --statement ... [--tests IDEA@N]`
+     * on the project's knowledge base folder. acadus-kb files the status proposal the result earns
+     * and never sets an idea's status; the plugin writes nothing into the knowledge base itself.
+     */
+    fun recordResult(exportFile: File, outcome: String, statement: String, tests: String?, indicator: ProgressIndicator? = null): AcadusKbCli.Result {
+        requireFolderConnection("record a result")
+        recordResultProblem()?.let { throw KnowledgeBaseException(it) }
+        val args = mutableListOf("ideation", "result", "add", "--run", exportFile.path, "--outcome", outcome, "--statement", statement)
+        if (!tests.isNullOrBlank()) args += listOf("--tests", tests.trim())
+        return run(args, PLAN_TIMEOUT_MS, indicator).also { refreshIfFolder() }
+    }
+
     // --- Setup ---------------------------------------------------------------------------
 
     /**
@@ -775,6 +810,7 @@ class KnowledgeBaseService(private val project: Project) : Disposable {
 
         private val versions = ConcurrentHashMap<String, KnowledgeBaseTool>()
         private val contribute = ConcurrentHashMap<String, Boolean>()
+        private val ideation = ConcurrentHashMap<String, Boolean>()
 
         private fun toolKey(prefix: List<String>, executable: String) = (prefix + executable).joinToString("\u0000")
 

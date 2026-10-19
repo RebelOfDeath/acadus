@@ -1,0 +1,298 @@
+package com.jetbrains.acadus.engine
+
+import com.intellij.testFramework.fixtures.BasePlatformTestCase
+import com.jetbrains.acadus.model.ArtifactDecl
+import com.jetbrains.acadus.model.ArtifactKind
+import com.jetbrains.acadus.model.EnvSignature
+import com.jetbrains.acadus.model.ProducerTest
+import com.jetbrains.acadus.model.RunRecord
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.boolean
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import java.io.File
+
+class RunExportServiceTest : BasePlatformTestCase() {
+
+    private val baseDir get() = File(project.basePath!!)
+    private val commit = "3f1c9a7b52e04d8a6c1f90b3e7d2a4c58b6e0f19"
+    private val ideaId = "idea-trust-calibration-probe-k3x5q2"
+    private val kbId = "kb-01jb3k9x4q8m2r7t5v6w0y1z2a"
+    private val runId = "calibration-2026-10-19T09-14-22-481"
+
+    private fun record(
+        script: String? = "scripts/calibration.py",
+        inputs: List<String> = listOf("data/sessions.csv"),
+        artifacts: List<ArtifactDecl> = listOf(
+            ArtifactDecl("calibration_error", ArtifactKind.VALUE, "out/calibration.json", "$.error", ".3f"),
+            ArtifactDecl("calibration_plot", ArtifactKind.FIGURE, "out/calibration.png")
+        ),
+        inGit: Boolean = true,
+        commit: String? = this.commit,
+        dirty: Boolean = false,
+        inputsHash: String? = "sha256:9f2b",
+        runId: String? = this.runId
+    ) = RunRecord(
+        producerId = "calibration",
+        script = script,
+        inputs = inputs,
+        artifacts = artifacts,
+        exitCode = 0,
+        envSignature = EnvSignature("3.12.4", "/home/ana/.venv/bin/python", "c0ffee11d00d"),
+        timestamp = "2026-10-19T09:14:22.481Z",
+        durationMs = 8120,
+        runId = runId,
+        inputsHash = inputsHash,
+        outputsHash = mapOf("calibration_error" to "sha256:41d0", "calibration_plot" to "sha256:77aa"),
+        producedAtCommit = commit,
+        producedAt = "2026-10-19T09:14:30.002Z",
+        producedDirty = dirty,
+        inGit = inGit
+    )
+
+    private val schema by lazy {
+        // src/test/resources/run-export.schema.json, a copy of acadus-kb's schema.
+        val text = javaClass.classLoader.getResource("run-export.schema.json")!!.readText()
+        JsonSchemaCheck(Json.parseToJsonElement(text).jsonObject)
+    }
+
+    private fun assertMatchesSchema(text: String) {
+        val errors = schema.errors(Json.parseToJsonElement(text))
+        assertTrue(errors.toString(), errors.isEmpty())
+    }
+
+    private fun build(record: RunRecord, tests: List<ProducerTest> = emptyList(), project: String = "trust-study") =
+        RunExportService.build(project, record, "file-id", tests)
+
+    private fun assertRefused(contains: String, block: () -> Unit) {
+        try {
+            block()
+            fail("expected a RunExportException containing '$contains'")
+        } catch (e: RunExportException) {
+            assertTrue(e.message, contains in e.message!!)
+        }
+    }
+
+    // --- The file's content ---------------------------------------------------------------------
+
+    fun testExportCarriesTheRunRecordsOwnNamesAndTheCamelCaseFingerprint() {
+        val tests = listOf(ProducerTest(kbId, ideaId, 2))
+        val text = RunExportService.encode(build(record(), tests))
+        assertMatchesSchema(text)
+
+        val json = Json.parseToJsonElement(text).jsonObject
+        assertEquals("acadus-run/1", json["format"]!!.jsonPrimitive.content)
+        assertEquals("trust-study", json["project"]!!.jsonPrimitive.content)
+        val producer = json["producer"]!!.jsonObject
+        assertEquals("calibration", producer["id"]!!.jsonPrimitive.content)
+        assertEquals("scripts/calibration.py", producer["script"]!!.jsonPrimitive.content)
+        val artifacts = producer["artifacts"]!!.toString()
+        assertTrue(artifacts, "\"kind\":\"value\"" in artifacts && "\"selector\":\"\$.error\"" in artifacts)
+
+        val run = json["run"]!!.jsonObject
+        assertEquals(runId, run["run_id"]!!.jsonPrimitive.content)
+        assertEquals(0, run["exit_code"]!!.jsonPrimitive.content.toInt())
+        assertEquals(8120L, run["duration_ms"]!!.jsonPrimitive.content.toLong())
+        assertEquals("c0ffee11d00d", run["env_signature"]!!.jsonObject["deps_hash"]!!.jsonPrimitive.content)
+        assertTrue(run["in_git"]!!.jsonPrimitive.boolean)
+
+        val fp = json["fingerprint"]!!.jsonObject
+        assertEquals("sha256:9f2b", fp["inputsHash"]!!.jsonPrimitive.content)
+        assertEquals(commit, fp["producedAtCommit"]!!.jsonPrimitive.content)
+        assertEquals("2026-10-19T09:14:30.002Z", fp["producedAtIso"]!!.jsonPrimitive.content)
+        assertEquals(setOf("calibration_error", "calibration_plot"), fp["outputsHash"]!!.jsonObject.keys)
+
+        assertEquals("""[{"kb":"$kbId","idea":"$ideaId","version":2}]""", json["tests"]!!.toString())
+    }
+
+    fun testEveryFieldIsWrittenEvenAtItsDefault() {
+        val json = Json.parseToJsonElement(RunExportService.encode(build(record(), emptyList()))).jsonObject
+
+        // encodeDefaults: absent would also be accepted by acadus-kb, but explicit reads better.
+        assertEquals(setOf("format", "project", "producer", "run", "fingerprint", "tests"), json.keys)
+        assertEquals(
+            setOf("run_id", "exit_code", "timestamp", "duration_ms", "env_signature", "timed_out", "cancelled", "in_git"),
+            json["run"]!!.jsonObject.keys
+        )
+        assertEquals(
+            setOf("producerId", "inputsHash", "outputsHash", "producedAtCommit", "producedAtIso", "producedDirty"),
+            json["fingerprint"]!!.jsonObject.keys
+        )
+        assertEquals("[]", json["tests"]!!.toString())
+    }
+
+    fun testSchemaCheckCatchesAWrongFile() {
+        val text = RunExportService.encode(build(record(commit = commit)))
+        val broken = text.replace(commit, commit.take(7)).replace("acadus-run/1", "acadus-run/2")
+        val errors = schema.errors(Json.parseToJsonElement(broken))
+        assertEquals(errors.toString(), 2, errors.size)
+    }
+
+    fun testProjectOutsideGitHasANullCommitAndInGitFalse() {
+        val text = RunExportService.encode(build(record(inGit = false, commit = null)))
+        assertMatchesSchema(text)
+        val json = Json.parseToJsonElement(text).jsonObject
+        assertEquals(false, json["run"]!!.jsonObject["in_git"]!!.jsonPrimitive.boolean)
+        assertEquals(JsonNull, json["fingerprint"]!!.jsonObject["producedAtCommit"])
+    }
+
+    fun testDirtyTreeKeepsItsCommitAndAFlagAndNoCommitIsAllowedWhenDirty() {
+        val dirty = build(record(dirty = true))
+        assertEquals(commit, dirty.fingerprint.producedAtCommit)
+        assertTrue(dirty.fingerprint.producedDirty)
+
+        val unborn = build(record(commit = null, dirty = true))
+        assertNull(unborn.fingerprint.producedAtCommit)
+        assertMatchesSchema(RunExportService.encode(unborn))
+    }
+
+    fun testCleanTreeWithoutACommitIsRefused() {
+        assertRefused("no commit") { build(record(commit = null, dirty = false)) }
+    }
+
+    fun testAbbreviatedCommitIsRefusedAndAnUpperCaseOneIsLowered() {
+        assertRefused("full object id") { build(record(commit = commit.take(7))) }
+        assertEquals(commit, build(record(commit = commit.uppercase())).fingerprint.producedAtCommit)
+    }
+
+    fun testRecordWithoutAFingerprintIsRefused() {
+        assertRefused("no fingerprint") { build(record(inputsHash = null)) }
+    }
+
+    fun testOutputHashesOfUndeclaredArtifactsAreLeftOut() {
+        val withExtra = record().copy(outputsHash = record().outputsHash + ("ghost" to "sha256:00"))
+        assertEquals(setOf("calibration_error", "calibration_plot"), build(withExtra).fingerprint.outputsHash.keys)
+    }
+
+    fun testOlderRecordUsesItsFileNameAsTheRunId() {
+        assertEquals("file-id", build(record(runId = null)).run.runId)
+    }
+
+    // --- Names, paths, limits -------------------------------------------------------------------
+
+    fun testProjectNameIsSanitized() {
+        assertEquals("trust-study", RunExportService.projectName("trust-study"))
+        assertEquals("My-Paper-2", RunExportService.projectName("My Paper 2"))
+        assertEquals("a-b", RunExportService.projectName("a/b"))
+        assertEquals("paper", RunExportService.projectName("--.paper"))
+        assertEquals("project", RunExportService.projectName("   "))
+        assertEquals(128, RunExportService.projectName("x".repeat(300)).length)
+        assertTrue(RunExportService.NAME.matches(RunExportService.projectName("\u00dcberraschung (v2)")))
+    }
+
+    fun testAbsolutePathsAndPathsThatEscapeAreRefused() {
+        assertRefused("absolute") { build(record(script = "/home/ana/scripts/x.py")) }
+        assertRefused("absolute") { build(record(script = "C:\\work\\x.py")) }
+        assertRefused("absolute") { build(record(inputs = listOf("/data/x.csv"))) }
+        assertRefused("'..'") { build(record(inputs = listOf("../data/x.csv"))) }
+        assertRefused("'..'") { build(record(inputs = listOf("data/../../x.csv"))) }
+        assertRefused("absolute") { build(record(artifacts = listOf(ArtifactDecl("a", ArtifactKind.FIGURE, "/tmp/a.png")))) }
+        assertRefused("'..'") { build(record(artifacts = listOf(ArtifactDecl("a", ArtifactKind.FIGURE, "out/../../a.png")))) }
+    }
+
+    fun testBackslashesBecomeForwardSlashes() {
+        assertEquals(listOf("data/sessions.csv"), build(record(inputs = listOf("data\\sessions.csv"))).producer.inputs)
+    }
+
+    fun testIdsOutsideTheNameRuleAreRefused() {
+        assertRefused("producer id") { build(record().copy(producerId = "bad/id")) }
+        assertRefused("run id") { build(record(runId = "../escape")) }
+        assertRefused("artifact id") { build(record(artifacts = listOf(ArtifactDecl("has space", ArtifactKind.FIGURE, "a.png")))) }
+    }
+
+    fun testCountLimitsAreEnforced() {
+        val many = (1..201).map { ArtifactDecl("a$it", ArtifactKind.FIGURE, "out/a$it.png") }
+        assertRefused("201 artifacts") { build(record(artifacts = many)) }
+        assertRefused("1001 inputs") { build(record(inputs = (1..1001).map { "data/$it.csv" })) }
+    }
+
+    fun testOldRunRecordStillParsesButCannotBeExported() {
+        val old = """
+            {"producer_id":"train","script":"scripts/train.py","inputs":["data/raw.csv"],
+             "artifacts":[{"id":"acc","kind":"value","path":"results/metrics.json","selector":"${'$'}.accuracy"}],
+             "exit_code":0,"timestamp":"2026-06-21T10:00:00","duration_ms":1200,"stdout_file":"train.out"}
+        """.trimIndent()
+
+        val record = Json { ignoreUnknownKeys = true }.decodeFromString<RunRecord>(old)
+
+        assertEquals("train", record.producerId)
+        assertNull(record.runId)
+        assertNull(record.inputsHash)
+        assertTrue(record.outputsHash.isEmpty())
+        assertNull(record.producedAtCommit)
+        assertNull(record.producedAt)
+        assertFalse(record.producedDirty)
+        assertTrue(record.inGit)
+        assertRefused("Run the producer again") { RunExportService.build("p", record, "train-2026", emptyList()) }
+    }
+
+    // --- The file on disk -----------------------------------------------------------------------
+
+    private fun writeProject(manifest: String? = null, rec: RunRecord = record()) {
+        File(baseDir, ".acadus/runs").mkdirs()
+        File(baseDir, ".acadus/runs/${rec.runId ?: runId}.json").writeText(Json { encodeDefaults = true }.encodeToString(rec))
+        if (manifest != null) File(baseDir, ".acadus/manifest.yaml").writeText(manifest)
+    }
+
+    override fun tearDown() {
+        try {
+            File(baseDir, ".acadus").deleteRecursively()
+        } finally {
+            super.tearDown()
+        }
+    }
+
+    fun testServiceWritesTheFileUnderExportsAndTakesTestsFromTheManifest() {
+        writeProject(
+            "version: 1\nproducers:\n  - id: calibration\n    script: scripts/calibration.py\n" +
+                "    tests: [{idea: $ideaId, version: 2, kb: $kbId}]\n" +
+                "    artifacts: [{id: calibration_plot, kind: figure, path: out/calibration.png}]\n"
+        )
+
+        val exported = RunExportService(project).export(runId)
+
+        assertEquals(File(baseDir, ".acadus/exports/$runId.json").canonicalPath, exported.file.canonicalPath)
+        val text = exported.file.readText()
+        assertEquals(text.toByteArray().size, exported.bytes)
+        assertMatchesSchema(text)
+        assertEquals(listOf(ProducerTest(kbId, ideaId, 2)), exported.export.tests)
+        // The record's own artifacts, not whatever the manifest declares now.
+        assertEquals(2, exported.export.producer.artifacts.size)
+        assertEquals(RunExportService.projectName(project.name), exported.export.project)
+    }
+
+    fun testExportOfAProducerWithoutADeclarationHasEmptyTests() {
+        writeProject("version: 1\nproducers:\n  - id: calibration\n    script: scripts/calibration.py\n    artifacts: [{id: a, kind: figure, path: a.png}]\n")
+
+        assertEquals(emptyList<ProducerTest>(), RunExportService(project).export(runId).export.tests)
+    }
+
+    fun testExportingAgainGivesTheSameFile() {
+        writeProject()
+        val first = RunExportService(project).export(runId).file.readText()
+        assertEquals(first, RunExportService(project).export(runId).file.readText())
+    }
+
+    fun testUnknownRunAndBadRunIdAreRefused() {
+        writeProject()
+        assertRefused("No run") { RunExportService(project).export("nothing-2026") }
+        assertRefused("not a run id") { RunExportService(project).export("../../etc/passwd") }
+    }
+
+    fun testRecordWithoutARunIdIsFoundByFileName() {
+        writeProject(rec = record(runId = null))
+        File(baseDir, ".acadus/runs/$runId.json").writeText(Json { encodeDefaults = true }.encodeToString(record(runId = null)))
+
+        assertEquals(runId, RunExportService(project).export(runId).export.run.runId)
+    }
+
+    fun testExportOverTheSizeLimitIsRefusedAndNothingIsWritten() {
+        val huge = record().copy(envSignature = EnvSignature("x", "p".repeat(RunExportService.MAX_BYTES), "d"))
+        writeProject(rec = huge)
+
+        assertRefused("limit") { RunExportService(project).export(runId) }
+        assertFalse(File(baseDir, ".acadus/exports/$runId.json").exists())
+    }
+}

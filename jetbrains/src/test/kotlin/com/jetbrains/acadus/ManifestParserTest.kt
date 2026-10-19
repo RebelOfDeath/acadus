@@ -3,6 +3,7 @@ package com.jetbrains.acadus
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
 import com.jetbrains.acadus.engine.ArtifactManifestParser
 import com.jetbrains.acadus.model.ArtifactKind
+import com.jetbrains.acadus.model.ProducerTest
 
 class ManifestParserTest : BasePlatformTestCase() {
 
@@ -252,5 +253,93 @@ class ManifestParserTest : BasePlatformTestCase() {
         assertEquals("results/eval.json", f1.path)
         assertEquals("$.f1", f1.selector)
         assertEquals(".3f", f1.format)
+    }
+
+    // --- The producer's `tests` declaration -----------------------------------------------------
+
+    private val ideaId = "idea-trust-calibration-probe-k3x5q2"
+    private val kbId = "kb-01jb3k9x4q8m2r7t5v6w0y1z2a"
+
+    private fun parseWithTests(testsYaml: String) = ArtifactManifestParser(project).parseYamlContent(
+        "version: 1\nproducers:\n" +
+            "  - id: calibration\n" +
+            "    script: scripts/calibration.py\n" +
+            "    artifacts:\n" +
+            "      - {id: err, kind: value, path: out/c.json, selector: \"${'$'}.error\"}\n" +
+            "    tests:\n" +
+            testsYaml.prependIndent("      ") + "\n",
+        "manifest.yaml"
+    )
+
+    fun testTestsDeclarationIsParsed() {
+        val result = parseWithTests(
+            """
+            - {idea: $ideaId, version: 2, kb: $kbId}
+            - {idea: $ideaId, version: 3}
+            """.trimIndent()
+        )
+
+        assertEquals(emptyList<Any>(), result.problems)
+        val tests = result.producers.single().tests
+        assertEquals(listOf(ProducerTest(kbId, ideaId, 2), ProducerTest(null, ideaId, 3)), tests)
+    }
+
+    fun testProducerWithoutTestsHasNone() {
+        val result = ArtifactManifestParser(project).parseYamlContent(
+            "version: 1\nproducers:\n  - {id: p, script: s.py, artifacts: [{id: a, kind: figure, path: a.png}]}\n",
+            "manifest.yaml"
+        )
+        assertEquals(emptyList<ProducerTest>(), result.producers.single().tests)
+        assertTrue(result.problems.isEmpty())
+    }
+
+    fun testTestsEntriesWithErrorsAreReportedAndSkipped() {
+        val result = parseWithTests(
+            """
+            - {idea: not-an-idea, version: 1}
+            - {idea: $ideaId, version: 0}
+            - {idea: $ideaId, version: "2"}
+            - {idea: $ideaId, version: 1.5}
+            - {idea: $ideaId}
+            - {version: 1}
+            - {idea: $ideaId, version: 1, kb: kb-short}
+            - {idea: $ideaId, version: 1, kb: ${kbId.uppercase()}}
+            - just-a-string
+            - {idea: $ideaId, version: 4}
+            """.trimIndent()
+        )
+
+        // One bad entry never hides the producer or the good entries.
+        assertEquals(listOf(ProducerTest(null, ideaId, 4)), result.producers.single().tests)
+        val messages = result.problems.map { it.message }
+        assertEquals(messages.toString(), 9, messages.size)
+        assertTrue(messages.any { "invalid idea id" in it })
+        assertTrue(messages.count { "invalid version" in it } == 3)
+        assertTrue(messages.any { "missing 'version'" in it })
+        assertTrue(messages.any { "missing 'idea'" in it })
+        assertTrue(messages.count { "invalid kb id" in it } == 2)
+        assertTrue(messages.any { "is not a map" in it })
+        assertTrue(messages.all { "calibration" in it })
+    }
+
+    fun testTestsThatIsNotAListIsReported() {
+        val result = ArtifactManifestParser(project).parseYamlContent(
+            "version: 1\nproducers:\n  - {id: p, script: s.py, tests: nope, artifacts: [{id: a, kind: figure, path: a.png}]}\n",
+            "manifest.yaml"
+        )
+        assertEquals(1, result.problems.size)
+        assertTrue(result.problems.single().message, "must be a list" in result.problems.single().message)
+        assertEquals("p", result.producers.single().id)
+    }
+
+    fun testTestsSurviveTheMergeWithRunRecords() {
+        myFixture.addFileToProject(
+            ".acadus/manifest.yaml",
+            "version: 1\nproducers:\n  - id: train\n    script: scripts/train.py\n    tests: [{idea: $ideaId, version: 1}]\n    artifacts:\n      - {id: acc, kind: value, path: results/metrics.json, selector: \"${'$'}.accuracy\"}\n"
+        )
+        myFixture.addFileToProject(".acadus/runs/train-20260621.json", sampleRunRecord)
+
+        val train = ArtifactManifestParser(project).parse().producers.single()
+        assertEquals(listOf(ProducerTest(null, ideaId, 1)), train.tests)
     }
 }

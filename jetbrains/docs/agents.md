@@ -37,6 +37,7 @@ timeout (Claude Code reads the `MCP_TOOL_TIMEOUT` environment variable, in milli
 | Overleaf | `acadus_overleaf_connect`, `acadus_overleaf_pull`, `acadus_overleaf_push`, `acadus_overleaf_show_conflict`, `acadus_overleaf_resolve_conflicts` |
 | References | `acadus_zotero_list_libraries`, `acadus_zotero_search`, `acadus_zotero_list_collections`, `acadus_zotero_collection_items`, `acadus_bib_add_references`, `acadus_bib_remove_reference`, `acadus_bib_status`, `acadus_bib_resolve_conflicts`, `acadus_check_citations` |
 | Knowledge base | `acadus_kb_status`, `acadus_kb_create`, `acadus_kb_link`, `acadus_kb_connect_agents`, `acadus_kb_open`, `acadus_kb_plan_sync`, `acadus_kb_sync`, `acadus_kb_plan_add`, `acadus_kb_add`, `acadus_kb_pull`, `acadus_kb_contribute` |
+| Ideas and results | `acadus_export_run`, `acadus_record_result` |
 | Project setup | `acadus_list_templates`, `acadus_initialize_project`, `acadus_prepare_template_migration`, `acadus_apply_template_migration`, `acadus_discard_template_migration`, `acadus_list_skills`, `acadus_install_skill` |
 
 `acadus_status` is the entry point: it reports whether the project is initialized, what is
@@ -77,6 +78,23 @@ are yours, in Settings.
 The IDE's MCP server serves every open project, and each call acts on one of them: the server
 takes it from the client's project path, and asks when several projects are open and the client
 named none. So `acadus_kb_*` calls always reach the knowledge base of the project they name.
+
+## Ideas and results
+
+When the project's knowledge base has the `ideation` extension ([Ideas and results](ideation.md)):
+
+- `acadus_export_run(runId)` writes `.acadus/exports/<run id>.json` for a finished run, in the
+  `acadus-run/1` format, and returns its path, size, commit, artifacts, and the idea versions the
+  producer's manifest declares. `runId` comes from `acadus_list_runs`. A run from before runs kept a
+  fingerprint, or one with a path outside the project, is refused with the reason.
+- `acadus_record_result(runId, outcome, statement, tests)` exports the run and runs
+  `acadus-kb ideation result add` on the project's knowledge base. `outcome` is `supports`,
+  `contradicts`, `mixed`, or `inconclusive`, and `tests` is `<idea id>@<version>` (leave it empty when
+  the producer declares exactly one). It asks you first, since it writes into the knowledge base, and
+  returns the result id and acadus-kb's answer, including the status proposal it filed. It works
+  with a knowledge base in a local folder. For a command or server connection, or an acadus-kb
+  without `ideation`, `supported` is `false` and the message says why. The agent should ask you for
+  the outcome and the statement, and never changes an idea's status: acadus-kb only proposes it.
 
 ## Reviews become separate calls
 

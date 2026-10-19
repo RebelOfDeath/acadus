@@ -433,6 +433,8 @@ private class RunsPanel(private val project: Project, private val parent: Dispos
 
     private val json = Json { ignoreUnknownKeys = true; prettyPrint = false }
     private var records: List<RunRecord> = emptyList()
+    /** The run id of each row of [records]: the record's `run_id`, or the file name for a record that has none. */
+    private var runIds: List<String> = emptyList()
     private var failureTipShown = false
 
     private val tableModel = object : AbstractTableModel() {
@@ -473,6 +475,8 @@ private class RunsPanel(private val project: Project, private val parent: Dispos
             override fun mouseClicked(e: MouseEvent) {
                 if (e.clickCount == 2) openSelectedRecord()
             }
+            override fun mousePressed(e: MouseEvent) = showPopup(e)
+            override fun mouseReleased(e: MouseEvent) = showPopup(e)
         })
         reload()
     }
@@ -480,11 +484,13 @@ private class RunsPanel(private val project: Project, private val parent: Dispos
     fun reload() {
         val basePath = project.basePath ?: return
         val runsDir = File(basePath, ".acadus/runs")
-        records = runsDir.listFiles { f -> f.extension == "json" }
-            ?.mapNotNull { f -> runCatching { json.decodeFromString<RunRecord>(f.readText()) }.getOrNull() }
-            ?.sortedByDescending { it.timestamp ?: "" }
+        val loaded = runsDir.listFiles { f -> f.extension == "json" }
+            ?.mapNotNull { f -> runCatching { f.nameWithoutExtension to json.decodeFromString<RunRecord>(f.readText()) }.getOrNull() }
+            ?.sortedByDescending { it.second.timestamp ?: "" }
             ?.take(200)
             .orEmpty()
+        records = loaded.map { it.second }
+        runIds = loaded.map { it.second.runId ?: it.first }
         tableModel.fireTableDataChanged()
 
         // ONB2: the first time a failed run appears while the table is on screen.
@@ -493,6 +499,17 @@ private class RunsPanel(private val project: Project, private val parent: Dispos
             val tip = GotItTooltip("acadus.gotit.failedrun", "Double-click a failed run to open its error output.", parent)
             if (tip.canShow()) tip.show(table) { c, _ -> Point(c.width / 2, JBUI.scale(30)) }
         }
+    }
+
+    /** The context menu of a run: its export for acadus-kb. */
+    private fun showPopup(e: MouseEvent) {
+        if (!e.isPopupTrigger) return
+        val row = table.rowAtPoint(e.point).takeIf { it >= 0 } ?: return
+        table.setRowSelectionInterval(row, row)
+        val runId = runIds.getOrNull(row) ?: return
+        JBPopupMenu().apply {
+            add(menuItem(AcadusBundle.message("toolWindow.exportRun")) { ExportRunAction.export(project, runId) })
+        }.show(e.component, e.x, e.y)
     }
 
     private fun openSelectedRecord() {
@@ -511,5 +528,22 @@ private class RunsPanel(private val project: Project, private val parent: Dispos
             if (timestamp.isNullOrBlank()) return ""
             return runCatching { STARTED.format(Instant.parse(timestamp).atZone(ZoneId.systemDefault())) }.getOrDefault(timestamp)
         }
+    }
+}
+
+/** Exports one run for acadus-kb (the Runs tab's context menu) and says where the file went. */
+internal object ExportRunAction {
+    fun export(project: Project, runId: String) {
+        object : com.intellij.openapi.progress.Task.Backgroundable(project, "Exporting run for acadus-kb", false) {
+            override fun run(indicator: com.intellij.openapi.progress.ProgressIndicator) {
+                try {
+                    val exported = com.jetbrains.acadus.engine.RunExportService(project).export(runId)
+                    val relative = exported.file.relativeTo(File(project.basePath ?: "")).path.replace('\\', '/')
+                    AcadusNotifications.notifyRunExported(project, relative)
+                } catch (e: com.jetbrains.acadus.engine.RunExportException) {
+                    AcadusNotifications.notifyRunExportFailed(project, e.message ?: "The run could not be exported.")
+                }
+            }
+        }.queue()
     }
 }

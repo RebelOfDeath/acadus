@@ -1,7 +1,10 @@
 package com.jetbrains.acadus.adapters
 
 import com.intellij.openapi.progress.EmptyProgressIndicator
+import com.intellij.openapi.project.guessProjectDir
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
+import com.jetbrains.acadus.model.ArtifactDecl
+import com.jetbrains.acadus.model.ArtifactKind
 import com.jetbrains.acadus.model.Producer
 import com.jetbrains.acadus.model.RunRecord
 import com.jetbrains.acadus.settings.AcadusSettings
@@ -31,6 +34,7 @@ class ExecutionServiceTest : BasePlatformTestCase() {
             runsDir.deleteRecursively()
             File(baseDir, "scripts").deleteRecursively()
             File(baseDir, "work").deleteRecursively()
+            File(baseDir, "out").deleteRecursively()
         } finally {
             super.tearDown()
         }
@@ -107,4 +111,55 @@ class ExecutionServiceTest : BasePlatformTestCase() {
         assertEquals("train-2026-09-29T10-15-30-123", first)
         assertEquals("train-2026-09-29T10-15-30-123-2", second)
     }
+
+    fun testRunRecordHasAStableRunIdEqualToItsFilePrefix() {
+        if (!pythonOnPath()) return
+        val producer = Producer(id = "quick", script = script("quick.py", "print('hi')"), artifacts = emptyList())
+
+        ExecutionService(project).runScript(producer, EmptyProgressIndicator())
+        ExecutionService(project).runScript(producer, EmptyProgressIndicator())
+
+        val files = runsDir.listFiles { f -> f.extension == "json" }!!.sortedBy { it.name }
+        assertEquals(2, files.size)
+        val ids = files.map { Json { ignoreUnknownKeys = true }.decodeFromString<RunRecord>(it.readText()).runId }
+        assertEquals(files.map { it.nameWithoutExtension }, ids)
+        assertEquals(2, ids.toSet().size)
+        assertTrue(ids.all { it!!.startsWith("quick-") })
+    }
+
+    fun testRunRecordKeepsTheFingerprintAsItWasAfterTheRun() {
+        if (!pythonOnPath()) return
+        val producer = Producer(
+            id = "writer",
+            script = script("writer.py", "import os; os.makedirs('out', exist_ok=True); open('out/a.txt','w').write('one')"),
+            cwd = ".",
+            artifacts = listOf(ArtifactDecl("a", ArtifactKind.FIGURE, "out/a.txt"))
+        )
+
+        ExecutionService(project).runScript(producer, EmptyProgressIndicator())
+        val first = records().single()
+        File(baseDir, "out/a.txt").writeText("two")
+        ExecutionService(project).runScript(producer.copy(script = script("writer.py", "open('out/a.txt','w').write('three')")), EmptyProgressIndicator())
+        val reread = records().first { it.runId == first.runId }
+
+        // A later run of the producer leaves the earlier record alone.
+        assertEquals(first, reread)
+        assertNotNull(first.inputsHash)
+        assertTrue(first.inputsHash!!, first.inputsHash!!.startsWith("sha256:"))
+        // The light test project's content root is an in-memory file system, which the script's
+        // file on disk is not part of, so the output hash can only be checked in a real project.
+        if (project.guessProjectDir()?.fileSystem?.protocol == "file") {
+            assertTrue(first.outputsHash.toString(), first.outputsHash["a"]!!.startsWith("sha256:"))
+        }
+        assertNotNull(first.producedAt)
+        // The test project's folder is not under git: no commit, and in_git is written as false.
+        if (!GitHead.inspect(baseDir).inGit) {
+            assertFalse(first.inGit)
+            assertNull(first.producedAtCommit)
+        }
+        assertTrue(runsDir.listFiles { f -> f.extension == "json" }!!.first().readText().contains("\"in_git\""))
+    }
+
+    private fun records(): List<RunRecord> = runsDir.listFiles { f -> f.extension == "json" }!!.sortedBy { it.name }
+        .map { Json { ignoreUnknownKeys = true }.decodeFromString<RunRecord>(it.readText()) }
 }

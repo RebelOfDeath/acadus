@@ -111,8 +111,9 @@ class ArtifactManifestParser(private val project: Project) {
                 ?.associate { (k, v) -> k.toString() to v.toString() }
                 ?: emptyMap()
             val cwd = map["cwd"] as? String
+            val tests = parseTests(map["tests"], id, sourcePath, problems)
 
-            producers.add(Producer(id, script, interpreter, inputs, artifacts, args, env, cwd))
+            producers.add(Producer(id, script, interpreter, inputs, artifacts, args, env, cwd, tests))
         }
 
         return ManifestParseResult(producers, problems)
@@ -250,6 +251,70 @@ class ArtifactManifestParser(private val project: Project) {
         }
     }
 
+    /**
+     * Parses a producer's optional `tests` list (docs/manifest.md): the idea versions its runs
+     * test. A malformed entry is reported and skipped, so one typo does not hide the producer.
+     * ```yaml
+     * tests:
+     *   - idea: idea-trust-calibration-probe-k3x5q2
+     *     version: 2
+     *     kb: kb-01jb3k9x4q8m2r7t5v6w0y1z2a   # optional
+     * ```
+     */
+    private fun parseTests(
+        raw: Any?,
+        producerId: String,
+        sourcePath: String,
+        problems: MutableList<ManifestProblem>
+    ): List<ProducerTest> {
+        if (raw == null) return emptyList()
+        val list = raw as? List<*>
+        if (list == null) {
+            problems.add(ManifestProblem("'tests' in producer '$producerId' must be a list", sourcePath))
+            return emptyList()
+        }
+        val tests = mutableListOf<ProducerTest>()
+        for ((index, entry) in list.withIndex()) {
+            val where = "'tests' entry $index of producer '$producerId'"
+            val map = entry as? Map<*, *>
+            if (map == null) {
+                problems.add(ManifestProblem("$where is not a map", sourcePath))
+                continue
+            }
+            val idea = map["idea"] as? String
+            if (idea == null) {
+                problems.add(ManifestProblem("$where missing 'idea'", sourcePath))
+                continue
+            }
+            if (!IDEA_ID.matches(idea)) {
+                problems.add(ManifestProblem("$where has an invalid idea id: '$idea' (expected idea-<words>-<6 characters>)", sourcePath))
+                continue
+            }
+            val versionRaw = map["version"]
+            val version = (versionRaw as? Int) ?: (versionRaw as? Long)?.toInt()
+            if (versionRaw == null) {
+                problems.add(ManifestProblem("$where missing 'version'", sourcePath))
+                continue
+            }
+            if (version == null || version < 1) {
+                problems.add(ManifestProblem("$where has an invalid version: $versionRaw (expected a positive integer)", sourcePath))
+                continue
+            }
+            val kbRaw = map["kb"]
+            if (kbRaw != null && (kbRaw !is String || !KB_ID.matches(kbRaw))) {
+                problems.add(ManifestProblem("$where has an invalid kb id: $kbRaw (expected kb- and 26 characters, as acadus-kb id prints it)", sourcePath))
+                continue
+            }
+            val test = ProducerTest(kbRaw as String?, idea, version)
+            if (test !in tests) tests.add(test)
+        }
+        if (tests.size > MAX_TESTS) {
+            problems.add(ManifestProblem("Producer '$producerId' declares ${tests.size} 'tests' entries; at most $MAX_TESTS are used", sourcePath))
+            return tests.take(MAX_TESTS)
+        }
+        return tests
+    }
+
     private fun parseStringList(raw: Any?): List<String> = when (raw) {
         is List<*> -> raw.filterIsInstance<String>()
         is String -> listOf(raw)
@@ -299,5 +364,12 @@ class ArtifactManifestParser(private val project: Project) {
         }
 
         return ManifestParseResult(producerMap.values.toList(), problems)
+    }
+
+    companion object {
+        /** The id patterns of acadus-kb: an idea, and a knowledge base (kb- and 26 Crockford base32 characters). */
+        internal val IDEA_ID = Regex("^idea-[a-z0-9-]+-[a-z2-7]{6}$")
+        internal val KB_ID = Regex("^kb-[0-9a-hjkmnp-tv-z]{26}$")
+        internal const val MAX_TESTS = 100
     }
 }

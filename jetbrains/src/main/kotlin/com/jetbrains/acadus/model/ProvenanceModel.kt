@@ -18,7 +18,21 @@ data class Producer(
     val artifacts: List<ArtifactDecl>,
     val args: List<String> = emptyList(),
     val env: Map<String, String> = emptyMap(),
-    val cwd: String? = null
+    val cwd: String? = null,
+    /** The idea versions this producer's runs test, as declared in the manifest (`tests`). */
+    val tests: List<ProducerTest> = emptyList()
+)
+
+/**
+ * One entry of a producer's `tests` declaration: the idea version in an acadus-kb knowledge base
+ * that the producer's runs speak to. [kb] is the knowledge base's id (`acadus-kb id`) and may be
+ * left out. The plugin copies the list into a run export; it never reads the idea.
+ */
+@Serializable
+data class ProducerTest(
+    val kb: String? = null,
+    val idea: String,
+    val version: Int
 )
 
 @Serializable

@@ -10,19 +10,21 @@ import java.io.File
  * [environments], so a test can assert that a token reached the process through its environment
  * and never through its arguments.
  *
- * [contribute] switches the `contribute` command on, as in a build that has it. `pull` behaves as
+ * [contribute] switches the `contribute` command on, as in a build that has it. [ideation] does the
+ * same for `ideation` (on by default); its `result add` reads the `--run` export, answers with a
+ * result id and a status proposal as acadus-kb does, and fails when the statement contains FAIL. `pull` behaves as
  * the file `pull-mode` in the tool directory says: `ok` (default), `stale401` (the server refused
  * the token), or `offline`. An `[[upstreams]]` entry named `reject-me` makes `upstreams` fail, to
  * exercise the plugin undoing a change acadus-kb will not read.
  */
-class FakeAcadusKb(private val dir: File, version: String = "1.1.0", contribute: Boolean = false) {
+class FakeAcadusKb(private val dir: File, version: String = "1.1.0", contribute: Boolean = false, ideation: Boolean = true) {
 
     val executable: File = File(dir, "acadus-kb")
     private val log = File(dir, "calls.log")
     private val envLog = File(dir, "env.log")
 
     init {
-        executable.writeText(SCRIPT.replace("@VERSION@", version).replace("@CONTRIBUTE@", if (contribute) "True" else "False"))
+        executable.writeText(SCRIPT.replace("@VERSION@", version).replace("@CONTRIBUTE@", if (contribute) "True" else "False").replace("@IDEATION@", if (ideation) "True" else "False"))
         executable.setExecutable(true)
     }
 
@@ -63,6 +65,9 @@ if args == ["--version"]:
 if len(args) == 2 and args[1] == "--help":
     if args[0] == "contribute" and not @CONTRIBUTE@:
         print("usage: acadus-kb [-h] ...\nacadus-kb: error: argument command: invalid choice: 'contribute'", file=sys.stderr)
+        sys.exit(2)
+    if args[0] == "ideation" and not @IDEATION@:
+        print("usage: acadus-kb [-h] ...\nacadus-kb: error: argument command: invalid choice: 'ideation'", file=sys.stderr)
         sys.exit(2)
     print("usage: acadus-kb " + args[0])
     sys.exit(0)
@@ -130,6 +135,16 @@ elif cmd == "pull":
     sys.exit(0 if ok else 1)
 elif cmd == "contribute":
     print(json.dumps({"status": "success", "message": "filed contribute-paper proposal in " + args[args.index("--to") + 1]}))
+elif cmd == "ideation" and args[1:3] == ["result", "add"]:
+    def opt(name):
+        return args[args.index(name) + 1] if name in args else None
+    export = json.loads(pathlib.Path(opt("--run")).read_text())
+    if "FAIL" in opt("--statement"):
+        print(json.dumps({"status": "failure", "reason": "result add: the run did not pass"}))
+        sys.exit(1)
+    tests = opt("--tests") or "%s@%d" % (export["tests"][0]["idea"], export["tests"][0]["version"])
+    print(json.dumps({"status": "success", "result": {"id": "result-fake-nk2cvj", "outcome": opt("--outcome"), "tests_ref": tests, "runs": 1},
+                      "status_proposal": {"filed": True, "proposal": "prop-1", "previous": "draft", "status": "tested"}}))
 elif cmd == "serve":
     from http.server import BaseHTTPRequestHandler, HTTPServer
     port = int(args[args.index("--port") + 1])

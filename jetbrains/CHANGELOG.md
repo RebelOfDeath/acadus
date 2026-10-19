@@ -4,6 +4,17 @@
 
 ### Added
 
+- The run-to-idea link for acadus-kb's ideation extension ([Ideas and results](docs/ideation.md)).
+  A run record now has a `run_id` (the file's prefix, as before) and the fingerprint as it was after
+  that run: `inputs_hash`, `outputs_hash`, the full `produced_at_commit`, `produced_at`,
+  `produced_dirty`, and `in_git`. Older records still read. A producer can declare `tests` in the
+  manifest (`idea`, `version`, optional `kb`), validated with the manifest's other fields. **Export
+  Run for acadus-kb** in the Runs tab, and the agent tool `acadus_export_run`, write
+  `.acadus/exports/<run id>.json` in the `acadus-run/1` format. The agent tool
+  `acadus_record_result` exports the run and runs `acadus-kb ideation result add` on a knowledge
+  base in a local folder, behind the usual confirmation. The graph's seven-character commits are
+  unchanged.
+
 - Org servers and shared knowledge bases (acadus-kb 2.0.0), for projects that choose them. A
   project's knowledge base can be reached as a **local folder** (as before), through a **command**
   prefix such as `docker exec -i NAME` or `ssh HOST`, or as a **server** connection (address,

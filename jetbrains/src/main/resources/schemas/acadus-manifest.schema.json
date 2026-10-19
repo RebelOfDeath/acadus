@@ -54,6 +54,21 @@
             "type": "string",
             "description": "Working directory (project-relative). Defaults to project root."
           },
+          "tests": {
+            "type": "array",
+            "description": "Idea versions in an acadus-kb knowledge base that this producer's runs test.",
+            "maxItems": 100,
+            "items": {
+              "type": "object",
+              "required": ["idea", "version"],
+              "properties": {
+                "idea": { "type": "string", "pattern": "^idea-[a-z0-9-]+-[a-z2-7]{6}$", "description": "The idea's id in the knowledge base." },
+                "version": { "type": "integer", "minimum": 1, "description": "The version of the idea that is tested." },
+                "kb": { "type": "string", "pattern": "^kb-[0-9a-hjkmnp-tv-z]{26}$", "description": "The knowledge base's id, as `acadus-kb id` prints it. Optional." }
+              },
+              "additionalProperties": false
+            }
+          },
           "artifacts": {
             "type": "array",
             "description": "Artifacts produced by this script.",
