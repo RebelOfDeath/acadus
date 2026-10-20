@@ -1,6 +1,9 @@
 // The data layer: one method per endpoint of the JSON API in web.py. Long runs (add, ask) return a cancel function and deliver their
 // events through an EventSource that replays from the start. Paths are relative to the page, so the same calls work at / for
 // `serve web` and at /kb/<slug>/ on the org server, where `csrf` (from /api/me) goes with every request that changes something.
+// Extension scripts load before app.js and call AcadusExt.register; app.js replaces this stub with the real one and drains it.
+window.AcadusExt = window.AcadusExt || { pending: [], register(def) { this.pending.push(def); } };
+
 window.api = (() => {
   const enc = encodeURIComponent;
   const qs = (o) => {
@@ -15,21 +18,23 @@ window.api = (() => {
     if (csrf && opts.method && opts.method !== "GET") headers["x-csrf-token"] = csrf;
     const r = await fetch(path, { credentials: "same-origin", ...opts, headers });
     const d = await r.json().catch(() => ({ error: r.statusText }));
-    if (!r.ok) throw new Error(d.error || r.statusText);
+    if (!r.ok) throw Object.assign(new Error(d.error || r.statusText), { status: r.status });   // `status` lets a page tell 401, 403, and 404 apart
     return d;
   }
   const post = (path, body) => j(path, { method: "POST", body: JSON.stringify(body || {}) });
   const put = (path, body) => j(path, { method: "PUT", body: JSON.stringify(body || {}) });
-  function stream(id, onEvent) {
+  // `onLost`, when given, is called if the stream closes without its end event (the server forgot it, or went away).
+  function stream(id, onEvent, onLost) {
     const es = new EventSource(`api/stream/${enc(id)}`);
+    let ended = false;
     es.onmessage = (e) => onEvent(JSON.parse(e.data));
-    es.addEventListener("end", () => es.close());
-    es.onerror = () => { if (es.readyState === EventSource.CLOSED) return; };
+    es.addEventListener("end", () => { ended = true; es.close(); });
+    es.onerror = () => { if (es.readyState === EventSource.CLOSED && !ended && onLost) { ended = true; onLost(); } };
     return () => es.close();
   }
-  function run(start, onEvent) {
+  function run(start, onEvent, onLost) {
     let close = null, cancelled = false;
-    start.then((r) => { if (!cancelled) close = stream(r.id, onEvent); })
+    start.then((r) => { if (!cancelled) close = stream(r.id, onEvent, onLost); })
       .catch((e) => onEvent({ type: "error", text: e.message }));
     return () => { cancelled = true; close?.(); };
   }
@@ -79,6 +84,16 @@ window.api = (() => {
     retryFailed: (onEvent) => run(post("api/retry-failed", {}), onEvent),
     asks: () => j("api/asks"),
     ask: (question, { about = null, layer = null } = {}, onEvent) => run(post("api/ask", { question, about, layer }), onEvent),
+    // An extension's own routes, /api/x/<name>/...: api.x("name").get("/memos", { status }), .post("/memos", body).
+    // A run an extension's route started (it answered {id}) streams the way Ask does: api.run(api.x("name").post(...), onEvent) returns
+    // a cancel function; api.stream(id, onEvent) reads a stream whose id is already known.
+    run,
+    stream,
+    x: (name) => ({
+      get: (path, params = {}) => j(`api/x/${name}${path}${qs(params)}`),
+      post: (path, body) => post(`api/x/${name}${path}`, body),
+      put: (path, body) => put(`api/x/${name}${path}`, body),
+    }),
     // The org server only: who is signed in, their role here, and notes.
     me: () => j("/api/me"),
     info: () => j("api/info"),

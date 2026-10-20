@@ -31,6 +31,17 @@ from .upstreams import LOCAL, Selection, layer_infos, layer_kb, select_layers
 ARXIV_DOI = "10.48550/arxiv."
 
 
+# Extension node kinds -----------------------------------------------------------------
+
+def hidden_kinds(kb) -> frozenset:
+    """The node kinds of installed extensions this KB does not enable. An upstream may enable an extension that
+    the reading KB does not (and a mirror pulled earlier may hold its folders), so a layered read leaves those
+    kinds out and `search --kind`, the links, and the results agree. `sql` reads the layer's index as it is."""
+    from . import extensions
+    on = {k for e in extensions.enabled(kb) for k in e.node_kinds}
+    return frozenset(k for e in extensions.installed().values() for k in e.node_kinds) - on
+
+
 # Identity ---------------------------------------------------------------------------
 
 def identity_keys(source_ids: dict | None) -> frozenset[tuple[str, str]]:
@@ -230,10 +241,11 @@ def search(kb, query_text: str, kind: str | None = None, limit: int = 20, raw: b
     if not sel.federated:
         return search_mod.search(kb, query_text, kind=kind, limit=limit, raw=raw)
     fts, rows = None, []
+    hidden = hidden_kinds(kb)
     for name in sel.names:
         res = _search_layer(kb, name, query_text, kind, limit, raw)
         fts = fts if fts is not None else res["fts"]
-        rows += [{**r, "layer": name} for r in res["results"]]
+        rows += [{**r, "layer": name} for r in res["results"] if r["kind"] not in hidden]
     kept, claimed = [], set()
     ids = Idents(kb)
     for r in rows:                       # rows are in layer order, so the first layer to hold a paper keeps it
@@ -272,15 +284,30 @@ def _search_layer(kb, name: str, query_text: str, kind, limit: int, raw: bool) -
 
 # Records -----------------------------------------------------------------------------
 
+def as_layer(k, name: str):
+    """A copy of an upstream's KB that knows which layer of the reading KB it is (`layer_name`), so an extension's
+    getter can label what it returns: an idea of an upstream whose grounding names that upstream's own records
+    shows them in the upstream's layer. The reading KB's other code never looks at it."""
+    import copy
+    k = copy.copy(k)
+    k.layer_name = name
+    return k
+
+
 def get(kb, node_id: str, user=None, layer=None, ctx_layers=()) -> dict:
     sel = select_layers(kb, layer, ctx_layers)
     if not sel.federated:
         return query.get(kb, node_id, user=user)
     first_error = None
+    hidden = hidden_kinds(kb)
     for name in sel.names:
         k = layer_kb(kb, name)
+        if name != LOCAL:
+            k = as_layer(k, name)
         try:
             res = query.get(k, node_id, user=user if name == LOCAL else None)
+            if res["kind"] in hidden:
+                raise KBError(f"no paper, concept, challenge, or claim with id {node_id!r}")
         except KBError as e:
             first_error = first_error or e
             continue
@@ -306,6 +333,27 @@ def get(kb, node_id: str, user=None, layer=None, ctx_layers=()) -> dict:
 
 # Graph -------------------------------------------------------------------------------
 
+def _without_hidden(res: dict, hidden: frozenset) -> dict:
+    """A layer's `neighbors` result without the nodes of kinds this KB does not enable, and the edges that touch them.
+    KBError when the root itself is one."""
+    if not hidden:
+        return res
+    gone = {n["id"] for n in res["nodes"] if n["kind"] in hidden}
+    if res["root"] in gone:
+        raise KBError(f"no node {res['root']!r} in the index")
+    return {**res, "nodes": [n for n in res["nodes"] if n["id"] not in gone],
+            "edges": [e for e in res["edges"] if e["src"] not in gone and e["dst"] not in gone]}
+
+
+def _path_without_hidden(res: dict, hidden: frozenset) -> dict:
+    """A layer's `path` result, as `found: false` when a step goes through a node of a kind this KB does not enable."""
+    if not hidden or not res.get("found"):
+        return res
+    if any(n["kind"] in hidden for n in res.get("nodes", [])):
+        return {"from": res["from"], "to": res["to"], "found": False, "hops": []}
+    return res
+
+
 def neighbors(kb, nid: str, relation=None, direction="both", depth=1, layer=None, ctx_layers=()) -> dict:
     sel = select_layers(kb, layer, ctx_layers)
     if not sel.federated:
@@ -314,9 +362,10 @@ def neighbors(kb, nid: str, relation=None, direction="both", depth=1, layer=None
     if maps:
         return _note(kb, sel, _neighbors_across(kb, sel, maps, nid, relation, direction, depth))
     nodes, edges, found, error, root = [], [], [], None, nid
+    hidden = hidden_kinds(kb)
     for name in sel.names:
         try:
-            res = graph.neighbors(layer_kb(kb, name), nid, relation=relation, direction=direction, depth=depth)
+            res = _without_hidden(graph.neighbors(layer_kb(kb, name), nid, relation=relation, direction=direction, depth=depth), hidden)
         except KBError as e:
             error = error or e
             continue
@@ -342,9 +391,10 @@ def path(kb, a: str, b: str, max_depth: int = 4, relation=None, layer=None, ctx_
     if maps:
         return _note(kb, sel, _path_across(kb, sel, maps, a, b, max_depth, relation))
     error, unconnected = None, None
+    hidden = hidden_kinds(kb)
     for name in sel.names:
         try:
-            res = graph.path(layer_kb(kb, name), a, b, max_depth=max_depth, relation=relation)
+            res = _path_without_hidden(graph.path(layer_kb(kb, name), a, b, max_depth=max_depth, relation=relation), hidden)
         except KBError as e:
             error = error or e
             continue
@@ -366,12 +416,14 @@ def _crossing(kb, sel: Selection) -> dict[str, list[dict]]:
     return {up: rows for up, rows in mappings.active(kb).items() if up in sel.names and LOCAL in sel.names}
 
 
-def _hops_across(cons: dict, maps: dict[str, list[dict]], layer: str, cur: str, relation, direction):
+def _hops_across(cons: dict, maps: dict[str, list[dict]], layer: str, cur: str, relation, direction, hidden=frozenset()):
     """Every step from (layer, cur): the edges of its own layer, then the
     mappings that leave a local node for an upstream's or arrive from one.
     Yields (edge dict, other layer, other id, way)."""
     from . import mappings
     for edge, other, way in graph._hops(cons[layer], cur, relation, direction):
+        if hidden and graph._node(cons[layer], other)["kind"] in hidden:
+            continue
         yield {**edge, "layer": layer}, layer, other, way
     for row, other_layer, other, way in mappings.cross_edges(maps, layer, cur, relation, direction):
         if other_layer not in cons or graph._node(cons[other_layer], other)["kind"] == "unknown":
@@ -400,8 +452,9 @@ def _neighbors_across(kb, sel: Selection, maps, nid: str, relation, direction, d
     nid = normalize_id(nid)
     depth = max(1, min(int(depth or 1), graph.MAX_DEPTH))
     cons = _open_all(kb, sel)
+    hidden = hidden_kinds(kb)
     try:
-        starts = [(n, nid) for n in sel.names if graph._node(cons[n], nid)["kind"] != "unknown"]
+        starts = [(n, nid) for n in sel.names if graph._node(cons[n], nid)["kind"] not in ("unknown", *hidden)]
         if not starts:
             raise KBError(f"no node {nid!r} in the index")
         seen = {s: 0 for s in starts}
@@ -409,7 +462,7 @@ def _neighbors_across(kb, sel: Selection, maps, nid: str, relation, direction, d
         for d in range(1, depth + 1):
             nxt = []
             for lay, cur in frontier:
-                for edge, other_layer, other, way in _hops_across(cons, maps, lay, cur, relation, direction):
+                for edge, other_layer, other, way in _hops_across(cons, maps, lay, cur, relation, direction, hidden):
                     edges.append({**edge, "depth": d, "direction": way})
                     if (other_layer, other) not in seen:
                         seen[(other_layer, other)] = d
@@ -437,11 +490,12 @@ def _path_across(kb, sel: Selection, maps, a: str, b: str, max_depth: int, relat
     mapping also has `from_layer` and `to_layer`."""
     from collections import deque
     cons = _open_all(kb, sel)
+    hidden = hidden_kinds(kb)
     try:
         for n in (a, b):
-            if not any(graph._node(cons[lay], n)["kind"] != "unknown" for lay in sel.names):
+            if not any(graph._node(cons[lay], n)["kind"] not in ("unknown", *hidden) for lay in sel.names):
                 raise KBError(f"no node {n!r} in the index")
-        starts = [(lay, a) for lay in sel.names if graph._node(cons[lay], a)["kind"] != "unknown"]
+        starts = [(lay, a) for lay in sel.names if graph._node(cons[lay], a)["kind"] not in ("unknown", *hidden)]
         prev: dict = {s: None for s in starts}
         queue = deque((s, 0) for s in starts)
         goal = None
@@ -452,7 +506,7 @@ def _path_across(kb, sel: Selection, maps, a: str, b: str, max_depth: int, relat
                 break
             if d >= max_depth:
                 continue
-            for edge, other_layer, other, way in _hops_across(cons, maps, lay, cur, relation, "both"):
+            for edge, other_layer, other, way in _hops_across(cons, maps, lay, cur, relation, "both", hidden):
                 if (other_layer, other) not in prev:
                     prev[(other_layer, other)] = ((lay, cur), edge, way)
                     queue.append(((other_layer, other), d + 1))

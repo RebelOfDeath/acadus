@@ -117,6 +117,61 @@ def _check_openai_compatible(kb, add) -> dict:
     return {"endpoint": public_endpoint(p.base_url)}
 
 
+def _check_extensions(kb, add) -> None:
+    """One group of checks per extension the KB lists, and a warning for each
+    problem discovery found. A KB that lists none, with none found broken,
+    adds nothing."""
+    from . import extensions
+    have = extensions.installed()
+    for name in extensions.enabled_names(kb):
+        ext = have.get(name)
+        add(f"extension: {name}", ext, "installed" if ext else
+            f"listed in [extensions] enabled but not installed; install its package or run `acadus-kb extensions disable {name}`")
+        if ext is None:
+            continue
+        from . import __version__
+        add(f"extension: {name} version", extensions.compatible(ext),
+            f"{ext.version}, for acadus-kb {ext.requires} (this is {__version__})")
+        absent = [n for n in ext.schemas if not (kb.root / "schema" / name / f"{n}.schema.json").exists()]
+        if ext.schemas:
+            add(f"extension: {name} schemas", not absent, "present in schema/" + name + "/" if not absent else
+                f"missing {', '.join(absent)}; run `acadus-kb update-assets`", level="warning")
+    lines = extensions.ignored_folders(kb)
+    for ext in extensions.enabled(kb):
+        absent = [f"{d}/" for d in ext.private_dirs if d not in lines]
+        if absent:
+            add(f"extension: {ext.name} private folders", False,
+                f"{', '.join(absent)} missing from .gitignore, so git could track what no one has reviewed; "
+                "run `acadus-kb update-assets` (it adds the line)", level="warning")
+    for p in extensions.problems(kb):
+        add(f"extension problem: {p['name']}", False, f"{p['kind']}: {p['reason']}", level="warning")
+
+
+def _check_kb_ids(kb, add) -> None:
+    """Adds a check only when there is something to say: this KB's `[kb] id` is malformed, or two of {this KB,
+    its upstreams} report the same id (a copy of a folder carries the same id; `acadus-kb id --reset` gives it its own)."""
+    from . import kbid, upstreams as up
+    from .kb import KBError
+    own = kbid.get(kb)
+    if own and not kbid.valid(own):
+        add("kb id", False, f"[kb] id {own!r} is not a well-formed id; run `acadus-kb id --reset`", level="warning")
+    holders: dict[str, list[str]] = {}
+    if own:
+        holders.setdefault(own, []).append("this knowledge base")
+    if kb.config.get("upstreams"):
+        try:
+            for u in up.upstream_list(kb):
+                found = up.status(kb, u).get("id")
+                if found:
+                    holders.setdefault(found, []).append(f"upstream {u.name}")
+        except KBError:
+            pass
+    for value, who in holders.items():
+        if len(who) > 1:
+            add("kb id", False, f"{' and '.join(who)} report the same id {value}; a copy of a knowledge base folder "
+                f"carries its id, so run `acadus-kb id --reset` in the copy that became its own", level="warning")
+
+
 def check(kb) -> dict:
     checks = []
 
@@ -176,6 +231,8 @@ def check(kb) -> dict:
                     level="warning")
         except KBError as e:
             add("upstreams", False, str(e))
+    _check_kb_ids(kb, add)
+    _check_extensions(kb, add)
     email = kb.config.get("sources.email")
     add("contact email", email, "sources.email is sent to Crossref, OpenAlex, and Unpaywall; Unpaywall needs it",
         level="warning")

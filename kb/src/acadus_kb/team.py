@@ -13,8 +13,10 @@ OWNED = ["papers", "concepts", "challenges", "briefs", "registry", "proposals"]
 
 def owned_paths(kb) -> list[str]:
     """The folders a run commits. `overlay/` holds personal state: a personal
-    KB commits it with the records, a shared KB's never reaches git."""
-    return OWNED + ([] if kb.is_shared else ["overlay"])
+    KB commits it with the records, a shared KB's never reaches git. An extension's private folders are
+    never committed: they hold what no one has reviewed yet."""
+    from . import extensions
+    return OWNED + list(extensions.public_record_dirs(kb)) + ([] if kb.is_shared else ["overlay"])
 
 
 def _message(summary: dict) -> str:

@@ -206,10 +206,129 @@ def _vocab_fingerprint(kb, store) -> str:
     return sha256_bytes("\n".join(parts).encode())
 
 
+def _meta(con, key: str) -> str | None:
+    row = con.execute("SELECT value FROM meta WHERE key = ?", (key,)).fetchone()
+    return row[0] if row else None
+
+
+def _set_meta(con, key: str, value: str) -> None:
+    con.execute("INSERT OR REPLACE INTO meta VALUES (?, ?)", (key, value))
+
+
+def _write_files_hash(con) -> None:
+    files_hash = sha256_bytes("\n".join(f"{r['path']}:{r['hash']}" for r in con.execute("SELECT path, hash FROM files ORDER BY path")).encode())
+    con.execute("INSERT OR REPLACE INTO meta VALUES ('files_hash', ?)", (files_hash,))
+
+
+def _drop_extension(con, name: str) -> None:
+    """Removes what an extension left in the index: the rows of its node
+    kinds, its edges (`source_paper` starting `<name>:`), its file rows, its
+    tables, and its meta keys. What it owned is read from `meta`, since the
+    extension may no longer be installed."""
+    owned = json.loads(_meta(con, f"ext:{name}:owned") or "{}")
+    kinds = owned.get("kinds") or []
+    marks = ",".join("?" * len(kinds))
+    if kinds:
+        con.execute(f"DELETE FROM nodes WHERE kind IN ({marks})", kinds)
+        con.execute(f"DELETE FROM nodes_fts WHERE kind IN ({marks})", kinds)
+    con.execute("DELETE FROM edges WHERE substr(source_paper, 1, ?) = ?", (len(name) + 1, f"{name}:"))
+    for d in owned.get("dirs") or []:
+        con.execute("DELETE FROM files WHERE substr(path, 1, ?) = ?", (len(d) + 1, f"{d}/"))
+    for table in owned.get("tables") or []:
+        con.execute(f'DROP TABLE IF EXISTS "{table}"')
+    con.execute("DELETE FROM meta WHERE key IN (?, ?)", (f"ext:{name}:schema_version", f"ext:{name}:owned"))
+
+
+def _sync_extensions(kb, con, store, full: bool) -> bool:
+    """Runs the index hooks of the enabled extensions inside the index's
+    transaction and returns whether any of them changed a row.
+
+    The set of enabled extensions is recorded in `meta['extensions']`. When it
+    changes, an extension that left has its rows dropped and one that joined
+    is built from scratch. An extension whose `IndexHook.version` differs from
+    the recorded `ext:<name>:schema_version` is rebuilt, and only its rows.
+    A KB that enables nothing and never did writes no `meta` row for any of this."""
+    from . import extensions
+    exts = [e for e in extensions.enabled(kb) if e.index is not None]
+    if hidden := extensions.private_dirs(kb):
+        store = extensions.HiddenStore(store, hidden)       # nothing in a private folder may reach a row
+    last = _meta(con, "extensions")
+    if not exts and last is None:
+        return False
+    before = [n for n in (last or "").split(",") if n]
+    changed = False
+    for name in before:
+        if name not in {e.name for e in exts}:
+            _drop_extension(con, name)
+            changed = True
+    ok = []
+    for n, ext in enumerate(exts):
+        # Each extension works under its own savepoint: one that raises is rolled back alone, reported, and
+        # left out of the recorded set, so the core's work in this transaction and the other extensions stand.
+        con.execute(f"SAVEPOINT ext_{n}")
+        try:
+            changed |= _sync_one(kb, con, store, ext, full, ext.name in before)
+            con.execute(f"RELEASE ext_{n}")
+            ok.append(ext)
+        except Exception as e:
+            con.execute(f"ROLLBACK TO ext_{n}")
+            con.execute(f"RELEASE ext_{n}")
+            extensions.report(ext.name, f"the index hook raised {extensions.describe(e)}", kind="index", kb=kb)
+    # An extension that failed this time but has rows from before stays in the set, so its rows are not orphaned.
+    sig = extensions.signature(ok + [e for e in exts if e.name in before and e not in ok])
+    if ok:
+        _set_meta(con, "extensions", sig)
+    else:
+        con.execute("DELETE FROM meta WHERE key = 'extensions'")
+    return changed or sig != (last or "")
+
+
+def _sync_one(kb, con, store, ext, full: bool, known: bool) -> bool:
+    from . import extensions
+    hook = ext.index
+    for stmt in extensions.index_statements(hook.schema_sql):
+        con.execute(stmt)
+    if full or not known or _meta(con, f"ext:{ext.name}:schema_version") != hook.version:
+        if known:
+            _drop_rows(con, ext)
+        hook.update(kb, con, store, True)
+        _set_meta(con, f"ext:{ext.name}:schema_version", hook.version)
+        _set_meta(con, f"ext:{ext.name}:owned", json.dumps(
+            {"kinds": sorted(ext.node_kinds), "dirs": list(ext.record_dirs), "tables": extensions.index_tables(ext)}))
+        return True
+    return bool(hook.update(kb, con, store, False))
+
+
+def _drop_rows(con, ext) -> None:
+    """The rows an extension owns, kept for a rebuild (its tables stay)."""
+    kinds = sorted(ext.node_kinds)
+    if kinds:
+        marks = ",".join("?" * len(kinds))
+        con.execute(f"DELETE FROM nodes WHERE kind IN ({marks})", kinds)
+        con.execute(f"DELETE FROM nodes_fts WHERE kind IN ({marks})", kinds)
+    con.execute("DELETE FROM edges WHERE substr(source_paper, 1, ?) = ?", (len(ext.name) + 1, f"{ext.name}:"))
+    for d in ext.record_dirs:
+        con.execute("DELETE FROM files WHERE substr(path, 1, ?) = ?", (len(d) + 1, f"{d}/"))
+    from . import extensions
+    for table in extensions.index_tables(ext):
+        con.execute(f'DELETE FROM "{table}"')
+
+
 def update(kb, store=None, full: bool = False) -> dict:
     """Brings the index in line with the files. A paper's rows are rebuilt
     only when its file or its cached text or references changed; when no
-    file changed at all, nothing is written."""
+    file changed at all, nothing is written. After an update that changed
+    anything, the enabled extensions' `after_index` hooks run (with the KB and
+    the counts this returns); they run outside the transaction and must not
+    write records, since read commands call this too."""
+    result, changed = _update(kb, store, full)
+    if changed:
+        from . import extensions
+        extensions.run_hook(kb, "after_index", result)
+    return result
+
+
+def _update(kb, store=None, full: bool = False) -> tuple[dict, bool]:
     from .kb import Store
     store = store or Store(kb)
     if full and kb.index_path.exists():
@@ -221,7 +340,7 @@ def update(kb, store=None, full: bool = False) -> dict:
         row = con.execute("SELECT value FROM meta WHERE key = 'schema_version'").fetchone()
         if row and row[0] != INDEX_SCHEMA_VERSION:
             con.close()
-            return update(kb, store, full=True)
+            return _update(kb, store, full=True)
         known = {r["path"]: r for r in con.execute("SELECT * FROM files")}
         seen, updated, removed, touched = set(), 0, 0, False
         con.execute("BEGIN")
@@ -260,10 +379,13 @@ def update(kb, store=None, full: bool = False) -> dict:
         vocab_fp = _vocab_fingerprint(kb, store)
         last_fp = con.execute("SELECT value FROM meta WHERE key = 'vocab_fp'").fetchone()
         if not (updated or removed or full) and last_fp and last_fp[0] == vocab_fp:
-            con.commit() if touched else con.rollback()
+            ext_changed = _sync_extensions(kb, con, store, False)
+            if ext_changed:
+                _write_files_hash(con)
+            con.commit() if touched or ext_changed else con.rollback()
             counts = {k: con.execute(f"SELECT COUNT(*) FROM {t}").fetchone()[0] for k, t in
                       (("nodes", "nodes"), ("edges", "edges"), ("claims", "claims"), ("chunks", "chunks"))}
-            return {"updated_papers": 0, "removed_papers": 0, **counts}
+            return {"updated_papers": 0, "removed_papers": 0, **counts}, ext_changed
         # Resolve external references to in-KB papers by DOI and arXiv id.
         con.execute("UPDATE external_refs SET resolved_paper_id = NULL WHERE resolved_paper_id NOT IN "
                     "(SELECT id FROM nodes WHERE kind = 'paper')")
@@ -275,14 +397,14 @@ def update(kb, store=None, full: bool = False) -> dict:
         _rebuild_vocabulary(kb, con, store)
         con.execute("DELETE FROM authors WHERE id NOT IN (SELECT author_id FROM paper_authors)")
         con.execute("DELETE FROM venues WHERE id NOT IN (SELECT json_extract(json, '$.venue_id') FROM nodes WHERE kind = 'paper' AND json_extract(json, '$.venue_id') IS NOT NULL)")
+        _sync_extensions(kb, con, store, full)
         con.execute("INSERT OR REPLACE INTO meta VALUES ('schema_version', ?)", (INDEX_SCHEMA_VERSION,))
         con.execute("INSERT OR REPLACE INTO meta VALUES ('vocab_fp', ?)", (vocab_fp,))
-        files_hash = sha256_bytes("\n".join(f"{r['path']}:{r['hash']}" for r in con.execute("SELECT path, hash FROM files ORDER BY path")).encode())
-        con.execute("INSERT OR REPLACE INTO meta VALUES ('files_hash', ?)", (files_hash,))
+        _write_files_hash(con)
         con.commit()
         counts = {k: con.execute(f"SELECT COUNT(*) FROM {t}").fetchone()[0] for k, t in
                   (("nodes", "nodes"), ("edges", "edges"), ("claims", "claims"), ("chunks", "chunks"))}
-        return {"updated_papers": updated, "removed_papers": removed, **counts}
+        return {"updated_papers": updated, "removed_papers": removed, **counts}, True
     finally:
         con.close()
 

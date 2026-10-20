@@ -123,7 +123,11 @@ my-kb/
 ├── proposals/open/          judgment calls waiting for you
 ├── proposals/resolved/      decided proposals, with the decision and what it applied
 ├── briefs/<date>.md         dated summaries of what moved
-├── prompts/, schema/        the literal model instructions and output schemas
+├── ideas/<id>.md            one record per idea (the ideation extension's records, only when it is enabled)
+├── sessions/<id>.md         one record per conversation or published meeting transcript (ideation)
+├── results/<id>.md          one record per result: what runs showed about an idea version (ideation)
+├── transcripts/<id>/        unpublished meeting transcripts: private, git-ignored, never indexed (ideation)
+├── prompts/, schema/        the literal model instructions and output schemas (an extension's are in prompts/<name>/ and schema/<name>/)
 ├── inbox/                   drop PDFs and .bib files here
 ├── overlay/                 state on records you do not own
 │   ├── personal.sqlite      shared knowledge base: per-person state (git-ignored)
@@ -142,6 +146,7 @@ my-kb/
     ├── cache/refs/          reference lists from OpenAlex and Semantic Scholar
     ├── cache/provider-capabilities.json   the structured-output mode and token limit that worked per endpoint and model
     ├── staging/             files of a run the validation gate rejected
+    ├── ideation/            ideation's derived state: locks/, pending/ (paid replies not yet stored), turns/ (what each turn dropped)
     ├── lock                 the writer lock
     └── runs/                one JSON log per run: calls, costs, rejected quotes
 ```
@@ -370,7 +375,7 @@ It moves every paper's `reading` block and `## Notes` into the overlay of the
 owner, moves `[focus] concepts` with them, writes `added_at` in place of the
 block, sets `kb.kind`, adds `overlay/` to `.gitignore` (and untracks the folder
 if git tracked it), rebuilds the index, and commits the result.
-`--keep-notes-as-team-notes` leaves each `## Notes` in the record instead.
+`--keep-notes-as-team-notes` leaves each `## Notes` in the record instead. An enabled extension's `on_convert` hook moves its own records' notes the same way (ideation moves the `## Notes` of sessions, ideas, and results, and `kind set personal` restores them byte for byte), and a conversion first checks that `acadus-kb.toml` can be edited in place, so a config it cannot edit stops the run with nothing changed. `notes_restored` counts the papers' notes only.
 `acadus-kb kind set personal --from-user EMAIL` reverses it from one user's
 overlay. The conversion edits record text in place, so a paper that went
 shared and came back has exactly its original bytes, `human_reviewed` records
@@ -513,6 +518,73 @@ harness (`agent.py`), a loop over a provider's `chat()` that runs the tools in
 process. `ask.py` chooses between the harness and `claude -p` and is shared by
 the web page and `acadus-kb ask`. See [web-ui.md](web-ui.md#ask) and
 [mcp.md](mcp.md).
+
+## Extensions
+
+An extension is an optional part of a knowledge base that lives outside the
+core: one `Extension` object (`extensions.py`) that names its record
+folders, schemas, validator checks, index tables, tools, proposal kinds, CLI
+command, sync hooks, and model stages. A separately installed Python package
+offers one through the entry point group `acadus_kb.extensions`; a knowledge
+base turns it on with `[extensions] enabled = ["name"]`. Every core seam reads
+the same object and only for an enabled extension: the tool list of the MCP
+server and of Ask (`tools.for_kb`), the proposal kinds, appliers, and the
+`kind` enum of the proposal schema, the validator, the folders a run commits
+(`team.owned_paths`) and the MCP resources, `get` on an id of the extension's
+kind, and the index.
+
+An extension may create tables named `<name>_...` in the index and write rows
+into `nodes`, `edges`, and `nodes_fts` with the node kinds it declares, so
+`search`, `neighbors`, and `path` reach its records unchanged. It records its
+own schema version in `meta` as `ext:<name>:schema_version`; a change rebuilds
+that extension's rows and nothing else. Its edges carry `source_paper` set to
+`<name>:<record id>`. Disabling an extension removes its rows and tables;
+its record folders stay on disk. An `after_index` hook runs after an index
+update that changed something, and an `after_sync` hook runs at the end of a
+sync and reports under `extensions.<name>` in the summary.
+
+An extension also declares its part of the web UI and the org server. Its JSON
+routes (`web_routes`, `WebRoute`s with paths relative to `/api/x/<name>` and a
+`role` each) are mounted by `serve web` for the extensions the KB enables when it starts, and
+under `/kb/<slug>/api/x/<name>/` on the org server for every installed
+extension, where a KB that does not enable it answers 404 after the role
+check. Its files (`web_assets_package`) are served at `/x/<name>/<file>`, and
+the page loads its `web_scripts`, which register views and rail entries
+through `AcadusExt.register` ([web-ui.md](web-ui.md#extension-views)). On the
+server it can add tables named `x_<name>_...` (`server_tables`) with its own
+numbered `migrations`, recorded in `ext_migrations` and included in backups
+([server.md](server.md#extension-migrations)), and job kinds `<name>.<kind>`
+that run `acadus-kb <name> ...`. `on_enable(kb)`, if given, runs once when `extensions enable` turns the extension on, after the config edit and the copy of its assets, and returns a dict to report under `on_enable` (ideation uses it to give the knowledge base an id). `evidence_kinds` maps a kind of proposal evidence the extension owns to a check `(kb, store, item) -> error or None`; the validator looks up evidence without a kind (or `paper`) as a paper, hands a registered kind to its extension, and refuses any other. `contribution_kinds` maps a name to a `ContributionKind` (`build`, `sanitize`, `file`, `kind`, `item`, `title`, and optional `followup` and `may(kb, actor, role, ref)`, the extension's own permission, which every sending path of the core asks before it builds anything but a plan) that adds a kind of contribution to the core's path: the extension's `contribute` command calls `contribute.contribute_extension`, the receiving side runs `contributions.sanitize` (personal state and size caps first, then the extension's own check, and only when the receiving KB enables it), and the extension files its own proposal kind, which only that path files. After a pull, `followup` runs for each contribution the upstream approved. `private_dirs` names record folders that are
+never MCP resources, never indexed, never committed (`.gitignore`d, left out of conversions' and imports' commits by name so they never depend on that file, and `validate` fails if git tracks them), and never in a snapshot. `server_routes`, routes outside
+a KB, is declared and not used yet.
+
+A knowledge base that enables nothing is unchanged: no extra file, index row,
+tool, proposal kind, or check, and no `meta` row. A broken extension (an
+import error, a name clash, a bad declaration) is listed by `doctor` and
+`acadus-kb extensions` and is otherwise skipped. One that fails while
+serving (an index hook, a validator, a sync hook, a getter) is reported
+for that knowledge base and never blocks reading or writing core records:
+its index work is rolled back alone, and its validator runs only when a
+change touches its own folders or proposal kinds.
+
+The first extension is [ideation](ideation.md), which ships in this
+distribution and registers through the same entry point group an outside
+package would use. It adds one record type, `ideas/<id>.md` (a question, idea,
+hypothesis, assumption, or decision with versions, a status, typed links, and
+quote-checked grounding on claims, papers, concepts, and challenges of this
+knowledge base or an upstream), index nodes of kind `idea` with edges for
+accepted local grounding. It also owns `sessions/` and `results/`, which are
+indexed (node kinds `session` and `result`), and the private `transcripts/`,
+which is not. Its own index tables are `ideation_ideas`, `ideation_versions`,
+`ideation_grounding`, `ideation_sessions`, and `ideation_results`, and it gives
+the knowledge base an id that results and contributions link to. It registers fourteen tools (five readers, of which Ask
+may call four, and nine for contributors, three of them paid), five proposal
+kinds, five model stages (`ideation.converse`, `ideation.extract`,
+`ideation.recheck`, `ideation.redact`, and `ideation.recap`), twenty `[ideation]`
+settings, thirty-five web routes, and the `acadus-kb ideation` command. It also
+adds a contribution kind (`idea`), an `after_sync` hook for the re-check, an
+`on_convert` hook for `kind set`, and a `strip_personal` hook for mirrors of a personal
+knowledge base. [Ideation](ideation.md) has the details.
 
 ## Costs
 

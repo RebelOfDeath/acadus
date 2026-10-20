@@ -73,6 +73,17 @@ def get(kb, node_id: str, user=None) -> dict:
             entry = next((e for e in store.registry(kind) if e["slug"] == node_id), None)
             return {"kind": kind, "id": node_id, "path": rel, "frontmatter": fm, "registry": entry,
                     "sections": split_sections(body, sections, tail=tail), "markdown": text}
+    from . import extensions
+    claimed = extensions.node_getter(kb, node_id)
+    if claimed is not None:
+        ext, getter = claimed
+        try:
+            return getter(kb, node_id, user)
+        except KBError:
+            raise
+        except Exception as e:  # a broken getter falls through to the unknown-id error
+            extensions.report(ext.name, f"a node getter raised {extensions.describe(e)}",
+                              kind="node-kind", kb=kb)
     raise KBError(f"no paper, concept, challenge, or claim with id {node_id!r}")
 
 

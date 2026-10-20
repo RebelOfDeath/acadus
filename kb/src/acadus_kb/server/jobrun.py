@@ -33,6 +33,12 @@ def main(argv: list[str]) -> int:
     from .db import DB
     from .overlay import DbOverlayBackend
 
+    # argparse takes the last `--kb`, so one anywhere in the job's own arguments would move the job to another KB.
+    # `build_argv` refuses them; this refuses them again, whatever started the process.
+    from .jobs import is_kb_flag
+    if any(is_kb_flag(a) for a in argv):
+        print('{"status": "failure", "reason": "a job may not choose the knowledge base"}')
+        return 2
     import json
     kb_id = int(os.environ["ACADUS_SERVER_KB_ID"])
     root = Path(os.environ["ACADUS_SERVER_KB_ROOT"]).resolve()

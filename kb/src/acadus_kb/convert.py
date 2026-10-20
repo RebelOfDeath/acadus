@@ -19,7 +19,7 @@ from __future__ import annotations
 
 import shutil
 
-from . import fileoverlay, index, personal, recordtext, tomledit
+from . import extensions, fileoverlay, index, personal, recordtext, tomledit
 from .config import CONFIG_NAME
 from .kb import KBError, Lock, Store
 from .markdown import split_doc
@@ -30,7 +30,8 @@ from .validate import Validator
 def _require_clean_tree(kb) -> str:
     if not kb.is_git() or not shutil.which("git"):
         return "not a git repository, so the working tree could not be checked"
-    dirty = kb.git("status", "--porcelain", check=False).stdout.splitlines()
+    private = extensions.private_dirs(kb)       # never committed, so never a reason to stop
+    dirty = kb.git("status", "--porcelain", "--", ".", *[f":(exclude){d}" for d in private], check=False).stdout.splitlines()
     if dirty:
         shown = "\n  ".join(dirty[:8]) + (f"\n  ... and {len(dirty) - 8} more" if len(dirty) > 8 else "")
         raise KBError("the git working tree has uncommitted changes; commit or stash them first so the conversion "
@@ -41,7 +42,8 @@ def _require_clean_tree(kb) -> str:
 def _commit(kb, message: str) -> str | None:
     if not kb.is_git() or not shutil.which("git"):
         return None
-    kb.git("add", "-A")
+    # A private folder of an extension this KB enables is left out by name, so it never depends on `.gitignore`.
+    kb.git("add", "-A", "--", ".", *[f":(exclude){d}" for d in extensions.private_dirs(kb)])
     r = kb.git("commit", "-m", message, check=False)
     if r.returncode != 0:
         raise KBError(f"the conversion is written but git could not commit it: {(r.stderr or r.stdout).strip()[:300]}")
@@ -75,6 +77,28 @@ def _to_personal_text(text: str, block: dict | None, notes: str | None) -> str:
     return new
 
 
+def _run_hooks(kb, direction: str, email: str, store, keep_notes: bool = False) -> dict:
+    """What each enabled extension's `on_convert` returned, by extension name. A hook that fails stops the conversion.
+    A hook that takes `keep_notes` is told whether `--keep-notes-as-team-notes` was given."""
+    import inspect
+    out = {}
+    for ext in extensions.enabled(kb):
+        if ext.on_convert is None:
+            continue
+        try:
+            takes = "keep_notes" in inspect.signature(ext.on_convert).parameters
+            res = ext.on_convert(kb, direction, email, store, **({"keep_notes": keep_notes} if takes else {}))
+        except KBError as e:
+            store.discard()
+            raise KBError(f"extension {ext.name}: {e}; nothing was written")
+        except Exception as e:
+            store.discard()
+            raise KBError(f"extension {ext.name} could not convert its state ({type(e).__name__}: {e}); nothing was written")
+        if res:
+            out[ext.name] = res
+    return out
+
+
 def to_shared(kb, owner, keep_notes_as_team_notes: bool = False) -> dict:
     email = personal.user_email(owner)
     if email is None:
@@ -82,6 +106,8 @@ def to_shared(kb, owner, keep_notes_as_team_notes: bool = False) -> dict:
     if kb.kind == "shared":
         raise KBError("this knowledge base is already shared")
     tree = _require_clean_tree(kb)
+    pre_focus = list(kb.config.get("focus.concepts") or [])
+    _config_text(kb, "shared", [] if pre_focus else None)         # refuse before anything is written
     with Lock(kb, "kind-set"):
         store = Store(kb)
         backend = personal.backend_for(kb)
@@ -107,6 +133,8 @@ def to_shared(kb, owner, keep_notes_as_team_notes: bool = False) -> dict:
                 moved_notes[pid] = notes
             elif keep_notes_as_team_notes and (recordtext.split_notes(text) or ("", ""))[1]:
                 kept_notes += 1
+        from_ext = _run_hooks(kb, "shared", email, store, keep_notes_as_team_notes)
+        ext_rows = {k: v for res in from_ext.values() for k, v in (res.pop("notes", None) or {}).items()}
         errors = Validator(kb, kind="shared", converting=True).run(store, store.changed())
         if errors:
             store.discard()
@@ -115,7 +143,7 @@ def to_shared(kb, owner, keep_notes_as_team_notes: bool = False) -> dict:
         try:
             for pid, block in moved_reading.items():
                 backend.set_reading(email, pid, block)
-            for pid, notes in moved_notes.items():
+            for pid, notes in {**moved_notes, **ext_rows}.items():
                 backend.set_notes(email, pid, notes)
             if focus:
                 backend.set_focus(email, focus)
@@ -125,6 +153,8 @@ def to_shared(kb, owner, keep_notes_as_team_notes: bool = False) -> dict:
             for pid in moved_reading:
                 backend.set_reading(email, pid, None)
                 backend.set_notes(email, pid, None)
+            for key in ext_rows:
+                backend.set_notes(email, key, None)
             if focus:
                 backend.set_focus(email, [])
             if hasattr(backend, "remove_if_empty"):
@@ -140,7 +170,8 @@ def to_shared(kb, owner, keep_notes_as_team_notes: bool = False) -> dict:
     return {"status": "success", "kind": "shared", "owner": email, "papers": len(moved_reading),
             "reading_moved": len(moved_reading), "notes_moved": len(moved_notes),
             "notes_kept_as_team_notes": kept_notes, "focus_concepts_moved": len(focus), "upstream_state_moved": upstream_state,
-            "overlay": f"{personal.OVERLAY_DIR}/{personal.OVERLAY_FILE}", "git": tree, "commit": sha}
+            "overlay": f"{personal.OVERLAY_DIR}/{personal.OVERLAY_FILE}", "git": tree, "commit": sha,
+            **({"extensions": from_ext} if from_ext else {})}
 
 
 def to_personal(kb, from_user) -> dict:
@@ -159,6 +190,7 @@ def to_personal(kb, from_user) -> dict:
         readings = backend.list_reading(email)
         notes = backend.list_notes(email)
         focus = backend.get_focus(email)
+        _config_text(kb, "personal", focus or None)               # refuse before anything is written
         restored = 0
         for rel in store.list("papers"):
             text = store.read(rel)
@@ -169,6 +201,8 @@ def to_personal(kb, from_user) -> dict:
                 raise KBError(f"{rel}: {e}")
             store.write(rel, new)
             restored += 1
+        from_ext = _run_hooks(kb, "personal", email, store)
+        claimed = {k for res in from_ext.values() for k in (res.pop("overlay_keys", None) or [])}
         errors = Validator(kb, kind="personal", converting=True).run(store, store.changed())
         if errors:
             store.discard()
@@ -187,16 +221,30 @@ def to_personal(kb, from_user) -> dict:
         sha = _commit(kb, f"acadus-kb: convert to a personal knowledge base (state of {email} moved into the records)")
     return {"status": "success", "kind": "personal", "from_user": email, "papers": restored,
             "reading_restored": sum(1 for k in readings if "/" not in k),
-            "notes_restored": sum(1 for k in notes if "/" not in k), "focus_concepts_restored": len(focus),
+            "notes_restored": sum(1 for k in notes if "/" not in k and k not in claimed), "focus_concepts_restored": len(focus),
             "upstream_state_restored": upstream_state,
-            "left_in_overlay": others, "git": tree, "commit": sha}
+            "left_in_overlay": others, "git": tree, "commit": sha, **({"extensions": from_ext} if from_ext else {})}
+
+
+def _config_text(kb, kind: str, focus: list[str] | None) -> str:
+    """`acadus-kb.toml` as the conversion will leave it. KBError when the file declares `[kb]` or `[focus]` in a form
+    that cannot be edited in place (an inline table, dotted keys, a header with spaces or quotes), so a conversion
+    checks this before it writes anything."""
+    path = kb.root / CONFIG_NAME
+    try:
+        text = tomledit.set_value(path.read_text(encoding="utf-8"), "kb", "kind", kind)
+        if focus is not None:
+            text = tomledit.set_value(text, "focus", "concepts", focus)
+    except tomledit.UnsafeEdit as e:
+        raise KBError(f"{CONFIG_NAME} cannot be edited safely ({e}); nothing was changed. Write `[kb]` with `kind = \"{kind}\"` "
+                      "(and `[focus]` as an ordinary table) by hand, then run this again")
+    return text
 
 
 def _write_config(kb, kind: str, focus: list[str] | None) -> None:
     path = kb.root / CONFIG_NAME
-    text = tomledit.set_value(path.read_text(encoding="utf-8"), "kb", "kind", kind)
+    text = _config_text(kb, kind, focus)
     if focus is not None:
-        text = tomledit.set_value(text, "focus", "concepts", focus)
         kb.config.set("focus.concepts", focus)
     atomic_write(path, text)
     kb.config.set("kb.kind", kind)

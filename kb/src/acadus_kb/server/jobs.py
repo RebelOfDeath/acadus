@@ -169,19 +169,53 @@ ARG_KEYS = {"sync": {"retry_failed", "stale_limit", "budget_usd"}, "recard": {"o
             "dedupe": set(), "synth": {"budget_usd"}, "reindex": set(), "validate": set()}
 
 
-def build_argv(kind: str, args: dict | None) -> list[str]:
-    if kind not in KINDS:
+def is_kb_flag(token: str) -> bool:
+    """`--kb`, `--kb=...`, or an abbreviation argparse would read as it: the one option that names which KB a
+    command runs on, which only the server may choose."""
+    head = token.split("=", 1)[0]
+    return len(head) >= 3 and "--kb".startswith(head) and head.startswith("--")
+
+
+def ext_kind(kind: str, kb=None):
+    """The `JobKind` an extension declares for `<extension>.<kind>`, or None when `kind` is not one, the
+    extension is not installed, or the opened `kb` (none given counts as not enabled) does not enable it. A caller answers None
+    as it answers any unknown kind."""
+    from .. import extensions
+    name, dot, short = kind.partition(".")
+    ext = extensions.installed().get(name) if dot else None
+    if ext is None or short not in ext.jobs:
+        return None
+    if kb is None or ext not in extensions.enabled(kb):
+        return None
+    return ext.jobs[short]
+
+
+def build_argv(kind: str, args: dict | None, kb=None) -> list[str]:
+    """The command line for a job. A kind of an extension needs the opened `kb`: only a KB that enables
+    the extension may run it, and a refusal reads as for any unknown kind."""
+    jk = ext_kind(kind, kb) if "." in kind else None
+    if kind not in KINDS and jk is None:
         raise KBError(f"a job is one of {', '.join(sorted(KINDS))}")
     args = {} if args is None else args
     if not isinstance(args, dict):
         raise KBError("args must be an object")
-    unknown = set(args) - ARG_KEYS[kind]
+    unknown = set(args) - (ARG_KEYS[kind] if jk is None else set(jk.arg_keys))
     if unknown:
         raise KBError(f"{kind} takes no {', '.join(sorted(unknown))}")
-    return KINDS[kind](args)
+    argv = (KINDS[kind] if jk is None else jk.argv)(args)
+    if jk is not None:
+        name = kind.partition(".")[0]
+        if not isinstance(argv, list) or not argv or not all(isinstance(a, str) for a in argv) or argv[0] != name:
+            raise KBError(f"{kind} must run `acadus-kb {name} ...`")
+        if any(is_kb_flag(a) for a in argv[1:]):
+            raise KBError(f"{kind} may not choose the knowledge base")
+    return argv
 
 
-def min_role(kind: str) -> str:
+def min_role(kind: str, kb=None) -> str:
+    jk = ext_kind(kind, kb) if "." in kind else None
+    if jk is not None:
+        return jk.min_role
     return "contributor" if kind in CONTRIBUTOR_KINDS else "maintainer"
 
 
@@ -257,8 +291,8 @@ class Worker:
         by the caller; jobrun opens only those."""
         if self.stopping:
             raise KBError("the server is shutting down")
-        argv = build_argv(kind, args)
         kb = hosting.open_kb(self.cfg, self.db, kb_row)
+        argv = build_argv(kind, args, kb)
         if kind == "add":
             # Staged files go in as absolute paths, as `serve web` passes them, so the
             # duplicate decisions the Drop page made (keyed by that path) still match.
@@ -320,7 +354,9 @@ class Worker:
                     "ACADUS_SERVER_KB_SLUG": kb_row["slug"], "ACADUS_SERVER_ACTOR": actor or "",
                     "ACADUS_SERVER_CACHE_MAX": str(self.cfg.cache_max_record_kb * 1024),
                     "ACADUS_SERVER_DB_URL": self.cfg.job_db_url(), "PYTHONUNBUFFERED": "1",
-                    "ACADUS_SERVER_PROVIDER": json.dumps(prov.overrides())})
+                    "ACADUS_SERVER_PROVIDER": json.dumps({**prov.overrides(), "server.forced": True,
+                                                          **({"server.ask_budget_ceiling": self.cfg.limit_ask_budget_usd}
+                                                             if self.cfg.limit_ask_budget_usd is not None else {})})})
         if job_id in self.job_upstreams:
             env["ACADUS_SERVER_UPSTREAMS"] = json.dumps(self.job_upstreams.pop(job_id))
         hidden = []

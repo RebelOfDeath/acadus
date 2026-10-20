@@ -75,14 +75,14 @@ def receive(srv, kb_row: dict, user: dict, payload, pdf: bytes | None = None, so
         elif pdf is not None:
             raise C.ContributionError("only a paper comes with a PDF")
     except C.ContributionError as e:
-        kind = payload.get("kind") if isinstance(payload, dict) and payload.get("kind") in C.KINDS else None
+        kind = C.known_kind(payload)
         with srv.db.tx() as con:
             _audit(con, who, "contribution.refused", kb_row, kind=kind, status=e.status)
         raise OpError(e.status, str(e))
     patch = C.patch_of(clean, who)
     kind, item = C.item_of(patch)
     digest = C.digest(clean, who)
-    title = (clean["paper"]["fields"]["title"] if kind == "paper" else clean["entry"]["label"])[:1000]
+    title = C.title_of(clean)[:1000]
     refresh(srv, kb_row)
     T = D.contributions
     with srv.db.tx() as con:
@@ -269,18 +269,25 @@ def listing(srv, kb_row: dict, user: dict, everyone: bool = False) -> list[dict]
 def from_hosted(srv, ctx, body: dict) -> dict:
     """`POST /kb/<own>/api/contribute`: {kind, id, to, team_notes?, plan?}.
     Contributor on this KB, contributor on the upstream (which must be a KB on
-    this server); the person is the contributor."""
-    from .. import contribute as K
+    this server); the person is the contributor. `kind` is paper, concept,
+    challenge, or a kind an extension this KB enables adds (`idea`; `extension`
+    names it when two use the same kind)."""
+    from .. import contribute as K, extensions
     from ..upstreams import get_upstream
     from . import authz
     from .auth import AuthError
     kind, ref, to = body.get("kind"), body.get("id"), body.get("to")
-    if kind not in K.WHAT or not isinstance(ref, str) or not isinstance(to, str):
+    if not isinstance(kind, str) or not isinstance(ref, str) or not isinstance(to, str):
         raise OpError(400, "send {kind: paper|concept|challenge, id, to}")
     team_notes = body.get("team_notes", False)
     if not isinstance(team_notes, bool):
         raise OpError(400, "team_notes is true or false")
     kb = hosting.open_kb(srv.cfg, srv.db, ctx.kb, user=ctx.ident.email, kb_scope=ctx.ident.kb_scope)
+    found = None
+    if kind not in K.WHAT:
+        found = extensions.contribution_kind(kb, kind, body.get("extension")) if isinstance(body.get("extension", ""), str) else None
+        if found is None:
+            raise OpError(400, "send {kind: paper|concept|challenge, id, to}")
     up = get_upstream(kb, to)
     row = hosting.upstream_row(srv.cfg, srv.db, up)
     if row is None or (ctx.ident.kb_scope is not None and ctx.ident.kb_scope != row["id"]):
@@ -291,7 +298,23 @@ def from_hosted(srv, ctx, body: dict) -> dict:
         raise OpError(404, f"upstream {to!r} is not available to you on this server")
     if not authz.at_least(role, "contributor"):
         raise AuthError(403, f"contributing to {to} needs the contributor role there")
-    if kind == "paper":
+    info: dict = {}
+    if found is not None:
+        if team_notes:
+            raise OpError(400, "team_notes go with a paper")
+        if found[1].may is not None and not body.get("plan"):
+            try:
+                ok, why = found[1].may(kb, ctx.ident.email, getattr(ctx, "role", None), ref)
+            except KBError as e:
+                raise OpError(400, str(e))
+            if not ok:
+                raise AuthError(403, why)
+        try:
+            ext_body, info = found[1].build(kb, ref, up, bool(body.get("plan")))
+        except KBError as e:
+            raise OpError(400, str(e))
+        payload = {"format": 1, "kind": kind, "extension": found[0].name, "body": ext_body}
+    elif kind == "paper":
         payload, _ = K.paper_payload(kb, ref, team_notes=team_notes, user=ctx.ident.email)
     else:
         if team_notes:
@@ -299,12 +322,26 @@ def from_hosted(srv, ctx, body: dict) -> dict:
         payload = K.entry_payload(kb, kind, ref, up.name)
     if body.get("plan"):
         try:
-            clean = C.sanitize(payload)
+            clean = C.sanitize(payload, kb) if found is not None else C.sanitize(payload)
         except C.ContributionError as e:
             raise OpError(e.status, str(e))
         return {"status": "success", "plan": {"to": to, "contributor": ctx.ident.email, "payload": clean,
-                                              "team_notes": (clean.get("paper") or {}).get("team_notes")}}
+                                              "team_notes": (clean.get("paper") or {}).get("team_notes"), **(info or {})}}
     return receive(srv, row, ctx.ident.user, payload, None, source_kb_id=ctx.kb["id"])
+
+
+def _extension_followup(kb, upstream: str, row: dict, result: dict) -> list[dict]:
+    """The follow-up of an approved contribution of an extension's kind (ideation links the contributor's idea to the
+    one the upstream created). Idempotent, so it runs on every pull until the upstream's KB holds the result."""
+    from .. import extensions
+    found = extensions.contribution_kind(kb, row["kind"])
+    if found is None or found[1].followup is None:
+        return []
+    try:
+        res = found[1].followup(kb, upstream, {"item": row["item"], "kind": row["kind"]}, result)
+    except KBError as e:
+        res = {"status": "waiting", "reason": str(e)}
+    return [{"upstream": upstream, "subject_type": row["kind"], "subject_id": row["item"], **res}]
 
 
 def hosted_mappings(srv, kb_row: dict, kb, user: str) -> list[dict]:
@@ -325,14 +362,18 @@ def hosted_mappings(srv, kb_row: dict, kb, user: str) -> list[dict]:
     T = D.contributions
     with srv.db.read() as con:
         rows = [D.row_dict(r) for r in con.execute(sa.select(T).where(
-            T.c.source_kb_id == kb_row["id"], T.c.contributor == user, T.c.kind.in_(("concept", "challenge")),
+            T.c.source_kb_id == kb_row["id"], T.c.contributor == user,
             T.c.status == "approved", T.c.kb_id.in_(list(names))))]
     out = []
     for r in rows:
-        slug = (json.loads(r["result"]) if r["result"] else {}).get("slug")
-        if slug:
-            res = K.record_mapping(kb, names[r["kb_id"]], r["kind"], r["item"], slug, r["proposal"], user)
-            out.append({"upstream": names[r["kb_id"]], **res})
-    if any(o["status"] == "mapped" and not o.get("note") for o in out):
+        result = json.loads(r["result"]) if r["result"] else {}
+        if r["kind"] in ("concept", "challenge"):
+            slug = result.get("slug")
+            if slug:
+                res = K.record_mapping(kb, names[r["kb_id"]], r["kind"], r["item"], slug, r["proposal"], user)
+                out.append({"upstream": names[r["kb_id"]], **res})
+        elif r["kind"] not in K.WHAT:
+            out += _extension_followup(kb, names[r["kb_id"]], r, result)
+    if any(o["status"] == "mapped" and not o.get("note") or o["status"] == "linked" and o.get("changed") for o in out):
         hosting.commit_changes(kb, f"acadus-kb server: mappings for accepted contributions ({user})")
     return out

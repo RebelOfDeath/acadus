@@ -23,8 +23,10 @@ import time
 
 from .kb import KBError
 from .providers import ProviderError, ToolCall, ToolResult
-from .tools import (ASK_TOOLS, Ctx, advertised_description, advertised_schema, call as call_tool, render_result, select,
+from .tools import (ASK_TOOLS, Ctx, ask_tools_for, advertised_description, advertised_schema, call as call_tool, render_result, select,
                     summarize_result)
+
+NO_ANSWER = "(No answer was produced."      # the start of the placeholder answer of a run that ended with no text
 
 STOP_SUBTYPES = {
     "end": "success", "max_turns": "error_max_turns", "budget": "error_max_budget_usd", "timeout": "error_timeout",
@@ -43,7 +45,7 @@ def tool_specs(names=ASK_TOOLS, role=None, kb=None) -> list[dict]:
         return [{"name": t.name, "description": t.description, "input_schema": t.input_schema}
                 for t in select(names=names, role=role)]
     return [{"name": t.name, "description": advertised_description(kb, t), "input_schema": advertised_schema(kb, t)}
-            for t in select(names=names, role=role)]
+            for t in select(names=names, role=role, kb=kb)]
 
 
 def _notes(stop: str, turns: int, max_turns: int, budget: float | None, spent: float, timeout_s: float) -> str | None:
@@ -58,14 +60,14 @@ def _notes(stop: str, turns: int, max_turns: int, budget: float | None, spent: f
 
 
 def run_agent(kb, provider, question: str, *, system: str, model: str, effort: str | None, ctx: Ctx,
-              emit=lambda event: None, tool_names=ASK_TOOLS, max_turns: int = 16, budget_usd: float | None = 1.0,
+              emit=lambda event: None, tool_names=None, max_turns: int = 16, budget_usd: float | None = 1.0,
               timeout_s: float = 600.0, clock=time.monotonic) -> dict:
     """Runs the loop and returns {answer, stop, turns, cost_usd, duration_ms, tools, result}.
     `result` is the dict of the final `result` event. Raises ProviderError
     only when the model call itself fails; everything else is an event."""
     started = clock()
     deadline = started + timeout_s
-    specs = tool_specs(tool_names, ctx.role, kb)
+    specs = tool_specs(ask_tools_for(kb) if tool_names is None else tool_names, ctx.role, kb)
     offered = {s["name"] for s in specs}
     history = [provider.user_message(question)]
     texts: list[str] = []
@@ -135,7 +137,7 @@ def run_agent(kb, provider, question: str, *, system: str, model: str, effort: s
     else:
         answer = "\n\n".join(t.strip() for t in spoken)
     if not answer.strip():
-        answer = f"(No answer was produced. {note or 'The model returned no text.'})"
+        answer = f"{NO_ANSWER} {note or 'The model returned no text.'})"
     emit({"type": "final", "text": answer})
     duration_ms = int((clock() - started) * 1000)
     result = {"model": model, "turns": turns, "duration_ms": duration_ms, "cost_usd": round(spent, 6),

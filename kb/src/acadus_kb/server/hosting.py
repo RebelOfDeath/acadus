@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import calendar
 import gzip
+import hashlib
 import io
 import os
 import re
@@ -262,6 +263,17 @@ def _copy_state_caches(src: Path, dest: Path) -> None:
             shutil.copytree(s, dest / ".acadus-kb" / name, symlinks=True, dirs_exist_ok=True)
 
 
+def _ignore_private_dirs(root: Path) -> None:
+    """Writes the `.gitignore` line of each private folder of the extensions the imported KB enables, and commits it
+    when the repository already has a commit, so the hosted copy keeps those folders out of git as a local one does."""
+    from .. import extensions
+    kb = KB(root)
+    added = [line for ext in extensions.enabled(kb) for line in extensions.ignore_private(kb, ext)]
+    if added and head(root) is not None:
+        _git(root, "add", ".gitignore")
+        _git(root, "commit", "-q", "-m", "acadus-kb server: keep private folders out of git", check=False)
+
+
 def import_folder(cfg, db, kb_id: int, slug: str, source: Path, kind: str, owner: str | None,
                   keep_history: bool = False) -> dict:
     """Copies an acadus-kb folder in as a hosted KB.
@@ -326,11 +338,14 @@ def import_folder(cfg, db, kb_id: int, slug: str, source: Path, kind: str, owner
                                   + "; ".join(problems) + ". Import without --keep-history to start a fresh history")
                 info["history"] = "kept"
         else:
+            from .. import extensions
+            private = set(extensions.private_dirs(KB(src)))     # not copied: a private folder never depends on .gitignore
             shutil.copytree(src, tmp, symlinks=True,
                             ignore=lambda d, names: [n for n in names if n in COPY_SKIP or
-                                                     (Path(d) == src and n == ".acadus-kb")])
+                                                     (Path(d) == src and (n == ".acadus-kb" or n in private))])
             _git(tmp, "init", "-q")
         _git_identity(tmp)
+        _ignore_private_dirs(tmp)
         _copy_state_caches(src, tmp)
         if head(tmp) is None:
             _git(tmp, "add", "-A")
@@ -470,11 +485,43 @@ def commit_changes(kb, message: str) -> str | None:
 
 # Snapshot ----------------------------------------------------------------------------------
 
-def snapshot_excluded(name: str) -> bool:
+def snapshot_excluded(name: str, private: tuple = ()) -> bool:
+    """Whether a path of the tree stays out of a snapshot. `private` names top-level folders of installed
+    extensions whose records only some people may read."""
     parts = [p for p in name.split("/") if p not in ("", ".")]
     if not parts:
         return False
-    return parts[0] in SNAPSHOT_EXCLUDE_TOP or any(p == ".env" or p.startswith(".env.") for p in parts) or ".." in parts
+    return parts[0] in SNAPSHOT_EXCLUDE_TOP or parts[0] in private or any(p == ".env" or p.startswith(".env.") for p in parts) or ".." in parts
+
+
+def enabled_private_dirs(root: Path) -> tuple[str, ...]:
+    """The private folders of the extensions the KB at `root` enables, which are the ones its snapshot leaves out.
+    A KB that enables nothing has none, so its snapshot, name, and ETag are what they were before extensions existed
+    and a `transcripts/` folder it commits for its own reasons stays in. When the config cannot be read, every
+    installed extension's private folders are left out."""
+    from .. import extensions
+    from ..kb import KB
+    try:
+        return extensions.private_dirs(KB(root))
+    except Exception:
+        return extensions.installed_private_dirs()
+
+
+def snapshot_tag(root: Path | None = None, sha: str | None = None) -> str:
+    """What the snapshot's file name and ETag carry for the private folders left out of it: a digest of the enabled
+    extensions' private folders that are present at the top level of the commit being archived (`git ls-tree`). The
+    name and the ETag change only when the snapshot's content does, so an older cached tarball that holds such a folder
+    is never served for the same commit, and a KB that enables nothing keeps the names it has always had."""
+    private = enabled_private_dirs(root) if root is not None else ()
+    if not private or root is None:
+        return ""
+    sha = sha or head(root)
+    if sha is None:
+        return ""
+    out = subprocess.run(["git", "-C", str(root), "ls-tree", "--name-only", sha], capture_output=True, text=True,
+                         stdin=subprocess.DEVNULL)
+    present = sorted(set(out.stdout.splitlines()) & set(private)) if out.returncode == 0 else []
+    return "-" + hashlib.sha256("\0".join(present).encode()).hexdigest()[:8] if present else ""
 
 
 def cached_snapshot(cfg, slug: str, root: Path) -> tuple[str, Path]:
@@ -483,15 +530,17 @@ def cached_snapshot(cfg, slug: str, root: Path) -> tuple[str, Path]:
     sha = head(root)
     if sha is None:
         raise KBError("this KB has no commits yet")
+    private = enabled_private_dirs(root)
+    tag = snapshot_tag(root, sha)
     folder = cfg.snapshots_dir / check_slug(slug)
-    path = folder / f"{sha}.tar.gz"
+    path = folder / f"{sha}{tag}.tar.gz"
     if not path.is_file():
         folder.mkdir(parents=True, exist_ok=True)
-        built_sha, data = snapshot(root, sha)
+        built_sha, data = snapshot(root, sha, private)
         tmp = folder / f".{built_sha}-{secrets.token_hex(4)}.tmp"
         tmp.write_bytes(data)
-        os.replace(tmp, folder / f"{built_sha}.tar.gz")
-        path = folder / f"{built_sha}.tar.gz"
+        os.replace(tmp, folder / f"{built_sha}{tag}.tar.gz")
+        path = folder / f"{built_sha}{tag}.tar.gz"
         sha = built_sha
         for old in folder.iterdir():
             if old.name != path.name and not old.name.startswith("."):
@@ -499,7 +548,7 @@ def cached_snapshot(cfg, slug: str, root: Path) -> tuple[str, Path]:
     return sha, path
 
 
-def snapshot(root: Path, sha: str | None = None) -> tuple[str, bytes]:
+def snapshot(root: Path, sha: str | None = None, private: tuple = ()) -> tuple[str, bytes]:
     """(HEAD sha, a gzipped tarball of the committed tree at HEAD) without
     `overlay/`, `.acadus-kb/`, any `.env`, or links, even when one of them
     was committed by mistake. The archive is deterministic for a commit."""
@@ -513,7 +562,7 @@ def snapshot(root: Path, sha: str | None = None) -> tuple[str, bytes]:
             tarfile.open(fileobj=io.BytesIO(raw), mode="r:") as src, \
             tarfile.open(fileobj=gz, mode="w", format=tarfile.PAX_FORMAT) as dst:
         for m in src:
-            if snapshot_excluded(m.name) or not (m.isfile() or m.isdir()):
+            if snapshot_excluded(m.name, private) or not (m.isfile() or m.isdir()):
                 continue
             m.uname = m.gname = ""
             m.uid = m.gid = 0

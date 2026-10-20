@@ -10,6 +10,7 @@ starter file with the common ones.
 |---|---|---|
 | `kb.name` | folder name | Title for the web UI, briefs, and the Quartz home page |
 | `kb.shard_papers_by_year` | `false` | Store papers as `papers/<year>/<id>.md` |
+| `kb.id` | none | The knowledge base's identifier, `kb-` and 26 characters of Crockford base32 (`0-9`, `a-z` without `i`, `l`, `o`, `u`) from 128 random bits, for example `kb-01jb3k9x4q8m2r7t5v6w0y1z2a`. It names the knowledge base, never its folder, server, or slug, so it survives a move, a rename, and a clone. It is written only when something needs it: `acadus-kb id --create`, or `acadus-kb extensions enable ideation`. `init` does not write one, so a knowledge base that never needs an id keeps its config as it is. The write is committed on its own when the config has no other uncommitted change, since mirrors, the org server, and clones read the committed file. A copy of the folder carries the same id; `acadus-kb id --reset` gives a copy its own, and `doctor` warns when this knowledge base and its upstreams (or two upstreams) report the same one. A mirror made by `pull` carries its upstream's configuration, and `acadus-kb upstreams` shows the id read from it to a knowledge base that enables an extension or has an id of its own |
 | `kb.kind` | `personal` | `personal` keeps reading status, notes, and focus concepts in the records and this file. `shared` keeps them per person in an overlay, so records carry no `reading` block and `## Notes` is the team's. A personal knowledge base keeps that state in its records and config (and commits it); a shared one keeps it in the git-ignored `overlay/` folder, or in a server's database. Change the kind with `acadus-kb kind set`, which moves the data; editing the key by hand does not. See [architecture.md](architecture.md#personal-state-and-knowledge-base-kinds) |
 
 ## Model provider
@@ -370,6 +371,42 @@ also the label similarity at which a lexical match becomes an `exactMatch`.
 | `acquire.timeout_s` | `60` | Download timeout |
 | `network.offline` | `false` | Same as `--offline` everywhere |
 | `network.user_agent` | `acadus-kb/1.0 (+https://github.com/JetBrains-Research/acadus-kb)` | The `User-Agent` of lookups and downloads, with ` mailto:<sources.email>` appended when that is set. Requests to upstreams and the paper cache server send it too |
+
+## Extensions
+
+| Key | Default | Meaning |
+|---|---|---|
+| `extensions.enabled` | `[]` | The extensions this knowledge base uses, by name, in the order their tools are offered. `acadus-kb extensions enable NAME` and `disable NAME` edit it. A name that is not installed, or whose version range excludes this acadus-kb, is skipped and reported by `doctor` |
+| `<name>.*` | the extension's defaults | An enabled extension reads its own settings from a table named after it, for example `[ideation]`. Its defaults apply under any key the table leaves out. An extension's model stages take `model` and `effort` keys there and fall back to a `provider` key (for example `model_synth`) |
+
+### Ideation
+
+The `[ideation]` table, read when the [ideation extension](ideation.md) is enabled. Every key is optional. A budget key is a finite number of dollars, 0 or more, and a boolean key is a TOML `true` or `false`: a string such as `"false"`, a number, NaN, infinity, or a negative budget is an error that names the key. A caller's `--budget-usd` (or a route's or a tool's `budget_usd`) lowers the budget key and never raises it; the smallest of the caller's, the key's, and the server's ceiling applies.
+
+| Key | Default | Meaning |
+|---|---|---|
+| `ideation.model` | the Ask model | The model that answers in a conversation (`ideation.converse`). Left out, it is what Ask uses on the same engine: `provider.model_ask` for the harness and `codex exec`, `provider.model_synth` for `claude -p` |
+| `ideation.effort` | the Ask effort | The reasoning effort of the reply. Left out, `provider.effort_ask` (or `provider.effort` for `claude -p`) |
+| `ideation.model_extract` | `provider.model_light` | The model that draws questions, ideas, hypotheses, assumptions, and decisions out of a turn (`ideation.extract`), and judges new claims in the re-check (`ideation.recheck`) |
+| `ideation.effort_extract` | `provider.effort_light` | Its reasoning effort |
+| `ideation.context_turns` | `20` | How many earlier turns of the session the reply sees, most recent last, and how many a recap reads (the last 20 when this is 0). The extraction always sees up to 4 |
+| `ideation.turn_budget_usd` | `0.50` | The cap on one turn: the reply and the extraction together, as far as the engine can enforce it (the harness checks after each model turn, so the last turn can overshoot; `claude -p` gets `--max-budget-usd`; `codex exec` has no budget flag and is limited by `web.ask_max_turns` and `web.ask_timeout_s`). The extraction is skipped, with a note, when the reply used the cap or the rest cannot cover the call. On a hosted knowledge base it is held to the server's `limits.ask_budget_usd` |
+| `ideation.recheck` | `false` | When `true`, a sync that brings new papers asks the light model whether their claims support, contest, or extend your active and draft ideas, and files `ideation-ground` proposals. Left `false`, the sync only lists the lexical candidates in its summary, which costs nothing |
+| `ideation.transcript_max_mb` | `5` | The largest transcript file `transcript import` accepts, in megabytes |
+| `ideation.transcript_max_turns` | `5000` | The most turns a transcript may have after cues of one speaker are merged |
+| `ideation.transcript_max_turn_chars` | `20000` | The longest a turn may be at import: a run of cues by one speaker longer than this becomes several turns of that speaker, cut after a sentence end or at whitespace |
+| `ideation.transcript_batch_turns` | `30` | Turns per batch in `transcript extract` and in the model redaction pass; each extraction batch repeats the last 3 turns of the one before |
+| `ideation.transcript_budget_usd` | `2.00` | The default `--budget-usd` of `transcript extract` and of `transcript suggest-redactions --model`: a batch the rest of it cannot cover is not started. On a hosted knowledge base it is held to the server's `limits.ask_budget_usd` |
+| `ideation.transcript_redact_model` | `false` | When `true`, `transcript suggest-redactions --model` may ask the light model (`ideation.redact`, which uses `model_extract` and `effort_extract`) for more spans to redact. It sends the transcript text to the model provider, with your accepted redactions applied and dropped turns left out, and only adds suggestions, so it is off unless you turn it on |
+| `ideation.recheck_budget_usd` | `0.25` | The most one sync spends on the re-check, held to what is left of the sync's own `--budget-usd` and, on a hosted knowledge base, to `limits.ask_budget_usd` |
+| `ideation.recap_budget_usd` | `0.10` | The most one session recap (`ideation.recap`, which uses `model_extract` and `effort_extract`) may cost. A call the budget cannot cover is not made. On a hosted knowledge base it is held to `limits.ask_budget_usd` |
+| `ideation.extract_timeout_s` | `300` | How long each attempt of an extraction call (a turn's, a transcript batch's, the model redaction pass) may take (`provider.timeout_s` for that call). The session's turn lock counts it, with the Ask timeout and a minute's margin, as the whole turn's time limit |
+| `ideation.recap_timeout_s` | `300` | The same for the recap call |
+| `ideation.reply_lock_wait_s` | `120` | How long a turn waits for the writer lock to store the reply it paid for, before it keeps the reply in `.acadus-kb/ideation/pending/` for the next write to the session |
+| `ideation.max_turn_chars` | `8000` | The longest turn accepted (the command line, MCP, and the web page) |
+| `ideation.get_turns` | `40` | How many turns `get` on a session returns (the last ones); the whole record is the resource `kb://sessions/<id>.md` |
+
+A knowledge base that enables nothing is unaffected by the extensions installed next to it.
 
 ## Index
 

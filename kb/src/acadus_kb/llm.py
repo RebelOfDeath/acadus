@@ -65,8 +65,21 @@ def stage_effort(kb, key: str) -> str:
 
 
 def stage_model(kb, stage: str) -> tuple[str, str]:
+    if "." in stage:      # `<extension>.<stage>`: resolved from the extension's declaration
+        from . import extensions
+        ext, short, _ = extensions.split_stage(stage)
+        return extensions.stage_model(kb, ext, short), extensions.stage_effort(kb, ext, short)
     mkey, ekey = STAGE_MODEL[stage]
     return kb.config.get(f"provider.{mkey}"), stage_effort(kb, ekey)
+
+
+def code_version(stage: str) -> str:
+    """The prompt-building code version of a stage: the core's table, or the
+    declaration of an extension stage (`<extension>.<stage>`)."""
+    if "." in stage:
+        from . import extensions
+        return extensions.split_stage(stage)[2].code_version
+    return CODE_VERSIONS[stage]
 
 
 def _version_parts(kb, stage: str) -> tuple[str, str, str]:
@@ -83,7 +96,7 @@ def stage_version(kb, stage: str) -> str:
     a model must not mark finished work stale (`recard` re-runs work on
     purpose). The Claude Code version is logged per run and left out."""
     prefix, prompt, schema = _version_parts(kb, stage)
-    return f"{prefix}-{hex_hash(prompt, schema, CODE_VERSIONS[stage])}"
+    return f"{prefix}-{hex_hash(prompt, schema, code_version(stage))}"
 
 
 def legacy_stage_version(kb, stage: str, model: str) -> str:
@@ -107,7 +120,7 @@ def legacy_versions(kb, stage: str, model: str | None = None) -> dict[str, str]:
     none is recorded, for every candidate. The prompt and schema are read once."""
     prefix, prompt, schema = _version_parts(kb, stage)
     models = [model] if model else legacy_model_candidates(kb, stage)
-    return {m: f"{prefix}-{hex_hash(prompt, schema, m, CODE_VERSIONS[stage])}" for m in models}
+    return {m: f"{prefix}-{hex_hash(prompt, schema, m, code_version(stage))}" for m in models}
 
 
 def version_is_current(kb, stage: str, record: dict) -> bool:
@@ -225,7 +238,7 @@ class Runner:
             # A call cut off by --max-budget-usd is still billed for reading
             # its input, so one that the rest of the budget cannot cover is
             # not started at all.
-            if rem is not None and (rem <= 0 or rem < est * BUDGET_HEADROOM):
+            if rem is not None and not (rem > 0 and rem >= est * BUDGET_HEADROOM):       # written so that NaN does not fit
                 raise BudgetExhausted(f"run budget of ${self.budget:.2f} spent (${max(rem, 0):.2f} left)")
             call_budget = per_call if rem is None else min(per_call, rem)
         system_prompt = self.kb.load_prompt(stage)
@@ -271,7 +284,7 @@ class Runner:
         for it in items:
             est = estimate_cost(self.kb, stage, it.get("estimate_text") or it["user_text"]) * 0.5
             rem = self.remaining()
-            if rem is not None and planned + est > rem:
+            if rem is not None and not (rem >= planned + est):       # written so that NaN does not fit
                 break
             planned += est
             chosen.append({**it, "estimated_cost_usd": round(est, 6)})

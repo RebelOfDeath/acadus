@@ -37,7 +37,8 @@
   const STATUSES = ["open", "active", "addressed", "contested", "retired"];
   const READING = ["unread", "skimmed", "reading", "read"];
 
-  const isClaim = (id) => /#c\d+$/.test(id);
+  const CLAIM_ID = /^([A-Za-z0-9][A-Za-z0-9._-]*)#c(\d+)$/;      // <paper id>#c<digits>; anything else with a # is not a claim
+  const isClaim = (id) => CLAIM_ID.test(id);
   const kindOf = (id) => S.nodes.get(id)?.kind || (isClaim(id) ? "claim" : String(id).startsWith("ext:") ? "external" : "paper");
   const labelOf = (id) => S.nodes.get(id)?.label || id;
   const paperShort = (id) => {
@@ -55,7 +56,8 @@
   function href(id, kind = kindOf(id), layer) {
     const l = layer === undefined ? S.layer : layer;
     const lq = l && l !== "local" ? `layer=${enc(l)}` : "";
-    if (kind === "claim") { const [p, c] = id.split("#"); return `#/paper/${enc(p)}?claim=${c}${lq ? `&${lq}` : ""}`; }
+    const claim = kind === "claim" && CLAIM_ID.exec(id);
+    if (claim) return `#/paper/${enc(claim[1])}?claim=c${claim[2]}${lq ? `&${lq}` : ""}`;
     const path = kind === "concept" ? `#/concept/${enc(id)}` : kind === "challenge" ? `#/challenge/${enc(id)}` : `#/paper/${enc(id)}`;
     return lq ? `${path}?${lq}` : path;
   }
@@ -260,12 +262,84 @@
     </svg>`;
   }
 
+  // Extensions ------------------------------------------------------------
+  // An enabled extension's script (loaded between api.js and this file) calls AcadusExt.register({ name, nav, views }): nav is
+  // [{ path, label }] for the rail after the core entries, views maps a path to render({ path, rest, params }), which returns
+  // HTML or { html, mount } like a core view. A view is at #/x/<name>/<path>; "" is the extension's front page, and a key that
+  // is a prefix of the address ("memos" for "memos/a") gets the remainder as `rest`. Scripts reach the page's helpers through
+  // AcadusExt.ui, which they read inside a render function, since it is set after they load.
+  // Nothing an extension supplies may stop the core: its nav and views are normalised when it registers, and each of its
+  // entries and renders runs in a try, so a broken script costs its own entries and view and nothing else.
+  // An extension may also give `proposals: { kind: render(p) }`: the Review page shows the returned HTML under the summary of
+  // an open proposal of that kind (kinds are prefixed with the extension's name, so no core kind has one).
+  const EXT = new Map();
+  let ready = false;   // set after the first render; a registration after that draws the rail and, if it is the open page, the view
+  const isExtPath = (name) => S.path === `x/${name}` || (S.path || "").startsWith(`x/${name}/`);
+  function registerExt(def) {
+    try {
+      if (!def || !/^[a-z][a-z0-9-]*$/.test(def.name || "")) throw new Error("an extension needs a name");
+      const nav = (Array.isArray(def.nav) ? def.nav : [])
+        .filter((n) => n && typeof n.path === "string" && typeof n.label === "string").map((n) => ({ path: n.path, label: n.label }));
+      const views = Object.create(null);
+      if (def.views && typeof def.views === "object") {
+        for (const k of Object.keys(def.views)) if (typeof def.views[k] === "function") views[k] = def.views[k];
+      }
+      const proposals = Object.create(null);
+      if (def.proposals && typeof def.proposals === "object") {
+        for (const k of Object.keys(def.proposals)) {
+          if (typeof def.proposals[k] !== "function") continue;
+          if (k.startsWith(`${def.name}-`)) proposals[k] = def.proposals[k];
+          else console.warn(`acadus-kb extension ${def.name}: proposal kind ${k} ignored; an extension's kinds start with "${def.name}-"`);
+        }
+      }
+      EXT.set(def.name, { nav, views, proposals });
+      if (ready) { renderRail(); if (isExtPath(def.name)) route(); }
+    } catch (err) { console.error("acadus-kb extension not registered:", err); }
+  }
+  function extNav() {
+    const out = [];
+    for (const [name, d] of EXT) {
+      try { for (const { path, label } of d.nav) out.push([path ? `x/${name}/${path}` : `x/${name}`, label]); }
+      catch (err) { console.error(`acadus-kb extension ${name}: nav skipped`, err); }
+    }
+    return out;
+  }
+  const navItems = () => [...NAV, ...extNav()];
+  const isExtProposal = (kind) => [...EXT.values()].some((d) => Object.hasOwn(d.proposals, kind));
+  function extProposalHtml(p) {
+    for (const [name, d] of EXT) {
+      if (!Object.hasOwn(d.proposals, p.kind)) continue;
+      try { return String(d.proposals[p.kind](p) ?? ""); }
+      catch (err) { console.error(`acadus-kb extension ${name}: proposal view skipped`, err); }
+    }
+    return "";
+  }
+  const extFailed = (name, err) => `<div class="empty">The ${esc(name)} extension could not show this page: ${esc(err?.message || err)}</div>`;
+  async function viewExt([name, rest = ""], params) {
+    const views = EXT.get(name)?.views;
+    const key = !views ? undefined : Object.hasOwn(views, rest) ? rest
+      : Object.keys(views).filter((k) => k && rest.startsWith(`${k}/`)).sort((a, b) => b.length - a.length)[0];
+    if (key === undefined) return `<h1 class="title">Nothing at ${esc(`x/${name}/${rest}`)}</h1><a class="btn" href="#/">Back to today</a>`;
+    try {
+      const out = await views[key]({ path: rest, rest: rest === key ? "" : rest.slice(key.length + 1), params });
+      if (out == null) return "";
+      if (typeof out !== "object") return String(out);
+      const mount = out.mount;
+      return { html: String(out.html ?? ""), mount: typeof mount === "function" ? () => { try { mount(); } catch (err) { console.error(err); } } : undefined };
+    } catch (err) {
+      console.error(`acadus-kb extension ${name}:`, err);
+      return extFailed(name, err);
+    }
+  }
+
   // Rail ------------------------------------------------------------------
   const NAV = [["", "Today"], ["drop", "Drop"], ["papers", "Papers"], ["concepts", "Concepts"], ["challenges", "Challenges"],
     ["contradictions", "Contradictions"], ["traverse", "Traverse"], ["ask", "Ask"], ["review", "Review"]];
   function renderRail() {
     const top = (S.path || "").split("/")[0];
-    const cur = { paper: "papers", concept: "concepts", challenge: "challenges" }[top] ?? top;
+    const items = navItems();
+    const cur = top === "x" ? items.map(([p]) => p).filter((p) => S.path === p || S.path.startsWith(`${p}/`)).sort((a, b) => b.length - a.length)[0]
+      : { paper: "papers", concept: "concepts", challenge: "challenges" }[top] ?? top;
     const ov = S.overview;
     const c = ov?.counts || {};
     const busy = S.job && !S.job.done;
@@ -276,8 +350,8 @@
       <a class="brand" href="#/"><span class="word">Acadus<span>.</span></span><span class="kbname">${esc(ov?.kb.name || "")}</span></a>
       ${HOSTED ? hostedRail() : ""}
       <button class="searchbox" data-action="palette"><span>Search</span><kbd>/</kbd></button>
-      <div class="navs">${NAV.map(([p, w], i) => `<a class="nav" href="#/${p}"${cur === p ? ' aria-current="page"' : ""}>
-        <span class="n">${String(i + 1).padStart(2, "0")}</span><span class="w">${w}</span>${badge(p)}</a>`).join("")}</div>
+      <div class="navs">${items.map(([p, w], i) => `<a class="nav" href="#/${esc(p)}"${cur === p ? ' aria-current="page"' : ""}>
+        <span class="n">${String(i + 1).padStart(2, "0")}</span><span class="w">${esc(w)}</span>${badge(p)}</a>`).join("")}</div>
       <div class="rail-foot">
         <div class="${busy ? "busy" : "ok"}">${busy ? "sync running" : ov?.kb.provider && ov.kb.provider !== "claude-cli" ? `${esc(ov.kb.provider)} ready` : `claude ${esc(ov?.kb.claude || "")} ready`}</div>
         <div>${esc(ov?.kb.model || "")} via ${ov?.kb.provider && ov.kb.provider !== "claude-cli" ? esc(ov.kb.provider) : "claude -p"}</div>
@@ -1278,12 +1352,12 @@
           <div>
             <span class="kind">${esc(human(p.kind))}</span>
             <p class="sum">${esc(p.summary)}</p>
-            ${p.kind === "map-concept" || p.kind === "remap" ? mapProposal(p) : CONTRIB.includes(p.kind) ? contribProposal(p) : ""}
+            ${p.kind === "map-concept" || p.kind === "remap" ? mapProposal(p) : CONTRIB.includes(p.kind) ? contribProposal(p) : extProposalHtml(p)}
             ${p.kind === "reuse-card" && p.patch?.near ? `<div class="nearhit">${nearHtml(p.patch.near, { mine: p.patch.near.local?.title })}
               <p class="hint">${p.patch.source === "self" ? "Approve keeps the card and drops the items whose quotes are gone. Reject makes the paper stale, and the next sync cards it again."
                 : "Approve reuses the card and drops the quotes that are not in this paper's text. Reject cards the paper with a model on the next sync."}</p></div>`
               : `<div class="prose">${md(p.rationale)}</div>`}
-            <div class="ev">${p.evidence.map((e) => `<div>${link(e.paper_id, paperShort(e.paper_id))}${e.upstream ? ` <span class="loc">same work as ${esc(e.upstream)}: ${esc(e.upstream_paper_id)}</span>` : ""}: ${quote(e.quote || e.evidence, e.location)}</div>`).join("")}</div>
+            <div class="ev">${(isExtProposal(p.kind) ? p.evidence.filter((e) => e.kind !== "result") : p.evidence).map((e) => `<div>${link(e.paper_id, paperShort(e.paper_id))}${e.upstream ? ` <span class="loc">same work as ${esc(e.upstream)}: ${esc(e.upstream_paper_id)}</span>` : ""}: ${quote(e.quote || e.evidence, e.location)}</div>`).join("")}</div>
             <div class="loc" style="margin-top:12px">${esc(p.id)}, filed by ${esc(p.created_by)} ${ago(p.created_at)}</div>
           </div>
           <div class="decide">
@@ -1512,7 +1586,7 @@
     if ((e.key === "k" && (e.metaKey || e.ctrlKey)) || (e.key === "/" && !typing)) { e.preventDefault(); S.palette ? closePalette() : openPalette(); return; }
     if (typing || e.metaKey || e.ctrlKey || e.altKey) return;
     const n = +e.key;
-    if (n >= 1 && n <= NAV.length) location.hash = `#/${NAV[n - 1][0]}`;
+    if (n >= 1 && n <= navItems().length) location.hash = `#/${navItems()[n - 1][0]}`;
   });
 
   // Drag files anywhere.
@@ -1555,6 +1629,7 @@
     [/^$/, viewToday], [/^drop$/, viewDrop], [/^papers$/, viewPapers], [/^paper\/(.+)$/, viewPaper],
     [/^concepts$/, viewConcepts], [/^concept\/(.+)$/, viewConcept], [/^challenges$/, viewChallenges], [/^challenge\/(.+)$/, viewChallenge],
     [/^contradictions$/, viewContradictions], [/^traverse(?:\/(.*))?$/, viewTraverse], [/^ask$/, viewAsk], [/^review$/, viewReview],
+    [/^x\/([a-z][a-z0-9-]*)(?:\/(.*))?$/, viewExt],
   ];
   async function route() {
     const raw = location.hash.replace(/^#\/?/, "");
@@ -1590,7 +1665,15 @@
     else document.documentElement.dataset.theme = t;
   }
 
+  // Take over from the stub api.js left for scripts that loaded first: the same object, now live.
+  const AcadusExt = window.AcadusExt || {};
+  const queued = (AcadusExt.pending || []).splice(0);
+  Object.assign(AcadusExt, { register: registerExt, ui: { api, esc, enc, $, $$, sectionHead, link, toast, plural, trunc, human, fmtDate, ago, statusTag, can,
+    md, inline, answerHtml, href, layerTag, quote, usd, paperShort, labelOf, kindOf, reload: () => route() } });
+  window.AcadusExt = AcadusExt;
+  queued.forEach(registerExt);
+
   applyTheme();
   window.addEventListener("hashchange", route);
-  (HOSTED ? hostedInit() : Promise.resolve()).then(refreshMeta).then(route);
+  (HOSTED ? hostedInit() : Promise.resolve()).then(refreshMeta).then(route).then(() => { ready = true; });
 })();

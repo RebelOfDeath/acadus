@@ -22,7 +22,7 @@ always did."""
 import inspect
 import json
 import re
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Annotated, Any, Callable
 
 from pydantic import Field
@@ -56,6 +56,7 @@ class Tool:
     handler: Callable
     writes: bool = False
     min_role: str = "reader"
+    paid: bool = False           # calls a model: a hosting server gates it as it gates Ask (a slot, the server's key)
 
     def params(self) -> list[inspect.Parameter]:
         """The handler's parameters after `kb` and `ctx`."""
@@ -137,17 +138,81 @@ def tool(description: str, writes: bool = False, min_role: str = "reader"):
     return register
 
 
+def ext_tool(description: str, writes: bool = False, min_role: str = "reader", paid: bool = False):
+    """Builds a `Tool` for an extension without touching `REGISTRY`: the
+    decorated name becomes the `Tool` (its function is `.handler`), which the
+    extension lists in `Extension.tools`. `for_kb` offers it only to a KB that
+    enables the extension. As in the core, the module that uses it must not
+    have `from __future__ import annotations`: the input schema is read from
+    real annotations."""
+    assert min_role in ROLES, min_role
+
+    def build(fn):
+        return Tool(fn.__name__, description, schema_from_signature(fn), fn, writes, min_role, paid)
+    return build
+
+
+PROPOSE_EXTENSION_NOTE = " Enabled extensions add these kinds: {kinds}."
+
+
+def for_kb(kb=None) -> dict[str, Tool]:
+    """The tools of one KB: the core registry, then the tools of each enabled
+    extension in the order `extensions.enabled` lists them. A name that is
+    already taken (by a core tool or an earlier extension) is reported in
+    `extensions.problems()` and the later tool is dropped. For a KB that
+    enables nothing this is a copy of the registry, so its tool list is unchanged."""
+    out = dict(REGISTRY)
+    if kb is None:
+        return out
+    from . import extensions
+    exts = extensions.enabled(kb)
+    if not exts:
+        return out
+    for ext in exts:
+        for t in ext.tools:
+            if t.name in out:
+                extensions.report(ext.name, f"tool {t.name!r} is already taken and was dropped", kind="tool", kb=kb)
+                continue
+            out[t.name] = t
+    kinds = [k for k, pk in extensions.proposal_kinds(kb).items() if pk.agent_may_file]
+    if kinds and "propose" in out:
+        out["propose"] = replace(out["propose"], description=out["propose"].description
+                                 + PROPOSE_EXTENSION_NOTE.format(kinds=", ".join(kinds)))
+    return out
+
+
+def ask_tools_for(kb) -> tuple[str, ...]:
+    """What Ask may call on this KB: `ASK_TOOLS` plus the tools its enabled
+    extensions name, when they exist and are read-only tools any reader may
+    call. Ask never writes, so a named tool that is not is reported and left out."""
+    from . import extensions
+    extra = []
+    offered = for_kb(kb)
+    for ext in extensions.enabled(kb):
+        for n in ext.ask_tools:
+            t = offered.get(n)
+            if t is None or n in ASK_TOOLS or n in extra:
+                continue
+            if t.writes or t.min_role != "reader":
+                extensions.report(ext.name, f"ask tool {n!r} writes or needs a role above reader; Ask does not offer it",
+                                  kind="ask-tool", kb=kb)
+                continue
+            extra.append(n)
+    return ASK_TOOLS + tuple(extra) if extra else ASK_TOOLS
+
+
 def allowed(role: str | None, minimum: str) -> bool:
     """True when `role` may use a tool that needs `minimum`. None is a local
     KB with no roles: everything is allowed."""
     return role is None or ROLES.index(role) >= ROLES.index(minimum)
 
 
-def select(names=None, role: str | None = None, writes: bool = True) -> list[Tool]:
+def select(names=None, role: str | None = None, writes: bool = True, kb=None) -> list[Tool]:
     """Tools in registration order, optionally limited to `names`, to those
-    `role` may call, and to read-only ones."""
+    `role` may call, and to read-only ones. With a `kb`, its enabled
+    extensions' tools follow the core's."""
     out = []
-    for t in REGISTRY.values():
+    for t in (for_kb(kb) if kb is not None else REGISTRY).values():
         if names is not None and t.name not in names:
             continue
         if not allowed(role, t.min_role) or (t.writes and not writes):
@@ -164,9 +229,10 @@ def call(kb, ctx: Ctx, name: str, args: dict | None) -> Any:
     so its behaviour is unchanged. Raises ToolError for a bad call and lets a
     handler's own KBError through."""
     import jsonschema
-    t = REGISTRY.get(name)
+    known = for_kb(kb)
+    t = known.get(name)
     if t is None:
-        raise ToolError(f"no tool named {name!r}; the tools are {', '.join(REGISTRY)}")
+        raise ToolError(f"no tool named {name!r}; the tools are {', '.join(known)}")
     if not allowed(ctx.role, t.min_role):
         raise ToolError(f"{name} needs the {t.min_role} role")
     if not isinstance(args, dict):
@@ -283,7 +349,7 @@ def mark(kb, ctx, paper_id: str, status: str, layer: LayerArg = None) -> dict:
       "challenge-status, dedupe-papers, retire-pending, promote-challenge) for a human to review. Never applies it.",
       writes=True, min_role="contributor")
 def propose(kb, ctx, kind: str, patch: dict, rationale: str, evidence: list[dict] | None = None) -> dict:
-    return file_external_proposal(kb, kind, patch, rationale, evidence or [], created_by=ctx.source)
+    return file_external_proposal(kb, kind, patch, rationale, evidence or [], created_by=ctx.source, actor=ctx.user)
 
 
 REQUIRED_PATCH_KEYS = {
@@ -296,15 +362,29 @@ REQUIRED_PATCH_KEYS = {
 }
 
 
-def file_external_proposal(kb, kind: str, patch: dict, rationale: str, evidence: list[dict], created_by: str = "mcp") -> dict:
+def file_external_proposal(kb, kind: str, patch: dict, rationale: str, evidence: list[dict], created_by: str = "mcp",
+                           actor=None) -> dict:
+    from . import extensions
     from .proposals import CONTRIBUTION_KINDS, KINDS, file_proposal
     from .validate import Validator
+    ext_kinds = extensions.proposal_kinds(kb)
     if kind in CONTRIBUTION_KINDS:
         # Their payload is checked and stripped on the way in; a hand-written patch would skip that.
         raise KBError(f"{kind} proposals are filed by `acadus-kb contribute`, not by hand")
-    if kind not in KINDS:
-        raise KBError(f"kind must be one of {', '.join(k for k in KINDS if k not in CONTRIBUTION_KINDS)}")
-    missing = [k for k in REQUIRED_PATCH_KEYS[kind] if k not in (patch or {})]
+    if kind in ext_kinds:
+        if not ext_kinds[kind].agent_may_file:
+            raise KBError(f"{kind} proposals are not filed through propose; the extension files them itself")
+        required = ext_kinds[kind].required_keys
+        if ext_kinds[kind].check is not None:
+            why = ext_kinds[kind].check(patch or {}) if all(k in (patch or {}) for k in required) else None
+            if why:
+                raise KBError(why)
+    elif kind not in KINDS:
+        fileable = [k for k in KINDS if k not in CONTRIBUTION_KINDS] + [k for k, pk in ext_kinds.items() if pk.agent_may_file]
+        raise KBError(f"kind must be one of {', '.join(fileable)}")
+    else:
+        required = REQUIRED_PATCH_KEYS[kind]
+    missing = [k for k in required if k not in (patch or {})]
     if missing:
         raise KBError(f"a {kind} patch needs {', '.join(missing)}")
     if kind == "challenge-status" and patch["status"] not in ("addressed", "contested", "retired"):
@@ -313,6 +393,8 @@ def file_external_proposal(kb, kind: str, patch: dict, rationale: str, evidence:
         store = Store(kb)
         p = file_proposal(store, kind, summary=f"{kind}: {json.dumps(patch, ensure_ascii=False)[:120]}",
                           rationale=rationale, evidence=evidence, patch=patch, created_by=created_by)
+        if ext_kinds.get(kind) is not None and ext_kinds[kind].on_file is not None:
+            ext_kinds[kind].on_file(kb, store, p, actor)
         res = store.commit(Validator(kb))
         if res["status"] != "success":
             return {"status": "failure", "errors": res["errors"]}

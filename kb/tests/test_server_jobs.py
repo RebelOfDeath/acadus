@@ -244,6 +244,7 @@ def test_the_server_provider_replaces_the_kbs_own(jo, monkeypatch):
     from acadus_kb.kb import KB as K
     K.backend_factory = None
     assert seen == {"kind": "anthropic-sdk", "url": "", "key": "ANTHROPIC_API_KEY"}
+    assert forced["server.forced"] is True       # extensions see a forced KB: their own model keys are ignored
 
 
 def test_job_arguments_are_checked(jo):

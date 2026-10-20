@@ -11,6 +11,7 @@ import re
 import jsonschema
 
 from . import evidence as ev
+from . import extensions
 from .markdown import FrontmatterError, blocks_intact, split_doc
 from .model import Snapshot
 from .records import challenge_text, concept_text, order_paper_fm
@@ -47,15 +48,23 @@ def is_valid_method(text: str) -> bool:
     return bool(text) and not re.search(r"^(not enough|insufficient|cannot determine|unclear)", text, re.IGNORECASE)
 
 
-def with_packaged_additions(schema: dict, name: str) -> dict:
+def with_packaged_additions(schema: dict, name: str, ext=None) -> dict:
     """A knowledge base keeps its own copy of each schema. What a newer
     packaged schema adds is merged in, so an older copy accepts records the
     current code writes: properties and definitions it lacks, at any depth,
     and values added to an enum (a new text source or proposal kind).
-    Nothing in the local copy is removed or overridden."""
+    Nothing in the local copy is removed or overridden. For an extension's
+    schema, `ext` names the extension whose package holds the packaged copy."""
     from .assets import asset_text
     try:
-        packaged = json.loads(asset_text(f"schema/{name}.schema.json"))
+        if ext is not None:
+            from .extensions import packaged_text
+            text = packaged_text(ext, f"schema/{name}.schema.json")
+            if text is None:
+                return schema
+            packaged = json.loads(text)
+        else:
+            packaged = json.loads(asset_text(f"schema/{name}.schema.json"))
     except (FileNotFoundError, ValueError):
         return schema
     _merge_additions(schema, packaged)
@@ -96,6 +105,20 @@ class Validator:
             req = self.schemas["paper"].get("required") or []
             self.schemas["paper"]["required"] = [k for k in req if k != "reading"]
         self.ratio = float(kb.config.get("card.evidence_ratio") or 0.90)
+        # Extensions this KB enables: their proposal kinds join the proposal schema's enum (on this copy only),
+        # and each one's schemas load from schema/<ext>/ with the same additive merge the core uses.
+        from . import extensions
+        self.extensions = extensions.enabled(kb)
+        self.ext_schemas: dict[str, dict] = {}
+        for ext in self.extensions:
+            kinds = self.schemas["proposal"]["properties"]["kind"]["enum"]
+            kinds += [k for k in ext.proposal_kinds if k not in kinds]
+            self.ext_schemas[ext.name] = {}
+            for name in ext.schemas:
+                try:
+                    self.ext_schemas[ext.name][name] = with_packaged_additions(extensions.load_schema(kb, ext, name), name, ext)
+                except Exception as e:
+                    extensions.report(ext.name, f"schema {name!r} cannot be loaded: {extensions.describe(e)}", kind="schema", kb=kb)
 
     def __call__(self, store, changed: list[str] | None = None) -> list[str]:
         return self.run(store, changed)
@@ -180,24 +203,47 @@ class Validator:
             if not full and rel not in changed_set:
                 continue
             data = store.read_json(rel)
+            schema = self.schemas["proposal"]
+            if rel.startswith("proposals/resolved") and isinstance(data, dict) and data.get("kind") not in schema["properties"]["kind"]["enum"]:
+                # History is not re-validated against a closed list: a resolved proposal of a kind this KB
+                # does not know (an extension that is now disabled) is checked with the kind left open.
+                schema = {**schema, "properties": {**schema["properties"], "kind": {"type": "string"}}}
             try:
-                jsonschema.validate(data, self.schemas["proposal"])
+                jsonschema.validate(data, schema)
             except jsonschema.ValidationError as e:
                 errors.append(f"{rel}: {e.message}")
                 continue
             if rel.startswith("proposals/open"):
                 for item in data.get("evidence") or []:
-                    if item.get("paper_id") and item["paper_id"] not in paper_ids:
-                        errors.append(f"{rel}: evidence names unknown paper {item['paper_id']!r}")
+                    kind = item.get("kind")
+                    if kind in (None, "paper"):
+                        if item.get("paper_id") and item["paper_id"] not in paper_ids:
+                            errors.append(f"{rel}: evidence names unknown paper {item['paper_id']!r}")
+                        continue
+                    errors += self._evidence_kind(rel, store, item, kind)
                 for key in ("keep", "drop"):
                     pid = (data.get("patch") or {}).get(key)
                     if data["kind"] == "dedupe-papers" and pid not in paper_ids:
                         errors.append(f"{rel}: patch.{key} names unknown paper {pid!r}")
 
         errors += self._overlay_untracked()
+        errors += self._private_untracked()
 
         # Human-reviewed records stay byte-identical to their committed version.
         errors += self._human_reviewed(store, changed)
+
+        # Enabled extensions check their own records last.
+        # An extension's checks run only when this run has something of its own to check, so a broken
+        # validator cannot block a core write.
+        for ext in self.extensions:
+            if not extensions.touches(self.kb, store, ext, changed):
+                continue
+            for check in ext.validators:
+                try:
+                    errors += list(check(self.kb, store, changed, self.ext_schemas.get(ext.name, {})))
+                except Exception as e:
+                    extensions.report(ext.name, f"a validator raised {extensions.describe(e)}", kind="validator", kb=self.kb)
+                    errors.append(f"extension {ext.name}: a validator raised {type(e).__name__}: {e}")
         return errors
 
     # Checks -------------------------------------------------------------------
@@ -287,6 +333,21 @@ class Validator:
                 errors.append(f"{rel}: {kind} {key!r} evidence not found in the cached text (ratio {ratio})")
         return errors
 
+    def _evidence_kind(self, rel: str, store, item: dict, kind) -> list[str]:
+        """An evidence item with a `kind` other than `paper` belongs to an enabled extension that registered that
+        kind (`Extension.evidence_kinds`); its checker says whether the item holds. Any other kind is an error."""
+        for ext in self.extensions:
+            check = ext.evidence_kinds.get(kind) if isinstance(kind, str) else None
+            if check is None:
+                continue
+            try:
+                why = check(self.kb, store, item)
+            except Exception as e:
+                extensions.report(ext.name, f"an evidence checker raised {extensions.describe(e)}", kind="validator", kb=self.kb)
+                return [f"{rel}: evidence of kind {kind!r}: the {ext.name} extension's check raised {type(e).__name__}"]
+            return [f"{rel}: evidence of kind {kind!r}: {why}"] if why else []
+        return [f"{rel}: evidence has unknown kind {kind!r}"]
+
     def _vocab_file(self, store, snap, kind, rel, reg, blocks) -> list[str]:
         errors = []
         text = store.read(rel)
@@ -330,6 +391,12 @@ class Validator:
         files = tracked_overlay_files(self.kb)
         return [f"{f}: tracked by git in a shared knowledge base; private state must stay out of git "
                 f"(run `git rm --cached -r overlay` and keep `overlay/` in .gitignore)" for f in files]
+
+    def _private_untracked(self) -> list[str]:
+        """An extension's private folders hold what no one has reviewed; git must not track them."""
+        from . import extensions
+        return [f"{f}: tracked by git in a private folder of an extension; it must stay out of git "
+                f"(run `git rm --cached -r {f.split('/')[0]}` and keep it in .gitignore)" for f in extensions.tracked_private_files(self.kb)]
 
     def _human_reviewed(self, store, changed: list[str] | None) -> list[str]:
         """Compares human_reviewed records with git HEAD, outside `reading`."""

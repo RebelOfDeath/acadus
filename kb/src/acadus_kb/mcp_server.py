@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import inspect
 
-from . import __version__
+from . import __version__, extensions
 from .kb import KBError, LockBusy, Store
 from .tools import (REQUIRED_PATCH_KEYS, Ctx, Tool, advertised_description, advertised_params,  # noqa: F401  (re-exported)
                     federated, file_external_proposal, select)
@@ -79,7 +79,7 @@ def user_facing_error(kb, e: KBError) -> str:
     return text
 
 
-def _wrap(kb, t: Tool, who, layers=(), role=None, source: str = "mcp", explain_errors: bool = False):
+def _wrap(kb, t: Tool, who, layers=(), role=None, source: str = "mcp", explain_errors: bool = False, paid_gate=None):
     """The MCP function for a registry tool: the handler's own signature
     minus `kb` and `ctx` (and minus `layer` for a KB without upstreams), so
     the framework derives the input schema the registry advertises, and each
@@ -90,6 +90,9 @@ def _wrap(kb, t: Tool, who, layers=(), role=None, source: str = "mcp", explain_e
     generic, as it always was."""
     def fn(**kwargs):
         try:
+            if t.paid and paid_gate is not None and not kwargs.get("plan"):       # a plan calls no model
+                with paid_gate():
+                    return t.handler(kb, Ctx(user=who(), role=role, layers=layers, source=source), **kwargs)
             return t.handler(kb, Ctx(user=who(), role=role, layers=layers, source=source), **kwargs)
         except KBError as e:
             if not explain_errors:
@@ -104,7 +107,8 @@ def _wrap(kb, t: Tool, who, layers=(), role=None, source: str = "mcp", explain_e
     return fn
 
 
-def build_server(kb, user=None, role=None, tools=None, layers=(), source: str = "mcp", explain_errors: bool = False):
+def build_server(kb, user=None, role=None, tools=None, layers=(), source: str = "mcp", explain_errors: bool = False,
+                 paid_gate=None):
     """`user` is the person whose reading state and notes `get`, `queue`, and
     `mark` use in a shared KB: an email, or a function returning the current
     one (a server resolves it per request). A personal KB ignores it.
@@ -114,17 +118,20 @@ def build_server(kb, user=None, role=None, tools=None, layers=(), source: str = 
     matters only for a KB with upstreams. `source` is who a filed proposal
     says it came from (the org server passes the email). `explain_errors`
     makes a tool's `KBError` reach the client with its message (the org server
-    sets it); the default keeps the local server's replies as they were."""
+    sets it); the default keeps the local server's replies as they were. `paid_gate`, when given, is a function returning
+    a context manager that a call of a `paid` tool (one that calls a model) runs inside; the org server uses it to hold
+    such a call to its model key and its concurrent-run slots."""
     def who():
         return user() if callable(user) else user
 
     Server, v2 = _load_server_class()
-    kwargs = {"name": "acadus-kb", "instructions": INSTRUCTIONS + (LAYER_INSTRUCTIONS if federated(kb) else "")}
+    kwargs = {"name": "acadus-kb", "instructions": INSTRUCTIONS + (LAYER_INSTRUCTIONS if federated(kb) else "")
+              + "".join("\n\n" + e.mcp_instructions for e in extensions.enabled(kb) if e.mcp_instructions)}
     if v2:
         kwargs["version"] = __version__
     server = Server(**kwargs)
-    for t in select(names=tools, role=role):
-        server.tool(description=advertised_description(kb, t))(_wrap(kb, t, who, tuple(layers or ()), role, source, explain_errors))
+    for t in select(names=tools, role=role, kb=kb):
+        server.tool(description=advertised_description(kb, t))(_wrap(kb, t, who, tuple(layers or ()), role, source, explain_errors, paid_gate))
     _register_resources(server, kb, v2)
     return server
 
@@ -136,7 +143,7 @@ def _read_rel(kb, rel: str) -> str:
     root = kb.root.resolve()
     # The resolved path, not the one asked for, must sit in an allowed folder:
     # `papers/../overlay/personal.sqlite` starts in `papers`.
-    allowed = RESOURCE_DIRS + ("registry",)
+    allowed = RESOURCE_DIRS + extensions.public_record_dirs(kb) + ("registry",)
     inside = target.relative_to(root).parts[0] in allowed if root in target.parents else False
     if top not in allowed or not inside or not target.is_file():
         raise KBError(f"no knowledge base file {rel!r}")
@@ -145,7 +152,8 @@ def _read_rel(kb, rel: str) -> str:
 
 def _register_resources(server, kb, v2: bool) -> None:
     store = Store(kb)
-    rels = [r for d in RESOURCE_DIRS for r in store.list(d)] + store.list("registry", ".json")
+    dirs = RESOURCE_DIRS + extensions.public_record_dirs(kb)     # not an extension's private folders
+    rels = [r for d in dirs for r in store.list(d)] + store.list("registry", ".json")
     if v2:
         from mcp.server.mcpserver.resources import FunctionResource, ResourceSecurity
         for rel in rels:
@@ -158,7 +166,7 @@ def _register_resources(server, kb, v2: bool) -> None:
         def read_file(path: str) -> str:
             return _read_rel(kb, path)
     else:
-        for d in RESOURCE_DIRS:
+        for d in dirs:
             def make(d=d):
                 @server.resource(f"kb://{d}/{{name}}", name=f"{d} record", mime_type="text/markdown")
                 def read(name: str) -> str:

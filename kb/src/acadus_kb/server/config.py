@@ -16,6 +16,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 from ..kb import KBError
+from ..util import parse_budget
 
 AUTH_MODES = ("oidc", "header", "token")
 LOOPBACK_HOSTS = ("127.0.0.1", "localhost", "::1")
@@ -242,7 +243,13 @@ class ServerConfig:
             if ceiling is None:
                 continue
             own = kb.config.get(key)
-            out[key] = cast(min(cast(own), ceiling)) if own not in (None, "") else cast(ceiling)
+            if own not in (None, "") and key == "web.ask_budget_usd":
+                own = parse_budget(own, "[web] ask_budget_usd")      # a NaN is never the smaller of the two
+            try:
+                out[key] = cast(min(cast(own), ceiling)) if own not in (None, "") else cast(ceiling)
+            except (TypeError, ValueError):
+                raise KBError(f"{key} must be a number, not {own!r} (in the acadus-kb.toml of the knowledge base "
+                              f"{kb.root.name!r}); fix it there") from None
         return out
 
     def trusted_networks(self) -> list:
@@ -370,7 +377,7 @@ def from_dict(data: dict, base: Path | None = None, path: Path | None = None) ->
             **{m: str(prov.get(m) or getattr(ProviderConfig, m)) for m in PROVIDER_MODELS},
         ),
         limit_ask_max_turns=int(limits["ask_max_turns"]) if limits.get("ask_max_turns") is not None else None,
-        limit_ask_budget_usd=float(limits["ask_budget_usd"]) if limits.get("ask_budget_usd") is not None else None,
+        limit_ask_budget_usd=parse_budget(limits["ask_budget_usd"], "limits.ask_budget_usd") if limits.get("ask_budget_usd") is not None else None,
         limit_ask_timeout_s=float(limits["ask_timeout_s"]) if limits.get("ask_timeout_s") is not None else None,
         export_branch=str(export.get("branch") or "main"),
         export_debounce_s=float(export.get("debounce_s", 60)),

@@ -34,9 +34,12 @@ def _ctx(kb, command, user=None):
     return Context(kb, RunLog(kb, command), offline=True, user=user)
 
 
-def approve(kb, pid: str, note: str | None = None, user=None, choice: dict | None = None) -> dict:
+def approve(kb, pid: str, note: str | None = None, user=None, choice: dict | None = None,
+            edits: dict | None = None) -> dict:
     """Applies a proposal. `user` is who approves (the author of a mapping this
-    writes); `choice` answers a `remap` proposal: {"target": slug} or {"drop": true}."""
+    writes); `choice` answers a `remap` proposal: {"target": slug} or {"drop": true}.
+    `edits` are patch keys the approver changed: they are laid over the patch before
+    the applier runs and recorded in the decision as `applied.edits`."""
     with Lock(kb, f"proposals approve {pid}"):
         ctx = _ctx(kb, f"proposals approve {pid}", user)
         ctx.choice = choice
@@ -45,7 +48,9 @@ def approve(kb, pid: str, note: str | None = None, user=None, choice: dict | Non
             raise KBError(f"no open proposal {pid!r}")
         rel, data = hit
         try:
-            applied = APPLIERS[data["kind"]](ctx, data["patch"], data)
+            applied = _applier(kb, data["kind"])(ctx, {**data["patch"], **(edits or {})}, data)
+            if edits:
+                applied = {**applied, "edits": edits}
             outcome = "approved"
         except Obsolete as e:
             applied, outcome, note = {}, "obsolete", f"{note + '; ' if note else ''}{e}"
@@ -86,6 +91,17 @@ def reject(kb, pid: str, note: str | None = None) -> dict:
             return {"status": "failure", "errors": e.errors[:50], "staging": e.staging}
     index.update(kb)
     return {"status": "success", "id": pid, "outcome": "rejected"}
+
+
+def _applier(kb, kind: str):
+    """The applier for a kind: a core one, else one of an enabled extension's."""
+    if kind in APPLIERS:
+        return APPLIERS[kind]
+    from . import extensions
+    fn = extensions.applier(kb, kind)
+    if fn is None:
+        raise KBError(f"no applier for proposal kind {kind!r}; an extension that handles it may not be enabled here")
+    return fn
 
 
 # Patch appliers ----------------------------------------------------------------------

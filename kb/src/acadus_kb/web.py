@@ -55,16 +55,28 @@ def cookie_name(request) -> str:
     return f"acadus_token_{port}" if port else "acadus_token"
 
 
+NOTES_MAX = 100_000        # the longest notes text any notes route takes
+RESERVED_META = ("id", "events", "done", "owner", "kb_id", "kind", "at")      # what a run's own `meta` may not set
+
+
+def check_meta(meta: dict) -> None:
+    bad = [k for k in meta if k in RESERVED_META]
+    if bad:
+        raise KBError(f"start_run: {', '.join(bad)} cannot be passed as meta; the server sets them")
+
+
 class Hub:
     """In-memory event logs for jobs and asks; a client replays from the
-    start, so reconnecting or opening the page late loses nothing."""
+    start, so reconnecting or opening the page late loses nothing. An item
+    is done at a `done`, `result`, or `error` event, or at one with
+    `final: true` (a run whose own events include those types before its end)."""
 
     def __init__(self):
         self.items: dict[str, dict] = {}
         self.lock = threading.Lock()
 
     def new(self, kind: str, **meta) -> dict:
-        item = {"id": uuid.uuid4().hex[:12], "kind": kind, "events": [], "done": False, **meta}
+        item = {**meta, "id": uuid.uuid4().hex[:12], "kind": kind, "events": [], "done": False}
         with self.lock:
             self.items[item["id"]] = item
         return item
@@ -72,7 +84,7 @@ class Hub:
     def push(self, item: dict, event: dict) -> None:
         with self.lock:
             item["events"].append(event)
-            if event.get("type") in ("done", "result", "error"):
+            if event.get("type") in ("done", "result", "error") or event.get("final") is True:
                 item["done"] = True
 
 
@@ -127,6 +139,10 @@ def overview(kb, user=None, display: dict | None = None) -> dict:
             out["upstreams"] = upstream_statuses(kb)
         except KBError as e:   # a bad [[upstreams]] entry must not take the whole page down
             out["upstreams"], out["upstreams_error"] = [], str(e)
+    from . import extensions
+    if exts := extensions.enabled(kb):
+        out["extensions"] = [{"name": e.name, "version": e.version, "nav": [{"path": p, "label": w} for p, w in e.nav]}
+                             for e in exts]
     return out
 
 
@@ -164,6 +180,13 @@ def nodes(kb) -> list[dict]:
         return out
     finally:
         con.close()
+
+
+def _visible_nodes(env, rows: list[dict]) -> list[dict]:
+    """A layer's nodes without the kinds of extensions this KB does not enable (`layered.hidden_kinds`)."""
+    from . import layered
+    hidden = layered.hidden_kinds(env.kb)
+    return [n for n in rows if n["kind"] not in hidden] if hidden else rows
 
 
 def _local_papers(kb, status: str | None, text: str | None, user) -> list[dict]:
@@ -568,13 +591,50 @@ class LocalEnv:
     def asks(self, request):
         return asks(self.kb)
 
+    def contribute_extension(self, request, extension, kind, ref, to, plan=False) -> dict:
+        """An extension's contribution (`contribute.contribute_extension`) for the person acting."""
+        from .contribute import contribute_extension
+        return contribute_extension(self.kb, extension, kind, ref, to, plan=plan, user=self.who(request))
+
+    def start_run(self, request, kind: str, run, **meta) -> dict:
+        """Runs `run(emit)` in a background thread and streams the events it emits, as Ask is streamed (the page
+        reads `/api/stream/<id>`). For an extension's routes: the run must end with an event that has `final: true`
+        (or `done`, `result`, `error`); a run that raises ends with an `error` event."""
+        check_meta(meta)
+        item = self.hub.new(kind, **meta)
+        return {"id": _spawn(self.hub, item, run)}
+
+    def wrote(self, request, message: str, **audit) -> None:
+        """Called after an in-process write. Nothing to do locally; the org server commits the change."""
+
+
+def _spawn(hub: Hub, item: dict, run, after=None) -> str:
+    def go():
+        try:
+            run(lambda ev: hub.push(item, ev))
+        except Exception as e:  # the page must always get an end event
+            hub.push(item, {"type": "error", "text": f"{type(e).__name__}: {e}"})
+        finally:
+            if after:
+                after()
+
+    threading.Thread(target=go, daemon=True).start()
+    return item["id"]
+
 
 class WebRoute:
     """One route of the table. `kind`: `json` (fn(env, request, body)),
-    `upload` (fn(env, request, form)), `stream`, `page`, `static`, `health`."""
+    `upload` (fn(env, request, form)), `stream`, `page`, `static`, `health`.
 
-    def __init__(self, path: str, kind: str = "json", fn=None, method: str = "GET"):
-        self.path, self.kind, self.fn, self.method = path, kind, fn, method
+    An extension declares its routes with a `path` relative to
+    `/api/x/<extension>` and the `role` the org server requires on the KB
+    (`reader`, `contributor`, `maintainer`, or `owner`); a route without a
+    role is refused there. `ext` is set on the routes `ext_routes` returns,
+    whose paths are absolute."""
+
+    def __init__(self, path: str, kind: str = "json", fn=None, method: str = "GET", role: str | None = None):
+        self.path, self.kind, self.fn, self.method, self.role = path, kind, fn, method, role
+        self.ext: str | None = None
 
 
 def _q(r, k, d=None):
@@ -734,7 +794,7 @@ def _routes() -> list[WebRoute]:
         R("/", "page"),
         R("/healthz", "health"),
         R("/api/overview", fn=lambda e, r, b: overview(e.kb, user=e.who(r))),
-        R("/api/nodes", fn=lambda e, r, b: nodes(_one_kb(e, r))),
+        R("/api/nodes", fn=lambda e, r, b: _visible_nodes(e, nodes(_one_kb(e, r)))),
         R("/api/papers", fn=lambda e, r, b: papers(e.kb, _q(r, "status"), _q(r, "sort", "added"), _q(r, "text"), user=e.who(r),
                                                    layer=_layer(r))),
         R("/api/source/{id:path}", fn=lambda e, r, b: source_info(_one_kb(e, r), r.path_params["id"])),
@@ -777,6 +837,39 @@ def _routes() -> list[WebRoute]:
 ROUTES = _routes()
 
 
+# Extensions ---------------------------------------------------------------------------------
+
+def ext_routes(ext) -> list[WebRoute]:
+    """An extension's routes with their paths made absolute: `/api/x/<name><path>`."""
+    out = []
+    for r in ext.web_routes:
+        wr = WebRoute(f"/api/x/{ext.name}{r.path}", r.kind, r.fn, r.method, r.role)
+        wr.ext = ext.name
+        out.append(wr)
+    return out
+
+
+def ext_asset(ext, name: str):
+    """A file of the extension's `web_assets_package` by name, or None. The name is checked as `read_asset`
+    checks one, so nothing a request sends becomes a path."""
+    if not ext.web_assets_package or not re.fullmatch(r"[a-z0-9_.-]+\.(js|css|woff2|svg|png)", name):
+        return None
+    try:
+        f = resources.files(ext.web_assets_package).joinpath(name)
+        return f if f.is_file() else None
+    except Exception:   # importing the package may run any code
+        return None
+
+
+def index_html(exts) -> str:
+    """The page, with each enabled extension's scripts loaded after api.js and before app.js: they call
+    `AcadusExt.register`, which api.js defines and app.js drains before its first render. Without
+    extensions the page is the packaged file, byte for byte."""
+    html = _web_dir().joinpath("index.html").read_text(encoding="utf-8")
+    tags = "".join(f'  <script src="x/{e.name}/{f}"></script>\n' for e in exts for f in e.web_scripts)
+    return html.replace('  <script src="app.js">', tags + '  <script src="app.js">', 1) if tags else html
+
+
 def read_asset(name: str):
     """A static asset of the web UI by file name, or None. Names are checked
     against a pattern, so nothing a request sends becomes a path."""
@@ -817,8 +910,8 @@ def build_app(kb, token: str, user=None):
     from starlette.responses import FileResponse, HTMLResponse, JSONResponse, PlainTextResponse, RedirectResponse, Response
     from starlette.routing import Route
 
+    from . import extensions
     hub = Hub()
-    web = _web_dir()
     env = LocalEnv(kb, hub, user)
 
     def authed(request: Request) -> bool:
@@ -831,24 +924,75 @@ def build_app(kb, token: str, user=None):
                     request.headers.get("x-acadus-token")]
         return any(s and secrets.compare_digest(s, token) for s in supplied)
 
-    def api(fn):
+    # Only the extensions this KB enables when the server starts get routes, so a KB that enables nothing has exactly
+    # `ROUTES`. `live` then follows the config for those: an extension disabled while the server runs answers 404 and
+    # loads no script; one enabled meanwhile has no routes until the server restarts, so it is not loaded either.
+    have = extensions.enabled(kb)
+    mounted = {e.name for e in have}
+    stamp = [None]
+
+    def live() -> None:
+        """Reads `acadus-kb.toml` again when it changed since the last request, but only for a KB that enabled an
+        extension at start (a plain KB's config is read once, as ever). The routes are mounted at start: disabling an
+        extension while `serve web` runs stops its routes and its script at once, and enabling one needs a restart."""
+        if not mounted:
+            return
+        from .config import CONFIG_NAME, Config
+        path = kb.root / CONFIG_NAME
+        try:
+            m = path.stat().st_mtime_ns
+        except OSError:
+            return
+        if stamp[0] is None:
+            stamp[0] = m
+        elif m != stamp[0]:
+            stamp[0] = m
+            kb.config = Config.load(path)
+
+    def api(fn, ext=None):
         async def handler(request: Request):
             if not authed(request):
                 return JSONResponse({"error": "unauthorized"}, status_code=401)
+            if ext is None:         # a core route answers exactly as it always did
+                live()          # a KB that enabled an extension at start sees a disable at once (nothing happens for a plain KB)
+                try:
+                    body = await request.json() if request.method == "POST" and \
+                        request.headers.get("content-type", "").startswith("application/json") else {}
+                    import anyio
+                    res = await anyio.to_thread.run_sync(lambda: fn(env, request, body))
+                    return res if isinstance(res, Response) else JSONResponse(res)
+                except KBError as e:
+                    return JSONResponse({"error": str(e)}, status_code=400)
+            live()
+            if ext not in {e.name for e in extensions.enabled(kb)}:
+                return PlainTextResponse("Not Found", status_code=404)
             try:
-                body = await request.json() if request.method == "POST" and \
-                    request.headers.get("content-type", "").startswith("application/json") else {}
+                body = {}
+                if request.method in ("POST", "PUT", "PATCH", "DELETE") and \
+                        request.headers.get("content-type", "").startswith("application/json"):
+                    try:
+                        body = await request.json() if await request.body() else {}
+                    except ValueError:
+                        return JSONResponse({"error": "the body is not valid JSON"}, status_code=400)
+                    if not isinstance(body, dict):
+                        return JSONResponse({"error": "the body must be a JSON object"}, status_code=400)
                 import anyio
                 res = await anyio.to_thread.run_sync(lambda: fn(env, request, body))
                 return res if isinstance(res, Response) else JSONResponse(res)
             except KBError as e:
                 return JSONResponse({"error": str(e)}, status_code=400)
+            except (KeyError, TypeError, ValueError) as e:     # a body missing a field, as the org server answers
+                return JSONResponse({"error": f"bad request: {type(e).__name__}: {e}"}, status_code=400)
         return handler
 
-    def upload(fn):
+    def upload(fn, ext=None):
         async def handler(request: Request):
             if not authed(request):
                 return JSONResponse({"error": "unauthorized"}, status_code=401)
+            if ext is not None:
+                live()
+                if ext not in {e.name for e in extensions.enabled(kb)}:
+                    return PlainTextResponse("Not Found", status_code=404)
             form = await request.form(max_part_size=UPLOAD_MAX)
             try:
                 import anyio
@@ -861,6 +1005,7 @@ def build_app(kb, token: str, user=None):
         host = (request.headers.get("host") or "").rsplit(":", 1)[0]
         if host not in LOOPBACK:
             return PlainTextResponse("acadus-kb only answers on a loopback address", status_code=403)
+        live()
         given = request.query_params.get("token")
         if given is not None:
             if not secrets.compare_digest(given, token):
@@ -870,11 +1015,19 @@ def build_app(kb, token: str, user=None):
             return resp
         if not authed(request):
             return HTMLResponse(LOGIN_PAGE, status_code=401)
-        html = web.joinpath("index.html").read_text(encoding="utf-8")
-        return HTMLResponse(html, headers={"Cache-Control": "no-store"})
+        return HTMLResponse(index_html([e for e in extensions.enabled(kb) if e.name in mounted]), headers={"Cache-Control": "no-store"})
 
     async def static(request: Request):
         f = read_asset(request.path_params["name"])
+        if f is None:
+            return PlainTextResponse("not found", status_code=404)
+        with resources.as_file(f) as path:
+            return FileResponse(path, headers={"Cache-Control": "no-cache"})
+
+    async def ext_static(request: Request):
+        live()
+        ext = next((e for e in extensions.enabled(kb) if e.name in mounted and e.name == request.path_params["ext"]), None)
+        f = ext_asset(ext, request.path_params["name"]) if ext else None
         if f is None:
             return PlainTextResponse("not found", status_code=404)
         with resources.as_file(f) as path:
@@ -892,9 +1045,12 @@ def build_app(kb, token: str, user=None):
         return PlainTextResponse("ok")
 
     special = {"page": index_page, "static": static, "stream": events, "health": healthz}
+    table = ROUTES if not have else [*ROUTES[:-1], *(wr for e in have for wr in ext_routes(e)),
+                                     WebRoute("/x/{ext}/{name}", "ext-static"), ROUTES[-1]]
+    special["ext-static"] = ext_static
     routes = []
-    for r in ROUTES:
-        endpoint = api(r.fn) if r.kind == "json" else upload(r.fn) if r.kind == "upload" else special[r.kind]
+    for r in table:
+        endpoint = api(r.fn, r.ext) if r.kind == "json" else upload(r.fn, r.ext) if r.kind == "upload" else special[r.kind]
         routes.append(Route(r.path, endpoint, methods=[r.method]) if r.method != "GET" else Route(r.path, endpoint))
     return Starlette(routes=routes)
 

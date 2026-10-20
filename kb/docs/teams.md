@@ -57,6 +57,12 @@ A **personal** knowledge base keeps that state in its files, as on your own
 machine. A hosted personal knowledge base therefore has one person on it,
 its owner.
 
+## Ideation on a shared knowledge base
+
+When a shared knowledge base enables the ideation extension, contributors create ideas and sessions and edit the ideas they author, a change to someone else's idea goes to that idea's authors as a proposal, and maintainers do everything. See [Sharing and roles](ideation.md#sharing-and-roles) for the full table.
+
+A group can also keep [group sessions](ideation.md#group-sessions), where any contributor may speak and one turn runs at a time, and publish [meeting transcripts](ideation.md#meeting-transcripts) as sessions after a review. A subscriber's mirror holds the group's `ideas/`, `sessions/`, and `results/` only when the subscribing knowledge base enables ideation as well ([What the mirror keeps](federation.md#what-the-mirror-keeps)). A personal knowledge base that others subscribe to publishes none of its sessions, notes, or suggested grounding.
+
 ## An example organization
 
 Take a research organization shaped like JetBrains Research. The server's
@@ -294,6 +300,7 @@ acadus-kb contribute paper pan2024losttranslation-crf7kd --to hax --team-notes -
 acadus-kb contribute concept calibrated-trust --to hax
 acadus-kb contribute challenge over-reliance-on-assistants --to hax
 acadus-kb contributions                     # what you sent and what became of it; --to hax for one upstream
+acadus-kb ideation contribute IDEA_ID --to hax --plan   # an idea, when the extension is enabled in both knowledge bases
 ```
 
 To a server (`url` upstream) the contribution goes to
@@ -314,6 +321,19 @@ What a paper contribution carries, and nothing else:
 | Your notes on the paper, only with `--team-notes`; they become the paper's team notes there, which every reader sees | Your focus concepts |
 | Your PDF, only with `--pdf FILE` | Tags, the Zotero item key, and the PDF's file hash, which belong to your library |
 | | The links, claim links, and "What's new here" your knowledge base computed |
+
+An idea is the one kind that an extension adds (`ideation`, enabled in both
+knowledge bases):
+
+| Kind | Sent | Kept in your knowledge base | Becomes |
+|---|---|---|---|
+| `paper` | Metadata and card, notes with `--team-notes`, a PDF with `--pdf` | Reading state, notes, tags, links | A paper, through intake |
+| `concept`, `challenge` | Label, aliases, definition, parents or scope | Links made in your knowledge base | A registry entry; your next pull maps it |
+| `idea` | Type, title, current and earlier statements with versions, authors, accepted grounding on the upstream's own records | Sessions and turn text, notes, suggested grounding, results, grounding on other records | A new draft idea with `contributed_by`, `contributed_at`, `contributed_from`; your next pull links yours to it |
+
+The receiving knowledge base accepts an idea only when it enables ideation, and
+refuses a payload with personal state before ideation reads it. See
+[Contributing an idea](ideation.md#contributing-an-idea).
 
 When a paper cache is configured ([paper-cache.md](paper-cache.md)), the card
 is published to it before it is sent, so the shared knowledge base and
@@ -373,7 +393,9 @@ When a concept or challenge of yours is
 accepted, your next `acadus-kb pull` writes an `exactMatch` mapping from your
 entry to the new one ([vocabulary.md](vocabulary.md)), with
 `semapv:ManualMappingCuration` and you as its author; on a hosted knowledge
-base the Pull button does the same.
+base the Pull button does the same. An approved idea links your idea to the
+new one after your next pull, from `acadus-kb pull` or the web Pull button, on a hosted knowledge base too
+(a `contributed-as` link with the upstream as its layer, shown on your idea's page).
 
 A contribution that reaches the server while a job runs on that knowledge
 base waits as `queued` and is filed when the job ends, or when the server

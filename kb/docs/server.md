@@ -360,6 +360,8 @@ web UI described in [web-ui.md](web-ui.md), with these differences:
   database, never in the KB folder: an answer can quote the asker's own
   notes and reading state. The audit log records who asked and what it
   cost, never the question.
+- An extension a KB enables adds its own views and routes ([Roles per
+  route](#roles-per-route)); the page of a KB that enables none is unchanged.
 - Proposal decisions, team notes, and proposals filed over MCP are
   committed to the KB's git repository, so the snapshot carries them, and
   exported to the KB's remote after a short debounce ([Git export](#git-export)).
@@ -416,9 +418,32 @@ and a test checks that every registered route has one.
 | `POST .../api/near-hits/{id}` (reuse a cached card, card fresh, or mark a different paper), `POST .../api/proposals/{id}/approve` and `/reject`, `.../api/heal`, `.../api/heal-upload`, `.../api/retry-failed`, `.../api/promote`, `PUT .../api/team-notes/{id}`, `POST .../api/jobs` with any other kind, `GET .../api/jobs/{id}/log` | maintainer |
 | `.../api/grants`, `DELETE .../api/kb` | owner |
 | `PUT .../api/export` | owner and server admin |
-| `GET .../{asset}` (the UI's scripts, styles, fonts), `GET /assets/{name}` | none |
+| `.../api/x/<extension>/...` | the role the extension declares next to each route (`WebRoute(..., role="contributor")`); a route declared without one answers 403 |
+| `GET .../{asset}` (the UI's scripts, styles, fonts), `GET .../x/<extension>/<file>` (an installed extension's script), `GET /assets/{name}` | none |
 
 A KB the caller cannot read is 404 on all of them, the page included.
+
+Every installed extension's routes are mounted under `/kb/<slug>/api/x/<extension>/`
+for every KB, with their roles added to the table when the server starts. The
+role and the KB lookup come first; then a request for an extension the KB does
+not enable answers `404 Not Found`, the body of any unknown route. The
+extension's files are public, like the core's, and are not tied to a KB: the
+page names a script only for a KB that enables its extension, and a lookup on
+the file would tell anyone which KBs exist and what they enable. The page
+loads those scripts from its own origin, so the content security policy
+(`script-src 'self'`) is unchanged. Extension routes outside a KB
+(`server_routes` of the declaration) are declared by the mechanism and not
+served.
+
+An extension route that writes commits the extension's record folders to the
+KB's repository (so the snapshot and the export carry them) and adds an
+`ext.write` audit row with a message made of ids, never text. An extension route that calls
+a model (ideation's `POST .../api/x/ideation/sessions/{id}/say`, `.../recap`,
+and `.../transcripts/{id}/suggest`) needs the server's model key, takes a slot
+of `jobs.max_concurrent_asks` for the length of the run, and answers through
+`GET .../api/stream/{id}`, which only the person who started it can read, a
+maintainer included. Its budgets are held to the server's ceilings, as
+[Limits](#limits) says.
 
 ### Upstreams on the server
 
@@ -449,6 +474,11 @@ knowledge base with `acadus-kb contribute ... --to <upstream>`
 browser session does). A hosted personal KB sends one of its records with
 `POST /kb/<own>/api/contribute`, which also needs the contributor role on the
 target KB; a token scoped to the personal KB does not reach the target.
+A kind an enabled extension adds (an `idea`, with `kind: "idea"`) takes the
+same routes, the same `contributions` table, statuses, and audit rows, and is
+accepted only by a KB that enables the extension (otherwise 400); its snapshot
+carries the extension's public record folders (`ideas/`) and never a private
+one.
 
 The server checks the payload with the same code a shared folder uses
 (`contributions.sanitize`): it is refused with 400 when it holds personal
@@ -489,13 +519,17 @@ proxy to any request, so they do not count here. The caller is the acting
 user, so `get`, `queue`, and `mark` use their own reading state and notes,
 and a proposal filed with `propose` names them. The tools offered follow the
 caller's role: readers get the read tools and `mark`, contributors also
-`propose`; a read-only token gets no write tools. A KB the caller cannot
+`propose`; a read-only token gets no write tools. A malformed `web.ask_*` key in the KB's own `acadus-kb.toml` makes the call fail with an error that names the key and the KB (as it does for Ask and the page routes), so the maintainer can fix it. Every tool runs under the server's provider and ceilings (the KB's own provider, endpoint, headers, key variable, and budgets are ignored, as on every hosted path), and an extension's tool that calls a model (ideation's `session_say`, `session_recap`, and `transcript_extract`) takes a slot of `jobs.max_concurrent_asks` for the length of the call and needs the server's model key, like Ask. A KB the caller cannot
 read, or one outside a KB-scoped token, is 404. The transport is stateless
 (each request stands alone), so there is no server-side session to take
 over. The server builds the MCP server (the tools and the list of the KB's
 `kb://` files) once per KB, role, user, and token scope, and reuses it until
 the KB's HEAD, its index file, or its `acadus-kb.toml` changes; a commit by a
 sync, a decision, or a `propose` call makes the next request rebuild it.
+A KB that enables an extension also offers the extension's tools to the
+roles they allow (a reader does not get its write tool), and the extension's
+`private_dirs` are never `kb://` resources. Enabling or disabling an extension
+edits `acadus-kb.toml`, which rebuilds the entry.
 `server.mcp_cache_size` (default 64) bounds how many are kept, least recently
 used first out. A tool that fails with a message written for people (an
 unknown id, a bad argument) returns it; any other failure answers `Error
@@ -719,6 +753,33 @@ The page groups by knowledge base, person, day, or card producer, over all time 
 or 30 days, and shows the totals and your own. Details of what is recorded are in
 [paper-cache.md](paper-cache.md#the-servers-ledger).
 
+## Extension migrations
+
+An installed extension can number its own migrations (`Extension.migrations`,
+`(version, fn(connection))` pairs) and define its tables (`Extension.server_tables`,
+a function of a SQLAlchemy `MetaData` that already holds the core tables, so a
+foreign key to `kbs` or `users` resolves). Table names start with
+`x_<extension with underscores>_`; a declaration with another name is a problem
+and the extension is skipped. At start the server applies each installed
+extension's pending migrations after the core's, each in its own transaction
+under the same lock as the core's (an advisory lock on Postgres, `BEGIN
+IMMEDIATE` on SQLite), re-checking that no other process applied it first, and
+records it in `ext_migrations(extension, version, applied_at)`. That table is
+created when the first installed extension declares migrations; the core
+`schema_migrations` table and numbering never change for an extension. A
+migration may create only the tables `server_tables` declares (a backup dumps
+those and nothing else) and may not drop or change a table outside the
+extension's prefix; one that does fails and is rolled back.
+
+A failing core migration stops the server. A failing extension migration does
+not: it is rolled back and reported (`doctor` and the process-wide problems),
+and that extension is unavailable on this server until it is restarted with the
+migration fixed. KBs that enable it list it as missing with the reason, its
+routes answer 404 like a disabled extension's, its job kinds are refused, and
+its page script is not loaded. Other extensions go on. Two installed extensions
+whose names make one table prefix a prefix of the other's (`notes` and
+`notes-extra`) are not both installed: the later one is skipped.
+
 ## Jobs
 
 A job is one pipeline command on one hosted KB, run as a subprocess
@@ -735,6 +796,14 @@ wired to the database). These can run:
 | `hygiene` | `hygiene` | `no_model`, `budget_usd` |
 | `synth` | `synth --stale` | `budget_usd` |
 | `dedupe`, `reindex`, `validate` | the command | none |
+
+An extension adds kinds named `<extension>.<kind>` (`JobKind` in its
+declaration: a function that checks `args` and returns the command line, the
+argument names it accepts, and the minimum role). The command line must start
+with the extension's own name, so a job runs `acadus-kb <extension> ...` and
+nothing else. A KB that does not enable the extension refuses the kind with the
+error any unknown kind gets. The `jobs.kind` column holds 32 characters, so
+`<extension>.<kind>` is at most that long.
 
 Arguments are typed and checked; nothing else reaches the command line. An
 `add` item is a staged file in the KB's `inbox/` or an identifier, never
@@ -785,6 +854,11 @@ GRANT SELECT, INSERT ON cache_entries, cache_index, ledger TO acadus_job;
 GRANT SELECT, INSERT, UPDATE ON cache_daily TO acadus_job;
 GRANT USAGE ON SEQUENCE ledger_id_seq TO acadus_job;
 ```
+
+An installed extension's tables (`x_<extension>_...`) are not in that list.
+A job of the extension that reads or writes one needs its own grant, which the
+extension's documentation names; without it the job fails on that table and
+nothing else.
 
 ```toml
 [server]
@@ -838,7 +912,12 @@ imported KB starts with a fresh history for the same reason
 `GET /kb/<slug>/api/snapshot` returns a gzipped tarball of the KB's
 committed tree at HEAD (`git archive`), for subscribers that mirror a KB.
 The archive never contains `overlay/`, `.acadus-kb/`, any `.env` file, or a
-link, even when one was committed by mistake. Its `ETag` is the HEAD commit;
+link, even when one was committed by mistake. It also leaves out the
+`private_dirs` of the extensions this KB enables (a KB that enables nothing
+leaves nothing out, so its snapshot, file name, and `ETag` are as before
+extensions existed); the file name and the `ETag` then carry a short digest of
+the folders left out, so enabling an extension later never serves, or lets a
+mirror keep, an older snapshot that holds them. Its `ETag` is the HEAD commit;
 a request with a matching `If-None-Match` gets `304 Not Modified` and no
 body. The same commit always gives the same bytes: the tarball is built once
 per commit into `<data_dir>/snapshots/<slug>/` and served from there, and
@@ -859,6 +938,14 @@ mode 0600) with:
   logical export of every table read in one `REPEATABLE READ` read-only
   transaction (the manifest says why). `--format json` always writes
   `control.json`.
+
+Tables an installed extension adds (`x_<extension>_...`) and the `ext_migrations`
+rows that record which of its migrations ran are dumped with the core's, and
+the manifest lists them under `extension_tables`. A restore loads the tables of
+the extensions installed on the target and skips the others with a note in its
+result (`notes`); the target keeps the `ext_migrations` rows its own start-up
+wrote, and a backup that holds a newer migration of an extension than the
+target knows is refused.
 
 Browser sessions and sign-in states are left out of the JSON export, so people
 sign in again after a restore. The archive holds personal reading state, notes,
@@ -919,6 +1006,7 @@ audit row listing the folders it removed.
 | Request bodies | 1 MB (uploads to the inbox and for healing: 80 MB; a contribution's payload 1 MB, its PDF 80 MB) |
 | Sign-in requests | `auth.login_rate_per_minute` per client address (the proxy's own address, or the client's behind a proxy listed in `server.trusted_proxies`) |
 | Live tokens per person | `auth.pat_max_per_user` |
+| Extensions on a hosted KB | The server marks every hosted KB it opens, and every job it runs, as forced (`server.forced`). An extension's own model and effort keys (for example `[ideation] model`) are then ignored and its stages use the core `provider` keys, which the server forces. Each of an extension's own budget keys is held to `limits.ask_budget_usd` when it is set, and the smaller of the two wins. For ideation these are `[ideation] turn_budget_usd`, `recheck_budget_usd`, `recap_budget_usd`, and `transcript_budget_usd`; a caller's `budget_usd` can only lower what remains, never raise it. No turn's engine budget is larger than `web.ask_budget_usd`, which is itself held to the same ceiling. The rule lives in `extensions.stage_model`, `extensions.stage_effort`, and `extensions.capped_budget`, so every extension gets it |
 | Questions answered at once | `jobs.max_concurrent_asks`; each one is capped by the KB's `web.ask_max_turns`, `web.ask_budget_usd`, and `web.ask_timeout_s`, each held to the server's `limits.ask_*` ceiling when one is set |
 | Job run time | `jobs.timeout_s` |
 | Ask across a restart | An Ask in progress does not survive one. It runs in the server process and streams through memory, and its answer is saved to the person's history only when it finishes. A restart or crash while a question is running ends the stream and drops the answer: nothing is saved, and the person asks again. Finished answers are in the database and stay |

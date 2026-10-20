@@ -61,7 +61,7 @@ it, and nothing else is read until it is fixed.
 into `.acadus-kb/upstreams/<name>/`, builds its index with the ordinary
 indexer, and records what it fetched in `.acadus-kb/upstreams/<name>.json`:
 the ETag, the upstream's HEAD commit, when it was pulled and last checked, and
-how many papers and concepts it holds. Fetching a snapshot makes no model call
+how many papers and concepts it holds, and the upstream's `[kb] id` when its config has one (`acadus-kb upstreams` lists it, and `doctor` warns when two upstreams, or an upstream and this knowledge base, report the same id). Fetching a snapshot makes no model call
 and costs nothing. When a pull brought something new from an upstream, the
 command goes on to your [vocabulary mappings](vocabulary.md): it follows
 mappings whose target was merged upstream (free), and with `mappings.auto` (on
@@ -95,7 +95,14 @@ upstream has not changed.
 
 A mirror is derived state and is never committed (`.acadus-kb/` is git-ignored).
 It keeps `acadus-kb.toml`, `papers/`, `concepts/`, `challenges/`, `registry/`
-(without `sources.json`), and `proposals/resolved/`. Everything else in a
+(without `sources.json`), and `proposals/resolved/`, and the public record
+folders of the extensions your knowledge base enables (`ideas/`, `sessions/`, and
+`results/` for ideation). A knowledge base that enables no extension keeps
+exactly the core folders, as before extensions existed, and its layered reads
+never return an extension's records. A private folder of an extension is never
+kept, even if it was committed by mistake. Enabling an extension after a pull
+makes the next pull fetch the snapshot again instead of answering "unchanged". The mirror is indexed with the extensions your
+knowledge base enables, and its own `acadus-kb.toml` is not edited. Everything else in a
 snapshot is dropped: `overlay/`, `.env`, prompts, schemas, the inbox, open
 proposals. There is no full text in a mirror, so full-text search covers only
 your own papers.
@@ -105,6 +112,12 @@ blocks and notes. The mirror rewrites each such record the way a shared
 knowledge base keeps it, with the `reading` block replaced by a top-level
 `added_at` and the notes emptied, so no one's reading state or private notes
 reach your index. A record that cannot be rewritten is removed from the mirror.
+An extension does the same for its own folders through `Extension.strip_personal`, and it
+also runs over the resolved proposals of the extension's kinds. For a personal knowledge base that
+enables ideation, the mirror drops `sessions/`, empties the `## Notes` of ideas and results,
+removes an idea's `sources` and suggested grounding, and removes the resolved
+`ideation-suggest`, `ideation-edit`, and `ideation-ground` proposals, which quote conversations.
+A shared knowledge base is mirrored as written.
 
 ### The tarball is untrusted
 
@@ -267,7 +280,8 @@ action is the "Copy into my KB" button on an upstream paper in the web UI.
 
 ## Contributing back
 
-`acadus-kb contribute paper|concept|challenge REF --to UPSTREAM` sends one of
+`acadus-kb contribute paper|concept|challenge REF --to UPSTREAM` (and
+`acadus-kb ideation contribute IDEA --to UPSTREAM` for an idea) sends one of
 your own records to an upstream, where a maintainer approves or rejects it,
 and `acadus-kb contributions` shows what became of it. What is sent, what
 stays private, and how review works are in

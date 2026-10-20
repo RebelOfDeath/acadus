@@ -219,3 +219,35 @@ def test_anthropic_doctor_shows_host_only_and_checks_the_named_key(kb, server, m
     server.stop()
     res = check(kb)
     assert SECRET not in json.dumps(res) and not {c["check"]: c for c in res["checks"]}["base_url"]["ok"]
+
+
+# provider.timeout_s reaches every provider's calls (the ideation turn lock's bound depends on it) -----------------------
+
+def test_the_configured_timeout_reaches_every_provider_kind(monkeypatch):
+    from acadus_kb.providers.claude_cli import ClaudeCLI
+    from acadus_kb.providers.codex_cli import CodexCLI
+    from acadus_kb.providers.openai_compat import OpenAICompatible
+    cfg = Config({"provider": {"timeout_s": 77, "base_url": "https://gw.example.com/v1"}})
+    assert ClaudeCLI(cfg).timeout == 77 and CodexCLI(cfg).timeout == 77
+    monkeypatch.setenv("OPENAI_API_KEY", "k-123456")
+    assert OpenAICompatible(cfg).timeout == 77
+    client = fa.install(monkeypatch, [])
+    AnthropicSDK(cfg)
+    assert client.ctor["timeout"] == 77.0
+    client = fa.install(monkeypatch, [])
+    AnthropicSDK(Config({}))
+    assert "timeout" not in client.ctor, "at the default: the SDK's own, as before"
+
+
+def test_bounded_provider_hands_each_kind_the_explicit_timeout(golden_kb, monkeypatch):
+    from acadus_kb.ideation import converse
+    monkeypatch.setenv("OPENAI_API_KEY", "k-123456")
+    for kind, extra in (("claude-cli", {}), ("codex-cli", {}), ("openai-compatible", {"base_url": "https://gw.example.com/v1"})):
+        golden_kb.config.set("provider.kind", kind)
+        for k, v in extra.items():
+            golden_kb.config.set(f"provider.{k}", v)
+        assert converse.bounded_provider(golden_kb, 42).timeout == 42, kind
+    golden_kb.config.set("provider.kind", "anthropic-sdk")
+    client = fa.install(monkeypatch, [])
+    converse.bounded_provider(golden_kb, 42)
+    assert client.ctor["timeout"] == 42.0

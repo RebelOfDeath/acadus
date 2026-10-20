@@ -640,13 +640,13 @@ def build_app(cfg, db: D.DB | None = None, worker_command: list[str] | None = No
         sha = hosting.head(root)
         if sha is None:
             raise OpError(409, "this KB has no commits yet")
-        etag = f'"{sha}"'
+        etag = f'"{sha}{hosting.snapshot_tag(root, sha)}"'
         wanted = [t.strip().removeprefix("W/") for t in (request.headers.get("if-none-match") or "").split(",")]
         if etag in wanted or "*" in wanted:
             return Response(status_code=304, headers={"etag": etag, "cache-control": "private, no-cache"})
         sha, path = hosting.cached_snapshot(cfg, ctx.kb["slug"], root)
         return FileResponse(path, media_type="application/gzip", headers={
-            "etag": f'"{sha}"', "cache-control": "private, no-cache",
+            "etag": f'"{sha}{hosting.snapshot_tag(root, sha)}"', "cache-control": "private, no-cache",
             "content-disposition": f'attachment; filename="{ctx.kb["slug"]}-{sha[:12]}.tar.gz"'})
 
     @require("reader")
@@ -665,8 +665,10 @@ def build_app(cfg, db: D.DB | None = None, worker_command: list[str] | None = No
             return JSONResponse(kbweb.HostedEnv(srv, ctx.kb, ctx).start_add(request, ctx.body.get("items"),
                                                                               ctx.body.get("decisions")), status_code=202)
         kind = need(ctx.body, "kind")
-        if not authz.at_least(ctx.role, min_role(kind)):
-            raise AuthError(403, f"this needs the {min_role(kind)} role on this KB")
+        # A kind of an extension is known only for a KB that enables it, so that KB is opened to ask.
+        floor = min_role(kind, hosting.open_kb(cfg, srv.db, ctx.kb) if "." in kind else None)
+        if not authz.at_least(ctx.role, floor):
+            raise AuthError(403, f"this needs the {floor} role on this KB")
         job = W.submit(ctx.kb, kind, ctx.body.get("args"), actor(ctx))
         return JSONResponse(job_public(job, ctx.kb["slug"]), status_code=202)
 

@@ -344,7 +344,7 @@ def test_a_pull_that_fails_while_indexing_keeps_the_previous_mirror(mine, hax, h
     paper_pdf(hax.root / "inbox", "q", title="Another Study", authors=["Grace Hopper"], arxiv=None, doi="10.1000/hax.3")
     run_sync(hax)
     with monkeypatch.context() as m:
-        m.setattr(up, "_build_mirror", lambda tmp: (_ for _ in ()).throw(KBError("disk full")))
+        m.setattr(up, "_build_mirror", lambda tmp, kb=None: (_ for _ in ()).throw(KBError("disk full")))
         res = pull(mine)
     assert res["upstreams"][0]["status"] == "failed"
     assert len(Store(up.layer_kb(mine, "hax")).paper_ids()) == 1

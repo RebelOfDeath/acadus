@@ -37,7 +37,7 @@ from starlette.requests import Request
 from starlette.responses import FileResponse, HTMLResponse, JSONResponse, PlainTextResponse, RedirectResponse, Response
 from starlette.routing import Route
 
-from .. import ask as ask_mod, personal, web
+from .. import ask as ask_mod, extensions, personal, web
 from ..kb import KBError, Store
 from ..util import now_utc
 from . import authz, db as D, hosting
@@ -45,7 +45,7 @@ from .admin import OpError
 from .auth import AuthError
 from .jobs import ACTIVE, job_public, min_role
 
-NOTES_MAX = 100_000
+NOTES_MAX = web.NOTES_MAX
 HUB_KEEP_S = 3600
 PAGE_CSP = ("default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; "
             "connect-src 'self'; font-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'")
@@ -107,6 +107,41 @@ def force_provider(cfg, kb) -> None:
     kb.config.set("web.ask_engine", "harness")
     for key, value in cfg.capped_ask_limits(kb).items():
         kb.config.set(key, value)
+    mark_forced(kb, cfg.limit_ask_budget_usd)
+
+
+def mark_forced(kb, budget_ceiling) -> None:
+    """Tells the core (and every extension through it) that this KB runs under the server's provider: an
+    extension's own model keys are ignored and its budgets are held to `limits.ask_budget_usd` (see
+    `extensions.server_forced` and `extensions.capped_budget`)."""
+    kb.config.set("server.forced", True)
+    if budget_ceiling is not None:
+        kb.config.set("server.ask_budget_ceiling", float(budget_ceiling))
+
+
+def claim_run_slot(srv):
+    """What every paid run an extension starts on the server goes through, a streamed route and an MCP tool alike:
+    the server's model key must be set and a slot of `jobs.max_concurrent_asks` must be free. Returns the function
+    that gives the slot back; raises a `KBError` (an `OpError` 429 when the slots are taken) otherwise."""
+    if not srv.cfg.secret(srv.cfg.model_key_env):
+        raise KBError(f"this needs the server's model key in ${srv.cfg.model_key_env} (jobs.model_key_env)")
+    if not srv.ask_slots.acquire(blocking=False):
+        raise OpError(429, "the server is answering as many questions as jobs.max_concurrent_asks allows; try again shortly")
+    return srv.ask_slots.release
+
+
+def paid_gate(srv):
+    """The `paid_gate` of a hosted MCP server: a context manager that holds a slot for the length of one call."""
+    import contextlib
+
+    @contextlib.contextmanager
+    def gate():
+        release = claim_run_slot(srv)
+        try:
+            yield
+        finally:
+            release()
+    return gate
 
 
 class HostedEnv:
@@ -127,7 +162,7 @@ class HostedEnv:
 
     # Jobs ---------------------------------------------------------------------------------------
     def job(self, kind: str, args: dict) -> dict:
-        need = min_role(kind)
+        need = min_role(kind, self.kb)
         if not authz.at_least(self.role, need):
             raise AuthError(403, f"this needs the {need} role on this KB")
         job = self.srv.worker.submit(self.kb_row, kind, args, self.email)
@@ -212,6 +247,13 @@ class HostedEnv:
                                      upstreams={layer: {"root": str(source.root), "kb_id": row["id"]}})
         return {"id": f"job-{job['id']}", "job": job_public(job, self.kb_row["slug"])}
 
+    def contribute_extension(self, request, extension, kind, ref, to, plan=False) -> dict:
+        """An extension's contribution to an upstream on this server (`contrib.from_hosted`)."""
+        from types import SimpleNamespace
+        from . import contrib
+        return contrib.from_hosted(self.srv, SimpleNamespace(ident=self.ident, kb=self.kb_row, role=self.role),
+                                   {"kind": kind, "extension": extension, "id": ref, "to": to, "plan": bool(plan)})
+
     # Ask ----------------------------------------------------------------------------------------
     def start_ask(self, request, question, about, layer=None):
         from ..upstreams import select_layers
@@ -252,6 +294,25 @@ class HostedEnv:
 
         threading.Thread(target=run, daemon=True, name=f"ask-{item['id']}").start()
         return {"id": item["id"]}
+
+    def start_run(self, request, kind: str, run, **meta) -> dict:
+        """What an extension's route uses to stream a model run, as Ask is streamed: a slot of
+        `jobs.max_concurrent_asks`, the server's model key required, and a stream only this person can read."""
+        web.check_meta(meta)
+        release = claim_run_slot(self.srv)
+        try:
+            _prune(self.srv.hub)
+            item = self.srv.hub.new(kind, owner=self.email, kb_id=self.kb_row["id"], at=time.time(), **meta)
+            return {"id": web._spawn(self.srv.hub, item, run, after=release)}
+        except BaseException:
+            release()
+            raise
+
+    def wrote(self, request, message: str, **audit) -> None:
+        """Commits what an in-process write changed in the record folders, and audits it (who and what, never text)."""
+        hosting.commit_changes(self.kb, f"acadus-kb server: {message} ({self.email})")
+        with self.srv.db.tx() as con:
+            D.audit_row(con, self.email, "ext.write", self.kb_row["slug"], what=message, **audit)
 
     def asks(self, request):
         with self.srv.db.read() as con:
@@ -449,12 +510,19 @@ def routes(srv, require, resolve_kb) -> list:
         handler.acadus_level = None
         return handler
 
+    def not_enabled(wr, env):
+        """A route of an extension this KB does not enable is as absent as any unknown route. Checked after the
+        role, so a KB the caller cannot read still answers as it always does."""
+        return wr.ext is not None and wr.ext not in {e.name for e in extensions.enabled(env.kb)}
+
     def json_route(wr, level):
         fn = OVERRIDES.get((wr.method, wr.path), wr.fn)
 
         @require(level)
         def handler(request, ctx):
             env = HostedEnv(srv, ctx.kb, ctx)
+            if not_enabled(wr, env):
+                return PlainTextResponse("Not Found", status_code=404)
             try:
                 return fn(env, request, ctx.body)
             except (KeyError, TypeError, ValueError) as e:
@@ -466,6 +534,8 @@ def routes(srv, require, resolve_kb) -> list:
         async def handler(request, ctx):
             form = await request.form(max_part_size=web.UPLOAD_MAX)
             env = await run_in_threadpool(HostedEnv, srv, ctx.kb, ctx)
+            if not_enabled(wr, env):
+                return PlainTextResponse("Not Found", status_code=404)
             (env.kb.root / "inbox").mkdir(exist_ok=True)   # git keeps no empty folder, so an imported KB may lack it
             return await run_in_threadpool(wr.fn, env, request, form)
         return handler
@@ -496,7 +566,14 @@ def routes(srv, require, resolve_kb) -> list:
                 return RedirectResponse(f"/auth/login?next=/kb/{slug}/", status_code=302)
             return HTMLResponse(error_page(status, getattr(e, "message", str(e))), status_code=status,
                                 headers={"content-security-policy": PAGE_CSP})
-        html = web._web_dir().joinpath("index.html").read_text(encoding="utf-8")
+        exts = []
+        if extensions.installed():      # open the KB only when there is an extension that it could enable
+            try:
+                kb = await run_in_threadpool(hosting.open_kb, cfg, srv.db, kb_row, ident.email)
+                exts = extensions.enabled(kb)
+            except Exception:           # a KB whose config cannot be read gets the page it always got
+                exts = []
+        html = web.index_html(exts)
         meta = f'<meta name="acadus-kb-server" content="{_attr(kb_row["slug"])}">\n'
         return HTMLResponse(html.replace("<head>\n", "<head>\n  " + meta, 1),
                             headers={"content-security-policy": PAGE_CSP, "cache-control": "no-store"})
@@ -514,12 +591,34 @@ def routes(srv, require, resolve_kb) -> list:
         return PlainTextResponse("ok")
     healthz.acadus_level = "public"
 
-    for wr in [*web.ROUTES, *HOSTED]:
+    async def ext_static(request: Request):
+        """An installed extension's asset. Public like the core's, and not tied to a KB: the page that loads
+        it is the one that checks the KB enables the extension, and a lookup here would tell anyone which
+        KBs exist and what they enable."""
+        try:
+            hosting.check_slug(request.path_params["slug"])
+        except KBError:
+            return PlainTextResponse("not found", status_code=404)
+        ext = extensions.installed().get(request.path_params["ext"])
+        f = web.ext_asset(ext, request.path_params["name"]) if ext else None
+        if f is None:
+            return PlainTextResponse("not found", status_code=404)
+        from importlib import resources
+        with resources.as_file(f) as path:
+            return FileResponse(path, headers={"cache-control": "no-cache"})
+    ext_static.acadus_level = "public"
+
+    ext_wrs = [wr for e in extensions.installed().values() for wr in web.ext_routes(e)]
+    roles = {**ROLES, **ext_role_entries(ext_wrs)}
+    table = [*web.ROUTES, *HOSTED, *ext_wrs]
+    if extensions.installed():
+        out.append(Route("/kb/{slug}/x/{ext}/{name}", ext_static))
+    for wr in table:
         key = (wr.method, wr.path)
         if key in SERVED_BY_APP:
             continue
         path = "/kb/{slug}" + wr.path
-        level = ROLES.get(key)
+        level = roles.get(key)
         if wr.kind == "static":
             out.append(Route("/kb/{slug}/mcp", HostedMCP(srv, resolve_kb), methods=["GET", "POST", "DELETE"]))
         if level is None:
@@ -532,6 +631,12 @@ def routes(srv, require, resolve_kb) -> list:
             endpoint = {"stream": stream, "page": page, "static": static, "health": healthz}[wr.kind]
         out.append(Route(path, endpoint, methods=[wr.method]))
     return out
+
+
+def ext_role_entries(wrs) -> dict:
+    """The `ROLES` entries of extension routes, each from the role declared next to the route. A route
+    declared without one has no entry, and so is refused."""
+    return {(wr.method, wr.path): wr.role for wr in wrs if wr.role}
 
 
 def _attr(text: str) -> str:
@@ -652,8 +757,11 @@ class HostedMCP:
 
         def build():
             kb = hosting.open_kb(srv.cfg, srv.db, kb_row, user=ident.email, kb_scope=ident.kb_scope)
-            server = build_server(kb, user=ident.email, role=role, tools=names, layers=layers, source=ident.email,
-                                  explain_errors=True)
+            force_provider(srv.cfg, kb)       # the server's provider and ceilings, as on every other hosted path
+            # The extension tools of this KB follow the core's; `names` was chosen before the KB was open.
+            offered = names + [t.name for t in T.select(role=role, writes=not ident.read_only, kb=kb) if t.name not in T.REGISTRY]
+            server = build_server(kb, user=ident.email, role=role, tools=offered, layers=layers, source=ident.email,
+                                  explain_errors=True, paid_gate=paid_gate(srv))
             return kb, getattr(server, "_lowlevel_server", None) or getattr(server, "_mcp_server")
 
         def cached():

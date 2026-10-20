@@ -32,7 +32,14 @@ Approving goes through the writers the pipeline uses:
   base's registry, and the validation gate runs over everything.
 
 Approving never calls a model or the network. Each record that arrives by
-contribution carries `contributed_by` and `contributed_at`."""
+contribution carries `contributed_by` and `contributed_at`.
+
+An enabled extension can add kinds of contribution (`extensions.ContributionKind`).
+Such a payload is `{format, kind, extension, body}`: a KB that does not enable the
+extension refuses it, every payload passes the personal-state refusal and the size
+caps above first, and then the extension's own `sanitize` checks `body`. The
+extension files its own proposal kind, which only this path files; the server's
+table, the statuses, and `acadus-kb contributions` treat it like a core kind."""
 from __future__ import annotations
 
 import copy
@@ -59,6 +66,10 @@ PERSONAL_KEYS = {"reading", "read_at", "priority", "added_at", "notes", "persona
                  "focus", "focus_concepts"}
 NOTES_MARK = re.compile(r"(?mi)^[ \t]{0,3}#{1,6}[ \t]*(?:my[ \t]+|personal[ \t]+)?notes[ \t]*$")
 READING_MARK = re.compile(r"(?m)^[ \t]*(?:reading[ \t]*:[ \t]*(?:\{|$)|read_at[ \t]*:)")
+# The widths of the server's `contributions.item` and `.title` columns: an extension's item id and title are
+# refused above them, on every path, so a payload that fits in a folder cannot fail on the server.
+ITEM_MAX = 200
+TITLE_MAX = 1000
 PAPER_ID = r"^[a-z0-9]+-[a-z0-9]{6}$"
 SLUG = r"^[a-z0-9][a-z0-9-]{0,119}$"
 KINDS = {"paper": "contribute-paper", "concept": "contribute-concept", "challenge": "contribute-concept"}
@@ -128,6 +139,12 @@ SCHEMA = {
                            "definition": _str(5000), "parents": _links(), "about": _links()}},
     },
 }
+
+
+EXT_SCHEMA = {
+    "type": "object", "additionalProperties": False, "required": ["format", "kind", "extension", "body"],
+    "properties": {"format": {"const": FORMAT}, "kind": _str(16, pattern=r"^[a-z][a-z0-9-]*$"),
+                   "extension": _str(40, pattern=r"^[a-z][a-z0-9-]*$"), "body": {"type": "object"}}}
 
 
 # Checking a payload ------------------------------------------------------------------------
@@ -203,6 +220,8 @@ def sanitize(payload, kb=None) -> dict:
     if found:
         raise ContributionError(f"refused: the payload carries personal state ({found}); a contribution never holds "
                                 "reading status or personal notes")
+    if "extension" in payload:
+        return _sanitize_extension(payload, kb)
     err = _first_error(jsonschema.Draft7Validator(SCHEMA), payload)
     if err:
         raise ContributionError(f"not a contribution: {err}")
@@ -236,6 +255,35 @@ def sanitize(payload, kb=None) -> dict:
     return clean
 
 
+def _sanitize_extension(payload: dict, kb) -> dict:
+    """An extension's payload after the core's own refusals: the envelope, then the extension's `sanitize` on the
+    body, and only when this KB enables the extension."""
+    import jsonschema
+    from . import extensions
+    err = _first_error(jsonschema.Draft7Validator(EXT_SCHEMA), payload)
+    if err:
+        raise ContributionError(f"not a contribution: {err}")
+    name, kind = payload["extension"], payload["kind"]
+    if kind in KINDS:
+        raise ContributionError(f"{kind!r} is a core kind; it has no extension")
+    found = extensions.contribution_kind(kb, kind, name) if kb is not None else None
+    if found is None:
+        raise ContributionError(f"this knowledge base does not take {kind} contributions: the {name} extension is not "
+                                "enabled here")
+    try:
+        body = found[1].sanitize(copy.deepcopy(payload["body"]))
+    except ContributionError:
+        raise
+    except KBError as e:
+        raise ContributionError(f"not a {kind} contribution: {e}")
+    ck = found[1]
+    if len(str(ck.item(body))) > ITEM_MAX:
+        raise ContributionError(f"the id of the {kind} is longer than {ITEM_MAX} characters")
+    if len(str(ck.title(body))) > TITLE_MAX:
+        raise ContributionError(f"the title of the {kind} is longer than {TITLE_MAX} characters")
+    return {"format": FORMAT, "kind": kind, "extension": name, "body": body}
+
+
 def digest(clean: dict, contributor: str) -> str:
     return hashlib.sha256(json.dumps({"c": contributor, "p": clean}, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
 
@@ -244,6 +292,9 @@ def digest(clean: dict, contributor: str) -> str:
 
 def patch_of(clean: dict, contributor: str) -> dict:
     """The proposal's patch: the checked payload and who sent it."""
+    if "extension" in clean:
+        return {"contributor": contributor, "extension": clean["extension"], "contribution": clean["kind"],
+                "body": clean["body"]}
     if clean["kind"] == "paper":
         return {"contributor": contributor, **clean["paper"]}
     return {"contributor": contributor, "subject_type": clean["kind"], **clean["entry"]}
@@ -251,6 +302,8 @@ def patch_of(clean: dict, contributor: str) -> dict:
 
 def payload_of(patch: dict) -> dict:
     """The payload a patch was made from (to check it again before applying)."""
+    if "extension" in patch:
+        return {"format": FORMAT, "kind": patch["contribution"], "extension": patch["extension"], "body": patch["body"]}
     body = {k: v for k, v in patch.items() if k != "contributor"}
     if "subject_type" in body:
         kind = body.pop("subject_type")
@@ -260,13 +313,49 @@ def payload_of(patch: dict) -> dict:
 
 def item_of(patch: dict) -> tuple[str, str]:
     """(kind, the id in the contributor's knowledge base)."""
+    if "extension" in patch:
+        ck = _installed(patch)
+        return patch["contribution"], str(ck.item(patch["body"])) if ck else ""
     if "subject_type" in patch:
         return patch["subject_type"], patch["slug"]
     return "paper", patch["paper_id"]
 
 
+def _installed(patch: dict):
+    from . import extensions
+    return extensions.installed_contribution(patch.get("extension"), patch.get("contribution"))
+
+
+def known_kind(payload) -> str | None:
+    """The kind a payload names when it is one this process knows (a core kind, or one an installed extension
+    declares), else None: what an audit row may record without echoing arbitrary text."""
+    if not isinstance(payload, dict):
+        return None
+    kind = payload.get("kind")
+    if kind in KINDS:
+        return kind
+    if isinstance(kind, str) and isinstance(payload.get("extension"), str) \
+            and _installed({"extension": payload["extension"], "contribution": kind}) is not None:
+        return kind
+    return None
+
+
+def title_of(clean_or_patch: dict) -> str:
+    """A short label for a contribution (a checked payload or a patch), for lists and the server's table."""
+    if "extension" in clean_or_patch:
+        ck = _installed(clean_or_patch) if "contribution" in clean_or_patch else \
+            _installed({"extension": clean_or_patch["extension"], "contribution": clean_or_patch["kind"]})
+        body = clean_or_patch["body"]
+        return str(ck.title(body) if ck else "")[:300]
+    if "kind" in clean_or_patch:
+        return clean_or_patch["paper"]["fields"]["title"] if clean_or_patch["kind"] == "paper" else clean_or_patch["entry"]["label"]
+    return clean_or_patch.get("fields", {}).get("title") or clean_or_patch.get("label")
+
+
 def ours(p: dict) -> bool:
-    return p.get("kind") in ("contribute-paper", "contribute-concept") and isinstance(p.get("patch"), dict)
+    from . import extensions
+    return (p.get("kind") in ("contribute-paper", "contribute-concept") or p.get("kind") in extensions.contribution_proposal_kinds()) \
+        and isinstance(p.get("patch"), dict)
 
 
 def open_for(store, contributor: str, kind: str, item: str) -> dict | None:
@@ -306,11 +395,13 @@ def file_contribution(kb, store, clean: dict, contributor: str, pdf_path: Path |
     contribution came again unchanged, or there is nothing to add."""
     kind = clean["kind"]
     patch = patch_of(clean, contributor)
-    pkind = KINDS[kind]
     item = item_of(patch)[1]
     held = open_for(store, contributor, kind, item)
     if held:
         return _no_op(f"your contribution of {item} is already waiting for review", proposal=held["id"], state="open")
+    if "extension" in clean:
+        return _file_extension(kb, store, clean, patch, contributor)
+    pkind = KINDS[kind]
     if kind == "paper":
         summary, rationale, evidence, extra = _paper_texts(kb, store, patch, pdf_path)
         if extra.get("nothing_to_add"):
@@ -327,6 +418,21 @@ def file_contribution(kb, store, clean: dict, contributor: str, pdf_path: Path |
         return _no_op(f"the same contribution was rejected on {prop['decision']['at'][:10]}; it is not filed again "
                       "unchanged", proposal=prop["id"], state="rejected")
     return {"status": "success", "proposal": prop["id"], "kind": pkind, "state": "open"}
+
+
+def _file_extension(kb, store, clean: dict, patch: dict, contributor: str) -> dict:
+    from . import extensions
+    found = extensions.contribution_kind(kb, clean["kind"], clean["extension"])
+    if found is None:
+        raise ContributionError(f"this knowledge base does not take {clean['kind']} contributions: the "
+                                f"{clean['extension']} extension is not enabled here")
+    prop = found[1].file(kb, store, patch, contributor)
+    if prop.get("status") == "no-op":
+        return prop
+    if (prop.get("decision") or {}).get("outcome") == "rejected":
+        return _no_op(f"the same contribution was rejected on {prop['decision']['at'][:10]}; it is not filed again "
+                      "unchanged", proposal=prop["id"], state="rejected")
+    return {"status": "success", "proposal": prop["id"], "kind": found[1].kind, "state": "open"}
 
 
 def _stash_pdf(kb, patch: dict, pdf_path: Path | None) -> None:
@@ -506,15 +612,14 @@ def mine(store, contributor: str) -> list[dict]:
             continue
         kind, item = item_of(p["patch"])
         d = p.get("decision") or {}
-        rows.append({"proposal": p["id"], "kind": kind, "item": item, "title": p["patch"].get("fields", {}).get("title")
-                     or p["patch"].get("label"), "status": d.get("outcome") or "open", "sent_at": p["created_at"],
+        rows.append({"proposal": p["id"], "kind": kind, "item": item, "title": title_of(p["patch"]), "status": d.get("outcome") or "open", "sent_at": p["created_at"],
                      "decided_at": d.get("at"), "note": d.get("note"), "result": result_of(d.get("applied") or {})})
     return sorted(rows, key=lambda r: r["sent_at"])
 
 
 def result_of(applied: dict) -> dict:
     """The part of an applied decision a contributor sees: where it went."""
-    return {k: applied[k] for k in ("paper_id", "slug", "subject_type", "merged_into") if applied.get(k)}
+    return {k: applied[k] for k in ("paper_id", "slug", "subject_type", "merged_into", "idea", "version") if applied.get(k)}
 
 
 # Applying ----------------------------------------------------------------------------------
