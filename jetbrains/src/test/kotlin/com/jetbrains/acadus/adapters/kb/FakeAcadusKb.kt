@@ -18,14 +18,14 @@ import java.io.File
  * the token), or `offline`. An `[[upstreams]]` entry named `reject-me` makes `upstreams` fail, to
  * exercise the plugin undoing a change acadus-kb will not read.
  */
-class FakeAcadusKb(private val dir: File, version: String = "1.1.0", contribute: Boolean = false, ideation: Boolean = true, runExport2: Boolean = true, experimentBundle: Boolean = true) {
+class FakeAcadusKb(private val dir: File, version: String = "1.1.0", contribute: Boolean = false, ideation: Boolean = true, runExport2: Boolean = true, experimentBundle: Boolean = true, sessionSeed: Boolean = false, readOnlyMcp: Boolean = false) {
 
     val executable: File = File(dir, "acadus-kb")
     private val log = File(dir, "calls.log")
     private val envLog = File(dir, "env.log")
 
     init {
-        executable.writeText(SCRIPT.replace("@VERSION@", version).replace("@CONTRIBUTE@", if (contribute) "True" else "False").replace("@IDEATION@", if (ideation) "True" else "False").replace("@EXPORT2@", if (runExport2) "True" else "False").replace("@BUNDLE@", if (experimentBundle) "True" else "False"))
+        executable.writeText(SCRIPT.replace("@VERSION@", version).replace("@CONTRIBUTE@", if (contribute) "True" else "False").replace("@IDEATION@", if (ideation) "True" else "False").replace("@EXPORT2@", if (runExport2) "True" else "False").replace("@BUNDLE@", if (experimentBundle) "True" else "False").replace("@SEED@", if (sessionSeed) "True" else "False").replace("@READONLY@", if (readOnlyMcp) "True" else "False"))
         executable.setExecutable(true)
     }
 
@@ -48,6 +48,18 @@ class FakeAcadusKb(private val dir: File, version: String = "1.1.0", contribute:
 
     /** One JSON object per `ideation suggest` or `propose-edit` call: `{command, args}`, the values as `--flag=value`. */
     fun proposalCalls(): List<String> = File(dir, "proposals.log").let { if (it.isFile) it.readLines() else emptyList() }
+
+    /** What `ideation trajectory IDEA` answers for the idea named in [json]'s `idea.id` (any other idea: no such idea). */
+    fun setTrajectory(json: String) = File(dir, "trajectory.json").writeText(json)
+
+    /** What `ideation result show` answers, whatever the id. */
+    fun setResultShow(json: String) = File(dir, "result-show.json").writeText(json)
+
+    /** One JSON array per `ideation session new` call. */
+    fun sessionCalls(): List<String> = File(dir, "sessions.log").let { if (it.isFile) it.readLines() else emptyList() }
+
+    /** One JSON array per `ideation say` call that was not a `--plan`: a turn, which a real acadus-kb pays a model for. */
+    fun sayCalls(): List<String> = File(dir, "says.log").let { if (it.isFile) it.readLines() else emptyList() }
 
     fun pullMode(mode: String) = File(dir, "pull-mode").writeText(mode)
 
@@ -85,7 +97,10 @@ if len(args) == 2 and args[1] == "--help":
     if args[0] == "ideation" and not @IDEATION@:
         print("usage: acadus-kb [-h] ...\nacadus-kb: error: argument command: invalid choice: 'ideation'", file=sys.stderr)
         sys.exit(2)
-    print("usage: acadus-kb " + args[0])
+    print("usage: acadus-kb " + args[0] + (" [--read-only]" if args[0] == "serve" and @READONLY@ else ""))
+    sys.exit(0)
+if args[:3] == ["ideation", "session", "new"] and args[-1:] == ["--help"]:
+    print("usage: acadus-kb ideation session new [-h] [-q] [--title TITLE]" + (" [--seed TEXT]" if @SEED@ else "") + " [--group] [--user EMAIL]")
     sys.exit(0)
 kb = None
 if args and args[0] == "--kb":
@@ -195,7 +210,40 @@ elif cmd == "ideation" and args[1] == "show":
         "grounding": [{"target": "lovelace2024trust-5nqmw5#c3", "relation": "supports", "evidence": "showing uncertainty improved calibration"}],
         "ref": "acadus-kb:kb-3vw0f207sqhmnf7wbj3bk3fda8/%s@2" % args[2]}))
 elif cmd == "ideation" and args[1] == "trajectory":
-    print(json.dumps({"status": "success", "events": [{"at": "2026-10-01T10:00:00Z", "kind": "version", "version": 1, "statement": "First statement"}, {"at": "2026-10-02T10:00:00Z", "kind": "version", "version": 2, "statement": "Second statement"}]}))
+    custom = here / "trajectory.json"
+    if custom.is_file():
+        body = json.loads(custom.read_text())
+        if body["idea"]["id"] != args[2]:
+            print(json.dumps({"status": "failure", "error": "no idea %r" % args[2]}))
+            sys.exit(1)
+        print(json.dumps(body))
+    else:
+        print(json.dumps({"status": "success", "events": [{"at": "2026-10-01T10:00:00Z", "kind": "version", "version": 1, "statement": "First statement"}, {"at": "2026-10-02T10:00:00Z", "kind": "version", "version": 2, "statement": "Second statement"}]}))
+elif cmd == "ideation" and args[1:3] == ["result", "show"]:
+    shown = here / "result-show.json"
+    if shown.is_file():
+        print(shown.read_text().strip())
+    else:
+        print(json.dumps({"status": "failure", "error": "no result %r" % args[3]}))
+        sys.exit(1)
+elif cmd == "ideation" and args[1:3] == ["session", "new"]:
+    with (here / "sessions.log").open("a") as f:
+        f.write(json.dumps(args[3:]) + "\n")
+    title = [a for a in args if a.startswith("--title=")]
+    if "NOSESSION" in json.dumps(args):
+        print(json.dumps({"status": "failure", "reason": "a group session needs a shared knowledge base"}))
+        sys.exit(1)
+    print(json.dumps({"status": "success", "session": "session-20261031-fake01", "title": title[0].split("=", 1)[1] if title else "", "kind": "chat"}))
+elif cmd == "ideation" and args[1] == "say":
+    if "--plan" in args:
+        print(json.dumps({"status": "success", "plan": True, "session": args[3], "estimate": {"reply_usd": 0.0521, "extract_usd": 0.0128, "total_usd": 0.0649}, "turn_budget_usd": 0.5}))
+    else:
+        with (here / "says.log").open("a") as f:
+            f.write(json.dumps(args[2:]) + "\n")
+        if "FAILSAY" in json.dumps(args):
+            print(json.dumps({"status": "failure", "reason": "the model did not answer"}))
+            sys.exit(1)
+        print(json.dumps({"status": "success", "session": args[2], "reply": "ok"}))
 elif cmd == "ideation" and args[1] == "list":
     print(json.dumps({"status": "success", "ideas": [{"id": "idea-trust-probe-l5hip2", "type": "hypothesis", "status": "active", "version": 2, "title": "Trust probe"}], "total": 1}))
 elif cmd == "ideation" and args[1] in ("suggest", "propose-edit"):

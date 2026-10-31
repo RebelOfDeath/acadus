@@ -30,7 +30,9 @@ data class RecordExperimentResultInfo(
     val experimentIncluded: Boolean = true,
     /** The attempts made, in order: `acadus-run/2 with the experiment bundle`, then the fallbacks. */
     val attempts: List<String> = emptyList(),
-    val acadusKbResult: String? = null
+    val acadusKbResult: String? = null,
+    /** What to do next, when a result was recorded: `acadus_discuss_result` starts a session about it. */
+    val next: String? = null
 )
 
 /**
@@ -96,7 +98,8 @@ class ExperimentResultRecorder(private val project: Project) {
                     success = true, supported = true, message = if (id != null) "Recorded $id." else "Recorded the result.",
                     resultId = id, runs = exported.runs, bundlePath = bundle?.let { relative(it) }, exportFormat = exported.runFormat,
                     experimentIncluded = !omit, attempts = attempts.toList(),
-                    acadusKbResult = res.stdout.lines().lastOrNull { it.isNotBlank() }?.trim()
+                    acadusKbResult = res.stdout.lines().lastOrNull { it.isNotBlank() }?.trim(),
+                    next = id?.let { com.jetbrains.acadus.trajectory.DiscussResultService.hint(it) }
                 )
             }
             val text = res.failureMessage() + "\n" + res.stdout + "\n" + res.stderr

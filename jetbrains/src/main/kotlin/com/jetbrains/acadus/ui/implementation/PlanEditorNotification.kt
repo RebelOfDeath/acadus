@@ -21,14 +21,19 @@ class PlanEditorNotification : EditorNotificationProvider, DumbAware {
                 PlanStatus.DRAFT -> EditorNotificationPanel(EditorNotificationPanel.Status.Info).apply {
                     text = "Draft plan for ${plan.idea.short}. Edit it, then approve it."
                     createActionLabel("Approve plan") { ImplementationFlows.approve(project, plan.id) }
+                    createActionLabel("Idea trajectory") { com.jetbrains.acadus.ui.TrajectoryTab.open(project, plan.idea.idea) }
                 }
                 PlanStatus.APPROVED -> EditorNotificationPanel(EditorNotificationPanel.Status.Success).apply {
                     text = "Approved plan for ${plan.idea.short}."
                     createActionLabel("Implement plan") { ImplementationFlows.implement(project, plan) }
                     createActionLabel("Review the diff") { ImplementationFlows.review(project, plan.id) }
                     createActionLabel("Mark plan implemented") { ImplementationFlows.markImplemented(project, plan.id) }
+                    createActionLabel("Idea trajectory") { com.jetbrains.acadus.ui.TrajectoryTab.open(project, plan.idea.idea) }
                 }
-                else -> null
+                else -> EditorNotificationPanel(EditorNotificationPanel.Status.Info).apply {
+                    text = "Plan for ${plan.idea.short} (${plan.status.wire})."
+                    createActionLabel("Idea trajectory") { com.jetbrains.acadus.ui.TrajectoryTab.open(project, plan.idea.idea) }
+                }
             }
         }
     }

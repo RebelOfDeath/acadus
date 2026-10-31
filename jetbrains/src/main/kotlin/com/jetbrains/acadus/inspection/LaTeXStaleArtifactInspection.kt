@@ -14,17 +14,28 @@ class LaTeXStaleArtifactInspection : LocalInspectionTool() {
     companion object {
         private val FIGURE_COMMENT = Regex("""%\s*acadus:figure\s+id=([A-Za-z0-9_]+)""")
         private val VALUE_MACRO = Regex("""\\acadusvalue\s*\{([A-Za-z0-9_]+)\}""")
+        private const val MIN_LENGTH = 15
+        private const val MAX_LENGTH = 200
+    }
+
+    /**
+     * The id a figure comment or a value macro binds. A comment is one leaf. TeXiFy's PSI makes
+     * `\acadusvalue{id}` a command element of several tokens (the name, the group, the text), so no leaf
+     * holds the macro: it is the element whose whole text is the macro, checked by length first since most
+     * elements are far longer, and not any element that only wraps another with the same text.
+     */
+    private fun artifactIdOf(element: PsiElement): String? {
+        if (element.firstChild == null) return FIGURE_COMMENT.find(element.text)?.groupValues?.get(1)
+        if (element.textLength !in MIN_LENGTH..MAX_LENGTH) return null
+        val text = element.text
+        val id = VALUE_MACRO.matchEntire(text)?.groupValues?.get(1) ?: return null
+        return if (element.children.any { it.text == text }) null else id
     }
 
     override fun buildVisitor(holder: ProblemsHolder, isOnTheFly: Boolean): PsiElementVisitor {
         return object : PsiElementVisitor() {
             override fun visitElement(element: PsiElement) {
-                if (element.firstChild != null) return
-
-                val text = element.text
-                val artifactId = FIGURE_COMMENT.find(text)?.groupValues?.get(1)
-                    ?: VALUE_MACRO.find(text)?.groupValues?.get(1)
-                    ?: return
+                val artifactId = artifactIdOf(element) ?: return
 
                 val project = element.project
                 val graphService = project.service<ProvenanceGraphService>()

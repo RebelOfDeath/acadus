@@ -640,16 +640,89 @@ class KnowledgeBaseService(private val project: Project) : Disposable {
      * base repository's `user.email`. When it finds none ("who is acting?"), the project's own git `user.email` is passed
      * as `--user` and the command repeated; with no such email the refusal is returned as it is.
      */
-    private fun asSomeone(args: List<String>, indicator: ProgressIndicator?): AcadusKbCli.Result {
-        var res = run(args, PLAN_TIMEOUT_MS, indicator)
+    private fun asSomeone(args: List<String>, indicator: ProgressIndicator?, timeoutMs: Int = PLAN_TIMEOUT_MS): AcadusKbCli.Result {
+        var res = run(args, timeoutMs, indicator)
         if (!res.ok && "who is acting" in res.failureMessage()) {
             val email = runCatching {
                 val out = ProcessBuilder("git", "config", "user.email").directory(baseDir()).redirectErrorStream(false).start()
                 out.inputStream.readBytes().toString(Charsets.UTF_8).trim().also { out.waitFor() }
             }.getOrDefault("")
-            if (email.isNotEmpty()) res = run(args + "--user=$email", PLAN_TIMEOUT_MS, indicator)
+            if (email.isNotEmpty()) res = run(args + "--user=$email", timeoutMs, indicator)
         }
         return res.also { refreshIfFolder() }
+    }
+
+    /**
+     * Whether the installed acadus-kb has `serve mcp --read-only`, a server that offers no tool that writes or costs money.
+     * Read from `serve --help` once per executable, so an older acadus-kb (which rejects the flag as an unrecognized argument)
+     * is detected by what it does, not by its version number.
+     */
+    fun mcpReadOnlySupported(): Boolean {
+        val tool = tool()
+        val exe = tool.executable ?: return false
+        return readOnlyMcp.getOrPut(toolKey(tool.prefix, exe)) { AcadusKbCli.helpMentions(exe, listOf("serve"), "--read-only", tool.prefix) }
+    }
+
+    // --- Sessions and trajectories -------------------------------------------------------
+
+    /** What `acadus-kb ideation trajectory ID` answered, whole. Throws when the idea is not in this knowledge base. */
+    fun ideaTrajectory(id: String, indicator: ProgressIndicator? = null): JsonObject {
+        requireIdeation()
+        val clean = id.trim()
+        if (clean.isEmpty()) throw KnowledgeBaseException("Name the idea (an id like idea-trust-calibration-probe-k3x9q2).")
+        val res = run(listOf("ideation", "trajectory", clean), PLAN_TIMEOUT_MS, indicator)
+        val body = res.json
+        if (!res.ok || body == null) throw KnowledgeBaseException("The trajectory of $clean could not be read: ${res.failureMessage()}")
+        return body
+    }
+
+    /** `acadus-kb ideation result show ID`, whole; null when acadus-kb has no such result or cannot say. */
+    fun resultDetails(resultId: String, indicator: ProgressIndicator? = null): JsonObject? {
+        if (ideationProblem() != null) return null
+        val res = run(listOf("ideation", "result", "show", resultId.trim()), PLAN_TIMEOUT_MS, indicator)
+        return res.json?.takeIf { res.ok }
+    }
+
+    /**
+     * Whether `ideation session new` takes `--seed TEXT`, an opening context stored with the session without
+     * calling a model. Read from the command's help, once per executable. No acadus-kb has it today, so
+     * [startSession] normally starts an empty session and the caller sends the seed as a turn.
+     */
+    fun sessionSeedSupported(): Boolean {
+        val tool = tool()
+        val exe = tool.executable ?: return false
+        return seeding.getOrPut(toolKey(tool.prefix, exe)) { AcadusKbCli.helpMentions(exe, listOf("ideation", "session", "new"), "--seed", tool.prefix) }
+    }
+
+    /** A started session: its id and whether [seed] was stored with it (only with [sessionSeedSupported]). */
+    data class StartedSession(val id: String, val seeded: Boolean, val raw: AcadusKbCli.Result)
+
+    /**
+     * `acadus-kb ideation session new --title TITLE`, with `--seed` when acadus-kb takes it and a [seed] is given.
+     * Starting a session calls no model and costs nothing. The session is visible to every reader of the knowledge base.
+     */
+    fun startSession(title: String, seed: String? = null, indicator: ProgressIndicator? = null): StartedSession {
+        requireIdeation()
+        val useSeed = !seed.isNullOrBlank() && sessionSeedSupported()
+        val args = mutableListOf("ideation", "session", "new", "--title=${title.trim()}")
+        if (useSeed) args += "--seed=${seed!!.trim()}"
+        val res = asSomeone(args, indicator)
+        val id = res.string("session")
+        if (!res.ok || id == null) throw KnowledgeBaseException("The session could not be started: ${res.failureMessage()}")
+        return StartedSession(id, useSeed, res)
+    }
+
+    /** `ideation say --plan`: the estimate for a turn, in US dollars, and nothing is called or stored. Null when acadus-kb gave none. */
+    fun sayEstimateUsd(session: String, text: String, indicator: ProgressIndicator? = null): Double? {
+        requireIdeation()
+        val res = asSomeone(listOf("ideation", "say", "--plan", session, text), indicator)
+        return ((res.json?.get("estimate") as? JsonObject)?.get("total_usd") as? kotlinx.serialization.json.JsonPrimitive)?.doubleOrNull
+    }
+
+    /** `ideation say SESSION TEXT`: stores the turn, calls a model for the reply, and files suggestions. This costs money. */
+    fun say(session: String, text: String, indicator: ProgressIndicator? = null): AcadusKbCli.Result {
+        requireIdeation()
+        return asSomeone(listOf("ideation", "say", session, text), indicator, PULL_TIMEOUT_MS)
     }
 
     // --- Setup ---------------------------------------------------------------------------
@@ -938,6 +1011,8 @@ class KnowledgeBaseService(private val project: Project) : Disposable {
         private val versions = ConcurrentHashMap<String, KnowledgeBaseTool>()
         private val contribute = ConcurrentHashMap<String, Boolean>()
         private val ideation = ConcurrentHashMap<String, Boolean>()
+        private val seeding = ConcurrentHashMap<String, Boolean>()
+        private val readOnlyMcp = ConcurrentHashMap<String, Boolean>()
 
         private fun toolKey(prefix: List<String>, executable: String) = (prefix + executable).joinToString("\u0000")
 

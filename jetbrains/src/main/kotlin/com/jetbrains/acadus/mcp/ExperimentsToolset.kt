@@ -281,7 +281,13 @@ class AcadusExperimentsToolset : McpToolset {
         val details = acadusCall { ExperimentOps(it).recordConfirmation(experimentId, outcome, statement, tests) }
         confirmWithUser("Acadus: record an experiment result in the knowledge base", details)
         return acadusTask("Acadus: recording an experiment result") { project, indicator ->
-            ExperimentOps(project).record(experimentId, outcome, statement, tests, indicator)
+            ExperimentOps(project).record(experimentId, outcome, statement, tests, indicator).also { info ->
+                info.resultId?.let {
+                    com.jetbrains.acadus.ui.DiscussResultFlow.offer(
+                        project, info.message, com.jetbrains.acadus.trajectory.ResultFacts(it, outcome.trim().lowercase(), statement.trim(), tests.trim())
+                    )
+                }
+            }
         }
     }
 }

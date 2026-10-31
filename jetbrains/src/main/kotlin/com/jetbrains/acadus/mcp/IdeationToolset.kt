@@ -11,6 +11,9 @@ import com.jetbrains.acadus.engine.RunExportException
 import com.jetbrains.acadus.engine.RunExportService
 import com.jetbrains.acadus.engine.kb.KnowledgeBaseException
 import com.jetbrains.acadus.engine.kb.KnowledgeBaseService
+import com.jetbrains.acadus.trajectory.DiscussResultService
+import com.jetbrains.acadus.trajectory.ResultFacts
+import com.jetbrains.acadus.ui.DiscussResultFlow
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -51,7 +54,9 @@ data class RecordResultInfo(
     /** The recorded result's id, from acadus-kb. */
     val resultId: String? = null,
     /** acadus-kb's own JSON answer on one line: the result and the status proposal it filed. */
-    val acadusKbResult: String? = null
+    val acadusKbResult: String? = null,
+    /** What to do next, when a result was recorded: `acadus_discuss_result` starts a session about it. */
+    val next: String? = null
 )
 
 /** Exporting a run for acadus-kb and recording what it showed as a result on an idea version. */
@@ -128,7 +133,8 @@ internal class IdeationOps(private val project: Project) {
             exportPath = path,
             exportFormat = exported.export.format,
             resultId = id,
-            acadusKbResult = res.stdout.lines().lastOrNull { it.isNotBlank() }?.trim()
+            acadusKbResult = res.stdout.lines().lastOrNull { it.isNotBlank() }?.trim(),
+            next = id?.let { DiscussResultService.hint(it) }
         )
     }
 
@@ -202,7 +208,11 @@ class AcadusIdeationToolset : McpToolset {
         val details = acadusCall { IdeationOps(it).confirmationDetails(runId, outcome, statement, tests) }
         confirmWithUser("Acadus: record a result in the knowledge base", details)
         return acadusTask("Acadus: recording a result") { project, indicator ->
-            IdeationOps(project).recordResult(runId, outcome, statement, tests, indicator)
+            IdeationOps(project).recordResult(runId, outcome, statement, tests, indicator).also { info ->
+                info.resultId?.let {
+                    DiscussResultFlow.offer(project, info.message, ResultFacts(it, outcome.trim().lowercase(), statement.trim(), tests.trim()))
+                }
+            }
         }
     }
 }

@@ -186,6 +186,16 @@ class ExperimentsPanel(private val project: Project, private val parent: Disposa
 
     private fun anyRunning() = listModel.entries.any { it.state == "running" }
 
+    /** Selects experiment [id] in the list; false when the list has no such experiment (yet). */
+    fun select(id: String): Boolean {
+        val row = listModel.entries.indexOfFirst { it.id == id }
+        if (row < 0) return false
+        val view = listTable.convertRowIndexToView(row)
+        listTable.setRowSelectionInterval(view, view)
+        listTable.scrollRectToVisible(listTable.getCellRect(view, 0, true))
+        return true
+    }
+
     private fun showCard() {
         val exp = AcadusRunnerSettings.getInstance(project).runner() == RunnerKind.ACADUS_EXP
         (layout as CardLayout).show(this, if (exp) MAIN else NOTE)
@@ -238,6 +248,9 @@ class ExperimentsPanel(private val project: Project, private val parent: Disposa
         menu.addSeparator()
         menu.add(item("Open Experiment File") { ExperimentActions.openFile(project, id) })
         menu.add(item("Record Result...") { ExperimentActions.recordResult(project, id) })
+        selectedEntry()?.tests?.firstOrNull()?.let { test ->
+            menu.add(item("Idea Trajectory") { TrajectoryTab.open(project, test.idea) })
+        }
     }
 
     private fun runPopup(e: MouseEvent) {
@@ -497,12 +510,19 @@ object ExperimentActions {
         background(project, "Recording experiment $id in the knowledge base") { indicator ->
             try {
                 val info = ExperimentResultRecorder(project).record(id, dialog.outcome(), dialog.statement(), dialog.tests(), indicator)
-                notify(
-                    project,
-                    if (info.success) "${info.message} It cites ${info.runs} runs${if (info.experimentIncluded) "" else "; this acadus-kb is older and stored it without the experiment block"}."
-                    else info.message,
-                    if (info.success) NotificationType.INFORMATION else NotificationType.ERROR
-                )
+                if (info.success && info.resultId != null) {
+                    DiscussResultFlow.offer(
+                        project,
+                        "${info.message} It cites ${info.runs} runs${if (info.experimentIncluded) "" else "; this acadus-kb is older and stored it without the experiment block"}.",
+                        com.jetbrains.acadus.trajectory.ResultFacts(info.resultId, dialog.outcome(), dialog.statement(), dialog.tests())
+                    )
+                } else {
+                    notify(
+                        project,
+                        if (info.success) "${info.message} It cites ${info.runs} runs." else info.message,
+                        if (info.success) NotificationType.INFORMATION else NotificationType.ERROR
+                    )
+                }
             } catch (e: ExperimentResultException) {
                 notify(project, e.message ?: "Recording failed.", NotificationType.ERROR)
             }

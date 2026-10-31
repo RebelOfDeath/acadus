@@ -73,6 +73,7 @@ class ExperimentResultRecorderTest : FakeExpTestCase() {
 
         assertTrue(info.message, info.success)
         assertEquals("result-fake-nk2cvj", info.resultId)
+        assertTrue(info.next, info.next!!.contains("acadus_discuss_result") && info.next!!.contains("result-fake-nk2cvj"))
         assertEquals(2, info.runs)
         assertTrue(info.experimentIncluded)
         assertEquals("acadus-run/2", info.exportFormat)

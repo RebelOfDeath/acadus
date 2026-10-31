@@ -137,7 +137,13 @@ With the acadus-exp runner ([Experiments](experiments.md)):
   citing every finished run, as `acadus_record_result` does for one run: it asks you first, naming the idea version and
   the number of runs, and needs a knowledge base in a local folder with `ideation`. For an acadus-kb that does not read
   the bundle or `acadus-run/2`, `experimentIncluded` is `false` and `attempts` lists what was tried. The agent should
-  ask you for the outcome and the statement.
+  ask you for the outcome and the statement. Its answer, like that of `acadus_record_result`, says in `next` how to continue
+  with `acadus_discuss_result`.
+- `acadus_idea_trajectory(ideaId, kinds, version, limit, open)` returns the timeline of an idea, joining acadus-kb with the
+  project's plans, implementation records, experiments, and runs (see [Ideas and results](ideation.md#the-idea-trajectory)).
+  It only reads.
+- `acadus_discuss_result(resultId, send, session)` starts an ideation session about a result and opens it. Starting costs
+  nothing. Sending the result as the first turn calls a model, so it asks you again, with the estimate, and only sends on a yes.
 
 ## Runners and targets
 

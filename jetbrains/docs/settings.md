@@ -132,7 +132,7 @@ The settings of [Implementation](implementation.md) jobs, under **Settings > Too
 | **Worktree folder** | Where each implement job gets its git worktree (`<folder>/<plan id>`). Per project. Empty means `<project parent>/.acadus-worktrees/<project>/`. It must be outside the project and is created when missing |
 | **Time limit (minutes)** | How long an implement job may run before it is stopped and recorded as failed. Default 60 |
 | **Cost limit (USD)** | Passed to engines that can enforce a cost cap (`claude-cli` does). Default 10 |
-| **MCP servers** | Which servers the agent may use: the IDE's Acadus tools (when the IDE's MCP server is running), acadus-kb (only for `claude-cli`, with its write tools denied: acadus-kb has no read-only MCP mode, and other engines cannot deny tools by name), and `acadus-exp serve mcp` for the worktree |
+| **MCP servers** | Which servers the agent may use: the IDE's Acadus tools (when the IDE's MCP server is running), acadus-kb (started with `serve mcp --read-only`, which offers only tools that neither write nor cost money, for every engine; an older acadus-kb without that mode goes only to `claude-cli`, with its write tools denied, since other engines cannot deny tools by name), and `acadus-exp serve mcp` for the worktree |
 
 The `plan` and `implement` roles pick their engine and model in the Agents table.
 

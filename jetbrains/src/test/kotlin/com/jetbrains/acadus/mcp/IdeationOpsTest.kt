@@ -118,6 +118,7 @@ class IdeationOpsTest : BasePlatformTestCase() {
         assertTrue(res.message, res.success)
         assertTrue(res.supported)
         assertEquals("result-fake-nk2cvj", res.resultId)
+        assertTrue(res.next, res.next!!.contains("acadus_discuss_result") && res.next!!.contains("result-fake-nk2cvj"))
         assertEquals(".acadus/exports/$runId.json", res.exportPath)
         assertTrue(res.acadusKbResult!!, "\"status_proposal\"" in res.acadusKbResult!!)
         val call = lastCall(fake)

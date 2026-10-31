@@ -4,6 +4,28 @@
 
 ### Added
 
+- The idea trajectory: one timeline for an idea across acadus-kb and the project. It joins what `acadus-kb ideation
+  trajectory` returns (versions, accepted literature grounding, sessions, related ideas, results with their experiment
+  and runs, status proposals) with the plans in `.acadus/plans/`, the implementation records, the experiments whose
+  `tests` name the idea, and the run records that name it. An implementation, an experiment, or a run seen on both sides is
+  one event. Open it from **Tools > Acadus > Idea Trajectory**, the Trajectory button of the Knowledge Base tab, a plan
+  or implementation record banner, the project view on a plan, record, or experiment file, the Experiments tab, or the
+  `acadus_idea_trajectory` tool. Rows filter by kind and version, and open the paper, the file, the experiment, the logs, or the commit range diff.
+- **Discuss this result**, offered after a result is recorded (from the Experiments tab and from the
+  `acadus_record_result` and `acadus_record_experiment_result` tools), starts an ideation session in the knowledge base
+  about it and opens it. acadus-kb cannot seed a session yet, so sending the result as the first turn, which calls a model,
+  asks first and shows acadus-kb's estimate. The `acadus_discuss_result` tool does the same with the same confirmations.
+
+### Changed
+
+- An implementing agent gets acadus-kb as `serve mcp --read-only` for every engine, with no tool denied. An acadus-kb
+  without that mode keeps the earlier rule (`claude-cli` only, write tools denied, a warning for other engines).
+
+### Fixed
+
+- The inspection for stale or unknown artifacts now fires on `\acadusvalue{id}` in TeXiFy's PSI (it matched one token, and
+  the macro is a command element of several).
+
 - The Experiments tab. With acadus-exp it lists the experiments of `.acadus/experiments/` (state, progress bar,
   idea tested, problems), shows the selected one's planned runs and a comparison of its configurations (mean ± std,
   n, min, max, failed and cancelled counts, sortable), and runs one after a `--dry-run` plan and a target pick,

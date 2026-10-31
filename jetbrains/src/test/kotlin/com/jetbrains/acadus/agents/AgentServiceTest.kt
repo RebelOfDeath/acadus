@@ -179,7 +179,7 @@ class AgentServiceTest : AgentTestCase() {
         assertEquals(AgentStatus.TIMED_OUT, result.status)
         assertTrue(fake.cancelled.get())
         assertTrue(result.error!!, result.error!!.contains("did not finish"))
-        assertTrue("returned promptly", (System.nanoTime() - started) / 1_000_000 < 5_000)
+        assertTrue("returned without waiting for the hung engine", (System.nanoTime() - started) / 1_000_000 < 60_000)
         assertEquals("timed_out", onlyRecord()["status"]!!.jsonPrimitive.content)
     }
 

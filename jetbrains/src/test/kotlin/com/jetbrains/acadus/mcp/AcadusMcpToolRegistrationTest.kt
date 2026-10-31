@@ -71,6 +71,18 @@ class AcadusMcpToolRegistrationTest : BasePlatformTestCase() {
         assertTrue(description, "supported is false" in description)
     }
 
+    fun testTrajectoryToolsAreRegisteredWithTheirArguments() {
+        fun args(name: String) = acadusTools().single { it.descriptor.name == name }.descriptor.inputSchema.propertiesSchema.keys - "projectPath"
+        fun required(name: String) = acadusTools().single { it.descriptor.name == name }.descriptor.inputSchema.requiredProperties.toSet() - "projectPath"
+
+        assertEquals(setOf("ideaId", "kinds", "version", "limit", "open"), args("acadus_idea_trajectory"))
+        assertEquals(setOf("ideaId"), required("acadus_idea_trajectory"))
+        assertEquals(setOf("resultId", "send", "session"), args("acadus_discuss_result"))
+        assertEquals(setOf("resultId"), required("acadus_discuss_result"))
+        val discuss = acadusTools().single { it.descriptor.name == "acadus_discuss_result" }.descriptor.description
+        assertTrue(discuss, "calls a model" in discuss && "costs money" in discuss)
+    }
+
     fun testAgentToolsAreRegisteredWithTheirArguments() {
         fun args(name: String) = acadusTools().single { it.descriptor.name == name }.descriptor.inputSchema.propertiesSchema.keys - "projectPath"
         fun required(name: String) = acadusTools().single { it.descriptor.name == name }.descriptor.inputSchema.requiredProperties.toSet() - "projectPath"

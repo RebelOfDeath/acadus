@@ -153,3 +153,61 @@ acadus-kb without `ideation`, the result has `supported: false` and a message th
 nothing is written. Run the command where the knowledge base lives instead.
 
 Agents should ask you for the outcome and the statement. They are findings, and a person owns them.
+
+## The idea trajectory
+
+An idea's trajectory is one timeline that joins what acadus-kb knows with what the project holds, by the idea's id and version.
+Open it from **Tools > Acadus > Idea Trajectory** (on a plan, an implementation record, or an experiment file it takes the idea
+from the file; otherwise it lists the knowledge base's ideas), from the **Trajectory** button of the Knowledge Base tab (the
+idea on screen, else the list), from the banner of a plan or an implementation record, from the project view's context menu on
+those files, from the Experiments tab's context menu, or with the agent tool `acadus_idea_trajectory`. It opens as a
+closeable tab of the Acadus tool window, one per idea.
+
+| Kind | From | Dated at |
+|---|---|---|
+| `version`, `grounding`, `session`, `related-idea`, `status` | acadus-kb's `ideation trajectory` | The time acadus-kb gives |
+| `plan` | `.acadus/plans/<id>.md` whose `idea` is this one | The plan's `created_at` |
+| `code` | The implementation record in `.acadus/implementations/`, and acadus-kb's `code` event for the same implementation id | The record's `created_at` |
+| `experiment` | `.acadus/experiments/<id>.yaml` whose `tests` names the idea | The start of its last invocation, else its first run, else the file's time |
+| `run` | A run record whose `tests` names the idea (an experiment's aggregate record included) | The record's `timestamp` |
+| `result` | acadus-kb | The time acadus-kb gives |
+
+Rules of the join:
+
+- One event per thing. An implementation seen on both sides is one `code` event, dated by the project's record (acadus-kb can
+  only date it at the earliest run it cites) and enriched with the knowledge base's commit ranges, results, and run count. An
+  experiment that a result names, and a run that a result cites, keep their project event and gain the knowledge base side;
+  the row says **Both** and names the result. A run only the knowledge base knows about stays inside its result.
+- Events sort by instant, parsed as instants (`...:09.875Z` is after `...:09Z`). Events at the same instant follow the order
+  `version`, `grounding`, `session`, `related-idea`, `plan`, `code`, `experiment`, `run`, `result`, `status`. An event whose
+  time does not parse sorts last. A result sorts after the runs it cites and after the runs of the experiment it records, since
+  acadus-kb dates it to the second; the time shown stays the one acadus-kb gave.
+- Without a usable knowledge base (none connected, a server connection, an acadus-kb without `ideation`) only the project's side
+  is shown, with a note that says why. For an idea the project has never seen only acadus-kb's side is shown. An idea neither
+  side knows is an error.
+
+Filters by kind and by idea version (events that name no version always stay) are above the table. Double-click, Enter, or the
+context menu opens the paper of a claim or a concept in the Knowledge Base tab, a session, a result, a plan, a record, or an
+experiment file, the experiment in the Experiments tab, a run's logs, or the diff of a commit range. The knowledge base tab
+opens a concept page for a grounding target that is neither a claim nor a paper, so a challenge slug may land on a missing
+page.
+
+`acadus_idea_trajectory(ideaId, kinds, version, limit, open)` returns the same events with `seenIn` and `targets`, `notes`, and
+the number of events before the filters. It reads only. With `open` it also opens the tab.
+
+## Discussing a result
+
+After a result is recorded, from the Experiments tab or by an agent (`acadus_record_result`,
+`acadus_record_experiment_result`), Acadus offers **Discuss this result**. It starts an ideation session in the knowledge base
+(`acadus-kb ideation session new`, which calls no model and costs nothing, and which every reader of the knowledge base can
+see) and opens it in the Knowledge Base tab. The seed is the result's statement, outcome, the idea version tested with its
+statement, and the experiment's aggregate when there is one.
+
+acadus-kb has no way to store an opening context with a new session, so the seed goes in as the first turn (`ideation say`),
+which calls a model and files suggestions. Acadus asks first, says that a turn costs money, and shows the estimate that
+`ideation say --plan` gives. If you say no, the empty session stays. If an acadus-kb offers `--seed` on `session new`
+(Acadus reads that from the command's help), the seed is stored with the session and nothing is asked.
+
+The agent tool `acadus_discuss_result(resultId, send, session)` starts the session after one confirmation and returns the
+seed. With `send` it also sends the seed after a second confirmation that names the estimate, or into the `session` an earlier
+call returned.

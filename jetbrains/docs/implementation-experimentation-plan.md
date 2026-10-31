@@ -7,6 +7,29 @@ title: Implementation and Experimentation Plan
 **Written:** 2026-10-31. A feature plan, kept out of the documentation site like `vision.md`. Details are decided while each phase is built and recorded here with their reasons.
 **Context:** [vision.md](vision.md). Ideation and the run-to-result link are built (acadus-kb `design/ideation.md`, units 1 to 10). This plan covers the two stages of the loop that are still missing: implementation (idea to code) and experimentation (code to runs), and the agent layer that implementation needs.
 
+## Status
+
+Updated 2026-10-31. Every phase below is built. The worked example of `vision.md` runs end to end on a scratch project in the
+opt-in `TrajectoryExpIntegrationTest`, with the real acadus-exp and acadus-kb and a fake agent engine.
+
+| Phase | Built in | Notes |
+|---|---|---|
+| 0: shared run format | plugin #71; acadus-exp #1 | `acadus-run/2`, fingerprint version 2, `acadus-provenance` removed |
+| 1: acadus-exp core, local | acadus-exp #2 and direct commits; release v0.1.0 | |
+| 2: SSH, then Slurm | acadus-exp #3 and #4; release v0.2.0 | Slurm checked on a single host; a multi-node cluster is not verified |
+| 3: experiments | acadus-exp #5 and direct commits; plugin #73 and #75; acadus-kb #20 and #21 | The Experiments tab, promotion into the manuscript, results with the experiment block |
+| 4: the agent job layer | plugin #70 and #72 | `claude-cli`, `codex-cli`, `openai-compatible` |
+| 5: implementation | plugin #74; acadus-kb #22 | Plans, branch and worktree, definition of done, feedback proposals |
+| 6: results in the KB, and one trajectory | acadus-kb #21; plugin #76 | The idea trajectory and "Discuss this result". acadus-kb's read-only MCP mode (#23) is used by the implement job |
+
+The implementing agent's acadus-kb MCP server starts with `--read-only` (acadus-kb #23, now merged), for every engine and with no
+deny list; an acadus-kb without the flag falls back to the earlier rule (`claude-cli` only, write tools denied, a warning for the
+others).
+
+Not built, and listed under "Later" below: a Weights & Biases tracker, verification of Slurm job arrays on a multi-node
+cluster, container sandboxing for agent jobs, and the `acadus-agent` engine. acadus-kb cannot seed an ideation session, so
+"Discuss this result" sends the seed as a first turn, with a confirmation that names the cost.
+
 ## Where things stand
 
 - A producer can declare `tests: idea@v`. A local run writes a run record with a run id and fingerprint. The run exports as `acadus-run/1`, and `acadus-kb ideation result add` turns it into a result and a status proposal.

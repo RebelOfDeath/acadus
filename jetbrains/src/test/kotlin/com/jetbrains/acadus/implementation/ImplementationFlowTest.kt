@@ -1,5 +1,6 @@
 package com.jetbrains.acadus.implementation
 
+import com.jetbrains.acadus.adapters.kb.FakeAcadusKb
 import com.jetbrains.acadus.agents.AgentKind
 import com.jetbrains.acadus.agents.AgentOutput
 import com.jetbrains.acadus.agents.AgentResult
@@ -118,7 +119,39 @@ class ImplementationFlowTest : ImplementationTestCase() {
         AcadusSettings.getInstance().state.implementMcpExp = false
         val o = impl.implement(approvedPlan().id)
         assertTrue(fake.submitted.single().first.mcp.isEmpty())
-        assertTrue(o.warnings.toString(), o.warnings.single { "acadus-kb" in it }.contains("no read-only mode"))
+        assertTrue(o.warnings.toString(), o.warnings.single { "acadus-kb" in it }.contains("no read-only MCP mode"))
+    }
+
+    private fun useReadOnlyAcadusKb() {
+        val readOnly = FakeAcadusKb(File(scratch, "kb-readonly").also { it.mkdirs() }, "2.0.0", readOnlyMcp = true)
+        AcadusSettings.getInstance().state.acadusKbExecutablePath = readOnly.executable.path
+        AcadusSettings.getInstance().state.implementMcpIde = false
+        AcadusSettings.getInstance().state.implementMcpExp = false
+    }
+
+    private fun assertReadOnlyServerWithNothingDenied(engine: String) {
+        useReadOnlyAcadusKb()
+        if (engine != "fake") setRow(AgentRole.IMPLEMENT, engine = engine)
+        val prepared = impl.prepare(approvedPlan().id)
+        val server = prepared.job.mcp.single() as McpServerConfig.Stdio
+        assertEquals(listOf("--kb", File(base, "literature").path, "serve", "mcp", "--read-only"), server.args)
+        assertTrue(prepared.job.permissions.deniedTools.isEmpty())
+        assertTrue(prepared.warnings.toString(), prepared.warnings.none { "acadus-kb" in it })
+    }
+
+    fun testAnAcadusKbWithAReadOnlyMcpModeIsGivenToClaudeCliWithNothingDenied() = assertReadOnlyServerWithNothingDenied("claude-cli")
+
+    fun testAnAcadusKbWithAReadOnlyMcpModeIsGivenToAnEngineThatCannotDenyTools() = assertReadOnlyServerWithNothingDenied("fake")
+
+    fun testAnOlderAcadusKbThatHasNoReadOnlyFlagFallsBackToTheDenyListWithTheWarning() {
+        setRow(AgentRole.IMPLEMENT, engine = "claude-cli")
+        AcadusSettings.getInstance().state.implementMcpIde = false
+        AcadusSettings.getInstance().state.implementMcpExp = false
+        val prepared = impl.prepare(approvedPlan().id)
+
+        val server = prepared.job.mcp.single() as McpServerConfig.Stdio
+        assertFalse("--read-only" in server.args)
+        assertTrue("mcp__acadus-kb__idea_edit" in prepared.job.permissions.deniedTools)
     }
 
     fun testMcpServersFollowTheSettings() {

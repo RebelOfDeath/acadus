@@ -146,6 +146,7 @@ class ExperimentToolsTest : FakeExpTestCase() {
         assertTrue(confirmation, "4 finished runs" in confirmation && "${ExperimentFixtures.IDEA}@2" in confirmation)
         assertTrue(info.message, info.success)
         assertEquals("result-fake-nk2cvj", info.resultId)
+        assertTrue(info.next, info.next!!.contains("acadus_discuss_result") && info.next!!.contains("result-fake-nk2cvj"))
         assertEquals(2, info.runs)
         assertEquals(listOf(2), kb.runCounts())
     }

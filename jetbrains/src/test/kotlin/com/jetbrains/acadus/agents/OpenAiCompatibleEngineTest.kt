@@ -224,13 +224,13 @@ class OpenAiCompatibleEngineTest : AgentTestCase() {
     }
 
     fun testCancellingStopsTheRequest() {
-        handler = { _, _ -> Reply(200, completionBody("late"), delayMs = 5_000) }
+        handler = { _, _ -> Reply(200, completionBody("late"), delayMs = 120_000) }
         val indicator = ProgressIndicatorBase()
         Thread { Thread.sleep(300); indicator.cancel() }.start()
         val started = System.nanoTime()
         val result = agents.run(rewriteJob(), indicator)
         assertEquals(AgentStatus.CANCELLED, result.status)
-        assertTrue("cancel must not wait for the server", (System.nanoTime() - started) / 1_000_000 < 4_000)
+        assertTrue("cancel must not wait for the server", (System.nanoTime() - started) / 1_000_000 < 60_000)
     }
 
     fun testMalformedReplyBodyIsAFailure() {

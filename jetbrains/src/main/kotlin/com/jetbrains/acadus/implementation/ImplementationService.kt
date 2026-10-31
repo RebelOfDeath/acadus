@@ -170,19 +170,22 @@ class ImplementationService(private val project: Project) {
             )
         )
         val settings = AcadusSettings.getInstance().state
-        // acadus-kb's MCP server has no read-only mode (a local `serve mcp` offers every tool), so it can be
-        // given only to an engine that can deny its write tools by name. See KB_DENY_ENGINES.
-        val kbReadOnly = resolved.engineId in KB_DENY_ENGINES
+        // `acadus-kb serve mcp --read-only` offers no tool that writes or costs money, so every engine may have it and
+        // nothing needs denying. An older acadus-kb has no such flag (its `serve --help` does not list it): the server
+        // then goes only to an engine that can deny its write tools by name (KB_DENY_ENGINES), with a warning for the others.
+        val kbFlag = settings.implementMcpKb && runCatching { KnowledgeBaseService.getInstance(project).mcpReadOnlySupported() }.getOrDefault(false)
+        val kbReadOnly = kbFlag || resolved.engineId in KB_DENY_ENGINES
+        val denyKbTools = !kbFlag && kbReadOnly
         if (settings.implementMcpKb && !kbReadOnly) {
-            warnings += "acadus-kb was not given to the agent: its MCP server has no read-only mode, and the engine ${resolved.engineId} cannot deny tools by name. " +
-                "The plan already holds the idea; use claude-cli for the implement role to let the agent read the knowledge base."
+            warnings += "acadus-kb was not given to the agent: this acadus-kb has no read-only MCP mode (`serve mcp --read-only`), and the engine ${resolved.engineId} cannot deny tools by name. " +
+                "Upgrade acadus-kb, or use claude-cli for the implement role to let the agent read the knowledge base. The plan already holds the idea."
         }
         val job = jobPlaceholder.copy(
             prompt = planPrompt(plan),
             systemPrompt = system,
             workspace = worktree,
-            permissions = AgentPermissions(PermissionProfile.EDIT_AND_RUN, deniedTools = if (kbReadOnly) KB_WRITE_TOOLS.map { "mcp__acadus-kb__$it" } else emptyList()),
-            mcp = mcpServers(worktree, withKb = kbReadOnly),
+            permissions = AgentPermissions(PermissionProfile.EDIT_AND_RUN, deniedTools = if (denyKbTools) KB_WRITE_TOOLS.map { "mcp__acadus-kb__$it" } else emptyList()),
+            mcp = mcpServers(worktree, withKb = kbReadOnly, kbFlag = kbFlag),
             output = AgentOutput.JsonSchema(SUMMARY_SCHEMA),
             limits = AgentLimits(timeoutMs = settings.implementTimeoutMinutes.coerceAtLeast(1) * 60_000L, maxCostUsd = settings.implementMaxCostUsd.takeIf { it > 0 }),
             promptTemplate = template.ref
@@ -343,7 +346,7 @@ class ImplementationService(private val project: Project) {
 
     private fun planPrompt(plan: Plan): String = "Implement this plan.\n\n" + plan.render()
 
-    private fun mcpServers(worktree: File, withKb: Boolean): List<McpServerConfig> {
+    private fun mcpServers(worktree: File, withKb: Boolean, kbFlag: Boolean): List<McpServerConfig> {
         val s = AcadusSettings.getInstance().state
         val servers = mutableListOf<McpServerConfig>()
         if (s.implementMcpIde) IdeMcp.url()?.let { servers += McpServerConfig.Http("acadus-ide", it) }
@@ -351,7 +354,7 @@ class ImplementationService(private val project: Project) {
             val kb = KnowledgeBaseService.getInstance(project)
             runCatching {
                 val exe = AcadusKbCli.resolveExecutable(s.acadusKbExecutablePath)
-                if (exe != null && kb.isPresent()) servers += McpServerConfig.Stdio("acadus-kb", exe, listOf("--kb", kb.root().path, "serve", "mcp"))
+                if (exe != null && kb.isPresent()) servers += McpServerConfig.Stdio("acadus-kb", exe, listOf("--kb", kb.root().path, "serve", "mcp") + if (kbFlag) listOf("--read-only") else emptyList())
             }
         }
         if (s.implementMcpExp) {
@@ -364,10 +367,10 @@ class ImplementationService(private val project: Project) {
     companion object {
         fun getInstance(project: Project): ImplementationService = project.service()
 
-        /** The engines that can deny a tool by its name under EDIT_AND_RUN (codex-cli refuses such a job). */
+        /** The engines that can deny a tool by its name under EDIT_AND_RUN (codex-cli refuses such a job). Used only with an acadus-kb that has no `--read-only` MCP mode. */
         val KB_DENY_ENGINES = setOf("claude-cli")
 
-        /** acadus-kb tools that write (they file proposals or start sessions); the agent gets the server for reading only. */
+        /** acadus-kb tools that write (they file proposals or start sessions); denied when the server has no `--read-only` mode. */
         val KB_WRITE_TOOLS = listOf(
             "mark", "propose", "idea_suggest", "idea_ground", "idea_edit", "idea_contribute",
             "session_new", "session_say", "session_recap", "result_record", "transcript_extract"

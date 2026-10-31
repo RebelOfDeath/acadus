@@ -98,6 +98,7 @@
         <postStartupActivity implementation="com.jetbrains.acadus.startup.AcadusStartupActivity"/>
         <postStartupActivity implementation="com.jetbrains.acadus.ui.implementation.ImplementationStartup"/>
         <editorNotificationProvider implementation="com.jetbrains.acadus.ui.implementation.PlanEditorNotification"/>
+        <editorNotificationProvider implementation="com.jetbrains.acadus.ui.implementation.ImplementationRecordNotification"/>
 
         <directoryProjectGenerator
             implementation="com.jetbrains.acadus.newproject.AcadusProjectGenerator"/>
@@ -188,6 +189,9 @@
                         class="com.jetbrains.acadus.actions.kb.ConnectAgentsToKnowledgeBaseAction"/>
             </group>
             <separator text="Overleaf"/>
+            <action id="Acadus.Trajectory.Show" text="Idea Trajectory..."
+                    description="Show one timeline for an idea: the knowledge base's literature, versions, sessions, and results with the project's plans, implementations, experiments, and runs"
+                    class="com.jetbrains.acadus.actions.trajectory.ShowIdeaTrajectoryAction"/>
             <group id="Acadus.ImplementationGroup" text="Implementation" popup="true">
                 <action id="Acadus.Implementation.PlanFromIdea" text="Plan from Idea..."
                         description="Draft an implementation plan for an idea in the knowledge base"
@@ -292,6 +296,9 @@
         <group id="Acadus.ProjectViewGroup" popup="false">
             <reference ref="Acadus.RegisterProducer"/>
             <reference ref="Acadus.KnowledgeBase.Add"/>
+            <action id="Acadus.Trajectory.ShowForFile" text="Idea Trajectory"
+                    description="Show the trajectory of the idea this plan, implementation record, or experiment is about"
+                    class="com.jetbrains.acadus.actions.trajectory.ShowFileIdeaTrajectoryAction"/>
             <add-to-group group-id="ProjectViewPopupMenu" anchor="last"/>
         </group>
         <group id="Acadus.ManuscriptFolderGroup"

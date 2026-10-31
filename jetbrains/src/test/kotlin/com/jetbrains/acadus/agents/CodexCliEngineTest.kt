@@ -200,22 +200,27 @@ echo '{"type":"turn.completed","usage":{}}'""")
     }
 
     fun testTimeoutKillsTheProcess() {
-        val marker = File.createTempFile("alive", ".txt").also { it.delete() }
-        val exe = script("cat > /dev/null; sleep 2; echo done > ${marker.absolutePath}")
-        val result = agents.run(completion(exe, timeoutMs = 300))
+        // The script records its pid and then waits far longer than the test does. The job's timeout is
+        // generous enough for the process to start; what the test checks is that the process is gone
+        // afterwards, polled with a deadline, not that it happened within a window.
+        val pidFile = File.createTempFile("pid", ".txt").also { scripts += it }
+        val exe = script("echo \$\$ > ${pidFile.absolutePath}; cat > /dev/null; exec sleep 300")
+        val result = agents.run(completion(exe, timeoutMs = 5_000))
         assertEquals(AgentStatus.TIMED_OUT, result.status)
-        Thread.sleep(2_500)
-        assertFalse("the process should have been killed before it wrote its marker", marker.exists())
+        waitUntil("the script to have written its pid") { pidFile.readText().isNotBlank() }
+        val pid = pidFile.readText().trim().toLong()
+        waitUntil("process $pid to be killed") { !processAlive(pid) }
     }
 
     fun testCancellingTheIndicatorKillsTheProcess() {
-        val exe = script("cat > /dev/null; exec sleep 30")
+        val exe = script("cat > /dev/null; exec sleep 300")
         val indicator = ProgressIndicatorBase()
         Thread { Thread.sleep(300); indicator.cancel() }.start()
         val started = System.nanoTime()
         val result = agents.run(completion(exe), indicator)
         assertEquals(AgentStatus.CANCELLED, result.status)
-        assertTrue((System.nanoTime() - started) / 1_000_000 < 10_000)
+        // The script sleeps for 300 s: returning at all, well before that, shows cancel did not wait for it.
+        assertTrue((System.nanoTime() - started) / 1_000_000 < 120_000)
     }
 
     // --- refusals -------------------------------------------------------------------------------

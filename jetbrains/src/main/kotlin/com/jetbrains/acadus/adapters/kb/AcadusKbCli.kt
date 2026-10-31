@@ -127,6 +127,13 @@ object AcadusKbCli {
         return output.exitCode == 0
     }
 
+    /** Whether `<args> --help` of the installed CLI mentions [text] (an option name, say): a probe by behaviour, not by version. */
+    fun helpMentions(executable: String, args: List<String>, text: String, prefix: List<String> = emptyList()): Boolean {
+        val cmd = GeneralCommandLine(prefix + executable + args + "--help").withParentEnvironmentType(GeneralCommandLine.ParentEnvironmentType.CONSOLE)
+        val output = runCatching { CapturingProcessHandler(cmd).runProcess(20_000, true) }.getOrNull() ?: return false
+        return output.exitCode == 0 && text in output.stdout
+    }
+
     /** Numeric comparison of dotted versions; a suffix such as `rc1` on a part is ignored. */
     fun isAtLeast(version: String, minimum: String): Boolean {
         fun parts(v: String) = v.split('.').map { part -> part.takeWhile { it.isDigit() }.toIntOrNull() ?: 0 }

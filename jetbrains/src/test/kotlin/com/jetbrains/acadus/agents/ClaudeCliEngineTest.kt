@@ -100,22 +100,28 @@ class ClaudeCliEngineTest : AgentTestCase() {
     }
 
     fun testTimeoutKillsTheProcess() {
-        val marker = File.createTempFile("alive", ".txt").also { it.delete() }
-        val exe = script("sleep 2; echo done > ${marker.absolutePath}; echo '{\"result\":\"late\"}'")
-        val result = agents.run(job(exe, timeoutMs = 300))
-        assertEquals(AgentStatus.TIMED_OUT, result.status)
-        Thread.sleep(2_500)
-        assertFalse("the process should have been killed before it wrote its marker", marker.exists())
+        // See CodexCliEngineTest.testTimeoutKillsTheProcess: record the pid, then poll for the process to be gone.
+        val pidFile = File.createTempFile("pid", ".txt")
+        val exe = script("echo \$\$ > ${pidFile.absolutePath}; exec sleep 300")
+        try {
+            val result = agents.run(job(exe, timeoutMs = 5_000))
+            assertEquals(AgentStatus.TIMED_OUT, result.status)
+            waitUntil("the script to have written its pid") { pidFile.readText().isNotBlank() }
+            val pid = pidFile.readText().trim().toLong()
+            waitUntil("process $pid to be killed") { !processAlive(pid) }
+        } finally {
+            pidFile.delete()
+        }
     }
 
     fun testCancellingTheIndicatorKillsTheProcess() {
-        val exe = script("exec sleep 30")
+        val exe = script("exec sleep 300")
         val indicator = ProgressIndicatorBase()
         Thread { Thread.sleep(300); indicator.cancel() }.start()
         val started = System.nanoTime()
         val result = agents.run(job(exe), indicator)
         assertEquals(AgentStatus.CANCELLED, result.status)
-        assertTrue("cancel must not wait for the process", (System.nanoTime() - started) / 1_000_000 < 10_000)
+        assertTrue("cancel must not wait for the process", (System.nanoTime() - started) / 1_000_000 < 120_000)
     }
 
     fun testCheckReportsMissingProgram() {

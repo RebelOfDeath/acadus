@@ -98,6 +98,21 @@ abstract class AgentTestCase : BasePlatformTestCase() {
         }
     }
 
+    /**
+     * Polls [condition] every 50 ms until it holds, and fails the test after [timeoutMs] (a limit for a broken run,
+     * not a window the code under test has to meet). Tests wait on what they care about, never for a fixed time.
+     */
+    protected fun waitUntil(message: String, timeoutMs: Long = 30_000, condition: () -> Boolean) {
+        val deadline = System.nanoTime() + timeoutMs * 1_000_000
+        while (!condition()) {
+            if (System.nanoTime() > deadline) fail("gave up after ${timeoutMs}ms waiting for: $message")
+            Thread.sleep(50)
+        }
+    }
+
+    /** Whether the OS process [pid] is running. */
+    protected fun processAlive(pid: Long): Boolean = ProcessHandle.of(pid).map { it.isAlive }.orElse(false)
+
     protected fun completion(prompt: String = "hello", role: String = AgentRole.REWRITE, block: (AgentJob) -> AgentJob = { it }) =
         block(AgentJob(role = role, kind = AgentKind.COMPLETION, prompt = prompt))
 

@@ -134,6 +134,10 @@ class KnowledgeBaseEditor(private val project: Project, private val file: Knowle
                 ActionManager.getInstance().getAction("Acadus.KnowledgeBase.Sync")?.let { com.intellij.openapi.actionSystem.ex.ActionUtil.performAction(it, e) }
             },
             labeled("Plan from idea", AllIcons.Actions.Lightning) { com.jetbrains.acadus.ui.implementation.ImplementationFlows.planFromIdea(project, currentIdeaId()) },
+            labeled("Trajectory", AllIcons.Vcs.History) {
+                currentIdeaId()?.let { com.jetbrains.acadus.ui.TrajectoryTab.open(project, it) }
+                    ?: com.jetbrains.acadus.actions.trajectory.ShowIdeaTrajectoryAction.choose(project)
+            },
             labeled("Reload", AllIcons.Actions.Refresh) { reload() },
             labeled("Open in Browser", AllIcons.General.Web) { source?.let { BrowserUtil.browse(it.externalUrl) } },
             labeled("Help", AllIcons.Actions.Help) {
