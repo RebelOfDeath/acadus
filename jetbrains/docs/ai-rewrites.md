@@ -11,7 +11,7 @@ configuration comes from.
 | Backend | How it works |
 |---|---|
 | **Claude Code CLI** (default) | Runs the `claude` CLI headlessly, with whatever Claude Code login the machine has. No API key |
-| **HTTP** | Any OpenAI-compatible chat-completions endpoint (OpenRouter, OpenAI, a local Ollama), with an API key |
+| **HTTP** | Any OpenAI-compatible chat-completions endpoint (OpenRouter, OpenAI, a local Ollama), with an API key. Runs as a `rewrite` job on the `openai-compatible` engine |
 | **None** | No rewrites: the old number is replaced by the new one and nothing else changes |
 
 Pick one in **Settings > Tools > Acadus**; a project can override it in
@@ -20,9 +20,10 @@ protected, so the model only changes prose. By default it sees the sentence
 with the value; `acadus.ai.context = "paragraph"` gives it the surrounding
 paragraph as read-only context.
 
-A Claude Code CLI rewrite is a `rewrite` job of the agent layer, so the engine and model also
+Both model backends run as `rewrite` jobs of the agent layer, so the engine and model also
 come from the `rewrite` row of **Settings > Tools > Acadus > Agents** ([Settings](settings.md#agents)).
-With no row, the Claude CLI model setting applies, as before.
+With no row, the backend picks the engine (`claude-cli` or `openai-compatible`) and its own model setting
+applies, as before. A row can name `codex-cli` or another installed engine instead.
 
 When the backend is unavailable or returns something unusable, Acadus falls
 back to the plain substitution and shows a notification with the reason. The
@@ -41,8 +42,8 @@ Settings come from four places; the first that sets a key wins:
    timeouts, temperature 0.2, and 400 max tokens.
 
 With no `provider` in either file, the backend from Settings applies.
-**Change Paper Template…** uses the Claude CLI path from Settings and ignores the
-`acadus.ai` keys in these files. Its engine and model come from the `template-migration` row.
+**Change Paper Template…** ignores the `acadus.ai` keys in these files. Its engine and model come from the
+`template-migration` row, and `claude-cli` (the default) uses the Claude CLI path from Settings.
 
 A project file:
 

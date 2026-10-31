@@ -32,6 +32,25 @@ class AcadusConfig(private val project: Project) {
         private const val CREDENTIAL_KEY = "acadus.ai.apiKey"
 
         fun getInstance(project: Project): AcadusConfig = project.service()
+
+        fun resolveApiKeyGlobal(): String? {
+            System.getenv("ACADUS_API_KEY")?.takeIf { it.isNotBlank() }?.let { return it }
+            System.getenv("OPENAI_API_KEY")?.takeIf { it.isNotBlank() }?.let { return it }
+
+            // User-level HOCON only (never project-level; that's blocked in buildConfig).
+            val userFile = userConfFile()
+            if (userFile?.exists() == true) {
+                val userConf = runCatching { ConfigFactory.parseFile(userFile) }.getOrNull()
+                val keyFromFile = runCatching { userConf?.getString("acadus.ai.http.api-key") }.getOrNull()
+                if (!keyFromFile.isNullOrBlank()) return keyFromFile
+            }
+
+            val attrs = CredentialAttributes(generateServiceName(CREDENTIAL_SERVICE, CREDENTIAL_KEY))
+            return PasswordSafe.instance.getPassword(attrs)?.takeIf { it.isNotBlank() }
+        }
+
+        internal fun userConfFile(): File =
+            File(System.getProperty("user.home"), ".acadus/acadus.conf")
     }
 
     @Volatile
@@ -150,21 +169,7 @@ class AcadusConfig(private val project: Project) {
      * Resolution order: ACADUS_API_KEY env → OPENAI_API_KEY env → PasswordSafe.
      * Never reads from the project-level HOCON file.
      */
-    fun resolveApiKey(): String? {
-        System.getenv("ACADUS_API_KEY")?.takeIf { it.isNotBlank() }?.let { return it }
-        System.getenv("OPENAI_API_KEY")?.takeIf { it.isNotBlank() }?.let { return it }
-
-        // User-level HOCON only (never project-level — that's blocked in buildConfig).
-        val userFile = userConfFile()
-        if (userFile?.exists() == true) {
-            val userConf = runCatching { ConfigFactory.parseFile(userFile) }.getOrNull()
-            val keyFromFile = runCatching { userConf?.getString("acadus.ai.http.api-key") }.getOrNull()
-            if (!keyFromFile.isNullOrBlank()) return keyFromFile
-        }
-
-        val attrs = CredentialAttributes(generateServiceName(CREDENTIAL_SERVICE, CREDENTIAL_KEY))
-        return PasswordSafe.instance.getPassword(attrs)?.takeIf { it.isNotBlank() }
-    }
+    fun resolveApiKey(): String? = resolveApiKeyGlobal()
 
     /** Stores the API key in PasswordSafe (called from the settings UI). */
     fun storeApiKey(key: String?) {
@@ -186,9 +191,6 @@ class AcadusConfig(private val project: Project) {
         val base = project.guessProjectDir()?.path ?: return null
         return File(base, ".acadus/acadus.conf")
     }
-
-    private fun userConfFile(): File =
-        File(System.getProperty("user.home"), ".acadus/acadus.conf")
 
     private fun warnApiKeyInProjectFile() {
         val group = runCatching {

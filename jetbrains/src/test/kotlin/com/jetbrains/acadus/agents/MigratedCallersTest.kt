@@ -5,7 +5,7 @@ import com.intellij.openapi.components.service
 import com.intellij.openapi.progress.EmptyProgressIndicator
 import com.jetbrains.acadus.adapters.AiRewriteService
 import com.jetbrains.acadus.adapters.ArsAdapter
-import com.jetbrains.acadus.adapters.ai.ClaudeCliBackend
+import com.jetbrains.acadus.adapters.ai.AgentJobRewriteBackend
 import com.jetbrains.acadus.adapters.ai.RewriteOutcome
 import com.jetbrains.acadus.engine.PaperTemplate
 import com.jetbrains.acadus.engine.ProjectScaffolder
@@ -46,7 +46,7 @@ class MigratedCallersTest : AgentTestCase() {
     // --- rewrites -------------------------------------------------------------------------------
 
     private fun rewriteBackend(timeoutSeconds: Int = 60) =
-        ClaudeCliBackend(agents, "/fake/claude", PromptTemplates.load(PromptTemplates.REWRITE_SYSTEM), timeoutSeconds)
+        AgentJobRewriteBackend(agents, PromptTemplates.load(PromptTemplates.REWRITE_SYSTEM), timeoutSeconds, "/fake/claude")
 
     fun testRewriteBackendSubmitsARewriteCompletionJob() {
         fake.reply("Accuracy is 95%.")
@@ -76,14 +76,14 @@ class MigratedCallersTest : AgentTestCase() {
         assertEquals(RewriteOutcome.Degraded("Accuracy is 95%.", "Not logged in"), outcome)
     }
 
-    fun testTimedOutJobDegradesWithTheOldReason() {
+    fun testTimedOutJobDegradesWithAReason() {
         fake.behavior = { _, handle -> handle.complete(AgentResult(AgentStatus.TIMED_OUT)) }
         val outcome = offEdt { rewriteBackend().propose("Accuracy is 92%.", "92%", "95%") }
 
-        assertEquals(RewriteOutcome.Degraded("Accuracy is 95%.", "claude CLI timed out"), outcome)
+        assertEquals(RewriteOutcome.Degraded("Accuracy is 95%.", "the rewrite timed out"), outcome)
     }
 
-    fun testAiRewriteServiceRunsClaudeCliRewritesAsJobsOnTheRoleEngine() {
+    fun testAiRewriteServiceRunsRewritesAsJobsOnTheRoleEngineAndPassesNoClaudePathToOtherEngines() {
         val state = AcadusSettings.getInstance().state
         state.aiBackend = AiBackend.CLAUDE_CLI
         state.claudeCliExecutablePath = "/fake/claude"
@@ -95,7 +95,26 @@ class MigratedCallersTest : AgentTestCase() {
         assertEquals("We reached 95% accuracy.", result)
         val (job, model) = fake.submitted.single()
         assertEquals("row-model", model)
-        assertEquals("/fake/claude", job.executable)
+        assertNull("the Claude path is for the claude-cli engine only", job.executable)
+    }
+
+    fun testAiRewriteServicePassesTheClaudePathToTheClaudeEngine() {
+        val script = File.createTempFile("fake-claude", ".sh")
+        try {
+            script.writeText("#!/bin/sh\necho '{\"result\":\"We reached 95% accuracy.\"}'\n")
+            script.setExecutable(true)
+            val state = AcadusSettings.getInstance().state
+            state.aiBackend = AiBackend.CLAUDE_CLI
+            state.claudeCliExecutablePath = script.absolutePath
+            setRow(AgentRole.REWRITE, engine = "claude-cli")
+
+            val result = offEdt { project.service<AiRewriteService>().proposeRewrite("We reached 92% accuracy.", "92%", "95%") }
+
+            assertEquals("We reached 95% accuracy.", result)
+            assertTrue("the stand-in ran as the engine, not the fake", fake.submitted.isEmpty())
+        } finally {
+            script.delete()
+        }
     }
 
     fun testAiRewriteServiceWithNoneBackendNeverSubmitsAJob() {
@@ -188,7 +207,6 @@ class MigratedCallersTest : AgentTestCase() {
         .prepareMigration(dir, "paper", PaperTemplate.ACM, PaperTemplate.IEEE, EmptyProgressIndicator())
 
     fun testTemplateMigrationSubmitsAnEditWorkspaceJobOnTheShadowCopy() {
-        AcadusSettings.getInstance().state.claudeCliExecutablePath = "/fake/migration-claude"
         setRow(AgentRole.TEMPLATE_MIGRATION, engine = "fake")
         fake.behavior = { job, handle ->
             File(job.workspace, "main.tex").appendText("\n% reconciled by the agent\n")
@@ -207,7 +225,7 @@ class MigratedCallersTest : AgentTestCase() {
         assertEquals(PermissionProfile.EDIT_WORKSPACE, job.permissions.profile)
         assertEquals(preview.shadowManuscriptDir, job.workspace)
         assertEquals(300_000L, job.limits.timeoutMs)
-        assertEquals("/fake/migration-claude", job.executable)
+        assertNull("the engine reads its own program setting", job.executable)
         assertEquals(PromptRef("template-migration.reconcile", 1), job.promptTemplate)
         assertTrue(job.prompt.startsWith("This LaTeX manuscript is being migrated to the ${PaperTemplate.IEEE.displayName} template.\n"))
         assertTrue(project.service<TemplateMigrationService>().contentCandidates(preview).any {

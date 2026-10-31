@@ -29,7 +29,7 @@ object AgentRoleResolver {
 
     const val FALLBACK_ENGINE = "claude-cli"
 
-    /** The engine id of the OpenAI-compatible HTTP engine that a later release adds. */
+    /** The engine id of the OpenAI-compatible HTTP engine. */
     const val OPENAI_COMPATIBLE = "openai-compatible"
 
     fun resolve(project: Project, role: String): ResolvedRole {

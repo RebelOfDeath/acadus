@@ -7,8 +7,10 @@ import junit.framework.TestCase
 
 /**
  * The exact command line each Claude Code caller built before the agent job layer existed, now
- * produced from the job the caller submits. The expected lists are the literals the earlier version
- * of this test asserted against the old direct calls, so they prove the migration changed no flag.
+ * produced from the job the caller submits. The expected lists started as the literals the earlier version
+ * of this test asserted against the old direct calls, so they proved the migration changed no flag.
+ * Enforced permission profiles then added deliberate `--disallowedTools` flags to agentic jobs
+ * (see [testEachProfileDeniesItsTools]); completion jobs and EDIT_AND_RUN jobs are unchanged.
  */
 class ClaudeCliArgvTest : TestCase() {
 
@@ -66,7 +68,7 @@ class ClaudeCliArgvTest : TestCase() {
         assertEquals(
             listOf(
                 "/opt/bin/claude", "-p", "ARS PROMPT", "--output-format", "json", "--strict-mcp-config",
-                "--no-session-persistence"
+                "--no-session-persistence", "--disallowedTools", "Edit,Write,NotebookEdit,Bash"
             ),
             argv(cmd)
         )
@@ -83,7 +85,7 @@ class ClaudeCliArgvTest : TestCase() {
         assertEquals(
             listOf(
                 "claude", "-p", "MIGRATE", "--output-format", "json", "--strict-mcp-config",
-                "--no-session-persistence", "--permission-mode", "bypassPermissions"
+                "--no-session-persistence", "--permission-mode", "bypassPermissions", "--disallowedTools", "Bash"
             ),
             argv(cmd)
         )
@@ -116,7 +118,7 @@ class ClaudeCliArgvTest : TestCase() {
         assertEquals(
             listOf(
                 "claude", "-p", "PLAN", "--output-format", "json", "--strict-mcp-config", "--no-session-persistence",
-                "--allowedTools", "Read,Grep", "--disallowedTools", "Bash(git push *)",
+                "--allowedTools", "Read,Grep", "--disallowedTools", "Edit,Write,NotebookEdit,Bash,Bash(git push *)",
                 "--mcp-config",
                 """{"mcpServers":{"kb":{"command":"acadus-kb","args":["mcp"]},"ide":{"type":"http","url":"http://localhost:64342/stream"}}}""",
                 "--max-turns", "12", "--max-budget-usd", "2.5"
@@ -125,19 +127,54 @@ class ClaudeCliArgvTest : TestCase() {
         )
     }
 
-    fun testHealthProbeIsTheOldBareCommand() {
-        // check() builds the same bare command ClaudeCliCheck did; here only its shape is pinned
-        // through an equivalent job with no tools flag, so a change to the flag order shows up.
+    fun testHealthProbeShapeWithAFullAccessProfile() {
+        // check() builds the same bare command ClaudeCliCheck did and never goes through a job, so it
+        // carries no profile flags. Here its shape is pinned through an equivalent EDIT_AND_RUN job,
+        // which adds no profile flag either, minus the bypass flag a job of that profile sets.
         val job = AgentJob(
             role = AgentRole.HEALTH_CHECK, kind = AgentKind.AGENTIC, prompt = "Reply with the single word OK and nothing else.",
-            executable = "claude"
+            executable = "claude", permissions = AgentPermissions(PermissionProfile.EDIT_AND_RUN)
         )
         assertEquals(
             listOf(
                 "claude", "-p", "Reply with the single word OK and nothing else.", "--output-format", "json",
-                "--strict-mcp-config", "--no-session-persistence"
+                "--strict-mcp-config", "--no-session-persistence", "--permission-mode", "bypassPermissions"
             ),
             argv(engine.commandFor(job, null))
         )
+    }
+
+    private fun profileJob(profile: PermissionProfile, permissions: (AgentPermissions) -> AgentPermissions = { it }) = AgentJob(
+        role = AgentRole.IMPLEMENT, kind = AgentKind.AGENTIC, prompt = "P", executable = "claude",
+        permissions = permissions(AgentPermissions(profile))
+    )
+
+    private fun denied(job: AgentJob): String? =
+        argv(engine.commandFor(job, null)).windowed(2).firstOrNull { it[0] == "--disallowedTools" }?.get(1)
+
+    fun testEachProfileDeniesItsTools() {
+        assertEquals("Edit,Write,NotebookEdit,Bash", denied(profileJob(PermissionProfile.READ_ONLY)))
+        assertEquals("Bash", denied(profileJob(PermissionProfile.EDIT_WORKSPACE)))
+        assertNull("EDIT_AND_RUN denies nothing", denied(profileJob(PermissionProfile.EDIT_AND_RUN)))
+    }
+
+    fun testAJobLiftsAProfileRuleByAllowingATool() {
+        val readOnly = profileJob(PermissionProfile.READ_ONLY) { it.copy(allowedTools = listOf("Read", "Bash(git status)")) }
+        assertEquals("Edit,Write,NotebookEdit", denied(readOnly))
+        val editor = profileJob(PermissionProfile.EDIT_WORKSPACE) { it.copy(allowedTools = listOf("Bash(latexmk *)")) }
+        assertNull(denied(editor))
+        val writer = profileJob(PermissionProfile.READ_ONLY) { it.copy(allowedTools = listOf("Write")) }
+        assertEquals("Edit,NotebookEdit,Bash", denied(writer))
+    }
+
+    fun testTheJobsOwnDeniedToolsAreKeptAndNotRepeated() {
+        val job = profileJob(PermissionProfile.EDIT_WORKSPACE) { it.copy(deniedTools = listOf("Bash", "WebFetch")) }
+        assertEquals("Bash,WebFetch", denied(job))
+    }
+
+    fun testDeniedToolsOfACompletionJobAreOnlyTheJobsOwn() {
+        val job = rewriteJob().copy(permissions = AgentPermissions(PermissionProfile.READ_ONLY, deniedTools = listOf("WebFetch")))
+        assertEquals("WebFetch", denied(job))
+        assertNull(denied(rewriteJob()))
     }
 }

@@ -10,6 +10,7 @@ import com.jetbrains.acadus.agents.AgentEngine
 import com.jetbrains.acadus.agents.AgentEvent
 import com.jetbrains.acadus.agents.AgentHandle
 import com.jetbrains.acadus.agents.AgentJob
+import com.jetbrains.acadus.agents.AgentPermissions
 import com.jetbrains.acadus.agents.AgentKind
 import com.jetbrains.acadus.agents.AgentResult
 import com.jetbrains.acadus.agents.AgentStatus
@@ -34,8 +35,11 @@ import kotlinx.serialization.json.put
  * - a COMPLETION job gets `--tools ""`: no tool use at all
  * - an AGENTIC job with EDIT_WORKSPACE or EDIT_AND_RUN gets `--permission-mode bypassPermissions`, which
  *   is what the template migration ran with. The jobs rely on their workspace being a copy or a
- *   branch. READ_ONLY adds nothing, so the CLI's headless default applies, which cannot ask for
- *   approval and so refuses edits and commands unless the project's own Claude Code settings allow them
+ *   branch. READ_ONLY adds nothing, so the CLI's headless default applies
+ * - the profile's tool rules, as `--disallowedTools` (a deny rule holds in every permission mode, including
+ *   bypassPermissions): READ_ONLY denies `Edit`, `Write`, `NotebookEdit` and `Bash`, EDIT_WORKSPACE denies
+ *   `Bash`, EDIT_AND_RUN denies nothing ([profileDenies]). A job lifts a profile rule by allowing a tool of
+ *   that name, so allowing `Bash(git status)` leaves `Bash` usable for that pattern ([deniedFor])
  * - explicit allowed and denied tools as `--allowedTools` and `--disallowedTools`
  * - MCP servers as `--mcp-config` with a JSON document (`--strict-mcp-config` keeps every other server out)
  * - limits as `--max-turns` and `--max-budget-usd`; the timeout is applied by the layer
@@ -166,7 +170,8 @@ class ClaudeCliEngine : AgentEngine {
 
         val extra = mutableListOf<String>()
         if (job.permissions.allowedTools.isNotEmpty()) extra += listOf("--allowedTools", job.permissions.allowedTools.joinToString(","))
-        if (job.permissions.deniedTools.isNotEmpty()) extra += listOf("--disallowedTools", job.permissions.deniedTools.joinToString(","))
+        val denied = if (completion) job.permissions.deniedTools else deniedFor(job.permissions)
+        if (denied.isNotEmpty()) extra += listOf("--disallowedTools", denied.joinToString(","))
         if (job.mcp.isNotEmpty()) extra += listOf("--mcp-config", mcpConfigJson(job.mcp))
         job.limits.maxTurns?.let { extra += listOf("--max-turns", it.toString()) }
         job.limits.maxCostUsd?.let { extra += listOf("--max-budget-usd", it.toString()) }
@@ -181,6 +186,22 @@ class ClaudeCliEngine : AgentEngine {
             permissionMode = if (bypass) "bypassPermissions" else null,
             extraArgs = extra
         )
+    }
+
+    /**
+     * The tools an agentic job may not use: the profile's rules minus those the job allows by name, then
+     * the job's own denied tools.
+     */
+    internal fun deniedFor(permissions: AgentPermissions): List<String> {
+        val allowedNames = permissions.allowedTools.map { it.substringBefore('(').trim() }.toSet()
+        return (profileDenies(permissions.profile).filter { it !in allowedNames } + permissions.deniedTools).distinct()
+    }
+
+    /** Tools each [PermissionProfile] denies in an agentic job. */
+    internal fun profileDenies(profile: PermissionProfile): List<String> = when (profile) {
+        PermissionProfile.READ_ONLY -> listOf("Edit", "Write", "NotebookEdit", "Bash")
+        PermissionProfile.EDIT_WORKSPACE -> listOf("Bash")
+        PermissionProfile.EDIT_AND_RUN -> emptyList()
     }
 
     /** The JSON document `--mcp-config` takes: `{"mcpServers": {name: {...}}}`. */

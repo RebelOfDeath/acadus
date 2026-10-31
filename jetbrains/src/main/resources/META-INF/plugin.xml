@@ -35,6 +35,8 @@
 
     <extensions defaultExtensionNs="com.jetbrains.acadus">
         <agentEngine implementation="com.jetbrains.acadus.agents.claudecli.ClaudeCliEngine"/>
+        <agentEngine implementation="com.jetbrains.acadus.agents.openai.OpenAiCompatibleEngine"/>
+        <agentEngine implementation="com.jetbrains.acadus.agents.codexcli.CodexCliEngine"/>
     </extensions>
 
     <extensions defaultExtensionNs="com.intellij">

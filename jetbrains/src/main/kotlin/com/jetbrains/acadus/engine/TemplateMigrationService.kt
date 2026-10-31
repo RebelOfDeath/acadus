@@ -17,7 +17,6 @@ import com.jetbrains.acadus.agents.PromptTemplates
 import com.jetbrains.acadus.engine.latex.LaTeXCompilationService
 import com.jetbrains.acadus.engine.latex.LaTeXPdfSyncService
 import com.jetbrains.acadus.settings.AcadusProjectSettings
-import com.jetbrains.acadus.settings.AcadusSettings
 import com.jetbrains.acadus.ui.DiffCandidate
 import java.io.File
 
@@ -174,7 +173,6 @@ class TemplateMigrationService(private val project: Project) {
             return "Target is the plain template (no venue conventions) — nothing for Claude Code to reconcile."
         }
 
-        val cliPath = AcadusSettings.getInstance().state.claudeCliExecutablePath
         val skill = templateResourceBytes(toTemplate.id, "SKILL.md")?.toString(Charsets.UTF_8).orEmpty()
         val referenceMainTex = templateResourceBytes(toTemplate.id, "main.tex")?.toString(Charsets.UTF_8).orEmpty()
 
@@ -191,8 +189,7 @@ class TemplateMigrationService(private val project: Project) {
                 promptTemplate = template.ref,
                 workspace = shadowDir,
                 permissions = AgentPermissions(PermissionProfile.EDIT_WORKSPACE),
-                limits = AgentLimits(timeoutMs = claudeTimeoutMs.toLong()),
-                executable = cliPath
+                limits = AgentLimits(timeoutMs = claudeTimeoutMs.toLong())
             ),
             indicator
         )

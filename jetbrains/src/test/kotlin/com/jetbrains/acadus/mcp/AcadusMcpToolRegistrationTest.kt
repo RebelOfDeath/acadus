@@ -70,4 +70,16 @@ class AcadusMcpToolRegistrationTest : BasePlatformTestCase() {
         val description = acadusTools().single { it.descriptor.name == "acadus_record_result" }.descriptor.description
         assertTrue(description, "supported is false" in description)
     }
+
+    fun testAgentToolsAreRegisteredWithTheirArguments() {
+        fun args(name: String) = acadusTools().single { it.descriptor.name == name }.descriptor.inputSchema.propertiesSchema.keys - "projectPath"
+        fun required(name: String) = acadusTools().single { it.descriptor.name == name }.descriptor.inputSchema.requiredProperties.toSet() - "projectPath"
+
+        assertEquals(setOf("role", "status", "limit"), args("acadus_agent_jobs"))
+        assertTrue(required("acadus_agent_jobs").isEmpty())
+        assertEquals(setOf("check", "engine"), args("acadus_agent_engines"))
+        assertTrue(required("acadus_agent_engines").isEmpty())
+        val description = acadusTools().single { it.descriptor.name == "acadus_agent_jobs" }.descriptor.description
+        assertTrue(description, ".acadus/agent-jobs/" in description && "timed_out" in description)
+    }
 }

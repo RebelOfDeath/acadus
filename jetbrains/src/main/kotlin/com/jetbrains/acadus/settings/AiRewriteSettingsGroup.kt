@@ -21,7 +21,9 @@ fun Panel.acadusAiRewriteGroup(
     claudeCliExecutablePath: KMutableProperty0<String>,
     claudeCliModel: KMutableProperty0<String>,
     onTestConnection: (() -> Unit)? = null,
-    onValidateClaudeCli: ((String) -> Unit)? = null
+    onValidateClaudeCli: ((String) -> Unit)? = null,
+    /** False when the page shows the Claude CLI path elsewhere (the Agents group, with its Check button). */
+    showClaudeCliPath: Boolean = true
 ) {
     group("AI Rewrite") {
         lateinit var backendCombo: ComboBox<AiBackend>
@@ -55,11 +57,11 @@ fun Panel.acadusAiRewriteGroup(
                 comment("Sends a minimal request to verify the base URL, model, and key.")
             }.visibleIf(isHttp)
         }
-        row("Claude CLI path") {
+        if (showClaudeCliPath) row("Claude CLI path") {
             textField().bindText(claudeCliExecutablePath)
                 .comment("Path to the claude binary. \"claude\" relies on it being on PATH.")
         }.visibleIf(isClaudeCli)
-        if (onValidateClaudeCli != null) {
+        if (showClaudeCliPath && onValidateClaudeCli != null) {
             row("") {
                 button("Validate") { onValidateClaudeCli(claudeCliExecutablePath.get()) }
                 comment("Checks the CLI is installed and runs a real headless prompt to confirm it's logged in and working.")

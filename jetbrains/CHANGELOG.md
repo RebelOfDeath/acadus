@@ -47,6 +47,19 @@
 - `RunFormatFixturesTest` runs acadus-exp's shared fixtures (fingerprints, values, canonical JSON, git, records,
   and exports) against the plugin's code, so both implementations are held to the same cases.
 
+- Two more agent engines, enforced permission profiles, and agent tools. The `openai-compatible` engine
+  (completion jobs on any OpenAI chat-completions endpoint) replaces the HTTP rewrite backend: HTTP rewrites
+  are now `rewrite` jobs, with the same endpoint, model, key and timeout settings, retries on 429 and 5xx,
+  JSON Schema replies that step down from `json_schema` to `json_object` to plain text when the endpoint
+  refuses a format, and no key or URL path in any message or job record. The `codex-cli` engine runs jobs with
+  `codex exec --json` (sandbox from the profile, MCP servers, streamed events, a **Codex CLI path** setting).
+  `claude-cli` now enforces profiles with `--disallowedTools`: read only denies `Edit`, `Write`,
+  `NotebookEdit` and `Bash`, and edit workspace denies `Bash`, so the template migration can no longer run
+  commands. **Settings > Tools > Acadus > Agents** has engine pickers, the program paths and a **Check**
+  button for each engine, and the Claude CLI path moved there from AI Rewrite. New tools
+  `acadus_agent_jobs` and `acadus_agent_engines` list recent jobs and the engines. `ClaudeCliBackend` is
+  now `AgentJobRewriteBackend`, and `OpenAiHttpBackend` is gone.
+
 - The run-to-idea link for acadus-kb's ideation extension ([Ideas and results](docs/ideation.md)).
   A run record now has a `run_id` (the file's prefix, as before) and the fingerprint as it was after
   that run: `inputs_hash`, `outputs_hash`, the full `produced_at_commit`, `produced_at`,

@@ -4,15 +4,16 @@ import com.intellij.openapi.components.Service
 import com.intellij.openapi.components.service
 import com.intellij.openapi.diagnostic.thisLogger
 import com.intellij.openapi.project.Project
-import com.jetbrains.acadus.adapters.ai.ClaudeCliBackend
-import com.jetbrains.acadus.adapters.ai.OpenAiHttpBackend
+import com.jetbrains.acadus.adapters.ai.AgentJobRewriteBackend
 import com.jetbrains.acadus.adapters.ai.RewriteBackend
 import com.jetbrains.acadus.adapters.ai.RewriteOutcome
 import com.jetbrains.acadus.adapters.ai.SubstitutionBackend
+import com.jetbrains.acadus.agents.AgentRole
 import com.jetbrains.acadus.agents.AgentRoleResolver
 import com.jetbrains.acadus.agents.AgentService
 import com.jetbrains.acadus.agents.PromptTemplate
 import com.jetbrains.acadus.agents.PromptTemplates
+import com.jetbrains.acadus.agents.claudecli.ClaudeCliEngine
 import com.jetbrains.acadus.engine.AnchorProtector
 import com.jetbrains.acadus.engine.latex.LaTeXRewriteProtector
 import com.jetbrains.acadus.settings.AcadusConfig
@@ -87,7 +88,9 @@ open class AiRewriteService(private val project: Project) {
      * Resolves the backend to use. Priority:
      *  1. HOCON config provider setting (per-project or user-level file)
      *  2. IDE settings AiBackend enum (for users who haven't created a HOCON file)
-     * Claude CLI rewrites then run as `rewrite` jobs, whose engine and model come from the role table.
+     * Both the Claude CLI and the HTTP backend rewrite through `rewrite` jobs, and the engine and model
+     * come from the role table. The Claude CLI path is checked here because it is a plain setting;
+     * every other problem comes back from the engine when the job runs.
      */
     private fun resolvedBackend(): RewriteBackend {
         val config = project.service<AcadusConfig>()
@@ -96,36 +99,19 @@ open class AiRewriteService(private val project: Project) {
         // reference.conf default ("http") must not silently win over whatever backend the user
         // picked in Settings > Tools > Acadus. See AgentRoleResolver.rewriteBackend.
         val backend = AgentRoleResolver.rewriteBackend(project)
+        if (backend != AiBackend.HTTP && backend != AiBackend.CLAUDE_CLI) return SubstitutionBackend()
 
-        return when (backend) {
-            AiBackend.HTTP -> resolveHttpBackend(config)
-            AiBackend.CLAUDE_CLI -> resolveClaudeCliBackend(config)
-            else -> SubstitutionBackend()
+        return when (AgentRoleResolver.resolve(project, AgentRole.REWRITE).engineId) {
+            ClaudeCliEngine.ID -> resolveClaudeCliBackend(config)
+            // The HTTP engine and any other engine report their own problems (a missing key or endpoint)
+            // when the job runs, and the rewrite degrades to substitution with that message.
+            else -> AgentJobRewriteBackend(project.service<AgentService>(), systemPrompt, requestTimeout(config), maxOutputTokens = maxTokens(config))
         }
     }
 
-    private fun resolveHttpBackend(config: AcadusConfig): RewriteBackend {
-        val apiKey = config.resolveApiKey()
-        if (apiKey.isNullOrBlank()) {
-            // No key → degrade loudly the first time.
-            notifyDegradedOnce("no API key configured (set ACADUS_API_KEY, OPENAI_API_KEY, or enter key in Settings > Tools > Acadus)")
-            return SubstitutionBackend()
-        }
+    private fun requestTimeout(config: AcadusConfig): Int = runCatching { config.aiRequestTimeoutSeconds() }.getOrDefault(60)
 
-        val settings = AcadusSettings.getInstance().state
-        val baseUrl = config.resolveHttpBaseUrl(settings.httpEndpointBaseUrl)
-        val model = config.resolveHttpModel(settings.httpModelName)
-        val timeout = runCatching { config.aiRequestTimeoutSeconds() }.getOrDefault(60)
-        val temperature = runCatching { config.aiTemperature() }.getOrDefault(0.2)
-        val maxTokens = runCatching { config.aiMaxTokens() }.getOrDefault(400)
-
-        if (baseUrl.isBlank() || model.isBlank()) {
-            notifyDegradedOnce("base URL or model not configured (check Settings > Tools > Acadus or .acadus/acadus.conf)")
-            return SubstitutionBackend()
-        }
-
-        return OpenAiHttpBackend(baseUrl, model, apiKey, systemPrompt.text, timeout, temperature, maxTokens)
-    }
+    private fun maxTokens(config: AcadusConfig): Int = runCatching { config.aiMaxTokens() }.getOrDefault(400)
 
     private fun resolveClaudeCliBackend(config: AcadusConfig): RewriteBackend {
         val settings = AcadusSettings.getInstance().state
@@ -138,7 +124,7 @@ open class AiRewriteService(private val project: Project) {
         }
 
         // The model comes from the `rewrite` role: its row in Settings, else the Claude CLI model set here.
-        return ClaudeCliBackend(project.service<AgentService>(), cliPath, systemPrompt, timeout)
+        return AgentJobRewriteBackend(project.service<AgentService>(), systemPrompt, timeout, executable = cliPath)
     }
 
     private fun notifyDegradedOnce(reason: String) {

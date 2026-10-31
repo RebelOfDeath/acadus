@@ -34,6 +34,7 @@ timeout (Claude Code reads the `MCP_TOOL_TIMEOUT` environment variable, in milli
 | Regeneration | `acadus_regenerate`, `acadus_regenerate_all_stale`, `acadus_propagate_from_outputs`, `acadus_list_pending_rewrites`, `acadus_apply_rewrite`, `acadus_discard_rewrite` |
 | Manuscript | `acadus_compile_manuscript`, `acadus_bind_figure` |
 | Settings | `acadus_get_settings`, `acadus_update_setting`, `acadus_set_secret`, `acadus_check_environment` |
+| Agent jobs | `acadus_agent_jobs`, `acadus_agent_engines` |
 | Overleaf | `acadus_overleaf_connect`, `acadus_overleaf_pull`, `acadus_overleaf_push`, `acadus_overleaf_show_conflict`, `acadus_overleaf_resolve_conflicts` |
 | References | `acadus_zotero_list_libraries`, `acadus_zotero_search`, `acadus_zotero_list_collections`, `acadus_zotero_collection_items`, `acadus_bib_add_references`, `acadus_bib_remove_reference`, `acadus_bib_status`, `acadus_bib_resolve_conflicts`, `acadus_check_citations` |
 | Knowledge base | `acadus_kb_status`, `acadus_kb_create`, `acadus_kb_link`, `acadus_kb_connect_agents`, `acadus_kb_open`, `acadus_kb_plan_sync`, `acadus_kb_sync`, `acadus_kb_plan_add`, `acadus_kb_add`, `acadus_kb_pull`, `acadus_kb_contribute` |
@@ -42,6 +43,24 @@ timeout (Claude Code reads the `MCP_TOOL_TIMEOUT` environment variable, in milli
 
 `acadus_status` is the entry point: it reports whether the project is initialized, what is
 stale, what is broken, and suggests the next tool to call.
+
+## Agent jobs and engines
+
+Every model or agent call Acadus makes is a job with a role (see [Settings](settings.md#agents)). Two read-only
+tools show what ran and what could run:
+
+- `acadus_agent_jobs` lists the records in `.acadus/agent-jobs/`, newest first, with the role, engine, model,
+  status (`succeeded`, `failed`, `timed_out`, `cancelled` or `invalid_output`), start and end times, duration,
+  permission profile, token use and cost when the engine reported them, the changed files when known, and the
+  error. It takes `role`, `status` and `limit` (1 to 200, default 20). The count of records that matched is
+  `matching`, before the limit, and `unreadable` counts files that were not valid records.
+- `acadus_agent_engines` lists the installed engines (`claude-cli`, `codex-cli`, `openai-compatible`) with what each
+  can do, the default engine, and the engine and model each role runs on now. With `check` set it also runs each
+  engine's own check and reports whether it is usable; `engine` limits the list and the check to one engine. The
+  `claude-cli` check makes a real headless call, so leave `check` off when you only need the list.
+
+Neither tool changes a setting or an engine. Use `acadus_update_setting` for that, which asks the user first when the
+setting chooses a program to run.
 
 ## The literature knowledge base
 

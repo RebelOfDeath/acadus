@@ -36,6 +36,8 @@ class AcadusSettings : PersistentStateComponent<AcadusSettings.State> {
         var httpModelName: String = "",
         var claudeCliExecutablePath: String = "claude",
         var claudeCliModel: String = "claude-sonnet-5",
+        // The program the codex-cli agent engine runs; a bare name is looked up on PATH.
+        var codexExecutablePath: String = "codex",
         // Bundled out of the box now that Acadus is internal-tool-only; relies on `claude` being on PATH.
         var arsMode: ArsMode = ArsMode.CLAUDE_CLI,
         var arsExecutablePath: String = "claude",

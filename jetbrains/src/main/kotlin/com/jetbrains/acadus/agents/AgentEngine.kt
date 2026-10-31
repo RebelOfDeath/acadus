@@ -2,6 +2,7 @@ package com.jetbrains.acadus.agents
 
 import com.intellij.openapi.extensions.ExtensionPointName
 import com.intellij.openapi.progress.ProgressIndicator
+import com.intellij.openapi.project.Project
 import kotlinx.serialization.json.JsonElement
 
 /** An engine's answer to [AgentEngine.check]. */
@@ -93,6 +94,13 @@ interface AgentEngine {
      * A failure to start comes back as a handle whose result is [AgentStatus.FAILED], not as an exception.
      */
     fun submit(job: AgentJob, resolvedModel: String?): AgentHandle
+
+    /**
+     * Same as [submit], for the project the job belongs to. [AgentService] calls this one. An engine
+     * that reads project-level configuration (a `.acadus/acadus.conf` file) overrides it; the others
+     * need not.
+     */
+    fun submit(job: AgentJob, resolvedModel: String?, project: Project?): AgentHandle = submit(job, resolvedModel)
 
     companion object {
         val EP_NAME: ExtensionPointName<AgentEngine> = ExtensionPointName.create("com.jetbrains.acadus.agentEngine")

@@ -21,8 +21,9 @@ These apply to all projects (stored in the IDE's own `acadus.xml`, not per-proje
 | **Execution timeout** | Maximum seconds a producer run or LaTeX compile may take, 1 to 3600 (default 300) |
 | **Auto-regen on save** | Regenerate fast producers when their inputs are saved (opt-in, default off) |
 | **Max run time for auto-regen (s)** | Only auto-regen producers whose last run took at most this long, 1 to 300 (default 30) |
-| **Backend** (AI rewrite) | `None` (textual substitution), **Claude Code CLI** (default), or `HTTP endpoint` (OpenAI-compatible) |
-| **Claude CLI path** | Path to the `claude` executable, or just `claude` to resolve it from PATH (default). Also used by **Change Paper Template…**. **Validate** runs a real headless prompt |
+| **Backend** (AI rewrite) | `None` (textual substitution), **Claude Code CLI** (default), or `HTTP endpoint` (OpenAI-compatible). Both model backends run as `rewrite` jobs; see [Agents](#agents) |
+| **Claude CLI path** | Path to the `claude` executable, or just `claude` to resolve it from PATH (default). Shown in the Agents group, on the `claude-cli` engine's row. Also used by **Change Paper Template…** |
+| **Codex CLI path** | Path to the `codex` executable, or just `codex` (default). Shown on the `codex-cli` engine's row |
 | **Claude CLI model** | Model name passed to `claude --model` (default `claude-sonnet-5`) |
 | **Endpoint** | Base URL for the OpenAI-compatible API (shown only when the backend is `HTTP endpoint`) |
 | **Model** | Model name passed to the HTTP API (HTTP only) |
@@ -37,32 +38,74 @@ These apply to all projects (stored in the IDE's own `acadus.xml`, not per-proje
 ### Agents
 
 Every call to a model or an agent is a job that has a **role**. **Settings > Tools > Acadus > Agents**
-holds one row per role with the **engine** that runs it and the **model** it uses, and a **default engine**
-for roles whose row names none. A blank field means "not chosen": the default engine, and the engine's own
-model. Today there is one engine, `claude-cli` (the Claude Code CLI, using the path from the Claude CLI
-path setting).
+has three parts: the **default engine**, the **engines** (the program path of each CLI engine and a **Check**
+button), and one row per role with the **engine** and the **model** it uses. Engines are picked from the
+installed ones. A blank role engine means the default engine, and a blank model means the engine's own model.
+Nothing switches engine on its own.
+
+| Engine | Runs | Needs | Program setting |
+|--------|------|-------|-----------------|
+| `claude-cli` | The Claude Code CLI (`claude -p`): completion and agentic jobs, MCP servers, Claude Code skills | A Claude Code login | **Claude CLI path** |
+| `codex-cli` | The OpenAI Codex CLI (`codex exec --json`): completion and agentic jobs, MCP servers, streamed events | A Codex login (`codex login`), codex-cli 0.157 or later | **Codex CLI path** |
+| `openai-compatible` | Any OpenAI chat-completions endpoint: completion jobs only, JSON Schema replies | An endpoint, a model and an API key (the AI Rewrite HTTP settings) | none |
+
+**Check** runs the engine's own test and shows the result next to the button, and changes nothing. For
+`claude-cli` it makes a real headless call. For `codex-cli` it reads `codex --version` and
+`codex login status`. For `openai-compatible` it sends a `GET` to the endpoint's `/models` with the key, using the
+endpoint and key as typed.
 
 | Role | Used by |
 |------|---------|
-| `rewrite` | Prose rewrites when a bound value changes ([AI rewrites](ai-rewrites.md)) |
-| `citation-check` | **Check Citations (ARS)** in `CLAUDE_CLI` mode. Needs an engine that runs Claude Code skills |
-| `template-migration` | **Change Paper Template…**, which edits a copy of the manuscript |
+| `rewrite` | Prose rewrites when a bound value changes ([AI rewrites](ai-rewrites.md)). Any engine that does completions |
+| `citation-check` | **Check Citations (ARS)** in `CLAUDE_CLI` mode. Needs an engine that runs Claude Code skills, so `claude-cli` |
+| `template-migration` | **Change Paper Template…**, which edits a copy of the manuscript. Needs an agentic engine (`claude-cli` or `codex-cli`) |
 | `plan`, `implement` | Reserved for the implementation flow |
 | `health-check` | Reserved |
 
-Nothing switches engine on its own. If the configured engine is not installed or cannot start, the job fails
-with a message that names the engine and points here, and the feature reports it (rewrites fall back to plain
-substitution, as before).
+A job that an engine cannot satisfy (an agentic job on `openai-compatible`, a skills job on `codex-cli`) fails
+before it starts, with a message that names the engine and what it lacks. If the configured engine is not
+installed or cannot start, the job fails with a message that names the engine and points here, and the
+feature reports it (rewrites fall back to plain substitution, as before).
 
 Settings from before roles existed keep working. With no `rewrite` row, the role follows the AI rewrite
-backend (Claude Code CLI maps to `claude-cli`) and uses the Claude CLI model setting. A `rewrite` row wins
-over both, and applies when the backend is Claude Code CLI. A `.acadus/acadus.conf` file can set
+backend (Claude Code CLI maps to `claude-cli`, HTTP endpoint to `openai-compatible`) and uses the Claude CLI
+model setting or the HTTP model setting. A `rewrite` row wins over both. A `.acadus/acadus.conf` file can set
 `acadus.agents.default-engine` and `acadus.agents.roles.<role>.engine` and `.model`, and wins over the table.
+
+#### Permission profiles
+
+Every job has a profile, and each engine turns it into its own limits.
+
+| Profile | `claude-cli` | `codex-cli` |
+|---------|--------------|-------------|
+| Read only | Denies the tools `Edit`, `Write`, `NotebookEdit` and `Bash` (`--disallowedTools`). The CLI's headless default adds no approval | `--sandbox read-only` |
+| Edit workspace | `--permission-mode bypassPermissions` with `Bash` denied: the agent edits files and cannot run commands | `--sandbox workspace-write`: writes stay in the workspace and there is no network. Commands run inside that sandbox, since Codex cannot deny the shell separately |
+| Edit and run | `--permission-mode bypassPermissions`, nothing denied | `--sandbox danger-full-access` |
+
+`codex exec` never asks for approval, so the sandbox is its whole limit. A job may allow a tool by name
+(`Bash(git status)` for `claude-cli`) to lift the rule of the same name; `codex-cli` ignores allowed tools and
+fails a job that has denied tools under any profile above read only, since it cannot enforce them. Completion jobs
+run with no tools: `--tools ""` on `claude-cli`, and the read-only sandbox with the shell tool and web search off on
+`codex-cli`. The `openai-compatible` engine has no tools to limit. The ARS citation check needs `Read`, `Grep`,
+`Glob` and the web tools, so it runs read only without an allow list.
+
+#### The OpenAI-compatible engine
+
+It reads the endpoint, model, temperature and request timeout from the AI Rewrite HTTP settings (and
+`acadus.ai.http.*` in a `.acadus/acadus.conf` file) and the key from the same places as before. A model chosen on a
+role row wins over the model setting. A job with a JSON Schema asks for `response_format` of type `json_schema`.
+When the endpoint answers 400 and names the format, the engine asks for `json_object`, and then for plain text
+with the schema in the system prompt; the reply is checked against the schema in every case, and the format that
+worked is remembered for that endpoint and model until the IDE closes. A 400 that demands `max_completion_tokens`
+or rejects `temperature` is repaired the same way. A 429 or 5xx reply is retried twice. No message, event or job
+record holds the key or more of the endpoint than its scheme, host and port, since a gateway can put a secret in
+the URL path.
 
 Each job leaves a record in `.acadus/agent-jobs/<job id>.json` (not committed): the role, engine, model, prompt
 template and version, status, timings, token use and cost when the engine reports them, and any error. It holds
-no prompt text, reply, or key. AI agents read and change the rows with `acadus_get_settings` and
-`acadus_update_setting` (`agentDefaultEngine`, `agentEngine.<role>`, `agentModel.<role>`).
+no prompt text, reply, or key. AI agents read the records with `acadus_agent_jobs`, the engines with
+`acadus_agent_engines`, and change the settings with `acadus_get_settings` and `acadus_update_setting`
+(`agentDefaultEngine`, `agentEngine.<role>`, `agentModel.<role>`, `claudeCliExecutablePath`, `codexExecutablePath`).
 
 ## Project-level settings (`.idea/acadus.xml`)
 

@@ -87,7 +87,9 @@ sealed interface AgentOutput {
 data class AgentLimits(
     val timeoutMs: Long? = null,
     val maxTurns: Int? = null,
-    val maxCostUsd: Double? = null
+    val maxCostUsd: Double? = null,
+    /** Cap on the reply's length in tokens, for engines that call a model API directly. */
+    val maxOutputTokens: Int? = null
 )
 
 /** The versioned prompt template a job's prompts came from, for the job record. */

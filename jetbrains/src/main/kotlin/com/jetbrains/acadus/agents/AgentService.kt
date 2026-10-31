@@ -74,7 +74,7 @@ class AgentService(private val project: Project) {
             it.parsed() ?: return AgentResult(AgentStatus.FAILED, error = AcadusBundle.message("agent.error.invalidSchema", job.role))
         }
 
-        val handle = engine.submit(job, model)
+        val handle = engine.submit(job, model, project)
         val raw = handle.await(indicator, job.limits.timeoutMs)
 
         val withEngineContext = when {

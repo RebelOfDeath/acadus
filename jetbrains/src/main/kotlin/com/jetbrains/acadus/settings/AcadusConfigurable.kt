@@ -48,6 +48,7 @@ class AcadusConfigurable(openedFor: Project) : Configurable {
     private var httpModel = ""
     private var claudeCliExecutablePath = "claude"
     private var claudeCliModel = "claude-sonnet-5"
+    private var codexExecutablePath = "codex"
     private var agentDefaultEngine = "claude-cli"
     private val agentRoleEngines = mutableMapOf<String, String>()
     private val agentRoleModels = mutableMapOf<String, String>()
@@ -131,14 +132,17 @@ class AcadusConfigurable(openedFor: Project) : Configurable {
                 claudeCliExecutablePath = ::claudeCliExecutablePath,
                 claudeCliModel = ::claudeCliModel,
                 onTestConnection = { testConnection() },
-                onValidateClaudeCli = { path -> validateClaudeCli(path) }
+                showClaudeCliPath = false
             )
 
             acadusAgentRolesGroup(
                 getDefaultEngine = { agentDefaultEngine },
                 setDefaultEngine = { agentDefaultEngine = it },
                 roleEngines = agentRoleEngines,
-                roleModels = agentRoleModels
+                roleModels = agentRoleModels,
+                claudeCliExecutablePath = ::claudeCliExecutablePath,
+                codexExecutablePath = ::codexExecutablePath,
+                checkEngine = { id, executable -> checkEngine(id, executable) }
             )
 
             group(AcadusBundle.message("settings.latex.group")) {
@@ -445,6 +449,7 @@ class AcadusConfigurable(openedFor: Project) : Configurable {
             httpModelName = httpModel,
             claudeCliExecutablePath = claudeCliExecutablePath,
             claudeCliModel = claudeCliModel,
+            codexExecutablePath = codexExecutablePath.trim().ifBlank { "codex" },
             arsMode = arsMode,
             arsExecutablePath = arsExecutablePath,
             arsCheckoutPath = arsCheckoutPath,
@@ -532,6 +537,7 @@ class AcadusConfigurable(openedFor: Project) : Configurable {
         httpModel = s.httpModelName
         claudeCliExecutablePath = s.claudeCliExecutablePath
         claudeCliModel = s.claudeCliModel
+        codexExecutablePath = s.codexExecutablePath
         agentDefaultEngine = s.agentDefaultEngine
         for ((role, row) in com.jetbrains.acadus.agents.AgentRoleResolver.rows()) {
             agentRoleEngines[role] = row.first
@@ -609,17 +615,20 @@ class AcadusConfigurable(openedFor: Project) : Configurable {
         }
     }
 
-    private fun validateClaudeCli(executablePath: String) {
-        ApplicationManager.getApplication().executeOnPooledThread {
-            val result = com.jetbrains.acadus.agents.AgentEngines.check(com.jetbrains.acadus.agents.claudecli.ClaudeCliEngine.ID, executablePath)
-            ApplicationManager.getApplication().invokeLater {
-                if (result.available) {
-                    com.intellij.openapi.ui.Messages.showInfoMessage(apiKeyField, result.detail, "Acadus: Claude CLI check")
-                } else {
-                    com.intellij.openapi.ui.Messages.showWarningDialog(apiKeyField, result.detail, "Acadus: Claude CLI check")
-                }
-            }
+    /**
+     * What the Check button of an engine shows. The CLI engines are checked with the program path as typed.
+     * The HTTP engine is checked with the endpoint and key as typed too, resolved the way a rewrite does it.
+     */
+    private fun checkEngine(engineId: String, executable: String?): com.jetbrains.acadus.agents.EngineStatus {
+        val engine = com.jetbrains.acadus.agents.AgentEngines.find(engineId)
+        if (engine is com.jetbrains.acadus.agents.openai.OpenAiCompatibleEngine) {
+            val config = project?.let { AcadusConfig.getInstance(it) }
+            val baseUrl = config?.resolveHttpBaseUrl(httpEndpoint) ?: httpEndpoint
+            val enteredKey = String(apiKeyField.password).trim()
+            val key = enteredKey.ifBlank { config?.resolveApiKey() ?: AcadusConfig.resolveApiKeyGlobal().orEmpty() }
+            return engine.checkConnection(baseUrl, key)
         }
+        return com.jetbrains.acadus.agents.AgentEngines.check(engineId, executable)
     }
 
     private fun testZoteroConnection() {
