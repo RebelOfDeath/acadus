@@ -20,24 +20,6 @@
     const cell = el("rect", { class: "cell" + (r === 1 && c === 3 ? " fail" : ""), x: 138 + c * 26, y: 150 + r * 26, width: 18, height: 18 }, sweep);
     cell.style.setProperty("--c", r * 5 + c);
   }
-  // The runs box on the idea trail.
-  const tgrid = document.querySelector(".t-grid");
-  for (let r = 0; r < 3; r++) for (let c = 0; c < 5; c++) el("rect", { x: 962 + c * 20, y: 238 + r * 18, width: 13, height: 11 }, tgrid);
-  // The decision graph: proposals, a verdict on each, and a commit for each accepted one.
-  const gate = document.querySelector(".gate");
-  const props = [["a plan", true], ["a refactor", true], ["a status change", false], ["a result", true], ["a rewrite", true]];
-  props.forEach(([label, ok], k) => {
-    const x = 330 + k * 192;
-    const g = el("g", { class: "chip" }, gate); g.style.setProperty("--k", k);
-    el("rect", { x: x - 88, y: 26, width: 176, height: 38 }, g);
-    el("text", { x, y: 50 }, g).textContent = label;
-    const drop = el("path", { class: "draw drop" + (ok ? "" : " rejected"), d: ok ? `M${x} 64 V278` : `M${x} 64 V150` }, gate);
-    drop.style.setProperty("--k", k + 3);
-    const v = el("text", { class: "verdict " + (ok ? "yes" : "no"), x: x + 22, y: 158 }, gate);
-    v.style.setProperty("--k", k); v.textContent = ok ? "✓" : "✕";
-    if (ok) { const c = el("circle", { class: "commit", cx: x, cy: 288, r: 9 }, gate); c.style.setProperty("--k", k); }
-  });
-
   // Every drawn line gets its own length, so it can be drawn in from nothing.
   document.querySelectorAll(".ill .draw").forEach((p, i) => {
     try { p.style.setProperty("--len", Math.ceil(p.getTotalLength()) + 1); } catch (_) {}

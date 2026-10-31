@@ -91,6 +91,7 @@ code { font: 500 .86em/1 var(--f-mono); background: var(--paper-2); padding: 2px
 
 /* Pieces */
 .pieces { padding: 14vh var(--pad); border-bottom: var(--rule); }
+.section-lede + .rows { margin-top: 8px; }
 .rows { margin: 0; border-top: var(--rule); }
 .rows .row { display: grid; grid-template-columns: minmax(10rem, 18rem) minmax(9rem, 14rem) minmax(0, 40rem); gap: 24px; align-items: baseline; padding: 26px 0; border-bottom: var(--hairline); }
 .rows dt { font: 900 clamp(2rem, 3.6vw, 3.2rem)/.9 var(--f-display); font-stretch: var(--w-cond); }
@@ -144,36 +145,9 @@ marker path.sig { fill: var(--signal); }
 .ill .cell.fail { stroke: var(--signal); }
 .ring marker path { fill: var(--signal); }
 
-/* One idea, followed */
-.follow { padding: 14vh var(--pad); border-bottom: var(--rule); }
-.trail { width: 100%; height: auto; display: block; overflow: visible; }
-.t-node > rect { fill: var(--paper); stroke: var(--ink); stroke-width: 1.5; }
-.t-node.idea > rect { fill: var(--ink); }
-.t-node.idea text { fill: var(--paper); }
-.t-node.idea .t-k { fill: var(--signal); }
-.t-node.next > rect { stroke-dasharray: 5 5; stroke: var(--ink-3); }
-.t-node.next text { fill: var(--ink-2); }
-.t-k { font: 600 14px/1 var(--f-display); font-stretch: var(--w-wide); fill: var(--signal-ink); }
-.t-v { font: 700 19px/1 var(--f-display); font-stretch: 78%; fill: var(--ink); }
-.t-v.big { font: 900 34px/1 var(--f-display); font-stretch: var(--w-cond); }
-.t-q { font: italic 400 15px/1 var(--f-text); fill: var(--ink-2); }
-.t-node.idea .t-q { fill: var(--paper); opacity: .75; }
-.t-grid rect { fill: var(--ink-3); }
-.trail .sketch { stroke: var(--ink-3); stroke-dasharray: 5 5; }
-.t-legend { font: 600 14px/1 var(--f-display); font-stretch: var(--w-wide); fill: var(--ink-3); }
-
-/* How it behaves */
-.behaves { padding: 14vh var(--pad) 16vh; }
-.gate { width: 100%; height: auto; display: block; overflow: visible; }
-.gate .lane { font: 800 26px/1 var(--f-display); font-stretch: 70%; fill: var(--ink); }
-.chip rect { fill: var(--paper); stroke: var(--ink); stroke-width: 1.5; }
-.chip text { font: 600 15px/1 var(--f-display); font-stretch: var(--w-wide); fill: var(--ink); text-anchor: middle; }
-.verdict { font: 900 26px/1 var(--f-display); text-anchor: middle; }
-.verdict.yes { fill: var(--ink); } .verdict.no { fill: var(--signal); }
-.commit { fill: var(--ink); }
-.gate .draw.drop { stroke: var(--ink-2); stroke-width: 1.2; }
-.gate .draw.drop.rejected { stroke: var(--signal); }
-.gate-cap { margin: 26px 0 0; font: 400 clamp(1.2rem, 2vw, 1.6rem)/1.45 var(--f-text); max-width: 46rem; }
+/* What you approve */
+.approve { padding: 14vh var(--pad) 16vh; }
+.approve .rows dt { font-size: clamp(1.7rem, 2.8vw, 2.5rem); }
 
 /* Footer */
 .foot { display: flex; flex-wrap: wrap; gap: 14px 28px; align-items: baseline; padding: 22px var(--pad); background: var(--ink); color: var(--paper); font: var(--label); font-stretch: var(--w-wide); }

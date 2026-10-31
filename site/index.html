@@ -16,8 +16,8 @@
   <nav>
     <a href="#loop">The loop</a>
     <a href="#stages">Stages</a>
-    <a href="#follow">Example</a>
     <a href="#pieces">Pieces</a>
+    <a href="#approve">Approvals</a>
   </nav>
 </header>
 
@@ -116,10 +116,10 @@
           </g>
           <!-- 6 New questions: a result spawning the next idea -->
           <g class="ill" data-i="6">
-            <rect class="idea" x="158" y="198" width="24" height="24" transform="rotate(45 170 210)"/>
-            <path class="draw signalstroke" d="M184 198 C210 150 246 150 246 182" marker-end="url(#ah2)"/>
-            <rect class="idea hollowidea" x="234" y="190" width="24" height="24" transform="rotate(45 246 202)"/>
-            <circle class="dot" cx="214" cy="240" r="4"/><circle class="dot" cx="232" cy="244" r="4"/><circle class="dot" cx="196" cy="246" r="4"/>
+            <path class="draw thin" d="M130 238 H186"/>
+            <rect class="bar" x="136" y="216" width="12" height="22"/><rect class="bar" x="152" y="204" width="12" height="34"/><rect class="bar signal" x="168" y="186" width="12" height="52"/>
+            <path class="draw signalstroke" d="M176 176 C190 132 240 132 246 172" marker-end="url(#ah2)"/>
+            <rect class="idea hollowidea" x="232" y="192" width="28" height="28" transform="rotate(45 246 206)"/>
           </g>
           <defs><marker id="ah2" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 L10 5 L0 10 z"/></marker></defs>
         </g>
@@ -173,69 +173,6 @@
     </div>
   </section>
 
-  <section class="follow" id="follow" aria-label="An example from a thesis">
-    <h2 class="section-title">An example from a thesis</h2>
-    <p class="section-lede">A hypothesis from a master's thesis on legacy software modernization, as it sits in its knowledge base today. The steps after it are drawn to show where it goes next.</p>
-    <div class="diagram"><svg class="trail" viewBox="0 0 1200 520" role="img" aria-label="Two papers and a challenge ground the idea; the idea leads to a plan, a sweep of runs, a result, and a sentence in the thesis.">
-      <defs><marker id="ah3" viewBox="0 0 10 10" refX="8" refY="5" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="11" orient="auto"><path d="M0 0 L10 5 L0 10 z"/></marker></defs>
-      <g class="t-links">
-        <path class="draw" d="M300 92 C360 92 360 230 420 240" marker-end="url(#ah3)"/>
-        <path class="draw" d="M300 252 H420" marker-end="url(#ah3)"/>
-        <path class="draw dashedline" d="M300 412 C360 412 360 274 420 264" marker-end="url(#ah3)"/>
-        <path class="draw sketch" d="M720 252 H780" marker-end="url(#ah3)"/>
-        <path class="draw sketch" d="M906 252 H948" marker-end="url(#ah3)"/>
-        <path class="draw sketch" d="M1010 300 V352" marker-end="url(#ah3)"/>
-      </g>
-      <g class="t-node now" style="--d:0">
-        <rect x="20" y="40" width="280" height="104"/>
-        <text class="t-k" x="36" y="64">Paper, claim 7</text>
-        <text class="t-v" x="36" y="90">Kulkarni et al., 2025</text>
-        <text class="t-q" x="36" y="114">"... human-in-the-loop validation</text>
-        <text class="t-q" x="36" y="132">protocols to ensure reliability"</text>
-      </g>
-      <g class="t-node now" style="--d:1">
-        <rect x="20" y="200" width="280" height="104"/>
-        <text class="t-k" x="36" y="224">Paper, claim 6</text>
-        <text class="t-v" x="36" y="250">Zeng et al., 2026</text>
-        <text class="t-q" x="36" y="274">"... suggestions to be reviewed,</text>
-        <text class="t-q" x="36" y="292">approved, rejected, or refined"</text>
-      </g>
-      <g class="t-node now" style="--d:2">
-        <rect x="20" y="360" width="280" height="104"/>
-        <text class="t-k" x="36" y="384">Open challenge</text>
-        <text class="t-v" x="36" y="410">Functional equivalence in</text>
-        <text class="t-v" x="36" y="434">AI-driven code transformation</text>
-      </g>
-      <g class="t-node now idea" style="--d:3">
-        <rect x="420" y="170" width="300" height="164"/>
-        <text class="t-k" x="438" y="196">Idea, hypothesis, version 1</text>
-        <text class="t-v big" x="438" y="230">Gated agentic</text>
-        <text class="t-v big" x="438" y="262">modernization</text>
-        <text class="t-q" x="438" y="292">discover, approve, execute,</text>
-        <text class="t-q" x="438" y="312">verify, roll out</text>
-      </g>
-      <g class="t-node next" style="--d:4">
-        <rect x="780" y="208" width="126" height="88"/>
-        <text class="t-k" x="794" y="234">Plan</text>
-        <text class="t-v" x="794" y="260">a gated</text>
-        <text class="t-v" x="794" y="282">pipeline</text>
-      </g>
-      <g class="t-node next" style="--d:5">
-        <rect x="948" y="196" width="124" height="104"/>
-        <text class="t-k" x="962" y="222">Runs</text>
-        <g class="t-grid"></g>
-      </g>
-      <g class="t-node next" style="--d:6">
-        <rect x="900" y="352" width="220" height="112"/>
-        <text class="t-k" x="916" y="378">Result, then thesis</text>
-        <text class="t-v" x="916" y="404">regressions, gated vs.</text>
-        <text class="t-v" x="916" y="426">autonomous, bound into</text>
-        <text class="t-v" x="916" y="448">the results chapter</text>
-      </g>
-      <text class="t-legend" x="20" y="508">Solid: in the knowledge base today. Outlined: where the idea goes next.</text>
-    </svg></div>
-  </section>
-
   <section class="pieces" id="pieces" aria-label="The pieces">
     <h2 class="section-title">The pieces</h2>
     <p class="section-lede">Each piece is useful alone, and each one stores plain files in git, so a person can read, edit, and review everything the tools write.</p>
@@ -246,16 +183,16 @@
     </dl>
   </section>
 
-  <section class="behaves" aria-label="How it behaves">
-    <h2 class="section-title">How it behaves</h2>
-    <div class="diagram"><svg class="gate" viewBox="0 0 1200 330" role="img" aria-label="Agents propose a plan, a change, a status, a result, and a rewrite. You accept or drop each one. What you accept lands in git as a file.">
-      <text class="lane" x="0" y="50">Agents propose</text>
-      <text class="lane" x="0" y="172">You decide</text>
-      <text class="lane" x="0" y="294">Files in git</text>
-      <path class="draw thin" d="M230 166 H1190"/>
-      <path class="draw" d="M230 288 H1190"/>
-    </svg></div>
-    <p class="gate-cap">Agents suggest changes and you approve each one. What you approve is saved as a plain file in git, and a claim without a source is marked as such.</p>
+  <section class="approve" id="approve" aria-label="What you approve">
+    <h2 class="section-title">What you approve</h2>
+    <p class="section-lede">Acadus and its agents prepare the work, and these steps wait for you. Nothing here happens on its own.</p>
+    <dl class="rows">
+      <div class="row"><dt>A plan</dt><dd class="role">drafted from an idea</dd><dd>You edit it and approve it before an agent writes any code.</dd></div>
+      <div class="row"><dt>The agent's code</dt><dd class="role">built on its own branch</dd><dd>You review the diff and merge it yourself. The agent never pushes or merges.</dd></div>
+      <div class="row"><dt>A result</dt><dd class="role">recorded from the runs</dd><dd>You write what the runs showed. Acadus attaches the runs and their fingerprints.</dd></div>
+      <div class="row"><dt>An idea's status</dt><dd class="role">proposed after a result</dd><dd>You decide whether the idea now counts as tested or needs revising.</dd></div>
+      <div class="row"><dt>A sentence</dt><dd class="role">reworded when its number changes</dd><dd>You accept or reject each rewrite in the paper.</dd></div>
+    </dl>
   </section>
 
 </main>
