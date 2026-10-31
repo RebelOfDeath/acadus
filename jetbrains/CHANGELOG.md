@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-10-31
+
 ### Added
 
 - Producers run through acadus-exp, with the built-in runner as a fallback the person chooses. **Settings >
@@ -240,6 +242,28 @@
 - The `acadus-provenance` Python package (`python/`). It moved to acadus-exp as `acadus_exp.artifact`, and
   `import acadus` keeps working there through a deprecated shim. `ACADUS_PROJECT_ROOT` is still set for every run.
 
+### Added — LaTeX Support (P0)
+
+- LaTeX binding parser: `% acadus:figure id=X` comments, `\includegraphics[acadus=X]` optional-arg keys, `\acadusvalue{id}` macros
+- Generated values file: `acadus-values.tex` with `\def\csname acadus@id\endcsname{value}` — propagation rewrites only this file, never the author's `.tex`
+- `acadus.sty` companion package: `\acadusvalue`, `\acadusfigure` macros; documents compile with or without the plugin
+- Multi-file support: `\input`/`\include` resolution with cycle detection
+- Root document detection: `% !TEX root` magic comment and `\documentclass` search
+- Vector figure support: PDF, PGF, EPS content hashing and staleness detection alongside PNG
+- LaTeX compilation integration: latexmk/pdflatex/xelatex/lualatex via configurable engine
+- LaTeX log parser: extracts errors, undefined references/citations, overfull boxes
+- Compile-after-propagate option
+- LaTeX toolchain in provenance fingerprint
+- AI rewrite LaTeX protection: masks math (`$...$`, `\(...\)`, `\[...\]`, environments), commands, citations (`\cite`, `\parencite`, `\textcite`), references (`\ref`, `\cref`), and `\acadusvalue` macros before sending to AI; restores verbatim after
+- Math-mode exclusion: never requests rewrite of fully-math sentences
+- LaTeX gutter markers and stale artifact inspection (requires TeXiFy IDEA)
+- Optional TeXiFy IDEA dependency with split config (`acadus-texify.xml`)
+- LaTeX settings: engine selection, root document, generated values path, compile-after-propagate toggle
+- Mixed-format support: same provenance graph backs both `.md` and `.tex` manuscripts
+- Example LaTeX project (`acadus-demo-latex`)
+- LaTeX golden path acceptance test
+- 113 total tests (64 new for LaTeX)
+
 ## [0.1.0] - 2026-10-03
 
 ### Added
@@ -292,7 +316,6 @@
   the values file path, Overleaf push behavior and exclusions, the tool window tabs, and editing
   shortcuts. Removed claims of a gutter quick fix, a "Compile to preview" button, an `out/` log
   folder, an "Acadus" action menu, and selector-less values reading the whole file.
-
 - The Overleaf git token no longer goes into the remote URL passed to `git fetch`/`git push`,
   where it was visible in the process list and repeated in the error message that is logged and
   shown when a sync fails. An inline credential helper now reads it from the git process's
@@ -790,11 +813,14 @@
 - Example project (`acadus-demo`) for development and pitch demos
 - 49 functional tests including golden path integration test
 
-[Unreleased]: https://github.com/JetBrains-Research/acadus/compare/0.1.0...HEAD
-[0.1.0]: https://github.com/JetBrains-Research/acadus/compare/0.0.1-alpha.2...0.1.0
+[Unreleased]: https://github.com/JetBrains-Research/acadus/compare/0.2.0...HEAD
+[0.4.0-prototype]: https://github.com/JetBrains-Research/acadus/compare/0.3.0-prototype...0.4.0-prototype
+[0.3.0-prototype]: https://github.com/JetBrains-Research/acadus/compare/0.2.0-prototype...0.3.0-prototype
+[0.2.0]: https://github.com/JetBrains-Research/acadus/compare/0.1.0...0.2.0
+[0.2.0-prototype]: https://github.com/JetBrains-Research/acadus/compare/0.1.0-prototype...0.2.0-prototype
+[0.1.0]: https://github.com/JetBrains-Research/acadus/compare/0.0.1-alpha.4...0.1.0
+[0.1.0-prototype]: https://github.com/JetBrains-Research/acadus/commits/0.1.0-prototype
+[0.0.1-alpha.4]: https://github.com/JetBrains-Research/acadus/compare/0.0.1-alpha.3...0.0.1-alpha.4
+[0.0.1-alpha.3]: https://github.com/JetBrains-Research/acadus/compare/0.0.1-alpha.2...0.0.1-alpha.3
 [0.0.1-alpha.2]: https://github.com/JetBrains-Research/acadus/compare/0.0.1-alpha.1...0.0.1-alpha.2
-[0.0.1-alpha.1]: https://github.com/JetBrains-Research/acadus/compare/v0.4.0...0.0.1-alpha.1
-[0.4.0-prototype]: https://github.com/JetBrains-Research/acadus/compare/v0.3.0...v0.4.0
-[0.3.0-prototype]: https://github.com/JetBrains-Research/acadus/compare/v0.2.0...v0.3.0
-[0.2.0-prototype]: https://github.com/JetBrains-Research/acadus/compare/v0.1.0...v0.2.0
-[0.1.0-prototype]: https://github.com/JetBrains-Research/acadus/commits/v0.1.0
+[0.0.1-alpha.1]: https://github.com/JetBrains-Research/acadus/compare/0.4.0-prototype...0.0.1-alpha.1
