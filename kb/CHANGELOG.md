@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Filing ideation proposals from the command line
+
+- `acadus-kb ideation suggest`, `ideation propose-edit`, and `ideation propose-ground` file an `ideation-suggest`, `ideation-edit`, or `ideation-ground` proposal for a person to accept or drop. They run the code of the tools `idea_suggest`, `idea_edit`, and `idea_ground`, so the validation, the patch, and the JSON result are the same, and they apply nothing. A client that cannot speak MCP, such as the Acadus plugin, files its proposals this way.
+- The acting person (`--user`, `ACADUS_USER`, or the repository's git `user.email`) is recorded as the filer, so the person can withdraw the proposal with `ideation drop`.
+
 ### The link from results to the implementation and the experiment
 
 - A run entry may carry `implementation` (`id`, `plan`, `idea`, `base_commit`, `head_commit`), mapped from `run.implementation` of an `acadus-run/2` export, which acadus-exp adds when an implementation record stands behind the run's producer. The commit ids must be full, and the ids and the idea reference match patterns, or the export is refused with the field named. The body line of the run, `result show`, `get`, the web page, and the trajectory show it. `run-export-2.schema.json` is replaced by the current copy of acadus-exp's schema.

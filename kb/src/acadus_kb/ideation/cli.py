@@ -10,9 +10,10 @@ from pathlib import Path
 from acadus_kb import apply, cli as core_cli, index
 from acadus_kb.kb import KB, KBError, Lock, Store
 from acadus_kb.proposals import open_proposals
+from acadus_kb.tools import Ctx
 from acadus_kb.validate import Validator
 
-from . import converse, model, ops, recap, sessions, sharing, view
+from . import converse, model, ops, recap, sessions, sharing, tools as itools, view
 from . import results as rres
 from . import trajectory as traj
 from .grounding import Grounder, entry_of
@@ -272,6 +273,76 @@ def cmd_drop(args) -> dict:
     if res.get("status") == "success":
         say(f"{'Withdrew' if sharing.drop_note(p, who, None).startswith('withdrawn') else 'Dropped'} {args.id}.")
     return res
+
+
+# Filing proposals ------------------------------------------------------------------------
+
+def _filed(res: dict) -> dict:
+    """Says which proposal a filing command made (the proposal id is also `proposal` in the JSON result)."""
+    if res.get("status") == "success":
+        say(f"Filed {res['proposal']} for a person to accept or drop; nothing was applied." if res.get("filed")
+            else f"{res['proposal']}: {res.get('note', 'not filed again')}")
+        for e in res.get("unverified_grounding") or []:
+            say(f"warning: the evidence for {e['target']} does not check today: {e['reason']}")
+    return res
+
+
+def _file(args, name: str, **given) -> dict:
+    """Runs an MCP tool's handler for the person acting. The filer is recorded by name, as `ideation edit` over MCP
+    records its person, so the filer can withdraw the proposal; the validation, the patch, and the result are the
+    tool's own."""
+    kb = _kb(args)
+    who = ops.who(kb, _user(args))
+    _may(kb, who, "create_idea")        # a folder knows no role: the person acting may file (a hosted KB checks the role)
+    return _filed(getattr(itools, name).handler(kb, Ctx(user=who, role=None, source=who), **given))
+
+
+def _json_arg(text: str | None, what: str):
+    """`--grounding` takes JSON, or `@FILE` to read it from a file, or `@-` for stdin."""
+    if text is None:
+        return None
+    if text.startswith("@"):
+        text = sys.stdin.read() if text == "@-" else Path(text[1:]).read_text(encoding="utf-8")
+    try:
+        return json.loads(text)
+    except ValueError as e:
+        raise KBError(f"{what} is not valid JSON: {e}")
+
+
+def _links(values: list[str] | None, flag: str, remove: bool) -> list[dict] | None:
+    out = []
+    for v in values or []:
+        idea, _, rest = v.partition(":")
+        if remove:
+            out.append({"idea": idea, **({"relation": rest} if rest else {})})
+            continue
+        relation, _, version = rest.partition(":")
+        if not relation:
+            raise KBError(f"{flag} takes IDEA:RELATION or IDEA:RELATION:VERSION, not {v!r}")
+        try:
+            out.append({"idea": idea, "relation": relation, **({"version": int(version)} if version else {})})
+        except ValueError:
+            raise KBError(f"{flag} version must be a number, not {version!r}")
+    return out or None
+
+
+def cmd_suggest(args) -> dict:
+    return _file(args, "idea_suggest", type=args.type, label=args.title, statement=args.statement,
+                 rationale=args.rationale, grounding=_json_arg(args.grounding, "--grounding"),
+                 session=args.session, turns=args.turns)
+
+
+def cmd_propose_edit(args) -> dict:
+    return _file(args, "idea_edit", idea_id=args.id, rationale=args.rationale, label=args.title,
+                 statement=args.statement, type=args.type, status=args.status,
+                 add_links=_links(args.add_link, "--add-link", False),
+                 remove_links=_links(args.remove_link, "--remove-link", True))
+
+
+def cmd_propose_ground(args) -> dict:
+    return _file(args, "idea_ground", idea_id=args.id, target=args.target, relation=args.relation,
+                 evidence=args.evidence, rationale=args.rationale, layer=args.layer, location=args.location,
+                 target_kind=args.target_kind)
 
 
 # Sessions --------------------------------------------------------------------------------
@@ -618,6 +689,41 @@ def register(sub) -> None:
     s.add_argument("--plan", action="store_true", help="print exactly what would be sent, and send nothing")
     user(s)
     s.set_defaults(func=cmd_contribute)
+
+    s = sub.add_parser("suggest", help="file a suggestion for a question, idea, hypothesis, assumption, or decision (an ideation-suggest proposal; creates nothing)")
+    s.add_argument("--type", required=True, choices=model.TYPES)
+    s.add_argument("--title", required=True, help="a short title (one line)")
+    s.add_argument("--statement", required=True, help="the full statement")
+    s.add_argument("--rationale", required=True, help="why it is worth recording")
+    s.add_argument("--grounding", metavar="JSON", help='a JSON list of {"target", "relation", "evidence", "layer"?, "location"?, "target_kind"?}, or @FILE, or @- for stdin')
+    s.add_argument("--session", metavar="ID", help="the session it came from")
+    s.add_argument("--turns", type=int, nargs="+", metavar="N", help="the turns of that session it came from")
+    user(s)
+    s.set_defaults(func=cmd_suggest)
+
+    s = sub.add_parser("propose-edit", help="file a change to an idea for its authors to accept or drop (an ideation-edit proposal; changes nothing)")
+    s.add_argument("id", metavar="IDEA")
+    s.add_argument("--rationale", required=True, help="why the change")
+    s.add_argument("--title")
+    s.add_argument("--statement")
+    s.add_argument("--type", choices=model.TYPES)
+    s.add_argument("--status", choices=model.STATUSES)
+    s.add_argument("--add-link", action="append", metavar="IDEA:RELATION[:VERSION]", help="link to another idea; repeatable")
+    s.add_argument("--remove-link", action="append", metavar="IDEA[:RELATION]", help="remove a link; repeatable")
+    user(s)
+    s.set_defaults(func=cmd_propose_edit)
+
+    s = sub.add_parser("propose-ground", help="file a grounding for an idea (an ideation-ground proposal; grounds nothing)")
+    s.add_argument("id", metavar="IDEA")
+    s.add_argument("target", help="a claim id, paper id, concept slug, or challenge slug")
+    s.add_argument("--relation", required=True, choices=model.RELATIONS)
+    s.add_argument("--evidence", required=True, help="a verbatim quote from the target's record")
+    s.add_argument("--rationale", required=True, help="why this grounds the idea")
+    s.add_argument("--layer", metavar="LAYER", help="local (default) or an upstream's name")
+    s.add_argument("--location", help="where in the target the quote is")
+    s.add_argument("--target-kind", choices=["concept", "challenge"], help="when the slug is both a concept and a challenge")
+    user(s)
+    s.set_defaults(func=cmd_propose_ground)
 
     s = sub.add_parser("suggestions", help="list the open ideation proposals")
     s.set_defaults(func=cmd_suggestions)

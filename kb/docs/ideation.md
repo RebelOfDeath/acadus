@@ -73,7 +73,7 @@ An idea is a node of kind `idea` in the index. Accepted grounding on a record of
 
 ## Suggestions are proposals
 
-An agent never creates an idea. `idea_suggest` files an `ideation-suggest` proposal, and `idea_ground` files an `ideation-ground` proposal. `ideation suggestions` lists what is waiting.
+An agent never creates an idea. `idea_suggest` files an `ideation-suggest` proposal, and `idea_ground` files an `ideation-ground` proposal. `ideation suggestions` lists what is waiting. A script or an agent without MCP files the same proposals from the command line with `ideation suggest`, `ideation propose-edit`, and `ideation propose-ground` ([From the command line](#from-the-command-line)).
 
 ### Proposal kinds
 
@@ -81,10 +81,10 @@ Ideation adds five proposal kinds. Each is prefixed with the extension's name, a
 
 | Kind | Required patch keys | Filed by | Accepting it | `propose` may file it |
 |---|---|---|---|---|
-| `ideation-suggest` | `type`, `title`, `statement` | `idea_suggest`, a conversation turn, a transcript extraction | Creates the idea | yes |
-| `ideation-ground` | `idea_id`, `target`, `relation`, `evidence` | `idea_ground`, the re-check after a sync | Adds an accepted grounding entry to the idea | yes |
+| `ideation-suggest` | `type`, `title`, `statement` | `idea_suggest` or `ideation suggest`, a conversation turn, a transcript extraction | Creates the idea | yes |
+| `ideation-ground` | `idea_id`, `target`, `relation`, `evidence` | `idea_ground` or `ideation propose-ground`, the re-check after a sync | Adds an accepted grounding entry to the idea | yes |
 | `ideation-status` | `idea_id`, `status` | Recording a [result](#results) | Sets the idea's status | no |
-| `ideation-edit` | `idea_id`, `base_version`, `changes` | `idea_edit`, and the web route when a contributor edits an idea they do not author | Applies the changes through the same operations as a direct edit | yes |
+| `ideation-edit` | `idea_id`, `base_version`, `changes` | `idea_edit` or `ideation propose-edit`, and the web route when a contributor edits an idea they do not author | Applies the changes through the same operations as a direct edit | yes |
 | `ideation-contribute` | `contributor`, `extension`, `contribution`, `body` | The contribution path only ([Contributing an idea](#contributing-an-idea)) | Creates a new draft idea | no |
 
 `ideation suggestions` lists the open proposals of the first four kinds. An `ideation-contribute` proposal is decided from the core `proposals` command or the Review page, by a maintainer.
@@ -604,6 +604,20 @@ acadus-kb ideation ground IDEA_ID pull-request-triage --relation about \
 acadus-kb ideation edit IDEA_ID --statement "Developers calibrate trust better when uncertainty is shown per suggestion."
 acadus-kb ideation show IDEA_ID
 ```
+
+`ideation new`, `edit`, and `ground` apply at once. To file a proposal for a person to accept or drop, as an agent does through `idea_suggest`, `idea_edit`, and `idea_ground`, use the `suggest`, `propose-edit`, and `propose-ground` commands. They call the same code as the tools, so the validation, the patch, and the JSON result are the same, and they apply nothing:
+
+```sh
+acadus-kb ideation suggest --type hypothesis --title "Triage by risk" \
+    --statement "Triage pull requests by estimated risk." --rationale "Two papers report it." \
+    --grounding @grounding.json --user ada@example.org
+acadus-kb ideation propose-edit IDEA_ID --rationale "Clearer." --statement "A clearer statement." \
+    --add-link OTHER_IDEA_ID:refines
+acadus-kb ideation propose-ground IDEA_ID CLAIM_ID --relation supports --evidence "A verbatim quote." \
+    --rationale "The claim says so."
+```
+
+Each prints `Filed PROPOSAL_ID ...` and ends with the tool's JSON: `{"status": "success", "proposal": ID, "filed": true, "note": ...}`. `filed` is `false` when the same proposal was already decided, and `unverified_grounding` lists entries whose quote does not check today. `propose-edit` writes the proposal against the idea's current version and fills `base_version` and `base` itself. `--grounding` takes a JSON list of grounding entries, `@FILE`, or `@-` for stdin. The filer recorded on the proposal is the acting person (`--user`), so the person can withdraw it with `ideation drop`; the MCP tools record the source `mcp` instead. A command line has no role, so, as for the other writing commands, the person acting may file.
 
 The commands are in [Commands](cli.md#ideation). `--user EMAIL` names who is acting; the default is `ACADUS_USER`, then the `user.email` of the knowledge base's git repository (never the placeholder `init` writes). With none of them the command asks for `--user` or `ACADUS_USER`; a login name is never recorded. Like `proposals approve`, the writing commands leave the git commit to you or to the next sync.
 
