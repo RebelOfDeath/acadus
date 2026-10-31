@@ -23,7 +23,7 @@ concurrency:
   # Only cancel in-progress PR runs. Push-to-main runs are the only ones that write to the
   # Gradle Actions cache (v6 only writes from the default branch); cancelling one mid-download
   # can persist a corrupted/partial cache entry that every subsequent run (main and PRs) then
-  # restores, causing ClosedFileSystemException during dependency resolution.
+  # restores. (That did not fix the ClosedFileSystemException flake: see gradle-retry-resolution.sh.)
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
@@ -63,9 +63,13 @@ jobs:
           # open-source wrapper over the standard actions/cache so cache issues stay clearable.
           cache-provider: basic
 
+      # Self-test of the retry wrapper used below (takes a few seconds)
+      - name: Test Gradle retry script
+        run: .github/scripts/test-gradle-retry-resolution.sh
+
       # Build plugin
       - name: Build plugin
-        run: ./gradlew buildPlugin
+        run: .github/scripts/gradle-retry-resolution.sh buildPlugin
 
       # Store an already-built plugin as an artifact for downloading
       - name: Upload artifact
@@ -108,7 +112,7 @@ jobs:
 
       # Run tests
       - name: Run Tests
-        run: ./gradlew check
+        run: .github/scripts/gradle-retry-resolution.sh check
 
       # Collect Tests Result of failed tests
       - name: Collect Tests Result
@@ -152,7 +156,7 @@ jobs:
 
       # Run Verify Plugin task and IntelliJ Plugin Verifier tool
       - name: Run Plugin Verification tasks
-        run: ./gradlew verifyPlugin
+        run: .github/scripts/gradle-retry-resolution.sh verifyPlugin
 
       # Collect Plugin Verifier Result
       - name: Collect Plugin Verifier Result
