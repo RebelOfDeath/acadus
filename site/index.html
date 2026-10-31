@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Acadus</title>
+<meta name="description" content="Acadus helps a researcher get from a thought to a published result, inside one IDE, with every step traceable.">
+<link rel="stylesheet" href="fonts/fonts.css">
+<link rel="stylesheet" href="site.css">
+<script defer src="site.js"></script>
+</head>
+<body>
+<div class="progress" aria-hidden="true"><span></span></div>
+
+<header class="bar">
+  <a class="mark" href="#top">Acadus<span>.</span></a>
+  <nav>
+    <a href="#loop">The loop</a>
+    <a href="#trace">Trace a number</a>
+    <a href="#pieces">Pieces</a>
+    <a href="#status">Status</a>
+  </nav>
+</header>
+
+<main id="top">
+
+  <section class="hero">
+    <p class="kicker"><span>JetBrains Research</span><span>A research environment</span></p>
+    <h1 class="hero-title" aria-label="From a thought to a published result.">
+      <span class="line" style="--i:0">From a thought</span>
+      <span class="line" style="--i:1">to a published</span>
+      <span class="line" style="--i:2">result<em>.</em></span>
+    </h1>
+    <div class="hero-foot">
+      <p class="lede">Acadus keeps the whole research loop in one IDE: the papers you read, the ideas they shape, the code and runs that test them, and the paper that reports them. Every step stays linked to the one before it, so any number in the paper can be traced back to where it came from.</p>
+      <p class="cue">Scroll</p>
+    </div>
+  </section>
+
+  <section class="loop" id="loop" aria-label="The research loop">
+    <div class="loop-stage" aria-hidden="true">
+      <svg class="ring" viewBox="0 0 400 400">
+        <circle class="ring-base" cx="200" cy="200" r="150"/>
+        <circle class="ring-fill" cx="200" cy="200" r="150"/>
+        <g class="nodes"></g>
+      </svg>
+      <div class="stage-name"><span class="stage-n">01</span><span class="stage-w">Literature</span></div>
+    </div>
+
+    <div class="steps">
+      <article class="step" data-stage="0" data-name="Literature">
+        <p class="step-n">01 / Literature</p>
+        <h2>Every claim you lean on carries the passage it came from.</h2>
+        <p class="today"><span class="tag">acadus-kb</span>Your papers, from Zotero or as PDFs, become a graph of concepts, claims, and open challenges. Each link is backed by a quote that is checked against the paper's text. Knowledge bases nest, so a thesis can read the lab's papers and the lab can read everyone's.</p>
+      </article>
+      <article class="step" data-stage="1" data-name="Ideation">
+        <p class="step-n">02 / Ideation</p>
+        <h2>An idea meets the literature before any code exists.</h2>
+        <p class="today"><span class="tag">acadus-kb, ideation</span>Talk an idea through, alone or with your group. The questions, hypotheses, and assumptions in it arrive as suggestions you accept or drop, each grounded in the claims that support or contest it. Ideas keep their versions, so a run can say exactly which one it tested.</p>
+      </article>
+      <article class="step" data-stage="2" data-name="Implementation">
+        <p class="step-n">03 / Implementation</p>
+        <h2>A plan becomes code on its own branch, and nothing merges without you.</h2>
+        <p class="today"><span class="tag">Acadus plugin</span>From an idea, the plugin drafts a plan for you to edit and approve. An agent builds it in a separate worktree, on Claude Code or Codex, and the plugin checks the result against the plan's definition of done. What turned out hard goes back to the idea as a suggestion.</p>
+      </article>
+      <article class="step" data-stage="3" data-name="Experiments">
+        <p class="step-n">04 / Experimentation</p>
+        <h2>Runs go wherever the compute is, and remember what they ran.</h2>
+        <p class="today"><span class="tag">acadus-exp</span>Run on this machine, on a server over SSH, or through Slurm on a cluster, in a plain interpreter, a virtual environment, conda, or a container, with no root needed. Sweeps cover parameters and seeds. Every run records its commit, its environment, and the hash of everything it read and wrote.</p>
+      </article>
+      <article class="step" data-stage="4" data-name="Analysis">
+        <p class="step-n">05 / Analysis</p>
+        <h2>A result names the runs behind it and what they showed.</h2>
+        <p class="today"><span class="tag">acadus-exp, acadus-kb</span>Compare configurations across seeds, aggregate them, and record the outcome as a result on the idea version it tested. The result keeps a copy of each run's fingerprint, so it stays checkable without the project. The idea's status changes only when you approve it.</p>
+      </article>
+      <article class="step" data-stage="5" data-name="Writing">
+        <p class="step-n">06 / Writing</p>
+        <h2>Every number in the paper knows where it came from.</h2>
+        <p class="today"><span class="tag">Acadus plugin</span>Values and figures are bound into the LaTeX, so a changed input marks them stale and a regeneration brings them back in line. A value from a result that a newer run has replaced is flagged where it appears. Overleaf stays in sync.</p>
+      </article>
+      <article class="step" data-stage="6" data-name="New questions">
+        <p class="step-n">07 / New questions</p>
+        <h2>What you learned becomes the next idea.</h2>
+        <p class="today"><span class="tag">all three</span>An idea's trajectory shows the papers it grew from, its versions, the plan and code, the experiments, and the results, in order. From a result, one click opens a new conversation that starts from what it showed.</p>
+      </article>
+    </div>
+  </section>
+
+  <section class="trace" id="trace" aria-label="Trace a number">
+    <div class="trace-head">
+      <p class="label">Trace a number <span>Example</span></p>
+      <p class="sentence">Showing uncertainty cut calibration error to <mark>4.1%</mark>.</p>
+    </div>
+    <ol class="chain">
+      <li class="link"><span class="k">In the paper</span><span class="v"><code>\acadusvalue{calibration_error}</code> in <code>results.tex</code>, fresh</span></li>
+      <li class="link"><span class="k">The value</span><span class="v"><code>$.error</code> of <code>out/calibration.json</code>, formatted <code>.1%</code></span></li>
+      <li class="link"><span class="k">The runs</span><span class="v">15 runs of <code>calibration</code>: 3 settings, 5 seeds, on a Slurm cluster, commit <code>3f1c9a7</code>, clean tree</span></li>
+      <li class="link"><span class="k">The code</span><span class="v">Plan <code>plan-uncertainty-k3x9q2</code>, built on branch <code>acadus/plan-uncertainty-k3x9q2</code>, every check passed</span></li>
+      <li class="link"><span class="k">The idea</span><span class="v">Version 2 of "Showing uncertainty improves calibration", now marked tested</span></li>
+      <li class="link"><span class="k">The literature</span><span class="v">Grounded in three claims, each with its quote and the page it is on</span></li>
+    </ol>
+  </section>
+
+  <section class="pieces" id="pieces" aria-label="The pieces">
+    <h2 class="section-title">Three pieces, one loop</h2>
+    <p class="section-lede">Each piece is useful alone, and each one stores plain files in git, so a person can read, edit, and review everything the tools write.</p>
+    <div class="grid">
+      <div class="piece">
+        <p class="v">0.2.0</p>
+        <h3>Acadus</h3>
+        <p class="what">The IDE plugin</p>
+        <p>Provenance from code to paper, the plan and implementation flow, the Experiments and Runs views, the idea trajectory, and agent tools over MCP.</p>
+      </div>
+      <div class="piece">
+        <p class="v">2.1.0</p>
+        <h3>acadus-kb</h3>
+        <p class="what">The knowledge base</p>
+        <p>Papers, concepts, claims, and challenges, with ideation, sessions, and results. A command line, a web UI, an MCP server, and an org server for shared knowledge bases.</p>
+      </div>
+      <div class="piece">
+        <p class="v">0.2.0</p>
+        <h3>acadus-exp</h3>
+        <p class="what">The experiment runner</p>
+        <p>Runs and sweeps on any combination of host, scheduler, and environment, with the run format that the other two read.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="principles" aria-label="Principles">
+    <h2 class="section-title">How it behaves</h2>
+    <ul>
+      <li data-reveal><b>Machines propose.</b> You approve merges, status changes, rewrites, and outcomes.</li>
+      <li data-reveal><b>Grounded.</b> Claims carry quotes, results carry their runs, and anything without a source says so.</li>
+      <li data-reveal><b>Files and git.</b> Every record is a file you can read, diff, and commit.</li>
+      <li data-reveal><b>Agents are users too.</b> Whatever a person can do, an agent connected to the IDE can do, within the same limits.</li>
+      <li data-reveal><b>Optional pieces.</b> A project that never starts a knowledge base pays nothing for it.</li>
+    </ul>
+  </section>
+
+  <section class="status" id="status" aria-label="Where it stands">
+    <h2 class="section-title">Where it stands</h2>
+    <div class="cols">
+      <div>
+        <p class="label">Works today</p>
+        <p>The loop runs end to end: from a paper to an idea, a plan, an agent's implementation, a sweep on a cluster, a recorded result, a value in the paper, and back to a new conversation about it.</p>
+      </div>
+      <div>
+        <p class="label">Next</p>
+        <p>Use it on real research and let what breaks set the order. After that: an agent harness of our own with a model you choose, stronger sandboxing for agents, and claims in the paper checked against the literature and the runs at once.</p>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<footer class="foot">
+  <span class="mark small">Acadus<span>.</span></span>
+  <span>A JetBrains Research project</span>
+  <span>Plugin, acadus-kb, acadus-exp</span>
+</footer>
+</body>
+</html>
