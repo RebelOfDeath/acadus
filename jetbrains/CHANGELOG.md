@@ -4,6 +4,22 @@
 
 ### Added
 
+- The Experiments tab. With acadus-exp it lists the experiments of `.acadus/experiments/` (state, progress bar,
+  idea tested, problems), shows the selected one's planned runs and a comparison of its configurations (mean ± std,
+  n, min, max, failed and cancelled counts, sortable), and runs one after a `--dry-run` plan and a target pick,
+  cancels, aggregates, opens the experiment file and a run's logs. Running experiments are followed in the
+  background and found again on project open from their state files. See [Experiments](docs/experiments.md).
+- Promote a number into the manuscript from the comparison (a configuration's mean, std, min, max, or n from
+  `aggregate.json`, or one run's value): a value artifact on an `<experiment>_summary` producer plus
+  `\acadusvalue{id}` at the caret. The inspection "value from a superseded experiment result" warns when a newer
+  finished run of the same configuration exists, with the quick fix "Update to the latest result".
+- acadus-exp's run record of an `experiment aggregate` (it carries `aggregate_of`) is no longer read as a producer, so
+  its `aggregate` artifact no longer clashes between experiments.
+- `acadus_experiments`, `acadus_experiment_status`, `acadus_experiment_compare`, `acadus_run_experiment`,
+  `acadus_cancel_experiment`, and `acadus_record_experiment_result` agent tools. The last, and **Record Result** in the
+  tab, runs `acadus-exp experiment export` and the printed `acadus-kb ideation result add`, with fallbacks for an
+  acadus-kb that reads neither the experiment bundle nor `acadus-run/2`.
+
 - Producers run through acadus-exp, with the built-in runner as a fallback the person chooses. **Settings >
   Tools > Acadus > Runner** sets the runner per project (and a default for every project): `acadus-exp`
   (default) or `built-in`, plus the acadus-exp executable (found on `PATH`, in `~/.local/bin`, or in the

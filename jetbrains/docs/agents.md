@@ -117,6 +117,28 @@ When the project's knowledge base has the `ideation` extension ([Ideas and resul
   without `ideation`, `supported` is `false` and the message says why. The agent should ask you for
   the outcome and the statement, and never changes an idea's status: acadus-kb only proposes it.
 
+## Experiments
+
+With the acadus-exp runner ([Experiments](experiments.md)):
+
+- `acadus_experiments()` lists the experiments with their state and the counts of planned, finished, running,
+  pending, failed, cancelled, and lost runs. An invalid file is listed with `valid: false` and its problems.
+- `acadus_experiment_status(experimentId)` returns the state, whether the driver is alive, why the last invocation
+  stopped, and each planned run with its configuration, seed, run id, state, and on a Slurm target the job id and the
+  scheduler state and detail.
+- `acadus_experiment_compare(experimentId)` returns, for each configuration and metric, the mean, the standard
+  deviation (`null` for one run), the minimum, the maximum, `n`, and the run counts. `hasValues` is `false` when no
+  finished run produced a number.
+- `acadus_run_experiment(experimentId, target, rerun)` starts the experiment in a background driver and returns the
+  first state; poll `acadus_experiment_status`. It runs project code, so it asks you first and shows the plan (how
+  many runs will start).
+- `acadus_cancel_experiment(experimentId)` cancels it.
+- `acadus_record_experiment_result(experimentId, outcome, statement, tests)` records the experiment as one result
+  citing every finished run, as `acadus_record_result` does for one run: it asks you first, naming the idea version and
+  the number of runs, and needs a knowledge base in a local folder with `ideation`. For an acadus-kb that does not read
+  the bundle or `acadus-run/2`, `experimentIncluded` is `false` and `attempts` lists what was tried. The agent should
+  ask you for the outcome and the statement.
+
 ## Runners and targets
 
 `acadus_regenerate` and `acadus_regenerate_all_stale` run producers through the runner in the project's

@@ -14,6 +14,8 @@ interface AcadusEvents {
     fun propagationCompleted() {}
     /** A run was started, changed state, or ended (any runner); the Runs tab reloads. May be called from a background thread. */
     fun runsChanged() {}
+    /** An experiment was started, changed, or ended; the Experiments tab reloads. May be called from a background thread. */
+    fun experimentsChanged() {}
     fun pdfStateChanged() {}
     fun compilationFailed(log: String) {}
 }

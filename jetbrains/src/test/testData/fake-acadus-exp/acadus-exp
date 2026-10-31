@@ -18,6 +18,13 @@ keeps run state in files next to itself. What it does is set by files in its own
                             "no-output": every command prints nothing and exits 0.
   targets.json              the `targets list` answer (default: no targets).
   checks.json               {"<target>": {"checks": [...], "failed": N, "warnings": N}}.
+  experiment-<id>.json      one experiment, for the `experiment` commands:
+                            {"producer": "train", "valid": true, "problems": [...], "statuses": [<status object>, ...],
+                             "compare": {...}, "aggregate_file": {...}, "dry_run": {...}, "tests": [{"idea", "version"}],
+                             "export_failure": {"reason", "code"}, "aggregate_failure": {...}}.
+                            `experiment status` walks through `statuses` (one per call, the last repeats), `run --detach`
+                            starts the walk over, `aggregate` writes `aggregate_file` to the project, `export` writes run
+                            exports (acadus-run/2, or /1 with `--run-format acadus-run/1`) and prints the acadus-kb argv.
 
 Every call's arguments go to calls.log, one JSON array per line.
 """
@@ -129,6 +136,112 @@ def step_to(rec, state):
 
 
 cmd = args[0] if args else ""
+
+
+def experiment_scenario(eid):
+    p = here / f"experiment-{eid}.json"
+    return json.loads(p.read_text()) if p.exists() else None
+
+
+def experiment_status(eid, sc, advance):
+    idxf = here / f"expidx-{eid}"
+    idx = int(idxf.read_text()) if idxf.exists() else 0
+    if advance:
+        idx = min(idx + 1, len(sc["statuses"]) - 1)
+        idxf.write_text(str(idx))
+    return dict({"status": "success", "experiment_id": eid, "producer": sc.get("producer", "train"), "warnings": []}, **sc["statuses"][idx])
+
+
+def experiment_main(args):
+    sub = args[1] if len(args) > 1 else ""
+    if sub == "list":
+        entries = []
+        for p in sorted(here.glob("experiment-*.json")):
+            eid = p.stem[len("experiment-"):]
+            sc = json.loads(p.read_text())
+            first = sc["statuses"][0] if sc.get("statuses") else {}
+            entry = {"id": eid, "path": str(project / ".acadus" / "experiments" / f"{eid}.yaml"), "valid": sc.get("valid", True),
+                     "problems": sc.get("problems", [])}
+            if entry["valid"]:
+                entry.update({"producer": sc.get("producer", "train"), "target": first.get("target"), "concurrency": 1, "tests": sc.get("tests", []),
+                              "description": sc.get("description"), "planned": first.get("counts", {}).get("planned", 0),
+                              "state": first.get("state", "not-started"), "counts": first.get("counts", {}), "stopped": first.get("stopped")})
+            entries.append(entry)
+        out({"status": "success", "experiments": entries})
+    eid = args[2] if len(args) > 2 else ""
+    sc = experiment_scenario(eid)
+    if sc is None:
+        names = ", ".join(p.stem[len("experiment-"):] for p in sorted(here.glob("experiment-*.json")))
+        out({"status": "failure", "reason": f"no experiment '{eid}' (experiments: {names})", "code": "experiment-not-found"}, 1)
+    if not sc.get("valid", True):
+        out({"status": "failure", "reason": f"experiment '{eid}' is invalid", "code": "invalid-experiment", "problems": sc.get("problems", [])}, 1)
+    if sub == "run":
+        if "--dry-run" in args:
+            out(dict({"status": "success", "dry_run": True, "experiment_id": eid, "target": "local", "commit": "c0ffee", "configurations": [{"index": 0, "key": "default"}],
+                      "runs": [{"index": 0, "configuration": "default", "seed": 0, "action": "run"}], "to_run": 1, "skipped": 0, "deferred": 0}, **sc.get("dry_run", {})))
+        (here / f"expidx-{eid}").write_text("0")
+        out(dict(experiment_status(eid, sc, False), detached=True, pid=4242))
+    if sub == "status":
+        failing = here / "status-failures"
+        if failing.exists():
+            n, code = failing.read_text().split()
+            if int(n) > 0:
+                failing.write_text(f"{int(n) - 1} {code}")
+                out({"status": "failure", "reason": f"cannot reach the host; the experiment keeps running ({code})", "code": code}, 1)
+        if not sc.get("statuses"):
+            out({"status": "failure", "reason": "experiment-not-run", "code": "experiment-not-run"}, 1)
+        out(experiment_status(eid, sc, True))
+    if sub == "cancel":
+        last = dict(sc["statuses"][-1], state="incomplete", stopped="cancelled", driver={"alive": False, "pid": None})
+        out({"status": "success", "cancelled": True, "experiment_id": eid, "producer": sc.get("producer", "train"), **last})
+    if sub == "compare":
+        if "compare" not in sc:
+            out({"status": "failure", "reason": "experiment-not-run", "code": "experiment-not-run"}, 1)
+        out(dict({"status": "success", "experiment_id": eid, "producer": sc.get("producer", "train"), "commit": "c0ffee", "tests": [], "warnings": []}, **sc["compare"]))
+    if sub == "aggregate":
+        if "aggregate_failure" in sc:
+            out(dict({"status": "failure"}, **sc["aggregate_failure"]), 1)
+        target = project / ".acadus" / "experiments" / eid / "aggregate.json"
+        target.parent.mkdir(parents=True, exist_ok=True)
+        # a second aggregate reads the "aggregate_file_after" content when the scenario has one (newer runs finished meanwhile)
+        marker = here / f"aggregated-{eid}"
+        content = sc.get("aggregate_file_after") if marker.exists() and "aggregate_file_after" in sc else sc.get("aggregate_file", {})
+        marker.write_text("1")
+        target.write_text(json.dumps(content, indent=2))
+        out({"status": "success", "experiment_id": eid, "aggregate": str(target), "run_id": f"{eid}-aggregate-fake", "producer_id": f"{eid}-aggregate",
+             "reused": False, "runs": 2, "configurations": len(content.get("configurations", [])), "warnings": []})
+    if sub == "export":
+        if "export_failure" in sc:
+            out(dict({"status": "failure"}, **sc["export_failure"]), 1)
+        fmt = "acadus-run/1" if "--run-format" in args and args[args.index("--run-format") + 1] == "acadus-run/1" else "acadus-run/2"
+        omit = "--omit-experiment" in args
+        outcome = next((a.split("=", 1)[1] for a in args if a.startswith("--outcome=")), "OUTCOME")
+        statement = next((a.split("=", 1)[1] for a in args if a.startswith("--statement=")), "WHAT THE RESULT SHOWS")
+        d = project / ".acadus" / "exports" / eid
+        d.mkdir(parents=True, exist_ok=True)
+        files = []
+        for i in range(sc.get("export_runs", 2)):
+            f = d / f"{sc.get('producer', 'train')}-run{i}.json"
+            f.write_text(json.dumps({"format": fmt, "tests": sc.get("tests", [])}))
+            files.append(str(f))
+        bundle = d / "bundle.json"
+        bundle.write_text(json.dumps({"format": "acadus-experiment-bundle/1", "experiment_id": eid}))
+        tests = sc.get("tests", [])
+        argv = ["acadus-kb", "ideation", "result", "add"]
+        if tests:
+            argv += ["--tests", f"{tests[0]['idea']}@{tests[0]['version']}"]
+        argv += ["--outcome", outcome, "--statement", statement]
+        for f in files:
+            argv += ["--run", f]
+        if not omit:
+            argv += ["--experiment", str(bundle)]
+        out({"status": "success", "experiment_id": eid, "bundle": str(bundle), "directory": str(d), "runs": len(files), "excluded": 0,
+             "run_format": fmt, "files": files, "command": " ".join(argv), "argv": argv, "warnings": []})
+    out({"status": "failure", "reason": f"unknown experiment command {sub}", "code": "unknown-command"}, 2)
+
+
+if cmd == "experiment":
+    experiment_main(args)
 
 if cmd == "run":
     producer = args[1]

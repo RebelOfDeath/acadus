@@ -86,6 +86,7 @@ class AcadusToolWindowFactory : ToolWindowFactory, DumbAware {
         val issues = IssuesPanel(project, toolWindow.disposable)
         val runs = RunsPanel(project, toolWindow.disposable)
         val zotero = ZoteroReferencesPanel(project)
+        val experiments = ExperimentsPanel(project, toolWindow.disposable)
 
         val factory = ContentFactory.getInstance()
         fun add(component: JComponent, name: String, topic: String): Content {
@@ -99,6 +100,7 @@ class AcadusToolWindowFactory : ToolWindowFactory, DumbAware {
         add(provenance, "Provenance", AcadusWebHelpProvider.TOPIC_CONCEPTS)
         val issuesContent = add(issues, "Issues", AcadusWebHelpProvider.TOPIC_TROUBLESHOOTING)
         add(runs, AcadusBundle.message("toolWindow.runs"), AcadusWebHelpProvider.TOPIC_ARTIFACTS)
+        add(experiments, "Experiments", AcadusWebHelpProvider.TOPIC_EXPERIMENTS)
         // Overleaf and the skill registry live in the Overview and in their own dialogs, so the
         // header keeps room for its buttons.
         add(zotero, "Zotero", AcadusWebHelpProvider.TOPIC_ZOTERO)
@@ -562,11 +564,7 @@ private class RunsPanel(private val project: Project, private val parent: Dispos
 
     private fun openSelectedRecord() {
         val record = records.getOrNull(table.selectedRow) ?: return
-        val runsDir = File(project.basePath ?: return, ".acadus/runs")
-        // stderr first, since that is what a failed run needs.
-        val name = record.stderrFile ?: record.stdoutFile ?: return
-        val vf = LocalFileSystem.getInstance().refreshAndFindFileByPath(File(runsDir, name).path) ?: return
-        FileEditorManager.getInstance(project).openEditor(OpenFileDescriptor(project, vf), true)
+        openRunLogFile(project, record.stderrFile ?: record.stdoutFile)
     }
 
     companion object {
@@ -577,6 +575,22 @@ private class RunsPanel(private val project: Project, private val parent: Dispos
             return runCatching { STARTED.format(Instant.parse(timestamp).atZone(ZoneId.systemDefault())) }.getOrDefault(timestamp)
         }
     }
+}
+
+/** Opens a log file of `.acadus/runs/` by the name a record gives; stderr first is the caller's choice. False when there is none. */
+internal fun openRunLogFile(project: Project, name: String?): Boolean {
+    if (name.isNullOrBlank()) return false
+    val runsDir = File(project.basePath ?: return false, ".acadus/runs")
+    val vf = LocalFileSystem.getInstance().refreshAndFindFileByPath(File(runsDir, name).path) ?: return false
+    FileEditorManager.getInstance(project).openEditor(OpenFileDescriptor(project, vf), true)
+    return true
+}
+
+/** Opens the logs of run [runId] the way the Runs tab does: its stderr, else its stdout. False when the record has neither. */
+internal fun openRunLogs(project: Project, runId: String): Boolean {
+    val file = File(project.basePath ?: return false, ".acadus/runs/$runId.json")
+    val record = runCatching { RunRecords.parse(file.readText(), runId) }.getOrNull() ?: return false
+    return openRunLogFile(project, record.stderrFile ?: record.stdoutFile)
 }
 
 /** Exports one run for acadus-kb (the Runs tab's context menu) and says where the file went. */

@@ -26,6 +26,7 @@ PAGES = [
     ("concepts", "docs/concepts.md", "Concepts"),
     ("artifacts", "docs/artifacts.md", "Artifacts"),
     ("running", "docs/running.md", "Running producers"),
+    ("experiments", "docs/experiments.md", "Experiments"),
     ("manifest", "docs/manifest.md", "Manifest"),
     ("manuscript", "docs/manuscript.md", "Manuscript"),
     ("templates", "docs/templates.md", "Templates"),

@@ -36,6 +36,16 @@ abstract class FakeExpTestCase : BasePlatformTestCase() {
         File(baseDir, ".acadus").deleteRecursively()
     }
 
+    /** Runs [block], which must throw a [T], and returns it (the platform's assertThrows returns nothing). */
+    protected inline fun <reified T : Throwable> expectFailure(block: () -> Unit): T {
+        try { block() } catch (e: Throwable) {
+            if (e is T) return e
+            throw e
+        }
+        fail("expected ${T::class.java.simpleName}")
+        throw IllegalStateException()
+    }
+
     override fun tearDown() {
         try {
             RunWatcher.defaultPolicy = savedPolicy

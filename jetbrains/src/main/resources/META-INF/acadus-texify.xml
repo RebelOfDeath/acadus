@@ -21,6 +21,11 @@
                          displayName="Acadus: stale or mismatched LaTeX managed element"
                          groupName="Acadus" enabledByDefault="true" level="WARNING"/>
 
+        <localInspection language="Latex"
+                         implementationClass="com.jetbrains.acadus.inspection.LaTeXSupersededResultInspection"
+                         displayName="Acadus: value from a superseded experiment result"
+                         groupName="Acadus" enabledByDefault="true" level="WARNING"/>
+
         <intentionAction>
             <language>Latex</language>
             <className>com.jetbrains.acadus.intention.RegenerateIntention</className>

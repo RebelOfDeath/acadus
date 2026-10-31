@@ -124,6 +124,65 @@ open class ManifestWriteService(private val project: Project) {
         return WriteOutcome(producer.id, producer.artifacts.firstOrNull()?.id ?: "", true, problems)
     }
 
+    /**
+     * Declares a value artifact that reads an experiment file (an aggregate or a pinned run) on
+     * the producer [producerId], creating the producer with [runBlock] and [inputs] when the
+     * manifest has none. Idempotent: an artifact of that producer with the same path and selector
+     * is reused and its id returned (`created` false). A `run:` block needs manifest version 2, so
+     * a version 1 manifest is raised to 2 (version 2 is a superset).
+     */
+    fun declareExperimentValue(
+        producerId: String,
+        runBlock: Map<String, Any>,
+        inputs: List<String>,
+        artifact: ArtifactDecl
+    ): WriteOutcome {
+        val problems = mutableListOf<String>()
+        val doc = loadOrCreate()
+        doc["version"] = 2
+        val producers = listAt(doc, "producers")
+
+        @Suppress("UNCHECKED_CAST")
+        val existing = producers.filterIsInstance<MutableMap<String, Any>>().firstOrNull { it["id"] == producerId }
+        if (existing != null) {
+            val artifacts = listAt(existing, "artifacts")
+            val same = artifacts.filterIsInstance<Map<*, *>>().firstOrNull { it["path"] == artifact.path && it["selector"] == artifact.selector }
+            if (same != null) return WriteOutcome(producerId, same["id"] as String, false, problems)
+            val id = ensureUniqueArtifactId(doc, artifact.id, producerId, problems)
+            artifacts.add(buildArtifactMap(artifact.copy(id = id)))
+            save(doc)
+            triggerRebuild()
+            return WriteOutcome(producerId, id, false, problems)
+        }
+        val id = ensureUniqueArtifactId(doc, artifact.id, producerId, problems)
+        val producerMap = mutableMapOf<String, Any>("id" to producerId, "run" to runBlock.toMutableMap())
+        if (inputs.isNotEmpty()) producerMap["inputs"] = inputs.toMutableList<Any>()
+        producerMap["artifacts"] = mutableListOf<Any>(buildArtifactMap(artifact.copy(id = id)))
+        producers.add(producerMap)
+        save(doc)
+        triggerRebuild()
+        return WriteOutcome(producerId, id, true, problems)
+    }
+
+    /** Points the artifact [artifactId] at another [path] (and [selector], when given). False when no producer declares it. */
+    fun repointArtifact(artifactId: String, path: String, selector: String? = null): Boolean {
+        val doc = loadOrCreate()
+        var changed = false
+        for (producer in listAt(doc, "producers").filterIsInstance<MutableMap<*, *>>()) {
+            @Suppress("UNCHECKED_CAST")
+            val artifacts = (producer["artifacts"] as? MutableList<Any>) ?: continue
+            for (a in artifacts.filterIsInstance<MutableMap<*, *>>()) {
+                if (a["id"] != artifactId) continue
+                @Suppress("UNCHECKED_CAST")
+                (a as MutableMap<String, Any>)["path"] = path
+                if (selector != null) a["selector"] = selector
+                changed = true
+            }
+        }
+        if (changed) { save(doc); triggerRebuild() }
+        return changed
+    }
+
     // --- Internals ---
 
     private fun loadOrCreate(): MutableMap<String, Any> {

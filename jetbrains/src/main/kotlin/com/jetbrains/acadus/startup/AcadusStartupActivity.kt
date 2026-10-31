@@ -42,6 +42,7 @@ class AcadusStartupActivity : ProjectActivity {
 
         // Runs that were still going when the IDE closed (or that a terminal started) are followed again.
         project.service<com.jetbrains.acadus.adapters.exp.RunMonitorService>().resumeInFlightAsync()
+        project.service<com.jetbrains.acadus.adapters.exp.ExperimentService>().resumeInFlightAsync()
 
         // W4: suggest Acadus initialisation for projects that look like research repos.
         maybePromptInit(project)

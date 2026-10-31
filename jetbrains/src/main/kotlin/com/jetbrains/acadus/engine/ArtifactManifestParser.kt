@@ -53,7 +53,9 @@ class ArtifactManifestParser(private val project: Project) {
                 if (content.isBlank()) continue
                 val record = RunRecords.parse(content, child.nameWithoutExtension)
                 // Only a run that finished: a `running` record has no exit code yet, and reads as 0.
-                if (record.isFinished) {
+                // An aggregate record is acadus-exp's account of an `experiment aggregate`: it has no script to run,
+                // and its artifact id (`aggregate`) is the same for every experiment.
+                if (record.isFinished && !record.extra.containsKey("aggregate_of")) {
                     val existing = recordsByProducer[record.producerId]
                     if (existing == null || (record.timestamp ?: "") > (existing.timestamp ?: "")) {
                         recordsByProducer[record.producerId] = record

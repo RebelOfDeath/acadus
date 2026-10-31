@@ -93,6 +93,8 @@ propagated without that click. A `lost` run (its job is gone without a result) i
 Double-click opens a run's stderr, else its stdout. The context menu has **Cancel Run** and **Refresh Status** (for
 acadus-exp runs) and **Export Run for acadus-kb**. The table reloads while a run is queued or running.
 
+A sweep of one producer over parameters and seeds is an [experiment](experiments.md), with a tab of its own.
+
 ## Producers that only acadus-exp can run
 
 A producer with a `run:` block of kind `command` (or another kind an acadus-exp plugin adds) has no Python script.

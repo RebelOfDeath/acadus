@@ -18,14 +18,14 @@ import java.io.File
  * the token), or `offline`. An `[[upstreams]]` entry named `reject-me` makes `upstreams` fail, to
  * exercise the plugin undoing a change acadus-kb will not read.
  */
-class FakeAcadusKb(private val dir: File, version: String = "1.1.0", contribute: Boolean = false, ideation: Boolean = true, runExport2: Boolean = true) {
+class FakeAcadusKb(private val dir: File, version: String = "1.1.0", contribute: Boolean = false, ideation: Boolean = true, runExport2: Boolean = true, experimentBundle: Boolean = true) {
 
     val executable: File = File(dir, "acadus-kb")
     private val log = File(dir, "calls.log")
     private val envLog = File(dir, "env.log")
 
     init {
-        executable.writeText(SCRIPT.replace("@VERSION@", version).replace("@CONTRIBUTE@", if (contribute) "True" else "False").replace("@IDEATION@", if (ideation) "True" else "False").replace("@EXPORT2@", if (runExport2) "True" else "False"))
+        executable.writeText(SCRIPT.replace("@VERSION@", version).replace("@CONTRIBUTE@", if (contribute) "True" else "False").replace("@IDEATION@", if (ideation) "True" else "False").replace("@EXPORT2@", if (runExport2) "True" else "False").replace("@BUNDLE@", if (experimentBundle) "True" else "False"))
         executable.setExecutable(true)
     }
 
@@ -39,6 +39,12 @@ class FakeAcadusKb(private val dir: File, version: String = "1.1.0", contribute:
 
     /** The `format` of each run export `result add` was given, oldest first. */
     fun exportFormats(): List<String> = File(dir, "formats.log").let { if (it.isFile) it.readLines() else emptyList() }
+
+    /** The `--experiment` bundle path of each `result add` that carried one, oldest first. */
+    fun experimentBundles(): List<String> = File(dir, "bundles.log").let { if (it.isFile) it.readLines() else emptyList() }
+
+    /** How many `--run` exports each `result add` was given, oldest first. */
+    fun runCounts(): List<Int> = File(dir, "runcounts.log").let { if (it.isFile) it.readLines().map { l -> l.toInt() } else emptyList() }
 
     fun pullMode(mode: String) = File(dir, "pull-mode").writeText(mode)
 
@@ -154,6 +160,15 @@ elif cmd == "ideation" and args[1:3] == ["result", "add"]:
                     sys.exit(2)
                 return args[i + 1]
         return None
+    bundle_args = [a for a in args if a.startswith("--experiment")]
+    if bundle_args and not @BUNDLE@:
+        print("usage: acadus-kb ideation result add [-h]\nacadus-kb ideation result add: error: unrecognized arguments: " + " ".join(bundle_args), file=sys.stderr)
+        sys.exit(2)
+    if bundle_args:
+        with (here / "bundles.log").open("a") as f:
+            f.write(bundle_args[0].split("=", 1)[1] + "\n")
+    with (here / "runcounts.log").open("a") as f:
+        f.write(str(len([a for a in args if a.startswith("--run")])) + "\n")
     export = json.loads(pathlib.Path(opt("--run")).read_text())
     with (here / "formats.log").open("a") as f:
         f.write(export.get("format", "") + "\n")
@@ -165,7 +180,7 @@ elif cmd == "ideation" and args[1:3] == ["result", "add"]:
         sys.exit(1)
     tests = opt("--tests") or "%s@%d" % (export["tests"][0]["idea"], export["tests"][0]["version"])
     pathlib.Path(here / "statement.log").write_text(opt("--statement"))
-    print(json.dumps({"status": "success", "result": {"id": "result-fake-nk2cvj", "outcome": opt("--outcome"), "tests_ref": tests, "runs": 1},
+    print(json.dumps({"status": "success", "result": {"id": "result-fake-nk2cvj", "outcome": opt("--outcome"), "tests_ref": tests, "runs": len([a for a in args if a.startswith("--run")])},
                       "status_proposal": {"filed": True, "proposal": "prop-1", "previous": "draft", "status": "tested"}}))
 elif cmd == "serve":
     from http.server import BaseHTTPRequestHandler, HTTPServer

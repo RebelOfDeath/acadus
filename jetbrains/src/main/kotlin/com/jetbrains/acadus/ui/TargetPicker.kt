@@ -52,10 +52,10 @@ object TargetPicker {
 
     /**
      * Asks on the EDT (loading the list with a modal progress first) and remembers the choice for
-     * the producer in the workspace settings. Not asking returns [Choice.Chosen] with null, so
+     * the producer in the workspace settings. [experimentTarget] is the `target:` of an experiment file, which comes before the producer's. Not asking returns [Choice.Chosen] with null, so
      * the run uses what it would have used anyway.
      */
-    fun choose(project: Project, producerId: String): Choice {
+    fun choose(project: Project, producerId: String, experimentTarget: String? = null): Choice {
         val runner = project.service<ExecutionService>().runnerKind()
         if (runner != RunnerKind.ACADUS_EXP) return Choice.Chosen(null)
         var list: ExpTargetList? = null
@@ -64,7 +64,7 @@ object TargetPicker {
         if (!shouldAsk(runner, targets)) return Choice.Chosen(null)
         val workspace = AcadusWorkspaceSettings.getInstance(project)
         val manifestTarget = project.service<com.jetbrains.acadus.engine.ProvenanceGraphService>().graph().producers.firstOrNull { it.id == producerId }?.target
-        val initial = preselect(targets, workspace.lastTarget(producerId), manifestTarget)
+        val initial = preselect(targets, workspace.lastTarget(producerId), experimentTarget ?: manifestTarget)
         val dialog = TargetPickerDialog(project, producerId, targets, initial)
         if (!dialog.showAndGet()) return Choice.Cancelled
         // The implicit local target has no name acadus-exp accepts; choosing it means passing no target.

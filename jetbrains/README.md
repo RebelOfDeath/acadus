@@ -46,6 +46,8 @@ an input changes ─▶ stale ─▶ regenerate ─▶ propagate ─▶ rewrite 
   run through [acadus-exp](https://github.com/JetBrains-Research/acadus-exp),
   here or on a remote target, or through the built-in local runner; see
   [Running producers](docs/running.md).
+- **Experiments.** Sweeps of one producer over parameters and seeds run, are compared in a tab, and
+  become manuscript values or one result in the knowledge base; see [Experiments](docs/experiments.md).
 - **Reviewable rewrites.** When a number changes, an AI backend (the Claude
   Code CLI by default) proposes a new wording for the sentence, shown as a
   diff to approve or reject. The number itself is always updated exactly.
@@ -120,6 +122,7 @@ ones, and open a hosted knowledge base in the tab; see
 | [Concepts](docs/concepts.md) | Producers, artifacts, bindings, fingerprints, staleness, and the tool window |
 | [Artifacts](docs/artifacts.md) | Declaring producers and artifacts, selectors, the acadus-exp helper, external runs |
 | [Running producers](docs/running.md) | The acadus-exp and built-in runners, targets and remote runs, runs that outlive the IDE, the Runs tab |
+| [Experiments](docs/experiments.md) | The Experiments tab: sweeps over parameters and seeds, comparing configurations, promoting a number into the manuscript, the superseded warning, recording a result |
 | [Manifest](docs/manifest.md) | Every field of `.acadus/manifest.yaml` |
 | [Manuscript](docs/manuscript.md) | Bindings, `acadus.sty`, root documents, the PDF preview, SyncTeX |
 | [Templates](docs/templates.md) | The bundled venue templates and migrating between them |

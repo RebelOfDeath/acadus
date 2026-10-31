@@ -31,6 +31,9 @@ class FakeAcadusExp(val dir: File = Files.createTempDirectory("fake-acadus-exp")
     /** `runs --active` becomes a usage error, as in an acadus-exp from before it had the flag. */
     fun withoutRunsActive() = File(dir, "no-runs-active").writeText("")
 
+    /** Defines experiment [id] for the `experiment` commands; [json] is a scenario from [ExperimentFixtures]. */
+    fun experiment(id: String, json: String) = File(dir, "experiment-$id.json").writeText(json)
+
     fun mode(mode: String) = File(dir, "mode").writeText(mode)
 
     fun targets(json: String) = File(dir, "targets.json").writeText(json)

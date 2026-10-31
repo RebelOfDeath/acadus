@@ -35,6 +35,13 @@ and defines `\acadusvalue{id}`. Before the file exists, the macro prints
 values file path** setting; with any other name or place, add
 `\input{<path>}` to the preamble yourself.
 
+### Values from experiments
+
+A number from an [experiment](experiments.md) is promoted from the Experiments tab: the plugin declares a value
+artifact that reads `.acadus/experiments/<id>/aggregate.json` (selector `$.by_id.<configuration>.<metric>.<statistic>`)
+or a pinned run, and inserts `\acadusvalue{id}` at the caret. When more runs of that configuration finish later, the
+macro gets a warning with the fix **Update to the latest result**; see [the superseded warning](experiments.md#the-superseded-warning).
+
 ## Figures
 
 **Acadus: Bind as Figure**, in the editor's context menu on an

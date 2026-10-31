@@ -88,4 +88,21 @@ class AcadusMcpToolRegistrationTest : BasePlatformTestCase() {
         assertTrue(names.toString(), "acadus_targets" in names)
         assertTrue(names.toString(), "acadus_check_target" in names)
     }
+
+    fun testExperimentToolsAreRegisteredWithTheirArguments() {
+        fun args(name: String) = acadusTools().single { it.descriptor.name == name }.descriptor.inputSchema.propertiesSchema.keys - "projectPath"
+        fun required(name: String) = acadusTools().single { it.descriptor.name == name }.descriptor.inputSchema.requiredProperties.toSet() - "projectPath"
+
+        assertTrue(args("acadus_experiments").isEmpty())
+        for (name in listOf("acadus_experiment_status", "acadus_experiment_compare", "acadus_cancel_experiment")) {
+            assertEquals(name, setOf("experimentId"), args(name))
+            assertEquals(name, setOf("experimentId"), required(name))
+        }
+        assertEquals(setOf("experimentId", "target", "rerun"), args("acadus_run_experiment"))
+        assertEquals(setOf("experimentId"), required("acadus_run_experiment"))
+        assertEquals(setOf("experimentId", "outcome", "statement", "tests"), args("acadus_record_experiment_result"))
+        assertEquals(setOf("experimentId", "outcome", "statement"), required("acadus_record_experiment_result"))
+        val description = acadusTools().single { it.descriptor.name == "acadus_record_experiment_result" }.descriptor.description
+        assertTrue(description, "supported is false" in description && "experimentIncluded" in description)
+    }
 }

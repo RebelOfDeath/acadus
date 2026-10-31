@@ -28,6 +28,7 @@ class AcadusWebHelpProvider : WebHelpProvider() {
         const val TOPIC_ARTIFACTS = "com.jetbrains.acadus.declaring-artifacts"
         const val TOPIC_MANUSCRIPT = "com.jetbrains.acadus.binding-manuscript"
         const val TOPIC_TEMPLATES = "com.jetbrains.acadus.templates"
+        const val TOPIC_EXPERIMENTS = "com.jetbrains.acadus.experiments"
         const val TOPIC_AGENTS = "com.jetbrains.acadus.agents"
         const val TOPIC_REFERENCES = "com.jetbrains.acadus.citations"
         const val TOPIC_TROUBLESHOOTING = "com.jetbrains.acadus.troubleshooting"
@@ -57,6 +58,7 @@ class AcadusWebHelpProvider : WebHelpProvider() {
             "com.jetbrains.acadus.zotero-integration" to "references.html",
             "com.jetbrains.acadus.knowledge-base" to "knowledge-base.html",
             "com.jetbrains.acadus.agents" to "agents.html",
+            "com.jetbrains.acadus.experiments" to "experiments.html",
             "com.jetbrains.acadus.templates" to "templates.html"
         )
     }

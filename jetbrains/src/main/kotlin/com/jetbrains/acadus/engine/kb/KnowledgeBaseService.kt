@@ -527,6 +527,17 @@ class KnowledgeBaseService(private val project: Project) : Disposable {
         return run(args, PLAN_TIMEOUT_MS, indicator).also { refreshIfFolder() }
     }
 
+    /**
+     * `acadus-kb ideation result add` with arguments the caller built (an experiment's printed
+     * command, whose `--run` list and `--experiment` bundle [recordResult] does not know), on the
+     * project's knowledge base folder. The same checks as [recordResult].
+     */
+    fun recordResultWithArgs(addArgs: List<String>, indicator: ProgressIndicator? = null): AcadusKbCli.Result {
+        requireFolderConnection("record a result")
+        recordResultProblem()?.let { throw KnowledgeBaseException(it) }
+        return run(listOf("ideation", "result", "add") + addArgs, PLAN_TIMEOUT_MS, indicator).also { refreshIfFolder() }
+    }
+
     // --- Setup ---------------------------------------------------------------------------
 
     /**

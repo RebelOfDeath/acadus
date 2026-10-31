@@ -130,6 +130,15 @@ object GitHead {
         return if (isGlob) ":(glob)$text" else ":(literal)$text"
     }
 
+    /** True when commit [ancestor] is [descendant] or one of its ancestors (`git merge-base --is-ancestor`); false for anything else, including an unknown commit or no git. */
+    fun isAncestor(dir: File, ancestor: String, descendant: String): Boolean {
+        if (ancestor == descendant) return true
+        val key = "${dir.canonicalPath}:$ancestor:$descendant"
+        return ancestorCache.getOrPut(key) { git(dir, "merge-base", "--is-ancestor", ancestor, descendant) != null }
+    }
+
+    private val ancestorCache = java.util.concurrent.ConcurrentHashMap<String, Boolean>()
+
     private fun git(dir: File, vararg args: String): String? = gitBytes(dir, *args)?.toString(Charsets.UTF_8)
 
     /**
