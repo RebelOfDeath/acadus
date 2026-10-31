@@ -287,6 +287,157 @@
           },
           "seed": {
             "type": "integer"
+          },
+          "implementation": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "plan",
+              "idea",
+              "base_commit",
+              "head_commit"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^impl-[a-z0-9-]+-[a-z0-9]{6}$",
+                "maxLength": 128
+              },
+              "plan": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9._:+-]{0,127}$"
+              },
+              "idea": {
+                "type": "string",
+                "pattern": "^(acadus-kb:kb-[0-9a-hjkmnp-tv-z]{26}/)?idea-[a-z0-9-]+-[a-z2-7]{6}@[1-9][0-9]*$"
+              },
+              "base_commit": {
+                "type": "string",
+                "pattern": "^([0-9a-f]{40}|[0-9a-f]{64})$"
+              },
+              "head_commit": {
+                "type": "string",
+                "pattern": "^([0-9a-f]{40}|[0-9a-f]{64})$"
+              }
+            }
+          }
+        }
+      }
+    },
+    "experiment": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:+-]{0,127}$"
+        },
+        "producer": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "aggregate": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "metrics",
+            "configurations"
+          ],
+          "properties": {
+            "metrics": {
+              "type": "array",
+              "maxItems": 50,
+              "items": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9._:+-]{0,127}$"
+              }
+            },
+            "configurations": {
+              "type": "array",
+              "maxItems": 50,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "id",
+                  "key",
+                  "run_ids",
+                  "metrics"
+                ],
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 128
+                  },
+                  "key": {
+                    "type": "string",
+                    "maxLength": 1000
+                  },
+                  "params": {
+                    "type": "object"
+                  },
+                  "run_ids": {
+                    "type": "array",
+                    "maxItems": 50,
+                    "items": {
+                      "type": "string",
+                      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:+-]{0,127}$"
+                    }
+                  },
+                  "metrics": {
+                    "type": "object",
+                    "maxProperties": 50,
+                    "additionalProperties": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "n",
+                        "mean",
+                        "std",
+                        "min",
+                        "max"
+                      ],
+                      "properties": {
+                        "n": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "mean": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "std": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "min": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "max": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
           }
         }
       }

@@ -620,6 +620,16 @@ acadus-exp now owns the run format (its `docs/run-format.md`), and its `acadus-r
 - acadus-kb copies hashes and never recomputes one (no code re-hashes inputs, outputs, or patches), so version 1 rules can never be applied to a version 2 run. The note says which fingerprint version a run has.
 - The body keeps the table and adds one line per run that has v2 fields; the web page and the trajectory show the same fields.
 
+### Results link to the implementation and the experiment
+
+Phase 6 of the implementation and experimentation plan. Decisions:
+
+- `run.implementation` is stored as given (five keys) and never checked against git: acadus-kb has no access to the project. acadus-exp decides which implementation stands behind a run (the newest `done` record that lists the producer and whose head commit is the run's commit or an ancestor of it), so the KB holds one rule less and the export stays the only input. The export holds no branch name, so the trajectory's `code` event shows the plan and the commit range, not the branch.
+- The `code` event is dated at the earliest run that names the implementation, because the head commit's time is not in the export. Reason: a date from git would need the project; a date from the runs is always present or falls back to the result's time. One event stands for every result and run that cites the implementation, so a repeated experiment does not repeat the code.
+- The experiment lives in a block of the result, not in new records: its numbers describe the runs the result cites, so the block is refused unless the cited runs are exactly the ones the aggregate covers and all carry the experiment id. Reason: an aggregate over other runs than the cited ones would show numbers a reader cannot check against the run entries.
+- The bundle manifest is acadus-exp's format (`acadus-experiment-bundle/1`), copied like the run export schema, with the limits stated in `docs/ideation.md`. The aggregate's numbers are copied and never recomputed. The aggregate table in the body stops at 40 rows; the frontmatter keeps every row.
+- Existing knowledge bases keep their copy of `result.schema.json`; the validator merges in the new `implementation` and `experiment` properties additively, as for run format 2.
+
 ### Unit 9: the plugin side
 
 The plugin half of provenance lives on the plugin repository's local branch `ideation-runs` (commits `9a1388d` and `347cf98`, now `a989e38` after an amend; not pushed). Its own `docs/ideation.md` and `CHANGELOG.md` are in that branch. This section summarises them.

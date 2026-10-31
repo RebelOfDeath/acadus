@@ -183,6 +183,15 @@ def _results(store, changed, schema) -> list[str]:
             ids = [a["id"] for a in run.get("artifacts") or []]
             if len(set(ids)) != len(ids):
                 errors.append(f"{where}: duplicate artifact ids")
+        exp = fm.get("experiment")
+        if exp:
+            for run in fm["runs"]:
+                if run.get("experiment_id") != exp["id"]:
+                    errors.append(f"{rel}: run {run['ref']} carries experiment_id {run.get('experiment_id')!r}, not the result's experiment {exp['id']!r}")
+            if exp.get("aggregate"):
+                covered = {rid for c in exp["aggregate"]["configurations"] for rid in c["run_ids"]}
+                if covered != {r["run_id"] for r in fm["runs"]}:
+                    errors.append(f"{rel}: the experiment's aggregate does not cover exactly the cited runs")
         for name in results.drift(fm, secs):
             errors.append(f"{rel}: ## {name} does not match a fresh render from frontmatter")
         if "Notes" not in secs:

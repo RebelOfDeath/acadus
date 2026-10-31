@@ -7,7 +7,9 @@ to a run entry, the reproducibility note, and the writer that records a result a
 earns. Nothing here calls a model.
 
 The run export is `acadus-run/1` or `acadus-run/2` (docs/ideation.md, "The run export format"; acadus-exp owns the
-second). The one function that maps the export's camelCase fingerprint to the result's snake_case is `run_from_export`."""
+second). The one function that maps the export's camelCase fingerprint to the result's snake_case is `run_from_export`.
+A result may also carry an `experiment` block (the id and the aggregate of an `acadus-experiment-bundle/1` manifest,
+`experiment_block`), and a run entry may carry the `implementation` that stood behind its producer."""
 from __future__ import annotations
 
 import json
@@ -30,16 +32,23 @@ OUTCOMES = ("supports", "contradicts", "mixed", "inconclusive")
 EXPORT_FORMAT = "acadus-run/1"
 EXPORT_FORMAT_2 = "acadus-run/2"
 EXPORT_SCHEMAS = {EXPORT_FORMAT: "run-export.schema.json", EXPORT_FORMAT_2: "run-export-2.schema.json"}
+BUNDLE_FORMAT = "acadus-experiment-bundle/1"
+BUNDLE_SCHEMA = "experiment-bundle.schema.json"
 ID_RE = re.compile(r"^result-[a-z0-9-]+-[a-z2-7]{6}$")
 TESTS_RE = re.compile(r"^(idea-[a-z0-9-]+-[a-z2-7]{6})@([1-9][0-9]*)$")
 SECTIONS = ["Statement", "Runs", "Notes"]
 DERIVED = ["Statement", "Runs"]
-KEY_ORDER = ["result_id", "tests", "outcome", "statement", "runs", "authors", "created_at", "created_by"]
+KEY_ORDER = ["result_id", "tests", "outcome", "statement", "runs", "experiment", "authors", "created_at", "created_by"]
 RUN_KEY_ORDER = ["ref", "project", "producer_id", "script", "inputs", "run_id", "exit_code", "at", "duration_ms",
                  "timed_out", "cancelled", "failed", "in_git", "artifacts", "fingerprint", "env", "runner", "state", "experiment_id",
-                 "environment_identity", "target", "params", "seed"]
+                 "environment_identity", "target", "params", "seed", "implementation"]
+EXPERIMENT_KEY_ORDER = ["id", "producer", "aggregate"]
 MAX_RUNS = 50
 MAX_EXPORT_BYTES = 1_000_000
+MAX_BUNDLE_BYTES = 200_000
+MAX_CONFIGURATIONS = 50
+MAX_METRICS = 50
+TABLE_ROWS = 40
 MAX_PARAMS_CHARS = 20_000
 
 
@@ -68,6 +77,9 @@ def new_id(statement: str, seed: str, taken=()) -> str:
 def order(fm: dict) -> dict:
     out = {k: fm[k] for k in KEY_ORDER if k in fm}
     out.update({k: v for k, v in fm.items() if k not in out})
+    if isinstance(out.get("experiment"), dict):
+        e = out["experiment"]
+        out["experiment"] = {**{k: e[k] for k in EXPERIMENT_KEY_ORDER if k in e}, **{k: v for k, v in e.items() if k not in EXPERIMENT_KEY_ORDER}}
     if isinstance(out.get("runs"), list):
         out["runs"] = [{**{k: r[k] for k in RUN_KEY_ORDER if k in r}, **{k: v for k, v in r.items() if k not in RUN_KEY_ORDER}}
                        if isinstance(r, dict) else r for r in out["runs"]]
@@ -221,7 +233,7 @@ def run_from_export(export, where: str = "run export", allow_failed: bool = Fals
     omits defaults means: `exit_code` 0, `timed_out`, `cancelled`, and `producedDirty` false, `in_git` true. A failed run
     (a nonzero exit code, a timeout, a cancellation) is refused unless `allow_failed`. Each output hash is kept once,
     in the fingerprint. The keys only `acadus-run/2` has (`runner`, `state`, `experiment_id`, `environment_identity`,
-    `target`, `params`, `seed`, `fingerprintVersion`, `patchHash`) are kept when present, under the same names in
+    `target`, `params`, `seed`, `implementation`, `fingerprintVersion`, `patchHash`) are kept when present, under the same names in
     snake_case, and a v1 export maps exactly as before."""
     schema_problems(export, where)
     producer, run, fp = export["producer"], export["run"], export["fingerprint"]
@@ -251,6 +263,9 @@ def run_from_export(export, where: str = "run export", allow_failed: bool = Fals
     for key in ("runner", "state", "experiment_id", "seed"):
         if run.get(key) is not None:
             out[key] = run[key]
+    impl = run.get("implementation")
+    if isinstance(impl, dict):
+        out["implementation"] = {k: impl[k] for k in ("id", "plan", "idea", "base_commit", "head_commit")}
     ident = run.get("environment_identity")
     if isinstance(ident, dict):
         out["environment_identity"] = {"kind": ident["kind"], "identity": ident["identity"]}
@@ -292,6 +307,71 @@ def load_export(path: str | Path) -> dict:
         return json.loads(p.read_text(encoding="utf-8"))
     except (OSError, ValueError) as e:
         raise KBError(f"{p}: cannot read the run export: {e}")
+
+
+# The experiment bundle ---------------------------------------------------------------------
+
+_BUNDLE_SCHEMA: dict = {}
+
+
+def bundle_schema() -> dict:
+    if not _BUNDLE_SCHEMA:
+        _BUNDLE_SCHEMA.update(json.loads((Path(__file__).parent / "schema" / BUNDLE_SCHEMA).read_text(encoding="utf-8")))
+    return _BUNDLE_SCHEMA
+
+
+def load_bundle(path: str | Path) -> dict:
+    """Reads a bundle manifest (`bundle.json`, written by `acadus-exp experiment export`). At most MAX_BUNDLE_BYTES."""
+    p = Path(path)
+    try:
+        if p.stat().st_size > MAX_BUNDLE_BYTES:
+            raise KBError(f"{p}: an experiment bundle manifest is a small JSON file (this one is over {MAX_BUNDLE_BYTES // 1000} KB)")
+        return json.loads(p.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as e:
+        raise KBError(f"{p}: cannot read the experiment bundle manifest: {e}")
+
+
+def experiment_block(bundle, runs: list[dict], where: str = "experiment bundle") -> dict:
+    """The `experiment` block of a result, from an `acadus-experiment-bundle/1` manifest and the run entries the result
+    cites: the experiment id, its producer, and the aggregate (the metrics and, per configuration, the runs it covers
+    and `n`, `mean`, `std`, `min`, `max` of each metric). Refuses a manifest that is not valid, a cited run that does not
+    carry the experiment's id, and an aggregate that covers other runs than the ones cited."""
+    if not isinstance(bundle, dict):
+        _fail(where, "an experiment bundle manifest is one JSON object")
+    if bundle.get("format") != BUNDLE_FORMAT:
+        _fail(where, f"unknown experiment bundle format {bundle.get('format')!r}; this acadus-kb reads {BUNDLE_FORMAT!r}")
+    if len(json.dumps(bundle, default=str)) > MAX_BUNDLE_BYTES:
+        _fail(where, f"the manifest is over {MAX_BUNDLE_BYTES // 1000} KB")
+    errs = sorted(jsonschema.Draft202012Validator(bundle_schema()).iter_errors(bundle), key=lambda e: [str(p) for p in e.absolute_path])
+    if errs:
+        e = errs[0]
+        field = _field(e)
+        msg = f"{field} is required" if e.validator == "required" else f"{field}: {e.message}"
+        _fail(where, msg + (f" (and {len(errs) - 1} more problems)" if len(errs) > 1 else ""))
+    exp_id = bundle["experiment_id"]
+    for r in runs:
+        got = r.get("experiment_id")
+        if got != exp_id:
+            _fail(where, f"the run {r['ref']} " + (f"carries experiment_id {got!r}" if got else "carries no experiment_id")
+                  + f", not the bundle's experiment {exp_id!r}; a result cites the runs of one experiment")
+    block: dict = {"id": exp_id}
+    if bundle.get("producer"):
+        block["producer"] = bundle["producer"]
+    agg = bundle.get("aggregate")
+    if agg:
+        covered = {rid for c in agg["configurations"] for rid in c["run_ids"]}
+        cited = {r["run_id"] for r in runs}
+        if covered != cited:
+            extra, missing = sorted(covered - cited), sorted(cited - covered)
+            why = "; ".join(x for x in ((f"it covers runs that are not cited: {', '.join(extra[:5])}" if extra else ""),
+                                        (f"the cited runs {', '.join(missing[:5])} are not in it" if missing else "")) if x)
+            _fail(where, f"the aggregate does not match the cited runs ({why}); cite every finished run of the experiment")
+        block["aggregate"] = {"metrics": list(agg["metrics"]),
+                              "configurations": [{"id": c["id"], "key": c["key"], **({"params": c["params"]} if c.get("params") else {}),
+                                                  "run_ids": list(c["run_ids"]),
+                                                  "metrics": {m: {k: v[k] for k in ("n", "mean", "std", "min", "max")}
+                                                              for m, v in c["metrics"].items()}} for c in agg["configurations"]]}
+    return block
 
 
 # Reproducibility ---------------------------------------------------------------------------
@@ -356,12 +436,19 @@ def target_text(target: dict) -> str:
     return " ".join(x for x in [target.get("name") or "", f"({', '.join(parts)})" if parts else ""] if x)
 
 
+def implementation_text(impl: dict) -> str:
+    """`impl-id (plan, idea@v, base..head)` with the commits cut to 12 characters."""
+    return f"{_line(impl['id'])} (plan {_line(impl['plan'])}, {_line(impl['idea'])}, {impl['base_commit'][:12]}..{impl['head_commit'][:12]})"
+
+
 def run_details(r: dict, params_width: int = 120) -> str:
     """One compact line for the `acadus-run/2` fields of a run entry (experiment, environment, target summary, params,
     seed), empty for a run that has none, so a result of v1 runs renders as it always did."""
     out = []
     if r.get("experiment_id"):
         out.append(f"experiment {_line(r['experiment_id'])}")
+    if r.get("implementation"):
+        out.append(f"implementation {implementation_text(r['implementation'])}")
     if r.get("environment_identity"):
         out.append(f"environment {_line(r['environment_identity']['kind'])} {_line(r['environment_identity']['identity'])}")
     if r.get("target"):
@@ -372,6 +459,26 @@ def run_details(r: dict, params_width: int = 120) -> str:
     if r.get("seed") is not None:
         out.append(f"seed {r['seed']}")
     return "; ".join(out)
+
+
+def _num(x) -> str:
+    return "" if x is None else f"{x:.6g}"
+
+
+def experiment_text(exp: dict) -> str:
+    """The experiment's line and its aggregate as a table (a row per configuration and metric, at most TABLE_ROWS)."""
+    agg = exp.get("aggregate")
+    if not agg:
+        return f"Experiment `{exp['id']}`."
+    runs = sum(len(c["run_ids"]) for c in agg["configurations"])
+    head = (f"Experiment `{exp['id']}`: aggregate over {runs} run{'s' if runs != 1 else ''} "
+            f"in {len(agg['configurations'])} configuration{'s' if len(agg['configurations']) != 1 else ''}.")
+    rows = [[c["key"], m, v["n"], _num(v["mean"]), _num(v["std"]), _num(v["min"]), _num(v["max"])]
+            for c in agg["configurations"] for m, v in c["metrics"].items()]
+    if not rows:
+        return head
+    more = f"\n\n_{len(rows) - TABLE_ROWS} more rows are in the frontmatter._" if len(rows) > TABLE_ROWS else ""
+    return head + "\n\n" + table(["Configuration", "Metric", "n", "Mean", "Std", "Min", "Max"], rows[:TABLE_ROWS]) + more
 
 
 def derived_sections(fm: dict) -> dict[str, str]:
@@ -403,6 +510,8 @@ def derived_sections(fm: dict) -> dict[str, str]:
     lines = [f"- `{r['ref']}`: {detail}" for r in fm.get("runs") or [] if (detail := run_details(r))]
     if rows and lines:
         out["Runs"] += "\n\n" + "\n".join(lines)
+    if fm.get("experiment"):
+        out["Runs"] += "\n\n" + experiment_text(fm["experiment"])
     return out
 
 
@@ -528,8 +637,9 @@ def status_proposal(store, idea: dict, result: dict, who: str) -> dict | None:
 
 
 def create(kb, store, *, tests: str | None, outcome: str, statement: str, exports: list[dict], who: str,
-           now: str | None = None, allow_failed: bool = False) -> dict:
-    """Writes a result onto `store` and files its status proposal. Returns `{frontmatter, status_proposal}`."""
+           now: str | None = None, allow_failed: bool = False, experiment: dict | None = None) -> dict:
+    """Writes a result onto `store` and files its status proposal. Returns `{frontmatter, status_proposal}`. `experiment`
+    is an `acadus-experiment-bundle/1` manifest; the result then carries its `experiment` block."""
     if outcome not in OUTCOMES:
         raise KBError(f"outcome must be one of {', '.join(OUTCOMES)}, not {outcome!r}")
     bad = model.check_text(statement=statement)
@@ -545,22 +655,27 @@ def create(kb, store, *, tests: str | None, outcome: str, statement: str, export
     why = idea_problem(store, idea_id, n)
     if why:
         raise KBError(why)
+    block = experiment_block(experiment, runs) if experiment is not None else None
     now = now or model.stamp()
     rid = new_id(statement, f"{now}|{who}|{idea_id}@{n}", taken=set(ids(store)))
-    fm = order({"result_id": rid, "tests": f"{idea_id}@{n}", "outcome": outcome, "statement": statement.strip(),
-                "runs": runs, "authors": [model.author(who)], "created_at": now, "created_by": who})
+    fm = {"result_id": rid, "tests": f"{idea_id}@{n}", "outcome": outcome, "statement": statement.strip(),
+          "runs": runs, "authors": [model.author(who)], "created_at": now, "created_by": who}
+    if block is not None:
+        fm["experiment"] = block
+    fm = order(fm)
     store.write(rel_of(rid), render(fm))
     idea, _ = ops.load(store, idea_id)
     return {"frontmatter": fm, "status_proposal": status_proposal(store, idea, fm, who)}
 
 
 def record(kb, *, tests: str | None, outcome: str, statement: str, exports: list[dict], who: str,
-           allow_failed: bool = False) -> dict:
+           allow_failed: bool = False, experiment: dict | None = None) -> dict:
     """The whole write: lock, stage the result and its proposal, pass the validation gate, update the index. Used
     by the CLI and by the `result_record` tool. Does not commit to git (like every ideation write)."""
     with Lock(kb, "ideation result add"):
         store = Store(kb)
-        made = create(kb, store, tests=tests, outcome=outcome, statement=statement, exports=exports, who=who, allow_failed=allow_failed)
+        made = create(kb, store, tests=tests, outcome=outcome, statement=statement, exports=exports, who=who, allow_failed=allow_failed,
+                      experiment=experiment)
         res = store.commit(Validator(kb))
         if res["status"] != "success":
             return {"status": "failure", "errors": res["errors"][:50], "staging": res.get("staging")}
@@ -574,4 +689,5 @@ def brief(fm: dict, kb=None) -> dict:
     kb_id = kbid.get(kb) if kb is not None else None
     idea_id, n = parse_tests(fm["tests"])
     return {"id": fm["result_id"], "tests": fm["tests"], "tests_ref": refs.idea_ref(idea_id, n, kb_id),
-            "outcome": fm["outcome"], "statement": fm["statement"], "runs": len(fm.get("runs") or [])}
+            "outcome": fm["outcome"], "statement": fm["statement"], "runs": len(fm.get("runs") or []),
+            **({"experiment": fm["experiment"]["id"]} if fm.get("experiment") else {})}

@@ -527,9 +527,55 @@ An `acadus-run/2` export has every key above (with `format` set to `acadus-run/2
 | `run.seed` | integer | `seed` |
 | `fingerprint.fingerprintVersion` | `1` or `2` | `fingerprint.fingerprint_version` |
 | `fingerprint.patchHash` | string, at most 256 characters | `fingerprint.patch_hash`, which a clean run must not have |
+| `run.implementation` | `{id, plan, idea, base_commit, head_commit}` | `implementation`, the same five keys (see [The implementation behind a run](#the-implementation-behind-a-run)) |
 | `run.repo` | relative path | not stored |
 
 An export that came from a v1 record has `fingerprintVersion` 1, and acadus-kb keeps that value. An absent key stays absent in the entry. The result's body keeps its table as it was and adds one line under it for each run that has any of `experiment_id`, `environment_identity`, `target`, `params`, or `seed`, for example ``- `acadus:demo/train/train-2026-10-31T10-00-00-001`: experiment exp-lr-sweep; environment apptainer image=sha256:dddd...; target cluster (host ssh, scheduler slurm, environment apptainer); params {"lr":0.1}; seed 7``. Params are cut at 120 characters in the body; the frontmatter keeps them whole. `result show`, `get`, the web page of a result, and the trajectory's run entries show the same fields.
+
+#### The implementation behind a run
+
+An export may carry `run.implementation`, which acadus-exp adds when an implementation record of the project (`.acadus/implementations/<id>.json`, written by the Acadus plugin) stands behind the run's producer: the newest finished implementation that lists the producer and whose last commit is the run's commit or an ancestor of it. It has five keys, all required when it is present:
+
+| Key | Meaning |
+|---|---|
+| `id` | `impl-<slug>-<6 characters>` |
+| `plan` | The plan the implementation was built from (1 to 128 characters of letters, digits, and `. _ : + -`) |
+| `idea` | `<idea id>@<n>`, or `acadus-kb:<kb id>/<idea id>@<n>`: the idea version the implementation was built for. It may differ from the version a result tests |
+| `base_commit`, `head_commit` | Full commit ids (40 or 64 lower-case hexadecimal characters): the commit the work started from and its last commit |
+
+acadus-kb stores the object in the run entry as `implementation`, checks the patterns above (a short commit id, an upper-case one, or an id that does not match is refused and the field is named), and never reads the project, so it cannot confirm that the commits exist. A run without it, and every `acadus-run/1` export, stores and renders as before. The body line of the run adds `implementation impl-... (plan ..., idea@n, <base>..<head>)` with the commits cut to 12 characters; `result show`, `get`, the web page of a result, and the trajectory show the same.
+
+### Recording an experiment
+
+`acadus-exp experiment export` writes one export per finished run and a bundle manifest, `bundle.json`, in the format `acadus-experiment-bundle/1` (acadus-exp owns it; `experiment-bundle.schema.json` is a copy with a `$comment` naming the source file and commit). It prints the command that records them as one result:
+
+```sh
+acadus-kb ideation result add --tests IDEA@N --outcome supports --statement "..." \
+    --run exports/train-1.json --run exports/train-2.json --experiment exports/bundle.json
+```
+
+With `--experiment FILE` (and the optional `experiment` argument of `result_record`, the manifest's JSON object) the result gets an `experiment` block:
+
+```yaml
+experiment:
+  id: lr-depth
+  producer: train
+  aggregate:
+    metrics: [acc, loss]
+    configurations:
+      - {id: depth_2_lr_0_1, key: "depth=2,lr=0.1", params: {depth: 2, lr: 0.1}, run_ids: [train-1, train-2],
+         metrics: {acc: {n: 2, mean: 3.5, std: 0.707, min: 3.0, max: 4.0}, loss: {...}}}
+```
+
+`std` is `null` for one value. `aggregate` is left out when the manifest has none, and the block then holds the id and the producer. The numbers are acadus-exp's; acadus-kb copies them and recomputes nothing. A configuration lists the ids of the runs it covers.
+
+The manifest is checked against its schema, which names the field of the first problem, and these rules:
+
+- Every cited run must carry `run.experiment_id` equal to the manifest's `experiment_id`. A run of another experiment, or with none, is refused.
+- The runs cited must be exactly the runs the aggregate covers, so the numbers describe the runs the result cites. A bundle's `--run` list always meets this; citing fewer runs than the aggregate covers is refused.
+- Limits: the manifest is at most 200,000 bytes, the aggregate at most 50 configurations and 50 metrics, and a configuration at most 50 runs (the limit of runs in a result). The tool refuses an `experiment` object over the same size.
+
+The body of the result adds, under the runs table, the line `Experiment ``lr-depth``: aggregate over 8 runs in 4 configurations.` and a table with one row per configuration and metric (`Configuration`, `Metric`, `n`, `Mean`, `Std`, `Min`, `Max`; numbers to 6 significant digits). The table stops at 40 rows and says how many more the frontmatter holds. The validator checks that a stored block names the experiment of its runs and covers exactly them. A result recorded without `--experiment` has no block, whatever its runs' `experiment_id`.
 
 ## The trajectory
 
@@ -541,10 +587,11 @@ An export that came from a v1 record has `fingerprintVersion` 1, and acadus-kb k
 | `grounding` | Each accepted grounding entry (target, layer, relation, evidence, and who accepted it), at its acceptance time |
 | `session` | A conversation the idea came from, with the turns it cites (number, speaker, time), at the time of the first cited turn. `missing: true` when the session record is gone |
 | `related-idea` | An idea it derives from (`direction: ancestor`) or that derives from it (`descendant`), following `derived-from`, `refines`, and `supersedes` in both directions to three steps (`depth`), at the time the other idea was created. Each idea appears once, whichever way it was reached, with every relation that connects it in `relations`. `depends-on` links are not followed |
-| `result` | A result that tests it, with its outcome, statement, the version tested, whether it is orphaned, and its runs (reference, exit code, time, commit, dirty flag, whether it failed, and whether it is reproducible; for an `acadus-run/2` run also its experiment, environment, target, params, seed, and patch hash) |
+| `code` | An implementation that stood behind runs of its results: its id, plan, the idea version it was built for (`idea_ref`), the base and head commits, the results that cite it, and the number of runs. One event per implementation (and commit range), from the `implementation` of the runs the idea's results cite, and none when no run has one. The project's git history is not available here, so the event is dated at the earliest `at` of those runs (the time of the result when none has a time), not at a commit time |
+| `result` | A result that tests it, with its outcome, statement, the version tested, whether it is orphaned, its experiment (`{id, configurations, metrics}`, when the result has an `experiment` block), and its runs (reference, exit code, time, commit, dirty flag, whether it failed, and whether it is reproducible; for an `acadus-run/2` run also its experiment, environment, target, params, seed, patch hash, and implementation) |
 | `status` | A status change that was proposed, from a resolved `ideation-status` proposal: its outcome (`approved` or `rejected`), the status proposed, the previous one, who proposed it, and the decision's note |
 
-An idea with no accepted grounding adds the note `No grounding yet.`.
+The events read as the idea's life: versions and grounding (literature and the idea), the `code` built for it, the runs and the `result` they gave, and the `status` it moved to. An idea with no accepted grounding adds the note `No grounding yet.`.
 
 ## From the command line
 

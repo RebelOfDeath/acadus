@@ -690,7 +690,7 @@ def test_the_command_fails_in_a_kb_that_does_not_enable_ideation(golden_kb, run)
 
 def test_the_extension_declaration(ikb):
     ext = extensions.installed()["ideation"]
-    assert (ext.name, ext.version, ext.requires, ext.record_dirs, ext.schemas) == ("ideation", "0.1.0", ">=2.0,<3", ("ideas", "sessions", "results", "transcripts"), ("idea", "session", "result", "run-export", "run-export-2", "extract", "recheck", "redact", "recap"))
+    assert (ext.name, ext.version, ext.requires, ext.record_dirs, ext.schemas) == ("ideation", "0.1.0", ">=2.0,<3", ("ideas", "sessions", "results", "transcripts"), ("idea", "session", "result", "run-export", "run-export-2", "experiment-bundle", "extract", "recheck", "redact", "recap"))
     assert ext.private_dirs == ("transcripts",)
     assert extensions.problems() == []
     assert set(ext.proposal_kinds) == {"ideation-suggest", "ideation-ground", "ideation-status", "ideation-edit", "ideation-contribute"}

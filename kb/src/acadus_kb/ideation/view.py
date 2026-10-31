@@ -138,6 +138,8 @@ def result_view(kb, node_id: str, user=None) -> dict:
            "tests": fm["tests"], "tests_ref": refs.idea_ref(idea_id, n, kb_id), "outcome": fm["outcome"],
            "statement": fm["statement"], "idea": idea_row, "orphaned": why is not None,
            "runs": [{**r, "reproducibility": results.reproducibility(r)} for r in fm["runs"]]}
+    if fm.get("experiment"):
+        out["experiment"] = fm["experiment"]
     if why:
         out["note"] = f"Orphaned: {why}. The result stays readable; it no longer points at an idea version here."
     return out

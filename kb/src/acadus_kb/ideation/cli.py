@@ -448,12 +448,14 @@ def cmd_result_add(args) -> dict:
     who = ops.who(kb, _user(args))
     _may(kb, who, "record-result")
     exports = [rres.load_export(f) for f in args.run]
+    bundle = rres.load_bundle(args.experiment) if args.experiment else None
     res = rres.record(kb, tests=args.tests, outcome=args.outcome, statement=args.statement, exports=exports, who=who,
-                       allow_failed=args.allow_failed_runs)
+                       allow_failed=args.allow_failed_runs, experiment=bundle)
     if res["status"] != "success":
         return res
     r, prop = res["result"], res["status_proposal"]
-    say(f"Recorded {r['id']}: {r['outcome']} for {r['tests_ref']} ({r['runs']} run{'s' if r['runs'] != 1 else ''}).")
+    say(f"Recorded {r['id']}: {r['outcome']} for {r['tests_ref']} ({r['runs']} run{'s' if r['runs'] != 1 else ''}"
+        + (f", experiment {r['experiment']}" if r.get("experiment") else "") + ").")
     if prop and prop["filed"]:
         say(f"Filed {prop['proposal']}: {prop['previous']} to {prop['status']} for a person to approve.")
     elif prop:
@@ -512,11 +514,16 @@ def cmd_trajectory(args) -> dict:
                   "grounding": lambda: f"grounded {e['relation']} {e['target']} ({e['layer']})",
                   "session": lambda: f"came from {e['session']}" + (f" turns {', '.join(str(t['n']) for t in e['turns'])}" if e["turns"] else ""),
                   "related-idea": lambda: f"{e['direction']}: {', '.join(e['relations'])} {e['idea']} ({e.get('title')})",
-                  "result": lambda: f"{e['result']}: {e['outcome']}, {len(e['runs'])} run(s)" + (", orphaned" if e["orphaned"] else ""),
+                  "code": lambda: (f"implementation {e['implementation']} (plan {e['plan']}), commits {e['base_commit'][:12]}..{e['head_commit'][:12]}, "
+                                   f"{e['run_count']} run(s) in {', '.join(e['results'])}"),
+                  "result": lambda: (f"{e['result']}: {e['outcome']}, {len(e['runs'])} run(s)" + (f", experiment {e['experiment']['id']}" if e.get("experiment") else "")
+                                     + (", orphaned" if e["orphaned"] else "")),
                   "status": lambda: f"status {e.get('previous') or '?'} to {e['status']} proposed, {e['outcome']} ({e['proposal']})"}[e["kind"]]()
         say(f"{e['at']}  {e['kind']:<12} {detail}")
         for r in e.get("runs", []) if e["kind"] == "result" else []:
             more = "; ".join(f"{k} {r[k]}" for k in ("experiment_id", "environment", "target", "seed") if r.get(k) is not None)
+            if r.get("implementation"):
+                more += ("; " if more else "") + f"implementation {r['implementation']['id']}"
             if r.get("params"):
                 more += ("; " if more else "") + "params " + json.dumps(r["params"], sort_keys=True, separators=(",", ":"))[:120]
             if more:
@@ -662,13 +669,16 @@ def register(sub) -> None:
 
     s = sub.add_parser("result", help="results: what runs showed about an idea version (add, list, show)")
     rs = s.add_subparsers(dest="result_command", required=True)
-    n = rs.add_parser("add", help="record a result from one or more run exports; files the status proposal it earns")
+    n = rs.add_parser("add", help="record a result from one or more run exports (and an experiment's bundle manifest); files the status proposal it earns")
     n.add_argument("--tests", metavar="IDEA@N", help="the idea version tested (default: the one the run exports name, when exactly one)")
     n.add_argument("--outcome", required=True, choices=rres.OUTCOMES)
     n.add_argument("--statement", required=True, help="what the result shows, in your words")
     n.add_argument("--allow-failed-runs", action="store_true",
                    help="accept runs that exited nonzero, timed out, or were cancelled (stored as failed; no status proposal)")
     n.add_argument("--run", action="append", required=True, metavar="FILE", help="a run export (acadus-run/1 or acadus-run/2 JSON); repeat for several runs")
+    n.add_argument("--experiment", metavar="FILE",
+                   help="the bundle manifest of the experiment the runs belong to (acadus-experiment-bundle/1, `bundle.json` from `acadus-exp experiment export`); "
+                        "the result keeps the experiment id and its aggregate, and every cited run must carry that experiment id")
     user(n)
     n.set_defaults(func=cmd_result_add)
     n = rs.add_parser("list", help="list results, newest first")

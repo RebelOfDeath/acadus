@@ -328,7 +328,7 @@
   // `/ideas/<id>/trajectory`, which is the same list `acadus-kb ideation trajectory` prints.
   const OUTCOME_TAG = { supports: "fill", contradicts: "signal", mixed: "ghost", inconclusive: "ghost" };
   function trajectoryEvent(e) {
-    const { esc, fmtDate, trunc } = ui();
+    const { esc, fmtDate, trunc, plural } = ui();
     const when = `<span class="when">${esc(fmtDate(e.at))}</span>`;
     const head = (kind, body) => `<div class="ix-ev ix-ev-${esc(e.kind)}">${when}<span class="tag ghost">${esc(kind)}</span><div class="ix-ev-body">${body}</div></div>`;
     if (e.kind === "version") return head(`version ${e.version}`, `${typeTag(e.type)} <span class="st">${esc(trunc(e.statement, 400))}</span> <span class="by">by ${esc(e.by)}</span>`);
@@ -343,10 +343,14 @@
       e.missing ? `<span class="muted">${esc(e.idea)}</span> <span class="tag ix-warn">missing</span>`
         : `${layerMark(e.layer)}<a class="l" href="${ideaHref(e.idea, e.layer)}">${esc(e.title)}</a> ${stateTag(e.status)}
           <span class="by">${esc((e.relations || []).join(", "))}${e.version ? `, version ${esc(e.version)}` : ""}</span>`);
+    if (e.kind === "code") return head("code", `<span class="l">${esc(e.implementation)}</span> <span class="by">plan ${esc(e.plan)}, ${esc(e.idea_ref)}</span>
+      <div class="by">commits <code>${esc(String(e.base_commit).slice(0, 12))}..${esc(String(e.head_commit).slice(0, 12))}</code>, ${esc(plural(e.run_count, "run"))} in
+        ${(e.results || []).map((id) => `<a href="${resultHref(id)}">${esc(id)}</a>`).join(", ")}</div>`);
     if (e.kind === "result") return head("result", `<span class="tag ${OUTCOME_TAG[e.outcome] || "ghost"}">${esc(e.outcome)}</span>
       <a class="l" href="${resultHref(e.result)}">${esc(trunc(e.statement, 300))}</a> <span class="by">tested version ${esc(e.version)}</span>
       ${e.orphaned ? `<span class="tag ix-warn">orphaned</span>` : ""}
-      <div class="by">${(e.runs || []).map((r) => `${esc(r.ref)}${r.failed ? ` <span class="tag ix-warn">failed</span>` : ""}${r.dirty ? ` <span class="tag ghost">dirty</span>` : ""}${r.reproducible ? "" : ` <span class="tag ghost">not reproducible</span>`}`).join("; ")}</div>`);
+      ${e.experiment ? `<div class="by">experiment ${esc(e.experiment.id)}, ${esc(plural(e.experiment.configurations, "configuration"))}${(e.experiment.metrics || []).length ? `, metrics ${esc(e.experiment.metrics.join(", "))}` : ""}</div>` : ""}
+      <div class="by">${(e.runs || []).map((r) => `${esc(r.ref)}${r.failed ? ` <span class="tag ix-warn">failed</span>` : ""}${r.dirty ? ` <span class="tag ghost">dirty</span>` : ""}${r.reproducible ? "" : ` <span class="tag ghost">not reproducible</span>`}${r.implementation ? ` <span class="tag ghost">${esc(r.implementation.id)}</span>` : ""}`).join("; ")}</div>`);
     if (e.kind === "status") return head("status", `${stateTag(e.status)} proposed${e.previous ? `, from ${esc(e.previous)}` : ""}: <b>${esc(e.outcome || "open")}</b>
       <span class="by">${esc(e.proposal)}${e.proposed_by ? `, by ${esc(e.proposed_by)}` : ""}</span>${e.note ? `<div class="by">${esc(e.note)}</div>` : ""}`);
     return head(esc(e.kind), "");
@@ -371,10 +375,26 @@
   const runDetails = (run) => {
     const { esc } = ui();
     const parts = [run.experiment_id && `experiment ${esc(run.experiment_id)}`,
+      run.implementation && `implementation ${esc(run.implementation.id)} (plan ${esc(run.implementation.plan)}, ${esc(run.implementation.idea)}, ${esc(run.implementation.base_commit.slice(0, 12))}..${esc(run.implementation.head_commit.slice(0, 12))})`,
       run.environment_identity && `environment ${esc(run.environment_identity.kind)} ${esc(run.environment_identity.identity)}`,
       run.target && `target ${esc(run.target.name || "")}`, run.params && `params ${esc(JSON.stringify(run.params))}`,
       run.seed != null && `seed ${esc(run.seed)}`].filter(Boolean);
     return parts.length ? `<div class="by">${parts.join("; ")}</div>` : "";
+  };
+
+  // The aggregate of an experiment: a row per configuration and metric (the first 40; the record has the rest).
+  const experimentSection = (exp) => {
+    const { esc, plural, sectionHead } = ui();
+    if (!exp) return "";
+    const agg = exp.aggregate;
+    const num = (x) => (x == null ? "" : esc(String(Number(Number(x).toPrecision(6)))));
+    const rows = agg ? agg.configurations.flatMap((c) => Object.entries(c.metrics).map(([m, v]) =>
+      `<tr><td>${esc(c.key)}</td><td>${esc(m)}</td><td>${esc(v.n)}</td><td>${num(v.mean)}</td><td>${num(v.std)}</td><td>${num(v.min)}</td><td>${num(v.max)}</td></tr>`)) : [];
+    return `<section class="section">${sectionHead("Experiment", esc(exp.id))}
+      ${agg ? `<p class="by">Aggregate over ${esc(plural(agg.configurations.reduce((n, c) => n + c.run_ids.length, 0), "run"))} in ${esc(plural(agg.configurations.length, "configuration"))}.</p>
+      <table class="ix-agg"><thead><tr><th>Configuration</th><th>Metric</th><th>n</th><th>Mean</th><th>Std</th><th>Min</th><th>Max</th></tr></thead>
+        <tbody>${rows.slice(0, 40).join("")}</tbody></table>${rows.length > 40 ? `<p class="by">${esc(rows.length - 40)} more rows are in the record.</p>` : ""}`
+      : `<p class="empty">No aggregate was recorded.</p>`}</section>`;
   };
 
   // One result: the statement, the outcome, the idea version it tested, and each run with its reproducibility note.
@@ -405,7 +425,7 @@
             <div class="by">${[run.script && `script ${esc(run.script)}`, run.exit_code != null && `exit code ${esc(run.exit_code)}`, run.at && esc(fmtDate(run.at)),
               run.duration_ms != null && `${esc(Math.round(run.duration_ms / 1000))} s`, n.commit && `commit ${esc(String(n.commit).slice(0, 12))}`].filter(Boolean).join(", ")}</div>
             ${runDetails(run)}</div>`; }).join("")
-            || `<p class="empty">No runs.</p>`}</section></div>`,
+            || `<p class="empty">No runs.</p>`}</section>${experimentSection(r.experiment)}</div>`,
     };
   }
 

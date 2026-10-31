@@ -240,14 +240,17 @@ def results(kb, ctx, idea: str | None = None, limit: int = 50) -> dict:
           "which the Acadus plugin writes). It files an `ideation-status` proposal when the result earns one (a draft "
           "or active idea to tested; a contradiction of a tested idea to revised) and never changes the status "
           "itself. A run that failed (a nonzero exit code, a timeout, a cancellation) is refused unless "
-          "`allow_failed_runs` is true; it is then stored as failed and files no status proposal.", writes=True, min_role="contributor")
+          "`allow_failed_runs` is true; it is then stored as failed and files no status proposal. `experiment` is optional: the "
+          "JSON object of an `acadus-experiment-bundle/1` manifest (`bundle.json` of `acadus-exp experiment export`); the result "
+          "then keeps the experiment id and its aggregate, every cited run must carry that experiment id, and the runs must be "
+          "those the aggregate covers.", writes=True, min_role="contributor")
 def result_record(kb, ctx, tests: str, outcome: str, statement: str, runs: list[dict],
-                  allow_failed_runs: bool = False) -> dict:
+                  allow_failed_runs: bool = False, experiment: dict | None = None) -> dict:
     who = ops.who(kb, ctx.user)
     sharing.check_ctx(kb, ctx, "record-result")
     try:
         return rres.record(kb, tests=tests or None, outcome=outcome, statement=statement, exports=list(runs or []), who=who,
-                           allow_failed=bool(allow_failed_runs))
+                           allow_failed=bool(allow_failed_runs), experiment=experiment or None)
     except KBError as e:
         return {"status": "failure", "error": str(e)}
 
@@ -255,7 +258,8 @@ def result_record(kb, ctx, tests: str, outcome: str, statement: str, runs: list[
 @ext_tool("The trajectory of an idea as a time-ordered list of events, each `{at, kind, ...}`: its versions with their "
           "statements, the grounding a person accepted, the conversation turns it came from, the ideas it derives from "
           "and the ideas derived from it (derived-from, refines, supersedes, three steps each way), its results with "
-          "their outcome and runs, and the status changes that were proposed and decided. Read-only.")
+          "their outcome and runs (with the experiment and the implementation behind them), the code that was built for them (a `code` "
+          "event per implementation, with its commit range), and the status changes that were proposed and decided. Read-only.")
 def trajectory(kb, ctx, idea: str) -> dict:
     return traj.trajectory(kb, idea)
 
@@ -306,8 +310,10 @@ tree was dirty) that makes it checkable without the project. A run is named `aca
 id>`; an idea version across systems is `acadus-kb:<kb id>/<idea id>@<n>`. Results are nodes of kind `result` with an
 edge `tests` to the idea; `results` lists them, `get` returns one with a reproducibility note per run, and a result
 whose idea version has gone is `orphaned`. `result_record` (contributor) records one from run exports and files an
-`ideation-status` proposal when it earns one; it never changes a status. `trajectory` lists an idea's versions,
-grounding, sessions, related ideas, results, and decided status proposals in time order.
+`ideation-status` proposal when it earns one; it never changes a status. A run entry may name the `implementation` behind
+its producer (id, plan, idea version, and the base and head commits), and a result recorded with an experiment's bundle
+manifest has an `experiment` block (the id and the aggregate). `trajectory` lists an idea's versions, grounding, sessions,
+related ideas, the code built for it, results, and decided status proposals in time order.
 
 Meeting transcripts are imported, reviewed, and published by a person (CLI or web page); no tool reads raw transcript text.
 A published transcript is a session of kind `transcript`, whose speakers who are not people of the group appear as

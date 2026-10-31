@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### The link from results to the implementation and the experiment
+
+- A run entry may carry `implementation` (`id`, `plan`, `idea`, `base_commit`, `head_commit`), mapped from `run.implementation` of an `acadus-run/2` export, which acadus-exp adds when an implementation record stands behind the run's producer. The commit ids must be full, and the ids and the idea reference match patterns, or the export is refused with the field named. The body line of the run, `result show`, `get`, the web page, and the trajectory show it. `run-export-2.schema.json` is replaced by the current copy of acadus-exp's schema.
+- `acadus-kb ideation result add --experiment FILE` and the optional `experiment` argument of the tool `result_record` read an `acadus-experiment-bundle/1` manifest (`experiment-bundle.schema.json`, a copy that names its source and acadus-exp commit, listed in the extension's `schemas`). The result stores an `experiment` block: the id, the producer, and the aggregate (metrics and, per configuration, its run ids and `n`, `mean`, `std`, `min`, `max` per metric). Every cited run must carry the manifest's experiment id, and the cited runs must be the ones the aggregate covers; either mismatch is refused. Limits: 200,000 bytes for the manifest, 50 configurations, 50 metrics. The body shows the aggregate as a table of at most 40 rows, and the validator checks the stored block.
+- The trajectory gains `code` events (one per implementation, dated at the earliest run that names it, or at the result when no run has a time), and a `result` event names its experiment (`id`, `configurations`, `metrics`). Runs show their implementation. The web trajectory and result pages show the new fields.
+- A result recorded without these inputs, and every `acadus-run/1` and `acadus-run/2` export without `run.implementation`, has the same file, body, and trajectory event as before (the golden files of the earlier release pass unchanged).
+
 ### Run export format 2
 
 - `acadus-kb ideation result add` and the tool `result_record` accept `acadus-run/2` exports next to `acadus-run/1`. The schema is chosen by `format` (`run-export-2.schema.json` is a copy of acadus-exp's `acadus-run-2.schema.json`, copied into `schema/ideation/` like the first one), and any other value is refused. acadus-exp owns the format now.

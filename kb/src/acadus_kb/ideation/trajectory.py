@@ -7,9 +7,16 @@ Read-only and free; nothing here calls a model or writes. Each event is `{at, ki
 - `session`: a conversation the idea came from, with the turns it cites.
 - `related-idea`: ideas it derives from (`direction: ancestor`) and ideas derived from it (`descendant`), following
   `derived-from`, `refines`, and `supersedes` both ways to a depth of 3, at the time the other idea was created.
-- `result`: a result that tests it, with its outcome and the runs it cites.
+- `code`: an implementation behind the runs that tested it (id, plan, the idea version it was built for, the base and
+  head commits), one event per implementation, from the `implementation` of the runs the results cite. acadus-kb has no
+  access to the project's git history, so the event is dated at the earliest of those runs' own times (the time of the
+  result when none has one), never at a commit time; it lists the results and the number of runs that cite it.
+- `result`: a result that tests it, with its outcome, the runs it cites, and the experiment it came from (id, number of
+  configurations, metrics) when it has one. A run shows its implementation when it has one.
 - `status`: a status change that was proposed (from a resolved `ideation-status` proposal), approved or not."""
 from __future__ import annotations
+
+from datetime import datetime, timezone
 
 from acadus_kb import kbid
 from acadus_kb.kb import KBError, Store
@@ -19,7 +26,20 @@ from . import model, ops, refs, results, sessions, view
 
 FOLLOWED = ("derived-from", "refines", "supersedes")
 DEPTH = 3
-_RANK = {"version": 0, "grounding": 1, "session": 2, "related-idea": 3, "result": 4, "status": 5}
+_RANK = {"version": 0, "grounding": 1, "session": 2, "related-idea": 3, "code": 4, "result": 5, "status": 6}
+
+
+_EPOCH = datetime.min.replace(tzinfo=timezone.utc)
+
+
+def instant(at) -> datetime:
+    """`at` as a UTC instant, so `...:09.875Z` sorts after `...:09Z` (a string comparison puts it first). A value that
+    does not parse, or none, sorts first."""
+    try:
+        t = datetime.fromisoformat(str(at).replace("Z", "+00:00"))
+    except ValueError:
+        return _EPOCH
+    return t.astimezone(timezone.utc) if t.tzinfo else t.replace(tzinfo=timezone.utc)
 
 
 def _related(store, fm: dict) -> list[dict]:
@@ -99,6 +119,8 @@ def _v2_fields(run: dict, note: dict) -> dict:
         out["seed"] = run["seed"]
     if note.get("patch_hash"):
         out["patch_hash"] = note["patch_hash"]
+    if run.get("implementation"):
+        out["implementation"] = dict(run["implementation"])
     return out
 
 
@@ -111,9 +133,34 @@ def _result_events(store, fm: dict) -> list[dict]:
             runs.append({"ref": r["ref"], "exit_code": r.get("exit_code"), "at": r.get("at"), "commit": note["commit"],
                          "dirty": note["dirty"], "reproducible": note["reproducible"],
                          "failed": note["failed"], **_v2_fields(r, note)})
-        out.append({"at": rfm["created_at"], "kind": "result", "result": row["id"], "outcome": row["outcome"],
-                    "statement": row["statement"], "version": row["version"], "orphaned": row["orphaned"], "runs": runs})
+        event = {"at": rfm["created_at"], "kind": "result", "result": row["id"], "outcome": row["outcome"],
+                 "statement": row["statement"], "version": row["version"], "orphaned": row["orphaned"], "runs": runs}
+        exp = rfm.get("experiment")
+        if exp:
+            agg = exp.get("aggregate") or {}
+            event["experiment"] = {"id": exp["id"], "configurations": len(agg.get("configurations") or []),
+                                   "metrics": list(agg.get("metrics") or [])}
+        out.append(event)
     return out
+
+
+def _code_events(store, fm: dict) -> list[dict]:
+    """One `code` event per implementation (by id and commit range) named by the runs of this idea's results."""
+    found: dict[tuple, dict] = {}
+    for row, rfm in view.results_with_records(store, fm):
+        for r in rfm["runs"]:
+            impl = r.get("implementation")
+            if not impl:
+                continue
+            at = r.get("at") or rfm["created_at"]
+            e = found.setdefault((impl["id"], impl["base_commit"], impl["head_commit"]), {
+                "at": at, "kind": "code", "implementation": impl["id"], "plan": impl["plan"], "idea_ref": impl["idea"],
+                "base_commit": impl["base_commit"], "head_commit": impl["head_commit"], "results": [], "run_count": 0})
+            e["at"] = min(e["at"], at)
+            e["run_count"] += 1
+            if row["id"] not in e["results"]:
+                e["results"].append(row["id"])
+    return list(found.values())
 
 
 def _status_events(store, idea_id: str) -> list[dict]:
@@ -145,8 +192,8 @@ def trajectory(kb, idea_id: str) -> dict:
             events.append({"at": e.get("accepted_at") or fm["created_at"], "kind": "grounding", "target": e["target"],
                            "layer": e["layer"], "relation": e["relation"], "evidence": e["evidence"],
                            "by": e.get("accepted_by")})
-    events += _session_events(store, fm) + _related(store, fm) + _result_events(store, fm) + _status_events(store, idea_id)
-    events.sort(key=lambda e: (e["at"] or "", _RANK[e["kind"]], str(e.get("idea") or e.get("result") or e.get("version") or "")))
+    events += _session_events(store, fm) + _related(store, fm) + _code_events(store, fm) + _result_events(store, fm) + _status_events(store, idea_id)
+    events.sort(key=lambda e: (instant(e["at"]), e["at"] or "", _RANK[e["kind"]], str(e.get("idea") or e.get("implementation") or e.get("result") or e.get("version") or "")))
     out = {"status": "success", "idea": {"id": idea_id, "title": fm["title"], "status": fm["status"],
                                          "version": fm["version"], "ref": refs.idea_ref(idea_id, fm["version"], kbid.get(kb))},
            "events": events, "total": len(events)}
