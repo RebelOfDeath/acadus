@@ -55,7 +55,7 @@ object JsonSelector {
     /**
      * [formatValue] for what an output hash covers: it refuses ([UnsupportedFormatException]) a
      * format whose conversion is outside the set the run format fixes (literal text, `%%`, and
-     * `%[flags][width][.precision]f` with the flags `-`, `+`, space, `0`, `,`, `(`), since another
+     * `%[flags][width][.precision]f` with the flags `-`, `+`, space, `0`, `,`, `(`; the date and time conversions `%t` and `%T`, the `#` flag, the `<` flag, and argument indexes are refused), since another
      * implementation could not reproduce the value.
      */
     @Throws(UnsupportedFormatException::class)
@@ -68,9 +68,9 @@ object JsonSelector {
             val (index, flags, _, _, conversion) = m.destructured
             val c = conversion.single()
             when {
-                c in "sSbBhHeEgGaAn" -> throw UnsupportedFormatException("The format conversion %$c in '$format' is not supported: only %f is, with the flags - + space 0 , (.")
-                index.isNotEmpty() || '<' in flags -> throw UnsupportedFormatException("An argument index in the format '$format' is not supported.")
-                c == 'f' && '#' in flags -> throw UnsupportedFormatException("The # flag in the format '$format' is not supported.")
+                c in "sSbBhHeEgGaAntT" -> throw UnsupportedFormatException("The format conversion %$c in '$format' is not supported: only %f is, with the flags - + space 0 , (.")
+                index.isNotEmpty() || '<' in flags -> throw UnsupportedFormatException("An argument index or the < flag in the format '$format' is not supported.")
+                '#' in flags -> throw UnsupportedFormatException("The # flag in the format '$format' is not supported.")
             }
         }
     }

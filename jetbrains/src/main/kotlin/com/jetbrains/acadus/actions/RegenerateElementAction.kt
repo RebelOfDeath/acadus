@@ -37,15 +37,6 @@ class RegenerateElementAction : AnAction(AcadusBundle.message("action.regenerate
 
         val graphService = project.service<ProvenanceGraphService>()
         val producer = graphService.producerForArtifact(artifactId) ?: return
-        val propagation = project.service<PropagationService>()
-
-        object : Task.Backgroundable(project, AcadusBundle.message("action.regenerateElement"), true) {
-            override fun run(indicator: ProgressIndicator) {
-                val result = propagation.regenerateProducer(producer.id, indicator)
-                ApplicationManager.getApplication().invokeLater {
-                    RewriteApprovalFlow.run(project, listOf(result))
-                }
-            }
-        }.queue()
+        RegenerateRunner.regenerate(project, producer.id)
     }
 }

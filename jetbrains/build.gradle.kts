@@ -92,6 +92,12 @@ val runningAgentIntegrationTest = gradle.startParameter.taskNames.any {
     it == "agentIntegrationTest" || it.endsWith(":agentIntegrationTest")
 }
 
+// Opt-in: runs the real acadus-exp on a tiny project (see the task description for where it looks).
+val expIntegrationTestPattern = "**/*ExpIntegrationTest.class"
+val runningExpIntegrationTest = gradle.startParameter.taskNames.any {
+    it == "expIntegrationTest" || it.endsWith(":expIntegrationTest")
+}
+
 tasks.test {
     // Fixtures that tests read from disk (acadus-exp's run-format cases among them) count as inputs,
     // so editing one reruns the tests instead of restoring their earlier result.
@@ -100,7 +106,12 @@ tasks.test {
         setIncludes(listOf(agentIntegrationTestPattern))
         setExcludes(emptyList())
         outputs.upToDateWhen { false } // depends on live external state; never cache
+    } else if (runningExpIntegrationTest) {
+        setIncludes(listOf(expIntegrationTestPattern))
+        setExcludes(emptyList())
+        outputs.upToDateWhen { false } // depends on the installed acadus-exp; never cache
     } else {
+        exclude(expIntegrationTestPattern)
         // Agent-integration tests shell out to a real `claude` CLI, Python, and LaTeX
         // toolchain — they must never run as part of the regular test suite.
         exclude(agentIntegrationTestPattern)
@@ -113,6 +124,15 @@ tasks.register("agentIntegrationTest") {
         "check/build: it shells out to a real `claude` CLI (real Anthropic usage), and needs " +
         "python3+numpy and a LaTeX toolchain (latexmk) on PATH. Skips gracefully if any of " +
         "those are unavailable. Can take several minutes."
+    dependsOn(tasks.test)
+}
+
+tasks.register("expIntegrationTest") {
+    group = "verification"
+    description = "Runs the plugin against the real acadus-exp on a tiny project: a run, its record, and the " +
+        "fingerprint the plugin computes for the same inputs. Not part of check/build. Looks for " +
+        "ACADUS_EXP_EXECUTABLE, then ~/Desktop/JetBrains/acadus/acadus-exp/.venv/bin/acadus-exp, then PATH and " +
+        "~/.local/bin; skips without one."
     dependsOn(tasks.test)
 }
 

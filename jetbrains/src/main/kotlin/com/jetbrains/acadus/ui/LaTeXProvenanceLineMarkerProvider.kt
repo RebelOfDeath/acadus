@@ -48,7 +48,7 @@ class LaTeXProvenanceLineMarkerProvider : LineMarkerProvider {
             if (currentValue != null) {
                 append("$artifactId = $currentValue\n\n")
             }
-            append(AcadusBundle.message("provenance.producedBy", producer.script))
+            append(AcadusBundle.message("provenance.producedBy", producer.runSummary))
             append("\n")
             append(AcadusBundle.message("provenance.inputs", producer.inputs.joinToString(", ")))
             if (artifact != null) {

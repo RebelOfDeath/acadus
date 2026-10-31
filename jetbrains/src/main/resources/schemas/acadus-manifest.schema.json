@@ -7,8 +7,8 @@
   "properties": {
     "version": {
       "type": "integer",
-      "enum": [1],
-      "description": "Manifest format version. Must be 1."
+      "enum": [1, 2],
+      "description": "Manifest format version: 1, or 2, which adds a run block, params, params_style, and target to producers."
     },
     "project": {
       "type": "string",
@@ -19,10 +19,18 @@
       "description": "Scripts that produce artifacts.",
       "items": {
         "type": "object",
-        "required": ["id", "script"],
+        "required": ["id"],
         "anyOf": [
-          { "required": ["artifacts"] },
-          { "required": ["values"] }
+          { "required": ["script"] },
+          { "required": ["run"] }
+        ],
+        "allOf": [
+          {
+            "anyOf": [
+              { "required": ["artifacts"] },
+              { "required": ["values"] }
+            ]
+          }
         ],
         "properties": {
           "id": {
@@ -32,7 +40,34 @@
           },
           "script": {
             "type": "string",
-            "description": "Project-relative path to the Python script."
+            "description": "Project-relative path to the Python script. Shorthand for run: {kind: python, script: ...}."
+          },
+          "run": {
+            "type": "object",
+            "description": "Version 2: how the producer runs. Replaces script; interpreter and args go inside it.",
+            "required": ["kind"],
+            "properties": {
+              "kind": { "type": "string", "description": "python, command, or a kind a runner plugin of acadus-exp adds." },
+              "script": { "type": "string", "description": "kind python: project-relative path to the script." },
+              "interpreter": { "type": "string", "description": "kind python: interpreter path, or 'project'." },
+              "args": { "type": "array", "items": { "type": "string" }, "description": "kind python: arguments for the script." },
+              "argv": { "type": "array", "items": { "type": "string" }, "description": "kind command: the command as an argument list. Give this or shell." },
+              "shell": { "type": "string", "description": "kind command: a shell string run with bash -c. Give this or argv." }
+            }
+          },
+          "params": {
+            "type": "object",
+            "description": "Version 2: declared parameters. Each is a bare default value or {default, type, choices, description}.",
+            "additionalProperties": true
+          },
+          "params_style": {
+            "type": "string",
+            "enum": ["args", "env", "both"],
+            "description": "Version 2: how parameters reach the command: as --name value arguments, as ACADUS_PARAM_<NAME> variables, or both (the default)."
+          },
+          "target": {
+            "type": "string",
+            "description": "Version 2: the default target, a name from .acadus/compute.yaml. Only acadus-exp has targets."
           },
           "interpreter": {
             "type": "string",

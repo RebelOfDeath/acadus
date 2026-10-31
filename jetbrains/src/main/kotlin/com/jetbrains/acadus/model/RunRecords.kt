@@ -126,11 +126,11 @@ object RunRecords {
 
     private fun JsonObject.withKey(key: String, value: JsonElement) = JsonObject(this + (key to value))
 
-    /** `{kind: bare, identity: "deps=<deps_hash>;python=<python_version>"}` from a version 1 signature, leaving out missing parts; null without either. */
+    /** `{kind: bare, identity: "lock=<deps_hash>;python=<python_version>"}` from a version 1 signature, leaving out missing parts; null without either. */
     fun identityFromSignature(sig: EnvSignature?): EnvironmentIdentity? {
         if (sig == null) return null
         val parts = listOfNotNull(
-            sig.depsHash?.takeIf { it.isNotEmpty() }?.let { "deps=$it" },
+            sig.depsHash?.takeIf { it.isNotEmpty() }?.let { "lock=$it" },
             sig.pythonVersion?.takeIf { it.isNotEmpty() }?.let { "python=$it" }
         )
         return if (parts.isEmpty()) null else EnvironmentIdentity("bare", parts.joinToString(";"))

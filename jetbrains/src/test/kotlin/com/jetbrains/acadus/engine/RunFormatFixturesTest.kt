@@ -170,6 +170,16 @@ class RunFormatFixturesTest : BasePlatformTestCase() {
             val extracted = OutputHash.extract(c.getValue("content").jsonPrimitive.content, selector)
             assertEquals("$name: extracted", str(c["extracted"]), extracted)
             val expected = str(c["expected"])
+            if (c["unsupported"]?.jsonPrimitive?.contentOrNull == "true") {
+                // Outside the fixed set: the hashed form refuses it. The shown form keeps working for any Java conversion.
+                assertNull("$name: an unsupported case has no expected value", expected)
+                try {
+                    JsonSelector.formatValueStrict(extracted!!, format)
+                    fail("$name: format '$format' must be refused")
+                } catch (_: UnsupportedFormatException) {
+                }
+                continue
+            }
             if (extracted == null) {
                 assertNull(name, expected)
                 continue
@@ -201,7 +211,7 @@ class RunFormatFixturesTest : BasePlatformTestCase() {
     }
 
     fun testFormatsOutsideTheFixedSetAreRefusedWhenHashedAndStillShown() {
-        for (format in listOf("%e", "%.3g", "%s", "%b", "%a", "%n", "%#.2f", "%1\$.2f", "x %.1f %S")) {
+        for (format in listOf("%e", "%.3g", "%s", "%b", "%a", "%n", "%#.2f", "%#x", "%1\$.2f", "%<f", "%tY", "%TH", "x %.1f %S")) {
             try {
                 JsonSelector.formatValueStrict("2.5", format)
                 fail("expected '$format' to be refused")
@@ -237,6 +247,8 @@ class RunFormatFixturesTest : BasePlatformTestCase() {
                 }
             }
             writeFiles(dir, git["then_files"]?.jsonObject ?: JsonObject(emptyMap()))
+            val stage = strings(git["stage"])
+            if (stage.isNotEmpty()) runGit(dir, "add", "--", *stage.toTypedArray())
 
             val state = GitHead.inspect(File(dir, case.getValue("script").jsonPrimitive.content), strings(case["own_files"]), dir)
             val expect = case.getValue("expect").jsonObject

@@ -8,7 +8,9 @@ import com.jetbrains.acadus.model.ArtifactKind
 import com.jetbrains.acadus.model.Producer
 import com.jetbrains.acadus.model.RunRecord
 import com.jetbrains.acadus.model.RunRecords
+import com.jetbrains.acadus.settings.AcadusRunnerSettings
 import com.jetbrains.acadus.settings.AcadusSettings
+import com.jetbrains.acadus.settings.RunnerKind
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -24,15 +26,20 @@ class ExecutionServiceTest : BasePlatformTestCase() {
     private val baseDir get() = File(project.basePath!!)
     private val runsDir get() = File(baseDir, ".acadus/runs")
     private var previousTimeout = 0
+    private lateinit var previousRunner: AcadusRunnerSettings.State
 
     override fun setUp() {
         super.setUp()
+        // These tests run scripts with the built-in runner; acadus-exp is the default runner.
+        previousRunner = AcadusRunnerSettings.getInstance(project).state.copy()
+        AcadusRunnerSettings.getInstance(project).state.runner = RunnerKind.BUILT_IN
         previousTimeout = AcadusSettings.getInstance().state.executionTimeoutSeconds
         runsDir.deleteRecursively()
     }
 
     override fun tearDown() {
         try {
+            AcadusRunnerSettings.getInstance(project).loadState(previousRunner)
             AcadusSettings.getInstance().state.executionTimeoutSeconds = previousTimeout
             runsDir.deleteRecursively()
             File(baseDir, "scripts").deleteRecursively()

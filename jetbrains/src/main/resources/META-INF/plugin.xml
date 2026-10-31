@@ -51,6 +51,10 @@
         <projectService serviceImplementation="com.jetbrains.acadus.engine.StalenessDetector"/>
         <projectService serviceImplementation="com.jetbrains.acadus.adapters.ExecutionService"/>
         <projectService serviceImplementation="com.jetbrains.acadus.adapters.VcsProvenanceService"/>
+        <projectService serviceImplementation="com.jetbrains.acadus.adapters.exp.RunMonitorService"/>
+        <projectService serviceImplementation="com.jetbrains.acadus.settings.AcadusRunnerSettings"/>
+        <projectService serviceImplementation="com.jetbrains.acadus.settings.AcadusWorkspaceSettings"/>
+        <applicationService serviceImplementation="com.jetbrains.acadus.settings.AcadusRunnerDefaults"/>
         <projectService serviceImplementation="com.jetbrains.acadus.agents.AgentService"/>
         <projectService serviceImplementation="com.jetbrains.acadus.adapters.AiRewriteService"/>
         <projectService serviceImplementation="com.jetbrains.acadus.engine.ClaimGroundingService"/>

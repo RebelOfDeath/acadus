@@ -2,6 +2,9 @@ package com.jetbrains.acadus.model
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
 
 @Serializable
 enum class ArtifactKind {
@@ -20,8 +23,38 @@ data class Producer(
     val env: Map<String, String> = emptyMap(),
     val cwd: String? = null,
     /** The idea versions this producer's runs test, as declared in the manifest (`tests`). */
-    val tests: List<ProducerTest> = emptyList()
-)
+    val tests: List<ProducerTest> = emptyList(),
+    /**
+     * Manifest version 2: the `run:` block as the manifest has it (`{kind: python, script: ...}` or
+     * `{kind: command, argv: [...]}`), kept as written. For `kind: python` the block's `script`,
+     * `interpreter`, and `args` are also in [script], [interpreter], and [args]; for another kind
+     * [script] is empty and only acadus-exp can run the producer.
+     */
+    val run: JsonObject? = null,
+    /** Manifest version 2: declared parameters, as written (`name: {default, type, choices}` or a bare default). */
+    val params: JsonObject? = null,
+    /** Manifest version 2: `args`, `env`, or `both`; null when the manifest does not say. */
+    val paramsStyle: String? = null,
+    /** Manifest version 2: the producer's default target, a name from the compute configuration. */
+    val target: String? = null
+) {
+    /** `python` unless a `run:` block names another kind. */
+    val runKind: String get() = (run?.get("kind") as? JsonPrimitive)?.contentOrNull ?: "python"
+
+    /** True when the built-in runner can run this producer: a Python script. */
+    val runsOnBuiltIn: Boolean get() = runKind == "python" && script.isNotEmpty()
+
+    /** What to show for what the producer runs: its script, or a short form of its command. */
+    val runSummary: String get() = when {
+        script.isNotEmpty() -> script
+        runKind == "command" -> {
+            val argv = (run?.get("argv") as? kotlinx.serialization.json.JsonArray)?.joinToString(" ") { (it as? JsonPrimitive)?.contentOrNull ?: "" }
+            val shell = (run?.get("shell") as? JsonPrimitive)?.contentOrNull
+            (argv ?: shell ?: "command").take(60)
+        }
+        else -> runKind
+    }
+}
 
 /**
  * One entry of a producer's `tests` declaration: the idea version in an acadus-kb knowledge base

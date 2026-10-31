@@ -42,7 +42,10 @@ an input changes ─▶ stale ─▶ regenerate ─▶ propagate ─▶ rewrite 
   depend on it stale, with the reason.
 - **Regeneration and propagation.** One action reruns the producer, updates
   the figure on disk, writes the new value into the generated values file,
-  and records the commit. Your own `.tex` files are never modified.
+  and records the commit. Your own `.tex` files are never modified. Producers
+  run through [acadus-exp](https://github.com/JetBrains-Research/acadus-exp),
+  here or on a remote target, or through the built-in local runner; see
+  [Running producers](docs/running.md).
 - **Reviewable rewrites.** When a number changes, an AI backend (the Claude
   Code CLI by default) proposes a new wording for the sentence, shown as a
   diff to approve or reject. The number itself is always updated exactly.
@@ -116,6 +119,7 @@ ones, and open a hosted knowledge base in the tab; see
 | [Getting started](docs/getting-started.md) | Requirements, installing, a first project from scratch to a compiled PDF |
 | [Concepts](docs/concepts.md) | Producers, artifacts, bindings, fingerprints, staleness, and the tool window |
 | [Artifacts](docs/artifacts.md) | Declaring producers and artifacts, selectors, the acadus-exp helper, external runs |
+| [Running producers](docs/running.md) | The acadus-exp and built-in runners, targets and remote runs, runs that outlive the IDE, the Runs tab |
 | [Manifest](docs/manifest.md) | Every field of `.acadus/manifest.yaml` |
 | [Manuscript](docs/manuscript.md) | Bindings, `acadus.sty`, root documents, the PDF preview, SyncTeX |
 | [Templates](docs/templates.md) | The bundled venue templates and migrating between them |

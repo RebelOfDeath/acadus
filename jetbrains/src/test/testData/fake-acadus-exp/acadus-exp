@@ -1,0 +1,247 @@
+#!/usr/bin/env python3
+"""A scripted stand-in for the acadus-exp CLI, for the plugin's tests.
+
+It answers the commands the plugin uses (`--version`, `run --detach`, `status`, `logs`, `cancel`,
+`targets list`, `targets check`) with the JSON lines documented in acadus-exp's docs/cli.md, and
+keeps run state in files next to itself. What it does is set by files in its own folder:
+
+  scenario-<producer>.json  {"states": [...], "exit_code": N, "stdout": "...", "stderr": "...",
+                             "slurm_state": "...", "pending_reason": "...", "timed_out": false}
+                            `states` is the sequence `run` and each `status` call walks through.
+                            Default: queued, running, finished.
+  run-failure.json          {"reason": "...", "code": "..."}: `run` fails with it and no run exists.
+  status-failures           "<N> <code>": the next N `status RUN` calls fail with that code (host-unreachable ...)
+                            and say the job keeps running, then `status` answers again.
+  no-runs-active            `runs --active` is a usage error (exit 2, no JSON), as in an older acadus-exp.
+  mode                      "malformed": every command prints text that is not JSON.
+                            "exit1-with-line": every command prints a failure line and exits 1.
+                            "no-output": every command prints nothing and exits 0.
+  targets.json              the `targets list` answer (default: no targets).
+  checks.json               {"<target>": {"checks": [...], "failed": N, "warnings": N}}.
+
+Every call's arguments go to calls.log, one JSON array per line.
+"""
+import json, os, pathlib, sys
+
+here = pathlib.Path(__file__).resolve().parent
+args = sys.argv[1:]
+with (here / "calls.log").open("a") as f:
+    f.write(json.dumps(args) + "\n")
+
+if args == ["--version"]:
+    print("acadus-exp 0.1.0.dev0")
+    sys.exit(0)
+
+project = None
+rest = []
+i = 0
+while i < len(args):
+    if args[i] == "-q":
+        i += 1
+    elif args[i] == "--project":
+        project = pathlib.Path(args[i + 1]); i += 2
+    else:
+        rest.append(args[i]); i += 1
+args = rest
+project = project or pathlib.Path.cwd()
+runs = project / ".acadus" / "runs"
+jobs = project / ".acadus" / "jobs"
+mode = (here / "mode").read_text().strip() if (here / "mode").exists() else ""
+
+
+def out(obj, code=0):
+    print(json.dumps(obj))
+    sys.exit(code)
+
+
+if mode == "malformed":
+    print("Traceback (most recent call last): not json")
+    sys.exit(0)
+if mode == "no-output":
+    sys.exit(0)
+if mode == "exit1-with-line":
+    out({"status": "failure", "reason": "the project has no manifest", "code": "no-manifest"}, 1)
+
+TERMINAL = ("finished", "failed", "cancelled")
+
+
+def scenario(producer):
+    p = here / f"scenario-{producer}.json"
+    data = json.loads(p.read_text()) if p.exists() else {}
+    data.setdefault("states", ["queued", "running", "finished"])
+    return data
+
+
+def now():
+    import datetime
+    return datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.%f")[:-3] + "Z"
+
+
+def load(run_id):
+    p = runs / f"{run_id}.json"
+    return json.loads(p.read_text()) if p.exists() else None
+
+
+def summary(rec, extra=None):
+    keys = ("run_id", "producer_id", "state", "runner", "record_version", "exit_code", "target", "job_id", "timestamp",
+            "started_at", "ended_at", "duration_ms", "params", "seed", "inputs_hash", "produced_at_commit",
+            "stdout_file", "stderr_file", "timed_out", "cancelled", "outputs_hash", "slurm_state", "pending_reason")
+    s = {k: rec[k] for k in keys if k in rec}
+    if isinstance(rec.get("target"), dict):
+        s["target"] = rec["target"].get("name", "local")
+    s["record_version"] = 2
+    s["record"] = str(runs / f"{rec['run_id']}.json")
+    s["warnings"] = []
+    s.update(extra or {})
+    return s
+
+
+def save(rec):
+    runs.mkdir(parents=True, exist_ok=True)
+    (runs / f"{rec['run_id']}.json").write_text(json.dumps(rec, indent=2))
+
+
+def step_to(rec, state):
+    sc = scenario(rec["producer_id"])
+    rec["state"] = state
+    rec.setdefault("state_history", []).append({"state": state, "at": now()})
+    for key in ("slurm_state", "pending_reason"):
+        if key in sc and state in ("queued", "running"):
+            rec[key] = sc[key]
+    if state in TERMINAL:
+        rec["ended_at"] = now()
+        rec["duration_ms"] = 10
+        rec["exit_code"] = sc.get("exit_code", 0 if state == "finished" else 1)
+        rec["timed_out"] = bool(sc.get("timed_out", False))
+        rec["cancelled"] = state == "cancelled"
+        rec.pop("slurm_state", None); rec.pop("pending_reason", None)
+        so, se = sc.get("stdout", ""), sc.get("stderr", "")
+        if so:
+            (runs / f"{rec['run_id']}.out").write_text(so); rec["stdout_file"] = f"{rec['run_id']}.out"
+        if se:
+            (runs / f"{rec['run_id']}.err").write_text(se); rec["stderr_file"] = f"{rec['run_id']}.err"
+        if state == "finished":
+            rec["inputs_hash"] = "sha256:" + "0" * 64
+        (jobs / f"{rec['run_id']}.json").unlink(missing_ok=True)
+    if state == "lost":
+        pass
+    save(rec)
+
+
+cmd = args[0] if args else ""
+
+if cmd == "run":
+    producer = args[1]
+    failure = here / "run-failure.json"
+    if failure.exists():
+        out(dict({"status": "failure"}, **json.loads(failure.read_text())), 1)
+    target = args[args.index("--target") + 1] if "--target" in args else "local"
+    params = {}
+    for j, a in enumerate(args):
+        if a == "--param":
+            k, v = args[j + 1].split("=", 1); params[k] = v
+    n = len(list(runs.glob("*.json"))) + 1 if runs.exists() else 1
+    run_id = f"{producer}-fake-{n:03d}"
+    rec = {"schema_version": 2, "run_id": run_id, "producer_id": producer, "runner": "acadus-exp", "state": "queued",
+           "state_history": [{"state": "queued", "at": now()}], "timestamp": now(), "exit_code": None, "job_id": str(1000 + n),
+           "target": {"name": target, "host": {"kind": "local"}, "scheduler": {"kind": "direct"}, "environment": {"kind": "bare"}},
+           "inputs": [], "artifacts": [], "params": params}
+    rec.pop("exit_code")
+    sc = scenario(producer)
+    for key in ("slurm_state", "pending_reason"):
+        if key in sc:
+            rec[key] = sc[key]
+    jobs.mkdir(parents=True, exist_ok=True)
+    (jobs / f"{run_id}.json").write_text(json.dumps({"run_id": run_id}))
+    (runs).mkdir(parents=True, exist_ok=True)
+    save(rec)
+    (here / f"idx-{run_id}").write_text("0")
+    first = sc["states"][0]
+    if first != "queued":
+        step_to(rec, first)
+    rec = load(run_id)
+    out(summary(rec, {"status": "success", "detached": True}))
+
+if cmd == "runs":
+    if "--active" in args and (here / "no-runs-active").exists():
+        print("usage: acadus-exp runs [-h]\nacadus-exp runs: error: unrecognized arguments: --active", file=sys.stderr)
+        sys.exit(2)
+    listed = []
+    for rf in sorted(runs.glob("*.json")) if runs.exists() else []:
+        rec = load(rf.stem)
+        if rec and ("--active" not in args or rec["state"] not in TERMINAL + ("lost",)):
+            listed.append(summary(rec))
+    out({"status": "success", "runs": listed, "total": len(listed), "skipped": 0, "warnings": []})
+
+if cmd == "status":
+    failing = here / "status-failures"
+    if len(args) == 2 and failing.exists():
+        n, code = failing.read_text().split()
+        if int(n) > 0:
+            failing.write_text(f"{int(n) - 1} {code}")
+            out({"status": "failure", "reason": f"cannot reach the host; the job keeps running ({code})", "code": code}, 1)
+    if len(args) == 1:
+        active = []
+        for jf in sorted(jobs.glob("*.json")) if jobs.exists() else []:
+            rec = load(jf.stem)
+            if rec and rec["state"] not in TERMINAL:
+                active.append(summary(rec))
+        out({"status": "success", "runs": active, "active": len(active), "problems": [], "warnings": []})
+    run_id = args[1]
+    rec = load(run_id)
+    if rec is None:
+        out({"status": "failure", "reason": f"No run '{run_id}' in .acadus/runs.", "code": "run-not-found"}, 1)
+    if rec["state"] not in TERMINAL and rec["state"] != "lost":
+        sc = scenario(rec["producer_id"])
+        idxf = here / f"idx-{run_id}"
+        idx = int(idxf.read_text()) if idxf.exists() else 0
+        idx = min(idx + 1, len(sc["states"]) - 1)
+        idxf.write_text(str(idx))
+        new = sc["states"][idx]
+        if new != rec["state"]:
+            step_to(rec, new)
+        rec = load(run_id)
+    out(summary(rec, {"status": "success", "active": rec["state"] in ("queued", "running")}))
+
+if cmd == "logs":
+    run_id = args[1]
+    rec = load(run_id)
+    if rec is None:
+        out({"status": "failure", "reason": f"No run '{run_id}'", "code": "run-not-found"}, 1)
+    stream = "stderr" if "--stderr" in args else "stdout"
+    offset = int(args[args.index("--offset") + 1]) if "--offset" in args else 0
+    limit = int(args[args.index("--limit") + 1]) if "--limit" in args else 1 << 30
+    sc = scenario(rec["producer_id"])
+    text = sc.get("stderr" if stream == "stderr" else "stdout", "")
+    if rec["state"] == "queued":
+        text = ""
+    data = text.encode()[offset:offset + limit]
+    out({"status": "success", "run_id": run_id, "state": rec["state"], "stream": stream, "next_offset": offset + len(data), "text": data.decode()})
+
+if cmd == "cancel":
+    run_id = args[1]
+    rec = load(run_id)
+    if rec is None:
+        out({"status": "failure", "reason": f"No run '{run_id}'", "code": "run-not-found"}, 1)
+    if rec["state"] in TERMINAL:
+        out(summary(rec, {"status": "no-op", "requested": False}))
+    step_to(rec, "cancelled")
+    out(summary(load(run_id), {"status": "success", "requested": True, "message": "cancelled"}))
+
+if cmd == "targets" and args[1] == "list":
+    p = here / "targets.json"
+    out(json.loads(p.read_text()) if p.exists() else {"status": "success", "default": None, "layers": [], "targets": [], "problems": [], "errors": 0, "warnings": 0})
+
+if cmd == "targets" and args[1] == "check":
+    name = args[2] if len(args) > 2 else "local"  # no name: the default, which is the implicit local target here
+    p = here / "checks.json"
+    table = json.loads(p.read_text()) if p.exists() else {}
+    if name not in table and name != "local":
+        out({"status": "failure", "reason": f"no target named '{name}' (defined: {', '.join(table)})", "code": "unknown-target"}, 1)
+    entry = table.get(name, {"checks": [{"check": "host", "status": "ok", "message": "host 'local' is built"}], "failed": 0, "warnings": 0})
+    res = {"status": "success" if not entry["failed"] else "failure", "target": name, **entry}
+    if entry["failed"]:
+        res["reason"] = f"{entry['failed']} check failed"
+    out(res, 1 if entry["failed"] else 0)
+
+out({"status": "failure", "reason": f"unknown command {args}", "code": "unknown-command"}, 2)

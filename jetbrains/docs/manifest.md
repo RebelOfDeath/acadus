@@ -7,7 +7,7 @@ Optional fields left out take the defaults listed here.
 ## Top level
 
 ```yaml
-version: 1      # required, must be 1
+version: 2      # required: 1, or 2 for the fields below
 project: my-paper  # optional: the name acadus-kb run exports use
 producers: []   # the producer declarations
 ```
@@ -20,7 +20,7 @@ name is cut down to letters, digits, and `. _ : + -`, the characters acadus-kb a
 | Field | Type | Default | Meaning |
 |---|---|---|---|
 | `id` | string | required | Unique identifier: letters, digits, and underscores |
-| `script` | string | required | The Python script, relative to the project root |
+| `script` | string | required (or `run`) | The Python script, relative to the project root |
 | `interpreter` | string | `"project"` | An interpreter path, or `"project"` for the project's Python SDK |
 | `args` | list of strings | `[]` | Command-line arguments for the script |
 | `env` | map of strings | `{}` | Environment variables for the run |
@@ -29,6 +29,46 @@ name is cut down to letters, digits, and `. _ : + -`, the characters acadus-kb a
 | `artifacts` | list of artifacts | required unless `values` is used | The outputs this producer writes |
 | `values` | a values block | none | Several values read from one file (below) |
 | `tests` | list of test entries | `[]` | The idea versions in an acadus-kb knowledge base that this producer's runs test (below) |
+| `run` | map | none | Version 2: how the producer runs; replaces `script` (below) |
+| `params` | map | none | Version 2: declared parameters (below) |
+| `params_style` | `args`, `env`, or `both` | `both` | Version 2: how parameters reach the command |
+| `target` | string | none | Version 2: the default target, a name from the compute configuration |
+
+## Version 2
+
+Version 2 is the version [acadus-exp](https://github.com/JetBrains-Research/acadus-exp/blob/main/docs/manifest.md)
+reads, a superset of version 1: every version 1 field keeps its meaning, and `script:` stays valid. The plugin
+reads version 2 and keeps what it does not run itself.
+
+```yaml
+version: 2
+producers:
+  - id: train
+    run: {kind: python, script: scripts/train.py, interpreter: .venv/bin/python, args: [--fast]}
+    params:
+      lr: {default: 0.1}
+      epochs: {default: 10, type: int}
+    target: cluster
+    artifacts: [{id: acc, kind: value, path: out/m.json, selector: "$.acc"}]
+  - id: prep
+    run: {kind: command, shell: "make data"}
+    artifacts: [{id: data, kind: figure, path: out/data.png}]
+```
+
+| Field | What the plugin does with it |
+|---|---|
+| `run: {kind: python, script, interpreter, args}` | Same as the producer-level `script`, `interpreter`, and `args`; both runners run it. Giving `script` and `run` together is reported and `run` is used |
+| `run: {kind: command, argv or shell}` | Kept as written. Only acadus-exp runs it; the built-in runner refuses it with a message. The producer has no script, so only its `inputs` are tracked |
+| `run` of another kind | Kept as written, for acadus-exp runner plugins |
+| `params`, `params_style` | Kept as written and passed to acadus-exp (`--param NAME=VALUE`); the plugin does not validate them. `acadus_list_producers` shows the names |
+| `target` | The target a run uses when none is chosen. Only acadus-exp has targets |
+
+Version 1 files with these keys get a problem for each, since they need version 2. Writes by the plugin
+(declaring an artifact, registering a producer) keep every key of the file, version 2 ones included, and
+keep the file's `version`. `acadus-exp manifest migrate` rewrites a version 1 file as version 2.
+
+Fields that acadus-exp may add to a run record (`scheduler_state`, `scheduler_detail`, a Slurm state, a pending
+reason) appear in the Runs tab's **Detail** column without the plugin knowing their names.
 
 ## Artifact fields
 
@@ -117,7 +157,7 @@ The record is **run record version 2**, the format that acadus-exp also writes a
 
 | Field | What it holds |
 |---|---|
-| `schema_version`, `runner` | `2`, and `built-in` (acadus-exp's records say `acadus-exp`) |
+| `schema_version`, `runner` | `2`, and `built-in` (acadus-exp's records say `acadus-exp`, and add `target`, `job_id`, `params`, and `seed`) |
 | `state`, `state_history` | `running` while the command goes, then `finished` (exit code 0), `failed` (a nonzero exit code, a timeout, or a command that never started), or `cancelled`, each with its time |
 | `producer_id`, `script`, `inputs`, `artifacts`, `tests` | The producer as the manifest had it when the run started |
 | `exit_code`, `duration_ms`, `timed_out`, `cancelled` | How the command ended. `exit_code` is left out while the run is going and when the command never started |

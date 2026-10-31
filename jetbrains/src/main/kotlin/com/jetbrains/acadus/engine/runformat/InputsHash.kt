@@ -28,7 +28,7 @@ object InputsHash {
         val (explicit, globs) = producer.inputs.partition { !isGlob(it) }
         val paths = buildSet {
             addAll(explicit)
-            if (producer.script !in producer.inputs) add(producer.script)
+            if (producer.script.isNotEmpty() && producer.script !in producer.inputs) add(producer.script)
             for (arg in producer.args) if (!arg.startsWith("-") && tree.exists(arg)) add(arg)
         }.toMutableSet()
         if (globs.isNotEmpty()) {

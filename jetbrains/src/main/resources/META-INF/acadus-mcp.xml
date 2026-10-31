@@ -5,6 +5,7 @@
         <mcpToolset implementation="com.jetbrains.acadus.mcp.AcadusProvenanceToolset"/>
         <mcpToolset implementation="com.jetbrains.acadus.mcp.AcadusManifestToolset"/>
         <mcpToolset implementation="com.jetbrains.acadus.mcp.AcadusRegenerationToolset"/>
+        <mcpToolset implementation="com.jetbrains.acadus.mcp.AcadusRunnerToolset"/>
         <mcpToolset implementation="com.jetbrains.acadus.mcp.AcadusManuscriptToolset"/>
         <mcpToolset implementation="com.jetbrains.acadus.mcp.AcadusSettingsToolset"/>
         <mcpToolset implementation="com.jetbrains.acadus.mcp.AcadusOverleafToolset"/>

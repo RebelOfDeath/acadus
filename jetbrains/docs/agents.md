@@ -32,6 +32,7 @@ timeout (Claude Code reads the `MCP_TOOL_TIMEOUT` environment variable, in milli
 | Overview | `acadus_status`, `acadus_list_artifacts`, `acadus_list_producers`, `acadus_explain_freshness`, `acadus_list_bindings`, `acadus_verify_values`, `acadus_list_runs`, `acadus_read_run_log` |
 | Manifest | `acadus_detect_artifacts`, `acadus_declare_artifact`, `acadus_register_producer` |
 | Regeneration | `acadus_regenerate`, `acadus_regenerate_all_stale`, `acadus_propagate_from_outputs`, `acadus_list_pending_rewrites`, `acadus_apply_rewrite`, `acadus_discard_rewrite` |
+| Runner and targets | `acadus_targets`, `acadus_check_target` |
 | Manuscript | `acadus_compile_manuscript`, `acadus_bind_figure` |
 | Settings | `acadus_get_settings`, `acadus_update_setting`, `acadus_set_secret`, `acadus_check_environment` |
 | Agent jobs | `acadus_agent_jobs`, `acadus_agent_engines` |
@@ -115,6 +116,22 @@ When the project's knowledge base has the `ideation` extension ([Ideas and resul
   with a knowledge base in a local folder. For a command or server connection, or an acadus-kb
   without `ideation`, `supported` is `false` and the message says why. The agent should ask you for
   the outcome and the statement, and never changes an idea's status: acadus-kb only proposes it.
+
+## Runners and targets
+
+`acadus_regenerate` and `acadus_regenerate_all_stale` run producers through the runner in the project's
+settings, acadus-exp by default (see [Running producers](running.md)), and each run in the report says which
+`runner` ran it, its `runId`, its `state`, and a `failureCode` when it did not start (`acadus-exp-missing`,
+`unknown-target`, `not-supported`, and the codes acadus-exp reports). With acadus-exp, `acadus_regenerate`
+takes an optional `target` and `params` (parameter name to value), and `acadus_regenerate_all_stale` takes a
+`target`; with the built-in runner passing either is an error and nothing runs. A producer that runs a
+command (manifest version 2) only runs with acadus-exp. A run on a remote target can take long, and the call
+waits for it. When acadus-exp is the runner and missing, the report says so; no tool switches the runner.
+
+`acadus_targets` lists the targets with the host, scheduler, and environment kinds, whether each is valid,
+and the default. `acadus_check_target` runs acadus-exp's checks of one target and returns each as `ok`,
+`warning`, or `failed`; it may connect to the target's host, so the IDE asks first. `acadus_list_producers`
+shows each producer's `runKind`, default `target`, and parameter names.
 
 ## Reviews become separate calls
 

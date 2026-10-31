@@ -4,6 +4,37 @@
 
 ### Added
 
+- Producers run through acadus-exp, with the built-in runner as a fallback the person chooses. **Settings >
+  Tools > Acadus > Runner** sets the runner per project (and a default for every project): `acadus-exp`
+  (default) or `built-in`, plus the acadus-exp executable (found on `PATH`, in `~/.local/bin`, or in the
+  project's `.venv/bin`, and shown on the page). Regenerate hands the producer to `acadus-exp -q run PRODUCER
+  --detach` behind a small `ProducerRunner` interface that the built-in runner implements too, polls
+  `status`, streams `logs`, cancels with `cancel`, and maps the final record to the same result that propagation,
+  fingerprints, and staleness already read. When acadus-exp is selected and missing nothing runs: a notification
+  (and the result an agent gets) offers **Install acadus-exp** (`uv tool install`, or the command to copy) and **Use the
+  built-in runner**, and the setting never changes without that click. See [Running producers](docs/running.md).
+- Runs survive an IDE restart. On project open the plugin asks acadus-exp for the runs in progress and follows each in
+  a background task with Cancel in the task view; when one ends a notification says how and offers to propagate a
+  finished run's outputs.
+- A target picker. With acadus-exp, Regenerate asks for a target when more than one is configured, preselecting the
+  producer's `target:` or the default and remembering the last choice per producer in the workspace file. **Check
+  target** shows each `acadus-exp targets check` result. The Provenance tab's context menu has **Regenerate on
+  Target…** and **Check Target…**.
+- The Runs tab shows state (`queued`, `running`, `finished`, `failed`, `cancelled`, `lost`), runner, target, and
+  scheduler detail (acadus-exp's `scheduler_state` and `scheduler_detail`, or any key with `slurm` or `pending` in its
+  name), and its context menu has **Cancel Run** and **Refresh Status**. A remote host that cannot be reached while
+  a run is watched is a connection problem, not a failure: the run is left alone and polling goes on.
+- Manifest version 2: `run:` (kinds `python` and `command`), `params`, `params_style`, and `target`. The plugin parses and
+  keeps them, runs a `python` block on either runner, and runs a `command` producer only through acadus-exp (the
+  built-in runner refuses it with a message). The JSON schema and [manifest documentation](docs/manifest.md#version-2)
+  cover it, and the plugin's own manifest writes keep every key.
+- Agent tools: `acadus_regenerate` and `acadus_regenerate_all_stale` follow the runner setting and take a `target`
+  (and `params` for the first); each run in the report says its runner, run id, state, and failure code.
+  `acadus_targets` lists the targets and `acadus_check_target` runs a target's checks. `acadus_list_producers` shows the
+  run kind, target, and parameter names.
+- `./gradlew expIntegrationTest` (opt-in, not part of `check`) runs the real acadus-exp on a tiny project and compares
+  its record and inputs hash with the plugin's own.
+
 - The agent job layer. Every model or agent call is now a job (`AgentJob`: role, kind, prompts,
   workspace, permission profile, MCP servers, output schema, limits) that the project service
   `AgentService` runs on an engine. Engines register under the extension point
@@ -128,6 +159,13 @@
   dependency on `com.intellij.mcpServer` (`acadus-mcp.xml`). See `docs/agents.md`.
 
 ### Changed
+
+- The run format fixtures are acadus-exp's corrected ones. A version 1 record's `env_signature` reads as the
+  environment identity `lock=<deps_hash>;python=<version>` (it was `deps=`), a value format with the `#` flag in
+  any conversion, the `<` flag, an argument index, `%t`, or `%T` is refused for the output hash like `%e` and `%s`
+  (the manuscript still shows the value), and the git cases include a staged change and a staged new file.
+- The Runs tab says `finished` where it said `succeeded`, to match the run state, and has Target and Detail columns
+  in place of Environment.
 
 - Initialize Research Project, the New Project wizard, and `acadus_initialize_project` add
   `acadus-exp @ git+ssh://git@github.com/JetBrains-Research/acadus-exp.git` to `requirements.txt` instead of

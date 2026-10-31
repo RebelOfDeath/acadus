@@ -367,7 +367,7 @@ class RunExportServiceTest : BasePlatformTestCase() {
         assertEquals("finished", run["state"]!!.jsonPrimitive.content)
         for (k in listOf("experiment_id", "seed", "params", "target")) assertFalse(k, run.containsKey(k))
         // A record with only a version 1 signature gets the identity the spec derives from it.
-        assertEquals("""{"kind":"bare","identity":"deps=c0ffee11d00d;python=3.12.4"}""", run["environment_identity"].toString())
+        assertEquals("""{"kind":"bare","identity":"lock=c0ffee11d00d;python=3.12.4"}""", run["environment_identity"].toString())
         assertFalse(two["fingerprint"]!!.jsonObject.containsKey("patchHash"))
         assertFalse(RunExportService.encode(buildV2(record())).contains("/home"))
     }

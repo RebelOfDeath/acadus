@@ -9,6 +9,7 @@ import com.intellij.openapi.project.guessProjectDir
 import com.intellij.openapi.vfs.LocalFileSystem
 import com.jetbrains.acadus.adapters.AiRewriteService
 import com.jetbrains.acadus.adapters.ExecutionService
+import com.jetbrains.acadus.adapters.RunRequest
 import com.jetbrains.acadus.adapters.VcsProvenanceService
 import com.jetbrains.acadus.engine.latex.LaTeXBindingParser
 import com.jetbrains.acadus.engine.latex.LaTeXCompilationService
@@ -20,7 +21,18 @@ import java.time.Instant
 @Service(Service.Level.PROJECT)
 class PropagationService(private val project: Project) {
 
-    fun regenerateProducer(producerId: String, indicator: ProgressIndicator): PropagationResult {
+    /**
+     * Runs [producerId] and propagates what it wrote. [target], [params], and [seed] go to acadus-exp
+     * when it is the runner; without them the run uses the target last chosen for the producer,
+     * its manifest `target:`, or acadus-exp's default.
+     */
+    fun regenerateProducer(
+        producerId: String,
+        indicator: ProgressIndicator,
+        target: String? = null,
+        params: Map<String, String> = emptyMap(),
+        seed: Long? = null
+    ): PropagationResult {
         val graphService = project.service<ProvenanceGraphService>()
         val producer = graphService.graph().producers.firstOrNull { it.id == producerId }
             ?: return failedResult(producerId, "Unknown producer: $producerId")
@@ -29,9 +41,10 @@ class PropagationService(private val project: Project) {
         // matched against the sentence that quoted its previous value.
         val bindingsBeforeRun = graphService.graph().bindings
 
-        indicator.text = "Running ${producer.script}..."
+        indicator.text = "Running ${producer.runSummary}..."
         val executionService = project.service<ExecutionService>()
-        val executed = executionService.runScript(producer, indicator)
+        val executed = if (target == null && params.isEmpty() && seed == null) executionService.runScript(producer, indicator)
+        else executionService.runProducer(RunRequest(producer, target, params, seed), indicator)
 
         if (!executed.succeeded) {
             return PropagationResult(producerId, executed, emptyList(), emptyList())
@@ -122,7 +135,7 @@ class PropagationService(private val project: Project) {
         val producer = graphService.graph().producers.firstOrNull { it.id == producerId }
             ?: return failedResult(producerId, "Unknown producer: $producerId")
 
-        indicator.text = "Propagating from current outputs for ${producer.script}..."
+        indicator.text = "Propagating from current outputs for ${producer.runSummary}..."
 
         refreshOutputFiles(producer)
         val fingerprintService = FingerprintService(project)
@@ -164,7 +177,7 @@ class PropagationService(private val project: Project) {
         return PropagationResult(producerId, ExecutionResult(0, "", "", 0), updatedArtifacts, proposedRewrites)
     }
 
-    fun regenerateAllStale(indicator: ProgressIndicator): List<PropagationResult> {
+    fun regenerateAllStale(indicator: ProgressIndicator, target: String? = null): List<PropagationResult> {
         val graphService = project.service<ProvenanceGraphService>()
         val detector = project.service<StalenessDetector>()
 
@@ -199,7 +212,7 @@ class PropagationService(private val project: Project) {
                 continue
             }
 
-            val result = regenerateProducer(producerId, indicator)
+            val result = regenerateProducer(producerId, indicator, target)
             results.add(result)
             if (result.executed.cancelled) break
             if (!result.executed.succeeded) dag[producerId].orEmpty().forEach { blockedBy.putIfAbsent(it, producerId) }

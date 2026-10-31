@@ -93,7 +93,7 @@ class RunRecordsTest : TestCase() {
         assertEquals("2026-10-30T09:15:00Z", record.startedAt)
         assertEquals("2026-10-30T09:15:02.500Z", record.endedAt)
         assertEquals(listOf(StateEntry(RunState.FAILED, "2026-10-30T09:15:02.500Z")), record.stateHistory)
-        assertEquals(EnvironmentIdentity("bare", "deps=0123;python=3.12.4"), record.environmentIdentity)
+        assertEquals(EnvironmentIdentity("bare", "lock=0123;python=3.12.4"), record.environmentIdentity)
         assertTrue(record.inGit)
         assertFalse(record.producedDirty)
         assertNull(record.patchHash)

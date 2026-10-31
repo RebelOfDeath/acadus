@@ -82,4 +82,10 @@ class AcadusMcpToolRegistrationTest : BasePlatformTestCase() {
         val description = acadusTools().single { it.descriptor.name == "acadus_agent_jobs" }.descriptor.description
         assertTrue(description, ".acadus/agent-jobs/" in description && "timed_out" in description)
     }
+
+    fun testRunnerToolsAreRegistered() {
+        val names = acadusTools().map { it.descriptor.name }
+        assertTrue(names.toString(), "acadus_targets" in names)
+        assertTrue(names.toString(), "acadus_check_target" in names)
+    }
 }

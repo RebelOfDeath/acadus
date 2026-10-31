@@ -23,7 +23,11 @@ import com.jetbrains.acadus.model.RunRecords
 import com.jetbrains.acadus.model.RunState
 import com.jetbrains.acadus.model.StateEntry
 import com.jetbrains.acadus.engine.runformat.sha256Hash
+import com.jetbrains.acadus.adapters.exp.AcadusExpRunner
+import com.jetbrains.acadus.settings.AcadusRunnerSettings
 import com.jetbrains.acadus.settings.AcadusSettings
+import com.jetbrains.acadus.settings.AcadusWorkspaceSettings
+import com.jetbrains.acadus.settings.RunnerKind
 import java.io.File
 import java.util.concurrent.CancellationException
 import java.util.concurrent.ConcurrentHashMap
@@ -36,12 +40,48 @@ import java.time.format.DateTimeFormatter
 open class ExecutionService(private val project: Project) {
 
     /**
-     * Runs [producer]'s script with its declared `args`, `env`, and `cwd`, under the producer's
+     * Runs [producer] through the runner the setting names, on the target last chosen for it (or
+     * the producer's or acadus-exp's default). The entry point of propagation; tests replace it.
+     */
+    open fun runScript(producer: Producer, indicator: ProgressIndicator): ExecutionResult =
+        runProducer(RunRequest(producer, target = AcadusWorkspaceSettings.getInstance(project).lastTarget(producer.id)), indicator)
+
+    /** The runner this project uses now (`acadus-exp` or `built-in`), from the settings. */
+    fun runnerKind(): String = AcadusRunnerSettings.getInstance(project).runner()
+
+    /**
+     * The runner the setting names. It never changes on its own: when acadus-exp is selected and
+     * missing, the run fails with [ExecutionResult.ACADUS_EXP_MISSING] and the person decides.
+     */
+    fun runner(): ProducerRunner =
+        if (runnerKind() == RunnerKind.BUILT_IN) BuiltInRunner(this) else AcadusExpRunner(project)
+
+    open fun runProducer(request: RunRequest, indicator: ProgressIndicator): ExecutionResult = runner().run(request, indicator)
+
+    /**
+     * Runs the producer's script with its declared `args`, `env`, and `cwd`, under the producer's
      * own interpreter when it names one and otherwise the one [configuredInterpreter] finds.
      * Default-interpreter producers used to go through a script-only path that dropped `args`,
-     * `env`, and `cwd`.
+     * `env`, and `cwd`. A producer that is not a Python script, and a request with parameters,
+     * are refused with a message that points to acadus-exp.
      */
-    open fun runScript(producer: Producer, indicator: ProgressIndicator): ExecutionResult {
+    internal fun runBuiltIn(request: RunRequest, indicator: ProgressIndicator): ExecutionResult {
+        val producer = request.producer
+        if (!producer.runsOnBuiltIn) {
+            return ExecutionResult(
+                1, "",
+                "The built-in runner runs Python scripts only, and '${producer.id}' runs a ${producer.runKind} command. " +
+                    "Select acadus-exp as the runner in Settings > Tools > Acadus.",
+                0, runner = RunRecords.BUILT_IN, failureCode = "not-supported"
+            )
+        }
+        if (request.params.isNotEmpty() || request.seed != null) {
+            return ExecutionResult(
+                1, "",
+                "The built-in runner does not take parameters or a seed. Select acadus-exp as the runner in Settings > Tools > Acadus.",
+                0, runner = RunRecords.BUILT_IN, failureCode = "not-supported"
+            )
+        }
         val basePath = project.basePath ?: return ExecutionResult(1, "", "No project base path", 0)
         val interpreter = if (producer.interpreter != "project") {
             producer.interpreter.takeIf { File(it).exists() }
@@ -141,7 +181,9 @@ open class ExecutionService(private val project: Project) {
                 stdoutFilePath = written.stdoutPath,
                 stderrFilePath = written.stderrPath,
                 timedOut = output.isTimeout,
-                cancelled = output.isCancelled
+                cancelled = output.isCancelled,
+                runId = prefix,
+                runner = RunRecords.BUILT_IN
             )
         } catch (e: ProcessCanceledException) {
             failRunning(runsDirForRecord, running, RunState.CANCELLED)

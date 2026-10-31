@@ -18,7 +18,8 @@ These apply to all projects (stored in the IDE's own `acadus.xml`, not per-proje
 
 | Setting | Description |
 |---------|-------------|
-| **Execution timeout** | Maximum seconds a producer run or LaTeX compile may take, 1 to 3600 (default 300) |
+| **Execution timeout** | Maximum seconds a producer run or LaTeX compile may take, 1 to 3600 (default 300). For acadus-exp it applies to runs on a target that runs on this machine |
+| **Default runner** (Runner) | `acadus-exp` (default) or `built-in`; used by every project that does not choose its own |
 | **Auto-regen on save** | Regenerate fast producers when their inputs are saved (opt-in, default off) |
 | **Max run time for auto-regen (s)** | Only auto-regen producers whose last run took at most this long, 1 to 300 (default 30) |
 | **Backend** (AI rewrite) | `None` (textual substitution), **Claude Code CLI** (default), or `HTTP endpoint` (OpenAI-compatible). Both model backends run as `rewrite` jobs; see [Agents](#agents) |
@@ -34,6 +35,21 @@ These apply to all projects (stored in the IDE's own `acadus.xml`, not per-proje
 | **ARS checkout path** | ARS repository whose scripts `LOCAL_SCRIPTS` mode runs |
 | **acadus-kb executable** (Knowledge base) | The acadus-kb CLI; a bare name (default `acadus-kb`) is looked up on PATH and in `~/.local/bin` |
 | **Budget per sync or add (USD)** (Knowledge base) | The most one knowledge base sync or add may spend on model calls (default 5). Agents can lower it for a run, never raise it |
+
+### Runner
+
+**Settings > Tools > Acadus > Runner** chooses what runs producers; see [Running producers](running.md).
+
+| Setting | Description |
+|---------|-------------|
+| **Runner for this project** | `Use the default`, `acadus-exp`, or `built-in`. Saved in the project's `.idea/acadus-runner.xml` |
+| **Default runner** | The runner of every project that uses the default (IDE-wide, default `acadus-exp`) |
+| **acadus-exp executable** | A path or a bare name. Empty looks on `PATH`, in `~/.local/bin`, and in the project's `.venv/bin`; the page shows what it found and the version. A path that does not run is never replaced by another executable |
+| **Install acadus-exp** | Runs `uv tool install git+https://github.com/JetBrains-Research/acadus-exp.git` when `uv` is available, else shows the command |
+
+The target last used for each producer is kept in the workspace file (`.idea/workspace.xml`), which is not
+shared. Nothing switches the runner on its own: with acadus-exp selected and missing, runs stop with a message
+that offers to install it or to switch to the built-in runner.
 
 ### Agents
 

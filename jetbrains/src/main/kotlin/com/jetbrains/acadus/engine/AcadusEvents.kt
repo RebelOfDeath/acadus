@@ -12,6 +12,8 @@ interface AcadusEvents {
     fun graphRebuilt() {}
     fun stalenessChanged(staleStatuses: List<StaleStatus>) {}
     fun propagationCompleted() {}
+    /** A run was started, changed state, or ended (any runner); the Runs tab reloads. May be called from a background thread. */
+    fun runsChanged() {}
     fun pdfStateChanged() {}
     fun compilationFailed(log: String) {}
 }

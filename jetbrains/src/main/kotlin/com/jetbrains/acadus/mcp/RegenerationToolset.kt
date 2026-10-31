@@ -26,7 +26,15 @@ data class ProducerRunReport(
     val changedArtifacts: List<String>,
     val unchangedArtifacts: List<String>,
     val stderrTail: String,
-    val stderrFile: String?
+    val stderrFile: String?,
+    /** `acadus-exp` or `built-in`: the runner that ran the producer, when it ran. */
+    val runner: String? = null,
+    /** The run record's id (`.acadus/runs/<id>.json`), when a run was created. */
+    val runId: String? = null,
+    /** The run's lifecycle state (`finished`, `failed`, `cancelled`, `lost`), when known. */
+    val state: String? = null,
+    /** Why nothing ran or the run could not be followed, such as `acadus-exp-missing` or `unknown-target`. */
+    val failureCode: String? = null
 )
 
 @Serializable
@@ -75,12 +83,29 @@ internal class RegenerationOps(private val project: Project) {
         }
     }
 
-    fun regenerate(producerId: String, indicator: ProgressIndicator): RegenerationReport =
-        report(listOf(propagation.regenerateProducer(producerId, indicator)))
+    /**
+     * Runs one producer through the runner the settings name. [target] and [params] go to
+     * acadus-exp; the built-in runner has neither, so passing one with it is an error that
+     * says so, and nothing runs.
+     */
+    fun regenerate(producerId: String, indicator: ProgressIndicator, target: String? = null, params: Map<String, String>? = null): RegenerationReport {
+        requireRunnerFor(target, params)
+        return report(listOf(propagation.regenerateProducer(producerId, indicator, target?.takeIf { it.isNotBlank() }, params.orEmpty())))
+    }
 
-    fun regenerateAllStale(indicator: ProgressIndicator): RegenerationReport {
+    fun regenerateAllStale(indicator: ProgressIndicator, target: String? = null): RegenerationReport {
         project.requireAcadusProject()
-        return report(propagation.regenerateAllStale(indicator))
+        requireRunnerFor(target, null)
+        return report(propagation.regenerateAllStale(indicator, target?.takeIf { it.isNotBlank() }))
+    }
+
+    fun checkRunnerFor(target: String?, params: Map<String, String>?) = requireRunnerFor(target, params)
+
+    private fun requireRunnerFor(target: String?, params: Map<String, String>?) {
+        if (target.isNullOrBlank() && params.isNullOrEmpty()) return
+        if (project.service<com.jetbrains.acadus.adapters.ExecutionService>().runnerKind() != com.jetbrains.acadus.settings.RunnerKind.ACADUS_EXP) {
+            toolError("A target or parameters need the acadus-exp runner, and this project uses the built-in runner (Settings > Tools > Acadus).")
+        }
     }
 
     fun propagateFromOutputs(producerId: String, indicator: ProgressIndicator): RegenerationReport =
@@ -127,7 +152,11 @@ internal class RegenerationOps(private val project: Project) {
                     changedArtifacts = r.updatedArtifacts.filter { it.changed }.map { it.artifactId },
                     unchangedArtifacts = r.updatedArtifacts.filter { !it.changed }.map { it.artifactId },
                     stderrTail = if (r.executed.succeeded) "" else r.executed.stderr.tail(4000),
-                    stderrFile = r.stderrFilePath?.let { project.relativize(java.io.File(it)) }
+                    stderrFile = r.stderrFilePath?.let { project.relativize(java.io.File(it)) },
+                    runner = r.executed.runner,
+                    runId = r.executed.runId,
+                    state = r.executed.state,
+                    failureCode = r.executed.failureCode
                 )
             },
             proposedRewrites = stored.map { (id, rewrite) -> rewriteInfo(id, rewrite) },
@@ -155,27 +184,38 @@ class AcadusRegenerationToolset : McpToolset {
         "values file, and refreshes staleness. When a bound value changes, the AI rewrite backend " +
         "proposes an updated version of the surrounding paragraph; proposals are returned with ids " +
         "and never applied automatically (see acadus_apply_rewrite). Pass producerId or artifactId. " +
+        "The run goes through the runner the project's settings name (acadus-exp, or the built-in " +
+        "local runner); each run report says which. With acadus-exp, target names a target from " +
+        "acadus_targets and params overrides declared parameters (name to value); both are errors " +
+        "with the built-in runner. A run on a remote target can take long and waits for it. " +
         "Runs project code, so the IDE asks the user first unless MCP brave mode is on."
     )
     suspend fun regenerate(
         @McpDescription("Producer to rerun.") producerId: String? = null,
-        @McpDescription("Alternatively, an artifact whose producer should rerun.") artifactId: String? = null
+        @McpDescription("Alternatively, an artifact whose producer should rerun.") artifactId: String? = null,
+        @McpDescription("acadus-exp target to run on; see acadus_targets. Default: the producer's or the configured default target.") target: String? = null,
+        @McpDescription("acadus-exp parameter overrides, parameter name to value, checked against the producer's declared params.") params: Map<String, String>? = null
     ): RegenerationReport {
         val id = acadusCall { RegenerationOps(it).resolveProducer(producerId, artifactId) }
-        confirmWithUser("Acadus: regenerate '$id'", "An AI agent wants to rerun producer '$id' and propagate its outputs.")
-        return acadusTask("Acadus: regenerating $id") { project, indicator -> RegenerationOps(project).regenerate(id, indicator) }
+        acadusCall { RegenerationOps(it).checkRunnerFor(target, params) }
+        confirmWithUser("Acadus: regenerate '$id'", "An AI agent wants to rerun producer '$id'${target?.let { " on target '$it'" }.orEmpty()} and propagate its outputs.")
+        return acadusTask("Acadus: regenerating $id") { project, indicator -> RegenerationOps(project).regenerate(id, indicator, target, params) }
     }
 
     @McpTool(name = "acadus_regenerate_all_stale")
     @McpDescription(
         "Reruns every producer with stale artifacts, plus affected downstream producers, in dependency " +
         "order; downstream producers of a failed one are skipped with a reason. Returns per-producer " +
-        "results and proposed prose rewrites. Runs project code, so the IDE asks the user first unless " +
-        "MCP brave mode is on."
+        "results and proposed prose rewrites. Uses the project's runner (see acadus_regenerate); with " +
+        "acadus-exp, target names the target for every producer. Runs project code, so the IDE asks " +
+        "the user first unless MCP brave mode is on."
     )
-    suspend fun regenerateAllStale(): RegenerationReport {
+    suspend fun regenerateAllStale(
+        @McpDescription("acadus-exp target to run every producer on; see acadus_targets. Default: each producer's own.") target: String? = null
+    ): RegenerationReport {
+        acadusCall { RegenerationOps(it).checkRunnerFor(target, null) }
         confirmWithUser("Acadus: regenerate all stale artifacts", "An AI agent wants to rerun every producer with stale artifacts.")
-        return acadusTask("Acadus: regenerating stale artifacts") { project, indicator -> RegenerationOps(project).regenerateAllStale(indicator) }
+        return acadusTask("Acadus: regenerating stale artifacts") { project, indicator -> RegenerationOps(project).regenerateAllStale(indicator, target) }
     }
 
     @McpTool(name = "acadus_propagate_from_outputs")

@@ -25,7 +25,7 @@ producer (scripts/train.py) ──writes──▶ artifact (fig_loss, acc)
 
 ### Producers
 
-A producer is a Python script declared in the [manifest](manifest.md). When
+A producer is a Python script (or, with acadus-exp, a command) declared in the [manifest](manifest.md). When
 it runs it writes one or more output files. Its inputs are the files it
 declares, plus the script itself and any arguments that name existing files.
 
@@ -86,7 +86,9 @@ the reason and the hashes behind it; see [Troubleshooting](troubleshooting.md).
 ## The regeneration loop
 
 1. **Regenerate** reruns the producers of stale artifacts in dependency
-   order and records each run in `.acadus/runs/`.
+   order and records each run in `.acadus/runs/`. Who runs them is the
+   **runner** setting: acadus-exp (default), locally or on a remote target, or
+   the plugin's built-in local runner. See [Running producers](running.md).
 2. **Propagate** writes the new values into the generated values file and
    updates the fingerprints.
 3. **Rewrite**: for each value that changed, the AI backend proposes a new
@@ -105,7 +107,7 @@ The **Acadus** tool window, on the right of the IDE:
 | Overview | Where the project stands, the **Get Started** checklist for a new project, and every area of Acadus with the action that starts it and a link to its documentation |
 | Provenance | Producers with their inputs, artifacts, and the files that use each artifact, with staleness inline; double-click opens it, right-click for **Explain Freshness** |
 | Issues | Everything that needs attention: stale artifacts and why, artifacts nothing in the manuscript uses, undeclared ids, and manifest problems |
-| Runs | Producer run history with each run's result, runner, and environment; double-click opens its output |
+| Runs | Producer run history with each run's state, runner, target, and scheduler detail; double-click opens its output; cancel and refresh a run from the context menu |
 | Zotero | Search, browse, and tracked references; see [References](references.md) |
 
 The header has **Regenerate All Stale Artifacts** and a help button that opens

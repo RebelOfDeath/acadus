@@ -37,11 +37,13 @@ import com.intellij.util.ui.JBUI
 import com.jetbrains.acadus.AcadusBundle
 import com.jetbrains.acadus.actions.OpenAcadusDocsAction
 import com.jetbrains.acadus.actions.PropagateFromOutputsAction
+import com.jetbrains.acadus.actions.RegenerateRunner
 import com.jetbrains.acadus.engine.AcadusEvents
 import com.jetbrains.acadus.engine.ProvenanceGraphService
 import com.jetbrains.acadus.engine.StalenessDetector
 import com.jetbrains.acadus.model.*
 import com.jetbrains.acadus.settings.AcadusProjectSettings
+import com.jetbrains.acadus.settings.AcadusWorkspaceSettings
 import com.jetbrains.acadus.settings.AcadusWebHelpProvider
 import kotlinx.serialization.json.Json
 import java.awt.BorderLayout
@@ -60,7 +62,7 @@ import javax.swing.tree.DefaultTreeModel
 
 // Typed node objects for accurate navigation.
 sealed class AcadusNode(val label: String) {
-    class ProducerNode(val producer: Producer) : AcadusNode("${producer.id}: ${producer.script}")
+    class ProducerNode(val producer: Producer) : AcadusNode("${producer.id}: ${producer.runSummary}")
     class InputNode(val path: String) : AcadusNode(path)
     class ArtifactNode(val artifact: ArtifactDecl) :
         AcadusNode("${artifact.id} (${artifact.kind.name.lowercase()}) → ${artifact.path}")
@@ -174,7 +176,7 @@ internal fun navigateToArtifact(project: Project, artifactId: String) {
     } ?: graphService.artifactDecl(artifactId)?.let { artifact ->
         lfs.findFileByPath("$basePath/${artifact.path}")?.let { OpenFileDescriptor(project, it) }
     } ?: graphService.producerForArtifact(artifactId)?.let { producer ->
-        lfs.findFileByPath("$basePath/${producer.script}")?.let { OpenFileDescriptor(project, it) }
+        producer.script.takeIf { it.isNotEmpty() }?.let { lfs.findFileByPath("$basePath/$it") }?.let { OpenFileDescriptor(project, it) }
     } ?: return
     FileEditorManager.getInstance(project).openEditor(descriptor, true)
 }
@@ -224,9 +226,9 @@ private class ProvenancePanel(private val project: Project) : JPanel(BorderLayou
             ) {
                 when (val node = (value as? DefaultMutableTreeNode)?.userObject) {
                     is AcadusNode.ProducerNode -> {
-                        icon = fileIcon(node.producer.script)
+                        icon = if (node.producer.script.isEmpty()) AllIcons.Nodes.Console else fileIcon(node.producer.script)
                         append(node.producer.id, SimpleTextAttributes.REGULAR_BOLD_ATTRIBUTES)
-                        append("  ${node.producer.script}", SimpleTextAttributes.GRAYED_ATTRIBUTES)
+                        append("  ${node.producer.runSummary}", SimpleTextAttributes.GRAYED_ATTRIBUTES)
                     }
                     is AcadusNode.GroupNode -> {
                         icon = AllIcons.Nodes.Folder
@@ -293,7 +295,7 @@ private class ProvenancePanel(private val project: Project) : JPanel(BorderLayou
 
     private fun navigateToSelected() {
         when (val node = selectedNode()) {
-            is AcadusNode.ProducerNode -> openProjectFile(project, node.producer.script)
+            is AcadusNode.ProducerNode -> openProjectFile(project, node.producer.script.ifEmpty { ".acadus/manifest.yaml" })
             is AcadusNode.InputNode -> openProjectFile(project, node.path)
             is AcadusNode.ArtifactNode -> navigateToArtifact(project, node.artifact.id)
             is AcadusNode.BindingNode -> openProjectFile(project, node.binding.manuscriptPath, node.binding.startOffset)
@@ -314,8 +316,16 @@ private class ProvenancePanel(private val project: Project) : JPanel(BorderLayou
         JBPopupMenu().apply {
             add(menuItem(AcadusBundle.message("toolWindow.explainFreshness")) { ExplainFreshnessDialog(project, producerId).show() })
             add(menuItem(AcadusBundle.message("toolWindow.propagateFromOutputs")) { PropagateFromOutputsAction.propagate(project, producerId) })
+            if (project.service<com.jetbrains.acadus.adapters.ExecutionService>().runnerKind() == com.jetbrains.acadus.settings.RunnerKind.ACADUS_EXP) {
+                addSeparator()
+                add(menuItem("Regenerate on Target…") { RegenerateRunner.regenerate(project, producerId) })
+                add(menuItem("Check Target…") { CheckTargetAction.run(project, AcadusWorkspaceSettings.getInstance(project).lastTarget(producerId) ?: producerTarget(producerId)) })
+            }
         }.show(e.component, e.x, e.y)
     }
+
+    private fun producerTarget(producerId: String): String? =
+        project.service<ProvenanceGraphService>().graph().producers.firstOrNull { it.id == producerId }?.target
 
     companion object {
         val STALE_ATTRIBUTES = SimpleTextAttributes(SimpleTextAttributes.STYLE_PLAIN, JBColor(0xC7222D, 0xF75464))
@@ -438,7 +448,7 @@ private class RunsPanel(private val project: Project, private val parent: Dispos
     private var failureTipShown = false
 
     private val tableModel = object : AbstractTableModel() {
-        val cols = listOf("Producer", "Started", "Result", "Runner", "Environment", "Duration")
+        val cols = listOf("Producer", "Started", "State", "Runner", "Target", "Detail", "Duration")
         override fun getRowCount() = records.size
         override fun getColumnCount() = cols.size
         override fun getColumnName(col: Int) = cols[col]
@@ -464,7 +474,7 @@ private class RunsPanel(private val project: Project, private val parent: Dispos
                         RunState.RUNNING -> { icon = AllIcons.Process.Step_passive; append("running") }
                         RunState.CANCELLED -> { icon = AllIcons.RunConfigurations.TestIgnored; append("cancelled") }
                         RunState.LOST -> { icon = AllIcons.RunConfigurations.TestUnknown; append("lost") }
-                        RunState.FINISHED -> { icon = AllIcons.RunConfigurations.TestPassed; append("succeeded") }
+                        RunState.FINISHED -> { icon = AllIcons.RunConfigurations.TestPassed; append("finished") }
                         else -> when {
                             record.timedOut -> { icon = AllIcons.RunConfigurations.TestError; append("timed out") }
                             record.exitCode != null -> { icon = AllIcons.RunConfigurations.TestFailed; append("failed, exit ${record.exitCode}") }
@@ -472,8 +482,9 @@ private class RunsPanel(private val project: Project, private val parent: Dispos
                         }
                     }
                     3 -> append(record.runner, SimpleTextAttributes.GRAYED_ATTRIBUTES)
-                    4 -> append(record.environmentIdentity?.kind.orEmpty(), SimpleTextAttributes.GRAYED_ATTRIBUTES)
-                    5 -> append(record.durationMs?.let { String.format(Locale.ROOT, "%.1f s", it / 1000.0) }.orEmpty(), SimpleTextAttributes.GRAYED_ATTRIBUTES)
+                    4 -> append(RunRecordDisplay.targetOf(record).orEmpty(), SimpleTextAttributes.GRAYED_ATTRIBUTES)
+                    5 -> append(RunRecordDisplay.detailOf(record).orEmpty(), SimpleTextAttributes.GRAYED_ATTRIBUTES)
+                    6 -> append(record.durationMs?.let { String.format(Locale.ROOT, "%.1f s", it / 1000.0) }.orEmpty(), SimpleTextAttributes.GRAYED_ATTRIBUTES)
                 }
             }
         }
@@ -487,6 +498,16 @@ private class RunsPanel(private val project: Project, private val parent: Dispos
             override fun mouseReleased(e: MouseEvent) = showPopup(e)
         })
         reload()
+
+        project.messageBus.connect(parent).subscribe(AcadusEvents.TOPIC, object : AcadusEvents {
+            override fun runsChanged() = SwingUtilities.invokeLater { reload() }
+        })
+        // A run in flight changes its record without anyone telling the IDE (acadus-exp writes it): re-read while one is active.
+        val timer = Timer(4_000) {
+            if (table.isShowing && project.service<com.jetbrains.acadus.adapters.exp.RunMonitorService>().hasActiveRecords()) reload()
+        }
+        timer.start()
+        com.intellij.openapi.util.Disposer.register(parent) { timer.stop() }
     }
 
     fun reload() {
@@ -509,15 +530,34 @@ private class RunsPanel(private val project: Project, private val parent: Dispos
         }
     }
 
-    /** The context menu of a run: its export for acadus-kb. */
+    /** The context menu of a run: cancel and refresh (acadus-exp runs), and its export for acadus-kb. */
     private fun showPopup(e: MouseEvent) {
         if (!e.isPopupTrigger) return
         val row = table.rowAtPoint(e.point).takeIf { it >= 0 } ?: return
         table.setRowSelectionInterval(row, row)
         val runId = runIds.getOrNull(row) ?: return
+        val record = records.getOrNull(row) ?: return
+        val viaExp = record.runner == RunRecords.ACADUS_EXP
+        val monitor = project.service<com.jetbrains.acadus.adapters.exp.RunMonitorService>()
         JBPopupMenu().apply {
+            if (viaExp) {
+                add(menuItem("Cancel Run") { runInBackground("Cancelling run") { monitor.cancel(runId) } }.apply {
+                    isEnabled = record.state == RunState.QUEUED || record.state == RunState.RUNNING
+                })
+                add(menuItem("Refresh Status") { runInBackground("Refreshing run status") { monitor.refresh(runId) } })
+                addSeparator()
+            }
             add(menuItem(AcadusBundle.message("toolWindow.exportRun")) { ExportRunAction.export(project, runId) })
         }.show(e.component, e.x, e.y)
+    }
+
+    private fun runInBackground(title: String, action: () -> Unit) {
+        object : com.intellij.openapi.progress.Task.Backgroundable(project, title, false) {
+            override fun run(indicator: com.intellij.openapi.progress.ProgressIndicator) {
+                action()
+                SwingUtilities.invokeLater { reload() }
+            }
+        }.queue()
     }
 
     private fun openSelectedRecord() {

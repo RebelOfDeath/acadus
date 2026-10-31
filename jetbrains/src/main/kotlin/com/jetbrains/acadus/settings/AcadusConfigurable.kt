@@ -42,6 +42,10 @@ class AcadusConfigurable(openedFor: Project) : Configurable {
 
     private var manuscriptRoot = ""
     private var executionTimeout = 300
+    private var projectRunner = ""
+    private var defaultRunner = RunnerKind.ACADUS_EXP
+    private var acadusExpExecutable = ""
+    private val acadusExpDetected = JBLabel()
     // JETBRAINS_AI kept in enum for serialization compatibility but hidden from this combo box.
     private var aiBackend = AiBackend.CLAUDE_CLI
     private var httpEndpoint = ""
@@ -118,6 +122,16 @@ class AcadusConfigurable(openedFor: Project) : Configurable {
                     intTextField(1..300).bindIntText(::autoRegenMaxSeconds)
                 }
             }
+
+            acadusRunnerGroup(
+                projectRunner = if (project != null) ::projectRunner else null,
+                defaultRunner = ::defaultRunner,
+                executablePath = ::acadusExpExecutable,
+                projectRoot = project?.basePath?.let { java.io.File(it) },
+                detected = acadusExpDetected,
+                onInstall = { installAcadusExpFromSettings(acadusExpDetected, project) },
+                parent = acadusExpDetected
+            )
 
             apiKeyField.document.addDocumentListener(object : javax.swing.event.DocumentListener {
                 override fun insertUpdate(e: javax.swing.event.DocumentEvent?) { apiKeyChanged = true }
@@ -462,6 +476,10 @@ class AcadusConfigurable(openedFor: Project) : Configurable {
             acadusKbExecutablePath = acadusKbExecutablePath.trim().ifBlank { "acadus-kb" },
             knowledgeBaseBudgetUsd = knowledgeBaseBudget.trim().toDoubleOrNull()?.takeIf { it > 0 } ?: 5.0
         ))
+        AcadusRunnerDefaults.getInstance().state.apply {
+            runner = RunnerKind.normalize(defaultRunner)
+            if (project == null) acadusExpExecutablePath = acadusExpExecutable.trim()
+        }
         com.jetbrains.acadus.agents.AgentRoleResolver.saveRows(
             com.jetbrains.acadus.agents.AgentRole.ALL.associateWith { role ->
                 agentRoleEngines[role].orEmpty() to agentRoleModels[role].orEmpty()
@@ -469,6 +487,10 @@ class AcadusConfigurable(openedFor: Project) : Configurable {
         )
 
         if (project != null) {
+            AcadusRunnerSettings.getInstance(project).state.apply {
+                runner = projectRunner.takeIf { it.isNotBlank() }?.let { RunnerKind.normalize(it) }.orEmpty()
+                acadusExpExecutablePath = acadusExpExecutable.trim()
+            }
             val ps = AcadusProjectSettings.getInstance(project).also { it.ensureSeeded() }.state
             ps.manuscriptRoot = manuscriptRoot
             ps.latexRootDocument = latexRootDocument
@@ -532,6 +554,14 @@ class AcadusConfigurable(openedFor: Project) : Configurable {
 
         manuscriptRoot = ps?.manuscriptRoot ?: s.manuscriptRoot
         executionTimeout = s.executionTimeoutSeconds
+        defaultRunner = RunnerKind.normalize(AcadusRunnerDefaults.getInstance().state.runner)
+        if (project != null) {
+            val rs = AcadusRunnerSettings.getInstance(project).state
+            projectRunner = rs.runner.takeIf { it.isNotBlank() }?.let { RunnerKind.normalize(it) }.orEmpty()
+            acadusExpExecutable = rs.acadusExpExecutablePath
+        } else {
+            acadusExpExecutable = AcadusRunnerDefaults.getInstance().state.acadusExpExecutablePath
+        }
         aiBackend = s.aiBackend
         httpEndpoint = s.httpEndpointBaseUrl
         httpModel = s.httpModelName

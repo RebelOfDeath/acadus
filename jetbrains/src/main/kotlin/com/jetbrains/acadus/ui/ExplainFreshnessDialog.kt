@@ -45,7 +45,7 @@ class ExplainFreshnessDialog(
         rows = if (producer != null && baseDir != null) {
             val inputPaths = buildList<String> {
                 addAll(producer.inputs.filter { path -> !path.any { c -> c == '*' || c == '?' || c == '[' } })
-                if (producer.script !in producer.inputs) add(producer.script)
+                if (producer.script.isNotEmpty() && producer.script !in producer.inputs) add(producer.script)
             }.sorted()
 
             inputPaths.map { path ->

@@ -94,7 +94,13 @@ data class ProducerInfo(
     val artifactIds: List<String>,
     val downstreamProducers: List<String>,
     val lastProduced: LastProduced?,
-    val staleArtifacts: List<String>
+    val staleArtifacts: List<String>,
+    /** `python`, `command`, or another runner kind of a version 2 manifest. */
+    val runKind: String = "python",
+    /** The producer's default target (manifest version 2), if it declares one. */
+    val target: String? = null,
+    /** The names of the declared parameters (manifest version 2). */
+    val paramNames: List<String> = emptyList()
 )
 
 @Serializable
@@ -259,7 +265,7 @@ internal class ProvenanceOps(private val project: Project) {
         return graph.producers.map { producer ->
             ProducerInfo(
                 id = producer.id,
-                script = producer.script,
+                script = producer.runSummary,
                 interpreter = producer.interpreter,
                 inputs = producer.inputs,
                 args = producer.args,
@@ -269,7 +275,10 @@ internal class ProvenanceOps(private val project: Project) {
                 downstreamProducers = dag[producer.id].orEmpty().sorted(),
                 lastProduced = graph.fingerprints[producer.id]?.let { lastProduced(it) },
                 staleArtifacts = producer.artifacts.map { it.id }
-                    .filter { detector.statusFor(it, fresh = true).reason != com.jetbrains.acadus.model.StaleReason.NONE }
+                    .filter { detector.statusFor(it, fresh = true).reason != com.jetbrains.acadus.model.StaleReason.NONE },
+                runKind = producer.runKind,
+                target = producer.target,
+                paramNames = producer.params?.keys?.sorted().orEmpty()
             )
         }
     }
@@ -285,7 +294,7 @@ internal class ProvenanceOps(private val project: Project) {
 
         val inputPaths = buildList {
             addAll(producer.inputs.filter { path -> !path.any { c -> c == '*' || c == '?' || c == '[' } })
-            if (producer.script !in producer.inputs) add(producer.script)
+            if (producer.script.isNotEmpty() && producer.script !in producer.inputs) add(producer.script)
         }.sorted()
         val inputs = inputPaths.map { path ->
             val vf = com.intellij.openapi.vfs.LocalFileSystem.getInstance().findFileByIoFile(File(baseDir, path))

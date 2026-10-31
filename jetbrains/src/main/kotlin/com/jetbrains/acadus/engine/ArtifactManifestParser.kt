@@ -4,6 +4,11 @@ import com.intellij.openapi.project.Project
 import com.intellij.openapi.project.guessProjectDir
 import com.jetbrains.acadus.model.*
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import org.yaml.snakeyaml.Yaml
 
 class ArtifactManifestParser(private val project: Project) {
@@ -77,9 +82,13 @@ class ArtifactManifestParser(private val project: Project) {
         val doc = yaml.load<Map<String, Any>>(content) ?: return ManifestParseResult(emptyList(), problems)
 
         val version = doc["version"]
-        if (version != 1 && version != 1.0) {
+        val versionNumber = (version as? Number)?.takeIf { it.toDouble() == it.toInt().toDouble() }?.toInt()
+        if (versionNumber != 1 && versionNumber != 2) {
             problems.add(ManifestProblem("Unsupported manifest version: $version", sourcePath))
         }
+        // Version 2 is a superset of version 1; an unsupported version is parsed as version 2 so
+        // that a newer file still shows what it can.
+        val v2 = versionNumber != 1
 
         val producersList = doc["producers"] as? List<*> ?: return ManifestParseResult(emptyList(), problems)
         val producers = mutableListOf<Producer>()
@@ -97,17 +106,30 @@ class ArtifactManifestParser(private val project: Project) {
                 continue
             }
 
-            val script = map["script"] as? String
-            if (script == null) {
-                problems.add(ManifestProblem("Producer '$id' missing 'script'", sourcePath))
-                continue
+            val runBlock = if (v2) parseRunBlock(map, id, sourcePath, problems) else RunBlock.None
+            if (!v2) {
+                for (key in V2_KEYS) {
+                    if (key in map) problems.add(ManifestProblem("Producer '$id' has '$key', which needs manifest version 2", sourcePath))
+                }
+            }
+            if (runBlock is RunBlock.Invalid) continue
+
+            val script = when (runBlock) {
+                is RunBlock.Python -> runBlock.script
+                is RunBlock.Other -> ""
+                else -> (map["script"] as? String).also {
+                    if (it == null) problems.add(ManifestProblem("Producer '$id' missing 'script'", sourcePath))
+                } ?: continue
             }
 
-            val interpreter = (map["interpreter"] as? String) ?: "project"
+            val interpreter = when (runBlock) {
+                is RunBlock.Python -> runBlock.interpreter
+                else -> (map["interpreter"] as? String) ?: "project"
+            }
             val inputs = parseStringList(map["inputs"])
             val artifacts = parseArtifacts(map["artifacts"], id, sourcePath, problems) +
                 parseValuesBlock(map["values"], id, sourcePath, problems)
-            val args = parseStringList(map["args"])
+            val args = if (runBlock is RunBlock.Python) runBlock.args else parseStringList(map["args"])
             @Suppress("UNCHECKED_CAST")
             val env = (map["env"] as? Map<*, *>)
                 ?.entries
@@ -116,7 +138,16 @@ class ArtifactManifestParser(private val project: Project) {
             val cwd = map["cwd"] as? String
             val tests = parseTests(map["tests"], id, sourcePath, problems)
 
-            producers.add(Producer(id, script, interpreter, inputs, artifacts, args, env, cwd, tests))
+            val params = if (v2) parseParams(map["params"], id, sourcePath, problems) else null
+            val paramsStyle = if (v2) parseParamsStyle(map["params_style"], id, sourcePath, problems) else null
+            val target = if (v2) parseTarget(map["target"], id, sourcePath, problems) else null
+
+            producers.add(
+                Producer(
+                    id, script, interpreter, inputs, artifacts, args, env, cwd, tests,
+                    run = (runBlock as? RunBlock.Valid)?.raw, params = params, paramsStyle = paramsStyle, target = target
+                )
+            )
         }
 
         return ManifestParseResult(producers, problems)
@@ -318,6 +349,82 @@ class ArtifactManifestParser(private val project: Project) {
         return tests
     }
 
+
+    /** What a producer's `run:` block says; [None] when it has none and `script:` stands in. */
+    private sealed class RunBlock {
+        object None : RunBlock()
+        object Invalid : RunBlock()
+        sealed class Valid(val raw: JsonObject) : RunBlock()
+        class Python(raw: JsonObject, val script: String, val interpreter: String, val args: List<String>) : Valid(raw)
+        class Other(raw: JsonObject) : Valid(raw)
+    }
+
+    /**
+     * Version 2's `run:` block (acadus-exp's `docs/manifest.md`). A python block gives the script,
+     * interpreter, and args the built-in runner reads; any other kind is kept as written, and only
+     * acadus-exp runs it. A block and a producer-level `script` together are reported, and the
+     * block wins.
+     */
+    private fun parseRunBlock(map: Map<*, *>, id: String, sourcePath: String, problems: MutableList<ManifestProblem>): RunBlock {
+        if ("run" !in map) return RunBlock.None
+        val block = map["run"] as? Map<*, *>
+        if (block == null) {
+            problems.add(ManifestProblem("'run' in producer '$id' must be a map", sourcePath))
+            return RunBlock.Invalid
+        }
+        if ("script" in map) problems.add(ManifestProblem("Producer '$id' has both 'script' and 'run'; 'run' is used", sourcePath))
+        val kind = block["kind"] as? String
+        if (kind == null) {
+            problems.add(ManifestProblem("'run' in producer '$id' missing 'kind'", sourcePath))
+            return RunBlock.Invalid
+        }
+        val raw = toJson(block) as JsonObject
+        if (kind != "python") return RunBlock.Other(raw)
+        val script = block["script"] as? String
+        if (script == null) {
+            problems.add(ManifestProblem("'run' of kind python in producer '$id' missing 'script'", sourcePath))
+            return RunBlock.Invalid
+        }
+        return RunBlock.Python(raw, script, (block["interpreter"] as? String) ?: "project", parseStringList(block["args"]))
+    }
+
+    private fun parseParams(raw: Any?, id: String, sourcePath: String, problems: MutableList<ManifestProblem>): JsonObject? {
+        if (raw == null) return null
+        if (raw !is Map<*, *>) {
+            problems.add(ManifestProblem("'params' in producer '$id' must be a map", sourcePath))
+            return null
+        }
+        return toJson(raw) as JsonObject
+    }
+
+    private fun parseParamsStyle(raw: Any?, id: String, sourcePath: String, problems: MutableList<ManifestProblem>): String? {
+        if (raw == null) return null
+        if (raw !in PARAMS_STYLES) {
+            problems.add(ManifestProblem("'params_style' in producer '$id' must be one of ${PARAMS_STYLES.joinToString(", ")}", sourcePath))
+            return null
+        }
+        return raw as String
+    }
+
+    private fun parseTarget(raw: Any?, id: String, sourcePath: String, problems: MutableList<ManifestProblem>): String? {
+        if (raw == null) return null
+        if (raw !is String || raw.isBlank()) {
+            problems.add(ManifestProblem("'target' in producer '$id' must be a target name", sourcePath))
+            return null
+        }
+        return raw
+    }
+
+    /** A YAML value as JSON, keeping what it says (null, booleans, numbers, strings, lists, maps with string keys). */
+    private fun toJson(value: Any?): JsonElement = when (value) {
+        null -> JsonNull
+        is Boolean -> JsonPrimitive(value)
+        is Number -> JsonPrimitive(value)
+        is Map<*, *> -> JsonObject(value.entries.associate { (k, v) -> k.toString() to toJson(v) })
+        is Iterable<*> -> JsonArray(value.map { toJson(it) })
+        else -> JsonPrimitive(value.toString())
+    }
+
     private fun parseStringList(raw: Any?): List<String> = when (raw) {
         is List<*> -> raw.filterIsInstance<String>()
         is String -> listOf(raw)
@@ -374,5 +481,8 @@ class ArtifactManifestParser(private val project: Project) {
         internal val IDEA_ID = Regex("^idea-[a-z0-9-]+-[a-z2-7]{6}$")
         internal val KB_ID = Regex("^kb-[0-9a-hjkmnp-tv-z]{26}$")
         internal const val MAX_TESTS = 100
+        /** The producer keys manifest version 2 adds. */
+        private val V2_KEYS = listOf("run", "params", "params_style", "target")
+        private val PARAMS_STYLES = listOf("args", "env", "both")
     }
 }
