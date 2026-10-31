@@ -29,7 +29,7 @@
   props.forEach(([label, ok], k) => {
     const x = 330 + k * 192;
     const g = el("g", { class: "chip" }, gate); g.style.setProperty("--k", k);
-    el("rect", { x: x - 82, y: 26, width: 164, height: 38 }, g);
+    el("rect", { x: x - 88, y: 26, width: 176, height: 38 }, g);
     el("text", { x, y: 50 }, g).textContent = label;
     const drop = el("path", { class: "draw drop" + (ok ? "" : " rejected"), d: ok ? `M${x} 64 V278` : `M${x} 64 V150` }, gate);
     drop.style.setProperty("--k", k + 3);
@@ -39,16 +39,11 @@
   });
 
   // Every drawn line gets its own length, so it can be drawn in from nothing.
-  document.querySelectorAll(".draw").forEach((p, i) => {
+  document.querySelectorAll(".ill .draw").forEach((p, i) => {
     try { p.style.setProperty("--len", Math.ceil(p.getTotalLength()) + 1); } catch (_) {}
     if (!p.style.getPropertyValue("--k")) p.style.setProperty("--k", i % 9);
   });
 
-  // Diagrams draw themselves when they come into view.
-  const drawObs = new IntersectionObserver((entries) => {
-    entries.forEach((e) => { if (e.isIntersecting) { e.target.classList.add("drawn"); drawObs.unobserve(e.target); } });
-  }, { threshold: .28 });
-  document.querySelectorAll(".loopmap, .trail, .gate").forEach((d) => drawObs.observe(d));
 
   // The ring: one node per stage, the stage name, and the stage's illustration.
   const names = ["Literature", "Ideation", "Implementation", "Experiments", "Analysis", "Writing", "New questions"];
@@ -75,22 +70,19 @@
   function setStage(i) {
     if (i === current) return;
     current = i;
-    steps.forEach((s, k) => s.classList.toggle("on", k === i));
     nodeEls.forEach((n, k) => { n.classList.toggle("on", k === i); n.classList.toggle("done", k < i); });
     ills.forEach((g, k) => g.classList.toggle("on", k === i));
-    const label = String(i + 1).padStart(2, "0");
+    const label = String(i + 1);
     if (reduced) { stageN.textContent = label; stageW.textContent = names[i]; return; }
     stageW.classList.add("swap");
     setTimeout(() => { stageN.textContent = label; stageW.textContent = names[i]; stageW.classList.remove("swap"); }, 180);
   }
 
-  // Scroll-linked values: reading progress, the hero's drift, the ring, and the active step.
+  // Scroll-linked values: the hero's drift, the ring, and the active step.
   let ticking = false;
   function frame() {
     ticking = false;
     const vh = innerHeight;
-    const max = root.scrollHeight - vh;
-    root.style.setProperty("--read", max > 0 ? (scrollY / max).toFixed(4) : 0);
     root.style.setProperty("--squeeze", Math.min(1, scrollY / vh).toFixed(3));
     const r = loop.getBoundingClientRect();
     const span = r.height - vh;
