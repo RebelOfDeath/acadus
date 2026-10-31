@@ -236,7 +236,7 @@ def results(kb, ctx, idea: str | None = None, limit: int = 50) -> dict:
 @ext_tool("Record a result: what one or more runs showed about one version of an idea. `tests` is `<idea id>@<n>` "
           "(or `acadus-kb:<kb id>/<idea id>@<n>`; leave it empty when the run exports name exactly one idea version), "
           "`outcome` is supports, contradicts, mixed, or inconclusive, `statement` says what the result shows in a "
-          "person's words, and `runs` is a list of run exports (JSON objects with `format` set to `acadus-run/1`, "
+          "person's words, and `runs` is a list of run exports (JSON objects with `format` set to `acadus-run/1` or `acadus-run/2`, "
           "which the Acadus plugin writes). It files an `ideation-status` proposal when the result earns one (a draft "
           "or active idea to tested; a contradiction of a tested idea to revised) and never changes the status "
           "itself. A run that failed (a nonzero exit code, a timeout, a cancellation) is refused unless "

@@ -33,7 +33,7 @@ EXTENSION = Extension(
     description="Questions, ideas, hypotheses, assumptions, and decisions, grounded on the knowledge base",
     record_dirs=("ideas", "sessions", "results", "transcripts"),
     private_dirs=("transcripts",),
-    schemas=("idea", "session", "result", "run-export", "extract", "recheck", "redact", "recap"),
+    schemas=("idea", "session", "result", "run-export", "run-export-2", "extract", "recheck", "redact", "recap"),
     defaults={"model": "", "effort": "", "model_extract": "", "effort_extract": "", "context_turns": 20,
               "turn_budget_usd": 0.5, "recheck": False, "recheck_budget_usd": 0.25, "reply_lock_wait_s": 120,
               "max_turn_chars": 8000, "get_turns": 40, "transcript_max_mb": 5, "transcript_max_turns": 5000, "transcript_max_turn_chars": 20000,

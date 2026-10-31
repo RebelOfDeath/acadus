@@ -84,6 +84,24 @@ def _session_events(store, fm: dict) -> list[dict]:
     return out
 
 
+def _v2_fields(run: dict, note: dict) -> dict:
+    """The `acadus-run/2` fields of a run, compact and only when it has them, so a v1 run's event is as it was."""
+    out = {}
+    if run.get("experiment_id"):
+        out["experiment_id"] = run["experiment_id"]
+    if run.get("environment_identity"):
+        out["environment"] = f"{run['environment_identity']['kind']} {run['environment_identity']['identity']}"
+    if run.get("target"):
+        out["target"] = results.target_text(run["target"])
+    if run.get("params"):
+        out["params"] = run["params"]
+    if run.get("seed") is not None:
+        out["seed"] = run["seed"]
+    if note.get("patch_hash"):
+        out["patch_hash"] = note["patch_hash"]
+    return out
+
+
 def _result_events(store, fm: dict) -> list[dict]:
     out = []
     for row, rfm in view.results_with_records(store, fm):
@@ -92,7 +110,7 @@ def _result_events(store, fm: dict) -> list[dict]:
             note = results.reproducibility(r)
             runs.append({"ref": r["ref"], "exit_code": r.get("exit_code"), "at": r.get("at"), "commit": note["commit"],
                          "dirty": note["dirty"], "reproducible": note["reproducible"],
-                         "failed": note["failed"]})
+                         "failed": note["failed"], **_v2_fields(r, note)})
         out.append({"at": rfm["created_at"], "kind": "result", "result": row["id"], "outcome": row["outcome"],
                     "statement": row["statement"], "version": row["version"], "orphaned": row["orphaned"], "runs": runs})
     return out

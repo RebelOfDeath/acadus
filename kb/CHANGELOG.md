@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### Run export format 2
+
+- `acadus-kb ideation result add` and the tool `result_record` accept `acadus-run/2` exports next to `acadus-run/1`. The schema is chosen by `format` (`run-export-2.schema.json` is a copy of acadus-exp's `acadus-run-2.schema.json`, copied into `schema/ideation/` like the first one), and any other value is refused. acadus-exp owns the format now.
+- A run entry keeps every v1 field and gains, only when the export has them, `runner`, `state`, `experiment_id`, `environment_identity`, `target` (name and kinds only), `params`, `seed`, and in the fingerprint `fingerprint_version` and `patch_hash`. The result schema and the validator know them, with the same path and size rules. A result recorded from v1 exports has the same file, body, and reproducibility note as before.
+- The reproducibility note of a v2 run names the environment identity and, for a dirty run, says the patch hash identifies the uncommitted changes. The body adds a line per v2 run, and `result show`, `get`, the web page, and the trajectory show the same fields. Nothing in acadus-kb recomputes an inputs hash, so a run with `fingerprint_version` 2 is never checked with the version 1 rules.
+- An export whose `run.state` disagrees with the failed rule (`failed` or `cancelled` without a nonzero exit code, a timeout, or a cancellation, or the reverse) is refused with a message that names the fields, even with `--allow-failed-runs`.
+
 ### Knowledge bases that enable no extension
 
 A knowledge base that enables no extension behaves, renders, and indexes as before: the same tool list, routes, pages, index rows, mirrors, snapshots, validator results, and `kind set` output. A pull of such a knowledge base stores and refetches what it did before extensions existed. Three things a plain knowledge base user still notices:

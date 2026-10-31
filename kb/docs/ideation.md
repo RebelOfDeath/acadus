@@ -399,12 +399,18 @@ Each run entry copies what makes the result checkable without the project:
 | `fingerprint` | `inputs_hash` (required), `outputs_hash` (artifact id to hash, kept here once; the body's table reads it, and every key must be a declared artifact), `produced_at_commit` (required, a full object id or null), `produced_at`, and `produced_dirty` |
 | `env` | `python_version` and `deps_hash` of the run's environment, when the plugin recorded them |
 | `in_git` | Written as `false` only for a project that is not under git |
+| `runner`, `state` | From an `acadus-run/2` export, when present: `acadus-exp` or `built-in`, and the lifecycle state (`finished`, `failed`, or `cancelled`). `state` must agree with `failed` |
+| `experiment_id`, `seed`, `params` | From an `acadus-run/2` export, when present: the experiment that started the run, its random seed, and its resolved parameters (written only when not empty, at most 20,000 characters as JSON) |
+| `environment_identity` | From an `acadus-run/2` export, when present: `{kind, identity}`, for example `{kind: apptainer, identity: "image=sha256:..."}`. `kind` is `bare`, `venv`, `uv`, `conda`, `modules`, `docker`, `podman`, or `apptainer`, and `identity` is 1 to 1000 characters |
+| `target` | From an `acadus-run/2` export, when present: the summary `{name, host: {kind}, scheduler: {kind}, environment: {kind}}`. It never holds an alias, host name, path, partition, or image |
+
+A run entry from an `acadus-run/2` export also has two more keys in its `fingerprint`: `fingerprint_version` (`1` or `2`, which rules produced `inputs_hash`) and `patch_hash` (the hash of the uncommitted changes of a dirty run). All of these keys are written only when the export has them, so a result recorded from `acadus-run/1` exports has the same file as before.
 
 With the fingerprint, anyone who holds the project at `produced_at_commit` can rerun the producer and compare the hashes. A run can be cited by several results, and a result can cite several runs (seeds, configurations).
 
-**Reproducibility.** `get` and `result show` add a note to each run. A run from a clean tree at a recorded commit is reproducible from that commit. A run whose tree was dirty is allowed and says so ("produced with uncommitted changes on top of commit ..."). A run with no commit is marked "not reproducible from a commit". The commit is the full object id (40 hex characters, or 64 in a SHA-256 repository) and may be null only when `produced_dirty` is true or `in_git` is `false`; the validator refuses a null commit with neither, an abbreviated commit, and `in_git: false` together with a commit.
+**Reproducibility.** `get` and `result show` add a note to each run. A run from a clean tree at a recorded commit is reproducible from that commit. A run whose tree was dirty is allowed and says so ("produced with uncommitted changes on top of commit ..."). A run with no commit is marked "not reproducible from a commit". The commit is the full object id (40 hex characters, or 64 in a SHA-256 repository) and may be null only when `produced_dirty` is true or `in_git` is `false`; the validator refuses a null commit with neither, an abbreviated commit, and `in_git: false` together with a commit. For a run from an `acadus-run/2` export the note adds the environment identity, says for a dirty run that the patch hash identifies the uncommitted changes, and says which version of the fingerprint rules made the inputs hash. acadus-kb never recomputes an inputs hash (it copies the hashes the export carries), so a run with `fingerprint_version` 2 is never checked with the version 1 rules anywhere.
 
-**Failed runs.** A run that exited with a nonzero code, timed out, or was cancelled is refused by `result add` and `result_record` unless you pass `--allow-failed-runs` (or `allow_failed_runs: true`). It is then stored with `failed: true` and shown as failed, and a result with any failed run files no status proposal.
+**Failed runs.** A run that exited with a nonzero code, timed out, or was cancelled is refused by `result add` and `result_record` unless you pass `--allow-failed-runs` (or `allow_failed_runs: true`). It is then stored with `failed: true` and shown as failed, and a result with any failed run files no status proposal. An `acadus-run/2` export also carries `run.state`. A `state` of `failed` or `cancelled` must go with a nonzero exit code, a timeout, or a cancellation, and any other state must not, so an export where they disagree is refused with a message that names `state` and `exit_code`, `timed_out`, and `cancelled`. `--allow-failed-runs` does not override that refusal.
 
 **What is checked.** Every write through `acadus-kb` (the command, the `result_record` tool) checks the schema, that the outcome is one of the four, each run's reference against its parts, the fingerprint, a fresh render of the body, and the commit rule above. For a result that is new or changed against the file on disk it also checks that the idea exists and has that version, as the current version or in its `versions`. A result whose idea has gone since (a deleted file, a version a hand edit removed) is **orphaned** on read: `result list`, `result show`, `get`, and the idea's results list say `orphaned` with the reason, and nothing fails. This is the same rule as stale grounding.
 
@@ -424,7 +430,18 @@ A person approves it with `ideation accept` (or `proposals approve`) or drops it
 
 ### The run export format
 
-The Acadus plugin writes one JSON file per finished run. The format is `acadus-run/1`, described by the JSON Schema `schema/ideation/run-export.schema.json` (copied into the knowledge base when ideation is enabled; packaged in `acadus_kb/ideation/schema/`). `acadus-kb ideation result add` and the tool `result_record` validate every export against it before mapping it, and the error names the field (for example `producer.artifacts.1.kind: 'chart' is not one of ['figure', 'value']`). Any other `format` value is refused.
+One JSON file per finished run, read by `acadus-kb ideation result add` and the tool `result_record`. There are two versions, told apart by `format`, and a result may cite runs of both.
+
+| `format` | Schema | Written by |
+|---|---|---|
+| `acadus-run/1` | `schema/ideation/run-export.schema.json` | the Acadus plugin's built-in runner, before acadus-exp |
+| `acadus-run/2` | `schema/ideation/run-export-2.schema.json` | acadus-exp and the plugin that conforms to it |
+
+acadus-exp owns the format now. Its page `docs/run-format.md` specifies the run record, the fingerprint rules, and the `acadus-run/2` export, and its JSON Schema `acadus-run-2.schema.json` is the source of acadus-kb's copy (`run-export-2.schema.json`, whose `$comment` names the acadus-exp commit it was taken from). acadus-kb does not edit that copy; a change to the format arrives by replacing it. `acadus-run/2` is a superset of version 1: every v1 key keeps its name and meaning, and the new keys are described below.
+
+Both schemas are copied into the knowledge base when ideation is enabled (and packaged in `acadus_kb/ideation/schema/`). Every export is validated against the schema its `format` names before it is mapped, and the error names the field (for example `producer.artifacts.1.kind: 'chart' is not one of ['figure', 'value']`). Any other `format` value is refused, and the message names the two values acadus-kb reads. A v2 export is checked with the rules of its own schema, which allows keys it does not name, so a later acadus-exp can add some.
+
+The rest of this section shows an `acadus-run/1` export, which is also the base of version 2.
 
 ```json
 {
@@ -495,6 +512,25 @@ Limits and characters: a file is at most 1 MB (the exports of one `result_record
 
 acadus-kb maps these names to the result's in one function (`run_from_export`): `run_id`, `producer.id`, and `project` give the run `ref`; `producedAtCommit` becomes `produced_at_commit`, `inputsHash` becomes `inputs_hash`, `outputsHash` becomes `outputs_hash`, `producedAtIso` becomes `produced_at`, and `producedDirty` becomes `produced_dirty`. Each output hash is stored once, in the fingerprint, and the body renders the artifacts' hashes from it.
 
+#### The acadus-run/2 additions
+
+An `acadus-run/2` export has every key above (with `format` set to `acadus-run/2`) and these:
+
+| Export key | Type | Becomes (in the run entry) |
+|---|---|---|
+| `run.runner` | `acadus-exp` or `built-in` | `runner` |
+| `run.state` | `finished`, `failed`, or `cancelled` (`queued`, `running`, and `lost` runs are not exported) | `state`, checked against the failed rule (see Failed runs) |
+| `run.experiment_id` | string, at most 128 characters | `experiment_id` |
+| `run.environment_identity` | `{kind, identity}` | `environment_identity`, the same two keys |
+| `run.target` | `{name, host: {kind}, scheduler: {kind}, environment: {kind}}` | `target`, the same summary |
+| `run.params` | object | `params`, when not empty |
+| `run.seed` | integer | `seed` |
+| `fingerprint.fingerprintVersion` | `1` or `2` | `fingerprint.fingerprint_version` |
+| `fingerprint.patchHash` | string, at most 256 characters | `fingerprint.patch_hash`, which a clean run must not have |
+| `run.repo` | relative path | not stored |
+
+An export that came from a v1 record has `fingerprintVersion` 1, and acadus-kb keeps that value. An absent key stays absent in the entry. The result's body keeps its table as it was and adds one line under it for each run that has any of `experiment_id`, `environment_identity`, `target`, `params`, or `seed`, for example ``- `acadus:demo/train/train-2026-10-31T10-00-00-001`: experiment exp-lr-sweep; environment apptainer image=sha256:dddd...; target cluster (host ssh, scheduler slurm, environment apptainer); params {"lr":0.1}; seed 7``. Params are cut at 120 characters in the body; the frontmatter keeps them whole. `result show`, `get`, the web page of a result, and the trajectory's run entries show the same fields.
+
 ## The trajectory
 
 `acadus-kb ideation trajectory IDEA` and the tool `trajectory(idea)` list what an idea grew from and what became of it, in time order. They are read-only and cost nothing. Each event is `{at, kind, ...}`:
@@ -505,7 +541,7 @@ acadus-kb maps these names to the result's in one function (`run_from_export`): 
 | `grounding` | Each accepted grounding entry (target, layer, relation, evidence, and who accepted it), at its acceptance time |
 | `session` | A conversation the idea came from, with the turns it cites (number, speaker, time), at the time of the first cited turn. `missing: true` when the session record is gone |
 | `related-idea` | An idea it derives from (`direction: ancestor`) or that derives from it (`descendant`), following `derived-from`, `refines`, and `supersedes` in both directions to three steps (`depth`), at the time the other idea was created. Each idea appears once, whichever way it was reached, with every relation that connects it in `relations`. `depends-on` links are not followed |
-| `result` | A result that tests it, with its outcome, statement, the version tested, whether it is orphaned, and its runs (reference, exit code, time, commit, dirty flag, whether it failed, and whether it is reproducible) |
+| `result` | A result that tests it, with its outcome, statement, the version tested, whether it is orphaned, and its runs (reference, exit code, time, commit, dirty flag, whether it failed, and whether it is reproducible; for an `acadus-run/2` run also its experiment, environment, target, params, seed, and patch hash) |
 | `status` | A status change that was proposed, from a resolved `ideation-status` proposal: its outcome (`approved` or `rejected`), the status proposed, the previous one, who proposed it, and the decision's note |
 
 An idea with no accepted grounding adds the note `No grounding yet.`.
@@ -628,7 +664,7 @@ The MCP server and Ask add these tools for a knowledge base that enables ideatio
 | `session_new` | contributor | no | Starts a session titled `label` for the acting user; `group` true starts a [group session](#group-sessions) |
 | `session_say` | contributor, paid | no | Runs a [conversation turn](#a-turn) for the acting user and returns the reply, the filed suggestions, what was dropped, and the cost |
 | `session_recap` | contributor, paid | no | Writes a [recap](#group-sessions) of a session (`session`, `plan`); `plan` true returns the estimate and calls no model |
-| `result_record` | contributor | no | Records a result from run exports: `tests` (`<idea id>@<n>`, or empty when the exports name exactly one), `outcome`, `statement`, and `runs`, a list of `acadus-run/1` objects; `allow_failed_runs` accepts failed runs. Files an `ideation-status` proposal when the result earns one and never changes a status. The result is `{status, result, status_proposal}`, or a failure with the reason |
+| `result_record` | contributor | no | Records a result from run exports: `tests` (`<idea id>@<n>`, or empty when the exports name exactly one), `outcome`, `statement`, and `runs`, a list of `acadus-run/1` or `acadus-run/2` objects; `allow_failed_runs` accepts failed runs. Files an `ideation-status` proposal when the result earns one and never changes a status. The result is `{status, result, status_proposal}`, or a failure with the reason |
 | `transcript_extract` | contributor, paid | no | Files `ideation-suggest` proposals from a published transcript session (`session`, `plan`, `budget_usd`); see [Drawing ideas out of a transcript](#drawing-ideas-out-of-a-transcript) |
 
 `get` is a core tool: on an idea id it returns the frontmatter, the current version, every earlier version, the `grounding` (accepted entries, each with the target's label, kind, and layer, and `stale` with a reason, or `verified: false` when the layer cannot be read), the `suggested_grounding`, the links with their titles (`missing: true` for one whose idea has gone), `grounded`, `ref` (the idea version's link, see [Ids and links](#ids-and-links)), and `results`. There is no separate `idea` tool.

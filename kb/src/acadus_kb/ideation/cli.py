@@ -515,6 +515,12 @@ def cmd_trajectory(args) -> dict:
                   "result": lambda: f"{e['result']}: {e['outcome']}, {len(e['runs'])} run(s)" + (", orphaned" if e["orphaned"] else ""),
                   "status": lambda: f"status {e.get('previous') or '?'} to {e['status']} proposed, {e['outcome']} ({e['proposal']})"}[e["kind"]]()
         say(f"{e['at']}  {e['kind']:<12} {detail}")
+        for r in e.get("runs", []) if e["kind"] == "result" else []:
+            more = "; ".join(f"{k} {r[k]}" for k in ("experiment_id", "environment", "target", "seed") if r.get(k) is not None)
+            if r.get("params"):
+                more += ("; " if more else "") + "params " + json.dumps(r["params"], sort_keys=True, separators=(",", ":"))[:120]
+            if more:
+                say(f"{'':<27}{r['ref']}: {more}")
     if res.get("note"):
         say(res["note"])
     return res
@@ -662,7 +668,7 @@ def register(sub) -> None:
     n.add_argument("--statement", required=True, help="what the result shows, in your words")
     n.add_argument("--allow-failed-runs", action="store_true",
                    help="accept runs that exited nonzero, timed out, or were cancelled (stored as failed; no status proposal)")
-    n.add_argument("--run", action="append", required=True, metavar="FILE", help="a run export (acadus-run/1 JSON); repeat for several runs")
+    n.add_argument("--run", action="append", required=True, metavar="FILE", help="a run export (acadus-run/1 or acadus-run/2 JSON); repeat for several runs")
     user(n)
     n.set_defaults(func=cmd_result_add)
     n = rs.add_parser("list", help="list results, newest first")

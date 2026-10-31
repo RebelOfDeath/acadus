@@ -6,8 +6,8 @@ by the human-owned `## Notes`. This module is the data: ids, the render, the map
 to a run entry, the reproducibility note, and the writer that records a result and files the status proposal it
 earns. Nothing here calls a model.
 
-The run export is `acadus-run/1` (docs/ideation.md, "The run export format"). The one function that maps the
-plugin's camelCase fingerprint to the result's snake_case is `run_from_export`."""
+The run export is `acadus-run/1` or `acadus-run/2` (docs/ideation.md, "The run export format"; acadus-exp owns the
+second). The one function that maps the export's camelCase fingerprint to the result's snake_case is `run_from_export`."""
 from __future__ import annotations
 
 import json
@@ -28,15 +28,19 @@ from . import model, ops, refs
 DIR = "results"
 OUTCOMES = ("supports", "contradicts", "mixed", "inconclusive")
 EXPORT_FORMAT = "acadus-run/1"
+EXPORT_FORMAT_2 = "acadus-run/2"
+EXPORT_SCHEMAS = {EXPORT_FORMAT: "run-export.schema.json", EXPORT_FORMAT_2: "run-export-2.schema.json"}
 ID_RE = re.compile(r"^result-[a-z0-9-]+-[a-z2-7]{6}$")
 TESTS_RE = re.compile(r"^(idea-[a-z0-9-]+-[a-z2-7]{6})@([1-9][0-9]*)$")
 SECTIONS = ["Statement", "Runs", "Notes"]
 DERIVED = ["Statement", "Runs"]
 KEY_ORDER = ["result_id", "tests", "outcome", "statement", "runs", "authors", "created_at", "created_by"]
 RUN_KEY_ORDER = ["ref", "project", "producer_id", "script", "inputs", "run_id", "exit_code", "at", "duration_ms",
-                 "timed_out", "cancelled", "failed", "in_git", "artifacts", "fingerprint", "env"]
+                 "timed_out", "cancelled", "failed", "in_git", "artifacts", "fingerprint", "env", "runner", "state", "experiment_id",
+                 "environment_identity", "target", "params", "seed"]
 MAX_RUNS = 50
 MAX_EXPORT_BYTES = 1_000_000
+MAX_PARAMS_CHARS = 20_000
 
 
 def rel_of(result_id: str) -> str:
@@ -80,7 +84,7 @@ def parse_tests(tests: str) -> tuple[str, int]:
 
 # The run export ----------------------------------------------------------------------------
 
-_EXPORT_SCHEMA = None
+_EXPORT_SCHEMAS: dict = {}
 _DRIVE = re.compile(r"^[A-Za-z]:")
 
 
@@ -88,11 +92,11 @@ def _fail(where: str, why: str):
     raise KBError(f"{where}: {why}")
 
 
-def export_schema() -> dict:
-    global _EXPORT_SCHEMA
-    if _EXPORT_SCHEMA is None:
-        _EXPORT_SCHEMA = json.loads((Path(__file__).parent / "schema" / "run-export.schema.json").read_text(encoding="utf-8"))
-    return _EXPORT_SCHEMA
+def export_schema(fmt: str = EXPORT_FORMAT) -> dict:
+    """The packaged schema for one export format (`acadus-run/1` by default)."""
+    if fmt not in _EXPORT_SCHEMAS:
+        _EXPORT_SCHEMAS[fmt] = json.loads((Path(__file__).parent / "schema" / EXPORT_SCHEMAS[fmt]).read_text(encoding="utf-8"))
+    return _EXPORT_SCHEMAS[fmt]
 
 
 def path_problem(path) -> str | None:
@@ -118,14 +122,16 @@ def _field(error) -> str:
 
 
 def schema_problems(export, where: str) -> None:
-    """Validates one export against `run-export.schema.json` and raises a KBError that names the field. The format
-    value is checked first, so an unknown format is reported as such."""
+    """Validates one export against the schema its `format` names (`run-export.schema.json` for `acadus-run/1`,
+    `run-export-2.schema.json` for `acadus-run/2`) and raises a KBError that names the field. The format value is
+    checked first, so an unknown format is reported as such."""
     if not isinstance(export, dict):
         _fail(where, "a run export is one JSON object")
     fmt = export.get("format")
-    if fmt != EXPORT_FORMAT:
-        _fail(where, f"unknown run export format {fmt!r}; this acadus-kb reads {EXPORT_FORMAT!r}")
-    errs = sorted(jsonschema.Draft7Validator(export_schema()).iter_errors(export), key=lambda e: [str(p) for p in e.absolute_path])
+    if fmt not in EXPORT_SCHEMAS:
+        _fail(where, f"unknown run export format {fmt!r}; this acadus-kb reads {EXPORT_FORMAT!r} and {EXPORT_FORMAT_2!r}")
+    cls = jsonschema.Draft7Validator if fmt == EXPORT_FORMAT else jsonschema.Draft202012Validator
+    errs = sorted(cls(export_schema(fmt)).iter_errors(export), key=lambda e: [str(p) for p in e.absolute_path])
     if errs:
         e = errs[0]
         field = _field(e)
@@ -172,16 +178,51 @@ def entry_problems(run: dict) -> list[str]:
         out.append(why)
     if bool(run.get("failed")) != run_failed(run):
         out.append("`failed` must be true exactly when the exit code is nonzero or the run timed out or was cancelled")
+    why = state_problem(run)
+    if why:
+        out.append(why)
+    fp = run.get("fingerprint") or {}
+    if fp.get("patch_hash") and not fp.get("produced_dirty"):
+        out.append("fingerprint.patch_hash names uncommitted changes, but the run says the tree was clean")
+    if run.get("params") is not None and len(json.dumps(run["params"], default=str)) > MAX_PARAMS_CHARS:
+        out.append(f"params are over {MAX_PARAMS_CHARS} characters")
     return out
 
 
+def state_problem(run: dict) -> str | None:
+    """`state` (acadus-run/2) must agree with the failed rule: `failed` and `cancelled` exactly when the exit code is
+    nonzero or the run timed out or was cancelled. A run without a `state` has nothing to disagree with."""
+    state = run.get("state")
+    if state is None or (state in ("failed", "cancelled")) == run_failed(run):
+        return None
+    detail = (f"exit_code is {run.get('exit_code', 0)}, timed_out is {bool(run.get('timed_out'))}, "
+              f"cancelled is {bool(run.get('cancelled'))}")
+    verdict = "does not count as failed" if state in ("failed", "cancelled") else "counts as failed"
+    return f"state is {state!r} but {detail}, so the run {verdict}; the fields state and exit_code, timed_out, cancelled disagree"
+
+
+def _target_summary(target) -> dict | None:
+    """The name and the three kinds of a run's target, nothing else (the export already holds no more)."""
+    if not isinstance(target, dict):
+        return None
+    out = {}
+    if target.get("name"):
+        out["name"] = target["name"]
+    for part in ("host", "scheduler", "environment"):
+        if isinstance(target.get(part), dict) and target[part].get("kind"):
+            out[part] = {"kind": target[part]["kind"]}
+    return out or None
+
+
 def run_from_export(export, where: str = "run export", allow_failed: bool = False) -> tuple[dict, list[dict]]:
-    """Maps one `acadus-run/1` export to `(run entry, tests entries)`. The export is validated against
-    `run-export.schema.json` first. This is the only place the plugin's names (`inputsHash`, `producedAtCommit`, ...)
+    """Maps one `acadus-run/1` or `acadus-run/2` export to `(run entry, tests entries)`. The export is validated against
+    the schema its `format` names first. This is the only place the plugin's names (`inputsHash`, `producedAtCommit`, ...)
     become the result's (`inputs_hash`, `produced_at_commit`, ...). Absent keys mean what a Kotlin serializer that
     omits defaults means: `exit_code` 0, `timed_out`, `cancelled`, and `producedDirty` false, `in_git` true. A failed run
     (a nonzero exit code, a timeout, a cancellation) is refused unless `allow_failed`. Each output hash is kept once,
-    in the fingerprint."""
+    in the fingerprint. The keys only `acadus-run/2` has (`runner`, `state`, `experiment_id`, `environment_identity`,
+    `target`, `params`, `seed`, `fingerprintVersion`, `patchHash`) are kept when present, under the same names in
+    snake_case, and a v1 export maps exactly as before."""
     schema_problems(export, where)
     producer, run, fp = export["producer"], export["run"], export["fingerprint"]
     project, producer_id, run_id = export["project"], producer["id"], run["run_id"]
@@ -207,10 +248,25 @@ def run_from_export(export, where: str = "run export", allow_failed: bool = Fals
         out["failed"] = True
     if run.get("in_git") is False:
         out["in_git"] = False
+    for key in ("runner", "state", "experiment_id", "seed"):
+        if run.get(key) is not None:
+            out[key] = run[key]
+    ident = run.get("environment_identity")
+    if isinstance(ident, dict):
+        out["environment_identity"] = {"kind": ident["kind"], "identity": ident["identity"]}
+    target = _target_summary(run.get("target"))
+    if target:
+        out["target"] = target
+    if run.get("params"):
+        out["params"] = run["params"]
     out["artifacts"] = [{"id": a["id"], "kind": a["kind"], "path": a["path"]} for a in producer.get("artifacts") or []]
     out["fingerprint"] = {"inputs_hash": fp["inputsHash"], "outputs_hash": dict(fp.get("outputsHash") or {}),
                           "produced_at_commit": fp["producedAtCommit"], "produced_at": fp.get("producedAtIso"),
                           "produced_dirty": bool(fp.get("producedDirty", False))}
+    if fp.get("fingerprintVersion") is not None:
+        out["fingerprint"]["fingerprint_version"] = fp["fingerprintVersion"]
+    if fp.get("patchHash"):
+        out["fingerprint"]["patch_hash"] = fp["patchHash"]
     env = run.get("env_signature")
     if isinstance(env, dict):
         kept = {k: env[k] for k in ("python_version", "deps_hash") if env.get(k)}
@@ -245,6 +301,7 @@ def reproducibility(run: dict) -> dict:
     clean tree at a recorded commit. A dirty run is allowed and says so; a run with no commit is marked
     "not reproducible from a commit"."""
     note = _reproducibility(run)
+    _v2_note(run, note)
     failed = bool(run.get("failed")) or run_failed(run)
     note["failed"] = failed
     if failed:
@@ -252,6 +309,26 @@ def reproducibility(run: dict) -> dict:
                else f"exited with code {run.get('exit_code')}")
         note["note"] = f"This run failed ({how}). " + note["note"]
     return note
+
+
+def _v2_note(run: dict, note: dict) -> None:
+    """Adds what an `acadus-run/2` run carries to the note: the environment identity, the patch hash of a dirty run,
+    and which fingerprint rules made the inputs hash. A run without those fields keeps its note as it was. Nothing in
+    acadus-kb recomputes an inputs hash, so a run with `fingerprint_version` 2 is never read with the version 1 rules."""
+    fp = run.get("fingerprint") or {}
+    ident, patch, version = run.get("environment_identity"), fp.get("patch_hash"), fp.get("fingerprint_version")
+    extra = []
+    if ident:
+        note["environment_identity"] = dict(ident)
+        extra.append(f"Environment: {ident['kind']} {ident['identity']}.")
+    if patch and fp.get("produced_dirty"):
+        note["patch_hash"] = patch
+        extra.append(f"The patch hash {patch} identifies the uncommitted changes.")
+    if version is not None:
+        note["fingerprint_version"] = version
+        extra.append(f"The inputs hash follows version {version} of the fingerprint rules.")
+    if extra:
+        note["note"] += " " + " ".join(extra)
 
 
 def _reproducibility(run: dict) -> dict:
@@ -272,6 +349,29 @@ def _reproducibility(run: dict) -> dict:
 
 def _line(text) -> str:
     return " ".join(str(text if text is not None else "").split())
+
+
+def target_text(target: dict) -> str:
+    parts = [f"{p} {target[p]['kind']}" for p in ("host", "scheduler", "environment") if (target.get(p) or {}).get("kind")]
+    return " ".join(x for x in [target.get("name") or "", f"({', '.join(parts)})" if parts else ""] if x)
+
+
+def run_details(r: dict, params_width: int = 120) -> str:
+    """One compact line for the `acadus-run/2` fields of a run entry (experiment, environment, target summary, params,
+    seed), empty for a run that has none, so a result of v1 runs renders as it always did."""
+    out = []
+    if r.get("experiment_id"):
+        out.append(f"experiment {_line(r['experiment_id'])}")
+    if r.get("environment_identity"):
+        out.append(f"environment {_line(r['environment_identity']['kind'])} {_line(r['environment_identity']['identity'])}")
+    if r.get("target"):
+        out.append(f"target {_line(target_text(r['target']))}")
+    if r.get("params"):
+        text = json.dumps(r["params"], sort_keys=True, separators=(",", ":"), ensure_ascii=False, default=str)
+        out.append(f"params {_line(text[:params_width] + ('...' if len(text) > params_width else ''))}")
+    if r.get("seed") is not None:
+        out.append(f"seed {r['seed']}")
+    return "; ".join(out)
 
 
 def derived_sections(fm: dict) -> dict[str, str]:
@@ -300,6 +400,9 @@ def derived_sections(fm: dict) -> dict[str, str]:
         rows.append([f"`{r['ref']}`", r["producer_id"], exit_, r.get("at") or "",
                      commit[:12] if commit else "none", "yes" if fp.get("produced_dirty") else "no", arts])
     out["Runs"] = table(["Run", "Producer", "Exit", "At", "Commit", "Dirty", "Artifacts"], rows) if rows else "_No runs._"
+    lines = [f"- `{r['ref']}`: {detail}" for r in fm.get("runs") or [] if (detail := run_details(r))]
+    if rows and lines:
+        out["Runs"] += "\n\n" + "\n".join(lines)
     return out
 
 

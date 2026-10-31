@@ -324,7 +324,7 @@ def test_the_example_in_the_docs_is_a_valid_run_export():
 
 
 @pytest.mark.parametrize("mutate,needle", [
-    (lambda d: d.update(format="acadus-run/2"), "unknown run export format 'acadus-run/2'"),
+    (lambda d: d.update(format="acadus-run/3"), "unknown run export format 'acadus-run/3'"),
     (lambda d: d.pop("format"), "unknown run export format None"),
     (lambda d: d.update(project=""), "project '' does not match"),
     (lambda d: d["producer"].pop("id"), "producer.id is required"),

@@ -367,6 +367,16 @@
     };
   }
 
+  // The acadus-run/2 fields of a run (experiment, environment, target, params, seed) on one line; nothing for a run without them.
+  const runDetails = (run) => {
+    const { esc } = ui();
+    const parts = [run.experiment_id && `experiment ${esc(run.experiment_id)}`,
+      run.environment_identity && `environment ${esc(run.environment_identity.kind)} ${esc(run.environment_identity.identity)}`,
+      run.target && `target ${esc(run.target.name || "")}`, run.params && `params ${esc(JSON.stringify(run.params))}`,
+      run.seed != null && `seed ${esc(run.seed)}`].filter(Boolean);
+    return parts.length ? `<div class="by">${parts.join("; ")}</div>` : "";
+  };
+
   // One result: the statement, the outcome, the idea version it tested, and each run with its reproducibility note.
   async function viewResult({ rest }) {
     const { esc, enc, plural, sectionHead, fmtDate, trunc } = ui();
@@ -393,7 +403,8 @@
               <span class="tag ${n.reproducible ? "fill" : "ghost"}">${n.reproducible ? "reproducible" : "not reproducible"}</span></div>
             <p class="loc">${esc(n.note || "")}</p>
             <div class="by">${[run.script && `script ${esc(run.script)}`, run.exit_code != null && `exit code ${esc(run.exit_code)}`, run.at && esc(fmtDate(run.at)),
-              run.duration_ms != null && `${esc(Math.round(run.duration_ms / 1000))} s`, n.commit && `commit ${esc(String(n.commit).slice(0, 12))}`].filter(Boolean).join(", ")}</div></div>`; }).join("")
+              run.duration_ms != null && `${esc(Math.round(run.duration_ms / 1000))} s`, n.commit && `commit ${esc(String(n.commit).slice(0, 12))}`].filter(Boolean).join(", ")}</div>
+            ${runDetails(run)}</div>`; }).join("")
             || `<p class="empty">No runs.</p>`}</section></div>`,
     };
   }

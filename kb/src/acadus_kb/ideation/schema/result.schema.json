@@ -138,6 +138,17 @@
               },
               "produced_dirty": {
                 "type": "boolean"
+              },
+              "fingerprint_version": {
+                "enum": [
+                  1,
+                  2
+                ]
+              },
+              "patch_hash": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 256
               }
             }
           },
@@ -172,6 +183,110 @@
           },
           "failed": {
             "type": "boolean"
+          },
+          "runner": {
+            "enum": [
+              "acadus-exp",
+              "built-in"
+            ]
+          },
+          "state": {
+            "enum": [
+              "finished",
+              "failed",
+              "cancelled"
+            ]
+          },
+          "experiment_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "environment_identity": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "kind",
+              "identity"
+            ],
+            "properties": {
+              "kind": {
+                "enum": [
+                  "bare",
+                  "venv",
+                  "uv",
+                  "conda",
+                  "modules",
+                  "docker",
+                  "podman",
+                  "apptainer"
+                ]
+              },
+              "identity": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 1000
+              }
+            }
+          },
+          "target": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "name": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128
+              },
+              "host": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "kind"
+                ],
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64
+                  }
+                }
+              },
+              "scheduler": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "kind"
+                ],
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64
+                  }
+                }
+              },
+              "environment": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "kind"
+                ],
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64
+                  }
+                }
+              }
+            }
+          },
+          "params": {
+            "type": "object"
+          },
+          "seed": {
+            "type": "integer"
           }
         }
       }

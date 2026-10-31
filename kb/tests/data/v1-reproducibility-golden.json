@@ -1,0 +1,23 @@
+[
+  {
+    "commit": "3f1c9a7b52e04d8a6c1f90b3e7d2a4c58b6e0f19",
+    "dirty": false,
+    "failed": false,
+    "note": "Produced from a clean tree at commit 3f1c9a7b52e0; check out that commit, rerun, and compare the hashes.",
+    "reproducible": true
+  },
+  {
+    "commit": "3f1c9a7b52e04d8a6c1f90b3e7d2a4c58b6e0f19",
+    "dirty": true,
+    "failed": true,
+    "note": "This run failed (exited with code 2). Produced with uncommitted changes on top of commit 3f1c9a7b52e0; the commit alone does not reproduce it.",
+    "reproducible": false
+  },
+  {
+    "commit": null,
+    "dirty": false,
+    "failed": false,
+    "note": "Not reproducible from a commit: the project is not under git.",
+    "reproducible": false
+  }
+]
