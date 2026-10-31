@@ -36,6 +36,12 @@ resources at kb://papers/<id>.md and so on, including the human-owned
 review and never applies it. For semantic search over the PDFs themselves,
 use zotero-mcp; each paper's `source_ids.zotero` is the item key there."""
 
+READ_ONLY_INSTRUCTIONS = """\
+
+This server is read-only. It offers only the tools that read the knowledge
+base: no tool that writes (`mark`, `propose`, and the like) and no tool that
+calls a model is listed or accepted. Ignore any mention of such a tool above."""
+
 
 LAYER_INSTRUCTIONS = """
 
@@ -108,10 +114,13 @@ def _wrap(kb, t: Tool, who, layers=(), role=None, source: str = "mcp", explain_e
 
 
 def build_server(kb, user=None, role=None, tools=None, layers=(), source: str = "mcp", explain_errors: bool = False,
-                 paid_gate=None):
+                 paid_gate=None, read_only: bool = False):
     """`user` is the person whose reading state and notes `get`, `queue`, and
     `mark` use in a shared KB: an email, or a function returning the current
     one (a server resolves it per request). A personal KB ignores it.
+    `read_only` offers only the tools that do not write and do not call a
+    model (`paid`), whatever the role, and says so in the instructions; a
+    tool left out is not listed and a call to it is refused as unknown.
     `role` limits the tools to those that role may call (None: all, as on a
     local KB); `tools` names the ones to offer (None: all). `layers` is the
     layer selection a call uses when it names none (see layered.py); it
@@ -126,11 +135,14 @@ def build_server(kb, user=None, role=None, tools=None, layers=(), source: str = 
 
     Server, v2 = _load_server_class()
     kwargs = {"name": "acadus-kb", "instructions": INSTRUCTIONS + (LAYER_INSTRUCTIONS if federated(kb) else "")
-              + "".join("\n\n" + e.mcp_instructions for e in extensions.enabled(kb) if e.mcp_instructions)}
+              + "".join("\n\n" + e.mcp_instructions for e in extensions.enabled(kb) if e.mcp_instructions)
+              + (READ_ONLY_INSTRUCTIONS if read_only else "")}
     if v2:
         kwargs["version"] = __version__
     server = Server(**kwargs)
-    for t in select(names=tools, role=role, kb=kb):
+    for t in select(names=tools, role=role, writes=not read_only, kb=kb):
+        if read_only and (t.writes or t.paid):
+            continue
         server.tool(description=advertised_description(kb, t))(_wrap(kb, t, who, tuple(layers or ()), role, source, explain_errors, paid_gate))
     _register_resources(server, kb, v2)
     return server
@@ -178,8 +190,8 @@ def _register_resources(server, kb, v2: bool) -> None:
             return _read_rel(kb, f"registry/{name}")
 
 
-def serve(kb, user=None, layers=()) -> None:
-    build_server(kb, user=user, layers=layers).run("stdio")
+def serve(kb, user=None, layers=(), read_only: bool = False) -> None:
+    build_server(kb, user=user, layers=layers, read_only=read_only).run("stdio")
 
 
 LOOPBACK_HOSTS = ("127.0.0.1", "localhost", "::1")
@@ -216,7 +228,8 @@ class TokenGate:
         await self.app(scope, receive, send)
 
 
-def http_app(kb, token: str, user=None, role=None, host: str = "127.0.0.1", path: str = "/mcp", layers=()):
+def http_app(kb, token: str, user=None, role=None, host: str = "127.0.0.1", path: str = "/mcp", layers=(),
+             read_only: bool = False):
     """The MCP server as a streamable-HTTP ASGI app behind the token check.
     On a non-loopback bind the framework's Host-header allow-list (a defence
     against DNS rebinding in a browser) is off, since a remote client names
@@ -226,12 +239,13 @@ def http_app(kb, token: str, user=None, role=None, host: str = "127.0.0.1", path
     if not token:
         raise KBError("the HTTP transport needs an access token")
     security = None if host in LOOPBACK_HOSTS else TransportSecuritySettings(enable_dns_rebinding_protection=False)
-    app = build_server(kb, user=user, role=role, layers=layers).streamable_http_app(
+    app = build_server(kb, user=user, role=role, layers=layers, read_only=read_only).streamable_http_app(
         streamable_http_path=path, host=host, transport_security=security)
     return TokenGate(app, token)
 
 
-def serve_http(kb, host: str = "127.0.0.1", port: int = 8422, token: str | None = None, user=None, layers=()) -> None:
+def serve_http(kb, host: str = "127.0.0.1", port: int = 8422, token: str | None = None, user=None, layers=(),
+               read_only: bool = False) -> None:
     import os
     import secrets
 
@@ -239,4 +253,4 @@ def serve_http(kb, host: str = "127.0.0.1", port: int = 8422, token: str | None 
     token = token or os.environ.get("ACADUS_MCP_TOKEN") or secrets.token_urlsafe(24)
     print(f"acadus-kb MCP over HTTP for {kb.config.get('kb.name') or kb.root.name}: http://{host}:{port}/mcp", flush=True)
     print(f"send the token as 'Authorization: Bearer {token}'", flush=True)
-    uvicorn.run(http_app(kb, token, user=user, host=host, layers=layers), host=host, port=port, log_level="warning")
+    uvicorn.run(http_app(kb, token, user=user, host=host, layers=layers, read_only=read_only), host=host, port=port, log_level="warning")

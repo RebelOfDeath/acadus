@@ -28,6 +28,29 @@ For any other client, the server entry is the command
 `acadus-kb --kb /path/to/my-kb serve mcp` with no arguments of its own. Give
 each knowledge base its own server name to attach more than one.
 
+## Read-only mode
+
+`serve mcp --read-only` offers an agent the knowledge base to read and nothing
+to change it with. The server lists and accepts only the tools whose registry
+entry has `writes` false and that do not call a model; every other tool is not
+listed, and a call to one by name is refused as an unknown tool. The same
+holds over HTTP (`serve mcp --http --read-only`), and the `INSTRUCTIONS` text
+tells the client that the server is read-only.
+
+| Tools offered | Tools left out |
+|---|---|
+| `search`, `get`, `neighbors`, `path`, `challenges`, `contradictions`, `timeline`, `queue`, `sql`; with ideation enabled also `ideas`, `sessions`, `results`, `trajectory`, `transcripts`; any read tool an extension adds | `mark`, `propose`; with ideation enabled `idea_suggest`, `idea_ground`, `idea_edit`, `idea_contribute`, `session_new`, `session_say`, `session_recap`, `result_record`, `transcript_extract`; any extension tool that writes |
+
+`session_say`, `session_recap`, and `transcript_extract` call a model, so they
+are also left out for a reason of their own: a reading agent should not spend
+the owner's model budget. Resources (`kb://...`) are read-only already and stay.
+`mark` is left out although a reader may call it on the org server, because it
+changes the reading state. The flag is the one spelling; it does not depend on
+roles, so it works on a local knowledge base, which has none. The org server
+applies its own roles and read-only tokens ([server.md](server.md)).
+`acadus-kb agent install ... --read-only` registers the server with this flag
+([agents.md](agents.md)).
+
 ## Over HTTP
 
 `serve mcp --http` serves the same tools and resources as streamable HTTP, so

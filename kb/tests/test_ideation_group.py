@@ -861,7 +861,7 @@ def test_a_reply_with_no_user_starts_an_mcp_server_that_carries_no_identity(skb,
     assert cli._user(argparse.Namespace(user=None, no_user=False)) == ME
     started = {}
     import acadus_kb.mcp_server as mcp_server
-    monkeypatch.setattr(mcp_server, "serve", lambda kb, user=None, layers=(): started.update(user=user))
+    monkeypatch.setattr(mcp_server, "serve", lambda kb, user=None, layers=(), read_only=False: started.update(user=user))
     assert cli.main(["--kb", str(skb.root), "serve", "mcp", "--no-user"]) == 0
     assert started == {"user": None}
     # and the reply itself passes `anonymous` whenever it has no reader

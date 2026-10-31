@@ -39,12 +39,13 @@ def skill_dir(agent: str, scope: str) -> Path:
     return base / (".claude" if agent == "claude" else ".agents") / "skills" / SKILL
 
 
-def server_command(kb=None, docker: str | None = None) -> list[str]:
+def server_command(kb=None, docker: str | None = None, read_only: bool = False) -> list[str]:
+    tail = ["serve", "mcp", *(["--read-only"] if read_only else [])]
     if docker:
-        return ["docker", "exec", "-i", docker, "acadus-kb", "--kb", "/kb", "serve", "mcp"]
+        return ["docker", "exec", "-i", docker, "acadus-kb", "--kb", "/kb", *tail]
     if kb is None:
         raise KBError("no knowledge base: run inside one, pass --kb, or use --docker")
-    return [sys.executable, "-m", "acadus_kb", "--kb", str(kb.root), "serve", "mcp"]
+    return [sys.executable, "-m", "acadus_kb", "--kb", str(kb.root), *tail]
 
 
 def _run(cmd: list[str], steps: list[str], dry_run: bool, check: bool = True) -> bool:
@@ -74,7 +75,7 @@ def _mcp_remove(agent: str, name: str, scope: str) -> list[str]:
 
 
 def install(agent: str, scope: str = "user", kb=None, docker: str | None = None, name: str = SKILL,
-            dry_run: bool = False) -> dict:
+            dry_run: bool = False, read_only: bool = False) -> dict:
     steps: list[str] = []
     dest = skill_dir(agent, scope)
     steps.append(f"copy the {SKILL} skill to {dest}")
@@ -83,7 +84,7 @@ def install(agent: str, scope: str = "user", kb=None, docker: str | None = None,
             shutil.rmtree(dest)
         with resources.as_file(skill_source()) as src:
             shutil.copytree(src, dest, ignore=shutil.ignore_patterns("__pycache__"))
-    command = server_command(kb, docker)
+    command = server_command(kb, docker, read_only)
     _run(_mcp_remove(agent, name, scope), [], dry_run, check=False)
     ok = _run(_mcp_add(agent, name, scope, command), steps, dry_run)
     if agent == "codex" and scope != "user":

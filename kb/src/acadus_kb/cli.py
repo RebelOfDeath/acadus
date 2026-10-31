@@ -269,7 +269,10 @@ def cmd_agent(args) -> dict:
     if not args.docker:
         kb = _kb(args)
     fn = install if args.action == "install" else uninstall
-    res = fn(args.agent, scope=args.scope, kb=kb, docker=args.docker, name=args.name, dry_run=args.dry_run)
+    extra = {"read_only": True} if args.read_only else {}
+    if extra and args.action != "install":
+        raise KBError("--read-only belongs to `agent install`")
+    res = fn(args.agent, scope=args.scope, kb=kb, docker=args.docker, name=args.name, dry_run=args.dry_run, **extra)
     for step in res["steps"]:
         say(f"{'would ' if args.dry_run else ''}{step}")
     return res
@@ -553,10 +556,10 @@ def cmd_serve(args) -> dict:
         if args.http:
             from .mcp_server import serve_http
             serve_http(_kb(args), host=args.host, port=args.port or 8422, token=args.token, user=_user(args),
-                       layers=_layers(_kb(args), args))
+                       layers=_layers(_kb(args), args), read_only=args.read_only)
         else:
             from .mcp_server import serve
-            serve(_kb(args), user=_user(args), layers=_layers(_kb(args), args))
+            serve(_kb(args), user=_user(args), layers=_layers(_kb(args), args), read_only=args.read_only)
     elif args.what == "web":
         if args.http:
             raise KBError("--http belongs to `serve mcp`; the web UI is already HTTP")
@@ -1239,6 +1242,8 @@ def build_parser(with_extensions: bool = True) -> argparse.ArgumentParser:
                                    "mcp --http: access token; default is a random one, or ACADUS_MCP_TOKEN")
     s.add_argument("--open", action="store_true", help="web: open the browser")
     s.add_argument("--layer", metavar="LAYER", help="mcp: the layers a tool reads when its call names none (default: all)")
+    s.add_argument("--read-only", action="store_true",
+                   help="mcp: offer only the tools that neither write nor call a model; the rest are not listed and a call is refused")
     _user_option(s, "shared KB: whose reading state and notes the server shows and changes")
     s.add_argument("--no-user", action="store_true", help=argparse.SUPPRESS)     # no identity, not even ACADUS_USER (a reply with no user)
     s.set_defaults(func=cmd_serve)
@@ -1273,6 +1278,8 @@ def build_parser(with_extensions: bool = True) -> argparse.ArgumentParser:
                    help="claude: user config, ./.mcp.json, or this directory in your own config (local)")
     s.add_argument("--docker", metavar="CONTAINER", help="reach the MCP server with docker exec in this container")
     s.add_argument("--name", default="acadus-kb", help="the MCP server's name, to register more than one knowledge base")
+    s.add_argument("--read-only", action="store_true",
+                   help="install: register the server as `serve mcp --read-only`, so the agent can read the knowledge base and cannot write to it")
     s.add_argument("--dry-run", action="store_true")
     s.set_defaults(func=cmd_agent)
 

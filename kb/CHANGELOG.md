@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Read-only MCP server
+
+- `acadus-kb serve mcp --read-only` (stdio or `--http`) lists and accepts only the tools that do not write (`writes` false) and do not call a model (`paid`), extension tools included. `mark`, `propose`, and, with ideation, `idea_suggest`, `idea_ground`, `idea_edit`, `idea_contribute`, `session_new`, `session_say`, `session_recap`, `result_record`, and `transcript_extract` are not listed, and a call to one is refused as an unknown tool. The instructions say the server is read-only. Without the flag the tool list is unchanged.
+- `acadus-kb agent install claude|codex --read-only` registers the server with the flag, so an engine that cannot deny a tool by name (Codex) can still be given the knowledge base for reading.
+
 ### Filing ideation proposals from the command line
 
 - `acadus-kb ideation suggest`, `ideation propose-edit`, and `ideation propose-ground` file an `ideation-suggest`, `ideation-edit`, or `ideation-ground` proposal for a person to accept or drop. They run the code of the tools `idea_suggest`, `idea_edit`, and `idea_ground`, so the validation, the patch, and the JSON result are the same, and they apply nothing. A client that cannot speak MCP, such as the Acadus plugin, files its proposals this way.

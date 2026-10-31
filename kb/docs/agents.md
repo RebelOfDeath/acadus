@@ -38,6 +38,7 @@ acadus-kb agent install codex --scope project  # skill in ./.agents/skills (the 
 | `--scope user\|project\|local` | Where the skill and server go. `project` writes the knowledge base's absolute path into `./.mcp.json`, which is shared when committed; `local` keeps the server private to you and to this directory, which suits a knowledge base that belongs to one project |
 | `--docker CONTAINER` | Register `docker exec -i CONTAINER acadus-kb --kb /kb serve mcp` instead of a local process |
 | `--name NAME` | The server's name, to register several knowledge bases side by side (`acadus-kb-thesis`, `acadus-kb-team`) |
+| `--read-only` | `install` only: register the server as `serve mcp --read-only`, so the agent can read the knowledge base and cannot write to it or spend model budget ([mcp.md](mcp.md#read-only-mode)). It suits an engine that cannot deny a tool by name |
 | `--dry-run` | Print the steps without doing them |
 
 `agent install` copies the skill and calls `claude mcp add` or `codex mcp

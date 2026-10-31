@@ -132,11 +132,11 @@ The `ideation` command exists once the [ideation extension](ideation.md) is inst
 
 | Command | What it does |
 |---|---|
-| `serve mcp [--http] [--host H] [--port P] [--token T] [--layer LAYER] [--user EMAIL]` | The MCP server, on stdio or, with `--http`, as streamable HTTP at `/mcp` (default port 8422) behind an access token; see [mcp.md](mcp.md). `--user` names whose reading state `get`, `queue`, and `mark` use in a shared knowledge base. `--layer` is the layer selection a tool call uses when it names none (default: all, with upstreams) |
+| `serve mcp [--http] [--host H] [--port P] [--token T] [--layer LAYER] [--user EMAIL] [--read-only]` | The MCP server, on stdio or, with `--http`, as streamable HTTP at `/mcp` (default port 8422) behind an access token; see [mcp.md](mcp.md). `--user` names whose reading state `get`, `queue`, and `mark` use in a shared knowledge base. `--layer` is the layer selection a tool call uses when it names none (default: all, with upstreams). `--read-only` offers only the tools that neither write nor call a model ([mcp.md](mcp.md#read-only-mode)) |
 | `serve web [--host H] [--port P] [--token T] [--open] [--user EMAIL]` | The web UI and its JSON API; see [web-ui.md](web-ui.md). `--user` names whose reading state the UI shows and changes in a shared knowledge base |
 | `serve server [--config FILE] [--host H] [--port P]` | The org server (needs the `server` extra), on 127.0.0.1:8480 by default; see [server.md](server.md) |
 | `server init\|user\|group\|kb\|grant\|token ... [--config FILE]` | The org server's admin commands; see [server.md](server.md#the-admin-cli) |
-| `agent install\|uninstall claude\|codex [--scope user\|project\|local] [--docker CONTAINER] [--name NAME] [--dry-run]` | The skill and the MCP registration for Claude Code or Codex; see [agents.md](agents.md) |
+| `agent install\|uninstall claude\|codex [--scope user\|project\|local] [--docker CONTAINER] [--name NAME] [--read-only] [--dry-run]` | The skill and the MCP registration for Claude Code or Codex; `--read-only` (install only) registers the server as `serve mcp --read-only`; see [agents.md](agents.md) |
 | `quartz export DIR` | Copies the records into a Quartz checkout, with a home page and a starter config |
 
 ## Budgets
