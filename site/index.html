@@ -16,9 +16,9 @@
   <a class="mark" href="#top">Acadus<span>.</span></a>
   <nav>
     <a href="#loop">The loop</a>
-    <a href="#trace">Trace a number</a>
+    <a href="#stages">Stages</a>
+    <a href="#follow">One idea</a>
     <a href="#pieces">Pieces</a>
-    <a href="#status">Status</a>
   </nav>
 </header>
 
@@ -32,53 +32,136 @@
       <span class="line" style="--i:2">result<em>.</em></span>
     </h1>
     <div class="hero-foot">
-      <p class="lede">Acadus keeps the whole research loop in one IDE: the papers you read, the ideas they shape, the code and runs that test them, and the paper that reports them. Every step stays linked to the one before it, so any number in the paper can be traced back to where it came from.</p>
+      <p class="lede">Acadus keeps the entire research loop in one IDE: the papers you read, the ideas they shape, the code and runs that test them, and the paper that reports them. Every step stays linked to the one before it, so any number in the paper can be traced back to where it came from.</p>
       <p class="cue">Scroll</p>
     </div>
   </section>
 
-  <section class="loop" id="loop" aria-label="The research loop">
+  <section class="vision" id="loop" aria-label="The research loop">
+    <h2 class="section-title">The research loop</h2>
+    <p class="section-lede">Each stage hands the next one linked material. What was hard to build, what the experiments showed, and what the analysis revealed all flow back into the idea, and what you publish raises the next question.</p>
+    <div class="diagram"><svg class="loopmap" viewBox="0 0 1200 340" role="img" aria-label="Literature, ideation, implementation, experimentation, analysis, and writing in a row. Implementation, experimentation, and analysis feed back into ideation, and writing leads back to literature as new questions.">
+      <defs>
+        <marker id="ah" viewBox="0 0 10 10" refX="8" refY="5" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="11" orient="auto"><path d="M0 0 L10 5 L0 10 z"/></marker>
+        <marker id="ahs" viewBox="0 0 10 10" refX="8" refY="5" markerUnits="userSpaceOnUse" markerWidth="13" markerHeight="13" orient="auto"><path class="sig" d="M0 0 L10 5 L0 10 z"/></marker>
+      </defs>
+      <g class="row">
+        <text x="80" y="62">Literature</text>
+        <text x="282" y="62">Ideation</text>
+        <text x="504" y="62">Implementation</text>
+        <text x="752" y="62">Experiments</text>
+        <text x="966" y="62">Analysis</text>
+        <text x="1132" y="62">Writing</text>
+      </g>
+      <g class="flow">
+        <path class="draw" d="M158 54 H218" marker-end="url(#ah)"/>
+        <path class="draw" d="M344 54 H394" marker-end="url(#ah)"/>
+        <path class="draw" d="M614 54 H660" marker-end="url(#ah)"/>
+        <path class="draw" d="M846 54 H900" marker-end="url(#ah)"/>
+        <path class="draw" d="M1030 54 H1078" marker-end="url(#ah)"/>
+        <path class="draw back" d="M504 82 V128 Q504 138 494 138 H304 Q294 138 294 128 V84" marker-end="url(#ah)"/>
+        <path class="draw back" d="M752 82 V173 Q752 183 742 183 H292 Q282 183 282 173 V84" marker-end="url(#ah)"/>
+        <path class="draw back" d="M966 82 V218 Q966 228 956 228 H280 Q270 228 270 218 V84" marker-end="url(#ah)"/>
+        <path class="draw new" d="M1132 82 V286 Q1132 298 1120 298 H92 Q80 298 80 286 V86" marker-end="url(#ahs)"/>
+      </g>
+      <text class="note" x="316" y="158">what was hard to build</text>
+      <text class="note" x="316" y="203">what the experiments showed</text>
+      <text class="note" x="316" y="248">what the analysis revealed</text>
+      <text class="note signal" x="606" y="324">new questions</text>
+    </svg></div>
+  </section>
+
+  <section class="loop" id="stages" aria-label="The stages">
     <div class="loop-stage" aria-hidden="true">
       <svg class="ring" viewBox="0 0 400 400">
         <circle class="ring-base" cx="200" cy="200" r="150"/>
         <circle class="ring-fill" cx="200" cy="200" r="150"/>
         <g class="nodes"></g>
+        <g class="ills">
+          <!-- 0 Literature: papers linked to the concepts they share -->
+          <g class="ill" data-i="0">
+            <path class="draw thin" d="M152 158 L200 176 M252 160 L200 176 M200 176 L222 214 M152 158 L176 204 M222 214 L176 204 M252 160 L242 196"/>
+            <g class="paper"><rect x="134" y="132" width="34" height="44"/><path d="M141 144 H161 M141 152 H161 M141 160 H154"/></g>
+            <g class="paper"><rect x="236" y="134" width="34" height="44"/><path d="M243 146 H263 M243 154 H263 M243 162 H256"/></g>
+            <g class="paper"><rect x="205" y="214" width="34" height="44"/><path d="M212 226 H232 M212 234 H232 M212 242 H225"/></g>
+            <circle class="dot" cx="200" cy="176" r="6"/><circle class="dot" cx="176" cy="204" r="5"/><circle class="dot" cx="242" cy="196" r="5"/>
+          </g>
+          <!-- 1 Ideation: an idea set against the concepts and claims around it -->
+          <g class="ill" data-i="1">
+            <path class="draw thin" d="M200 196 L150 150 M200 196 L252 152 M200 196 L144 236"/>
+            <path class="draw thin dashed" d="M200 196 L258 238"/>
+            <circle class="dot" cx="150" cy="150" r="5"/><circle class="dot" cx="252" cy="152" r="5"/><circle class="dot" cx="144" cy="236" r="5"/><circle class="dot hollow" cx="258" cy="238" r="5"/>
+            <rect class="idea" x="186" y="182" width="28" height="28" transform="rotate(45 200 196)"/>
+          </g>
+          <!-- 2 Implementation: the idea connected to code on its own branch -->
+          <g class="ill" data-i="2">
+            <rect class="idea small" x="140" y="146" width="20" height="20" transform="rotate(45 150 156)"/>
+            <path class="draw thin" d="M162 156 H196"/>
+            <g class="code"><rect x="198" y="130" width="70" height="54"/><path d="M207 143 H237 M213 152 H253 M213 161 H245 M207 170 H229"/></g>
+            <path class="draw" d="M136 236 H268"/>
+            <path class="draw signalstroke" d="M164 236 Q178 210 198 210 H238 Q256 210 262 236"/>
+            <circle class="dot" cx="164" cy="236" r="4"/><circle class="dot signalfill" cx="210" cy="210" r="4"/><circle class="dot signalfill" cx="236" cy="210" r="4"/><circle class="dot" cx="262" cy="236" r="4"/>
+          </g>
+          <!-- 3 Experiments: a sweep, settings by seeds -->
+          <g class="ill grid" data-i="3"></g>
+          <!-- 4 Analysis: configurations compared, spread across seeds -->
+          <g class="ill" data-i="4">
+            <path class="draw thin" d="M140 252 H264"/>
+            <rect class="bar" x="152" y="214" width="22" height="38"/><rect class="bar" x="190" y="196" width="22" height="56"/><rect class="bar signal" x="228" y="168" width="22" height="84"/>
+            <path class="draw thin" d="M163 204 V224 M157 204 H169 M157 224 H169 M201 184 V208 M195 184 H207 M195 208 H207 M239 156 V180 M233 156 H245 M233 180 H245"/>
+          </g>
+          <!-- 5 Writing: a page whose number is tied to its result -->
+          <g class="ill" data-i="5">
+            <g class="code"><rect x="148" y="126" width="82" height="112"/><path d="M158 142 H218 M158 152 H218 M158 162 H204 M158 180 H218 M158 190 H190 M158 210 H218 M158 220 H206"/></g>
+            <rect class="numblock" x="194" y="185" width="24" height="10"/>
+            <path class="draw thin signalstroke" d="M218 190 H246 V230"/>
+            <rect class="bar signal" x="238" y="230" width="16" height="22"/>
+          </g>
+          <!-- 6 New questions: a result spawning the next idea -->
+          <g class="ill" data-i="6">
+            <rect class="idea" x="158" y="198" width="24" height="24" transform="rotate(45 170 210)"/>
+            <path class="draw signalstroke" d="M184 198 C210 150 246 150 246 182" marker-end="url(#ah2)"/>
+            <rect class="idea hollowidea" x="234" y="190" width="24" height="24" transform="rotate(45 246 202)"/>
+            <circle class="dot" cx="214" cy="240" r="4"/><circle class="dot" cx="232" cy="244" r="4"/><circle class="dot" cx="196" cy="246" r="4"/>
+          </g>
+          <defs><marker id="ah2" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 L10 5 L0 10 z"/></marker></defs>
+        </g>
       </svg>
       <div class="stage-name"><span class="stage-n">01</span><span class="stage-w">Literature</span></div>
     </div>
 
     <div class="steps">
-      <article class="step" data-stage="0" data-name="Literature">
+      <article class="step" data-name="Literature">
         <p class="step-n">01 / Literature</p>
         <h2>Every claim you lean on carries the passage it came from.</h2>
         <p class="today"><span class="tag">acadus-kb</span>Your papers, from Zotero or as PDFs, become a graph of concepts, claims, and open challenges. Each link is backed by a quote that is checked against the paper's text. Knowledge bases nest, so a thesis can read the lab's papers and the lab can read everyone's.</p>
       </article>
-      <article class="step" data-stage="1" data-name="Ideation">
+      <article class="step" data-name="Ideation">
         <p class="step-n">02 / Ideation</p>
         <h2>An idea meets the literature before any code exists.</h2>
         <p class="today"><span class="tag">acadus-kb, ideation</span>Talk an idea through, alone or with your group. The questions, hypotheses, and assumptions in it arrive as suggestions you accept or drop, each grounded in the claims that support or contest it. Ideas keep their versions, so a run can say exactly which one it tested.</p>
       </article>
-      <article class="step" data-stage="2" data-name="Implementation">
+      <article class="step" data-name="Implementation">
         <p class="step-n">03 / Implementation</p>
         <h2>A plan becomes code on its own branch, and nothing merges without you.</h2>
         <p class="today"><span class="tag">Acadus plugin</span>From an idea, the plugin drafts a plan for you to edit and approve. An agent builds it in a separate worktree, on Claude Code or Codex, and the plugin checks the result against the plan's definition of done. What turned out hard goes back to the idea as a suggestion.</p>
       </article>
-      <article class="step" data-stage="3" data-name="Experiments">
+      <article class="step" data-name="Experiments">
         <p class="step-n">04 / Experimentation</p>
         <h2>Runs go wherever the compute is, and remember what they ran.</h2>
         <p class="today"><span class="tag">acadus-exp</span>Run on this machine, on a server over SSH, or through Slurm on a cluster, in a plain interpreter, a virtual environment, conda, or a container, with no root needed. Sweeps cover parameters and seeds. Every run records its commit, its environment, and the hash of everything it read and wrote.</p>
       </article>
-      <article class="step" data-stage="4" data-name="Analysis">
+      <article class="step" data-name="Analysis">
         <p class="step-n">05 / Analysis</p>
         <h2>A result names the runs behind it and what they showed.</h2>
         <p class="today"><span class="tag">acadus-exp, acadus-kb</span>Compare configurations across seeds, aggregate them, and record the outcome as a result on the idea version it tested. The result keeps a copy of each run's fingerprint, so it stays checkable without the project. The idea's status changes only when you approve it.</p>
       </article>
-      <article class="step" data-stage="5" data-name="Writing">
+      <article class="step" data-name="Writing">
         <p class="step-n">06 / Writing</p>
         <h2>Every number in the paper knows where it came from.</h2>
         <p class="today"><span class="tag">Acadus plugin</span>Values and figures are bound into the LaTeX, so a changed input marks them stale and a regeneration brings them back in line. A value from a result that a newer run has replaced is flagged where it appears. Overleaf stays in sync.</p>
       </article>
-      <article class="step" data-stage="6" data-name="New questions">
+      <article class="step" data-name="New questions">
         <p class="step-n">07 / New questions</p>
         <h2>What you learned becomes the next idea.</h2>
         <p class="today"><span class="tag">all three</span>An idea's trajectory shows the papers it grew from, its versions, the plan and code, the experiments, and the results, in order. From a result, one click opens a new conversation that starts from what it showed.</p>
@@ -86,19 +169,67 @@
     </div>
   </section>
 
-  <section class="trace" id="trace" aria-label="Trace a number">
-    <div class="trace-head">
-      <p class="label">Trace a number <span>Example</span></p>
-      <p class="sentence">Showing uncertainty cut calibration error to <mark>4.1%</mark>.</p>
-    </div>
-    <ol class="chain">
-      <li class="link"><span class="k">In the paper</span><span class="v"><code>\acadusvalue{calibration_error}</code> in <code>results.tex</code>, fresh</span></li>
-      <li class="link"><span class="k">The value</span><span class="v"><code>$.error</code> of <code>out/calibration.json</code>, formatted <code>.1%</code></span></li>
-      <li class="link"><span class="k">The runs</span><span class="v">15 runs of <code>calibration</code>: 3 settings, 5 seeds, on a Slurm cluster, commit <code>3f1c9a7</code>, clean tree</span></li>
-      <li class="link"><span class="k">The code</span><span class="v">Plan <code>plan-uncertainty-k3x9q2</code>, built on branch <code>acadus/plan-uncertainty-k3x9q2</code>, every check passed</span></li>
-      <li class="link"><span class="k">The idea</span><span class="v">Version 2 of "Showing uncertainty improves calibration", now marked tested</span></li>
-      <li class="link"><span class="k">The literature</span><span class="v">Grounded in three claims, each with its quote and the page it is on</span></li>
-    </ol>
+  <section class="follow" id="follow" aria-label="One idea, followed">
+    <h2 class="section-title">One idea, followed</h2>
+    <p class="section-lede">A hypothesis from a master's thesis on legacy software modernization, as it sits in its knowledge base today. The steps after it are drawn to show where it goes next.</p>
+    <div class="diagram"><svg class="trail" viewBox="0 0 1200 520" role="img" aria-label="Two papers and a challenge ground the idea; the idea leads to a plan, a sweep of runs, a result, and a sentence in the thesis.">
+      <defs><marker id="ah3" viewBox="0 0 10 10" refX="8" refY="5" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="11" orient="auto"><path d="M0 0 L10 5 L0 10 z"/></marker></defs>
+      <g class="t-links">
+        <path class="draw" d="M300 92 C360 92 360 230 420 240" marker-end="url(#ah3)"/>
+        <path class="draw" d="M300 252 H420" marker-end="url(#ah3)"/>
+        <path class="draw dashedline" d="M300 412 C360 412 360 274 420 264" marker-end="url(#ah3)"/>
+        <path class="draw sketch" d="M720 252 H780" marker-end="url(#ah3)"/>
+        <path class="draw sketch" d="M906 252 H948" marker-end="url(#ah3)"/>
+        <path class="draw sketch" d="M1010 300 V352" marker-end="url(#ah3)"/>
+      </g>
+      <g class="t-node now" style="--d:0">
+        <rect x="20" y="40" width="280" height="104"/>
+        <text class="t-k" x="36" y="64">Paper, claim 7</text>
+        <text class="t-v" x="36" y="90">Kulkarni et al., 2025</text>
+        <text class="t-q" x="36" y="114">"... human-in-the-loop validation</text>
+        <text class="t-q" x="36" y="132">protocols to ensure reliability"</text>
+      </g>
+      <g class="t-node now" style="--d:1">
+        <rect x="20" y="200" width="280" height="104"/>
+        <text class="t-k" x="36" y="224">Paper, claim 6</text>
+        <text class="t-v" x="36" y="250">Zeng et al., 2026</text>
+        <text class="t-q" x="36" y="274">"... suggestions to be reviewed,</text>
+        <text class="t-q" x="36" y="292">approved, rejected, or refined"</text>
+      </g>
+      <g class="t-node now" style="--d:2">
+        <rect x="20" y="360" width="280" height="104"/>
+        <text class="t-k" x="36" y="384">Open challenge</text>
+        <text class="t-v" x="36" y="410">Functional equivalence in</text>
+        <text class="t-v" x="36" y="434">AI-driven code transformation</text>
+      </g>
+      <g class="t-node now idea" style="--d:3">
+        <rect x="420" y="170" width="300" height="164"/>
+        <text class="t-k" x="438" y="196">Idea, hypothesis, version 1</text>
+        <text class="t-v big" x="438" y="230">Gated agentic</text>
+        <text class="t-v big" x="438" y="262">modernization</text>
+        <text class="t-q" x="438" y="292">discover, approve, execute,</text>
+        <text class="t-q" x="438" y="312">verify, roll out</text>
+      </g>
+      <g class="t-node next" style="--d:4">
+        <rect x="780" y="208" width="126" height="88"/>
+        <text class="t-k" x="794" y="234">Plan</text>
+        <text class="t-v" x="794" y="260">a gated</text>
+        <text class="t-v" x="794" y="282">pipeline</text>
+      </g>
+      <g class="t-node next" style="--d:5">
+        <rect x="948" y="196" width="124" height="104"/>
+        <text class="t-k" x="962" y="222">Runs</text>
+        <g class="t-grid"></g>
+      </g>
+      <g class="t-node next" style="--d:6">
+        <rect x="900" y="352" width="220" height="112"/>
+        <text class="t-k" x="916" y="378">Result, then thesis</text>
+        <text class="t-v" x="916" y="404">regressions, gated vs.</text>
+        <text class="t-v" x="916" y="426">autonomous, bound into</text>
+        <text class="t-v" x="916" y="448">the results chapter</text>
+      </g>
+      <text class="t-legend" x="20" y="508">Solid: in the knowledge base today. Outlined: where the idea goes next.</text>
+    </svg></div>
   </section>
 
   <section class="pieces" id="pieces" aria-label="The pieces">
@@ -106,19 +237,16 @@
     <p class="section-lede">Each piece is useful alone, and each one stores plain files in git, so a person can read, edit, and review everything the tools write.</p>
     <div class="grid">
       <div class="piece">
-        <p class="v">0.2.0</p>
         <h3>Acadus</h3>
         <p class="what">The IDE plugin</p>
         <p>Provenance from code to paper, the plan and implementation flow, the Experiments and Runs views, the idea trajectory, and agent tools over MCP.</p>
       </div>
       <div class="piece">
-        <p class="v">2.1.0</p>
         <h3>acadus-kb</h3>
         <p class="what">The knowledge base</p>
         <p>Papers, concepts, claims, and challenges, with ideation, sessions, and results. A command line, a web UI, an MCP server, and an org server for shared knowledge bases.</p>
       </div>
       <div class="piece">
-        <p class="v">0.2.0</p>
         <h3>acadus-exp</h3>
         <p class="what">The experiment runner</p>
         <p>Runs and sweeps on any combination of host, scheduler, and environment, with the run format that the other two read.</p>
@@ -126,29 +254,16 @@
     </div>
   </section>
 
-  <section class="principles" aria-label="Principles">
+  <section class="behaves" aria-label="How it behaves">
     <h2 class="section-title">How it behaves</h2>
-    <ul>
-      <li data-reveal><b>Machines propose.</b> You approve merges, status changes, rewrites, and outcomes.</li>
-      <li data-reveal><b>Grounded.</b> Claims carry quotes, results carry their runs, and anything without a source says so.</li>
-      <li data-reveal><b>Files and git.</b> Every record is a file you can read, diff, and commit.</li>
-      <li data-reveal><b>Agents are users too.</b> Whatever a person can do, an agent connected to the IDE can do, within the same limits.</li>
-      <li data-reveal><b>Optional pieces.</b> A project that never starts a knowledge base pays nothing for it.</li>
-    </ul>
-  </section>
-
-  <section class="status" id="status" aria-label="Where it stands">
-    <h2 class="section-title">Where it stands</h2>
-    <div class="cols">
-      <div>
-        <p class="label">Works today</p>
-        <p>The loop runs end to end: from a paper to an idea, a plan, an agent's implementation, a sweep on a cluster, a recorded result, a value in the paper, and back to a new conversation about it.</p>
-      </div>
-      <div>
-        <p class="label">Next</p>
-        <p>Use it on real research and let what breaks set the order. After that: an agent harness of our own with a model you choose, stronger sandboxing for agents, and claims in the paper checked against the literature and the runs at once.</p>
-      </div>
-    </div>
+    <div class="diagram"><svg class="gate" viewBox="0 0 1200 330" role="img" aria-label="Agents propose a plan, a change, a status, a result, and a rewrite. You accept or drop each one. What you accept lands in git as a file.">
+      <text class="lane" x="0" y="50">Agents propose</text>
+      <text class="lane" x="0" y="172">You decide</text>
+      <text class="lane" x="0" y="294">Files in git</text>
+      <path class="draw thin" d="M230 166 H1190"/>
+      <path class="draw" d="M230 288 H1190"/>
+    </svg></div>
+    <p class="gate-cap">Machines propose and you decide. What you accept becomes a file you can read, diff, and commit, and anything without a source says so.</p>
   </section>
 
 </main>
