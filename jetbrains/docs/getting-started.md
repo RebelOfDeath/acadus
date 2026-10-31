@@ -14,6 +14,7 @@ compiled PDF, in about ten minutes.
 | The Claude Code CLI (`claude`), logged in | Prose rewrites, citation checks, template migration |
 | [TeXiFy IDEA](https://plugins.jetbrains.com/plugin/9473-texify-idea) (optional) | Gutter markers, inspections, hover values, and the Regenerate intention in `.tex` files |
 | The bundled MCP Server plugin, enabled (optional) | The `acadus_*` tools for agents; see [Agents](agents.md) |
+| [acadus-exp](https://github.com/JetBrains-Research/acadus-exp) (optional) | Running producers on a remote target, runs that outlive the IDE, and experiments; see [Running producers](running.md) |
 | [acadus-kb](https://github.com/JetBrains-Research/acadus-kb) 1.1.0 or later, 2.0.0 for servers and subscriptions (optional) | A knowledge base of the project's papers, and shared ones on an org server; see [Knowledge base](knowledge-base.md) |
 
 The optional acadus-exp helper (`acadus_exp.artifact`) needs Python 3.12 or later.

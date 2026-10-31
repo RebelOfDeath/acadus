@@ -48,6 +48,11 @@ an input changes ─▶ stale ─▶ regenerate ─▶ propagate ─▶ rewrite 
   [Running producers](docs/running.md).
 - **Experiments.** Sweeps of one producer over parameters and seeds run, are compared in a tab, and
   become manuscript values or one result in the knowledge base; see [Experiments](docs/experiments.md).
+- **Ideas to code.** With an [acadus-kb](https://github.com/JetBrains-Research/acadus-kb) knowledge base, an idea
+  becomes a plan, an agent implements it on its own branch in a worktree, and the idea's trajectory joins the
+  literature, plans, experiments, and runs on one timeline; see [Implementation](docs/implementation.md) and
+  [Ideas and results](docs/ideation.md). Every model or agent call runs as a job on a chosen engine (Claude Code,
+  Codex, or an OpenAI-compatible endpoint).
 - **Reviewable rewrites.** When a number changes, an AI backend (the Claude
   Code CLI by default) proposes a new wording for the sentence, shown as a
   diff to approve or reject. The number itself is always updated exactly.
@@ -64,11 +69,15 @@ Acadus needs PyCharm Professional 2025.3 to 2026.2. It is an internal
 JetBrains Research tool, so it is distributed through GitHub releases:
 
 1. Download `Acadus-<version>.zip` from the
-   [releases page](https://github.com/JetBrains-Research/acadus/releases).
+   [latest release](https://github.com/JetBrains-Research/acadus/releases/latest)
+   (currently [0.2.0](https://github.com/JetBrains-Research/acadus/releases/tag/0.2.0)).
 2. In PyCharm: **Settings > Plugins**, the gear icon, **Install Plugin from
    Disk…**, then restart.
 
-The Claude Code CLI (`claude`, logged in) powers prose rewrites, citation
+For running producers on other machines and for experiments, install
+[acadus-exp](https://github.com/JetBrains-Research/acadus-exp); the plugin
+offers to install it when it is missing. The Claude Code CLI (`claude`,
+logged in) powers prose rewrites, citation
 checks, and template migration; a TeX distribution with `latexmk` compiles
 the PDF. [Getting started](docs/getting-started.md) lists everything.
 
@@ -106,10 +115,11 @@ gives agents an `acadus` skill and a `CLAUDE.md` section. See
 | Project | What it does | Documentation |
 |---|---|---|
 | **Acadus** (this plugin) | Code-to-paper provenance inside PyCharm | [Acadus docs](https://crispy-umbrella-o85wk21.pages.github.io/) |
+| **[acadus-exp](https://github.com/JetBrains-Research/acadus-exp)** | Runs and experiments: producers and sweeps on this machine, over SSH, or on Slurm, with a checkable run record | [acadus-exp docs](https://friendly-adventure-nkvjo1w.pages.github.io/) |
 | **[acadus-kb](https://github.com/JetBrains-Research/acadus-kb)** | A knowledge graph of the papers you read: concepts, claims, open challenges, each backed by a quote. CLI, web UI, MCP server | [acadus-kb docs](https://didactic-adventure-wn74pkr.pages.github.io/) |
 
 The plugin opens a project's acadus-kb knowledge base in an editor tab and
-connects the project's agents to it. With acadus-kb 2.0.0 it can also sign in
+connects the project's agents to it. With acadus-kb 2.0.0 or later it can also sign in
 to an org server, subscribe the project's personal knowledge base to shared
 ones, and open a hosted knowledge base in the tab; see
 [Knowledge base](docs/knowledge-base.md).

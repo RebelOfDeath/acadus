@@ -69,7 +69,7 @@ Acadus is a PyCharm plugin (Kotlin, IntelliJ Platform Gradle Plugin v2.x) that p
 
 **Paper templates:** `src/main/resources/templates/<id>/` bundles real, unmodified venue class/style files (ACM, IEEE, NeurIPS, ICML, ICLR, AAAI — `PaperTemplate` enum in `ProjectScaffolder`), each with a `guidelines.md` (research notes), `SKILL.md` (style-adherence checklist, scaffolded to `.claude/skills/style-<id>/`), and `claude-md-snippet.md` (appended to the project's `CLAUDE.md`). `TemplateMigrationService` migrates a project between templates via a shadow copy + Claude Code reconciliation, reviewed through the shared partial-accept diff UI (`PartialAcceptDiffPanel`) that Overleaf conflict resolution also uses.
 
-**Plugin metadata:** `gradle.properties` has `group = com.jetbrains.acadus`, `version = 0.1.0`. `plugin.xml` is the descriptor.
+**Plugin metadata:** `gradle.properties` has `group = com.jetbrains.acadus`, `version = 0.2.0`. `plugin.xml` is the descriptor.
 
 **User docs:** `README.md` plus the flat pages in `docs/`, in the same structure and voice as the acadus-kb docs. `site/build.py` renders them into the documentation site (its `PAGES` list is the navigation order; add a new page there), and `.github/workflows/docs.yml` publishes it to `gh-pages` on every push to `main`. In-IDE help links to the pages through `AcadusWebHelpProvider`. `docs/vision.md` and `docs/knowledge-base-integration-plan.md` are internal notes, kept out of the site.
 

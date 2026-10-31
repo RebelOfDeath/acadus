@@ -4,44 +4,6 @@
 
 ### Added
 
-- The idea trajectory: one timeline for an idea across acadus-kb and the project. It joins what `acadus-kb ideation
-  trajectory` returns (versions, accepted literature grounding, sessions, related ideas, results with their experiment
-  and runs, status proposals) with the plans in `.acadus/plans/`, the implementation records, the experiments whose
-  `tests` name the idea, and the run records that name it. An implementation, an experiment, or a run seen on both sides is
-  one event. Open it from **Tools > Acadus > Idea Trajectory**, the Trajectory button of the Knowledge Base tab, a plan
-  or implementation record banner, the project view on a plan, record, or experiment file, the Experiments tab, or the
-  `acadus_idea_trajectory` tool. Rows filter by kind and version, and open the paper, the file, the experiment, the logs, or the commit range diff.
-- **Discuss this result**, offered after a result is recorded (from the Experiments tab and from the
-  `acadus_record_result` and `acadus_record_experiment_result` tools), starts an ideation session in the knowledge base
-  about it and opens it. acadus-kb cannot seed a session yet, so sending the result as the first turn, which calls a model,
-  asks first and shows acadus-kb's estimate. The `acadus_discuss_result` tool does the same with the same confirmations.
-
-### Changed
-
-- An implementing agent gets acadus-kb as `serve mcp --read-only` for every engine, with no tool denied. An acadus-kb
-  without that mode keeps the earlier rule (`claude-cli` only, write tools denied, a warning for other engines).
-
-### Fixed
-
-- The inspection for stale or unknown artifacts now fires on `\acadusvalue{id}` in TeXiFy's PSI (it matched one token, and
-  the macro is a command element of several).
-
-- The Experiments tab. With acadus-exp it lists the experiments of `.acadus/experiments/` (state, progress bar,
-  idea tested, problems), shows the selected one's planned runs and a comparison of its configurations (mean ± std,
-  n, min, max, failed and cancelled counts, sortable), and runs one after a `--dry-run` plan and a target pick,
-  cancels, aggregates, opens the experiment file and a run's logs. Running experiments are followed in the
-  background and found again on project open from their state files. See [Experiments](docs/experiments.md).
-- Promote a number into the manuscript from the comparison (a configuration's mean, std, min, max, or n from
-  `aggregate.json`, or one run's value): a value artifact on an `<experiment>_summary` producer plus
-  `\acadusvalue{id}` at the caret. The inspection "value from a superseded experiment result" warns when a newer
-  finished run of the same configuration exists, with the quick fix "Update to the latest result".
-- acadus-exp's run record of an `experiment aggregate` (it carries `aggregate_of`) is no longer read as a producer, so
-  its `aggregate` artifact no longer clashes between experiments.
-- `acadus_experiments`, `acadus_experiment_status`, `acadus_experiment_compare`, `acadus_run_experiment`,
-  `acadus_cancel_experiment`, and `acadus_record_experiment_result` agent tools. The last, and **Record Result** in the
-  tab, runs `acadus-exp experiment export` and the printed `acadus-kb ideation result add`, with fallbacks for an
-  acadus-kb that reads neither the experiment bundle nor `acadus-run/2`.
-
 - Producers run through acadus-exp, with the built-in runner as a fallback the person chooses. **Settings >
   Tools > Acadus > Runner** sets the runner per project (and a default for every project): `acadus-exp`
   (default) or `built-in`, plus the acadus-exp executable (found on `PATH`, in `~/.local/bin`, or in the
@@ -51,43 +13,6 @@
   fingerprints, and staleness already read. When acadus-exp is selected and missing nothing runs: a notification
   (and the result an agent gets) offers **Install acadus-exp** (`uv tool install`, or the command to copy) and **Use the
   built-in runner**, and the setting never changes without that click. See [Running producers](docs/running.md).
-- Runs survive an IDE restart. On project open the plugin asks acadus-exp for the runs in progress and follows each in
-  a background task with Cancel in the task view; when one ends a notification says how and offers to propagate a
-  finished run's outputs.
-- A target picker. With acadus-exp, Regenerate asks for a target when more than one is configured, preselecting the
-  producer's `target:` or the default and remembering the last choice per producer in the workspace file. **Check
-  target** shows each `acadus-exp targets check` result. The Provenance tab's context menu has **Regenerate on
-  Target…** and **Check Target…**.
-- The Runs tab shows state (`queued`, `running`, `finished`, `failed`, `cancelled`, `lost`), runner, target, and
-  scheduler detail (acadus-exp's `scheduler_state` and `scheduler_detail`, or any key with `slurm` or `pending` in its
-  name), and its context menu has **Cancel Run** and **Refresh Status**. A remote host that cannot be reached while
-  a run is watched is a connection problem, not a failure: the run is left alone and polling goes on.
-- Manifest version 2: `run:` (kinds `python` and `command`), `params`, `params_style`, and `target`. The plugin parses and
-  keeps them, runs a `python` block on either runner, and runs a `command` producer only through acadus-exp (the
-  built-in runner refuses it with a message). The JSON schema and [manifest documentation](docs/manifest.md#version-2)
-  cover it, and the plugin's own manifest writes keep every key.
-- Agent tools: `acadus_regenerate` and `acadus_regenerate_all_stale` follow the runner setting and take a `target`
-  (and `params` for the first); each run in the report says its runner, run id, state, and failure code.
-  `acadus_targets` lists the targets and `acadus_check_target` runs a target's checks. `acadus_list_producers` shows the
-  run kind, target, and parameter names.
-- `./gradlew expIntegrationTest` (opt-in, not part of `check`) runs the real acadus-exp on a tiny project and compares
-  its record and inputs hash with the plugin's own.
-
-- Implementation: from an idea in the knowledge base to code on a branch. **Plan from idea** (menu,
-  knowledge base tab button, `acadus_plan_idea`) drafts `.acadus/plans/<id>.md` with a `plan` job and
-  the prompt `plan/v1`; **Approve plan** (banner, menu, `acadus_approve_plan`) is the person's
-  decision. **Implement plan** (`acadus_implement_plan`) creates the branch `acadus/<plan id>` in a
-  worktree outside the project, writes the `acadus-implementation/1` record (acadus-exp owns the
-  format; tests validate against a vendored schema), runs an `implement` job (agentic, edit and run,
-  `implement/v1` system prompt, time and cost limits, acadus-exp over MCP, and acadus-kb read only for engines that can deny tools by name), and
-  checks the definition of done in the worktree: `manifest-valid`, `producer-declares-tests`,
-  `smoke-run`. Cancelling marks the record `abandoned`. Proposals drafted from the agent's summary
-  (`ideation-edit`, `ideation-suggest`) are filed through the acadus-kb CLI (`ideation suggest`, `ideation propose-edit`) only after you confirm
-  each one. Review opens the branch diff against the base commit; a merged branch is offered as
-  **Mark plan implemented**. New settings: worktree folder, limits, and MCP servers. New tools:
-  `acadus_plans`, `acadus_implementation_feedback`, `acadus_review_implementation`,
-  `acadus_mark_plan_implemented`, with the three above.
-
 - The agent job layer. Every model or agent call is now a job (`AgentJob`: role, kind, prompts,
   workspace, permission profile, MCP servers, output schema, limits) that the project service
   `AgentService` runs on an engine. Engines register under the extension point
@@ -105,32 +30,6 @@
   template migration prompt moved there unchanged. The Claude CLI **Validate** button and
   `acadus_check_environment` call the engine's `check()`. The citation check now requires the reply to
   have `checked` and `unresolved`, where a reply without them used to count as zero unresolved citations.
-
-- Run record version 2, the format acadus-exp specifies in its [Run format](https://github.com/JetBrains-Research/acadus-exp/blob/main/docs/run-format.md) page.
-  The built-in runner writes `schema_version: 2` and `runner: built-in`, a `state` and `state_history`
-  (`running` from the start of the command, then `finished`, `failed`, or `cancelled`), `fingerprint_version`,
-  `environment_identity`, `command`, `cwd`, `host_name`, `started_at` and `ended_at`, the hashes of the exact
-  stdout and stderr bytes, and for a dirty run a `patch_hash` over the uncommitted changes of tracked files and
-  the files the producer uses that git does not track. The record is replaced atomically. Records from before
-  still read, with the documented defaults, and are not rewritten. Unknown keys are kept.
-- Fingerprint version 2. The inputs hash holds an environment identity (`python=<version>`, plus
-  `lock=<hash>` when the project has a `uv.lock`, `poetry.lock`, or similar lockfile) instead of the interpreter's
-  path, so the same inputs give the same hash on any machine. Globs use a fixed ignore list and do not enter
-  symbolic links to folders, value formats are applied under `Locale.ROOT` (a machine set to a language
-  with a decimal comma no longer changes a hash), and the params and seed sections are in place for
-  acadus-exp's records. A format whose conversion the run format does not fix (`%e`, `%g`, `%s`) still renders in the
-  manuscript but its artifact gets no output hash. `graph.json` fingerprints record `fingerprintVersion`; one
-  without it is version 1 and is checked under version 1's rules, so an upgrade marks nothing stale, and each
-  producer moves to version 2 the next time it runs. A fingerprint of a version this build does not know is
-  stale with the reason `FINGERPRINT_VERSION`.
-- `acadus-run/2` exports, with the run's runner, state, and environment, the fingerprint's version and patch
-  hash, and stable refusal codes (new: `not-finished`, for a run that is still going or lost). `acadus_export_run`
-  takes an optional `format`, and `acadus_record_result` exports `/2` and falls back to `/1` when
-  acadus-kb answers that it does not know the format. The `/1` export is unchanged.
-- The Runs tab shows each run's state, runner, and environment kind.
-- `RunFormatFixturesTest` runs acadus-exp's shared fixtures (fingerprints, values, canonical JSON, git, records,
-  and exports) against the plugin's code, so both implementations are held to the same cases.
-
 - Two more agent engines, enforced permission profiles, and agent tools. The `openai-compatible` engine
   (completion jobs on any OpenAI chat-completions endpoint) replaces the HTTP rewrite backend: HTTP rewrites
   are now `rewrite` jobs, with the same endpoint, model, key and timeout settings, retries on 429 and 5xx,
@@ -143,7 +42,78 @@
   button for each engine, and the Claude CLI path moved there from AI Rewrite. New tools
   `acadus_agent_jobs` and `acadus_agent_engines` list recent jobs and the engines. `ClaudeCliBackend` is
   now `AgentJobRewriteBackend`, and `OpenAiHttpBackend` is gone.
-
+- The idea trajectory: one timeline for an idea across acadus-kb and the project. It joins what `acadus-kb ideation
+  trajectory` returns (versions, accepted literature grounding, sessions, related ideas, results with their experiment
+  and runs, status proposals) with the plans in `.acadus/plans/`, the implementation records, the experiments whose
+  `tests` name the idea, and the run records that name it. An implementation, an experiment, or a run seen on both sides is
+  one event. Open it from **Tools > Acadus > Idea Trajectory**, the Trajectory button of the Knowledge Base tab, a plan
+  or implementation record banner, the project view on a plan, record, or experiment file, the Experiments tab, or the
+  `acadus_idea_trajectory` tool. Rows filter by kind and version, and open the paper, the file, the experiment, the logs, or the commit range diff.
+- **Discuss this result**, offered after a result is recorded (from the Experiments tab and from the
+  `acadus_record_result` and `acadus_record_experiment_result` tools), starts an ideation session in the knowledge base
+  about it and opens it. acadus-kb cannot seed a session yet, so sending the result as the first turn, which calls a model,
+  asks first and shows acadus-kb's estimate. The `acadus_discuss_result` tool does the same with the same confirmations.
+- Implementation: from an idea in the knowledge base to code on a branch. **Plan from idea** (menu,
+  knowledge base tab button, `acadus_plan_idea`) drafts `.acadus/plans/<id>.md` with a `plan` job and
+  the prompt `plan/v1`; **Approve plan** (banner, menu, `acadus_approve_plan`) is the person's
+  decision. **Implement plan** (`acadus_implement_plan`) creates the branch `acadus/<plan id>` in a
+  worktree outside the project, writes the `acadus-implementation/1` record (acadus-exp owns the
+  format; tests validate against a vendored schema), runs an `implement` job (agentic, edit and run,
+  `implement/v1` system prompt, time and cost limits, acadus-exp over MCP, and acadus-kb read only for engines that can deny tools by name), and
+  checks the definition of done in the worktree: `manifest-valid`, `producer-declares-tests`,
+  `smoke-run`. Cancelling marks the record `abandoned`. Proposals drafted from the agent's summary
+  (`ideation-edit`, `ideation-suggest`) are filed through the acadus-kb CLI (`ideation suggest`, `ideation propose-edit`) only after you confirm
+  each one. Review opens the branch diff against the base commit; a merged branch is offered as
+  **Mark plan implemented**. New settings: worktree folder, limits, and MCP servers. New tools:
+  `acadus_plans`, `acadus_implementation_feedback`, `acadus_review_implementation`,
+  `acadus_mark_plan_implemented`, with the three above.
+- Run record version 2, the format acadus-exp specifies in its [Run format](https://github.com/JetBrains-Research/acadus-exp/blob/main/docs/run-format.md) page.
+  The built-in runner writes `schema_version: 2` and `runner: built-in`, a `state` and `state_history`
+  (`running` from the start of the command, then `finished`, `failed`, or `cancelled`), `fingerprint_version`,
+  `environment_identity`, `command`, `cwd`, `host_name`, `started_at` and `ended_at`, the hashes of the exact
+  stdout and stderr bytes, and for a dirty run a `patch_hash` over the uncommitted changes of tracked files and
+  the files the producer uses that git does not track. The record is replaced atomically. Records from before
+  still read, with the documented defaults, and are not rewritten. Unknown keys are kept.
+- `acadus-run/2` exports, with the run's runner, state, and environment, the fingerprint's version and patch
+  hash, and stable refusal codes (new: `not-finished`, for a run that is still going or lost). `acadus_export_run`
+  takes an optional `format`, and `acadus_record_result` exports `/2` and falls back to `/1` when
+  acadus-kb answers that it does not know the format. The `/1` export is unchanged.
+- Manifest version 2: `run:` (kinds `python` and `command`), `params`, `params_style`, and `target`. The plugin parses and
+  keeps them, runs a `python` block on either runner, and runs a `command` producer only through acadus-exp (the
+  built-in runner refuses it with a message). The JSON schema and [manifest documentation](docs/manifest.md#version-2)
+  cover it, and the plugin's own manifest writes keep every key.
+- Agent tools: `acadus_regenerate` and `acadus_regenerate_all_stale` follow the runner setting and take a `target`
+  (and `params` for the first); each run in the report says its runner, run id, state, and failure code.
+  `acadus_targets` lists the targets and `acadus_check_target` runs a target's checks. `acadus_list_producers` shows the
+  run kind, target, and parameter names.
+- A target picker. With acadus-exp, Regenerate asks for a target when more than one is configured, preselecting the
+  producer's `target:` or the default and remembering the last choice per producer in the workspace file. **Check
+  target** shows each `acadus-exp targets check` result. The Provenance tab's context menu has **Regenerate on
+  Target…** and **Check Target…**.
+- Runs survive an IDE restart. On project open the plugin asks acadus-exp for the runs in progress and follows each in
+  a background task with Cancel in the task view; when one ends a notification says how and offers to propagate a
+  finished run's outputs.
+- The Runs tab shows state (`queued`, `running`, `finished`, `failed`, `cancelled`, `lost`), runner, target, and
+  scheduler detail (acadus-exp's `scheduler_state` and `scheduler_detail`, or any key with `slurm` or `pending` in its
+  name), and its context menu has **Cancel Run** and **Refresh Status**. A remote host that cannot be reached while
+  a run is watched is a connection problem, not a failure: the run is left alone and polling goes on.
+- The Experiments tab. With acadus-exp it lists the experiments of `.acadus/experiments/` (state, progress bar,
+  idea tested, problems), shows the selected one's planned runs and a comparison of its configurations (mean ± std,
+  n, min, max, failed and cancelled counts, sortable), and runs one after a `--dry-run` plan and a target pick,
+  cancels, aggregates, opens the experiment file and a run's logs. Running experiments are followed in the
+  background and found again on project open from their state files. See [Experiments](docs/experiments.md).
+- Promote a number into the manuscript from the comparison (a configuration's mean, std, min, max, or n from
+  `aggregate.json`, or one run's value): a value artifact on an `<experiment>_summary` producer plus
+  `\acadusvalue{id}` at the caret. The inspection "value from a superseded experiment result" warns when a newer
+  finished run of the same configuration exists, with the quick fix "Update to the latest result".
+- `acadus_experiments`, `acadus_experiment_status`, `acadus_experiment_compare`, `acadus_run_experiment`,
+  `acadus_cancel_experiment`, and `acadus_record_experiment_result` agent tools. The last, and **Record Result** in the
+  tab, runs `acadus-exp experiment export` and the printed `acadus-kb ideation result add`, with fallbacks for an
+  acadus-kb that reads neither the experiment bundle nor `acadus-run/2`.
+- `./gradlew expIntegrationTest` (opt-in, not part of `check`) runs the real acadus-exp on a tiny project and compares
+  its record and inputs hash with the plugin's own.
+- `RunFormatFixturesTest` runs acadus-exp's shared fixtures (fingerprints, values, canonical JSON, git, records,
+  and exports) against the plugin's code, so both implementations are held to the same cases.
 - The run-to-idea link for acadus-kb's ideation extension ([Ideas and results](docs/ideation.md)).
   A run record now has a `run_id` (the file's prefix, as before) and the fingerprint as it was after
   that run: `inputs_hash`, `outputs_hash`, the full `produced_at_commit`, `produced_at`,
@@ -158,7 +128,6 @@
   have no hash, runs of one producer take turns, and `.acadus/exports/` is ignored by the plugin's
   file watcher and in new projects' `.gitignore`. The manifest may name the project (`project:`) for
   exports, and `python -m acadus.runner emit-manifest` keeps a producer's `tests`.
-
 - Org servers and shared knowledge bases (acadus-kb 2.0.0), for projects that choose them. A
   project's knowledge base can be reached as a **local folder** (as before), through a **command**
   prefix such as `docker exec -i NAME` or `ssh HOST`, or as a **server** connection (address,
@@ -180,7 +149,14 @@
   installed acadus-kb has no `contribute` command.
 - acadus-kb 1.1.0 stays the minimum for one local knowledge base. A server connection or a
   knowledge base with `[[upstreams]]` needs 2.0.0, and the message says so.
-
+- An optional literature knowledge base per project, built by acadus-kb 1.1.0 or later. Create
+  one in `literature/` (configurable as `acadus.knowledge-base.path`) or link an existing one,
+  browse it in an editor tab (the acadus-kb web UI, on a server shared by the projects that use
+  it and stopped when no tab shows it), and add papers or sync with acadus-kb's cost estimate
+  shown first and a per-run budget. Setup gives Claude Code in the project the acadus-kb skill,
+  the knowledge base's MCP server at local scope (so another open project never sees it), and a
+  `CLAUDE.md` section. Agents on the IDE's MCP server get nine `acadus_kb_*` tools, and
+  `acadus_status` reports the knowledge base. See `docs/knowledge-base.md`.
 - An Overview tab, first in the Acadus tool window: where the project stands (artifacts,
   producers, bindings, what is stale, the PDF), the Get Started checklist, and every area of
   Acadus in one line each with the action that starts it and a link to its documentation.
@@ -194,32 +170,26 @@
   (one with the `kind: values` shorthand), citations, agent skills, and a six-paper
   knowledge base in `literature/`.
 
-- An optional literature knowledge base per project, built by acadus-kb 1.1.0 or later. Create
-  one in `literature/` (configurable as `acadus.knowledge-base.path`) or link an existing one,
-  browse it in an editor tab (the acadus-kb web UI, on a server shared by the projects that use
-  it and stopped when no tab shows it), and add papers or sync with acadus-kb's cost estimate
-  shown first and a per-run budget. Setup gives Claude Code in the project the acadus-kb skill,
-  the knowledge base's MCP server at local scope (so another open project never sees it), and a
-  `CLAUDE.md` section. Agents on the IDE's MCP server get nine `acadus_kb_*` tools, and
-  `acadus_status` reports the knowledge base. See `docs/knowledge-base.md`.
-
-- Acadus tools for AI agents on the IDE's built-in MCP server (`acadus_*`, 44 tools in eight
-  toolsets, `src/main/kotlin/com/jetbrains/acadus/mcp/`). An agent connected to the IDE can
-  inspect provenance, declare artifacts, regenerate, review prose rewrites, compile, sync with
-  Overleaf, manage Zotero references, migrate templates and change settings. Review dialogs
-  become propose/apply call pairs; running code and pushing to Overleaf ask the user first
-  unless MCP brave mode is on; secrets are write-only. Registered through an optional
-  dependency on `com.intellij.mcpServer` (`acadus-mcp.xml`). See `docs/agents.md`.
-
 ### Changed
 
+- An implementing agent gets acadus-kb as `serve mcp --read-only` for every engine, with no tool denied. An acadus-kb
+  without that mode keeps the earlier rule (`claude-cli` only, write tools denied, a warning for other engines).
+- Fingerprint version 2. The inputs hash holds an environment identity (`python=<version>`, plus
+  `lock=<hash>` when the project has a `uv.lock`, `poetry.lock`, or similar lockfile) instead of the interpreter's
+  path, so the same inputs give the same hash on any machine. Globs use a fixed ignore list and do not enter
+  symbolic links to folders, value formats are applied under `Locale.ROOT` (a machine set to a language
+  with a decimal comma no longer changes a hash), and the params and seed sections are in place for
+  acadus-exp's records. A format whose conversion the run format does not fix (`%e`, `%g`, `%s`) still renders in the
+  manuscript but its artifact gets no output hash. `graph.json` fingerprints record `fingerprintVersion`; one
+  without it is version 1 and is checked under version 1's rules, so an upgrade marks nothing stale, and each
+  producer moves to version 2 the next time it runs. A fingerprint of a version this build does not know is
+  stale with the reason `FINGERPRINT_VERSION`.
 - The run format fixtures are acadus-exp's corrected ones. A version 1 record's `env_signature` reads as the
   environment identity `lock=<deps_hash>;python=<version>` (it was `deps=`), a value format with the `#` flag in
   any conversion, the `<` flag, an argument index, `%t`, or `%T` is refused for the output hash like `%e` and `%s`
   (the manuscript still shows the value), and the git cases include a staged change and a staged new file.
 - The Runs tab says `finished` where it said `succeeded`, to match the run state, and has Target and Detail columns
   in place of Environment.
-
 - Initialize Research Project, the New Project wizard, and `acadus_initialize_project` add
   `acadus-exp @ git+ssh://git@github.com/JetBrains-Research/acadus-exp.git` to `requirements.txt` instead of
   `acadus-provenance`, and leave a `requirements.txt` that already names acadus-exp alone. The example projects moved
@@ -228,7 +198,6 @@
   bytes the command wrote.
 - A run counts as the producer's last successful run when its record says `finished`. A record that still says
   `running` is not one.
-
 - Every action is under **Tools > Acadus**, in sections, in place of ten loose entries in the
   Tools menu and a group that was attached to no menu at all.
 - The tool window uses header tabs (Overview, Provenance, Issues, Runs, Zotero) in place of a
@@ -248,21 +217,13 @@
   Troubleshooting). `site/build.py` renders them into a site in acadus-kb's typography, which
   `.github/workflows/docs.yml` publishes to `gh-pages`, and both sites link to each other.
   In-IDE help topics point at the new pages.
-- kotlinx-serialization is no longer bundled; the plugin uses the IDE's copy, which the MCP
-  Server plugin's API is typed against. It is compiled against 1.8.1, the line PyCharm 2025.3
-  ships, with `-Xjvm-default=all`, so generated serializers no longer call the deprecated
-  `GeneratedSerializer.DefaultImpls` bridge (92 deprecated-API usages in the Plugin Verifier
-  report for 2025.3 down to none).
-- The generated values file path is now a per-project setting read in one place
-  (`AcadusProjectSettings.generatedValuesPath()`). The IDE-wide copy only seeds new projects.
-
-### Removed
-
-- The `acadus-provenance` Python package (`python/`). It moved to acadus-exp as `acadus_exp.artifact`, and
-  `import acadus` keeps working there through a deprecated shim. `ACADUS_PROJECT_ROOT` is still set for every run.
 
 ### Fixed
 
+- The inspection for stale or unknown artifacts now fires on `\acadusvalue{id}` in TeXiFy's PSI (it matched one token, and
+  the macro is a command element of several).
+- acadus-exp's run record of an `experiment aggregate` (it carries `aggregate_of`) is no longer read as a producer, so
+  its `aggregate` artifact no longer clashes between experiments.
 - A producer whose script was written outside the IDE turned stale right after regenerating,
   since the script was missing from the VFS when its fingerprint was recorded.
 - A failed LaTeX compile reported latexmk's uninformative last line; it now shows the TeX error
@@ -273,6 +234,36 @@
 - The Initialize dialog's preview listed files that already exist as new, and ignored checkbox
   changes. Sections appended to an existing `CLAUDE.md` now get a blank line before them.
 - Got It tooltips raised an error at every startup when their tab was not showing.
+
+### Removed
+
+- The `acadus-provenance` Python package (`python/`). It moved to acadus-exp as `acadus_exp.artifact`, and
+  `import acadus` keeps working there through a deprecated shim. `ACADUS_PROJECT_ROOT` is still set for every run.
+
+## [0.1.0] - 2026-10-03
+
+### Added
+
+- Acadus tools for AI agents on the IDE's built-in MCP server (`acadus_*`, 44 tools in eight
+  toolsets, `src/main/kotlin/com/jetbrains/acadus/mcp/`). An agent connected to the IDE can
+  inspect provenance, declare artifacts, regenerate, review prose rewrites, compile, sync with
+  Overleaf, manage Zotero references, migrate templates and change settings. Review dialogs
+  become propose/apply call pairs; running code and pushing to Overleaf ask the user first
+  unless MCP brave mode is on; secrets are write-only. Registered through an optional
+  dependency on `com.intellij.mcpServer` (`acadus-mcp.xml`). See `docs/agents.md`.
+
+### Changed
+
+- kotlinx-serialization is no longer bundled; the plugin uses the IDE's copy, which the MCP
+  Server plugin's API is typed against. It is compiled against 1.8.1, the line PyCharm 2025.3
+  ships, with `-Xjvm-default=all`, so generated serializers no longer call the deprecated
+  `GeneratedSerializer.DefaultImpls` bridge (92 deprecated-API usages in the Plugin Verifier
+  report for 2025.3 down to none).
+- The generated values file path is now a per-project setting read in one place
+  (`AcadusProjectSettings.generatedValuesPath()`). The IDE-wide copy only seeds new projects.
+
+### Fixed
+
 - Settings > Tools > Acadus saved project fields (manuscript root, Overleaf remote, Zotero
   options and more), the AI API key, and the Test connection / Sync now buttons to whichever
   project happened to be open first, not the one whose settings dialog it was. With several
@@ -669,7 +660,7 @@
 - Removed the Markdown example project (`acadus-demo`); LaTeX (`acadus-demo-latex`, `iris-classification`) is now the only supported manuscript format
 - Acadus is LaTeX-only going forward; Markdown binding syntax is no longer parsed, propagated, or displayed
 
-## [0.4.0] - 2026-07-02
+## [0.4.0-prototype] - 2026-07-02
 
 ### Added — Wave 3: LaTeX PDF Preview, SyncTeX, Docs, Onboarding
 
@@ -688,7 +679,7 @@
 - Mid-loop staleness re-checks now recompute instead of racing the cached snapshot
 - `statusFor` recomputes on every call by default, with an opt-in snapshot-first fast path for daemon consumers
 
-## [0.3.0] - 2026-07-02
+## [0.3.0-prototype] - 2026-07-02
 
 ### Fixed — P0 defects
 
@@ -748,7 +739,7 @@
 - Value-binding inlay hints; "Show unbound artifacts" panel
 - Opt-in regenerate-on-save
 
-## [0.2.0] - 2026-06-21
+## [0.2.0-prototype] - 2026-06-21
 
 ### Added — LaTeX Support (P0)
 
@@ -772,7 +763,7 @@
 - LaTeX golden path acceptance test
 - 113 total tests (64 new for LaTeX)
 
-## [0.1.0] - 2026-06-21
+## [0.1.0-prototype] - 2026-06-21
 
 ### Added
 
@@ -799,10 +790,11 @@
 - Example project (`acadus-demo`) for development and pitch demos
 - 49 functional tests including golden path integration test
 
-[Unreleased]: https://github.com/JetBrains-Research/acadus/compare/0.0.1-alpha.2...HEAD
+[Unreleased]: https://github.com/JetBrains-Research/acadus/compare/0.1.0...HEAD
+[0.1.0]: https://github.com/JetBrains-Research/acadus/compare/0.0.1-alpha.2...0.1.0
 [0.0.1-alpha.2]: https://github.com/JetBrains-Research/acadus/compare/0.0.1-alpha.1...0.0.1-alpha.2
 [0.0.1-alpha.1]: https://github.com/JetBrains-Research/acadus/compare/v0.4.0...0.0.1-alpha.1
-[0.4.0]: https://github.com/JetBrains-Research/acadus/compare/v0.3.0...v0.4.0
-[0.3.0]: https://github.com/JetBrains-Research/acadus/compare/v0.2.0...v0.3.0
-[0.2.0]: https://github.com/JetBrains-Research/acadus/compare/v0.1.0...v0.2.0
-[0.1.0]: https://github.com/JetBrains-Research/acadus/commits/v0.1.0
+[0.4.0-prototype]: https://github.com/JetBrains-Research/acadus/compare/v0.3.0...v0.4.0
+[0.3.0-prototype]: https://github.com/JetBrains-Research/acadus/compare/v0.2.0...v0.3.0
+[0.2.0-prototype]: https://github.com/JetBrains-Research/acadus/compare/v0.1.0...v0.2.0
+[0.1.0-prototype]: https://github.com/JetBrains-Research/acadus/commits/v0.1.0
