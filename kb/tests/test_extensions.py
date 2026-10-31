@@ -18,7 +18,7 @@ sys.path.insert(0, str(FIXTURE_DIR))
 
 import acadus_kb_testext as testext  # noqa: E402
 
-from acadus_kb import extensions, index, team, tools  # noqa: E402
+from acadus_kb import __version__, extensions, index, team, tools  # noqa: E402
 from acadus_kb.doctor import check  # noqa: E402
 from acadus_kb.init import init  # noqa: E402
 from acadus_kb.kb import KB, KBError, Store  # noqa: E402
@@ -164,7 +164,7 @@ def test_an_incompatible_extension_is_installed_but_not_enabled(golden_kb):
     kb = KB(golden_kb.root)
     with extensions.registered(replace(EXT, requires=">=9")):
         assert extensions.enabled(kb) == []
-        assert extensions.missing(kb) == [{"name": "testext", "reason": "needs acadus-kb >=9; this is 2.0.0"}]
+        assert extensions.missing(kb) == [{"name": "testext", "reason": f"needs acadus-kb >=9; this is {__version__}"}]
     assert extensions.missing(kb) == [{"name": "testext", "reason": "not installed"}]
     with extensions.registered(EXT):
         assert extensions.enabled(kb) == [EXT] and extensions.missing(kb) == []
@@ -1040,7 +1040,7 @@ def test_a_listed_extension_that_cannot_be_used_says_why(golden_kb, run):
     listing(golden_kb, "testext")
     with extensions.registered(declared(requires=">=9")):
         res = run("testext", "list")
-    assert res["status"] == "failure" and res["reason"] == "the testext extension is enabled but cannot be used: needs acadus-kb >=9; this is 2.0.0"
+    assert res["status"] == "failure" and res["reason"] == f"the testext extension is enabled but cannot be used: needs acadus-kb >=9; this is {__version__}"
 
 
 def test_search_kind_accepts_a_node_kind_of_an_enabled_extension(ekb, run, capsys):

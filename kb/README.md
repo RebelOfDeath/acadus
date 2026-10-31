@@ -86,6 +86,13 @@ overlay/                                                           your state on
   predicates (same as, close to, broader, narrower, related), suggested by
   label match and by a light model call, approved by a person, and exportable
   as SSSOM. See [Vocabulary](docs/vocabulary.md).
+- **Ideas and results, as an extension.** `acadus-kb extensions enable ideation`
+  adds ideas with versions and quote-checked grounding in the papers,
+  conversations that draw them out as suggestions you accept or drop, and
+  results that cite the runs of the [Acadus plugin](https://github.com/JetBrains-Research/acadus)
+  and [acadus-exp](https://github.com/JetBrains-Research/acadus-exp), with a
+  trajectory per idea. Other packages can add extensions of their own. See
+  [Ideation](docs/ideation.md).
 - **Your choice of model.** Calls go through the Claude CLI by default.
   `provider.kind = "codex-cli"` runs them through the Codex CLI on a ChatGPT
   plan. `provider.kind = "openai-compatible"` points them at OpenAI, a LiteLLM
@@ -106,11 +113,15 @@ overlay/                                                           your state on
 acadus-kb needs Python 3.12 or later and, for the model-backed stages, the
 [Claude Code](https://code.claude.com) CLI, logged in or with
 `ANTHROPIC_API_KEY` set. It is distributed inside the JetBrains Research
-organization, so install it from the repository:
+organization, so install it from the repository or from a
+[release](https://github.com/JetBrains-Research/acadus-kb/releases/latest)
+(the current one is [2.1.0](https://github.com/JetBrains-Research/acadus-kb/releases/tag/v2.1.0)):
 
 ```sh
 uv tool install git+ssh://git@github.com/JetBrains-Research/acadus-kb.git
 # or: pipx install git+ssh://git@github.com/JetBrains-Research/acadus-kb.git
+# or, from a wheel downloaded from the release page:
+uv tool install ./acadus_kb-2.1.0-py3-none-any.whl
 acadus-kb --version
 ```
 
@@ -237,10 +248,12 @@ and [Teams](docs/teams.md) cover the org server.
 | Project | What it does | Documentation |
 |---|---|---|
 | **[Acadus](https://github.com/JetBrains-Research/acadus)** (the PyCharm plugin) | Code-to-paper provenance inside PyCharm | [Acadus docs](https://crispy-umbrella-o85wk21.pages.github.io/) |
+| **[acadus-exp](https://github.com/JetBrains-Research/acadus-exp)** | Runs and experiments with a checkable run record, on this machine, over SSH, or on Slurm | [acadus-exp docs](https://friendly-adventure-nkvjo1w.pages.github.io/) |
 | **acadus-kb** (this project) | A knowledge graph of the papers you read: concepts, claims, open challenges, each backed by a quote. CLI, web UI, MCP server | [acadus-kb docs](https://didactic-adventure-wn74pkr.pages.github.io/) |
 
 The plugin opens a project's knowledge base in an editor tab and connects
-the project's agents to it; see its
+the project's agents to it, and its runs and experiments become results in the
+ideation extension; see its
 [Knowledge base](https://crispy-umbrella-o85wk21.pages.github.io/knowledge-base.html) page.
 
 ## Documentation

@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 2.1.0 (2026-10-31)
+
+Version 2.1 adds extensions and the first one, ideation, which keeps the ideas, conversations, and results around a research project next to the papers behind them and links them to the runs of the Acadus plugin and acadus-exp. It also adds a Codex provider, a read-only MCP server, and a way to seed a session. A knowledge base that enables no extension gives the same output as in 2.0, apart from the command list, the extra org server routes, and the stricter `--budget-usd` check listed below, and existing knowledge bases open without a migration.
+
 ### Session seeding
 
 - `acadus-kb ideation session new --seed TEXT|@FILE|@-` and the optional `seed` argument of the tool `session_new` (and `seed` on `POST /sessions`) start a session with opening context and call no model. The text is stored as `seed: {text, source?, by, at}` in the session's frontmatter, not as a turn, so turn numbers, replies, and the extraction work as before. `--seed-source REF` (`seed_source`) records where it came from, for example a result id.
