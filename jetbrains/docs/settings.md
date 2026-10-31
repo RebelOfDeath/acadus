@@ -123,6 +123,19 @@ no prompt text, reply, or key. AI agents read the records with `acadus_agent_job
 `acadus_agent_engines`, and change the settings with `acadus_get_settings` and `acadus_update_setting`
 (`agentDefaultEngine`, `agentEngine.<role>`, `agentModel.<role>`, `claudeCliExecutablePath`, `codexExecutablePath`).
 
+### Implementation
+
+The settings of [Implementation](implementation.md) jobs, under **Settings > Tools > Acadus > Implementation**.
+
+| Setting | Description |
+|---------|-------------|
+| **Worktree folder** | Where each implement job gets its git worktree (`<folder>/<plan id>`). Per project. Empty means `<project parent>/.acadus-worktrees/<project>/`. It must be outside the project and is created when missing |
+| **Time limit (minutes)** | How long an implement job may run before it is stopped and recorded as failed. Default 60 |
+| **Cost limit (USD)** | Passed to engines that can enforce a cost cap (`claude-cli` does). Default 10 |
+| **MCP servers** | Which servers the agent may use: the IDE's Acadus tools (when the IDE's MCP server is running), acadus-kb (only for `claude-cli`, with its write tools denied: acadus-kb has no read-only MCP mode, and other engines cannot deny tools by name), and `acadus-exp serve mcp` for the worktree |
+
+The `plan` and `implement` roles pick their engine and model in the Agents table.
+
 ## Project-level settings (`.idea/acadus.xml`)
 
 | Setting | Description |
@@ -138,6 +151,7 @@ no prompt text, reply, or key. AI agents read the records with `acadus_agent_job
 | **Local API base URL** (Zotero) | Base URL of the desktop client's local API (default `http://127.0.0.1:23119`) |
 | **Additional group ids** (Zotero) | Comma-separated fallback for a group library that doesn't show up via automatic discovery; usually left blank |
 | **.bib file path** (Zotero) | Where tracked references are propagated, relative to the LaTeX root document's directory (falling back to the manuscript root, then the project root, if no root document exists yet); default `references.bib` |
+| **Worktree folder** (Implementation) | See [Implementation](#implementation) above; stored per project |
 | **External knowledge base** | Absolute path of a knowledge base outside the project, for you only; empty uses the in-project folder, `acadus.knowledge-base.path` in `.acadus/acadus.conf` (default `literature`). See [Knowledge base](knowledge-base.md) |
 | **Connection** (Knowledge base) | How the project reaches its knowledge base: **Local folder** (default), **Command (Docker, SSH)**, or **Server**. See [Ways to reach a knowledge base](knowledge-base.md#ways-to-reach-a-knowledge-base) |
 | **Command prefix** (Knowledge base) | Command connection: the program and arguments that run a command there, such as `docker exec -i roham-kb` or `ssh lab-box`; the acadus-kb arguments are appended. Quotes group an argument with spaces; no shell runs it |

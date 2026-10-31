@@ -105,4 +105,21 @@ class AcadusMcpToolRegistrationTest : BasePlatformTestCase() {
         val description = acadusTools().single { it.descriptor.name == "acadus_record_experiment_result" }.descriptor.description
         assertTrue(description, "supported is false" in description && "experimentIncluded" in description)
     }
+
+    fun testImplementationToolsAreRegisteredWithTheirArguments() {
+        fun args(name: String) = acadusTools().single { it.descriptor.name == name }.descriptor.inputSchema.propertiesSchema.keys - "projectPath"
+        fun required(name: String) = acadusTools().single { it.descriptor.name == name }.descriptor.inputSchema.requiredProperties.toSet() - "projectPath"
+
+        assertEquals(setOf("ideaId"), required("acadus_plan_idea"))
+        assertEquals(setOf("status"), args("acadus_plans"))
+        assertEquals(setOf("planId"), required("acadus_approve_plan"))
+        assertEquals(setOf("planId", "commitPlan"), args("acadus_implement_plan"))
+        assertEquals(setOf("planId"), required("acadus_implement_plan"))
+        assertEquals(setOf("planId", "confirm"), args("acadus_implementation_feedback"))
+        assertEquals(setOf("planId"), required("acadus_implementation_feedback"))
+        assertEquals(setOf("planId"), required("acadus_review_implementation"))
+        assertEquals(setOf("planId", "force"), args("acadus_mark_plan_implemented"))
+        val feedback = acadusTools().single { it.descriptor.name == "acadus_implementation_feedback" }.descriptor.description
+        assertTrue(feedback, "confirm" in feedback && "brave mode" in feedback)
+    }
 }

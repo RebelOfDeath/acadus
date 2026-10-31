@@ -133,6 +133,7 @@ class KnowledgeBaseEditor(private val project: Project, private val file: Knowle
             labeled("Sync", AllIcons.Actions.Execute) { e ->
                 ActionManager.getInstance().getAction("Acadus.KnowledgeBase.Sync")?.let { com.intellij.openapi.actionSystem.ex.ActionUtil.performAction(it, e) }
             },
+            labeled("Plan from idea", AllIcons.Actions.Lightning) { com.jetbrains.acadus.ui.implementation.ImplementationFlows.planFromIdea(project, currentIdeaId()) },
             labeled("Reload", AllIcons.Actions.Refresh) { reload() },
             labeled("Open in Browser", AllIcons.General.Web) { source?.let { BrowserUtil.browse(it.externalUrl) } },
             labeled("Help", AllIcons.Actions.Help) {
@@ -221,6 +222,10 @@ class KnowledgeBaseEditor(private val project: Project, private val file: Knowle
         show(browser.component)
         browser.loadURL(source.entryUrl(file.route))
     }
+
+    /** The idea the page shows (`#/x/ideation/idea/<id>`), or null when it shows something else. */
+    private fun currentIdeaId(): String? =
+        Regex("#/x/ideation/idea/(idea-[a-z0-9-]+-[a-z2-7]{6})").find(browser?.cefBrowser?.url.orEmpty())?.groupValues?.get(1)
 
     /** Moves the open page to [route] without reloading it; the UI routes on the hash. */
     fun navigate(route: String) {

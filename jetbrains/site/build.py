@@ -34,6 +34,7 @@ PAGES = [
     ("references", "docs/references.md", "References"),
     ("knowledge-base", "docs/knowledge-base.md", "Knowledge base"),
     ("ideation", "docs/ideation.md", "Ideas and results"),
+    ("implementation", "docs/implementation.md", "Implementation"),
     ("ai-rewrites", "docs/ai-rewrites.md", "AI rewrites"),
     ("agents", "docs/agents.md", "Agents"),
     ("settings", "docs/settings.md", "Settings"),

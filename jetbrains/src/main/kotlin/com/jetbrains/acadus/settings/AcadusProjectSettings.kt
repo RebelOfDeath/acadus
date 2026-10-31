@@ -50,6 +50,8 @@ class AcadusProjectSettings(private val project: Project) :
         // A knowledge base outside the project, as an absolute path. Per user, since the path is
         // machine-specific; overrides acadus.knowledge-base.path in .acadus/acadus.conf.
         var knowledgeBaseExternalPath: String = "",
+        // Where implement jobs get their git worktrees. Blank means <project parent>/.acadus-worktrees/<project>/.
+        var implementationWorktreeRoot: String = "",
         // The project directory and acadus-kb version agents were last connected for, so a moved
         // project or an upgraded acadus-kb shows up as needing a reconnect.
         var knowledgeBaseAgentsConnectedPath: String = "",

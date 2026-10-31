@@ -15,5 +15,6 @@
         <mcpToolset implementation="com.jetbrains.acadus.mcp.AcadusIdeationToolset"/>
         <mcpToolset implementation="com.jetbrains.acadus.mcp.AcadusExperimentsToolset"/>
         <mcpToolset implementation="com.jetbrains.acadus.mcp.AcadusAgentsToolset"/>
+        <mcpToolset implementation="com.jetbrains.acadus.mcp.AcadusImplementationToolset"/>
     </extensions>
 </idea-plugin>

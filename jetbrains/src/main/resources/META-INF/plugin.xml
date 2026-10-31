@@ -57,6 +57,9 @@
         <projectService serviceImplementation="com.jetbrains.acadus.settings.AcadusWorkspaceSettings"/>
         <applicationService serviceImplementation="com.jetbrains.acadus.settings.AcadusRunnerDefaults"/>
         <projectService serviceImplementation="com.jetbrains.acadus.agents.AgentService"/>
+        <projectService serviceImplementation="com.jetbrains.acadus.implementation.PlanService"/>
+        <projectService serviceImplementation="com.jetbrains.acadus.implementation.ImplementationService"/>
+        <projectService serviceImplementation="com.jetbrains.acadus.implementation.FeedbackService"/>
         <projectService serviceImplementation="com.jetbrains.acadus.adapters.AiRewriteService"/>
         <projectService serviceImplementation="com.jetbrains.acadus.engine.ClaimGroundingService"/>
         <projectService serviceImplementation="com.jetbrains.acadus.adapters.ArsAdapter"/>
@@ -93,6 +96,8 @@
         <projectService serviceImplementation="com.jetbrains.acadus.engine.SkillRegistryService"/>
 
         <postStartupActivity implementation="com.jetbrains.acadus.startup.AcadusStartupActivity"/>
+        <postStartupActivity implementation="com.jetbrains.acadus.ui.implementation.ImplementationStartup"/>
+        <editorNotificationProvider implementation="com.jetbrains.acadus.ui.implementation.PlanEditorNotification"/>
 
         <directoryProjectGenerator
             implementation="com.jetbrains.acadus.newproject.AcadusProjectGenerator"/>
@@ -183,6 +188,24 @@
                         class="com.jetbrains.acadus.actions.kb.ConnectAgentsToKnowledgeBaseAction"/>
             </group>
             <separator text="Overleaf"/>
+            <group id="Acadus.ImplementationGroup" text="Implementation" popup="true">
+                <action id="Acadus.Implementation.PlanFromIdea" text="Plan from Idea..."
+                        description="Draft an implementation plan for an idea in the knowledge base"
+                        class="com.jetbrains.acadus.actions.implementation.PlanFromIdeaAction"/>
+                <action id="Acadus.Implementation.ApprovePlan" text="Approve Plan..."
+                        description="Approve a draft plan so an agent can implement it"
+                        class="com.jetbrains.acadus.actions.implementation.ApprovePlanAction"/>
+                <action id="Acadus.Implementation.ImplementPlan" text="Implement Plan..."
+                        description="Start an agent on an approved plan, on its own branch and worktree"
+                        class="com.jetbrains.acadus.actions.implementation.ImplementPlanAction"/>
+                <action id="Acadus.Implementation.Review" text="Review Implementation..."
+                        description="Open the branch diff against the commit it started from"
+                        class="com.jetbrains.acadus.actions.implementation.ReviewImplementationAction"/>
+                <action id="Acadus.Implementation.MarkImplemented" text="Mark Plan Implemented..."
+                        description="Mark an approved plan implemented after its branch is merged"
+                        class="com.jetbrains.acadus.actions.implementation.MarkPlanImplementedAction"/>
+            </group>
+
             <action id="Acadus.ConnectOverleaf"
                     class="com.jetbrains.acadus.actions.ConnectOverleafAction"
                     text="Connect to Overleaf…"/>

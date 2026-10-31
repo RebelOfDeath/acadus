@@ -61,7 +61,13 @@ class AcadusSettings : PersistentStateComponent<AcadusSettings.State> {
         // Agent jobs: the engine a role uses when its row names none, and the role rows. Nothing
         // switches engine on its own; see com.jetbrains.acadus.agents.AgentRoleResolver.
         var agentDefaultEngine: String = "claude-cli",
-        var agentRoles: MutableList<AgentRoleEntry> = mutableListOf()
+        var agentRoles: MutableList<AgentRoleEntry> = mutableListOf(),
+        // Implement jobs (see com.jetbrains.acadus.implementation): limits and the MCP servers the agent may use.
+        var implementTimeoutMinutes: Int = 60,
+        var implementMaxCostUsd: Double = 10.0,
+        var implementMcpIde: Boolean = true,
+        var implementMcpKb: Boolean = true,
+        var implementMcpExp: Boolean = true
     )
 
     private var myState = State()

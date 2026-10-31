@@ -130,6 +130,7 @@ ones, and open a hosted knowledge base in the tab; see
 | [References](docs/references.md) | Zotero libraries, the tracked `.bib` file, and citation checking |
 | [Knowledge base](docs/knowledge-base.md) | A project's acadus-kb knowledge base, shared knowledge bases on an org server, in the IDE and for agents |
 | [Ideas and results](docs/ideation.md) | Linking a run to an idea version in acadus-kb: `tests` in the manifest, run exports, recording a result |
+| [Implementation](docs/implementation.md) | From an idea to a plan, an agent on its own branch and worktree, the definition of done, feedback to the idea, and review |
 | [AI rewrites](docs/ai-rewrites.md) | Rewrite backends and the HOCON configuration layers |
 | [Agents](docs/agents.md) | The `acadus_*` MCP tools, reviews as call pairs, and safety |
 | [Settings](docs/settings.md) | Every setting, IDE-wide and per project |

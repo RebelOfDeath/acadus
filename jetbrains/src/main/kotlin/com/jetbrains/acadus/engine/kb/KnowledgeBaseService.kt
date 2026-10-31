@@ -538,6 +538,120 @@ class KnowledgeBaseService(private val project: Project) : Disposable {
         return run(listOf("ideation", "result", "add") + addArgs, PLAN_TIMEOUT_MS, indicator).also { refreshIfFolder() }
     }
 
+    // --- Ideas: planning and feedback ----------------------------------------------------
+
+    /** What the plugin reads of an idea: the fields a plan needs, plus acadus-kb's whole answer. */
+    data class KbIdea(
+        val id: String,
+        val type: String,
+        val title: String,
+        val statement: String,
+        val status: String,
+        val version: Int,
+        /** The knowledge base's id (`kb-...`), from the idea's `ref`, when acadus-kb reported one. */
+        val kbId: String?,
+        /** One line per accepted grounding entry: target, relation, and the quote. */
+        val grounding: List<String>,
+        /** One line per event of the idea's trajectory, oldest first. */
+        val trajectory: List<String>
+    )
+
+    /** One idea of the list, for a chooser. */
+    data class KbIdeaRow(val id: String, val title: String, val type: String, val status: String, val version: Int)
+
+    /** Why ideas cannot be read for this connection, or null. A folder or a command connection can; a hosted one has no CLI to ask. */
+    fun ideationProblem(): String? = when (connection().kind) {
+        KbConnectionKind.SERVER -> "This project's knowledge base is reached by a server connection, which the plugin cannot read an idea from. " +
+            "Connect a local folder or a command in Settings."
+        else -> tool().problem(false) ?: if (!ideationSupported()) {
+            "The installed acadus-kb${tool().version?.let { " $it" } ?: ""} has no `ideation` command. Upgrade it with `uv tool upgrade acadus-kb`, " +
+                "then run `acadus-kb extensions enable ideation` in the knowledge base."
+        } else null
+    }
+
+    private fun requireIdeation() {
+        ideationProblem()?.let { throw KnowledgeBaseException(it) }
+    }
+
+    /** `acadus-kb ideation show ID` and `ideation trajectory ID`, folded into a [KbIdea]. */
+    fun idea(id: String, indicator: ProgressIndicator? = null): KbIdea {
+        requireIdeation()
+        val clean = id.trim()
+        if (clean.isEmpty()) throw KnowledgeBaseException("Name the idea (an id like idea-trust-calibration-probe-k3x9q2).")
+        val show = run(listOf("ideation", "show", clean), PLAN_TIMEOUT_MS, indicator)
+        val body = show.json
+        if (!show.ok || body == null) throw KnowledgeBaseException("Idea $clean was not found in the knowledge base: ${show.failureMessage()}")
+        fun text(o: JsonObject?, key: String) = (o?.get(key) as? kotlinx.serialization.json.JsonPrimitive)?.contentOrNull.orEmpty()
+        val current = body["current"] as? JsonObject
+        val front = body["frontmatter"] as? JsonObject
+        val ref = text(body, "ref")
+        val grounding = (body["grounding"] as? JsonArray).orEmpty().mapNotNull { it as? JsonObject }.map { g ->
+            "${text(g, "target")} (${text(g, "relation")}): \"${text(g, "evidence")}\""
+        }
+        val trajectory = run(listOf("ideation", "trajectory", clean), PLAN_TIMEOUT_MS, indicator).json
+            ?.get("events").let { it as? JsonArray }.orEmpty().mapNotNull { it as? JsonObject }.map { e ->
+                val kind = text(e, "kind")
+                val detail = listOf("statement", "outcome", "title", "status", "target").map { text(e, it) }.firstOrNull { it.isNotBlank() }.orEmpty()
+                "${text(e, "at")} $kind $detail".trim()
+            }
+        return KbIdea(
+            id = clean,
+            type = text(current, "type").ifBlank { text(front, "type") },
+            title = text(front, "title"),
+            statement = text(current, "statement").ifBlank { text(front, "statement") },
+            status = text(front, "status"),
+            version = (current?.get("version") as? kotlinx.serialization.json.JsonPrimitive)?.intOrNull
+                ?: (front?.get("version") as? kotlinx.serialization.json.JsonPrimitive)?.intOrNull ?: 1,
+            kbId = Regex("^acadus-kb:(kb-[0-9a-z]+)/").find(ref)?.groupValues?.get(1),
+            grounding = grounding,
+            trajectory = trajectory
+        )
+    }
+
+    /** `acadus-kb ideation list`, newest change first as acadus-kb returns it. */
+    fun ideas(limit: Int = 100, indicator: ProgressIndicator? = null): List<KbIdeaRow> {
+        requireIdeation()
+        val res = run(listOf("ideation", "list", "--layer=local", "--limit=$limit"), PLAN_TIMEOUT_MS, indicator)
+        if (!res.ok) throw KnowledgeBaseException("Listing ideas failed: ${res.failureMessage()}")
+        return (res.json?.get("ideas") as? JsonArray).orEmpty().mapNotNull { it as? JsonObject }.map { o ->
+            fun s(k: String) = (o[k] as? kotlinx.serialization.json.JsonPrimitive)?.contentOrNull.orEmpty()
+            KbIdeaRow(s("id").ifBlank { s("idea_id") }, s("title"), s("type"), s("status"), (o["version"] as? kotlinx.serialization.json.JsonPrimitive)?.intOrNull ?: 1)
+        }
+    }
+
+    /**
+     * `acadus-kb ideation suggest`: files an `ideation-suggest` proposal for a person to accept or drop.
+     * It never creates the idea. Every value is passed as `--flag=value`, so one that starts with `-` is
+     * never read as a flag.
+     */
+    fun fileSuggestion(type: String, title: String, statement: String, rationale: String, indicator: ProgressIndicator? = null): AcadusKbCli.Result {
+        requireIdeation()
+        return asSomeone(listOf("ideation", "suggest", "--type=$type", "--title=$title", "--statement=$statement", "--rationale=$rationale"), indicator)
+    }
+
+    /** `acadus-kb ideation propose-edit IDEA`: files an `ideation-edit` proposal. It never changes the idea. */
+    fun fileEdit(ideaId: String, statement: String, rationale: String, indicator: ProgressIndicator? = null): AcadusKbCli.Result {
+        requireIdeation()
+        return asSomeone(listOf("ideation", "propose-edit", ideaId, "--rationale=$rationale", "--statement=$statement"), indicator)
+    }
+
+    /**
+     * Runs a command that records who acted. acadus-kb takes the name from `--user`, then `ACADUS_USER`, then the knowledge
+     * base repository's `user.email`. When it finds none ("who is acting?"), the project's own git `user.email` is passed
+     * as `--user` and the command repeated; with no such email the refusal is returned as it is.
+     */
+    private fun asSomeone(args: List<String>, indicator: ProgressIndicator?): AcadusKbCli.Result {
+        var res = run(args, PLAN_TIMEOUT_MS, indicator)
+        if (!res.ok && "who is acting" in res.failureMessage()) {
+            val email = runCatching {
+                val out = ProcessBuilder("git", "config", "user.email").directory(baseDir()).redirectErrorStream(false).start()
+                out.inputStream.readBytes().toString(Charsets.UTF_8).trim().also { out.waitFor() }
+            }.getOrDefault("")
+            if (email.isNotEmpty()) res = run(args + "--user=$email", PLAN_TIMEOUT_MS, indicator)
+        }
+        return res.also { refreshIfFolder() }
+    }
+
     // --- Setup ---------------------------------------------------------------------------
 
     /**

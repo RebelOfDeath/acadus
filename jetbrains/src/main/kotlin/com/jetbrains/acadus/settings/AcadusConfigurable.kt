@@ -70,6 +70,12 @@ class AcadusConfigurable(openedFor: Project) : Configurable {
     private var zoteroLocalApiBaseUrl = "http://127.0.0.1:23119"
     private var zoteroAdditionalGroupIds = ""
     private var zoteroBibPath = "references.bib"
+    private var implWorktreeRoot = ""
+    private var implTimeoutMinutes = 60
+    private var implMaxCostUsd = "10.0"
+    private var implMcpIde = true
+    private var implMcpKb = true
+    private var implMcpExp = true
     private var acadusKbExecutablePath = "acadus-kb"
     private var knowledgeBaseBudget = "5.0"
     private var knowledgeBaseExternalPath = ""
@@ -108,6 +114,15 @@ class AcadusConfigurable(openedFor: Project) : Configurable {
                     textField().bindText(::manuscriptRoot)
                 }
             }
+
+            acadusImplementationGroup(
+                worktreeRoot = ::implWorktreeRoot,
+                timeoutMinutes = ::implTimeoutMinutes,
+                maxCostUsd = ::implMaxCostUsd,
+                mcpIde = ::implMcpIde,
+                mcpKb = ::implMcpKb,
+                mcpExp = ::implMcpExp
+            )
 
             group("Execution") {
                 row(AcadusBundle.message("settings.executionTimeout")) {
@@ -474,7 +489,12 @@ class AcadusConfigurable(openedFor: Project) : Configurable {
             autoRegenMaxSeconds = autoRegenMaxSeconds,
             agentDefaultEngine = agentDefaultEngine.trim().ifBlank { com.jetbrains.acadus.agents.AgentRoleResolver.FALLBACK_ENGINE },
             acadusKbExecutablePath = acadusKbExecutablePath.trim().ifBlank { "acadus-kb" },
-            knowledgeBaseBudgetUsd = knowledgeBaseBudget.trim().toDoubleOrNull()?.takeIf { it > 0 } ?: 5.0
+            knowledgeBaseBudgetUsd = knowledgeBaseBudget.trim().toDoubleOrNull()?.takeIf { it > 0 } ?: 5.0,
+            implementTimeoutMinutes = implTimeoutMinutes.coerceAtLeast(1),
+            implementMaxCostUsd = implMaxCostUsd.trim().toDoubleOrNull()?.takeIf { it > 0 } ?: 10.0,
+            implementMcpIde = implMcpIde,
+            implementMcpKb = implMcpKb,
+            implementMcpExp = implMcpExp
         ))
         AcadusRunnerDefaults.getInstance().state.apply {
             runner = RunnerKind.normalize(defaultRunner)
@@ -501,6 +521,7 @@ class AcadusConfigurable(openedFor: Project) : Configurable {
             ps.zoteroLocalApiBaseUrl = zoteroLocalApiBaseUrl
             ps.zoteroAdditionalGroupIds = zoteroAdditionalGroupIds
             ps.zoteroBibPath = zoteroBibPath
+            ps.implementationWorktreeRoot = implWorktreeRoot.trim()
             ps.knowledgeBaseExternalPath = knowledgeBaseExternalPath.trim()
             ps.knowledgeBaseConnection = kbConnection.id
             ps.knowledgeBaseCommand = kbCommand.trim()
@@ -587,6 +608,12 @@ class AcadusConfigurable(openedFor: Project) : Configurable {
         zoteroLocalApiBaseUrl = ps?.zoteroLocalApiBaseUrl ?: "http://127.0.0.1:23119"
         zoteroAdditionalGroupIds = ps?.zoteroAdditionalGroupIds ?: ""
         zoteroBibPath = ps?.zoteroBibPath ?: "references.bib"
+        implWorktreeRoot = ps?.implementationWorktreeRoot ?: ""
+        implTimeoutMinutes = s.implementTimeoutMinutes
+        implMaxCostUsd = s.implementMaxCostUsd.toString()
+        implMcpIde = s.implementMcpIde
+        implMcpKb = s.implementMcpKb
+        implMcpExp = s.implementMcpExp
 
         if (project != null) {
             // PasswordSafe access can hit the native keychain and is a "slow operation" the

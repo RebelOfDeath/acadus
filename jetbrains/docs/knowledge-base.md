@@ -129,7 +129,9 @@ command is missing and sends nothing.
 **Open Knowledge Base** shows the acadus-kb web UI in an editor tab: Today, papers, concepts,
 challenges, contradictions, traversal, Ask, and the Review page for proposals. The tab starts the
 knowledge base's web server in the background and follows the IDE theme; links to outside pages
-open in your browser. The tab's toolbar has **Sync**, **Reload**, **Open in Browser**, and **Help**.
+open in your browser. The tab's toolbar has **Sync**, **Plan from idea**, **Reload**, **Open in Browser**, and **Help**.
+
+**Plan from idea** works on the idea the tab shows (`Ideas`, then an idea): it drafts an implementation plan for that idea version, and the other actions are in **Tools > Acadus > Implementation**. With no idea on screen, it asks which idea. See [Implementation](implementation.md).
 
 ![The knowledge base tab](images/knowledge-base.png)
 

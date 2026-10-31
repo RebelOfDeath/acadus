@@ -155,6 +155,20 @@ and the default. `acadus_check_target` runs acadus-exp's checks of one target an
 `warning`, or `failed`; it may connect to the target's host, so the IDE asks first. `acadus_list_producers`
 shows each producer's `runKind`, default `target`, and parameter names.
 
+## Plans and implementations
+
+[Implementation](implementation.md) describes the flow. The tools:
+
+- `acadus_plan_idea(ideaId)` drafts `.acadus/plans/<plan id>.md` for an idea with a `plan` job (it uses the plan role's model, so it costs money) and returns the plan.
+- `acadus_plans(status)` lists plans with their idea version, status, smoke configuration, and acceptance criteria.
+- `acadus_approve_plan(planId)` approves a draft. It asks you first, unless MCP brave mode is on.
+- `acadus_implement_plan(planId, commitPlan)` creates the branch `acadus/<plan id>` in a worktree, writes the implementation record, runs the `implement` job, checks the definition of done, and returns the record's state and checks with the agent's summary. It asks you first, unless brave mode is on. Nothing is pushed or merged.
+- `acadus_implementation_feedback(planId, confirm)` drafts proposals from the summary. Without `confirm: true` it files nothing and returns the drafts, so show them to the user. With it, the IDE asks first unless brave mode is on, and the proposals go to acadus-kb for a person to accept or drop.
+- `acadus_review_implementation(planId)` returns the branch, base and tip commits, whether it is merged, the commits, and the changed files. Read only.
+- `acadus_mark_plan_implemented(planId, force)` sets a plan to `implemented` once its branch is merged.
+
+An agent that runs inside the implement job gets the IDE's Acadus tools only when **Settings > Tools > Acadus > Implementation** allows it. Do not call `acadus_implement_plan` from inside an implement job.
+
 ## Reviews become separate calls
 
 Wherever the IDE would open a review dialog, the tools split the step in two, so the agent (or

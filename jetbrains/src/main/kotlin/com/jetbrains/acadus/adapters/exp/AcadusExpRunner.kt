@@ -19,14 +19,13 @@ import java.io.File
  * `.acadus/runs/`. Cancelling the indicator sends `cancel`. When acadus-exp is not found nothing
  * is run: the result carries [ExecutionResult.ACADUS_EXP_MISSING] and the caller says so.
  */
-class AcadusExpRunner(private val project: Project) : ProducerRunner {
+class AcadusExpRunner(private val project: Project, private val rootOverride: File? = null) : ProducerRunner {
 
     override val id: String get() = RunnerKind.ACADUS_EXP
 
     override fun run(request: RunRequest, indicator: ProgressIndicator): ExecutionResult {
         val producer = request.producer
-        val basePath = project.basePath ?: return failure("No project base path")
-        val root = File(basePath)
+        val root = rootOverride ?: File(project.basePath ?: return failure("No project base path"))
         val exe = AcadusExpCli.resolve(project) ?: return missing()
 
         indicator.text = "Running ${producer.id} with acadus-exp..."

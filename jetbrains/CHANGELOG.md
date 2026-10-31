@@ -51,6 +51,21 @@
 - `./gradlew expIntegrationTest` (opt-in, not part of `check`) runs the real acadus-exp on a tiny project and compares
   its record and inputs hash with the plugin's own.
 
+- Implementation: from an idea in the knowledge base to code on a branch. **Plan from idea** (menu,
+  knowledge base tab button, `acadus_plan_idea`) drafts `.acadus/plans/<id>.md` with a `plan` job and
+  the prompt `plan/v1`; **Approve plan** (banner, menu, `acadus_approve_plan`) is the person's
+  decision. **Implement plan** (`acadus_implement_plan`) creates the branch `acadus/<plan id>` in a
+  worktree outside the project, writes the `acadus-implementation/1` record (acadus-exp owns the
+  format; tests validate against a vendored schema), runs an `implement` job (agentic, edit and run,
+  `implement/v1` system prompt, time and cost limits, acadus-exp over MCP, and acadus-kb read only for engines that can deny tools by name), and
+  checks the definition of done in the worktree: `manifest-valid`, `producer-declares-tests`,
+  `smoke-run`. Cancelling marks the record `abandoned`. Proposals drafted from the agent's summary
+  (`ideation-edit`, `ideation-suggest`) are filed through the acadus-kb CLI (`ideation suggest`, `ideation propose-edit`) only after you confirm
+  each one. Review opens the branch diff against the base commit; a merged branch is offered as
+  **Mark plan implemented**. New settings: worktree folder, limits, and MCP servers. New tools:
+  `acadus_plans`, `acadus_implementation_feedback`, `acadus_review_implementation`,
+  `acadus_mark_plan_implemented`, with the three above.
+
 - The agent job layer. Every model or agent call is now a job (`AgentJob`: role, kind, prompts,
   workspace, permission profile, MCP servers, output schema, limits) that the project service
   `AgentService` runs on an engine. Engines register under the extension point
