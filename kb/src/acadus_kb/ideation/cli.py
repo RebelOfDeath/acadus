@@ -347,20 +347,35 @@ def cmd_propose_ground(args) -> dict:
 
 # Sessions --------------------------------------------------------------------------------
 
+def _seed_arg(text: str | None) -> str | None:
+    """`--seed` takes the text, or `@FILE` to read it from a file, or `@-` for stdin."""
+    if text is None or not text.startswith("@"):
+        return text
+    try:
+        return sys.stdin.read() if text == "@-" else Path(text[1:]).read_text(encoding="utf-8")
+    except OSError as e:
+        raise KBError(f"cannot read the seed: {e}")
+
+
 def cmd_session_new(args) -> dict:
     kb = _kb(args)
     who = ops.who(kb, _user(args))
     _may(kb, who, "create_session")
+    seed, source = _seed_arg(getattr(args, "seed", None)), getattr(args, "seed_source", None)
     title = args.title or f"Conversation of {model.stamp()[:10]}"
     kind = "group" if getattr(args, "group", False) else "chat"
     if kind == "group" and not kb.is_shared:
         raise KBError(sessions.NOT_SHARED)
-    res = _write(kb, "session new", lambda s: {"session": sessions.create(s, title=title, who=who, kind=kind)})
+    res = _write(kb, "session new", lambda s: {"session": sessions.create(
+        s, title=title, who=who, kind=kind, seed=seed, source=source, seed_limit=converse.settings(kb)["max_seed_chars"])})
     if res["status"] != "success":
         return res
     fm = res.pop("session")
     res.update(session=fm["session_id"], title=fm["title"], kind=fm["kind"])
-    say(f"Started {'group session ' if kind == 'group' else ''}{fm['session_id']}: {fm['title']}.")
+    if fm.get("seed"):
+        res["seeded"] = True
+    say(f"Started {'group session ' if kind == 'group' else ''}{fm['session_id']}: {fm['title']}."
+        + (" It opens with the seed you gave; no model was called." if fm.get("seed") else ""))
     if kb.is_shared:
         res["visibility"] = "visible to every reader of this knowledge base"
         say(f"This knowledge base is shared: the session is {res['visibility']}. "
@@ -389,6 +404,9 @@ def cmd_session_show(args) -> dict:
         say(f"Your private notes on this session:\n{res['my_notes'].strip()}\n")
     if res["closed"]:
         say(f"{args.id} is closed: it takes no new turns.\n")
+    seed = res["frontmatter"].get("seed")
+    if seed:
+        say(f"Context ({seed['by']}, {seed['at']}{', from ' + seed['source'] if seed.get('source') else ''})\n{seed['text']}\n")
     state = converse.turn_state(kb, args.id)
     if state:
         say(f"{state.get('by') or 'someone'} is speaking here now (since {state['since']}).\n")
@@ -583,7 +601,8 @@ def cmd_trajectory(args) -> dict:
     for e in res["events"]:
         detail = {"version": lambda: f"version {e['version']} ({e['type']}) by {e['by']}: {' '.join(e['statement'].split())[:100]}",
                   "grounding": lambda: f"grounded {e['relation']} {e['target']} ({e['layer']})",
-                  "session": lambda: f"came from {e['session']}" + (f" turns {', '.join(str(t['n']) for t in e['turns'])}" if e["turns"] else ""),
+                  "session": lambda: f"came from {e['session']}" + (f" turns {', '.join(str(t['n']) for t in e['turns'])}" if e["turns"] else "")
+                            + (f" (seeded from {e['seed_source']})" if e.get("seed_source") else ""),
                   "related-idea": lambda: f"{e['direction']}: {', '.join(e['relations'])} {e['idea']} ({e.get('title')})",
                   "code": lambda: (f"implementation {e['implementation']} (plan {e['plan']}), commits {e['base_commit'][:12]}..{e['head_commit'][:12]}, "
                                    f"{e['run_count']} run(s) in {', '.join(e['results'])}"),
@@ -743,6 +762,10 @@ def register(sub) -> None:
     n.add_argument("--title", help="a short title (default: the date)")
     n.add_argument("--group", action="store_true",
                    help="a group session: any contributor speaks in it, one turn at a time (needs a shared knowledge base)")
+    n.add_argument("--seed", metavar="TEXT|@FILE|@-",
+                   help="opening context for the session, stored with it and shown to the model on every later turn; "
+                        "no model is called (TEXT, @FILE reads a file, @- reads stdin; at most [ideation] max_seed_chars)")
+    n.add_argument("--seed-source", metavar="REF", help="where the seed came from, for example a result id (needs --seed)")
     user(n)
     n.set_defaults(func=cmd_session_new)
     n = ss.add_parser("list", help="list sessions, newest first")

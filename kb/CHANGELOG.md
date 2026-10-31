@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### Session seeding
+
+- `acadus-kb ideation session new --seed TEXT|@FILE|@-` and the optional `seed` argument of the tool `session_new` (and `seed` on `POST /sessions`) start a session with opening context and call no model. The text is stored as `seed: {text, source?, by, at}` in the session's frontmatter, not as a turn, so turn numbers, replies, and the extraction work as before. `--seed-source REF` (`seed_source`) records where it came from, for example a result id.
+- The limit is `[ideation] max_seed_chars` (default 8000); an empty seed, a line starting with `## `, or a source that is not one line of at most 200 characters is refused. The validator keeps the seed fixed after creation.
+- The seed is shown at the top of the session (file, page, `get`, `session show`), begins every later reply prompt whatever `context_turns` says, and reaches the extraction as `session_context`. A trajectory `session` event names a seeded session's `seed_source`.
+- `session.schema.json` gains an optional `seed` property (additive). A session without a seed has the same file, rendering, and prompts as before.
+
 ### Read-only MCP server
 
 - `acadus-kb serve mcp --read-only` (stdio or `--http`) lists and accepts only the tools that do not write (`writes` false) and do not call a model (`paid`), extension tools included. `mark`, `propose`, and, with ideation, `idea_suggest`, `idea_ground`, `idea_edit`, `idea_contribute`, `session_new`, `session_say`, `session_recap`, `result_record`, and `transcript_extract` are not listed, and a call to one is refused as an unknown tool. The instructions say the server is read-only. Without the flag the tool list is unchanged.

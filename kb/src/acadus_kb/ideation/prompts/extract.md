@@ -3,6 +3,7 @@
 A researcher is thinking out loud with an assistant. The user turn is a JSON object with:
 
 - `new_turn`: the researcher's newest turn, with its number `n`;
+- `session_context` (only when the session was started with one): the context the researcher opened the session with; it is not a turn, so no item cites it, but it says what the turns are about;
 - `earlier_turns`: up to four turns before it, numbered, for context;
 - `reply`: the assistant's reply to the new turn, which may cite records of the knowledge base;
 - `existing_ideas`: ideas already recorded from this session, each with `id`, `type`, `title`, and `statement`;

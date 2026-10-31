@@ -186,16 +186,21 @@ def sessions(kb, ctx, limit: int = 20) -> dict:
 
 @ext_tool("Start a conversation session titled `label`, for the acting user. Returns its id; `session_say` talks in it. "
           "`group` true starts a group session, which any contributor may speak in, one turn at a time; it needs a "
-          "shared knowledge base.", writes=True, min_role="contributor")
-def session_new(kb, ctx, label: str, group: bool = False) -> dict:
+          "shared knowledge base. `seed` is optional opening context (text, at most `[ideation] max_seed_chars`, no line "
+          "starting with `## `), stored with the session and shown to the model on every later turn; `seed_source` says "
+          "where it came from (for example a result id). Seeding calls no model.", writes=True, min_role="contributor")
+def session_new(kb, ctx, label: str, group: bool = False, seed: str | None = None, seed_source: str | None = None) -> dict:
     who = ops.who(kb, ctx.user)
     sharing.check_ctx(kb, ctx, "create_session")
     try:
         fm = converse._write(kb, "session new", lambda s: srec.create(s, title=label, who=who,
-                                                                       kind="group" if group else "chat"))
+                                                                       kind="group" if group else "chat", seed=seed, source=seed_source,
+                                                                       seed_limit=converse.settings(kb)["max_seed_chars"]))
     except KBError as e:
         return {"status": "failure", "error": str(e)}
     out = {"status": "success", "session": fm["session_id"], "title": fm["title"], "kind": fm["kind"]}
+    if fm.get("seed"):
+        out["seeded"] = True
     if kb.is_shared:
         out["visibility"] = "every reader of this knowledge base can read this session"
     return out
@@ -298,7 +303,7 @@ Conversations are sessions, stored as `sessions/<id>.md` with an id like `sessio
 kb://sessions/<id>.md). A session is a node of kind `session`: `search` finds its turns, `get` returns its turns and
 the status of each suggestion drawn from it, and `sessions` lists them. An idea that came from a session has an edge
 to it with the relation `from-session`. `session_new` and `session_say` (contributor) start a session and talk in it as
-the acting user; `session_say` calls a model and files suggestions, and never creates an idea. A group session
+the acting user; `session_new` takes an optional `seed` (opening context, no model call) that later turns see; `session_say` calls a model and files suggestions, and never creates an idea. A group session
 (`session_new` with `group`, on a shared knowledge base) is one any contributor may speak in, one turn at a time; its
 `get` says who is speaking (`in_progress`) and whether it is `closed`, and `session_recap` (contributor) writes a short
 "where we are" into it on request. A closed session takes no new turns.

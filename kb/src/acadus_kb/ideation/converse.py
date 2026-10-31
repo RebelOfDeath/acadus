@@ -60,6 +60,7 @@ def settings(kb) -> dict:
             "extract_timeout_s": max(1.0, _num(cfg, "extract_timeout_s", 300)),
             "reply_lock_wait_s": max(0.0, _num(cfg, "reply_lock_wait_s", 120)),
             "max_turn_chars": max(1, _num(cfg, "max_turn_chars", 8000, int)),
+            "max_seed_chars": max(1, _num(cfg, "max_seed_chars", 8000, int)),
             "get_turns": max(1, _num(cfg, "get_turns", 40, int))}
 
 
@@ -263,9 +264,19 @@ def _cut(text: str, limit: int) -> str:
     return text if len(text) <= limit else text[:limit].rstrip() + " [cut]"
 
 
-def render_question(prior: list[dict], person: dict) -> str:
-    """The session so far, compactly and most recent last, then the person's new turn."""
-    lines = []
+def render_seed(seed: dict | None) -> list[str]:
+    """The session's opening context as prompt lines (none for a session without one). It is always included, whatever
+    `context_turns` says, since it is how the conversation began."""
+    if not seed:
+        return []
+    src = f" (from {seed['source']})" if seed.get("source") else ""
+    return [f"Context this session was started with{src}, written by {seed['by']}:", seed["text"].strip(), ""]
+
+
+def render_question(prior: list[dict], person: dict, seed: dict | None = None) -> str:
+    """The session's opening context, if it has one, then the session so far, compactly and most recent last, then the
+    person's new turn."""
+    lines = render_seed(seed)
     if prior:
         lines.append("Conversation so far (most recent last):")
         lines += [f"[{t['n']}] {t['speaker']}: {_cut(t['text'], TURN_CHARS)}" for t in prior]
@@ -400,7 +411,8 @@ def dropped_suggestions(store: Store, session_id: str) -> list[dict]:
 def extraction_input(fm: dict, person: dict, reply: dict | None, ideas: list[dict], suggestions: list[dict],
                      dropped: list[dict], pack: FactPack) -> dict:
     earlier = [t for t in fm["turns"] if t["n"] < person["n"]][-EARLIER_TURNS:]
-    return {"session": fm["session_id"],
+    seed = {"session_context": _cut(fm["seed"]["text"], TURN_CHARS)} if fm.get("seed") else {}
+    return {"session": fm["session_id"], **seed,
             "new_turn": {"n": person["n"], "speaker": person["speaker"], "text": person["text"]},
             "earlier_turns": [{"n": t["n"], "speaker": t["speaker"], "text": _cut(t["text"], TURN_CHARS)} for t in earlier],
             "reply": {"n": reply["n"], "text": _cut(reply["text"], TURN_CHARS)} if reply else None,
@@ -530,7 +542,7 @@ def plan(kb: KB, session_id: str, text: str, user=None) -> dict:
     check_open(store, session_id)
     prior = fm["turns"][-settings(kb)["context_turns"]:] if settings(kb)["context_turns"] else []
     person = {"n": len(fm["turns"]) + 1, "speaker": who, "text": text}
-    question = render_question(prior, person)
+    question = render_question(prior, person, fm.get("seed"))
     pack = FactPack(kb, store)
     pack.add_search(text)
     chars = len(json.dumps(pack.entries(), ensure_ascii=False))
@@ -657,7 +669,7 @@ def _reply(kb, log, fm, prior, person, who, cfg, emit, role) -> dict:
         # In a shared KB the reply runs with no user: what it reads is written into a record every reader sees, so it
         # must not see the speaker's private notes or reading state. A personal KB's owner's state may inform it.
         reader = who if "@" in who and not kb.is_shared else None
-        result = ask.run(kb, plan, render_question(prior, person), user=reader, emit=tap, role=role, report=report,
+        result = ask.run(kb, plan, render_question(prior, person, fm.get("seed")), user=reader, emit=tap, role=role, report=report,
                          anonymous=reader is None)
     except Exception as e:
         return failed(str(e) if isinstance(e, KBError) else f"{type(e).__name__}: {e}")

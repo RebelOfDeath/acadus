@@ -59,6 +59,17 @@
         "dropped_turns": { "type": "integer", "minimum": 0 }
       }
     },
+    "seed": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["text", "by", "at"],
+      "properties": {
+        "text": { "type": "string", "minLength": 1 },
+        "source": { "type": "string", "minLength": 1 },
+        "by": { "type": "string", "minLength": 1 },
+        "at": { "type": "string" }
+      }
+    },
     "suggested": { "type": "array", "items": { "type": "string" } }
   }
 }

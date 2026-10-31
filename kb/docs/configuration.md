@@ -404,6 +404,7 @@ The `[ideation]` table, read when the [ideation extension](ideation.md) is enabl
 | `ideation.recap_timeout_s` | `300` | The same for the recap call |
 | `ideation.reply_lock_wait_s` | `120` | How long a turn waits for the writer lock to store the reply it paid for, before it keeps the reply in `.acadus-kb/ideation/pending/` for the next write to the session |
 | `ideation.max_turn_chars` | `8000` | The longest turn accepted (the command line, MCP, and the web page) |
+| `ideation.max_seed_chars` | `8000` | The longest seed (opening context) a session may be started with (the command line, MCP, and the web page) |
 | `ideation.get_turns` | `40` | How many turns `get` on a session returns (the last ones); the whole record is the resource `kb://sessions/<id>.md` |
 
 A knowledge base that enables nothing is unaffected by the extensions installed next to it.

@@ -337,7 +337,7 @@
     if (e.kind === "session") {
       if (e.missing) return head("conversation", `<span class="muted">${esc(e.session)}</span> <span class="tag ix-warn">missing</span>`);
       return head("conversation", `<a class="l" href="${sessionHref(e.session)}">${esc(e.title)}</a>
-        <span class="by">${(e.turns || []).map((t) => `<a href="${sessionHref(e.session, t.n)}">turn ${esc(t.n)}</a> (${esc(t.speaker)})`).join(", ") || "no turns cited"}</span>`);
+        <span class="by">${(e.turns || []).map((t) => `<a href="${sessionHref(e.session, t.n)}">turn ${esc(t.n)}</a> (${esc(t.speaker)})`).join(", ") || "no turns cited"}</span>${e.seed_source ? ` <span class="by">seeded from ${esc(e.seed_source)}</span>` : ""}`);
     }
     if (e.kind === "related-idea") return head(e.direction === "ancestor" ? "derived from" : "led to",
       e.missing ? `<span class="muted">${esc(e.idea)}</span> <span class="tag ix-warn">missing</span>`
@@ -544,7 +544,12 @@
           <span class="at">${esc(fmtDate(t.at))}</span></div>
           <div>${assistantHtml(t.text, false)}
           ${records[t.reply_to]?.cost_usd != null ? `<div class="ix-cost">this turn cost ${esc(usd(records[t.reply_to].cost_usd))}</div>` : ""}</div></article>`;
-    return `${rec.turns.map(turnHtml).join("") || `<p class="empty" style="padding:22px 0">Nothing said yet. Say what you are thinking about.</p>`}
+    // The seed: the context the session was started with. It is not a turn (no number, nothing cites it), so it sits above them.
+    const seed = rec.frontmatter.seed;
+    const seedHtml = seed ? `<article class="ix-turn assistant ix-seed" id="ix-seed"><div class="ix-who">Context
+          <span class="at">${esc(nameOf(rec, seed.by))}, ${esc(fmtDate(seed.at))}${seed.source ? `, from ${esc(seed.source)}` : ""}</span></div>
+          <div><p class="ix-said">${esc(seed.text)}</p></div></article>` : "";
+    return `${seedHtml}${rec.turns.map(turnHtml).join("") || `<p class="empty" style="padding:22px 0">Nothing said yet. Say what you are thinking about.</p>`}
       ${loose.length ? `<div class="ix-suggs" style="padding:18px 0">${loose.map((s) => suggestionHtml(s, write, lostOf(s))).join("")}</div>` : ""}`;
   }
   function metaHtml(rec) {

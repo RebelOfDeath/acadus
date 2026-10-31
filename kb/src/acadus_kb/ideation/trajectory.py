@@ -99,8 +99,11 @@ def _session_events(store, fm: dict) -> list[dict]:
         sfm, _ = sessions.parse(text)
         wanted = set(src.get("turns") or [])
         turns = [{"n": t["n"], "speaker": t["speaker"], "at": t["at"]} for t in sfm["turns"] if t["n"] in wanted]
-        out.append({"at": min([t["at"] for t in turns] or [sfm["created_at"]]), "kind": "session",
-                    "session": src["session"], "title": sfm["title"], "turns": turns, "missing": False})
+        event = {"at": min([t["at"] for t in turns] or [sfm["created_at"]]), "kind": "session",
+                 "session": src["session"], "title": sfm["title"], "turns": turns, "missing": False}
+        if (sfm.get("seed") or {}).get("source"):       # a session seeded from a result says so; one without a seed has no such key
+            event["seed_source"] = sfm["seed"]["source"]
+        out.append(event)
     return out
 
 

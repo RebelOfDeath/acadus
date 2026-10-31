@@ -36,7 +36,7 @@ EXTENSION = Extension(
     schemas=("idea", "session", "result", "run-export", "run-export-2", "experiment-bundle", "extract", "recheck", "redact", "recap"),
     defaults={"model": "", "effort": "", "model_extract": "", "effort_extract": "", "context_turns": 20,
               "turn_budget_usd": 0.5, "recheck": False, "recheck_budget_usd": 0.25, "reply_lock_wait_s": 120,
-              "max_turn_chars": 8000, "get_turns": 40, "transcript_max_mb": 5, "transcript_max_turns": 5000, "transcript_max_turn_chars": 20000,
+              "max_turn_chars": 8000, "max_seed_chars": 8000, "get_turns": 40, "transcript_max_mb": 5, "transcript_max_turns": 5000, "transcript_max_turn_chars": 20000,
               "transcript_batch_turns": 30, "transcript_budget_usd": 2.0, "transcript_redact_model": False, "recap_budget_usd": 0.10,
               "extract_timeout_s": 300, "recap_timeout_s": 300},
     stages={"converse": Stage("model", "effort", "model_ask", "effort_ask"),

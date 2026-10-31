@@ -326,7 +326,9 @@ def new_session(env, request, body) -> dict:
     kind = _text(body, "kind") or "chat"
     if kind not in ("chat", "group"):
         raise KBError("a session made here is a chat or a group session")
-    res = _write(env, request, "session new", lambda s: {"session": sessions.create(s, title=title, who=who, kind=kind)},
+    seed, source = _text(body, "seed"), _text(body, "seed_source")
+    res = _write(env, request, "session new", lambda s: {"session": sessions.create(
+        s, title=title, who=who, kind=kind, seed=seed, source=source, seed_limit=converse.settings(kb)["max_seed_chars"])},
                  "new session")
     fm = res.pop("session")
     res.update(session=fm["session_id"], title=fm["title"], kind=fm["kind"])

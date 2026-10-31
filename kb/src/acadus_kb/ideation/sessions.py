@@ -19,11 +19,12 @@ KINDS = ("chat", "transcript", "group")
 ASSISTANT = "assistant"
 SECTIONS = ["Transcript", "Notes"]
 DERIVED = ["Transcript"]
-KEY_ORDER = ["session_id", "title", "kind", "status", "participants", "created_at", "consent", "source", "turns", "suggested"]
+KEY_ORDER = ["session_id", "title", "kind", "status", "participants", "created_at", "consent", "source", "seed", "turns", "suggested"]
 STATUSES = ("open", "closed")
 RECAP = "recap"                  # the `kind` of an assistant turn that sums up where a session stands
 ANONYMOUS_RE = re.compile(r"^(external-\d+|unknown)$")        # the speakers of a transcript no one can name: never authors
 NO_TURNS = "_No turns yet._"
+SEED_SOURCE_CHARS = 200
 NOT_SHARED = ("a group session needs a shared knowledge base, and this one is personal; a personal knowledge base keeps "
               "its owner's own conversations (`acadus-kb kind set shared` makes it a group's)")
 
@@ -56,9 +57,39 @@ def order(fm: dict) -> dict:
     return out
 
 
-def blank(session_id: str, *, title: str, who: str, now: str, kind: str = "chat") -> dict:
-    return order({"session_id": session_id, "title": title.strip(), "kind": kind, "participants": [{"id": who}],
-                  "created_at": now, "turns": [], "suggested": []})
+def blank(session_id: str, *, title: str, who: str, now: str, kind: str = "chat", seed: dict | None = None) -> dict:
+    fm = {"session_id": session_id, "title": title.strip(), "kind": kind, "participants": [{"id": who}],
+          "created_at": now, "turns": [], "suggested": []}
+    if seed:
+        fm["seed"] = seed
+    return order(fm)
+
+
+def check_seed(text: str, source: str | None = None, limit: int | None = None) -> str | None:
+    """Why a seed (the opening context of a session) cannot be stored, or None. The text is not empty, is at most
+    `limit` characters when a limit is given, and has no line that starts with `## `, as a statement has none; the
+    source is one line of at most 200 characters."""
+    if not isinstance(text, str) or not text.strip():
+        return "a seed cannot be empty"
+    if limit is not None and len(normalize_text(text)) > limit:
+        return (f"this seed is {len(normalize_text(text))} characters and a seed is at most {limit} "
+                "([ideation] max_seed_chars); shorten it, and cite ids so the model can look the rest up")
+    if any(line.startswith("## ") for line in text.splitlines()):
+        return "a seed cannot contain a line that starts with '## '"
+    if source is not None:
+        if not isinstance(source, str) or not source.strip() or "\n" in source.strip():
+            return "a seed source is one non-empty line"
+        if len(source.strip()) > SEED_SOURCE_CHARS:
+            return f"a seed source is at most {SEED_SOURCE_CHARS} characters"
+    return None
+
+
+def make_seed(text: str, source: str | None, who: str, now: str) -> dict:
+    out = {"text": normalize_text(text)}
+    if source is not None:
+        out["source"] = source.strip()
+    out.update(by=who, at=now)
+    return out
 
 
 def check_title(title: str) -> str | None:
@@ -102,14 +133,19 @@ def _clock(seconds: float) -> str:
 
 def derived_sections(fm: dict) -> dict[str, str]:
     turns = fm.get("turns") or []
+    seed = fm.get("seed")
+    lead = ""
+    if seed:           # the opening context comes first and is not a turn: it has no number and nothing cites it
+        src = f", from {seed['source']}" if seed.get("source") else ""
+        lead = f"**Context, {seed['by']}, {seed['at']}{src}**\n\n{_quote(seed['text'])}"
     if not turns:
-        return {"Transcript": NO_TURNS}
+        return {"Transcript": f"{lead}\n\n{NO_TURNS}" if lead else NO_TURNS}
     def head(t):        # a transcript turn also says how far into the meeting it was said; a recap says so
         into = f", {_clock(t['start'])} into the meeting" if isinstance(t.get("start"), (int, float)) else ""
         recap = ", recap" if t.get("kind") == RECAP else ""
         return f"**Turn {t['n']}, {t['speaker']}, {t['at']}{into}{recap}**"
     blocks = [f"{head(t)}\n\n{_quote(t['text'])}" for t in turns]
-    return {"Transcript": "\n\n".join(blocks)}
+    return {"Transcript": "\n\n".join([lead, *blocks] if lead else blocks)}
 
 
 def render(fm: dict, notes: str = "") -> str:
@@ -144,7 +180,7 @@ def history_problems(old: dict, new: dict, renaming: bool = False) -> list[str]:
     os_, ns = old.get("suggested"), new.get("suggested")
     if isinstance(os_, list) and isinstance(ns, list) and ns[:len(os_)] != os_:
         out.append("suggested only grows: an earlier entry was changed or removed")
-    for key in ("session_id", "kind", "created_at"):
+    for key in ("session_id", "kind", "created_at", "seed"):
         if old.get(key) != new.get(key):
             out.append(f"{key} cannot change after the session is created")
     return out
@@ -156,6 +192,17 @@ def kind_problems(fm: dict) -> list[str]:
     if fm.get("kind") == "transcript":
         return [f"a transcript session needs {k}" for k in ("consent", "source") if k not in fm]
     return [f"only a transcript session has {k}" for k in ("consent", "source") if k in fm]
+
+
+def seed_problems(fm: dict) -> list[str]:
+    """What a stored seed must satisfy (the size limit is a setting, so it is checked when the seed is written)."""
+    seed = fm.get("seed")
+    if seed is None:
+        return []
+    if fm.get("kind") == "transcript":
+        return ["a transcript session has no seed: it records a meeting as it was published"]
+    bad = check_seed(seed.get("text"), seed.get("source"))
+    return [f"seed: {bad}"] if bad else []
 
 
 def turn_problems(turns: list[dict]) -> list[str]:
@@ -201,17 +248,27 @@ def put(store, fm: dict, notes: str = "") -> bool:
     return store.write(rel_of(fm["session_id"]), render(fm, notes))
 
 
-def create(store, *, title: str, who: str, kind: str = "chat", now: str | None = None) -> dict:
+def create(store, *, title: str, who: str, kind: str = "chat", now: str | None = None,
+           seed: str | None = None, source: str | None = None, seed_limit: int | None = None) -> dict:
+    """Starts a session. `seed` is the opening context (no model is called): it is stored in the record as
+    `seed: {text, source?, by, at}` and cannot change afterwards."""
     bad = check_title(title)
     if bad:
         raise KBError(bad)
+    if seed is None and source is not None:
+        raise KBError("a seed source needs a seed")
+    if seed is not None:
+        bad = check_seed(seed, source, seed_limit)
+        if bad:
+            raise KBError(bad)
     if kind not in KINDS:
         raise KBError(f"kind must be one of {', '.join(KINDS)}")
     if kind == "group" and not store.kb.is_shared:
         raise KBError(NOT_SHARED)
     now = now or now_utc()
     sid = new_id(title, f"{now}|{who}", taken=set(ids(store)))
-    fm = blank(sid, title=title, who=who, now=now, kind=kind)
+    fm = blank(sid, title=title, who=who, now=now, kind=kind,
+               seed=make_seed(seed, source, who, now) if seed is not None else None)
     put(store, fm)
     return fm
 
