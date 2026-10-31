@@ -16,7 +16,7 @@
   <nav>
     <a href="#loop">The loop</a>
     <a href="#stages">Stages</a>
-    <a href="#follow">One idea</a>
+    <a href="#follow">Example</a>
     <a href="#pieces">Pieces</a>
   </nav>
 </header>
@@ -36,7 +36,7 @@
 
   <section class="vision" id="loop" aria-label="The research loop">
     <h2 class="section-title">The research loop</h2>
-    <p class="section-lede">Each stage hands the next one linked material. What was hard to build, what the experiments showed, and what the analysis revealed all flow back into the idea, and what you publish raises the next question.</p>
+    <p class="section-lede">Each stage passes its output to the next. Building, running, and analysing can each change the idea, and a finished paper usually leads to a new question.</p>
     <div class="diagram"><svg class="loopmap" viewBox="0 0 1200 340" role="img" aria-label="Literature, ideation, implementation, experimentation, analysis, and writing in a row. Implementation, experimentation, and analysis feed back into ideation, and writing leads back to literature as new questions.">
       <defs>
         <marker id="ah" viewBox="0 0 10 10" refX="8" refY="5" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="11" orient="auto"><path d="M0 0 L10 5 L0 10 z"/></marker>
@@ -130,51 +130,51 @@
     <div class="steps">
       <article class="step" data-name="Literature">
         <p class="step-n"><span class="num">1</span>Literature</p>
-        <h2>Every claim you lean on carries the passage it came from.</h2>
+        <h2>Your papers, with the quotes kept</h2>
         <p class="today">Your papers, from Zotero or as PDFs, become a graph of concepts, claims, and open challenges. Each link is backed by a quote that is checked against the paper's text. Knowledge bases nest, so a thesis can read the lab's papers and the lab can read everyone's.</p>
         <p class="built">Built in acadus-kb</p>
       </article>
       <article class="step" data-name="Ideation">
         <p class="step-n"><span class="num">2</span>Ideation</p>
-        <h2>An idea meets the literature before any code exists.</h2>
+        <h2>Check an idea against your papers</h2>
         <p class="today">Talk an idea through, alone or with your group. The questions, hypotheses, and assumptions in it arrive as suggestions you accept or drop, each grounded in the claims that support or contest it. Ideas keep their versions, so a run can say exactly which one it tested.</p>
         <p class="built">Built in acadus-kb with ideation</p>
       </article>
       <article class="step" data-name="Implementation">
         <p class="step-n"><span class="num">3</span>Implementation</p>
-        <h2>A plan becomes code on its own branch, and nothing merges without you.</h2>
+        <h2>An agent writes the code, you review it</h2>
         <p class="today">From an idea, the plugin drafts a plan for you to edit and approve. An agent builds it in a separate worktree, on Claude Code or Codex, and the plugin checks the result against the plan's definition of done. What turned out hard goes back to the idea as a suggestion.</p>
         <p class="built">Built in the Acadus plugin</p>
       </article>
       <article class="step" data-name="Experiments">
         <p class="step-n"><span class="num">4</span>Experimentation</p>
-        <h2>Runs go wherever the compute is, and remember what they ran.</h2>
+        <h2>Run it on a laptop or a cluster</h2>
         <p class="today">Run on this machine, on a server over SSH, or through Slurm on a cluster, in a plain interpreter, a virtual environment, conda, or a container, with no root needed. Sweeps cover parameters and seeds. Every run records its commit, its environment, and the hash of everything it read and wrote.</p>
         <p class="built">Built in acadus-exp</p>
       </article>
       <article class="step" data-name="Analysis">
         <p class="step-n"><span class="num">5</span>Analysis</p>
-        <h2>A result names the runs behind it and what they showed.</h2>
+        <h2>Results that point to their runs</h2>
         <p class="today">Compare configurations across seeds, aggregate them, and record the outcome as a result on the idea version it tested. The result keeps a copy of each run's fingerprint, so it stays checkable without the project. The idea's status changes only when you approve it.</p>
         <p class="built">Built in acadus-exp and acadus-kb</p>
       </article>
       <article class="step" data-name="Writing">
         <p class="step-n"><span class="num">6</span>Writing</p>
-        <h2>Every number in the paper knows where it came from.</h2>
+        <h2>Numbers in the paper stay current</h2>
         <p class="today">Values and figures are bound into the LaTeX, so a changed input marks them stale and a regeneration brings them back in line. A value from a result that a newer run has replaced is flagged where it appears. Overleaf stays in sync.</p>
         <p class="built">Built in the Acadus plugin</p>
       </article>
       <article class="step" data-name="New questions">
         <p class="step-n"><span class="num">7</span>New questions</p>
-        <h2>What you learned becomes the next idea.</h2>
+        <h2>Results feed the next idea</h2>
         <p class="today">An idea's trajectory shows the papers it grew from, its versions, the plan and code, the experiments, and the results, in order. From a result, one click opens a new conversation that starts from what it showed.</p>
         <p class="built">Built in all three pieces</p>
       </article>
     </div>
   </section>
 
-  <section class="follow" id="follow" aria-label="One idea, followed">
-    <h2 class="section-title">One idea, followed</h2>
+  <section class="follow" id="follow" aria-label="An example from a thesis">
+    <h2 class="section-title">An example from a thesis</h2>
     <p class="section-lede">A hypothesis from a master's thesis on legacy software modernization, as it sits in its knowledge base today. The steps after it are drawn to show where it goes next.</p>
     <div class="diagram"><svg class="trail" viewBox="0 0 1200 520" role="img" aria-label="Two papers and a challenge ground the idea; the idea leads to a plan, a sweep of runs, a result, and a sentence in the thesis.">
       <defs><marker id="ah3" viewBox="0 0 10 10" refX="8" refY="5" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="11" orient="auto"><path d="M0 0 L10 5 L0 10 z"/></marker></defs>
@@ -237,7 +237,7 @@
   </section>
 
   <section class="pieces" id="pieces" aria-label="The pieces">
-    <h2 class="section-title">Three pieces, one loop</h2>
+    <h2 class="section-title">The pieces</h2>
     <p class="section-lede">Each piece is useful alone, and each one stores plain files in git, so a person can read, edit, and review everything the tools write.</p>
     <dl class="rows">
       <div class="row"><dt>Acadus</dt><dd class="role">The IDE plugin</dd><dd>Provenance from code to paper, the plan and implementation flow, the Experiments and Runs views, the idea trajectory, and agent tools over MCP.</dd></div>
@@ -255,7 +255,7 @@
       <path class="draw thin" d="M230 166 H1190"/>
       <path class="draw" d="M230 288 H1190"/>
     </svg></div>
-    <p class="gate-cap">Machines propose and you decide. What you accept becomes a file you can read, diff, and commit, and anything without a source says so.</p>
+    <p class="gate-cap">Agents suggest changes and you approve each one. What you approve is saved as a plain file in git, and a claim without a source is marked as such.</p>
   </section>
 
 </main>
