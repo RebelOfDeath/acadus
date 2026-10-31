@@ -48,6 +48,9 @@ class AcadusConfigurable(openedFor: Project) : Configurable {
     private var httpModel = ""
     private var claudeCliExecutablePath = "claude"
     private var claudeCliModel = "claude-sonnet-5"
+    private var agentDefaultEngine = "claude-cli"
+    private val agentRoleEngines = mutableMapOf<String, String>()
+    private val agentRoleModels = mutableMapOf<String, String>()
     private var arsMode = ArsMode.OFF
     private var arsExecutablePath = ""
     private var arsCheckoutPath = ""
@@ -129,6 +132,13 @@ class AcadusConfigurable(openedFor: Project) : Configurable {
                 claudeCliModel = ::claudeCliModel,
                 onTestConnection = { testConnection() },
                 onValidateClaudeCli = { path -> validateClaudeCli(path) }
+            )
+
+            acadusAgentRolesGroup(
+                getDefaultEngine = { agentDefaultEngine },
+                setDefaultEngine = { agentDefaultEngine = it },
+                roleEngines = agentRoleEngines,
+                roleModels = agentRoleModels
             )
 
             group(AcadusBundle.message("settings.latex.group")) {
@@ -443,9 +453,15 @@ class AcadusConfigurable(openedFor: Project) : Configurable {
             generatedValuesPath = generatedValuesPath,
             autoRegenOnSave = autoRegenOnSave,
             autoRegenMaxSeconds = autoRegenMaxSeconds,
+            agentDefaultEngine = agentDefaultEngine.trim().ifBlank { com.jetbrains.acadus.agents.AgentRoleResolver.FALLBACK_ENGINE },
             acadusKbExecutablePath = acadusKbExecutablePath.trim().ifBlank { "acadus-kb" },
             knowledgeBaseBudgetUsd = knowledgeBaseBudget.trim().toDoubleOrNull()?.takeIf { it > 0 } ?: 5.0
         ))
+        com.jetbrains.acadus.agents.AgentRoleResolver.saveRows(
+            com.jetbrains.acadus.agents.AgentRole.ALL.associateWith { role ->
+                agentRoleEngines[role].orEmpty() to agentRoleModels[role].orEmpty()
+            }
+        )
 
         if (project != null) {
             val ps = AcadusProjectSettings.getInstance(project).also { it.ensureSeeded() }.state
@@ -516,6 +532,11 @@ class AcadusConfigurable(openedFor: Project) : Configurable {
         httpModel = s.httpModelName
         claudeCliExecutablePath = s.claudeCliExecutablePath
         claudeCliModel = s.claudeCliModel
+        agentDefaultEngine = s.agentDefaultEngine
+        for ((role, row) in com.jetbrains.acadus.agents.AgentRoleResolver.rows()) {
+            agentRoleEngines[role] = row.first
+            agentRoleModels[role] = row.second
+        }
         arsMode = s.arsMode
         arsExecutablePath = s.arsExecutablePath
         arsCheckoutPath = s.arsCheckoutPath
@@ -590,9 +611,9 @@ class AcadusConfigurable(openedFor: Project) : Configurable {
 
     private fun validateClaudeCli(executablePath: String) {
         ApplicationManager.getApplication().executeOnPooledThread {
-            val result = com.jetbrains.acadus.adapters.ClaudeCliCheck.validate(executablePath)
+            val result = com.jetbrains.acadus.agents.AgentEngines.check(com.jetbrains.acadus.agents.claudecli.ClaudeCliEngine.ID, executablePath)
             ApplicationManager.getApplication().invokeLater {
-                if (result.ok) {
+                if (result.available) {
                     com.intellij.openapi.ui.Messages.showInfoMessage(apiKeyField, result.detail, "Acadus: Claude CLI check")
                 } else {
                     com.intellij.openapi.ui.Messages.showWarningDialog(apiKeyField, result.detail, "Acadus: Claude CLI check")

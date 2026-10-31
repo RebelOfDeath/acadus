@@ -10,7 +10,14 @@ import com.intellij.openapi.vfs.LocalFileSystem
 import com.intellij.openapi.vfs.VfsUtil
 import com.intellij.testFramework.PsiTestUtil
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
-import com.jetbrains.acadus.adapters.ClaudeCli
+import com.jetbrains.acadus.agents.AgentJob
+import com.jetbrains.acadus.agents.AgentKind
+import com.jetbrains.acadus.agents.AgentLimits
+import com.jetbrains.acadus.agents.AgentPermissions
+import com.jetbrains.acadus.agents.AgentRole
+import com.jetbrains.acadus.agents.AgentService
+import com.jetbrains.acadus.agents.AgentStatus
+import com.jetbrains.acadus.agents.PermissionProfile
 import com.jetbrains.acadus.engine.ClaimGroundingService
 import com.jetbrains.acadus.engine.ProjectScaffolder
 import com.jetbrains.acadus.engine.PropagationService
@@ -172,8 +179,8 @@ class ClaudeAgentIntegrationTest : BasePlatformTestCase() {
         // --- Phase 3: hand off to a real Claude Code agentic session ------------------------
         val agentOutput = runClaude(cliPath, USER_PROMPT, agentTimeoutMs())
         assertFalse(
-            "claude CLI session reported an error: ${agentOutput.result}",
-            agentOutput.isError
+            "claude CLI session did not succeed (${agentOutput.status}): ${agentOutput.error}",
+            agentOutput.status != AgentStatus.SUCCEEDED
         )
         refreshProjectTree()
 
@@ -310,22 +317,19 @@ class ClaudeAgentIntegrationTest : BasePlatformTestCase() {
         assumeTrue("$label is not available on this machine; skipping agent integration test", available)
     }
 
-    private fun runClaude(cliPath: String, prompt: String, timeoutMs: Int): ClaudeCli.Result {
-        val cmd = ClaudeCli.buildCommand(
-            cliPath = cliPath,
-            prompt = prompt,
-            workDirectory = projectDir.absolutePath,
-            permissionMode = "bypassPermissions"
+    /** An `implement` job with edit-and-run rights in the project: the full agentic session the scenario needs. */
+    private fun runClaude(cliPath: String, prompt: String, timeoutMs: Int): com.jetbrains.acadus.agents.AgentResult =
+        project.service<AgentService>().run(
+            AgentJob(
+                role = AgentRole.IMPLEMENT,
+                kind = AgentKind.AGENTIC,
+                prompt = prompt,
+                workspace = projectDir,
+                permissions = AgentPermissions(PermissionProfile.EDIT_AND_RUN),
+                limits = AgentLimits(timeoutMs = timeoutMs.toLong()),
+                executable = cliPath
+            )
         )
-        val output = CapturingProcessHandler(cmd).runProcess(timeoutMs)
-        assertFalse("claude CLI timed out after ${timeoutMs}ms", output.isTimeout)
-        val envelope = ClaudeCli.parse(output)
-        assertNotNull(
-            "Could not parse claude CLI output.\nstdout: ${output.stdout}\nstderr: ${output.stderr}",
-            envelope
-        )
-        return envelope!!
-    }
 
     private fun refreshProjectTree() {
         VfsUtil.markDirtyAndRefresh(false, true, true, projectDir)

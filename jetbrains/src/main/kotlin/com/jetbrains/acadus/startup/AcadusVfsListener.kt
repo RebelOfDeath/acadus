@@ -43,7 +43,8 @@ class AcadusVfsListener(private val project: Project) : BulkFileListener {
             if (rel == ".acadus/graph.json" ||
                 rel == ".acadus/latex-state.json" ||
                 rel.startsWith(".acadus/runs/") ||
-                rel.startsWith(".acadus/exports/")
+                rel.startsWith(".acadus/exports/") ||
+                rel.startsWith(".acadus/agent-jobs/")
             ) continue
 
             changedPaths.add(rel)

@@ -20,6 +20,10 @@ protected, so the model only changes prose. By default it sees the sentence
 with the value; `acadus.ai.context = "paragraph"` gives it the surrounding
 paragraph as read-only context.
 
+A Claude Code CLI rewrite is a `rewrite` job of the agent layer, so the engine and model also
+come from the `rewrite` row of **Settings > Tools > Acadus > Agents** ([Settings](settings.md#agents)).
+With no row, the Claude CLI model setting applies, as before.
+
 When the backend is unavailable or returns something unusable, Acadus falls
 back to the plain substitution and shows a notification with the reason. The
 manuscript is never left half-changed.
@@ -37,8 +41,8 @@ Settings come from four places; the first that sets a key wins:
    timeouts, temperature 0.2, and 400 max tokens.
 
 With no `provider` in either file, the backend from Settings applies.
-**Change Paper Template…** always uses the Claude CLI path from Settings and
-ignores these files.
+**Change Paper Template…** uses the Claude CLI path from Settings and ignores the
+`acadus.ai` keys in these files. Its engine and model come from the `template-migration` row.
 
 A project file:
 

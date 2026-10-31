@@ -108,6 +108,19 @@ class AcadusConfig(private val project: Project) {
 
     fun aiClaudeCliTimeoutSeconds(): Int = effectiveConfig.getInt("acadus.ai.claude-cli.request-timeout-seconds")
 
+    /**
+     * The engine or model a `.acadus/acadus.conf` file explicitly sets for [role] under
+     * `acadus.agents.roles.<role>`. [field] is `engine` or `model`. Null when no file sets it.
+     */
+    fun agentRoleOverride(role: String, field: String): String? =
+        explicitString("acadus.agents.roles.$role.$field")
+
+    /** The default engine a `.acadus/acadus.conf` file explicitly sets with `acadus.agents.default-engine`, or null. */
+    fun agentDefaultEngineOverride(): String? = explicitString("acadus.agents.default-engine")
+
+    private fun explicitString(path: String): String? =
+        runCatching { overrideOnlyConfig.getString(path) }.getOrNull()?.trim()?.ifBlank { null }
+
     fun resolveHttpBaseUrl(settingsValue: String): String = layered("acadus.ai.http.base-url", settingsValue)
     fun resolveHttpModel(settingsValue: String): String = layered("acadus.ai.http.model", settingsValue)
     fun resolveClaudeCliPath(settingsValue: String): String = layered("acadus.ai.claude-cli.executable-path", settingsValue)

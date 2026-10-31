@@ -9,6 +9,10 @@ import com.jetbrains.acadus.adapters.ai.OpenAiHttpBackend
 import com.jetbrains.acadus.adapters.ai.RewriteBackend
 import com.jetbrains.acadus.adapters.ai.RewriteOutcome
 import com.jetbrains.acadus.adapters.ai.SubstitutionBackend
+import com.jetbrains.acadus.agents.AgentRoleResolver
+import com.jetbrains.acadus.agents.AgentService
+import com.jetbrains.acadus.agents.PromptTemplate
+import com.jetbrains.acadus.agents.PromptTemplates
 import com.jetbrains.acadus.engine.AnchorProtector
 import com.jetbrains.acadus.engine.latex.LaTeXRewriteProtector
 import com.jetbrains.acadus.settings.AcadusConfig
@@ -20,11 +24,7 @@ import com.jetbrains.acadus.ui.AcadusNotifications
 open class AiRewriteService(private val project: Project) {
 
     companion object {
-        private val systemPrompt: String by lazy {
-            AiRewriteService::class.java.getResourceAsStream("/prompts/rewrite_system.txt")
-                ?.bufferedReader()?.readText()
-                ?: "Rewrite the sentence with the new value."
-        }
+        private val systemPrompt: PromptTemplate by lazy { PromptTemplates.load(PromptTemplates.REWRITE_SYSTEM) }
     }
 
     // Tracks degradation reasons we've already notified about to avoid repeated balloons.
@@ -87,22 +87,15 @@ open class AiRewriteService(private val project: Project) {
      * Resolves the backend to use. Priority:
      *  1. HOCON config provider setting (per-project or user-level file)
      *  2. IDE settings AiBackend enum (for users who haven't created a HOCON file)
+     * Claude CLI rewrites then run as `rewrite` jobs, whose engine and model come from the role table.
      */
     private fun resolvedBackend(): RewriteBackend {
         val config = project.service<AcadusConfig>()
 
-        // Only a provider explicitly set in a .acadus/acadus.conf file overrides the IDE settings
-        // enum -- the bundled reference.conf default ("http") must not silently win over whatever
-        // backend the user picked in Settings > Tools > Acadus.
-        val provider = runCatching { config.aiProviderOverride() }.getOrNull()
-
-        val backend = when (provider) {
-            "none" -> AiBackend.NONE
-            "http" -> AiBackend.HTTP
-            "claude-cli" -> AiBackend.CLAUDE_CLI
-            // Fall back to IDE settings enum.
-            else -> AcadusSettings.getInstance().state.aiBackend
-        }
+        // A provider set in a .acadus/acadus.conf file overrides the IDE settings enum -- the bundled
+        // reference.conf default ("http") must not silently win over whatever backend the user
+        // picked in Settings > Tools > Acadus. See AgentRoleResolver.rewriteBackend.
+        val backend = AgentRoleResolver.rewriteBackend(project)
 
         return when (backend) {
             AiBackend.HTTP -> resolveHttpBackend(config)
@@ -131,13 +124,12 @@ open class AiRewriteService(private val project: Project) {
             return SubstitutionBackend()
         }
 
-        return OpenAiHttpBackend(baseUrl, model, apiKey, systemPrompt, timeout, temperature, maxTokens)
+        return OpenAiHttpBackend(baseUrl, model, apiKey, systemPrompt.text, timeout, temperature, maxTokens)
     }
 
     private fun resolveClaudeCliBackend(config: AcadusConfig): RewriteBackend {
         val settings = AcadusSettings.getInstance().state
         val cliPath = config.resolveClaudeCliPath(settings.claudeCliExecutablePath)
-        val model = config.resolveClaudeCliModel(settings.claudeCliModel)
         val timeout = runCatching { config.aiClaudeCliTimeoutSeconds() }.getOrDefault(60)
 
         if (cliPath.isBlank()) {
@@ -145,7 +137,8 @@ open class AiRewriteService(private val project: Project) {
             return SubstitutionBackend()
         }
 
-        return ClaudeCliBackend(cliPath, model, systemPrompt, timeout)
+        // The model comes from the `rewrite` role: its row in Settings, else the Claude CLI model set here.
+        return ClaudeCliBackend(project.service<AgentService>(), cliPath, systemPrompt, timeout)
     }
 
     private fun notifyDegradedOnce(reason: String) {

@@ -4,6 +4,24 @@
 
 ### Added
 
+- The agent job layer. Every model or agent call is now a job (`AgentJob`: role, kind, prompts,
+  workspace, permission profile, MCP servers, output schema, limits) that the project service
+  `AgentService` runs on an engine. Engines register under the extension point
+  `com.jetbrains.acadus.agentEngine`; `claude-cli` is the first, and it is the only code that builds a
+  Claude Code command line (a test guards that). The service picks engine and model from a role table
+  (**Settings > Tools > Acadus > Agents**, or `acadus.agents.*` in `.acadus/acadus.conf`), refuses a
+  job the engine cannot satisfy with the reason, applies one timeout and cancellation behaviour,
+  checks a structured reply against its JSON Schema (a small subset: `type`, `required`, `properties`,
+  `enum`, `items`), and writes `.acadus/agent-jobs/<job id>.json` for each job, without prompts or
+  keys. Nothing switches engine on its own: an engine that is missing or cannot start fails the job
+  with a message that names it. Rewrites, the ARS citation check, and template migration run as
+  `rewrite`, `citation-check` and `template-migration` jobs with the same Claude Code flags as before,
+  and the settings from before roles existed still decide the `rewrite` role. Prompts that ship with
+  the plugin are versioned templates (`prompts/<id>/v<version>.txt`); the rewrite system prompt and the
+  template migration prompt moved there unchanged. The Claude CLI **Validate** button and
+  `acadus_check_environment` call the engine's `check()`. The citation check now requires the reply to
+  have `checked` and `unresolved`, where a reply without them used to count as zero unresolved citations.
+
 - The run-to-idea link for acadus-kb's ideation extension ([Ideas and results](docs/ideation.md)).
   A run record now has a `run_id` (the file's prefix, as before) and the fingerprint as it was after
   that run: `inputs_hash`, `outputs_hash`, the full `produced_at_commit`, `produced_at`,

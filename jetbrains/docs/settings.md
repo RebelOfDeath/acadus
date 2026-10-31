@@ -34,6 +34,36 @@ These apply to all projects (stored in the IDE's own `acadus.xml`, not per-proje
 | **acadus-kb executable** (Knowledge base) | The acadus-kb CLI; a bare name (default `acadus-kb`) is looked up on PATH and in `~/.local/bin` |
 | **Budget per sync or add (USD)** (Knowledge base) | The most one knowledge base sync or add may spend on model calls (default 5). Agents can lower it for a run, never raise it |
 
+### Agents
+
+Every call to a model or an agent is a job that has a **role**. **Settings > Tools > Acadus > Agents**
+holds one row per role with the **engine** that runs it and the **model** it uses, and a **default engine**
+for roles whose row names none. A blank field means "not chosen": the default engine, and the engine's own
+model. Today there is one engine, `claude-cli` (the Claude Code CLI, using the path from the Claude CLI
+path setting).
+
+| Role | Used by |
+|------|---------|
+| `rewrite` | Prose rewrites when a bound value changes ([AI rewrites](ai-rewrites.md)) |
+| `citation-check` | **Check Citations (ARS)** in `CLAUDE_CLI` mode. Needs an engine that runs Claude Code skills |
+| `template-migration` | **Change Paper Template…**, which edits a copy of the manuscript |
+| `plan`, `implement` | Reserved for the implementation flow |
+| `health-check` | Reserved |
+
+Nothing switches engine on its own. If the configured engine is not installed or cannot start, the job fails
+with a message that names the engine and points here, and the feature reports it (rewrites fall back to plain
+substitution, as before).
+
+Settings from before roles existed keep working. With no `rewrite` row, the role follows the AI rewrite
+backend (Claude Code CLI maps to `claude-cli`) and uses the Claude CLI model setting. A `rewrite` row wins
+over both, and applies when the backend is Claude Code CLI. A `.acadus/acadus.conf` file can set
+`acadus.agents.default-engine` and `acadus.agents.roles.<role>.engine` and `.model`, and wins over the table.
+
+Each job leaves a record in `.acadus/agent-jobs/<job id>.json` (not committed): the role, engine, model, prompt
+template and version, status, timings, token use and cost when the engine reports them, and any error. It holds
+no prompt text, reply, or key. AI agents read and change the rows with `acadus_get_settings` and
+`acadus_update_setting` (`agentDefaultEngine`, `agentEngine.<role>`, `agentModel.<role>`).
+
 ## Project-level settings (`.idea/acadus.xml`)
 
 | Setting | Description |

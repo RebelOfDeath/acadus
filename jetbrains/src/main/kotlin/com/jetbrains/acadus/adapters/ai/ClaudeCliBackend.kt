@@ -1,18 +1,24 @@
 package com.jetbrains.acadus.adapters.ai
 
-import com.intellij.execution.process.CapturingProcessHandler
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.diagnostic.thisLogger
-import com.jetbrains.acadus.adapters.ClaudeCli
+import com.jetbrains.acadus.agents.AgentJob
+import com.jetbrains.acadus.agents.AgentKind
+import com.jetbrains.acadus.agents.AgentLimits
+import com.jetbrains.acadus.agents.AgentRole
+import com.jetbrains.acadus.agents.AgentService
+import com.jetbrains.acadus.agents.AgentStatus
+import com.jetbrains.acadus.agents.PromptTemplate
 
 /**
- * Rewrite backend that shells out to the `claude` CLI in headless print mode, so rewrites can
- * run against a Claude Code subscription/session instead of a separate API key + HTTP endpoint.
+ * Rewrite backend that submits each rewrite as a `rewrite` completion job to the [AgentService], so
+ * rewrites run on whichever engine and model the `rewrite` role names (Claude Code CLI by default,
+ * on a Claude Code subscription/session instead of a separate API key + HTTP endpoint).
  */
 class ClaudeCliBackend(
+    private val agents: AgentService,
     private val cliPath: String,
-    private val model: String,
-    private val systemPrompt: String,
+    private val systemPrompt: PromptTemplate,
     private val timeoutSeconds: Int = 60
 ) : RewriteBackend {
 
@@ -41,30 +47,25 @@ class ClaudeCliBackend(
         }
 
         return try {
-            // --tools "" disables all tool use: this is a pure text-rewrite task, not a coding session.
-            val cmd = ClaudeCli.buildCommand(
-                cliPath, userMessage,
-                systemPrompt = systemPrompt,
-                model = model.ifBlank { null },
-                tools = ""
+            // A completion job runs with no tools: this is a pure text-rewrite task, not a coding session.
+            val result = agents.run(
+                AgentJob(
+                    role = AgentRole.REWRITE,
+                    kind = AgentKind.COMPLETION,
+                    prompt = userMessage,
+                    systemPrompt = systemPrompt.text,
+                    promptTemplate = systemPrompt.ref,
+                    limits = AgentLimits(timeoutMs = timeoutSeconds * 1000L),
+                    executable = cliPath
+                )
             )
-            val output = CapturingProcessHandler(cmd).runProcess(timeoutSeconds * 1000)
-
-            if (output.isTimeout) {
-                return RewriteReplyValidator.degrade(maskedSentence, oldValue, newValue, "claude CLI timed out")
+            when (result.status) {
+                AgentStatus.SUCCEEDED -> RewriteReplyValidator.validate(result.text, maskedSentence, oldValue, newValue)
+                AgentStatus.TIMED_OUT -> RewriteReplyValidator.degrade(maskedSentence, oldValue, newValue, "claude CLI timed out")
+                else -> RewriteReplyValidator.degrade(
+                    maskedSentence, oldValue, newValue, result.error?.ifBlank { null } ?: "claude CLI request failed"
+                )
             }
-            if (output.exitCode != 0) {
-                val detail = output.stderr.ifBlank { output.stdout }
-                return RewriteReplyValidator.degrade(maskedSentence, oldValue, newValue, "claude CLI exited ${output.exitCode}: $detail")
-            }
-
-            val envelope = ClaudeCli.parse(output)
-                ?: return RewriteReplyValidator.degrade(maskedSentence, oldValue, newValue, "could not parse claude CLI output")
-            if (envelope.isError) {
-                return RewriteReplyValidator.degrade(maskedSentence, oldValue, newValue, envelope.result.ifBlank { "claude CLI reported an error" })
-            }
-
-            RewriteReplyValidator.validate(envelope.result, maskedSentence, oldValue, newValue)
         } catch (e: Exception) {
             thisLogger().warn("Claude CLI backend request failed", e)
             RewriteReplyValidator.degrade(maskedSentence, oldValue, newValue, e.message ?: "request failed")

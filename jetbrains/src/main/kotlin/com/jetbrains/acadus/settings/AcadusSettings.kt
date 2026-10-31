@@ -11,6 +11,17 @@ enum class AiBackend { NONE, JETBRAINS_AI, HTTP, CLAUDE_CLI }
 enum class ArsMode { OFF, CLAUDE_CLI, LOCAL_SCRIPTS }
 enum class LaTeXEngine { LATEXMK, PDFLATEX, XELATEX, LUALATEX }
 
+/**
+ * One row of the agent role table: which engine and model a role (see
+ * [com.jetbrains.acadus.agents.AgentRole]) uses. A blank field means "not chosen": the engine falls
+ * back to the default engine, the model to the engine's own default.
+ */
+class AgentRoleEntry {
+    var role: String = ""
+    var engine: String = ""
+    var model: String = ""
+}
+
 @State(name = "AcadusSettings", storages = [Storage("acadus.xml")])
 @Service(Service.Level.APP)
 class AcadusSettings : PersistentStateComponent<AcadusSettings.State> {
@@ -44,7 +55,11 @@ class AcadusSettings : PersistentStateComponent<AcadusSettings.State> {
         var knowledgeBaseBudgetUsd: Double = 5.0,
         // acadus-kb org servers the user signed in to. Addresses and account names only: the
         // access tokens are in PasswordSafe (KbServerCredentials).
-        var knowledgeBaseServers: MutableList<KbServerEntry> = mutableListOf()
+        var knowledgeBaseServers: MutableList<KbServerEntry> = mutableListOf(),
+        // Agent jobs: the engine a role uses when its row names none, and the role rows. Nothing
+        // switches engine on its own; see com.jetbrains.acadus.agents.AgentRoleResolver.
+        var agentDefaultEngine: String = "claude-cli",
+        var agentRoles: MutableList<AgentRoleEntry> = mutableListOf()
     )
 
     private var myState = State()

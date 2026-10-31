@@ -1,12 +1,19 @@
 package com.jetbrains.acadus.engine
 
-import com.intellij.execution.process.CapturingProcessHandler
 import com.intellij.openapi.components.Service
 import com.intellij.openapi.components.service
 import com.intellij.openapi.progress.ProgressIndicator
 import com.intellij.openapi.vfs.VfsUtil
 import com.intellij.openapi.project.Project
-import com.jetbrains.acadus.adapters.ClaudeCli
+import com.jetbrains.acadus.agents.AgentJob
+import com.jetbrains.acadus.agents.AgentKind
+import com.jetbrains.acadus.agents.AgentLimits
+import com.jetbrains.acadus.agents.AgentPermissions
+import com.jetbrains.acadus.agents.AgentRole
+import com.jetbrains.acadus.agents.AgentService
+import com.jetbrains.acadus.agents.AgentStatus
+import com.jetbrains.acadus.agents.PermissionProfile
+import com.jetbrains.acadus.agents.PromptTemplates
 import com.jetbrains.acadus.engine.latex.LaTeXCompilationService
 import com.jetbrains.acadus.engine.latex.LaTeXPdfSyncService
 import com.jetbrains.acadus.settings.AcadusProjectSettings
@@ -157,9 +164,10 @@ class TemplateMigrationService(private val project: Project) {
     }.getOrNull()
 
     /**
-     * Runs Claude Code headlessly against the shadow copy (`--permission-mode bypassPermissions`,
-     * same validated invocation shape as `ClaudeAgentIntegrationTest`), pointed only at the shadow
-     * directory so the real manuscript is never at risk regardless of what it edits.
+     * Runs Claude Code headlessly against the shadow copy as a `template-migration` agentic job with
+     * the EDIT_WORKSPACE profile (which the claude-cli engine runs with `--permission-mode
+     * bypassPermissions`, the invocation `ClaudeAgentIntegrationTest` validated), pointed only at the
+     * shadow directory so the real manuscript is never at risk regardless of what it edits.
      */
     private fun reconcileWithClaude(shadowDir: File, toTemplate: PaperTemplate, indicator: ProgressIndicator): String {
         if (toTemplate == PaperTemplate.PLAIN) {
@@ -170,42 +178,31 @@ class TemplateMigrationService(private val project: Project) {
         val skill = templateResourceBytes(toTemplate.id, "SKILL.md")?.toString(Charsets.UTF_8).orEmpty()
         val referenceMainTex = templateResourceBytes(toTemplate.id, "main.tex")?.toString(Charsets.UTF_8).orEmpty()
 
-        val prompt = buildString {
-            appendLine("This LaTeX manuscript is being migrated to the ${toTemplate.displayName} template.")
-            appendLine("main.tex (in the current directory) is the root document. It may \\input or \\include")
-            appendLine("other .tex files in this directory or its subdirectories (e.g. one file per section) —")
-            appendLine("check for those and reconcile them too wherever the new venue's conventions apply to")
-            appendLine("their content, not just main.tex.")
-            appendLine("The venue's class/style files in this directory have already been swapped in.")
-            appendLine("Reconcile the manuscript against the venue's conventions below, making the MINIMUM")
-            appendLine("changes necessary for compliance. Preserve all real author-written content exactly:")
-            appendLine("title, author names/affiliations if present, abstract, section text, tables, figures,")
-            appendLine("and citations. Only adjust what the new venue actually requires: preamble/class")
-            appendLine("options, caption placement, class-specific author/affiliation macros, the")
-            appendLine("anonymization mechanism, and bibliography style commands. Reply with a short")
-            appendLine("plain-text summary of what you changed and why.")
-            appendLine()
-            appendLine("=== New venue's style-adherence rules ===")
-            appendLine(skill)
-            appendLine()
-            appendLine("=== New venue's reference main.tex skeleton (for structure only, not content) ===")
-            appendLine(referenceMainTex)
-        }
+        val template = PromptTemplates.load(PromptTemplates.TEMPLATE_MIGRATION_RECONCILE)
+        val prompt = template.render(
+            mapOf("template" to toTemplate.displayName, "skill" to skill, "referenceMainTex" to referenceMainTex)
+        )
 
-        return try {
-            val cmd = ClaudeCli.buildCommand(
-                cliPath = cliPath,
+        val result = project.service<AgentService>().run(
+            AgentJob(
+                role = AgentRole.TEMPLATE_MIGRATION,
+                kind = AgentKind.AGENTIC,
                 prompt = prompt,
-                workDirectory = shadowDir.absolutePath,
-                permissionMode = "bypassPermissions"
-            )
-            val output = CapturingProcessHandler(cmd).runProcessWithProgressIndicator(indicator, claudeTimeoutMs, true)
-            if (output.isTimeout) return "Claude Code timed out after ${claudeTimeoutMs}ms — main.tex may be partially reconciled. Review the diff carefully."
-            val envelope = ClaudeCli.parse(output)
-                ?: return "Claude Code did not return a parseable result (exit ${output.exitCode}): ${output.stderr.ifBlank { output.stdout }}"
-            envelope.result.ifBlank { "Claude Code finished with no summary text." }
-        } catch (e: Exception) {
-            "Claude Code invocation failed: ${e.message}"
+                promptTemplate = template.ref,
+                workspace = shadowDir,
+                permissions = AgentPermissions(PermissionProfile.EDIT_WORKSPACE),
+                limits = AgentLimits(timeoutMs = claudeTimeoutMs.toLong()),
+                executable = cliPath
+            ),
+            indicator
+        )
+        return when (result.status) {
+            AgentStatus.SUCCEEDED -> result.text.ifBlank { "Claude Code finished with no summary text." }
+            AgentStatus.TIMED_OUT ->
+                "Claude Code timed out after ${claudeTimeoutMs}ms — main.tex may be partially reconciled. Review the diff carefully."
+            AgentStatus.CANCELLED ->
+                "Claude Code was cancelled — main.tex may be partially reconciled. Review the diff carefully."
+            else -> "Claude Code did not finish: ${result.error}"
         }
     }
 

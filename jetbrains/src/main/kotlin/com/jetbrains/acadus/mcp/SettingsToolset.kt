@@ -7,9 +7,12 @@ import com.intellij.openapi.components.service
 import com.intellij.openapi.project.Project
 import com.jetbrains.acadus.adapters.AiRewriteService
 import com.jetbrains.acadus.adapters.ArsAdapter
-import com.jetbrains.acadus.adapters.ClaudeCliCheck
 import com.jetbrains.acadus.adapters.OverleafSyncAdapter
 import com.jetbrains.acadus.adapters.ZoteroAdapter
+import com.jetbrains.acadus.agents.AgentEngines
+import com.jetbrains.acadus.agents.AgentRole
+import com.jetbrains.acadus.agents.AgentRoleResolver
+import com.jetbrains.acadus.agents.claudecli.ClaudeCliEngine
 import com.jetbrains.acadus.engine.latex.LaTeXToolchainCheck
 import com.jetbrains.acadus.settings.AcadusConfig
 import com.jetbrains.acadus.settings.AcadusProjectSettings
@@ -107,6 +110,7 @@ internal class SettingsOps(private val project: Project) {
         intSetting("executionTimeoutSeconds", "ide", "Timeout for producer runs and LaTeX compiles.", 1..3_600, { app.executionTimeoutSeconds }, { app.executionTimeoutSeconds = it }),
         boolSetting("autoRegenOnSave", "ide", "Regenerate stale producers automatically when a file is saved, if their last run was fast.", { app.autoRegenOnSave }, { app.autoRegenOnSave = it }),
         intSetting("autoRegenMaxSeconds", "ide", "Longest last-run duration a producer may have to be regenerated on save.", 1..300, { app.autoRegenMaxSeconds }, { app.autoRegenMaxSeconds = it }),
+        stringSetting("agentDefaultEngine", "ide", "Agent engine that every role without its own engine uses (see Settings > Tools > Acadus > Agents).", { app.agentDefaultEngine }, { app.agentDefaultEngine = it.ifBlank { AgentRoleResolver.FALLBACK_ENGINE } }, choosesExecutable = true),
         stringSetting("manuscriptRoot", "project", "Manuscript folder, relative to the project root, ending in '/'.", { proj.manuscriptRoot }, { proj.manuscriptRoot = if (it.isBlank() || it.endsWith("/")) it else "$it/" }),
         stringSetting("latexRootDocument", "project", "Root .tex document to compile and check; when set and present it wins over detection.", { proj.latexRootDocument }, { proj.latexRootDocument = it }),
         stringSetting("generatedValuesPath", "project", "File Acadus writes propagated values into, relative to the project root. acadus.sty only loads acadus-values.tex by itself; any other path must be \\input in the preamble.", { proj.generatedValuesPath }, { proj.generatedValuesPath = it }),
@@ -124,7 +128,21 @@ internal class SettingsOps(private val project: Project) {
         Setting("knowledgeBaseExternalPath", "project", "string", "Absolute path of a knowledge base outside the project, or empty for the in-project folder. Set it with acadus_kb_link.", get = { proj.knowledgeBaseExternalPath }),
         Setting("knowledgeBaseConnection", "project", "string", "How the knowledge base is reached: folder, command, or server. Only the user can change it, in Settings > Tools > Acadus.", get = { proj.knowledgeBaseConnection }),
         Setting("knowledgeBaseServerUrl", "project", "string", "Address of the acadus-kb org server the project signs in to; the access token is in the IDE's password safe and never shown. Only the user can change it, in Settings > Tools > Acadus.", get = { proj.knowledgeBaseServerUrl })
-    )
+    ) + AgentRole.ALL.flatMap { role ->
+        listOf(
+            stringSetting("agentEngine.$role", "ide", "Agent engine for the $role role; blank uses the default engine.",
+                { AgentRoleResolver.rows()[role]?.first.orEmpty() }, { setAgentRow(role, engine = it) }, choosesExecutable = true),
+            stringSetting("agentModel.$role", "ide", "Model for the $role role; blank uses the engine's own default.",
+                { AgentRoleResolver.rows()[role]?.second.orEmpty() }, { setAgentRow(role, model = it) })
+        )
+    }
+
+    private fun setAgentRow(role: String, engine: String? = null, model: String? = null) {
+        val rows = AgentRoleResolver.rows().toMutableMap()
+        val (oldEngine, oldModel) = rows[role] ?: ("" to "")
+        rows[role] = (engine ?: oldEngine) to (model ?: oldModel)
+        AgentRoleResolver.saveRows(rows)
+    }
 
     fun setting(key: String): Setting =
         settings.firstOrNull { it.key == key } ?: toolError("Unknown setting '$key'. acadus_get_settings lists them.")
@@ -186,7 +204,7 @@ internal class SettingsOps(private val project: Project) {
             rewriteBackendAvailable = project.service<AiRewriteService>().isAvailable(),
             claudeCli = if (includeClaudeCli) {
                 val path = project.service<AcadusConfig>().resolveClaudeCliPath(app.claudeCliExecutablePath)
-                ClaudeCliCheck.validate(path).let { CheckResult(it.ok, it.detail) }
+                AgentEngines.check(ClaudeCliEngine.ID, path).let { CheckResult(it.available, it.detail) }
             } else null,
             citationCheckConfigured = project.service<ArsAdapter>().isConfigured(),
             overleafConnected = project.service<OverleafSyncAdapter>().isConfigured(),

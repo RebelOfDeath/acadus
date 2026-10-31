@@ -170,9 +170,9 @@ class AcadusSetupWizardDialog(private val project: Project) : DialogWrapper(proj
 
     private fun validateClaudeCli(executablePath: String) {
         ApplicationManager.getApplication().executeOnPooledThread {
-            val result = com.jetbrains.acadus.adapters.ClaudeCliCheck.validate(executablePath)
+            val result = com.jetbrains.acadus.agents.AgentEngines.check(com.jetbrains.acadus.agents.claudecli.ClaudeCliEngine.ID, executablePath)
             ApplicationManager.getApplication().invokeLater {
-                if (result.ok) {
+                if (result.available) {
                     Messages.showInfoMessage(cardsHolder, result.detail, "Acadus: Claude CLI check")
                 } else {
                     Messages.showWarningDialog(cardsHolder, result.detail, "Acadus: Claude CLI check")

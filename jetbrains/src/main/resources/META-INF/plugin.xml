@@ -28,6 +28,15 @@
 
     <resource-bundle>messages.AcadusBundle</resource-bundle>
 
+    <extensionPoints>
+        <!-- Runs agent jobs (completions or tool loops). Callers submit jobs to AgentService, never to an engine. -->
+        <extensionPoint name="agentEngine" interface="com.jetbrains.acadus.agents.AgentEngine" dynamic="true"/>
+    </extensionPoints>
+
+    <extensions defaultExtensionNs="com.jetbrains.acadus">
+        <agentEngine implementation="com.jetbrains.acadus.agents.claudecli.ClaudeCliEngine"/>
+    </extensions>
+
     <extensions defaultExtensionNs="com.intellij">
         <notificationGroup id="Acadus" displayType="BALLOON" isLogByDefault="true"/>
         <toolWindow id="Acadus"
@@ -40,6 +49,7 @@
         <projectService serviceImplementation="com.jetbrains.acadus.engine.StalenessDetector"/>
         <projectService serviceImplementation="com.jetbrains.acadus.adapters.ExecutionService"/>
         <projectService serviceImplementation="com.jetbrains.acadus.adapters.VcsProvenanceService"/>
+        <projectService serviceImplementation="com.jetbrains.acadus.agents.AgentService"/>
         <projectService serviceImplementation="com.jetbrains.acadus.adapters.AiRewriteService"/>
         <projectService serviceImplementation="com.jetbrains.acadus.engine.ClaimGroundingService"/>
         <projectService serviceImplementation="com.jetbrains.acadus.adapters.ArsAdapter"/>

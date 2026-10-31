@@ -1,0 +1,149 @@
+package com.jetbrains.acadus.agents
+
+import com.intellij.openapi.progress.util.ProgressIndicatorBase
+import com.jetbrains.acadus.agents.claudecli.ClaudeCliEngine
+import java.io.File
+
+/**
+ * The claude-cli engine against a stand-in `claude` script, so the whole path (process, envelope
+ * parsing, usage, failures, timeout, cancellation) runs without a real Claude Code or any usage.
+ */
+class ClaudeCliEngineTest : AgentTestCase() {
+
+    private val scripts = mutableListOf<File>()
+
+    override fun setUp() {
+        super.setUp()
+        setRow(AgentRole.REWRITE, engine = ClaudeCliEngine.ID)
+        setRow(AgentRole.TEMPLATE_MIGRATION, engine = ClaudeCliEngine.ID)
+    }
+
+    override fun tearDown() {
+        try {
+            scripts.forEach { it.delete() }
+        } finally {
+            super.tearDown()
+        }
+    }
+
+    private fun script(body: String): String {
+        val file = File.createTempFile("fake-claude", ".sh")
+        file.writeText("#!/bin/sh\n$body\n")
+        file.setExecutable(true)
+        scripts += file
+        return file.absolutePath
+    }
+
+    private fun job(executable: String, timeoutMs: Long? = null) = AgentJob(
+        role = AgentRole.REWRITE, kind = AgentKind.COMPLETION, prompt = "hi", executable = executable,
+        limits = AgentLimits(timeoutMs = timeoutMs)
+    )
+
+    fun testTheEngineIsRegisteredWithClaudeCodeSkills() {
+        val engine = AgentEngines.find(ClaudeCliEngine.ID)!!
+        assertTrue(AgentCapability.CLAUDE_CODE_SKILLS in engine.capabilities)
+        assertTrue(AgentCapability.AGENTIC in engine.capabilities)
+        assertTrue(AgentCapability.COMPLETION in engine.capabilities)
+        assertTrue(AgentCapability.MCP in engine.capabilities)
+    }
+
+    fun testSuccessReturnsTextAndUsageAndEmitsEvents() {
+        val exe = script("""echo '{"is_error":false,"result":"Rewritten.","total_cost_usd":0.02,"num_turns":1,"usage":{"input_tokens":7,"output_tokens":9}}'""")
+        val engine = AgentEngines.find(ClaudeCliEngine.ID)!!
+        val handle = engine.submit(job(exe), null)
+        val events = mutableListOf<AgentEvent>()
+        val result = handle.await(null, 20_000)
+        handle.addListener { events += it }
+
+        assertEquals(result.error, AgentStatus.SUCCEEDED, result.status)
+        assertEquals("Rewritten.", result.text)
+        assertEquals(AgentUsage(7, 9, 0.02, 1), result.usage)
+        assertTrue(events.contains(AgentEvent.Text("Rewritten.")))
+        assertTrue(events.any { it is AgentEvent.UsageUpdate })
+    }
+
+    fun testRunThroughTheServiceWritesARecordWithUsage() {
+        val exe = script("""echo '{"result":"ok","total_cost_usd":0.5,"usage":{"input_tokens":1,"output_tokens":2}}'""")
+        val result = agents.run(job(exe))
+        assertEquals(AgentStatus.SUCCEEDED, result.status)
+        val record = recordsDir.listFiles()!!.single().readText()
+        assertTrue(record, record.contains("\"engine\": \"claude-cli\"") && record.contains("\"costUsd\": 0.5"))
+    }
+
+    fun testErrorEnvelopeIsAFailureWithTheModelsMessage() {
+        val exe = script("""echo '{"is_error":true,"result":"Not logged in"}'; exit 1""")
+        val result = agents.run(job(exe))
+        assertEquals(AgentStatus.FAILED, result.status)
+        assertEquals("Not logged in", result.error)
+        assertFalse(result.engineUnavailable)
+    }
+
+    fun testNonZeroExitWithoutEnvelopeIsAFailureWithStderr() {
+        val exe = script("echo 'it broke' >&2; exit 3")
+        val result = agents.run(job(exe))
+        assertEquals(AgentStatus.FAILED, result.status)
+        assertTrue(result.error!!, result.error!!.contains("exited 3") && result.error!!.contains("it broke"))
+    }
+
+    fun testUnparseableOutputIsAFailure() {
+        val exe = script("echo 'not json'")
+        val result = agents.run(job(exe))
+        assertEquals(AgentStatus.FAILED, result.status)
+        assertTrue(result.error!!, result.error!!.contains("could not parse"))
+    }
+
+    fun testProgramThatCannotStartIsEngineUnavailableNamingTheEngine() {
+        val result = agents.run(job("/nonexistent/acadus-test/claude"))
+        assertEquals(AgentStatus.FAILED, result.status)
+        assertTrue(result.engineUnavailable)
+        assertTrue(result.error!!, result.error!!.contains("claude-cli") && result.error!!.contains("Settings > Tools > Acadus > Agents"))
+    }
+
+    fun testTimeoutKillsTheProcess() {
+        val marker = File.createTempFile("alive", ".txt").also { it.delete() }
+        val exe = script("sleep 2; echo done > ${marker.absolutePath}; echo '{\"result\":\"late\"}'")
+        val result = agents.run(job(exe, timeoutMs = 300))
+        assertEquals(AgentStatus.TIMED_OUT, result.status)
+        Thread.sleep(2_500)
+        assertFalse("the process should have been killed before it wrote its marker", marker.exists())
+    }
+
+    fun testCancellingTheIndicatorKillsTheProcess() {
+        val exe = script("exec sleep 30")
+        val indicator = ProgressIndicatorBase()
+        Thread { Thread.sleep(300); indicator.cancel() }.start()
+        val started = System.nanoTime()
+        val result = agents.run(job(exe), indicator)
+        assertEquals(AgentStatus.CANCELLED, result.status)
+        assertTrue("cancel must not wait for the process", (System.nanoTime() - started) / 1_000_000 < 10_000)
+    }
+
+    fun testCheckReportsMissingProgram() {
+        val status = AgentEngines.check(ClaudeCliEngine.ID, "/nonexistent/acadus-test/claude")
+        assertFalse(status.available)
+        assertTrue(status.detail, status.detail.contains("not found"))
+        assertEquals(status.reason, status.detail)
+    }
+
+    fun testCheckPassesWithAWorkingProgram() {
+        val exe = script("""if [ "${'$'}1" = "--version" ]; then echo '9.9.9 (Claude Code)'; else echo '{"result":"OK"}'; fi""")
+        val status = AgentEngines.check(ClaudeCliEngine.ID, exe)
+        assertTrue(status.detail, status.available)
+        assertEquals("9.9.9 (Claude Code)", status.version)
+        assertNull(status.reason)
+        assertEquals("9.9.9 (Claude Code), and a headless call succeeded", status.detail)
+    }
+
+    fun testCheckReportsAProbeThatReturnsAnError() {
+        val exe = script("""if [ "${'$'}1" = "--version" ]; then echo '9.9.9'; else echo '{"is_error":true,"result":"Please log in"}'; fi""")
+        val status = AgentEngines.check(ClaudeCliEngine.ID, exe)
+        assertFalse(status.available)
+        assertTrue(status.detail, status.detail.contains("Please log in"))
+    }
+
+    fun testCheckOfAnUnknownEngineSaysSo() {
+        val status = AgentEngines.check("nope")
+        assertFalse(status.available)
+        assertTrue(status.detail, status.detail.contains("nope"))
+    }
+}

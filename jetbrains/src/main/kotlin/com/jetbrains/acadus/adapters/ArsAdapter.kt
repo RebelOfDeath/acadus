@@ -7,12 +7,23 @@ import com.intellij.openapi.components.service
 import com.intellij.openapi.diagnostic.thisLogger
 import com.intellij.openapi.progress.ProgressIndicator
 import com.intellij.openapi.project.Project
+import com.jetbrains.acadus.agents.AgentCapability
+import com.jetbrains.acadus.agents.AgentJob
+import com.jetbrains.acadus.agents.AgentKind
+import com.jetbrains.acadus.agents.AgentLimits
+import com.jetbrains.acadus.agents.AgentOutput
+import com.jetbrains.acadus.agents.AgentPermissions
+import com.jetbrains.acadus.agents.AgentRole
+import com.jetbrains.acadus.agents.AgentService
+import com.jetbrains.acadus.agents.AgentStatus
+import com.jetbrains.acadus.agents.PermissionProfile
 import com.jetbrains.acadus.model.CitationReport
 import com.jetbrains.acadus.model.UnresolvedCitation
 import com.jetbrains.acadus.settings.AcadusSettings
 import com.jetbrains.acadus.settings.ArsMode
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import java.io.File
 
 @Service(Service.Level.PROJECT)
 class ArsAdapter(private val project: Project) {
@@ -33,6 +44,16 @@ class ArsAdapter(private val project: Project) {
     )
 
     private val json = Json { ignoreUnknownKeys = true }
+
+    private companion object {
+        const val CLI_TIMEOUT_MS = 120_000L
+
+        /** The shape of [ArsJsonReport] as the agent job layer checks it. `reason` and `warnings` may be missing. */
+        const val REPORT_SCHEMA = """{"type":"object","required":["checked","unresolved"],"properties":{""" +
+            """"version":{"type":"integer"},"checked":{"type":"integer"},""" +
+            """"unresolved":{"type":"array","items":{"type":"object","required":["key"],"properties":{"key":{"type":"string"},"reason":{"type":"string"}}}},""" +
+            """"warnings":{"type":"array","items":{"type":"string"}}}}"""
+    }
 
     fun isConfigured(): Boolean {
         val settings = AcadusSettings.getInstance().state
@@ -77,21 +98,33 @@ class ArsAdapter(private val project: Project) {
                 "Check citations against the bibliography at $bibPath. " +
                 "Reply with only a single JSON object matching " +
                 "{\"version\":1,\"checked\":<int>,\"unresolved\":[{\"key\":\"...\",\"reason\":\"...\"}],\"warnings\":[...]}."
-            val cmd = ClaudeCli.buildCommand(cliPath, prompt, workDirectory = basePath)
-            val out = CapturingProcessHandler(cmd).runProcessWithProgressIndicator(indicator, 120_000, true)
-            if (out.isCancelled) return CitationReport.failed("The citation check was cancelled.")
-            if (out.isTimeout) return CitationReport.failed("ARS did not answer within 120 seconds.")
-
-            val envelope = ClaudeCli.parse(out)
-            if (envelope == null || envelope.isError) {
-                val detail = envelope?.result?.ifBlank { null } ?: out.stderr.ifBlank { out.stdout }
-                return CitationReport.failed("ARS check failed: $detail")
+            val result = project.service<AgentService>().run(
+                AgentJob(
+                    role = AgentRole.CITATION_CHECK,
+                    kind = AgentKind.AGENTIC,
+                    prompt = prompt,
+                    workspace = File(basePath),
+                    permissions = AgentPermissions(PermissionProfile.READ_ONLY),
+                    output = AgentOutput.JsonSchema(REPORT_SCHEMA),
+                    limits = AgentLimits(timeoutMs = CLI_TIMEOUT_MS),
+                    needs = setOf(AgentCapability.CLAUDE_CODE_SKILLS),
+                    executable = cliPath
+                ),
+                indicator
+            )
+            when (result.status) {
+                AgentStatus.SUCCEEDED -> Unit
+                AgentStatus.CANCELLED -> return CitationReport.failed("The citation check was cancelled.")
+                AgentStatus.TIMED_OUT -> return CitationReport.failed("ARS did not answer within ${CLI_TIMEOUT_MS / 1000} seconds.")
+                // The prompt asks for the JSON contract only. Anything else means the check didn't
+                // happen as asked, and the line-counting legacy parser would pass it off as a result.
+                AgentStatus.INVALID_OUTPUT ->
+                    return CitationReport.failed("ARS replied without the expected JSON report:\n${result.text.take(500)}")
+                AgentStatus.FAILED -> return CitationReport.failed("ARS check failed: ${result.error}")
             }
 
-            // The prompt asks for the JSON contract only. Anything else means the check didn't
-            // happen as asked, and the line-counting legacy parser would pass it off as a result.
-            tryParseJson(envelope.result)
-                ?: CitationReport.failed("ARS replied without the expected JSON report:\n${envelope.result.take(500)}")
+            tryParseJson(result.text)
+                ?: CitationReport.failed("ARS replied without the expected JSON report:\n${result.text.take(500)}")
         } catch (e: Exception) {
             thisLogger().warn("ARS CLI check failed", e)
             CitationReport.failed("ARS check failed: ${e.message}")
