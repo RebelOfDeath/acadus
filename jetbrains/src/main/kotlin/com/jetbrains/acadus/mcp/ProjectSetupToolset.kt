@@ -198,7 +198,7 @@ class AcadusProjectSetupToolset : McpToolset {
         @McpDescription("Template id from acadus_list_templates.") template: String = "plain",
         @McpDescription("Add scripts/example_producer.py.") createExampleProducer: Boolean = false,
         @McpDescription("Run git init when the folder is not a repository.") initGit: Boolean = false,
-        @McpDescription("Add the Acadus helper to requirements.txt.") appendRequirements: Boolean = true,
+        @McpDescription("Add acadus-exp (the artifact helper and runner) to requirements.txt.") appendRequirements: Boolean = true,
         @McpDescription("Add generated results and figures to .gitignore.") gitignoreArtifacts: Boolean = false,
         @McpDescription("Only report what would be created.") dryRun: Boolean = false
     ): ScaffoldReport = acadusCall {

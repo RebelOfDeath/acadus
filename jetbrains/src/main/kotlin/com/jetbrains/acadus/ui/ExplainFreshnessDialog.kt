@@ -55,15 +55,17 @@ class ExplainFreshnessDialog(
             }
         } else emptyList()
 
-        val currentInputsHash = if (producer != null) fingerprintService.inputsHash(producer) else "N/A"
+        // The current hash is computed under the rules that recorded the fingerprint, and the match uses
+        // the same rule as StalenessDetector, so the two never disagree.
+        val version = fingerprint?.fingerprintVersion ?: FingerprintService.VERSION
+        val currentInputsHash = if (producer != null) fingerprintService.currentInputsHash(producer, version).ifEmpty { "N/A" } else "N/A"
         val recordedInputsHash = fingerprint?.inputsHash ?: "N/A"
-        // Same acceptance rule as StalenessDetector, so the two never disagree.
-        val inputsMatch = currentInputsHash == recordedInputsHash ||
-            (producer != null && fingerprintService.legacyInputsHash(producer) == recordedInputsHash)
-        val inputsLine = if (inputsMatch)
-            "Inputs hash: MATCH"
-        else
-            "Inputs hash CHANGED\n  Recorded: ${recordedInputsHash.take(20)}…\n  Current:  ${currentInputsHash.take(20)}…"
+        val inputsMatch = producer != null && fingerprint != null && fingerprintService.inputsHashMatches(producer, fingerprint)
+        val inputsLine = when {
+            !fingerprintService.supports(version) -> AcadusBundle.message("stale.fingerprintVersion.explain", version)
+            inputsMatch -> "Inputs hash: MATCH (fingerprint version $version)"
+            else -> "Inputs hash CHANGED (fingerprint version $version)\n  Recorded: ${recordedInputsHash.take(20)}…\n  Current:  ${currentInputsHash.take(20)}…"
+        }
         val detector = project.service<StalenessDetector>()
         val statusLines = producer?.artifacts.orEmpty().joinToString("\n") { artifact ->
             "${artifact.id}: ${reasonText(detector.statusFor(artifact.id, fresh = true).reason)}"
@@ -80,6 +82,7 @@ class ExplainFreshnessDialog(
         StaleReason.NEVER_PRODUCED -> AcadusBundle.message("stale.neverProduced")
         StaleReason.VALUE_MISMATCH -> AcadusBundle.message("stale.valueMismatch")
         StaleReason.OUTPUT_DRIFTED -> AcadusBundle.message("stale.outputDrifted")
+        StaleReason.FINGERPRINT_VERSION -> AcadusBundle.message("stale.fingerprintVersion")
     }
 
     override fun createCenterPanel(): JComponent {

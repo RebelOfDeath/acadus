@@ -18,7 +18,7 @@ import com.jetbrains.acadus.engine.latex.LaTeXProjectService
 import com.jetbrains.acadus.model.ArtifactDecl
 import com.jetbrains.acadus.model.Binding
 import com.jetbrains.acadus.model.Fingerprint
-import com.jetbrains.acadus.model.RunRecord
+import com.jetbrains.acadus.model.RunRecords
 import com.jetbrains.acadus.settings.AcadusProjectSettings
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -128,7 +128,14 @@ data class ValueMismatch(val artifactId: String, val file: String, val line: Int
 data class RunInfo(
     val runId: String,
     val producerId: String,
-    val exitCode: Int,
+    /** The command's exit code; null while the run is queued or running, or when it never started. */
+    val exitCode: Int?,
+    /** queued, running, finished, failed, cancelled, or lost. */
+    val state: String,
+    /** built-in (this plugin) or acadus-exp. */
+    val runner: String,
+    /** The kind of the run's environment (bare, venv, docker, ...), when the record has one. */
+    val environmentKind: String?,
     val succeeded: Boolean,
     val timestamp: String?,
     val durationMs: Long?,
@@ -285,10 +292,10 @@ internal class ProvenanceOps(private val project: Project) {
             InputHash(path, if (vf != null && vf.exists()) fingerprints.contentHash(vf) else "missing")
         }
 
-        val currentInputsHash = fingerprints.inputsHash(producer)
+        // Under the rules that recorded the fingerprint, as StalenessDetector checks it.
+        val currentInputsHash = fingerprints.currentInputsHash(producer, fingerprint?.fingerprintVersion ?: FingerprintService.VERSION)
         val recorded = fingerprint?.inputsHash
-        val matches = recorded != null &&
-            (currentInputsHash == recorded || fingerprints.legacyInputsHash(producer) == recorded)
+        val matches = fingerprint != null && fingerprints.inputsHashMatches(producer, fingerprint)
 
         return FreshnessReport(
             producerId = producerId,
@@ -327,7 +334,7 @@ internal class ProvenanceOps(private val project: Project) {
         project.requireAcadusProject()
         val runsDir = runsDir()
         val files = runsDir.listFiles { f -> f.extension == "json" } ?: return emptyList()
-        return files.mapNotNull { f -> runCatching { f to json.decodeFromString<RunRecord>(f.readText()) }.getOrNull() }
+        return files.mapNotNull { f -> runCatching { f to RunRecords.parse(f.readText(), f.nameWithoutExtension) }.getOrNull() }
             .filter { (_, record) -> producerId == null || record.producerId == producerId }
             .sortedByDescending { (_, record) -> record.timestamp ?: "" }
             .take(limit.coerceIn(1, 200))
@@ -336,7 +343,10 @@ internal class ProvenanceOps(private val project: Project) {
                     runId = file.nameWithoutExtension,
                     producerId = r.producerId,
                     exitCode = r.exitCode,
-                    succeeded = r.exitCode == 0 && !r.timedOut && !r.cancelled,
+                    state = r.state,
+                    runner = r.runner,
+                    environmentKind = r.environmentIdentity?.kind,
+                    succeeded = r.isFinished,
                     timestamp = r.timestamp,
                     durationMs = r.durationMs,
                     timedOut = r.timedOut,
@@ -352,7 +362,7 @@ internal class ProvenanceOps(private val project: Project) {
         if (runId.contains('/') || runId.contains('\\') || runId.contains("..")) toolError("Invalid run id '$runId'.")
         val recordFile = File(runsDir(), "$runId.json")
         if (!recordFile.exists()) toolError("No run '$runId'. acadus_list_runs lists run ids.")
-        val record = json.decodeFromString<RunRecord>(recordFile.readText())
+        val record = runCatching { RunRecords.parse(recordFile.readText(), runId) }.getOrElse { toolError("Run '$runId' has no readable record: ${it.message}") }
         val name = when (stream.lowercase()) {
             "stdout" -> record.stdoutFile
             "stderr" -> record.stderrFile
@@ -400,7 +410,7 @@ class AcadusProvenanceToolset : McpToolset {
     @McpTool(name = "acadus_list_artifacts")
     @McpDescription(
         "Lists declared artifacts with their producer, freshness status (fresh, input_changed, " +
-        "output_missing, never_produced, value_mismatch, output_drifted), current formatted value " +
+        "output_missing, never_produced, value_mismatch, output_drifted, fingerprint_version), current formatted value " +
         "for value artifacts, every manuscript binding (file and line), and the LaTeX snippet that " +
         "binds the artifact."
     )
@@ -443,7 +453,7 @@ class AcadusProvenanceToolset : McpToolset {
     suspend fun verifyValues(): ValueMismatches = acadusCall { ValueMismatches(ProvenanceOps(it).verifyValues()) }
 
     @McpTool(name = "acadus_list_runs")
-    @McpDescription("Run history of producer scripts, newest first, as shown in the Runs tab.")
+    @McpDescription("Run history of producer scripts, newest first, as shown in the Runs tab: each run's state (queued, running, finished, failed, cancelled, lost), runner, and environment kind.")
     suspend fun listRuns(
         @McpDescription("Only runs of this producer.") producerId: String? = null,
         @McpDescription("Maximum number of runs, 1 to 200.") limit: Int = 20

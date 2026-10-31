@@ -10,6 +10,7 @@ import com.jetbrains.acadus.settings.AcadusSettings
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import java.io.File
 import java.nio.file.Files
@@ -85,7 +86,8 @@ class IdeationOpsTest : BasePlatformTestCase() {
 
         assertEquals(".acadus/exports/$runId.json", info.path)
         assertTrue(File(base, info.path).isFile)
-        assertEquals("acadus-run/1", info.format)
+        assertEquals("acadus-run/2", info.format)
+        assertEquals("finished", info.state)
         assertEquals("calibration", info.producerId)
         assertEquals(runId, info.runId)
         assertTrue(info.succeeded)
@@ -130,6 +132,51 @@ class IdeationOpsTest : BasePlatformTestCase() {
             call.drop(3)
         )
         assertTrue(File(base, ".acadus/exports/$runId.json").isFile)
+    }
+
+    fun testRecordResultSendsTheVersion2ExportWhenAcadusKbReadsIt() {
+        val fake = withKnowledgeBase()
+
+        val res = IdeationOps(project).recordResult(runId, "supports", "S", "$ideaId@1", null)
+
+        assertTrue(res.message, res.success)
+        assertEquals("acadus-run/2", res.exportFormat)
+        assertEquals(listOf("acadus-run/2"), fake.exportFormats())
+    }
+
+    fun testRecordResultFallsBackToVersion1ForAnAcadusKbThatDoesNotKnowVersion2() {
+        val dir = File(toolDir, "old").also { it.mkdirs() }
+        val fake = FakeAcadusKb(dir, "2.0.0", runExport2 = false)
+        AcadusSettings.getInstance().state.acadusKbExecutablePath = fake.executable.path
+        File(base, "literature").mkdirs()
+        File(base, "literature/acadus-kb.toml").writeText("[kb]\nname = \"t\"\n")
+
+        val res = IdeationOps(project).recordResult(runId, "supports", "S", "$ideaId@1", null)
+
+        assertTrue(res.message, res.success)
+        assertEquals("acadus-run/1", res.exportFormat)
+        assertEquals(listOf("acadus-run/2", "acadus-run/1"), fake.exportFormats())
+        assertEquals("acadus-run/1", Json.parseToJsonElement(File(base, res.exportPath!!).readText()).jsonObject["format"]!!.jsonPrimitive.content)
+    }
+
+    fun testAnotherFailureIsNotRetriedAsVersion1() {
+        val fake = withKnowledgeBase()
+
+        val res = IdeationOps(project).recordResult(runId, "supports", "FAIL please", "", null)
+
+        assertFalse(res.success)
+        assertEquals("acadus-run/2", res.exportFormat)
+        assertEquals(listOf("acadus-run/2"), fake.exportFormats())
+    }
+
+    fun testAnExplicitVersionIsUsedAsGivenAndNotRetried() {
+        val fake = withKnowledgeBase()
+
+        val res = IdeationOps(project).recordResult(runId, "supports", "S", "$ideaId@1", null, com.jetbrains.acadus.engine.ExportVersion.V1)
+
+        assertTrue(res.message, res.success)
+        assertEquals(listOf("acadus-run/1"), fake.exportFormats())
+        assertEquals("acadus-run/1", IdeationOps(project).exportRun(runId, com.jetbrains.acadus.engine.ExportVersion.V1).format)
     }
 
     fun testRecordResultWithoutTestsLeavesTheFlagOutAndUsesTheRecordsDeclaration() {

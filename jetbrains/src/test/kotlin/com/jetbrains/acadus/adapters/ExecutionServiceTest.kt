@@ -7,8 +7,11 @@ import com.jetbrains.acadus.model.ArtifactDecl
 import com.jetbrains.acadus.model.ArtifactKind
 import com.jetbrains.acadus.model.Producer
 import com.jetbrains.acadus.model.RunRecord
+import com.jetbrains.acadus.model.RunRecords
 import com.jetbrains.acadus.settings.AcadusSettings
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import java.io.File
 import java.time.Instant
 
@@ -35,6 +38,7 @@ class ExecutionServiceTest : BasePlatformTestCase() {
             File(baseDir, "scripts").deleteRecursively()
             File(baseDir, "work").deleteRecursively()
             File(baseDir, "out").deleteRecursively()
+            File(baseDir, ".git").deleteRecursively()
         } finally {
             super.tearDown()
         }
@@ -85,6 +89,8 @@ class ExecutionServiceTest : BasePlatformTestCase() {
         val record = Json { ignoreUnknownKeys = true }
             .decodeFromString<RunRecord>(runsDir.listFiles { f -> f.extension == "json" }!!.single().readText())
         assertTrue(record.timedOut)
+        assertEquals("failed", record.state)
+        assertEquals(listOf("running", "failed"), record.stateHistory.map { it.state })
     }
 
     fun testCancellationIsReportedAsCancelled() {
@@ -98,6 +104,10 @@ class ExecutionServiceTest : BasePlatformTestCase() {
         assertTrue(result.cancelled)
         assertFalse(result.timedOut)
         assertFalse(result.succeeded)
+        val record = records().single()
+        assertEquals("cancelled", record.state)
+        assertTrue(record.cancelled)
+        assertEquals(listOf("running", "cancelled"), record.stateHistory.map { it.state })
     }
 
     fun testRunsInTheSameMillisecondGetDistinctRecordNames() {
@@ -213,6 +223,146 @@ class ExecutionServiceTest : BasePlatformTestCase() {
 
         assertEquals(listOf("fresh"), written.map { it.id })
         assertTrue(old.exists())
+    }
+
+    fun testFinishedRunWritesAVersion2RecordWithEveryField() {
+        if (!pythonOnPath()) return
+        // Bytes that a text round trip would change: a CRLF, a lone CR, and an invalid UTF-8 byte.
+        val producer = Producer(
+            id = "bytes",
+            script = script(
+                "bytes.py",
+                """
+                import sys
+                sys.stdout.buffer.write(b"a\r\nb\r\xff")
+                sys.stdout.flush()
+                """
+            ),
+            args = listOf("--epochs", "3"),
+            artifacts = emptyList()
+        )
+
+        val result = ExecutionService(project).runScript(producer, EmptyProgressIndicator())
+
+        assertTrue(result.stderr, result.succeeded)
+        val file = runsDir.listFiles { f -> f.extension == "json" }!!.single()
+        val record = RunRecords.parse(file.readText(), file.nameWithoutExtension)
+        assertEquals(2, Json.parseToJsonElement(file.readText()).jsonObject["schema_version"]!!.jsonPrimitive.content.toInt())
+        assertEquals(file.nameWithoutExtension, record.runId)
+        assertEquals("built-in", record.runner)
+        assertEquals("finished", record.state)
+        assertEquals(listOf("running", "finished"), record.stateHistory.map { it.state })
+        assertEquals(0, record.exitCode)
+        assertEquals(2, record.fingerprintVersion)
+        assertEquals(record.timestamp, record.startedAt)
+        assertEquals(record.stateHistory.last().at, record.endedAt)
+        assertNotNull(record.durationMs)
+        assertTrue(record.command!!.toString(), record.command!!.takeLast(3) == listOf(File(baseDir, "scripts/bytes.py").path, "--epochs", "3"))
+        assertEquals(baseDir.path, record.cwd)
+        assertFalse(record.hostName.isNullOrBlank())
+        assertEquals("bare", record.environmentIdentity!!.kind)
+        assertTrue(record.environmentIdentity!!.identity, record.environmentIdentity!!.identity.contains("python="))
+        assertFalse("no machine path in the identity", record.environmentIdentity!!.identity.contains("/"))
+        assertNull(record.envSignature?.interpreterPath)
+        assertNotNull(record.inputsHash)
+        // The hashes are of the exact bytes the command wrote, and the log file holds the same bytes.
+        val written = byteArrayOf(0x61, 0x0d, 0x0a, 0x62, 0x0d, 0xff.toByte())
+        val log = File(runsDir, record.stdoutFile!!)
+        assertEquals(written.toList(), log.readBytes().toList())
+        assertEquals(hashOf(written), record.stdoutHash)
+        // An empty stream has the hash of no bytes and no file.
+        assertNull(record.stderrFile)
+        assertEquals(hashOf(ByteArray(0)), record.stderrHash)
+        assertFalse(File(runsDir, "${record.runId}.err").exists())
+    }
+
+    private fun hashOf(bytes: ByteArray) = "sha256:" + java.security.MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
+
+    fun testFailedRunKeepsItsExitCodeAndIsFailed() {
+        if (!pythonOnPath()) return
+        val producer = Producer(id = "boom", script = script("boom.py", "import sys; sys.stderr.write('bad'); sys.exit(3)"), artifacts = emptyList())
+
+        val result = ExecutionService(project).runScript(producer, EmptyProgressIndicator())
+
+        assertEquals(3, result.exitCode)
+        val record = records().single()
+        assertEquals("failed", record.state)
+        assertEquals(3, record.exitCode)
+        assertEquals(listOf("running", "failed"), record.stateHistory.map { it.state })
+        assertEquals("bad", File(runsDir, record.stderrFile!!).readText())
+        assertEquals(hashOf("bad".toByteArray()), record.stderrHash)
+        assertFalse(record.isFinished)
+    }
+
+    fun testCommandThatCannotStartLeavesAFailedRecordWithoutAnExitCode() {
+        if (!pythonOnPath()) return
+        val producer = Producer(id = "nowhere", script = script("nowhere.py", "print(1)"), cwd = "does-not-exist", artifacts = emptyList())
+
+        val result = ExecutionService(project).runScript(producer, EmptyProgressIndicator())
+
+        assertEquals(1, result.exitCode)
+        val record = records().single()
+        assertEquals("failed", record.state)
+        assertNull(record.exitCode)
+        assertEquals(listOf("running", "failed"), record.stateHistory.map { it.state })
+        assertTrue("no empty placeholder or temporary file is left", runsDir.listFiles()!!.all { it.length() > 0 && !it.name.endsWith(".tmp") })
+    }
+
+    fun testRecordSaysRunningWhileTheCommandIsStillGoing() {
+        if (!pythonOnPath()) return
+        val producer = Producer(id = "slowish", script = script("slowish.py", "import time; time.sleep(2)"), artifacts = emptyList())
+        val thread = Thread { ExecutionService(project).runScript(producer, EmptyProgressIndicator()) }.also { it.start() }
+
+        var seen: RunRecord? = null
+        val deadline = System.currentTimeMillis() + 10_000
+        while (thread.isAlive && seen == null && System.currentTimeMillis() < deadline) {
+            com.intellij.testFramework.PlatformTestUtil.dispatchAllEventsInIdeEventQueue()
+            seen = runsDir.listFiles { f -> f.extension == "json" && f.length() > 0 }.orEmpty()
+                .firstNotNullOfOrNull { f -> runCatching { RunRecords.parse(f.readText(), f.nameWithoutExtension) }.getOrNull() }
+                ?.takeIf { it.state == "running" }
+            Thread.sleep(20)
+        }
+        while (thread.isAlive) {
+            com.intellij.testFramework.PlatformTestUtil.dispatchAllEventsInIdeEventQueue()
+            Thread.sleep(20)
+        }
+
+        assertNotNull("a record that says running appears while the command runs", seen)
+        assertNull(seen!!.exitCode)
+        assertEquals(listOf("running"), seen.stateHistory.map { it.state })
+        assertFalse("a running run is not one whose outputs may be relied on", seen.isFinished)
+        assertEquals("finished", records().single().state)
+    }
+
+    fun testDirtyRunRecordsThePatchHashAndACleanOneDoesNot() {
+        if (!pythonOnPath()) return
+        fun git(vararg args: String) {
+            val p = ProcessBuilder(listOf("git", "-c", "user.email=t@example.com", "-c", "user.name=T") + args).directory(baseDir).redirectErrorStream(true).start()
+            val out = p.inputStream.bufferedReader().readText()
+            assertEquals(out, 0, p.waitFor())
+        }
+        val producer = Producer(id = "dirty", script = script("dirty.py", "print('v1')"), artifacts = emptyList())
+        git("init", "-q")
+        git("add", "scripts/dirty.py")
+        git("commit", "-q", "-m", "script")
+
+        ExecutionService(project).runScript(producer, EmptyProgressIndicator())
+        val clean = records().single()
+        assertFalse(clean.producedDirty)
+        assertNull(clean.patchHash)
+        assertNotNull(clean.producedAtCommit)
+
+        // A tracked change, and an untracked file the producer lists as an input.
+        File(baseDir, "scripts/dirty.py").writeText("print('v2')\n")
+        File(baseDir, "data").mkdirs()
+        File(baseDir, "data/in.csv").writeText("a\n1\n")
+        ExecutionService(project).runScript(producer.copy(inputs = listOf("data/in.csv")), EmptyProgressIndicator())
+
+        val dirty = records().last()
+        assertTrue(dirty.producedDirty)
+        assertTrue(dirty.patchHash!!, dirty.patchHash!!.startsWith("sha256:"))
+        assertEquals(GitHead.inspect(File(baseDir, "scripts/dirty.py"), listOf("scripts/dirty.py", "data/in.csv"), baseDir).patchHash, dirty.patchHash)
+        File(baseDir, "data").deleteRecursively()
     }
 
     private fun records(): List<RunRecord> = runsDir.listFiles { f -> f.extension == "json" && f.length() > 0 }!!.sortedBy { it.name }

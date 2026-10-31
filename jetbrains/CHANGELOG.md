@@ -22,6 +22,31 @@
   `acadus_check_environment` call the engine's `check()`. The citation check now requires the reply to
   have `checked` and `unresolved`, where a reply without them used to count as zero unresolved citations.
 
+- Run record version 2, the format acadus-exp specifies in its [Run format](https://github.com/JetBrains-Research/acadus-exp/blob/main/docs/run-format.md) page.
+  The built-in runner writes `schema_version: 2` and `runner: built-in`, a `state` and `state_history`
+  (`running` from the start of the command, then `finished`, `failed`, or `cancelled`), `fingerprint_version`,
+  `environment_identity`, `command`, `cwd`, `host_name`, `started_at` and `ended_at`, the hashes of the exact
+  stdout and stderr bytes, and for a dirty run a `patch_hash` over the uncommitted changes of tracked files and
+  the files the producer uses that git does not track. The record is replaced atomically. Records from before
+  still read, with the documented defaults, and are not rewritten. Unknown keys are kept.
+- Fingerprint version 2. The inputs hash holds an environment identity (`python=<version>`, plus
+  `lock=<hash>` when the project has a `uv.lock`, `poetry.lock`, or similar lockfile) instead of the interpreter's
+  path, so the same inputs give the same hash on any machine. Globs use a fixed ignore list and do not enter
+  symbolic links to folders, value formats are applied under `Locale.ROOT` (a machine set to a language
+  with a decimal comma no longer changes a hash), and the params and seed sections are in place for
+  acadus-exp's records. A format whose conversion the run format does not fix (`%e`, `%g`, `%s`) still renders in the
+  manuscript but its artifact gets no output hash. `graph.json` fingerprints record `fingerprintVersion`; one
+  without it is version 1 and is checked under version 1's rules, so an upgrade marks nothing stale, and each
+  producer moves to version 2 the next time it runs. A fingerprint of a version this build does not know is
+  stale with the reason `FINGERPRINT_VERSION`.
+- `acadus-run/2` exports, with the run's runner, state, and environment, the fingerprint's version and patch
+  hash, and stable refusal codes (new: `not-finished`, for a run that is still going or lost). `acadus_export_run`
+  takes an optional `format`, and `acadus_record_result` exports `/2` and falls back to `/1` when
+  acadus-kb answers that it does not know the format. The `/1` export is unchanged.
+- The Runs tab shows each run's state, runner, and environment kind.
+- `RunFormatFixturesTest` runs acadus-exp's shared fixtures (fingerprints, values, canonical JSON, git, records,
+  and exports) against the plugin's code, so both implementations are held to the same cases.
+
 - The run-to-idea link for acadus-kb's ideation extension ([Ideas and results](docs/ideation.md)).
   A run record now has a `run_id` (the file's prefix, as before) and the fingerprint as it was after
   that run: `inputs_hash`, `outputs_hash`, the full `produced_at_commit`, `produced_at`,
@@ -91,6 +116,15 @@
 
 ### Changed
 
+- Initialize Research Project, the New Project wizard, and `acadus_initialize_project` add
+  `acadus-exp @ git+ssh://git@github.com/JetBrains-Research/acadus-exp.git` to `requirements.txt` instead of
+  `acadus-provenance`, and leave a `requirements.txt` that already names acadus-exp alone. The example projects moved
+  from `python/examples/` to `examples/`.
+- A script's stdout and stderr go straight into the run's `.out` and `.err` files, so the logs hold exactly the
+  bytes the command wrote.
+- A run counts as the producer's last successful run when its record says `finished`. A record that still says
+  `running` is not one.
+
 - Every action is under **Tools > Acadus**, in sections, in place of ten loose entries in the
   Tools menu and a group that was attached to no menu at all.
 - The tool window uses header tabs (Overview, Provenance, Issues, Runs, Zotero) in place of a
@@ -117,6 +151,11 @@
   report for 2025.3 down to none).
 - The generated values file path is now a per-project setting read in one place
   (`AcadusProjectSettings.generatedValuesPath()`). The IDE-wide copy only seeds new projects.
+
+### Removed
+
+- The `acadus-provenance` Python package (`python/`). It moved to acadus-exp as `acadus_exp.artifact`, and
+  `import acadus` keeps working there through a deprecated shim. `ACADUS_PROJECT_ROOT` is still set for every run.
 
 ### Fixed
 

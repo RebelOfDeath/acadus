@@ -84,7 +84,7 @@ class VectorFigureTest : BasePlatformTestCase() {
         val producer = graphService.graph().producers.first()
         graphService.updateFingerprint("train", Fingerprint(
             producerId = "train",
-            inputsHash = fingerprintService.inputsHash(producer),
+            inputsHash = fingerprintService.inputsHash(producer), fingerprintVersion = FingerprintService.VERSION,
             outputsHash = mapOf("fig_loss" to fingerprintService.outputHash(producer.artifacts[0])),
             producedAtCommit = "abc",
             producedAtIso = "2026-01-01T00:00:00Z"

@@ -106,7 +106,32 @@ This declares `m_acc` and `m_f1`. It mixes freely with ordinary
 
 ## Run records
 
-Every run writes three files to `.acadus/runs/`, which the Runs tab lists:
-`<producer>-<timestamp>.json` (run id, exit code, duration, script, inputs, and the fingerprint
-as it was after the run), `.out` (stdout), and `.err` (stderr). The run id is the file's name without
-`.json`. [Ideas and results](ideation.md) explains how a run is exported for acadus-kb.
+Every run writes up to three files to `.acadus/runs/`, which the Runs tab lists:
+`<producer>-<timestamp>.json` (the record), `.out` (stdout), and `.err` (stderr). A stream
+that wrote nothing has no file. The run id is the file's name without `.json`, and the file is
+claimed (created empty) before the command starts, so two runs never take the same name.
+[Ideas and results](ideation.md) explains how a run is exported for acadus-kb.
+
+The record is **run record version 2**, the format that acadus-exp also writes and that its
+[Run format](https://github.com/JetBrains-Research/acadus-exp/blob/main/docs/run-format.md) page specifies. Acadus's built-in runner fills in:
+
+| Field | What it holds |
+|---|---|
+| `schema_version`, `runner` | `2`, and `built-in` (acadus-exp's records say `acadus-exp`) |
+| `state`, `state_history` | `running` while the command goes, then `finished` (exit code 0), `failed` (a nonzero exit code, a timeout, or a command that never started), or `cancelled`, each with its time |
+| `producer_id`, `script`, `inputs`, `artifacts`, `tests` | The producer as the manifest had it when the run started |
+| `exit_code`, `duration_ms`, `timed_out`, `cancelled` | How the command ended. `exit_code` is left out while the run is going and when the command never started |
+| `timestamp`, `started_at`, `ended_at` | When the run was created, started, and ended (UTC) |
+| `command`, `cwd`, `host_name` | What was run, where, and on which machine. These stay in the record and are not exported |
+| `environment_identity`, `env_signature` | The environment the inputs hash holds: `bare` with `python=<version>` and `lock=<hash>` when the project has a lockfile. `env_signature` keeps the Python version and dependency hash for older readers, without the interpreter's path |
+| `fingerprint_version`, `inputs_hash`, `outputs_hash` | The fingerprint as it was right after the run, and which rules computed it |
+| `produced_at_commit`, `produced_at`, `produced_dirty`, `in_git`, `repo_root`, `patch_hash` | The commit and whether the tree was dirty, from the repository that holds the script. `patch_hash` is there when the tree was dirty: the hash of the uncommitted changes of tracked files and of the untracked or ignored files the producer uses |
+| `stdout_file`, `stderr_file`, `stdout_hash`, `stderr_hash` | The log files and the hashes of the exact bytes the command wrote |
+
+The record is replaced atomically (a temporary file in the same folder, then a rename), so a
+reader sees the old file or the new one. Keys Acadus does not know are kept when it rewrites a
+record.
+
+Records written by earlier versions have no `schema_version` and read as version 1: the state
+comes from `cancelled`, `timed_out`, and `exit_code`, the runner is `built-in`, and the
+fingerprint version is `1`. They are never rewritten.

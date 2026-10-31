@@ -50,11 +50,19 @@ Acadus stores one fingerprint per producer in `.acadus/graph.json`:
 
 | Field | What it holds |
 |---|---|
-| `inputsHash` | SHA-256 over the declared inputs, the script, its `args` and `env`, and the interpreter's path and version |
+| `inputsHash` | SHA-256 over the declared inputs, the script, its `args` and `env`, and the environment identity: the interpreter's version and, when the project has a lockfile, its hash. No machine path is hashed, so the same inputs on another machine give the same hash |
 | `outputsHash` | One hash per artifact: of the output file, or for a value with a selector, of its formatted value |
 | `producedAtCommit` | The git commit at the time of the run |
 | `producedAtIso` | When it ran |
 | `producedDirty` | Whether the working tree had uncommitted changes |
+| `fingerprintVersion` | Which rules computed `inputsHash`: `2` now. A fingerprint written by an earlier version has no such field, and reads as `1` |
+
+The rules are the shared run format that acadus-exp specifies and the plugin follows, so a
+fingerprint means the same in both: [Run format](https://github.com/JetBrains-Research/acadus-exp/blob/main/docs/run-format.md).
+
+A fingerprint is always checked under the rules that wrote it. After an upgrade your existing
+fingerprints (version 1) keep checking as before and nothing turns stale; each producer moves to
+version 2 the next time it runs. A version 1 hash is never compared with a version 2 hash.
 
 `graph.json` is a cache. Deleting it loses the fingerprints, so every
 artifact shows as never produced until it is regenerated.
@@ -68,6 +76,7 @@ artifact shows as never produced until it is regenerated.
 | `NEVER_PRODUCED` | The producer has never run | Regenerate |
 | `VALUE_MISMATCH` | The manuscript shows a different value than the artifact holds | Propagate |
 | `OUTPUT_DRIFTED` | Inputs unchanged, but the output changed, as after a run elsewhere | Propagate from Current Outputs; see [Artifacts](artifacts.md#runs-outside-the-ide) |
+| `FINGERPRINT_VERSION` | The fingerprint was written by a newer Acadus, whose rules this one does not know | Regenerate, or update the plugin |
 
 ![The Issues tab after a change to the training script](images/issues.png)
 
@@ -96,7 +105,7 @@ The **Acadus** tool window, on the right of the IDE:
 | Overview | Where the project stands, the **Get Started** checklist for a new project, and every area of Acadus with the action that starts it and a link to its documentation |
 | Provenance | Producers with their inputs, artifacts, and the files that use each artifact, with staleness inline; double-click opens it, right-click for **Explain Freshness** |
 | Issues | Everything that needs attention: stale artifacts and why, artifacts nothing in the manuscript uses, undeclared ids, and manifest problems |
-| Runs | Producer run history with each run's result; double-click opens its output |
+| Runs | Producer run history with each run's result, runner, and environment; double-click opens its output |
 | Zotero | Search, browse, and tracked references; see [References](references.md) |
 
 The header has **Regenerate All Stale Artifacts** and a help button that opens

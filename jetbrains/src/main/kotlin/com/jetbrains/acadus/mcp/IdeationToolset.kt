@@ -5,6 +5,8 @@ import com.intellij.mcpserver.annotations.McpDescription
 import com.intellij.mcpserver.annotations.McpTool
 import com.intellij.openapi.progress.ProgressIndicator
 import com.intellij.openapi.project.Project
+import com.jetbrains.acadus.engine.ExportRefusal
+import com.jetbrains.acadus.engine.ExportVersion
 import com.jetbrains.acadus.engine.RunExportException
 import com.jetbrains.acadus.engine.RunExportService
 import com.jetbrains.acadus.engine.kb.KnowledgeBaseException
@@ -25,6 +27,8 @@ data class RunExportInfo(
     val runId: String,
     val exitCode: Int,
     val succeeded: Boolean,
+    /** The run's state: finished, failed, or cancelled (only those are exported). Null in an `acadus-run/1` export, which has no state. */
+    val state: String?,
     val inGit: Boolean,
     /** The full commit the run was made at, null outside git or before the first commit. */
     val commit: String?,
@@ -42,6 +46,8 @@ data class RecordResultInfo(
     val message: String,
     /** Project-relative path of the export that was recorded. */
     val exportPath: String? = null,
+    /** The export format that acadus-kb accepted: acadus-run/2, or acadus-run/1 for an acadus-kb that does not read /2 yet. */
+    val exportFormat: String? = null,
     /** The recorded result's id, from acadus-kb. */
     val resultId: String? = null,
     /** acadus-kb's own JSON answer on one line: the result and the status proposal it filed. */
@@ -53,9 +59,9 @@ internal class IdeationOps(private val project: Project) {
 
     private val kb get() = KnowledgeBaseService.getInstance(project)
 
-    fun exportRun(runId: String): RunExportInfo {
+    fun exportRun(runId: String, version: ExportVersion = ExportVersion.V2): RunExportInfo {
         project.requireAcadusProject()
-        val exported = guarded { RunExportService(project).export(runId.trim()) }
+        val exported = guarded { RunExportService(project).export(runId.trim(), version) }
         val e = exported.export
         return RunExportInfo(
             path = project.relativize(exported.file).replace('\\', '/'),
@@ -66,6 +72,7 @@ internal class IdeationOps(private val project: Project) {
             runId = e.run.runId,
             exitCode = e.run.exitCode,
             succeeded = e.run.exitCode == 0 && !e.run.timedOut && !e.run.cancelled,
+            state = e.run.state,
             inGit = e.run.inGit,
             commit = e.fingerprint.producedAtCommit,
             dirty = e.fingerprint.producedDirty,
@@ -74,8 +81,15 @@ internal class IdeationOps(private val project: Project) {
         )
     }
 
-    /** Checks the arguments, exports the run again so the file is current, and runs `acadus-kb ideation result add`. */
-    fun recordResult(runId: String, outcome: String, statement: String, tests: String, indicator: ProgressIndicator?): RecordResultInfo {
+    /**
+     * Checks the arguments, exports the run again so the file is current, and runs
+     * `acadus-kb ideation result add`. The export is `acadus-run/2` unless [version] says otherwise;
+     * when [version] is not given and acadus-kb answers that it does not know the format (an
+     * acadus-kb from before `/2` support), the run is exported again as `acadus-run/1` and the
+     * command repeated. Trying, not reading `--version`, because a build carries a version number
+     * before it has every format of that release.
+     */
+    fun recordResult(runId: String, outcome: String, statement: String, tests: String, indicator: ProgressIndicator?, version: ExportVersion? = null): RecordResultInfo {
         project.requireAcadusProject()
         val cleanOutcome = outcome.trim().lowercase()
         if (cleanOutcome !in OUTCOMES) toolError("Unknown outcome '$outcome'. Use one of: ${OUTCOMES.joinToString(", ")}.")
@@ -88,14 +102,23 @@ internal class IdeationOps(private val project: Project) {
         // The connection and the installed acadus-kb decide before anything is written.
         kb.recordResultProblem()?.let { return RecordResultInfo(success = false, supported = false, message = it) }
 
-        val exported = guarded { RunExportService(project).export(runId.trim()) }
-        val path = project.relativize(exported.file).replace('\\', '/')
-        val res = try {
-            kb.recordResult(exported.file, cleanOutcome, statement.trim(), cleanTests.ifEmpty { null }, indicator)
-        } catch (e: KnowledgeBaseException) {
-            toolError(e.message ?: "Recording the result failed.")
+        fun attempt(v: ExportVersion): Pair<com.jetbrains.acadus.engine.ExportedRun, com.jetbrains.acadus.adapters.kb.AcadusKbCli.Result> {
+            val written = guarded { RunExportService(project).export(runId.trim(), v) }
+            val answer = try {
+                kb.recordResult(written.file, cleanOutcome, statement.trim(), cleanTests.ifEmpty { null }, indicator)
+            } catch (e: KnowledgeBaseException) {
+                toolError(e.message ?: "Recording the result failed.")
+            }
+            return written to answer
         }
-        if (!res.ok) return RecordResultInfo(success = false, supported = true, message = res.failureMessage(), exportPath = path)
+        var (exported, res) = attempt(version ?: ExportVersion.V2)
+        if (version == null && !res.ok && UNKNOWN_FORMAT in (res.failureMessage() + res.stdout + res.stderr)) {
+            val older = attempt(ExportVersion.V1)
+            exported = older.first
+            res = older.second
+        }
+        val path = project.relativize(exported.file).replace('\\', '/')
+        if (!res.ok) return RecordResultInfo(success = false, supported = true, message = res.failureMessage(), exportPath = path, exportFormat = exported.export.format)
         val result = res.json?.get("result") as? kotlinx.serialization.json.JsonObject
         val id = (result?.get("id") as? kotlinx.serialization.json.JsonPrimitive)?.content
         return RecordResultInfo(
@@ -103,6 +126,7 @@ internal class IdeationOps(private val project: Project) {
             supported = true,
             message = if (id != null) "Recorded $id." else "Recorded the result.",
             exportPath = path,
+            exportFormat = exported.export.format,
             resultId = id,
             acadusKbResult = res.stdout.lines().lastOrNull { it.isNotBlank() }?.trim()
         )
@@ -130,6 +154,8 @@ internal class IdeationOps(private val project: Project) {
     }
 
     companion object {
+        /** What an acadus-kb from before `/2` support says about an `acadus-run/2` file; see [recordResult]. */
+        internal const val UNKNOWN_FORMAT = "unknown run export format"
         internal val OUTCOMES = listOf("supports", "contradicts", "mixed", "inconclusive")
         /** What `acadus-kb ideation result add --tests` accepts: the short form, or the long form with the knowledge base's id. */
         private val TESTS = Regex("^(acadus-kb:kb-[0-9a-hjkmnp-tv-z]{26}/)?idea-[a-z0-9-]+-[a-z2-7]{6}@[1-9][0-9]*$")
@@ -140,21 +166,27 @@ class AcadusIdeationToolset : McpToolset {
 
     @McpTool(name = "acadus_export_run")
     @McpDescription(
-        "Writes the export of a finished run for acadus-kb to .acadus/exports/<run id>.json, in the " +
-        "acadus-run/1 format: the producer, the run, the fingerprint taken right after the run (the " +
-        "inputs and outputs hashes, the full commit, whether the tree was dirty), and the idea " +
+        "Writes the export of a finished, failed, or cancelled run for acadus-kb to .acadus/exports/<run id>.json, in the " +
+        "acadus-run/2 format (acadus-run/1 when asked): the producer, the run (its runner, state, and " +
+        "environment), the fingerprint taken right after the run (the inputs and outputs hashes, the full " +
+        "commit, whether the tree was dirty, the fingerprint version and the hash of the dirty patch), and the idea " +
         "versions the producer's manifest listed under tests when the run started. Paths are relative to the project. A run " +
-        "recorded before runs kept a fingerprint, or whose script or output lies outside the project, " +
+        "recorded before runs kept a fingerprint, a run that is still going, or one whose script or output lies outside the project, " +
         "is refused with the reason. Writes one file inside the project and changes nothing else."
     )
     suspend fun exportRun(
-        @McpDescription("The run id: the runId acadus_list_runs returns.") runId: String
-    ): RunExportInfo = acadusCall { IdeationOps(it).exportRun(runId) }
+        @McpDescription("The run id: the runId acadus_list_runs returns.") runId: String,
+        @McpDescription("The export format: acadus-run/2 (the default, also when empty) or acadus-run/1, which an acadus-kb from before /2 support reads.") format: String = ""
+    ): RunExportInfo = acadusCall {
+        val version = if (format.isBlank()) ExportVersion.V2 else ExportVersion.ofFormat(format.trim())
+            ?: toolError("Unknown export format '$format'. Use acadus-run/2 or acadus-run/1.")
+        IdeationOps(it).exportRun(runId, version)
+    }
 
     @McpTool(name = "acadus_record_result")
     @McpDescription(
         "Records what a run showed about a version of an idea in the project's acadus-kb knowledge " +
-        "base: exports the run if needed, then runs acadus-kb ideation result add. acadus-kb files a " +
+        "base: exports the run (acadus-run/2, or acadus-run/1 for an acadus-kb that does not read /2 yet), then runs acadus-kb ideation result add. acadus-kb files a " +
         "status proposal for a person to approve and never changes an idea's status. The outcome and " +
         "the statement are the user's findings, so ask the user before choosing them. Needs a " +
         "knowledge base in a local folder with the ideation extension enabled; for another connection " +

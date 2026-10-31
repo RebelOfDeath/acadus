@@ -157,4 +157,77 @@ class GitHeadTest : TestCase() {
         assertEquals(git(outer, "rev-parse", "HEAD"), fromOuter.commit)
         assertTrue(fromInner.commit != fromOuter.commit)
     }
+
+    // --- patch hash --------------------------------------------------------------------------------
+
+    private val diffArgs = listOf(
+        "-c", "core.quotepath=false", "-c", "diff.noprefix=false", "-c", "diff.mnemonicPrefix=false", "-c", "diff.renames=false",
+        "diff", "--binary", "--full-index", "--no-ext-diff", "--no-textconv", "--no-color", "--no-renames", "HEAD", "--"
+    )
+
+    private fun sha(bytes: ByteArray) = java.security.MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
+
+    fun testDirtyPatchHashCoversATrackedChangeAndAnUntrackedScript() {
+        val dir = repo()
+        File(dir, "a.txt").writeText("a\n")
+        git(dir, "add", ".")
+        git(dir, "commit", "-q", "-m", "first")
+        File(dir, "a.txt").writeText("changed\n")
+        File(dir, "scripts").mkdirs()
+        File(dir, "scripts/run.py").writeText("print(1)\n")
+
+        val state = GitHead.inspect(File(dir, "scripts/run.py"), listOf("scripts/run.py"), dir)
+
+        assertTrue(state.dirty)
+        // The bytes the spec names: the diff of tracked files, then NUL "untracked:" path NUL hash for each untracked own file.
+        val diff = ProcessBuilder(listOf("git") + diffArgs).directory(dir).start().let { p -> p.inputStream.readBytes().also { p.waitFor() } }
+        val script = "sha256:" + sha("print(1)\n".toByteArray())
+        val expected = sha(diff + "\u0000untracked:scripts/run.py\u0000$script".toByteArray())
+        assertEquals("sha256:$expected", state.patchHash)
+        assertTrue(String(diff).contains("+changed"))
+    }
+
+    fun testPatchHashMovesWithTheTrackedChangeAndTheUntrackedFile() {
+        val dir = repo()
+        File(dir, "a.txt").writeText("a\n")
+        git(dir, "add", ".")
+        git(dir, "commit", "-q", "-m", "first")
+        File(dir, "run.py").writeText("one\n")
+        val own = listOf("run.py")
+        val first = GitHead.inspect(dir, own, dir).patchHash
+
+        File(dir, "run.py").writeText("two\n")
+        val second = GitHead.inspect(dir, own, dir).patchHash
+        File(dir, "a.txt").writeText("b\n")
+        val third = GitHead.inspect(dir, own, dir).patchHash
+
+        assertEquals(3, setOf(first, second, third).size)
+        assertTrue(listOf(first, second, third).all { it!!.startsWith("sha256:") && it.length == 71 })
+    }
+
+    fun testCleanTreeAndAnUntrackedFileOutsideTheOwnFilesHaveNoPatchHash() {
+        val dir = repo()
+        File(dir, "a.txt").writeText("a\n")
+        git(dir, "add", ".")
+        git(dir, "commit", "-q", "-m", "first")
+        File(dir, "other.txt").writeText("x")
+
+        val state = GitHead.inspect(dir, listOf("a.txt"), dir)
+
+        assertFalse(state.dirty)
+        assertNull(state.patchHash)
+        assertNull(GitHead.inspect(File(tempDir(), "x").also { it.parentFile.mkdirs() }).patchHash)
+    }
+
+    fun testPatchHashBeforeTheFirstCommitIsOverTheUntrackedFilesAlone() {
+        val dir = repo()
+        File(dir, "run.py").writeText("one\n")
+
+        val state = GitHead.inspect(dir, listOf("run.py"), dir)
+
+        assertTrue(state.dirty)
+        assertNull(state.commit)
+        val script = "sha256:" + sha("one\n".toByteArray())
+        assertEquals("sha256:" + sha("\u0000untracked:run.py\u0000$script".toByteArray()), state.patchHash)
+    }
 }

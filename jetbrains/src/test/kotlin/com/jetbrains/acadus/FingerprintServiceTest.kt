@@ -56,14 +56,20 @@ class FingerprintServiceTest : BasePlatformTestCase() {
         }
     }
 
-    fun testProducerInterpreterIsPartOfInputsHash() {
+    fun testInterpreterPathIsNotPartOfTheInputsHashButItsVersionIs() {
         myFixture.addFileToProject("scripts/train.py", "print('v1')")
         val service = FingerprintService(project)
         val a = Producer(id = "train", script = "scripts/train.py", interpreter = "/opt/env-a/bin/python", artifacts = emptyList())
-        // b's interpreter doesn't exist either, so only the path itself can tell them apart.
+        // Neither interpreter exists, so both are `python=unknown`; their paths belong to one machine and are not hashed.
         val b = a.copy(interpreter = "/opt/env-b/bin/python")
 
-        assertFalse(service.inputsHash(a) == service.inputsHash(b))
+        assertEquals(service.inputsHash(a), service.inputsHash(b))
+        assertFalse("/opt/env-a" in service.environmentIdentityFor(a).identity)
+        // The version 1 hash did tell the paths apart; fingerprints written under it are still checked that way.
+        assertFalse(service.inputsHashV1(a) == service.inputsHashV1(b))
+
+        val other = com.jetbrains.acadus.model.EnvironmentIdentity("bare", "python=3.11.9")
+        assertFalse(service.inputsHash(a, other) == service.inputsHash(a))
     }
 
     fun testChangingUnrelatedFileDoesNotChangeInputsHash() {

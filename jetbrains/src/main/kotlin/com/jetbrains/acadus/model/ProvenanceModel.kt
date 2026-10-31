@@ -61,7 +61,12 @@ data class Fingerprint(
     val outputsHash: Map<String, String>,
     val producedAtCommit: String?,
     val producedAtIso: String?,
-    val producedDirty: Boolean = false  // P6: true if working tree was dirty at production time
+    val producedDirty: Boolean = false,  // P6: true if working tree was dirty at production time
+    /**
+     * Which fingerprint rules produced [inputsHash] (`docs/run-format.md`): 1 for a fingerprint
+     * written before the field existed (absent in `graph.json`), 2 for the current rules.
+     */
+    val fingerprintVersion: Int = 1
 )
 
 @Serializable
@@ -71,6 +76,6 @@ data class ProvenanceGraph(
     val fingerprints: Map<String, Fingerprint>
 )
 
-enum class StaleReason { NONE, INPUT_CHANGED, OUTPUT_MISSING, NEVER_PRODUCED, VALUE_MISMATCH, OUTPUT_DRIFTED }
+enum class StaleReason { NONE, INPUT_CHANGED, OUTPUT_MISSING, NEVER_PRODUCED, VALUE_MISMATCH, OUTPUT_DRIFTED, FINGERPRINT_VERSION }
 
 data class StaleStatus(val artifactId: String, val reason: StaleReason)

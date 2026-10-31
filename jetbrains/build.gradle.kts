@@ -93,6 +93,9 @@ val runningAgentIntegrationTest = gradle.startParameter.taskNames.any {
 }
 
 tasks.test {
+    // Fixtures that tests read from disk (acadus-exp's run-format cases among them) count as inputs,
+    // so editing one reruns the tests instead of restoring their earlier result.
+    inputs.dir("src/test/testData").withPropertyName("testData")
     if (runningAgentIntegrationTest) {
         setIncludes(listOf(agentIntegrationTestPattern))
         setExcludes(emptyList())

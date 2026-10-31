@@ -54,12 +54,17 @@ fields are. The [manifest page](manifest.md#producer-fields) has the field rules
 Every run of a producer writes its record with a `run_id` (the same as the file's name in
 `.acadus/runs/`, claimed when the run starts) and the fingerprint of that run:
 
-- the hash of the inputs;
+- the hash of the inputs (fingerprint version 2: the environment is the interpreter's version and the
+  project's lockfile, never a path);
 - the hash of each output the run wrote. An output file last modified before the run started is not
   this run's, and has no hash;
 - the full commit id and whether the tree was dirty, taken from the git repository that holds the
   producer's script (when that repository is not the project root's own, the record says where it
-  is in `repo_root`, relative to the project);
+  is in `repo_root`, relative to the project), and for a dirty tree the `patch_hash`, a hash of the
+  uncommitted changes of tracked files and of the untracked or ignored files the producer uses, so
+  that two dirty runs with different code have different hashes;
+- the hashes of the exact stdout and stderr the command wrote, and the run's lifecycle: its `state`
+  and the times it entered each one;
 - the time of the run, and the producer's `tests` declaration as the manifest had it at that moment.
 
 A tree counts as dirty when a tracked file has uncommitted changes, and also when the producer's
@@ -73,8 +78,12 @@ and cannot be exported (its `tests` read as empty); run the producer again.
 Runs of one producer take turns, so two runs never read each other's half-written outputs.
 
 To export a run, right-click it in the **Runs** tab and choose **Export Run for acadus-kb**, or let an
-agent call `acadus_export_run`. The file is `.acadus/exports/<run id>.json` in the `acadus-run/1`
-format, at most 1,000,000 bytes (acadus-kb's limit). `.acadus/exports/` is local, like `runs/`: a
+agent call `acadus_export_run`. The file is `.acadus/exports/<run id>.json` in the **`acadus-run/2`**
+format, at most 1,000,000 bytes (acadus-kb's limit), and is written atomically. `acadus-run/2` is a
+superset of `acadus-run/1`: every key of `/1` keeps its name, and the keys marked below are new.
+acadus-exp owns the format and exports the same file for its own runs; see its
+[Run format](https://github.com/JetBrains-Research/acadus-exp/blob/main/docs/run-format.md) page for every field and for the checks that refuse an export.
+`acadus_export_run` takes `format: "acadus-run/1"` for an acadus-kb that does not read `/2` yet. `.acadus/exports/` is local, like `runs/`: a
 project made by Acadus ignores it in git, and an existing project's `.gitignore` needs the line
 `.acadus/exports/`. The file holds:
 
@@ -83,9 +92,13 @@ project made by Acadus ignores it in git, and an existing project's `.gitignore`
 - `producer`: the id, the script, the inputs, and the artifacts, as the run record kept them.
 - `run`: the run record's fields, with `in_git`, `timed_out`, and `cancelled`, and `repo` for a
   nested repository. The interpreter's path is left out, since it belongs to one machine; the
-  Python version and the dependency hash are kept when the record has them.
+  Python version and the dependency hash are kept when the record has them. New in `/2`: `runner`
+  (`built-in` here), `state`, `environment_identity` (`kind` and `identity` only), and, for runs
+  that have them, `experiment_id`, `seed`, `params`, and a `target` reduced to its name and the
+  kinds of its host, scheduler, and environment. The command, working directory, host name,
+  hashes of the logs, and the state history stay in the record.
 - `fingerprint`: as the graph's fingerprint, with the full commit. A project outside git has a null
-  commit and `in_git: false`.
+  commit and `in_git: false`. New in `/2`: `fingerprintVersion` and, for a dirty run, `patchHash`.
 - `tests`: the declaration the record carries.
 
 A value that is absent is left out of the file. The one `null` is `producedAtCommit` outside git or
@@ -95,8 +108,15 @@ Every path in the file is relative to the project with forward slashes. A run wh
 outputs are outside the project (a script registered by absolute path, for instance) is refused with
 the reason, since acadus-kb needs paths that make sense in a clone of the project. A run with no
 script recorded is refused, and so is a run with no commit and a clean tree: commit once and run the
-producer again. A run that failed is exported as it is (with its exit code); acadus-kb decides
-whether to accept it.
+producer again. A run that has not finished (`queued`, `running`, or `lost`) is refused. A run that
+failed or was cancelled is exported as it is (with its exit code); acadus-kb decides whether to
+accept it.
+
+Each refusal has a stable code, the same in acadus-exp: `invalid-name`, `not-finished`,
+`no-fingerprint`, `inputs-hash-too-long`, `path-invalid`, `path-absolute`, `path-escapes`,
+`too-many-artifacts`, `too-many-inputs`, `no-script`, `no-commit-clean-tree`, `bad-commit`,
+`too-many-tests`, and `too-large`. The Runs tab shows the message; the code is on the
+exception for tools.
 
 The graph's own fingerprints keep their seven-character commits. Only the run record and the export
 use the full id.
@@ -118,7 +138,13 @@ status proposal.
 
 An agent can do the same with `acadus_record_result(runId, outcome, statement, tests)`. The tool
 exports the run, runs the command above against the project's knowledge base, and returns the result
-id and acadus-kb's own answer, which includes the status proposal. It asks you first, unless MCP
+id and acadus-kb's own answer, which includes the status proposal.
+
+The tool exports `acadus-run/2`. An acadus-kb from before it reads `/2` answers that it does not
+know the format, and the tool then exports `acadus-run/1` and tries again, once. It tries instead of
+reading `acadus-kb --version`, because a build can carry a version number before it has every format of
+that release; the result says in `exportFormat` which one acadus-kb accepted. Any other failure is
+reported as it is, without a second try. It asks you first, unless MCP
 brave mode is on, because it writes into the knowledge base. The prompt names the idea version the
 result will test and says that a status proposal will be filed for a person to decide. Acadus passes
 each value as `--flag=value`, so a statement that starts with `-` reaches acadus-kb intact. The knowledge base has to be a local

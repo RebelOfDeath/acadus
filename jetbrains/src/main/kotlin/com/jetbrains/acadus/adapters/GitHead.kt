@@ -1,6 +1,9 @@
 package com.jetbrains.acadus.adapters
 
+import com.jetbrains.acadus.engine.runformat.hashFile
 import java.io.File
+import java.nio.file.Files
+import java.security.MessageDigest
 import java.util.concurrent.TimeUnit
 
 /**
@@ -20,8 +23,9 @@ object GitHead {
      * [inGit] is false outside any work tree; [commit] is null before the first commit; [root] is the
      * repository's top-level folder; [dirty] is true when a tracked file has changes, or when one
      * of the producer's own files ([inspect]'s `ownFiles`) is untracked, ignored, or changed.
+     * [patchHash] is set when the tree is dirty and the patch could be computed, see [patchHash].
      */
-    data class State(val inGit: Boolean, val commit: String?, val dirty: Boolean, val root: File? = null)
+    data class State(val inGit: Boolean, val commit: String?, val dirty: Boolean, val root: File? = null, val patchHash: String? = null)
 
     val NOT_IN_GIT = State(inGit = false, commit = null, dirty = false)
 
@@ -36,19 +40,82 @@ object GitHead {
      * producer's script and inputs, as paths relative to [ownBase] or absolute, and may include
      * glob patterns. A change to tracked files anywhere in the repository makes the tree dirty, and
      * so does an own file that git does not track, ignores, or sees changed: the run then used code
-     * that no commit holds.
+     * that no commit holds, and the state carries the hash of that code ([patchHash]).
      */
     fun inspect(anchor: File, ownFiles: List<String> = emptyList(), ownBase: File = anchor): State {
         val root = repositoryRoot(anchor) ?: return NOT_IN_GIT
         val commit = normalize(git(root, "rev-parse", "HEAD"))
         var dirty = hasLines(git(root, "status", "--porcelain=v1", "--untracked-files=no"))
-        if (!dirty) {
-            val specs = ownFiles.mapNotNull { pathspec(it, ownBase, root) }.distinct()
-            if (specs.isNotEmpty()) {
-                dirty = hasLines(git(root, "status", "--porcelain=v1", "--untracked-files=all", "--ignored", "--", *specs.toTypedArray()))
+        val specs = ownFiles.mapNotNull { pathspec(it, ownBase, root) }.distinct().sorted()
+        var untracked = emptyList<String>()
+        if (specs.isNotEmpty()) {
+            val status = gitBytes(root, "status", "--porcelain=v1", "-z", "--untracked-files=all", "--ignored", "--", *specs.toTypedArray())
+            if (status != null && status.isNotEmpty()) {
+                dirty = true
+                untracked = untrackedPaths(root, status)
             }
         }
-        return State(inGit = true, commit = commit, dirty = dirty, root = root)
+        val patch = if (dirty) patchHash(root, commit != null, untracked) else null
+        return State(inGit = true, commit = commit, dirty = dirty, root = root, patchHash = patch)
+    }
+
+    /**
+     * The hash of what a dirty run used that no commit holds: SHA-256 over the standard output of
+     * `git diff --binary --full-index HEAD` (the staged and unstaged changes of tracked files; empty
+     * before the first commit, when [hasHead] is false), then for each of [untracked] (paths
+     * relative to [root], sorted by UTF-16 code units) that is a regular file: NUL, `untracked:`, the
+     * path in UTF-8, NUL, and the file's `sha256:` hash. Null when git could not produce the diff.
+     * Binary diffs depend on git's zlib output, so a hash that includes one may differ between git builds.
+     */
+    fun patchHash(root: File, hasHead: Boolean, untracked: List<String>): String? {
+        val digest = MessageDigest.getInstance("SHA-256")
+        if (hasHead) {
+            val diff = gitBytes(root, "-c", "core.quotepath=false", "-c", "diff.noprefix=false", "-c", "diff.mnemonicPrefix=false",
+                "-c", "diff.renames=false", "diff", "--binary", "--full-index", "--no-ext-diff", "--no-textconv", "--no-color",
+                "--no-renames", "HEAD", "--") ?: return null
+            digest.update(diff)
+        }
+        for (rel in untracked) {
+            val file = File(root, rel)
+            if (!file.isFile) continue
+            digest.update("\u0000untracked:".toByteArray(Charsets.UTF_8))
+            digest.update(rel.toByteArray(Charsets.UTF_8))
+            digest.update(0)
+            digest.update(hashFile(file).toByteArray(Charsets.US_ASCII))
+        }
+        return "sha256:" + digest.digest().joinToString("") { "%02x".format(it) }
+    }
+
+    /**
+     * The untracked (`??`) and ignored (`!!`) entries of `git status --porcelain=v1 -z` output, as
+     * root-relative paths sorted by UTF-16 code units. A folder git reports as a whole is expanded
+     * to the files in it.
+     */
+    private fun untrackedPaths(root: File, status: ByteArray): List<String> {
+        val entries = String(status, Charsets.UTF_8).split('\u0000')
+        val files = sortedSetOf<String>()
+        var i = 0
+        while (i < entries.size) {
+            val entry = entries[i++]
+            if (entry.length < 4) continue
+            val code = entry.substring(0, 2)
+            val path = entry.substring(3)
+            if (code[0] == 'R' || code[0] == 'C') i++   // the original path follows
+            if (code != "??" && code != "!!") continue
+            if (path.endsWith("/")) allFiles(File(root, path), path, files) else files.add(path)
+        }
+        return files.toList()
+    }
+
+    private fun allFiles(dir: File, prefix: String, into: MutableSet<String>) {
+        for (child in dir.listFiles().orEmpty()) {
+            val rel = prefix + child.name
+            if (child.isDirectory) {
+                if (!Files.isSymbolicLink(child.toPath())) allFiles(child, "$rel/", into)
+            } else {
+                into.add(rel)
+            }
+        }
     }
 
     private fun hasLines(output: String?): Boolean = output != null && output.isNotBlank()
@@ -63,13 +130,15 @@ object GitHead {
         return if (isGlob) ":(glob)$text" else ":(literal)$text"
     }
 
+    private fun git(dir: File, vararg args: String): String? = gitBytes(dir, *args)?.toString(Charsets.UTF_8)
+
     /**
-     * Standard output of a successful `git` call, else null (not a repository, no git, a timeout).
-     * Output goes to a temporary file, so the wait for the process has a timeout that fires even when
-     * git stalls with its output unread. Every call is `--no-optional-locks`, since the IDE may be
-     * running git on the same repository.
+     * Standard output of a successful `git` call as bytes, else null (not a repository, no git, a
+     * timeout). Output goes to a temporary file, so the wait for the process has a timeout that
+     * fires even when git stalls with its output unread. Every call is `--no-optional-locks`, since
+     * the IDE may be running git on the same repository.
      */
-    private fun git(dir: File, vararg args: String): String? {
+    private fun gitBytes(dir: File, vararg args: String): ByteArray? {
         val out = File.createTempFile("acadus-git", ".out")
         return try {
             val process = ProcessBuilder(listOf("git", "--no-optional-locks") + args)
@@ -80,7 +149,7 @@ object GitHead {
             if (!process.waitFor(15, TimeUnit.SECONDS)) {
                 process.destroyForcibly()
                 null
-            } else if (process.exitValue() == 0) out.readText() else null
+            } else if (process.exitValue() == 0) out.readBytes() else null
         } catch (_: Exception) {
             null
         } finally {

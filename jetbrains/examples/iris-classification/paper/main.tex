@@ -1,0 +1,204 @@
+%%%%%%%% Acadus example manuscript on the ICML (icml2026) template %%%%%%%%
+%% Scaffolded by Initialize Research Project with the ICML template. Before
+%% editing, read .claude/skills/style-icml/SKILL.md. Never edit icml2026.sty.
+\documentclass{article}
+
+\usepackage{microtype}
+\usepackage{graphicx}
+\usepackage{subcaption}
+\usepackage{booktabs}
+\usepackage{hyperref}
+
+% Keeps hyperref and the algorithmic package's line numbers compatible.
+\newcommand{\theHalgorithm}{\arabic{algorithm}}
+
+% The anonymized submission; [preprint] or [accepted] for other versions.
+\usepackage{icml2026}
+
+\usepackage{amsmath}
+\usepackage{amssymb}
+
+%% Acadus provenance macros: every \acadusvalue{} below comes from
+%% acadus-values.tex, which Acadus regenerates from the producers' outputs.
+\usepackage{acadus}
+
+\icmltitlerunning{Provenance-Tracked MLP Classification of Iris}
+
+\begin{document}
+
+\twocolumn[
+  \icmltitle{Provenance-Tracked Multi-Layer Perceptron Classification\\
+             of the Iris Dataset}
+
+  \begin{icmlauthorlist}
+    \icmlauthor{Acadus Example}{jbr}
+  \end{icmlauthorlist}
+
+  \icmlaffiliation{jbr}{JetBrains Research}
+
+  \icmlcorrespondingauthor{Acadus Example}{acadus@jetbrains.com}
+
+  \icmlkeywords{Provenance, Hyperparameter Optimization, ICML}
+
+  \vskip 0.3in
+]
+
+\printAffiliationsAndNotice{}
+
+\begin{abstract}
+We train a multi-layer perceptron (MLP) on the Iris flower classification
+problem and select its hyperparameters with a grid search over
+\acadusvalue{n_configs} configurations. The selected model reaches a test
+accuracy of \acadusvalue{acc} with a macro-averaged F1 score of
+\acadusvalue{f1}. Every number and figure in this paper is bound to the script
+that produced it, so a change to the code or the data marks the affected
+results stale until they are regenerated.
+\end{abstract}
+
+\section{Introduction}
+
+The Iris dataset \citep{fisher_use_1936} is a standard benchmark for
+multi-class classification. It has \acadusvalue{n_classes} species of
+\emph{Iris}, each described by \acadusvalue{n_features} measurements. One
+species is linearly separable from the other two; the remaining pair needs a
+nonlinear decision boundary.
+
+We train an MLP with one hidden layer and choose its hidden size, learning
+rate, and $L_2$ regularization by grid search. Grid search is the simplest of
+the hyperparameter optimization methods; Bayesian optimization
+\citep{snoek_practical_2012} and bandit-based early stopping
+\citep{li_hyperband_2018} reach good configurations with fewer evaluations.
+
+\section{Dataset}
+\label{sec:eda}
+
+The dataset contains \acadusvalue{eda_n_samples} samples, with
+\acadusvalue{eda_count_setosa} \emph{setosa}, \acadusvalue{eda_count_versicolor}
+\emph{versicolor}, and \acadusvalue{eda_count_virginica} \emph{virginica}.
+Petal length varies most (mean \acadusvalue{eda_petal_length_mean}~cm, standard
+deviation \acadusvalue{eda_petal_length_std}~cm), while sepal width varies least
+(\acadusvalue{eda_sepal_width_mean}~cm, \acadusvalue{eda_sepal_width_std}~cm).
+Petal length and petal width are strongly correlated
+($r = \acadusvalue{eda_petal_corr}$), and Figure~\ref{fig:pairplot} shows
+that the two separate the species best.
+
+\begin{figure}[t]
+  \centering
+  % acadus:figure id=fig_pairplot
+  \includegraphics[width=\columnwidth]{../figures/eda_pairplot.pdf}
+  \caption{Pairwise feature relationships by species; the diagonal shows
+    per-class histograms.}
+  \label{fig:pairplot}
+\end{figure}
+
+We split the data into \acadusvalue{n_train} training samples and
+\acadusvalue{n_test} test samples with a fixed seed.
+
+\section{Method}
+
+The network has one hidden layer:
+\begin{equation}
+  \hat{y} = \mathrm{softmax}\bigl(\mathrm{ReLU}(X W_1 + b_1)\, W_2 + b_2\bigr),
+\label{eq:mlp}
+\end{equation}
+with $W_1 \in \mathbb{R}^{4 \times h}$, $W_2 \in \mathbb{R}^{h \times 3}$, and
+hidden size $h$. Training minimizes cross-entropy with $L_2$ regularization of
+strength $\alpha$, by full-batch gradient descent with learning rate $\eta$:
+\begin{equation}
+  \mathcal{L} = -\frac{1}{n}\sum_{i=1}^{n}\sum_{c=1}^{3} y_{ic}\log\hat{y}_{ic}
+  + \alpha \bigl(\|W_1\|_F^2 + \|W_2\|_F^2\bigr).
+\label{eq:loss}
+\end{equation}
+Adaptive optimizers such as Adam \citep{kingma_adam_2015} and decoupled weight
+decay \citep{loshchilov_decoupled_2019} change how $\eta$ and $\alpha$ interact;
+we keep plain gradient descent so the grid covers both directly.
+
+The grid has $h \in \{8, 16, 32\}$, $\eta \in \{0.001, 0.01, 0.05\}$, and
+$\alpha \in \{0.0001, 0.001, 0.01\}$: \acadusvalue{n_configs} configurations,
+each trained for \acadusvalue{max_epochs} epochs. The best is
+$h = \acadusvalue{best_hidden}$, $\eta = \acadusvalue{best_lr}$, and
+$\alpha = \acadusvalue{best_alpha}$ (Figure~\ref{fig:hparam}).
+
+\begin{figure*}[t]
+  \centering
+  % acadus:figure id=fig_hparam
+  \includegraphics[width=\textwidth]{../figures/hparam_search.pdf}
+  \caption{Test accuracy over the grid: one heatmap of hidden size against
+    learning rate per regularization strength $\alpha$.}
+  \label{fig:hparam}
+\end{figure*}
+
+\section{Results}
+
+The best configuration converges within the first hundred epochs
+(Figure~\ref{fig:loss}). Learning rate schedules such as cyclical learning
+rates \citep{smith_cyclical_2017} or normalization layers
+\citep{ioffe_batch_2015} would likely speed this up, but the model is small
+enough that a fixed rate suffices.
+
+\begin{figure}[t]
+  \centering
+  % acadus:figure id=fig_loss
+  \includegraphics[width=\columnwidth]{../figures/training_loss.pdf}
+  \caption{Training loss over \acadusvalue{max_epochs} epochs for the best
+    configuration.}
+  \label{fig:loss}
+\end{figure}
+
+On the \acadusvalue{n_test} test samples the model reaches an accuracy of
+\acadusvalue{acc} (Table~\ref{tab:metrics}). \emph{Setosa} is classified
+without error; the remaining mistakes are between \emph{versicolor} and
+\emph{virginica} (Figure~\ref{fig:confusion}).
+
+\begin{table}[t]
+  \caption{Test-set metrics, macro-averaged.}
+  \label{tab:metrics}
+  \begin{center}
+    \begin{small}
+      \begin{sc}
+        \begin{tabular}{lr}
+          \toprule
+          Metric    & Value \\
+          \midrule
+          Accuracy  & \acadusvalue{acc} \\
+          Precision & \acadusvalue{precision} \\
+          Recall    & \acadusvalue{recall} \\
+          F1        & \acadusvalue{f1} \\
+          \bottomrule
+        \end{tabular}
+      \end{sc}
+    \end{small}
+  \end{center}
+\end{table}
+
+\begin{figure}[t]
+  \centering
+  % acadus:figure id=fig_confusion
+  \includegraphics[width=0.8\columnwidth]{../figures/confusion_matrix.pdf}
+  \caption{Confusion matrix on the test set.}
+  \label{fig:confusion}
+\end{figure}
+
+\section{Conclusion}
+
+A one-hidden-layer MLP with $h = \acadusvalue{best_hidden}$ and
+$\eta = \acadusvalue{best_lr}$ reaches \acadusvalue{acc} test accuracy on
+Iris. The paper itself is the demonstration: \texttt{scripts/eda.py} and
+\texttt{scripts/train.py} produce every value and figure in it, and Acadus
+keeps them in step with the code.
+
+\section*{Software and Data}
+
+The code, data, and this manuscript are in the Acadus repository, under
+\texttt{examples/iris-classification}.
+
+\section*{Impact Statement}
+
+This paper presents work whose goal is to advance the field of Machine
+Learning. There are many potential societal consequences of our work, none
+which we feel must be specifically highlighted here.
+
+\bibliography{references}
+\bibliographystyle{icml2026}
+
+\end{document}

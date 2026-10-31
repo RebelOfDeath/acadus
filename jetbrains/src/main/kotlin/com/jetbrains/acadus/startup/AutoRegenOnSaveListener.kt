@@ -9,7 +9,7 @@ import com.intellij.openapi.vfs.VirtualFile
 import com.jetbrains.acadus.engine.PropagationService
 import com.jetbrains.acadus.engine.ProvenanceGraphService
 import com.jetbrains.acadus.engine.StalenessDetector
-import com.jetbrains.acadus.model.RunRecord
+import com.jetbrains.acadus.model.RunRecords
 import com.jetbrains.acadus.model.StaleReason
 import com.jetbrains.acadus.settings.AcadusSettings
 import com.jetbrains.acadus.ui.RewriteApprovalFlow
@@ -88,8 +88,8 @@ class AutoRegenOnSaveListener : FileDocumentManagerListener {
         if (!runsDir.exists()) return Long.MAX_VALUE
 
         return runsDir.listFiles { f -> f.name.startsWith(producerId) && f.extension == "json" }
-            ?.mapNotNull { f -> runCatching { json.decodeFromString<RunRecord>(f.readText()) }.getOrNull() }
-            ?.filter { it.exitCode == 0 }
+            ?.mapNotNull { f -> runCatching { RunRecords.parse(f.readText(), f.nameWithoutExtension) }.getOrNull() }
+            ?.filter { it.isFinished }
             ?.sortedByDescending { it.timestamp ?: "" }
             ?.firstOrNull()
             ?.durationMs

@@ -63,7 +63,7 @@ class AcadusMcpToolRegistrationTest : BasePlatformTestCase() {
         fun args(name: String) = acadusTools().single { it.descriptor.name == name }.descriptor.inputSchema.propertiesSchema.keys - "projectPath"
         fun required(name: String) = acadusTools().single { it.descriptor.name == name }.descriptor.inputSchema.requiredProperties.toSet() - "projectPath"
 
-        assertEquals(setOf("runId"), args("acadus_export_run"))
+        assertEquals(setOf("runId", "format"), args("acadus_export_run"))
         assertEquals(setOf("runId"), required("acadus_export_run"))
         assertEquals(setOf("runId", "outcome", "statement", "tests"), args("acadus_record_result"))
         assertEquals(setOf("runId", "outcome", "statement"), required("acadus_record_result"))

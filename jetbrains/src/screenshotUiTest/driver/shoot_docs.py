@@ -1,6 +1,6 @@
 """Captures the documentation screenshots into docs/images/ from the example project.
 
-    ./gradlew screenshotIde                 # in one shell; open python/examples/iris-classification
+    ./gradlew screenshotIde                 # in one shell; open examples/iris-classification
     python3 src/screenshotUiTest/driver/shoot_docs.py
 
 The IDE runs Material Theme UI's GitHub Dark with Atom Material Icons, the look the docs show.
@@ -15,7 +15,7 @@ from ide import IDE, close_dialogs
 
 ROOT = Path(__file__).resolve().parents[3]
 OUT = ROOT / "docs" / "images"
-EXAMPLE = ROOT / "python" / "examples" / "iris-classification"
+EXAMPLE = ROOT / "examples" / "iris-classification"
 
 
 def select_tab(ide: IDE, index: int) -> None:

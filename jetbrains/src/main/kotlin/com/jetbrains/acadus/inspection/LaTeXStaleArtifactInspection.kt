@@ -43,6 +43,7 @@ class LaTeXStaleArtifactInspection : LocalInspectionTool() {
 
                 when (status.reason) {
                     StaleReason.INPUT_CHANGED,
+                    StaleReason.FINGERPRINT_VERSION,
                     StaleReason.OUTPUT_MISSING,
                     StaleReason.NEVER_PRODUCED -> {
                         holder.registerProblem(

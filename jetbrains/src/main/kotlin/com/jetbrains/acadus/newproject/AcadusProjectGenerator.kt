@@ -46,7 +46,7 @@ class AcadusProjectGenerator : DirectoryProjectGeneratorBase<AcadusProjectGenera
             }
             row { checkBox("Create example producer script").bindSelected(settings::createExampleProducer) }
             row { checkBox("Initialize git").bindSelected(settings::initGit) }
-            row { checkBox("Add acadus-provenance to requirements.txt").bindSelected(settings::appendRequirements) }
+            row { checkBox("Add acadus-exp to requirements.txt").bindSelected(settings::appendRequirements) }
             row { checkBox("Connect to Overleaf").bindSelected(settings::connectOverleaf)
                 .comment("Keep the manuscript root in sync with an Overleaf project's git remote.")
             }

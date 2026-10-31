@@ -118,10 +118,13 @@ class StalenessDetector(private val project: Project) {
             return StaleStatus(artifactId, StaleReason.OUTPUT_MISSING)
         }
 
-        val currentInputsHash = fingerprintService.inputsHash(producer)
-        if (currentInputsHash != fingerprint.inputsHash &&
-            fingerprintService.legacyInputsHash(producer) != fingerprint.inputsHash
-        ) {
+        // A fingerprint is checked under the rules that recorded it (version 1 until the producer next
+        // runs), never compared with a hash of another version, so an upgrade marks nothing stale.
+        // A version this build does not know cannot be checked at all.
+        if (!fingerprintService.supports(fingerprint.fingerprintVersion)) {
+            return StaleStatus(artifactId, StaleReason.FINGERPRINT_VERSION)
+        }
+        if (!fingerprintService.inputsHashMatches(producer, fingerprint)) {
             return StaleStatus(artifactId, StaleReason.INPUT_CHANGED)
         }
 

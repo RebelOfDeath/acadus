@@ -83,10 +83,11 @@ named none. So `acadus_kb_*` calls always reach the knowledge base of the projec
 
 When the project's knowledge base has the `ideation` extension ([Ideas and results](ideation.md)):
 
-- `acadus_export_run(runId)` writes `.acadus/exports/<run id>.json` for a finished run, in the
-  `acadus-run/1` format, and returns its path, size, commit, artifacts, and the idea versions the
+- `acadus_export_run(runId, format)` writes `.acadus/exports/<run id>.json` for a finished, failed, or
+  cancelled run, in the `acadus-run/2` format (`format: "acadus-run/1"` for an acadus-kb that does not
+  read `/2` yet), and returns its path, size, commit, artifacts, and the idea versions the
   run record carries (the producer's `tests` as the manifest had them when the run started). `runId` comes from `acadus_list_runs`. A run from before runs kept a
-  fingerprint, or one with a path outside the project, is refused with the reason.
+  fingerprint, one that is still running, or one with a path outside the project, is refused with the reason.
 - `acadus_record_result(runId, outcome, statement, tests)` exports the run and runs
   `acadus-kb ideation result add` on the project's knowledge base. `outcome` is `supports`,
   `contradicts`, `mixed`, or `inconclusive`, and `tests` is `<idea id>@<version>` or `acadus-kb:<kb id>/<idea id>@<version>` (leave it empty when

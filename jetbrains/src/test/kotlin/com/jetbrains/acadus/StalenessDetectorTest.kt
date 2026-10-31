@@ -5,6 +5,7 @@ import com.intellij.testFramework.fixtures.BasePlatformTestCase
 import com.jetbrains.acadus.engine.FingerprintService
 import com.jetbrains.acadus.engine.ProvenanceGraphService
 import com.jetbrains.acadus.engine.StalenessDetector
+import com.jetbrains.acadus.mcp.wireName
 import com.jetbrains.acadus.model.*
 
 class StalenessDetectorTest : BasePlatformTestCase() {
@@ -76,7 +77,7 @@ class StalenessDetectorTest : BasePlatformTestCase() {
         val producer = graphService.graph().producers.first()
         val fingerprint = Fingerprint(
             producerId = "train",
-            inputsHash = fingerprintService.inputsHash(producer),
+            inputsHash = fingerprintService.inputsHash(producer), fingerprintVersion = FingerprintService.VERSION,
             outputsHash = producer.artifacts.associate { it.id to fingerprintService.outputHash(it) },
             producedAtCommit = "abc123",
             producedAtIso = "2026-06-21T10:00:00Z"
@@ -123,7 +124,7 @@ class StalenessDetectorTest : BasePlatformTestCase() {
         val producer = graphService.graph().producers.first()
         val fingerprint = Fingerprint(
             producerId = "train",
-            inputsHash = fingerprintService.inputsHash(producer),
+            inputsHash = fingerprintService.inputsHash(producer), fingerprintVersion = FingerprintService.VERSION,
             outputsHash = producer.artifacts.associate { it.id to fingerprintService.outputHash(it) },
             producedAtCommit = "abc123",
             producedAtIso = "2026-06-21T10:00:00Z"
@@ -156,7 +157,7 @@ class StalenessDetectorTest : BasePlatformTestCase() {
         val producer = graphService.graph().producers.first()
         val fingerprint = Fingerprint(
             producerId = "train",
-            inputsHash = fingerprintService.inputsHash(producer),
+            inputsHash = fingerprintService.inputsHash(producer), fingerprintVersion = FingerprintService.VERSION,
             outputsHash = producer.artifacts.associate { it.id to fingerprintService.outputHash(it) },
             producedAtCommit = "abc123",
             producedAtIso = "2026-06-21T10:00:00Z"
@@ -184,7 +185,7 @@ class StalenessDetectorTest : BasePlatformTestCase() {
         val producer = graphService.graph().producers.first()
         val fingerprint = Fingerprint(
             producerId = "train",
-            inputsHash = fingerprintService.inputsHash(producer),
+            inputsHash = fingerprintService.inputsHash(producer), fingerprintVersion = FingerprintService.VERSION,
             outputsHash = producer.artifacts.associate { it.id to fingerprintService.outputHash(it) },
             producedAtCommit = "abc123",
             producedAtIso = "2026-06-21T10:00:00Z"
@@ -229,7 +230,7 @@ class StalenessDetectorTest : BasePlatformTestCase() {
         val producer = graphService.graph().producers.first()
         val fingerprint = Fingerprint(
             producerId = "train",
-            inputsHash = fingerprintService.inputsHash(producer),
+            inputsHash = fingerprintService.inputsHash(producer), fingerprintVersion = FingerprintService.VERSION,
             outputsHash = producer.artifacts.associate { it.id to fingerprintService.outputHash(it) },
             producedAtCommit = "abc123",
             producedAtIso = "2026-06-21T10:00:00Z"
@@ -266,5 +267,111 @@ class StalenessDetectorTest : BasePlatformTestCase() {
 
         val noDeps = graphService.dependentsOf("unrelated.txt")
         assertTrue(noDeps.isEmpty())
+    }
+
+    // --- Fingerprint versions -----------------------------------------------------------------------
+
+    private fun graphJson(): java.io.File = java.io.File(project.basePath!!, ".acadus/graph.json")
+
+    /** A `graph.json` as the plugin wrote it before `fingerprintVersion` existed: no such key. */
+    private fun writeVersion1Graph(inputsHash: String, extra: String = "") {
+        graphJson().parentFile.mkdirs()
+        graphJson().writeText("""
+            {"producers": [], "bindings": [],
+             "fingerprints": {"train": {"producerId": "train", "inputsHash": "$inputsHash",
+               "outputsHash": {"fig_loss": "sha256:7a", "acc": "sha256:7b"}, "producedAtCommit": "abc123",
+               "producedAtIso": "2026-06-21T10:00:00Z"$extra}}}
+        """.trimIndent())
+    }
+
+    fun testExistingGraphJsonWithoutAVersionIsReadAsVersion1AndStaysFreshAfterTheUpgrade() {
+        setupBasicProject()
+        val graphService = project.service<ProvenanceGraphService>()
+        graphService.rebuild()
+        val fingerprints = FingerprintService(project)
+        val producer = graphService.graph().producers.first()
+        writeVersion1Graph(fingerprints.inputsHashV1(producer))
+
+        graphService.rebuild()
+
+        val loaded = graphService.graph().fingerprints.getValue("train")
+        assertEquals(1, loaded.fingerprintVersion)
+        // The version 1 hash is not the version 2 hash, yet nothing is marked stale for it.
+        assertFalse(fingerprints.inputsHashV1(producer) == fingerprints.inputsHash(producer))
+        val detector = project.service<StalenessDetector>()
+        assertEquals(StaleReason.NONE, detector.statusFor("fig_loss", fresh = true).reason.takeIf { it != StaleReason.OUTPUT_DRIFTED } ?: StaleReason.NONE)
+        assertFalse(detector.statusFor("fig_loss", fresh = true).reason == StaleReason.INPUT_CHANGED)
+        assertFalse(detector.statusFor("fig_loss", fresh = true).reason == StaleReason.FINGERPRINT_VERSION)
+
+        // And a change to an input is still seen under the old rules.
+        myFixture.findFileInTempDir("scripts/train.py")!!.let { file ->
+            com.intellij.openapi.application.WriteAction.run<Exception> { file.setBinaryContent("print('changed')".toByteArray()) }
+        }
+        assertEquals(StaleReason.INPUT_CHANGED, detector.statusFor("fig_loss", fresh = true).reason)
+    }
+
+    fun testAVersion1HashIsNeverComparedWithAVersion2Hash() {
+        setupBasicProject()
+        val graphService = project.service<ProvenanceGraphService>()
+        graphService.rebuild()
+        val fingerprints = FingerprintService(project)
+        val producer = graphService.graph().producers.first()
+        val detector = project.service<StalenessDetector>()
+        fun fingerprint(hash: String, version: Int) = Fingerprint("train", hash, emptyMap(), "abc123", "2026-06-21T10:00:00Z", fingerprintVersion = version)
+
+        graphService.updateFingerprint("train", fingerprint(fingerprints.inputsHash(producer), 1))
+        assertEquals("a version 2 hash filed as version 1", StaleReason.INPUT_CHANGED, detector.statusFor("fig_loss", fresh = true).reason)
+
+        graphService.updateFingerprint("train", fingerprint(fingerprints.inputsHashV1(producer), 2))
+        assertEquals("a version 1 hash filed as version 2", StaleReason.INPUT_CHANGED, detector.statusFor("fig_loss", fresh = true).reason)
+
+        graphService.updateFingerprint("train", fingerprint(fingerprints.inputsHashV1(producer), 1))
+        assertTrue(fingerprints.inputsHashMatches(producer, fingerprints.inputsHashV1(producer), 1))
+        assertFalse(fingerprints.inputsHashMatches(producer, fingerprints.inputsHashV1(producer), 2))
+        assertTrue(fingerprints.inputsHashMatches(producer, fingerprints.inputsHash(producer), 2))
+    }
+
+    fun testAFingerprintOfAVersionThisBuildDoesNotKnowNeedsRegenerationWithItsOwnReason() {
+        setupBasicProject()
+        val graphService = project.service<ProvenanceGraphService>()
+        graphService.rebuild()
+        val producer = graphService.graph().producers.first()
+        graphService.updateFingerprint("train", Fingerprint("train", FingerprintService(project).inputsHash(producer), emptyMap(), "abc123", "x", fingerprintVersion = 3))
+
+        val status = project.service<StalenessDetector>().statusFor("fig_loss", fresh = true)
+
+        assertEquals(StaleReason.FINGERPRINT_VERSION, status.reason)
+        assertEquals("fingerprint_version", status.reason.wireName())
+        assertFalse(com.jetbrains.acadus.AcadusBundle.message("stale.fingerprintVersion").isBlank())
+        assertTrue(com.jetbrains.acadus.AcadusBundle.message("stale.fingerprintVersion.explain", 3).contains("3"))
+    }
+
+    fun testGraphJsonRecordsTheVersionOnlyWhenItIsNotTheDefault() {
+        setupBasicProject()
+        val graphService = project.service<ProvenanceGraphService>()
+        graphService.rebuild()
+
+        graphService.updateFingerprint("train", Fingerprint("train", "sha256:1", emptyMap(), "abc123", "x", fingerprintVersion = FingerprintService.VERSION))
+        assertTrue(graphJson().readText(), "\"fingerprintVersion\": 2" in graphJson().readText())
+        graphService.rebuild()
+        assertEquals(2, graphService.graph().fingerprints.getValue("train").fingerprintVersion)
+
+        graphService.updateFingerprint("train", Fingerprint("train", "sha256:1", emptyMap(), "abc123", "x"))
+        assertFalse(graphJson().readText(), "fingerprintVersion" in graphJson().readText())
+    }
+
+    fun testRegeneratingAVersion1FingerprintMovesItToVersion2() {
+        setupBasicProject()
+        val graphService = project.service<ProvenanceGraphService>()
+        graphService.rebuild()
+        val fingerprints = FingerprintService(project)
+        val producer = graphService.graph().producers.first()
+        graphService.updateFingerprint("train", Fingerprint("train", fingerprints.inputsHashV1(producer), emptyMap(), "abc123", "x"))
+
+        // What PropagationService records after a run.
+        graphService.updateFingerprint("train", Fingerprint("train", fingerprints.inputsHash(producer), emptyMap(), "abc123", "x", fingerprintVersion = FingerprintService.VERSION))
+
+        assertEquals(2, graphService.graph().fingerprints.getValue("train").fingerprintVersion)
+        assertFalse(project.service<StalenessDetector>().statusFor("fig_loss", fresh = true).reason == StaleReason.INPUT_CHANGED)
     }
 }

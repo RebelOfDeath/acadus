@@ -62,4 +62,60 @@ class ProjectScaffolderTest : BasePlatformTestCase() {
         assertEquals(mainTexBefore, File(dir, "paper/main.tex").readText())
         assertTrue("re-running scaffold should skip existing files", result.skipped.contains("paper/main.tex"))
     }
+
+    // --- requirements.txt --------------------------------------------------------------------------
+
+    private fun scaffold(dir: File, appendRequirements: Boolean = true) =
+        ProjectScaffolder.scaffold(dir, "paper", ProjectScaffolder.ScaffoldOptions(appendRequirements = appendRequirements))
+
+    fun testRequirementsGetTheAcadusExpLine() {
+        val dir = kotlin.io.path.createTempDirectory().toFile()
+
+        scaffold(dir)
+
+        assertEquals(
+            "acadus-exp @ git+ssh://git@github.com/JetBrains-Research/acadus-exp.git\n",
+            File(dir, "requirements.txt").readText()
+        )
+        assertEquals(ProjectScaffolder.ACADUS_EXP_REQUIREMENT, File(dir, "requirements.txt").readLines().single())
+        assertFalse(File(dir, "requirements.txt").readText().contains("acadus-provenance"))
+    }
+
+    fun testTheRequirementLineIsAddedOnceAndAfterExistingLines() {
+        val dir = kotlin.io.path.createTempDirectory().toFile()
+        File(dir, "requirements.txt").writeText("numpy>=1.26\n")
+
+        scaffold(dir)
+        scaffold(dir)
+
+        assertEquals(listOf("numpy>=1.26", ProjectScaffolder.ACADUS_EXP_REQUIREMENT), File(dir, "requirements.txt").readLines().filter { it.isNotBlank() })
+    }
+
+    fun testARequirementThatAlreadyNamesAcadusExpIsLeftAlone() {
+        for (line in listOf("acadus-exp==0.1.0", "acadus_exp @ git+https://example.org/x.git", "Acadus-Exp[mcp]>=0.2", "acadus-exp")) {
+            val dir = kotlin.io.path.createTempDirectory().toFile()
+            File(dir, "requirements.txt").writeText("$line\n")
+
+            scaffold(dir)
+
+            assertEquals(line, listOf(line), File(dir, "requirements.txt").readLines().filter { it.isNotBlank() })
+        }
+    }
+
+    fun testNoRequirementsFileWhenTheOptionIsOff() {
+        val dir = kotlin.io.path.createTempDirectory().toFile()
+
+        scaffold(dir, appendRequirements = false)
+
+        assertFalse(File(dir, "requirements.txt").exists())
+    }
+
+    fun testRequirementNameReadsThePackageOfALine() {
+        assertEquals("acadus-exp", ProjectScaffolder.requirementName("acadus-exp @ git+ssh://git@github.com/x/y.git"))
+        assertEquals("numpy", ProjectScaffolder.requirementName("numpy>=1.26"))
+        assertEquals("acadus-exp", ProjectScaffolder.requirementName("  Acadus_Exp[extra] ; python_version>'3.9'"))
+        assertNull(ProjectScaffolder.requirementName("# acadus-exp"))
+        assertNull(ProjectScaffolder.requirementName("-r other.txt"))
+        assertNull(ProjectScaffolder.requirementName(""))
+    }
 }

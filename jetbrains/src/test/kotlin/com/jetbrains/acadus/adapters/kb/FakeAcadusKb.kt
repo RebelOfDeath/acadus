@@ -12,19 +12,20 @@ import java.io.File
  *
  * [contribute] switches the `contribute` command on, as in a build that has it. [ideation] does the
  * same for `ideation` (on by default); its `result add` reads the `--run` export, answers with a
- * result id and a status proposal as acadus-kb does, and fails when the statement contains FAIL. `pull` behaves as
+ * result id and a status proposal as acadus-kb does, and fails when the statement contains FAIL (and
+ * with acadus-kb's "unknown run export format" for an `acadus-run/2` file unless [runExport2]). `pull` behaves as
  * the file `pull-mode` in the tool directory says: `ok` (default), `stale401` (the server refused
  * the token), or `offline`. An `[[upstreams]]` entry named `reject-me` makes `upstreams` fail, to
  * exercise the plugin undoing a change acadus-kb will not read.
  */
-class FakeAcadusKb(private val dir: File, version: String = "1.1.0", contribute: Boolean = false, ideation: Boolean = true) {
+class FakeAcadusKb(private val dir: File, version: String = "1.1.0", contribute: Boolean = false, ideation: Boolean = true, runExport2: Boolean = true) {
 
     val executable: File = File(dir, "acadus-kb")
     private val log = File(dir, "calls.log")
     private val envLog = File(dir, "env.log")
 
     init {
-        executable.writeText(SCRIPT.replace("@VERSION@", version).replace("@CONTRIBUTE@", if (contribute) "True" else "False").replace("@IDEATION@", if (ideation) "True" else "False"))
+        executable.writeText(SCRIPT.replace("@VERSION@", version).replace("@CONTRIBUTE@", if (contribute) "True" else "False").replace("@IDEATION@", if (ideation) "True" else "False").replace("@EXPORT2@", if (runExport2) "True" else "False"))
         executable.setExecutable(true)
     }
 
@@ -35,6 +36,9 @@ class FakeAcadusKb(private val dir: File, version: String = "1.1.0", contribute:
 
     /** The `--statement` of the last `ideation result add`, as the fake's parser read it. */
     fun lastStatement(): String? = File(dir, "statement.log").takeIf { it.isFile }?.readText()
+
+    /** The `format` of each run export `result add` was given, oldest first. */
+    fun exportFormats(): List<String> = File(dir, "formats.log").let { if (it.isFile) it.readLines() else emptyList() }
 
     fun pullMode(mode: String) = File(dir, "pull-mode").writeText(mode)
 
@@ -151,6 +155,11 @@ elif cmd == "ideation" and args[1:3] == ["result", "add"]:
                 return args[i + 1]
         return None
     export = json.loads(pathlib.Path(opt("--run")).read_text())
+    with (here / "formats.log").open("a") as f:
+        f.write(export.get("format", "") + "\n")
+    if export.get("format") == "acadus-run/2" and not @EXPORT2@:
+        print(json.dumps({"status": "failure", "error": "unknown run export format 'acadus-run/2'; this acadus-kb reads 'acadus-run/1'"}))
+        sys.exit(1)
     if "FAIL" in opt("--statement"):
         print(json.dumps({"status": "failure", "reason": "result add: the run did not pass"}))
         sys.exit(1)

@@ -46,8 +46,9 @@ class ArtifactManifestParser(private val project: Project) {
                 val content = String(child.contentsToByteArray(), Charsets.UTF_8)
                 // An empty file is a run that has started and not finished: it holds its id until the record replaces it.
                 if (content.isBlank()) continue
-                val record = json.decodeFromString<RunRecord>(content)
-                if (record.exitCode == 0 && !record.timedOut && !record.cancelled) {
+                val record = RunRecords.parse(content, child.nameWithoutExtension)
+                // Only a run that finished: a `running` record has no exit code yet, and reads as 0.
+                if (record.isFinished) {
                     val existing = recordsByProducer[record.producerId]
                     if (existing == null || (record.timestamp ?: "") > (existing.timestamp ?: "")) {
                         recordsByProducer[record.producerId] = record

@@ -90,7 +90,8 @@ class PropagationService(private val project: Project) {
             outputsHash = updatedArtifacts.associate { it.artifactId to it.newHash },
             producedAtCommit = vcsService.currentCommit(),
             producedAtIso = Instant.now().toString(),
-            producedDirty = vcsService.isDirty()  // P6
+            producedDirty = vcsService.isDirty(),  // P6
+            fingerprintVersion = FingerprintService.VERSION
         )
         graphService.updateFingerprint(producerId, fingerprint)
 
@@ -151,7 +152,8 @@ class PropagationService(private val project: Project) {
             outputsHash = updatedArtifacts.associate { it.artifactId to it.newHash },
             producedAtCommit = vcsService.currentCommit(),
             producedAtIso = java.time.Instant.now().toString(),
-            producedDirty = vcsService.isDirty()
+            producedDirty = vcsService.isDirty(),
+            fingerprintVersion = FingerprintService.VERSION
         )
         graphService.updateFingerprint(producerId, fingerprint)
         graphService.rebuild()

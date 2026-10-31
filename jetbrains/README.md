@@ -115,7 +115,7 @@ ones, and open a hosted knowledge base in the tab; see
 |---|---|
 | [Getting started](docs/getting-started.md) | Requirements, installing, a first project from scratch to a compiled PDF |
 | [Concepts](docs/concepts.md) | Producers, artifacts, bindings, fingerprints, staleness, and the tool window |
-| [Artifacts](docs/artifacts.md) | Declaring producers and artifacts, selectors, the Python helper, external runs |
+| [Artifacts](docs/artifacts.md) | Declaring producers and artifacts, selectors, the acadus-exp helper, external runs |
 | [Manifest](docs/manifest.md) | Every field of `.acadus/manifest.yaml` |
 | [Manuscript](docs/manuscript.md) | Bindings, `acadus.sty`, root documents, the PDF preview, SyncTeX |
 | [Templates](docs/templates.md) | The bundled venue templates and migrating between them |

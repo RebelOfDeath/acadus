@@ -70,23 +70,40 @@ tracked as well.
 
 ## The Python helper
 
-The optional `acadus-provenance` package declares artifacts from inside the
-script, so the manifest does not have to be kept by hand:
+The optional `acadus_exp.artifact` module, from
+[acadus-exp](https://github.com/JetBrains-Research/acadus-exp), declares artifacts from inside
+the script, so the manifest does not have to be kept by hand:
 
 ```python
-import acadus
+from acadus_exp.artifact import run_context, figure, value
 
-@acadus.run_context(producer_id="train", inputs=["data/raw.csv"])
+@run_context(producer_id="train", inputs=["data/raw.csv"])
 def main():
     # ... training code ...
-    acadus.figure(id="fig_loss", path="figures/loss.png")
-    acadus.value(id="acc", path="results/metrics.json",
-                 selector="$.accuracy", format=".2%")
+    figure(id="fig_loss", path="figures/loss.png")
+    value(id="acc", path="results/metrics.json",
+          selector="$.accuracy", format=".2%")
+
+main()
 ```
 
-Install it from the `python/` folder of this repository with
-`pip install ./python`; initializing a project can add it to
-`requirements.txt`.
+Install acadus-exp in the project's environment with the line
+`acadus-exp @ git+ssh://git@github.com/JetBrains-Research/acadus-exp.git` in
+`requirements.txt`, which initializing a project can add. It needs Python 3.12 or later.
+The `ACADUS_PROJECT_ROOT` variable that Acadus sets for every run tells the helper where
+the project's `.acadus/` folder is. Projects that still `import acadus` keep working
+through acadus-exp's `acadus` shim; this replaces the `acadus-provenance` package that
+used to be bundled with the plugin.
+
+### Formats of a value
+
+A value artifact's `format` is `.2%`, `.3f`, or a printf pattern such as `%.4f`
+or `%8.2f|`, applied under the root locale (a `.` decimal separator whatever the
+machine's language). Hashing a value covers the formatted text, so a format must
+be one another tool could reproduce: literal text, `%%`, and
+`%[flags][width][.precision]f` with the flags `-`, `+`, a space, `0`, `,`, and `(`. A
+pattern with another conversion (`%e`, `%g`, `%s`) still renders in the manuscript, but its
+artifact gets no output hash, so `OUTPUT_DRIFTED` cannot be reported for it.
 
 ## Runs outside the IDE
 

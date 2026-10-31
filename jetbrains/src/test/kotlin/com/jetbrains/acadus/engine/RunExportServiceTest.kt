@@ -68,7 +68,7 @@ class RunExportServiceTest : BasePlatformTestCase() {
     }
 
     private fun build(record: RunRecord, tests: List<ProducerTest> = emptyList(), project: String = "trust-study") =
-        RunExportService.build(project, record, "file-id", tests)
+        RunExportService.build(project, record, "file-id", tests, ExportVersion.V1)
 
     private fun assertRefused(contains: String, block: () -> Unit) {
         try {
@@ -274,6 +274,122 @@ class RunExportServiceTest : BasePlatformTestCase() {
         assertRefused("Run the producer again") { RunExportService.build("p", record, "train-2026", emptyList()) }
     }
 
+    // --- Refusal codes and the format versions --------------------------------------------------
+
+    private fun assertCode(code: String, block: () -> Unit) {
+        try {
+            block()
+            fail("expected a refusal with code $code")
+        } catch (e: RunExportException) {
+            assertEquals(e.message, code, e.code)
+        }
+    }
+
+    private fun buildV2(record: RunRecord) = RunExportService.build("trust-study", record, "file-id", record.tests, ExportVersion.V2)
+
+    fun testEveryRefusalHasItsStableCode() {
+        assertCode("invalid-name") { build(record().copy(producerId = "bad/id")) }
+        assertCode("invalid-name") { build(record(runId = "../escape")) }
+        assertCode("invalid-name") { build(record(artifacts = listOf(ArtifactDecl("has space", ArtifactKind.FIGURE, "a.png")))) }
+        assertCode("no-fingerprint") { build(record(inputsHash = null)) }
+        assertCode("no-fingerprint") { build(record(inputsHash = "  ")) }
+        assertCode("inputs-hash-too-long") { build(record(inputsHash = "sha256:" + "a".repeat(300))) }
+        assertCode("path-invalid") { build(record(inputs = listOf(""))) }
+        assertCode("path-invalid") { build(record(script = "x".repeat(501))) }
+        assertCode("path-absolute") { build(record(script = "/home/ana/scripts/x.py")) }
+        assertCode("path-absolute") { build(record(script = "C:\\work\\x.py")) }
+        assertCode("path-escapes") { build(record(inputs = listOf("data/../../x.csv"))) }
+        assertCode("too-many-artifacts") { build(record(artifacts = (1..201).map { ArtifactDecl("a$it", ArtifactKind.FIGURE, "out/a$it.png") })) }
+        assertCode("too-many-inputs") { build(record(inputs = (1..1001).map { "data/$it.csv" })) }
+        assertCode("no-script") { build(record(script = null)) }
+        assertCode("no-commit-clean-tree") { build(record(commit = null)) }
+        assertCode("bad-commit") { build(record(commit = "0123456")) }
+        assertCode("too-many-tests") { build(record(), tests = (1..101).map { ProducerTest(null, ideaId, it) }) }
+    }
+
+    fun testARunThatHasNotFinishedIsRefusedWithNotFinished() {
+        for (state in listOf("queued", "running", "lost")) {
+            assertCode("not-finished") { buildV2(record().copy(state = state)) }
+            assertCode("not-finished") { build(record().copy(state = state)) }
+        }
+        // Failed and cancelled runs are exportable: acadus-kb decides whether to record them.
+        for (state in listOf("finished", "failed", "cancelled")) assertEquals(state, buildV2(record().copy(state = state)).run.state)
+    }
+
+    fun testTheChecksRunInTheSpecsOrder() {
+        // A bad id wins over everything after it, and not-finished over a missing fingerprint.
+        assertCode("invalid-name") { buildV2(record(inputsHash = null, script = null).copy(producerId = "bad/id", state = "running")) }
+        assertCode("not-finished") { buildV2(record(inputsHash = null, script = null).copy(state = "running")) }
+        assertCode("no-fingerprint") { buildV2(record(inputsHash = null, script = null)) }
+        assertCode("no-script") { buildV2(record(script = null, commit = null)) }
+    }
+
+    fun testExportVersionIsSelectableAndVersion1KeepsItsKeys() {
+        val rec = record(dirty = true).copy(
+            runner = "acadus-exp", state = "failed", experimentId = "exp-1", seed = 7,
+            params = kotlinx.serialization.json.JsonObject(mapOf("lr" to kotlinx.serialization.json.JsonPrimitive(0.1))),
+            environmentIdentity = com.jetbrains.acadus.model.EnvironmentIdentity("docker", "image=sha256:" + "d".repeat(64),
+                kotlinx.serialization.json.JsonObject(mapOf("tag" to kotlinx.serialization.json.JsonPrimitive("x:1")))),
+            patchHash = "sha256:" + "e".repeat(64),
+            target = Json.parseToJsonElement("""{"name":"c","host":{"kind":"ssh","alias":"secret"},"scheduler":{"kind":"slurm","partition":"gpu"},"environment":{"kind":"docker","image":"x:1"}}""").jsonObject
+        )
+
+        val one = Json.parseToJsonElement(RunExportService.encode(build(rec))).jsonObject
+        val two = Json.parseToJsonElement(RunExportService.encode(buildV2(rec))).jsonObject
+
+        assertEquals("acadus-run/1", one["format"]!!.jsonPrimitive.content)
+        assertEquals("acadus-run/2", two["format"]!!.jsonPrimitive.content)
+        val runKeys1 = one["run"]!!.jsonObject.keys
+        assertEquals(setOf("run_id", "exit_code", "timestamp", "duration_ms", "env_signature", "timed_out", "cancelled", "in_git"), runKeys1)
+        assertEquals(setOf("producerId", "inputsHash", "outputsHash", "producedAtCommit", "producedAtIso", "producedDirty"), one["fingerprint"]!!.jsonObject.keys)
+        // Everything /1 has, /2 has under the same name and value.
+        for (k in runKeys1) assertEquals(k, one["run"]!!.jsonObject[k], two["run"]!!.jsonObject[k])
+        val run = two["run"]!!.jsonObject
+        assertEquals("acadus-exp", run["runner"]!!.jsonPrimitive.content)
+        assertEquals("failed", run["state"]!!.jsonPrimitive.content)
+        assertEquals("exp-1", run["experiment_id"]!!.jsonPrimitive.content)
+        assertEquals("7", run["seed"]!!.jsonPrimitive.content)
+        assertEquals("""{"lr":0.1}""", run["params"].toString())
+        // Only the kind and the identity of the environment, never its details.
+        assertEquals("""{"kind":"docker","identity":"image=sha256:${"d".repeat(64)}"}""", run["environment_identity"].toString())
+        // The target keeps its name and the kinds, no alias, partition, or image.
+        assertEquals("""{"name":"c","host":{"kind":"ssh"},"scheduler":{"kind":"slurm"},"environment":{"kind":"docker"}}""", run["target"].toString())
+        val fp = two["fingerprint"]!!.jsonObject
+        assertEquals("2", fp["fingerprintVersion"]!!.jsonPrimitive.content)
+        assertEquals("sha256:" + "e".repeat(64), fp["patchHash"]!!.jsonPrimitive.content)
+    }
+
+    fun testVersion2OfAPlainBuiltInRunLeavesOutWhatItDoesNotHave() {
+        val two = Json.parseToJsonElement(RunExportService.encode(buildV2(record()))).jsonObject
+        val run = two["run"]!!.jsonObject
+
+        assertEquals("built-in", run["runner"]!!.jsonPrimitive.content)
+        assertEquals("finished", run["state"]!!.jsonPrimitive.content)
+        for (k in listOf("experiment_id", "seed", "params", "target")) assertFalse(k, run.containsKey(k))
+        // A record with only a version 1 signature gets the identity the spec derives from it.
+        assertEquals("""{"kind":"bare","identity":"deps=c0ffee11d00d;python=3.12.4"}""", run["environment_identity"].toString())
+        assertFalse(two["fingerprint"]!!.jsonObject.containsKey("patchHash"))
+        assertFalse(RunExportService.encode(buildV2(record())).contains("/home"))
+    }
+
+    fun testSelectedVersionIsWhatTheServiceWrites() {
+        writeProject()
+
+        val two = RunExportService(project).export(runId)
+        assertEquals("acadus-run/2", two.export.format)
+        assertEquals("acadus-run/2", Json.parseToJsonElement(two.file.readText()).jsonObject["format"]!!.jsonPrimitive.content)
+
+        val one = RunExportService(project).export(runId, ExportVersion.V1)
+        assertEquals("acadus-run/1", Json.parseToJsonElement(one.file.readText()).jsonObject["format"]!!.jsonPrimitive.content)
+        assertEquals(listOf("$runId.json"), one.file.parentFile.list()!!.toList())
+    }
+
+    fun testExportOverTheSizeLimitIsRefusedWithTooLarge() {
+        val big = record().copy(params = kotlinx.serialization.json.JsonObject(mapOf("pad" to kotlinx.serialization.json.JsonPrimitive("x".repeat(1_100_000)))))
+
+        assertCode("too-large") { RunExportService.encodeWithinLimit(buildV2(big)) }
+    }
+
     // --- The file on disk -----------------------------------------------------------------------
 
     private fun writeProject(manifest: String? = null, rec: RunRecord = record()) {
@@ -299,7 +415,7 @@ class RunExportServiceTest : BasePlatformTestCase() {
             record(tests = listOf(ProducerTest(kbId, ideaId, 2)))
         )
 
-        val exported = RunExportService(project).export(runId)
+        val exported = RunExportService(project).export(runId, ExportVersion.V1)
 
         assertEquals(File(baseDir, ".acadus/exports/$runId.json").canonicalPath, exported.file.canonicalPath)
         val text = exported.file.readText()

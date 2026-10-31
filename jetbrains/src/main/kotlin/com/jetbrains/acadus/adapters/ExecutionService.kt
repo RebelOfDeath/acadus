@@ -16,10 +16,14 @@ import com.jetbrains.acadus.engine.FingerprintService
 import com.jetbrains.acadus.model.ArtifactDecl
 import com.jetbrains.acadus.model.ExecutionResult
 import com.jetbrains.acadus.model.Producer
+import com.jetbrains.acadus.model.EnvSignature
+import com.jetbrains.acadus.model.EnvironmentIdentity
 import com.jetbrains.acadus.model.RunRecord
+import com.jetbrains.acadus.model.RunRecords
+import com.jetbrains.acadus.model.RunState
+import com.jetbrains.acadus.model.StateEntry
+import com.jetbrains.acadus.engine.runformat.sha256Hash
 import com.jetbrains.acadus.settings.AcadusSettings
-import kotlinx.serialization.encodeToString
-import kotlinx.serialization.json.Json
 import java.io.File
 import java.util.concurrent.CancellationException
 import java.util.concurrent.ConcurrentHashMap
@@ -30,8 +34,6 @@ import java.time.format.DateTimeFormatter
 
 @Service(Service.Level.PROJECT)
 open class ExecutionService(private val project: Project) {
-
-    private val json = Json { prettyPrint = true }
 
     /**
      * Runs [producer]'s script with its declared `args`, `env`, and `cwd`, under the producer's
@@ -53,10 +55,11 @@ open class ExecutionService(private val project: Project) {
         // `script` is relative to the project root, which isn't the working directory when `cwd` is
         // set. Register as Producer stores an absolute path for a script outside the project.
         val scriptFile = File(producer.script).takeIf { it.isAbsolute } ?: File(basePath, producer.script)
-        val commandLine = GeneralCommandLine(listOf(interpreter, scriptFile.path) + producer.args)
+        val command = listOf(interpreter, scriptFile.path) + producer.args
+        val commandLine = GeneralCommandLine(command)
             .withWorkDirectory(workDir)
             .withEnvironment(producer.env)
-            // Lets the acadus Python helper write its run record under this project's .acadus/,
+            // Lets acadus-exp's artifact helper write its run record under this project's .acadus/,
             // whatever the working directory.
             .withEnvironment(PROJECT_ROOT_ENV, basePath)
             .withParentEnvironmentType(GeneralCommandLine.ParentEnvironmentType.CONSOLE)
@@ -67,43 +70,87 @@ open class ExecutionService(private val project: Project) {
         val lock = producerLocks.computeIfAbsent("$basePath\u0000${producer.id}") { ReentrantLock() }
         lock.lock()
         var reserved: Pair<File, String>? = null
+        var running: RunRecord? = null
+        var runsDirForRecord: File? = null
         return try {
             val startedAt = Instant.now()
-            val startTime = System.currentTimeMillis()
             // The run's id is claimed before the process starts, so a concurrent run of another
-            // project window (or the Python helper) cannot take the same name.
+            // project window (or acadus-exp) cannot take the same name.
             val runsDir = File(basePath, ".acadus/runs").also { it.mkdirs() }
             val prefix = uniqueRunPrefix(runsDir, producer.id, startedAt)
             reserved = runsDir to prefix
+            runsDirForRecord = runsDir
 
-            val handler = CapturingProcessHandler(commandLine)
+            val fingerprints = FingerprintService(project)
+            val environment = fingerprints.environmentIdentity(interpreter)
+            val stamp = RunRecords.instant(startedAt)
+            // The record says `running` from the moment the process starts, so a reader (and a run the
+            // IDE did not live to finish) shows what was going on.
+            running = RunRecord(
+                producerId = producer.id,
+                script = producer.script,
+                inputs = producer.inputs,
+                artifacts = producer.artifacts,
+                exitCode = null,
+                envSignature = signatureOf(environment),
+                timestamp = stamp,
+                runId = prefix,
+                // The manifest's declaration as it stands for this run; an export reads it from here.
+                tests = producer.tests,
+                runner = RunRecords.BUILT_IN,
+                state = RunState.RUNNING,
+                stateHistory = listOf(StateEntry(RunState.RUNNING, stamp)),
+                fingerprintVersion = FingerprintService.VERSION,
+                command = command,
+                cwd = workDir,
+                hostName = hostName(),
+                environmentIdentity = environment,
+                startedAt = stamp
+            )
+            RunRecords.write(File(runsDir, "$prefix.json"), running)
+
+            // The streams go straight into the log files: their bytes are exactly what the command wrote,
+            // which is what the record's hashes are of.
+            val outFile = File(runsDir, "$prefix.out")
+            val errFile = File(runsDir, "$prefix.err")
+            val builder = commandLine.toProcessBuilder()
+                .redirectOutput(outFile)
+                .redirectError(errFile)
+            val process = builder.start()
+            val handler = CapturingProcessHandler(process, commandLine.charset, commandLine.commandLineString)
             val output = handler.runProcessWithProgressIndicator(indicator, timeoutMs.toInt(), true)
-            val duration = System.currentTimeMillis() - startTime
+            val endedAt = Instant.now()
 
-            val (stdoutPath, stderrPath) = writeRunRecord(
+            val written = finishRun(
                 producer = producer,
+                running = running,
                 output = output,
-                durationMs = duration,
                 runsDir = runsDir,
                 prefix = prefix,
-                startedAt = startedAt
+                startedAt = startedAt,
+                endedAt = endedAt,
+                environment = environment
             )
+            running = null
 
             ExecutionResult(
                 exitCode = output.exitCode,
-                stdout = output.stdout,
-                stderr = output.stderr,
-                durationMs = duration,
-                stdoutFilePath = stdoutPath,
-                stderrFilePath = stderrPath,
+                stdout = written.stdout,
+                stderr = written.stderr,
+                durationMs = endedAt.toEpochMilli() - startedAt.toEpochMilli(),
+                stdoutFilePath = written.stdoutPath,
+                stderrFilePath = written.stderrPath,
                 timedOut = output.isTimeout,
                 cancelled = output.isCancelled
             )
         } catch (e: ProcessCanceledException) {
+            failRunning(runsDirForRecord, running, RunState.CANCELLED)
             throw e
         } catch (e: CancellationException) {
+            failRunning(runsDirForRecord, running, RunState.CANCELLED)
             throw e
         } catch (e: Exception) {
+            failRunning(runsDirForRecord, running, RunState.FAILED)
             ExecutionResult(1, "", "Execution failed: ${e.message}", 0)
         } finally {
             // A placeholder nothing was written to (the run died first) is removed; readers skip empty ones meanwhile.
@@ -111,6 +158,35 @@ open class ExecutionService(private val project: Project) {
             lock.unlock()
         }
     }
+
+    /**
+     * A run that did not get to write its final record (the command could not start, or the run was
+     * interrupted) ends `failed` or `cancelled` with what the `running` record already says, so
+     * that no record stays `running` for a run that is over. Best effort.
+     */
+    private fun failRunning(runsDir: File?, running: RunRecord?, state: String) {
+        if (runsDir == null || running == null) return
+        try {
+            val ended = RunRecords.transition(running, state, Instant.now(), exitCode = null, cancelled = state == RunState.CANCELLED)
+            RunRecords.write(File(runsDir, "${running.runId}.json"), ended)
+            // The streams of a run that never ran are empty or partial; the record does not point at them.
+            for (ext in listOf("out", "err")) File(runsDir, "${running.runId}.$ext").takeIf { it.length() == 0L }?.delete()
+        } catch (_: Exception) {
+        }
+    }
+
+    private fun signatureOf(environment: EnvironmentIdentity): EnvSignature {
+        val pairs = environment.identity.split(';').mapNotNull { it.split('=', limit = 2).takeIf { p -> p.size == 2 } }.associate { it[0] to it[1] }
+        return EnvSignature(
+            pythonVersion = pairs["python"]?.takeIf { it != "unknown" },
+            depsHash = pairs["lock"]
+        )
+    }
+
+    private fun hostName(): String? =
+        runCatching { java.net.InetAddress.getLocalHost().hostName }.getOrNull()?.takeIf { it.isNotBlank() }
+            ?: System.getenv("HOSTNAME")?.takeIf { it.isNotBlank() }
+            ?: System.getenv("COMPUTERNAME")?.takeIf { it.isNotBlank() }
 
     /**
      * The interpreter a producer runs under, from project configuration alone: its declared
@@ -155,63 +231,60 @@ open class ExecutionService(private val project: Project) {
         return null
     }
 
+    private class WrittenRun(val stdout: String, val stderr: String, val stdoutPath: String?, val stderrPath: String?)
+
     /**
-     * Writes .out/.err text files and overwrites the reserved `<prefix>.json` with the run record.
-     * Returns (stdoutFilePath, stderrFilePath) — null if empty.
+     * Takes the log files the command wrote (an empty one is removed, and the record names only a
+     * stream that has bytes), hashes both streams, takes the fingerprint, and replaces the
+     * reserved `<prefix>.json` with the finished record, atomically.
      */
-    private fun writeRunRecord(
+    private fun finishRun(
         producer: Producer,
+        running: RunRecord,
         output: ProcessOutput,
-        durationMs: Long,
         runsDir: File,
         prefix: String,
-        startedAt: Instant
-    ): Pair<String?, String?> {
-        val producerId = producer.id
+        startedAt: Instant,
+        endedAt: Instant,
+        environment: EnvironmentIdentity
+    ): WrittenRun {
+        val outBytes = File(runsDir, "$prefix.out").takeIf { it.isFile }?.readBytes() ?: ByteArray(0)
+        val errBytes = File(runsDir, "$prefix.err").takeIf { it.isFile }?.readBytes() ?: ByteArray(0)
+        val stdoutPath = if (outBytes.isNotEmpty()) File(runsDir, "$prefix.out").absolutePath else null
+        val stderrPath = if (errBytes.isNotEmpty()) File(runsDir, "$prefix.err").absolutePath else null
+        if (stdoutPath == null) File(runsDir, "$prefix.out").delete()
+        if (stderrPath == null) File(runsDir, "$prefix.err").delete()
 
-        val stdoutPath = if (output.stdout.isNotEmpty()) {
-            val f = File(runsDir, "$prefix.out")
-            f.writeText(output.stdout)
-            f.absolutePath
-        } else null
-
-        val stderrPath = if (output.stderr.isNotEmpty()) {
-            val f = File(runsDir, "$prefix.err")
-            f.writeText(output.stderr)
-            f.absolutePath
-        } else null
-
-        val after = fingerprintAfterRun(producer, startedAt.toEpochMilli())
-        val record = RunRecord(
-            producerId = producerId,
-            script = producer.script,
-            inputs = producer.inputs,
-            artifacts = producer.artifacts,
-            exitCode = output.exitCode,
-            timestamp = startedAt.toString(),
-            durationMs = durationMs,
-            stdoutFile = stdoutPath?.let { File(it).name },
-            stderrFile = stderrPath?.let { File(it).name },
-            timedOut = output.isTimeout,
-            cancelled = output.isCancelled,
-            runId = prefix,
-            inputsHash = after?.inputsHash,
-            outputsHash = after?.outputsHash.orEmpty(),
-            producedAtCommit = after?.commit,
-            producedAt = after?.producedAt,
-            producedDirty = after?.dirty ?: false,
-            inGit = after?.inGit ?: true,
-            repoRoot = after?.repoRoot,
-            // The manifest's declaration as it stands for this run; an export reads it from here.
-            tests = producer.tests
+        val after = fingerprintAfterRun(producer, startedAt.toEpochMilli(), environment)
+        val state = when {
+            output.isCancelled -> RunState.CANCELLED
+            output.isTimeout || output.exitCode != 0 -> RunState.FAILED
+            else -> RunState.FINISHED
+        }
+        val finished = RunRecords.transition(
+            running.copy(
+                durationMs = endedAt.toEpochMilli() - startedAt.toEpochMilli(),
+                stdoutFile = stdoutPath?.let { File(it).name },
+                stderrFile = stderrPath?.let { File(it).name },
+                stdoutHash = sha256Hash(outBytes),
+                stderrHash = sha256Hash(errBytes),
+                inputsHash = after?.inputsHash,
+                outputsHash = after?.outputsHash.orEmpty(),
+                producedAtCommit = after?.commit,
+                producedAt = after?.producedAt,
+                producedDirty = after?.dirty ?: false,
+                inGit = after?.inGit ?: true,
+                repoRoot = after?.repoRoot,
+                patchHash = after?.patchHash
+            ),
+            state, endedAt,
+            exitCode = output.exitCode, timedOut = output.isTimeout, cancelled = output.isCancelled
         )
-
         try {
-            File(runsDir, "$prefix.json").writeText(json.encodeToString(record))
+            RunRecords.write(File(runsDir, "$prefix.json"), finished)
         } catch (_: Exception) {
         }
-
-        return Pair(stdoutPath, stderrPath)
+        return WrittenRun(String(outBytes, Charsets.UTF_8), String(errBytes, Charsets.UTF_8), stdoutPath, stderrPath)
     }
 
     private data class AfterRun(
@@ -221,7 +294,8 @@ open class ExecutionService(private val project: Project) {
         val producedAt: String,
         val dirty: Boolean,
         val inGit: Boolean,
-        val repoRoot: String?
+        val repoRoot: String?,
+        val patchHash: String?
     )
 
     /**
@@ -232,7 +306,7 @@ open class ExecutionService(private val project: Project) {
      * Null when it cannot be computed; the run record is then written without it and cannot be
      * exported. Cancellation is passed on.
      */
-    private fun fingerprintAfterRun(producer: Producer, startedAtMs: Long): AfterRun? = try {
+    private fun fingerprintAfterRun(producer: Producer, startedAtMs: Long, environment: EnvironmentIdentity): AfterRun? = try {
         val basePath = project.basePath
         if (basePath != null) {
             val fs = LocalFileSystem.getInstance()
@@ -243,7 +317,7 @@ open class ExecutionService(private val project: Project) {
             }
         }
         val fingerprints = FingerprintService(project)
-        val inputs = fingerprints.inputsHash(producer)
+        val inputs = fingerprints.inputsHash(producer, environment)
         if (inputs.isEmpty() || basePath == null) null else {
             val base = File(basePath)
             val written = artifactsWrittenSince(base, producer.artifacts, startedAtMs)
@@ -257,7 +331,8 @@ open class ExecutionService(private val project: Project) {
                 producedAt = Instant.now().toString(),
                 dirty = git.dirty,
                 inGit = git.inGit,
-                repoRoot = repoRootRelativeToProject(git.root, base)
+                repoRoot = repoRootRelativeToProject(git.root, base),
+                patchHash = git.patchHash
             )
         }
     } catch (e: ProcessCanceledException) {
@@ -278,7 +353,7 @@ open class ExecutionService(private val project: Project) {
     }
 
     companion object {
-        /** Read by python/acadus/artifact.py to find the project's .acadus/ directory. */
+        /** Read by acadus-exp's artifact helper (`acadus_exp.artifact`) to find the project's .acadus/ directory. */
         const val PROJECT_ROOT_ENV = "ACADUS_PROJECT_ROOT"
 
         private val runStampFormat = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH-mm-ss-SSS").withZone(ZoneOffset.UTC)

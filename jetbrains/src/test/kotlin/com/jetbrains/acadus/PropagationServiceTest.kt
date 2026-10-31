@@ -95,7 +95,7 @@ class PropagationServiceTest : BasePlatformTestCase() {
         val producer = graphService.graph().producers.first()
         val fingerprint = Fingerprint(
             producerId = "train",
-            inputsHash = fingerprintService.inputsHash(producer),
+            inputsHash = fingerprintService.inputsHash(producer), fingerprintVersion = FingerprintService.VERSION,
             outputsHash = producer.artifacts.associate { it.id to fingerprintService.outputHash(it) },
             producedAtCommit = "old123",
             producedAtIso = "2026-06-01T00:00:00Z"
@@ -157,7 +157,7 @@ class PropagationServiceTest : BasePlatformTestCase() {
         val producer = graphService.graph().producers.first()
         graphService.updateFingerprint("train", Fingerprint(
             producerId = "train",
-            inputsHash = fingerprintService.inputsHash(producer),
+            inputsHash = fingerprintService.inputsHash(producer), fingerprintVersion = FingerprintService.VERSION,
             outputsHash = producer.artifacts.associate { it.id to fingerprintService.outputHash(it) },
             producedAtCommit = "old123",
             producedAtIso = "2026-06-01T00:00:00Z"

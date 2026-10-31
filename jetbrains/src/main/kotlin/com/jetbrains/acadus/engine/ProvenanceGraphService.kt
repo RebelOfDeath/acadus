@@ -33,9 +33,9 @@ class ProvenanceGraphService(private val project: Project) {
 
     /**
      * The one signature every fingerprint recorded before signatures became per producer: always
-     * the project SDK, plus the LaTeX engine setting. [StalenessDetector] still accepts it, so an
-     * upgrade doesn't mark every artifact stale at once; each producer moves to [envSignatureFor]
-     * the next time it runs. Remove with the schema v2 migration.
+     * the project SDK, plus the LaTeX engine setting. [StalenessDetector] still accepts it for
+     * fingerprint version 1, so an upgrade doesn't mark every artifact stale at once; each
+     * producer moves to a version 2 fingerprint the next time it runs.
      */
     @Volatile
     var legacyEnvSignature: String = "env:pending"
@@ -243,7 +243,7 @@ class ProvenanceGraphService(private val project: Project) {
         project.service<StalenessDetector>().invalidateSnapshotForProducer(producerId)
     }
 
-    /** The environment half of [producer]'s inputs hash: see [computeEnvSignature]. */
+    /** The environment half of [producer]'s fingerprint version 1 inputs hash: see [computeEnvSignature]. */
     fun envSignatureFor(producer: Producer): String =
         envSignatures[producer.interpreter to producer.script] ?: computeEnvSignature(producer)
 
@@ -260,6 +260,17 @@ class ProvenanceGraphService(private val project: Project) {
             "python:error"
         }
         return "interpreter:$interpreterPath;version:${interpreterVersion(interpreterPath)}"
+    }
+
+    /**
+     * The version of the interpreter at [interpreterPath] (`3.12.4` for `Python 3.12.4`), or null
+     * when none is known or its version cannot be read. The probe runs once per interpreter.
+     */
+    fun pythonVersion(interpreterPath: String?): String? {
+        if (interpreterPath.isNullOrBlank()) return null
+        val raw = interpreterVersion(interpreterPath)
+        if (raw == "unknown" || raw == "unavailable") return null
+        return raw.lineSequence().firstOrNull()?.removePrefix("Python")?.trim()?.takeIf { it.isNotEmpty() }
     }
 
     private fun computeLegacyEnvSignature(): String {

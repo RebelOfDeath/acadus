@@ -16,7 +16,7 @@ compiled PDF, in about ten minutes.
 | The bundled MCP Server plugin, enabled (optional) | The `acadus_*` tools for agents; see [Agents](agents.md) |
 | [acadus-kb](https://github.com/JetBrains-Research/acadus-kb) 1.1.0 or later, 2.0.0 for servers and subscriptions (optional) | A knowledge base of the project's papers, and shared ones on an org server; see [Knowledge base](knowledge-base.md) |
 
-The optional `acadus-provenance` Python helper needs Python 3.9 or later.
+The optional acadus-exp helper (`acadus_exp.artifact`) needs Python 3.12 or later.
 
 ## 2. Install
 
@@ -48,7 +48,7 @@ from the **New Project** wizard). It creates, where missing:
 - a `CLAUDE.md` section and `.claude/skills/acadus/SKILL.md`, which teach AI
   agents the binding conventions and the `acadus_*` tools, and
   `.claude/settings.json` registering the ARS citation-check plugin;
-- `.gitignore` entries and, if you choose, the helper line in
+- `.gitignore` entries and, if you choose, the acadus-exp line in
   `requirements.txt`, an example producer, and `git init`.
 
 The dialog previews which files it will create, which it will extend, and which

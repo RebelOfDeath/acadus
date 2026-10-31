@@ -49,7 +49,7 @@ class InitializeProjectDialog(
         }
         row { checkBox("Create example producer script").bindSelected(::createExampleProducer).onChanged { createExampleProducer = it.isSelected; updatePreview() } }
         row { checkBox("Initialize git if absent").bindSelected(::initGit).onChanged { initGit = it.isSelected; updatePreview() } }
-        row { checkBox("Append acadus-provenance to requirements.txt").bindSelected(::appendRequirements).onChanged { appendRequirements = it.isSelected; updatePreview() } }
+        row { checkBox("Add acadus-exp to requirements.txt").bindSelected(::appendRequirements).onChanged { appendRequirements = it.isSelected; updatePreview() } }
         row { checkBox("Gitignore results/ and figures/ (not recommended, see help)").bindSelected(::gitignoreArtifacts).onChanged { gitignoreArtifacts = it.isSelected; updatePreview() }
             .comment("Committing produced artifacts preserves the provenance commit hash.")
         }

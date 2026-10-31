@@ -193,6 +193,7 @@ internal fun reasonText(reason: StaleReason): String = when (reason) {
     StaleReason.NEVER_PRODUCED -> AcadusBundle.message("stale.neverProduced")
     StaleReason.VALUE_MISMATCH -> AcadusBundle.message("stale.valueMismatch")
     StaleReason.OUTPUT_DRIFTED -> AcadusBundle.message("stale.outputDrifted")
+    StaleReason.FINGERPRINT_VERSION -> AcadusBundle.message("stale.fingerprintVersion")
     StaleReason.NONE -> ""
 }
 
@@ -431,14 +432,13 @@ private class IssuesPanel(private val project: Project, private val parent: Disp
 /** U2: run history, newest first, up to 200 records. */
 private class RunsPanel(private val project: Project, private val parent: Disposable) : JPanel(BorderLayout()) {
 
-    private val json = Json { ignoreUnknownKeys = true; prettyPrint = false }
     private var records: List<RunRecord> = emptyList()
     /** The run id of each row of [records]: the record's `run_id`, or the file name for a record that has none. */
     private var runIds: List<String> = emptyList()
     private var failureTipShown = false
 
     private val tableModel = object : AbstractTableModel() {
-        val cols = listOf("Producer", "Started", "Result", "Duration")
+        val cols = listOf("Producer", "Started", "Result", "Runner", "Environment", "Duration")
         override fun getRowCount() = records.size
         override fun getColumnCount() = cols.size
         override fun getColumnName(col: Int) = cols[col]
@@ -459,13 +459,21 @@ private class RunsPanel(private val project: Project, private val parent: Dispos
                 when (column) {
                     0 -> { icon = fileIcon(record.script ?: "x.py"); append(record.producerId) }
                     1 -> append(formatStarted(record.timestamp), SimpleTextAttributes.GRAYED_ATTRIBUTES)
-                    2 -> when {
-                        record.cancelled -> { icon = AllIcons.RunConfigurations.TestIgnored; append("cancelled") }
-                        record.timedOut -> { icon = AllIcons.RunConfigurations.TestError; append("timed out") }
-                        record.exitCode == 0 -> { icon = AllIcons.RunConfigurations.TestPassed; append("succeeded") }
-                        else -> { icon = AllIcons.RunConfigurations.TestFailed; append("failed, exit ${record.exitCode}") }
+                    2 -> when (record.state) {
+                        RunState.QUEUED -> { icon = AllIcons.RunConfigurations.TestNotRan; append("queued") }
+                        RunState.RUNNING -> { icon = AllIcons.Process.Step_passive; append("running") }
+                        RunState.CANCELLED -> { icon = AllIcons.RunConfigurations.TestIgnored; append("cancelled") }
+                        RunState.LOST -> { icon = AllIcons.RunConfigurations.TestUnknown; append("lost") }
+                        RunState.FINISHED -> { icon = AllIcons.RunConfigurations.TestPassed; append("succeeded") }
+                        else -> when {
+                            record.timedOut -> { icon = AllIcons.RunConfigurations.TestError; append("timed out") }
+                            record.exitCode != null -> { icon = AllIcons.RunConfigurations.TestFailed; append("failed, exit ${record.exitCode}") }
+                            else -> { icon = AllIcons.RunConfigurations.TestFailed; append("failed") }
+                        }
                     }
-                    3 -> append(record.durationMs?.let { String.format(Locale.ROOT, "%.1f s", it / 1000.0) }.orEmpty(), SimpleTextAttributes.GRAYED_ATTRIBUTES)
+                    3 -> append(record.runner, SimpleTextAttributes.GRAYED_ATTRIBUTES)
+                    4 -> append(record.environmentIdentity?.kind.orEmpty(), SimpleTextAttributes.GRAYED_ATTRIBUTES)
+                    5 -> append(record.durationMs?.let { String.format(Locale.ROOT, "%.1f s", it / 1000.0) }.orEmpty(), SimpleTextAttributes.GRAYED_ATTRIBUTES)
                 }
             }
         }
@@ -485,7 +493,7 @@ private class RunsPanel(private val project: Project, private val parent: Dispos
         val basePath = project.basePath ?: return
         val runsDir = File(basePath, ".acadus/runs")
         val loaded = runsDir.listFiles { f -> f.extension == "json" }
-            ?.mapNotNull { f -> runCatching { f.nameWithoutExtension to json.decodeFromString<RunRecord>(f.readText()) }.getOrNull() }
+            ?.mapNotNull { f -> runCatching { f.nameWithoutExtension to RunRecords.parse(f.readText(), f.nameWithoutExtension) }.getOrNull() }
             ?.sortedByDescending { it.second.timestamp ?: "" }
             ?.take(200)
             .orEmpty()
@@ -494,7 +502,7 @@ private class RunsPanel(private val project: Project, private val parent: Dispos
         tableModel.fireTableDataChanged()
 
         // ONB2: the first time a failed run appears while the table is on screen.
-        if (!failureTipShown && records.any { it.exitCode != 0 && !it.cancelled } && table.isShowing) {
+        if (!failureTipShown && records.any { it.state == RunState.FAILED } && table.isShowing) {
             failureTipShown = true
             val tip = GotItTooltip("acadus.gotit.failedrun", "Double-click a failed run to open its error output.", parent)
             if (tip.canShow()) tip.show(table) { c, _ -> Point(c.width / 2, JBUI.scale(30)) }

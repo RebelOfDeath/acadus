@@ -4,85 +4,137 @@ import com.intellij.openapi.application.ReadAction
 import com.intellij.openapi.components.service
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.project.guessProjectDir
-import com.intellij.openapi.vfs.VfsUtilCore
+import com.intellij.openapi.vfs.LocalFileSystem
 import com.intellij.openapi.vfs.VirtualFile
+import com.jetbrains.acadus.engine.runformat.DiskTree
+import com.jetbrains.acadus.engine.runformat.InputsHash
+import com.jetbrains.acadus.engine.runformat.OutputHash
+import com.jetbrains.acadus.engine.runformat.ProjectTree
+import com.jetbrains.acadus.engine.runformat.VfsTree
+import com.jetbrains.acadus.engine.runformat.sha256Hash
 import com.jetbrains.acadus.model.ArtifactDecl
 import com.jetbrains.acadus.model.ArtifactKind
+import com.jetbrains.acadus.model.EnvironmentIdentity
+import com.jetbrains.acadus.model.Fingerprint
 import com.jetbrains.acadus.model.Producer
-import java.nio.file.FileSystems
-import java.security.MessageDigest
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import java.io.File
 
+/**
+ * Fingerprints under the rules of `docs/run-format.md` (acadus-exp). [inputsHash] is fingerprint
+ * version 2: the environment identity in place of the interpreter's path, the fixed glob ignore
+ * list, `/` separators. A fingerprint recorded before version 2 (`graph.json` without
+ * `fingerprintVersion`) is still checked under its own rules, see [inputsHashMatches].
+ */
 class FingerprintService(private val project: Project) {
 
+    companion object {
+        /** The version [inputsHash] computes and new fingerprints record. */
+        const val VERSION = 2
+
+        /** The version of fingerprints written before the field existed; [legacyInputsHash] and [inputsHashV1] compute it. */
+        const val LEGACY_VERSION = 1
+
+        /** Lockfiles whose bytes stand for the project's dependencies in the environment identity, the first one found. */
+        val LOCKFILES = listOf("uv.lock", "poetry.lock", "pdm.lock", "Pipfile.lock", "requirements.lock", "conda-lock.yml")
+    }
+
     private val hashCache = mutableMapOf<Pair<String, Long>, String>()
+    private val diskHashes = HashMap<Triple<String, Long, Long>, String>()
 
-    fun inputsHash(producer: Producer): String =
-        inputsHash(producer, project.service<ProvenanceGraphService>().envSignatureFor(producer))
+    /** The version 2 inputs hash of [producer], with the environment its interpreter gives. [params] and [seed] are for runs that have them. */
+    fun inputsHash(producer: Producer, params: JsonObject? = null, seed: Long? = null): String =
+        inputsHash(producer, environmentIdentityFor(producer), params, seed)
 
-    /** [inputsHash] as fingerprints recorded it before per-producer signatures; see [ProvenanceGraphService.legacyEnvSignature]. */
+    /** The version 2 inputs hash under an explicit [environment]; "" when the project has no root. */
+    fun inputsHash(producer: Producer, environment: EnvironmentIdentity, params: JsonObject? = null, seed: Long? = null): String {
+        val tree = tree(VERSION) ?: return ""
+        return InputsHash.v2(tree, producer, environment, params, seed)
+    }
+
+    /** The version 1 inputs hash, with the interpreter signature of [producer]; see [ProvenanceGraphService.envSignatureFor]. */
+    fun inputsHashV1(producer: Producer): String =
+        inputsHashV1(producer, project.service<ProvenanceGraphService>().envSignatureFor(producer))
+
+    /** The version 1 inputs hash as fingerprints recorded it before per-producer signatures; see [ProvenanceGraphService.legacyEnvSignature]. */
     fun legacyInputsHash(producer: Producer): String =
-        inputsHash(producer, project.service<ProvenanceGraphService>().legacyEnvSignature)
+        inputsHashV1(producer, project.service<ProvenanceGraphService>().legacyEnvSignature)
 
-    private fun inputsHash(producer: Producer, envSignature: String): String {
-        val baseDir = project.guessProjectDir() ?: return ""
-        val digest = MessageDigest.getInstance("SHA-256")
+    private fun inputsHashV1(producer: Producer, envSignature: String): String {
+        val tree = tree(LEGACY_VERSION) ?: return ""
+        return InputsHash.v1(tree, producer, envSignature)
+    }
 
-        // Expand explicit paths and globs together, then sort for determinism.
-        val (explicitPaths, globPatterns) = producer.inputs.partition { !isGlob(it) }
+    /** Whether [version] is a fingerprint version this build can compute. */
+    fun supports(version: Int): Boolean = version == VERSION || version == LEGACY_VERSION
 
-        val allInputPaths = buildSet {
-            addAll(explicitPaths)
-            if (producer.script !in producer.inputs) add(producer.script)
-            // Also treat any arg that resolves to an existing project-relative file as an input.
-            for (arg in producer.args) {
-                if (!arg.startsWith("-") && baseDir.findFileByRelativePath(arg) != null) add(arg)
-            }
-        }.sorted().toMutableList()
+    /**
+     * Whether [producer]'s inputs still hash to [recorded], under the rules of the [version] that
+     * recorded it. A version 1 hash is recomputed under version 1 (either interpreter signature
+     * it has used) and never compared with a version 2 hash; false for a version this build does
+     * not know, so that the caller can say why.
+     */
+    fun inputsHashMatches(producer: Producer, recorded: String, version: Int): Boolean = when (version) {
+        VERSION -> inputsHash(producer) == recorded
+        LEGACY_VERSION -> inputsHashV1(producer) == recorded || legacyInputsHash(producer) == recorded
+        else -> false
+    }
 
-        // Glob expansion — walk the VFS once and match all patterns.
-        if (globPatterns.isNotEmpty()) {
-            val matchers = globPatterns.map { pattern ->
-                FileSystems.getDefault().getPathMatcher("glob:$pattern")
-            }
-            val basePath = java.nio.file.Paths.get(baseDir.path)
-            VfsUtilCore.iterateChildrenRecursively(baseDir, null) { vf ->
-                if (!vf.isDirectory) {
-                    val rel = basePath.relativize(java.nio.file.Paths.get(vf.path))
-                    if (matchers.any { it.matches(rel) }) {
-                        allInputPaths.add(rel.toString())
-                    }
-                }
-                true
-            }
-            allInputPaths.sort()
+    /** [inputsHashMatches] for a graph fingerprint. */
+    fun inputsHashMatches(producer: Producer, fingerprint: Fingerprint): Boolean =
+        inputsHashMatches(producer, fingerprint.inputsHash, fingerprint.fingerprintVersion)
+
+    /** The inputs hash of the rules a fingerprint of [version] used, for display next to the recorded one; "" for an unknown version. */
+    fun currentInputsHash(producer: Producer, version: Int): String = when (version) {
+        VERSION -> inputsHash(producer)
+        LEGACY_VERSION -> inputsHashV1(producer)
+        else -> ""
+    }
+
+    /**
+     * What the producer's environment is, without a machine path: `bare` with `python=<version>`
+     * of the interpreter it runs under and `lock=<hash>` of the project's lockfile when it has
+     * one (`lock=sha256:...;python=3.12.4`). A version that cannot be found is `python=unknown`,
+     * and the details say so.
+     */
+    fun environmentIdentityFor(producer: Producer): EnvironmentIdentity {
+        val interpreter = try {
+            project.service<com.jetbrains.acadus.adapters.ExecutionService>().configuredInterpreter(producer)
+        } catch (_: Exception) {
+            null
         }
+        return environmentIdentity(interpreter)
+    }
 
-        for (path in allInputPaths.distinct()) {
-            // A file written outside the IDE (a new script, one an agent just created) can be
-            // missing from the VFS until its next refresh. Skipping it recorded a hash without
-            // the file, so the producer turned stale as soon as the VFS caught up. Hashing it
-            // from disk gives the same bytes either way.
-            val file = baseDir.findFileByRelativePath(path)
-            val hash = when {
-                file != null -> if (file.isDirectory) null else contentHash(file)
-                else -> java.io.File(baseDir.path, path).takeIf { it.isFile }?.let { "sha256:" + sha256(it.readBytes()) }
-            } ?: continue
-            digest.update(path.toByteArray())
-            digest.update(hash.toByteArray())
+    /** [environmentIdentityFor] for the interpreter at [interpreterPath] (null when none is known). */
+    fun environmentIdentity(interpreterPath: String?): EnvironmentIdentity {
+        val python = project.service<ProvenanceGraphService>().pythonVersion(interpreterPath)
+        val lock = lockHash()
+        val pairs = buildList {
+            if (lock != null) add("lock" to lock)
+            add("python" to (python ?: "unknown"))
         }
+        val details = if (python == null) {
+            JsonObject(mapOf("note" to JsonPrimitive("The interpreter's version could not be determined.")))
+        } else null
+        return EnvironmentIdentity("bare", pairs.joinToString(";") { (k, v) -> "$k=$v" }, details)
+    }
 
-        // P2: include args and env in hash so changing them marks artifacts stale.
-        if (producer.args.isNotEmpty()) {
-            digest.update(producer.args.joinToString("\u0000").toByteArray())
-        }
-        if (producer.env.isNotEmpty()) {
-            digest.update(producer.env.entries.sortedBy { it.key }
-                .joinToString("\u0000") { "${it.key}=${it.value}" }.toByteArray())
-        }
+    /** The hash of the first lockfile at the project root, or null. */
+    private fun lockHash(): String? {
+        val tree = tree(VERSION) ?: return null
+        return LOCKFILES.firstNotNullOfOrNull { tree.fileHash(it) }
+    }
 
-        digest.update(envSignature.toByteArray())
-
-        return "sha256:" + digest.digest().toHexString()
+    /**
+     * The project as [version] reads it: the disk for version 2 when the root is a local folder,
+     * the virtual file system otherwise (and for the walk version 1 made).
+     */
+    private fun tree(version: Int): ProjectTree? {
+        val baseDir = project.guessProjectDir() ?: return null
+        return if (version >= VERSION && baseDir.fileSystem === LocalFileSystem.getInstance()) DiskTree(File(baseDir.path), diskHashes)
+        else VfsTree(baseDir, legacyWalk = version < VERSION, hashOf = ::contentHash)
     }
 
     fun outputHash(artifact: ArtifactDecl): String {
@@ -90,14 +142,12 @@ class FingerprintService(private val project: Project) {
         val file = baseDir.findFileByRelativePath(artifact.path) ?: return ""
 
         if (artifact.kind == ArtifactKind.VALUE && artifact.selector != null) {
-            val content = ReadAction.compute<String, Throwable> {
-                String(file.contentsToByteArray(), Charsets.UTF_8)
-            }
-            val extracted = extractValue(content, artifact.selector) ?: return ""
-            val formatted = JsonSelector.formatValue(extracted, artifact.format)
-            return "sha256:" + sha256(formatted.toByteArray())
+            val bytes = ReadAction.compute<ByteArray, Throwable> { file.contentsToByteArray() }
+            // No hash when the selector finds nothing or the format is outside the set the run format fixes.
+            return OutputHash.of(artifact, bytes).orEmpty()
         }
 
+        if (file.isDirectory) return ""
         return contentHash(file)
     }
 
@@ -122,20 +172,15 @@ class FingerprintService(private val project: Project) {
 
     fun contentHash(file: VirtualFile): String {
         val key = Pair(file.path, file.modificationStamp)
-        return hashCache.getOrPut(key) {
+        return synchronized(hashCache) { hashCache[key] } ?: run {
             // D8: VirtualFile content reads must happen inside a read action.
             val bytes = ReadAction.compute<ByteArray, Throwable> { file.contentsToByteArray() }
-            "sha256:" + sha256(bytes)
+            sha256Hash(bytes).also { synchronized(hashCache) { hashCache[key] = it } }
         }
     }
 
-    fun invalidateCache() { hashCache.clear() }
-
-    private fun isGlob(path: String) = path.any { it == '*' || it == '?' || it == '[' }
-
-    private fun sha256(data: ByteArray): String =
-        MessageDigest.getInstance("SHA-256").digest(data).toHexString()
-
-    private fun ByteArray.toHexString(): String =
-        joinToString("") { "%02x".format(it) }
+    fun invalidateCache() {
+        synchronized(hashCache) { hashCache.clear() }
+        synchronized(diskHashes) { diskHashes.clear() }
+    }
 }

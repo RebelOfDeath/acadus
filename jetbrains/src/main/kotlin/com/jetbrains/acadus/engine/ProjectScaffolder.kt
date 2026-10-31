@@ -109,7 +109,7 @@ producers:
         kind: value                 # "figure" or "value"
         path: results/metrics.json  # required, relative to project root
         selector: "json:.accuracy"  # value only — see selectors below
-        format: "%.4f"              # value only — Python-style format string
+        format: "%.4f"              # value only, e.g. ".2%", ".3f", or "%.4f"
       - id: fig_loss
         kind: figure
         path: figures/loss.pdf      # figure: any image/PDF, inserted as-is
@@ -204,6 +204,7 @@ longer keep that figure in sync.
 | `NEVER_PRODUCED` | The producer has never run |
 | `VALUE_MISMATCH` | The manuscript shows a different value than the artifact currently holds |
 | `OUTPUT_DRIFTED` | The output changed without the declared inputs changing (e.g. an external run) |
+| `FINGERPRINT_VERSION` | The fingerprint was written by a newer Acadus than this one; regenerate |
 
 If you change a producer script or its inputs, expect the artifacts it writes to become stale
 until the producer is re-run — this is Acadus working as intended, not an error to suppress.
@@ -235,6 +236,21 @@ follow the `acadus` skill (`.claude/skills/acadus/SKILL.md`) when creating or ed
         ProjectScaffolder::class.java.getResourceAsStream("/templates/$templateId/$file")
             ?.readBytes()?.toString(Charsets.UTF_8)
     }.getOrNull()
+
+    /**
+     * The line `requirements.txt` gets: acadus-exp, whose `acadus_exp.artifact` module declares a
+     * script's figures and values and writes its run record (it replaces the old `acadus-provenance`
+     * package). The form is the one acadus-exp's README documents for installing from the
+     * JetBrains Research organization, which is reached over SSH.
+     */
+    const val ACADUS_EXP_REQUIREMENT = "acadus-exp @ git+ssh://git@github.com/JetBrains-Research/acadus-exp.git"
+
+    /** The package a `requirements.txt` line names: what stands before a version specifier, `@`, extras, or a marker. */
+    internal fun requirementName(line: String): String? {
+        val text = line.trim()
+        if (text.isEmpty() || text.startsWith("#") || text.startsWith("-")) return null
+        return text.takeWhile { it.isLetterOrDigit() || it == '-' || it == '_' || it == '.' }.lowercase().replace('_', '-').ifEmpty { null }
+    }
 
     data class ScaffoldOptions(
         val createExampleProducer: Boolean = false,
@@ -426,7 +442,9 @@ print("Done.")
 
         // requirements.txt
         if (options.appendRequirements) {
-            appendFile("requirements.txt", "acadus-provenance\n")
+            val existing = File(baseDir, "requirements.txt").takeIf { it.isFile }?.readLines().orEmpty()
+            // A line that already names acadus-exp, however it pins it, is left alone.
+            if (existing.any { requirementName(it) == "acadus-exp" }) skipped.add("requirements.txt") else appendFile("requirements.txt", ACADUS_EXP_REQUIREMENT + "\n")
         }
 
         // Init git if absent
