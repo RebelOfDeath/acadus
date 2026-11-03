@@ -17,5 +17,7 @@ interface AcadusEvents {
     /** An experiment was started, changed, or ended; the Experiments tab reloads. May be called from a background thread. */
     fun experimentsChanged() {}
     fun pdfStateChanged() {}
+    /** The project's knowledge base was created or linked; the Overview's "Set up" becomes "Open". May be called from a background thread. */
+    fun knowledgeBaseChanged() {}
     fun compilationFailed(log: String) {}
 }

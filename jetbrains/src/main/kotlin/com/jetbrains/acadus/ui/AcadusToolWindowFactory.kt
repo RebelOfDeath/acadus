@@ -136,6 +136,7 @@ class AcadusToolWindowFactory : ToolWindowFactory, DumbAware {
                 runs.reload()
             }
             override fun pdfStateChanged() = SwingUtilities.invokeLater { overview.refresh() }
+            override fun knowledgeBaseChanged() = SwingUtilities.invokeLater { overview.refresh() }
         })
         refreshAll()
     }

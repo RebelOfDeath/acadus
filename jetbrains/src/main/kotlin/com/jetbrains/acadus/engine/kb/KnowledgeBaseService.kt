@@ -18,6 +18,7 @@ import com.jetbrains.acadus.adapters.kb.KbServerKb
 import com.jetbrains.acadus.adapters.kb.KbServers
 import com.jetbrains.acadus.adapters.kb.KbWebServer
 import com.jetbrains.acadus.adapters.kb.KbWebServerRegistry
+import com.jetbrains.acadus.engine.AcadusEvents
 import com.jetbrains.acadus.settings.AcadusConfig
 import com.jetbrains.acadus.settings.AcadusProjectSettings
 import com.jetbrains.acadus.settings.AcadusSettings
@@ -837,6 +838,7 @@ class KnowledgeBaseService(private val project: Project) : Disposable {
         AcadusConfig.getInstance(project).invalidate()
         refresh(root)
         excludeStateFolder(root)
+        project.messageBus.syncPublisher(AcadusEvents.TOPIC).knowledgeBaseChanged()
     }
 
     // --- Sync and add --------------------------------------------------------------------
