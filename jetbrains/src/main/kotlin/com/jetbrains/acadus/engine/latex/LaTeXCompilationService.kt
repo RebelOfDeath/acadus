@@ -18,17 +18,25 @@ data class CompilationResult(
     val logEntries: List<LaTeXLogEntry>,
     val stdout: String,
     val stderr: String,
-    val durationMs: Long
+    val durationMs: Long,
+    /** Why biber or bibtex failed, when it did; the same text is the first entry of [errors]. */
+    val bibliographyFailure: String? = null
 ) {
     /**
      * True when pdflatex produced a PDF, regardless of whether it also logged errors.
      *
      * pdflatex exits 1 (latexmk then exits 12) even when it wrote a PDF — that happens
      * when the document has pre-existing errors (e.g. \mathbb without amssymb) that are
-     * unrelated to Acadus but don't prevent output. Acadus's job is to keep the PDF in
-     * sync with propagated values, so "pdf produced" is the right success criterion.
+     * unrelated to Acadus but don't prevent output.
      */
-    val success get() = exitCode == 0 || stdout.contains("Output written on")
+    val pdfProduced get() = exitCode == 0 || stdout.contains("Output written on")
+
+    /**
+     * Acadus's job is to keep the PDF in sync with propagated values, so "PDF produced" is the
+     * success criterion, except when the bibliography step failed: that PDF has every citation
+     * undefined, and calling it a success hides the failure.
+     */
+    val success get() = pdfProduced && bibliographyFailure == null
     val errors get() = logEntries.filter { it.severity == LaTeXLogEntry.Severity.ERROR }
     val warnings get() = logEntries.filter { it.severity == LaTeXLogEntry.Severity.WARNING }
 }
@@ -67,7 +75,16 @@ class LaTeXCompilationService(private val project: Project) {
 
         indicator.text = "Compiling $rootFileName..."
 
-        val result = runCompile(commandLine, settings.executionTimeoutSeconds)
+        val timeout = settings.executionTimeoutSeconds
+        val startedAt = System.currentTimeMillis()
+
+        // A thin biber made after an earlier lipo failure (see BiberThinCopy) is used from the start.
+        val existingThinBiber = if (settings.latexEngine == LaTeXEngine.LATEXMK) {
+            biberThinCopy.existingCopy(BiberThinCopy.pathOf(commandLine))
+        } else null
+        existingThinBiber?.let { BiberThinCopy.routeThrough(commandLine, it) }
+
+        var result = runCompile(commandLine, timeout)
 
         // latexmk caches the error state from a previous failed run in .fdb_latexmk.
         // On the next invocation it says "Nothing to do / all targets up-to-date" and
@@ -77,22 +94,58 @@ class LaTeXCompilationService(private val project: Project) {
         if (result.exitCode != 0 && result.stdout.contains("gave an error in previous invocation")) {
             indicator.text = "Clearing stale build cache and recompiling…"
             clearLatexmkCache(workDir, rootFileName)
-            val retry = runCompile(commandLine, settings.executionTimeoutSeconds)
-            val retryLog = readLogFile(workDir, rootFileName)
-            val retryEntries = if (retryLog != null) LaTeXLogParser.parse(retryLog) else emptyList()
-            refreshOutputs(workDir, rootFileName)
-            return CompilationResult(retry.exitCode, retryEntries, retry.stdout, retry.stderr, retry.durationMs)
+            result = runCompile(commandLine, timeout)
         }
 
+        var bibliography = diagnoseBibliography(result, workDir, rootFileName, startedAt)
+        var workaroundNote: String? = null
+
+        // TeX Live's universal macOS biber cannot unpack itself with Xcode 27's lipo. Make a
+        // thin copy, route latexmk to it, and rerun once from a clean latexmk state.
+        if (bibliography?.lipoSelfExtraction == true && settings.latexEngine == LaTeXEngine.LATEXMK && existingThinBiber == null) {
+            indicator.text = "Biber could not start; compiling with a thin copy of it…"
+            when (val outcome = biberThinCopy.prepare(BiberThinCopy.pathOf(commandLine))) {
+                is BiberThinCopy.Outcome.Ready -> {
+                    thisLogger().info("biber failed to self-extract; rerunning latexmk with ${outcome.dir}/biber")
+                    BiberThinCopy.routeThrough(commandLine, outcome.dir)
+                    clearLatexmkCache(workDir, rootFileName)
+                    val rerunStartedAt = System.currentTimeMillis()
+                    result = runCompile(commandLine, timeout)
+                    bibliography = diagnoseBibliography(result, workDir, rootFileName, rerunStartedAt)
+                }
+                is BiberThinCopy.Outcome.Unavailable -> workaroundNote = "Acadus could not work around it: ${outcome.reason}."
+            }
+        }
+
+        val bibliographyMessage = bibliography?.let { listOfNotNull(it.message(), workaroundNote).joinToString(" ") }
         val logContent = readLogFile(workDir, rootFileName)
         val logEntries = if (logContent != null) LaTeXLogParser.parse(logContent) else emptyList()
         refreshOutputs(workDir, rootFileName)
-        return CompilationResult(result.exitCode, logEntries, result.stdout, result.stderr, result.durationMs)
+        val entries = bibliographyMessage?.let { listOf(LaTeXLogEntry(LaTeXLogEntry.Severity.ERROR, it)) + logEntries } ?: logEntries
+        return CompilationResult(result.exitCode, entries, result.stdout, result.stderr, result.durationMs, bibliographyMessage)
     }
 
-    private data class RawCompileOutput(val exitCode: Int, val stdout: String, val stderr: String, val durationMs: Long)
+    /** The run's biber/bibtex failure, reading the .blg only if this run wrote it (biber that never starts leaves none). */
+    private fun diagnoseBibliography(
+        result: RawCompileOutput, workDir: String, rootFileName: String, startedAt: Long
+    ): BibliographyBackendFailure? {
+        val blgFile = File(workDir, rootFileName.removeSuffix(".tex") + ".blg")
+        val blg = blgFile.takeIf { it.isFile && it.lastModified() >= startedAt - 1_000 }
+            ?.let { runCatching { it.readText() }.getOrNull() }
+        return BibliographyBackendDiagnosis.diagnose(result.stdout + "\n" + result.stderr, blg)
+    }
 
-    private fun runCompile(commandLine: GeneralCommandLine, timeoutSeconds: Int): RawCompileOutput {
+    internal data class RawCompileOutput(val exitCode: Int, val stdout: String, val stderr: String, val durationMs: Long)
+
+    /** Test seams: the process run, whether the engine is installed, and the biber workaround. */
+    internal var processRunner: (GeneralCommandLine, Int) -> RawCompileOutput = ::runProcess
+    internal var engineAvailable: (LaTeXEngine) -> Boolean = { LaTeXToolchainCheck.validate(it).found }
+    internal var biberThinCopy: BiberThinCopy = BiberThinCopy()
+
+    private fun runCompile(commandLine: GeneralCommandLine, timeoutSeconds: Int): RawCompileOutput =
+        processRunner(commandLine, timeoutSeconds)
+
+    private fun runProcess(commandLine: GeneralCommandLine, timeoutSeconds: Int): RawCompileOutput {
         val startTime = System.currentTimeMillis()
         return try {
             val handler = CapturingProcessHandler(commandLine)
@@ -142,7 +195,7 @@ class LaTeXCompilationService(private val project: Project) {
             LaTeXEngine.LUALATEX -> listOf("lualatex", "-interaction=nonstopmode", "-synctex=1", "-file-line-error", rootFileName)
         }
 
-        if (!LaTeXToolchainCheck.validate(engine).found) return null
+        if (!engineAvailable(engine)) return null
 
         return GeneralCommandLine(args)
             .withWorkDirectory(workDir)

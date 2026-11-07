@@ -33,7 +33,7 @@ import javax.swing.border.CompoundBorder
  * seventh (a literature knowledge base) that never keeps the checklist open by itself.
  * Steps 1–3 are derived from the live graph; steps 4–6 are event-recorded.
  */
-class GetStartedPanel(private val project: Project) : JPanel() {
+class GetStartedPanel(private val project: Project, parent: com.intellij.openapi.Disposable) : JPanel() {
 
     private data class Step(
         val label: String,
@@ -163,7 +163,7 @@ class GetStartedPanel(private val project: Project) : JPanel() {
         add(stepsPanel, BorderLayout.CENTER)
 
         // Subscribe to events that can change step states
-        project.messageBus.connect().subscribe(AcadusEvents.TOPIC, object : AcadusEvents {
+        project.messageBus.connect(parent).subscribe(AcadusEvents.TOPIC, object : AcadusEvents {
             override fun graphRebuilt() = refresh()
             override fun propagationCompleted() {
                 AcadusProjectSettings.getInstance(project).state.onboardingPropagated = true

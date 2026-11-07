@@ -52,12 +52,28 @@ class PdfPreviewPanel : JPanel(BorderLayout()), Disposable {
     private val staleBanner = StaleBanner()
     private val zoomToolbar = ZoomToolbar()
 
-    // LRU cache: (pageIndex, zoomBucket) -> BufferedImage, max 12 entries
+    // LRU cache: (pageIndex, zoomBucket) -> BufferedImage, at most 12 pages and RENDER_CACHE_BYTES.
+    // A supersampled page on a HiDPI screen is tens of megabytes, so the count alone is no bound.
     private val renderCache = object : LinkedHashMap<Pair<Int, Float>, BufferedImage>(12, 0.75f, true) {
-        override fun removeEldestEntry(e: Map.Entry<Pair<Int, Float>, BufferedImage>) = size > 12
+        override fun removeEldestEntry(e: Map.Entry<Pair<Int, Float>, BufferedImage>): Boolean {
+            if (size > 12) return true
+            var bytes = values.sumOf { it.width.toLong() * it.height * 4 }
+            val it = entries.iterator()
+            // Keep the newest two pages, so the visible ones never thrash.
+            while (bytes > RENDER_CACHE_BYTES && size > 2 && it.hasNext()) {
+                val img = it.next().value
+                bytes -= img.width.toLong() * img.height * 4
+                it.remove()
+            }
+            return false
+        }
     }
-    private val pendingRenders = mutableMapOf<Int, Future<*>>()
-    private val executor = Executors.newFixedThreadPool(2)
+    private val pendingRenders = java.util.concurrent.ConcurrentHashMap<Int, Future<*>>()
+    // One thread: a PDDocument is not safe to render from two threads at once.
+    private val executor = Executors.newSingleThreadExecutor { r -> Thread(r, "Acadus PDF render").apply { isDaemon = true } }
+    // Bumped by every load, so a slow load that a newer one overtook is dropped.
+    private var loadGeneration = 0
+    @Volatile private var disposed = false
 
     var clickListener: ClickListener? = null
 
@@ -69,6 +85,7 @@ class PdfPreviewPanel : JPanel(BorderLayout()), Disposable {
         // Rasterize slightly above display density so thin glyph strokes (e.g. the "fi" ligature)
         // survive PDFBox's antialiasing instead of being sampled right at the edge of visibility.
         private const val RENDER_SUPERSAMPLE = 2.5f
+        private const val RENDER_CACHE_BYTES = 192L * 1024 * 1024
     }
 
     init {
@@ -101,33 +118,47 @@ class PdfPreviewPanel : JPanel(BorderLayout()), Disposable {
         })
     }
 
-    fun loadPdf(file: File, preserveScroll: Boolean = false) {
+    /**
+     * Shows [file]. Parsing runs off the UI thread and the current document stays on screen
+     * until the new one is ready; [onLoaded] runs on the UI thread once it shows (at once when
+     * [file] is already loaded and unchanged).
+     */
+    fun loadPdf(file: File, preserveScroll: Boolean = false, onLoaded: (() -> Unit)? = null) {
         val stamp = file.length() to file.lastModified()
         if (document != null && pdfFile?.absolutePath == file.absolutePath && stamp == loadedFileStamp) {
             cardLayout.show(cards, CARD_PDF) // e.g. recovering from the error/status card
+            onLoaded?.invoke()
             return
         }
 
         val savedViewport = if (preserveScroll) scrollPane.viewport.viewPosition else null
-
-        closeDocument()
-        pdfFile = file
-
-        try {
-            document = Loader.loadPDF(file)
-            renderer = PDFRenderer(document)
-            loadedFileStamp = stamp
-            clearCache()
-            pagePanel.revalidate()
-            pagePanel.repaint()
-            cardLayout.show(cards, CARD_PDF)
-
-            if (savedViewport != null) {
-                SwingUtilities.invokeLater { scrollPane.viewport.viewPosition = savedViewport }
+        val generation = ++loadGeneration
+        com.intellij.openapi.application.ApplicationManager.getApplication().executeOnPooledThread {
+            val loaded = runCatching { Loader.loadPDF(file) }
+            SwingUtilities.invokeLater {
+                if (disposed || generation != loadGeneration) {
+                    loaded.getOrNull()?.let { runCatching { it.close() } }
+                    return@invokeLater
+                }
+                loaded.onSuccess { doc ->
+                    closeDocument()
+                    pdfFile = file
+                    document = doc
+                    renderer = PDFRenderer(doc)
+                    loadedFileStamp = stamp
+                    pagePanel.revalidate()
+                    pagePanel.repaint()
+                    cardLayout.show(cards, CARD_PDF)
+                    if (savedViewport != null) {
+                        SwingUtilities.invokeLater { scrollPane.viewport.viewPosition = savedViewport }
+                    }
+                    onLoaded?.invoke()
+                }.onFailure { e ->
+                    thisLogger().warn("Failed to load PDF: ${file.path}", e)
+                    pdfFile = file
+                    showStatus("Failed to load PDF: ${e.message}")
+                }
             }
-        } catch (e: Exception) {
-            thisLogger().warn("Failed to load PDF: ${file.path}", e)
-            showStatus("Failed to load PDF: ${e.message}")
         }
     }
 
@@ -248,6 +279,7 @@ class PdfPreviewPanel : JPanel(BorderLayout()), Disposable {
     }
 
     override fun dispose() {
+        disposed = true
         closeDocument()
         executor.shutdownNow()
     }

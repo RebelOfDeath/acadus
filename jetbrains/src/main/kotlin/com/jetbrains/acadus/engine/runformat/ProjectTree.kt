@@ -57,11 +57,21 @@ fun hashFile(file: File): String {
  */
 class DiskTree(private val root: File, private val cache: MutableMap<Triple<String, Long, Long>, String> = HashMap()) : ProjectTree {
 
+    private companion object {
+        const val RACY_WINDOW_MS = 2_000L
+    }
+
     override fun fileHash(rel: String): String? {
         val file = File(root, rel)
         if (!file.isFile) return null
-        val key = Triple(file.path, file.lastModified(), file.length())
-        return synchronized(cache) { cache[key] } ?: hashFile(file).also { synchronized(cache) { cache[key] = it } }
+        val modified = file.lastModified()
+        val key = Triple(file.path, modified, file.length())
+        synchronized(cache) { cache[key] }?.let { return it }
+        val hash = hashFile(file)
+        // A file changed within the clock's resolution of the last write could change again with the
+        // same time and size, so a hash that recent is not kept.
+        if (System.currentTimeMillis() - modified > RACY_WINDOW_MS) synchronized(cache) { cache[key] = hash }
+        return hash
     }
 
     override fun exists(rel: String): Boolean = File(root, rel).exists()
@@ -128,4 +138,13 @@ class VfsTree(
     }
 
     private fun relative(file: VirtualFile): String = VfsUtilCore.getRelativePath(file, base, '/') ?: file.name
+}
+
+/**
+ * [tree] with its [walk] made once and kept, for one staleness pass (see
+ * `FingerprintService.inPass`). Hashes and lookups go to [tree] unchanged.
+ */
+class WalkOnce(private val tree: ProjectTree) : ProjectTree by tree {
+    private val walked: List<String> by lazy { tree.walk().toList() }
+    override fun walk(): Sequence<String> = walked.asSequence()
 }

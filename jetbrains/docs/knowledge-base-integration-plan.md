@@ -6,6 +6,7 @@ title: Knowledge Base Integration Plan
 
 **Written:** 2026-10-04, against Acadus 0.1.0 and acadus-kb 1.0.0. Section 10 was added on 2026-10-16 for acadus-kb's multi-tenancy work (org servers, subscriptions); it replaces the decisions and non-goals marked "superseded" below.
 **Context:** [Acadus Vision](vision.md)
+**Status (2026-10-18):** phases 0 and 1 and section 10 are on `main` (section 10 in #69). Phase 2 (manuscript bridges) and phase 3 are not started. Ideation, the consumer phase 3 names, is now being designed as an optional acadus-kb extension (see the vision note).
 
 This plan makes [acadus-kb](https://github.com/JetBrains-Research/acadus-kb) an optional part of Acadus. A project can start or link a knowledge base, browse it in an editor tab, and give its agents that knowledge base and no other. Projects that never turn it on pay nothing: no process, no startup work, no UI beyond one "Get started" entry.
 

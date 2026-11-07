@@ -58,6 +58,17 @@ class ProvenanceGraphService(private val project: Project) {
 
     fun graph(): ProvenanceGraph = currentGraph
 
+    /**
+     * [block] in a read action. Off the UI thread it is a non-blocking one, which a pending write
+     * action cancels and restarts, so a rebuild never holds up typing; [block] has no side
+     * effects to repeat. On the UI thread, or inside a read action already, it runs as is.
+     */
+    private fun <T> readCancellably(block: () -> T): T {
+        val app = com.intellij.openapi.application.ApplicationManager.getApplication()
+        if (app.isDispatchThread || app.isReadAccessAllowed) return ReadAction.compute<T, Throwable>(block)
+        return ReadAction.nonBlocking<T> { block() }.executeSynchronously()
+    }
+
     fun bindingParsers(): List<BindingParser> = buildList {
         val latexParser = LaTeXBindingParser.createIfAvailable(project)
         if (latexParser != null) add(latexParser)
@@ -67,7 +78,7 @@ class ProvenanceGraphService(private val project: Project) {
         legacyEnvSignature = computeLegacyEnvSignature()
 
         // D8: all VFS reads must happen inside a read action.
-        val (manifestResult, allBindings, allProblems) = ReadAction.compute<Triple<ManifestParseResult, List<Binding>, List<BindingProblem>>, Throwable> {
+        val (manifestResult, allBindings, allProblems) = readCancellably {
             val manifestParser = ArtifactManifestParser(project)
             val mResult = manifestParser.parse()
             val bindings = mutableListOf<Binding>()
@@ -149,6 +160,13 @@ class ProvenanceGraphService(private val project: Project) {
             .map { it.id }
             .toSet()
     }
+
+    /**
+     * The producers whose status a change to [changedPath] can alter: those that read it
+     * ([dependentsOf]) and the one whose artifact it is (an output deleted or changed outside a run).
+     */
+    fun affectedBy(changedPath: String): Set<String> =
+        dependentsOf(changedPath) + currentGraph.producers.filter { p -> p.artifacts.any { it.path == changedPath } }.map { it.id }
 
     /** P1: Returns adjacency map producerId → set of downstream producer ids. */
     fun producerDag(): Map<String, Set<String>> {

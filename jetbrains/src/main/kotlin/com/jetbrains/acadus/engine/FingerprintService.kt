@@ -11,6 +11,7 @@ import com.jetbrains.acadus.engine.runformat.InputsHash
 import com.jetbrains.acadus.engine.runformat.OutputHash
 import com.jetbrains.acadus.engine.runformat.ProjectTree
 import com.jetbrains.acadus.engine.runformat.VfsTree
+import com.jetbrains.acadus.engine.runformat.WalkOnce
 import com.jetbrains.acadus.engine.runformat.sha256Hash
 import com.jetbrains.acadus.model.ArtifactDecl
 import com.jetbrains.acadus.model.ArtifactKind
@@ -38,10 +39,45 @@ class FingerprintService(private val project: Project) {
 
         /** Lockfiles whose bytes stand for the project's dependencies in the environment identity, the first one found. */
         val LOCKFILES = listOf("uv.lock", "poetry.lock", "pdm.lock", "Pipfile.lock", "requirements.lock", "conda-lock.yml")
+
+        private const val MAX_CACHED_HASHES = 20_000
+
+        private class StampedValue(val stamp: Long, val value: String?)
+
+        /** Formatted values by file, selector, and format, shared by every instance (highlighting makes one per pass). */
+        private val formattedValues = java.util.concurrent.ConcurrentHashMap<String, StampedValue>()
     }
 
     private val hashCache = mutableMapOf<Pair<String, Long>, String>()
     private val diskHashes = HashMap<Triple<String, Long, Long>, String>()
+    private val valueHashes = HashMap<String, Pair<Long, String>>()
+
+    /** The trees of the pass running on this thread, see [inPass]; null outside a pass. */
+    private val passTrees = ThreadLocal<MutableMap<Int, ProjectTree>?>()
+
+    /**
+     * Runs [block] as one pass over the project: every inputs hash computed inside it shares one
+     * tree per fingerprint version, so a glob walk happens once per pass, not once per artifact
+     * and signature. The files and rules are the same as outside a pass. Nested calls join the
+     * outer pass.
+     */
+    fun <T> inPass(block: () -> T): T {
+        if (passTrees.get() != null) return block()
+        passTrees.set(HashMap())
+        try {
+            return block()
+        } finally {
+            passTrees.remove()
+            trimCaches()
+        }
+    }
+
+    /** Keeps the hash caches bounded; their keys carry the modification time, so dropping entries only costs a rehash. */
+    private fun trimCaches() {
+        synchronized(hashCache) { if (hashCache.size > MAX_CACHED_HASHES) hashCache.clear() }
+        synchronized(diskHashes) { if (diskHashes.size > MAX_CACHED_HASHES) diskHashes.clear() }
+        synchronized(valueHashes) { if (valueHashes.size > MAX_CACHED_HASHES) valueHashes.clear() }
+    }
 
     /** The version 2 inputs hash of [producer], with the environment its interpreter gives. [params] and [seed] are for runs that have them. */
     fun inputsHash(producer: Producer, params: JsonObject? = null, seed: Long? = null): String =
@@ -132,9 +168,13 @@ class FingerprintService(private val project: Project) {
      * the virtual file system otherwise (and for the walk version 1 made).
      */
     private fun tree(version: Int): ProjectTree? {
+        val pass = passTrees.get()
+        pass?.get(version)?.let { return it }
         val baseDir = project.guessProjectDir() ?: return null
-        return if (version >= VERSION && baseDir.fileSystem === LocalFileSystem.getInstance()) DiskTree(File(baseDir.path), diskHashes)
+        val tree = if (version >= VERSION && baseDir.fileSystem === LocalFileSystem.getInstance()) DiskTree(File(baseDir.path), diskHashes)
         else VfsTree(baseDir, legacyWalk = version < VERSION, hashOf = ::contentHash)
+        if (pass == null) return tree
+        return WalkOnce(tree).also { pass[version] = it }
     }
 
     fun outputHash(artifact: ArtifactDecl): String {
@@ -142,9 +182,13 @@ class FingerprintService(private val project: Project) {
         val file = baseDir.findFileByRelativePath(artifact.path) ?: return ""
 
         if (artifact.kind == ArtifactKind.VALUE && artifact.selector != null) {
+            // Formatting every value of a large results file is slow, so the hash is kept per file version.
+            val key = "${file.path}\u0000${artifact.selector}\u0000${artifact.format}"
+            val stamp = file.modificationStamp
+            synchronized(valueHashes) { valueHashes[key] }?.takeIf { it.first == stamp }?.let { return it.second }
             val bytes = ReadAction.compute<ByteArray, Throwable> { file.contentsToByteArray() }
             // No hash when the selector finds nothing or the format is outside the set the run format fixes.
-            return OutputHash.of(artifact, bytes).orEmpty()
+            return OutputHash.of(artifact, bytes).orEmpty().also { synchronized(valueHashes) { valueHashes[key] = stamp to it } }
         }
 
         if (file.isDirectory) return ""
@@ -157,11 +201,17 @@ class FingerprintService(private val project: Project) {
 
         if (artifact.kind != ArtifactKind.VALUE || artifact.selector == null) return null
 
+        // Highlighting asks for every \acadusvalue on every pass, so the value is kept per file version.
+        val key = "${file.path}\u0000${artifact.selector}\u0000${artifact.format}"
+        val stamp = file.modificationStamp
+        formattedValues[key]?.takeIf { it.stamp == stamp }?.let { return it.value }
         val content = ReadAction.compute<String, Throwable> {
             String(file.contentsToByteArray(), Charsets.UTF_8)
         }
-        val extracted = extractValue(content, artifact.selector) ?: return null
-        return JsonSelector.formatValue(extracted, artifact.format)
+        val value = extractValue(content, artifact.selector)?.let { JsonSelector.formatValue(it, artifact.format) }
+        if (formattedValues.size > MAX_CACHED_HASHES) formattedValues.clear()
+        formattedValues[key] = StampedValue(stamp, value)
+        return value
     }
 
     /** P5: dispatch on selector prefix — $.  → JSON, csv: → CSV. */
@@ -182,5 +232,6 @@ class FingerprintService(private val project: Project) {
     fun invalidateCache() {
         synchronized(hashCache) { hashCache.clear() }
         synchronized(diskHashes) { diskHashes.clear() }
+        synchronized(valueHashes) { valueHashes.clear() }
     }
 }

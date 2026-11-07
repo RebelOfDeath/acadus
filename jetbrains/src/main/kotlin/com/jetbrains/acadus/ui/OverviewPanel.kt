@@ -26,8 +26,8 @@ import com.intellij.util.ui.JBUI
 import com.jetbrains.acadus.engine.AcadusProjectDetector
 import com.jetbrains.acadus.engine.PaperTemplate
 import com.jetbrains.acadus.engine.ProvenanceGraphService
-import com.jetbrains.acadus.engine.StalenessDetector
 import com.jetbrains.acadus.engine.kb.KnowledgeBaseService
+import com.jetbrains.acadus.engine.kb.KnowledgeBaseStatus
 import com.jetbrains.acadus.engine.latex.LaTeXPdfSyncService
 import com.jetbrains.acadus.settings.AcadusProjectSettings
 import com.jetbrains.acadus.settings.AcadusWebHelpProvider
@@ -42,9 +42,9 @@ import javax.swing.JPanel
  * project, and every area of Acadus in one line each, with the action that starts it and the
  * page that explains it. So that what Acadus can do is visible without knowing the menus.
  */
-internal class OverviewPanel(private val project: Project) : JPanel(BorderLayout()) {
+internal class OverviewPanel(private val project: Project, parent: com.intellij.openapi.Disposable) : JPanel(BorderLayout()) {
 
-    private val getStarted = GetStartedPanel(project)
+    private val getStarted = GetStartedPanel(project, parent)
     // Tracks the viewport's width, so descriptions wrap to the tool window instead of scrolling sideways.
     private val holder = object : JPanel(BorderLayout()), javax.swing.Scrollable {
         override fun getPreferredScrollableViewportSize() = preferredSize
@@ -54,8 +54,33 @@ internal class OverviewPanel(private val project: Project) : JPanel(BorderLayout
         override fun getScrollableTracksViewportHeight() = false
     }
 
+    /**
+     * What the Overview shows that takes file reads to find out. [compute] runs off the UI thread;
+     * null fields are not known yet and the panel leaves them out.
+     */
+    data class Facts(val stale: Int?, val pdfCurrent: Boolean?, val kb: KnowledgeBaseStatus?) {
+        companion object {
+            val UNKNOWN = Facts(null, null, null)
+
+            /** Reads the facts; hashes, so never on the UI thread. */
+            fun compute(project: Project, stale: Int): Facts = Facts(
+                stale = stale,
+                pdfCurrent = runCatching { project.service<LaTeXPdfSyncService>().isPdfCurrent() }.getOrNull(),
+                kb = runCatching { KnowledgeBaseService.getInstance(project).status() }.getOrNull()
+            )
+        }
+    }
+
+    private var facts: Facts = Facts.UNKNOWN
+
     init {
         add(JBScrollPane(holder, JBScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED, JBScrollPane.HORIZONTAL_SCROLLBAR_NEVER).apply { border = JBUI.Borders.empty() }, BorderLayout.CENTER)
+        refresh()
+    }
+
+    /** Shows [newFacts], computed off the UI thread. */
+    fun refresh(newFacts: Facts) {
+        facts = newFacts
         refresh()
     }
 
@@ -98,7 +123,7 @@ internal class OverviewPanel(private val project: Project) : JPanel(BorderLayout
         val graphService = project.service<ProvenanceGraphService>()
         val graph = graphService.graph()
         val artifacts = graph.producers.sumOf { it.artifacts.size }
-        val stale = project.service<StalenessDetector>().allStale().size
+        val stale = facts.stale ?: 0
         val problems = graphService.problems.size
 
         row { label(project.name).bold() }
@@ -130,7 +155,7 @@ internal class OverviewPanel(private val project: Project) : JPanel(BorderLayout
                 }
             }
         }
-        val pdfCurrent = runCatching { project.service<LaTeXPdfSyncService>().isPdfCurrent() }.getOrNull()
+        val pdfCurrent = facts.pdfCurrent
         if (pdfCurrent == false) {
             row {
                 icon(AllIcons.General.Warning)
@@ -143,7 +168,7 @@ internal class OverviewPanel(private val project: Project) : JPanel(BorderLayout
 
     private fun Panel.features() {
         val ps = AcadusProjectSettings.getInstance(project).also { it.ensureSeeded() }.state
-        val kb = runCatching { KnowledgeBaseService.getInstance(project).status() }.getOrNull()
+        val kb = facts.kb
         // The MCP Server plugin's toolset extension point exists only while that plugin is enabled.
         val mcpOn = com.intellij.openapi.application.ApplicationManager.getApplication().extensionArea.hasExtensionPoint("com.intellij.mcpServer.mcpToolset")
 

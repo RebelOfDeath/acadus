@@ -23,22 +23,30 @@ import java.io.File
 class AcadusStartupActivity : ProjectActivity {
 
     override suspend fun execute(project: Project) {
+        project.messageBus.connect().subscribe(
+            VirtualFileManager.VFS_CHANGES,
+            AcadusVfsListener(project)
+        )
+
+        // A project without a manifest has nothing to track: no graph, no staleness pass, no
+        // compile. It only gets the suggestions, and the VFS listener starts the work once a
+        // manifest appears.
+        if (!AcadusProjectDetector.hasManifest(project)) {
+            maybePromptInit(project)
+            maybeSuggestTexify(project)
+            maybeShowSetupWizard(project)
+            return
+        }
+
         val graphService = project.service<ProvenanceGraphService>()
         graphService.rebuild()
 
-        val detector = project.service<StalenessDetector>()
-        detector.recomputeAll()
-        val stale = detector.allStale()
+        val stale = project.service<StalenessDetector>().allStale()
 
         project.messageBus.syncPublisher(AcadusEvents.TOPIC).graphRebuilt()
         if (stale.isNotEmpty()) {
             project.messageBus.syncPublisher(AcadusEvents.TOPIC).stalenessChanged(stale)
         }
-
-        project.messageBus.connect().subscribe(
-            VirtualFileManager.VFS_CHANGES,
-            AcadusVfsListener(project)
-        )
 
         // Runs that were still going when the IDE closed (or that a terminal started) are followed again.
         project.service<com.jetbrains.acadus.adapters.exp.RunMonitorService>().resumeInFlightAsync()

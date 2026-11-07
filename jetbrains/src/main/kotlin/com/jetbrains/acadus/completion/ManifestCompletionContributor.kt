@@ -59,9 +59,10 @@ class ManifestCompletionContributor : CompletionContributor() {
         val project = parameters.originalFile.project
         val baseDir = project.guessProjectDir() ?: return
 
+        val index = com.intellij.openapi.roots.ProjectFileIndex.getInstance(project)
         VfsUtilCore.iterateChildrenRecursively(baseDir, { vf ->
-            // Skip hidden dirs except .acadus itself.
-            !vf.name.startsWith(".") || vf == baseDir || vf.name == ".acadus"
+            // Skip hidden dirs except .acadus itself, and excluded folders and virtualenvs.
+            vf == baseDir || vf.name == ".acadus" || com.jetbrains.acadus.engine.latex.TexFiles.shouldEnter(vf, index)
         }) { vf ->
             if (!vf.isDirectory) {
                 val rel = if (vf.path.startsWith(baseDir.path))

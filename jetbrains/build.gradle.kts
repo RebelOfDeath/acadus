@@ -27,10 +27,10 @@ intellijPlatform {
         // No upper bound here left verifyPlugin's default IDE selection free to reach into
         // future EAP builds that this plugin was never built or tested against — the Python
         // plugin's classpath doesn't resolve cleanly for the verifier there, failing CI's
-        // "Verify plugin" job. Cap to the 2025.3.x/2026.2.x branches we actually target.
+        // "Verify plugin" job. Cap to the 2025.3.x to 2026.3.x branches we actually target.
         ideaVersion {
             sinceBuild = "253"
-            untilBuild = "262.*"
+            untilBuild = "263.*"
         }
     }
 

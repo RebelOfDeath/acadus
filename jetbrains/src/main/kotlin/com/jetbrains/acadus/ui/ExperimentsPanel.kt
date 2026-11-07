@@ -177,7 +177,14 @@ class ExperimentsPanel(private val project: Project, private val parent: Disposa
             override fun runsChanged() = SwingUtilities.invokeLater { if (isShowing && anyRunning()) reload() }
         })
         // acadus-exp writes the state files without telling the IDE: look again while one experiment runs.
-        val timer = Timer(4_000) { if (isShowing && (anyRunning() || service.experimentsInFlight().isNotEmpty())) reload() }
+        val timer = Timer(4_000) {
+            if (!isShowing) return@Timer
+            if (anyRunning()) { reload(); return@Timer }
+            // Reading the state files is file I/O, so it is not done on the UI thread.
+            ApplicationManager.getApplication().executeOnPooledThread {
+                if (service.experimentsInFlight().isNotEmpty()) SwingUtilities.invokeLater { if (!project.isDisposed) reload() }
+            }
+        }
         timer.start()
         Disposer.register(parent) { timer.stop() }
         showCard()

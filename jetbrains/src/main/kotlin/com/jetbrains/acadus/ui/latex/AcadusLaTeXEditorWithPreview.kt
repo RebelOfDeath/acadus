@@ -1,5 +1,6 @@
 package com.jetbrains.acadus.ui.latex
 
+import com.jetbrains.acadus.engine.latex.TexFiles
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.components.service
 import com.intellij.openapi.editor.event.CaretEvent
@@ -65,38 +66,59 @@ class AcadusLaTeXEditorWithPreview(
         }
     }
 
+    /** Called on the UI thread by the caret and scroll listeners, so the caret is read here. */
     private fun scheduleSync() {
+        val line = textEditor.editor.caretModel.logicalPosition.line + 1
+        val isCaret = lastEventWasCaret
         pendingSync?.cancel(false)
         pendingSync = debounceExecutor.schedule({
-            performForwardSync()
+            performForwardSync(line, isCaret)
         }, 200, TimeUnit.MILLISECONDS)
     }
 
-    private fun performForwardSync() {
+    /** The last line synced and the PDF version it was synced against, so scrolling on one line runs no process. */
+    @Volatile
+    private var lastSynced: Triple<Int, String, Long>? = null
+
+    /** The root document of [texFile], kept while the .tex files and the two documents are unchanged. */
+    @Volatile
+    private var cachedRoot: Pair<List<Long>, VirtualFile>? = null
+
+    private fun rootDocument(): VirtualFile? {
+        val structure = TexFiles.getInstance(project).structureStamp()
+        cachedRoot?.let { (key, root) ->
+            if (root.isValid && key == listOf(structure, texFile.modificationStamp, root.modificationStamp)) return root
+        }
+        val latexProject = project.service<LaTeXProjectService>()
+        val root = latexProject.resolveRootFor(texFile) ?: latexProject.findRootDocument() ?: return null
+        cachedRoot = listOf(structure, texFile.modificationStamp, root.modificationStamp) to root
+        return root
+    }
+
+    private fun performForwardSync(line: Int, isCaret: Boolean) {
+        if (project.isDisposed) return
         val syncService = project.service<SyncTeXService>()
         if (!syncService.isAvailable()) return
 
-        val editor = textEditor.editor
-        val line = editor.caretModel.logicalPosition.line + 1
-
-        val latexProject = project.service<LaTeXProjectService>()
-        val rootDoc = latexProject.resolveRootFor(texFile) ?: latexProject.findRootDocument() ?: return
+        val rootDoc = rootDocument() ?: return
         val baseName = rootDoc.name.removeSuffix(".tex")
         val pdfVf = rootDoc.parent?.findChild("$baseName.pdf") ?: return
         val pdf = File(pdfVf.path)
+        val synced = Triple(line, pdf.path, pdf.lastModified())
+        if (!isCaret && synced == lastSynced) return
 
         val location = syncService.forward(texFile, line, pdf) ?: return
-        val isCaret = lastEventWasCaret
-        lastEventWasCaret = false
-        pdfPreviewEditor.scrollTo(location.page, location.y, highlight = isCaret)
+        lastSynced = synced
+        ApplicationManager.getApplication().invokeLater({
+            pdfPreviewEditor.scrollTo(location.page, location.y, highlight = isCaret)
+        }, { project.isDisposed })
     }
 
     private fun performInverseSync(page: Int, xPt: Double, yPt: Double) {
         val syncService = project.service<SyncTeXService>()
         if (!syncService.isAvailable()) return
 
-        val latexProject = project.service<LaTeXProjectService>()
-        val rootDoc = latexProject.resolveRootFor(texFile) ?: latexProject.findRootDocument() ?: return
+        val rootDoc = rootDocument() ?: return
         val baseName = rootDoc.name.removeSuffix(".tex")
         val pdfVf = rootDoc.parent?.findChild("$baseName.pdf") ?: return
         val pdf = File(pdfVf.path)

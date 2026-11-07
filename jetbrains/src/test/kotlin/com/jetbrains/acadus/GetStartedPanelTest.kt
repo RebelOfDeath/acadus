@@ -9,7 +9,7 @@ class GetStartedPanelTest : BasePlatformTestCase() {
 
     /** Every step's action begins with `e.project ?: return`; an empty context made them all no-ops. */
     fun testStepLinksRunActionsWithTheProject() {
-        val panel = GetStartedPanel(project)
+        val panel = GetStartedPanel(project, testRootDisposable)
 
         val context = panel.actionDataContext(JLabel())
 
@@ -20,7 +20,7 @@ class GetStartedPanelTest : BasePlatformTestCase() {
     fun testChosenScriptIsPassedToTheAction() {
         val script = myFixture.addFileToProject("scripts/train.py", "print('x')").virtualFile
 
-        val context = GetStartedPanel(project).actionDataContext(JLabel(), script)
+        val context = GetStartedPanel(project, testRootDisposable).actionDataContext(JLabel(), script)
 
         assertSame(script, CommonDataKeys.VIRTUAL_FILE.getData(context))
     }

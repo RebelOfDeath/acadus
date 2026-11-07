@@ -145,11 +145,10 @@ class AcadusPdfPreviewEditor(
 
         ApplicationManager.getApplication().invokeLater {
             if (!project.isDisposed) {
-                panel.loadPdf(pdfFile)
                 panel.showStaleBanner(stale)
-                // Fit to width on first open. Nested invokeLater lets the panel lay out
-                // before fitWidth() reads the viewport dimensions.
-                javax.swing.SwingUtilities.invokeLater {
+                // Fit to width on first open, once the document is loaded. The nested invokeLater
+                // lets the panel lay out before fitWidth() reads the viewport dimensions.
+                panel.loadPdf(pdfFile) { javax.swing.SwingUtilities.invokeLater {
                     if (!project.isDisposed) {
                         panel.fitWidth()
                         // A sibling editor for another file in the same multi-file project may
@@ -161,7 +160,7 @@ class AcadusPdfPreviewEditor(
                             panel.scrollTo(target.page, target.yPt, highlight = false)
                         }
                     }
-                }
+                } }
             }
         }
     }

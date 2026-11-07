@@ -25,6 +25,8 @@ Double-clicking an artifact in the Issues tab opens its binding.
 |---|---|
 | Stale status does not update after regenerating | **Reindex Provenance Graph**, in the tool window's gear menu, rebuilds the graph from the manifest, run records, and `.tex` files |
 | The PDF preview is blank | Compile first. Check that `latexmk` or your engine is on PATH; **Validate** next to the LaTeX engine in Settings checks it |
+| Compile fails with "Biber could not start" (macOS) | TeX Live's universal biber unpacks itself with `lipo -extract_family`, which Xcode 27's lipo rejects. With the `LATEXMK` engine, Acadus makes a thin copy of biber once (`~/Library/Caches/Acadus/biber/`), checks that it runs, and compiles with it; a `.latexmkrc` that sets `$biber` still takes precedence. If the notification says Acadus could not work around it, the reason follows. `acadus_check_environment` reports biber and bibtex too |
+| Compile fails with "Biber failed" or "BibTeX failed" | The bibliography step failed, so the PDF's citations are undefined. The message quotes the tool's error; the full story is in `<root>.blg` |
 | SyncTeX does nothing | Check that `synctex` is on PATH (`synctex help`) and recompile with Acadus, which passes `-synctex=1` |
 | Every rewrite falls back to substitution | With the Claude Code CLI backend, check that `claude` is on PATH and logged in; **Validate** next to **Claude CLI path** runs a real headless prompt. With HTTP, check the API key and the base URL. The notification says which it is |
 | An agent does not see the `acadus_*` tools | Enable the bundled MCP Server plugin, turn the server on in **Settings > Tools > MCP Server**, and reconnect the agent |

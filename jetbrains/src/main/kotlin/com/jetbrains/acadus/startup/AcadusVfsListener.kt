@@ -11,6 +11,7 @@ import com.intellij.openapi.vfs.newvfs.events.VFileEvent
 import com.intellij.openapi.util.io.FileUtil
 import com.intellij.util.Alarm
 import com.jetbrains.acadus.engine.AcadusEvents
+import com.jetbrains.acadus.engine.AcadusProjectDetector
 import com.jetbrains.acadus.engine.ProvenanceGraphService
 import com.jetbrains.acadus.engine.StalenessDetector
 
@@ -51,6 +52,8 @@ class AcadusVfsListener(private val project: Project) : BulkFileListener {
         }
 
         if (changedPaths.isEmpty()) return
+        // Nothing to track until the project has a manifest; its creation starts the work.
+        if (AcadusProjectDetector.MANIFEST !in changedPaths && !AcadusProjectDetector.hasManifest(project)) return
 
         synchronized(pendingPaths) {
             pendingPaths.addAll(changedPaths)
@@ -74,10 +77,12 @@ class AcadusVfsListener(private val project: Project) : BulkFileListener {
         if (paths.isEmpty()) return
 
         val graphService = project.service<ProvenanceGraphService>()
-        val affectedProducerIds = paths.flatMap { graphService.dependentsOf(it) }.toSet()
+        val affectedProducerIds = paths.flatMap { graphService.affectedBy(it) }.toSet()
 
         val hasManuscriptChange = paths.any { it.endsWith(".tex") }
-        val hasManifestChange = paths.any { it.startsWith(".acadus/") }
+        // The graph reads the manifest and the AI config under .acadus/ (run records are filtered
+        // out above); experiment state, plans, and other files there do not change it.
+        val hasManifestChange = paths.any { it == AcadusProjectDetector.MANIFEST || it == ".acadus/acadus.conf" }
 
         if (hasManuscriptChange || hasManifestChange) {
             graphService.rebuild()

@@ -5,7 +5,6 @@ import com.intellij.openapi.components.Service
 import com.intellij.openapi.components.service
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.project.guessProjectDir
-import com.intellij.openapi.vfs.VfsUtilCore
 import com.intellij.openapi.vfs.VirtualFile
 import com.jetbrains.acadus.settings.AcadusProjectSettings
 
@@ -34,20 +33,7 @@ class LaTeXProjectService(private val project: Project) {
         return findByDocumentClass(baseDir)
     }
 
-    fun isLaTeXProject(): Boolean {
-        val baseDir = project.guessProjectDir() ?: return false
-        var found = false
-        VfsUtilCore.iterateChildrenRecursively(baseDir, { vf ->
-            !found && (!vf.name.startsWith(".") || vf == baseDir)
-        }) { vf ->
-            if (!vf.isDirectory && vf.extension?.lowercase() == "tex") {
-                found = true
-                return@iterateChildrenRecursively false
-            }
-            true
-        }
-        return found
-    }
+    fun isLaTeXProject(): Boolean = TexFiles.getInstance(project).all().isNotEmpty()
 
     /**
      * V1: Resolve the root document for a given .tex file.
@@ -97,19 +83,12 @@ class LaTeXProjectService(private val project: Project) {
     }
 
     private fun findAllRootFiles(): List<VirtualFile> {
+        val texFiles = TexFiles.getInstance(project).all()
         return ReadAction.compute<List<VirtualFile>, Exception> {
-            val baseDir = project.guessProjectDir() ?: return@compute emptyList()
-            val result = mutableListOf<VirtualFile>()
-            VfsUtilCore.iterateChildrenRecursively(baseDir, { vf ->
-                !vf.name.startsWith(".") || vf == baseDir
-            }) { vf ->
-                if (!vf.isDirectory && vf.extension?.lowercase() == "tex") {
-                    val c = try { String(vf.contentsToByteArray(), Charsets.UTF_8) } catch (_: Exception) { "" }
-                    if (DOCUMENT_CLASS.containsMatchIn(c)) result.add(vf)
-                }
-                true
+            texFiles.filter { vf ->
+                val c = try { String(vf.contentsToByteArray(), Charsets.UTF_8) } catch (_: Exception) { "" }
+                DOCUMENT_CLASS.containsMatchIn(c)
             }
-            result
         }
     }
 
@@ -163,43 +142,25 @@ class LaTeXProjectService(private val project: Project) {
     }
 
     private fun findByMagicComment(baseDir: VirtualFile): VirtualFile? {
+        val texFiles = TexFiles.getInstance(project).all()
         return ReadAction.compute<VirtualFile?, Exception> {
-            var result: VirtualFile? = null
-            VfsUtilCore.iterateChildrenRecursively(baseDir, { vf ->
-                result == null && (!vf.name.startsWith(".") || vf == baseDir)
-            }) { vf ->
-                if (!vf.isDirectory && vf.extension?.lowercase() == "tex") {
-                    val content = try { String(vf.contentsToByteArray(), Charsets.UTF_8) } catch (_: Exception) { "" }
-                    val match = TEX_ROOT_MAGIC.find(content)
-                    if (match != null) {
-                        val rootPath = match.groupValues[1].trim()
-                        result = vf.parent?.findFileByRelativePath(rootPath)
-                            ?: baseDir.findFileByRelativePath(rootPath)
-                        return@iterateChildrenRecursively false
-                    }
-                }
-                true
+            for (vf in texFiles) {
+                val content = try { String(vf.contentsToByteArray(), Charsets.UTF_8) } catch (_: Exception) { "" }
+                val match = TEX_ROOT_MAGIC.find(content) ?: continue
+                val rootPath = match.groupValues[1].trim()
+                return@compute vf.parent?.findFileByRelativePath(rootPath) ?: baseDir.findFileByRelativePath(rootPath)
             }
-            result
+            null
         }
     }
 
-    private fun findByDocumentClass(baseDir: VirtualFile): VirtualFile? {
+    private fun findByDocumentClass(@Suppress("UNUSED_PARAMETER") baseDir: VirtualFile): VirtualFile? {
+        val texFiles = TexFiles.getInstance(project).all()
         return ReadAction.compute<VirtualFile?, Exception> {
-            var result: VirtualFile? = null
-            VfsUtilCore.iterateChildrenRecursively(baseDir, { vf ->
-                result == null && (!vf.name.startsWith(".") || vf == baseDir)
-            }) { vf ->
-                if (!vf.isDirectory && vf.extension?.lowercase() == "tex") {
-                    val content = try { String(vf.contentsToByteArray(), Charsets.UTF_8) } catch (_: Exception) { "" }
-                    if (DOCUMENT_CLASS.containsMatchIn(content)) {
-                        result = vf
-                        return@iterateChildrenRecursively false
-                    }
-                }
-                true
+            texFiles.firstOrNull { vf ->
+                val content = try { String(vf.contentsToByteArray(), Charsets.UTF_8) } catch (_: Exception) { "" }
+                DOCUMENT_CLASS.containsMatchIn(content)
             }
-            result
         }
     }
 }

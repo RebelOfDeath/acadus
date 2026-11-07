@@ -40,20 +40,8 @@ class LaTeXBindingParser(private val project: Project) : BindingParser {
         private val GENERATED_VALUE_DEF =
             Regex("""\\(?:def|newcommand)\s*(?:\\csname\s+acadus@([A-Za-z0-9_]+)\s*\\endcsname|\\acadus([A-Za-z0-9]+))\s*\{([^}]*)\}""")
 
-        fun createIfAvailable(project: Project): LaTeXBindingParser? {
-            val baseDir = project.guessProjectDir() ?: return null
-            var hasTexFiles = false
-            VfsUtilCore.iterateChildrenRecursively(baseDir, { vf ->
-                !vf.name.startsWith(".") || vf == baseDir
-            }) { vf ->
-                if (!vf.isDirectory && vf.extension?.lowercase() == "tex") {
-                    hasTexFiles = true
-                    return@iterateChildrenRecursively false
-                }
-                true
-            }
-            return if (hasTexFiles) LaTeXBindingParser(project) else null
-        }
+        fun createIfAvailable(project: Project): LaTeXBindingParser? =
+            if (TexFiles.getInstance(project).all().isNotEmpty()) LaTeXBindingParser(project) else null
     }
 
     override fun acceptsFile(file: VirtualFile): Boolean {
@@ -74,15 +62,10 @@ class LaTeXBindingParser(private val project: Project) : BindingParser {
         val bindings = mutableListOf<Binding>()
         val problems = mutableListOf<BindingProblem>()
 
-        VfsUtilCore.iterateChildrenRecursively(baseDir, { vf ->
-            !vf.name.startsWith(".") || vf == baseDir
-        }) { vf ->
-            if (!vf.isDirectory && acceptsFile(vf)) {
-                val result = parseFile(vf)
-                bindings.addAll(result.bindings)
-                problems.addAll(result.problems)
-            }
-            true
+        for (vf in TexFiles.getInstance(project).all()) {
+            val result = parseFile(vf)
+            bindings.addAll(result.bindings)
+            problems.addAll(result.problems)
         }
 
         val generatedValues = readGeneratedValues()

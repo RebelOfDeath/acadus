@@ -150,6 +150,9 @@ class LaTeXPdfSyncService(private val project: Project) {
             com.jetbrains.acadus.settings.AcadusProjectSettings.getInstance(project).state.onboardingCompiled = true
             project.messageBus.syncPublisher(com.jetbrains.acadus.engine.AcadusEvents.TOPIC).pdfStateChanged()
         } else {
+            // A failed bibliography step still leaves a (citation-less) PDF; show it, but keep the
+            // compile state stale so the next compile retries.
+            if (result.pdfProduced) refreshPdf()
             notifyFailure(failureSummary(result))
             project.messageBus.syncPublisher(com.jetbrains.acadus.engine.AcadusEvents.TOPIC)
                 .compilationFailed(formatFailureLog(result))

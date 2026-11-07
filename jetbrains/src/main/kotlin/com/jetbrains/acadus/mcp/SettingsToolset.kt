@@ -65,6 +65,8 @@ data class EnvironmentReport(
     val latexEngine: String,
     val latex: CheckResult,
     val latexInstallUrl: String?,
+    val biber: CheckResult,
+    val bibtex: CheckResult,
     val aiBackend: String,
     val rewriteBackendAvailable: Boolean,
     val claudeCli: CheckResult?,
@@ -201,6 +203,8 @@ internal class SettingsOps(private val project: Project) {
             latexEngine = app.latexEngine.name,
             latex = CheckResult(latex.found, latex.detail),
             latexInstallUrl = if (latex.found) null else LaTeXToolchainCheck.installUrl(),
+            biber = LaTeXToolchainCheck.validateBibliographyBackend("biber").let { CheckResult(it.found, it.detail) },
+            bibtex = LaTeXToolchainCheck.validateBibliographyBackend("bibtex").let { CheckResult(it.found, it.detail) },
             aiBackend = app.aiBackend.name,
             rewriteBackendAvailable = project.service<AiRewriteService>().isAvailable(),
             claudeCli = if (includeClaudeCli) {
@@ -278,7 +282,7 @@ class AcadusSettingsToolset : McpToolset {
     @McpTool(name = "acadus_check_environment")
     @McpDescription(
         "Checks the tools Acadus depends on: the configured LaTeX engine on PATH (with an installer link " +
-        "if missing), the AI rewrite backend, citation check configuration and Overleaf connection. " +
+        "if missing), the bibliography backends biber and bibtex, the AI rewrite backend, citation check configuration and Overleaf connection. " +
         "Optionally makes a real headless Claude CLI call (up to a minute) and tests the Zotero connection."
     )
     suspend fun checkEnvironment(

@@ -22,11 +22,16 @@ jobs:
     steps:
 
       # Free GitHub Actions Environment Disk Space
+      # What jlumbroso/free-disk-space did with tool-cache and large-packages off, inline: the action's
+      # repository moved and Actions no longer resolves its old name.
       - name: Maximize Build Space
-        uses: jlumbroso/free-disk-space@v1.3.1
-        with:
-          tool-cache: false
-          large-packages: false
+        run: |
+          df -h /
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup
+          sudo docker image prune --all --force >/dev/null || true
+          sudo swapoff -a || true
+          sudo rm -f /mnt/swapfile || true
+          df -h /
 
       # Check out the current repository
       - name: Fetch Sources

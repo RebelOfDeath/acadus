@@ -61,7 +61,7 @@ Acadus is a PyCharm plugin (Kotlin, IntelliJ Platform Gradle Plugin v2.x) that p
 - All file reads/PSI access run in `ReadAction`. All document mutations run in `WriteCommandAction`.
 - Script execution, hashing, and network calls run on background threads via `Task.Backgroundable`.
 
-**Target IDE:** PyCharm Professional 2025.3.6, build range 253.*-262.* (configured in `build.gradle.kts` via `ideaVersion { sinceBuild / untilBuild }`). Bundled plugins: `Pythonid` (Python PSI), `Git4Idea`, `com.intellij.modules.json`. Optional dependencies: TeXiFy IDEA (LaTeX PSI, gated via `acadus-texify.xml`) and the bundled MCP Server plugin `com.intellij.mcpServer` (agent tools, gated via `acadus-mcp.xml`).
+**Target IDE:** PyCharm Professional 2025.3.6, build range 253.* to 263.* (configured in `build.gradle.kts` via `ideaVersion { sinceBuild / untilBuild }`). Bundled plugins: `Pythonid` (Python PSI), `Git4Idea`, `com.intellij.modules.json`. Optional dependencies: TeXiFy IDEA (LaTeX PSI, gated via `acadus-texify.xml`) and the bundled MCP Server plugin `com.intellij.mcpServer` (agent tools, gated via `acadus-mcp.xml`).
 
 **Dependencies** (in `gradle/libs.versions.toml`): SnakeYAML (manifest parsing), kotlinx-serialization-json (provenance model serialization; `compileOnly` against the 1.8.x line the IDE ships, since the MCP API is typed against the IDE's copy), Typesafe Config (AI HOCON config), PDFBox (LaTeX PDF preview).
 

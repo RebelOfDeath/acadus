@@ -2,6 +2,7 @@ package com.jetbrains.acadus.ui
 
 import com.intellij.icons.AllIcons
 import com.intellij.openapi.Disposable
+import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.actionSystem.ActionManager
 import com.intellij.openapi.actionSystem.ActionUpdateThread
 import com.intellij.openapi.actionSystem.AnActionEvent
@@ -33,6 +34,7 @@ import com.intellij.ui.content.Content
 import com.intellij.ui.content.ContentFactory
 import com.intellij.ui.table.JBTable
 import com.intellij.ui.treeStructure.Tree
+import com.intellij.util.Alarm
 import com.intellij.util.ui.JBUI
 import com.jetbrains.acadus.AcadusBundle
 import com.jetbrains.acadus.actions.OpenAcadusDocsAction
@@ -81,7 +83,7 @@ internal val HELP_TOPIC: Key<String> = Key.create("acadus.helpTopic")
 class AcadusToolWindowFactory : ToolWindowFactory, DumbAware {
 
     override fun createToolWindowContent(project: Project, toolWindow: ToolWindow) {
-        val overview = OverviewPanel(project)
+        val overview = OverviewPanel(project, toolWindow.disposable)
         val provenance = ProvenancePanel(project)
         val issues = IssuesPanel(project, toolWindow.disposable)
         val runs = RunsPanel(project, toolWindow.disposable)
@@ -120,25 +122,44 @@ class AcadusToolWindowFactory : ToolWindowFactory, DumbAware {
             am.getAction("Acadus.About")?.let { add(it) }
         })
 
-        fun refreshAll() {
-            overview.refresh()
-            provenance.refresh()
-            val issueCount = issues.refresh()
+        fun show(stale: List<StaleStatus>, facts: OverviewPanel.Facts) {
+            overview.refresh(facts)
+            provenance.refresh(stale)
+            val issueCount = issues.refresh(stale)
             issuesContent.displayName = if (issueCount > 0) "Issues ($issueCount)" else "Issues"
+        }
+
+        // Staleness hashes inputs and outputs, so it is computed here, off the UI thread, once per
+        // burst of events, and the three tabs show the same result.
+        val refreshAlarm = Alarm(Alarm.ThreadToUse.POOLED_THREAD, toolWindow.disposable)
+        fun refreshAll() {
+            refreshAlarm.cancelAllRequests()
+            refreshAlarm.addRequest({
+                if (project.isDisposed) return@addRequest
+                val stale = project.service<StalenessDetector>().allStale()
+                val facts = OverviewPanel.Facts.compute(project, stale.size)
+                ApplicationManager.getApplication().invokeLater({ show(stale, facts) }, { project.isDisposed })
+            }, REFRESH_DELAY_MS)
             zotero.reloadTrackedReferences()
         }
 
         project.messageBus.connect(toolWindow.disposable).subscribe(AcadusEvents.TOPIC, object : AcadusEvents {
-            override fun graphRebuilt() = SwingUtilities.invokeLater { refreshAll() }
-            override fun stalenessChanged(staleStatuses: List<StaleStatus>) = SwingUtilities.invokeLater { refreshAll() }
-            override fun propagationCompleted() = SwingUtilities.invokeLater {
+            override fun graphRebuilt() = refreshAll()
+            override fun stalenessChanged(staleStatuses: List<StaleStatus>) = refreshAll()
+            override fun propagationCompleted() {
                 refreshAll()
-                runs.reload()
+                SwingUtilities.invokeLater { runs.reload() }
             }
-            override fun pdfStateChanged() = SwingUtilities.invokeLater { overview.refresh() }
-            override fun knowledgeBaseChanged() = SwingUtilities.invokeLater { overview.refresh() }
+            override fun pdfStateChanged() = refreshAll()
+            override fun knowledgeBaseChanged() = refreshAll()
         })
+        // The last snapshot right away, then the live result.
+        show(project.service<StalenessDetector>().lastKnownStale(), OverviewPanel.Facts.UNKNOWN)
         refreshAll()
+    }
+
+    private companion object {
+        const val REFRESH_DELAY_MS = 150
     }
 
     override fun shouldBeAvailable(project: Project) = true
@@ -267,10 +288,10 @@ private class ProvenancePanel(private val project: Project) : JPanel(BorderLayou
         })
     }
 
-    fun refresh() {
+    fun refresh(staleStatuses: List<StaleStatus>) {
         val graphService = project.service<ProvenanceGraphService>()
         val graph = graphService.graph()
-        stale = project.service<StalenessDetector>().allStale().associate { it.artifactId to it.reason }
+        stale = staleStatuses.associate { it.artifactId to it.reason }
         val root = DefaultMutableTreeNode()
         for (producer in graph.producers) {
             val producerNode = DefaultMutableTreeNode(AcadusNode.ProducerNode(producer))
@@ -391,12 +412,12 @@ private class IssuesPanel(private val project: Project, private val parent: Disp
     }
 
     /** Rebuilds the list and returns how many issues it shows. */
-    fun refresh(): Int {
+    fun refresh(staleStatuses: List<StaleStatus>): Int {
         val graphService = project.service<ProvenanceGraphService>()
         val graph = graphService.graph()
         val issues = buildList {
             graphService.problems.forEach { p -> add(Issue.ManifestProblem(p.path?.let { "${p.message} ($it)" } ?: p.message)) }
-            project.service<StalenessDetector>().allStale().forEach { add(Issue.Stale(it)) }
+            staleStatuses.forEach { add(Issue.Stale(it)) }
             val knownIds = graph.producers.flatMap { it.artifacts }.map { it.id }.toSet()
             graph.bindings.filter { it.artifactId !in knownIds }.distinctBy { it.artifactId to it.manuscriptPath }.forEach { add(Issue.UnknownId(it)) }
             graph.producers.flatMap { it.artifacts }.filter { graphService.bindingsForArtifact(it.id).isEmpty() }.forEach { add(Issue.Unbound(it)) }
@@ -507,20 +528,31 @@ private class RunsPanel(private val project: Project, private val parent: Dispos
         })
         // A run in flight changes its record without anyone telling the IDE (acadus-exp writes it): re-read while one is active.
         val timer = Timer(4_000) {
-            if (table.isShowing && project.service<com.jetbrains.acadus.adapters.exp.RunMonitorService>().hasActiveRecords()) reload()
+            if (!table.isShowing) return@Timer
+            // Parsing the records is file I/O, so the check runs off the UI thread.
+            ApplicationManager.getApplication().executeOnPooledThread {
+                if (project.service<com.jetbrains.acadus.adapters.exp.RunMonitorService>().hasActiveRecords()) reload()
+            }
         }
         timer.start()
         com.intellij.openapi.util.Disposer.register(parent) { timer.stop() }
     }
 
+    /** Reads the run records off the UI thread, then shows them; callable from any thread. */
     fun reload() {
         val basePath = project.basePath ?: return
-        val runsDir = File(basePath, ".acadus/runs")
-        val loaded = runsDir.listFiles { f -> f.extension == "json" }
-            ?.mapNotNull { f -> runCatching { f.nameWithoutExtension to RunRecords.parse(f.readText(), f.nameWithoutExtension) }.getOrNull() }
-            ?.sortedByDescending { it.second.timestamp ?: "" }
-            ?.take(200)
-            .orEmpty()
+        ApplicationManager.getApplication().executeOnPooledThread {
+            val runsDir = File(basePath, ".acadus/runs")
+            val loaded = runsDir.listFiles { f -> f.extension == "json" }
+                ?.mapNotNull { f -> runCatching { f.nameWithoutExtension to RunRecords.parse(f.readText(), f.nameWithoutExtension) }.getOrNull() }
+                ?.sortedByDescending { it.second.timestamp ?: "" }
+                ?.take(200)
+                .orEmpty()
+            ApplicationManager.getApplication().invokeLater({ show(loaded) }, { project.isDisposed })
+        }
+    }
+
+    private fun show(loaded: List<Pair<String, RunRecord>>) {
         records = loaded.map { it.second }
         runIds = loaded.map { it.second.runId ?: it.first }
         tableModel.fireTableDataChanged()

@@ -2,6 +2,39 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- The IDE froze for seconds at a time in projects with many files. The tool window computed
+  staleness on the UI thread three times per refresh, and each check of a glob input walked the
+  whole project again for every artifact. Staleness is now computed once per burst of events in
+  the background, a pass walks the project once and keeps file hashes between passes (inputs
+  hashes are unchanged under both fingerprint versions), and the Runs and Experiments tabs read
+  their files off the UI thread.
+- Projects without `.acadus/manifest.yaml` get no background work from Acadus: no graph rebuild,
+  staleness pass, compile at startup, or refresh on focus. Focusing the IDE refreshes only the folders of
+  declared inputs and artifacts, not the whole project.
+- `.tex` files are found once and kept until a file or folder changes, skipping excluded folders,
+  `node_modules`, and virtualenvs, so compiles, SyncTeX, and graph rebuilds no longer walk the
+  project each time. Writes under `.acadus/` other than the manifest no longer rebuild the graph,
+  and a rebuild on a background thread gives way to typing.
+- PDFs load off the UI thread, render on one thread per preview, and the page cache is capped at
+  192 MB. Forward SyncTeX reads the caret on the UI thread and skips a line it has just synced.
+
+- A compile whose bibliography step failed was reported as successful: latexmk still writes a PDF
+  when biber or bibtex fails, so every citation was silently undefined. A biber or bibtex failure
+  is now a compile error that quotes the tool's own error line (from latexmk's output or this
+  run's `.blg`). `acadus_check_environment` also checks biber and bibtex.
+- On macOS with Xcode 27, TeX Live's universal biber cannot start (its self-extraction uses
+  `lipo -extract_family`, which that lipo rejects). With the `latexmk` engine, Acadus now makes a
+  thin copy of biber with `lipo -thin` once, checks that it runs, caches it under
+  `~/Library/Caches/Acadus/biber/`, and compiles with it first on latexmk's PATH, so biblatex
+  projects build without a `.latexmkrc`. Other platforms, other engines, a non-universal biber,
+  and bibtex projects are unaffected.
+- The plugin installs on 2026.3 IDEs again (build 263). `untilBuild` was `262.*`, so PyCharm 2026.3 marked
+  Acadus incompatible; it is now `263.*`. On 2026.3 the agent tools that ask before acting (creating
+  or syncing a knowledge base, checking a target) ask with Acadus's own prompt, since the MCP Server
+  plugin moved its prompt where other plugins cannot call it; brave mode still skips the question.
+
 ## [0.2.0] - 2026-10-31
 
 ### Added

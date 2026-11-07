@@ -22,9 +22,14 @@ class LaTeXValueAnnotator : Annotator {
 
     companion object {
         private val VALUE_MACRO = Regex("""\\acadusvalue\s*\{([A-Za-z0-9_]+)\}""")
+
+        /** Longer than any `\acadusvalue{id}` with its whitespace; longer elements are skipped before their text is built. */
+        private const val MAX_MACRO_LENGTH = 256
     }
 
     override fun annotate(element: PsiElement, holder: AnnotationHolder) {
+        // Annotators see every element up to the file; building the text of each is quadratic.
+        if (element.textLength > MAX_MACRO_LENGTH) return
         val text = element.text
         // matchEntire: element text must BE exactly the macro (e.g. LatexCommands).
         // startsWith alone also matches larger parent elements, causing duplicate tooltips.

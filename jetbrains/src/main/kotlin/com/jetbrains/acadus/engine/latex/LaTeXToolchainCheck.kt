@@ -36,6 +36,48 @@ object LaTeXToolchainCheck {
         }
     }
 
+    /**
+     * Whether the bibliography backend [tool] (`biber` or `bibtex`) runs. A missing tool only
+     * matters for projects that use it, so the detail says so. For a universal macOS biber that
+     * cannot unpack itself (see [BiberThinCopy]) this makes or reuses the thin copy that latexmk
+     * compiles use, and reports found when that copy runs.
+     */
+    fun validateBibliographyBackend(
+        tool: String,
+        path: String? = com.intellij.util.EnvironmentUtil.getValue("PATH"),
+        thinCopy: BiberThinCopy = BiberThinCopy()
+    ): Result {
+        val output = try {
+            val cmd = GeneralCommandLine(tool, "--version")
+                .withParentEnvironmentType(GeneralCommandLine.ParentEnvironmentType.CONSOLE)
+            CapturingProcessHandler(cmd).runProcess(30_000)
+        } catch (_: Exception) {
+            val usedBy = if (tool == "biber") "biblatex with backend=biber" else "\\bibliography with BibTeX"
+            return Result(false, "$tool not found on PATH; only projects using $usedBy need it")
+        }
+        val text = output.stdout + "\n" + output.stderr
+        val diagnosis = BibliographyBackendDiagnosis.diagnose(text, null)
+        if (tool == "biber" && diagnosis?.lipoSelfExtraction == true) {
+            return when (val outcome = thinCopy.prepare(path)) {
+                is BiberThinCopy.Outcome.Ready -> Result(
+                    true,
+                    "biber cannot start on its own (${BibliographyBackendFailure.LIPO_EXPLANATION}) " +
+                        "Acadus compiles with latexmk using the thin copy at ${outcome.dir.path}/biber."
+                )
+                is BiberThinCopy.Outcome.Unavailable -> Result(
+                    false,
+                    "biber cannot start. ${BibliographyBackendFailure.LIPO_EXPLANATION} Acadus could not work around it: ${outcome.reason}."
+                )
+            }
+        }
+        val firstLine = text.lineSequence().map { it.trim() }.firstOrNull { it.isNotEmpty() }
+        return when {
+            output.exitCode == 0 && firstLine != null -> Result(true, firstLine)
+            firstLine != null -> Result(false, "$tool --version failed: $firstLine")
+            else -> Result(false, "$tool did not respond")
+        }
+    }
+
     /** Official installer page for the current OS. All four engines ship together in one distribution. */
     fun installUrl(): String {
         val os = System.getProperty("os.name").lowercase()
