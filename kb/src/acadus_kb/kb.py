@@ -32,6 +32,16 @@ class LockBusy(KBError):
     public = "a job or another change is writing to this knowledge base; try again when it finishes"
 
 
+def _nested_kbs(d: Path) -> list[str]:
+    """The names of `d`'s immediate subfolders that are knowledge bases (hold a config), sorted.
+    A folder that cannot be listed has none."""
+    try:
+        return sorted(c.name for c in d.iterdir()
+                      if not c.name.startswith(".") and c.is_dir() and (c / CONFIG_NAME).exists())
+    except OSError:
+        return []
+
+
 class KB:
     # A process that hosts KBs (the org server's job runner) sets this to a
     # function of the KB returning its `OverlayBackend`, so every KB the CLI
@@ -56,11 +66,19 @@ class KB:
         env = os.environ.get("ACADUS_KB_ROOT")
         if env:
             start = Path(env)
-        here = Path(start or Path.cwd()).resolve()
+        given = Path(start or Path.cwd())
+        here = given.resolve()
         for d in [here, *here.parents]:
             if (d / CONFIG_NAME).exists():
                 return cls(d)
-        raise KBError(f"no {CONFIG_NAME} found in {here} or any parent; run `acadus-kb init` first")
+        # Name the path as it was passed (a symlink, a relative path), so the error matches the config
+        # that named it, and the real directory too when that differs.
+        where = str(given) if str(given) == str(here) else f"{given} (which resolves to {here})"
+        nested = _nested_kbs(here)
+        if nested:
+            raise KBError(f"no {CONFIG_NAME} found in {where} or any parent, but its subfolders hold knowledge bases; "
+                          f"did you mean one of: {', '.join(nested)}? Pass --kb {given / nested[0]}, for example")
+        raise KBError(f"no {CONFIG_NAME} found in {where} or any parent; run `acadus-kb init` first")
 
     @property
     def kind(self) -> str:

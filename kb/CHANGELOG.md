@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Clearer errors when `--kb` names no knowledge base
+
+- The error names the path as it was given (for example a symlink in an MCP config) and, when it differs, the directory it resolves to.
+- When the directory holds no `acadus-kb.toml` but some of its immediate subfolders do, the error lists them ("did you mean one of: ...") and suggests a `--kb` value, in place of the advice to run `acadus-kb init`.
+- `serve mcp` on stdio writes its status line, a startup failure included, to stderr and exits non-zero, so stdout carries only the protocol and an MCP client's log shows the reason. Every other command still prints it on stdout.
+
 ## 2.1.0 (2026-10-31)
 
 Version 2.1 adds extensions and the first one, ideation, which keeps the ideas, conversations, and results around a research project next to the papers behind them and links them to the runs of the Acadus plugin and acadus-exp. It also adds a Codex provider, a read-only MCP server, and a way to seed a session. A knowledge base that enables no extension gives the same output as in 2.0, apart from the command list, the extra org server routes, and the stricter `--budget-usd` check listed below, and existing knowledge bases open without a migration.

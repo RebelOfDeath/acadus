@@ -20,8 +20,8 @@ def say(text: str = "") -> None:
         print(text)
 
 
-def emit(result: dict) -> int:
-    print(json.dumps(result, ensure_ascii=False, default=str))
+def emit(result: dict, stream=None) -> int:
+    print(json.dumps(result, ensure_ascii=False, default=str), file=stream or sys.stdout, flush=True)
     return 0 if result.get("status") in ("success", "ok", "no-op", "nothing-to-do") else 1
 
 
@@ -1423,14 +1423,22 @@ def main(argv: list[str] | None = None) -> int:
         parser = build_parser()
     args = parser.parse_args(argv)
     QUIET = args.quiet
+    # `serve mcp` on stdio speaks the protocol on stdout, so its status line (above all a startup failure)
+    # goes to stderr, where an MCP client logs it, and only the exit code says how it ended.
+    out = sys.stderr if _is_stdio_mcp(args) else None
     try:
         _require_extension(args)
         result = args.func(args)
     except KBError as e:
-        return emit({"status": "failure", "reason": str(e)})
+        return emit({"status": "failure", "reason": str(e)}, out)
     except KeyboardInterrupt:
-        return emit({"status": "failure", "reason": "interrupted"})
-    return emit(result if isinstance(result, dict) else {"status": "success"})
+        return emit({"status": "failure", "reason": "interrupted"}, out)
+    return emit(result if isinstance(result, dict) else {"status": "success"}, out)
+
+
+def _is_stdio_mcp(args) -> bool:
+    return (getattr(args, "func", None) is cmd_serve and getattr(args, "what", None) == "mcp"
+            and not getattr(args, "http", False))
 
 
 if __name__ == "__main__":
