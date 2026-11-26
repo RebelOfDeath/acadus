@@ -53,5 +53,7 @@ export async function canonicalPath(fs: FileSystem, target: string): Promise<str
 /** Whether `child` is `parent` or lies below it, compared by path segments. */
 export function isInside(child: string, parent: string): boolean {
   const relative = path.relative(parent, child);
-  return relative === '' || (!relative.startsWith('..') && !path.isAbsolute(relative));
+  if (relative === '') return true;
+  const leavesParent = relative === '..' || relative.startsWith(`..${path.sep}`);
+  return !leavesParent && !path.isAbsolute(relative);
 }

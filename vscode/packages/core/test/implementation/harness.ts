@@ -108,7 +108,13 @@ export class FakeAgents implements AgentService {
   async run(job: AgentJob, operation: Operation = NO_OPERATION): Promise<AgentResult> {
     this.submitted.push(job);
     const raw = await this.behavior(job, operation);
-    if (raw.status !== 'succeeded' || job.output?.type !== 'json-schema') return raw;
+    if (
+      raw.status !== 'succeeded' ||
+      raw.parsed !== undefined ||
+      job.output?.type !== 'json-schema'
+    ) {
+      return raw;
+    }
     let value: unknown;
     try {
       value = JSON.parse(raw.text);
