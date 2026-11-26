@@ -11,3 +11,6 @@ export * from './overleaf';
 export * from './scaffold';
 export * from './migration';
 export * from './skills';
+export * from './agents';
+export * from './config';
+export * from './ai';

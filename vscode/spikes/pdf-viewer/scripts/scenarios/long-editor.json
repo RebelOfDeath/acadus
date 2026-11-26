@@ -1,0 +1,12 @@
+{"steps":[
+ {"op":"marker","name":"baseline"},
+ {"op":"open","pdf":"/tmp/f4spike/long2/main.pdf","mode":"editor","name":"long-editor"},
+ {"op":"sleep","ms":1500},
+ {"op":"marker","name":"opened"},
+ {"op":"scroll","name":"scroll-fitwidth","options":{"pxPerSec":2400,"maxMs":15000,"zoom":"width"}},
+ {"op":"marker","name":"after-scroll-fitwidth"},
+ {"op":"scroll","name":"scroll-200","options":{"pxPerSec":2400,"maxMs":15000,"zoom":2}},
+ {"op":"marker","name":"after-scroll-200"},
+ {"op":"scroll","name":"scroll-fitwidth-fast","options":{"pxPerSec":9000,"maxMs":15000,"zoom":"width","startPage":1}},
+ {"op":"marker","name":"after-scroll-fast"}
+]}
