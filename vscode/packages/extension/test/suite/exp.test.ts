@@ -57,8 +57,20 @@ describe('acadus-exp runs and targets', () => {
     await waitFor(() => vscode.window.activeTextEditor?.document === doc, 5_000);
 
     // The picker is a real quick pick: move to the second target and accept it.
+    const listed = (await calls()).filter(
+      (call) => call.includes('targets') && call.includes('list'),
+    ).length;
     const running = vscode.commands.executeCommand('acadus.regenerateElement');
-    await sleep(2_500);
+    // The quick pick opens after acadus-exp has listed the targets. Keys sent earlier go nowhere, so wait for
+    // that call, then give the quick pick a moment to take focus.
+    for (let i = 0; i < 120; i += 1) {
+      const now = (await calls()).filter(
+        (call) => call.includes('targets') && call.includes('list'),
+      ).length;
+      if (now > listed) break;
+      await sleep(100);
+    }
+    await sleep(1_500);
     await vscode.commands.executeCommand('workbench.action.quickOpenSelectNext');
     await vscode.commands.executeCommand('workbench.action.acceptSelectedQuickOpenItem');
     await running;
