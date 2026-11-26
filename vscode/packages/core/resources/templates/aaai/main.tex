@@ -1,0 +1,137 @@
+%% Acadus starter manuscript for AAAI (aaai2026 style).
+%% Adapted from AAAI's own anonymous-submission-latex-2026.tex shell
+%% (official AAAI-26 Author Kit, https://aaai.org/authorkit26-1/), stripped
+%% of its explanatory prose but keeping its real formatting conventions as
+%% commented examples below. Before editing, read guidelines.md and, in the
+%% scaffolded project, .claude/skills/style-aaai/SKILL.md.
+%%
+%% AAAI is unusually strict: many common LaTeX commands/packages are
+%% explicitly forbidden (see guidelines.md / the skill) because they alter
+%% margins, spacing, or fonts that AAAI standardizes across every paper in
+%% the proceedings. When in doubt, don't add a package -- ask first.
+%%
+%% Never edit aaai2026.sty. Every line below marked "DO NOT CHANGE" is
+%% copied verbatim from the official kit; do not remove or reorder them.
+\documentclass[letterpaper]{article} % DO NOT CHANGE THIS
+\usepackage[submission]{aaai2026} % DO NOT CHANGE THIS
+\usepackage{times} % DO NOT CHANGE THIS
+\usepackage{helvet} % DO NOT CHANGE THIS
+\usepackage{courier} % DO NOT CHANGE THIS
+\usepackage[hyphens]{url} % DO NOT CHANGE THIS
+\usepackage{graphicx} % DO NOT CHANGE THIS
+\urlstyle{rm} % DO NOT CHANGE THIS
+\def\UrlFont{\rm} % DO NOT CHANGE THIS
+\usepackage{natbib} % DO NOT CHANGE THIS AND DO NOT ADD ANY OPTIONS TO IT
+\usepackage{caption} % DO NOT CHANGE THIS AND DO NOT ADD ANY OPTIONS TO IT
+\frenchspacing % DO NOT CHANGE THIS
+\setlength{\pdfpagewidth}{8.5in} % DO NOT CHANGE THIS
+\setlength{\pdfpageheight}{11in} % DO NOT CHANGE THIS
+\pdfinfo{
+/TemplateVersion (2026.1)
+}
+
+%% Optional -- remove if your paper has no pseudocode.
+\usepackage{algorithm}
+\usepackage{algorithmic}
+
+%% Acadus provenance macros (\acadusvalue{}, \acadusfigure{}) -- see the
+%% acadus skill (.claude/skills/acadus/SKILL.md) for binding syntax. Not
+%% part of the official kit, but does not alter margins/fonts/spacing, so
+%% it is safe alongside the "DO NOT CHANGE" block above.
+\usepackage{acadus}
+
+\setcounter{secnumdepth}{0} % change to 1 or 2 only if you want section numbers
+
+%% Title must be Title Case (Chicago Manual of Style), not sentence case.
+\title{Your Paper Title}
+
+%% It's fine to keep real author info here even for the anonymized
+%% submission: aaai2026.sty's [submission] option automatically renders
+%% "Anonymous submission" in place of \author{} and blanks \affiliations{}
+%% content -- verified by compiling this file both ways. Don't hand-write
+%% "Anonymous Submission" yourself; let the class do it.
+\author{
+    John Doe
+}
+\affiliations{
+    Example University\\
+    Example City, Country\\
+    john.doe@example.edu
+}
+
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+Write your abstract here. Do not include references in the abstract.
+\end{abstract}
+
+%% Optional -- links to code/data/extended version. Do not include
+%% de-anonymizing links here in the submission version.
+% \begin{links}
+%   \link{Code}{https://example.com/code}
+%   \link{Datasets}{https://example.com/datasets}
+% \end{links}
+
+\section{Introduction}
+
+Write your introduction here.
+
+\section{Related Work}
+
+Prior work has addressed related problems \cite{example2026}.
+
+\section{Tables and Figures}
+
+%% AAAI convention: BOTH the figure number/caption AND the table
+%% number/caption go UNDER the illustration -- unlike most other venues,
+%% AAAI does not put table titles above the table. Caption font/size must
+%% stay 10pt roman -- never smaller, bold, or italic.
+\begin{table}[t]
+\centering
+\begin{tabular}{ll}
+\textbf{Column A} & \textbf{Column B} \\
+Value 1 & Value 2 \\
+\end{tabular}
+\caption{Example table caption, placed under the table.}
+\label{tab:example}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.9\columnwidth]{figures/example}
+\caption{Example figure caption, placed under the figure.}
+\label{fig:example}
+\end{figure}
+
+\begin{algorithm}[tb]
+\caption{Example Algorithm}
+\label{alg:example}
+\textbf{Input}: data $x_i$\\
+\textbf{Output}: result
+\begin{algorithmic}[1]
+\STATE Do something with $x_i$.
+\end{algorithmic}
+\end{algorithm}
+
+\section{Conclusion}
+
+Write your conclusion here.
+
+%% Optional, unnumbered. If included, must use \section* like this.
+\section*{Ethical Statement}
+
+Optional: potential ethical impact of this work, if applicable.
+
+%% Optional, unnumbered, right before References. Keep to ~3 sentences.
+%% Do not include this in the anonymized submission if it would reveal
+%% funding sources or collaborators that deanonymize the paper.
+\section*{Acknowledgments}
+
+Acknowledgments, including grant support, go here.
+
+%% Do NOT add a \bibliographystyle command -- aaai2026.sty sets it for you.
+\bibliography{references}
+
+\end{document}
