@@ -5,8 +5,6 @@ import {
   InterpreterLocatorKey,
   ManifestReaderKey,
   type ServiceKey,
-  registerExecServices,
-  registerExpServices,
   registerGitServices,
   registerGraphServices,
   registerGroundingServices,
