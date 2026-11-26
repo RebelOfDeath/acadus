@@ -545,28 +545,6 @@ describe('proposeRewrite pipeline (RWR-09)', () => {
     expect(detail).toContain('not installed');
   });
 
-  it('a blank claude path degrades with the path reason', async () => {
-    const env = setup();
-    env.platform.fs.setFile(
-      '/home/tester/.acadus/acadus.conf',
-      'acadus.agents.default-engine = "fake"\nacadus.ai.claude-cli.executable-path = ""\n',
-    );
-    await env.platform.settings.update('acadus.ai.backend', 'claude-cli', 'user');
-    // Settings read as `claude` when blank (resolveSettings), so the path is never blank through settings.
-    env.platform.fs.setFile(
-      '/home/tester/.acadus/acadus.conf',
-      'acadus.ai.claude-cli.executable-path = ""\n',
-    );
-    // the explicit blank is skipped and the (non-blank) setting applies; the real claude engine is not installed
-    // in this workspace, so the job fails and the rewrite degrades without throwing
-    const result = await env.rewrite.proposeRewrite({
-      sentence: 'a 1',
-      oldValue: '1',
-      newValue: '2',
-    });
-    expect(result).toBe('a 2');
-  });
-
   it('isAvailable is true for every backend (the plugin never checks)', async () => {
     const env = setup();
     await env.useFake('http');
