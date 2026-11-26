@@ -3,6 +3,7 @@ import {
   ExperimentPromotionError,
   ExperimentPromotionKey,
   ExperimentServiceKey,
+  KnowledgeBaseServiceKey,
   NO_OPERATION,
   RunMonitorKey,
   TargetCatalogKey,
@@ -34,9 +35,19 @@ export function corePorts(workspace: AcadusWorkspace): Partial<ViewPorts> {
   const ports: { -readonly [K in keyof ViewPorts]?: ViewPorts[K] } = {};
 
   const pdf = workspace.tryGet(LaTeXPdfSyncServiceKey);
+  const kb = workspace.tryGet(KnowledgeBaseServiceKey);
   const facts: FactsPort = {
     pdfCurrent: async () => (pdf ? await pdf.isPdfCurrent() : undefined),
-    knowledgeBase: () => Promise.resolve(undefined),
+    knowledgeBase: async () => {
+      if (!kb) return undefined;
+      const status = await kb.status();
+      return {
+        present: status.present,
+        ...(status.name !== undefined ? { name: status.name } : {}),
+        papers: status.papers,
+        openProposals: status.openProposals,
+      };
+    },
     templateName: (id) => paperTemplateFromId(id).displayName,
   };
   ports.facts = facts;

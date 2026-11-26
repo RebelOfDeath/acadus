@@ -1431,6 +1431,7 @@ Use `kind: difference` when VS Code forces a change. Use `kotlin-looks-wrong` wh
 - What differs or looks wrong: A sidebar is too narrow for two columns.
 - What was done: The panes are stacked (collections, items, the references in the `.bib` file) with draggable dividers. The library picker, the search field, the texts and the behaviour (REF-25 to REF-30) are the plugin's. Collections of all libraries load when the view opens, as in the plugin.
 - Workstream: E4
+
 ### Startup compile honours the PDF sync mode and skips a missing engine
 
 - Kind: difference

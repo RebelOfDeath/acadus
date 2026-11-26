@@ -2,6 +2,7 @@ import {
   ExperimentPromotionError,
   ExperimentPromotionKey,
   ExperimentServiceKey,
+  KnowledgeBaseServiceKey,
   RunExportServiceKey,
   RunMonitorKey,
   RunRecordStoreKey,
@@ -43,6 +44,30 @@ describe('corePorts', () => {
     expect(facts.templateName('acm')).toBe('ACM (acmart, sigconf)');
     expect(await facts.knowledgeBase()).toBeUndefined();
     expect(await facts.pdfCurrent()).toBeUndefined();
+  });
+
+  it('reads the knowledge base status from the knowledge base service', async () => {
+    const status = { present: true, name: 'lit', papers: 12, openProposals: 2 };
+    const facts = corePorts(
+      workspaceWith([
+        [KnowledgeBaseServiceKey as never, { status: () => Promise.resolve(status) }],
+      ]),
+    ).facts!;
+    expect(await facts.knowledgeBase()).toEqual({
+      present: true,
+      name: 'lit',
+      papers: 12,
+      openProposals: 2,
+    });
+    const unnamed = corePorts(
+      workspaceWith([
+        [
+          KnowledgeBaseServiceKey as never,
+          { status: () => Promise.resolve({ ...status, present: false, name: undefined }) },
+        ],
+      ]),
+    ).facts!;
+    expect(await unnamed.knowledgeBase()).toEqual({ present: false, papers: 12, openProposals: 2 });
   });
 
   describe('runs', () => {
