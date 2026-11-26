@@ -609,3 +609,13 @@ Use `kind: difference` when VS Code forces a change. Use `kotlin-looks-wrong` wh
 - What differs or looks wrong: Kotlin catches every throwable and returns it in a `Result`, and the action shows "Acadus: Template Migration Failed".
 - What was done: `prepareMigration` rejects with the error (including a cancellation), and the caller shows the same dialog. A compile that fails to run counts as a failed compile, as in Kotlin. The review of content changes is built by `reviewRequest` for `Prompts.review` (decision L11) instead of a dialog.
 - Workstream: C7
+
+### FIXED: summary files in the jobs folder are counted as unreadable records
+
+- Kind: kotlin-looks-wrong
+- Area: AGT-52, DSK-13, decision L1
+- Kotlin: `mcp/AgentsToolset.kt` (`AgentsOps.jobs`, the `listFiles` filter on the `json` extension)
+- TypeScript: `packages/core/src/agents/AgentsOps.ts`
+- What differs or looks wrong: The implementation workflow writes `<job id>.summary.json` next to the job records. `acadus_agent_jobs` reads every `*.json` file as a record, so each summary is counted in `unreadable`.
+- What was done: FIXED. `AgentsOps.jobs` skips names that end in `.summary.json` (the folder has no other reader in core). Tests in `test/agents/agentsOps.test.ts` and `test/implementation/callers.test.ts`. The plugin needs the same filter.
+- Workstream: C4

@@ -104,7 +104,8 @@ export class AgentsOps {
     try {
       const entries = await fs.readDir(dir);
       for (const entry of entries) {
-        if (!entry.name.endsWith('.json')) continue;
+        // `<id>.summary.json` holds the implementation summary, not a job record (decision L1, FIXED)
+        if (!entry.name.endsWith('.json') || entry.name.endsWith('.summary.json')) continue;
         if (entry.type === 'file') names.push(entry.name);
         else if (entry.type === 'symlink') {
           const stat = await fs.stat(path.join(dir, entry.name)).catch(() => undefined);
