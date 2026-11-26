@@ -3,6 +3,7 @@ import { freshnessView } from '../../../src/forms/freshness';
 import { classifyPreview, previewText } from '../../../src/forms/preview';
 import {
   formatTargetCheck,
+  targetCheckLines,
   invalidTargetsLine,
   preselectTarget,
   shouldAskForTarget,
@@ -12,6 +13,7 @@ import {
 } from '../../../src/forms/targets';
 import { PAPER_TEMPLATES } from '@acadus/core';
 import { DEFAULT_TEMPLATES } from '../../../src/forms/templates';
+import { collectionChoices, collectionPath, libraryChoices } from '../../../src/forms/zoteroScope';
 import { zoteroRows } from '../../../src/forms/zoteroSearch';
 
 describe('classifyPreview (SUP-02)', () => {
@@ -204,5 +206,73 @@ describe('zoteroRows', () => {
     expect(zoteroRows({ items: [], error: 'HTTP 403' })).toEqual({ rows: [], message: 'HTTP 403' });
     expect(zoteroRows({ items: [] })).toEqual({ rows: [], message: 'No matching items.' });
     expect(zoteroRows({ items: [{ ...item, title: '' }] }).rows[0]?.label).toBe('(untitled)');
+  });
+});
+
+describe('the lines of a target check (ACT-104)', () => {
+  const base = { ok: false, error: null, failed: 1, target: 'gpu' };
+
+  it('gives one line per check with an icon by its status', () => {
+    expect(
+      targetCheckLines({
+        ...base,
+        checks: [
+          { status: 'ok', check: 'ssh', message: 'reachable' },
+          { status: 'warning', check: 'disk', message: 'low' },
+          { status: 'failed', check: 'slurm', message: 'no partition' },
+          { status: 'skipped', check: 'env', message: 'not run' },
+        ],
+      }),
+    ).toEqual([
+      { icon: 'pass', text: 'ssh: reachable' },
+      { icon: 'warning', text: 'disk: low' },
+      { icon: 'error', text: 'slurm: no partition' },
+      { icon: 'circle-outline', text: 'env: not run' },
+    ]);
+  });
+
+  it('gives the error when the check did not run, and a note when it reported nothing', () => {
+    expect(targetCheckLines({ ...base, error: 'acadus-exp not found', checks: [] })).toEqual([
+      { icon: 'error', text: 'acadus-exp not found' },
+    ]);
+    expect(targetCheckLines({ ...base, checks: [] })).toEqual([
+      { icon: 'info', text: 'No checks were reported.' },
+    ]);
+  });
+});
+
+describe('the scope of the Zotero search (ACT-10)', () => {
+  const personal = { id: '0', name: 'My Library', isGroup: false };
+  const group = { id: '55', name: 'Lab Group', isGroup: true };
+  const col = (key: string, name: string, parentKey: string | null) => ({
+    key,
+    name,
+    parentKey,
+    library: personal,
+  });
+
+  it('lists the personal library and the groups, saying which is which', () => {
+    expect(libraryChoices([personal, group]).map((c) => [c.label, c.description])).toEqual([
+      ['My Library', 'Personal library'],
+      ['Lab Group', 'Group library'],
+    ]);
+  });
+
+  it('puts All items first and the collections by their path, children under their parent', () => {
+    const all = [col('c', 'Child', 'p'), col('p', 'Parent', null), col('z', 'Zeta', null)];
+    expect(collectionChoices(all).map((c) => c.label)).toEqual([
+      'All items',
+      'Parent',
+      'Parent / Child',
+      'Zeta',
+    ]);
+    expect(collectionChoices(all)[0]?.value).toBeUndefined();
+  });
+
+  it('survives a parent that is missing and a cycle', () => {
+    expect(collectionPath(col('c', 'Orphan', 'gone'), [col('c', 'Orphan', 'gone')])).toBe('Orphan');
+    const a = col('a', 'A', 'b');
+    const b = col('b', 'B', 'a');
+    expect(collectionPath(a, [a, b])).toBe('B / A');
   });
 });

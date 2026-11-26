@@ -19,7 +19,9 @@ import {
   skillFromId,
   type AcadusWorkspace,
   type ManifestWriteService,
+  type ZoteroCollection,
   type ZoteroItem,
+  type ZoteroLibrary,
 } from '@acadus/core';
 import type { SkillView, TemplateInfo } from '@acadus/webview-ui/forms';
 import type { CommandHandler } from '../commands/CommandRegistry';
@@ -30,6 +32,7 @@ import { migrationSummary } from './migrationText';
 import { declareArtifactFlow, registerProducerFlow } from './producerFlows';
 import { formsOf } from './shellForms';
 import { searchZotero } from './quickPicks';
+import { collectionChoices, libraryChoices } from './zoteroScope';
 import { chooseMigrationTarget } from './templateFlow';
 import { DEFAULT_TEMPLATES } from './templates';
 import type { SkillRegistryPort } from './ports';
@@ -127,15 +130,27 @@ function pythonFileOf(argument: unknown): vscode.Uri | undefined {
   return uri && uri.scheme === 'file' && uri.fsPath.endsWith('.py') ? uri : undefined;
 }
 
+/** The script to register: the argument, else the Python file in the active editor, else a file picker (PRV-17). */
+async function chooseScript(argument: unknown): Promise<vscode.Uri | undefined> {
+  const given = pythonFileOf(argument);
+  if (given) return given;
+  const picked = await vscode.window.showOpenDialog({
+    canSelectMany: false,
+    canSelectFiles: true,
+    canSelectFolders: false,
+    filters: { 'Python scripts': ['py'] },
+    ...(vscode.workspace.workspaceFolders?.[0]
+      ? { defaultUri: vscode.workspace.workspaceFolders[0].uri }
+      : {}),
+    openLabel: 'Register as Producer',
+    title: 'Choose the Python script to register as a producer',
+  });
+  return picked?.[0];
+}
+
 async function registerProducer(shell: AcadusShell, argument?: unknown): Promise<void> {
-  const uri = pythonFileOf(argument);
-  if (!uri) {
-    await shell.platform.prompts.notify({
-      level: 'info',
-      message: 'Choose a Python file to register as a producer.',
-    });
-    return;
-  }
+  const uri = await chooseScript(argument);
+  if (!uri) return;
   const workspace = await targetWorkspace(shell, uri);
   if (!workspace) return;
   const scriptPath = workspace.relativeOf(uri.fsPath) ?? uri.fsPath;
@@ -275,20 +290,79 @@ async function openSkillRegistry(shell: AcadusShell, argument?: unknown): Promis
 
 // --------------------------------------------------------------------------------------------------- Zotero
 
-/** Search the Zotero library as you type and add the picked items to the bibliography (the quick pick of ACT-10). */
+/**
+ * Search the Zotero account and add the picked items to the bibliography (the quick pick of ACT-10). With
+ * groups, the library is picked first; with collections, the search covers the whole library (on the server, as
+ * you type) or one collection (its items, filtered in the editor).
+ */
 export async function searchZoteroLibrary(
   shell: AcadusShell,
   workspace: AcadusWorkspace,
 ): Promise<void> {
   const adapter = workspace.get(ZoteroAdapterKey);
   const bib = workspace.get(BibSyncServiceKey);
-  const picked: ZoteroItem[] | undefined = await searchZotero({
-    search: (query) => adapter.searchItems(PERSONAL_ZOTERO_LIBRARY, query),
-  });
+  const { prompts } = shell.platform;
+  const libraries = await prompts.withProgress(
+    { title: 'Reading the Zotero libraries', location: 'window' },
+    () => adapter.fetchLibraries(),
+  );
+  let library: ZoteroLibrary | undefined = libraries[0] ?? PERSONAL_ZOTERO_LIBRARY;
+  if (libraries.length > 1) {
+    library = await prompts.pick(
+      libraryChoices(libraries).map((c) => ({ ...c, picked: c.value === libraries[0] })),
+      { title: 'Zotero Library', placeholder: 'Choose the library to search' },
+    );
+    if (!library) return;
+  }
+  const chosen = library;
+  const collections = await prompts.withProgress(
+    { title: 'Reading the Zotero collections', location: 'window' },
+    () => adapter.fetchCollections(chosen),
+  );
+  let scope: ZoteroCollection | undefined;
+  if (collections.length > 0) {
+    const choices = collectionChoices(collections);
+    const answer = await prompts.pick(
+      choices.map((c, index) => ({ ...c, value: index })),
+      {
+        title: `Zotero Library: ${chosen.name}`,
+        placeholder: 'Search all items or one collection',
+      },
+    );
+    if (answer === undefined) return;
+    scope = choices[answer]?.value;
+  }
+  let picked: ZoteroItem[] | undefined;
+  if (scope) {
+    const found = await prompts.withProgress(
+      { title: `Reading ${scope.name}`, location: 'window' },
+      () => adapter.fetchCollectionItems(chosen, scope.key),
+    );
+    if (found.error) {
+      await prompts.notify({ level: 'warning', message: found.error });
+      return;
+    }
+    if (found.truncated) {
+      void prompts.notify({
+        level: 'info',
+        message: `${scope.name} has more items than the list shows. Search the whole library for the rest.`,
+      });
+    }
+    picked = await searchZotero({
+      title: `Zotero Library: ${chosen.name}, ${scope.name}`,
+      items: found.items,
+      search: () => Promise.resolve({ items: [] }),
+    });
+  } else {
+    picked = await searchZotero({
+      title: `Zotero Library: ${chosen.name}`,
+      search: (query) => adapter.searchItems(chosen, query),
+    });
+  }
   if (!picked || picked.length === 0) return;
   const outcomes = await bib.addReferences(picked);
   const failed = outcomes.filter((o) => !o.success);
-  await shell.platform.prompts.notify({
+  await prompts.notify({
     level: failed.length > 0 ? 'warning' : 'info',
     message: outcomes.map((o) => o.message).join('\n'),
   });

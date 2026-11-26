@@ -9,7 +9,7 @@ and what to do with results that were produced outside the editor.
 
 | Way | How |
 |---|---|
-| Register as Producer | Right-click a Python script in the Explorer and choose **Register as Producer**, or run **Acadus: Register as Producer** with the script active. The form lists the output-writing calls it detected; check the ones to declare and edit each id, kind, path, selector, and format |
+| Register as Producer | Right-click a Python script in the Explorer and choose **Register as Producer**, or run **Acadus: Register as Producer** with the script active (with no Python file active it opens a file picker for the script). The form lists the output-writing calls it detected; check the ones to declare and edit each id, kind, path, selector, and format |
 | Declare as Artifact | Put the caret on a call that writes an output (`plt.savefig(...)`, `json.dump(...)`) and run **Acadus: Declare as Artifact**. The form fills in the kind and path from the call. A quick fix on the call offers the same action |
 | The manifest | Edit `.acadus/manifest.yaml` directly; see [Manifest](manifest.md) |
 | The Python helper | Declare artifacts in the script itself (below) |

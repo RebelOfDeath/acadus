@@ -47,8 +47,9 @@ With acadus-exp as the runner, **Regenerate and Propagate** (from a binding in t
 when more than one valid target is configured. A quick pick titled "Run <producer> on a target" lists them. The
 target the producer's manifest names, or the configured default, is preselected, and the last choice for each
 producer is remembered in the workspace state (not in `settings.json`, not in git). The **Check target** button
-in the quick pick runs `acadus-exp targets check` and lists every check as `ok`, `warning`, or `failed`;
-invalid targets are not offered, and the placeholder names them. Dismissing the quick pick cancels the run.
+in the quick pick runs `acadus-exp targets check` for the highlighted target and lists the result under the
+targets, one line per check with an icon for `ok`, `warning`, or `failed` and a heading that says
+`All checks passed.` or `N check(s) failed.`; invalid targets are not offered, and the placeholder names them. Dismissing the quick pick cancels the run.
 The Provenance view's context menu has **Regenerate on Target…** and **Check Target…** for a producer.
 **Regenerate All Stale Artifacts** uses the remembered target of each producer, else the manifest's, else the
 default.
@@ -133,7 +134,8 @@ the targets and `acadus_check_target` runs the checks of one. See [Agents](agent
 - The runner is chosen by `acadus.runner.kind` per folder, with `acadus.runner.default` as the user default,
   and the executable by `acadus.runner.acadusExpExecutable`. The runner choice stored in
   `.idea/acadus-runner.xml` is not read; **Acadus: Import Settings from PyCharm…** carries it over.
-- The target dialog is a quick pick with a **Check target** button.
+- The target dialog is a quick pick with a **Check target** button; the check lines appear in the quick pick
+  under the targets instead of in a text area.
 - The interpreter for `project` comes from the Python extension, not the IDE's SDK. A relative
   `interpreter` path counts from the project root.
 - **Acadus: Install acadus-exp** asks for confirmation before it installs. **Acadus: Detect acadus-exp**

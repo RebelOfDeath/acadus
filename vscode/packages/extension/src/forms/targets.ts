@@ -72,3 +72,30 @@ export function targetCheckStatus(result: TargetCheckResult): string {
   if (result.error !== null) return 'The check did not run.';
   return `${result.failed} check(s) failed.`;
 }
+
+export interface TargetCheckLine {
+  /** Codicon name without the `codicon-` prefix. */
+  icon: string;
+  /** `check: message`, or the error text. */
+  text: string;
+}
+
+/**
+ * The result of a check as lines for the quick pick: one per check with an icon by its status (`ok`, `warning`,
+ * `failed`), or the one error line when the check did not run, or a note when it reported nothing.
+ */
+export function targetCheckLines(result: TargetCheckResult): TargetCheckLine[] {
+  if (result.error !== null) return [{ icon: 'error', text: result.error }];
+  if (result.checks.length === 0) return [{ icon: 'info', text: 'No checks were reported.' }];
+  return result.checks.map((c) => ({
+    icon:
+      c.status === 'ok'
+        ? 'pass'
+        : c.status === 'warning'
+          ? 'warning'
+          : c.status === 'failed'
+            ? 'error'
+            : 'circle-outline',
+    text: `${c.check}: ${c.message}`,
+  }));
+}

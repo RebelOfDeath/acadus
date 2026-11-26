@@ -98,11 +98,16 @@ async function chooseTarget(
   return picked.implicit ? null : picked.name;
 }
 
-/** Regenerate the producer of the binding on the caret line (ACT-05). Does nothing without a binding. */
-async function regenerateElement(shell: AcadusShell): Promise<void> {
-  const binding = caretBinding();
-  if (!binding) return;
-  const workspace = await targetWorkspace(shell, binding.uri);
+/**
+ * Regenerate a producer (ACT-05). The producer comes from the argument (a producer id, a view node, or the
+ * Explain Freshness view's Regenerate button), else from the binding on the caret line. Does nothing without
+ * either.
+ */
+async function regenerateElement(shell: AcadusShell, argument?: unknown): Promise<void> {
+  const given = producerIdFrom(argument);
+  const binding = given !== undefined ? undefined : caretBinding();
+  if (given === undefined && !binding) return;
+  const workspace = await targetWorkspace(shell, binding?.uri);
   if (!workspace) return;
   const graph = workspace.tryGet(ProvenanceGraphServiceKey);
   const propagation = workspace.tryGet(PropagationServiceKey);
@@ -110,8 +115,21 @@ async function regenerateElement(shell: AcadusShell): Promise<void> {
     await notAvailable(shell, 'Acadus: Regenerate and Propagate');
     return;
   }
-  const producer = graph.producerForArtifact(binding.id);
-  if (!producer) return;
+  const producer =
+    given !== undefined
+      ? graph.graph().producers.find((p) => p.id === given)
+      : binding
+        ? graph.producerForArtifact(binding.id)
+        : undefined;
+  if (!producer) {
+    if (given !== undefined) {
+      await shell.platform.prompts.notify({
+        level: 'warning',
+        message: `Producer '${given}' is not in the manifest.`,
+      });
+    }
+    return;
+  }
   const target = await chooseTarget(shell, workspace, producer.id, producer.target ?? null);
   if (target === undefined) return;
   const result = await shell.platform.prompts.withProgress(

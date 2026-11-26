@@ -64,9 +64,12 @@ includes), Acadus says so in the status line after adding a reference. Every
 bundled template already has the command.
 
 **Acadus: Zotero Library…** is a shortcut that needs no view. It opens a quick
-pick that searches your personal library as you type (title, author, year),
-and Enter adds the references you ticked to the `.bib` file. Group libraries
-are searched in the Zotero view.
+pick that searches as you type (title, author, year), and Enter adds the
+references you ticked to the `.bib` file. When your account has group
+libraries, the command first asks which library to search. When the library
+has collections, it then asks whether to search all items (on the Zotero
+server, as you type) or one collection (its items are listed and the editor
+filters them as you type).
 
 ## Conflicts in the `.bib` file
 
