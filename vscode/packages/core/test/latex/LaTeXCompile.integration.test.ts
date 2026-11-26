@@ -102,6 +102,29 @@ describe('compile with a real latexmk (MAN-12, MAN-14, MAN-38, MAN-40)', () => {
     expect(await pdfText(path.join(dir.dir, 'paper', 'main.pdf'))).toContain(`Accuracy: ${raw}.`);
   });
 
+  it('the older alias package and the graphics key compile without an error (MAN-12, MAN-13)', async (ctx) => {
+    if (!tools.latexmk) return ctx.skip();
+    const { dir, workspace } = await project({
+      'paper/main.tex': [
+        '\\documentclass{article}',
+        '\\usepackage[draft]{graphicx}',
+        '\\usepackage{acadus-values}',
+        '\\begin{document}',
+        '% acadus:figure id=fig_a',
+        '\\includegraphics[width=3cm,acadus=fig_loss]{missing.pdf}',
+        '\\acadusfigure{fig_a} \\acadusvalue{my_id_1}',
+        '\\end{document}',
+        '',
+      ].join('\n'),
+      'acadus-values.tex': '\\expandafter\\def\\csname acadus@my_id_1\\endcsname{ok}\n',
+    });
+    const result = await workspace.get(LaTeXCompilationServiceKey).compile(NO_OPERATION);
+    expect(compileErrors(result), failureSummary(result)).toEqual([]);
+    expect(compileSucceeded(result)).toBe(true);
+    if (tools.pdftotext)
+      expect(await pdfText(path.join(dir.dir, 'paper', 'main.pdf'))).toContain('ok');
+  });
+
   it('a value that is not in the values file prints a placeholder and still compiles', async (ctx) => {
     if (!tools.latexmk) return ctx.skip();
     const { dir, workspace } = await project({ 'acadus-values.tex': '% nothing\n' });
