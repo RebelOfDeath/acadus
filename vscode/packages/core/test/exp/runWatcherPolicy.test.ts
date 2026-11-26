@@ -128,7 +128,7 @@ describe('the run watcher over virtual time (XC-45)', () => {
 
   it('a fake that answers host-unreachable for 40 polls and then finished keeps polling without a failure', async () => {
     const clock = new ManualClock();
-    const s = scripted(clock, (n) =>
+    const s = scripted(clock, (n): Answer =>
       n < 40 ? { fail: 'cannot reach the host', code: 'host-unreachable' } : { state: 'finished' },
     );
     const notices: (string | undefined)[] = [];
