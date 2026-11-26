@@ -1,3 +1,4 @@
+import { activateReview } from '../review';
 import type { FeatureActivator } from './AcadusShell';
 
 /**
@@ -26,5 +27,7 @@ export const FEATURE_ACTIVATORS: readonly FeatureActivator[] = [
       },
     };
   },
+  // E5: the review editor behind Prompts.review. The forms load on their first command (handlers/index.ts).
+  activateReview,
   // import { activateEditor } from '../editor';  -> activateEditor,
 ];
