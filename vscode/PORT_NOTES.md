@@ -1011,3 +1011,133 @@ Use `kind: difference` when VS Code forces a change. Use `kotlin-looks-wrong` wh
 - Workstream: E1
 
 > > > > > > > ws/e1-shell
+
+### The review editor chooses per change and does not edit the current text
+
+- Kind: difference
+- Area: ACT-101, RWR-20, OVL-16, REF-31, SUP-26
+- Kotlin: `ui/PartialAcceptDiffPanel.kt`, `ui/PartialAcceptDiffDialog.kt`
+- TypeScript: `packages/extension/src/review/`, `packages/webview-ui/src/review/`
+- What differs or looks wrong: The plugin shows the current text as an editable side of the IDE diff viewer next to the incoming text and the user pulls hunks across with transfer arrows. The result is the edited text, so the user can also type into it.
+- What was done: The review is a webview with side by side and inline modes. Each hunk has Accept and Reject, there are Accept All and Reject All per file and overall, and the result is the current text with the accepted hunks of the incoming text applied (`ReviewResult`, decision L11). Typing into the current text is not possible in the review; the user edits the file afterwards. VS Code's diff editor has no per-hunk accept in its stable API, which is why the review is a webview.
+- Workstream: E5
+
+### Review texts without the plugin's dashes
+
+- Kind: difference
+- Area: OVL-16, SUP-22, SUP-26
+- Kotlin: `ui/PartialAcceptDiffPanel.kt` (instruction line), `actions/MigrateTemplateAction.kt` (uncommitted changes warning), `ui/TemplateMigrationReviewDialog.kt` (compile status)
+- TypeScript: `packages/webview-ui/src/review/ReviewApp.tsx`, `packages/extension/src/forms/templateFlow.ts`, `packages/extension/src/forms/migrationText.ts`
+- What differs or looks wrong: The plugin texts use a dash in the review instruction ("transfer arrows ... [dash] nothing outside ..."), in the warning ("overwrites the real files [dash] commit your work first") and in the compile warning ("did NOT compile cleanly [dash] review before applying").
+- What was done: The review line reads "Accept the changes you want. Changes you do not accept are left as they are." (the transfer arrows do not exist here). The other two texts use a full stop instead of the dash. The wording is otherwise the plugin's.
+- Workstream: E5
+
+### Closing the review tab discards
+
+- Kind: difference
+- Area: ACT-101, OVL-16
+- Kotlin: `ui/PartialAcceptDiffDialog.kt` (`DialogWrapper` cancel)
+- TypeScript: `packages/extension/src/review/ReviewPanel.ts`
+- What differs or looks wrong: Closing the plugin's dialog with the window button or Escape is Cancel, which is Discard.
+- What was done: Closing the tab, the title bar Discard button and the Discard button all resolve `Prompts.review` with `undefined`. The review is one tab per request, so several reviews can be open; the title bar buttons act on the one in front.
+- Workstream: E5
+
+### Files the review cannot show are left alone
+
+- Kind: difference
+- Area: ACT-101
+- Kotlin: `ui/PartialAcceptDiffPanel.kt`
+- TypeScript: `packages/extension/src/review/session.ts` (`classify`)
+- What differs or looks wrong: The plugin passes every file to the IDE text diff, which has no notion of a binary file in its own code.
+- What was done: A file with a NUL character on either side is shown as not reviewable and keeps its current state (an added binary file is not added, a removed one is not removed). The result for such a file never changes its content. Added and removed text files get the plugin's checkbox (`Add this file`, `Delete this file`), off by default.
+- Workstream: E5
+
+### Line diff details of the review
+
+- Kind: difference
+- Area: RWR-20
+- Kotlin: `ui/PartialAcceptDiffPanel.kt` (IntelliJ `ComparisonManager`)
+- TypeScript: `packages/extension/src/review/hunks.ts`
+- What differs or looks wrong: IntelliJ compares lines without their terminators and aligns changes with its own heuristics.
+- What was done: The review splits text into lines that keep their terminator (`\n`, `\r\n`, `\r`) and compares them whole, so a line that differs only in its ending is a change (shown as `Line endings only`) and a missing final newline is a change of the last line. Any selection of hunks joins back without losing or doubling a terminator. The diff is Myers' algorithm with the common start and end trimmed; above an edit distance of 1800 the differing middle is one hunk, flagged in the file header. Alignment of ambiguous changes can differ from IntelliJ's.
+- Workstream: E5
+
+### Initialize form preview follows the manuscript root
+
+- Kind: difference
+- Area: SUP-02
+- Kotlin: `ui/InitializeProjectDialog.kt` (`updatePreview` is not called for the root field)
+- TypeScript: `packages/webview-ui/src/forms/InitializeForm.tsx`
+- What differs or looks wrong: The plugin refreshes its preview on every template and checkbox change but not when the manuscript root text changes, so after editing the root the preview lists the old folder until another option changes.
+- What was done: The form refreshes the preview (after 120 ms) when the root changes too. The classification of paths into "Will create", "Will add a section to" and "Already there, left as it is" is the plugin's (`packages/extension/src/forms/preview.ts`). Connect to Overleaf still does not change the preview, since it adds no files.
+- Workstream: E5
+
+### Register Producer and Declare Artifact offer a kind list
+
+- Kind: difference
+- Area: PRV-17
+- Kotlin: `ui/RegisterProducerDialog.kt` (kind cell), `ui/DeclareArtifactDialog.kt`
+- TypeScript: `packages/webview-ui/src/forms/RegisterProducerForm.tsx`, `packages/extension/src/forms/values.ts` (`artifactKind`)
+- What differs or looks wrong: The plugin's table cell is free text where `figure` means a figure and anything else a value.
+- What was done: The form offers the two kinds in a list. The host still reads a kind the plugin way (`figure` in any case is a figure, anything else a value), so a message from elsewhere gets the same result. Fields are trimmed and a blank selector or format is left out, as in the plugin. The plugin's dialogs have no validation, so the forms have none either.
+- Workstream: E5
+
+### Connect to Overleaf asks in two input boxes
+
+- Kind: difference
+- Area: OVL-13
+- Kotlin: `ui/OverleafConnectDialog.kt`, `ui/OverleafConnectPanel.kt`, `actions/ConnectOverleafAction.kt`
+- TypeScript: `packages/extension/src/forms/overleafConnect.ts`
+- What differs or looks wrong: The plugin shows one dialog with a text field and a password field.
+- What was done: Two input boxes with the plugin's hints as their prompts: the project, then the token as a password box that is filled with the default token when there is one. The rules after the answers are the plugin's: a blank project does nothing, the token is the typed one, else the one in a pasted authenticated URL, and a blank token deletes the stored one.
+- Workstream: E5
+
+### Zotero search is a quick pick
+
+- Kind: difference
+- Area: ACT-10
+- Kotlin: `ui/ZoteroSearchDialog.kt` (wraps the references panel)
+- TypeScript: `packages/extension/src/forms/quickPicks.ts` (`searchZotero`)
+- What differs or looks wrong: The plugin opens its references panel in a dialog.
+- What was done: The Zotero view (E4) is the list. `searchZotero` is the alternative named in the plan: a quick pick that queries as you type (300 ms after the last key, stale answers dropped) and returns the picked items, which the caller adds to the bibliography. It is not wired to `acadus.searchZoteroLibrary`, whose behaviour is to focus the view.
+- Workstream: E5
+
+### Explain Freshness can regenerate
+
+- Kind: difference
+- Area: PRV-33, decision L2
+- Kotlin: `ui/ExplainFreshnessDialog.kt` (only an OK button)
+- TypeScript: `packages/webview-ui/src/forms/ExplainFreshnessForm.tsx`
+- What differs or looks wrong: The plugin's dialog has only OK.
+- What was done: The view has Refresh (it builds the report again) and, when C2's report says `offerRegenerate` (a version 1 fingerprint that does not match, or a version this build cannot check), Regenerate, which runs `acadus.regenerateElement` for the producer and refreshes. The text and the table are the report of C2's `explainFreshness`.
+- Workstream: E5
+
+### Change Paper Template asks before overwriting with the cancel button first
+
+- Kind: difference
+- Area: SUP-22
+- Kotlin: `actions/MigrateTemplateAction.kt` (`showYesNoDialog`)
+- TypeScript: `packages/extension/src/forms/templateFlow.ts`
+- What differs or looks wrong: The uncommitted-changes warning is a Yes/No dialog.
+- What was done: The warning is a modal at level `danger`, so Cancel is the default button and Enter does not proceed. The buttons are `Proceed Anyway` and `Cancel`; the count is in the text. The template pick is a quick pick with a description per template.
+- Workstream: E5
+
+### A manifest write that fails for another reason than an unreadable manifest propagates
+
+- Kind: kotlin-looks-wrong
+- Area: PRV-17, A1
+- Kotlin: `actions/RegisterProducerAction.kt`, `intention/DeclareArtifactIntention.kt`
+- TypeScript: `packages/extension/src/forms/producerFlows.ts`
+- What differs or looks wrong: Only `ManifestUnreadableException` is caught; any other exception (a file system error while writing) escapes the action and the user gets no message from Acadus.
+- What was done: Ported as it is: only `ManifestUnreadableError` becomes the message "Producer not registered" or "Artifact not declared"; other errors propagate to the command registry, which reports a failing command.
+- Workstream: E5
+
+### The rewrite approval flow uses `Documents` and the editor's undo
+
+- Kind: difference
+- Area: RWR-19
+- Kotlin: `ui/RewriteApprovalFlow.kt` (`tryApplyRewrite`)
+- TypeScript: `packages/extension/src/forms/rewriteApproval.ts`
+- What differs or looks wrong: The plugin replaces the range in the IDE document in a write command and saves.
+- What was done: `Documents.applyEdits` with the text it read as `expectedText`, so an edit that races with typing is refused as "document changed since rewrite was proposed" instead of landing on moved text. The offsets refer to the text of `Documents.readText` (`\n` line endings, decision L10), and a CRLF file keeps its line endings. The skip reasons and their texts are the plugin's, plus the binary case ("is not a text file") for a file with a NUL character.
+- Workstream: E5
