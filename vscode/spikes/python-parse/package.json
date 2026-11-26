@@ -1,0 +1,20 @@
+{
+  "name": "acadus-spike-python-parse",
+  "private": true,
+  "type": "module",
+  "version": "0.0.0",
+  "scripts": {
+    "test": "vitest run",
+    "bench": "node --import tsx scripts/bench.ts"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "tsx": "^4.19.0",
+    "typescript": "^5.6.0",
+    "vitest": "^3.0.0"
+  },
+  "dependencies": {
+    "tree-sitter-python": "0.25.0",
+    "web-tree-sitter": "0.27.2"
+  }
+}

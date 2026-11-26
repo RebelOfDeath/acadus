@@ -1,0 +1,10 @@
+import { TreeSitterDetector } from '../src/treeSitterDetector.js';
+import { grammarWasm, runtimeWasm } from '../src/wasmPaths.js';
+import { makeLargeSource } from './largeSource.js';
+const d = await TreeSitterDetector.create({ runtimeWasm, grammarWasm });
+const src = makeLargeSource(5000);
+const mb = () => +(process.memoryUsage().rss / 1048576).toFixed(0);
+for (let i = 0; i < 20; i++) d.detect(src);
+const a = mb();
+for (let i = 0; i < 400; i++) d.detect(src);
+(globalThis as any).gc?.(); const b = mb(); for (let i = 0; i < 400; i++) d.detect(src); (globalThis as any).gc?.(); console.log(`rss after 20 parses ${a} MB, after 420 parses ${b} MB, after 820 parses ${mb()} MB (gc forced)`);

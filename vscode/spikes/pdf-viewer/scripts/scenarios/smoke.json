@@ -1,0 +1,5 @@
+{"steps":[
+ {"op":"open","pdf":"/tmp/f4spike/iris/paper/main.pdf","mode":"editor","name":"iris"},
+ {"op":"sleep","ms":1500},
+ {"op":"marker","name":"shot:smoke-editor"}
+]}
