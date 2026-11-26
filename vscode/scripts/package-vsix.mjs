@@ -53,7 +53,9 @@ const files = list.stdout
   .map((line) => `extension/${line.replaceAll('\\', '/')}`);
 const unexpected = files.filter((file) => !allowed.some((pattern) => pattern.test(file)));
 if (unexpected.length > 0) {
-  console.error(`The package would contain files that are not on the allow list:\n${unexpected.join('\n')}`);
+  console.error(
+    `The package would contain files that are not on the allow list:\n${unexpected.join('\n')}`,
+  );
   process.exit(1);
 }
 
