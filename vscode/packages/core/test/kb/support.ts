@@ -27,6 +27,8 @@ import {
   KnowledgeBaseServiceKey,
   registerKbServices,
 } from '../../src/kb';
+import { registerIdeationServices } from '../../src/ideation';
+import { registerTrajectoryServices } from '../../src/trajectory';
 import type { SettingValues } from '../../src/testing';
 
 /** Folders made by a test, removed after it. */
@@ -105,7 +107,11 @@ export async function kbWorkspace(options: KbTestOptions = {}): Promise<KbTestWo
       secrets: new InMemorySecrets(),
       state: new InMemoryStateStore(),
     },
-    registrations: options.registrations ?? [registerKbServices],
+    registrations: options.registrations ?? [
+      registerKbServices,
+      registerTrajectoryServices,
+      registerIdeationServices,
+    ],
   });
   return {
     workspace,
