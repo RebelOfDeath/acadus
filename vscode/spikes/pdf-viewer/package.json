@@ -1,0 +1,85 @@
+{
+  "name": "acadus-spike-pdf-viewer",
+  "displayName": "Acadus PDF viewer spike",
+  "description": "F4 spike: pdf.js viewer with SyncTeX in a VS Code webview. Not for release.",
+  "version": "0.0.0",
+  "private": true,
+  "publisher": "acadus-spike",
+  "license": "UNLICENSED",
+  "engines": {
+    "vscode": "^1.146.0"
+  },
+  "main": "./dist/extension.js",
+  "activationEvents": ["onStartupFinished"],
+  "contributes": {
+    "customEditors": [
+      {
+        "viewType": "acadusSpike.pdfViewer",
+        "displayName": "Acadus PDF Viewer",
+        "selector": [
+          {
+            "filenamePattern": "*.pdf"
+          }
+        ],
+        "priority": "default"
+      }
+    ],
+    "commands": [
+      {
+        "command": "acadusSpike.openPreview",
+        "title": "Acadus Spike: Open PDF Preview to the Side"
+      },
+      {
+        "command": "acadusSpike.forwardSync",
+        "title": "Acadus Spike: SyncTeX Forward Search"
+      },
+      {
+        "command": "acadusSpike.toggleFollowCursor",
+        "title": "Acadus Spike: Toggle Follow Cursor"
+      },
+      {
+        "command": "acadusSpike.compile",
+        "title": "Acadus Spike: Compile with latexmk"
+      }
+    ],
+    "keybindings": [
+      {
+        "command": "acadusSpike.forwardSync",
+        "key": "ctrl+alt+j",
+        "mac": "cmd+alt+j",
+        "when": "editorLangId == latex"
+      }
+    ],
+    "configuration": {
+      "title": "Acadus Spike",
+      "properties": {
+        "acadusSpike.followCursor": {
+          "type": "boolean",
+          "default": false,
+          "description": "Scroll the PDF to the caret line (forward SyncTeX) after the caret rests for 200 ms."
+        },
+        "acadusSpike.retainContextWhenHidden": {
+          "type": "boolean",
+          "default": false,
+          "description": "Keep the webview alive when hidden. When false the viewer restores from getState/setState."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "build": "node esbuild.mjs",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "@types/vscode": "1.146.0",
+    "esbuild": "^0.25.0",
+    "playwright-core": "^1.65.1",
+    "typescript": "^5.9.0",
+    "vitest": "^3.2.0"
+  },
+  "dependencies": {
+    "pdfjs-dist": "^6.5.438"
+  }
+}
