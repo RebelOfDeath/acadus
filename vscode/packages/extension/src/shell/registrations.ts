@@ -3,6 +3,8 @@ import {
   InterpreterLocatorKey,
   ManifestReaderKey,
   type ServiceKey,
+  registerExecServices,
+  registerExpServices,
   registerGitServices,
   registerGraphServices,
   registerGroundingServices,
@@ -95,5 +97,7 @@ export const CORE_REGISTRATIONS: readonly ServiceRegistration[] = [
   registerKbServices,
   registerTrajectoryServices,
   registerIdeationServices,
-  // C5: add the registration (registerExecServices, registerExpServices) when it lands on main.
+  // C5: the runners (built-in, acadus-exp) and the experiment services.
+  registerExecServices,
+  registerExpServices,
 ];

@@ -1,7 +1,8 @@
 import * as vscode from 'vscode';
-import type { Disposable } from '@acadus/core';
+import { PropagationServiceKey, resolveSettings, type Disposable } from '@acadus/core';
 import type { AcadusShell } from '../shell/AcadusShell';
-import { handlers } from '../commands/CommandRegistry';
+import { handlers, notAvailableMessage } from '../commands/CommandRegistry';
+import { reviewResults } from '../run/rewriteFlow';
 import { AcadusWebviewViewProvider } from './AcadusWebviewView';
 import { corePorts } from './corePorts';
 import { experimentsHandlers } from './experiments/commands';
@@ -213,5 +214,26 @@ export function activateViews(shell: AcadusShell): RegisteredViews {
     setContext: (key, value) => shell.contextKeys.set(key, value as boolean),
     ports: corePorts,
   };
-  return registerViews(host);
+  return registerViews(host, {
+    // "Regenerate on Target…" runs the producer like the other regenerate commands and hands the result to the
+    // rewrite review of the shell.
+    regenerate: async (workspace, producerId, target) => {
+      const propagation = workspace.tryGet(PropagationServiceKey);
+      if (!propagation) {
+        await shell.platform.prompts.notify({
+          level: 'info',
+          message: notAvailableMessage('Acadus: Regenerate on Target…'),
+        });
+        return;
+      }
+      const result = await shell.platform.prompts.withProgress(
+        { title: `Regenerating ${producerId}`, cancellable: true },
+        (operation) => propagation.regenerateProducer(producerId, operation, { target }),
+      );
+      await reviewResults(workspace, shell.notifications, [result], {
+        timeoutSeconds: resolveSettings((key) => workspace.platform.settings.get(key))
+          .executionTimeoutSeconds,
+      });
+    },
+  });
 }

@@ -9,6 +9,7 @@ import {
 import { notAvailableMessage } from '../commands/CommandRegistry';
 import { targetWorkspace } from '../commands/targets';
 import type { AcadusShell } from '../shell/AcadusShell';
+import { producerIdFrom } from '../views/arguments';
 import { bindingIdOnLine } from './caretBinding';
 import { reviewResults } from './rewriteFlow';
 
@@ -88,8 +89,13 @@ async function regenerateElement(shell: AcadusShell): Promise<void> {
  * work).
  */
 async function propagateFromOutputs(shell: AcadusShell, argument?: unknown): Promise<void> {
-  const binding = typeof argument === 'string' ? undefined : caretBinding();
-  const workspace = await targetWorkspace(shell, binding?.uri ?? argument);
+  // The producer comes as an id (a notification, an agent), or as the node or menu context of a view item.
+  const given = producerIdFrom(argument);
+  const binding = given !== undefined ? undefined : caretBinding();
+  const workspace = await targetWorkspace(
+    shell,
+    binding?.uri ?? (given === undefined ? argument : undefined),
+  );
   if (!workspace) return;
   const graph = workspace.tryGet(ProvenanceGraphServiceKey);
   const propagation = workspace.tryGet(PropagationServiceKey);
@@ -97,7 +103,7 @@ async function propagateFromOutputs(shell: AcadusShell, argument?: unknown): Pro
     await notAvailable(shell, 'Acadus: Propagate from Current Outputs');
     return;
   }
-  let producerId = typeof argument === 'string' ? argument : undefined;
+  let producerId = given;
   if (producerId === undefined && binding) producerId = graph.producerForArtifact(binding.id)?.id;
   if (producerId === undefined) {
     producerId = await shell.platform.prompts.pick(

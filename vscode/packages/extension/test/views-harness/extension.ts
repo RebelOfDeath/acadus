@@ -116,7 +116,23 @@ export async function activate(context: vscode.ExtensionContext): Promise<Harnes
       compare: () => Promise.resolve({ comparison: DEMO_COMPARISON }),
       inFlight: () => Promise.resolve(true),
       filePath: (id) => Promise.resolve(`.acadus/experiments/${id}.yaml`),
-      run: (id) => (record('experiments.run', id), Promise.resolve(ok)),
+      dryRun: (id) => (
+        record('experiments.dryRun', id),
+        Promise.resolve({
+          plan: {
+            experimentId: id,
+            target: null,
+            commit: null,
+            configurations: 3,
+            runs: 12,
+            toRun: 8,
+            skipped: 4,
+            deferred: 0,
+            warnings: [],
+          },
+        })
+      ),
+      run: (id, target) => (record('experiments.run', id, target), Promise.resolve(ok)),
       cancel: (id) => (record('experiments.cancel', id), Promise.resolve(ok)),
       aggregate: (id) => (
         record('experiments.aggregate', id),
@@ -131,9 +147,11 @@ export async function activate(context: vscode.ExtensionContext): Promise<Harnes
       promote: (request) => (
         record('experiments.promote', request),
         Promise.resolve({
-          ok: true as const,
           artifactId: 'lr_sweep_acc',
+          producerId: 'lr-sweep',
           snippet: '\\acadusvalue{lr_sweep_acc}',
+          inserted: false,
+          problems: [],
         })
       ),
       recordResult: (id) => (record('experiments.recordResult', id), Promise.resolve(ok)),

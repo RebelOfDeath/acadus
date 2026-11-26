@@ -11,6 +11,10 @@ import type {
   BibSyncOutcome,
   ExpTargetCheck,
   ExpTargetList,
+  ExperimentPlan,
+  PromotionEditor,
+  PromotionRequest,
+  PromotionResult,
 } from '@acadus/core';
 
 /**
@@ -88,8 +92,10 @@ export interface ExperimentsPort {
   inFlight(): Promise<boolean>;
   /** The project-relative path of the experiment's YAML file, or `undefined` when it does not exist. */
   filePath(id: string): Promise<string | undefined>;
-  /** Start the experiment (`experiment run`). Resolves when it was started, or with the error. */
-  run(id: string): Promise<ActionOutcome>;
+  /** `experiment run --dry-run`: the plan, or the error. */
+  dryRun(id: string, target: string | null): Promise<{ plan: ExperimentPlan } | { error: string }>;
+  /** Start the experiment (`experiment run --detach`) and follow it. Resolves when it was started, or with the error. */
+  run(id: string, target: string | null): Promise<ActionOutcome>;
   cancel(id: string): Promise<ActionOutcome>;
   aggregate(
     id: string,
@@ -97,10 +103,14 @@ export interface ExperimentsPort {
     | { ok: true; runs: number; configurations: number; path: string; unchanged: boolean }
     | { ok: false; message: string }
   >;
-  /** C5 `ExperimentPromotion`: declare the value as an artifact and return the snippet to insert. */
+  /**
+   * C5 `ExperimentPromotion.promote`: declare the value as an artifact and insert its macro through `editor`, if
+   * one is given. `error` is the message of a promotion that could not be done.
+   */
   promote(
-    request: PromoteRequest,
-  ): Promise<{ ok: true; artifactId: string; snippet: string } | { ok: false; message: string }>;
+    request: PromotionRequest,
+    editor?: PromotionEditor,
+  ): Promise<PromotionResult | { error: string }>;
   /** C5 and C6: record the experiment as one result in the knowledge base. */
   recordResult(id: string): Promise<ActionOutcome>;
 }
@@ -108,18 +118,6 @@ export interface ExperimentsPort {
 export interface ActionOutcome {
   readonly ok: boolean;
   readonly message?: string;
-}
-
-/** What to promote: a statistic of a comparison row (a configuration and metric), or the value of one run. */
-export interface PromoteRequest {
-  readonly experimentId: string;
-  readonly metric: string;
-  readonly configId?: string;
-  readonly runId?: string;
-  /** `mean`, `std`, `min` or `max`, for a comparison row. */
-  readonly statistic?: string;
-  /** The number format of the value in the manuscript, for example `%.3f`; empty for the default. */
-  readonly format?: string;
 }
 
 /** The result of `ZoteroAdapter.testConnection`. */

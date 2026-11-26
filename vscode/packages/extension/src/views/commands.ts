@@ -3,7 +3,8 @@ import {
   PropagationServiceKey,
   type AcadusWorkspace,
   type Disposable,
-  type ExpTarget,
+  preselectTarget,
+  shouldAskForTarget,
 } from '@acadus/core';
 import { artifactIdFrom, producerIdFrom, runIdFrom, stringArgument } from './arguments';
 import { OPEN_FILE_COMMAND } from './commandIds';
@@ -149,47 +150,39 @@ async function exportRun(context: CommandContext, runId: string): Promise<void> 
   }
 }
 
-/** The target to preselect: the one last used for the producer, else its `target:`, else the default. Kotlin: `TargetPicker.preselect`. */
-export function preselectTarget(
-  targets: readonly ExpTarget[],
-  defaultName: string | null,
-  last: string | undefined,
-  manifestTarget: string | null | undefined,
-): ExpTarget | undefined {
-  const named = (name: string | null | undefined) =>
-    name ? targets.find((target) => target.name === name && target.valid) : undefined;
-  return (
-    named(last) ??
-    named(manifestTarget) ??
-    named(defaultName) ??
-    targets.find((target) => target.valid && target.isDefault) ??
-    targets.find((target) => target.valid)
-  );
-}
-
-async function regenerateOnTarget(context: CommandContext, argument: unknown): Promise<void> {
+/**
+ * Ask which acadus-exp target a run uses. `always` is the "Regenerate on Target…" menu item, which asks whenever a
+ * valid target exists; a plain run asks only with more than one (parity item RUN-36). The choice is remembered for
+ * the producer, and the implicit local target means passing none. Kotlin: `TargetPicker.choose`.
+ */
+export async function chooseTarget(
+  context: CommandContext,
+  options: { producerId: string; experimentTarget?: string | null; title: string; always: boolean },
+): Promise<{ cancelled: true } | { cancelled: false; target: string | null }> {
   const view = context.hub.context;
-  const producerId = producerIdFrom(argument);
-  if (!view) return await noProject();
-  if (!producerId) return;
+  if (!view) return { cancelled: true };
   const { workspace, ports } = view;
   const prompts = workspace.platform.prompts;
   const catalog = await ports.targets.list();
   if (catalog.error) {
+    if (!options.always) return { cancelled: false, target: null };
     await prompts.notify({ level: 'warning', message: catalog.error });
-    return;
+    return { cancelled: true };
   }
   const valid = catalog.targets.filter((target) => target.valid);
-  if (valid.length === 0) {
+  if (options.always && valid.length === 0) {
     await prompts.notify({
       level: 'warning',
       message: 'No valid acadus-exp target is configured.',
     });
-    return;
+    return { cancelled: true };
   }
-  const producer = view.model.snapshot.graph.producers.find((p) => p.id === producerId);
-  const last = workspace.platform.state.get('acadus.lastTargets')[producerId];
-  const initial = preselectTarget(valid, catalog.default, last, producer?.target);
+  if (!options.always && !shouldAskForTarget('acadus-exp', catalog)) {
+    return { cancelled: false, target: null };
+  }
+  const producer = view.model.snapshot.graph.producers.find((p) => p.id === options.producerId);
+  const last = workspace.platform.state.get('acadus.lastTargets')[options.producerId];
+  const initial = preselectTarget(catalog, last, options.experimentTarget ?? producer?.target);
   const choice = await prompts.pick(
     valid.map((target) => ({
       value: target,
@@ -199,20 +192,33 @@ async function regenerateOnTarget(context: CommandContext, argument: unknown): P
         .join(', '),
       picked: target === initial,
     })),
-    { title: `Run ${producerId} on a target`, placeholder: 'Choose where to run' },
+    { title: options.title, placeholder: 'Choose where to run' },
   );
-  if (!choice) return;
-  // The implicit local target has no name acadus-exp accepts; choosing it means passing none.
+  if (!choice) return { cancelled: true };
   const name = choice.implicit ? null : choice.name;
   const remembered = { ...workspace.platform.state.get('acadus.lastTargets') };
-  if (name) remembered[producerId] = name;
-  else delete remembered[producerId];
+  if (name) remembered[options.producerId] = name;
+  else delete remembered[options.producerId];
   await workspace.platform.state.update('acadus.lastTargets', remembered);
+  return { cancelled: false, target: name };
+}
+
+async function regenerateOnTarget(context: CommandContext, argument: unknown): Promise<void> {
+  const view = context.hub.context;
+  const producerId = producerIdFrom(argument);
+  if (!view) return await noProject();
+  if (!producerId) return;
+  const choice = await chooseTarget(context, {
+    producerId,
+    title: `Run ${producerId} on a target`,
+    always: true,
+  });
+  if (choice.cancelled) return;
   if (context.regenerate) {
-    await context.regenerate(workspace, producerId, name);
+    await context.regenerate(view.workspace, producerId, choice.target);
     return;
   }
-  await regenerateDirectly(workspace, producerId, name);
+  await regenerateDirectly(view.workspace, producerId, choice.target);
 }
 
 /** The flow without E1's rewrite review: run the producer on the target and say what happened. */

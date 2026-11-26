@@ -39,11 +39,12 @@ export function defaultPorts(workspace: AcadusWorkspace): ViewPorts {
       compare: () => Promise.resolve({ error: `Experiments ${NOT_YET}` }),
       inFlight: () => Promise.resolve(false),
       filePath: () => Promise.resolve(undefined),
+      dryRun: () => Promise.resolve({ error: `Running an experiment ${NOT_YET}` }),
       run: () => Promise.resolve({ ok: false, message: `Running an experiment ${NOT_YET}` }),
       cancel: () => Promise.resolve({ ok: false, message: `Cancelling an experiment ${NOT_YET}` }),
       aggregate: () =>
         Promise.resolve({ ok: false, message: `Aggregating an experiment ${NOT_YET}` }),
-      promote: () => Promise.resolve({ ok: false, message: `Promoting a value ${NOT_YET}` }),
+      promote: () => Promise.resolve({ error: `Promoting a value ${NOT_YET}` }),
       recordResult: () => Promise.resolve({ ok: false, message: `Recording a result ${NOT_YET}` }),
     },
     zotero: {

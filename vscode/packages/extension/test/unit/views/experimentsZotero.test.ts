@@ -5,11 +5,9 @@ import type {
   ExperimentEntry,
   ExperimentStatus,
   ExpCounts,
-  ExpTarget,
 } from '@acadus/core';
 import type { ExperimentsState } from '@acadus/webview-ui/views/experiments/protocol';
 import type { ZTrackedList } from '@acadus/webview-ui/views/zotero/protocol';
-import { preselectTarget } from '../../../src/views/commands';
 import { ExperimentsController } from '../../../src/views/experiments/ExperimentsController';
 import {
   compareEmptyText,
@@ -419,7 +417,8 @@ function experimentsPort(over: Partial<ExperimentsPort> = {}): ExperimentsPort {
     cancel: () => Promise.resolve(ok),
     aggregate: () =>
       Promise.resolve({ ok: true, runs: 1, configurations: 1, path: 'p', unchanged: false }),
-    promote: () => Promise.resolve({ ok: false, message: 'x' }),
+    dryRun: () => Promise.resolve({ error: 'x' }),
+    promote: () => Promise.resolve({ error: 'x' }),
     recordResult: () => Promise.resolve(ok),
     ...over,
   };
@@ -617,39 +616,6 @@ describe('ExperimentsController', () => {
     await project.test.platform.clock.advance(REFRESH_DELAY_MS);
     await settle();
     expect(webview.events('state')).toHaveLength(2);
-  });
-});
-
-describe('preselectTarget', () => {
-  const target = (name: string, over: Partial<ExpTarget> = {}): ExpTarget => ({
-    name,
-    valid: true,
-    isDefault: false,
-    host: 'local',
-    scheduler: 'direct',
-    env: 'venv',
-    problems: [],
-    implicit: false,
-    ...over,
-  });
-  const list = [
-    target('a'),
-    target('b', { isDefault: true }),
-    target('c'),
-    target('bad', { valid: false }),
-  ];
-
-  it('prefers the last target, then the producer target, then the default', () => {
-    expect(preselectTarget(list, 'b', 'c', 'a')?.name).toBe('c');
-    expect(preselectTarget(list, 'b', undefined, 'a')?.name).toBe('a');
-    expect(preselectTarget(list, 'c', undefined, undefined)?.name).toBe('c');
-    expect(preselectTarget(list, null, undefined, undefined)?.name).toBe('b');
-  });
-
-  it('skips a target that is invalid or gone', () => {
-    expect(preselectTarget(list, null, 'bad', 'gone')?.name).toBe('b');
-    expect(preselectTarget([target('x')], null, undefined, undefined)?.name).toBe('x');
-    expect(preselectTarget([], null, undefined, undefined)).toBeUndefined();
   });
 });
 

@@ -3,7 +3,8 @@ import { experimentIdFrom, runIdFrom, stringArgument } from '../arguments';
 import type { CommandContext } from '../commands';
 import { openRunLogs } from '../commands';
 import { openProjectFile } from '../files';
-import type { PromoteRequest } from '../ports';
+import type { PromotionEditor, PromotionRequest } from '@acadus/core';
+import { chooseTarget } from '../commands';
 import { formatNumber } from './format';
 
 type Handler = (...args: unknown[]) => unknown;
@@ -55,11 +56,39 @@ export function experimentsHandlers(context: CommandContext): Record<string, Han
     },
     'acadus.experiments.run': async (argument) => {
       const id = await resolveId(context, argument);
-      const port = ports();
-      if (!id || !port) return;
+      const view = context.hub.context;
+      if (!id || !view) return;
+      const port = view.ports.experiments;
+      const listed = await port.list();
+      const entry = listed.entries.find((e) => e.id === id);
+      if (entry && !entry.valid) {
+        say('warning', `Experiment ${id} is invalid and cannot run: ${entry.problems.join('; ')}`);
+        return;
+      }
+      const choice = await chooseTarget(context, {
+        producerId: entry?.producer ?? id,
+        experimentTarget: entry?.target ?? null,
+        title: `Run ${id} on a target`,
+        always: false,
+      });
+      if (choice.cancelled) return;
+      // The plan first, so a run that starts nothing new, or a lot, is seen before it starts.
+      const planned = await port.dryRun(id, choice.target);
+      if ('error' in planned) {
+        say('error', `Experiment ${id} did not start: ${planned.error}`);
+        return;
+      }
+      const { plan } = planned;
+      const yes = await view.workspace.platform.prompts.confirm({
+        title: `Run experiment ${id}`,
+        message: `Run experiment ${id}${plan.target ? ` on ${plan.target}` : ''}?`,
+        detail: `${plan.configurations} configurations, ${plan.runs} runs: ${plan.toRun} to run, ${plan.skipped} reused${plan.deferred > 0 ? `, ${plan.deferred} deferred` : ''}.${plan.warnings.length > 0 ? `\n\n${plan.warnings.join('\n')}` : ''}`,
+        confirmLabel: 'Run',
+      });
+      if (!yes) return;
       const result = await vscode.window.withProgress(
         { location: vscode.ProgressLocation.Window, title: `Starting experiment ${id}` },
-        () => port.run(id),
+        () => port.run(id, choice.target),
       );
       if (!result.ok)
         say('error', `Experiment ${id} did not start: ${result.message ?? 'unknown error'}`);
@@ -174,24 +203,21 @@ async function promote(context: CommandContext, argument: unknown): Promise<void
   });
   if (format === undefined) return;
 
-  const request: PromoteRequest = {
+  const request: PromotionRequest = {
     experimentId,
     metric,
     ...(configId !== undefined ? { configId } : {}),
     ...(runId !== undefined ? { runId } : {}),
-    ...(statistic !== undefined ? { statistic } : {}),
+    ...(statistic !== undefined ? { stat: statistic } : {}),
     ...(format.trim() !== '' ? { format: format.trim() } : {}),
   };
-  const result = await view.ports.experiments.promote(request);
-  if (!result.ok) {
-    say('warning', result.message || 'The value could not be promoted.');
+  const result = await view.ports.experiments.promote(request, texEditor());
+  if ('error' in result) {
+    say('warning', result.error || 'The value could not be promoted.');
     return;
   }
-  const editor = vscode.window.visibleTextEditors.find(
-    (e) => e.document.languageId === 'latex' || e.document.fileName.endsWith('.tex'),
-  );
-  if (editor) {
-    await editor.edit((edit) => edit.insert(editor.selection.active, result.snippet));
+  for (const problem of result.problems) say('warning', problem);
+  if (result.inserted) {
     say('info', `Inserted ${result.snippet}.`);
   } else {
     await vscode.env.clipboard.writeText(result.snippet);
@@ -200,4 +226,19 @@ async function promote(context: CommandContext, argument: unknown): Promise<void
       `Declared ${result.artifactId}. No .tex file was open, so ${result.snippet} is on the clipboard: paste it where the number belongs.`,
     );
   }
+}
+
+/** The visible `.tex` editor, as the place the macro goes into. `undefined` when none is open. */
+function texEditor(): PromotionEditor | undefined {
+  const editor = vscode.window.visibleTextEditors.find(
+    (e) => e.document.languageId === 'latex' || e.document.fileName.endsWith('.tex'),
+  );
+  if (!editor) return undefined;
+  return {
+    insertAtCaret: async (text) => {
+      const done = await editor.edit((edit) => edit.insert(editor.selection.active, text));
+      if (done) await editor.document.save();
+      return done;
+    },
+  };
 }

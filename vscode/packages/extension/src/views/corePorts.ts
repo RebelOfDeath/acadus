@@ -1,13 +1,27 @@
 import {
   BibSyncServiceKey,
+  ExperimentPromotionError,
+  ExperimentPromotionKey,
+  ExperimentServiceKey,
+  NO_OPERATION,
+  RunMonitorKey,
+  TargetCatalogKey,
   LaTeXPdfSyncServiceKey,
   paperTemplateFromId,
   RunExportServiceKey,
   RunRecordStoreKey,
   ZoteroAdapterKey,
   type AcadusWorkspace,
+  type ExperimentService,
 } from '@acadus/core';
-import type { BibliographyPort, FactsPort, RunsPort, ViewPorts, ZoteroLibraryPort } from './ports';
+import type {
+  BibliographyPort,
+  ExperimentsPort,
+  FactsPort,
+  RunsPort,
+  ViewPorts,
+  ZoteroLibraryPort,
+} from './ports';
 import { RUNS_LIMIT, runEntryFromRecord } from './runs/FileRunsSource';
 
 /**
@@ -45,16 +59,8 @@ export function corePorts(workspace: AcadusWorkspace): Partial<ViewPorts> {
         (await records.list({ limit: RUNS_LIMIT })).some(
           ({ record }) => record.state === 'queued' || record.state === 'running',
         ),
-      cancel: () =>
-        Promise.resolve({
-          ok: false,
-          message: 'Cancelling a run is not available in this build yet.',
-        }),
-      refresh: () =>
-        Promise.resolve({
-          ok: false,
-          message: 'Refreshing a run is not available in this build yet.',
-        }),
+      cancel: (runId) => monitorAction(workspace.tryGet(RunMonitorKey), 'cancel', runId),
+      refresh: (runId) => monitorAction(workspace.tryGet(RunMonitorKey), 'refresh', runId),
       export: async (runId) => {
         if (!exporter)
           return { ok: false, message: 'Exporting a run is not available in this build yet.' };
@@ -66,6 +72,14 @@ export function corePorts(workspace: AcadusWorkspace): Partial<ViewPorts> {
       },
     };
     ports.runs = runs;
+  }
+
+  const experiments = workspace.tryGet(ExperimentServiceKey);
+  if (experiments) ports.experiments = experimentsPort(workspace, experiments);
+
+  const targets = workspace.tryGet(TargetCatalogKey);
+  if (targets) {
+    ports.targets = { list: () => targets.list(), check: (name) => targets.check(name) };
   }
 
   const zotero = workspace.tryGet(ZoteroAdapterKey);
@@ -98,4 +112,82 @@ export function corePorts(workspace: AcadusWorkspace): Partial<ViewPorts> {
     ports.bibliography = bibliography;
   }
   return ports;
+}
+
+/** Cancel or refresh a run through acadus-exp. `undefined` from the monitor means acadus-exp did not answer. */
+async function monitorAction(
+  monitor:
+    { cancel(id: string): Promise<unknown>; refresh(id: string): Promise<unknown> } | undefined,
+  action: 'cancel' | 'refresh',
+  runId: string,
+): Promise<{ ok: boolean; message?: string }> {
+  if (!monitor) return { ok: false, message: 'acadus-exp is not available in this build yet.' };
+  const summary = await monitor[action](runId);
+  return summary === undefined
+    ? {
+        ok: false,
+        message: `acadus-exp did not answer. Is it installed and the runner of this project?`,
+      }
+    : { ok: true };
+}
+
+const experimentFile = (id: string) => `.acadus/experiments/${id}.yaml`;
+
+function experimentsPort(workspace: AcadusWorkspace, service: ExperimentService): ExperimentsPort {
+  const promotion = workspace.tryGet(ExperimentPromotionKey);
+  const outcome = (answer: { ok: true } | { ok: false; error: string }) =>
+    answer.ok ? { ok: true as const } : { ok: false as const, message: answer.error };
+  return {
+    runnerIsExp: () => service.isAcadusExpRunner(),
+    list: async () => {
+      const answer = await service.list();
+      return answer.ok ? { entries: answer.value } : { entries: [], error: answer.error };
+    },
+    status: async (id) => {
+      const answer = await service.status(id);
+      return answer.ok ? { status: answer.value } : { error: answer.error };
+    },
+    compare: async (id) => {
+      const answer = await service.compare(id);
+      return answer.ok ? { comparison: answer.value } : { error: answer.error };
+    },
+    inFlight: async () => (await service.experimentsInFlight()).length > 0,
+    filePath: async (id) =>
+      (await workspace.platform.fs.stat(workspace.resolve(experimentFile(id))))?.type === 'file'
+        ? experimentFile(id)
+        : undefined,
+    dryRun: async (id, target) => {
+      const answer = await service.dryRun(id, target);
+      return answer.ok ? { plan: answer.value } : { error: answer.error };
+    },
+    run: async (id, target) => outcome(await service.start(id, target)),
+    cancel: async (id) => outcome(await service.cancel(id)),
+    aggregate: async (id) => {
+      const answer = await service.aggregate(id);
+      return answer.ok
+        ? {
+            ok: true,
+            runs: answer.value.runs,
+            configurations: answer.value.configurations,
+            path: answer.value.path ?? '',
+            unchanged: answer.value.reused,
+          }
+        : { ok: false, message: answer.error };
+    },
+    promote: async (request, editor) => {
+      if (!promotion) return { error: 'Promoting a value is not available in this build yet.' };
+      try {
+        return await promotion.promote(request, editor, NO_OPERATION);
+      } catch (error) {
+        if (error instanceof ExperimentPromotionError) return { error: error.message };
+        throw error;
+      }
+    },
+    // The Record Result form (E5) asks for the outcome and the statement first.
+    recordResult: () =>
+      Promise.resolve({
+        ok: false,
+        message: 'Recording a result needs its form, which is not available in this build yet.',
+      }),
+  };
 }
