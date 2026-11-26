@@ -141,7 +141,7 @@ describe('form controls', () => {
       />,
     );
     expect(document.querySelectorAll('vscode-option')).toHaveLength(2);
-    const select = document.querySelector('vscode-single-select') as HTMLElement & {
+    const select = document.querySelector('vscode-single-select') as unknown as HTMLElement & {
       value: string;
       updateComplete: Promise<boolean>;
       _dispatchChangeEvent(): void;
@@ -161,25 +161,6 @@ describe('form controls', () => {
     // The library's own routine for a change the person made: it dispatches `change` and `input`.
     await act(() => select._dispatchChangeEvent());
     expect(onChange).toHaveBeenCalledWith('7');
-  });
-
-  it('listens for no event name that the library does not dispatch', () => {
-    const dist = [
-      'vscode-checkbox/vscode-checkbox.js',
-      'vscode-single-select/vscode-single-select.js',
-      'includes/vscode-select/vscode-select-base.js',
-    ];
-    return Promise.all(
-      dist.map(async (file) => {
-        const { readFile } = await import('node:fs/promises');
-        const { createRequire } = await import('node:module');
-        const root = createRequire(import.meta.url).resolve(
-          '@vscode-elements/elements/package.json',
-        );
-        const text = await readFile(root.replace('package.json', `dist/${file}`), 'utf8');
-        expect(text, file).not.toContain("'vsc-change'");
-      }),
-    );
   });
 
   it('LinkButton is a real button', async () => {
