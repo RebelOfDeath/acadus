@@ -13,6 +13,8 @@ import {
   type PlanContext,
 } from '../../../src/import/plan';
 
+const BOM = String.fromCharCode(0xfeff);
+
 const ROOT = '/work/my project';
 
 function project(options: string): string {
@@ -149,7 +151,7 @@ describe('missing, empty and malformed files', () => {
   });
 
   it('reads a file with a byte order mark and CRLF line endings', async () => {
-    const xml = `﻿${project('<option name="latexPdfSync" value="AUTO"/>')}`.replaceAll(
+    const xml = `${BOM}${project('<option name="latexPdfSync" value="AUTO"/>')}`.replaceAll(
       '\n',
       '\r\n',
     );

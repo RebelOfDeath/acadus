@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { parseIdeaState } from '../../../src/import/ideaState';
 import { MAX_XML_LENGTH, parseXml } from '../../../src/import/xml';
 
+const BOM = String.fromCharCode(0xfeff);
+
 function root(text: string) {
   const parsed = parseXml(text);
   if (!parsed.ok) throw new Error(parsed.error);
@@ -45,7 +47,7 @@ describe('parseXml', () => {
   });
 
   it('reads a file with a byte order mark and CRLF line endings', () => {
-    const doc = root('﻿<?xml version="1.0"?>\r\n<project>\r\n  <a x="1"/>\r\n</project>\r\n');
+    const doc = root(BOM + '<?xml version="1.0"?>\r\n<project>\r\n  <a x="1"/>\r\n</project>\r\n');
     expect(doc.children[0]?.attributes['x']).toBe('1');
   });
 
