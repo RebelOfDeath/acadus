@@ -53,7 +53,7 @@ export default defineConfig(
   },
   {
     // The vitest and extension unit tests are not type-checked against the editor API.
-    files: ['**/*.test.ts'],
+    files: ['**/*.test.{ts,tsx}'],
     rules: {
       '@typescript-eslint/no-non-null-assertion': 'off',
     },

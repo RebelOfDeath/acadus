@@ -1,0 +1,663 @@
+@import '@vscode/codicons/dist/codicon.css';
+
+/*
+ * The kit stylesheet. Colours, fonts and spacing come from the editor's theme variables only, so light, dark and
+ * high-contrast themes work without extra rules. Sizes use rem-free pixel steps of a 4 px grid.
+ */
+
+:root {
+  --acadus-gap: 8px;
+  --acadus-gap-small: 4px;
+  --acadus-row-height: 24px;
+  --acadus-radius: 3px;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  color: var(--vscode-foreground);
+  background: transparent;
+  font-family: var(--vscode-font-family);
+  font-size: var(--vscode-font-size);
+  font-weight: var(--vscode-font-weight);
+  line-height: 1.4;
+}
+
+#root {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
+h1,
+h2,
+h3,
+p {
+  margin: 0;
+}
+
+a,
+.acadus-link {
+  color: var(--vscode-textLink-foreground);
+  text-decoration: none;
+  cursor: pointer;
+  background: none;
+  border: 0;
+  padding: 0;
+  font: inherit;
+}
+
+a:hover,
+.acadus-link:hover {
+  color: var(--vscode-textLink-activeForeground);
+  text-decoration: underline;
+}
+
+:focus-visible {
+  outline: 1px solid var(--vscode-focusBorder);
+  outline-offset: -1px;
+}
+
+.acadus-muted {
+  color: var(--vscode-descriptionForeground);
+}
+
+.acadus-visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Icons: codicon glyphs sized to the text. */
+.acadus-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 16px;
+  height: 16px;
+  font-size: 16px;
+  line-height: 1;
+}
+
+.acadus-icon--passed {
+  color: var(--vscode-testing-iconPassed);
+}
+.acadus-icon--failed,
+.acadus-icon--error {
+  color: var(--vscode-errorForeground);
+}
+.acadus-icon--warning {
+  color: var(--vscode-editorWarning-foreground);
+}
+.acadus-icon--info {
+  color: var(--vscode-editorInfo-foreground);
+}
+.acadus-icon--queued,
+.acadus-icon--skipped {
+  color: var(--vscode-descriptionForeground);
+}
+.acadus-icon--running {
+  color: var(--vscode-progressBar-background);
+}
+
+/* Toolbar and icon buttons. */
+.acadus-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-height: 28px;
+  padding: 2px var(--acadus-gap);
+}
+
+.acadus-toolbar__spacer {
+  flex: 1;
+}
+
+.acadus-toolbar__separator {
+  align-self: stretch;
+  width: 1px;
+  margin: 4px 2px;
+  background: var(--vscode-toolbar-hoverBackground);
+}
+
+.acadus-icon-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 3px;
+  color: var(--vscode-icon-foreground);
+  background: none;
+  border: 1px solid transparent;
+  border-radius: 5px;
+  font: inherit;
+  cursor: pointer;
+}
+
+.acadus-icon-button:hover:not(:disabled) {
+  background: var(--vscode-toolbar-hoverBackground);
+}
+
+.acadus-icon-button:active:not(:disabled) {
+  background: var(--vscode-toolbar-activeBackground);
+}
+
+.acadus-icon-button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.acadus-icon-button--labelled {
+  padding: 0 6px;
+  color: var(--vscode-foreground);
+}
+
+/* Sections: a header row like the editor's own pane headers. */
+.acadus-section {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.acadus-section__bar {
+  display: flex;
+  align-items: center;
+  padding-right: var(--acadus-gap);
+  color: var(--vscode-sideBarSectionHeader-foreground, var(--vscode-foreground));
+  background: var(--vscode-sideBarSectionHeader-background, transparent);
+  border-top: 1px solid var(--vscode-sideBarSectionHeader-border, transparent);
+}
+
+.acadus-section__header {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 4px;
+  min-height: 22px;
+  padding: 0 0 0 2px;
+  color: inherit;
+  background: none;
+  border: 0;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  text-align: left;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.acadus-section__header:focus-visible {
+  outline-offset: -1px;
+}
+
+.acadus-section__title {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.acadus-section__count {
+  font-weight: 400;
+  color: var(--vscode-descriptionForeground);
+  text-transform: none;
+}
+
+.acadus-section__body {
+  min-height: 0;
+}
+
+/* Empty states. */
+.acadus-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--acadus-gap-small);
+  padding: 12px var(--acadus-gap);
+}
+
+.acadus-empty__title {
+  font-weight: 600;
+}
+
+.acadus-empty__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--acadus-gap);
+  margin-top: var(--acadus-gap-small);
+}
+
+/* Banners. */
+.acadus-banner {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--acadus-gap);
+  margin: var(--acadus-gap);
+  padding: 6px var(--acadus-gap);
+  border: 1px solid var(--vscode-inputValidation-infoBorder);
+  border-radius: var(--acadus-radius);
+  background: var(--vscode-inputValidation-infoBackground);
+}
+
+.acadus-banner--warning {
+  border-color: var(--vscode-inputValidation-warningBorder);
+  background: var(--vscode-inputValidation-warningBackground);
+}
+
+.acadus-banner--error {
+  border-color: var(--vscode-inputValidation-errorBorder);
+  background: var(--vscode-inputValidation-errorBackground);
+}
+
+.acadus-banner__body {
+  flex: 1;
+  min-width: 0;
+}
+
+.acadus-banner__title {
+  font-weight: 600;
+}
+
+.acadus-banner__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--acadus-gap);
+  margin-top: var(--acadus-gap-small);
+}
+
+/* Badges. */
+.acadus-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+  white-space: nowrap;
+}
+
+.acadus-badge__label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.acadus-count {
+  display: inline-block;
+  min-width: 18px;
+  padding: 0 5px;
+  border-radius: 9px;
+  color: var(--vscode-badge-foreground);
+  background: var(--vscode-badge-background);
+  font-size: 11px;
+  line-height: 16px;
+  text-align: center;
+}
+
+/* Progress bar. */
+.acadus-progress {
+  display: flex;
+  width: 100%;
+  min-width: 48px;
+  height: 4px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: var(--vscode-scrollbarSlider-background);
+}
+
+.acadus-progress__part {
+  height: 100%;
+}
+.acadus-progress__part--passed {
+  background: var(--vscode-testing-iconPassed);
+}
+.acadus-progress__part--failed {
+  background: var(--vscode-testing-iconFailed);
+}
+.acadus-progress__part--running {
+  background: var(--vscode-progressBar-background);
+}
+
+/* Tables and lists: one row model, virtualised. */
+.acadus-grid {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  outline-offset: -1px;
+}
+
+.acadus-grid__content {
+  position: relative;
+}
+
+.acadus-grid__header {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  height: 22px;
+  background: var(--vscode-sideBar-background, var(--vscode-editor-background));
+  overflow: hidden;
+  border-bottom: 1px solid
+    var(--vscode-editorWidget-border, var(--vscode-widget-border, transparent));
+  color: var(--vscode-descriptionForeground);
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+}
+
+.acadus-grid__heading-cell {
+  display: flex;
+  min-width: 0;
+}
+
+.acadus-grid__heading-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.acadus-grid__heading--end {
+  justify-content: flex-end;
+}
+
+.acadus-grid__heading {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  padding: 0 6px;
+  height: 22px;
+  color: inherit;
+  background: none;
+  border: 0;
+  font: inherit;
+  text-align: left;
+  cursor: default;
+}
+
+.acadus-grid__heading--sortable {
+  cursor: pointer;
+}
+
+.acadus-grid__heading--sortable:hover {
+  color: var(--vscode-foreground);
+}
+
+.acadus-grid__viewport {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+
+.acadus-grid__row {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-width: max-content;
+  height: var(--acadus-row-height);
+  cursor: default;
+}
+
+.acadus-grid__row:hover {
+  background: var(--vscode-list-hoverBackground);
+}
+
+.acadus-grid__row[aria-selected='true'] {
+  color: var(--vscode-list-inactiveSelectionForeground, inherit);
+  background: var(--vscode-list-inactiveSelectionBackground);
+}
+
+.acadus-grid:focus-within .acadus-grid__row[aria-selected='true'] {
+  color: var(--vscode-list-activeSelectionForeground);
+  background: var(--vscode-list-activeSelectionBackground);
+}
+
+.acadus-grid:focus-within .acadus-grid__row[aria-selected='true'] .acadus-muted {
+  color: inherit;
+  opacity: 0.8;
+}
+
+.acadus-grid__row--active {
+  outline: 1px dotted var(--vscode-focusBorder);
+  outline-offset: -1px;
+}
+
+.acadus-grid:focus-visible {
+  outline: none;
+}
+
+.acadus-grid:focus-visible .acadus-grid__row--active {
+  outline: 1px solid var(--vscode-focusBorder);
+}
+
+.acadus-grid__cell {
+  min-width: 0;
+  padding: 0 6px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.acadus-grid__cell--end {
+  text-align: right;
+}
+
+.acadus-grid__empty {
+  padding: 12px var(--acadus-gap);
+}
+
+/* Trees. */
+.acadus-tree {
+  outline: none;
+}
+
+.acadus-tree__item {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: var(--acadus-row-height);
+  padding-right: 6px;
+  cursor: default;
+  white-space: nowrap;
+}
+
+.acadus-tree__item:hover {
+  background: var(--vscode-list-hoverBackground);
+}
+
+.acadus-tree__item[aria-selected='true'] {
+  color: var(--vscode-list-inactiveSelectionForeground, inherit);
+  background: var(--vscode-list-inactiveSelectionBackground);
+}
+
+.acadus-tree:focus-within .acadus-tree__item[aria-selected='true'] {
+  color: var(--vscode-list-activeSelectionForeground);
+  background: var(--vscode-list-activeSelectionBackground);
+}
+
+.acadus-tree__twistie {
+  display: inline-flex;
+  width: 16px;
+  height: 16px;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+}
+
+.acadus-tree__label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Split panes. */
+.acadus-split {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+}
+
+.acadus-split--vertical {
+  flex-direction: column;
+}
+
+.acadus-split__pane {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.acadus-split__pane--fill {
+  flex: 1;
+}
+
+.acadus-split__separator {
+  flex: none;
+  position: relative;
+  background: var(--vscode-sash-hoverBorder, transparent);
+  opacity: 0;
+}
+
+.acadus-split--vertical > .acadus-split__separator {
+  height: 4px;
+  margin: -2px 0;
+  z-index: 1;
+  cursor: ns-resize;
+}
+
+.acadus-split--horizontal > .acadus-split__separator {
+  width: 4px;
+  margin: 0 -2px;
+  z-index: 1;
+  cursor: ew-resize;
+}
+
+.acadus-split__separator:hover,
+.acadus-split__separator:focus-visible,
+.acadus-split__separator--dragging {
+  opacity: 1;
+}
+
+/* Tabs. */
+.acadus-tabs {
+  display: flex;
+  flex: none;
+  gap: var(--acadus-gap);
+  padding: 0 var(--acadus-gap);
+  border-bottom: 1px solid
+    var(--vscode-editorWidget-border, var(--vscode-widget-border, transparent));
+}
+
+.acadus-tab {
+  padding: 4px 2px;
+  color: var(--vscode-descriptionForeground);
+  background: none;
+  border: 0;
+  border-bottom: 1px solid transparent;
+  font: inherit;
+  cursor: pointer;
+}
+
+.acadus-tab:hover {
+  color: var(--vscode-foreground);
+}
+
+.acadus-tab[aria-selected='true'] {
+  color: var(--vscode-foreground);
+  border-bottom-color: var(--vscode-focusBorder);
+}
+
+/* Form rows. */
+.acadus-field {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.acadus-row {
+  display: flex;
+  align-items: center;
+  gap: var(--acadus-gap);
+}
+
+vscode-textfield,
+vscode-single-select {
+  width: 100%;
+}
+
+/* Toasts. */
+.acadus-toast {
+  position: absolute;
+  left: var(--acadus-gap);
+  right: var(--acadus-gap);
+  bottom: var(--acadus-gap);
+  padding: 6px var(--acadus-gap);
+  color: var(--vscode-notifications-foreground);
+  background: var(--vscode-notifications-background);
+  border: 1px solid var(--vscode-notifications-border, transparent);
+  border-radius: var(--acadus-radius);
+  box-shadow: 0 0 8px 2px var(--vscode-widget-shadow);
+}
+
+/* High contrast themes get solid borders instead of tinted fills. */
+.vscode-high-contrast .acadus-banner,
+.vscode-high-contrast-light .acadus-banner,
+.vscode-high-contrast .acadus-toast,
+.vscode-high-contrast-light .acadus-toast {
+  border-color: var(--vscode-contrastBorder);
+  background: transparent;
+}
+
+.vscode-high-contrast .acadus-grid__row[aria-selected='true'],
+.vscode-high-contrast-light .acadus-grid__row[aria-selected='true'],
+.vscode-high-contrast .acadus-tree__item[aria-selected='true'],
+.vscode-high-contrast-light .acadus-tree__item[aria-selected='true'] {
+  outline: 1px solid var(--vscode-contrastActiveBorder, var(--vscode-focusBorder));
+  outline-offset: -1px;
+}
+
+.vscode-high-contrast .acadus-grid__row:hover,
+.vscode-high-contrast-light .acadus-grid__row:hover,
+.vscode-high-contrast .acadus-tree__item:hover,
+.vscode-high-contrast-light .acadus-tree__item:hover {
+  outline: 1px dashed var(--vscode-contrastActiveBorder, var(--vscode-focusBorder));
+  outline-offset: -1px;
+}
+
+.vscode-high-contrast .acadus-icon-button:hover:not(:disabled),
+.vscode-high-contrast-light .acadus-icon-button:hover:not(:disabled) {
+  border-color: var(--vscode-contrastActiveBorder, var(--vscode-focusBorder));
+}
+
+.vscode-high-contrast .acadus-section__bar,
+.vscode-high-contrast-light .acadus-section__bar {
+  border-top-color: var(--vscode-contrastBorder);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

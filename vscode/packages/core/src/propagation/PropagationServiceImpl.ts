@@ -9,6 +9,7 @@ import {
   ProvenanceGraphServiceKey,
   StalenessDetectorKey,
 } from '../contracts';
+import { VcsProvenanceServiceKey } from '../git/VcsProvenanceService';
 import { LaTeXBindingParser } from '../latex/LaTeXBindingParser';
 import { LaTeXPdfSyncServiceKey } from '../latex/LaTeXPdfSyncService';
 import { LaTeXValuePropagator } from '../latex/LaTeXValuePropagator';
@@ -18,19 +19,13 @@ import { executionSucceeded } from '../model/execution';
 import type { ArtifactUpdate, ProposedRewrite, PropagationResult } from '../model/propagation';
 import type { Binding, Fingerprint, Producer } from '../model/provenance';
 import { producerRunSummary } from '../model/provenance';
-import { GitCliVcsProvenance, type VcsProvenance } from './VcsProvenance';
+import { FINGERPRINT_VERSION } from '../runformat/FingerprintService';
 
 /** The fingerprint rules the engine writes. Kotlin: `FingerprintService.VERSION`. */
-const FINGERPRINT_VERSION = 2;
 
 interface RewriteAttemptOutcome {
   attempted: number;
   rewrites: ProposedRewrite[];
-}
-
-export interface PropagationOptions {
-  /** Where the commit and the dirty flag of a fingerprint come from. Default: the `git` command line. */
-  vcs?: VcsProvenance;
 }
 
 function isLatexPath(file: string): boolean {
@@ -47,15 +42,9 @@ function errorText(error: unknown): string {
  * `.tex` files (a rewrite is only proposed). Kotlin: `engine/PropagationService`.
  */
 export class PropagationServiceImpl implements PropagationService {
-  private readonly vcs: VcsProvenance;
   private pendingPdfSync: Promise<void> = Promise.resolve();
 
-  constructor(
-    private readonly workspace: AcadusWorkspace,
-    options: PropagationOptions = {},
-  ) {
-    this.vcs = options.vcs ?? new GitCliVcsProvenance(workspace);
-  }
+  constructor(private readonly workspace: AcadusWorkspace) {}
 
   /** Resolves when the PDF sync check started by the last propagation has finished. For tests. */
   settledPdfSync(): Promise<void> {
@@ -334,9 +323,9 @@ export class PropagationServiceImpl implements PropagationService {
       producerId: producer.id,
       inputsHash: await fingerprints.inputsHash(producer),
       outputsHash,
-      producedAtCommit: await this.vcs.currentCommit(),
+      producedAtCommit: await this.workspace.get(VcsProvenanceServiceKey).currentCommit(),
       producedAtIso: new Date(this.workspace.platform.clock.now()).toISOString(),
-      producedDirty: await this.vcs.isDirty(),
+      producedDirty: await this.workspace.get(VcsProvenanceServiceKey).isDirty(),
       fingerprintVersion: FINGERPRINT_VERSION,
     };
     await this.workspace.get(ProvenanceGraphServiceKey).updateFingerprint(producer.id, fingerprint);
