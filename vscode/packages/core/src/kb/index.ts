@@ -14,5 +14,4 @@ export * from './KnowledgeBaseService';
 export * from './KnowledgeBaseServiceImpl';
 export * from './errors';
 export * from './format';
-export * from './jsonAccess';
 export * from './register';
