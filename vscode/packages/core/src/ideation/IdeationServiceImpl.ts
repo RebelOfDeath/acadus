@@ -1,5 +1,5 @@
 import { type AcadusWorkspace, NO_OPERATION, type Operation, ToolError } from '../contracts';
-import type { KbCliResult } from '../kb/AcadusKbCli';
+import type { AcadusKbResult } from '../kb/AcadusKbCli';
 import { KnowledgeBaseError } from '../kb/errors';
 import { asObject, contentOrNull } from '../kb/jsonAccess';
 import { KnowledgeBaseServiceKey } from '../kb/KnowledgeBaseService';
@@ -52,9 +52,11 @@ export class IdeationServiceImpl implements IdeationService {
     if (problem !== undefined) return { success: false, supported: false, message: problem };
 
     const runId = request.runId.trim();
-    const attempt = async (format: RunExportFormat): Promise<[WrittenRunExport, KbCliResult]> => {
+    const attempt = async (
+      format: RunExportFormat,
+    ): Promise<[WrittenRunExport, AcadusKbResult]> => {
       const written = await this.exporter.exportRun(runId, format);
-      let answer: KbCliResult;
+      let answer: AcadusKbResult;
       try {
         answer = await this.kb.recordResult(
           written.file,

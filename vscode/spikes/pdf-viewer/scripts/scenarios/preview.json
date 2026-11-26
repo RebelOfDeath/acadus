@@ -1,0 +1,16 @@
+{"steps":[
+ {"op":"marker","name":"baseline"},
+ {"op":"open","pdf":"/tmp/f4spike/iris/paper/main.pdf","tex":"/tmp/f4spike/iris/paper/main.tex","mode":"preview","name":"preview"},
+ {"op":"sleep","ms":800},
+ {"op":"goto","tex":"/tmp/f4spike/iris/paper/main.tex","line":99},
+ {"op":"forward","tex":"/tmp/f4spike/iris/paper/main.tex","line":99,"name":"forward-99"},
+ {"op":"marker","name":"shot:__THEME__-forward"},
+ {"op":"sleep","ms":2500},
+ {"op":"waitFor","kind":"inverse","timeoutMs":1},
+ {"op":"goto","tex":"/tmp/f4spike/iris/paper/main.tex","line":1},
+ {"op":"marker","name":"click:meta:Dataset"},
+ {"op":"waitFor","kind":"inverse","timeoutMs":8000},
+ {"op":"sleep","ms":300},
+ {"op":"marker","name":"shot:__THEME__-inverse"},
+ {"op":"sleep","ms":1500}
+]}

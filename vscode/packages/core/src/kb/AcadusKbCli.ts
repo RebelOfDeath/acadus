@@ -39,7 +39,7 @@ export const KB_LONG_TIMEOUT_MS = 6 * 60 * 60 * 1000;
 export const KB_PROBE_TIMEOUT_MS = 20_000;
 
 /** The outcome of one command: its exit code and the final JSON line, when it printed one. Kotlin: `AcadusKbCli.Result`. */
-export class KbCliResult {
+export class AcadusKbResult {
   constructor(
     /** `null` when the process never ran or a signal ended it. */
     readonly exitCode: number | null,
@@ -94,8 +94,8 @@ export function lastJsonLine(stdout: string): JsonObject | undefined {
   return undefined;
 }
 
-export function parseKbResult(result: ProcessResult): KbCliResult {
-  return new KbCliResult(
+export function parseKbResult(result: ProcessResult): AcadusKbResult {
+  return new AcadusKbResult(
     result.exitCode,
     lastJsonLine(result.stdout),
     result.stdout,
@@ -138,7 +138,10 @@ export interface RunKbOptions extends KbCommandOptions {
 }
 
 /** Runs one command and reads its result. Never rejects. */
-export async function runKb(process: ProcessRunner, options: RunKbOptions): Promise<KbCliResult> {
+export async function runKb(
+  process: ProcessRunner,
+  options: RunKbOptions,
+): Promise<AcadusKbResult> {
   const env = options.env && Object.keys(options.env).length > 0 ? options.env : undefined;
   const result = await process.run({
     argv: kbArgv(options),

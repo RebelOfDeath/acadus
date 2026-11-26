@@ -3,7 +3,7 @@ import {
   KB_INSTALL_COMMAND,
   KB_MIN_VERSION,
   KB_MIN_VERSION_SERVER,
-  type KbCliResult,
+  type AcadusKbResult,
   isVersionAtLeast,
 } from './AcadusKbCli';
 import type { KbConnection } from './KbConnection';
@@ -114,22 +114,6 @@ export interface KnowledgeBasePlan {
   readonly raw: JsonObject | undefined;
 }
 
-/** What the extension reads of an idea: the fields a plan needs, plus acadus-kb's whole answer. */
-export interface KbIdea {
-  readonly id: string;
-  readonly type: string;
-  readonly title: string;
-  readonly statement: string;
-  readonly status: string;
-  readonly version: number;
-  /** The knowledge base's id (`kb-...`), from the idea's `ref`, when acadus-kb reported one. */
-  readonly kbId: string | undefined;
-  /** One line per accepted grounding entry: target, relation, and the quote. */
-  readonly grounding: readonly string[];
-  /** One line per event of the idea's trajectory, oldest first. */
-  readonly trajectory: readonly string[];
-}
-
 /** One idea of the list, for a chooser. */
 export interface KbIdeaRow {
   readonly id: string;
@@ -143,7 +127,7 @@ export interface KbIdeaRow {
 export interface StartedSession {
   readonly id: string;
   readonly seeded: boolean;
-  readonly raw: KbCliResult;
+  readonly raw: AcadusKbResult;
 }
 
 /**
@@ -217,14 +201,14 @@ export interface KnowledgeBaseService {
    */
   hostedAccess(kb: HostedKb): Promise<string>;
   /** Asks the CLI whether the knowledge base answers: `kind show`, through the command prefix. */
-  probe(operation?: Operation): Promise<KbCliResult>;
+  probe(operation?: Operation): Promise<AcadusKbResult>;
 
   // --- Pull and contribute ---
   /** `acadus-kb pull [name]`: fetches each upstream's snapshot into the local mirror. */
   pull(
     name?: string,
     operation?: Operation,
-  ): Promise<{ result: KbCliResult; pulls: UpstreamPull[] }>;
+  ): Promise<{ result: AcadusKbResult; pulls: UpstreamPull[] }>;
   /** Whether the installed acadus-kb has `contribute`; probed once per executable per session. */
   contributeSupported(): Promise<boolean>;
   contributeUnsupportedMessage(): Promise<string>;
@@ -235,7 +219,7 @@ export interface KnowledgeBaseService {
     upstream: string,
     teamNotes: boolean,
     operation?: Operation,
-  ): Promise<KbCliResult>;
+  ): Promise<AcadusKbResult>;
 
   // --- Ideation: results ---
   /** Whether the knowledge base is a local folder, the only connection a run export can reach. */
@@ -249,32 +233,28 @@ export interface KnowledgeBaseService {
     statement: string,
     tests: string | undefined,
     operation?: Operation,
-  ): Promise<KbCliResult>;
+  ): Promise<AcadusKbResult>;
   /** `acadus-kb ideation result add` with arguments the caller built (an experiment's printed command). */
-  recordResultWithArgs(addArgs: readonly string[], operation?: Operation): Promise<KbCliResult>;
+  recordResultWithArgs(addArgs: readonly string[], operation?: Operation): Promise<AcadusKbResult>;
 
   // --- Ideation: ideas, trajectory, sessions ---
   /** Why ideas cannot be read for this connection, or `undefined`. */
   ideationProblem(): Promise<string | undefined>;
-  /** `acadus-kb ideation show ID` and `ideation trajectory ID`, folded into a {@link KbIdea}. */
-  idea(id: string, operation?: Operation): Promise<KbIdea>;
   /** `acadus-kb ideation list`, newest change first as acadus-kb returns it. */
   ideas(limit?: number, operation?: Operation): Promise<KbIdeaRow[]>;
-  /** `acadus-kb ideation suggest`: files an `ideation-suggest` proposal. It never creates the idea. */
-  fileSuggestion(
-    type: string,
-    title: string,
-    statement: string,
-    rationale: string,
+  /**
+   * Runs `acadus-kb <args>` on this project's knowledge base with `-q`, through the connection's prefix, with
+   * the default timeout of ideation calls (300 s) unless `timeoutMs` says otherwise. Rejects with a
+   * `KnowledgeBaseError` when acadus-kb is missing or too old, or the knowledge base is not there; a command
+   * that fails is a result. Kotlin: `KnowledgeBaseService.run` (private there).
+   */
+  runCommand(
+    args: readonly string[],
     operation?: Operation,
-  ): Promise<KbCliResult>;
-  /** `acadus-kb ideation propose-edit IDEA`: files an `ideation-edit` proposal. It never changes the idea. */
-  fileEdit(
-    ideaId: string,
-    statement: string,
-    rationale: string,
-    operation?: Operation,
-  ): Promise<KbCliResult>;
+    timeoutMs?: number,
+  ): Promise<AcadusKbResult>;
+  /** The program the setting names, resolved on `PATH` and in `~/.local/bin`, without asking for its version; `undefined` when none resolves. */
+  resolvedExecutable(): Promise<string | undefined>;
   /** Whether the installed acadus-kb has `serve mcp --read-only`. */
   mcpReadOnlySupported(): Promise<boolean>;
   /** What `acadus-kb ideation trajectory ID` answered, whole. Throws when the idea is not in this knowledge base. */
@@ -288,7 +268,7 @@ export interface KnowledgeBaseService {
   /** `ideation say --plan`: the estimate for a turn, in US dollars; `undefined` when acadus-kb gave none. */
   sayEstimateUsd(session: string, text: string, operation?: Operation): Promise<number | undefined>;
   /** `ideation say SESSION TEXT`: stores the turn, calls a model for the reply, and files suggestions. This costs money. */
-  say(session: string, text: string, operation?: Operation): Promise<KbCliResult>;
+  say(session: string, text: string, operation?: Operation): Promise<AcadusKbResult>;
 
   // --- Setup ---
   /** `acadus-kb init` at the configured in-project path. Returns the folder. */
@@ -301,10 +281,10 @@ export interface KnowledgeBaseService {
   // --- Sync and add ---
   planSync(operation?: Operation): Promise<KnowledgeBasePlan>;
   /** Runs a sync that stops starting model calls at `budgetUsd` (default: the setting). */
-  sync(budgetUsd?: number, operation?: Operation): Promise<KbCliResult>;
+  sync(budgetUsd?: number, operation?: Operation): Promise<AcadusKbResult>;
   planAdd(items: readonly string[], operation?: Operation): Promise<KnowledgeBasePlan>;
   /** Adds papers; an item that likely duplicates one already there is skipped. */
-  add(items: readonly string[], budgetUsd?: number, operation?: Operation): Promise<KbCliResult>;
+  add(items: readonly string[], budgetUsd?: number, operation?: Operation): Promise<AcadusKbResult>;
   /** The configured budget per sync or add (above 0; invalid values read as 5). */
   budget(): number;
 

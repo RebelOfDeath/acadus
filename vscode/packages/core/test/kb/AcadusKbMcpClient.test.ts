@@ -56,9 +56,9 @@ describe('AcadusKbMcpClient', () => {
   });
 
   it('gives up on a call the server never answers', async () => {
-    const { client } = await open(300);
+    const { client } = await open();
     try {
-      await expect(client.callTool('silent', {})).rejects.toThrow(
+      await expect(client.callTool('silent', {}, { timeoutMs: 300 })).rejects.toThrow(
         'did not answer tools/call in time',
       );
     } finally {

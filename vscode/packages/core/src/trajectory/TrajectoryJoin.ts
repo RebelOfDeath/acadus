@@ -20,7 +20,7 @@ import {
   navKbRoute,
   navProjectFile,
   navRunLogs,
-  parseInstant,
+  parseEventInstant,
 } from './TrajectoryModel';
 
 /** The note shown when no knowledge base answered at all. */
@@ -72,7 +72,7 @@ function kbEvent(
   targets: readonly NavTarget[],
 ): TrajectoryEvent {
   const at = str(e, 'at');
-  return event(at, parseInstant(at), kind, title, detail, version, ['kb'], id, targets);
+  return event(at, parseEventInstant(at), kind, title, detail, version, ['kb'], id, targets);
 }
 
 /** The page of the knowledge base tab that shows a grounding target: a claim opens its paper, a paper itself, else a concept. */
@@ -236,7 +236,7 @@ function implementation(r: ImplementationRecord, kbEvents: readonly JsonObject[]
   targets.push(navProjectFile(`.acadus/plans/${r.plan}.md`, 'Plan file'));
   return event(
     r.created_at,
-    parseInstant(r.created_at),
+    parseEventInstant(r.created_at),
     'code',
     `Implementation ${r.id}`,
     detail,
@@ -250,7 +250,10 @@ function implementation(r: ImplementationRecord, kbEvents: readonly JsonObject[]
 function kbOnlyCode(events: readonly JsonObject[]): TrajectoryEvent {
   let first = events[0] as JsonObject;
   for (const e of events) {
-    if ((parseInstant(str(e, 'at')) ?? Infinity) < (parseInstant(str(first, 'at')) ?? Infinity))
+    if (
+      (parseEventInstant(str(e, 'at')) ?? Infinity) <
+      (parseEventInstant(str(first, 'at')) ?? Infinity)
+    )
       first = e;
   }
   const id = str(first, 'implementation') ?? '';
@@ -454,7 +457,7 @@ export function joinTrajectory(
     events.push(
       event(
         p.createdAt,
-        parseInstant(p.createdAt),
+        parseEventInstant(p.createdAt),
         'plan',
         `Plan ${p.id}: ${p.title}`,
         `${p.status}${p.approvedBy !== null ? `, approved by ${p.approvedBy}` : ''}`,

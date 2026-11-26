@@ -37,8 +37,8 @@ interface Pending {
  * A minimal MCP client for `acadus-kb serve mcp` on stdio: initialize, then `tools/call`. Kotlin: the test
  * helper `AcadusKbMcpClient`, which the implementation flow's integration tests use. acadus-kb has a tool,
  * `idea_suggest` and `idea_edit`, for each proposal an agent may file; both only file proposals for a person
- * to decide. The extension itself files feedback through the CLI (`KnowledgeBaseService.fileSuggestion` and
- * `fileEdit`), which needs no MCP session.
+ * to decide. The implementation flow files its feedback through the CLI (`ImplementationKb.run` with
+ * `ideation suggest` and `ideation propose-edit`), which needs no MCP session.
  */
 export class AcadusKbMcpClient {
   private nextId = 1;
@@ -89,8 +89,14 @@ export class AcadusKbMcpClient {
   }
 
   /** Calls `tool` and returns the JSON object in its text result; rejects on an error result. */
-  async callTool(tool: string, args: JsonObject): Promise<JsonObject> {
-    const result = asObject(await this.request('tools/call', { name: tool, arguments: args }));
+  async callTool(
+    tool: string,
+    args: JsonObject,
+    options: { timeoutMs?: number } = {},
+  ): Promise<JsonObject> {
+    const result = asObject(
+      await this.request('tools/call', { name: tool, arguments: args }, options.timeoutMs),
+    );
     if (!result) throw new AcadusKbMcpError(`acadus-kb answered ${tool} with no result`);
     const first = asObject(asArray(result['content'])[0]);
     const text = contentOrNull(first?.['text']) ?? '';
@@ -126,14 +132,14 @@ export class AcadusKbMcpClient {
     this.child.write(`${JSON.stringify(message)}\n`);
   }
 
-  private request(method: string, params: JsonObject): Promise<unknown> {
+  private request(method: string, params: JsonObject, timeoutMs?: number): Promise<unknown> {
     if (this.ended) return Promise.reject(new AcadusKbMcpError('The MCP session is not open.'));
     const id = this.nextId++;
     return new Promise<unknown>((resolve, reject) => {
       const timer = setTimeout(() => {
         this.pending.delete(id);
         reject(new AcadusKbMcpError(`acadus-kb serve mcp did not answer ${method} in time`));
-      }, this.timeoutMs);
+      }, timeoutMs ?? this.timeoutMs);
       timer.unref();
       this.pending.set(id, { resolve, reject, timer, method });
       try {

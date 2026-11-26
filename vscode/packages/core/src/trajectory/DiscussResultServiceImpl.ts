@@ -1,5 +1,5 @@
 import { type AcadusWorkspace, NO_OPERATION, type Operation } from '../contracts';
-import type { KbCliResult } from '../kb/AcadusKbCli';
+import type { AcadusKbResult } from '../kb/AcadusKbCli';
 import { KnowledgeBaseError } from '../kb/errors';
 import { KnowledgeBaseServiceKey } from '../kb/KnowledgeBaseService';
 import {
@@ -73,7 +73,7 @@ export class DiscussResultServiceImpl implements DiscussResultService {
     session: string,
     seed: string,
     operation: Operation = NO_OPERATION,
-  ): Promise<KbCliResult> {
+  ): Promise<AcadusKbResult> {
     const problem = await this.problem();
     if (problem !== undefined) throw new DiscussResultError(problem);
     try {

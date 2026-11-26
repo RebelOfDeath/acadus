@@ -157,7 +157,7 @@ export function trajectoryLines(
  * and up to nine fraction digits (kept as a fraction of a millisecond), as `Instant.parse` and
  * `OffsetDateTime.parse` read them. `null` for anything else, so an event with an odd time sorts last.
  */
-export function parseInstant(text: string | null | undefined): number | null {
+export function parseEventInstant(text: string | null | undefined): number | null {
   if (text === null || text === undefined || text.trim() === '') return null;
   const match =
     /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2})(?:\.(\d{1,9}))?)?(Z|[+-]\d{2}:\d{2}(?::\d{2})?)$/i.exec(

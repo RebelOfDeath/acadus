@@ -13,7 +13,7 @@ import {
   instantToString,
   joinTrajectory,
   navCommitDiff,
-  parseInstant,
+  parseEventInstant,
   readProjectSide,
   trajectoryLines,
 } from '../../src/trajectory';
@@ -614,17 +614,19 @@ describe('joinTrajectory', () => {
 
 describe('instants', () => {
   it('reads what Instant.parse and OffsetDateTime.parse read', () => {
-    expect(parseInstant('2026-10-31T19:37:45.521Z')).toBe(Date.UTC(2026, 9, 31, 19, 37, 45, 521));
-    expect(parseInstant('2026-10-31T19:37:45Z')).toBe(Date.UTC(2026, 9, 31, 19, 37, 45));
-    expect(parseInstant('2026-10-31T19:37Z')).toBe(Date.UTC(2026, 9, 31, 19, 37));
-    expect(parseInstant('2026-10-31T21:37:45+02:00')).toBe(Date.UTC(2026, 9, 31, 19, 37, 45));
-    expect(parseInstant('2026-10-31T14:07:45-05:30')).toBe(Date.UTC(2026, 9, 31, 19, 37, 45));
-    expect(parseInstant('2026-10-31t19:37:45z')).toBe(Date.UTC(2026, 9, 31, 19, 37, 45));
+    expect(parseEventInstant('2026-10-31T19:37:45.521Z')).toBe(
+      Date.UTC(2026, 9, 31, 19, 37, 45, 521),
+    );
+    expect(parseEventInstant('2026-10-31T19:37:45Z')).toBe(Date.UTC(2026, 9, 31, 19, 37, 45));
+    expect(parseEventInstant('2026-10-31T19:37Z')).toBe(Date.UTC(2026, 9, 31, 19, 37));
+    expect(parseEventInstant('2026-10-31T21:37:45+02:00')).toBe(Date.UTC(2026, 9, 31, 19, 37, 45));
+    expect(parseEventInstant('2026-10-31T14:07:45-05:30')).toBe(Date.UTC(2026, 9, 31, 19, 37, 45));
+    expect(parseEventInstant('2026-10-31t19:37:45z')).toBe(Date.UTC(2026, 9, 31, 19, 37, 45));
     expect(
-      (parseInstant('2026-10-31T19:37:45.123456789Z') ?? 0) -
+      (parseEventInstant('2026-10-31T19:37:45.123456789Z') ?? 0) -
         Date.UTC(2026, 9, 31, 19, 37, 45, 123),
     ).toBeCloseTo(0.456789, 2);
-    expect(parseInstant('0099-01-01T00:00:00Z')).toBe(Date.parse('0099-01-01T00:00:00Z'));
+    expect(parseEventInstant('0099-01-01T00:00:00Z')).toBe(Date.parse('0099-01-01T00:00:00Z'));
   });
 
   it('refuses anything else', () => {
@@ -643,12 +645,12 @@ describe('instants', () => {
       '2026-10-31T19:37:45.Z',
       '2026-10-31T19:37:45.1234567890Z',
     ]) {
-      expect(parseInstant(text), text).toBeNull();
+      expect(parseEventInstant(text), text).toBeNull();
     }
-    expect(parseInstant(undefined)).toBeNull();
-    expect(parseInstant(null)).toBeNull();
-    expect(parseInstant('2024-02-29T00:00:00Z')).not.toBeNull();
-    expect(parseInstant('2023-02-29T00:00:00Z')).toBeNull();
+    expect(parseEventInstant(undefined)).toBeNull();
+    expect(parseEventInstant(null)).toBeNull();
+    expect(parseEventInstant('2024-02-29T00:00:00Z')).not.toBeNull();
+    expect(parseEventInstant('2023-02-29T00:00:00Z')).toBeNull();
   });
 
   it('prints an instant as the JVM does', () => {

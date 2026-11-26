@@ -1,5 +1,5 @@
 import { type Operation, serviceKey } from '../contracts';
-import type { KbCliResult } from '../kb/AcadusKbCli';
+import type { AcadusKbResult } from '../kb/AcadusKbCli';
 import { dollars } from '../kb/format';
 import {
   type JsonObject,
@@ -65,7 +65,7 @@ export interface DiscussResultService {
   /** What sending the seed would cost, from `ideation say --plan`; `undefined` when acadus-kb gave no estimate. */
   estimate(session: string, seed: string, operation?: Operation): Promise<number | undefined>;
   /** Sends `seed` as the first turn of `session`. Calls a model; the caller has the person's yes. */
-  sendSeed(session: string, seed: string, operation?: Operation): Promise<KbCliResult>;
+  sendSeed(session: string, seed: string, operation?: Operation): Promise<AcadusKbResult>;
 }
 
 export const DiscussResultServiceKey = serviceKey<DiscussResultService>('acadus.discussResult');

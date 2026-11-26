@@ -10,7 +10,7 @@ import {
 import {
   KB_MIN_VERSION,
   KB_MIN_VERSION_SERVER,
-  KbCliResult,
+  AcadusKbResult,
   isVersionAtLeast,
   kbArgv,
   kbHasCommand,
@@ -133,7 +133,7 @@ describe('AcadusKbCli', () => {
   });
 
   it('reads a status that is not a string as its text', () => {
-    const res = new KbCliResult(0, { status: 5, error: null }, '', '');
+    const res = new AcadusKbResult(0, { status: 5, error: null }, '', '');
     expect(res.status).toBe('5');
     expect(res.string('error')).toBeUndefined();
   });

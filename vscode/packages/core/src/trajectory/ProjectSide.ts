@@ -7,7 +7,8 @@ import {
   type ProducerTest,
   deriveRunState,
 } from '../model';
-import { instantToString, parseInstant } from './TrajectoryModel';
+import { timeFromRunId } from '../records/instants';
+import { instantToString, parseEventInstant } from './TrajectoryModel';
 import {
   type JsonObject,
   asObject,
@@ -284,15 +285,6 @@ function runInstantText(o: JsonObject): string | undefined {
     : undefined;
 }
 
-/** The UTC time inside a run id, with or without milliseconds. Kotlin: `RunRecords.timeFromRunId`. */
-export function timeFromRunId(runId: string): string | undefined {
-  const withMs = /-(\d{4}-\d\d-\d\d)T(\d\d)-(\d\d)-(\d\d)-(\d{3})(?:-\d+)?$/.exec(runId);
-  if (withMs) return `${withMs[1]}T${withMs[2]}:${withMs[3]}:${withMs[4]}.${withMs[5]}Z`;
-  const seconds = /-(\d{4}-\d\d-\d\d)T(\d\d)-(\d\d)-(\d\d)(?:-\d+)?$/.exec(runId);
-  if (seconds) return `${seconds[1]}T${seconds[2]}:${seconds[3]}:${seconds[4]}.000Z`;
-  return undefined;
-}
-
 interface RunRecordFacts {
   fileId: string;
   runId: string;
@@ -334,7 +326,8 @@ function readRunRecord(text: string, fileId: string): RunRecordFacts | undefined
     state = deriveRunState(exit, o['timed_out'] === true, o['cancelled'] === true);
     at =
       (typeof o['timestamp'] === 'string' && o['timestamp'] !== '' ? o['timestamp'] : undefined) ??
-      timeFromRunId(runId);
+      timeFromRunId(runId) ??
+      undefined;
   }
   const tests: ProducerTest[] = [];
   for (const t of Array.isArray(o['tests']) ? (o['tests'] as unknown[]) : []) {
@@ -396,7 +389,7 @@ export async function readProjectSide(
     runs.push({
       runId: record.runId,
       producerId: record.producerId,
-      at: parseInstant(record.at),
+      at: parseEventInstant(record.at),
       atText: record.at ?? '',
       state: record.state,
       exitCode: record.exitCode,
@@ -483,9 +476,11 @@ async function readExperiments(
     const startedText = typeof started === 'string' ? started : undefined;
     const planned = Array.isArray(state?.['items']) ? (state?.['items'] as unknown[]).length : null;
     const runs = runsByExperiment.get(id) ?? [];
-    const runTimes = runs.map((r) => parseInstant(r.at)).filter((t): t is number => t !== null);
+    const runTimes = runs
+      .map((r) => parseEventInstant(r.at))
+      .filter((t): t is number => t !== null);
     const firstRun = runTimes.length > 0 ? Math.min(...runTimes) : null;
-    const startedAt = parseInstant(startedText);
+    const startedAt = parseEventInstant(startedText);
     let at = startedAt ?? firstRun;
     if (at === null) {
       const stat = await fs.stat(file);

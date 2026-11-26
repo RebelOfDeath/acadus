@@ -12,7 +12,7 @@ import {
   KB_PULL_TIMEOUT_MS,
   KB_REMOTE_EXECUTABLE,
   KB_SETUP_TIMEOUT_MS,
-  type KbCliResult,
+  type AcadusKbResult,
   type RunKbOptions,
   kbHasCommand,
   kbHelpMentions,
@@ -45,7 +45,6 @@ import {
   type HostedKb,
   KB_CONFIG_FILE,
   KB_SERVER_NAME,
-  type KbIdea,
   type KbIdeaRow,
   type KbUpstreamState,
   type KnowledgeBasePlan,
@@ -453,7 +452,7 @@ export class KnowledgeBaseServiceImpl implements KnowledgeBaseService {
   ): Promise<void> {
     const file = path.join(root, KB_CONFIG_FILE);
     await this.platform.fs.writeFileAtomic(file, text);
-    let result: KbCliResult | undefined;
+    let result: AcadusKbResult | undefined;
     let thrown: string | undefined;
     try {
       result = await runKb(this.platform.process, {
@@ -536,7 +535,7 @@ export class KnowledgeBaseServiceImpl implements KnowledgeBaseService {
     throw new KnowledgeBaseError(serverResultProblem(result) ?? 'The server did not answer.');
   }
 
-  async probe(operation: Operation = NO_OPERATION): Promise<KbCliResult> {
+  async probe(operation: Operation = NO_OPERATION): Promise<AcadusKbResult> {
     return this.run(['kind', 'show'], KB_PLAN_TIMEOUT_MS, operation);
   }
 
@@ -545,7 +544,7 @@ export class KnowledgeBaseServiceImpl implements KnowledgeBaseService {
   async pull(
     name?: string,
     operation: Operation = NO_OPERATION,
-  ): Promise<{ result: KbCliResult; pulls: UpstreamPull[] }> {
+  ): Promise<{ result: AcadusKbResult; pulls: UpstreamPull[] }> {
     const executable = await this.requireTool(true);
     const ups = await this.upstreams();
     const folder = this.isFolder();
@@ -621,7 +620,7 @@ export class KnowledgeBaseServiceImpl implements KnowledgeBaseService {
     upstream: string,
     teamNotes: boolean,
     operation: Operation = NO_OPERATION,
-  ): Promise<KbCliResult> {
+  ): Promise<AcadusKbResult> {
     const executable = await this.requireTool(true);
     if (!(await this.contributeSupported())) {
       throw new KnowledgeBaseError(await this.contributeUnsupportedMessage());
@@ -674,7 +673,7 @@ export class KnowledgeBaseServiceImpl implements KnowledgeBaseService {
     statement: string,
     tests: string | undefined,
     operation: Operation = NO_OPERATION,
-  ): Promise<KbCliResult> {
+  ): Promise<AcadusKbResult> {
     this.requireFolderConnection('record a result');
     const problem = await this.recordResultProblem();
     if (problem !== undefined) throw new KnowledgeBaseError(problem);
@@ -695,7 +694,7 @@ export class KnowledgeBaseServiceImpl implements KnowledgeBaseService {
   async recordResultWithArgs(
     addArgs: readonly string[],
     operation: Operation = NO_OPERATION,
-  ): Promise<KbCliResult> {
+  ): Promise<AcadusKbResult> {
     this.requireFolderConnection('record a result');
     const problem = await this.recordResultProblem();
     if (problem !== undefined) throw new KnowledgeBaseError(problem);
@@ -736,48 +735,6 @@ export class KnowledgeBaseServiceImpl implements KnowledgeBaseService {
     if (problem !== undefined) throw new KnowledgeBaseError(problem);
   }
 
-  async idea(id: string, operation: Operation = NO_OPERATION): Promise<KbIdea> {
-    await this.requireIdeation();
-    const clean = id.trim();
-    if (clean === '') throw new KnowledgeBaseError(NAME_THE_IDEA);
-    const show = await this.run(['ideation', 'show', clean], KB_PLAN_TIMEOUT_MS, operation);
-    const body = show.json;
-    if (!show.ok || body === undefined) {
-      throw new KnowledgeBaseError(
-        `Idea ${clean} was not found in the knowledge base: ${show.failureMessage()}`,
-      );
-    }
-    const text = (o: JsonObject | undefined, key: string): string => contentOrNull(o?.[key]) ?? '';
-    const current = asObject(body['current']);
-    const front = asObject(body['frontmatter']);
-    const ref = text(body, 'ref');
-    const grounding = objectsOf(body['grounding']).map(
-      (g) => `${text(g, 'target')} (${text(g, 'relation')}): "${text(g, 'evidence')}"`,
-    );
-    const trajectoryBody = (
-      await this.run(['ideation', 'trajectory', clean], KB_PLAN_TIMEOUT_MS, operation)
-    ).json;
-    const trajectory = objectsOf(trajectoryBody?.['events']).map((e) => {
-      const kind = text(e, 'kind');
-      const detail =
-        ['statement', 'outcome', 'title', 'status', 'target']
-          .map((key) => text(e, key))
-          .find((value) => value.trim() !== '') ?? '';
-      return `${text(e, 'at')} ${kind} ${detail}`.trim();
-    });
-    return {
-      id: clean,
-      type: text(current, 'type') || text(front, 'type'),
-      title: text(front, 'title'),
-      statement: text(current, 'statement') || text(front, 'statement'),
-      status: text(front, 'status'),
-      version: intOrNull(current?.['version']) ?? intOrNull(front?.['version']) ?? 1,
-      kbId: /^acadus-kb:(kb-[0-9a-z]+)\//.exec(ref)?.[1],
-      grounding,
-      trajectory,
-    };
-  }
-
   async ideas(limit = 100, operation: Operation = NO_OPERATION): Promise<KbIdeaRow[]> {
     await this.requireIdeation();
     const result = await this.run(
@@ -799,40 +756,6 @@ export class KnowledgeBaseServiceImpl implements KnowledgeBaseService {
     });
   }
 
-  async fileSuggestion(
-    type: string,
-    title: string,
-    statement: string,
-    rationale: string,
-    operation: Operation = NO_OPERATION,
-  ): Promise<KbCliResult> {
-    await this.requireIdeation();
-    return this.asSomeone(
-      [
-        'ideation',
-        'suggest',
-        `--type=${type}`,
-        `--title=${title}`,
-        `--statement=${statement}`,
-        `--rationale=${rationale}`,
-      ],
-      operation,
-    );
-  }
-
-  async fileEdit(
-    ideaId: string,
-    statement: string,
-    rationale: string,
-    operation: Operation = NO_OPERATION,
-  ): Promise<KbCliResult> {
-    await this.requireIdeation();
-    return this.asSomeone(
-      ['ideation', 'propose-edit', ideaId, `--rationale=${rationale}`, `--statement=${statement}`],
-      operation,
-    );
-  }
-
   /**
    * Runs a command that records who acted. acadus-kb takes the name from `--user`, then `ACADUS_USER`, then the
    * knowledge base repository's `user.email`. When it finds none ("who is acting?"), the project's own git
@@ -842,7 +765,7 @@ export class KnowledgeBaseServiceImpl implements KnowledgeBaseService {
     args: readonly string[],
     operation: Operation,
     timeoutMs: number = KB_PLAN_TIMEOUT_MS,
-  ): Promise<KbCliResult> {
+  ): Promise<AcadusKbResult> {
     let result = await this.run(args, timeoutMs, operation);
     if (!result.ok && result.failureMessage().includes('who is acting')) {
       const email = await this.gitEmail();
@@ -934,7 +857,7 @@ export class KnowledgeBaseServiceImpl implements KnowledgeBaseService {
     session: string,
     text: string,
     operation: Operation = NO_OPERATION,
-  ): Promise<KbCliResult> {
+  ): Promise<AcadusKbResult> {
     await this.requireIdeation();
     return this.asSomeone(['ideation', 'say', session, text], operation, KB_PULL_TIMEOUT_MS);
   }
@@ -1100,7 +1023,7 @@ export class KnowledgeBaseServiceImpl implements KnowledgeBaseService {
     return toPlan(await this.run(['sync', '--plan'], KB_PLAN_TIMEOUT_MS, operation));
   }
 
-  sync(budgetUsd?: number, operation: Operation = NO_OPERATION): Promise<KbCliResult> {
+  sync(budgetUsd?: number, operation: Operation = NO_OPERATION): Promise<AcadusKbResult> {
     return this.run(
       ['sync', '--budget-usd', javaDoubleToString(budgetUsd ?? this.budget())],
       KB_LONG_TIMEOUT_MS,
@@ -1126,7 +1049,7 @@ export class KnowledgeBaseServiceImpl implements KnowledgeBaseService {
     items: readonly string[],
     budgetUsd?: number,
     operation: Operation = NO_OPERATION,
-  ): Promise<KbCliResult> {
+  ): Promise<AcadusKbResult> {
     await this.requireReadableByCli(items);
     return this.run(
       [
@@ -1162,11 +1085,23 @@ export class KnowledgeBaseServiceImpl implements KnowledgeBaseService {
 
   // --- Running the CLI -------------------------------------------------------------------------
 
+  runCommand(
+    args: readonly string[],
+    operation: Operation = NO_OPERATION,
+    timeoutMs: number = KB_PLAN_TIMEOUT_MS,
+  ): Promise<AcadusKbResult> {
+    return this.run(args, timeoutMs, operation);
+  }
+
+  resolvedExecutable(): Promise<string | undefined> {
+    return this.resolveExecutable();
+  }
+
   private async run(
     args: readonly string[],
     timeoutMs: number,
     operation: Operation,
-  ): Promise<KbCliResult> {
+  ): Promise<AcadusKbResult> {
     const executable = await this.requireTool();
     return runKb(
       this.platform.process,
@@ -1424,7 +1359,7 @@ export class KnowledgeBaseServiceImpl implements KnowledgeBaseService {
 const NAME_THE_IDEA = 'Name the idea (an id like idea-trust-calibration-probe-k3x9q2).';
 
 /** The upstream entries of a `pull` result. */
-export function parsePulls(result: KbCliResult): UpstreamPull[] {
+export function parsePulls(result: AcadusKbResult): UpstreamPull[] {
   return objectsOf(result.json?.['upstreams']).map((o) => ({
     name: stringOrNull(o['name']) ?? '',
     status: stringOrNull(o['status']) ?? '',
@@ -1434,7 +1369,7 @@ export function parsePulls(result: KbCliResult): UpstreamPull[] {
   }));
 }
 
-function toPlan(result: KbCliResult): KnowledgeBasePlan {
+function toPlan(result: AcadusKbResult): KnowledgeBasePlan {
   if (!result.ok) {
     throw new KnowledgeBaseError(`acadus-kb could not plan the run: ${result.failureMessage()}`);
   }

@@ -1,7 +1,7 @@
 import { mkdir, mkdtemp, realpath, rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { afterEach } from 'vitest';
+import { afterEach, vi } from 'vitest';
 import {
   type AcadusWorkspace,
   FileDocuments,
@@ -30,6 +30,9 @@ import {
 import { registerIdeationServices } from '../../src/ideation';
 import { registerTrajectoryServices } from '../../src/trajectory';
 import type { SettingValues } from '../../src/testing';
+
+// Tests here start real child processes (Node scripts, git, acadus-kb), which a busy machine runs slowly.
+vi.setConfig({ testTimeout: 30_000, hookTimeout: 30_000 });
 
 /** Folders made by a test, removed after it. */
 const made: string[] = [];
