@@ -1,0 +1,59 @@
+{
+  "name": "acadus",
+  "displayName": "Acadus",
+  "description": "Keeps a LaTeX research manuscript in step with the Python code that produced its results.",
+  "version": "0.0.1",
+  "publisher": "JetBrains-Research",
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/JetBrains-Research/acadus-vscode.git"
+  },
+  "categories": [
+    "Other"
+  ],
+  "engines": {
+    "vscode": "^1.101.0"
+  },
+  "main": "./dist/extension.js",
+  "activationEvents": [
+    "workspaceContains:.acadus/manifest.yaml"
+  ],
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": false,
+      "description": "Acadus runs the producer scripts and tools of the project."
+    },
+    "virtualWorkspaces": {
+      "supported": false,
+      "description": "Acadus needs local files and local processes."
+    }
+  },
+  "contributes": {
+    "commands": [
+      {
+        "command": "acadus.showVersion",
+        "title": "Show Version",
+        "category": "Acadus"
+      }
+    ]
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "build": "node esbuild.mjs",
+    "build:prod": "node esbuild.mjs --production",
+    "watch": "node esbuild.mjs --watch",
+    "test:integration": "node out/test/runTest.js",
+    "package": "node ../../scripts/package-vsix.mjs"
+  },
+  "devDependencies": {
+    "@acadus/core": "*",
+    "@acadus/test-fixtures": "*",
+    "@acadus/webview-ui": "*",
+    "@types/mocha": "^10.0.10",
+    "@types/vscode": "1.101.0",
+    "@vscode/test-electron": "^3.1.0",
+    "@vscode/vsce": "^4.1.1",
+    "mocha": "^12.0.3"
+  }
+}

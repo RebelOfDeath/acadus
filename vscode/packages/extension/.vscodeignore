@@ -1,0 +1,10 @@
+# Allow list: everything is excluded unless it is named below. The bundle inlines all code, so no
+# node_modules go into the VSIX. vsce applies "!" lines after the ignore lines, so source maps are
+# kept out by naming the asset types to include instead of excluding *.map.
+**
+!package.json
+!README.md
+!LICENSE
+!CHANGELOG.md
+!dist/extension.js
+!media/**/*.{js,css,html,svg,png,jpg,gif,woff,woff2,ttf,wasm,json}
