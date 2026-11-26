@@ -6,7 +6,9 @@ import {
   registerGitServices,
   registerGraphServices,
   registerGroundingServices,
+  registerIdeationServices,
   registerImplementationServices,
+  registerKbServices,
   registerLatexServices,
   registerManifestServices,
   registerMigrationServices,
@@ -19,6 +21,7 @@ import {
   registerScaffoldServices,
   registerSkillServices,
   registerStalenessServices,
+  registerTrajectoryServices,
   registerAiServices,
   registerConfigServices,
   type ServiceRegistration,
@@ -87,5 +90,10 @@ export const CORE_REGISTRATIONS: readonly ServiceRegistration[] = [
   registerSkillServices,
   // C8: implementation records, plans and flows. Its stand-in manifest reader is left out; C2's is used.
   withoutKeys(registerImplementationServices, [ManifestReaderKey]),
-  // C5 and C6: add the registration of each area here when it lands on main.
+  // C6: the knowledge base (needs the configuration services above and registers the implementation flow's
+  // ImplementationKbKey), trajectory and ideation.
+  registerKbServices,
+  registerTrajectoryServices,
+  registerIdeationServices,
+  // C5: add the registration (registerExecServices, registerExpServices) when it lands on main.
 ];

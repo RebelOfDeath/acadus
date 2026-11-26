@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import {
-  ImplementationKbKey,
   InterpreterLocatorKey,
   ManifestReaderKey,
   SmokeBackendsKey,
@@ -22,12 +21,11 @@ function keysOf(registrations: readonly ServiceRegistration[]): string[] {
 }
 
 /**
- * Services that the shell does not register because another workstream has not landed yet (C5 and C6 own the
- * knowledge base and the smoke run backends of the implementation flow). The test supplies stand-ins so that
+ * Services that the shell does not register because another workstream has not landed yet (C5 owns the
+ * smoke run backends of the implementation flow). The test supplies stand-ins so that
  * every key of the list can be resolved.
  */
 const pendingOwners: ServiceRegistration = (registry) => {
-  registry.register(ImplementationKbKey, () => ({}) as never);
   registry.register(SmokeBackendsKey, () => ({}) as never);
 };
 
