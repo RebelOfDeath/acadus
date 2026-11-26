@@ -27,6 +27,8 @@ export interface AcadusApi {
   readonly hostUptimeMs: number;
   /** Milliseconds spent in each step of `activate`, in order. Read it when the activation budget is at risk. */
   readonly activationPhases: Readonly<Record<string, number>>;
+  /** How long the background folder scan took, or `undefined` while it runs. */
+  scanMs(): number | undefined;
   /** The shell, for the integration tests and for the workstreams' own tests. Not a public API. */
   readonly shell: AcadusShell;
   /** The status bar item's current content. */
@@ -98,20 +100,39 @@ export async function activate(context: vscode.ExtensionContext): Promise<Acadus
   for (const spec of COMMANDS) {
     context.subscriptions.push(
       vscode.commands.registerCommand(spec.id, (...args: unknown[]) =>
-        commands.run(spec.id, args).catch((error: unknown) => {
-          const text = error instanceof Error ? error.message : String(error);
-          platform.log.error(`${spec.id} failed: ${text}`);
-          void vscode.window.showErrorMessage(`${commandTitle(spec.id)} failed: ${text}`);
-          return undefined;
-        }),
+        // A command that arrives while the folders are still being scanned waits for the scan, so it
+        // sees the workspaces it acts on.
+        workspaces.ready
+          .then(() => commands.run(spec.id, args))
+          .catch((error: unknown) => {
+            const text = error instanceof Error ? error.message : String(error);
+            platform.log.error(`${spec.id} failed: ${text}`);
+            void vscode.window.showErrorMessage(`${commandTitle(spec.id)} failed: ${text}`);
+            return undefined;
+          }),
       ),
     );
   }
 
   mark('commands');
-  // The folder scan is the only awaited work: one stat per folder. Everything else is lazy.
-  await workspaces.start();
-  mark('folder scan');
+  // The folder scan runs in the background: on a cold disk, a network drive or a remote workspace its stats
+  // take far longer than the activation budget. Commands wait for it (above), and the features below learn
+  // about each folder from the manager's events, so nothing needs the result at activation.
+  const scanStarted = performance.now();
+  let scanMs: number | undefined;
+  const scanned = workspaces.start().then(() => {
+    scanMs = Math.round((performance.now() - scanStarted) * 100) / 100;
+    const tracked = workspaces.list().length;
+    platform.log.info(
+      `Folder scan took ${scanMs} ms: ${tracked} folder${tracked === 1 ? '' : 's'} with ${MANIFEST_PATH}.`,
+    );
+  });
+  scanned.catch((error: unknown) =>
+    platform.log.error(
+      `Folder scan failed: ${error instanceof Error ? error.message : String(error)}`,
+    ),
+  );
+  mark('folder scan start');
 
   for (const activator of FEATURE_ACTIVATORS) {
     const disposable = activator(shell);
@@ -129,16 +150,16 @@ export async function activate(context: vscode.ExtensionContext): Promise<Acadus
 
   const activationMs = Math.round((performance.now() - started) * 100) / 100;
   const hostUptimeMs = Math.round(process.uptime() * 1000);
-  const tracked = workspaces.list().length;
   platform.log.info(
     `Acadus ${version} activated in ${activationMs} ms, ${hostUptimeMs} ms after the extension host started. ` +
-      `${tracked} folder${tracked === 1 ? '' : 's'} with ${MANIFEST_PATH}. Steps: ${JSON.stringify(phases)}.`,
+      `Steps: ${JSON.stringify(phases)}.`,
   );
   return {
     version,
     activationMs,
     hostUptimeMs,
     activationPhases: phases,
+    scanMs: () => scanMs,
     shell,
     statusBar: () => statusBar.current(),
   };

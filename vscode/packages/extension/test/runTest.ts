@@ -40,6 +40,8 @@ interface SuiteDefinition {
   open(): Promise<Opened | undefined>;
   /** Written to the user settings of the test window (settings that a folder cannot hold). */
   readonly userSettings?: Record<string, unknown>;
+  /** Environment variables of the test window. */
+  readonly env?: Record<string, string>;
 }
 
 /** The checkout of the Kotlin plugin, which holds the example projects. `ACADUS_PLUGIN_PATH` overrides the search. */
@@ -219,6 +221,17 @@ const SUITES: readonly SuiteDefinition[] = [
     },
   },
   {
+    name: 'slowscan',
+    // The first file system stats of the folder scan take 3 seconds, as on a cold disk or a remote workspace.
+    env: { ACADUS_TEST_SCAN_DELAY_MS: '3000' },
+    async open() {
+      const project = await withPdf(
+        await createTempProject(path.join(fixturesRoot, 'tiny-project'), hostile),
+      );
+      return { target: project.dir, projects: [project] };
+    },
+  },
+  {
     name: 'startup',
     async open() {
       // A valid manuscript without a PDF and with the default PDF sync mode: Acadus compiles it at startup.
@@ -322,7 +335,7 @@ async function runSuite(definition: SuiteDefinition): Promise<void> {
       cachePath: path.join(repoRoot, '.vscode-test'),
       extensionDevelopmentPath,
       extensionTestsPath: path.join(__dirname, 'suite', 'index.js'),
-      extensionTestsEnv: { ACADUS_SUITE: definition.name },
+      extensionTestsEnv: { ACADUS_SUITE: definition.name, ...definition.env },
       launchArgs: [
         opened.target,
         '--disable-extensions',

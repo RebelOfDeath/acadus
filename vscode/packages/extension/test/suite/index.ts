@@ -12,6 +12,7 @@ const FILES: Readonly<Record<string, string>> = {
   iris: 'iris.test.js',
   overleaf: 'overleaf.test.js',
   startup: 'startup.test.js',
+  slowscan: 'slowscan.test.js',
   exp: 'exp.test.js',
 };
 

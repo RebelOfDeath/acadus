@@ -5,6 +5,7 @@ import {
   DirectoryResources,
   EventBusImpl,
   FileDocuments,
+  type FileSystem,
   McpEndpointImpl,
   NodeEnvironment,
   NodeFileSystem,
@@ -14,6 +15,7 @@ import {
 } from '@acadus/core';
 import { ConfiguredSettings, type ConfigurationAccess } from './ConfiguredSettings';
 import { DiffContentProvider, VsCodeWindowPort, DIFF_SCHEME } from './VsCodeWindowPort';
+import { maybeSlowed } from './DelayedFileSystem';
 import { EditorDocuments } from './EditorDocuments';
 import { EditorPrompts } from './EditorPrompts';
 import { MementoStateStore } from './MementoStateStore';
@@ -45,7 +47,7 @@ export interface SharedPlatform {
   readonly prompts: EditorPrompts;
   readonly secrets: SecretStorageStore;
   readonly documents: EditorDocuments;
-  readonly fs: NodeFileSystem;
+  readonly fs: FileSystem;
   readonly resources: DirectoryResources;
   readonly process: TrustedProcessRunner;
 }
@@ -58,7 +60,7 @@ export function createSharedPlatform(context: vscode.ExtensionContext): {
   const log = vscode.window.createOutputChannel('Acadus', { log: true });
   const diffs = new DiffContentProvider();
   const environment = createEnvironment();
-  const fs = new NodeFileSystem();
+  const fs = maybeSlowed(new NodeFileSystem(), process.env);
   const window = new SwitchableWindowPort(new VsCodeWindowPort(diffs, log));
   const platform: SharedPlatform = {
     log,
