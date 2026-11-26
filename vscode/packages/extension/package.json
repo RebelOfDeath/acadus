@@ -2028,6 +2028,7 @@
     "@acadus/core": "*",
     "@acadus/test-fixtures": "*",
     "@acadus/webview-ui": "*",
+    "@modelcontextprotocol/sdk": "^1.32.2",
     "@types/mocha": "^10.0.10",
     "@types/vscode": "1.101.0",
     "@vscode/test-electron": "^3.1.0",
