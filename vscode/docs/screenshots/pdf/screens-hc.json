@@ -1,0 +1,17 @@
+{
+  "theme": "hc",
+  "scenario": "screens",
+  "done": true,
+  "shots": [
+    "hc-preview.png",
+    "hc-forward.png",
+    "hc-inverse.png",
+    "hc-stale.png",
+    "hc-find.png",
+    "hc-compile-error.png",
+    "hc-missing-fonts.png",
+    "hc-standalone.png"
+  ],
+  "webviewPeakRssMB": 747,
+  "memory": []
+}

@@ -13,6 +13,7 @@ const FILES: Readonly<Record<string, string>> = {
   overleaf: 'overleaf.test.js',
   startup: 'startup.test.js',
   exp: 'exp.test.js',
+  pdf: 'pdfViewer.test.js',
   editor: 'editor.test.js',
 };
 
