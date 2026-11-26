@@ -209,7 +209,7 @@ describe('experiment texts', () => {
   });
 
   it('allows Cancel for a running experiment and for one with queued runs, not for a finished one', () => {
-    const base = {
+    const base: Omit<ExperimentEntry, 'state' | 'counts'> = {
       id: 'e',
       path: null,
       valid: true,
@@ -220,7 +220,7 @@ describe('experiment texts', () => {
       tests: [],
       planned: 2,
       stopped: null,
-    } as const;
+    };
     expect(
       experimentRow({
         ...base,

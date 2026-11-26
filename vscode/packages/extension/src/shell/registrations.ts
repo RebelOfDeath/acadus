@@ -2,6 +2,11 @@ import {
   createAgentRegistration,
   InterpreterLocatorKey,
   registerGitServices,
+  registerGraphServices,
+  registerLatexServices,
+  registerManifestServices,
+  registerReferencesServices,
+  registerStalenessServices,
   registerImplementationServices,
   registerRecordServices,
   registerRunFormatServices,
@@ -40,5 +45,11 @@ export const CORE_REGISTRATIONS: readonly ServiceRegistration[] = [
     ),
   // C8: implementation records, plans and flows.
   registerImplementationServices,
-  // C2, C3, C5, C6, C7: add the registration of each area here when it lands on main.
+  // C2: manifest, graph and staleness; C3: LaTeX; C7: references. The sidebar views read all of them.
+  registerManifestServices,
+  registerGraphServices,
+  registerStalenessServices,
+  registerLatexServices,
+  registerReferencesServices,
+  // C5, C6: add the registration of each area here when it lands on main.
 ];
