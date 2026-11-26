@@ -73,7 +73,7 @@ describe('ZoteroAdapter', () => {
 
   it('says what to set when the base URL is blank, and what to enable when Zotero cannot be reached', async () => {
     expect((await (await adapterWith(fixed(), { base: '' })).testConnection()).detail).toBe(
-      'Set a local API base URL in Settings > Tools > Acadus > Zotero Library first.',
+      'Set the local API base URL (the acadus.zotero.localApiBaseUrl setting) first.',
     );
     const refusing: ZoteroHttp = async () => {
       throw new Error('ECONNREFUSED');

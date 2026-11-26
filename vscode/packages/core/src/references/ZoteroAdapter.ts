@@ -149,7 +149,7 @@ export class ZoteroAdapter {
     if (!this.isConfigured()) {
       return {
         connected: false,
-        detail: 'Set a local API base URL in Settings > Tools > Acadus > Zotero Library first.',
+        detail: 'Set the local API base URL (the acadus.zotero.localApiBaseUrl setting) first.',
       };
     }
     const url = `${this.apiBaseUrl()}/api${this.libraryPath(library)}/items?limit=1&format=json`;
