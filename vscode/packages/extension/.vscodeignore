@@ -7,4 +7,5 @@
 !LICENSE
 !CHANGELOG.md
 !dist/extension.js
-!media/**/*.{js,css,html,svg,png,jpg,gif,woff,woff2,ttf,wasm,json}
+!media/**/*.{js,css,html,svg,png,jpg,gif,woff,woff2,ttf,wasm,json,md}
+!dist/resources/**
