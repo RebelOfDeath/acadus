@@ -398,6 +398,24 @@ describe('Experiments page', () => {
     expect(button('Run').disabled).toBe(false);
   });
 
+  it('selects the experiment a state asks to reveal, and not again when the next state does not', async () => {
+    const host = await start(ExperimentsApp);
+    const two = [experiment(), experiment({ id: 'done', state: 'complete', canCancel: false })];
+    await push(host, 'state', ready(two));
+    expect(button('Run').disabled).toBe(true);
+    await push(host, 'state', { ...ready(two), reveal: 'done' });
+    expect(host.lastRequest('loadDetail')?.params).toEqual({ id: 'done' });
+    expect(button('Run').disabled).toBe(false);
+    // The person picks the other one; a refresh that carries no reveal leaves their choice alone.
+    const rowOf = (id: string) =>
+      [...root.querySelectorAll<HTMLElement>('.acadus-grid__row')].find((r) =>
+        r.textContent?.includes(id),
+      ) as HTMLElement;
+    await click(rowOf('lr-sweep'));
+    await push(host, 'state', ready(two));
+    expect(host.lastRequest('loadDetail')?.params).toEqual({ id: 'lr-sweep' });
+  });
+
   it('keeps the toolbar disabled until an experiment is selected, and Cancel until it can be cancelled', async () => {
     const host = await start(ExperimentsApp);
     await push(

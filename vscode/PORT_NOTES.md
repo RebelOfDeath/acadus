@@ -1509,7 +1509,7 @@ Use `kind: difference` when VS Code forces a change. Use `kotlin-looks-wrong` wh
 - Kotlin: `ui/TrajectoryTab.kt` (`TrajectoryNavigator`)
 - TypeScript: `packages/extension/src/kb/runtime.ts` (`trajectoryEnvironment`), `packages/extension/src/kb/trajectory/flows.ts`
 - What differs or looks wrong: The plugin selects the experiment in its Experiments tab and opens a run's logs from the Runs tab.
-- What was done: An experiment target opens `.acadus/experiments/<id>.yaml` (through `acadus.experiments.openFile` when that command has a handler) and warns `Experiment <id> is not in the Experiments tab (it needs the acadus-exp runner).` when the file does not exist. A run target runs `acadus.openRunLogs` and says `Run <id> has no log files.` when it answers `false` or has no handler. The context menu of a row with several targets is the `webview/context` entry of `acadus.trajectory.openTarget` with a quick pick. Times of the table are written in the time zone of the webview, the person's own, in the form `yyyy-MM-dd HH:mm`.
+- What was done: An experiment target runs `acadus.experiments.reveal`, which shows the Experiments view and selects the experiment in it (the controller sends the choice with its next state, so a view that was never open selects it when it loads). When the view cannot show the experiment (the built-in runner, an experiment acadus-exp does not list, a build without the view), the target opens `.acadus/experiments/<id>.yaml` instead, and the warning `Experiment <id> is not in the Experiments tab (it needs the acadus-exp runner).` appears only when there is no such file either. A run target runs `acadus.openRunLogs` and says `Run <id> has no log files.` when it answers `false` or has no handler. The context menu of a row with several targets is the `webview/context` entry of `acadus.trajectory.openTarget` with a quick pick. Times of the table are written in the time zone of the webview, the person's own, in the form `yyyy-MM-dd HH:mm`.
 - Workstream: E6
 
 ### Discuss Result has a command
@@ -1981,3 +1981,12 @@ Use `kind: difference` when VS Code forces a change. Use `kotlin-looks-wrong` wh
 - What differs or looks wrong: The setting `acadus.pdf.openPreviewAutomatically` is off by default, so a first Initialize left the manuscript source and a compile notification without a PDF next to it.
 - What was done: After a successful Initialize the command opens `main.tex`, runs **Acadus: Open PDF Preview** and then compiles. The preview shows "No PDF yet" until the compile ends. The setting still decides what happens for other `.tex` editors.
 - Workstream: E1
+### The knowledge base tab has no high-contrast look of its own
+
+- Kind: difference
+- Area: KB-35, XC-39
+- Kotlin: `ui/kb/KnowledgeBaseEditor.kt` (`applyTheme`)
+- TypeScript: `packages/extension/src/kb/tabModel.ts` (`themeOfKind`)
+- What differs or looks wrong: acadus-kb's web UI knows three theme values, `light`, `dark` and `auto` (`localStorage['acadus-theme']`, `assets/web/app.js`), and has no high-contrast theme or contrast flag, so the tab in a high-contrast theme looks like the dark or light page. The page also prints its own footer, which includes the full path of the knowledge base folder and the `claude -p` command line; that is acadus-kb's page and is left as it is.
+- What was done: A high-contrast theme maps to the page theme of the same brightness (`dark` for Default High Contrast, `light` for High Contrast Light), as in the plugin. The toolbar and the failure screens of the tab are Acadus's own pages and follow the high-contrast theme with outlines. A compact embedded mode with a contrast flag is a request to acadus-kb.
+- Workstream: E6

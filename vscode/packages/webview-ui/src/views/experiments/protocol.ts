@@ -79,6 +79,8 @@ export type ExperimentsState =
       readonly experiments: readonly ExperimentRow[];
       /** An error from `experiment list`, shown as the table's empty text. */
       readonly error?: string;
+      /** An experiment to select, asked for by `acadus.experiments.reveal` (a trajectory row names it). Sent once. */
+      readonly reveal?: string;
     };
 
 export type ExperimentsProtocol = WithCommon<{

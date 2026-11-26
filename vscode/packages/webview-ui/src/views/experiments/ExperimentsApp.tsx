@@ -346,6 +346,12 @@ export function ExperimentsApp() {
   const [compareRow, setCompareRow] = useState<CompareRow | undefined>();
   const latest = useRef<string | null>(null);
 
+  // An experiment asked for from outside (a trajectory row) is selected when the state that names it arrives.
+  const revealed = state?.kind === 'ready' ? state.reveal : undefined;
+  useEffect(() => {
+    if (revealed) setSelected(revealed);
+  }, [revealed]);
+
   const experiments = state?.kind === 'ready' ? state.experiments : [];
   // With one experiment it is selected for you; a selection whose experiment went away clears the detail.
   const current =

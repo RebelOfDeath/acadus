@@ -120,14 +120,18 @@ export function trajectoryEnvironment(
     openKnowledgeBase: (route) => kbRuntime(shell).tabs.open(workspace, route),
     openFile: openDocument,
     showExperiment: async (id) => {
+      // The Experiments view with the experiment selected; the file when the view cannot show it (the built-in
+      // runner, an experiment acadus-exp does not list, a build without the view).
+      if (shell.commands.isWired('acadus.experiments.reveal')) {
+        const revealed = await vscode.commands.executeCommand('acadus.experiments.reveal', {
+          experimentId: id,
+        });
+        if (revealed === true) return true;
+      }
       const file = workspace.resolve(`.acadus/experiments/${id}.yaml`);
       const stat = await workspace.platform.fs.stat(file).catch(() => undefined);
       if (stat?.type !== 'file') return false;
-      if (shell.commands.isWired('acadus.experiments.openFile')) {
-        await vscode.commands.executeCommand('acadus.experiments.openFile', { experimentId: id });
-      } else {
-        await openDocument(file);
-      }
+      await openDocument(file);
       return true;
     },
     openRunLogs: async (runId) => {

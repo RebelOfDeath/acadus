@@ -325,6 +325,12 @@ export const COMMANDS: readonly CommandSpec[] = [
     act: 'ACT-63',
   },
   {
+    id: 'acadus.experiments.reveal',
+    title: 'Experiments: Show in View',
+    palette: false,
+    act: 'ACT-77',
+  },
+  {
     id: 'acadus.experiments.openLogs',
     title: 'Experiments: Open Logs',
     palette: HAS_MANIFEST,

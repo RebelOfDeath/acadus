@@ -16,6 +16,8 @@ import {
   SecretKeys,
 } from '@acadus/core';
 import { FakeAcadusKb, FakeAgentEngine, FakeKbServer, FAKE_KB_TOKEN } from '@acadus/core/testing';
+import { trajectoryEnvironment } from '../../src/kb/runtime';
+import { openTrajectoryTarget } from '../../src/kb/trajectory/flows';
 import { RecordingWindow, getExtension, sleep, waitFor } from './util';
 
 const exec = promisify(execFile);
@@ -647,6 +649,41 @@ describe('The knowledge base, the trajectory and the implementation flow', () =>
       await sleep(500);
       assert.equal(runtime().trajectories.openCount(), 1);
       assert.equal(labels().filter((label) => label.startsWith('Trajectory:')).length, 1);
+    });
+
+    it('an experiment target is revealed in the Experiments view, and opens the file when the view cannot show it', async function () {
+      this.timeout(60_000);
+      await mkdir(rel('.acadus', 'experiments'), { recursive: true });
+      await writeFile(
+        rel('.acadus', 'experiments', 'sweep.yaml'),
+        'id: sweep\nproducer: existing\n',
+      );
+      // Under acadus-exp the view lists the experiment and the reveal selects it.
+      assert.equal(
+        await vscode.commands.executeCommand('acadus.experiments.reveal', {
+          experimentId: 'sweep',
+        }),
+        true,
+      );
+      // Under the built-in runner the view lists no experiment and the reveal says so.
+      await workspace.platform.settings.update('acadus.runner.kind', 'built-in', 'workspace');
+      assert.equal(
+        await vscode.commands.executeCommand('acadus.experiments.reveal', {
+          experimentId: 'sweep',
+        }),
+        false,
+      );
+      await closeAll();
+      const environment = trajectoryEnvironment(getExtension().exports.shell, workspace);
+      await openTrajectoryTarget(environment, { type: 'experiment', id: 'sweep', label: 'x' });
+      await waitFor(
+        () =>
+          vscode.window.activeTextEditor?.document.uri.fsPath ===
+          rel('.acadus', 'experiments', 'sweep.yaml'),
+        10_000,
+      );
+      // An experiment that has no file and is not in the view is reported as absent.
+      assert.equal(await environment.showExperiment('missing'), false);
     });
 
     it('a file that names no idea says so', async function () {

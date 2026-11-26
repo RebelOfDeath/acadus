@@ -29,6 +29,8 @@ export interface CommandContext {
   /** Replace the default regenerate flow (E1's flow with the rewrite review) when the shell provides one. */
   /** Tell the Zotero view to reload (`acadus.zotero.refresh`, after adding or removing a reference). */
   readonly reloadZotero: (scope: 'all' | 'tracked') => void;
+  /** Show the Experiments view with an experiment selected. Resolves with whether the experiment is in the view. */
+  readonly revealExperiment?: (id: string) => Promise<boolean>;
   /** The Record Result flow, with E5's form (`recordExperimentResult`). */
   readonly recordResult?: (workspace: AcadusWorkspace, experimentId: string) => Promise<void>;
   readonly regenerate?: (

@@ -103,10 +103,20 @@ export function registerViews(
   const hub = own(new ProjectHub(host));
   const hints = new GlobalStateHints(host.context.globalState);
   const reload = own(new vscode.EventEmitter<'all' | 'tracked'>());
+  /** The page of the Experiments view that is open, if any; a reveal reaches it through this. */
+  let experimentsPage: ExperimentsController | undefined;
   const commandContext: CommandContext = {
     host,
     hub,
     reloadZotero: (scope) => reload.fire(scope),
+    revealExperiment: async (id) => {
+      // Showing the view creates its page when it was never open; the controller sends the choice with its state.
+      await vscode.commands.executeCommand('acadus.experiments.focus');
+      for (let i = 0; i < 50 && !experimentsPage; i++) await new Promise((r) => setTimeout(r, 40));
+      if (!experimentsPage) return false;
+      experimentsPage.reveal(id);
+      return true;
+    },
     ...(options.regenerate ? { regenerate: options.regenerate } : {}),
     ...(options.recordResult ? { recordResult: options.recordResult } : {}),
   };
@@ -166,11 +176,19 @@ export function registerViews(
         hints,
         watchRuns: (root, onChange) => watchFiles(root, '.acadus/runs/*.json', onChange),
       }).start(),
-    'acadus.experiments': (webview) =>
-      new ExperimentsController(webview, envFor('acadus.experiments'), {
+    'acadus.experiments': (webview) => {
+      const page = new ExperimentsController(webview, envFor('acadus.experiments'), {
         hub,
         watchExperiments: (root, onChange) => watchFiles(root, '.acadus/experiments/**', onChange),
-      }).start(),
+      }).start();
+      experimentsPage = page;
+      const dispose = page.dispose.bind(page);
+      page.dispose = () => {
+        if (experimentsPage === page) experimentsPage = undefined;
+        dispose();
+      };
+      return page;
+    },
     'acadus.zotero': (webview) =>
       new ZoteroController(webview, envFor('acadus.zotero'), {
         hub,
