@@ -4,6 +4,15 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { createDiskTree } from '../../src/node';
 import {
+  buildRunExport,
+  encodeRunExportWithinLimit,
+  encodeRunRecord,
+  parseRunRecord,
+  readRunRecordVersion,
+  RunExportError,
+} from '../../src/records';
+import { runExportSchema } from '../../src/schemas';
+import {
   canonicalJsonOfText,
   encodeCanonicalJson,
   extractValue,
@@ -132,6 +141,76 @@ describe('run format fixtures: canonical JSON', () => {
     const file = JSON.parse(await readFile(fixtureDir('canonical-json.json'), 'utf8'));
     for (const c of file.cases as { value: string; canonical: string }[]) {
       expect(canonicalJsonOfText(c.value), c.value).toBe(c.canonical);
+    }
+  });
+});
+
+/** Drops keys whose value is null, at every depth: a reader treats a JSON null like an absent key. */
+function withoutNulls(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(withoutNulls);
+  if (typeof value === 'object' && value !== null) {
+    return Object.fromEntries(
+      Object.entries(value)
+        .filter(([, v]) => v !== null)
+        .map(([k, v]) => [k, withoutNulls(v)]),
+    );
+  }
+  return value;
+}
+
+describe('run format fixtures: records', () => {
+  it('reads every record and writes it back in the version 2 form', async () => {
+    const cases = await loadCases('records');
+    expect(cases.length).toBeGreaterThan(5);
+    for (const [name, c] of cases) {
+      const text = JSON.stringify(c['input']);
+      const record = parseRunRecord(text, c['file_id'] ?? null);
+      expect(readRunRecordVersion(text), `${name}: read version`).toBe(c['expect'].read_version);
+      const written = JSON.parse(encodeRunRecord(record)) as unknown;
+      expect(withoutNulls(written), `${name}: loaded and written back`).toEqual(
+        withoutNulls(c['expect'].loaded),
+      );
+    }
+  });
+});
+
+describe('run format fixtures: exports', () => {
+  it('builds every export and refuses with the listed code', async () => {
+    const cases = await loadCases('exports');
+    expect(cases.length).toBeGreaterThan(20);
+    for (const [name, c] of cases) {
+      const fileId: string | null = c['file_id'] ?? null;
+      const recordJson = { ...c['record'] };
+      if (c['pad_params_bytes'] !== undefined)
+        recordJson['params'] = { pad: 'x'.repeat(c['pad_params_bytes']) };
+      const expected = c['expect'];
+      try {
+        const record = parseRunRecord(JSON.stringify(recordJson), fileId);
+        const document = buildRunExport(
+          c['project'],
+          record,
+          fileId ?? '',
+          record.tests ?? [],
+          'acadus-run/2',
+        );
+        const text = encodeRunExportWithinLimit(document);
+        expect(
+          expected.export,
+          `${name}: expected refusal '${String(expected.refused)}' but got an export`,
+        ).toBeDefined();
+        expect(withoutNulls(JSON.parse(text)), `${name}: export`).toEqual(
+          withoutNulls(expected.export),
+        );
+        expect(text.endsWith('}\n'), `${name}: ends with a newline`).toBe(true);
+        expect(text, `${name}: four-space indent`).toContain('\n    "project"');
+        expect(
+          runExportSchema.safeParse(JSON.parse(text)).success,
+          `${name}: valid for the schema`,
+        ).toBe(true);
+      } catch (error) {
+        if (!(error instanceof RunExportError)) throw error;
+        expect(error.code, `${name}: refusal code (${error.message})`).toBe(expected.refused);
+      }
     }
   });
 });
