@@ -6,3 +6,6 @@ export * from './schemas';
 export * from './contracts';
 export * from './runtime';
 export * from './node';
+export * from './latex';
+export * from './propagation';
+export * from './grounding';
