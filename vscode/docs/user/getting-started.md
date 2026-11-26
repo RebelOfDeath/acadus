@@ -56,6 +56,8 @@ LaTeX engine, and the runner in the Settings editor (search `acadus`, or
 store an API key for the HTTP rewrite backend, run **Acadus: Set AI Rewrite API
 Key…**; the key goes to the system keychain, never to a settings file.
 
+**Acadus: Validate LaTeX Toolchain** checks that your LaTeX engine is on `PATH` and shows its version; when it
+is missing, the notification offers **Install LaTeX…**, which opens the download page for your system.
 To check SyncTeX, run `synctex help` in a terminal; if it prints its usage,
 forward and inverse sync will work.
 

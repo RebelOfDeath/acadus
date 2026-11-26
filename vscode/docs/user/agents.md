@@ -109,7 +109,6 @@ You pick the engine and model per role in the setting `acadus.agents.roles`, and
 in `acadus.agents.defaultEngine` (`claude-cli` unless you change it). Nothing switches engine on its own: an engine that is
 missing fails the job with a message that names it. **Acadus: Check Agent Engine…** runs one engine's own check (the program's version and login, or a request
 to the endpoint) and shows the result without changing a setting.
-<!-- verify: E1 -->
 
 ### VS Code language models
 

@@ -1,67 +1,148 @@
 # Acadus for VS Code
 
-Acadus keeps a LaTeX research manuscript in step with the Python code that produced its results: it records which script produced which figure or value, marks results that went stale, re-runs producers, and carries new values into the manuscript. This repository is a TypeScript port of the Acadus plugin for PyCharm. Both IDEs read and write the same `.acadus/` folder and `acadus.conf`.
+Acadus keeps a LaTeX research manuscript in step with the Python code that produced its results. It knows
+which script produced each figure and number in the paper, notices when that script or its inputs change,
+reruns it, writes the new value into the manuscript, and proposes a rewrite of the sentence around it for you
+to approve. Every element can be traced back to the code, data, and commit that produced it.
 
-The port is at the scaffold stage. The extension activates in a folder that contains `.acadus/manifest.yaml` and offers one command, **Acadus: Show Version**. The plan is in `docs/port-plan.md`.
+It works on LaTeX manuscripts and Python producers, inside VS Code, and every action is also available to AI
+agents through an MCP server that the extension runs. This is the VS Code version of the
+[Acadus plugin for PyCharm](https://github.com/JetBrains-Research/acadus). Both IDEs read and write the same
+`.acadus/` folder and `acadus.conf`, so a project made in one opens in the other; see
+[Coming from PyCharm](docs/user/coming-from-pycharm.md).
 
-## Requirements
+## How it works
 
-- Node 22 or newer (CI and development use Node 24) and npm.
-- To run the extension: VS Code 1.101 or newer.
+```
+scripts/, data/ ─▶ producer ─▶ artifacts ─────────▶ bindings in the manuscript
+                      │         figures, values       \acadusvalue{acc}
+                      ▼                               % acadus:figure id=fig_loss
+                 fingerprint: inputs, outputs, commit
 
-The minimum VS Code version is 1.101. It is the first release whose API contains `vscode.lm.registerMcpServerDefinitionProvider` and `McpHttpServerDefinition`, which the extension will use to hand its MCP server to VS Code's agents. This was checked against the `@types/vscode` declarations: 1.100.0 has neither, 1.101.0 has both. Inlay hints (`InlayHintsProvider`) are in the API since before 1.99. The extension's `engines.vscode`, the `@types/vscode` version, and a unit test all hold this value, so changing it means changing all three.
-
-## Layout
-
-| Folder                   | Contents                                                                                                                     |
-| ------------------------ | ---------------------------------------------------------------------------------------------------------------------------- |
-| `packages/core`          | Engine, adapters, agents and tool logic in plain TypeScript on Node. It never imports `vscode`. Also holds the test harness. |
-| `packages/extension`     | The VS Code extension (publisher `JetBrains-Research`, name `acadus`). Bundled by esbuild into one file.                     |
-| `packages/webview-ui`    | Webview apps. Built by esbuild into `packages/extension/media/webview`.                                                      |
-| `packages/test-fixtures` | Fixture projects that tests copy into temporary folders.                                                                     |
-
-## Build, test, package
-
-```bash
-npm install
-npm run build          # all packages: extension bundle, test bundles, webview app
-npm run typecheck
-npm run lint
-npm run format:check
-npm test               # vitest: core, extension manifest checks, webview-ui
-npm run test:integration   # downloads VS Code 1.101 once, then runs the extension tests in it
-npm run package        # production build and artifacts/acadus-<version>.vsix
+an input changes ─▶ stale ─▶ regenerate ─▶ propagate ─▶ rewrite to review ─▶ PDF
 ```
 
-`npm run check` runs typecheck, lint, format check, unit tests and build in one go.
+- **Provenance.** Producers, artifacts, and bindings form a graph you can navigate in the Acadus views, with
+  markers, hover text and CodeLens in the manuscript.
+- **Staleness.** An edited script or data file marks the artifacts that depend on it stale, with the reason.
+- **Regeneration and propagation.** One command reruns the producer, updates the figure on disk, writes the
+  new value into the generated values file, and records the commit. Your own `.tex` files are never modified.
+  Producers run through [acadus-exp](https://github.com/JetBrains-Research/acadus-exp), here or on a remote
+  target, or through the built-in local runner; see [Running producers](docs/user/running.md).
+- **Experiments.** Sweeps of one producer over parameters and seeds run, are compared in a view, and become
+  manuscript values or one result in the knowledge base; see [Experiments](docs/user/experiments.md).
+- **Ideas to code.** With an [acadus-kb](https://github.com/JetBrains-Research/acadus-kb) knowledge base, an
+  idea becomes a plan, an agent implements it on its own branch in a worktree, and the idea's trajectory joins
+  the literature, plans, experiments, and runs on one timeline; see
+  [Implementation](docs/user/implementation.md) and [Ideas and results](docs/user/ideation.md). Every model or
+  agent call runs as a job on a chosen engine (Claude Code, Codex, an OpenAI-compatible endpoint, or the
+  language models of VS Code).
+- **Reviewable rewrites.** When a number changes, an AI backend (the Claude Code CLI by default) proposes a
+  new wording for the sentence, shown as a diff to approve or reject. The number itself is always updated
+  exactly.
+- **Around the manuscript.** Venue templates (ACM, IEEE, NeurIPS, ICML, ICLR, AAAI) with migration between
+  them, Overleaf sync, Zotero references, citation checking, a PDF viewer with SyncTeX, LaTeX errors in the
+  Problems panel, and an optional [knowledge base](docs/user/knowledge-base.md) of the papers behind the
+  project.
 
-The integration tests start a real VS Code. On Linux without a display, run them as `xvfb-run -a npm run test:integration`. To use the VS Code you already have, or another version:
+[Concepts](docs/user/concepts.md) covers the model in full.
 
-```bash
-ACADUS_VSCODE_PATH="/Applications/Visual Studio Code.app/Contents/MacOS/Code" npm run test:integration
-ACADUS_VSCODE_VERSION=stable npm run test:integration
-```
+## Install
 
-## Run the extension in VS Code
+Acadus needs VS Code 1.101 or later. It is an internal JetBrains Research tool, so it is not on the
+Marketplace. Each release attaches the extension package to its GitHub release:
 
-1. Open this folder in VS Code and run `npm install`.
-2. Press F5 and pick a launch configuration:
-   - **Run Extension (empty window)** starts an Extension Development Host. The extension stays inactive until you open a folder with `.acadus/manifest.yaml` or run an Acadus command.
-   - **Run Extension (copy of the tiny project)** copies `packages/test-fixtures/fixtures/tiny-project` to `.vscode-test/dev-project` and opens it, so the extension activates at once.
-3. In the host, open the Command Palette and run **Acadus: Show Version**. The `Acadus` output channel shows the activation time.
+1. Download `acadus-<version>.vsix` from the
+   [releases page](https://github.com/JetBrains-Research/acadus-vscode/releases).
+2. In VS Code, open the Extensions view, choose **Install from VSIX…** in the `...` menu, and select the
+   file. From a terminal, `code --install-extension acadus-<version>.vsix` does the same.
 
-Run `npm run watch` in a terminal (or the `watch` task) to rebuild on save. Reload the host window to pick up changes.
+To build the package yourself, see [CONTRIBUTING.md](CONTRIBUTING.md).
 
-## Continuous integration
+For running producers on other machines and for experiments, install
+[acadus-exp](https://github.com/JetBrains-Research/acadus-exp); **Acadus: Install acadus-exp** does it when
+`uv` is available. The Claude Code CLI (`claude`, logged in) powers prose rewrites, citation checks, and
+template migration; a TeX distribution with `latexmk` compiles the PDF. With remote development (SSH, WSL,
+containers) the extension runs on the remote machine, so these programs must be installed there.
+[Getting started](docs/user/getting-started.md) lists everything.
 
-`.github/workflows/ci.yml` runs on pull requests and on pushes to `main`, and skips changes that only touch docs. One ubuntu job runs typecheck, lint, unit tests, build and a trial package. The extension tests run in a second job, only on pushes to `main`. `manual.yml` runs the checks on Linux, macOS or Windows on request. `release.yml` packages the VSIX and attaches it to a GitHub release when a `v*` tag is pushed.
+## Quick start
 
-## Further reading
+1. **Acadus: Initialize Research Project…** in the Command Palette scaffolds `.acadus/`, the folders, and a
+   manuscript from a plain or venue template. The Acadus view in the Activity Bar offers the same button in
+   a folder without a project.
+2. Right-click a Python script in the Explorer, **Register as Producer**, and pick the outputs it writes.
+3. Bind them in the manuscript:
 
-- `CONTRIBUTING.md`: commands, conventions, guard rails.
-- `PORT_NOTES.md`: differences from the Kotlin plugin and Kotlin behaviour that looks wrong.
-- `docs/agent-brief.md`: rules for everyone working on the port.
+   ```latex
+   % acadus:figure id=fig_loss
+   \includegraphics{figures/loss.pdf}
+
+   The model reached an accuracy of \acadusvalue{acc} on the held-out set.
+   ```
+
+4. Change the script, then run **Acadus: Regenerate All Stale Artifacts** (the play button in the Overview
+   view's title), approve the rewrite, and run **Acadus: Compile Manuscript**.
+
+**Acadus: Get Started** opens a walkthrough with the same steps, and
+[Getting started](docs/user/getting-started.md) goes through them one by one.
+
+## Use it from an agent
+
+Run **Acadus: Connect Agents** and an agent such as Claude Code reaches the extension's MCP server, which
+offers the `acadus_*` tools: inspect provenance, regenerate, review rewrites, compile, sync with Overleaf,
+manage references, and change settings. VS Code's own agents find the server through the extension's MCP
+registration. Initializing a project also gives agents an `acadus` skill and a `CLAUDE.md` section. See
+[Agents](docs/user/agents.md).
+
+## Coming from PyCharm
+
+Open the project folder in VS Code. Everything under `.acadus/`, `acadus.conf`, `CLAUDE.md` and `.claude/` is
+shared. The IDE settings are not: run **Acadus: Import Settings from PyCharm…** once to carry over the
+project settings, and enter tokens and keys again. Artifacts last run in PyCharm can show as changed until
+you regenerate them. [Coming from PyCharm](docs/user/coming-from-pycharm.md) lists what carries over and what
+differs.
+
+## The Acadus ecosystem
+
+| Project                                                                                             | What it does                                                                                                                 | Documentation                                                          |
+| --------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| **Acadus** (this extension, and the [PyCharm plugin](https://github.com/JetBrains-Research/acadus)) | Code-to-paper provenance inside the IDE                                                                                      | These pages                                                            |
+| **[acadus-exp](https://github.com/JetBrains-Research/acadus-exp)**                                  | Runs and experiments: producers and sweeps on this machine, over SSH, or on Slurm, with a checkable run record               | [acadus-exp docs](https://friendly-adventure-nkvjo1w.pages.github.io/) |
+| **[acadus-kb](https://github.com/JetBrains-Research/acadus-kb)**                                    | A knowledge graph of the papers you read: concepts, claims, open challenges, each backed by a quote. CLI, web UI, MCP server | [acadus-kb docs](https://didactic-adventure-wn74pkr.pages.github.io/)  |
+
+## Documentation
+
+| Page                                                    | What it covers                                                                                                                                                       |
+| ------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [Getting started](docs/user/getting-started.md)         | Requirements, installing, a first project from scratch to a compiled PDF                                                                                             |
+| [Concepts](docs/user/concepts.md)                       | Producers, artifacts, bindings, fingerprints, staleness, and the views                                                                                               |
+| [Artifacts](docs/user/artifacts.md)                     | Declaring producers and artifacts, selectors, the acadus-exp helper, external runs                                                                                   |
+| [Running producers](docs/user/running.md)               | The acadus-exp and built-in runners, targets and remote runs, runs that outlive the editor, the Runs view                                                            |
+| [Experiments](docs/user/experiments.md)                 | The Experiments view: sweeps over parameters and seeds, comparing configurations, promoting a number into the manuscript, the superseded warning, recording a result |
+| [Manifest](docs/user/manifest.md)                       | Every field of `.acadus/manifest.yaml`                                                                                                                               |
+| [Manuscript](docs/user/manuscript.md)                   | Bindings, `acadus.sty`, root documents, compiling, the PDF viewer, SyncTeX                                                                                           |
+| [Templates](docs/user/templates.md)                     | The bundled venue templates and migrating between them                                                                                                               |
+| [Overleaf](docs/user/overleaf.md)                       | Git-based sync with an Overleaf project, and conflict review                                                                                                         |
+| [References](docs/user/references.md)                   | Zotero libraries, the tracked `.bib` file, and citation checking                                                                                                     |
+| [Knowledge base](docs/user/knowledge-base.md)           | A project's acadus-kb knowledge base, shared knowledge bases on an org server, in the editor and for agents                                                          |
+| [Ideas and results](docs/user/ideation.md)              | Linking a run to an idea version in acadus-kb: `tests` in the manifest, run exports, recording a result                                                              |
+| [Implementation](docs/user/implementation.md)           | From an idea to a plan, an agent on its own branch and worktree, the definition of done, feedback to the idea, and review                                            |
+| [AI rewrites](docs/user/ai-rewrites.md)                 | Rewrite backends and the HOCON configuration layers                                                                                                                  |
+| [Agents](docs/user/agents.md)                           | The MCP server, the `acadus_*` tools, reviews as call pairs, and safety                                                                                              |
+| [Settings](docs/user/settings.md)                       | Every `acadus.*` setting, and how scopes and workspace trust apply                                                                                                   |
+| [Troubleshooting](docs/user/troubleshooting.md)         | Diagnosing staleness, logs, common problems, known limitations                                                                                                       |
+| [Coming from PyCharm](docs/user/coming-from-pycharm.md) | What carries over from the plugin, what does not, and what differs                                                                                                   |
+
+In VS Code, **Acadus: Open Acadus Documentation** opens the home page, and the help button in the title of
+each Acadus view opens the page for that view.
+
+## Development
+
+[CONTRIBUTING.md](CONTRIBUTING.md) describes the repository, the commands, the tests and the conventions.
+`PORT_NOTES.md` lists the differences from the Kotlin plugin, and `docs/agent-brief.md` holds the rules for
+everyone working on the port.
 
 ## License
 
-Apache License 2.0, see `LICENSE`.
+Apache License 2.0, see [LICENSE](LICENSE).

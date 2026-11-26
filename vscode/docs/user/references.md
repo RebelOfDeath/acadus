@@ -15,7 +15,8 @@ citations resolve. For a knowledge graph of what the papers say, see
    Zotero listens elsewhere, and `acadus.zotero.bibPath` at `references.bib`
    unless the bibliography has another name.
 4. Open the **Zotero** view in the Acadus view container. It connects when it
-   opens and says so when Zotero cannot be reached.
+   opens and says so when Zotero cannot be reached. **Acadus: Test Zotero Connection** checks the local
+   API on its own and shows the reason when it fails.
 
 <!-- verify: E4 -->
 

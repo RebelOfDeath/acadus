@@ -126,7 +126,7 @@ literature, ideas, Overleaf, and agent commands, including **Check Citations (AR
 view's `...` menu has **Reindex Provenance Graph**. With no Acadus project in the folder, the
 Provenance view shows a welcome with **Initialize Research Project** instead.
 
-Outside the views, every command is in the Command Palette under `Acadus:`, and **Acadus: Open
+Outside the views, every command is in the Command Palette under `Acadus:`, and **Acadus: Open Acadus
 Documentation** opens these pages in the browser. The status bar item shows `Acadus` when
 everything is fresh, `Acadus: N stale` with a warning color when something is stale, and `Acadus: N runs`
 while producers run; its tooltip lists each folder, and a click opens the Overview.

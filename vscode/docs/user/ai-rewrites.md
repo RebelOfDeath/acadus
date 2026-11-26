@@ -112,6 +112,10 @@ Only the HTTP backend needs one. Acadus looks in this order:
 The environment variables are read from the environment of the VS Code window,
 which for a remote window is the remote machine's.
 
+**Acadus: Test AI Rewrite Connection** sends one token to the configured endpoint and shows `OK: HTTP 200`,
+`Error: HTTP 401`, or the reason. It asks you to fill in the base URL, model, and key when one is missing.
+**Acadus: Check Agent Engine…** does the same check for the Claude Code CLI and the other engines.
+
 ## Endpoints
 
 There is no built-in endpoint: with neither `acadus.ai.http.baseUrl` nor
