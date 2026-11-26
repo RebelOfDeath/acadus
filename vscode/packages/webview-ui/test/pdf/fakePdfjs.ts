@@ -1,4 +1,4 @@
-import { vi } from 'vitest';
+import { vi, type Mock } from 'vitest';
 import type { PDFDocumentProxy } from 'pdfjs-dist';
 import type { PdfjsApi, ViewerEvents } from '../../src/pdf/PdfViewer';
 
@@ -88,7 +88,7 @@ export function setTextItemCount(n: number): void {
 export interface Harness {
   viewer: HTMLElement;
   pages: HTMLElement;
-  events: { [K in keyof ViewerEvents]: ReturnType<typeof vi.fn> };
+  events: { [K in keyof ViewerEvents]: Mock<ViewerEvents[K]> };
 }
 
 export function makeDom(width = 800, height = 600): Harness {
@@ -110,13 +110,13 @@ export function makeDom(width = 800, height = 600): Harness {
     set: (v: number) => void (left = Math.max(0, v)),
   });
   const events = {
-    ui: vi.fn(),
-    persist: vi.fn(),
-    firstPaint: vi.fn(),
-    reloaded: vi.fn(),
-    needsData: vi.fn(),
-    error: vi.fn(),
-    log: vi.fn(),
+    ui: vi.fn<ViewerEvents['ui']>(),
+    persist: vi.fn<ViewerEvents['persist']>(),
+    firstPaint: vi.fn<ViewerEvents['firstPaint']>(),
+    reloaded: vi.fn<ViewerEvents['reloaded']>(),
+    needsData: vi.fn<ViewerEvents['needsData']>(),
+    error: vi.fn<ViewerEvents['error']>(),
+    log: vi.fn<ViewerEvents['log']>(),
   };
   return { viewer, pages, events };
 }
