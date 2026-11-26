@@ -1,0 +1,39 @@
+{
+  "name": "acadus-vscode",
+  "private": true,
+  "version": "0.0.1",
+  "description": "Acadus for VS Code: keeps a LaTeX manuscript in step with the code that produced its results.",
+  "license": "Apache-2.0",
+  "engines": {
+    "node": ">=22"
+  },
+  "workspaces": [
+    "packages/*"
+  ],
+  "scripts": {
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:tools": "vitest run --config vitest.tools.config.mjs",
+    "test:integration": "npm run build -w packages/extension && npm run test:integration -w packages/extension",
+    "build": "npm run build --workspaces --if-present",
+    "build:prod": "npm run build:prod --workspaces --if-present",
+    "watch": "node scripts/watch.mjs",
+    "package": "npm run package -w packages/extension",
+    "dev:project": "node scripts/dev-project.mjs",
+    "check": "npm run typecheck && npm run lint && npm run format:check && npm test && npm run build"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@types/node": "^22.20.7",
+    "esbuild": "^0.28.2",
+    "eslint": "^10.15.0",
+    "prettier": "^3.10.1",
+    "typescript": "~6.0.3",
+    "typescript-eslint": "^8.74.0",
+    "vitest": "^5.1.2"
+  }
+}

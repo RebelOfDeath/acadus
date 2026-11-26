@@ -1,0 +1,13 @@
+node_modules
+dist
+out
+artifacts
+coverage
+.vscode-test
+packages/extension/media/webview
+packages/extension/LICENSE
+packages/extension/CHANGELOG.md
+package-lock.json
+LICENSE
+packages/test-fixtures/fixtures
+docs

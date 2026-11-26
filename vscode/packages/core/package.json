@@ -1,0 +1,19 @@
+{
+  "name": "@acadus/core",
+  "version": "0.0.1",
+  "private": true,
+  "description": "Acadus engine, adapters, agents and tool logic. Pure Node: never imports vscode.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./testing": "./src/testing/index.ts",
+    "./testing/vitest": "./src/testing/vitest.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "devDependencies": {
+    "@acadus/test-fixtures": "*"
+  }
+}
