@@ -1,0 +1,19 @@
+{"steps":[
+ {"op":"marker","name":"baseline"},
+ {"op":"open","pdf":"/tmp/f4spike/iris/paper/main.pdf","tex":"/tmp/f4spike/iris/paper/main.tex","mode":"preview","name":"preview"},
+ {"op":"setting","key":"acadusSpike.followCursor","value":true},
+ {"op":"sleep","ms":500},
+ {"op":"goto","tex":"/tmp/f4spike/iris/paper/main.tex","line":60},
+ {"op":"sleep","ms":800},
+ {"op":"goto","tex":"/tmp/f4spike/iris/paper/main.tex","line":99},
+ {"op":"sleep","ms":800},
+ {"op":"goto","tex":"/tmp/f4spike/iris/paper/main.tex","line":99,"column":5},
+ {"op":"sleep","ms":800},
+ {"op":"goto","tex":"/tmp/f4spike/iris/paper/main.tex","line":140},
+ {"op":"sleep","ms":800},
+ {"op":"goto","tex":"/tmp/f4spike/iris/paper/main.tex","line":185},
+ {"op":"sleep","ms":800},
+ {"op":"setting","key":"acadusSpike.followCursor","value":false},
+ {"op":"goto","tex":"/tmp/f4spike/iris/paper/main.tex","line":60},
+ {"op":"sleep","ms":800}
+]}
