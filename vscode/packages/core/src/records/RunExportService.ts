@@ -11,7 +11,7 @@ import {
   ExportRefusal,
   encodeRunExportWithinLimit,
   RunExportError,
-  type RunExport,
+  type RunExportDocument,
   utf8Length,
   exportProjectName,
 } from './RunExport';
@@ -24,7 +24,7 @@ export interface ExportedRun {
   readonly file: string;
   /** Project-relative path with `/`. */
   readonly relativePath: string;
-  readonly export: RunExport;
+  readonly export: RunExportDocument;
   readonly bytes: number;
 }
 

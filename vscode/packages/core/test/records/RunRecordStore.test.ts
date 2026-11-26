@@ -80,6 +80,25 @@ describe('RunRecordStore', () => {
     expect((await store.list()).map((r) => r.record.producer_id)).toEqual(['b', 'a']);
   });
 
+  it('reads a log a record names, and refuses a name that leaves the folder', async () => {
+    const { store, platform } = setup([]);
+    await platform.fs.writeFile(`${ROOT}/.acadus/runs/train-1.out`, 'hello\n');
+    await platform.fs.writeFile(`${ROOT}/secret.txt`, 'secret');
+    expect(await store.readLog('train-1.out')).toBe('hello\n');
+    expect(await store.readLog('missing.out')).toBeUndefined();
+    for (const name of [
+      '',
+      '..',
+      '.',
+      '../secret.txt',
+      '..\\secret.txt',
+      'sub/train-1.out',
+      '/etc/hosts',
+    ]) {
+      expect(await store.readLog(name), name).toBeUndefined();
+    }
+  });
+
   it('finds by file name or run_id', async () => {
     const { store } = setup([record('train', '2026-10-01T10-00-00-000')]);
     expect((await store.find('train-2026-10-01T10-00-00-000'))?.record.producer_id).toBe('train');

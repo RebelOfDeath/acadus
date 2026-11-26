@@ -58,7 +58,7 @@ const DRIVE = /^[A-Za-z]:/;
  * The `acadus-run` document as the format names its keys, in the order they are written. Keys the Kotlin class leaves
  * out when they hold no value are absent here too.
  */
-export interface RunExport {
+export interface RunExportDocument {
   format: ExportVersion;
   project: string;
   producer: { id: string; script: string; inputs: string[]; artifacts: ArtifactDecl[] };
@@ -94,7 +94,7 @@ export interface RunExport {
 }
 
 /** The export as UTF-8 JSON text with a four-space indent and a trailing newline. Kotlin: `RunExportService.encode`. */
-export function encodeRunExport(document: RunExport): string {
+export function encodeRunExport(document: RunExportDocument): string {
   return `${prettyJson(document as unknown as JsonValue)}\n`;
 }
 
@@ -104,7 +104,7 @@ export function utf8Length(text: string): number {
 }
 
 /** {@link encodeRunExport}, refused with `too-large` when the text is over {@link MAX_EXPORT_BYTES} bytes. */
-export function encodeRunExportWithinLimit(document: RunExport): string {
+export function encodeRunExportWithinLimit(document: RunExportDocument): string {
   const text = encodeRunExport(document);
   const bytes = utf8Length(text);
   if (bytes > MAX_EXPORT_BYTES) {
@@ -200,7 +200,7 @@ export function buildRunExport(
   fileId: string,
   tests: readonly ProducerTest[],
   version: ExportVersion = EXPORT_FORMAT,
-): RunExport {
+): RunExportDocument {
   const runId =
     record.run_id === undefined || record.run_id === null || record.run_id === ''
       ? fileId
@@ -312,7 +312,10 @@ export function buildRunExport(
   const v2 = version === 'acadus-run/2';
 
   // Built key by key: the order of insertion is the order of the file.
-  const run: Partial<RunExport['run']> = { run_id: runId, exit_code: record.exit_code ?? 0 };
+  const run: Partial<RunExportDocument['run']> = {
+    run_id: runId,
+    exit_code: record.exit_code ?? 0,
+  };
   if (record.timestamp !== undefined && record.timestamp !== null) run.timestamp = record.timestamp;
   if (record.duration_ms !== undefined && record.duration_ms !== null)
     run.duration_ms = record.duration_ms;
@@ -349,7 +352,7 @@ export function buildRunExport(
     if (record.seed !== undefined && record.seed !== null) run.seed = record.seed;
   }
 
-  const fingerprint: Partial<RunExport['fingerprint']> = {
+  const fingerprint: Partial<RunExportDocument['fingerprint']> = {
     producerId: record.producer_id,
     inputsHash,
     outputsHash: outputs,
@@ -373,8 +376,8 @@ export function buildRunExport(
     format: version,
     project: exportProjectName(projectName),
     producer: { id: record.producer_id, script, inputs, artifacts },
-    run: run as RunExport['run'],
-    fingerprint: fingerprint as RunExport['fingerprint'],
+    run: run as RunExportDocument['run'],
+    fingerprint: fingerprint as RunExportDocument['fingerprint'],
     tests: tests.map((t) =>
       t.kb === undefined || t.kb === null
         ? { idea: t.idea, version: t.version }

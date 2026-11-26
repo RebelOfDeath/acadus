@@ -20,6 +20,12 @@ export interface LoadedRun {
 export interface RunRecordStore {
   /** Absolute path of `.acadus/runs`. */
   runsDir(): string;
+  /**
+   * The text of a log file a record names (`stdout_file`, `stderr_file`) in `.acadus/runs/`, or `undefined` when there is
+   * none. A name with a path separator or a `..` is refused (`undefined`), so a record cannot point outside the folder.
+   * The bytes are decoded as UTF-8; hashes are of the file's bytes, not of this text. Kotlin: `readRunLog`.
+   */
+  readLog(name: string): Promise<string | undefined>;
   /** The record in `<fileId>.json`, or `undefined` when the file is missing, empty (a claimed id) or unreadable. */
   read(fileId: string): Promise<RunRecord | undefined>;
   /**
@@ -98,6 +104,15 @@ export class RunRecordStoreImpl implements RunRecordStore {
       )
       .map((e) => e.name.slice(0, -'.json'.length))
       .sort();
+  }
+
+  async readLog(name: string): Promise<string | undefined> {
+    if (name.length === 0 || /[\\/]/.test(name) || name === '..' || name === '.') return undefined;
+    try {
+      return await this.fs.readText(path.join(this.runsDir(), name));
+    } catch {
+      return undefined;
+    }
   }
 
   async read(fileId: string): Promise<RunRecord | undefined> {
