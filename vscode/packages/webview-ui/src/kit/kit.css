@@ -661,3 +661,8 @@ vscode-single-select {
     transition-duration: 0.01ms !important;
   }
 }
+
+.acadus-pane-header__title {
+  margin: 0;
+  cursor: default;
+}

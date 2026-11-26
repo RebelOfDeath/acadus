@@ -353,7 +353,7 @@ export function Table<Row>(props: TableProps<Row>) {
                       props.rowClass?.(row),
                     )}
                     style={{ height: `${rowHeight}px` }}
-                    data-vscode-context={context ? JSON.stringify(context) : undefined}
+                    data-vscode-context={contextAttribute(context)}
                     onMouseDown={(event) => onRowMouseDown(event, key)}
                     onDblClick={() => props.onActivate?.(row)}
                   >
@@ -384,6 +384,11 @@ export function Table<Row>(props: TableProps<Row>) {
       </div>
     </div>
   );
+}
+
+/** The `data-vscode-context` of a row: the data of the menu, with the editor's default web menu items turned off. */
+export function contextAttribute(context: Record<string, unknown> | undefined): string | undefined {
+  return context ? JSON.stringify({ preventDefaultContextMenuItems: true, ...context }) : undefined;
 }
 
 /** The text of a cell, for the accessible name of its row. Only plain strings and numbers give text. */

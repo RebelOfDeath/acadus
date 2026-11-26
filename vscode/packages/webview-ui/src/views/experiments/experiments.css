@@ -1,0 +1,36 @@
+.exp-state,
+.exp-progress {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.exp-progress {
+  width: 100%;
+}
+
+.exp-progress .acadus-progress {
+  flex: 1;
+}
+
+.exp-problem {
+  color: var(--vscode-errorForeground);
+}
+
+.exp-detail {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.exp-summary {
+  margin: 0;
+  padding: 6px 8px;
+}
+
+.exp-hint {
+  padding: 8px;
+}

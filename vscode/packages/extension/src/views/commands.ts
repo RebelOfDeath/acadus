@@ -6,6 +6,7 @@ import {
   type ExpTarget,
 } from '@acadus/core';
 import { artifactIdFrom, producerIdFrom, runIdFrom, stringArgument } from './arguments';
+import { OPEN_FILE_COMMAND } from './commandIds';
 import { openProjectFile } from './files';
 import type { ViewsHost } from './host';
 import type { Issue } from './model/issues';
@@ -21,6 +22,10 @@ export interface CommandContext {
   readonly host: ViewsHost;
   readonly hub: ProjectHub;
   /** Replace the default regenerate flow (E1's flow with the rewrite review) when the shell provides one. */
+  /** Tell the Zotero view to reload (`acadus.zotero.refresh`, after adding or removing a reference). */
+  readonly reloadZotero: (scope: 'all' | 'tracked') => void;
+  /** Move focus to the search box of the Zotero view. */
+  readonly focusZoteroSearch: () => void;
   readonly regenerate?: (
     workspace: AcadusWorkspace,
     producerId: string,
@@ -267,10 +272,12 @@ type Handler = (...args: unknown[]) => unknown;
 /** The commands of the Provenance, Issues and Runs views, and the internal commands tree items run. */
 export function registerCoreViewCommands(context: CommandContext): Disposable[] {
   const { host } = context;
-  const table: Record<string, Handler> = {
+  // Commands that tree items and links run. They have no palette entry and no contribution, so the shell's
+  // table does not know them and they are registered with the editor directly.
+  const internal: Record<string, Handler> = {
     [OPEN_NODE_COMMAND]: (node) => openNode(context, node as ProvenanceNode),
     [OPEN_ISSUE_COMMAND]: (issue) => openIssue(context, issue as Issue),
-    'acadus.views.openFile': async (path, offset) => {
+    [OPEN_FILE_COMMAND]: async (path, offset) => {
       const workspace = currentWorkspace(context);
       const relative = stringArgument(path);
       if (!workspace || !relative) return false;
@@ -279,6 +286,8 @@ export function registerCoreViewCommands(context: CommandContext): Disposable[] 
         ...(typeof offset === 'number' ? { offset } : {}),
       });
     },
+  };
+  const table: Record<string, Handler> = {
     'acadus.goToManuscript': async (argument) => {
       const workspace = currentWorkspace(context);
       const artifactId = artifactIdFrom(argument);
@@ -320,7 +329,13 @@ export function registerCoreViewCommands(context: CommandContext): Disposable[] 
     'acadus.regenerateOnTarget': (argument) => regenerateOnTarget(context, argument),
     'acadus.checkTarget': (argument) => checkTarget(context, argument),
   };
-  return registerAll(host, table);
+  return [
+    ...Object.entries(internal).map(([id, handler]) => {
+      const registration = vscode.commands.registerCommand(id, handler);
+      return { dispose: () => void registration.dispose() };
+    }),
+    ...registerAll(host, table),
+  ];
 }
 
 /**

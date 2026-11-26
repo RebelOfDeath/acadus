@@ -8,6 +8,7 @@ import type {
   ZoteroLibrary,
   TrackedReference,
   BibConflict,
+  BibSyncOutcome,
   ExpTargetCheck,
   ExpTargetList,
 } from '@acadus/core';
@@ -85,6 +86,40 @@ export interface ExperimentsPort {
   compare(id: string): Promise<{ comparison: ExperimentComparison } | { error: string }>;
   /** Whether any experiment has a run in flight, read from the state files. */
   inFlight(): Promise<boolean>;
+  /** The project-relative path of the experiment's YAML file, or `undefined` when it does not exist. */
+  filePath(id: string): Promise<string | undefined>;
+  /** Start the experiment (`experiment run`). Resolves when it was started, or with the error. */
+  run(id: string): Promise<ActionOutcome>;
+  cancel(id: string): Promise<ActionOutcome>;
+  aggregate(
+    id: string,
+  ): Promise<
+    | { ok: true; runs: number; configurations: number; path: string; unchanged: boolean }
+    | { ok: false; message: string }
+  >;
+  /** C5 `ExperimentPromotion`: declare the value as an artifact and return the snippet to insert. */
+  promote(
+    request: PromoteRequest,
+  ): Promise<{ ok: true; artifactId: string; snippet: string } | { ok: false; message: string }>;
+  /** C5 and C6: record the experiment as one result in the knowledge base. */
+  recordResult(id: string): Promise<ActionOutcome>;
+}
+
+export interface ActionOutcome {
+  readonly ok: boolean;
+  readonly message?: string;
+}
+
+/** What to promote: a statistic of a comparison row (a configuration and metric), or the value of one run. */
+export interface PromoteRequest {
+  readonly experimentId: string;
+  readonly metric: string;
+  readonly configId?: string;
+  readonly runId?: string;
+  /** `mean`, `std`, `min` or `max`, for a comparison row. */
+  readonly statistic?: string;
+  /** The number format of the value in the manuscript, for example `%.3f`; empty for the default. */
+  readonly format?: string;
 }
 
 /** The result of `ZoteroAdapter.testConnection`. */
@@ -117,6 +152,10 @@ export interface BibliographyPort {
   /** The file name of the first declared `.bib` file, or `undefined`. */
   bibName(): Promise<string | undefined>;
   isBibliographyDeclared(): Promise<boolean>;
+  /** C7 `BibSyncService.addReferences`: one outcome per item, written in one `.bib` write. */
+  add(items: readonly ZoteroItem[]): Promise<readonly BibSyncOutcome[]>;
+  /** C7 `BibSyncService.removeReference`. */
+  remove(citeKey: string): Promise<BibSyncOutcome>;
 }
 
 /** C5 target catalog (`acadus-exp targets list` and `targets check`). */

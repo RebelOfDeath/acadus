@@ -38,6 +38,13 @@ export function defaultPorts(workspace: AcadusWorkspace): ViewPorts {
       status: () => Promise.resolve({ error: `Experiments ${NOT_YET}` }),
       compare: () => Promise.resolve({ error: `Experiments ${NOT_YET}` }),
       inFlight: () => Promise.resolve(false),
+      filePath: () => Promise.resolve(undefined),
+      run: () => Promise.resolve({ ok: false, message: `Running an experiment ${NOT_YET}` }),
+      cancel: () => Promise.resolve({ ok: false, message: `Cancelling an experiment ${NOT_YET}` }),
+      aggregate: () =>
+        Promise.resolve({ ok: false, message: `Aggregating an experiment ${NOT_YET}` }),
+      promote: () => Promise.resolve({ ok: false, message: `Promoting a value ${NOT_YET}` }),
+      recordResult: () => Promise.resolve({ ok: false, message: `Recording a result ${NOT_YET}` }),
     },
     zotero: {
       testConnection: () =>
@@ -54,6 +61,20 @@ export function defaultPorts(workspace: AcadusWorkspace): ViewPorts {
       conflicts: () => Promise.resolve([]),
       bibName: () => Promise.resolve(undefined),
       isBibliographyDeclared: () => Promise.resolve(true),
+      add: (items) =>
+        Promise.resolve(
+          items.map(() => ({
+            success: false,
+            message: `Adding a reference ${NOT_YET}`,
+            needsConflictResolution: false,
+          })),
+        ),
+      remove: () =>
+        Promise.resolve({
+          success: false,
+          message: `Removing a reference ${NOT_YET}`,
+          needsConflictResolution: false,
+        }),
     },
     targets: {
       list: () =>

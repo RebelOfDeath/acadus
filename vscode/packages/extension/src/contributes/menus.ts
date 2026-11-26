@@ -129,13 +129,19 @@ function viewTitle(): MenuItem[] {
 
 function viewItemContext(): MenuItem[] {
   const producerOrArtifact = '/^(producer|artifact)/';
+  // Provenance and Issues are tree views. Runs, Experiments and Zotero are webview views; their context menus
+  // are `webview/context` entries in contributions/views.json.
   return [
     {
       command: 'acadus.explainFreshness',
       when: `view == acadus.provenance && viewItem =~ ${producerOrArtifact}`,
       group: '1_freshness@1',
     },
-    { command: 'acadus.explainFreshness', when: 'view == acadus.issues', group: '1_freshness@1' },
+    {
+      command: 'acadus.explainFreshness',
+      when: 'view == acadus.issues && viewItem == issue.stale',
+      group: '1_freshness@1',
+    },
     {
       command: 'acadus.regenerateOnTarget',
       when: `view == acadus.provenance && viewItem =~ ${producerOrArtifact} && acadus.runnerIsExp`,
@@ -151,58 +157,16 @@ function viewItemContext(): MenuItem[] {
       when: `view == acadus.provenance && viewItem =~ ${producerOrArtifact}`,
       group: '2_run@3',
     },
-    { command: 'acadus.propagateFromOutputs', when: 'view == acadus.issues', group: '2_run@3' },
-    { command: 'acadus.goToManuscript', when: 'view == acadus.issues', group: '3_navigate@1' },
-    { command: 'acadus.openRunLogs', when: 'view == acadus.runs', group: 'inline@1' },
     {
-      command: 'acadus.cancelRun',
-      when: 'view == acadus.runs && viewItem == run.active.exp',
-      group: '1_run@1',
+      command: 'acadus.propagateFromOutputs',
+      when: 'view == acadus.issues && viewItem == issue.stale',
+      group: '2_run@3',
     },
     {
-      command: 'acadus.refreshRun',
-      when: 'view == acadus.runs && viewItem =~ /^run\\.(active\\.)?exp/',
-      group: '1_run@2',
+      command: 'acadus.goToManuscript',
+      when: 'view == acadus.issues && viewItem == issue.stale',
+      group: '3_navigate@1',
     },
-    { command: 'acadus.exportRun', when: 'view == acadus.runs', group: '2_export@1' },
-    { command: 'acadus.experiments.run', when: 'view == acadus.experiments', group: 'inline@1' },
-    {
-      command: 'acadus.experiments.cancel',
-      when: 'view == acadus.experiments && viewItem == experiment.running',
-      group: '1_run@2',
-    },
-    {
-      command: 'acadus.experiments.aggregate',
-      when: 'view == acadus.experiments',
-      group: '1_run@3',
-    },
-    {
-      command: 'acadus.experiments.openFile',
-      when: 'view == acadus.experiments',
-      group: '3_open@1',
-    },
-    {
-      command: 'acadus.experiments.openLogs',
-      when: 'view == acadus.experiments',
-      group: '3_open@2',
-    },
-    {
-      command: 'acadus.trajectory.show',
-      when: 'view == acadus.experiments && viewItem == experiment.withIdea',
-      group: '4_ideas@1',
-    },
-    {
-      command: 'acadus.zotero.addToBibliography',
-      when: 'view == acadus.zotero',
-      group: 'inline@1',
-    },
-    {
-      command: 'acadus.zotero.removeFromBibliography',
-      when: 'view == acadus.zotero',
-      group: '1_bib@2',
-    },
-    { command: 'acadus.zotero.openInZotero', when: 'view == acadus.zotero', group: '2_open@1' },
-    { command: 'acadus.zotero.openDoi', when: 'view == acadus.zotero', group: '2_open@2' },
   ];
 }
 

@@ -1,6 +1,7 @@
 import type { ComponentChildren } from 'preact';
 import { useMemo, useRef } from 'preact/hooks';
 import { Icon } from './Icon';
+import { contextAttribute } from './Table';
 
 export interface TreeNode {
   readonly id: string;
@@ -131,7 +132,7 @@ export function Tree(props: {
             aria-selected={item.node.id === selected}
             title={item.node.text}
             style={{ paddingLeft: `${(item.level - 1) * 12 + 2}px` }}
-            data-vscode-context={item.node.context ? JSON.stringify(item.node.context) : undefined}
+            data-vscode-context={contextAttribute(item.node.context)}
             onMouseDown={() => {
               props.onSelect(item.node.id);
               root.current?.focus({ preventScroll: true });

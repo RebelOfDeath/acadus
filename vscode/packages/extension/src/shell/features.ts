@@ -1,3 +1,4 @@
+import { activateViews } from '../views';
 import type { FeatureActivator } from './AcadusShell';
 
 /**
@@ -27,4 +28,6 @@ export const FEATURE_ACTIVATORS: readonly FeatureActivator[] = [
     };
   },
   // import { activateEditor } from '../editor';  -> activateEditor,
+  // E4: the sidebar views. Registered synchronously, so the shell registers no placeholder for the views it claims.
+  activateViews,
 ];

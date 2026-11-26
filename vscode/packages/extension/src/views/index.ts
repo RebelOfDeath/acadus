@@ -1,0 +1,193 @@
+import * as vscode from 'vscode';
+import type { Disposable } from '@acadus/core';
+import type { AcadusShell } from '../shell/AcadusShell';
+import { handlers } from '../commands/CommandRegistry';
+import { AcadusWebviewViewProvider } from './AcadusWebviewView';
+import { corePorts } from './corePorts';
+import { experimentsHandlers } from './experiments/commands';
+import { ExperimentsController } from './experiments/ExperimentsController';
+import { GlobalStateHints } from './Hints';
+import { registerAll, registerCoreViewCommands, type CommandContext } from './commands';
+import type { ViewsHost } from './host';
+import { IssuesDiagnostics } from './issues/IssuesDiagnostics';
+import { ISSUES_HINT, IssuesTreeProvider, issuesBadge } from './issues/IssuesTree';
+import { OnboardingTracker } from './OnboardingTracker';
+import { OverviewController } from './overview/OverviewController';
+import { ProjectHub } from './ProjectHub';
+import { ProvenanceTreeProvider } from './provenance/ProvenanceTree';
+import { RunsController } from './runs/RunsController';
+import type { ControllerEnvironment } from './ViewController';
+import { ZoteroController } from './zotero/ZoteroController';
+import { zoteroHandlers } from './zotero/commands';
+
+export type { ViewsHost, WorkspaceSource, ViewsLog } from './host';
+export type { ViewPorts } from './ports';
+export { producerIdFrom, artifactIdFrom, runIdFrom, experimentIdFrom } from './arguments';
+
+/** The webview pages, by view id. The bundles are built from `packages/webview-ui/src/views/*.entry.tsx`. */
+const WEBVIEWS = [
+  { id: 'acadus.overview', title: 'Acadus Overview', entry: 'views/overview.entry' },
+  { id: 'acadus.runs', title: 'Acadus Runs', entry: 'views/runs.entry' },
+  { id: 'acadus.experiments', title: 'Acadus Experiments', entry: 'views/experiments.entry' },
+  { id: 'acadus.zotero', title: 'Acadus Zotero', entry: 'views/zotero.entry' },
+] as const;
+
+/** A watcher over a folder of the project, for changes made by other programs (acadus-exp writes run records). */
+function watchFiles(root: string, glob: string, onChange: () => void): Disposable {
+  const watcher = vscode.workspace.createFileSystemWatcher(new vscode.RelativePattern(root, glob));
+  const subscriptions = [
+    watcher.onDidCreate(onChange),
+    watcher.onDidChange(onChange),
+    watcher.onDidDelete(onChange),
+  ];
+  return {
+    dispose() {
+      for (const subscription of subscriptions) subscription.dispose();
+      watcher.dispose();
+    },
+  };
+}
+
+/**
+ * Registers the sidebar views of Acadus: the Provenance and Issues trees, and the Overview, Runs, Experiments and
+ * Zotero webview views, with their commands and the Problems panel diagnostics. Everything refreshes from the
+ * workspace's events, coalesced for 150 ms, and nothing polls.
+ */
+export function registerViews(
+  host: ViewsHost,
+  options: { regenerate?: CommandContext['regenerate'] } = {},
+): vscode.Disposable {
+  const disposables: { dispose(): void }[] = [];
+  const own = <T extends { dispose(): void }>(item: T): T => {
+    disposables.push(item);
+    return item;
+  };
+
+  const hub = own(new ProjectHub(host));
+  const hints = new GlobalStateHints(host.context.globalState);
+  const reload = own(new vscode.EventEmitter<'all' | 'tracked'>());
+  const focusSearch = own(new vscode.EventEmitter<void>());
+  const commandContext: CommandContext = {
+    host,
+    hub,
+    reloadZotero: (scope) => reload.fire(scope),
+    focusZoteroSearch: () => focusSearch.fire(),
+    ...(options.regenerate ? { regenerate: options.regenerate } : {}),
+  };
+  const env: ControllerEnvironment = {
+    log: host.log,
+    execute: (id, args) => vscode.commands.executeCommand(id, ...args),
+  };
+
+  // Trees.
+  own(host.claimView('acadus.provenance'));
+  const provenance = own(new ProvenanceTreeProvider(hub));
+  const provenanceView = own(
+    vscode.window.createTreeView('acadus.provenance', {
+      treeDataProvider: provenance,
+      showCollapseAll: true,
+    }),
+  );
+  const describeProject = () => {
+    provenanceView.description =
+      host.workspaces.list().length > 1 ? hub.workspace?.name : undefined;
+  };
+  describeProject();
+  own(hub.onDidChangeProject(describeProject));
+
+  own(host.claimView('acadus.issues'));
+  const issues = own(new IssuesTreeProvider(hub));
+  const issuesView = own(
+    vscode.window.createTreeView('acadus.issues', { treeDataProvider: issues }),
+  );
+  const showIssues = (list: readonly { kind: string }[]) => {
+    issuesView.badge = issuesBadge(list.length);
+    const stale = list.some((issue) => issue.kind === 'stale');
+    if (!stale) issuesView.message = undefined;
+    else if (
+      issuesView.visible &&
+      issuesView.message === undefined &&
+      hints.takeOnce('acadus.gotit.stale')
+    ) {
+      issuesView.message = ISSUES_HINT;
+    }
+  };
+  own(issues.onDidRebuild(showIssues));
+  own(issuesView.onDidChangeVisibility(() => showIssues(issues.current)));
+  showIssues(issues.current);
+  own(new IssuesDiagnostics(hub));
+
+  // Webview views.
+  const providers: Record<
+    string,
+    (webview: vscode.Webview) => { dispose(): void; setVisible(v: boolean): void }
+  > = {
+    'acadus.overview': (webview) => new OverviewController(webview, env, hub).start(),
+    'acadus.runs': (webview) =>
+      new RunsController(webview, env, {
+        hub,
+        hints,
+        watchRuns: (root, onChange) => watchFiles(root, '.acadus/runs/*.json', onChange),
+      }).start(),
+    'acadus.experiments': (webview) =>
+      new ExperimentsController(webview, env, {
+        hub,
+        watchExperiments: (root, onChange) => watchFiles(root, '.acadus/experiments/**', onChange),
+      }).start(),
+    'acadus.zotero': (webview) =>
+      new ZoteroController(webview, env, {
+        hub,
+        onReload: (listener) => reload.event(listener),
+        onFocusSearch: (listener) => focusSearch.event(listener),
+      }).start(),
+  };
+  for (const spec of WEBVIEWS) {
+    own(host.claimView(spec.id));
+    const create = providers[spec.id];
+    if (!create) continue;
+    own(
+      vscode.window.registerWebviewViewProvider(
+        spec.id,
+        new AcadusWebviewViewProvider(host.context, spec, (webview) => create(webview) as never),
+        { webviewOptions: { retainContextWhenHidden: false } },
+      ),
+    );
+  }
+
+  // Commands.
+  for (const item of registerCoreViewCommands(commandContext)) own(item);
+  for (const item of registerAll(host, {
+    ...experimentsHandlers(commandContext),
+    ...zoteroHandlers(commandContext),
+  })) {
+    own(item);
+  }
+  own(new OnboardingTracker(host));
+
+  return {
+    dispose: () =>
+      disposables
+        .splice(0)
+        .reverse()
+        .forEach((d) => d.dispose()),
+  };
+}
+
+/**
+ * The feature activator E1's shell calls (`src/shell/features.ts`). It adapts the shell to {@link ViewsHost}: the
+ * shell's command registry takes the handlers, its workspace manager is the workspace source, and the ports come
+ * from the core services that are registered in each workspace.
+ */
+export function activateViews(shell: AcadusShell): vscode.Disposable {
+  const host: ViewsHost = {
+    context: shell.context,
+    log: shell.log,
+    workspaces: shell.workspaces,
+    claimView: (id) => shell.claimView(id),
+    registerCommand: (id, handler) =>
+      shell.commands.add(handlers({ [id]: (_shell, ...args) => handler(...args) })),
+    setContext: (key, value) => shell.contextKeys.set(key, value as boolean),
+    ports: corePorts,
+  };
+  return registerViews(host);
+}
