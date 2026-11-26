@@ -3,6 +3,7 @@ import { FingerprintServiceKey } from '../contracts/services';
 import type { AcadusWorkspace } from '../contracts/workspace';
 import { FingerprintDetailsKey, type FingerprintCheck } from '../runformat/FingerprintService';
 import type { Fingerprint, Producer } from '../model/provenance';
+import type { EnvironmentIdentity } from '../model/runRecord';
 
 /**
  * What the staleness detector and Explain Freshness use of a `FingerprintService` beyond the port. The
@@ -25,6 +26,23 @@ export interface FingerprintCapabilities {
    * `recordedByAnotherEnvironment`). `FingerprintServiceDetails.check` of workstream C1.
    */
   check?(producer: Producer, fingerprint: Fingerprint): Promise<FingerprintCheck>;
+  /** The environment identity of `producer` as this window resolves it now. `FingerprintServiceDetails.environmentIdentityFor` of C1. */
+  environmentIdentityFor?(producer: Producer): Promise<EnvironmentIdentity>;
+}
+
+/** The current environment identity of `producer`, or `undefined` when the service cannot say. */
+export async function currentEnvironmentIdentity(
+  service: FingerprintService,
+  producer: Producer,
+): Promise<EnvironmentIdentity | undefined> {
+  const capable = service as Capable;
+  try {
+    return capable.environmentIdentityFor
+      ? await capable.environmentIdentityFor(producer)
+      : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 /**

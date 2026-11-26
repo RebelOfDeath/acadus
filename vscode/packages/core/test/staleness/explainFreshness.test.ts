@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   explainFreshness,
+  environmentChangeNote,
   fingerprintVersionExplanation,
   VERSION_1_ENVIRONMENT_NOTE,
 } from '../../src/staleness';
@@ -156,5 +157,86 @@ describe('Explain Freshness text (PRV-33)', () => {
       { artifactId: 'fig_loss', text: 'Output file missing' },
       { artifactId: 'acc', text: 'fresh' },
     ]);
+  });
+
+  describe('a version 2 fingerprint recorded under another environment (decision L20)', () => {
+    const identity = (text: string) => ({ kind: 'bare', identity: text });
+
+    /** The run record of the run that wrote the fingerprint, with the identity it recorded. */
+    function runRecord(inputsHash: string, recorded: string): string {
+      return JSON.stringify({
+        schema_version: 2,
+        run_id: 'train-1',
+        producer_id: 'train',
+        runner: 'built-in',
+        state: 'finished',
+        state_history: [],
+        timestamp: '2026-06-21T10:00:00.000Z',
+        inputs_hash: inputsHash,
+        environment_identity: identity(recorded),
+      });
+    }
+
+    async function recordedUnder(recorded: string, interpreter?: string) {
+      const p = await project();
+      if (interpreter) {
+        p.platform.process.when([interpreter, '--version'], { stdout: 'Python 3.11.4' });
+        p.graph.graph().producers[0]!.interpreter = interpreter;
+      }
+      const hash = await p.fingerprints.inputsHash(train(p), { environment: identity(recorded) });
+      await recordFingerprint(p, train(p), { inputsHash: hash, outputsHash: {} });
+      p.platform.fs.setFile('/project/.acadus/runs/train-1.json', runRecord(hash, recorded));
+      return p;
+    }
+
+    it('names both identities when the python version is no longer known and offers regeneration', async () => {
+      const p = await recordedUnder('python=3.12.10');
+      const report = (await explainFreshness(p.workspace, 'train'))!;
+      expect(report.inputsHashMatches).toBe(false);
+      expect(report.environmentChange).toEqual({
+        recorded: 'python=3.12.10',
+        current: 'python=unknown',
+      });
+      expect(report.environmentNote).toBe(
+        environmentChangeNote('python=3.12.10', 'python=unknown'),
+      );
+      expect(report.summary).toContain('it was python=3.12.10, and it is python=unknown now');
+      expect(report.offerRegenerate).toBe(true);
+      expect(report.recordedByAnotherEnvironment).toBe(false);
+    });
+
+    it('names both identities when another python version is selected', async () => {
+      const p = await recordedUnder('python=3.12.10', '/venv/bin/python');
+      const report = (await explainFreshness(p.workspace, 'train'))!;
+      expect(report.environmentChange).toEqual({
+        recorded: 'python=3.12.10',
+        current: 'python=3.11.4',
+      });
+      expect(report.offerRegenerate).toBe(true);
+    });
+
+    it('says nothing about the environment when the identity is the same and an input changed', async () => {
+      const p = await recordedUnder('python=unknown');
+      p.platform.fs.setFile('/project/scripts/train.py', "print('edited')");
+      p.fingerprints.invalidateCache();
+      const report = (await explainFreshness(p.workspace, 'train'))!;
+      expect(report.inputsHashMatches).toBe(false);
+      expect(report.environmentChange).toBeUndefined();
+      expect(report.environmentNote).toBeUndefined();
+      expect(report.offerRegenerate).toBe(false);
+    });
+
+    it('says nothing when the recorded identity cannot be found (no run record)', async () => {
+      const p = await recordedUnder('python=3.12.10');
+      await p.platform.fs.remove('/project/.acadus/runs/train-1.json');
+      const report = (await explainFreshness(p.workspace, 'train'))!;
+      expect(report.environmentChange).toBeUndefined();
+    });
+
+    it('says nothing for a fingerprint that matches', async () => {
+      const p = await project();
+      await recordFingerprint(p, train(p));
+      expect((await explainFreshness(p.workspace, 'train'))!.environmentChange).toBeUndefined();
+    });
   });
 });

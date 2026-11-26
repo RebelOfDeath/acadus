@@ -7,6 +7,7 @@ import {
 } from '../../src/contracts/services';
 import type { ServiceRegistration } from '../../src/contracts/workspace';
 import { registerGitServices } from '../../src/git';
+import { registerRecordServices } from '../../src/records';
 import { registerGraphServices } from '../../src/graph';
 import type { BindingSource } from '../../src/graph/bindingSource';
 import { BindingSourceKey } from '../../src/graph/bindingSource';
@@ -56,6 +57,7 @@ export function provenanceProject(
       registerManifestServices,
       registerRunFormatServices,
       registerGitServices,
+      registerRecordServices,
       ...(options.bindings ? [bindingSourceReturning(options.bindings)] : []),
       ...(options.registrations ?? []),
     ],

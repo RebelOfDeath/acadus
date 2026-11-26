@@ -1,9 +1,11 @@
 import type { AcadusWorkspace } from '../contracts/workspace';
 import { ProvenanceGraphServiceKey, StalenessDetectorKey } from '../contracts/services';
+import { RunRecordStoreKey } from '../records/RunRecordStore';
 import { isGlobInput } from '../graph/glob';
 import { FileSystemTree } from '../node/FileSystemTree';
 import {
   checkFingerprint,
+  currentEnvironmentIdentity,
   CURRENT_FINGERPRINT_VERSION,
   currentInputsHashFor,
   fingerprintServiceOf,
@@ -51,7 +53,13 @@ export interface FreshnessReport {
    * a changed input. The report says so and offers regeneration.
    */
   recordedByAnotherEnvironment: boolean;
-  /** The text for `recordedByAnotherEnvironment`, or `undefined`. Also part of `summary`. */
+  /**
+   * A version 2 fingerprint that does not match, recorded under another environment identity than the current one
+   * (decision L20), for example `python=3.12.10` then and `python=unknown` now. `undefined` otherwise, and when
+   * either identity is unknown.
+   */
+  environmentChange?: { recorded: string; current: string } | undefined;
+  /** The text for `recordedByAnotherEnvironment` or `environmentChange`, or `undefined`. Also part of `summary`. */
   environmentNote: string | undefined;
   /** The view should offer to regenerate: a version 1 mismatch or a version this build cannot check. */
   offerRegenerate: boolean;
@@ -69,6 +77,33 @@ export const VERSION_1_ENVIRONMENT_NOTE =
   '(for example in PyCharm), and version 1 fingerprints include the interpreter path of the machine that ' +
   'recorded them. The mismatch may come from that environment and not from a changed input. Regenerate the ' +
   'artifacts to record a version 2 fingerprint, which does not depend on the machine.';
+
+/** Decision L20: the text for a version 2 fingerprint whose environment identity is not the current one. */
+export function environmentChangeNote(recorded: string, current: string): string {
+  return (
+    `The environment changed since this fingerprint was recorded: it was ${recorded}, and it is ${current} now. ` +
+    'The inputs hash covers the environment, so every artifact of this producer counts as changed for that reason ' +
+    'alone. Regenerate the artifacts to record the current environment, or select the interpreter that recorded it.'
+  );
+}
+
+/** The identity the run that wrote `fingerprint` recorded: the record with the same inputs hash. */
+async function recordedIdentity(
+  workspace: AcadusWorkspace,
+  producerId: string,
+  inputsHash: string,
+): Promise<string | undefined> {
+  const store = workspace.tryGet(RunRecordStoreKey);
+  if (!store) return undefined;
+  try {
+    const runs = await store.list({ producerId });
+    return runs.find(
+      (run) => run.record.inputs_hash === inputsHash && run.record.environment_identity,
+    )?.record.environment_identity?.identity;
+  } catch {
+    return undefined;
+  }
+}
 
 /**
  * Build the report for `producerId`, or `undefined` when the graph has no such producer. Statuses are
@@ -133,7 +168,20 @@ export async function explainFreshness(
       `  Recorded: ${prefix(recordedInputsHash ?? 'N/A')}\n` +
       `  Current:  ${prefix(currentInputsHash && currentInputsHash.length > 0 ? currentInputsHash : 'N/A')}`;
   }
-  const environmentNote = recordedByAnotherEnvironment ? VERSION_1_ENVIRONMENT_NOTE : undefined;
+  // Decision L20: a version 2 mismatch where the environment identity differs is named, with both values.
+  let environmentChange: { recorded: string; current: string } | undefined;
+  if (fingerprint !== undefined && supported && version === 2 && !inputsHashMatches) {
+    const recorded = await recordedIdentity(workspace, producerId, fingerprint.inputsHash);
+    const current = (await currentEnvironmentIdentity(fingerprints, producer))?.identity;
+    if (recorded !== undefined && current !== undefined && recorded !== current) {
+      environmentChange = { recorded, current };
+    }
+  }
+  const environmentNote = recordedByAnotherEnvironment
+    ? VERSION_1_ENVIRONMENT_NOTE
+    : environmentChange
+      ? environmentChangeNote(environmentChange.recorded, environmentChange.current)
+      : undefined;
 
   const artifacts: FreshnessArtifactLine[] = [];
   for (const artifact of producer.artifacts) {
@@ -157,7 +205,8 @@ export async function explainFreshness(
     currentInputsHash,
     inputsHashMatches,
     recordedByAnotherEnvironment,
+    environmentChange,
     environmentNote,
-    offerRegenerate: recordedByAnotherEnvironment || !supported,
+    offerRegenerate: recordedByAnotherEnvironment || environmentChange !== undefined || !supported,
   };
 }
