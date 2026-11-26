@@ -324,7 +324,7 @@ Use `kind: difference` when VS Code forces a change. Use `kotlin-looks-wrong` wh
 
 - Kind: kotlin-looks-wrong
 - Area: MAN-28, AGT-44
-- Kotlin: `actions/BindFigureAction.kt`, `mcp/ManuscriptToolset.kt`:70
+- Kotlin: `actions/BindFigureAction.kt`, `mcp/ManuscriptToolset.kt`:63
 - TypeScript: `packages/core/src/latex/ManuscriptOps.ts` (`bindFigure`)
 - What differs or looks wrong: The editor action inserts the comment at column 0 and does not look for an existing binding; the tool keeps the line's indentation and refuses a bound line.
 - What was done: Core implements the tool's version (`bindFigure`). The editor action is part of the extension's editor features (E2), which can call the same function after picking the artifact, as the checklist proposes.
