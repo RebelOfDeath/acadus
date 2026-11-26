@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import {
   type ArtifactDecl,
   FingerprintServiceKey,
+  GitHeadKey,
+  type GitHead,
   type FingerprintService,
   type Fingerprint,
   type Producer,
@@ -193,5 +195,79 @@ describe('EditorModel', () => {
     empty.dispose();
     await empty.refresh();
     expect(empty.snapshot().version).toBe(1);
+  });
+});
+
+describe('EditorModel and the superseded result rule (MAN-26, IDX-17)', () => {
+  const first = '{"depth": 2, "lr": 0.1}';
+  const aggregate = (runIds: string[]) => {
+    const quoted = runIds.map((id) => `"${id}"`).join(',');
+    return `{"format": "acadus-aggregate/1", "experiment_id": "sweep", "producer": "train", "commit": "c0ffee", "target": "local",
+      "tests": [], "seeds": [0, 1], "metrics": ["acc"], "configurations": [
+      {"id": "depth_2_lr_0_1", "key": "depth=2,lr=0.1", "params": ${first}, "runs": {}, "run_ids": [${quoted}],
+       "metrics": {"acc": {"n": 2, "mean": 0.615, "std": 0.01, "min": 0.6, "max": 0.63, "run_ids": [${quoted}]}}}],
+      "by_id": {"depth_2_lr_0_1": {"acc": {"n": 2, "mean": 0.615}}}}`;
+  };
+  const record = (id: string, endedAt: string, state = 'finished') =>
+    `{"schema_version": 2, "run_id": "${id}", "producer_id": "train", "runner": "acadus-exp", "state": "${state}", "state_history": [],
+      "timestamp": "${endedAt}", "ended_at": "${endedAt}", "exit_code": 0, "params": ${first}, "seed": 0, "experiment_id": "sweep", "produced_at_commit": "c0ffee"}`;
+
+  function experimentFixture(withNewerRun: boolean) {
+    const artifact: ArtifactDecl = {
+      id: 'sweep_acc',
+      kind: 'value',
+      path: '.acadus/experiments/sweep/aggregate.json',
+      selector: '$.by_id.depth_2_lr_0_1.acc.mean',
+      format: '.3f',
+    };
+    const files: Record<string, string> = {
+      '/project/.acadus/experiments/sweep/aggregate.json': aggregate(['train-a0', 'train-a1']),
+      '/project/.acadus/runs/train-a0.json': record('train-a0', '2026-10-31T12:01:00.000Z'),
+      '/project/.acadus/runs/train-a1.json': record('train-a1', '2026-10-31T12:02:00.000Z'),
+    };
+    if (withNewerRun) {
+      files['/project/.acadus/runs/train-a2.json'] = record('train-a2', '2026-10-31T13:00:00.000Z');
+    }
+    const graph: ProvenanceGraph = {
+      producers: [producer('sweep_summary', [artifact])],
+      bindings: [],
+      fingerprints: {},
+    };
+    const git: GitHead = { isAncestor: () => Promise.resolve(true) } as unknown as GitHead;
+    const created = createTestWorkspace({
+      files,
+      registrations: [
+        (registry) => {
+          registry.register(ProvenanceGraphServiceKey, () => ({ graph: () => graph }) as never);
+          registry.register(StalenessDetectorKey, () => ({ lastKnownStale: () => [] }) as never);
+          registry.register(
+            FingerprintServiceKey,
+            () => ({ extractFormattedValue: () => Promise.resolve('0.615') }) as never,
+          );
+          registry.register(GitHeadKey, () => git);
+        },
+      ],
+    });
+    return new EditorModel(created.workspace);
+  }
+
+  it('carries the warning text of a value whose aggregate a newer finished run supersedes', async () => {
+    const model = experimentFixture(true);
+    await model.refresh();
+    expect(model.snapshot().artifacts.get('sweep_acc')?.superseded).toBe(
+      "This value comes from experiment 'sweep', configuration depth=2,lr=0.1, but 1 newer finished run of that configuration exists (the latest ended 2026-10-31T13:00:00.000Z).",
+    );
+  });
+
+  it('has no warning when every finished run is cited', async () => {
+    const model = experimentFixture(false);
+    await model.refresh();
+    expect(model.snapshot().artifacts.get('sweep_acc')?.superseded).toBeUndefined();
+  });
+
+  it('does not look at a value that does not read an experiment file', async () => {
+    const { model } = fixture();
+    await model.refresh();
+    expect(model.snapshot().artifacts.get('acc')?.superseded).toBeUndefined();
   });
 });
