@@ -7,6 +7,7 @@ export {
   aiDegraded,
   builtInRunnerSelected,
   countRun,
+  isFailedRun,
   graphProblems,
   missingValuesFile,
   overleafNotConnected,

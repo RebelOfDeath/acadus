@@ -12,7 +12,7 @@ import {
   KnowledgeBaseError,
   hostedKbUrl,
 } from '../../src/kb';
-import { FakeKbServer, GOOD_TOKEN } from './FakeKbServer';
+import { FakeKbServer, FAKE_KB_TOKEN } from '../../src/testing';
 import { type KbTestOptions, type KbTestWorkspace, kbWorkspace, tempDir } from './support';
 
 const servers: FakeKbServer[] = [];
@@ -20,7 +20,7 @@ afterEach(async () => {
   await Promise.all(servers.splice(0).map((s) => s.close()));
 });
 
-async function fakeServer(tokens: string[] = [GOOD_TOKEN]): Promise<FakeKbServer> {
+async function fakeServer(tokens: string[] = [FAKE_KB_TOKEN]): Promise<FakeKbServer> {
   const server = await FakeKbServer.start({ tokens });
   servers.push(server);
   return server;
@@ -46,7 +46,7 @@ const toml = (t: KbTestWorkspace) =>
 async function signedIn(
   server: FakeKbServer,
   options: KbTestOptions = {},
-  token = GOOD_TOKEN,
+  token = FAKE_KB_TOKEN,
 ): Promise<KbTestWorkspace> {
   const t = await kbWorkspace({ fake: { version: '2.0.0', ...options.fake }, ...options });
   await t.settings.update('acadus.knowledgeBase.serverUrl', server.url, 'workspace');
@@ -131,20 +131,20 @@ describe('KnowledgeBaseService subscriptions and tokens', () => {
       ['hax', 'pulled'],
       ['research-commons', 'pulled'],
     ]);
-    expect((await t.fake.environments()).at(-1)).toEqual({ [envName]: GOOD_TOKEN });
+    expect((await t.fake.environments()).at(-1)).toEqual({ [envName]: FAKE_KB_TOKEN });
     expect((await t.kb.status()).upstreams.map((s) => s.upstream.name)).toEqual([
       'hax',
       'research-commons',
     ]);
 
     // The token is in the process environment and nowhere else.
-    expect(JSON.stringify(await t.fake.calls())).not.toContain(GOOD_TOKEN);
-    expect(text).not.toContain(GOOD_TOKEN);
-    expect(JSON.stringify(accounts(t).all())).not.toContain(GOOD_TOKEN);
+    expect(JSON.stringify(await t.fake.calls())).not.toContain(FAKE_KB_TOKEN);
+    expect(text).not.toContain(FAKE_KB_TOKEN);
+    expect(JSON.stringify(accounts(t).all())).not.toContain(FAKE_KB_TOKEN);
     expect(t.platform.state.get('acadus.kb.servers')).toHaveLength(1);
-    expect(await accounts(t).resolvePat(server.url)).toBe(GOOD_TOKEN);
+    expect(await accounts(t).resolvePat(server.url)).toBe(FAKE_KB_TOKEN);
     expect(root).toBe(path.join(t.root, 'literature'));
-    expect(JSON.stringify(t.platform.log)).not.toContain(GOOD_TOKEN);
+    expect(JSON.stringify(t.platform.log)).not.toContain(FAKE_KB_TOKEN);
   });
 
   it('gives a token to pull, contribute and the web server, and to no other call', async () => {
@@ -158,7 +158,7 @@ describe('KnowledgeBaseService subscriptions and tokens', () => {
     await t.kb.planAdd(['10.1000/x']);
 
     const withToken = (await t.fake.environments()).filter((e) =>
-      Object.values(e).includes(GOOD_TOKEN),
+      Object.values(e).includes(FAKE_KB_TOKEN),
     );
     expect(withToken).toEqual([]);
   });
@@ -324,7 +324,7 @@ describe('KnowledgeBaseService subscriptions and tokens', () => {
     await accounts(t).signedIn('http://kb.example.org', 'a@b.test');
     await accounts(t).storePat('http://kb.example.org', 'plain-token');
 
-    expect(await t.kb.tokenEnvironment()).toEqual({ MINE: GOOD_TOKEN });
+    expect(await t.kb.tokenEnvironment()).toEqual({ MINE: FAKE_KB_TOKEN });
   });
 
   it('keeps a stored token apart per server address and shares it between folders', async () => {
@@ -342,13 +342,13 @@ describe('KnowledgeBaseService subscriptions and tokens', () => {
     const envSecond = await t.kb.tokenEnvironment();
     await t.kb.pull();
 
-    expect(envFirst).toEqual({ [KbServers.tokenEnv(server.url)]: GOOD_TOKEN });
+    expect(envFirst).toEqual({ [KbServers.tokenEnv(server.url)]: FAKE_KB_TOKEN });
     expect(envSecond).toEqual(envFirst);
     expect(accounts(t).all()).toHaveLength(1);
     expect(
-      (await t.fake.environments()).filter((e) => Object.values(e).includes(GOOD_TOKEN)),
+      (await t.fake.environments()).filter((e) => Object.values(e).includes(FAKE_KB_TOKEN)),
     ).toHaveLength(1);
-    expect(JSON.stringify(await t.fake.calls())).not.toContain(GOOD_TOKEN);
+    expect(JSON.stringify(await t.fake.calls())).not.toContain(FAKE_KB_TOKEN);
     expect(
       KbUpstreams.parse(await readFile(path.join(second, 'acadus-kb.toml'), 'utf8')).map(
         (u) => u.name,
@@ -400,7 +400,7 @@ describe('sign-in state', () => {
     });
     const url = `http://127.0.0.1:${port}`;
     const t = await kbWorkspace({ fake: { version: '2.0.0' } });
-    await accounts(t).storePat(url, GOOD_TOKEN);
+    await accounts(t).storePat(url, FAKE_KB_TOKEN);
     await accounts(t).signedIn(url, 'alice@example.org');
 
     const error = await failure(t.workspace.get(KbServerSessionKey).me(url));
@@ -462,7 +462,7 @@ describe('pull outcomes', () => {
     expect(refused.result.ok).toBe(false);
     expect(refused.pulls.at(0)?.status).toBe('stale');
     expect(accounts(t).isRejected(server.url)).toBe(true);
-    expect(await accounts(t).resolvePat(server.url)).toBe(GOOD_TOKEN);
+    expect(await accounts(t).resolvePat(server.url)).toBe(FAKE_KB_TOKEN);
 
     await t.fake.pullMode('ok');
     expect((await t.kb.pull('hax')).result.ok).toBe(true);
@@ -567,7 +567,7 @@ describe('command connection', () => {
 describe('server connection', () => {
   async function serverWorkspace(
     server: FakeKbServer,
-    token = GOOD_TOKEN,
+    token = FAKE_KB_TOKEN,
   ): Promise<KbTestWorkspace> {
     const t = await signedIn(server, {}, token);
     await useConnection(t, 'server');
@@ -588,7 +588,7 @@ describe('server connection', () => {
     expect(status.connection.kind).toBe('server');
     expect(await t.kb.hostedKbs()).toEqual([hosted]);
     expect(hostedKbUrl(hosted)).toBe(`${server.url}/kb/hax`);
-    expect(await t.kb.hostedAccess(hosted)).toBe(GOOD_TOKEN);
+    expect(await t.kb.hostedAccess(hosted)).toBe(FAKE_KB_TOKEN);
     expect((await failure(t.kb.sync())).message).toContain('hosted on a server');
     expect((await failure(t.kb.link(t.root))).message).toContain('server connection');
     expect((await failure(t.kb.create())).message).toContain('server connection');
@@ -678,8 +678,8 @@ describe('server connection', () => {
       ],
     ]);
     expect((await claude.invocations())[0]?.cwd).toBe(t.root);
-    expect(JSON.stringify(calls)).not.toContain(GOOD_TOKEN);
-    expect(steps.join('\n')).not.toContain(GOOD_TOKEN);
+    expect(JSON.stringify(calls)).not.toContain(FAKE_KB_TOKEN);
+    expect(steps.join('\n')).not.toContain(FAKE_KB_TOKEN);
     expect(steps).toEqual([
       `claude mcp add --scope local --transport http acadus-kb ${server.url}/kb/hax/mcp (the header names \${${env}}, not the token)`,
       `Set ${env} to your access token in the environment Claude Code starts in; Claude Code reads it when it connects.`,
@@ -774,9 +774,9 @@ describe('contribute', () => {
       '--team-notes',
     ]);
     expect((await t.fake.environments()).at(-1)).toEqual({
-      [KbServers.tokenEnv(server.url)]: GOOD_TOKEN,
+      [KbServers.tokenEnv(server.url)]: FAKE_KB_TOKEN,
     });
-    expect(JSON.stringify(await t.fake.calls())).not.toContain(GOOD_TOKEN);
+    expect(JSON.stringify(await t.fake.calls())).not.toContain(FAKE_KB_TOKEN);
 
     // Team notes are for papers only.
     await t.kb.contribute('concept', 'trust', 'hax', true);

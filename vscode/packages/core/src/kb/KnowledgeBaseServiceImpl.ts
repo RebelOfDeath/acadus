@@ -1,4 +1,5 @@
 import path from 'node:path';
+import { type AcadusConfig, AcadusConfigKey } from '../config';
 import {
   type AcadusWorkspace,
   NO_OPERATION,
@@ -28,7 +29,6 @@ import {
   kbConnectionKindOf,
   parseCommandPrefix,
 } from './KbConnection';
-import { type KbProjectConfig, defaultKbProjectConfig } from './KbProjectConfig';
 import { KbServerAccounts } from './KbServerAccounts';
 import { KbServerClient, type KbServerKb, serverResultProblem } from './KbServerClient';
 import { KbServerSession } from './KbServerSession';
@@ -69,8 +69,8 @@ import {
 } from './jsonAccess';
 
 export interface KnowledgeBaseServiceOptions {
-  /** Where `acadus.knowledge-base.path` comes from. Default: {@link defaultKbProjectConfig}. */
-  config?: KbProjectConfig;
+  /** Where `acadus.knowledge-base.path` comes from. Default: the workspace's `AcadusConfig`. */
+  config?: Pick<AcadusConfig, 'knowledgeBasePath' | 'invalidate' | 'projectConfPath'>;
   /** The server client. Default: one over the global `fetch`. */
   serverClient?: Pick<KbServerClient, 'me'>;
   /** The web servers of this extension host. Default: the shared registry. */
@@ -141,7 +141,10 @@ function toolKey(prefix: readonly string[], executable: string): string {
 
 export class KnowledgeBaseServiceImpl implements KnowledgeBaseService {
   private readonly platform: PlatformServices;
-  private readonly config: KbProjectConfig;
+  private readonly config: Pick<
+    AcadusConfig,
+    'knowledgeBasePath' | 'invalidate' | 'projectConfPath'
+  >;
   private readonly accounts: KbServerAccounts;
   private readonly session: KbServerSession;
   private readonly registry: KbWebServerRegistry;
@@ -155,7 +158,7 @@ export class KnowledgeBaseServiceImpl implements KnowledgeBaseService {
     options: KnowledgeBaseServiceOptions = {},
   ) {
     this.platform = workspace.platform;
-    this.config = options.config ?? defaultKbProjectConfig(workspace);
+    this.config = options.config ?? workspace.get(AcadusConfigKey);
     this.accounts =
       options.accounts ??
       new KbServerAccounts(this.platform.secrets, this.platform.state, this.platform.clock);
@@ -1321,7 +1324,7 @@ export class KnowledgeBaseServiceImpl implements KnowledgeBaseService {
   /** Sets `acadus.knowledge-base.path` in the committed `.acadus/acadus.conf`; a later key wins in HOCON. */
   private async writeProjectPath(relative: string): Promise<void> {
     if (relative === (await this.config.knowledgeBasePath())) return;
-    const conf = this.config.projectConfFile();
+    const conf = this.config.projectConfPath();
     await this.platform.fs.mkdir(path.dirname(conf));
     let current = '';
     try {
