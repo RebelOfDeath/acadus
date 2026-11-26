@@ -53,14 +53,22 @@ export class KbRuntime implements vscode.Disposable {
   }
 }
 
-const runtimes = new WeakMap<AcadusShell, KbRuntime>();
+/**
+ * The runtime hangs off the shell under a registered symbol. The integration tests are bundled apart from the
+ * extension, so they reach the live runtime through the shell they read from the extension's exports and not
+ * through a module of their own.
+ */
+export const KB_RUNTIME = Symbol.for('acadus.kb.runtime');
+
+type ShellWithRuntime = AcadusShell & { [KB_RUNTIME]?: KbRuntime };
 
 /** The runtime of this shell. It is disposed with the extension. */
 export function kbRuntime(shell: AcadusShell): KbRuntime {
-  let runtime = runtimes.get(shell);
+  const holder = shell as ShellWithRuntime;
+  let runtime = holder[KB_RUNTIME];
   if (!runtime) {
     runtime = new KbRuntime(shell);
-    runtimes.set(shell, runtime);
+    holder[KB_RUNTIME] = runtime;
     shell.context.subscriptions.push(runtime);
   }
   return runtime;
