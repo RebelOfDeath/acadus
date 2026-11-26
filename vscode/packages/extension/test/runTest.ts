@@ -11,7 +11,7 @@
 import { runTests } from '@vscode/test-electron';
 import { createTempProject, type TempProject } from '@acadus/core/testing';
 import { execFile } from 'node:child_process';
-import { access, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { access, chmod, copyFile, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
@@ -79,6 +79,15 @@ with open("results/metrics.json", "w") as f:
                "n_test": 45, "n_features": 4, "n_classes": 3, "n_configs_searched": 27, "max_epochs": 200}, f)
 `;
 
+/**
+ * A project whose manuscript already has a PDF, so the compile that Acadus runs at startup when the PDF is
+ * missing does not start in suites that are about something else.
+ */
+async function withPdf(project: TempProject): Promise<TempProject> {
+  await writeFile(project.resolve('main.pdf'), '%PDF-1.4\n');
+  return project;
+}
+
 /** The project path has spaces and unicode on purpose. */
 const hostile = { hostileName: true } as const;
 
@@ -86,7 +95,9 @@ const SUITES: readonly SuiteDefinition[] = [
   {
     name: 'active',
     async open() {
-      const project = await createTempProject(path.join(fixturesRoot, 'tiny-project'), hostile);
+      const project = await withPdf(
+        await createTempProject(path.join(fixturesRoot, 'tiny-project'), hostile),
+      );
       return { target: project.dir, projects: [project] };
     },
   },
@@ -101,9 +112,13 @@ const SUITES: readonly SuiteDefinition[] = [
     name: 'multiroot',
     async open() {
       // Two folders: one with a manifest and one without. The suite adds and removes more folders.
-      const tracked = await createTempProject(path.join(fixturesRoot, 'tiny-project'), hostile);
+      const tracked = await withPdf(
+        await createTempProject(path.join(fixturesRoot, 'tiny-project'), hostile),
+      );
       const plain = await createTempProject(undefined, hostile);
-      const extra = await createTempProject(path.join(fixturesRoot, 'tiny-project'), hostile);
+      const extra = await withPdf(
+        await createTempProject(path.join(fixturesRoot, 'tiny-project'), hostile),
+      );
       const scratch = await mkdtemp(path.join(os.tmpdir(), 'acadus-vscode-workspace-'));
       const file = path.join(scratch, 'acadus.code-workspace');
       await writeFile(
@@ -142,6 +157,75 @@ const SUITES: readonly SuiteDefinition[] = [
       await writeFile(
         project.resolve('.vscode', 'settings.json'),
         JSON.stringify({ 'acadus.latex.pdfSync': 'off' }),
+      );
+      return { target: project.dir, projects: [project] };
+    },
+  },
+  {
+    name: 'exp',
+    async open() {
+      // The scripted acadus-exp of the fixtures (a Python 3 script) stands in for the real one, with two valid
+      // targets and one run that was left in flight before the window opens.
+      try {
+        await exec('python3', ['--version']);
+      } catch {
+        return undefined;
+      }
+      const project = await withPdf(
+        await createTempProject(path.join(fixturesRoot, 'tiny-project'), hostile),
+      );
+      const scratch = await mkdtemp(path.join(os.tmpdir(), 'acadus-vscode-fake-exp-'));
+      const fake = path.join(scratch, 'acadus-exp');
+      await copyFile(path.join(fixturesRoot, 'fake-acadus-exp', 'acadus-exp'), fake);
+      await chmod(fake, 0o755);
+      const target = (name: string, host: string, isDefault: boolean, valid = true) => ({
+        name,
+        valid,
+        default: isDefault,
+        layers: {},
+        problems: valid
+          ? []
+          : [{ severity: 'error', message: 'unknown host', scope: name, field: 'host' }],
+        summary: { host, scheduler: 'direct', env: 'venv' },
+      });
+      await writeFile(
+        path.join(scratch, 'targets.json'),
+        JSON.stringify({
+          status: 'success',
+          default: 'laptop',
+          layers: [],
+          problems: [],
+          errors: 1,
+          warnings: 0,
+          targets: [
+            target('laptop', 'local', true),
+            target('box', 'gpu-box', false),
+            target('bad', 'weird', false, false),
+          ],
+        }),
+      );
+      await exec(fake, ['--project', project.dir, 'run', 'summary', '--detach']);
+      await mkdir(project.resolve('.vscode'), { recursive: true });
+      await writeFile(
+        project.resolve('.vscode', 'settings.json'),
+        JSON.stringify({
+          'acadus.runner.kind': 'acadus-exp',
+          'acadus.runner.acadusExpExecutable': fake,
+          'acadus.latex.pdfSync': 'off',
+        }),
+      );
+      process.env['ACADUS_FAKE_EXP_DIR'] = scratch;
+      return { target: project.dir, projects: [project], scratch };
+    },
+  },
+  {
+    name: 'startup',
+    async open() {
+      // A valid manuscript without a PDF and with the default PDF sync mode: Acadus compiles it at startup.
+      const project = await createTempProject(path.join(fixturesRoot, 'tiny-project'), hostile);
+      await writeFile(
+        project.resolve('main.tex'),
+        '\\documentclass{article}\n\\begin{document}\nHello.\n\\end{document}\n',
       );
       return { target: project.dir, projects: [project] };
     },
@@ -207,7 +291,9 @@ const SUITES: readonly SuiteDefinition[] = [
   {
     name: 'import',
     async open() {
-      const project = await createTempProject(path.join(fixturesRoot, 'pycharm-project'), hostile);
+      const project = await withPdf(
+        await createTempProject(path.join(fixturesRoot, 'pycharm-project'), hostile),
+      );
       return { target: project.dir, projects: [project] };
     },
   },

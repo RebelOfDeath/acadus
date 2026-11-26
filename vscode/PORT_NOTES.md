@@ -1082,16 +1082,6 @@ Use `kind: difference` when VS Code forces a change. Use `kotlin-looks-wrong` wh
 - What was done: The form offers the two kinds in a list. The host still reads a kind the plugin way (`figure` in any case is a figure, anything else a value), so a message from elsewhere gets the same result. Fields are trimmed and a blank selector or format is left out, as in the plugin. The plugin's dialogs have no validation, so the forms have none either.
 - Workstream: E5
 
-### Connect to Overleaf asks in two input boxes
-
-- Kind: difference
-- Area: OVL-13
-- Kotlin: `ui/OverleafConnectDialog.kt`, `ui/OverleafConnectPanel.kt`, `actions/ConnectOverleafAction.kt`
-- TypeScript: `packages/extension/src/forms/overleafConnect.ts`
-- What differs or looks wrong: The plugin shows one dialog with a text field and a password field.
-- What was done: Two input boxes with the plugin's hints as their prompts: the project, then the token as a password box that is filled with the default token when there is one. The rules after the answers are the plugin's: a blank project does nothing, the token is the typed one, else the one in a pasted authenticated URL, and a blank token deletes the stored one.
-- Workstream: E5
-
 ### Zotero search is a quick pick
 
 - Kind: difference
@@ -1099,7 +1089,7 @@ Use `kind: difference` when VS Code forces a change. Use `kotlin-looks-wrong` wh
 - Kotlin: `ui/ZoteroSearchDialog.kt` (wraps the references panel)
 - TypeScript: `packages/extension/src/forms/quickPicks.ts` (`searchZotero`)
 - What differs or looks wrong: The plugin opens its references panel in a dialog.
-- What was done: The Zotero view (E4) is the list. `searchZotero` is the alternative named in the plan: a quick pick that queries as you type (300 ms after the last key, stale answers dropped) and returns the picked items, which the caller adds to the bibliography. It is not wired to `acadus.searchZoteroLibrary`, whose behaviour is to focus the view.
+- What was done: The Zotero view (E4) is the list. `searchZotero` is the alternative named in the plan: a quick pick that queries as you type (300 ms after the last key, stale answers dropped) and returns the picked items, which the caller adds to the bibliography. It is wired to `acadus.searchZoteroLibrary` (the plugin's Search Zotero Library, which opens a search dialog); the search box of E4's Zotero view stays as it is.
 - Workstream: E5
 
 ### Explain Freshness can regenerate
@@ -1130,16 +1120,6 @@ Use `kind: difference` when VS Code forces a change. Use `kotlin-looks-wrong` wh
 - TypeScript: `packages/extension/src/forms/producerFlows.ts`
 - What differs or looks wrong: Only `ManifestUnreadableException` is caught; any other exception (a file system error while writing) escapes the action and the user gets no message from Acadus.
 - What was done: Ported as it is: only `ManifestUnreadableError` becomes the message "Producer not registered" or "Artifact not declared"; other errors propagate to the command registry, which reports a failing command.
-- Workstream: E5
-
-### The rewrite approval flow uses `Documents` and the editor's undo
-
-- Kind: difference
-- Area: RWR-19
-- Kotlin: `ui/RewriteApprovalFlow.kt` (`tryApplyRewrite`)
-- TypeScript: `packages/extension/src/forms/rewriteApproval.ts`
-- What differs or looks wrong: The plugin replaces the range in the IDE document in a write command and saves.
-- What was done: `Documents.applyEdits` with the text it read as `expectedText`, so an edit that races with typing is refused as "document changed since rewrite was proposed" instead of landing on moved text. The offsets refer to the text of `Documents.readText` (`\n` line endings, decision L10), and a CRLF file keeps its line endings. The skip reasons and their texts are the plugin's, plus the binary case ("is not a text file") for a file with a NUL character.
 - Workstream: E5
 
 ### Compile results reach the Problems panel and the notification through one hook
@@ -1511,3 +1491,32 @@ Use `kind: difference` when VS Code forces a change. Use `kotlin-looks-wrong` wh
 - What differs or looks wrong: With no recorded base (the first sync of a project), a local `main.tex` that differs from the Overleaf one is reported as a conflict by `pull`. A `push` right after it reports no conflict and sends the local text, so the Overleaf edit is overwritten. With a base (an earlier pull), the same sequence is blocked as the FIXED entry for OVL-11 says. Found while testing `acadus_overleaf_push` through the tool layer.
 - What was done: Nothing in this workstream, since the service belongs to C7. The tool tests use the case with a base.
 - Workstream: E7
+### Startup compile honours the PDF sync mode and skips a missing engine
+
+- Kind: difference
+- Area: XC-51, MAN-50
+- Kotlin: `startup/AcadusStartupActivity.kt` (`maybeCompileIfNoPdf`)
+- TypeScript: `packages/extension/src/latex/startupCompile.ts`, `packages/extension/src/shell/startup.ts`
+- What differs or looks wrong: The plugin compiles at project open when the root document has no PDF, whatever the PDF sync mode, and a missing LaTeX engine ends in a failure notification on every open.
+- What was done: The compile starts only when the PDF sync mode is not `off` and a LaTeX engine is installed; otherwise the reason goes to the `Acadus` log. A project without a LaTeX manuscript still does nothing.
+- Workstream: E1
+
+### Manifest and graph problems in the Problems panel
+
+- Kind: difference
+- Area: PRV-35, XC-04
+- Kotlin: `engine/ProvenanceGraphService.kt` (`publishProblems`)
+- TypeScript: `packages/extension/src/problems/`
+- What differs or looks wrong: The plugin shows problems in a notification and the Issues tab only. A `ManifestProblem` has a message and a file but no position.
+- What was done: After every graph rebuild the problems become diagnostics of the collection `Acadus manifest`. The line comes from the manifest text: the producer or artifact the message names (including the keys of a `values` block and a producer's index in the list), a cycle's first producer, or the line of the YAML syntax error; anything else goes to the first line. Problems in other files go to their first line. The notification stays.
+- Workstream: E1
+
+### Reports of the target and the run logs
+
+- Kind: difference
+- Area: RUN-36, ACT-55
+- Kotlin: `ui/TargetPicker.kt`
+- TypeScript: `packages/extension/src/exp/targetAdapter.ts`, `packages/extension/src/run/handlers.ts`
+- What differs or looks wrong: Regenerate and Propagate asked for a target only through the Kotlin dialog.
+- What was done: Regenerate and Propagate asks with E5's quick pick (with the Check target button) when acadus-exp is the runner and more than one valid target exists, preselects by C5's rules, remembers the choice in workspace state and passes none for the implicit local target. Open Run Logs opens the stderr file, else the stdout file, of a run found in any tracked folder.
+- Workstream: E1

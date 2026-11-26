@@ -10,6 +10,8 @@ import {
   type TargetInfo,
   type TargetList,
 } from '../../../src/forms/targets';
+import { PAPER_TEMPLATES } from '@acadus/core';
+import { DEFAULT_TEMPLATES } from '../../../src/forms/templates';
 import { zoteroRows } from '../../../src/forms/zoteroSearch';
 
 describe('classifyPreview (SUP-02)', () => {
@@ -163,6 +165,20 @@ describe('target picker (RUN-36)', () => {
     );
     expect(formatTargetCheck({ ...ok, error: 'no acadus-exp' })).toBe('no acadus-exp');
     expect(formatTargetCheck({ ...ok, checks: [] })).toBe('No checks were reported.');
+  });
+});
+
+describe('the templates of the forms', () => {
+  it('are the templates of the scaffolder, in its order, each with a description and its files', () => {
+    expect(DEFAULT_TEMPLATES.map((t) => [t.id, t.name])).toEqual(
+      PAPER_TEMPLATES.map((t) => [t.id, t.displayName]),
+    );
+    for (const template of DEFAULT_TEMPLATES) {
+      expect(template.description, template.id).not.toBe('');
+      expect(template.files).toEqual([
+        ...(PAPER_TEMPLATES.find((t) => t.id === template.id)?.manuscriptFiles ?? []),
+      ]);
+    }
   });
 });
 

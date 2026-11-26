@@ -274,6 +274,12 @@ describe('in a folder with .acadus/manifest.yaml', () => {
       await vscode.workspace.fs.writeFile(target, Buffer.from(text));
       const doc = await vscode.workspace.openTextDocument(target);
       await vscode.window.showTextDocument(doc);
+      // `undo` and edits go to the focused editor; wait until it is this one.
+      await waitFor(
+        () => vscode.window.activeTextEditor?.document.uri.toString() === doc.uri.toString(),
+        5_000,
+      );
+      await sleep(100);
       return { file: target.fsPath, doc };
     }
 
@@ -340,6 +346,36 @@ describe('in a folder with .acadus/manifest.yaml', () => {
       await assert.rejects(documents.readText(uri('does-not-exist.txt').fsPath), {
         code: 'ENOENT',
       });
+    });
+  });
+
+  describe('problems in the Problems panel', () => {
+    it('shows a manifest problem on the line it is about and clears it when fixed', async function () {
+      this.timeout(30_000);
+      const manifestUri = uri('.acadus', 'manifest.yaml');
+      const original = Buffer.from(await vscode.workspace.fs.readFile(manifestUri)).toString(
+        'utf8',
+      );
+      const diagnostics = () =>
+        vscode.languages.getDiagnostics(manifestUri).filter((d) => d.source === 'Acadus');
+      try {
+        // The artifact `accuracy` loses its path.
+        const broken = original.replace(/^\s+path: results\/summary\.json\n/m, '');
+        assert.notEqual(broken, original);
+        await vscode.workspace.fs.writeFile(manifestUri, Buffer.from(broken));
+        await waitFor(() => diagnostics().length > 0, 15_000);
+        const [problem] = diagnostics();
+        assert.ok(problem);
+        assert.match(problem.message, /Artifact 'accuracy' missing 'path'/);
+        const expectedLine = broken
+          .split('\n')
+          .findIndex((line) => line.includes('- id: accuracy'));
+        assert.equal(problem.range.start.line, expectedLine);
+        assert.equal(problem.severity, vscode.DiagnosticSeverity.Error);
+      } finally {
+        await vscode.workspace.fs.writeFile(manifestUri, Buffer.from(original));
+      }
+      await waitFor(() => diagnostics().length === 0, 15_000);
     });
   });
 
