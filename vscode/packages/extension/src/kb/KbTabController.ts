@@ -62,6 +62,7 @@ export class KbTabController extends ViewController<KbTabProtocol> {
   private name: string | undefined;
   private starting: Promise<void> | undefined;
   private gone = false;
+  private framed = false;
 
   constructor(
     webview: WebviewLike,
@@ -149,7 +150,11 @@ export class KbTabController extends ViewController<KbTabProtocol> {
   private async startUp(): Promise<void> {
     const { workspace, hosted, ports } = this.options;
     const kb = workspace.get(KnowledgeBaseServiceKey);
-    this.options.ports.setFrameOrigin(undefined);
+    // The page is rendered once with no frame; only a tab that has shown one is rendered again to close it.
+    if (this.framed) {
+      this.framed = false;
+      this.options.ports.setFrameOrigin(undefined);
+    }
     this.setState({
       phase: 'starting',
       message: hosted ? 'Opening the hosted knowledge base…' : 'Starting the knowledge base…',
@@ -193,6 +198,7 @@ export class KbTabController extends ViewController<KbTabProtocol> {
       const src = frameUrl(base, proxy.url(this.route, { theme: ports.theme() }), proxy.origin);
       const origin = new URL(src).origin;
       ports.setFrameOrigin(origin);
+      this.framed = true;
       this.generation += 1;
       this.setState({
         phase: 'ready',

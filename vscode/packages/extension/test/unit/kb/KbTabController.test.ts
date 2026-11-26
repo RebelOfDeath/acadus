@@ -120,8 +120,7 @@ describe('the knowledge base tab of a local knowledge base', () => {
       /^http:\/\/127\.0\.0\.1:\d+\/[A-Za-z0-9_-]+\/\?acadus-theme=dark#\/paper\/lovelace2024$/,
     );
     expect(r.titles.at(-1)).toMatch(/^Knowledge Base/);
-    expect(r.origins.at(0)).toBeUndefined();
-    expect(r.origins.at(-1)).toBe(state.origin);
+    expect(r.origins).toEqual([state.origin]);
     await waitUntil(() => r.webview.events('state').length > 0);
     expect(r.webview.last('theme')).toEqual({ theme: 'dark' });
     // The proxy adds the server's token: the web server answers /healthz through it.

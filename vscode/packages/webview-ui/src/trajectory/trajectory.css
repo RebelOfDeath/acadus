@@ -37,22 +37,27 @@
   min-width: 0;
 }
 
+.trajectory-filters vscode-single-select {
+  width: 140px;
+}
+
+/*
+ * A row of the table is as wide as its content, so a long text would push its columns out of line with the
+ * rows above. The cell is given no intrinsic width (width 0, min-width 100%) and cuts its text with an ellipsis.
+ */
 .trajectory-what {
-  display: inline-flex;
-  align-items: baseline;
-  gap: 6px;
-  min-width: 0;
-  max-width: 100%;
+  display: block;
+  width: 0;
+  min-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .trajectory-what__title {
-  flex: none;
-  max-width: 55%;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  margin-right: 6px;
 }
 
-.trajectory-what__detail {
-  overflow: hidden;
-  text-overflow: ellipsis;
+.trajectory-what .acadus-count {
+  margin-right: 6px;
 }

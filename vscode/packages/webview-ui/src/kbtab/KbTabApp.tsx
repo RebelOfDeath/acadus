@@ -16,6 +16,9 @@ import type { KbTabProtocol, KbTabState, KbTheme } from './protocol';
 export function KbTabApp() {
   const client = useClient<KbTabProtocol>();
   const state = useHostEvent<KbTabProtocol, 'state', KbTabState | undefined>('state', undefined);
+  // The kit subscribes to the host's events after the first paint, and the host may answer the first `ready` before
+  // that. Saying it again once the subscription exists makes the host send the state a second time.
+  useEffect(() => client.notify('ready'), [client]);
   const frame = useRef<HTMLIFrameElement>(null);
   const [hash, setHash] = useState('');
   const theme = useRef<KbTheme | undefined>(undefined);

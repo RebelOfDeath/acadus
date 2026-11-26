@@ -102,7 +102,7 @@ export async function activate(): Promise<void> {
           // notification's Open Knowledge Base button opens it.
           await runtime().tabs.open(workspace);
           await waitFor(() => runtime()?.tabs.current()?.tabState.phase === 'failed', 30_000);
-          await shot('kb-tab-missing-tool', 2500);
+          await shot('kb-tab-missing-tool', 5000);
         } finally {
           await settings.update(
             'knowledgeBase.executablePath',

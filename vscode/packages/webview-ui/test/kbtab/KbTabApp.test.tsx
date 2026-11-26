@@ -42,6 +42,11 @@ describe('KbTabApp (KB-34, KB-35, KB-36)', () => {
     view = undefined;
   });
 
+  it('asks for the state again once it listens, since the first answer may come before that', async () => {
+    await start();
+    expect(notified('ready')).toHaveLength(1);
+  });
+
   it('shows Starting the knowledge base before the host says anything, with no frame', async () => {
     await start();
     expect(document.body.textContent).toContain('Starting the knowledge base…');

@@ -73,14 +73,14 @@ const COLUMNS: Column<TrajectoryRowData>[] = [
     minWidth: 180,
     render: (row) => (
       <span class="trajectory-what">
-        <span class="trajectory-what__title">{row.title}</span>
-        {row.detail.trim() !== '' ? (
-          <span class="trajectory-what__detail acadus-muted">{row.detail}</span>
-        ) : null}
         {row.targets.length > 1 ? (
           <span class="acadus-count" title={row.targets.join('\n')}>
             {row.targets.length}
           </span>
+        ) : null}
+        <span class="trajectory-what__title">{row.title}</span>
+        {row.detail.trim() !== '' ? (
+          <span class="trajectory-what__detail acadus-muted">{row.detail}</span>
         ) : null}
       </span>
     ),
@@ -103,6 +103,9 @@ function describe(row: TrajectoryRowData): string {
 export function TrajectoryApp() {
   const state = useHostEvent<TrajectoryProtocol, 'state'>('state');
   const client = useClient<TrajectoryProtocol>();
+  // The kit subscribes to the host's events after the first paint, and the host may answer the first `ready` before
+  // that. Saying it again once the subscription exists makes the host send the state a second time.
+  useEffect(() => client.notify('ready'), [client]);
   const [hiddenKinds, setHiddenKinds] = usePersistedState<TrajectoryKind[]>(
     'trajectory:hidden',
     [],

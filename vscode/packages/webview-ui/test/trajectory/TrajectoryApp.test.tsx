@@ -79,6 +79,11 @@ describe('TrajectoryApp (IDX-30, ACT-76, ACT-77, ACT-78)', () => {
     restoreLayout?.();
   });
 
+  it('asks for the state again once it listens, since the first answer may come before that', async () => {
+    await show();
+    expect(host.sent.filter((m) => m.type === 'notify' && m.name === 'ready')).toHaveLength(1);
+  });
+
   it('shows the heading, the notes and a row per event with kind, version and seen-in columns', async () => {
     await show();
     expect(text()).toContain('Depth helps (idea-depth-helps-j2mxzq), tested, version 2');
