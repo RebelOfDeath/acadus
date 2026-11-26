@@ -3,7 +3,6 @@ import { NO_OPERATION } from '../../src/contracts';
 import { AcadusExpRunner, ExpResult, parseTargetList, shouldAskForTarget } from '../../src/exp';
 import type { JsonObject } from '../../src/model/json';
 import type { Producer } from '../../src/model/provenance';
-import type { JsonObject } from '../../src/model/json';
 import { createExpHarness, type ExpHarness } from './support/harness';
 import { expRegistrations } from './support/setup';
 

@@ -15,17 +15,13 @@ afterAll(async () => {
 });
 
 describe('XC-33 hashing large inputs', () => {
-  it.fails(
-    'XC-33 an input larger than 2 GiB can be hashed',
-    async () => {
-      const dir = await mkdtemp(path.join(os.tmpdir(), 'auditb-xc1-'));
-      dirs.push(dir);
-      const handle = await open(path.join(dir, 'big.bin'), 'w');
-      await handle.truncate(2200 * 1024 * 1024);
-      await handle.close();
-      const hash = await createDiskTree(dir).fileHash('big.bin');
-      expect(typeof hash).toBe('string');
-    },
-    120_000,
-  );
+  it('XC-33 an input larger than 2 GiB can be hashed', async () => {
+    const dir = await mkdtemp(path.join(os.tmpdir(), 'auditb-xc1-'));
+    dirs.push(dir);
+    const handle = await open(path.join(dir, 'big.bin'), 'w');
+    await handle.truncate(2200 * 1024 * 1024);
+    await handle.close();
+    const hash = await createDiskTree(dir).fileHash('big.bin');
+    expect(typeof hash).toBe('string');
+  }, 120_000);
 });
