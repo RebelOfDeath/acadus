@@ -109,7 +109,11 @@ export function scrubUrl(text: string, ...urls: string[]): string {
     const shown = publicEndpoint(url);
     const ordered = [...pieces].filter((piece) => piece !== '').sort((a, b) => b.length - a.length);
     for (const piece of ordered) {
-      result = replaceAll(result, piece, trimEndSlash(piece) === trimEndSlash(url) ? shown : '[redacted]');
+      result = replaceAll(
+        result,
+        piece,
+        trimEndSlash(piece) === trimEndSlash(url) ? shown : '[redacted]',
+      );
     }
   }
   return result;
@@ -118,7 +122,8 @@ export function scrubUrl(text: string, ...urls: string[]): string {
 /** `text` without the endpoint's URL or the `key`, and without anything shaped like an `sk-` key. */
 export function cleanText(text: string, baseUrl: string, key: string | null | undefined): string {
   let result = text;
-  if (key !== null && key !== undefined && key.trim() !== '') result = replaceAll(result, key, '***');
+  if (key !== null && key !== undefined && key.trim() !== '')
+    result = replaceAll(result, key, '***');
   result = scrubUrl(result, baseUrl);
   return result.replace(KEY_SHAPE, 'sk-[redacted]');
 }

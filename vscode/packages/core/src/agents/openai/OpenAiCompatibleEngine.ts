@@ -26,7 +26,13 @@ const MAX_ADJUSTMENTS = 6;
 const MAX_RETRY_AFTER_MS = 30_000;
 const MESSAGE_LIMIT = 400;
 const FORMAT_STATUSES = new Set([400, 404, 422]);
-const FORMAT_WORDS = ['response_format', 'json_schema', 'json_object', 'structured output', 'json mode'];
+const FORMAT_WORDS = [
+  'response_format',
+  'json_schema',
+  'json_object',
+  'structured output',
+  'json mode',
+];
 const META_KEYS = new Set(['$schema', '$id']);
 const UNREACHABLE_CODES = new Set([
   'ECONNREFUSED',
@@ -147,7 +153,8 @@ export function errorMessage(body: string | null | undefined): string {
     const root: unknown = JSON.parse(text);
     if (isObject(root)) {
       const error = root['error'];
-      if (isObject(error)) message = typeof error['message'] === 'string' ? error['message'] : undefined;
+      if (isObject(error))
+        message = typeof error['message'] === 'string' ? error['message'] : undefined;
       else if (typeof error === 'string') message = error;
       else message = typeof root['message'] === 'string' ? root['message'] : undefined;
     }
@@ -174,7 +181,7 @@ function contentOf(content: unknown): string | null {
 /** The schema without the keywords endpoints refuse to see at the top level. */
 function cleanSchema(schema: JsonValue | undefined): JsonValue {
   if (!isObject(schema)) return {};
-  return Object.fromEntries(Object.entries(schema).filter(([key]) => !META_KEYS.has(key))) as JsonValue;
+  return Object.fromEntries(Object.entries(schema).filter(([key]) => !META_KEYS.has(key)));
 }
 
 /** The URL for `fetch`: user info is removed, since `fetch` refuses a URL with credentials. */
@@ -280,7 +287,9 @@ export class OpenAiCompatibleEngine implements AgentEngine {
       detail: reason,
     });
     if (!validBase(baseUrl)) {
-      return unavailable(baseUrl.trim() === '' ? NO_ENDPOINT : 'the endpoint is not a valid http or https URL');
+      return unavailable(
+        baseUrl.trim() === '' ? NO_ENDPOINT : 'the endpoint is not a valid http or https URL',
+      );
     }
     const shown = publicEndpoint(baseUrl);
     if (apiKey.trim() === '') {
@@ -376,7 +385,7 @@ export class OpenAiCompatibleEngine implements AgentEngine {
         `no API key is configured for ${publicEndpoint(baseUrl)} (set ACADUS_API_KEY or OPENAI_API_KEY, or run the Acadus command that sets the API key)`,
       );
     }
-    let temperature = DEFAULT_TEMPERATURE;
+    let temperature: number;
     try {
       temperature = await config.aiTemperature();
     } catch {
@@ -388,7 +397,7 @@ export class OpenAiCompatibleEngine implements AgentEngine {
     } else if (this.defaultTimeoutMs !== null) {
       timeoutMs = this.defaultTimeoutMs;
     } else {
-      let seconds = DEFAULT_TIMEOUT_S;
+      let seconds: number;
       try {
         seconds = await config.aiRequestTimeoutSeconds();
       } catch {
@@ -450,7 +459,11 @@ class Call {
       this.handle.complete({
         status: 'failed',
         text: '',
-        error: cleanText(`request failed: ${describe(error)}`, connection.baseUrl, connection.apiKey),
+        error: cleanText(
+          `request failed: ${describe(error)}`,
+          connection.baseUrl,
+          connection.apiKey,
+        ),
       });
     }
   }
@@ -592,7 +605,8 @@ class Call {
         text = await response.text();
       } catch (error) {
         if (this.cancelled) throw new Cancelled();
-        if (timedOut) throw new TimeoutError(`${shown} gave no reply within ${duration(connection.timeoutMs)}`);
+        if (timedOut)
+          throw new TimeoutError(`${shown} gave no reply within ${duration(connection.timeoutMs)}`);
         throw error;
       } finally {
         clearTimeout(timer);
@@ -621,7 +635,11 @@ class Call {
       root = undefined;
     }
     if (!isObject(root)) {
-      return { status: 'failed', text: '', error: `${shown} answered with something that is not JSON` };
+      return {
+        status: 'failed',
+        text: '',
+        error: `${shown} answered with something that is not JSON`,
+      };
     }
     const choices = root['choices'];
     const choice = Array.isArray(choices) ? (choices[0] as unknown) : undefined;
@@ -634,7 +652,8 @@ class Call {
     if (usage) this.emit({ type: 'usage', usage });
     if (text === null || text.trim() === '') {
       const refusal = typeof message?.['refusal'] === 'string' ? message['refusal'] : '';
-      const why = refusal.trim() !== '' ? `the model declined: ${clean(refusal)}` : 'the reply was empty';
+      const why =
+        refusal.trim() !== '' ? `the model declined: ${clean(refusal)}` : 'the reply was empty';
       return { status: 'failed', text: '', error: `${shown}: ${why}`, usage };
     }
     this.emit({ type: 'text', text });
@@ -650,7 +669,8 @@ class Call {
     const costText = response.headers.get(COST_HEADER);
     const cost = costText !== null && costText.trim() !== '' ? Number(costText) : Number.NaN;
     const input = typeof usage?.['prompt_tokens'] === 'number' ? usage['prompt_tokens'] : null;
-    const output = typeof usage?.['completion_tokens'] === 'number' ? usage['completion_tokens'] : null;
+    const output =
+      typeof usage?.['completion_tokens'] === 'number' ? usage['completion_tokens'] : null;
     const costUsd = Number.isFinite(cost) ? cost : null;
     if (input === null && output === null && costUsd === null) return null;
     return { inputTokens: input, outputTokens: output, costUsd, turns: 1 };
@@ -691,7 +711,8 @@ class Call {
   private unreachable(connection: Connection, error: unknown): AgentResult {
     const shown = publicEndpoint(connection.baseUrl);
     if (error instanceof TimeoutError) return { status: 'failed', text: '', error: error.message };
-    if (error instanceof HttpFailure || error instanceof Rejected) return this.failure(connection, error);
+    if (error instanceof HttpFailure || error instanceof Rejected)
+      return this.failure(connection, error);
     const code = errorCode(error);
     if (code !== undefined && UNREACHABLE_CODES.has(code)) {
       return {
