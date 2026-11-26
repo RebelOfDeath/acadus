@@ -13,10 +13,9 @@ export function makeNonce(): string {
  *   text and started from a blob URL.
  * - `connect-src ${cspSource} blob: data:`: the PDF, the worker script and the wasm files come from the
  *   extension's resource origin or the PDF's folder.
- * - `style-src ${cspSource} 'nonce-...'`: our stylesheet and the codicon stylesheet (which the UI kit's icon
- *   element loads into each shadow root with the same nonce). pdf.js and the components set styles through
- *   the CSSOM, which this policy allows. There are no inline style attributes in the markup.
- * - `font-src ${cspSource}`: the codicon font.
+ * - `style-src ${cspSource} 'nonce-...'`: our stylesheet, which includes the kit's. pdf.js and the components
+ *   set styles through the CSSOM, which this policy allows. There are no inline style attributes in the markup.
+ * - `font-src ${cspSource}`: the codicon font, which the stylesheet loads.
  */
 export function csp(cspSource: string, nonce: string): string {
   return [
@@ -50,15 +49,10 @@ export function viewerHtml(o: ViewerHtmlOptions): string {
 <meta http-equiv="Content-Security-Policy" content="${csp(o.cspSource, o.nonce)}">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>${escapeHtml(o.title)}</title>
-<link rel="stylesheet" id="vscode-codicon-stylesheet" href="${asset('codicons/codicon.css')}" nonce="${o.nonce}">
 <link rel="stylesheet" href="${asset('viewer.css')}" nonce="${o.nonce}">
 </head>
 <body>
-<div id="chrome"></div>
-<div id="main">
-  <div id="viewer" tabindex="0" role="document" aria-label="PDF pages"><div id="pages"></div></div>
-  <div id="overlay"></div>
-</div>
+<div id="root"></div>
 <script type="module" nonce="${o.nonce}" src="${asset('viewer.js')}"></script>
 </body>
 </html>`;

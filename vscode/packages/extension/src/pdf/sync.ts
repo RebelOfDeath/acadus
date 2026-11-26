@@ -21,8 +21,7 @@ export async function showForward(
   const loc = await backend.forward(texPath, line, pdf);
   if (!loc) return false;
   for (const s of sessions)
-    s.post({
-      type: 'forward',
+    s.emit('forward', {
       page: loc.page,
       x: loc.x,
       y: loc.y,

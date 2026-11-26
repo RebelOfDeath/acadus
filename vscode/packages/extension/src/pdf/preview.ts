@@ -1,6 +1,6 @@
 import path from 'node:path';
 import * as vscode from 'vscode';
-import type { ViewState } from '@acadus/webview-ui/src/pdf/protocol';
+import type { ViewState } from '@acadus/webview-ui/pdf/protocol';
 import type { PdfContext } from './context';
 import { pdfPathFor } from './PdfBackend';
 import { ViewerSession } from './ViewerSession';

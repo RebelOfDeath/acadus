@@ -1,4 +1,14 @@
-import { useRef } from 'preact/hooks';
+import {
+  Banner,
+  Button,
+  EmptyState,
+  IconButton,
+  Select,
+  TextField,
+  Toolbar,
+  ToolbarSeparator,
+  ToolbarSpacer,
+} from '../../kit';
 import type { ZoomMode } from '../protocol';
 import { zoomLabel } from '../model/layout';
 import { TEXT } from './texts';
@@ -26,147 +36,109 @@ export interface Actions {
 
 const PRESETS = [25, 50, 75, 100, 125, 150, 200, 300, 400];
 
-function zoomOptions(mode: ZoomMode, scale: number): { value: string; label: string }[] {
+export function zoomOptions(mode: ZoomMode, scale: number): { value: string; label: string }[] {
   const out = [
     { value: 'width', label: 'Fit width' },
     { value: 'page', label: 'Fit page' },
     ...PRESETS.map((p) => ({ value: String(p), label: `${p}%` })),
   ];
   if (typeof mode === 'number') {
-    const pct = String(Math.round(scale * 100));
-    if (!PRESETS.includes(Number(pct))) out.push({ value: pct, label: zoomLabel(scale) });
+    const pct = Math.round(scale * 100);
+    if (!PRESETS.includes(pct)) out.push({ value: String(pct), label: zoomLabel(scale) });
   }
   return out;
 }
 
-function zoomValue(mode: ZoomMode, scale: number): string {
+export function zoomValue(mode: ZoomMode, scale: number): string {
   return typeof mode === 'string' ? mode : String(Math.round(scale * 100));
 }
 
-export function Toolbar({ store, actions }: { store: Store<AppState>; actions: Actions }) {
+export function ViewerToolbar({ store, actions }: { store: Store<AppState>; actions: Actions }) {
   const s = useStore(store);
   const hasDoc = s.ui.pages > 0;
-  const options = zoomOptions(s.ui.zoomMode, s.ui.scale);
-  const value = zoomValue(s.ui.zoomMode, s.ui.scale);
   return (
-    <div class="toolbar" role="toolbar" aria-label="PDF viewer">
-      <vscode-toolbar-button
+    <Toolbar label="PDF viewer" class="pdf-toolbar">
+      <IconButton
         icon="chevron-up"
         label="Previous page"
-        title="Previous page"
         disabled={!hasDoc}
-        onClick={() => actions.prevPage()}
+        onClick={actions.prevPage}
       />
-      <PageBox page={s.ui.page} pages={s.ui.pages} onGo={actions.goToPage} disabled={!hasDoc} />
-      <vscode-toolbar-button
+      <span class="pdf-pagebox">
+        <TextField
+          label="Page number"
+          value={String(s.ui.page)}
+          disabled={!hasDoc}
+          onInput={() => undefined}
+          onSubmit={(value) => {
+            const n = Number.parseInt(value, 10);
+            if (Number.isFinite(n)) actions.goToPage(n);
+          }}
+        />
+        <span class="acadus-muted" aria-label="Page count">
+          of {s.ui.pages}
+        </span>
+      </span>
+      <IconButton
         icon="chevron-down"
         label="Next page"
-        title="Next page"
         disabled={!hasDoc}
-        onClick={() => actions.nextPage()}
+        onClick={actions.nextPage}
       />
-      <span class="sep" role="separator" />
-      <vscode-toolbar-button
+      <ToolbarSeparator />
+      <IconButton
         icon="zoom-out"
         label="Zoom out"
         title="Zoom out (Ctrl or Cmd and minus)"
-        onClick={() => actions.zoomOut()}
+        onClick={actions.zoomOut}
       />
-      <vscode-single-select
-        class="zoom"
-        aria-label="Zoom"
-        value={value}
-        key={options.length}
-        onChange={(e: Event) => {
-          const v = (e.currentTarget as HTMLInputElement).value;
-          actions.setZoom(v === 'width' || v === 'page' ? v : Number(v) / 100);
-        }}
-      >
-        {options.map((o) => (
-          <vscode-option key={o.value} value={o.value} selected={o.value === value}>
-            {o.label}
-          </vscode-option>
-        ))}
-      </vscode-single-select>
-      <vscode-toolbar-button
+      <span class="pdf-zoom">
+        <Select
+          label="Zoom"
+          value={zoomValue(s.ui.zoomMode, s.ui.scale)}
+          options={zoomOptions(s.ui.zoomMode, s.ui.scale)}
+          onChange={(v) => actions.setZoom(v === 'width' || v === 'page' ? v : Number(v) / 100)}
+        />
+      </span>
+      <IconButton
         icon="zoom-in"
         label="Zoom in"
         title="Zoom in (Ctrl or Cmd and plus)"
-        onClick={() => actions.zoomIn()}
+        onClick={actions.zoomIn}
       />
-      <span class="spacer" />
-      <vscode-toolbar-button
+      <ToolbarSpacer />
+      <IconButton
         icon="search"
         label="Find in PDF"
         title="Find in PDF (Ctrl or Cmd and F)"
-        onClick={() => actions.openFind()}
+        onClick={actions.openFind}
       />
       {s.canSync && (
         <>
-          <vscode-toolbar-button
+          <IconButton
             icon="target"
             label="Scroll to the caret in the source"
             title="Scroll to the caret in the source (SyncTeX forward search)"
-            onClick={() => actions.forwardSync()}
+            onClick={actions.forwardSync}
           />
-          <vscode-toolbar-button
+          <IconButton
             icon="eye"
             label="Follow the caret"
             title="Follow the caret in the source"
-            toggleable
-            checked={s.followCaret}
-            onChange={() => actions.toggleFollow()}
+            pressed={s.followCaret}
+            onClick={actions.toggleFollow}
           />
         </>
       )}
       {s.canCompile && (
-        <vscode-toolbar-button
+        <IconButton
           icon="play"
           label="Compile the manuscript"
-          title="Compile the manuscript"
           disabled={s.compiling}
-          onClick={() => actions.compile()}
+          onClick={actions.compile}
         />
       )}
-    </div>
-  );
-}
-
-function PageBox({
-  page,
-  pages,
-  onGo,
-  disabled,
-}: {
-  page: number;
-  pages: number;
-  onGo: (n: number) => void;
-  disabled: boolean;
-}) {
-  const ref = useRef<HTMLInputElement | null>(null);
-  return (
-    <span class="pagebox">
-      <vscode-textfield
-        class="page-input"
-        aria-label="Page number"
-        value={String(page)}
-        disabled={disabled}
-        ref={ref}
-        onKeyDown={(e: KeyboardEvent) => {
-          const field = e.currentTarget as HTMLInputElement;
-          if (e.key === 'Enter') {
-            const n = Number.parseInt(field.value, 10);
-            if (Number.isFinite(n)) onGo(n);
-          } else if (e.key === 'Escape') {
-            field.value = String(page);
-          }
-        }}
-        onFocus={(e: FocusEvent) => (e.currentTarget as HTMLInputElement).select?.()}
-      />
-      <span class="page-count" aria-label="Page count">
-        of {pages}
-      </span>
-    </span>
+    </Toolbar>
   );
 }
 
@@ -183,49 +155,55 @@ export function FindBar({ store, actions }: { store: Store<AppState>; actions: A
           : 'No results'
         : `${(f.current ?? 0) + 1} of ${f.count}${f.searching ? '+' : ''}`;
   return (
-    <div class="findbar" role="search" aria-label="Find in PDF">
-      <vscode-textfield
-        class="find-input"
-        aria-label="Find in PDF"
-        placeholder="Find"
-        value={f.query}
-        onInput={(e: Event) =>
-          actions.find((e.currentTarget as HTMLInputElement).value, f.matchCase)
+    <div
+      class="acadus-toolbar pdf-findbar"
+      role="search"
+      aria-label="Find in PDF"
+      // Shift+Enter goes to the previous match; the text field alone would treat it as Enter.
+      onKeyDownCapture={(e: KeyboardEvent) => {
+        if (e.key === 'Enter' && e.shiftKey) {
+          e.stopPropagation();
+          actions.findNext(-1);
         }
-        onKeyDown={(e: KeyboardEvent) => {
-          if (e.key === 'Enter') actions.findNext(e.shiftKey ? -1 : 1);
-          else if (e.key === 'Escape') actions.closeFind();
-        }}
-      />
-      <vscode-toolbar-button
-        toggleable
-        checked={f.matchCase}
+      }}
+    >
+      <span class="pdf-find-input">
+        <TextField
+          id="pdf-find-input"
+          label="Find in PDF"
+          placeholder="Find"
+          value={f.query}
+          onInput={(value) => actions.find(value, f.matchCase)}
+          onSubmit={() => actions.findNext(1)}
+          onCancel={actions.closeFind}
+        />
+      </span>
+      <IconButton
+        icon="case-sensitive"
         label="Match case"
-        title="Match case"
-        onChange={() => actions.find(f.query, !f.matchCase)}
-      >
-        Aa
-      </vscode-toolbar-button>
-      <span class="find-count" role="status" aria-live="polite">
+        pressed={f.matchCase}
+        onClick={() => actions.find(f.query, !f.matchCase)}
+      />
+      <span class="acadus-muted pdf-find-count" role="status" aria-live="polite">
         {status}
       </span>
-      <vscode-toolbar-button
+      <IconButton
         icon="arrow-up"
         label="Previous match"
         title="Previous match (Shift+Enter)"
         onClick={() => actions.findNext(-1)}
       />
-      <vscode-toolbar-button
+      <IconButton
         icon="arrow-down"
         label="Next match"
         title="Next match (Enter)"
         onClick={() => actions.findNext(1)}
       />
-      <vscode-toolbar-button
+      <IconButton
         icon="close"
         label="Close find"
         title="Close (Escape)"
-        onClick={() => actions.closeFind()}
+        onClick={actions.closeFind}
       />
     </div>
   );
@@ -236,82 +214,83 @@ export function Banners({ store, actions }: { store: Store<AppState>; actions: A
   return (
     <>
       {s.canCompile && s.stale && (
-        <div class="banner warning" role="status">
-          <vscode-icon name="warning" />
-          <span class="banner-text">{TEXT.stale}</span>
-          <vscode-button
-            class="banner-action"
-            disabled={s.compiling}
-            onClick={() => actions.compile()}
-          >
-            {s.compiling ? TEXT.compiling : TEXT.compile}
-          </vscode-button>
-        </div>
+        <Banner
+          tone="warning"
+          actions={
+            <Button disabled={s.compiling} onClick={actions.compile}>
+              {s.compiling ? TEXT.compiling : TEXT.compile}
+            </Button>
+          }
+        >
+          {TEXT.stale}
+        </Banner>
       )}
       {s.hint && (
-        <div class="banner info" role="status">
-          <vscode-icon name="info" />
-          <span class="banner-text">{s.hint}</span>
-          <vscode-toolbar-button
-            icon="close"
-            label="Dismiss"
-            title="Dismiss"
-            onClick={() => actions.dismissHint()}
-          />
-        </div>
+        <Banner tone="info" onDismiss={actions.dismissHint}>
+          {s.hint}
+        </Banner>
       )}
       {s.needsData && !s.status && !s.compileError && (
-        <div class="banner warning" role="alert">
-          <vscode-icon name="warning" />
-          <span class="banner-text">{s.needsData}</span>
-          <vscode-button class="banner-action" onClick={() => actions.openExternal()}>
-            Open externally
-          </vscode-button>
-        </div>
+        <Banner
+          tone="warning"
+          actions={<Button onClick={actions.openExternal}>Open externally</Button>}
+        >
+          {s.needsData}
+        </Banner>
       )}
     </>
   );
 }
 
+/** Cards in place of the pages (MAN-54, MAN-58): the empty state, a load failure, and the compile error with its log. */
 export function Overlay({ store, actions }: { store: Store<AppState>; actions: Actions }) {
   const s = useStore(store);
   return (
     <>
       {s.compileError ? (
-        <div class="card error" role="alert">
-          <div class="card-title">{TEXT.compileFailed}</div>
-          <div class="card-summary">{s.compileError.summary}</div>
+        <div class="pdf-card">
+          <EmptyState
+            icon="error"
+            title={TEXT.compileFailed}
+            actions={
+              <>
+                <Button disabled={s.compiling} onClick={actions.compile}>
+                  {s.compiling ? TEXT.compiling : 'Compile again'}
+                </Button>
+                <Button secondary onClick={actions.showLog}>
+                  Show log
+                </Button>
+              </>
+            }
+          >
+            {s.compileError.summary}
+          </EmptyState>
           <pre tabIndex={0} aria-label="Compile log">
             {s.compileError.log}
           </pre>
-          <div class="card-actions">
-            <vscode-button onClick={() => actions.compile()} disabled={s.compiling}>
-              {s.compiling ? TEXT.compiling : 'Compile again'}
-            </vscode-button>
-            <vscode-button secondary onClick={() => actions.showLog()}>
-              Show log
-            </vscode-button>
-          </div>
         </div>
       ) : s.status ? (
-        <div class={`card ${s.status.kind}`} role={s.status.kind === 'error' ? 'alert' : 'status'}>
-          <div class="card-title">{s.status.text}</div>
+        <div class="pdf-card">
+          <EmptyState
+            icon={s.status.kind === 'error' ? 'error' : 'file-pdf'}
+            title={s.status.text}
+            actions={
+              s.canCompile && s.status.text === TEXT.noPdf ? (
+                <Button disabled={s.compiling} onClick={actions.compile}>
+                  {s.compiling ? TEXT.compiling : TEXT.compile}
+                </Button>
+              ) : undefined
+            }
+          />
           {s.status.log && (
             <pre tabIndex={0} aria-label="Details">
               {s.status.log}
             </pre>
           )}
-          {s.canCompile && s.status.text === TEXT.noPdf && (
-            <div class="card-actions">
-              <vscode-button onClick={() => actions.compile()} disabled={s.compiling}>
-                {s.compiling ? TEXT.compiling : TEXT.compile}
-              </vscode-button>
-            </div>
-          )}
         </div>
       ) : null}
       {s.toast && (
-        <div class="toast" role="status" aria-live="polite">
+        <div class="acadus-toast" role="status" aria-live="polite">
           {s.toast}
         </div>
       )}

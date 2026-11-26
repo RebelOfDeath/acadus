@@ -45,9 +45,12 @@ export function failureSummary(
   if (result.cancelled) return 'LaTeX compilation was cancelled';
   if (result.startError) return `LaTeX could not start: ${result.startError.message}`;
   const first = diagnostics[0];
-  if (first) return `Line ${first.line}: ${first.message}`;
   const out = `${result.stdout}\n${result.stderr}`.split(/\r\n|\r|\n/);
   const bang = out.findIndex((l) => l.startsWith('! '));
+  // "Emergency stop" says nothing; the line TeX printed before it says why.
+  if (first && /^Emergency stop/.test(first.message) && bang >= 0)
+    return `Line ${first.line}: ${(out[bang] as string).slice(2).trim()}`;
+  if (first) return `Line ${first.line}: ${first.message}`;
   if (bang >= 0) {
     const where = out
       .slice(bang + 1, bang + 7)

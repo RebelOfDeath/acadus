@@ -1,6 +1,9 @@
+import type { ProtocolSpec } from '../protocol';
+
 /**
- * Messages between the extension host and the PDF viewer webview. The file has no DOM and no editor
- * imports, so both sides import its types. E4's shared protocol (src/protocol/) can absorb it later.
+ * Messages between the extension host and the PDF viewer webview: the viewer's {@link ProtocolSpec} (the kit's
+ * envelope, `bootstrapView` and `ViewEndpoint` carry it), and the shapes that travel in it. The file has no DOM and no
+ * editor imports, so both sides import its types.
  */
 
 /** 'width' and 'page' are the fit modes; a number is a scale (1 is 100 percent). */
@@ -58,9 +61,15 @@ export interface ReloadReport {
 export type ViewerCommand =
   'find' | 'zoomIn' | 'zoomOut' | 'fitWidth' | 'fitPage' | 'nextPage' | 'prevPage';
 
-export type HostToWebview =
-  | {
-      type: 'load';
+/** The messages of the PDF viewer, with the ones every view has (`ready`, `error`, `command`, `toast`, `focus`) added by the kit. */
+export interface PdfProtocol extends ProtocolSpec {
+  requests: {
+    /** A click on the page: the page and the point in PDF points. The host runs inverse SyncTeX and opens the source. True when it found one. */
+    inverse: { params: { page: number; x: number; y: number }; result: boolean };
+  };
+  events: {
+    /** The first document: the webview restores the saved view and opens it. */
+    load: {
       url: string;
       version: number;
       fileName: string;
@@ -68,34 +77,25 @@ export type HostToWebview =
       restore?: ViewState;
       opts: ViewerOptions;
       stale: boolean;
-    }
-  | { type: 'reload'; url: string; version: number }
-  | { type: 'status'; kind: StatusKind; text: string; log?: string }
-  | { type: 'stale'; stale: boolean; compiling: boolean }
-  | { type: 'compileError'; summary: string; log: string }
-  | {
-      type: 'forward';
-      page: number;
-      x: number;
-      y: number;
-      h: number;
-      w?: number;
-      highlight: boolean;
-    }
-  | { type: 'visibility'; visible: boolean }
-  | { type: 'followCaret'; value: boolean }
-  | { type: 'command'; command: ViewerCommand }
-  | { type: 'hint'; text: string };
-
-export type HostCommand = 'forwardSync' | 'toggleFollow' | 'compile' | 'showLog' | 'openExternal';
-
-export type WebviewToHost =
-  | { type: 'ready' }
-  | { type: 'loaded'; pages: number; version: number; reload: boolean; times: LoadTimes }
-  | { type: 'inverse'; page: number; x: number; y: number }
-  | { type: 'state'; state: ViewState }
-  | { type: 'command'; command: HostCommand }
-  | { type: 'error'; message: string }
-  | { type: 'log'; message: string }
-  | { type: 'reload-report'; report: ReloadReport }
-  | { type: 'dismissHint' };
+    };
+    /** The file changed on disk: open the new document in place of the old one. */
+    reload: { url: string; version: number };
+    status: { kind: StatusKind; text: string; log?: string };
+    stale: { stale: boolean; compiling: boolean };
+    compileError: { summary: string; log: string };
+    forward: { page: number; x: number; y: number; h: number; w?: number; highlight: boolean };
+    visibility: { visible: boolean };
+    followCaret: { value: boolean };
+    viewerCommand: { command: ViewerCommand };
+    hint: { text: string };
+  };
+  notifications: {
+    loaded: { pages: number; version: number; reload: boolean; times: LoadTimes };
+    /** The view position, a moment after the last scroll or zoom. */
+    viewState: { state: ViewState };
+    reloadReport: { report: ReloadReport };
+    log: { message: string };
+    dismissHint: void;
+    openExternal: void;
+  };
+}

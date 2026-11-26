@@ -11,6 +11,7 @@ import {
   host,
   loaded,
   openTex,
+  openTexIn,
   paperFile,
   projectRoot,
   sessionFor,
@@ -155,12 +156,9 @@ describe('the PDF viewer in VS Code', () => {
     const expected = await cliEdit(t.page, t.x, t.y - t.h / 2);
     assert.ok(expected.line > 0);
     // The webview's click handler posts exactly this message (page and point in PDF points).
-    await (s as unknown as { onMessage(m: unknown): Promise<void> }).onMessage({
-      type: 'inverse',
-      page: t.page,
-      x: t.x,
-      y: t.y - t.h / 2,
-    });
+    await (
+      s as unknown as { inverse(page: number, x: number, y: number): Promise<boolean> }
+    ).inverse(t.page, t.x, t.y - t.h / 2);
     const active = await waitFor('the .tex editor at the target line', () => {
       const e = vscode.window.activeTextEditor;
       return e &&
@@ -178,18 +176,15 @@ describe('the PDF viewer in VS Code', () => {
     );
   });
 
-  it('inverse SyncTeX on a point with no source does nothing', async () => {
+  it('inverse SyncTeX on a page with no SyncTeX data does nothing', async () => {
     const api = await host();
     const editor = await openTex(MAIN_TEX(), 3);
     await vscode.commands.executeCommand('acadus.openPdfPreview');
     const s = await loaded(api, MAIN_PDF(), 'preview');
     await vscode.window.showTextDocument(editor.document, vscode.ViewColumn.One);
-    await (s as unknown as { onMessage(m: unknown): Promise<void> }).onMessage({
-      type: 'inverse',
-      page: 1,
-      x: 1,
-      y: 1,
-    });
+    await (
+      s as unknown as { inverse(page: number, x: number, y: number): Promise<boolean> }
+    ).inverse(99, 1, 1);
     await new Promise((r) => setTimeout(r, 300));
     assert.equal(vscode.window.activeTextEditor?.selection.active.line, 2);
   });
@@ -264,69 +259,50 @@ describe('the PDF viewer in VS Code', () => {
       'acadus.pdfViewer',
     );
     const s = await loaded(api, MAIN_PDF(), 'editor');
-    await vscode.commands.executeCommand('acadus.pdf.zoomIn');
-    const editor = await openTex(MAIN_TEX(), 150);
+    // The source goes to the second column; the sync command then moves the viewer in the first.
+    const editor = await openTexIn(MAIN_TEX(), vscode.ViewColumn.Two, 150);
     void editor;
-    // Move the PDF by hand through the viewer's own state: scroll via a forward sync to the caret line.
-    await vscode.commands.executeCommand('workbench.action.previousEditor');
-    await vscode.commands.executeCommand(
-      'vscode.openWith',
-      vscode.Uri.file(MAIN_PDF()),
-      'acadus.pdfViewer',
-    );
-    await vscode.window.showTextDocument(vscode.Uri.file(MAIN_TEX()), {
-      viewColumn: vscode.ViewColumn.One,
-    });
+    await vscode.commands.executeCommand('acadus.pdf.zoomIn');
     await vscode.commands.executeCommand('acadus.syncTexForward');
     await waitFor(
-      'the viewer to report a moved position',
-      () => (s.info.lastState?.page ?? 1) >= 2 && typeof s.info.lastState?.zoom === 'number',
-      15_000,
-    ).catch(() => undefined);
+      'the viewer to show page 2 at a zoomed scale',
+      () => s.info.lastState?.page === 2 && typeof s.info.lastState.zoom === 'number',
+    );
     const before = s.info.lastState;
+    assert.ok(before);
     const readyBefore = s.info.readyCount;
-    // Hide the PDF tab by opening another editor in its group, then show it again.
-    await vscode.window.showTextDocument(vscode.Uri.file(MAIN_TEX()), {
-      viewColumn: s.panel.viewColumn ?? vscode.ViewColumn.One,
-    });
-    await new Promise((r) => setTimeout(r, 800));
-    await vscode.commands.executeCommand(
-      'vscode.openWith',
-      vscode.Uri.file(MAIN_PDF()),
-      'acadus.pdfViewer',
-      s.panel.viewColumn ?? vscode.ViewColumn.One,
+    // Hide the PDF tab by opening another editor in its group.
+    await vscode.window.showTextDocument(
+      await vscode.workspace.openTextDocument(paperFile('acadus.sty')),
+      { viewColumn: vscode.ViewColumn.One },
     );
-    await waitFor('the viewer to start again', () =>
-      api.pdf
-        .liveSessions()
-        .some((x) => x.pdfPath === MAIN_PDF() && x.info.readyCount > 0 && x.info.loads > 0),
-    );
-    const again = api.pdf
-      .liveSessions()
-      .filter((x) => x.pdfPath === MAIN_PDF() && x.kind === 'editor')
-      .at(-1);
-    assert.ok(again);
+    await waitFor('the viewer to be hidden', () => !s.isVisible);
+    // Show it again: the webview is created again and asks for its document.
+    await vscode.commands.executeCommand('workbench.action.openPreviousRecentlyUsedEditorInGroup');
     await waitFor(
-      'the restored position',
-      () => again.info.lastState !== undefined || again.info.pages > 0,
-      15_000,
+      'the viewer to start again',
+      () => s.info.readyCount > readyBefore && s.info.loads >= 2 && s.info.pages > 0,
     );
-    assert.ok(again.info.readyCount >= 1);
-    void before;
-    void readyBefore;
-    assertClean(again);
+    await waitFor('the restored position to be reported', () => s.info.lastState !== before);
+    const after = s.info.lastState;
+    assert.ok(after);
+    assert.equal(after.page, before.page);
+    assert.equal(after.zoom, before.zoom);
+    assert.ok(Math.abs(after.fraction - before.fraction) < 0.02);
+    assertClean(s);
   });
 
-  it('shows the compile error card data and puts errors with a line into the Problems panel', async () => {
+  it('shows the error card when the compile fails, and keeps the diagnostics of the Problems panel', async () => {
     const api = await host();
     const editor = await openTex(MAIN_TEX(), 1);
     await vscode.commands.executeCommand('acadus.openPdfPreview');
     const s = await loaded(api, MAIN_PDF(), 'preview');
     const good = await readFile(MAIN_TEX(), 'utf8');
     try {
+      // A class that does not exist stops the engine before any page: no PDF is written, the compile fails.
       await writeFile(
         MAIN_TEX(),
-        good.replace('\\end{document}', '\\undefinedmacroforacadus\n\\end{document}'),
+        good.replace(/\\documentclass\{[^}]*\}/, '\\documentclass{acadus-no-such-class}'),
       );
       await vscode.commands.executeCommand('acadus.compile');
       await waitFor(
@@ -340,11 +316,43 @@ describe('the PDF viewer in VS Code', () => {
       });
       assert.ok(
         diagnostics.some(
-          (d) =>
-            /Undefined control sequence/.test(d.message) &&
-            d.severity === vscode.DiagnosticSeverity.Error,
+          (d) => /Emergency stop|not found/i.test(d.message) && d.severity === vscode.DiagnosticSeverity.Error,
         ),
       );
+    } finally {
+      await writeFile(MAIN_TEX(), good);
+    }
+    await vscode.commands.executeCommand('acadus.compile');
+    await waitFor(
+      'the diagnostics to clear',
+      () => vscode.languages.getDiagnostics(editor.document.uri).length === 0,
+      60_000,
+    );
+  });
+
+  it('puts the errors of a compile that still made a PDF into the Problems panel, without an error card', async () => {
+    const api = await host();
+    const editor = await openTex(MAIN_TEX(), 1);
+    await vscode.commands.executeCommand('acadus.openPdfPreview');
+    const s = await loaded(api, MAIN_PDF(), 'preview');
+    const errorCards = s.info.messages.filter((m) => m === 'compileError').length;
+    const good = await readFile(MAIN_TEX(), 'utf8');
+    try {
+      await writeFile(
+        MAIN_TEX(),
+        good.replace('\\end{document}', '\\undefinedmacroforacadus\n\\end{document}'),
+      );
+      await vscode.commands.executeCommand('acadus.compile');
+      const diagnostics = await waitFor(
+        'a diagnostic',
+        () => {
+          const d = vscode.languages.getDiagnostics(editor.document.uri);
+          return d.length > 0 ? d : undefined;
+        },
+        60_000,
+      );
+      assert.ok(diagnostics.some((d) => /Undefined control sequence/.test(d.message)));
+      assert.equal(s.info.messages.filter((m) => m === 'compileError').length, errorCards);
     } finally {
       await writeFile(MAIN_TEX(), good);
     }
@@ -415,22 +423,34 @@ describe('the PDF viewer in VS Code', () => {
     assertClean(s);
   });
 
-  it('says so when a PDF needs fonts that Acadus does not ship', async () => {
+  it('says so when a PDF needs standard font data or a character map that Acadus does not ship', async () => {
     const api = await host();
-    const file = paperFile('needs-fonts.pdf');
-    await writeFile(file, nonEmbeddedFontPdf());
-    await vscode.commands.executeCommand(
-      'vscode.openWith',
-      vscode.Uri.file(file),
-      'acadus.pdfViewer',
-    );
-    const s = await loaded(api, file, 'editor');
-    await waitFor(
-      'the missing data note',
-      () => s.info.notes.some((n) => n.includes('needs data that is not bundled')),
-      15_000,
-    );
-    assertClean(s);
+    for (const [name, content] of [
+      [
+        'needs-symbol.pdf',
+        onePagePdf(
+          '<< /Type /Font /Subtype /Type1 /BaseFont /Symbol >>',
+          'BT /F1 18 Tf 20 100 Td (abc) Tj ET',
+        ),
+      ],
+      ['needs-cmap.pdf', cjkPdf()],
+    ] as const) {
+      const file = paperFile(name);
+      await writeFile(file, content, 'latin1');
+      await vscode.commands.executeCommand(
+        'vscode.openWith',
+        vscode.Uri.file(file),
+        'acadus.pdfViewer',
+      );
+      const s = await loaded(api, file, 'editor');
+      await waitFor(
+        `the missing data note for ${name}`,
+        () => s.info.notes.some((n) => n.includes('needs data that is not bundled')),
+        15_000,
+      );
+      assertClean(s);
+      await closeAll();
+    }
   });
 
   it('opens a PDF of 112 pages and renders only part of it', async () => {
@@ -464,17 +484,16 @@ describe('the PDF viewer in VS Code', () => {
   });
 });
 
-/** A one-page PDF that shows text in Helvetica without embedding the font, so pdf.js asks for standard font data. */
-function nonEmbeddedFontPdf(): string {
+/** A one-page PDF with one font object (number 5) and a content stream. */
+function onePagePdf(font: string, stream: string, extraObjects: string[] = []): string {
   const objects = [
     '<< /Type /Catalog /Pages 2 0 R >>',
     '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
     '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 200] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>',
-    '',
-    '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
+    `<< /Length ${stream.length} >>\nstream\n${stream}\nendstream`,
+    font,
+    ...extraObjects,
   ];
-  const stream = 'BT /F1 18 Tf 20 100 Td (Standard font without data) Tj ET';
-  objects[3] = `<< /Length ${stream.length} >>\nstream\n${stream}\nendstream`;
   let out = '%PDF-1.4\n';
   const offsets: number[] = [];
   objects.forEach((o, i) => {
@@ -486,4 +505,16 @@ function nonEmbeddedFontPdf(): string {
   for (const off of offsets) out += `${String(off).padStart(10, '0')} 00000 n \n`;
   out += `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
   return out;
+}
+
+/** A page of Japanese text in a font that is not embedded and uses a predefined character map (90ms-RKSJ-H). */
+function cjkPdf(): string {
+  return onePagePdf(
+    '<< /Type /Font /Subtype /Type0 /BaseFont /HeiseiKakuGo-W5 /Encoding /90ms-RKSJ-H /DescendantFonts [6 0 R] >>',
+    'BT /F1 18 Tf 20 100 Td <82a082a282a4> Tj ET',
+    [
+      '<< /Type /Font /Subtype /CIDFontType0 /BaseFont /HeiseiKakuGo-W5 /CIDSystemInfo << /Registry (Adobe) /Ordering (Japan1) /Supplement 2 >> /FontDescriptor 7 0 R >>',
+      '<< /Type /FontDescriptor /FontName /HeiseiKakuGo-W5 /Flags 4 /FontBBox [-92 -250 1010 922] /ItalicAngle 0 /Ascent 752 /Descent -271 /CapHeight 737 /StemV 114 >>',
+    ],
+  );
 }

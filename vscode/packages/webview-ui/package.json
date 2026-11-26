@@ -23,7 +23,8 @@
   },
   "exports": {
     "./protocol": "./src/protocol/index.ts",
-    "./views/*": "./src/views/*.ts"
+    "./views/*": "./src/views/*.ts",
+    "./pdf/protocol": "./src/pdf/protocol.ts"
   },
   "sideEffects": [
     "**/*.css"

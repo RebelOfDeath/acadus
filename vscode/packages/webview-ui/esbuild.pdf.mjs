@@ -1,5 +1,5 @@
-// The PDF viewer bundle (E3): media/webview/pdf/viewer.js and viewer.css, plus the pdf.js worker, the wasm
-// image decoders and the codicon font that the viewer loads at run time. Called by esbuild.mjs.
+// The PDF viewer bundle (E3): media/webview/pdf/viewer.js and viewer.css, plus the pdf.js worker and the wasm
+// image decoders that the viewer loads at run time, and the codicon font that its stylesheet loads. Called by esbuild.mjs.
 import { build, context } from 'esbuild';
 import { cp, mkdir, rm, stat } from 'node:fs/promises';
 import { createRequire } from 'node:module';
@@ -11,7 +11,6 @@ const require = createRequire(import.meta.url);
 export async function buildPdfViewer({ production, watch }) {
   const out = path.resolve('..', 'extension', 'media', 'webview', 'pdf');
   const pdfjs = path.dirname(require.resolve('pdfjs-dist/package.json'));
-  const codicons = path.dirname(require.resolve('@vscode/codicons/package.json'));
 
   await rm(out, { recursive: true, force: true });
   await mkdir(out, { recursive: true });
@@ -27,6 +26,8 @@ export async function buildPdfViewer({ production, watch }) {
     target: 'chrome120',
     // The minified pdf.js build is smaller than what esbuild makes of the unminified one.
     alias: { 'pdfjs-dist': 'pdfjs-dist/build/pdf.min.mjs' },
+    // The kit stylesheet imports the codicon font; esbuild copies it next to viewer.css.
+    loader: { '.ttf': 'file' },
     jsx: 'automatic',
     jsxImportSource: 'preact',
     minify: production,
@@ -45,9 +46,6 @@ export async function buildPdfViewer({ production, watch }) {
     filter: (src) => !/LICENSE|nowasm|quickjs/.test(src),
   });
   await cp(path.join(pdfjs, 'LICENSE'), path.join(out, 'LICENSE-pdfjs.txt'));
-  await mkdir(path.join(out, 'codicons'), { recursive: true });
-  await cp(path.join(codicons, 'dist', 'codicon.css'), path.join(out, 'codicons', 'codicon.css'));
-  await cp(path.join(codicons, 'dist', 'codicon.ttf'), path.join(out, 'codicons', 'codicon.ttf'));
 
   if (watch) {
     const ctx = await context(options);

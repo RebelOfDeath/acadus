@@ -119,6 +119,20 @@ export async function openTex(file: string, line?: number): Promise<vscode.TextE
   return editor;
 }
 
+export async function openTexIn(
+  file: string,
+  column: vscode.ViewColumn,
+  line?: number,
+): Promise<vscode.TextEditor> {
+  const doc = await vscode.workspace.openTextDocument(file);
+  const editor = await vscode.window.showTextDocument(doc, column);
+  if (line !== undefined) {
+    const p = new vscode.Position(line - 1, 0);
+    editor.selection = new vscode.Selection(p, p);
+  }
+  return editor;
+}
+
 export function noViewerProblems(s: ViewerSession): string[] {
   return s.info.problems;
 }

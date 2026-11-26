@@ -1,13 +1,14 @@
 import { realpath, stat } from 'node:fs/promises';
 import path from 'node:path';
 import * as vscode from 'vscode';
+import type { EventName, EventPayload, PayloadArgs, WithCommon } from '@acadus/webview-ui/protocol';
 import type {
-  HostToWebview,
   LoadTimes,
+  PdfProtocol,
   ReloadReport,
   ViewState,
-  WebviewToHost,
-} from '@acadus/webview-ui/src/pdf/protocol';
+} from '@acadus/webview-ui/pdf/protocol';
+import { ViewEndpoint, commandHandler } from '../views/messaging';
 import type { PdfContext } from './context';
 import { makeNonce, viewerHtml } from './html';
 import type { Disposable, PdfBackend } from './PdfBackend';
@@ -63,6 +64,7 @@ export class ViewerSession implements vscode.Disposable {
   private stale = false;
   private disposed = false;
   private readonly infoData: SessionInfo;
+  private readonly endpoint: ViewEndpoint<PdfProtocol>;
   /** Keys of this PDF's path and its real path, to match a path in either form. */
   private readonly keys = new Set<string>();
   private readonly waiters: { loaded: (() => void)[]; reloaded: ((r: ReloadReport) => void)[] } = {
@@ -112,13 +114,47 @@ export class ViewerSession implements vscode.Disposable {
       language: vscode.env.language,
     });
 
+    this.endpoint = new ViewEndpoint<PdfProtocol>(webview, {
+      requests: {
+        inverse: (p) => this.inverse(p.page, p.x, p.y),
+        command: commandHandler((id, args) => vscode.commands.executeCommand(id, ...args)),
+      },
+      notifications: {
+        ready: () => this.onReady(),
+        loaded: (m) => {
+          this.infoData.pages = m.pages;
+          this.infoData.lastTimes = m.times;
+          for (const w of this.waiters.loaded.splice(0)) w();
+        },
+        viewState: ({ state }) => {
+          this.infoData.lastState = state;
+          this.ctx.viewStates.set(this.pdfPath, state);
+          this.backend().recordView?.(this.pdfPath, state.page, state.yPt ?? 0);
+        },
+        reloadReport: ({ report }) => {
+          this.infoData.reloadReports.push(report);
+          for (const w of this.waiters.reloaded.splice(0)) w(report);
+        },
+        log: ({ message }) => {
+          if (message.startsWith('CSP violation')) this.infoData.problems.push(message);
+          else if (this.infoData.notes.length < 50) this.infoData.notes.push(message);
+          this.ctx.log.debug(`PDF viewer: ${message}`);
+        },
+        error: ({ message }) => {
+          this.infoData.problems.push(message);
+          this.ctx.log.warn(`PDF viewer: ${message}`);
+        },
+        dismissHint: () => this.ctx.dismissHint(),
+        openExternal: () => void vscode.env.openExternal(vscode.Uri.file(this.pdfPath)),
+      },
+      log: ctx.log,
+    });
     this.disposables.push(
-      webview.onDidReceiveMessage((m: WebviewToHost) => void this.onMessage(m)),
       panel.onDidChangeViewState(() => {
         if (panel.visible === this.visible) return;
         this.visible = panel.visible;
         this.infoData.visible = this.visible;
-        this.post({ type: 'visibility', visible: this.visible });
+        this.emit('visibility', { visible: this.visible });
       }),
       panel.onDidDispose(() => this.dispose()),
     );
@@ -128,11 +164,11 @@ export class ViewerSession implements vscode.Disposable {
       if (this.disposed) return;
       switch (e.type) {
         case 'compileStarted':
-          if (this.canCompile) this.post({ type: 'stale', stale: this.stale, compiling: true });
+          if (this.canCompile) this.emit('stale', { stale: this.stale, compiling: true });
           break;
         case 'compileFinished':
-          if (e.success) this.post({ type: 'status', kind: 'clear', text: '' });
-          else this.post({ type: 'compileError', summary: e.outcome.summary, log: e.outcome.log });
+          if (e.success) this.emit('status', { kind: 'clear', text: '' });
+          else this.emit('compileError', { summary: e.outcome.summary, log: e.outcome.log });
           void this.refreshStale();
           break;
         case 'pdfStateChanged':
@@ -158,11 +194,15 @@ export class ViewerSession implements vscode.Disposable {
     return { ...this.infoData, stale: this.stale };
   }
 
-  post(m: HostToWebview): void {
+  /** Push an event to the viewer. */
+  emit<K extends EventName<WithCommon<PdfProtocol>>>(
+    name: K,
+    ...payload: PayloadArgs<EventPayload<WithCommon<PdfProtocol>, K>>
+  ): void {
     if (this.disposed) return;
-    this.infoData.messages.push(m.type);
+    this.infoData.messages.push(name);
     if (this.infoData.messages.length > 200) this.infoData.messages.shift();
-    void this.panel.webview.postMessage(m);
+    void this.endpoint.emit(name, ...payload);
   }
 
   // ------------------------------------------------------------ watching and loading
@@ -183,7 +223,7 @@ export class ViewerSession implements vscode.Disposable {
     const settled = await waitUntilSettled(this.pdfPath);
     if (this.disposed) return;
     if (settled.kind === 'missing') {
-      this.post({ type: 'status', kind: 'info', text: TEXT.noPdf });
+      this.emit('status', { kind: 'info', text: TEXT.noPdf });
       await this.refreshStale();
       return;
     }
@@ -202,7 +242,7 @@ export class ViewerSession implements vscode.Disposable {
     const version = ++this.version;
     if (this.loadedOnce) {
       this.infoData.reloads++;
-      this.post({ type: 'reload', url, version });
+      this.emit('reload', { url, version });
       void this.refreshStale();
       return;
     }
@@ -219,8 +259,7 @@ export class ViewerSession implements vscode.Disposable {
     this.stale = !current;
     const restore = this.restore ?? this.ctx.viewStates.get(this.pdfPath);
     this.infoData.loads++;
-    this.post({
-      type: 'load',
+    this.emit('load', {
       url,
       version,
       fileName: path.basename(this.pdfPath),
@@ -240,7 +279,7 @@ export class ViewerSession implements vscode.Disposable {
       stale: this.stale,
     });
     if (!this.ctx.hintDismissed() && this.kind === 'preview')
-      this.post({ type: 'hint', text: TEXT.hint });
+      this.emit('hint', { text: TEXT.hint });
   }
 
   /** Recompute whether the PDF is out of date and tell the banner (MAN-55). */
@@ -250,91 +289,35 @@ export class ViewerSession implements vscode.Disposable {
     const current = await backend.isPdfCurrent(this.pdfPath).catch(() => true);
     if (this.disposed) return;
     this.stale = !current;
-    this.post({ type: 'stale', stale: this.stale, compiling: backend.isCompiling });
+    this.emit('stale', { stale: this.stale, compiling: backend.isCompiling });
   }
 
   showStatus(kind: 'info' | 'error' | 'clear', text: string, log?: string): void {
-    this.post({ type: 'status', kind, text, ...(log ? { log } : {}) });
+    this.emit('status', { kind, text, ...(log ? { log } : {}) });
   }
 
   // ------------------------------------------------------------ messages from the webview
 
-  private async onMessage(m: WebviewToHost): Promise<void> {
-    switch (m.type) {
-      case 'ready':
-        this.ready = true;
-        this.infoData.readyCount++;
-        // A webview that was destroyed while hidden and then recreated asks again: send a full load, and the
-        // viewer restores page and zoom from getState().
-        this.loadedOnce = false;
-        void this.settleAndLoad();
-        break;
-      case 'loaded':
-        this.infoData.pages = m.pages;
-        this.infoData.lastTimes = m.times;
-        for (const w of this.waiters.loaded.splice(0)) w();
-        break;
-      case 'state':
-        this.infoData.lastState = m.state;
-        this.ctx.viewStates.set(this.pdfPath, m.state);
-        this.backend().recordView?.(this.pdfPath, m.state.page, m.state.yPt ?? 0);
-        break;
-      case 'inverse':
-        await this.inverse(m.page, m.x, m.y);
-        break;
-      case 'command':
-        this.runCommand(m.command);
-        break;
-      case 'error':
-        this.infoData.problems.push(m.message);
-        this.ctx.log.warn(`PDF viewer: ${m.message}`);
-        break;
-      case 'log':
-        if (m.message.startsWith('CSP violation')) this.infoData.problems.push(m.message);
-        else if (this.infoData.notes.length < 50) this.infoData.notes.push(m.message);
-        this.ctx.log.debug(`PDF viewer: ${m.message}`);
-        break;
-      case 'reload-report':
-        this.infoData.reloadReports.push(m.report);
-        for (const w of this.waiters.reloaded.splice(0)) w(m.report);
-        break;
-      case 'dismissHint':
-        this.ctx.dismissHint();
-        break;
-    }
-  }
-
-  private runCommand(
-    command: 'forwardSync' | 'toggleFollow' | 'compile' | 'showLog' | 'openExternal',
-  ): void {
-    switch (command) {
-      case 'forwardSync':
-        void this.ctx.forwardSyncActive();
-        break;
-      case 'toggleFollow':
-        void this.ctx.toggleFollowCaret();
-        break;
-      case 'compile':
-        void vscode.commands.executeCommand('acadus.compile', this.pdfPath);
-        break;
-      case 'showLog':
-        void vscode.commands.executeCommand('acadus.pdf.showCompileLog', this.pdfPath);
-        break;
-      case 'openExternal':
-        void vscode.env.openExternal(vscode.Uri.file(this.pdfPath));
-        break;
-    }
+  /** The webview started (the kit sends `ready` first): load the PDF. A recreated webview asks again. */
+  private onReady(): void {
+    this.ready = true;
+    this.infoData.readyCount++;
+    // A webview that was destroyed while hidden and then recreated sends `ready` again: send a full load, and the
+    // viewer restores page and zoom from its saved state.
+    this.loadedOnce = false;
+    void this.settleAndLoad();
   }
 
   /** Inverse SyncTeX: the click's page and point go to `synctex edit`, the source opens at that line and flashes. */
-  private async inverse(page: number, x: number, y: number): Promise<void> {
+  private async inverse(page: number, x: number, y: number): Promise<boolean> {
     const loc = await this.backend().inverse(page, x, y, this.pdfPath);
     if (!loc) {
       void vscode.window.setStatusBarMessage('SyncTeX: no source found at that position', 3000);
-      return;
+      return false;
     }
     this.ctx.lastInverseAt = Date.now();
     await openSource(loc, this.panel.viewColumn);
+    return true;
   }
 
   // ------------------------------------------------------------ hooks for tests and commands
@@ -353,6 +336,7 @@ export class ViewerSession implements vscode.Disposable {
     clearTimeout(this.pendingReload);
     this.backendSubscription?.dispose();
     this.ctx.sessions.delete(this);
+    this.endpoint.dispose();
     for (const d of this.disposables.splice(0)) d.dispose();
   }
 

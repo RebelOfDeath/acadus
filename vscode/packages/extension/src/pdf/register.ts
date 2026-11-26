@@ -1,6 +1,6 @@
 import * as vscode from 'vscode';
 import type { Logger } from '@acadus/core';
-import type { ViewerCommand } from '@acadus/webview-ui/src/pdf/protocol';
+import type { ViewerCommand } from '@acadus/webview-ui/pdf/protocol';
 import type { BackendProvider, PdfContext, PdfSettings } from './context';
 import type { CommandId } from './commands';
 import { CliBackendProvider } from './cliBackends';
@@ -124,7 +124,7 @@ export function registerPdf(context: vscode.ExtensionContext, options: PdfOption
     vscode.workspace.onDidChangeConfiguration((e) => {
       if (!e.affectsConfiguration('acadus.pdf.followCaret')) return;
       const value = settings.followCaret();
-      for (const s of sessions) s.post({ type: 'followCaret', value });
+      for (const s of sessions) s.emit('followCaret', { value });
     }),
   );
 
@@ -202,7 +202,7 @@ function commandHandlers(
   const activeSession = (): ViewerSession | undefined =>
     [...ctx.sessions].find((s) => s.panel.active) ?? [...ctx.sessions].find((s) => s.isVisible);
   const toViewer = (command: ViewerCommand): void =>
-    activeSession()?.post({ type: 'command', command });
+    activeSession()?.emit('viewerCommand', { command });
   const pathArg = (arg: unknown): string | undefined => {
     if (arg instanceof vscode.Uri) return arg.fsPath;
     if (typeof arg === 'string') return arg;

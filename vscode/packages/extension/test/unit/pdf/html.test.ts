@@ -45,7 +45,7 @@ describe('viewer html', () => {
       '<script type="module" nonce="N" src="vscode-webview://r/media/webview/pdf/viewer.js">',
     );
     expect(html).toContain(
-      'id="vscode-codicon-stylesheet" href="vscode-webview://r/media/webview/pdf/codicons/codicon.css" nonce="N"',
+      '<link rel="stylesheet" href="vscode-webview://r/media/webview/pdf/viewer.css" nonce="N">',
     );
     expect(html.match(/<script/g)).toHaveLength(1);
   });
@@ -62,8 +62,7 @@ describe('viewer html', () => {
   });
 
   it('has the landmarks the viewer needs', () => {
-    for (const id of ['chrome', 'viewer', 'pages', 'overlay']) expect(html).toContain(`id="${id}"`);
-    expect(html).toContain('aria-label="PDF pages"');
+    expect(html).toContain('<div id="root"></div>');
   });
 
   it('makes a fresh nonce each time', () => {

@@ -1,40 +1,12 @@
-/* Colours come from VS Code theme variables only, so light, dark and high contrast themes all work. */
-html,
-body {
-  height: 100%;
-  margin: 0;
-  padding: 0;
-  overflow: hidden;
-  background: var(--vscode-editor-background);
-  color: var(--vscode-foreground);
-  font-family: var(--vscode-font-family);
-  font-size: var(--vscode-font-size);
-}
+/* Colours come from VS Code theme variables only, so light, dark and high contrast themes work. The toolbar, banners,
+   empty states and form controls come from the kit stylesheet. */
 
-body {
-  display: flex;
-  flex-direction: column;
-}
-
-#chrome {
+.pdf-chrome {
   flex: none;
-  z-index: 10;
 }
 
-#main {
-  position: relative;
-  flex: 1 1 auto;
-  min-height: 0;
-}
-
-.toolbar,
-.findbar {
-  box-sizing: border-box;
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  padding: 3px 8px;
-  min-height: 34px;
+.pdf-toolbar,
+.pdf-findbar {
   background: var(--vscode-editorWidget-background, var(--vscode-editor-background));
   border-bottom: 1px solid
     var(
@@ -43,68 +15,29 @@ body {
     );
 }
 
-.toolbar .sep {
-  width: 1px;
-  height: 16px;
-  margin: 0 4px;
-  background: var(--vscode-editorWidget-border, var(--vscode-panel-border, currentColor));
-  opacity: 0.6;
-}
-
-.toolbar .spacer {
-  flex: 1;
-}
-.pagebox {
+.pdf-pagebox {
   display: inline-flex;
   align-items: center;
   gap: 6px;
 }
-.page-input {
-  width: 48px;
+.pdf-pagebox vscode-textfield {
+  width: 56px;
 }
-.page-count {
-  color: var(--vscode-descriptionForeground);
-  white-space: nowrap;
-}
-.zoom {
+.pdf-zoom vscode-single-select {
   width: 112px;
 }
-.find-input {
+.pdf-find-input vscode-textfield {
   width: 220px;
 }
-.find-count {
+.pdf-find-count {
   min-width: 72px;
-  color: var(--vscode-descriptionForeground);
   white-space: nowrap;
 }
 
-.banner {
-  box-sizing: border-box;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 4px 8px;
-  min-height: 30px;
-  border-bottom: 1px solid
-    var(--vscode-inputValidation-warningBorder, var(--vscode-contrastBorder, transparent));
-}
-.banner.warning {
-  background: var(--vscode-inputValidation-warningBackground);
-  color: var(--vscode-foreground);
-}
-.banner.info {
-  background: var(--vscode-inputValidation-infoBackground);
-  border-bottom-color: var(
-    --vscode-inputValidation-infoBorder,
-    var(--vscode-contrastBorder, transparent)
-  );
-  color: var(--vscode-foreground);
-}
-.banner-text {
-  flex: 1;
-}
-.banner vscode-icon {
-  color: var(--vscode-notificationsWarningIcon-foreground, currentColor);
+.pdf-main {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
 }
 
 #viewer {
@@ -339,13 +272,13 @@ body.xsync-armed .page {
 }
 
 /* Status and error cards in place of the pages. */
-#overlay {
+.pdf-overlay {
   position: absolute;
   inset: 0;
   pointer-events: none;
   z-index: 5;
 }
-.card {
+.pdf-card {
   position: absolute;
   inset: 0;
   pointer-events: auto;
@@ -355,27 +288,14 @@ body.xsync-armed .page {
   justify-content: center;
   gap: 10px;
   padding: 16px;
-  box-sizing: border-box;
   background: var(--vscode-editor-background);
   text-align: center;
 }
-.card-title {
-  font-size: 1.15em;
-}
-.card.error .card-title {
-  color: var(--vscode-errorForeground);
-  font-weight: 600;
-}
-.card-summary {
-  color: var(--vscode-descriptionForeground);
-}
-.card pre {
+.pdf-card pre {
   margin: 0;
   width: 100%;
-  max-width: 100%;
   max-height: 55%;
   overflow: auto;
-  box-sizing: border-box;
   text-align: left;
   padding: 8px;
   background: var(--vscode-textCodeBlock-background);
@@ -383,24 +303,7 @@ body.xsync-armed .page {
   font-family: var(--vscode-editor-font-family);
   font-size: var(--vscode-editor-font-size);
 }
-.card pre:focus-visible {
-  outline: 1px solid var(--vscode-focusBorder);
-}
-.card-actions {
-  display: flex;
-  gap: 8px;
-}
 
-.toast {
-  position: absolute;
-  right: 12px;
-  bottom: 12px;
-  z-index: 6;
-  max-width: 60%;
-  padding: 6px 10px;
-  border-radius: 4px;
+.pdf-overlay .acadus-toast {
   pointer-events: auto;
-  background: var(--vscode-notifications-background);
-  color: var(--vscode-notifications-foreground);
-  border: 1px solid var(--vscode-notifications-border, var(--vscode-contrastBorder, transparent));
 }
