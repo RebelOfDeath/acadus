@@ -50,6 +50,8 @@ Until these are fixed, use Overleaf sync only on projects without binary files t
 
 ## Tests and platforms
 
+- The v0.1.0 tag's release workflow failed on one integration test in the kb suite, "an experiment target is revealed in the Experiments view, and opens the file when the view cannot show it" (IDX-31, extension kb and views): on the Linux runner the reveal returned false. Every other suite that ran passed. No GitHub release was created; a VSIX built locally from the tagged commit is the 0.1.0 build until this test is fixed and the release is rerun (`gh run rerun` on the Release workflow, or delete and push the tag again).
+
 - A few process and git tests can still fail under very heavy machine load (some ClaudeCliEngine cases, LaTeXCompilationProcessTree, one KnowledgeBaseService case); they pass on CI and alone. The editor suite's Bind as Figure undo test failed once in a combined run after a rebuild.
 - Not run anywhere yet: Windows and Linux (use the manual workflow), a remote SSH or dev container window, Copilot agent mode with a signed-in model, the Claude Code VS Code extension, a real Overleaf or Zotero account, state that must survive a VS Code restart (OVL-02, OVL-12, RWR-15, MAN-61).
 
