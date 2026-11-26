@@ -202,9 +202,7 @@ async function runTheme(theme) {
   }
   if (existsSync(path.join(run, 'console.log'))) {
     const log = readFileSync(path.join(run, 'console.log'), 'utf8');
-    const problems = log
-      .split('\n')
-      .filter((l) => /\[(error|pageerror)\]/.test(l) && /./.test(l));
+    const problems = log.split('\n').filter((l) => /\[(error|pageerror)\]/.test(l) && /./.test(l));
     for (const line of problems.slice(0, 10)) console.warn(`[${theme}] ${line}`);
   }
   console.log(`${theme}: ${done ? 'done' : 'timed out'}, ${taken.length} screenshots`);

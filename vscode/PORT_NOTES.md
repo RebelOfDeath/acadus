@@ -1141,3 +1141,233 @@ Use `kind: difference` when VS Code forces a change. Use `kotlin-looks-wrong` wh
 - What differs or looks wrong: The plugin replaces the range in the IDE document in a write command and saves.
 - What was done: `Documents.applyEdits` with the text it read as `expectedText`, so an edit that races with typing is refused as "document changed since rewrite was proposed" instead of landing on moved text. The offsets refer to the text of `Documents.readText` (`\n` line endings, decision L10), and a CRLF file keeps its line endings. The skip reasons and their texts are the plugin's, plus the binary case ("is not a text file") for a file with a NUL character.
 - Workstream: E5
+
+### Compile results reach the Problems panel and the notification through one hook
+
+- Kind: difference
+- Area: MAN-47, MAN-50, decision L13
+- Kotlin: `engine/latex/LaTeXPdfSyncService.kt` (`notifySuccess`, `notifyFailure`)
+- TypeScript: `packages/extension/src/latex/CompileHub.ts`, `packages/extension/src/latex/CompileReporter.ts`, `packages/extension/src/latex/handlers.ts`
+- What differs or looks wrong: The `compileFinished` event does not carry the diagnostics, and the plugin has no compile command.
+- What was done: The extension wraps `LaTeXCompilationService.compileFile` when a workspace builds it, so the result of every compile (command, PDF sync, agent tool) reaches one reporter. It writes the errors and warnings with a line into the `Acadus LaTeX` diagnostic collection (replacing the earlier ones of that folder) and shows the result notification on `compileFinished`: success, a PDF with errors (warning), or a failure with `Show log`. At most one compile notification is open at a time; a result that arrives while one is unanswered goes to the log only. `Acadus: Compile Manuscript` runs `LaTeXPdfSyncService.compile` under a cancellable progress notification.
+- Workstream: E1
+
+### Regenerate flows: empty runs, the Overview link and rewrite approval
+
+- Kind: difference
+- Area: ACT-04, ACT-05, ACT-06, RWR-17
+- Kotlin: `actions/RegenerateAllStaleAction.kt`, `actions/PropagateFromOutputsAction.kt`, `ui/RewriteApprovalFlow.kt`
+- TypeScript: `packages/extension/src/run/`
+- What differs or looks wrong: (1) Regenerate All Stale with nothing stale ends with no message. (2) Propagate from Current Outputs reads the producer from the caret line and does nothing without an editor, so the Overview link does nothing (kotlin-looks-wrong). (3) The approval dialog lets the user edit the proposed passage.
+- What was done: (1) The command says `Nothing is stale.` (2) Without a producer argument and without a binding on the caret line, a quick pick asks for the producer. (3) Each rewrite is shown with `Prompts.approveDiff` (approve or reject, no editing) until the review editor of E5 replaces it. Failures and the summary follow the Kotlin flow; the `acadus-exp` target picker is not offered yet (it needs workstream C5).
+- Workstream: E1
+
+### A push blocked by conflicts is reported, not looped
+
+- Kind: difference
+- Area: OVL-15, OVL-11
+- Kotlin: `actions/PushToOverleafAction.kt`
+- TypeScript: `packages/extension/src/overleaf/handlers.ts`
+- What differs or looks wrong: The Kotlin action reviews the conflicts and pushes again, up to 5 rounds.
+- What was done: A push that finds conflicts sends nothing. The notification shows C7's `overleafPushBlockedMessage` with the action `Pull from Overleaf`, which runs the Pull command and its review. `OVERLEAF_RESOLVE_COMMAND` in core was changed from `Acadus: Sync Overleaf Now` to `Acadus: Pull from Overleaf`, the title the palette shows (a test compares them).
+- Workstream: E1
+
+### The `.tex` file list leaves out what the editor hides
+
+- Kind: difference
+- Area: MAN-17 (file discovery), decision L13
+- Kotlin: `engine/latex/TexFiles.kt`
+- TypeScript: `packages/extension/src/latex/glob.ts`, `packages/extension/src/latex/texExclusions.ts`
+- What differs or looks wrong: The plugin skips the IDE's excluded content folders. VS Code has `files.exclude` and `search.exclude`.
+- What was done: `TexFiles.setExclusion` receives a predicate built from the enabled patterns of both settings (a small glob matcher for `**`, `*`, `?`, classes and alternatives; conditional entries count as off) and is rebuilt when either setting changes.
+- Workstream: E1
+
+### Runner messages name the VS Code setting
+
+- Kind: difference
+- Area: RUN-01, RUN-04, XC-09
+- Kotlin: `adapters/exp/AcadusExpRunner.kt:101` (`MISSING_MESSAGE`), `adapters/ExecutionService.kt:68` and `:74` (the two built-in refusals), `adapters/exp/AcadusExpInstaller.kt` and `ui/AcadusNotifications.kt:212` (`notifyAcadusExpInstalled`)
+- TypeScript: `packages/core/src/exp/AcadusExpRunner.ts` (`MISSING_MESSAGE`), `packages/core/src/exec/BuiltInRunner.ts`, `packages/core/src/exp/AcadusExpInstaller.ts`
+- What differs or looks wrong: The Kotlin texts end with "Settings > Tools > Acadus", which does not exist in VS Code.
+- What was done: The missing-executable text ends "choose the built-in runner in the Acadus settings (acadus.runner.kind)." and the two refusals end "Select acadus-exp as the runner in the Acadus settings (acadus.runner.kind).", the same hint as the implementation smoke runner. The install notification names `acadus.runner.acadusExpExecutable`. Everything else, including the failure codes `acadus-exp-missing` and `not-supported`, is as in Kotlin. The "No project base path" refusal is not ported: a workspace always has a root.
+- Workstream: C5
+
+### A process that a signal ends is recorded with 128 plus the signal number
+
+- Kind: difference
+- Area: RUN-09, RUN-06
+- Kotlin: `adapters/ExecutionService.kt:121` (`output.exitCode`), `:301`
+- TypeScript: `packages/core/src/exec/exitCode.ts`, `packages/core/src/exec/ProcessLauncher.ts`
+- What differs or looks wrong: A built-in run that times out or is cancelled is killed, and the JVM reports exit code 143 (128 plus SIGTERM) or 137 for it. Node reports no exit code and a signal name. `ProcessResult.exitCode` is `null` in that case, and a run record's `exit_code` and `ExecutionResult.exitCode` are numbers.
+- What was done: The recorded exit code is 128 plus the signal number (143 for SIGTERM, 137 for SIGKILL), as on the JVM and in a POSIX shell, so a timed-out run reads the same in both IDEs. A process that never started has no exit code in its record (state `failed`, as in Kotlin) and `ExecutionResult.exitCode` 1. The same rule gives acadus-exp commands an exit code for `failureMessage` ("acadus-exp exited with code 137"). On Windows the process tree is ended with `taskkill /T /F`, which gives exit code 1 and no signal; that path is not covered by tests on Linux and macOS.
+- Workstream: C5
+
+### The built-in runner starts its command with its own launcher
+
+- Kind: difference
+- Area: RUN-06, XC-43
+- Kotlin: `adapters/ExecutionService.kt:117-123` (`redirectOutput`, `redirectError`, `CapturingProcessHandler`)
+- TypeScript: `packages/core/src/exec/ProcessLauncher.ts`
+- What differs or looks wrong: The run record hashes the exact bytes the command wrote, so the plugin redirects the process's streams straight into `<run id>.out` and `<run id>.err`. `ProcessRunner` captures text (decoded as UTF-8 with invalid bytes replaced, and cut at 8 MiB), so it cannot give those bytes, and `ProcessSpec` has no way to redirect to a file.
+- What was done: `exec/ProcessLauncher.ts` is a seam (`ProcessLauncher`) with a default on `node:child_process` that hands file descriptors to the child, in its own process group on POSIX, with the timeout, the cancellation token and the kill grace of `ProcessRunner`. The environment is the platform environment plus the producer's variables. Standard input is closed. A contract change that folds this into `ProcessSpec` (`stdoutFile`, `stderrFile`) would remove the seam; the lead decides.
+- Workstream: C5
+
+### A declared interpreter that is a relative path is the project's
+
+- Kind: difference
+- Area: RUN-05
+- Kotlin: `adapters/ExecutionService.kt:77` (`File(it).exists()`)
+- TypeScript: `packages/core/src/exec/BuiltInRunner.ts`
+- What differs or looks wrong: Kotlin checks a producer's `interpreter` path with `File(path).exists()`, which resolves a relative path against the IDE's working directory, a folder with no meaning for the project.
+- What was done: A relative `interpreter` is resolved against the project root, checked there, and run from there (the record's `command` holds the resolved path). An absolute path is used as it is. A configured interpreter that does not exist is skipped before the PATH probe, as in Kotlin.
+- Workstream: C5
+
+### acadus-exp detection also looks where Windows puts it
+
+- Kind: difference
+- Area: RUN-22, DSK-46
+- Kotlin: `adapters/exp/AcadusExpCli.kt:41-55` (`detect`, `resolveConfigured`)
+- TypeScript: `packages/core/src/exp/AcadusExpCli.ts`
+- What differs or looks wrong: The Kotlin code looks in `bin/` of a virtual environment only, and takes a configured path with a separator from the IDE's working directory.
+- What was done: Order and sources are unchanged (`configured`, `PATH`, `uv tool`, `project venv`). On Windows the project's `.venv` and `venv` are also searched in `Scripts`, `PATHEXT` extensions apply, and a configured path with a backslash is a path. `~/.local/bin` is where `uv tool install` puts programs on every platform. A relative configured path is taken from the project root. `uv` is found the same way (`PATH`, `~/.local/bin`, `~/.cargo/bin`). C8's executable lookup for the acadus-exp MCP server uses `findExecutable` with extra folders, which differs in two ways (it also searches the extra folders for a configured bare name and does not look in `venv/bin`); it should call `AcadusExpKey.resolve()`.
+- Workstream: C5
+
+### A closing window leaves followed runs and experiments going
+
+- Kind: difference
+- Area: RUN-28, RUN-32, IDX-10
+- Kotlin: `adapters/exp/RunWatcher.kt:77-82`, `adapters/exp/ExperimentService.kt:178`
+- TypeScript: `packages/core/src/exp/RunWatcher.ts` (`mayCancel`), `packages/core/src/exp/RunMonitorService.ts`, `packages/core/src/exp/ExperimentService.ts` (`followToEnd`)
+- What differs or looks wrong: The experiment follow already skips `experiment cancel` when the project is closing. The run watcher sends `cancel` whenever its indicator is cancelled, and IntelliJ cancels the tasks of a closing project, so closing the IDE during a regenerate cancelled a detached run that is meant to outlive the IDE.
+- What was done: When the workspace is disposed (the window closes or the extension deactivates) a watch ends without sending `cancel` and leaves the run as it is; the next activation follows it again. A cancel the person asks for, from the progress notification, is sent once as before.
+- Workstream: C5
+
+### Run and experiment waits are driven by the clock and woken by a cancel
+
+- Kind: difference
+- Area: RUN-26, XC-45, IDX-10
+- Kotlin: `adapters/exp/RunWatcher.kt:158-166` (`sleep`), `adapters/exp/ExperimentService.kt:182`
+- TypeScript: `packages/core/src/exp/RunWatcher.ts`, `packages/core/src/exp/ExperimentService.ts`
+- What differs or looks wrong: Kotlin sleeps in steps of 100 ms and tests the indicator between steps, and `RunWatcher.defaultPolicy` is a global that tests overwrite.
+- What was done: `Clock.sleep(delay, token)` ends at once when the token is cancelled, and the loop then sends the one `cancel`; after it was sent the waits run to their end. The delays are the same (500 ms, factor 1.6, cap 5 s; 30 s while a host cannot be reached; 30 failed polls; 90 s of grace after a cancel). The policy is a service (`PollPolicyKey`) that `createExpRegistration({ pollPolicy })` sets, so no global is mutated, and tests drive it over virtual time with `ManualClock`.
+- Workstream: C5
+
+### Parameter values in experiment tables print through JavaScript
+
+- Kind: difference
+- Area: IDX-07
+- Kotlin: `adapters/exp/ExperimentModels.kt:331` (`ExperimentFormat.params`), `JsonPrimitive.contentOrNull`
+- TypeScript: `packages/core/src/exp/ExperimentFormat.ts` (`params`), `packages/core/src/exp/jsonAccess.ts`
+- What differs or looks wrong: kotlinx keeps the text of a number (`1e-05`), so the Experiments view shows `lr=1e-05` for a parameter acadus-exp wrote that way. `JSON.parse` has lost the text, and a number prints as `0.00001`. The same applies to a number read as text by `getString`.
+- What was done: Numbers print through `String(number)`. Only the text shown in the view and in tool results is affected: the pinned-run file keeps the parameters as acadus-exp wrote them (it is read with the lossless reader), and `ExperimentFormat.number` follows Java's `BigDecimal` rules exactly (decision L9).
+- Workstream: C5
+
+### Installing acadus-exp asks first and merges the output lines in arrival order
+
+- Kind: difference
+- Area: XC-09, RUN-29
+- Kotlin: `adapters/exp/AcadusExpInstaller.kt:30-49`, `ui/AcadusNotifications.kt:185`
+- TypeScript: `packages/core/src/exp/AcadusExpInstaller.ts`
+- What differs or looks wrong: Kotlin installs when the person clicks "Install acadus-exp", with no further question, and merges standard error into standard output with `withRedirectErrorStream`. `ProcessRunner` has no merged stream.
+- What was done: `install()` asks through `Prompts.confirm` (level `danger`: it runs a command that fetches code from GitHub) unless the caller passes `confirm: false`. Output lines from both streams, trimmed and without blank lines, are joined in the order the callbacks saw them, so the order of lines across the two streams is the order in which they arrived. The messages, the eight-line tail and the "Copy command" action are as in Kotlin; the shell writes the clipboard through the `copyCommand` option.
+- Workstream: C5
+
+### Knowledge base tab: reverse proxy design
+
+- Kind: difference
+- Area: KB-34, KB-35, KB-36, decision L8
+- Kotlin: `ui/kb/KnowledgeBaseEditor.kt`
+- TypeScript: `packages/core/src/kb/KbProxy.ts`
+- What differs or looks wrong: JCEF adds the token header to every request of the tab. A VS Code webview cannot add headers to the pages it loads.
+- What was done: A proxy in core (`KbReverseProxy`) listens on `127.0.0.1` on a random port and forwards to one fixed target, adding `X-Acadus-Token` (local server) or `Authorization: Bearer` (hosted server). E6 shows `asExternalUri(proxy.url(route))` in an iframe. The design: (1) the proxy's own session token is the first path segment (`/<token>/...`), because acadus-kb's page uses relative paths; the header `X-Acadus-Proxy-Token` and the cookie `acadus_kbproxy_<port>` (set when the page is served, so absolute links such as `/kb/<slug>/` of a hosted server work) are the other ways to present it; everything else gets 403, compared in constant time. (2) The `Host` header must name the machine (`127.0.0.1`, `localhost`, `[::1]`) or a host given in `allowedHosts`, against DNS rebinding; `allowAnyHost` exists for tunnels that rewrite it. (3) The credentials of the webview (`Cookie`, `Authorization`, `X-Acadus-Token`, `Origin`, `Referer`) are dropped, `Set-Cookie` of the target is dropped, and redirects are never followed; a `Location` into the knowledge base is rewritten to the proxy's address. (4) `X-Frame-Options`, the `frame-ancestors` part of the CSP, and `Strict-Transport-Security` of a hosted server are removed so the page can be embedded. (5) acadus-kb's web UI uses server-sent events (`api/stream/<id>`) and no websockets; event streams are passed through as they arrive and end the upstream request when the client leaves. A websocket upgrade is tunnelled through the same checks. (6) The proxy serves `<prefix>/__acadus/bridge.js` and injects it into HTML pages (the page's CSP allows scripts from its own origin): it applies the theme (`?acadus-theme=light|dark`, or a `{type: 'acadus-theme', theme}` message from the parent frame) and moves the page to a route (`{type: 'acadus-route', route}`), which covers KB-35's theme rule and KB-34's route change without a reload. The web server's own token stays in memory and goes to the target only.
+- Workstream: C6
+
+### External knowledge base path is a workspace setting
+
+- Kind: difference
+- Area: KB-07, SET-14
+- Kotlin: `engine/kb/KnowledgeBaseService.kt` (`link`)
+- TypeScript: `packages/core/src/kb/KnowledgeBaseServiceImpl.ts`
+- What differs or looks wrong: The plugin stores the external path in the project's IDE settings, which belong to the user. VS Code has no per-user project setting that stays out of `.vscode/settings.json`.
+- What was done: `acadus.knowledgeBase.externalPath` (scope `machine-overridable`) is written to the workspace target. Clearing it removes the workspace value and, when a user-level value would still show, writes an empty workspace value over it.
+- Workstream: C6
+
+### Files edited by Connect Agents and Link keep their line endings
+
+- Kind: difference
+- Area: KB-09, KB-11
+- Kotlin: `engine/kb/KnowledgeBaseService.kt` (`withKnowledgeBasePath`, `appendClaudeMdSection`)
+- TypeScript: `packages/core/src/kb/KnowledgeBaseServiceImpl.ts`
+- What differs or looks wrong: Kotlin writes `CLAUDE.md` and `acadus.conf` with `writeText` and appends `\n` lines, so a CRLF file ends up with mixed endings, and unsaved edits in an open editor are overwritten.
+- What was done: Both files are read and written through `Documents`, which hands over `\n` text and writes the file's own style back (decision L10), as one undo step in an open editor. The section text and the replaced or appended line are the same as in Kotlin.
+- Workstream: C6
+
+### Reconnect detection compares versions only after `--version` ran
+
+- Kind: kotlin-looks-wrong
+- Area: KB-11
+- Kotlin: `engine/kb/KnowledgeBaseService.kt:169` (`status`, `cachedTool`)
+- TypeScript: `packages/core/src/kb/KnowledgeBaseServiceImpl.ts` (`status`)
+- What differs or looks wrong: `agentsNeedReconnect` compares the stored acadus-kb version with the cached one only when `--version` has already run in this session, so right after startup a changed version is not reported until something calls `tool()`.
+- What was done: Ported as it is, with a test that pins the behaviour. A caller that wants the answer at once calls `tool()` first.
+- Workstream: C6
+
+### The web server's token is on its command line
+
+- Kind: kotlin-looks-wrong
+- Area: KB-23
+- Kotlin: `adapters/kb/KbWebServerRegistry.kt:107`
+- TypeScript: `packages/core/src/kb/KbWebServerRegistry.ts`
+- What differs or looks wrong: `acadus-kb serve web --port <p> --token <t>` shows the per-session token in the process list. acadus-kb also reads `ACADUS_WEB_TOKEN`, but a knowledge base's `.env` may set that variable too, and which one wins is not documented.
+- What was done: Ported as it is. The token is random (24 bytes), lives for one server process, is valid for a loopback server only, and is never the access token of an org server (those travel in the environment only, KB-14).
+- Workstream: C6
+
+### Server and connection texts that name Java
+
+- Kind: difference
+- Area: KB-17, KB-18
+- Kotlin: `adapters/kb/KbServers.kt`, `adapters/kb/KbServerClient.kt`
+- TypeScript: `packages/core/src/kb/KbServers.ts`, `packages/core/src/kb/KbServerClient.ts`
+- What differs or looks wrong: (1) `java.net.URI` decides which addresses are valid. The port parses addresses with the same rules by hand (a host name with an underscore has no host, a space is illegal, `user@` is credentials). (2) "Could not reach <server>: <ExceptionName>: <message>" names the Java exception; the port names the Node error code and message (`ECONNREFUSED: connect ECONNREFUSED 127.0.0.1:1`). (3) The Kotlin client has 10 s to connect and 20 s per request; `fetch` has one limit of 20 s for the whole request.
+- What was done: As described, with tests for each rule.
+- Workstream: C6
+
+### Trajectory times keep the text the file wrote
+
+- Kind: difference
+- Area: IDX-25, IDX-26
+- Kotlin: `trajectory/ProjectSide.kt`, `trajectory/TrajectoryJoin.kt`
+- TypeScript: `packages/core/src/trajectory/ProjectSide.ts`
+- What differs or looks wrong: SnakeYAML turns an unquoted timestamp in a plan's front matter into a `Date` and the plugin prints it back with `Instant.toString()`, which normalises the offset to UTC and pads the fraction to three digits. The `yaml` package keeps the text.
+- What was done: A plan's `created_at` shows as written (`2026-10-31T19:37:44.5Z` stays so; with an offset it stays with the offset). Sorting parses both forms, so the order is the same. Instants are held as milliseconds with a fraction, so nanosecond digits keep the order of events but not their exact text.
+- Workstream: C6
+
+### Probe caches live as long as the workspace
+
+- Kind: difference
+- Area: KB-04, KB-05, KB-21
+- Kotlin: `engine/kb/KnowledgeBaseService.kt` (`versions`, `contribute`, `ideation`, `seeding`, `readOnlyMcp` in the companion object)
+- TypeScript: `packages/core/src/kb/KnowledgeBaseServiceImpl.ts`
+- What differs or looks wrong: The Kotlin caches (the version of an executable, and whether it has `contribute`, `ideation`, `--seed` or `serve --read-only`) are static, so they last for the IDE session and are shared by every project.
+- What was done: Each workspace folder keeps its own, so a window with several folders runs `--version` once per folder. The answers are asked for once per executable and prefix, as before.
+- Workstream: C6
+
+### Notices of the Discuss Result flow have no title
+
+- Kind: difference
+- Area: IDX-35
+- Kotlin: `ui/DiscussResultFlow.kt`
+- TypeScript: `packages/core/src/trajectory/DiscussResultFlow.ts`
+- What differs or looks wrong: IntelliJ notifications have a title ("Result recorded", "Discuss a result"); VS Code messages have none.
+- What was done: The title is the start of the message (`Result recorded: Recorded <id>.`, `Discuss a result: <text>`). The confirmation keeps its title "Send the result as a turn", buttons "Send" and "Not now", and level `cost`.
+- Workstream: C6
+
+### Recording a result repeats with the git user when acadus-kb asks who is acting
+
+- Kind: difference
+- Area: IDX-20, IDX-23
+- Kotlin: `engine/kb/KnowledgeBaseService.kt:102` (`recordResult`, `recordResultWithArgs`)
+- TypeScript: `packages/core/src/kb/KnowledgeBaseServiceImpl.ts`
+- What differs or looks wrong: `ideation result add` records who acted, like `suggest`, `propose-edit`, `session new` and `say`. The plugin runs the other four through `asSomeone`, which answers "who is acting?" with the project's git `user.email` as `--user`. `recordResult` and `recordResultWithArgs` run the command once, so a knowledge base with no git user of its own (a linked folder outside a repository) refuses every result.
+- What was done: Both use the same retry. Without a git user the refusal comes back as it did. The arguments of the first call are the ones the Kotlin tests pin.
+- Workstream: C6

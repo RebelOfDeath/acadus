@@ -17,8 +17,7 @@ function tabs(viewType: string): vscode.Tab[] {
   return vscode.window.tabGroups.all
     .flatMap((group) => group.tabs)
     .filter(
-      (tab) =>
-        tab.input instanceof vscode.TabInputWebview && tab.input.viewType.endsWith(viewType),
+      (tab) => tab.input instanceof vscode.TabInputWebview && tab.input.viewType.endsWith(viewType),
     );
 }
 

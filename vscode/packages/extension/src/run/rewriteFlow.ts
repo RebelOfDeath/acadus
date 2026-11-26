@@ -1,0 +1,66 @@
+import {
+  type AcadusWorkspace,
+  type PropagationResult,
+  type ProposedRewrite,
+  tryApplyRewrite,
+} from '@acadus/core';
+import { countRun, isFailedRun, type Notifications } from '../notifications';
+
+export interface FlowSummary {
+  readonly failures: number;
+  readonly approved: number;
+  readonly skipped: number;
+}
+
+/** The title of the review of one proposed rewrite. */
+export function rewriteReviewTitle(rewrite: ProposedRewrite): string {
+  return `Review rewrite in ${rewrite.manuscriptPath}`;
+}
+
+/**
+ * What happens after producers ran (Kotlin: `RewriteApprovalFlow.run`, parity items RWR-10, RWR-17, XC-02,
+ * XC-03): a notification for each producer that did not succeed, then every proposed rewrite of the others
+ * is shown as a diff and approved or rejected, an approved one is applied as one undoable edit that saves the
+ * file, one that no longer fits is reported as skipped, and the summary closes the flow. Nothing waits for
+ * the notifications to be dismissed. Rewrites whose proposed text equals the original are not shown.
+ */
+export async function reviewResults(
+  workspace: AcadusWorkspace,
+  notifications: Notifications,
+  results: readonly PropagationResult[],
+  options: { timeoutSeconds: number },
+): Promise<FlowSummary> {
+  const { prompts, state } = workspace.platform;
+  const failures = results.filter(isFailedRun);
+  const successes = results.filter((result) => !isFailedRun(result));
+  for (const failure of failures) void notifications.runFailure(failure, options);
+
+  let approved = 0;
+  let skipped = 0;
+  for (const rewrite of successes.flatMap((result) => result.proposedRewrites)) {
+    if (rewrite.originalSentence === rewrite.proposedSentence) continue;
+    const accepted = await prompts.approveDiff({
+      title: rewriteReviewTitle(rewrite),
+      original: rewrite.originalSentence,
+      proposed: rewrite.proposedSentence,
+      originalLabel: 'Current',
+      proposedLabel: 'Proposed',
+      approveLabel: 'Approve',
+      rejectLabel: 'Reject',
+    });
+    if (!accepted) {
+      skipped += 1;
+      continue;
+    }
+    const reason = await tryApplyRewrite(workspace, rewrite);
+    if (reason === undefined) {
+      approved += 1;
+      await state.update('acadus.onboarding.approved', true);
+    } else {
+      skipped += 1;
+      void notifications.rewriteSkipped(reason);
+    }
+  }
+  if (successes.length > 0) void notifications.runSuccess(countRun(successes));
+  return { failures: failures.length, approved, skipped };
+}

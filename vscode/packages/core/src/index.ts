@@ -25,3 +25,8 @@ export * from './manifest';
 export * from './graph';
 export * from './staleness';
 export * from './python';
+export * from './kb';
+export * from './trajectory';
+export * from './ideation';
+export * from './exec';
+export * from './exp';

@@ -8,6 +8,9 @@ const FILES: Readonly<Record<string, string>> = {
   multiroot: 'multiroot.test.js',
   import: 'importSettings.test.js',
   review: 'review.test.js',
+  compile: 'compile.test.js',
+  iris: 'iris.test.js',
+  overleaf: 'overleaf.test.js',
 };
 
 /** Entry point that VS Code calls inside the extension host. */

@@ -1,5 +1,15 @@
 import * as vscode from 'vscode';
-import type { AcadusEventMap, AcadusEventName, EventBus } from '@acadus/core';
+import { CancellationTokenSource } from '@acadus/core';
+import type { AcadusEventMap, AcadusEventName, CancellationToken, EventBus } from '@acadus/core';
+import type {
+  DiffText,
+  InputRequest,
+  MessageRequest,
+  ProgressReport,
+  ProgressRequest,
+  QuickPickRequest,
+  WindowPort,
+} from '../../src/platform/WindowPort';
 import type { AcadusApi } from '../../src/extension';
 
 export const EXTENSION_ID = 'JetBrains-Research.acadus';
@@ -60,4 +70,50 @@ export function collect<K extends AcadusEventName>(
     clear: () => items.splice(0),
     dispose: () => subscription.dispose(),
   };
+}
+
+/**
+ * A window port for the integration tests: nobody can click a modal in a test window, so messages are
+ * recorded and answered by a script. `answer` picks the button of a message (default: none clicked, which
+ * resolves the way a dismissed message does); quick picks choose the first entry; diffs are recorded.
+ */
+export class RecordingWindow implements WindowPort {
+  readonly messages: MessageRequest[] = [];
+  readonly diffs: { title: string; original: string; proposed: string }[] = [];
+  readonly progress: ProgressRequest[] = [];
+  readonly inputs: InputRequest[] = [];
+  answer: (request: MessageRequest) => string | undefined = () => undefined;
+  inputAnswer: (request: InputRequest) => string | undefined = () => undefined;
+
+  showMessage(request: MessageRequest): Promise<string | undefined> {
+    this.messages.push(request);
+    return Promise.resolve(this.answer(request));
+  }
+  showQuickPick(request: QuickPickRequest): Promise<readonly number[] | undefined> {
+    return Promise.resolve(
+      request.entries.length > 0 ? [request.entries[0]?.index ?? 0] : undefined,
+    );
+  }
+  showInput(request: InputRequest): Promise<string | undefined> {
+    this.inputs.push(request);
+    return Promise.resolve(this.inputAnswer(request));
+  }
+  withProgress<T>(
+    request: ProgressRequest,
+    work: (report: (value: ProgressReport) => void, token: CancellationToken) => Promise<T>,
+  ): Promise<T> {
+    this.progress.push(request);
+    const source = new CancellationTokenSource();
+    return work(() => undefined, source.token);
+  }
+  showDiff(title: string, original: DiffText, proposed: DiffText): Promise<void> {
+    this.diffs.push({ title, original: original.text, proposed: proposed.text });
+    return Promise.resolve();
+  }
+  log(): void {}
+
+  /** The text of every message shown, headline first and detail after it. */
+  texts(): string[] {
+    return this.messages.map((m) => [m.message, m.detail].filter(Boolean).join('\n'));
+  }
 }

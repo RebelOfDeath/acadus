@@ -10,10 +10,14 @@
 //   ACADUS_SUITES          comma separated suite names to run (default: all)
 import { runTests } from '@vscode/test-electron';
 import { createTempProject, type TempProject } from '@acadus/core/testing';
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { execFile } from 'node:child_process';
+import { access, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
+import { promisify } from 'node:util';
 import pkg from '../package.json';
+
+const exec = promisify(execFile);
 
 const extensionDevelopmentPath = path.resolve(__dirname, '..', '..');
 const repoRoot = path.resolve(extensionDevelopmentPath, '..', '..');
@@ -32,8 +36,48 @@ interface Opened {
 
 interface SuiteDefinition {
   readonly name: string;
-  open(): Promise<Opened>;
+  /** Returns `undefined` when the suite cannot run on this machine (it is skipped with a note). */
+  open(): Promise<Opened | undefined>;
+  /** Written to the user settings of the test window (settings that a folder cannot hold). */
+  readonly userSettings?: Record<string, unknown>;
 }
+
+/** The checkout of the Kotlin plugin, which holds the example projects. `ACADUS_PLUGIN_PATH` overrides the search. */
+async function pluginCheckout(): Promise<string | undefined> {
+  const candidates = [
+    process.env['ACADUS_PLUGIN_PATH'],
+    path.resolve(repoRoot, '..', 'acadus-plugin'),
+    path.resolve(repoRoot, '..', '..', '..', 'acadus-plugin'),
+  ];
+  for (const candidate of candidates) {
+    if (!candidate) continue;
+    try {
+      await access(
+        path.join(candidate, 'examples', 'iris-classification', '.acadus', 'manifest.yaml'),
+      );
+      return candidate;
+    } catch {
+      // try the next one
+    }
+  }
+  return undefined;
+}
+
+/** Python scripts that stand in for the example's producers: the same outputs, no numpy or matplotlib. */
+const FAKE_EDA = `import json, os
+os.makedirs("results", exist_ok=True)
+with open("results/eda_summary.json", "w") as f:
+    json.dump({"n_samples": 150, "count_setosa": 50, "count_versicolor": 50, "count_virginica": 50,
+               "petal_length_mean": 3.758, "petal_length_std": 1.765, "sepal_width_mean": 3.057,
+               "sepal_width_std": 0.436, "petal_corr": 0.963}, f)
+`;
+const FAKE_TRAIN = `import json, os
+os.makedirs("results", exist_ok=True)
+with open("results/metrics.json", "w") as f:
+    json.dump({"accuracy": 0.9333, "f1_macro": 0.9331, "precision_macro": 0.9402, "recall_macro": 0.9333,
+               "best_hidden_size": 16, "best_learning_rate": 0.01, "best_alpha": 0.001, "n_train": 105,
+               "n_test": 45, "n_features": 4, "n_classes": 3, "n_configs_searched": 27, "max_epochs": 200}, f)
+`;
 
 /** The project path has spaces and unicode on purpose. */
 const hostile = { hostileName: true } as const;
@@ -79,6 +123,88 @@ const SUITES: readonly SuiteDefinition[] = [
     },
   },
   {
+    name: 'compile',
+    async open() {
+      // A manuscript with an undefined control sequence, so the compile reports a diagnostic with a line.
+      const project = await createTempProject(path.join(fixturesRoot, 'tiny-project'), hostile);
+      await writeFile(
+        project.resolve('main.tex'),
+        [
+          '\\documentclass{article}',
+          '\\begin{document}',
+          'First line is fine.',
+          'Second line breaks \\undefinedmacro here.',
+          '\\end{document}',
+          '',
+        ].join('\n'),
+      );
+      await mkdir(project.resolve('.vscode'), { recursive: true });
+      await writeFile(
+        project.resolve('.vscode', 'settings.json'),
+        JSON.stringify({ 'acadus.latex.pdfSync': 'off' }),
+      );
+      return { target: project.dir, projects: [project] };
+    },
+  },
+  {
+    name: 'overleaf',
+    async open() {
+      // A bare repository stands in for Overleaf, with a clone ("seed") the suite uses to edit it.
+      try {
+        await exec('git', ['--version']);
+      } catch {
+        return undefined;
+      }
+      const project = await createTempProject(path.join(fixturesRoot, 'tiny-project'), hostile);
+      const scratch = await mkdtemp(path.join(os.tmpdir(), 'acadus-vscode-overleaf-'));
+      const remote = path.join(scratch, 'remote.git');
+      const seed = path.join(scratch, 'seed');
+      const identity = ['-c', 'user.name=Tester', '-c', 'user.email=tester@example.test'];
+      const git = (cwd: string, ...args: string[]) => exec('git', [...identity, ...args], { cwd });
+      await git(scratch, 'init', '-q', '--bare', '-b', 'main', remote);
+      await git(scratch, 'clone', '-q', remote, seed);
+      await git(seed, 'checkout', '-q', '-b', 'main');
+      const manuscript =
+        '\\documentclass{article}\n\\begin{document}\nShared text.\n\\end{document}\n';
+      await writeFile(path.join(seed, 'main.tex'), manuscript);
+      await git(seed, 'add', '-A');
+      await git(seed, 'commit', '-q', '-m', 'first');
+      await git(seed, 'push', '-q', 'origin', 'main');
+      await mkdir(project.resolve('paper'), { recursive: true });
+      await writeFile(project.resolve('paper', 'main.tex'), manuscript);
+      await mkdir(project.resolve('.vscode'), { recursive: true });
+      await writeFile(
+        project.resolve('.vscode', 'settings.json'),
+        JSON.stringify({
+          'acadus.overleaf.remoteUrl': `file://${remote}`,
+          'acadus.latex.pdfSync': 'off',
+        }),
+      );
+      process.env['ACADUS_OVERLEAF_SEED'] = seed;
+      return { target: project.dir, projects: [project], scratch };
+    },
+  },
+  {
+    name: 'iris',
+    userSettings: { 'acadus.ai.backend': 'none' },
+    async open() {
+      const plugin = await pluginCheckout();
+      if (!plugin) return undefined;
+      const project = await createTempProject(
+        path.join(plugin, 'examples', 'iris-classification'),
+        hostile,
+      );
+      await writeFile(project.resolve('scripts', 'eda.py'), FAKE_EDA);
+      await writeFile(project.resolve('scripts', 'train.py'), FAKE_TRAIN);
+      await mkdir(project.resolve('.vscode'), { recursive: true });
+      await writeFile(
+        project.resolve('.vscode', 'settings.json'),
+        JSON.stringify({ 'acadus.runner.kind': 'built-in', 'acadus.latex.pdfSync': 'off' }),
+      );
+      return { target: project.dir, projects: [project] };
+    },
+  },
+  {
     name: 'import',
     async open() {
       const project = await createTempProject(path.join(fixturesRoot, 'pycharm-project'), hostile);
@@ -90,6 +216,16 @@ const SUITES: readonly SuiteDefinition[] = [
 async function runSuite(definition: SuiteDefinition): Promise<void> {
   const userData = await mkdtemp(path.join(os.tmpdir(), 'acadus-vscode-user-'));
   const opened = await definition.open();
+  if (!opened) {
+    console.log(`\n=== suite: ${definition.name} skipped (its inputs are not on this machine)`);
+    await rm(userData, { recursive: true, force: true });
+    return;
+  }
+  if (definition.userSettings) {
+    const userDir = path.join(userData, 'user-data', 'User');
+    await mkdir(userDir, { recursive: true });
+    await writeFile(path.join(userDir, 'settings.json'), JSON.stringify(definition.userSettings));
+  }
   try {
     const executable = process.env['ACADUS_VSCODE_PATH'];
     console.log(`\n=== suite: ${definition.name}, workspace: ${opened.target}`);
