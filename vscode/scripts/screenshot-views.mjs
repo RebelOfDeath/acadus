@@ -248,21 +248,69 @@ async function waitForContent(page, view) {
   }
 }
 
-async function shoot(page, theme, view) {
-  const spec = VIEWS[view];
-  await runCommand(page, spec.command);
-  await showOnly(page, spec.name);
-  await waitForContent(page, view);
-  await sleep(700);
+/** The frame of a view's page, found by its title. */
+function frameOf(page, view) {
+  return page
+    .frames()
+    .find(
+      (frame) =>
+        frame !== page.mainFrame() &&
+        frame.url() !== '' &&
+        frame.name() !== undefined &&
+        titles.get(frame) === `Acadus ${VIEWS[view].name}`,
+    );
+}
+
+const titles = new Map();
+async function indexFrames(page) {
+  for (const frame of page.frames()) titles.set(frame, await frame.title().catch(() => ''));
+}
+
+/** Extra states of the views that need a click: a selected experiment and the Zotero items of a collection (demo mode). */
+async function extraStates(page, theme, view) {
+  if (mode !== 'demo') return;
+  await indexFrames(page);
+  const frame = frameOf(page, view);
+  if (!frame) return;
+  const capture = async (name) => {
+    await sleep(900);
+    await snapshot(page, theme, name);
+  };
+  if (view === 'experiments') {
+    await frame.locator('.acadus-grid__row', { hasText: 'lr-sweep' }).first().click();
+    await sleep(900);
+    await capture('experiments-detail');
+    await frame.getByRole('tab', { name: 'Comparison' }).click();
+    await capture('experiments-compare');
+  }
+  if (view === 'zotero') {
+    await frame.getByRole('treeitem', { name: 'Optimizers' }).click();
+    await sleep(900);
+    await frame.locator('[aria-label="Items"] .acadus-grid__row').nth(1).click();
+    await capture('zotero-items');
+  }
+}
+
+async function snapshot(page, theme, name) {
   const activity = await page.locator('.part.activitybar').boundingBox();
   const sidebar = await page.locator('.part.sidebar').boundingBox();
   if (!sidebar) throw new Error('no sidebar');
   const x = activity ? activity.x : sidebar.x;
   const clip = { x, y: sidebar.y, width: sidebar.x + sidebar.width - x, height: sidebar.height };
   mkdirSync(outDir, { recursive: true });
-  const file = path.join(outDir, `${mode === 'demo' ? 'demo-' : ''}${view}-${theme}.png`);
+  const file = path.join(outDir, `${mode === 'demo' ? 'demo-' : ''}${name}-${theme}.png`);
   await page.screenshot({ path: file, clip, scale: 'device' });
   console.log(path.relative(root, file));
+}
+
+async function shoot(page, theme, view) {
+  const spec = VIEWS[view];
+  await runCommand(page, spec.command);
+  await showOnly(page, spec.name);
+  await waitForContent(page, view);
+  await sleep(700);
+  await snapshot(page, theme, view);
+  await extraStates(page, theme, view);
 }
 
 for (const theme of themes) await runTheme(theme);
