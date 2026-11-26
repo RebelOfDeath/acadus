@@ -23,7 +23,12 @@ export const HANDLER_SOURCES: readonly Source[] = [
     return importSettingsHandlers;
   }),
   lazyHandlers<AcadusShell>(
-    ['acadus.regenerateAllStale', 'acadus.regenerateElement', 'acadus.propagateFromOutputs'],
+    [
+      'acadus.regenerateAllStale',
+      'acadus.regenerateElement',
+      'acadus.propagateFromOutputs',
+      'acadus.openRunLogs',
+    ],
     async () => (await import('../../run/handlers')).runHandlers,
   ),
   lazyHandlers<AcadusShell>(
@@ -37,5 +42,9 @@ export const HANDLER_SOURCES: readonly Source[] = [
   lazyHandlers<AcadusShell>(
     ['acadus.connectOverleaf', 'acadus.pullFromOverleaf', 'acadus.pushToOverleaf'],
     async () => (await import('../../overleaf/handlers')).overleafHandlers,
+  ),
+  lazyHandlers<AcadusShell>(
+    ['acadus.explainFreshness'],
+    async () => (await import('../../staleness/handlers')).stalenessHandlers,
   ),
 ];

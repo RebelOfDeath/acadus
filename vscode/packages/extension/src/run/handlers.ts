@@ -3,6 +3,7 @@ import {
   type AcadusWorkspace,
   ProvenanceGraphServiceKey,
   PropagationServiceKey,
+  RunRecordStoreKey,
   type PropagationResult,
   resolveSettings,
 } from '@acadus/core';
@@ -10,6 +11,7 @@ import { notAvailableMessage } from '../commands/CommandRegistry';
 import { targetWorkspace } from '../commands/targets';
 import type { AcadusShell } from '../shell/AcadusShell';
 import { bindingIdOnLine } from './caretBinding';
+import { logFileOf, runIdOf } from './runLogs';
 import { reviewResults } from './rewriteFlow';
 
 function timeoutSeconds(workspace: AcadusWorkspace): number {
@@ -118,10 +120,42 @@ async function propagateFromOutputs(shell: AcadusShell, argument?: unknown): Pro
   await finish(shell, workspace, [result]);
 }
 
+/**
+ * Open the log of a run: its stderr file, else its stdout file (ACT-55, ACT-84). The run is looked up in the
+ * tracked folders, since a run id carries no folder.
+ */
+async function openRunLogs(shell: AcadusShell, argument?: unknown): Promise<boolean> {
+  const runId = runIdOf(argument);
+  if (runId === undefined) return false;
+  for (const workspace of shell.workspaces.list()) {
+    const store = workspace.tryGet(RunRecordStoreKey);
+    const found = await store?.find(runId);
+    if (!store || !found) continue;
+    const name = logFileOf(found.record);
+    if (name === undefined) {
+      void shell.platform.prompts.notify({
+        level: 'info',
+        message: `Run ${runId} has no log files yet.`,
+      });
+      return false;
+    }
+    await vscode.window.showTextDocument(
+      vscode.Uri.file(workspace.resolve('.acadus', 'runs', name)),
+      {
+        preview: false,
+      },
+    );
+    return true;
+  }
+  void shell.platform.prompts.notify({ level: 'info', message: `Run ${runId} was not found.` });
+  return false;
+}
+
 type Handler = (shell: AcadusShell, ...args: unknown[]) => unknown;
 
 export const runHandlers: Readonly<Record<string, Handler>> = {
   'acadus.regenerateAllStale': regenerateAllStale,
   'acadus.regenerateElement': regenerateElement,
   'acadus.propagateFromOutputs': propagateFromOutputs,
+  'acadus.openRunLogs': openRunLogs,
 };

@@ -2,7 +2,9 @@ import type * as vscode from 'vscode';
 import type { AcadusWorkspace, WorkspaceResolver } from '@acadus/core';
 import type { CommandRegistry } from '../commands/CommandRegistry';
 import type { Notifications } from '../notifications';
+import type { ProblemDiagnostics } from '../problems/ProblemDiagnostics';
 import type { SharedPlatform } from '../platform/createPlatform';
+import type { FreshnessDocuments } from '../staleness/FreshnessDocuments';
 import type { ContextKeys } from '../workspaces/ContextKeys';
 import type { WorkspaceManager } from '../workspaces/WorkspaceManager';
 
@@ -24,6 +26,10 @@ export interface AcadusShell {
   readonly contextKeys: ContextKeys;
   /** The notifications of the cross-cutting checklist (run failures, hints, degraded rewrites) with their actions. */
   readonly notifications: Notifications;
+  /** The graph and manifest problems in the Problems panel. */
+  readonly problemDiagnostics: ProblemDiagnostics;
+  /** Read-only documents that show Explain Freshness reports. */
+  readonly freshnessDocuments: FreshnessDocuments;
   /**
    * Claim a view id declared in `package.json`. A claimed view gets no placeholder from the shell, so the
    * claiming workstream registers its own provider (`registerTreeDataProvider` or
