@@ -19,9 +19,9 @@ import { executionSucceeded } from '../model/execution';
 import type { ArtifactUpdate, ProposedRewrite, PropagationResult } from '../model/propagation';
 import type { Binding, Fingerprint, Producer } from '../model/provenance';
 import { producerRunSummary } from '../model/provenance';
+import { FINGERPRINT_VERSION } from '../runformat/FingerprintService';
 
 /** The fingerprint rules the engine writes. Kotlin: `FingerprintService.VERSION`. */
-const FINGERPRINT_VERSION = 2;
 
 interface RewriteAttemptOutcome {
   attempted: number;
