@@ -7,6 +7,14 @@ import {
   ProvenanceGraphServiceKey,
   StalenessDetectorKey,
 } from '@acadus/core';
+import { BindingCodeLenses } from '../../src/editor/codeLens';
+import { BindingDecorations } from '../../src/editor/decorations';
+import { BindingDiagnostics } from '../../src/editor/problems';
+import { EditorEnv } from '../../src/editor/env';
+import { BindingHoverProvider } from '../../src/editor/hover';
+import { BindingInlayHints } from '../../src/editor/inlay';
+import { activeTexPromotionEditor } from '../../src/editor/promotionEditor';
+import { TexQuickFixes } from '../../src/editor/quickFixes';
 import type { QuickPickRequest } from '../../src/platform/WindowPort';
 import { RecordingWindow, getExtension, sleep, waitFor } from './util';
 
@@ -53,11 +61,11 @@ function positionOf(document: vscode.TextDocument, needle: string, delta = 0): v
 }
 
 async function hoverTexts(uri: vscode.Uri, position: vscode.Position): Promise<string> {
-  const hovers = (await vscode.commands.executeCommand<vscode.Hover[]>(
+  const hovers = await vscode.commands.executeCommand<vscode.Hover[]>(
     'vscode.executeHoverProvider',
     uri,
     position,
-  ));
+  );
   return hovers
     .flatMap((hover) => hover.contents)
     .map((content) => (typeof content === 'string' ? content : content.value))
@@ -69,11 +77,11 @@ function acadusDiagnostics(uri: vscode.Uri): vscode.Diagnostic[] {
 }
 
 async function actionsAt(uri: vscode.Uri, range: vscode.Range): Promise<vscode.CodeAction[]> {
-  return (await vscode.commands.executeCommand<vscode.CodeAction[]>(
+  return await vscode.commands.executeCommand<vscode.CodeAction[]>(
     'vscode.executeCodeActionProvider',
     uri,
     range,
-  ));
+  );
 }
 
 /** Set the selections and the text of an editor through the editor API, as typing would. */
@@ -158,10 +166,10 @@ describe('Editor features on the iris-classification example', function () {
     });
 
     it('puts a code lens with the actions above a stale binding and above a figure comment (MAN-21)', async () => {
-      const lenses = (await vscode.commands.executeCommand<vscode.CodeLens[]>(
+      const lenses = await vscode.commands.executeCommand<vscode.CodeLens[]>(
         'vscode.executeCodeLensProvider',
         mainTex.document.uri,
-      ));
+      );
       const accLine = positionOf(mainTex.document, '\\acadusvalue{acc}').line;
       const titles = lenses
         .filter((lens) => lens.range.start.line === accLine)
@@ -230,11 +238,11 @@ describe('Editor features on the iris-classification example', function () {
     });
 
     it('shows `= value` after the closing brace of each value macro (MAN-24)', async () => {
-      const hints = (await vscode.commands.executeCommand<vscode.InlayHint[]>(
+      const hints = await vscode.commands.executeCommand<vscode.InlayHint[]>(
         'vscode.executeInlayHintProvider',
         mainTex.document.uri,
         new vscode.Range(0, 0, mainTex.document.lineCount, 0),
-      ));
+      );
       const labels = hints.map((h) => (typeof h.label === 'string' ? h.label : ''));
       assert.ok(labels.includes('= 93.33%'), labels.slice(0, 8).join(' | '));
       const accEnd = positionOf(
@@ -249,10 +257,10 @@ describe('Editor features on the iris-classification example', function () {
     });
 
     it('gives a fresh value macro no code lens, and a figure comment two (default mode)', async () => {
-      const lenses = (await vscode.commands.executeCommand<vscode.CodeLens[]>(
+      const lenses = await vscode.commands.executeCommand<vscode.CodeLens[]>(
         'vscode.executeCodeLensProvider',
         mainTex.document.uri,
-      ));
+      );
       const accLine = positionOf(mainTex.document, '\\acadusvalue{acc}').line;
       assert.equal(lenses.filter((l) => l.range.start.line === accLine).length, 0);
       const figureLine = positionOf(mainTex.document, '% acadus:figure id=fig_pairplot').line;
@@ -359,6 +367,31 @@ describe('Editor features on the iris-classification example', function () {
         !scratch.document.getText().includes('acadus:figure'),
         'one undo removes the comment',
       );
+      // Leave the file as it was at the start for the tests that follow.
+      await scratch.document.save();
+    });
+
+    it('binds in a file with CRLF line endings and keeps them', async () => {
+      await vscode.workspace.fs.writeFile(
+        uriOf('paper', 'crlf.tex'),
+        Buffer.from('a\r\n  \\includegraphics{figures/training_loss.pdf}\r\nb\r\n'),
+      );
+      const crlf = await open('paper', 'crlf.tex');
+      try {
+        crlf.selection = new vscode.Selection(1, 4, 1, 4);
+        window.pickLabel = (request) =>
+          request.entries.find((entry) => entry.label.startsWith('fig_loss '))?.label;
+        await vscode.commands.executeCommand('acadus.bindFigure');
+        assert.equal(
+          crlf.document.getText(),
+          'a\r\n  % acadus:figure id=fig_loss\r\n  \\includegraphics{figures/training_loss.pdf}\r\nb\r\n',
+        );
+        assert.equal(crlf.document.eol, vscode.EndOfLine.CRLF);
+      } finally {
+        await vscode.commands.executeCommand('workbench.action.closeAllEditors');
+        await rm(path.join(folder().fsPath, 'paper', 'crlf.tex'), { force: true });
+        scratch = await open('paper', 'scratch.tex');
+      }
     });
 
     it('does not bind a line that a comment binds already', async () => {
@@ -623,11 +656,11 @@ describe('Editor features on the iris-classification example', function () {
       const original = manifest.document.getText();
       await manifest.edit((builder) => builder.insert(new vscode.Position(0, 0), 'kind: \n'));
       try {
-        const list = (await vscode.commands.executeCommand<vscode.CompletionList>(
+        const list = await vscode.commands.executeCommand<vscode.CompletionList>(
           'vscode.executeCompletionItemProvider',
           manifest.document.uri,
           new vscode.Position(0, 6),
-        ));
+        );
         const labels = list.items.map((item) =>
           typeof item.label === 'string' ? item.label : item.label.label,
         );
@@ -644,11 +677,11 @@ describe('Editor features on the iris-classification example', function () {
       const original = manifest.document.getText();
       await manifest.edit((builder) => builder.insert(new vscode.Position(0, 0), 'script: \n'));
       try {
-        const list = (await vscode.commands.executeCommand<vscode.CompletionList>(
+        const list = await vscode.commands.executeCommand<vscode.CompletionList>(
           'vscode.executeCompletionItemProvider',
           manifest.document.uri,
           new vscode.Position(0, 8),
-        ));
+        );
         const labels = list.items.map((item) =>
           typeof item.label === 'string' ? item.label : item.label.label,
         );
@@ -758,5 +791,171 @@ describe('Editor features on the iris-classification example', function () {
       await sleep(1500);
       assert.equal(await runCount(), base + 1, 'and only once');
     });
+  });
+});
+
+describe('Experiment promotion editor (IDX-15)', function () {
+  this.timeout(60_000);
+
+  it('inserts at the caret as one undoable edit, moves the caret behind it and saves; none without a .tex editor', async () => {
+    await getExtension().activate();
+    const file = uriOf('paper', 'promote.tex');
+    await vscode.workspace.fs.writeFile(file, Buffer.from('Accuracy was .\r\nnext\r\n'));
+    try {
+      await vscode.commands.executeCommand('workbench.action.closeAllEditors');
+      assert.equal(activeTexPromotionEditor(), null, 'no editor, no promotion target');
+      const editor = await open('paper', 'promote.tex');
+      editor.selection = new vscode.Selection(0, 13, 0, 13);
+      const target = activeTexPromotionEditor();
+      assert.ok(target);
+      assert.equal(await target.insertAtCaret('\\acadusvalue{acc}'), true);
+      assert.equal(editor.document.getText(), 'Accuracy was \\acadusvalue{acc}.\r\nnext\r\n');
+      assert.equal(editor.document.isDirty, false, 'saved');
+      assert.equal(
+        editor.document.offsetAt(editor.selection.active),
+        13 + '\\acadusvalue{acc}'.length,
+      );
+      await vscode.commands.executeCommand('undo');
+      assert.equal(editor.document.getText(), 'Accuracy was .\r\nnext\r\n', 'one undo removes it');
+
+      const python = await open('scripts', 'train.py');
+      assert.equal(activeTexPromotionEditor(), null, 'a Python editor is no target');
+      void python;
+    } finally {
+      await vscode.commands.executeCommand('workbench.action.closeAllEditors');
+      await rm(file.fsPath, { force: true });
+    }
+  });
+});
+
+/**
+ * Latency of every provider on a 2000-line manuscript with 200 bindings: the first call after an edit (which
+ * parses the visible document once for all providers) and the calls after it. Each must stay under 20 ms.
+ */
+describe('Provider latency on a 2000-line .tex file with 200 bindings', function () {
+  this.timeout(120_000);
+  const BUDGET_MS = 20;
+  let env: EditorEnv;
+  let editor: vscode.TextEditor;
+  const disposables: { dispose(): unknown }[] = [];
+
+  function percentile(values: number[], p: number): number {
+    const sorted = [...values].sort((a, b) => a - b);
+    return sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * p))] ?? 0;
+  }
+
+  function measure(name: string, runs: number, work: () => unknown): number {
+    const times: number[] = [];
+    for (let i = 0; i < runs; i += 1) {
+      const started = performance.now();
+      work();
+      times.push(performance.now() - started);
+    }
+    const p95 = percentile(times, 0.95);
+    console.log(
+      `      ${name}: median ${percentile(times, 0.5).toFixed(2)} ms, p95 ${p95.toFixed(2)} ms, max ${Math.max(...times).toFixed(2)} ms`,
+    );
+    return p95;
+  }
+
+  before(async () => {
+    const extension = getExtension();
+    await extension.activate();
+    const workspace = extension.exports.shell.workspaces.list()[0];
+    assert.ok(workspace);
+    await vscode.commands.executeCommand('acadus.regenerateAllStale');
+    const ids = [...workspace.get(ProvenanceGraphServiceKey).graph().producers]
+      .flatMap((producer) => producer.artifacts)
+      .filter((artifact) => artifact.kind === 'value')
+      .map((artifact) => artifact.id);
+    const lines: string[] = ['\\documentclass{article}', '\\begin{document}'];
+    let bindings = 0;
+    for (let line = 0; lines.length < 2000 || bindings < 200; line += 1) {
+      if (line % 10 === 0 && bindings < 200) {
+        lines.push(
+          `Sentence ${line} with \\acadusvalue{${ids[bindings % ids.length]}} and more words around it, ${'x'.repeat(40)}.`,
+        );
+        bindings += 1;
+      } else if (line % 97 === 0) {
+        lines.push(`% acadus:figure id=fig_loss`, '\\includegraphics{figures/training_loss.pdf}');
+      } else {
+        lines.push(
+          `Plain filler text number ${line}, with some \\emph{markup} and $x_${line}$ inline math.`,
+        );
+      }
+    }
+    lines.push('\\end{document}', '');
+    assert.ok(bindings >= 200);
+    await vscode.workspace.fs.writeFile(uriOf('paper', 'perf.tex'), Buffer.from(lines.join('\n')));
+    editor = await open('paper', 'perf.tex');
+    env = new EditorEnv(extension.exports.shell);
+    disposables.push(env);
+    await env.start(workspace);
+    assert.ok(env.snapshotOf(editor.document)?.ready);
+  });
+
+  after(async () => {
+    for (const disposable of disposables) disposable.dispose();
+    await vscode.commands.executeCommand('workbench.action.closeAllEditors');
+    await rm(path.join(folder().fsPath, 'paper', 'perf.tex'), { force: true });
+  });
+
+  it('keeps every provider under 20 ms, cold after an edit and warm', async () => {
+    const { document } = editor;
+    assert.ok(document.lineCount >= 2000, `${document.lineCount} lines`);
+    const hover = new BindingHoverProvider(env);
+    const hints = new BindingInlayHints(env);
+    const lenses = new BindingCodeLenses(env);
+    const fixes = new TexQuickFixes(env);
+    const diagnostics = new BindingDiagnostics(env);
+    const decorations = new BindingDecorations(env, getExtension().extensionUri);
+    disposables.push(hints, lenses, diagnostics, decorations);
+    const whole = new vscode.Range(0, 0, document.lineCount, 0);
+    const accOffsets = [...document.getText().matchAll(/\\acadusvalue\{[A-Za-z0-9_]+\}/g)].map(
+      (m) => m.index + 5,
+    );
+    assert.ok(accOffsets.length >= 200, `${accOffsets.length} macros`);
+    const noToken = new vscode.CancellationTokenSource().token;
+    const noContext = {
+      diagnostics: [],
+      triggerKind: 1,
+      only: undefined,
+    } as vscode.CodeActionContext;
+
+    const providers: [string, () => unknown][] = [
+      ['hover', () => hover.provideHover(document, document.positionAt(accOffsets[40] ?? 0))],
+      ['inlay hints (whole file)', () => hints.provideInlayHints(document, whole)],
+      ['code lenses', () => lenses.provideCodeLenses(document)],
+      [
+        'quick fixes',
+        () => fixes.provideCodeActions(document, new vscode.Range(30, 0, 30, 0), noContext),
+      ],
+      ['diagnostics', () => diagnostics.update(document)],
+      ['decorations', () => decorations.apply(editor)],
+    ];
+    void noToken;
+
+    const worst: number[] = [];
+    // Warm: the scan of this version is cached.
+    for (const [name, work] of providers) worst.push(measure(`${name}, warm`, 30, work));
+
+    // Cold: every run is the first call after an edit, so the document is scanned again.
+    for (const [name, work] of providers) {
+      const times: number[] = [];
+      for (let i = 0; i < 15; i += 1) {
+        await editor.edit((builder) => builder.insert(new vscode.Position(0, 0), ' '));
+        const started = performance.now();
+        work();
+        times.push(performance.now() - started);
+      }
+      const p95 = percentile(times, 0.95);
+      console.log(
+        `      ${name}, cold after an edit: median ${percentile(times, 0.5).toFixed(2)} ms, p95 ${p95.toFixed(2)} ms, max ${Math.max(...times).toFixed(2)} ms`,
+      );
+      worst.push(p95);
+    }
+    await vscode.commands.executeCommand('workbench.action.files.revert');
+    for (const p95 of worst)
+      assert.ok(p95 < BUDGET_MS, `p95 ${p95.toFixed(2)} ms is over ${BUDGET_MS} ms`);
   });
 });

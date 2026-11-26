@@ -48,7 +48,8 @@ export class BindingDiagnostics implements vscode.Disposable {
     for (const document of vscode.workspace.textDocuments) this.update(document);
   }
 
-  private update(document: vscode.TextDocument): void {
+  /** Compute the diagnostics of a document now. */
+  update(document: vscode.TextDocument): void {
     if (!isTexDocument(document) || document.isClosed) return;
     const snapshot = this.env.snapshotOf(document);
     if (!snapshot) {

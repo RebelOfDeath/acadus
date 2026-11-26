@@ -95,7 +95,8 @@ export class BindingDecorations implements vscode.Disposable {
     for (const editor of vscode.window.visibleTextEditors) this.apply(editor);
   }
 
-  private apply(editor: vscode.TextEditor): void {
+  /** Set the decorations of an editor now. */
+  apply(editor: vscode.TextEditor): void {
     const { document } = editor;
     if (!isTexDocument(document)) return;
     const snapshot = this.env.snapshotOf(document);
