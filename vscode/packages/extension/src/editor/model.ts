@@ -18,7 +18,8 @@ export interface ArtifactView {
   /** The value as the manuscript would show it, for a value artifact whose output can be read. */
   readonly value: string | undefined;
   /** The fingerprint of the producer's last run, when there is one. */
-  readonly fingerprint: { readonly commit: string | null; readonly producedAt: string | null } | undefined;
+  readonly fingerprint:
+    { readonly commit: string | null; readonly producedAt: string | null } | undefined;
   /** The warning text when a newer finished result of the same experiment configuration exists. */
   readonly superseded: string | undefined;
 }
@@ -190,9 +191,7 @@ export function hoverFor(span: BindingSpan, snapshot: EditorSnapshot): HoverMode
     };
   }
   const headline: HoverHeadline =
-    artifact.value !== undefined
-      ? { type: 'value', value: artifact.value }
-      : { type: 'pending' };
+    artifact.value !== undefined ? { type: 'value', value: artifact.value } : { type: 'pending' };
   return {
     id: span.id,
     headline,
@@ -229,7 +228,8 @@ export function inlayHintsFor(
     const artifact = snapshot.artifacts.get(span.id);
     if (!artifact || artifact.kind !== 'value' || artifact.value === undefined) continue;
     const single = artifact.value.replace(/\s+/g, ' ').trim();
-    const label = single.length > MAX_HINT_LENGTH ? `${single.slice(0, MAX_HINT_LENGTH - 1)}…` : single;
+    const label =
+      single.length > MAX_HINT_LENGTH ? `${single.slice(0, MAX_HINT_LENGTH - 1)}…` : single;
     hints.push({
       offset: span.end,
       label: `= ${label}`,
@@ -247,7 +247,10 @@ export interface GutterMarker {
   readonly state: GutterState;
 }
 
-export function guttersFor(spans: readonly BindingSpan[], snapshot: EditorSnapshot): GutterMarker[] {
+export function guttersFor(
+  spans: readonly BindingSpan[],
+  snapshot: EditorSnapshot,
+): GutterMarker[] {
   const markers: GutterMarker[] = [];
   for (const span of spans) {
     const artifact = snapshot.artifacts.get(span.id);
@@ -315,7 +318,11 @@ export function lensesFor(
     seen.add(key);
     const actions: LensAction[] = [];
     if (stale) {
-      actions.push({ type: 'regenerate', artifactId: artifact.id, producerId: artifact.producerId });
+      actions.push({
+        type: 'regenerate',
+        artifactId: artifact.id,
+        producerId: artifact.producerId,
+      });
     }
     if (artifact.reason === 'OUTPUT_DRIFTED') {
       actions.push({ type: 'propagate', producerId: artifact.producerId });

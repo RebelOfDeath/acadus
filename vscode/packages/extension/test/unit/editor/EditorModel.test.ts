@@ -37,7 +37,9 @@ const ACC: ArtifactDecl = {
 };
 const FIG: ArtifactDecl = { id: 'fig', kind: 'figure', path: 'figures/f.pdf' };
 
-function fixture(options: { stale?: StaleStatus[]; extract?: (a: ArtifactDecl) => string | undefined } = {}) {
+function fixture(
+  options: { stale?: StaleStatus[]; extract?: (a: ArtifactDecl) => string | undefined } = {},
+) {
   const fingerprint: Fingerprint = {
     producerId: 'train',
     inputsHash: 'h',
@@ -88,7 +90,11 @@ describe('EditorModel', () => {
       value: '0.92',
       fingerprint: { commit: 'abc', producedAt: '2026-11-20T10:00:00Z' },
     });
-    expect(artifacts.get('fig')).toMatchObject({ kind: 'figure', reason: 'OUTPUT_MISSING', value: undefined });
+    expect(artifacts.get('fig')).toMatchObject({
+      kind: 'figure',
+      reason: 'OUTPUT_MISSING',
+      value: undefined,
+    });
   });
 
   it('leaves the value out when the output file is missing or the lookup fails', async () => {
@@ -142,7 +148,8 @@ describe('EditorModel', () => {
       () => platform.events.emit('runsChanged'),
       () => platform.events.emit('experimentsChanged', {}),
       () => platform.events.emit('filesChanged', { paths: ['results/m.json'] }),
-      () => platform.events.emit('filesChanged', { paths: ['.acadus/experiments/e/aggregate.json'] }),
+      () =>
+        platform.events.emit('filesChanged', { paths: ['.acadus/experiments/e/aggregate.json'] }),
     ]) {
       const before = versions.length;
       emit();

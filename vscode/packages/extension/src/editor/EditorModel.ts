@@ -127,11 +127,13 @@ export class EditorModel implements Disposable {
     const graph = graphService.graph();
     const stale = new Map<string, StaleReason>();
     const detector = this.workspace.tryGet(StalenessDetectorKey);
-    for (const status of detector?.lastKnownStale() ?? []) stale.set(status.artifactId, status.reason);
+    for (const status of detector?.lastKnownStale() ?? [])
+      stale.set(status.artifactId, status.reason);
 
     const entries: { artifact: ArtifactDecl; producerId: string }[] = [];
     for (const producer of graph.producers) {
-      for (const artifact of producer.artifacts) entries.push({ artifact, producerId: producer.id });
+      for (const artifact of producer.artifacts)
+        entries.push({ artifact, producerId: producer.id });
     }
     this.outputPaths = new Set(entries.map((entry) => entry.artifact.path.replaceAll('\\', '/')));
 

@@ -85,15 +85,13 @@ describe('problemsFor (MAN-25, LaTeXStaleArtifactInspectionTest)', () => {
   });
 
   it('adds the superseded warning to a value macro and never to a figure comment', () => {
-    const message = "This value comes from experiment 'sweep', configuration a, but 1 newer finished run of that configuration exists (the latest ended at an unknown time).";
+    const message =
+      "This value comes from experiment 'sweep', configuration a, but 1 newer finished run of that configuration exists (the latest ended at an unknown time).";
     const snap = snapshot(
       artifact({ id: 'acc', superseded: message }),
       artifact({ id: 'fig', kind: 'figure', superseded: message }),
     );
-    const problems = problemsFor(
-      scanBindings('\\acadusvalue{acc}\n% acadus:figure id=fig'),
-      snap,
-    );
+    const problems = problemsFor(scanBindings('\\acadusvalue{acc}\n% acadus:figure id=fig'), snap);
     expect(problems.map((p) => [p.kind, p.code])).toEqual([['superseded', 'superseded']]);
     expect(problems[0]?.message).toBe(message);
   });
@@ -165,7 +163,9 @@ describe('inlayHintsFor (MAN-24)', () => {
   it('puts `= value` after the closing brace of a value macro with a value', () => {
     const text = 'Accuracy was \\acadusvalue{acc}.';
     const hints = inlayHintsFor(scanBindings(text), snapshot(FRESH));
-    expect(hints).toEqual([{ offset: text.indexOf('}') + 1, label: '= 0.924', tooltip: undefined }]);
+    expect(hints).toEqual([
+      { offset: text.indexOf('}') + 1, label: '= 0.924', tooltip: undefined },
+    ]);
   });
 
   it('shows nothing for unknown ids, figures, and values not yet computed', () => {
@@ -179,7 +179,10 @@ describe('inlayHintsFor (MAN-24)', () => {
 
   it('shortens a long value and keeps the whole one for the tooltip', () => {
     const value = 'x'.repeat(100);
-    const [hint] = inlayHintsFor(scanBindings('\\acadusvalue{a}'), snapshot(artifact({ id: 'a', value })));
+    const [hint] = inlayHintsFor(
+      scanBindings('\\acadusvalue{a}'),
+      snapshot(artifact({ id: 'a', value })),
+    );
     expect(hint?.label.length).toBeLessThan(50);
     expect(hint?.label.endsWith('…')).toBe(true);
     expect(hint?.tooltip).toBe(`a = ${value}`);
@@ -247,7 +250,11 @@ describe('lensesFor (MAN-21, RUN-44)', () => {
       'explain',
       'goToProducer',
     ]);
-    expect(lenses[1]?.actions.map((a) => a.type)).toEqual(['updateToLatest', 'explain', 'goToProducer']);
+    expect(lenses[1]?.actions.map((a) => a.type)).toEqual([
+      'updateToLatest',
+      'explain',
+      'goToProducer',
+    ]);
   });
 
   it('gives a fresh value macro no lens by default, a figure comment one, and every binding in all mode', () => {
