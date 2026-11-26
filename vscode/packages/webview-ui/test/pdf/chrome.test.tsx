@@ -162,6 +162,20 @@ describe('out-of-date banner (MAN-55)', () => {
     expect(document.querySelector('.acadus-banner')?.getAttribute('role')).toBe('alert');
   });
 
+  it('is not shown while the last compile failed: the error card is the only thing about it', async () => {
+    view = await mount(
+      <Banners
+        store={storeWith({
+          canCompile: true,
+          stale: true,
+          compileError: { summary: 's', log: 'l' },
+        })}
+        actions={actionsSpy()}
+      />,
+    );
+    expect(text()).not.toContain('out of date');
+  });
+
   it('is not shown for a current PDF or for a PDF that is not a manuscript PDF', async () => {
     view = await mount(
       <Banners store={storeWith({ canCompile: true, stale: false })} actions={actionsSpy()} />,

@@ -213,7 +213,7 @@ export function Banners({ store, actions }: { store: Store<AppState>; actions: A
   const s = useStore(store);
   return (
     <>
-      {s.canCompile && s.stale && (
+      {s.canCompile && s.stale && !s.compileError && (
         <Banner
           tone="warning"
           actions={

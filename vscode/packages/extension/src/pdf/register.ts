@@ -41,6 +41,8 @@ export interface PdfApi extends vscode.Disposable {
   /** The open viewers themselves, for the tests. */
   liveSessions(): readonly ViewerSession[];
   openPreview(editor?: vscode.TextEditor): Promise<ViewerSession | undefined>;
+  /** Whether a viewer of this PDF (a preview or the editor) is visible. */
+  hasVisibleViewer(pdfPath: string): Promise<boolean>;
 }
 
 /**
@@ -134,6 +136,7 @@ export function registerPdf(context: vscode.ExtensionContext, options: PdfOption
     sessions: () => [...sessions].map((s) => s.info),
     liveSessions: () => [...sessions],
     openPreview: (editor) => openPreview(ctx, editor),
+    hasVisibleViewer: async (pdfPath) => (await ctx.sessionsFor(pdfPath)).some((s) => s.isVisible),
     dispose: () => {
       void viewStates.flush();
       viewStates.dispose();

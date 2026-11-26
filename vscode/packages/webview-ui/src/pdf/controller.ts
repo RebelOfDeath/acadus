@@ -106,6 +106,8 @@ export class PdfController {
           m.kind === 'clear'
             ? undefined
             : { kind: m.kind, text: m.text, ...(m.log ? { log: m.log } : {}) },
+        // A successful compile ends the error card, also when it left the PDF as it was and nothing reloads.
+        ...(m.kind === 'clear' ? { compileError: undefined } : {}),
       }),
     );
     on('stale', (m) => this.o.store.set({ stale: m.stale, compiling: m.compiling }));
