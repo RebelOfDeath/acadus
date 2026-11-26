@@ -3,6 +3,7 @@ export * from './ArtifactManifestParser';
 export * from './ManifestParser';
 export * from './ManifestWriteServiceImpl';
 export * from './register';
+export * from './completion';
 export * from './experimentValues';
 export * from './javaDouble';
 export * from '../runformat/kotlinText';
