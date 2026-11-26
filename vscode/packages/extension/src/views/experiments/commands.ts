@@ -5,6 +5,7 @@ import { openRunLogs } from '../commands';
 import { openProjectFile } from '../files';
 import type { PromotionEditor, PromotionRequest } from '@acadus/core';
 import { chooseTarget } from '../commands';
+import { confirmExperimentStart } from '../../forms/experimentConfirm';
 import { askPromote } from '../../forms/promote';
 
 type Handler = (...args: unknown[]) => unknown;
@@ -77,16 +78,16 @@ export function experimentsHandlers(context: CommandContext): Record<string, Han
         return;
       }
       const { plan } = planned;
-      const yes = await view.workspace.platform.prompts.confirm({
-        title: `Run experiment ${id}`,
-        message: `Run experiment ${id}${plan.target ? ` on ${plan.target}` : ''}?`,
-        detail: `${plan.configurations} configurations, ${plan.runs} runs: ${plan.toRun} to run, ${plan.skipped} reused${plan.deferred > 0 ? `, ${plan.deferred} deferred` : ''}.${plan.warnings.length > 0 ? `\n\n${plan.warnings.join('\n')}` : ''}`,
-        confirmLabel: 'Run',
+      const answer = await confirmExperimentStart(view.workspace.platform.prompts, {
+        experimentId: id,
+        plan: `${plan.runs} runs in ${plan.configurations} configurations: ${plan.toRun} to start, ${plan.skipped} already finished at this commit, ${plan.deferred} beyond the budget of one start.`,
+        warnings: plan.warnings,
+        everyRunFinished: plan.toRun === 0 && plan.skipped > 0,
       });
-      if (!yes) return;
+      if (!answer.start) return;
       const result = await vscode.window.withProgress(
         { location: vscode.ProgressLocation.Window, title: `Starting experiment ${id}` },
-        () => port.run(id, choice.target),
+        () => port.run(id, choice.target, answer.rerun),
       );
       if (!result.ok)
         say('error', `Experiment ${id} did not start: ${result.message ?? 'unknown error'}`);

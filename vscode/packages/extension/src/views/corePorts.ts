@@ -160,7 +160,7 @@ function experimentsPort(workspace: AcadusWorkspace, service: ExperimentService)
       const answer = await service.dryRun(id, target);
       return answer.ok ? { plan: answer.value } : { error: answer.error };
     },
-    run: async (id, target) => outcome(await service.start(id, target)),
+    run: async (id, target, rerun) => outcome(await service.start(id, target, rerun)),
     cancel: async (id) => outcome(await service.cancel(id)),
     aggregate: async (id) => {
       const answer = await service.aggregate(id);

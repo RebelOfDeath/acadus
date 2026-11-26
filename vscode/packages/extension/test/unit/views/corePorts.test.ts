@@ -171,9 +171,12 @@ describe('corePorts', () => {
       const experiments = port();
       expect(await experiments.dryRun('a', 'cluster')).toEqual({ plan: { runs: 4 } });
       expect(service.dryRun).toHaveBeenCalledWith('a', 'cluster');
-      expect(await experiments.run('a', 'cluster')).toEqual({ ok: true });
-      expect(service.start).toHaveBeenCalledWith('a', 'cluster');
-      expect(await experiments.run('b', null)).toEqual({ ok: false, message: 'did not start' });
+      expect(await experiments.run('a', 'cluster', false)).toEqual({ ok: true });
+      expect(service.start).toHaveBeenCalledWith('a', 'cluster', false);
+      expect(await experiments.run('b', null, true)).toEqual({
+        ok: false,
+        message: 'did not start',
+      });
     });
 
     it('maps the aggregate to counts, the file and whether it was unchanged', async () => {

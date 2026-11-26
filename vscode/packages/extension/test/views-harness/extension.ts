@@ -134,7 +134,10 @@ export async function activate(context: vscode.ExtensionContext): Promise<Harnes
           },
         })
       ),
-      run: (id, target) => (record('experiments.run', id, target), Promise.resolve(ok)),
+      run: (id, target, rerun) => (
+        record('experiments.run', id, target, rerun),
+        Promise.resolve(ok)
+      ),
       cancel: (id) => (record('experiments.cancel', id), Promise.resolve(ok)),
       aggregate: (id) => (
         record('experiments.aggregate', id),

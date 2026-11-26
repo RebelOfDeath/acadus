@@ -6,6 +6,8 @@ import {
   preselectTarget,
   shouldAskForTarget,
 } from '@acadus/core';
+import { pickTarget } from '../forms/quickPicks';
+import { toCheckResult, toTargetList } from './targetAdapter';
 import { artifactIdFrom, producerIdFrom, runIdFrom, stringArgument } from './arguments';
 import { OPEN_FILE_COMMAND } from './commandIds';
 import { openProjectFile } from './files';
@@ -182,18 +184,18 @@ export async function chooseTarget(
   }
   const producer = view.model.snapshot.graph.producers.find((p) => p.id === options.producerId);
   const last = workspace.platform.state.get('acadus.lastTargets')[options.producerId];
-  const initial = preselectTarget(catalog, last, options.experimentTarget ?? producer?.target);
-  const choice = await prompts.pick(
-    valid.map((target) => ({
-      value: target,
-      label: target.name + (target.isDefault ? ' (default)' : ''),
-      description: [target.host, target.scheduler, target.env]
-        .filter((part) => part !== '')
-        .join(', '),
-      picked: target === initial,
-    })),
-    { title: options.title, placeholder: 'Choose where to run' },
+  const initialTarget = preselectTarget(
+    catalog,
+    last,
+    options.experimentTarget ?? producer?.target,
   );
+  const list = toTargetList(catalog);
+  const choice = await pickTarget({
+    producerId: options.producerId,
+    list,
+    initial: list.targets.find((t) => t.name === initialTarget?.name),
+    check: async (name) => toCheckResult(await ports.targets.check(name ?? null)),
+  });
   if (!choice) return { cancelled: true };
   const name = choice.implicit ? null : choice.name;
   const remembered = { ...workspace.platform.state.get('acadus.lastTargets') };

@@ -95,7 +95,7 @@ export interface ExperimentsPort {
   /** `experiment run --dry-run`: the plan, or the error. */
   dryRun(id: string, target: string | null): Promise<{ plan: ExperimentPlan } | { error: string }>;
   /** Start the experiment (`experiment run --detach`) and follow it. Resolves when it was started, or with the error. */
-  run(id: string, target: string | null): Promise<ActionOutcome>;
+  run(id: string, target: string | null, rerun: boolean): Promise<ActionOutcome>;
   cancel(id: string): Promise<ActionOutcome>;
   aggregate(
     id: string,
