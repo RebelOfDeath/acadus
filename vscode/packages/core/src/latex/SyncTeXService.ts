@@ -1,12 +1,16 @@
 import path from 'node:path';
 import { type AcadusWorkspace, serviceKey } from '../contracts';
 
-/** A place in the PDF. `x` and `y` are in PDF points from the page's top left, `height` is synctex's `H`. */
+/**
+ * A place in the PDF. `x` and `y` are in PDF points from the page's top left, `height` is synctex's `H` and
+ * `width` its `W`, the size of the box that holds the line. `width` is `undefined` when synctex printed no `W`.
+ */
 export interface PdfLocation {
   page: number;
   x: number;
   y: number;
   height: number;
+  width?: number;
 }
 
 /** A place in a source file. `filePath` is absolute when it could be resolved. `line` is 1-based, `column` 0-based or synctex's -1. */
@@ -34,23 +38,29 @@ function toDouble(text: string): number | undefined {
 }
 
 /**
- * The location in `synctex view` output. All four of `Page:`, `x:`, `y:` and `H:` are required; the first
- * record that has them wins. Kotlin: `SyncTeXService.parseViewOutput`.
+ * The location in `synctex view` output. All four of `Page:`, `x:`, `y:` and `H:` are required, `W:` is
+ * returned as `width` when present; the first record that has the four wins. Kotlin: `SyncTeXService.parseViewOutput`.
  */
 export function parseViewOutput(output: string): PdfLocation | undefined {
   let page: number | undefined;
   let x: number | undefined;
   let y: number | undefined;
   let height: number | undefined;
+  let width: number | undefined;
   for (const line of output.split(/\r\n|\r|\n/)) {
-    if (line.startsWith('Page:')) page = toInt(line.slice('Page:'.length));
-    else if (line.startsWith('x:')) x = toDouble(line.slice('x:'.length));
+    // The first complete record wins: a `Page:` after it starts the next record, and one after an
+    // incomplete record starts afresh.
+    if (line.startsWith('Page:')) {
+      if (page !== undefined && x !== undefined && y !== undefined && height !== undefined) break;
+      width = undefined;
+      page = toInt(line.slice('Page:'.length));
+    } else if (line.startsWith('x:')) x = toDouble(line.slice('x:'.length));
     else if (line.startsWith('y:')) y = toDouble(line.slice('y:'.length));
+    else if (line.startsWith('W:')) width = toDouble(line.slice('W:'.length));
     else if (line.startsWith('H:')) height = toDouble(line.slice('H:'.length));
-    if (page !== undefined && x !== undefined && y !== undefined && height !== undefined) break;
   }
   return page !== undefined && x !== undefined && y !== undefined && height !== undefined
-    ? { page, x, y, height }
+    ? { page, x, y, height, ...(width === undefined ? {} : { width }) }
     : undefined;
 }
 
