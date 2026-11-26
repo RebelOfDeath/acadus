@@ -8,6 +8,7 @@ export * from './AgentEngineRegistryImpl';
 export * from './AgentRoleResolver';
 export * from './AgentJobRecords';
 export * from './AgentService';
+export * from './AgentsOps';
 export * from './register';
 export * from './defaultEngines';
 export { ClaudeCliEngine } from './claudecli/ClaudeCliEngine';
