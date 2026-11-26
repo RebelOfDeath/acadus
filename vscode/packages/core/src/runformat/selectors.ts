@@ -84,7 +84,13 @@ export function extractJson(json: string, selector: string): string | null {
   if (current === null) return 'null';
   if (typeof current === 'boolean') return current ? 'true' : 'false';
   if (current instanceof JsonNumber) return current.literal;
-  return compactJson(current);
+  try {
+    return compactJson(current);
+  } catch (error) {
+    // A selected value nested so deeply that writing it overflows the stack finds nothing.
+    if (error instanceof RangeError) return null;
+    throw error;
+  }
 }
 
 function parseCsvSelector(selector: string): { col: string; row: string } | null {

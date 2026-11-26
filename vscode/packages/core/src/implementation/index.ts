@@ -10,6 +10,5 @@ export * from './smokeRunner';
 export * from './planService';
 export * from './implementationService';
 export * from './ops';
-export * from './basicManifestReader';
 export * from './register';
 export { isoSeconds, osUserName } from './util';
