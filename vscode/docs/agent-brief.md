@@ -81,3 +81,7 @@ Several workstreams run at the same time. To keep merges clean:
 | E5 | Review editor and forms | `packages/webview-ui/src/review/`, `packages/webview-ui/src/forms/`, `packages/extension/src/review/`, `packages/extension/src/forms/` |
 | E6 | Knowledge base, trajectory, implementation UI | `packages/extension/src/kb/`, `packages/extension/src/implementation/`, `packages/webview-ui/src/trajectory/` |
 | E7 | MCP host and tool ops | `core/src/ops/`, `packages/extension/src/mcp/` |
+
+## Never reach a real model (added after an audit probe made one paid call)
+
+Every probe, manual run, screenshot harness and test that runs the extension or the core outside vitest's fakes must make a real agent call impossible, not merely unlikely: set `acadus.agents.claudeExecutablePath` and `acadus.agents.codexExecutablePath` (and any role engine) to `/usr/bin/false`, set the OpenAI-compatible endpoint to `http://127.0.0.1:9`, and assert before the first job that the role resolves to the fake engine. Write HOCON lines with a leading newline when appending to an existing `acadus.conf`.
