@@ -1,5 +1,9 @@
 import {
   ACADUS_EXP_MISSING,
+  type CompilationResult,
+  compileErrors,
+  compileSucceeded,
+  failureSummary,
   type NotifyAction,
   type NotifyOptions,
   type PropagationResult,
@@ -25,7 +29,11 @@ export type NotificationActionId =
   | 'propagate-from-outputs'
   | 'generate-now'
   | 'dismiss-for-project'
-  | 'connect-overleaf';
+  | 'connect-overleaf'
+  | 'open-pdf'
+  | 'show-log'
+  | 'pull-overleaf'
+  | 'open-settings-page';
 
 export type Notice = NotifyOptions<NotificationActionId>;
 
@@ -205,6 +213,40 @@ export function projectInitialized(created: number, skipped: number): Notice {
   const parts = [`Created ${count(created, 'item')}.`];
   if (skipped > 0) parts.push(`Skipped ${count(skipped, 'existing item')}.`);
   return { level: 'info', message: 'Project initialized', detail: parts.join(' ') };
+}
+
+// MAN-47, XC-15
+
+/**
+ * The notification for the end of a compile. `compiled successfully` with `Open PDF`; a PDF produced with a
+ * non-zero exit code is a warning that names the first error; no PDF, or a failed bibliography step, is an
+ * error with the one-line reason and `Show log`. `hasPdf` decides whether `Open PDF` is offered.
+ */
+export function compileResult(result: CompilationResult, hasPdf: boolean): Notice {
+  const openPdf = hasPdf ? [action('open-pdf', 'Open PDF')] : [];
+  if (!compileSucceeded(result)) {
+    return {
+      level: 'error',
+      message: 'LaTeX compilation failed',
+      detail: failureSummary(result),
+      actions: [action('show-log', 'Show log'), ...openPdf],
+    };
+  }
+  if (result.exitCode === 0) {
+    return { level: 'info', message: 'LaTeX compiled successfully', actions: openPdf };
+  }
+  const errors = compileErrors(result);
+  const first = errors[0];
+  const firstText = first
+    ? (first.line === null || first.line === undefined ? '' : `Line ${first.line}: `) +
+      first.message
+    : 'LaTeX errors (PDF still produced)';
+  return {
+    level: 'warning',
+    message: `LaTeX compiled with errors${errors.length > 1 ? ` (${errors.length} errors)` : ''}, PDF updated`,
+    detail: firstText,
+    actions: openPdf,
+  };
 }
 
 // XC-04

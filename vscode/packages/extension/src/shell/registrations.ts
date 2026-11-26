@@ -23,6 +23,7 @@ import {
   registerConfigServices,
   type ServiceRegistration,
 } from '@acadus/core';
+import { observingCompilation } from '../latex/CompileHub';
 import { PythonInterpreterLocator } from '../python/PythonInterpreterLocator';
 import { createVscodePythonPort } from '../python/vscodePythonPort';
 
@@ -74,7 +75,8 @@ export const CORE_REGISTRATIONS: readonly ServiceRegistration[] = [
   registerStalenessServices,
   registerPythonServices,
   // C3: LaTeX, propagation, grounding.
-  registerLatexServices,
+  // The compile results of every caller reach the Problems panel and the notifications.
+  observingCompilation(registerLatexServices),
   registerPropagationServices,
   registerGroundingServices,
   // C7: references, Overleaf, scaffold, migration, skills.

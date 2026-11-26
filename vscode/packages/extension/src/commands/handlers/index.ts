@@ -22,4 +22,20 @@ export const HANDLER_SOURCES: readonly Source[] = [
     const { importSettingsHandlers } = await import('./importSettings');
     return importSettingsHandlers;
   }),
+  lazyHandlers<AcadusShell>(
+    ['acadus.regenerateAllStale', 'acadus.regenerateElement', 'acadus.propagateFromOutputs'],
+    async () => (await import('../../run/handlers')).runHandlers,
+  ),
+  lazyHandlers<AcadusShell>(
+    ['acadus.compile'],
+    async () => (await import('../../latex/handlers')).latexHandlers,
+  ),
+  lazyHandlers<AcadusShell>(
+    ['acadus.checkCitations'],
+    async () => (await import('../../references/handlers')).referencesHandlers,
+  ),
+  lazyHandlers<AcadusShell>(
+    ['acadus.connectOverleaf', 'acadus.pullFromOverleaf', 'acadus.pushToOverleaf'],
+    async () => (await import('../../overleaf/handlers')).overleafHandlers,
+  ),
 ];
