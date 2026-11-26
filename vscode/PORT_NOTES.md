@@ -1051,6 +1051,95 @@ Use `kind: difference` when VS Code forces a change. Use `kotlin-looks-wrong` wh
 - What differs or looks wrong: The plugin skips the IDE's excluded content folders. VS Code has `files.exclude` and `search.exclude`.
 - What was done: `TexFiles.setExclusion` receives a predicate built from the enabled patterns of both settings (a small glob matcher for `**`, `*`, `?`, classes and alternatives; conditional entries count as off) and is rebuilt when either setting changes.
 - Workstream: E1
+### Runner messages name the VS Code setting
+
+- Kind: difference
+- Area: RUN-01, RUN-04, XC-09
+- Kotlin: `adapters/exp/AcadusExpRunner.kt:101` (`MISSING_MESSAGE`), `adapters/ExecutionService.kt:68` and `:74` (the two built-in refusals), `adapters/exp/AcadusExpInstaller.kt` and `ui/AcadusNotifications.kt:212` (`notifyAcadusExpInstalled`)
+- TypeScript: `packages/core/src/exp/AcadusExpRunner.ts` (`MISSING_MESSAGE`), `packages/core/src/exec/BuiltInRunner.ts`, `packages/core/src/exp/AcadusExpInstaller.ts`
+- What differs or looks wrong: The Kotlin texts end with "Settings > Tools > Acadus", which does not exist in VS Code.
+- What was done: The missing-executable text ends "choose the built-in runner in the Acadus settings (acadus.runner.kind)." and the two refusals end "Select acadus-exp as the runner in the Acadus settings (acadus.runner.kind).", the same hint as the implementation smoke runner. The install notification names `acadus.runner.acadusExpExecutable`. Everything else, including the failure codes `acadus-exp-missing` and `not-supported`, is as in Kotlin. The "No project base path" refusal is not ported: a workspace always has a root.
+- Workstream: C5
+
+### A process that a signal ends is recorded with 128 plus the signal number
+
+- Kind: difference
+- Area: RUN-09, RUN-06
+- Kotlin: `adapters/ExecutionService.kt:121` (`output.exitCode`), `:301`
+- TypeScript: `packages/core/src/exec/exitCode.ts`, `packages/core/src/exec/ProcessLauncher.ts`
+- What differs or looks wrong: A built-in run that times out or is cancelled is killed, and the JVM reports exit code 143 (128 plus SIGTERM) or 137 for it. Node reports no exit code and a signal name. `ProcessResult.exitCode` is `null` in that case, and a run record's `exit_code` and `ExecutionResult.exitCode` are numbers.
+- What was done: The recorded exit code is 128 plus the signal number (143 for SIGTERM, 137 for SIGKILL), as on the JVM and in a POSIX shell, so a timed-out run reads the same in both IDEs. A process that never started has no exit code in its record (state `failed`, as in Kotlin) and `ExecutionResult.exitCode` 1. The same rule gives acadus-exp commands an exit code for `failureMessage` ("acadus-exp exited with code 137"). On Windows the process tree is ended with `taskkill /T /F`, which gives exit code 1 and no signal; that path is not covered by tests on Linux and macOS.
+- Workstream: C5
+
+### The built-in runner starts its command with its own launcher
+
+- Kind: difference
+- Area: RUN-06, XC-43
+- Kotlin: `adapters/ExecutionService.kt:117-123` (`redirectOutput`, `redirectError`, `CapturingProcessHandler`)
+- TypeScript: `packages/core/src/exec/ProcessLauncher.ts`
+- What differs or looks wrong: The run record hashes the exact bytes the command wrote, so the plugin redirects the process's streams straight into `<run id>.out` and `<run id>.err`. `ProcessRunner` captures text (decoded as UTF-8 with invalid bytes replaced, and cut at 8 MiB), so it cannot give those bytes, and `ProcessSpec` has no way to redirect to a file.
+- What was done: `exec/ProcessLauncher.ts` is a seam (`ProcessLauncher`) with a default on `node:child_process` that hands file descriptors to the child, in its own process group on POSIX, with the timeout, the cancellation token and the kill grace of `ProcessRunner`. The environment is the platform environment plus the producer's variables. Standard input is closed. A contract change that folds this into `ProcessSpec` (`stdoutFile`, `stderrFile`) would remove the seam; the lead decides.
+- Workstream: C5
+
+### A declared interpreter that is a relative path is the project's
+
+- Kind: difference
+- Area: RUN-05
+- Kotlin: `adapters/ExecutionService.kt:77` (`File(it).exists()`)
+- TypeScript: `packages/core/src/exec/BuiltInRunner.ts`
+- What differs or looks wrong: Kotlin checks a producer's `interpreter` path with `File(path).exists()`, which resolves a relative path against the IDE's working directory, a folder with no meaning for the project.
+- What was done: A relative `interpreter` is resolved against the project root, checked there, and run from there (the record's `command` holds the resolved path). An absolute path is used as it is. A configured interpreter that does not exist is skipped before the PATH probe, as in Kotlin.
+- Workstream: C5
+
+### acadus-exp detection also looks where Windows puts it
+
+- Kind: difference
+- Area: RUN-22, DSK-46
+- Kotlin: `adapters/exp/AcadusExpCli.kt:41-55` (`detect`, `resolveConfigured`)
+- TypeScript: `packages/core/src/exp/AcadusExpCli.ts`
+- What differs or looks wrong: The Kotlin code looks in `bin/` of a virtual environment only, and takes a configured path with a separator from the IDE's working directory.
+- What was done: Order and sources are unchanged (`configured`, `PATH`, `uv tool`, `project venv`). On Windows the project's `.venv` and `venv` are also searched in `Scripts`, `PATHEXT` extensions apply, and a configured path with a backslash is a path. `~/.local/bin` is where `uv tool install` puts programs on every platform. A relative configured path is taken from the project root. `uv` is found the same way (`PATH`, `~/.local/bin`, `~/.cargo/bin`). C8's executable lookup for the acadus-exp MCP server uses `findExecutable` with extra folders, which differs in two ways (it also searches the extra folders for a configured bare name and does not look in `venv/bin`); it should call `AcadusExpKey.resolve()`.
+- Workstream: C5
+
+### A closing window leaves followed runs and experiments going
+
+- Kind: difference
+- Area: RUN-28, RUN-32, IDX-10
+- Kotlin: `adapters/exp/RunWatcher.kt:77-82`, `adapters/exp/ExperimentService.kt:178`
+- TypeScript: `packages/core/src/exp/RunWatcher.ts` (`mayCancel`), `packages/core/src/exp/RunMonitorService.ts`, `packages/core/src/exp/ExperimentService.ts` (`followToEnd`)
+- What differs or looks wrong: The experiment follow already skips `experiment cancel` when the project is closing. The run watcher sends `cancel` whenever its indicator is cancelled, and IntelliJ cancels the tasks of a closing project, so closing the IDE during a regenerate cancelled a detached run that is meant to outlive the IDE.
+- What was done: When the workspace is disposed (the window closes or the extension deactivates) a watch ends without sending `cancel` and leaves the run as it is; the next activation follows it again. A cancel the person asks for, from the progress notification, is sent once as before.
+- Workstream: C5
+
+### Run and experiment waits are driven by the clock and woken by a cancel
+
+- Kind: difference
+- Area: RUN-26, XC-45, IDX-10
+- Kotlin: `adapters/exp/RunWatcher.kt:158-166` (`sleep`), `adapters/exp/ExperimentService.kt:182`
+- TypeScript: `packages/core/src/exp/RunWatcher.ts`, `packages/core/src/exp/ExperimentService.ts`
+- What differs or looks wrong: Kotlin sleeps in steps of 100 ms and tests the indicator between steps, and `RunWatcher.defaultPolicy` is a global that tests overwrite.
+- What was done: `Clock.sleep(delay, token)` ends at once when the token is cancelled, and the loop then sends the one `cancel`; after it was sent the waits run to their end. The delays are the same (500 ms, factor 1.6, cap 5 s; 30 s while a host cannot be reached; 30 failed polls; 90 s of grace after a cancel). The policy is a service (`PollPolicyKey`) that `createExpRegistration({ pollPolicy })` sets, so no global is mutated, and tests drive it over virtual time with `ManualClock`.
+- Workstream: C5
+
+### Parameter values in experiment tables print through JavaScript
+
+- Kind: difference
+- Area: IDX-07
+- Kotlin: `adapters/exp/ExperimentModels.kt:331` (`ExperimentFormat.params`), `JsonPrimitive.contentOrNull`
+- TypeScript: `packages/core/src/exp/ExperimentFormat.ts` (`params`), `packages/core/src/exp/jsonAccess.ts`
+- What differs or looks wrong: kotlinx keeps the text of a number (`1e-05`), so the Experiments view shows `lr=1e-05` for a parameter acadus-exp wrote that way. `JSON.parse` has lost the text, and a number prints as `0.00001`. The same applies to a number read as text by `getString`.
+- What was done: Numbers print through `String(number)`. Only the text shown in the view and in tool results is affected: the pinned-run file keeps the parameters as acadus-exp wrote them (it is read with the lossless reader), and `ExperimentFormat.number` follows Java's `BigDecimal` rules exactly (decision L9).
+- Workstream: C5
+
+### Installing acadus-exp asks first and merges the output lines in arrival order
+
+- Kind: difference
+- Area: XC-09, RUN-29
+- Kotlin: `adapters/exp/AcadusExpInstaller.kt:30-49`, `ui/AcadusNotifications.kt:185`
+- TypeScript: `packages/core/src/exp/AcadusExpInstaller.ts`
+- What differs or looks wrong: Kotlin installs when the person clicks "Install acadus-exp", with no further question, and merges standard error into standard output with `withRedirectErrorStream`. `ProcessRunner` has no merged stream.
+- What was done: `install()` asks through `Prompts.confirm` (level `danger`: it runs a command that fetches code from GitHub) unless the caller passes `confirm: false`. Output lines from both streams, trimmed and without blank lines, are joined in the order the callbacks saw them, so the order of lines across the two streams is the order in which they arrived. The messages, the eight-line tail and the "Copy command" action are as in Kotlin; the shell writes the clipboard through the `copyCommand` option.
+- Workstream: C5
 
 ### Knowledge base tab: reverse proxy design
 
