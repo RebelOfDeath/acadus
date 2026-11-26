@@ -37,7 +37,7 @@ export class KbServerSession {
     const pat = await this.accounts.resolvePat(server);
     if (pat === undefined) {
       throw new KnowledgeBaseError(
-        `You are not signed in to ${server}. Enter an access token in Settings > Tools > Acadus > Literature Knowledge Base.`,
+        `You are not signed in to ${server}. Enter an access token with the command "Acadus: Sign In to Knowledge Base Server".`,
       );
     }
     return pat;

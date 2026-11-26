@@ -420,7 +420,7 @@ describe('KnowledgeBaseService', () => {
     const missing = await t.kb.tool();
     expect(missing.executable).toBeUndefined();
     expect(missing.problem()).toBe(
-      'acadus-kb is not installed. Install it with `uv tool install git+ssh://git@github.com/JetBrains-Research/acadus-kb.git`, or set its path in Settings > Tools > Acadus.',
+      'acadus-kb is not installed. Install it with `uv tool install git+ssh://git@github.com/JetBrains-Research/acadus-kb.git`, or set its path in the acadus.knowledgeBase.executablePath setting.',
     );
 
     const broken = path.join(t.toolDir, 'broken');

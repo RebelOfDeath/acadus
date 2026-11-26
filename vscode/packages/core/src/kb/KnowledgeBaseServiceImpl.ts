@@ -553,7 +553,7 @@ export class KnowledgeBaseServiceImpl implements KnowledgeBaseService {
     const folder = this.isFolder();
     if (folder && ups.length === 0) {
       throw new KnowledgeBaseError(
-        'This knowledge base has no subscriptions. Subscribe to shared knowledge bases in Settings > Tools > Acadus > Literature Knowledge Base.',
+        'This knowledge base has no subscriptions. Subscribe to shared knowledge bases with the command "Acadus: Update Knowledge Base Subscriptions".',
       );
     }
     const targets = name === undefined ? ups : ups.filter((u) => u.name === name);
@@ -567,7 +567,7 @@ export class KnowledgeBaseServiceImpl implements KnowledgeBaseService {
       if (server === undefined) continue;
       if (up.tokenEnv !== undefined && this.accounts.entry(server) === undefined) {
         throw new KnowledgeBaseError(
-          `You are not signed in to ${server}, which '${up.name}' comes from. Sign in under Settings > Tools > Acadus > Literature Knowledge Base.`,
+          `You are not signed in to ${server}, which '${up.name}' comes from. Sign in with the command "Acadus: Sign In to Knowledge Base Server".`,
         );
       }
     }

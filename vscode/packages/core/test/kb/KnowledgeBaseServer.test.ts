@@ -291,7 +291,7 @@ describe('KnowledgeBaseService subscriptions and tokens', () => {
     const t = await signedIn(server);
     await t.kb.create();
     expect((await failure(t.kb.pull())).message).toBe(
-      'This knowledge base has no subscriptions. Subscribe to shared knowledge bases in Settings > Tools > Acadus > Literature Knowledge Base.',
+      'This knowledge base has no subscriptions. Subscribe to shared knowledge bases with the command "Acadus: Update Knowledge Base Subscriptions".',
     );
     await t.kb.subscribe(server.url, kbs('hax', 'research-commons'));
     expect((await failure(t.kb.pull('nope'))).message).toBe(
@@ -415,7 +415,7 @@ describe('sign-in state', () => {
       t.workspace.get(KbServerSessionKey).requirePat('https://kb.example.org'),
     );
     expect(error.message).toBe(
-      'You are not signed in to https://kb.example.org. Enter an access token in Settings > Tools > Acadus > Literature Knowledge Base.',
+      'You are not signed in to https://kb.example.org. Enter an access token with the command "Acadus: Sign In to Knowledge Base Server".',
     );
   });
 
