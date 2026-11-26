@@ -1,24 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dollars, formatFixed, javaDoubleToString } from '../../src/kb';
-
-describe('javaDoubleToString', () => {
-  it('prints whole numbers with .0 and keeps short decimals', () => {
-    expect(javaDoubleToString(5)).toBe('5.0');
-    expect(javaDoubleToString(0.5)).toBe('0.5');
-    expect(javaDoubleToString(12.25)).toBe('12.25');
-    expect(javaDoubleToString(0)).toBe('0.0');
-    expect(javaDoubleToString(-3)).toBe('-3.0');
-    expect(javaDoubleToString(0.001)).toBe('0.001');
-  });
-
-  it('uses E notation outside 1e-3 to 1e7 as the JVM does', () => {
-    expect(javaDoubleToString(1e7)).toBe('1.0E7');
-    expect(javaDoubleToString(1.5e8)).toBe('1.5E8');
-    expect(javaDoubleToString(0.0001)).toBe('1.0E-4');
-    expect(javaDoubleToString(1.234e-5)).toBe('1.234E-5');
-    expect(javaDoubleToString(9999999)).toBe('9999999.0');
-  });
-});
+import { dollars, formatFixed } from '../../src/kb';
 
 describe('formatFixed', () => {
   it('rounds half up on the shortest decimal digits, as Java does', () => {

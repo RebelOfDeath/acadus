@@ -56,7 +56,7 @@ import {
   hostedKbUrl,
 } from './KnowledgeBaseService';
 import { KnowledgeBaseError } from './errors';
-import { javaDoubleToString } from './format';
+import { javaDoubleToString } from '../manifest/javaDouble';
 import {
   type JsonObject,
   asObject,

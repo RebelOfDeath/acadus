@@ -1,22 +1,4 @@
 /**
- * `Double.toString()` as the JVM prints it, for numbers that end up in command lines the Kotlin plugin
- * built (`--budget-usd 5.0`). Whole numbers keep `.0`; values below 1e-3 or from 1e7 use `E` notation.
- */
-export function javaDoubleToString(value: number): string {
-  if (Number.isNaN(value)) return 'NaN';
-  if (!Number.isFinite(value)) return value > 0 ? 'Infinity' : '-Infinity';
-  if (value === 0) return Object.is(value, -0) ? '-0.0' : '0.0';
-  const abs = Math.abs(value);
-  if (abs >= 1e-3 && abs < 1e7) {
-    const text = String(value);
-    return text.includes('.') ? text : `${text}.0`;
-  }
-  const [mantissa = '', exponent = '0'] = value.toExponential().split('e');
-  const digits = mantissa.includes('.') ? mantissa : `${mantissa}.0`;
-  return `${digits}E${Number(exponent)}`;
-}
-
-/**
  * `String.format(Locale.ROOT, "%.<decimals>f", value)` as Java prints it: the shortest decimal digits of
  * the double are rounded half up, so `1.005` gives `1.01` where `Number.prototype.toFixed` gives `1.00`.
  */
