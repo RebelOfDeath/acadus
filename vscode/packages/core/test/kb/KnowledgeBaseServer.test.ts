@@ -440,13 +440,13 @@ describe('sign-in state', () => {
     expect(t.platform.secrets.keys()).toEqual([]);
   });
 
-  it('records the time of the check from its clock', async () => {
+  it('records the time of the check', async () => {
     const t = await kbWorkspace();
-    await t.platform.clock.advance(1000);
+    const before = Date.now();
     await accounts(t).signedIn('https://kb.example.org', 'a@b.test');
-    expect(accounts(t).entry('https://kb.example.org')?.checkedAt).toBe(
-      new Date(t.platform.clock.now()).toISOString(),
-    );
+    const checked = Date.parse(accounts(t).entry('https://kb.example.org')?.checkedAt ?? '');
+    expect(checked).toBeGreaterThanOrEqual(before);
+    expect(checked).toBeLessThanOrEqual(Date.now());
   });
 });
 

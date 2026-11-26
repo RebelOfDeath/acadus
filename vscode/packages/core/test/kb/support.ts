@@ -9,6 +9,7 @@ import {
   NodeFileSystem,
   NodeProcessRunner,
   type ServiceRegistration,
+  SystemClock,
 } from '../../src';
 import {
   FakeAcadusKb,
@@ -75,6 +76,8 @@ export interface KbTestOptions {
   executable?: string;
   /** The environment of child processes, instead of the one of this process. */
   env?: Readonly<Record<string, string | undefined>>;
+  /** The home folder of the test; made when not given. */
+  home?: string;
   /** A project folder whose name has spaces, non-ASCII letters and an astral character. */
   hostile?: boolean;
   /** Replace the `/api/me` client of the service. */
@@ -88,7 +91,7 @@ export interface KbTestOptions {
  */
 export async function kbWorkspace(options: KbTestOptions = {}): Promise<KbTestWorkspace> {
   const root = await tempDir(options.hostile ? HOSTILE_DIR_PREFIX : 'acadus-kb-project-');
-  const home = await tempDir('acadus-kb-home-');
+  const home = options.home ?? (await tempDir('acadus-kb-home-'));
   const toolDir = await tempDir('acadus-kb-tool-');
   const fake = await FakeAcadusKb.create(toolDir, options.fake);
   for (const [rel, text] of Object.entries(options.files ?? {})) {
@@ -112,6 +115,8 @@ export async function kbWorkspace(options: KbTestOptions = {}): Promise<KbTestWo
       fs,
       documents: new FileDocuments(fs),
       process: new NodeProcessRunner(env),
+      // Real time: the web server's readiness check polls with the clock of the workspace.
+      clock: new SystemClock(),
       env,
       settings,
       secrets: new InMemorySecrets(),
