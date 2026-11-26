@@ -208,7 +208,7 @@ export function yamlToPlain(doc: Document.Parsed, text: string): YamlValue {
     if (value === null || value === undefined) return null;
     if (typeof value === 'string' || typeof value === 'boolean') return value;
     if (value instanceof Date) return value.toISOString();
-    return String(value);
+    return JSON.stringify(value) ?? '';
   };
 
   const convert = (node: unknown, depth: number): YamlValue => {
@@ -241,7 +241,7 @@ export function yamlToPlain(doc: Document.Parsed, text: string): YamlValue {
       }
       return out;
     }
-    return String(node);
+    return JSON.stringify(node) ?? '';
   };
 
   return convert(doc.contents, 0);
