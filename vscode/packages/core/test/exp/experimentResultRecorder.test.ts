@@ -8,6 +8,7 @@ import {
   ResultKnowledgeBaseKey,
   type ExperimentResultRecorder,
 } from '../../src/exp';
+import { KnowledgeBaseServiceKey } from '../../src/kb/KnowledgeBaseService';
 import { discussResultHint } from '../../src/trajectory/DiscussResult';
 import { createExpHarness, type ExpHarness } from './support/harness';
 import { FakeResultKb, type FakeResultKbOptions } from './support/FakeResultKb';
@@ -310,6 +311,25 @@ describe('recording (IDX-20)', () => {
     await expect(recorder().record('sweep', 'supports', 'S', '')).rejects.toThrow(
       ExperimentResultError,
     );
+  });
+});
+
+describe('the knowledge base service of the workspace', () => {
+  it('is used when nothing is registered under the recorder key', async () => {
+    const kb = new FakeResultKb();
+    h = await createExpHarness({
+      registrations: [
+        ...expRegistrations(FAST_POLICY),
+        // Workstream C6's service has the three methods; here a double stands in for it under its own key.
+        (registry) => registry.register(KnowledgeBaseServiceKey, () => kb as never),
+      ],
+    });
+    await h.fake.experiment('sweep', fixtures.complete());
+    const info = await h.workspace
+      .get(ExperimentResultRecorderKey)
+      .record('sweep', 'supports', 'S', '');
+    expect(info.success).toBe(true);
+    expect(kb.calls).toHaveLength(1);
   });
 });
 
