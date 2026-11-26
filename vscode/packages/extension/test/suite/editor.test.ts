@@ -170,8 +170,11 @@ describe('Editor features on the iris-classification example', function () {
         mainTex.document.uri,
       );
       const accLine = positionOf(mainTex.document, '\\acadusvalue{acc}').line;
+      // One lens per producer and paragraph: it sits above the first stale binding of the paragraph.
+      let start = accLine;
+      while (start > 0 && !mainTex.document.lineAt(start - 1).isEmptyOrWhitespace) start -= 1;
       const titles = lenses
-        .filter((lens) => lens.range.start.line === accLine)
+        .filter((lens) => lens.range.start.line >= start && lens.range.start.line <= accLine)
         .map((lens) => lens.command?.title);
       assert.ok(
         titles.some((t) => t?.includes('Regenerate')),
