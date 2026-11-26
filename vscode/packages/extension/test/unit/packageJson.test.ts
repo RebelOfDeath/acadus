@@ -4,7 +4,8 @@ import * as prettier from 'prettier';
 import { describe, expect, it } from 'vitest';
 import { MANIFEST_PATH, restrictedConfigurationKeys, SETTING_KEYS } from '@acadus/core';
 import { COMMAND_IDS, COMMANDS } from '../../src/contributes/commands';
-import { applyGenerated } from '../../src/contributes/generate';
+import { applyGenerated, generateContributes } from '../../src/contributes/generate';
+import { readFragments } from '../../src/contributes/readFragments';
 import { KEYBINDINGS } from '../../src/contributes/keybindings';
 import { MENUS, SUBMENUS, VIEW_IDS } from '../../src/contributes/menus';
 import { VIEW_CONTAINER_ID, VIEWS, VIEWS_WELCOME } from '../../src/contributes/views';
@@ -48,6 +49,9 @@ const repoRoot = path.resolve(extensionDir, '..', '..');
 const packagePath = path.join(extensionDir, 'package.json');
 const packageText = await readFile(packagePath, 'utf8');
 const manifest = JSON.parse(packageText) as ExtensionManifest;
+/** The contributions of this workstream; the fragments of the others merge on top of them in package.json. */
+const base = generateContributes() as unknown as ExtensionManifest['contributes'];
+const fragments = await readFragments(extensionDir);
 
 /**
  * `vscode.lm.registerMcpServerDefinitionProvider` and `McpHttpServerDefinition` first appear in the
@@ -76,10 +80,25 @@ describe('generated parts of package.json', () => {
   it('are up to date: run `npm run generate -w packages/extension` when this fails', async () => {
     const options = (await prettier.resolveConfig(packagePath)) ?? {};
     const expected = await prettier.format(
-      JSON.stringify(applyGenerated(JSON.parse(packageText) as Record<string, unknown>), null, 2),
+      JSON.stringify(
+        applyGenerated(JSON.parse(packageText) as Record<string, unknown>, fragments),
+        null,
+        2,
+      ),
       { ...options, filepath: packagePath },
     );
     expect(packageText).toBe(expected);
+  });
+
+  it('merge every fragment of contributions/ without a repeated command, view or setting id', () => {
+    const merged = manifest as unknown as { contributes: { commands: { command: string }[] } };
+    const ids = merged.contributes.commands.map((c) => c.command);
+    expect(new Set(ids).size).toBe(ids.length);
+    for (const command of base.commands) expect(ids).toContain(command.command);
+    for (const fragment of fragments) {
+      const own = (fragment.contributes['commands'] ?? []) as { command: string }[];
+      for (const command of own) expect(ids).toContain(command.command);
+    }
   });
 
   it('list the restricted settings of the registry as restrictedConfigurations', () => {
@@ -90,11 +109,11 @@ describe('generated parts of package.json', () => {
   });
 
   it('contribute every setting of the registry, in the settings sections in order', () => {
-    const keys = manifest.contributes.configuration.flatMap((s) => Object.keys(s.properties));
+    const keys = base.configuration.flatMap((s) => Object.keys(s.properties));
     expect([...keys].sort()).toEqual([...SETTING_KEYS].sort());
-    const orders = manifest.contributes.configuration.map((section) => section.order);
+    const orders = base.configuration.map((section) => section.order);
     expect(orders).toEqual([...orders].sort((a, b) => a - b));
-    expect(manifest.contributes.configuration.map((section) => section.title)).toEqual([
+    expect(base.configuration.map((section) => section.title)).toEqual([
       'Manuscript',
       'Implementation',
       'Execution',
@@ -111,7 +130,7 @@ describe('generated parts of package.json', () => {
 
   it('give every restricted setting a scope the editor can restrict', () => {
     const properties = Object.fromEntries(
-      manifest.contributes.configuration.flatMap((s) => Object.entries(s.properties)),
+      base.configuration.flatMap((s) => Object.entries(s.properties)),
     ) as Record<string, { scope: string }>;
     for (const key of manifest.capabilities.untrustedWorkspaces.restrictedConfigurations) {
       expect(['machine', 'machine-overridable']).toContain(properties[key]?.scope);
@@ -153,8 +172,8 @@ describe('extension package.json', () => {
 
   describe('commands', () => {
     it('are all under the acadus. prefix and have the Acadus category', () => {
-      expect(manifest.contributes.commands.length).toBe(COMMANDS.length);
-      for (const command of manifest.contributes.commands) {
+      expect(base.commands.length).toBe(COMMANDS.length);
+      for (const command of base.commands) {
         expect(command.command).toMatch(/^acadus\.[A-Za-z]+(\.[A-Za-z]+)?$/);
         expect(command.category).toBe('Acadus');
       }
@@ -226,7 +245,7 @@ describe('extension package.json', () => {
   describe('menus', () => {
     it('only name declared commands and declared submenus', () => {
       const submenuIds = new Set(SUBMENUS.map((s) => s.id));
-      for (const [menu, items] of Object.entries(manifest.contributes.menus)) {
+      for (const [menu, items] of Object.entries(base.menus)) {
         for (const item of items) {
           if (item.command) {
             expect(COMMAND_IDS.has(item.command), `${menu}: ${item.command}`).toBe(true);
@@ -236,17 +255,17 @@ describe('extension package.json', () => {
           }
         }
       }
-      expect(manifest.contributes.submenus.map((s) => s.id)).toEqual(SUBMENUS.map((s) => s.id));
+      expect(base.submenus.map((s) => s.id)).toEqual(SUBMENUS.map((s) => s.id));
     });
 
     it('use only known context keys in when clauses', () => {
       const clauses = [
-        ...Object.values(manifest.contributes.menus)
+        ...Object.values(base.menus)
           .flat()
           .map((i) => i.when),
-        ...manifest.contributes.keybindings.map((k) => k.when),
-        ...manifest.contributes.viewsWelcome.map((w) => w.when),
-        ...Object.values(manifest.contributes.views)
+        ...base.keybindings.map((k) => k.when),
+        ...base.viewsWelcome.map((w) => w.when),
+        ...Object.values(base.views)
           .flat()
           .map((v) => v.when),
       ].filter((clause): clause is string => typeof clause === 'string');
@@ -264,13 +283,11 @@ describe('extension package.json', () => {
     });
 
     it('put the Acadus submenu in the overview title, in the sections of the Kotlin menu', () => {
-      const title = manifest.contributes.menus['view/title'] ?? [];
+      const title = base.menus['view/title'] ?? [];
       expect(
         title.some((i) => i.submenu === 'acadus.menu' && i.when === 'view == acadus.overview'),
       ).toBe(true);
-      const groups = new Set(
-        (manifest.contributes.menus['acadus.menu'] ?? []).map((i) => i.group?.split('@')[0]),
-      );
+      const groups = new Set((base.menus['acadus.menu'] ?? []).map((i) => i.group?.split('@')[0]));
       expect([...groups]).toEqual([
         '1_project',
         '2_results',
@@ -284,7 +301,7 @@ describe('extension package.json', () => {
     });
 
     it('offer a help button in the title of every view', () => {
-      const title = manifest.contributes.menus['view/title'] ?? [];
+      const title = base.menus['view/title'] ?? [];
       for (const view of VIEW_IDS) {
         expect(
           title.some((i) => i.command === 'acadus.openDocsForView' && i.when === `view == ${view}`),
@@ -294,7 +311,7 @@ describe('extension package.json', () => {
     });
 
     it('limit the explorer entries as the checklist says', () => {
-      const explorer = manifest.contributes.menus['explorer/context'] ?? [];
+      const explorer = base.menus['explorer/context'] ?? [];
       const find = (id: string) => explorer.find((i) => i.command === id || i.submenu === id);
       expect(find('acadus.registerProducer')?.when).toContain('resourceExtname == .py');
       expect(find('acadus.knowledgeBase.add')?.when).toContain('pdf|bib');
@@ -306,12 +323,8 @@ describe('extension package.json', () => {
 
   describe('keybindings (decision L5)', () => {
     it('keep the four PyCharm keys for the formatting toggles', () => {
-      expect(manifest.contributes.keybindings.length).toBe(KEYBINDINGS.length);
-      expect(
-        Object.fromEntries(
-          manifest.contributes.keybindings.map((k) => [k.command, [k.key, k.mac]]),
-        ),
-      ).toEqual({
+      expect(base.keybindings.length).toBe(KEYBINDINGS.length);
+      expect(Object.fromEntries(base.keybindings.map((k) => [k.command, [k.key, k.mac]]))).toEqual({
         'acadus.toggleBold': ['ctrl+shift+b', 'cmd+shift+b'],
         'acadus.toggleItalic': ['ctrl+i', 'cmd+i'],
         'acadus.toggleUnderline': ['ctrl+u', 'cmd+u'],
@@ -320,7 +333,7 @@ describe('extension package.json', () => {
     });
 
     it('apply only in writable LaTeX editors, so no default key changes elsewhere', () => {
-      for (const binding of manifest.contributes.keybindings) {
+      for (const binding of base.keybindings) {
         expect(binding.when).toBe('editorLangId == latex && editorTextFocus && !editorReadonly');
       }
     });
@@ -328,10 +341,10 @@ describe('extension package.json', () => {
 
   describe('views (decision L6)', () => {
     it('contribute the Acadus container with the six views in order', () => {
-      expect(manifest.contributes.viewsContainers.activitybar).toEqual([
+      expect(base.viewsContainers.activitybar).toEqual([
         { id: VIEW_CONTAINER_ID, title: 'Acadus', icon: 'media/acadus.svg' },
       ]);
-      expect((manifest.contributes.views[VIEW_CONTAINER_ID] ?? []).map((v) => v.id)).toEqual([
+      expect((base.views[VIEW_CONTAINER_ID] ?? []).map((v) => v.id)).toEqual([
         'acadus.overview',
         'acadus.provenance',
         'acadus.issues',
@@ -343,17 +356,15 @@ describe('extension package.json', () => {
     });
 
     it('show only Provenance without a manifest, and give it the welcome content', () => {
-      const views = manifest.contributes.views[VIEW_CONTAINER_ID] ?? [];
+      const views = base.views[VIEW_CONTAINER_ID] ?? [];
       expect(views.filter((v) => v.when === undefined).map((v) => v.id)).toEqual([
         'acadus.provenance',
       ]);
-      const welcome = manifest.contributes.viewsWelcome.filter(
-        (w) => w.view === 'acadus.provenance',
-      );
+      const welcome = base.viewsWelcome.filter((w) => w.view === 'acadus.provenance');
       const noManifest = welcome.find((w) => w.when.includes('!acadus.hasManifest'));
       expect(noManifest?.contents).toContain('(command:acadus.initializeProject)');
       expect(noManifest?.contents).toContain('acadus.getStarted');
-      expect(VIEWS_WELCOME.length).toBe(manifest.contributes.viewsWelcome.length);
+      expect(VIEWS_WELCOME.length).toBe(base.viewsWelcome.length);
     });
 
     it('declare a monochrome activity bar icon', async () => {
@@ -364,7 +375,7 @@ describe('extension package.json', () => {
 
   describe('walkthrough', () => {
     it('has the setup steps and every step has a media file', async () => {
-      const walkthrough = manifest.contributes.walkthroughs.find((w) => w.id === WALKTHROUGH_ID);
+      const walkthrough = base.walkthroughs.find((w) => w.id === WALKTHROUGH_ID);
       expect(walkthrough?.steps.map((s) => s.id)).toEqual(WALKTHROUGH_STEPS.map((s) => s.id));
       for (const step of walkthrough?.steps ?? []) {
         const text = await readFile(path.join(extensionDir, step.media.markdown), 'utf8');

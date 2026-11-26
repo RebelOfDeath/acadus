@@ -1,5 +1,6 @@
 import { restrictedConfigurationKeys, toConfigurationProperties } from '@acadus/core';
 import { COMMANDS } from './commands';
+import { type Fragment, mergeFragments } from './fragments';
 import { KEYBINDINGS } from './keybindings';
 import { MENUS, SUBMENUS } from './menus';
 import { VIEW_CONTAINER_ID, VIEWS, VIEWS_WELCOME } from './views';
@@ -122,9 +123,16 @@ export function generateUntrustedWorkspaces(): Json {
   };
 }
 
-/** `pkg` with the generated parts replaced. Everything else in package.json is written by hand. */
-export function applyGenerated(pkg: Json): Json {
+/**
+ * `pkg` with the generated parts replaced: the E1 data plus the fragments of the other workstreams
+ * (`contributions/<area>.json`). Everything else in package.json is written by hand.
+ */
+export function applyGenerated(pkg: Json, fragments: readonly Fragment[] = []): Json {
   const capabilities = { ...(pkg['capabilities'] as Json | undefined) };
   capabilities['untrustedWorkspaces'] = generateUntrustedWorkspaces();
-  return { ...pkg, capabilities, contributes: generateContributes() };
+  return {
+    ...pkg,
+    capabilities,
+    contributes: mergeFragments(generateContributes(), fragments),
+  };
 }
