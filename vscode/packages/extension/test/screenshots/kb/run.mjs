@@ -312,6 +312,8 @@ async function runTheme(theme) {
         ACADUS_SHOT_DIR: run,
         ACADUS_SHOT_ONLY: only,
         ACADUS_SHOT_IDS: JSON.stringify(ids),
+        // The copy has no git user, which the ideation pages of acadus-kb ask for.
+        ACADUS_USER: 'tester@example.org',
       },
       stdio: 'ignore',
     },
