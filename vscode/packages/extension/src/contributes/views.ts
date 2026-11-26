@@ -1,0 +1,101 @@
+import type { VIEW_IDS } from './menus';
+
+export const VIEW_CONTAINER_ID = 'acadus';
+
+export interface ViewSpec {
+  readonly id: (typeof VIEW_IDS)[number];
+  readonly name: string;
+  /** `webview` views are filled by `registerWebviewViewProvider`; the others are tree views. */
+  readonly type?: 'webview';
+  /** Hidden until the folder has a manifest. */
+  readonly when?: string;
+  readonly contextualTitle?: string;
+  /** Ideas for the owner: what the view is. */
+  readonly note: string;
+}
+
+/**
+ * The views of the Acadus container (parity item ACT-45). Workstream E4 fills them. Provenance is a tree view
+ * and the only one that shows without a manifest: it carries the welcome content of decision L6. The others
+ * appear once the folder has `.acadus/manifest.yaml`.
+ */
+export const VIEWS: readonly ViewSpec[] = [
+  {
+    id: 'acadus.overview',
+    name: 'Overview',
+    type: 'webview',
+    when: 'acadus.hasManifest',
+    note: 'Status, Get Started, quick actions',
+  },
+  {
+    id: 'acadus.provenance',
+    name: 'Provenance',
+    note: 'Producers, inputs, artifacts and bindings as a tree',
+  },
+  {
+    id: 'acadus.issues',
+    name: 'Issues',
+    type: 'webview',
+    when: 'acadus.hasManifest',
+    note: 'Stale and broken items',
+  },
+  {
+    id: 'acadus.runs',
+    name: 'Runs',
+    type: 'webview',
+    when: 'acadus.hasManifest',
+    note: 'Run records and logs',
+  },
+  {
+    id: 'acadus.experiments',
+    name: 'Experiments',
+    type: 'webview',
+    when: 'acadus.hasManifest',
+    note: 'acadus-exp experiments',
+  },
+  {
+    id: 'acadus.zotero',
+    name: 'Zotero',
+    type: 'webview',
+    when: 'acadus.hasManifest',
+    note: 'Zotero library and bibliography',
+  },
+];
+
+export interface WelcomeSpec {
+  readonly view: string;
+  readonly contents: string;
+  readonly when: string;
+}
+
+const WALKTHROUGH_LINK = `command:workbench.action.openWalkthrough?${encodeURIComponent(
+  JSON.stringify('JetBrains-Research.acadus#acadus.getStarted'),
+)}`;
+
+/**
+ * Welcome content of decision L6: the container is always contributed, and with no manifest it offers
+ * Initialize and the walkthrough. Activation stays limited to `workspaceContains:.acadus/manifest.yaml` and
+ * commands, so these entries are static contributions that need no running extension.
+ */
+export const VIEWS_WELCOME: readonly WelcomeSpec[] = [
+  {
+    view: 'acadus.provenance',
+    when: 'workspaceFolderCount == 0',
+    contents:
+      'Open a folder to use Acadus. It keeps a LaTeX manuscript in step with the Python code that produced its results.\n[Open Folder](command:workbench.action.files.openFolder)',
+  },
+  {
+    view: 'acadus.provenance',
+    when: 'workspaceFolderCount > 0 && !acadus.hasManifest',
+    contents:
+      'Acadus keeps a LaTeX manuscript in step with the Python code that produced its results. This folder has no Acadus project yet.\n[Initialize Research Project](command:acadus.initializeProject)\nIf you used Acadus in PyCharm, [import its settings](command:acadus.importPyCharmSettings).\n[Open the Get Started walkthrough](' +
+      WALKTHROUGH_LINK +
+      ')\n[Read the documentation](command:acadus.openDocs)',
+  },
+  {
+    view: 'acadus.experiments',
+    when: 'acadus.hasManifest && !acadus.runnerIsExp',
+    contents:
+      'Experiments need the acadus-exp runner. This project uses the built-in runner.\n[Open Acadus Settings](command:acadus.openSettings)',
+  },
+];
