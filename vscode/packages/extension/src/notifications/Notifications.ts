@@ -128,6 +128,11 @@ export class Notifications {
     await this.show(texts.runNotExported(reason));
   }
 
+  /** ACT-01, XC-24 (decision L1: not the run summary). */
+  async projectInitialized(created: number, skipped: number): Promise<void> {
+    await this.show(texts.projectInitialized(created, skipped), {});
+  }
+
   /** XC-08. */
   async acadusExpMissing(): Promise<void> {
     await this.show(texts.acadusExpMissing(), {

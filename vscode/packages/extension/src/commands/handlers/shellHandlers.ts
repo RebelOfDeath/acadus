@@ -86,14 +86,7 @@ async function useBuiltInRunner(shell: AcadusShell, argument?: unknown): Promise
   const workspace = await targetWorkspace(shell, argument);
   if (!workspace) return;
   await workspace.platform.settings.update('acadus.runner.kind', 'built-in', 'workspace');
-  const answer = await shell.platform.prompts.notify({
-    level: 'info',
-    message: 'The built-in runner is selected for this project',
-    detail:
-      'It runs Python scripts on this machine. Set acadus.runner.kind to acadus-exp in the Settings editor to switch back.',
-    actions: [{ id: 'settings', label: 'Open Acadus Settings' }],
-  });
-  if (answer === 'settings') await openSettings(shell, '@ext:' + extensionId(shell) + ' runner');
+  await shell.notifications.builtInRunnerSelected();
 }
 
 async function installToolchain(shell: AcadusShell): Promise<void> {

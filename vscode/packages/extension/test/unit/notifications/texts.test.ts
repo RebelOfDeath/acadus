@@ -16,6 +16,7 @@ import {
   runExported,
   runFailure,
   runNotExported,
+  projectInitialized,
   runSuccess,
 } from '../../../src/notifications/texts';
 
@@ -370,5 +371,22 @@ describe('helpers', () => {
     expect(fileName('a/b/c.tex')).toBe('c.tex');
     expect(fileName('C:\\a\\b c\\d.tex')).toBe('d.tex');
     expect(fileName('plain')).toBe('plain');
+  });
+});
+
+describe('projectInitialized (decision L1)', () => {
+  it('reports what was created and what existed, never a regeneration', () => {
+    expect(projectInitialized(4, 0)).toEqual({
+      level: 'info',
+      message: 'Project initialized',
+      detail: 'Created 4 items.',
+    });
+    expect(projectInitialized(1, 2).detail).toBe('Created 1 item. Skipped 2 existing items.');
+    expect(projectInitialized(0, 3)).toMatchObject({
+      message: 'Nothing to create',
+      detail: '3 items already existed. Nothing was overwritten.',
+    });
+    expect(projectInitialized(0, 0).detail).toBe('The project is already set up.');
+    expect(JSON.stringify(projectInitialized(2, 1))).not.toMatch(/Regenerated/);
   });
 });

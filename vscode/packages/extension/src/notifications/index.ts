@@ -11,6 +11,7 @@ export {
   missingValuesFile,
   overleafNotConnected,
   plainText,
+  projectInitialized,
   resumedRunEnded,
   rewriteSkipped,
   runExported,

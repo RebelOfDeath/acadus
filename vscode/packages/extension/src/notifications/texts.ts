@@ -174,7 +174,8 @@ export function countRun(results: readonly PropagationResult[]): RunCounts {
 /**
  * `Regenerated N producers, M artifacts updated`, then `, K rewrites proposed`, or, when the rewrite backend
  * ran and proposed nothing, `, AI rewrite checked J passages, no wording change needed`. Initialize Research
- * Project reuses it with zero producers and the number of created items.
+ * Project does not use it: the Kotlin plugin reused this text there and reported "Regenerated 0 producers",
+ * which decision L1 fixes with {@link projectInitialized}.
  */
 export function runSuccess(counts: RunCounts): Notice {
   let message = `Regenerated ${count(counts.producers, 'producer')}, ${count(counts.artifacts, 'artifact')} updated`;
@@ -184,6 +185,26 @@ export function runSuccess(counts: RunCounts): Notice {
     message += `, AI rewrite checked ${count(counts.rewriteAttempts, 'passage')}, no wording change needed`;
   }
   return { level: 'info', message };
+}
+
+/**
+ * The result of Initialize Research Project (parity items ACT-01, XC-24): what was created and what already
+ * existed. Replaces the Kotlin plugin's "Regenerated 0 producers" message (decision L1, PORT_NOTES).
+ */
+export function projectInitialized(created: number, skipped: number): Notice {
+  if (created === 0) {
+    return {
+      level: 'info',
+      message: 'Nothing to create',
+      detail:
+        skipped > 0
+          ? `${count(skipped, 'item')} already existed. Nothing was overwritten.`
+          : 'The project is already set up.',
+    };
+  }
+  const parts = [`Created ${count(created, 'item')}.`];
+  if (skipped > 0) parts.push(`Skipped ${count(skipped, 'existing item')}.`);
+  return { level: 'info', message: 'Project initialized', detail: parts.join(' ') };
 }
 
 // XC-04

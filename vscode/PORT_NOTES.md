@@ -259,3 +259,123 @@ Use `kind: difference` when VS Code forces a change. Use `kotlin-looks-wrong` wh
 - What differs or looks wrong: The IDE combo keeps a saved engine that is no longer installed. The `acadus.agents.defaultEngine` setting is an enum of the three shipped engines, so a value outside it reads as the default. Role rows (`acadus.agents.roles`) take any engine name, and so does `acadus.agents.default-engine` in a config file.
 - What was done: `engineChoices(installed, saved)` returns the list a picker shows, with the saved choice appended when it is not installed.
 - Workstream: C4
+
+### Import settings from PyCharm
+
+- Kind: difference
+- Area: SET-28, DSK-49, DSK-50, decision L2
+- Kotlin: `settings/AcadusProjectSettings.kt`, `settings/RunnerSettings.kt` (`AcadusRunnerSettings`)
+- TypeScript: `packages/extension/src/import/`
+- What differs or looks wrong: The plugin keeps project settings in `.idea/acadus.xml` and `.idea/acadus-runner.xml`. The extension never reads `.idea` on its own (decision D1).
+- What was done: The command `Acadus: Import Settings from PyCharm` reads only those two files, shows what it would set, and writes VS Code workspace settings and workspace state after confirmation. It adds and never overwrites (a value is skipped when VS Code already has it or the workspace sets another), never writes `.idea`, never imports secrets, and is offered once by a notification. Dropped options: `seededFromAppSettings` (settings layer live), `compileAfterPropagate` (decision L12), `texifySuggestionDismissed` (no TeXiFy suggestion). `overleafLastSyncedCommit` is imported into workspace state as well as being recoverable from the shadow clone (decision L2). The guard test for `.idea` mentions exempts this folder.
+- Workstream: E1
+
+### Notification texts and actions
+
+- Kind: difference
+- Area: XC-01 to XC-14, RWR-11
+- Kotlin: `ui/AcadusNotifications.kt`
+- TypeScript: `packages/extension/src/notifications/`
+- What differs or looks wrong: VS Code messages have no HTML and cannot be expired. Some texts name the plugin's settings page.
+- What was done: HTML is dropped (`<br>` becomes a new line, `<code>` is removed). `Settings > Tools > Acadus` becomes the setting key in the Settings editor, "the plugin" becomes "Acadus", and the Runs "tab" becomes "view". The Overleaf not-connected text reads `Connect to Overleaf first (Acadus: Connect to Overleaf).` with an added `Connect to Overleaf…` button. The Initialize result has its own message (`Created N items. Skipped M existing items.`) instead of the run summary (see the next entry). Every notification is also written to the `Acadus` log (XC-01).
+- Workstream: E1
+
+### Initialize reported "Regenerated 0 producers"
+
+- Kind: kotlin-looks-wrong (FIXED, decision L1)
+- Area: ACT-01, XC-03, XC-24
+- Kotlin: `actions/InitializeAcadusProjectAction.kt` (`notifyRunSuccess(project, 0, created, 0)`)
+- TypeScript: `packages/extension/src/notifications/texts.ts` (`projectInitialized`)
+- What differs or looks wrong: Initialize ends with the regeneration summary, which reads "Regenerated 0 producers, N artifacts updated" for created files.
+- What was done: `projectInitialized(created, skipped)` says what was created and what existed. Fix the plugin the same way.
+- Workstream: E1
+
+### Problem announcements keep the last announced set
+
+- Kind: difference
+- Area: XC-04, XC-05
+- Kotlin: `engine/ProvenanceGraphService.kt` (`publishProblems`)
+- TypeScript: `packages/extension/src/notifications/ProblemAnnouncer.ts`
+- What differs or looks wrong: The announcement is made by the shell from the problems of a rebuild, not by the graph service.
+- What was done: The memory is the set last announced, not the set last seen. A shrinking set does not announce again; an empty set resets the memory, so the same problem announced later is new again. The message still lists every current problem.
+- Workstream: E1
+
+### Documentation topics for runs and implementation
+
+- Kind: difference
+- Area: XC-27, XC-28, ACT-46
+- Kotlin: `settings/AcadusWebHelpProvider.kt`
+- TypeScript: `packages/extension/src/help/docs.ts`
+- What differs or looks wrong: No topic maps to `running.html` or `implementation.html`, although both pages exist. The Runs tab opens `artifacts.html`.
+- What was done: Topics `running` and `implementation` were added, and the Runs view opens `running.html`. The help base address is one constant.
+- Workstream: E1
+
+### The Acadus menu is a submenu of the Overview, and its sections follow the intent
+
+- Kind: difference
+- Area: ACT-36 to ACT-41
+- Kotlin: `META-INF/plugin.xml` (`Acadus.Actions`)
+- TypeScript: `packages/extension/src/contributes/menus.ts`
+- What differs or looks wrong: Extensions cannot add to the Tools menu. In `plugin.xml` the `Overleaf` separator precedes Idea Trajectory and the Implementation submenu, which puts them under the wrong heading.
+- What was done: The menu is the submenu `acadus.menu` in the `...` menu of the Overview. Idea Trajectory and Implementation form their own section (`5_ideas`) and Overleaf has the three Overleaf commands. Every command also stays in the Command Palette.
+- Workstream: E1
+
+### The Set up Acadus suggestion and the TeXiFy suggestion
+
+- Kind: difference
+- Area: XC-12, XC-13, ACT-89, ACT-90, decision L6
+- Kotlin: `startup/AcadusStartupActivity.kt` (`maybePromptInit`, `maybeSuggestTexify`)
+- TypeScript: `packages/extension/src/contributes/views.ts` (`VIEWS_WELCOME`)
+- What differs or looks wrong: The plugin scans for `.py` and `.tex` files at project open and shows a notification. Activation is limited to `workspaceContains:.acadus/manifest.yaml` and commands, so a folder without a manifest never runs the extension.
+- What was done: The Acadus view container is always contributed. Without a manifest its Provenance view shows a welcome with Initialize Research Project, the PyCharm import, the walkthrough and the documentation. No scan runs and no `doNotAskAboutInit` flag is needed (the state key exists for the commands that use it). The TeXiFy suggestion is dropped because no extra extension is needed.
+- Workstream: E1
+
+### Untrusted workspaces
+
+- Kind: difference
+- Area: L7 (executable settings)
+- Kotlin: none
+- TypeScript: `packages/extension/src/contributes/generate.ts`, `packages/extension/src/platform/TrustedProcessRunner.ts`
+- What differs or looks wrong: The plugin has no notion of workspace trust.
+- What was done: The extension declares limited support. The settings that choose programs to run are listed in `restrictedConfigurations`, and the process runner starts nothing in an untrusted workspace (a start error with code `EPERM` that says to trust the workspace).
+- Workstream: E1
+
+### State kept per folder, and file events for renames
+
+- Kind: difference
+- Area: SET-17, XC-70
+- Kotlin: `settings/AcadusProjectSettings.kt`, `startup/AcadusVfsListener.kt`
+- TypeScript: `packages/extension/src/platform/MementoStateStore.ts`, `packages/extension/src/platform/watchers/`
+- What differs or looks wrong: VS Code's `workspaceState` is shared by every folder of a window, where the plugin's project state belongs to one project. The Kotlin listener ignores moves, so a renamed script keeps its producer fresh until the next content change.
+- What was done: Workspace-scoped state is stored as `<key>@<folder uri>`. A rename arrives as a delete and a create, so both paths are reported. The listener also drops the folders `node_modules`, `.venv`, `venv`, `.git`, `.idea`, caches and `files.watcherExclude` folders, and the temporary files of atomic writes.
+- Workstream: E1
+
+### About text names the extension's repository
+
+- Kind: difference
+- Area: ACT-31, XC-30
+- Kotlin: `actions/AboutAcadusAction.kt`, `ui/AboutAcadusDialog.kt`
+- TypeScript: `packages/extension/src/help/docs.ts` (`aboutText`)
+- What differs or looks wrong: The Kotlin text links the plugin repository and a JetBrains Slack channel.
+- What was done: The links are the documentation site, the issue tracker and the repository of `JetBrains-Research/acadus-vscode`. The notice that Acadus is an internal project without a support team is kept.
+- Workstream: E1
+
+### Compile Manuscript command
+
+- Kind: difference
+- Area: MAN-50, ACT-82, decision L13
+- Kotlin: `engine/latex/LaTeXPdfSyncService.kt`
+- TypeScript: `packages/extension/src/contributes/commands.ts`
+- What differs or looks wrong: The plugin compiles only from banners, notifications and automatic modes. MAN-50 proposes the id `acadus.compileManuscript`, actions.md and the walkthrough use `acadus.compile`.
+- What was done: The command is `acadus.compile` with the title `Compile Manuscript`, in the Command Palette, the editor title of LaTeX files and the Acadus menu. Its handler belongs to E3.
+- Workstream: E1
+
+### The vscode-lm agent engine
+
+- Kind: difference
+- Area: AGT-15
+- Kotlin: none (engines `claude-cli`, `codex-cli`, `openai-compatible`)
+- TypeScript: `packages/extension/src/lm/`
+- What differs or looks wrong: The plugin has no engine on the editor's language models.
+- What was done: Engine `vscode-lm` with the capabilities `completion` and `structured_output`, registered in the engine registry of each workspace only while the editor offers a language model, and never the default. A job that needs more than completion is refused with a clear message. A JSON schema is sent as an instruction to answer in JSON only; the agent layer validates the reply. The system prompt goes as the first user message, since the language model API has no system role. Consent is VS Code's own prompt.
+- Workstream: E1
