@@ -10,6 +10,7 @@ import {
   ProvenanceGraphServiceKey,
   StalenessDetectorKey,
 } from '@acadus/core';
+import { editorStartupTask } from '../editor/startupTask';
 import { resumedRunOf } from '../exp/resumedRun';
 import { maybeOfferPyCharmImport } from '../import';
 import { shouldCompileAtStartup } from '../latex/startupCompile';
@@ -164,6 +165,7 @@ export const STARTUP_TASKS: readonly StartupTask[] = [
   graphProblems,
   graphAndStaleness,
   changeProcessing,
+  editorStartupTask,
   resumeInFlight,
   overleafAutoPull,
   compileIfPdfMissing,

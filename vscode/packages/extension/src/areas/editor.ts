@@ -1,0 +1,22 @@
+import { lazyHandlers } from '../commands/CommandRegistry';
+import { activateEditor } from '../editor';
+import type { AcadusShell } from '../shell/AcadusShell';
+import type { Area } from '../shell/areas';
+
+/** Editor features for .tex, Python and the manifest: hover, lenses, hints, diagnostics, quick fixes, toggles (E2). */
+export const area: Area = {
+  features: [activateEditor],
+  handlers: [
+    lazyHandlers<AcadusShell>(
+      [
+        'acadus.bindFigure',
+        'acadus.toggleBold',
+        'acadus.toggleItalic',
+        'acadus.toggleUnderline',
+        'acadus.toggleLink',
+        'acadus.updateToLatestResult',
+      ],
+      async () => (await import('../editor/handlers')).editorHandlers,
+    ),
+  ],
+};
