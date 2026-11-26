@@ -94,6 +94,8 @@ async function main() {
       extensionTestsEnv: {
         ACADUS_PDF_PROJECT: project,
         ACADUS_PDF_GREP: process.env.ACADUS_PDF_GREP ?? '',
+        // No window may reach a real model (docs/agent-brief.md, "Never reach a real model")
+        ACADUS_FORBID_REAL_ENGINES: '1',
       },
       launchArgs: [
         project,

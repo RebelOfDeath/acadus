@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   AgentEngineRegistryKey,
   AgentServiceKey,
@@ -19,6 +19,16 @@ const enabled = process.env['ACADUS_REAL_AGENT'] === '1';
 
 describe.skipIf(!enabled)('real agent engines (ACADUS_REAL_AGENT=1)', () => {
   const projects = useTempProjects();
+
+  // The only place that may reach a real model: lift the guard that every vitest config sets, for this file.
+  let forbid: string | undefined;
+  beforeAll(() => {
+    forbid = process.env['ACADUS_FORBID_REAL_ENGINES'];
+    delete process.env['ACADUS_FORBID_REAL_ENGINES'];
+  });
+  afterAll(() => {
+    if (forbid !== undefined) process.env['ACADUS_FORBID_REAL_ENGINES'] = forbid;
+  });
 
   async function workspace() {
     const project = await projects.create();

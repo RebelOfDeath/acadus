@@ -19,6 +19,8 @@ export const agentMessages = {
   timedOut: (seconds: number): string => `The agent did not finish within ${seconds} seconds.`,
   cancelled: 'The agent job was cancelled.',
   failed: (engine: string): string => `The agent job failed: ${engine}`,
+  realEngineForbidden: (engine: string, variable: string): string =>
+    `The agent engine "${engine}" was not started: ${variable} is set, which forbids every engine that reaches a model (a paid call or a network request). Only registered fake engines run.`,
   threw: (engine: string, message: string): string =>
     `The agent engine "${engine}" raised an error: ${message}`,
 } as const;

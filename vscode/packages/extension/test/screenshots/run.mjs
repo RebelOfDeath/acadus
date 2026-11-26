@@ -151,7 +151,15 @@ async function runTheme(theme) {
       '--disable-workspace-trust',
       workspace,
     ],
-    { env: { ...process.env, ACADUS_SHOT_DIR: run, ACADUS_SHOT_ONLY: only }, stdio: 'ignore' },
+    {
+      env: {
+        ...process.env,
+        ACADUS_SHOT_DIR: run,
+        ACADUS_SHOT_ONLY: only,
+        ACADUS_FORBID_REAL_ENGINES: '1',
+      },
+      stdio: 'ignore',
+    },
   );
   let browser;
   for (let i = 0; i < 100 && !browser; i++) {

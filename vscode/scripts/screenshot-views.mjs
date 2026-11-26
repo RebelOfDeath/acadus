@@ -129,7 +129,10 @@ async function runTheme(theme) {
       '--disable-extensions',
       project,
     ],
-    { stdio: 'ignore', env: { ...process.env, ACADUS_HARNESS_PROJECT: project } },
+    {
+      stdio: 'ignore',
+      env: { ...process.env, ACADUS_HARNESS_PROJECT: project, ACADUS_FORBID_REAL_ENGINES: '1' },
+    },
   );
   let browser;
   try {

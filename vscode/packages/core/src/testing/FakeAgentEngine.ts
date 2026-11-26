@@ -29,6 +29,8 @@ export type FakeEngineBehavior = (job: AgentJob, handle: CompletableAgentHandle)
  * a real engine's cancel hook ends its process.
  */
 export class FakeAgentEngine implements AgentEngine {
+  /** Tells the agent service this engine never reaches a model, so ACADUS_FORBID_REAL_ENGINES lets it run. */
+  readonly isFake = true;
   readonly submitted: FakeSubmission[] = [];
   /** Every `check` call: the executable override it received. */
   readonly checks: (string | null | undefined)[] = [];

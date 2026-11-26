@@ -26,6 +26,28 @@ export interface AgentServiceOptions {
   recordsDir?: () => string | null;
   /** The secrets to scrub from a record's error text. Default: the AI API key. */
   secrets?: () => Promise<string[]>;
+  /**
+   * Run real engines even when `ACADUS_FORBID_REAL_ENGINES=1`. For tests that drive an engine against a
+   * stand-in program (a script that prints what `claude` prints) or a local server, and for the opt-in
+   * real-agent test. Never set it anywhere else.
+   */
+  allowRealEngines?: boolean;
+}
+
+/** The variable that makes the service refuse every real engine. Set for every test run and launcher. */
+export const FORBID_REAL_ENGINES_ENV = 'ACADUS_FORBID_REAL_ENGINES';
+
+/** The engines that reach a model: a process of a paid CLI, or a network request. */
+export const REAL_ENGINE_IDS: readonly string[] = [
+  'claude-cli',
+  'codex-cli',
+  'openai-compatible',
+  'vscode-lm',
+];
+
+/** True for an engine that never reaches a model: a test double that says so with `isFake`. */
+function isFakeEngine(engine: AgentEngine): boolean {
+  return (engine as { isFake?: unknown }).isFake === true;
 }
 
 /**
@@ -103,6 +125,19 @@ export class AgentServiceImpl implements AgentService {
       };
     }
 
+    if (
+      REAL_ENGINE_IDS.includes(engine.id) &&
+      !isFakeEngine(engine) &&
+      !this.options.allowRealEngines &&
+      this.realEnginesForbidden()
+    ) {
+      return {
+        status: 'failed',
+        text: '',
+        error: agentMessages.realEngineForbidden(engine.id, FORBID_REAL_ENGINES_ENV),
+      };
+    }
+
     const missing = missingCapabilities(job, engine);
     if (missing.length > 0) {
       return {
@@ -141,6 +176,14 @@ export class AgentServiceImpl implements AgentService {
     }
     if (!schema || withEngineContext.status !== 'succeeded') return withEngineContext;
     return checkOutput(withEngineContext, schema.value);
+  }
+
+  private realEnginesForbidden(): boolean {
+    const set = (value: string | undefined) => value !== undefined && value !== '' && value !== '0';
+    return (
+      set(this.workspace.platform.env.getEnv(FORBID_REAL_ENGINES_ENV)) ||
+      set(process.env[FORBID_REAL_ENGINES_ENV])
+    );
   }
 
   private async resolveSecrets(): Promise<string[]> {

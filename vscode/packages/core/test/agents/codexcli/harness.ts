@@ -12,6 +12,9 @@ import {
   type TempProject,
 } from '../../../src/testing';
 
+/** These tests run an engine against a stand-in program or a local server, never a real model. */
+const STAND_IN = { allowRealEngines: true };
+
 /**
  * A workspace on a real temporary folder and the real process runner, with only the codex engine
  * installed. Scratch directories of the engine go to `<project>/tmp`, so a test can list what is left.
@@ -33,7 +36,7 @@ export async function codexWorkspace(
     },
     registrations: [
       registerConfigServices,
-      createAgentRegistration({ engines: (ws) => [new CodexCliEngine(ws)] }),
+      createAgentRegistration({ engines: (ws) => [new CodexCliEngine(ws)], service: STAND_IN }),
     ],
   });
   const roles: Record<string, { engine: string }> = {};

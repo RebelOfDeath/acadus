@@ -314,6 +314,8 @@ async function runTheme(theme) {
         ACADUS_SHOT_IDS: JSON.stringify(ids),
         // The copy has no git user, which the ideation pages of acadus-kb ask for.
         ACADUS_USER: 'tester@example.org',
+        // No window may reach a real model (docs/agent-brief.md, "Never reach a real model")
+        ACADUS_FORBID_REAL_ENGINES: '1',
       },
       stdio: 'ignore',
     },

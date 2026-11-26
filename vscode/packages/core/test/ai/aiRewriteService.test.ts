@@ -28,6 +28,9 @@ import type { AddressInfo } from 'node:net';
 import { OpenAiCompatibleEngine, forgetEndpoints } from '../../src/agents/openai';
 import type { AiRewriteServiceImpl } from '../../src/ai';
 
+/** These tests run an engine against a stand-in program or a local server, never a real model. */
+const STAND_IN = { allowRealEngines: true };
+
 /** Masks `$...$` and `\cite{..}` the way the real protector does, enough to drive the service. */
 class FakeLatexProtector implements LatexRewriteProtector {
   protect(sentence: string): ProtectedSentence {
@@ -572,7 +575,7 @@ describe('rewrites through the real claude-cli engine and a fake program', () =>
       },
       registrations: [
         registerConfigServices,
-        createAgentRegistration({ engines: (ws) => [new ClaudeCliEngine(ws)] }),
+        createAgentRegistration({ engines: (ws) => [new ClaudeCliEngine(ws)], service: STAND_IN }),
         registerAiServices,
       ],
     });
@@ -645,6 +648,7 @@ describe('HTTP rewrites run as jobs on the openai-compatible engine (OpenAiCompa
       registrations: [
         registerConfigServices,
         createAgentRegistration({
+          service: STAND_IN,
           engines: (ws) => [
             new OpenAiCompatibleEngine(ws, { keyProvider: () => key, retryDelayMs: 5 }),
           ],

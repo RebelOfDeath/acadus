@@ -169,7 +169,12 @@ async function runTheme(theme, project, hostDir) {
       project,
     ],
     {
-      env: { ...process.env, ACADUS_PDF_SCENARIO: scenarioFile, ACADUS_PDF_EVENTS: events },
+      env: {
+        ...process.env,
+        ACADUS_PDF_SCENARIO: scenarioFile,
+        ACADUS_PDF_EVENTS: events,
+        ACADUS_FORBID_REAL_ENGINES: '1',
+      },
       stdio: 'ignore',
     },
   );

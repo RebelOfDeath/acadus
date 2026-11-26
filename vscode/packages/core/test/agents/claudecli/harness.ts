@@ -13,6 +13,9 @@ import {
 } from '../../../src/testing';
 import { ClaudeCliEngine } from '../../../src/agents/claudecli/ClaudeCliEngine';
 
+/** These tests run an engine against a stand-in program or a local server, never a real model. */
+const STAND_IN = { allowRealEngines: true };
+
 /** A workspace on a real temporary folder and the real process runner, with only the claude engine installed. */
 export function claudeWorkspace(
   project: TempProject,
@@ -31,6 +34,7 @@ export function claudeWorkspace(
     registrations: [
       registerConfigServices,
       createAgentRegistration({
+        service: STAND_IN,
         engines: (ws) => {
           const engine = new ClaudeCliEngine(ws);
           engines.push(engine);

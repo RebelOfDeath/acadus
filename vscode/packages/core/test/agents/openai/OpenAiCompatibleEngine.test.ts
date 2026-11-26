@@ -18,6 +18,9 @@ import type { AgentEvent, AgentJob, AgentResult } from '../../../src/model/agent
 import { AgentRole } from '../../../src/model/agents';
 import { type InMemoryResources, createTestWorkspace, sourceResources } from '../../../src/testing';
 
+/** These tests run an engine against a stand-in program or a local server, never a real model. */
+const STAND_IN = { allowRealEngines: true };
+
 /**
  * The openai-compatible engine against a local HTTP server on a free port, so the wire, the retries, the
  * structured-output ladder and the scrubbing run with no real endpoint. Port of `OpenAiCompatibleEngineTest`.
@@ -76,6 +79,7 @@ describe('OpenAiCompatibleEngine', () => {
       registrations: [
         registerConfigServices,
         createAgentRegistration({
+          service: STAND_IN,
           engines: (ws) => [
             new OpenAiCompatibleEngine(ws, { keyProvider: () => KEY, retryDelayMs: 10 }),
           ],

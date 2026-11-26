@@ -120,7 +120,10 @@ async function capture(theme) {
       '--new-window',
       project,
     ],
-    { env: { ...process.env, ACADUS_SHOT_DIR: shots }, stdio: args.debug ? 'inherit' : 'ignore' },
+    {
+      env: { ...process.env, ACADUS_SHOT_DIR: shots, ACADUS_FORBID_REAL_ENGINES: '1' },
+      stdio: args.debug ? 'inherit' : 'ignore',
+    },
   );
   let browser;
   for (let i = 0; i < 100 && !browser; i += 1) {
