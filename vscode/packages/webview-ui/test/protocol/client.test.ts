@@ -72,6 +72,46 @@ describe('protocol client', () => {
     expect(seen).toEqual([1]);
   });
 
+  it('keeps an event that arrives before anyone listens, and gives it to the first listener', () => {
+    const host = fakeHost();
+    const client = createClient<Demo>(host.transport);
+    host.receive({ type: 'event', name: 'state', payload: { value: 1 } });
+    host.receive({ type: 'event', name: 'state', payload: { value: 2 } });
+    const first: number[] = [];
+    const second: number[] = [];
+    client.on('state', (payload) => first.push(payload.value));
+    client.on('state', (payload) => second.push(payload.value));
+    expect(first).toEqual([1, 2]);
+    expect(second).toEqual([]);
+    host.receive({ type: 'event', name: 'state', payload: { value: 3 } });
+    expect(first).toEqual([1, 2, 3]);
+    expect(second).toEqual([3]);
+  });
+
+  it('keeps at most the latest events of a name for a late listener, and not those of other names', () => {
+    const host = fakeHost();
+    const client = createClient<Demo>(host.transport);
+    for (let i = 1; i <= 30; i++)
+      host.receive({ type: 'event', name: 'state', payload: { value: i } });
+    const seen: number[] = [];
+    client.on('state', (payload) => seen.push(payload.value));
+    expect(seen).toHaveLength(20);
+    expect(seen.at(-1)).toBe(30);
+    const cleared: unknown[] = [];
+    client.on('cleared', (payload) => cleared.push(payload));
+    expect(cleared).toEqual([]);
+  });
+
+  it('forgets kept events when disposed', () => {
+    const host = fakeHost();
+    const client = createClient<Demo>(host.transport);
+    host.receive({ type: 'event', name: 'state', payload: { value: 1 } });
+    client.dispose();
+    const seen: unknown[] = [];
+    client.on('state', (payload) => seen.push(payload));
+    expect(seen).toEqual([]);
+  });
+
   it('sends notifications without a payload argument when the payload is void', () => {
     const host = fakeHost();
     const client = createClient<Demo>(host.transport);

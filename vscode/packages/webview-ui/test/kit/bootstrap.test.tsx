@@ -63,6 +63,24 @@ describe('bootstrapView', () => {
     expect(root.querySelector('h1')?.textContent).toBe('Iris');
   });
 
+  it('shows the state of a host that answers ready before the page has subscribed', async () => {
+    const host = fakeHost();
+    // A host that answers at once, inside the call that sends `ready`.
+    const transport = {
+      ...host.transport,
+      postMessage: (message: Parameters<typeof host.transport.postMessage>[0]) => {
+        host.transport.postMessage(message);
+        if (message.type === 'notify' && message.name === 'ready') {
+          host.receive({ type: 'event', name: 'state', payload: { title: 'Answered at once' } });
+        }
+      },
+    };
+    await act(() => {
+      running = bootstrapView<Demo>(App, { root, transport, store: memoryStore() });
+    });
+    expect(root.querySelector('h1')?.textContent).toBe('Answered at once');
+  });
+
   it('runs commands through the host with their arguments', async () => {
     const host = fakeHost();
     await act(() => {

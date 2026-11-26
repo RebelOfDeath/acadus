@@ -5,7 +5,7 @@ import { openRunLogs } from '../commands';
 import { openProjectFile } from '../files';
 import type { PromotionEditor, PromotionRequest } from '@acadus/core';
 import { chooseTarget } from '../commands';
-import { formatNumber } from './format';
+import { askPromote } from '../../forms/promote';
 
 type Handler = (...args: unknown[]) => unknown;
 
@@ -43,8 +43,6 @@ async function resolveId(context: CommandContext, argument: unknown): Promise<st
     { title: 'Choose an experiment' },
   );
 }
-
-const STATISTICS = ['mean', 'std', 'min', 'max'] as const;
 
 /** The commands of the Experiments view (parity items IDX-04, IDX-09, XC-20). */
 export function experimentsHandlers(context: CommandContext): Record<string, Handler> {
@@ -188,30 +186,23 @@ async function promote(context: CommandContext, argument: unknown): Promise<void
   }
   if (metric === undefined) return;
 
-  let statistic: string | undefined;
-  if (configId !== undefined) {
-    statistic = await prompts.pick(
-      STATISTICS.map((s) => ({ value: s, label: s })),
-      { title: `Which statistic of ${metric}?` },
-    );
-    if (statistic === undefined) return;
-  }
-  const format = await prompts.input({
-    title: 'Number format',
-    prompt: 'A format such as %.3f, or leave empty for the default.',
-    placeholder: formatNumber(0.6154321),
+  // The statistic (for a configuration) and the format, in the two steps of the Promote dialog (IDX-14).
+  const editor = texEditor();
+  const choice = await askPromote(prompts, {
+    label: configId !== undefined ? `${metric} of ${configId}` : metric,
+    withStat: configId !== undefined,
+    hasTexFile: editor !== undefined,
   });
-  if (format === undefined) return;
+  if (choice === undefined) return;
 
   const request: PromotionRequest = {
     experimentId,
     metric,
-    ...(configId !== undefined ? { configId } : {}),
+    ...(configId !== undefined ? { configId, stat: choice.stat } : {}),
     ...(runId !== undefined ? { runId } : {}),
-    ...(statistic !== undefined ? { stat: statistic } : {}),
-    ...(format.trim() !== '' ? { format: format.trim() } : {}),
+    ...(choice.format !== '' ? { format: choice.format } : {}),
   };
-  const result = await view.ports.experiments.promote(request, texEditor());
+  const result = await view.ports.experiments.promote(request, editor);
   if ('error' in result) {
     say('warning', result.error || 'The value could not be promoted.');
     return;
