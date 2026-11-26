@@ -14,13 +14,11 @@ const HARNESS_ID = 'acadus-test.acadus-views-harness';
  */
 describe('the sidebar views', () => {
   let api: HarnessApi;
-  let mainTex: vscode.Uri;
 
   before(async () => {
     const extension = vscode.extensions.getExtension<HarnessApi>(HARNESS_ID);
     assert.ok(extension, 'the views harness is installed in the test host');
     api = await extension.activate();
-    mainTex = vscode.Uri.file(`${api.root}/paper/main.tex`);
     await vscode.commands.executeCommand('workbench.action.closeAllEditors');
   });
 
@@ -132,37 +130,13 @@ describe('the sidebar views', () => {
       }
     });
 
-    it('publishes diagnostics to the Problems panel: an error for the unknown id, a warning for a stale binding', async () => {
-      const get = () =>
-        vscode.languages.getDiagnostics(mainTex).filter((d) => d.source === 'Acadus');
-      await waitFor(() => get().length > 0, 10_000);
-      const diagnostics = get();
-      assert.ok(
-        diagnostics.some(
-          (d) => d.severity === vscode.DiagnosticSeverity.Error && /ghost/.test(d.message),
-        ),
-      );
-      assert.ok(
-        diagnostics.some(
-          (d) => d.severity === vscode.DiagnosticSeverity.Warning && /acc/.test(d.message),
-        ),
-      );
-    });
-
-    it('updates the badge and the diagnostics when the staleness changes, once', async () => {
+    it('updates the badge when the staleness changes', async () => {
       const before = api.views.testing.issues.current.length;
       await api.setStale([]);
       await waitFor(() => api.views.testing.issues.current.length < before, 5_000);
       assert.equal(
         api.views.testing.issuesView.badge?.value,
         api.views.testing.issues.current.length,
-      );
-      await waitFor(
-        () =>
-          !vscode.languages
-            .getDiagnostics(mainTex)
-            .some((d) => d.severity === vscode.DiagnosticSeverity.Warning && d.source === 'Acadus'),
-        5_000,
       );
     });
   });

@@ -15,7 +15,6 @@ import {
   type CommandContext,
 } from './commands';
 import type { ViewsHost } from './host';
-import { IssuesDiagnostics } from './issues/IssuesDiagnostics';
 import { ISSUES_HINT, IssuesTreeProvider, issuesBadge } from './issues/IssuesTree';
 import { OnboardingTracker } from './OnboardingTracker';
 import { OverviewController } from './overview/OverviewController';
@@ -146,7 +145,6 @@ export function registerViews(
   own(issues.onDidRebuild(showIssues));
   own(issuesView.onDidChangeVisibility(() => showIssues(issues.current)));
   showIssues(issues.current);
-  own(new IssuesDiagnostics(hub));
 
   // Webview views.
   const providers: Record<

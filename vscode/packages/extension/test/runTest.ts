@@ -2,7 +2,8 @@
 //
 // Suites (see SUITES below): `active` (a folder with a manifest), `inactive` (a folder without one),
 // `multiroot` (a workspace file with several folders), `import` (a PyCharm project), `review` (the review
-// editor and the forms in the active project), `views` (the sidebar views over fake services, in the iris example).
+// editor and the forms in the active project), `views` (the sidebar views over fake services, in the iris example),
+// `viewcommands` (the commands of the views in the real extension).
 //
 // Environment:
 //   ACADUS_VSCODE_PATH     use this VS Code executable instead of downloading one
@@ -286,6 +287,38 @@ const SUITES: readonly SuiteDefinition[] = [
       await writeFile(
         project.resolve('.vscode', 'settings.json'),
         JSON.stringify({ 'acadus.runner.kind': 'built-in', 'acadus.latex.pdfSync': 'off' }),
+      );
+      return { target: project.dir, projects: [project] };
+    },
+  },
+  {
+    name: 'pdf',
+    userSettings: { 'acadus.ai.backend': 'none' },
+    async open() {
+      // The iris example with its paper compiled by the real latexmk, so the viewer has a PDF with SyncTeX data. The PDF
+      // sync mode is off: the suite compiles when it wants to.
+      const plugin = await pluginCheckout();
+      if (!plugin) return undefined;
+      try {
+        await exec('latexmk', ['-v']);
+        await exec('synctex', ['help']);
+      } catch {
+        return undefined;
+      }
+      const project = await createTempProject(
+        path.join(plugin, 'examples', 'iris-classification'),
+        hostile,
+      );
+      await rm(project.resolve('paper', 'main.pdf'), { force: true });
+      await exec(
+        'latexmk',
+        ['-pdf', '-synctex=1', '-interaction=nonstopmode', '-file-line-error', 'main.tex'],
+        { cwd: project.resolve('paper') },
+      );
+      await mkdir(project.resolve('.vscode'), { recursive: true });
+      await writeFile(
+        project.resolve('.vscode', 'settings.json'),
+        JSON.stringify({ 'acadus.latex.pdfSync': 'off' }),
       );
       return { target: project.dir, projects: [project] };
     },
