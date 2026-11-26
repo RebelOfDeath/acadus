@@ -1021,3 +1021,43 @@ Use `kind: difference` when VS Code forces a change. Use `kotlin-looks-wrong` wh
 - Workstream: E1
 
 > > > > > > > ws/e1-shell
+
+### Compile results reach the Problems panel and the notification through one hook
+
+- Kind: difference
+- Area: MAN-47, MAN-50, decision L13
+- Kotlin: `engine/latex/LaTeXPdfSyncService.kt` (`notifySuccess`, `notifyFailure`)
+- TypeScript: `packages/extension/src/latex/CompileHub.ts`, `packages/extension/src/latex/CompileReporter.ts`, `packages/extension/src/latex/handlers.ts`
+- What differs or looks wrong: The `compileFinished` event does not carry the diagnostics, and the plugin has no compile command.
+- What was done: The extension wraps `LaTeXCompilationService.compileFile` when a workspace builds it, so the result of every compile (command, PDF sync, agent tool) reaches one reporter. It writes the errors and warnings with a line into the `Acadus LaTeX` diagnostic collection (replacing the earlier ones of that folder) and shows the result notification on `compileFinished`: success, a PDF with errors (warning), or a failure with `Show log`. At most one compile notification is open at a time; a result that arrives while one is unanswered goes to the log only. `Acadus: Compile Manuscript` runs `LaTeXPdfSyncService.compile` under a cancellable progress notification.
+- Workstream: E1
+
+### Regenerate flows: empty runs, the Overview link and rewrite approval
+
+- Kind: difference
+- Area: ACT-04, ACT-05, ACT-06, RWR-17
+- Kotlin: `actions/RegenerateAllStaleAction.kt`, `actions/PropagateFromOutputsAction.kt`, `ui/RewriteApprovalFlow.kt`
+- TypeScript: `packages/extension/src/run/`
+- What differs or looks wrong: (1) Regenerate All Stale with nothing stale ends with no message. (2) Propagate from Current Outputs reads the producer from the caret line and does nothing without an editor, so the Overview link does nothing (kotlin-looks-wrong). (3) The approval dialog lets the user edit the proposed passage.
+- What was done: (1) The command says `Nothing is stale.` (2) Without a producer argument and without a binding on the caret line, a quick pick asks for the producer. (3) Each rewrite is shown with `Prompts.approveDiff` (approve or reject, no editing) until the review editor of E5 replaces it. Failures and the summary follow the Kotlin flow; the `acadus-exp` target picker is not offered yet (it needs workstream C5).
+- Workstream: E1
+
+### A push blocked by conflicts is reported, not looped
+
+- Kind: difference
+- Area: OVL-15, OVL-11
+- Kotlin: `actions/PushToOverleafAction.kt`
+- TypeScript: `packages/extension/src/overleaf/handlers.ts`
+- What differs or looks wrong: The Kotlin action reviews the conflicts and pushes again, up to 5 rounds.
+- What was done: A push that finds conflicts sends nothing. The notification shows C7's `overleafPushBlockedMessage` with the action `Pull from Overleaf`, which runs the Pull command and its review. `OVERLEAF_RESOLVE_COMMAND` in core was changed from `Acadus: Sync Overleaf Now` to `Acadus: Pull from Overleaf`, the title the palette shows (a test compares them).
+- Workstream: E1
+
+### The `.tex` file list leaves out what the editor hides
+
+- Kind: difference
+- Area: MAN-17 (file discovery), decision L13
+- Kotlin: `engine/latex/TexFiles.kt`
+- TypeScript: `packages/extension/src/latex/glob.ts`, `packages/extension/src/latex/texExclusions.ts`
+- What differs or looks wrong: The plugin skips the IDE's excluded content folders. VS Code has `files.exclude` and `search.exclude`.
+- What was done: `TexFiles.setExclusion` receives a predicate built from the enabled patterns of both settings (a small glob matcher for `**`, `*`, `?`, classes and alternatives; conditional entries count as off) and is rebuilt when either setting changes.
+- Workstream: E1
