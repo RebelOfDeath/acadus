@@ -109,3 +109,103 @@ Use `kind: difference` when VS Code forces a change. Use `kotlin-looks-wrong` wh
 - What differs or looks wrong: The base hash of a file is the SHA-256 of `git show` output decoded as text, while local and remote hashes are taken from bytes. For a binary file the two can differ, which can cause one spurious update or conflict, never data loss, since transfers copy bytes.
 - What was done: ported as it is. The process runner returns text, so the same decoding happens (invalid sequences become U+FFFD, as with the JVM).
 - Workstream: C7
+
+### FIXED: a zotero-references.json with extra fields read as empty and was then overwritten (REF-11)
+
+- Kind: kotlin-looks-wrong
+- Area: REF-11, DSK-21
+- Kotlin: `adapters/BibSyncService.kt:106` (`trackedReferences`, `json.decodeFromString` without `ignoreUnknownKeys`), `model/ZoteroModel.kt:71` (`TrackedReference`)
+- TypeScript: `packages/core/src/references/BibSyncService.ts`, `packages/core/src/schemas/zoteroReferences.ts`
+- What differs or looks wrong: The Kotlin decoder rejects an object with a field it does not know, the `catch` turns that into an empty list, and the next add writes a new file with only the new reference, so the tracking of every earlier reference is lost. A file written by a newer plugin version, or by hand, is enough.
+- What was done (decision L1): unknown fields are accepted on read and written back unchanged after the known fields, in their original order. The known fields are written in the Kotlin order, with the three library fields left out when they hold their defaults, with 4-space indentation and no trailing newline, so a file saved here diffs cleanly against one saved by PyCharm. A file that is not valid JSON, or whose elements lack a required field or have a field of the wrong type, still reads as empty, as in Kotlin (the next write replaces it).
+- Workstream: C7
+
+### The sidecar is replaced atomically
+
+- Kind: difference
+- Area: DSK-21, REF-11
+- Kotlin: `adapters/BibSyncService.kt:112` (`file.writeText`)
+- TypeScript: `packages/core/src/references/BibSyncService.ts`
+- What differs or looks wrong: Kotlin writes `.acadus/zotero-references.json` in place. The file is shared with the other IDE, and the contracts require `writeFileAtomic` for such files.
+- What was done: the sidecar goes through `FileSystem.writeFileAtomic`. The `.bib` file is written in place (a user file; replacing it could replace a symbolic link).
+- Workstream: C7
+
+### Zotero collection and item pages that are not valid JSON throw
+
+- Kind: kotlin-looks-wrong
+- Area: REF-04, REF-05, REF-06, REF-07
+- Kotlin: `adapters/ZoteroAdapter.kt:160` and `:187` (parsing outside the `try`)
+- TypeScript: `packages/core/src/references/ZoteroAdapter.ts`, `packages/core/src/references/ZoteroParsers.ts`
+- What differs or looks wrong: A collection page or a collection-items page that is not valid JSON, or has a field of the wrong type, makes `fetchCollections` and `fetchCollectionItems` throw, while a failed request is reported quietly. Search, group discovery and the manual group lookup catch the same error.
+- What was done: ported as it is. The parsers follow kotlinx.serialization with unknown keys ignored: a wrong type (a number for a string, a `null`) is an error and a missing field takes its default. Callers of these two methods must handle a rejection.
+- Workstream: C7
+
+### Zotero requests use one 10 second limit
+
+- Kind: difference
+- Area: REF-02 to REF-08
+- Kotlin: `adapters/ZoteroAdapter.kt:39` (5 second connect timeout), `:203` (10 second request timeout)
+- TypeScript: `packages/core/src/references/ZoteroAdapter.ts` (`createZoteroHttp`)
+- What differs or looks wrong: Node's `fetch` has no separate connect timeout.
+- What was done: one `AbortSignal.timeout` of 10 seconds per request. The HTTP function is injectable, so tests use a function or a local server.
+- Workstream: C7
+
+### Zotero collection items are never reported as truncated with the default limits
+
+- Kind: kotlin-looks-wrong
+- Area: REF-05
+- Kotlin: `adapters/ZoteroAdapter.kt:193` (`truncated = items.size > maxItems`)
+- TypeScript: `packages/core/src/references/ZoteroAdapter.ts` (`fetchCollectionItems`)
+- What differs or looks wrong: With the default `maxItems` of 500 and pages of 100, the collected count cannot exceed 500, so `truncated` is never true and the "first 500 shown" text of the Zotero view never appears. The Kotlin test covers only `maxItems = 5`.
+- What was done: ported as it is, with a test for the default and one for `maxItems = 5`.
+- Workstream: C7
+
+### BibSyncService quirks ported as they are
+
+- Kind: kotlin-looks-wrong
+- Area: REF-09, REF-12, REF-14, REF-16
+- Kotlin: `adapters/BibSyncService.kt` (`bibFile`, `addReferences`, `detectConflicts`), `engine/latex/LaTeXBibliographyCheck.kt`
+- TypeScript: `packages/core/src/references/BibSyncService.ts`, `packages/core/src/references/LaTeXBibliographyCheck.ts`
+- What differs or looks wrong: (1) The `zoteroBibPath` setting comment says "relative to the project root"; the code, the docs and the port use the root document's folder, then the manuscript root, then the project root. (2) An item that is already tracked counts as a successful add, so the `.bib` file (an empty one if it was missing) and the sidecar are written again with unchanged content. (3) `detectConflicts` compares a tracked entry with the last entry of that cite key in the file, while remove and replace act on the first. (4) `\bibliography{}` and `\addbibresource{}` in a comment count as declared. (5) Parsing the `.bib` file ignores braces in quoted strings and escaped braces, and stops at the first unmatched brace.
+- What was done: ported as it is.
+- Workstream: C7
+
+### The LaTeX root document and includes come through a seam
+
+- Kind: difference
+- Area: REF-09, REF-16, SUP-23, SUP-25
+- Kotlin: `engine/latex/LaTeXProjectService.kt` (`findRootDocument`, `resolveIncludedFiles`), `engine/latex/LaTeXCompilationService.kt`, `engine/latex/LaTeXPdfSyncService.kt`
+- TypeScript: `packages/core/src/references/ManuscriptLatex.ts`
+- What differs or looks wrong: The root document lookup, the include walk and the compile belong to the LaTeX engine (C3), which has no port in `contracts/`.
+- What was done: `ManuscriptLatex` is a small interface with a service key. The LaTeX engine can register an implementation. Without one, `FallbackManuscriptLatex` finds the root document (the `acadus.latex.rootDocument` setting, else the first `.tex` file with a `\documentclass`, manuscript folder first) and follows `\input`, `\include`, `\subfile`, `\import` and `\subimport`; it cannot compile, so a template migration then reports the compile as failed. It does not read `% !TEX root` magic comments.
+- Workstream: C7
+
+### Overleaf tokens are VS Code secrets, not shared with PyCharm
+
+- Kind: difference
+- Area: OVL-02, AGT-46
+- Kotlin: `settings/OverleafCredentials.kt`
+- TypeScript: `packages/core/src/overleaf/OverleafCredentials.ts`
+- What differs or looks wrong: The Kotlin tokens are in the IDE password safe, which VS Code cannot read.
+- What was done: the same two logical keys (`acadus.overleaf.token:<url>` and `acadus.overleaf.token:default`) in the `SecretStore`, so the first use asks for the token again. Zotero's local API needs no key, so there is no Zotero secret.
+- Workstream: C7
+
+### ARS local scripts: a cancelled first run does not stop the second
+
+- Kind: kotlin-looks-wrong
+- Area: REF-19
+- Kotlin: `adapters/ArsAdapter.kt:143` (the `--json` run, whose cancellation is not checked)
+- TypeScript: `packages/core/src/references/ArsAdapter.ts`
+- What differs or looks wrong: If the first (`--json`) run is cancelled, the second run starts anyway, and only its own cancellation is reported.
+- What was done: ported as it is. With the same cancelled token the second run ends at once and the result is "The citation check was cancelled."
+- Workstream: C7
+
+### Conflict reviews use Prompts.review
+
+- Kind: difference
+- Area: REF-15, OVL-10, decision L11
+- Kotlin: `ui/OverleafConflictFlow.kt`, `ui/ZoteroReferencesPanel.kt` (`PartialAcceptDiffDialog`, `DiffCandidate`)
+- TypeScript: `packages/core/src/overleaf/OverleafSyncService.ts` (`conflictReview`, `reviewConflicts`), `packages/core/src/references/BibSyncService.ts` (`conflictReview`, `resolutionsFromReview`, `reviewConflicts`)
+- What differs or looks wrong: The Kotlin services return data and the UI builds the dialog.
+- What was done: the services build the `ReviewRequest` and apply the returned contents, since both flows are small. Overleaf files keep their sync-root-relative path, local text as `current` and Overleaf text as `incoming`. `.bib` conflicts are labelled `<key> (deleted)` or `<key> (modified)` as in the Kotlin dialog (the label is not a file path), with the current text as `current` and the tracked text as `incoming`.
+- Workstream: C7
