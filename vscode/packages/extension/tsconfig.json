@@ -1,7 +1,8 @@
 {
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
-    "types": ["node", "vscode", "mocha"]
+    "types": ["node", "vscode", "mocha"],
+    "paths": { "virtual:acadus-areas": ["./src/shell/virtualAreas.ts"] }
   },
   "include": ["src", "test"]
 }
