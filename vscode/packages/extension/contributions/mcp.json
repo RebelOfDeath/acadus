@@ -1,0 +1,23 @@
+{
+  "mcpServerDefinitionProviders": [
+    {
+      "id": "acadus.mcpServers",
+      "label": "Acadus"
+    }
+  ],
+  "configuration": [
+    {
+      "id": "acadus.mcp",
+      "title": "Agent tools",
+      "order": 20,
+      "properties": {
+        "acadus.mcp.braveMode": {
+          "type": "boolean",
+          "default": false,
+          "scope": "machine",
+          "markdownDescription": "Run Acadus agent tools that execute code or publish without asking first. Only your user settings count: a value in `.vscode/settings.json` is ignored."
+        }
+      }
+    }
+  ]
+}

@@ -14,6 +14,7 @@ import {
   registerLatexServices,
   registerManifestServices,
   registerMigrationServices,
+  registerOpsServices,
   registerOverleafServices,
   registerPropagationServices,
   registerPythonServices,
@@ -101,4 +102,6 @@ export const CORE_REGISTRATIONS: readonly ServiceRegistration[] = [
   // installer, experiments).
   registerExecServices,
   registerExpServices,
+  // E7: the pending rewrites, Overleaf conflicts and template migration of the MCP tools (per folder).
+  registerOpsServices,
 ];

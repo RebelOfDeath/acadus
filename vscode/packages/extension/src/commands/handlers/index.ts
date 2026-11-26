@@ -32,6 +32,11 @@ export const HANDLER_SOURCES: readonly Source[] = [
     ],
     async () => (await import('../../forms/handlers')).FORM_HANDLERS,
   ),
+  // E7: the MCP server's token rotation and Connect Agents.
+  lazyHandlers<AcadusShell>(
+    ['acadus.mcp.rotateToken', 'acadus.mcp.connectAgents'],
+    async () => (await import('../../mcp/handlers')).mcpHandlers,
+  ),
   lazyHandlers<AcadusShell>(['acadus.importPyCharmSettings'], async () => {
     const { importSettingsHandlers } = await import('./importSettings');
     return importSettingsHandlers;
