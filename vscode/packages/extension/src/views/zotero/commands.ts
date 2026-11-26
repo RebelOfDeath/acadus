@@ -108,15 +108,31 @@ export function zoteroHandlers(context: CommandContext): Record<string, Handler>
             .filter((k): k is string => k !== undefined)
         : [stringArgument(argument, 'citeKey')].filter((k): k is string => k !== undefined);
       if (!view || keys.length === 0) return '';
-      const failures: string[] = [];
-      for (const key of keys) {
-        const outcome = await view.ports.bibliography.remove(key);
-        if (!outcome.success) failures.push(outcome.message);
-      }
+      const outcomes = [];
+      for (const key of keys) outcomes.push(await view.ports.bibliography.remove(key));
       context.reloadZotero('tracked');
-      return failures.length > 0
-        ? failures.join(' ')
-        : `${plural(keys.length - failures.length, 'reference')} removed.`;
+      // An entry that was edited outside Acadus stays, and the person is told why (parity items REF-13 and ACT-74).
+      const edited = outcomes.filter((o) => o.needsConflictResolution);
+      if (edited.length > 0) {
+        const prompts = view.workspace.platform.prompts;
+        void prompts
+          .notify({
+            level: 'warning',
+            message: 'Zotero',
+            detail: edited.map((o) => o.message).join('\n'),
+            actions: [{ id: 'resolve', label: 'Resolve Conflicts…' }],
+          })
+          .then((answer) =>
+            answer === 'resolve'
+              ? vscode.commands.executeCommand('acadus.zotero.resolveConflicts')
+              : undefined,
+          );
+      }
+      const failures = outcomes.filter((o) => !o.success).map((o) => o.message);
+      if (failures.length > 0) return failures.join(' ');
+      return outcomes.length === 1
+        ? (outcomes[0]?.message ?? '')
+        : `${plural(outcomes.length, 'reference')} removed.`;
     },
   };
 }

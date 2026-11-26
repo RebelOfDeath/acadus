@@ -7,7 +7,27 @@ export const OPEN_ISSUE_COMMAND = 'acadus.issues.openIssue';
 
 /** The one-time tip of the Issues view (parity item XC-26). */
 export const ISSUES_HINT =
-  'Click an artifact to open it in the manuscript, right-click for Explain Freshness, or regenerate everything stale with the play button in the header.';
+  'Click an artifact to open it in the manuscript, right-click for Explain Freshness, or regenerate everything stale with the play button in the title bar of this view.';
+
+/** What the view says when there is nothing to list (parity items PRV-35 and XC-59). */
+export const ISSUES_EMPTY = 'Everything is up to date. Nothing is stale, unbound, or broken.';
+
+/**
+ * The message line of the Issues view after a rebuild. With no issues it is the empty text, once the project's state
+ * is live (before that the list is empty only because nothing was computed). With a stale artifact it is the one-time
+ * hint, when the view is showing and the hint was not shown before; any other message goes away.
+ */
+export function issuesMessage(
+  current: string | undefined,
+  issues: readonly { kind: string }[],
+  options: { live: boolean; visible: boolean; takeHint(): boolean },
+): string | undefined {
+  if (issues.length === 0) return options.live ? ISSUES_EMPTY : undefined;
+  if (!issues.some((issue) => issue.kind === 'stale')) return undefined;
+  if (current === ISSUES_HINT) return current;
+  if (options.visible && options.takeHint()) return ISSUES_HINT;
+  return undefined;
+}
 
 /**
  * The Issues view as a native list (parity item PRV-35): manifest problems, stale artifacts, unknown ids and unused

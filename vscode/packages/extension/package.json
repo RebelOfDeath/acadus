@@ -980,6 +980,42 @@
         "icon": "$(question)"
       },
       {
+        "command": "acadus.openDocsForView.overview",
+        "title": "Open Documentation for This View",
+        "category": "Acadus",
+        "icon": "$(question)"
+      },
+      {
+        "command": "acadus.openDocsForView.provenance",
+        "title": "Open Documentation for This View",
+        "category": "Acadus",
+        "icon": "$(question)"
+      },
+      {
+        "command": "acadus.openDocsForView.issues",
+        "title": "Open Documentation for This View",
+        "category": "Acadus",
+        "icon": "$(question)"
+      },
+      {
+        "command": "acadus.openDocsForView.runs",
+        "title": "Open Documentation for This View",
+        "category": "Acadus",
+        "icon": "$(question)"
+      },
+      {
+        "command": "acadus.openDocsForView.experiments",
+        "title": "Open Documentation for This View",
+        "category": "Acadus",
+        "icon": "$(question)"
+      },
+      {
+        "command": "acadus.openDocsForView.zotero",
+        "title": "Open Documentation for This View",
+        "category": "Acadus",
+        "icon": "$(question)"
+      },
+      {
         "command": "acadus.about",
         "title": "About Acadus…",
         "category": "Acadus"
@@ -1423,6 +1459,30 @@
           "when": "false"
         },
         {
+          "command": "acadus.openDocsForView.overview",
+          "when": "false"
+        },
+        {
+          "command": "acadus.openDocsForView.provenance",
+          "when": "false"
+        },
+        {
+          "command": "acadus.openDocsForView.issues",
+          "when": "false"
+        },
+        {
+          "command": "acadus.openDocsForView.runs",
+          "when": "false"
+        },
+        {
+          "command": "acadus.openDocsForView.experiments",
+          "when": "false"
+        },
+        {
+          "command": "acadus.openDocsForView.zotero",
+          "when": "false"
+        },
+        {
           "command": "acadus.overview",
           "when": "acadus.hasManifest"
         },
@@ -1522,6 +1582,11 @@
           "group": "navigation@1"
         },
         {
+          "command": "acadus.regenerateAllStale",
+          "when": "view == acadus.issues",
+          "group": "navigation@1"
+        },
+        {
           "submenu": "acadus.menu",
           "when": "view == acadus.overview",
           "group": "9_acadus"
@@ -1542,32 +1607,32 @@
           "group": "navigation@1"
         },
         {
-          "command": "acadus.openDocsForView",
+          "command": "acadus.openDocsForView.overview",
           "when": "view == acadus.overview",
           "group": "navigation@90"
         },
         {
-          "command": "acadus.openDocsForView",
+          "command": "acadus.openDocsForView.provenance",
           "when": "view == acadus.provenance",
           "group": "navigation@91"
         },
         {
-          "command": "acadus.openDocsForView",
+          "command": "acadus.openDocsForView.issues",
           "when": "view == acadus.issues",
           "group": "navigation@92"
         },
         {
-          "command": "acadus.openDocsForView",
+          "command": "acadus.openDocsForView.runs",
           "when": "view == acadus.runs",
           "group": "navigation@93"
         },
         {
-          "command": "acadus.openDocsForView",
+          "command": "acadus.openDocsForView.experiments",
           "when": "view == acadus.experiments",
           "group": "navigation@94"
         },
         {
-          "command": "acadus.openDocsForView",
+          "command": "acadus.openDocsForView.zotero",
           "when": "view == acadus.zotero",
           "group": "navigation@95"
         }

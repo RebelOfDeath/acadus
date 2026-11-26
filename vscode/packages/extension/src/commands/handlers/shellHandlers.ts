@@ -1,6 +1,7 @@
 import * as vscode from 'vscode';
 import { ProvenanceGraphServiceKey, SecretKeys } from '@acadus/core';
 import { ABOUT, aboutText, latexInstallUrl, urlFor, urlForView } from '../../help/docs';
+import { helpCommandOf } from '../../contributes/commands';
 import { VIEW_IDS } from '../../contributes/menus';
 import type { AcadusShell } from '../../shell/AcadusShell';
 import { notAvailableMessage } from '../CommandRegistry';
@@ -130,5 +131,12 @@ export const SHELL_HANDLERS: Readonly<Record<string, Handler>> = {
   'acadus.reindexProject': reindexProject,
   ...Object.fromEntries(
     VIEW_IDS.map((viewId): [string, Handler] => [viewId, () => focusView(viewId)]),
+  ),
+  // The help button of each view opens that view's page.
+  ...Object.fromEntries(
+    VIEW_IDS.map((viewId): [string, Handler] => [
+      helpCommandOf(viewId),
+      (shell) => openDocsForView(shell, viewId),
+    ]),
   ),
 };

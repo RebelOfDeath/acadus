@@ -262,7 +262,7 @@ describe('the sidebar views', () => {
       const status = await vscode.commands.executeCommand('acadus.zotero.removeFromBibliography', [
         { citeKey: 'kingma2014adam' },
       ]);
-      assert.equal(status, '1 reference removed.');
+      assert.equal(status, 'Removed.');
       assert.deepEqual(
         api.calls.map((c) => [c.name, c.args[0]]),
         [['bibliography.remove', 'kingma2014adam']],
