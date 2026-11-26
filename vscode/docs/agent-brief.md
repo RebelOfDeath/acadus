@@ -51,3 +51,33 @@ Docs, README text, user-facing messages, and comments follow these rules: no em 
 ## Your report
 
 When you finish (or get blocked), reply with: what you did (files and commits), the exact test, lint, and build commands you ran with their summary output, the edge cases you covered, every `PORT_NOTES.md` entry you added, and open questions or contract changes you need from the lead.
+
+## Phase 1 and 2: working in parallel
+
+Several workstreams run at the same time. To keep merges clean:
+
+- Read `docs/contracts.md`, `docs/decisions.md`, and the parity files that list your workstream as owner (`grep -l "Owner:\*\* <ID>" docs/parity/*.md`, or search for your ID). Your definition of done includes every parity item you own: each has a test, or a written reason in your report why it cannot have one yet.
+- Stay inside the folders your workstream owns (table below). If you need a change elsewhere, ask the lead.
+- Each area has `packages/core/src/<area>/index.ts` (its public exports) and `register.ts` (a `ServiceRegistration` that registers its services under their keys). Add one export line for your area to `packages/core/src/index.ts` and nothing else there.
+- New npm dependencies only when needed, pinned with `^` to a current major, licence compatible with Apache 2.0, and named in your report with the reason. Never add a dependency that pulls a native module into the extension bundle.
+- Bundled resources go under `packages/core/resources/<kind>/`, copied unchanged from `git ls-files` of `acadus-plugin/src/main/resources/` (decision L14). Read them through the `Resources` seam.
+- Merge `main` into your branch before you report, and again when the lead tells you main changed; resolve conflicts in your own folders. For `package-lock.json` conflicts, take main's version and run `npm install`.
+- Tests: vitest files next to the code's area under `packages/core/test/<area>/`. Fixtures from the plugin go under `packages/test-fixtures/fixtures/<area>/` with a README naming the source path and commit.
+
+| ID | Workstream | Owns |
+|---|---|---|
+| C1 | Run format, records, fingerprints, exports | `core/src/runformat/`, `core/src/records/`, `core/src/git/` |
+| C2 | Manifest, graph, staleness | `core/src/manifest/`, `core/src/graph/`, `core/src/staleness/`, `core/src/python/`, `core/resources/schemas/` |
+| C3 | LaTeX engine and propagation | `core/src/latex/`, `core/src/propagation/`, `core/src/grounding/`, `core/resources/latex/` |
+| C4 | Agents, AI rewrite, config | `core/src/agents/`, `core/src/ai/`, `core/src/config/`, `core/resources/prompts/`, `core/resources/reference.conf` |
+| C5 | Runners and experiments | `core/src/exec/`, `core/src/exp/` |
+| C6 | Knowledge base, ideation, trajectory | `core/src/kb/`, `core/src/trajectory/`, `core/src/ideation/` |
+| C7 | References, Overleaf, templates, migration, skills | `core/src/references/`, `core/src/overleaf/`, `core/src/scaffold/`, `core/src/migration/`, `core/src/skills/`, `core/resources/templates/`, `core/resources/skills/` |
+| C8 | Implementation | `core/src/implementation/` |
+| E1 | Extension shell | `packages/extension/` except the folders below, the root build scripts |
+| E2 | Editor features | `packages/extension/src/editor/` |
+| E3 | PDF viewer | `packages/extension/src/pdf/`, `packages/webview-ui/src/pdf/` |
+| E4 | UI kit and sidebar views | `packages/webview-ui/src/kit/`, `packages/webview-ui/src/protocol/`, `packages/webview-ui/src/views/`, `packages/extension/src/views/` |
+| E5 | Review editor and forms | `packages/webview-ui/src/review/`, `packages/webview-ui/src/forms/`, `packages/extension/src/review/`, `packages/extension/src/forms/` |
+| E6 | Knowledge base, trajectory, implementation UI | `packages/extension/src/kb/`, `packages/extension/src/implementation/`, `packages/webview-ui/src/trajectory/` |
+| E7 | MCP host and tool ops | `core/src/ops/`, `packages/extension/src/mcp/` |
