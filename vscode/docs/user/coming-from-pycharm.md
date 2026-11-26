@@ -70,7 +70,7 @@ Where the plugin used a dialog or a tab:
 | In PyCharm | In VS Code |
 |---|---|
 | Tools > Acadus menu | The **Acadus** submenu in the Overview view's `...` menu, and the Command Palette (`Acadus: …`) |
-| Acadus tool window with tabs | The Acadus view container in the Activity Bar: Overview, Provenance, Issues, Runs, Experiments, Zotero. The Knowledge Base and the trajectory are editor tabs <!-- verify: E4 --> <!-- verify: E6 --> |
+| Acadus tool window with tabs | The Acadus view container in the Activity Bar: Overview, Provenance, Issues, Runs, Experiments, Zotero. The Knowledge Base and the trajectory are editor tabs <!-- verify: E6 --> |
 | Initialize, Register Producer, Declare Artifact, Explain Freshness, Skill Registry dialogs | Webview forms |
 | The partial accept diff | The review editor, a webview with per-change Accept and Reject. It does not let you type into the current text; edit the file afterwards. Closing the tab discards |
 | Rewrite approval dialog | A diff in the review editor to approve or reject as a whole |

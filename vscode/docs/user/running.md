@@ -50,7 +50,6 @@ producer is remembered in the workspace state (not in `settings.json`, not in gi
 in the quick pick runs `acadus-exp targets check` and lists every check as `ok`, `warning`, or `failed`;
 invalid targets are not offered, and the placeholder names them. Dismissing the quick pick cancels the run.
 The Provenance view's context menu has **Regenerate on Target…** and **Check Target…** for a producer.
-<!-- verify: E4 -->
 **Regenerate All Stale Artifacts** uses the remembered target of each producer, else the manifest's, else the
 default.
 
@@ -77,7 +76,6 @@ connection problem and the job keeps running there. The progress text says so, t
 polling goes on with a delay that grows to 30 s until the host answers or you cancel. If acadus-exp stops
 answering in another way (no output, output that is not JSON, 30 polls in a row), Acadus stops watching and
 says that it lost contact. The run is left as it is, and **Refresh Run Status** in the Runs view asks acadus-exp where it stands.
-<!-- verify: E4 -->
 A run can stay `queued` for hours on a cluster; the watch waits for as long as that takes.
 
 When a producer fails, a notification names it with the exit code and an **Open stderr** button. A timeout
@@ -98,12 +96,10 @@ propagated without that click. A `lost` run (its job is gone without a result) i
 
 ## The Runs view
 
-<!-- verify: E4 -->
-
 | Column | Meaning |
 |---|---|
 | Producer, Started | The producer and when the run was created |
-| State | `queued`, `running`, `finished`, `failed` (with the exit code), `cancelled`, or `lost` |
+| State | `queued`, `running`, `finished`, `failed` (with the exit code), `timed out`, `cancelled`, or `lost` |
 | Runner | `acadus-exp` or `built-in` |
 | Target | The target's name; `local` for the built-in runner |
 | Detail | What a scheduler reports, when the record has it: any key that starts with `scheduler_` or has `slurm` or `pending` in its name, such as `scheduler_state` (`PENDING`, `RUNNING`, and for an ended job `COMPLETED` or `TIMEOUT`) and `scheduler_detail` (why a job is pending, such as `Priority`). Acadus does not know the keys in advance |

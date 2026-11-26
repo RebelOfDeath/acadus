@@ -77,8 +77,7 @@ and cannot be exported (its `tests` read as empty); run the producer again.
 
 Runs of one producer take turns, so two runs never read each other's half-written outputs.
 
-To export a run, right-click it in the **Runs** view and choose **Export Run for acadus-kb**, run
-**Acadus: Export Run for acadus-kb** from the Command Palette (it asks which run), or let an
+To export a run, right-click it in the **Runs** view and choose **Export Run for acadus-kb**, or let an
 agent call `acadus_export_run`. A notification names the file, or says "Run not exported" with the
 reason. The file is `.acadus/exports/<run id>.json` in the **`acadus-run/2`**
 format, at most 1,000,000 bytes (acadus-kb's limit), and is written atomically. `acadus-run/2` is a
@@ -88,7 +87,6 @@ acadus-exp owns the format and exports the same file for its own runs; see its
 `acadus_export_run` takes `format: "acadus-run/1"` for an acadus-kb that does not read `/2` yet. `.acadus/exports/` is local, like `runs/`: a
 project made by Acadus ignores it in git, and an existing project's `.gitignore` needs the line
 `.acadus/exports/`.
-<!-- verify: E4 -->
 
 The file holds:
 
@@ -176,7 +174,6 @@ idea on screen, else the list), from the CodeLens line above a plan or an implem
 Explorer or editor tab context menu on those files, from the context menu of an experiment in the Experiments view, or with the
 agent tool `acadus_idea_trajectory`. It opens as an editor tab (a webview), one per idea: opening the same idea again replaces its tab.
 <!-- verify: E6 -->
-<!-- verify: E4 -->
 <!-- verify: E7 -->
 
 | Kind | From | Dated at |

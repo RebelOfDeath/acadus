@@ -43,7 +43,6 @@ the Get Started walkthrough. The command is also in the Overview's **...** menu 
 **Acadus > Literature Knowledge Base**. The project must be an Acadus project already; if it is not,
 a prompt offers to initialize it first. A modal then asks you to:
 <!-- verify: E6 -->
-<!-- verify: E4 -->
 
 - **Create** a knowledge base in the project. It goes in `literature/`, or wherever
   `acadus.knowledge-base.path` in `.acadus/acadus.conf` points (a path relative to the project

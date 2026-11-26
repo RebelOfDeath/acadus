@@ -14,7 +14,6 @@ The top table lists every file in `.acadus/experiments/` (`acadus-exp experiment
 the idea version it tests, the state (`not-started`, `running`, `complete`, `incomplete`), a progress bar of the
 planned runs (finished, failed or cancelled or lost, in progress), and the problems. An invalid file is listed
 with its problems and cannot run. With one experiment, it is selected for you.
-<!-- verify: E4 -->
 
 The tables below show the selected experiment, on two tabs:
 
@@ -33,7 +32,7 @@ stopped, and the target.
 | Action | What it does |
 |---|---|
 | Refresh (`Acadus: Experiments: Refresh`) | Reads the experiments again. The view also refreshes by itself while one runs |
-| Run | Asks for a target (the quick pick of [Running producers](running.md#targets), preselecting the experiment's own), shows the plan from `acadus-exp experiment run --dry-run` ("8 runs in 4 configurations: 6 to start, 2 already finished at this commit, 0 beyond the budget of one start"), and starts the experiment on **Start** |
+| Run | Asks for a target when more than one is valid (the quick pick of [Running producers](running.md#targets), preselecting the experiment's own), shows the plan from `acadus-exp experiment run --dry-run` ("8 runs in 4 configurations: 6 to start, 2 already finished at this commit, 0 beyond the budget of one start"), and starts the experiment on **Start** |
 | Cancel | `experiment cancel`: the driver stops starting runs and the runs in progress are cancelled |
 | Aggregate | `experiment aggregate`: writes `.acadus/experiments/<id>/aggregate.json` |
 | Open Experiment File | Opens the YAML file |
@@ -41,8 +40,7 @@ stopped, and the target.
 | Promote to Manuscript | Inserts the selected number into the open `.tex` file, see below |
 | Record Result | Records the experiment in the knowledge base, see below |
 
-These actions are in the view's title bar and context menus, and in the Command Palette as `Acadus: Experiments: ...`.
-<!-- verify: E4 -->
+Refresh is in the view's title bar. The other actions are in the toolbar at the top of the view and in the context menus of the rows (which read, for example, `Experiments: Run`), and every action is in the Command Palette as `Acadus: Experiments: ...`. Open Logs and Promote to Manuscript need a selected row, so they do nothing from the Command Palette.
 When every run already finished at this commit, the plan question says so and a **Start** starts them all again
 (`--rerun`).
 
@@ -71,7 +69,6 @@ says whether the macro goes into the open `.tex` file or onto the clipboard. Aca
    the manifest is raised to version 2 if it was version 1),
 2. inserts `\acadusvalue{<artifact id>}` at the caret of the open `.tex` file, and
 3. adopts the current outputs, so the artifact has a fingerprint and the generated values file has the value.
-<!-- verify: E4 -->
 
 The insertion is one undoable edit, and the file is saved.
 
@@ -94,12 +91,11 @@ Aggregate first: with no `aggregate.json` Acadus says so. The standard deviation
 finished run is refused, since it is not defined. With no `.tex` file open the artifact is declared, the macro is
 copied to the clipboard, and a notification says where it came from.
 
-**A single run's value.** On the Runs tab, the context menu has **Promote this run's value**. The aggregate
+**A single run's value.** On the Runs tab, the context menu has **Experiments: Promote to Manuscript**. The aggregate
 cannot hold one run's number, so Acadus writes `.acadus/experiments/<id>/runs/<run id>.json` (format
 `acadus-promoted-run/1`: the run, its configuration, seed, commit, `ended_at`, and its values, read from the state
 file) and binds `$.values.<metric>` of that file. The file keeps the value the run produced even after a rerun
 replaces the run that counts for that seed. Commit it with the manuscript.
-<!-- verify: E4 -->
 
 ## The superseded warning
 
@@ -162,7 +158,6 @@ which form was recorded.
 
 - The tab of the tool window is a view in the Activity Bar. Its actions are commands named
   `Acadus: Experiments: ...`, so each is in the Command Palette as well.
-  <!-- verify: E4 -->
 - The Promote dialog is two prompts (a quick pick, then an input box), and Record Result is a form.
 - The plan question before a start is a modal with **Start** and **Cancel**.
 - The superseded warning is a diagnostic in the Problems panel with a quick fix, and it needs no

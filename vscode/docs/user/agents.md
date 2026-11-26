@@ -34,7 +34,6 @@ template ([Templates](templates.md)) and, with a knowledge base, the `acadus-kb`
 4. For Codex, run `codex mcp add acadus --url "$ACADUS_MCP_URL" --bearer-token-env-var ACADUS_MCP_TOKEN`
    in an integrated terminal of the window.
 <!-- verify: E7 -->
-<!-- verify: E4 -->
 
 The port is kept for the workspace across window reloads, and the token is kept in VS Code's secret
 storage, so a connected agent keeps working after a reload. Claude Code's local-scope entry holds the

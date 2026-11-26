@@ -130,7 +130,6 @@ figure by putting `% acadus:figure id=<artifact id>` on the line before its
 
 Run **Acadus: Regenerate All Stale Artifacts** from the Command Palette, or click
 the play button in the title of the Overview view.
-<!-- verify: E4 -->
 To regenerate one binding, put the caret on it and run **Acadus: Regenerate and
 Propagate**; the command appears in the Command Palette and the editor context
 menu while the caret is on a binding, and a stale binding also offers it as a
@@ -173,7 +172,6 @@ own viewer.
   wizard, and Initialize runs in the folder you have open.
 - The **Tools > Acadus** menu is the Command Palette (`Acadus: ...`) plus an
   **Acadus** submenu in the Overview view's `...` menu.
-  <!-- verify: E4 -->
 - TeXiFy IDEA is not needed. Gutter markers, hover values, inlay hints, and the
   regenerate quick fix are part of Acadus itself.
 - **Acadus: Compile Manuscript** is new; PyCharm compiles from banners and

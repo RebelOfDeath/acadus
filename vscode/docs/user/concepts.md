@@ -87,9 +87,8 @@ artifact shows as never produced until it is regenerated.
 **Acadus: Explain Freshness…** opens a form for a producer. It lists each artifact as fresh or with its
 reason, says whether the inputs hash matches, and shows a table of the inputs with the start of each
 current hash. **Refresh** builds the report again. Run it from the Command Palette (it asks for a
-producer), or from the context menu of a producer or artifact in the Provenance view or a row in the
+producer), or from the context menu of a producer or artifact in the Provenance view or a stale row in the
 Issues view.
-<!-- verify: E4 -->
 See [Troubleshooting](troubleshooting.md).
 
 ## The regeneration loop
@@ -108,7 +107,6 @@ See [Troubleshooting](troubleshooting.md).
 ## Where things show up
 
 The **Acadus** view container, in the Activity Bar, holds six views:
-<!-- verify: E4 -->
 
 | View | Shows |
 |---|---|

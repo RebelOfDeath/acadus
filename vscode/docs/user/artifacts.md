@@ -126,8 +126,7 @@ The inputs are unchanged and the outputs differ, so Acadus reports
 `OUTPUT_DRIFTED`.
 
 **Acadus: Propagate from Current Outputs** works on the producer of an artifact. Run it from the
-context menu of the artifact in the Issues view or the Provenance view,
-<!-- verify: E4 -->
+context menu of a stale artifact in the Issues view or of a producer or artifact in the Provenance view,
 or from the Command Palette: with the caret on the artifact's binding it uses that binding's
 producer, and otherwise it asks which producer. It
 

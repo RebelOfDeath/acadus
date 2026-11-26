@@ -11,8 +11,6 @@ in a remote window), so `git` must be on PATH.
 of the Overview view, or right-click the manuscript root folder in the
 Explorer, **Acadus > Connect to Overleaf…**.
 
-<!-- verify: E4 -->
-
 Acadus asks in two input boxes:
 
 | Box | What to enter |
@@ -33,14 +31,12 @@ state; the token never is a setting. Connecting also adds
 **Acadus: Pull from Overleaf** and **Acadus: Push to Overleaf**, which the
 Command Palette lists once a project is connected, the same entries on the
 manuscript root folder's **Acadus** submenu in the Explorer, or the links on
-the **Overleaf** line of the Overview view, which also shows the last sync. The
+the **Overleaf** line of the Overview view, which also shows the commit of the last sync. The
 submenu only appears on the folder that matches the `acadus.manuscript.root`
 setting. Both commands run under a progress notification with a Cancel button.
 A pull ends with `N file(s) updated from Overleaf.`, and a push with
 `Push finished. N files changed.` or `Push finished. Nothing had changed.` A
 push does not ask for confirmation.
-
-<!-- verify: E4 -->
 
 Sync goes through a hidden clone of the Overleaf project in
 `.acadus/overleaf-shadow/`, which is git-ignored. A push first fetches and

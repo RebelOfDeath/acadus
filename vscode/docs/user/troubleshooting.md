@@ -6,8 +6,7 @@ Right-click a producer or an artifact in the **Provenance** view, or a stale ite
 choose **Explain Freshness**, or run **Acadus: Explain Freshness…** and pick the producer. A form opens with
 each of the producer's artifacts and its staleness reason (a binding that shows an old value appears as a
 value mismatch), whether the recorded and current inputs hash match, and the current hash of every input.
-Clicking an issue opens its binding in the manuscript. [Concepts](concepts.md#staleness) lists the reasons.
-<!-- verify: E4 -->
+Clicking an issue opens the first place in the manuscript that uses the artifact. When nothing uses it, it opens the artifact's output file or its producer's script, and a manifest problem opens the manifest. [Concepts](concepts.md#staleness) lists the reasons.
 
 A project that was last run in PyCharm can show artifacts as changed although nothing changed. Version 1
 fingerprints contain the PyCharm interpreter's path, which VS Code cannot reproduce. The form says so and

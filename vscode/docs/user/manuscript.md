@@ -45,8 +45,6 @@ view: Acadus declares a value artifact that reads
 later, the macro gets a warning with the quick fix **Update to the latest
 result**; see [the superseded warning](experiments.md#the-superseded-warning).
 
-<!-- verify: E4 -->
-
 ## Figures
 
 **Acadus: Bind as Figure**, in the editor's context menu when the caret is on

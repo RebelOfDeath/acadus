@@ -74,7 +74,6 @@ keep the file's `version`. `acadus-exp manifest migrate` rewrites a version 1 fi
 
 Fields that acadus-exp may add to a run record (`scheduler_state`, `scheduler_detail`, a Slurm state, a pending
 reason) appear in the Runs view's **Detail** column without Acadus knowing their names.
-<!-- verify: E4 -->
 
 ## Artifact fields
 
@@ -153,7 +152,6 @@ This declares `m_acc` and `m_f1`. It mixes freely with ordinary
 ## Run records
 
 Every run writes up to three files to `.acadus/runs/`, which the Runs view lists:
-<!-- verify: E4 -->
 `<producer>-<timestamp>.json` (the record), `.out` (stdout), and `.err` (stderr). A stream
 that wrote nothing has no file. The run id is the file's name without `.json`, and the file is
 claimed (created empty) before the command starts, so two runs never take the same name.

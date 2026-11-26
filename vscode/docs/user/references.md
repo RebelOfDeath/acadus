@@ -18,8 +18,6 @@ citations resolve. For a knowledge graph of what the papers say, see
    opens and says so when Zotero cannot be reached. **Acadus: Test Zotero Connection** checks the local
    API on its own and shows the reason when it fails.
 
-<!-- verify: E4 -->
-
 No account or API key is involved, and nothing is stored but these settings.
 They have workspace folder scope, so they live in the folder's
 `.vscode/settings.json`.
@@ -48,11 +46,9 @@ already in the `.bib` file are listed below.
 
 | Part | What it does |
 |---|---|
-| Items | Each item's title, then its authors, year, and DOI; a check marks the ones already in the `.bib` file. Select one or several and choose **Add to Bibliography**, which appends Zotero's own BibTeX export of each. Double-click shows an item in the Zotero app; the context menu also has **Open in Zotero** and **Open DOI** |
-| Toolbar | **Add to Bibliography**, **Add All in Collection** (after a confirmation; items already there or whose cite key collides with an untracked entry are reported, and the file is written once), **Open in Zotero**, **Refresh**, and **Help** |
-| In references.bib | Every reference Acadus added, with its cite key and title; a warning marks one that changed outside Acadus. **Remove** deletes an entry, but only if it has not changed since Acadus wrote it; **Resolve** appears when there is something to review |
-
-<!-- verify: E4 -->
+| Items | Each item's title, then its authors, year, and DOI; a check marks the ones already in the `.bib` file. Select one or several and choose **Add to Bibliography**, which appends Zotero's own BibTeX export of each. Double-click shows an item in the Zotero app; the context menu also has **Zotero: Open in Zotero** and, for an item with a DOI, **Zotero: Open DOI**; **Zotero: Add to Bibliography** shows for an item that is not tracked yet |
+| Toolbar | **Add to Bibliography**, **Add All in Collection** (enabled while a collection is shown; it asks for a confirmation, items already there or whose cite key collides with an untracked entry are reported, and the file is written once) and **Open in Zotero**. **Refresh** and **Help** are in the view's title bar |
+| In references.bib | Every reference Acadus added, with its cite key and title; a warning marks one that changed outside Acadus. the trash button **Remove from Bibliography** deletes an entry, but only if it has not changed since Acadus wrote it; **Resolve N…** appears when there is something to review |
 
 Tracked references are recorded in `.acadus/zotero-references.json`. When
 Zotero is not running, or its local API is off, the item list says so, with
@@ -67,8 +63,6 @@ If nothing in the manuscript references the `.bib` file (no
 includes), Acadus says so in the status line after adding a reference. Every
 bundled template already has the command.
 
-<!-- verify: E4 -->
-
 **Acadus: Zotero Library…** is a shortcut that needs no view. It opens a quick
 pick that searches your personal library as you type (title, author, year),
 and Enter adds the references you ticked to the `.bib` file. Group libraries
@@ -78,11 +72,10 @@ are searched in the Zotero view.
 
 Acadus records the exact text of each entry it writes. When the file changes
 outside Acadus (a hand edit, an Overleaf pull, a teammate's commit), the next
-refresh of the Zotero view, or **Acadus: Zotero: Resolve Conflicts…**, flags
-each tracked entry that was **modified externally** or **deleted externally**.
-The command is in the Command Palette while a conflict exists.
-
-<!-- verify: E4 -->
+refresh of the Zotero view flags
+each tracked entry that was **edited outside Acadus** or **deleted from the .bib file**.
+The **Resolve N…** button in the header of the references list runs **Acadus: Zotero: Resolve Conflicts…**
+while a conflict exists.
 
 **Resolve Conflicts…** opens the [review editor](templates.md#the-review-editor)
 with one item per entry, labelled `<cite key> (modified)` or `<cite key>
@@ -106,8 +99,6 @@ back to the Zotero `.bib` file) and lists the references it could not
 resolve, with the reason (key not found, DOI unreachable), in a modal. When no
 bibliography is found, or ARS fails or cannot be reached, the check says so
 instead of reporting a result.
-
-<!-- verify: E4 -->
 
 It works out of the box: citation checking defaults to the Claude
 Code CLI, and initializing a project registers the ARS plugin in
