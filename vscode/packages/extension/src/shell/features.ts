@@ -1,4 +1,5 @@
 import { activateMcp } from '../mcp';
+import { activatePdf } from '../pdf';
 import { activateReview } from '../review';
 import type { FeatureActivator } from './AcadusShell';
 
@@ -28,6 +29,8 @@ export const FEATURE_ACTIVATORS: readonly FeatureActivator[] = [
       },
     };
   },
+  // E3: the PDF viewer, the preview beside .tex editors and the compile command.
+  activatePdf,
   // E5: the review editor behind Prompts.review. The forms load on their first command (handlers/index.ts).
   activateReview,
   // E7: the MCP server of the window, started once a folder with Acadus is tracked.

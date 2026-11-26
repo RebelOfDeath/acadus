@@ -38,6 +38,7 @@ Run one test file: `npx vitest run packages/core/test/testing/tempProject.test.t
 - Tests that need an external tool use `writeFakeCli` and `runFakeCli` from `@acadus/core/testing`. No test calls a real `claude`, `codex`, or model endpoint.
 - Tests that need a real external tool are named `*.integration.test.ts` and skip when the tool is missing.
 - Extension tests that need the editor go in `packages/extension/test/suite` (mocha, run inside VS Code). Pure checks of the extension's files go in `packages/extension/test/unit` (vitest).
+- The PDF viewer has two more kinds of checks, both needing `latexmk` and `synctex`: the `pdf` suite of `test/runTest.ts` (the viewer inside the real extension, on the iris example), and `packages/extension/test/pdf`, which runs the viewer alone in a small test extension (`node packages/extension/test/pdf/runPdfTests.mjs`) and takes the screenshots in the light, dark and high contrast themes (`node packages/extension/test/pdf/screenshots.mjs --out docs/screenshots/pdf`; `--scenario memory` measures memory on a long document).
 
 ## Guard rails
 

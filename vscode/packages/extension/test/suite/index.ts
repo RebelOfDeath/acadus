@@ -14,6 +14,7 @@ const FILES: Readonly<Record<string, string>> = {
   startup: 'startup.test.js',
   exp: 'exp.test.js',
   mcp: 'mcp.test.js',
+  pdf: 'pdfViewer.test.js',
 };
 
 /** Entry point that VS Code calls inside the extension host. */

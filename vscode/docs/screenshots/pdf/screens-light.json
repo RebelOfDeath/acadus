@@ -1,0 +1,17 @@
+{
+  "theme": "light",
+  "scenario": "screens",
+  "done": true,
+  "shots": [
+    "light-preview.png",
+    "light-forward.png",
+    "light-inverse.png",
+    "light-stale.png",
+    "light-find.png",
+    "light-compile-error.png",
+    "light-missing-fonts.png",
+    "light-standalone.png"
+  ],
+  "webviewPeakRssMB": 763,
+  "memory": []
+}

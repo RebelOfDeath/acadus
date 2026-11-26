@@ -18,3 +18,4 @@ All notable changes to the extension are listed here. The format follows
 - Guard tests: `packages/core` never imports `vscode`, only `packages/core/src/agents/claudecli/` builds a `claude` command line, and the activation events stay limited.
 - Test helpers in `packages/core`: temporary project from a fixture folder, and a scripted fake CLI.
 - CI on pull requests and `main`, and a release workflow that attaches the VSIX to a GitHub release.
+- PDF viewer on pdf.js: a preview beside `.tex` editors and a custom editor for `.pdf` files (priority option), with lazy rendering, a 96 MB page cache, zoom, page navigation, find, reload without flicker, a banner when the PDF is out of date, forward SyncTeX that follows the caret, inverse SyncTeX on double-click and Cmd or Ctrl and click, and `Acadus: Compile Manuscript` with its result messages and Problems entries.
