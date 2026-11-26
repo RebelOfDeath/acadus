@@ -17,7 +17,6 @@ import {
   registerOverleafServices,
   registerScaffoldServices,
   resolveSettings,
-  type ToolHandlers,
 } from '../../src';
 import { SettingsOps } from '../../src/ops/SettingsOps';
 import { settingsTools } from '../../src/ops/tools/settings';

@@ -123,7 +123,7 @@ export class SettingsOps {
   }
 
   private rawText(key: SettingKey): string {
-    return String(this.raw(key) as string | number | boolean);
+    return String(this.platform.settings.get(key) as unknown as string | number | boolean);
   }
 
   private async write(
