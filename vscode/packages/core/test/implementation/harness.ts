@@ -315,6 +315,9 @@ export async function createHarness(
     ],
   });
   const agents = new AgentScript(fake, platform);
+  // Hermetic: whether acadus-exp is installed on the machine must not change the job's MCP servers. A test that
+  // wants the server turns the setting on and names a program.
+  await platform.settings.update('acadus.implementation.mcp.exp', false, 'user');
   await platform.settings.update('acadus.implementation.worktreeRoot', worktrees, 'workspace');
 
   const git = (dir = base) => new GitWork(platform.process, dir);

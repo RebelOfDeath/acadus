@@ -304,6 +304,45 @@ describe('Tree', () => {
     expect(selectedId()).toBe('tree-lib');
   });
 
+  it('selects the item that was clicked, not the first one, when the click gives the tree its focus', async () => {
+    function Unselected() {
+      const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set(['lib']));
+      const [selected, setSelected] = useState<string | undefined>();
+      return (
+        <Tree
+          label="Collections"
+          nodes={nodes}
+          expanded={expanded}
+          onExpandedChange={setExpanded}
+          selected={selected}
+          onSelect={setSelected}
+        />
+      );
+    }
+    view = await mount(<Unselected />);
+    await click(items()[2] as HTMLElement);
+    expect(selectedId()).toBe('tree-b');
+  });
+
+  it('selects the first item when the keyboard focuses a tree with no selection', async () => {
+    function Unselected() {
+      const [selected, setSelected] = useState<string | undefined>();
+      return (
+        <Tree
+          label="Collections"
+          nodes={nodes}
+          expanded={new Set(['lib'])}
+          onExpandedChange={() => undefined}
+          selected={selected}
+          onSelect={setSelected}
+        />
+      );
+    }
+    view = await mount(<Unselected />);
+    await act(() => tree().focus());
+    expect(selectedId()).toBe('tree-lib');
+  });
+
   it('activates the selected item with Enter', async () => {
     const onActivate = vi.fn();
     view = await mount(<Demo onActivate={onActivate} />);

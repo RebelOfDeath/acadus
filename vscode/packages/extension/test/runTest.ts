@@ -2,7 +2,8 @@
 //
 // Suites (see SUITES below): `active` (a folder with a manifest), `inactive` (a folder without one),
 // `multiroot` (a workspace file with several folders), `import` (a PyCharm project), `review` (the review
-// editor and the forms in the active project).
+// editor and the forms in the active project), `views` (the sidebar views over fake services, in the iris example),
+// `viewcommands` (the commands of the views in the real extension).
 //
 // Environment:
 //   ACADUS_VSCODE_PATH     use this VS Code executable instead of downloading one
@@ -42,6 +43,8 @@ interface SuiteDefinition {
   readonly userSettings?: Record<string, unknown>;
   /** Environment variables of the test window. */
   readonly env?: Record<string, string>;
+  /** Run the views harness (test/views-harness) instead of the extension. See scripts/prepare-views-harness.mjs. */
+  readonly harness?: boolean;
 }
 
 /** The checkout of the Kotlin plugin, which holds the example projects. `ACADUS_PLUGIN_PATH` overrides the search. */
@@ -302,6 +305,107 @@ const SUITES: readonly SuiteDefinition[] = [
     },
   },
   {
+    name: 'pdf',
+    userSettings: { 'acadus.ai.backend': 'none' },
+    async open() {
+      // The iris example with its paper compiled by the real latexmk, so the viewer has a PDF with SyncTeX data. The PDF
+      // sync mode is off: the suite compiles when it wants to.
+      const plugin = await pluginCheckout();
+      if (!plugin) return undefined;
+      try {
+        await exec('latexmk', ['-v']);
+        await exec('synctex', ['help']);
+      } catch {
+        return undefined;
+      }
+      const project = await createTempProject(
+        path.join(plugin, 'examples', 'iris-classification'),
+        hostile,
+      );
+      await rm(project.resolve('paper', 'main.pdf'), { force: true });
+      await exec(
+        'latexmk',
+        ['-pdf', '-synctex=1', '-interaction=nonstopmode', '-file-line-error', 'main.tex'],
+        { cwd: project.resolve('paper') },
+      );
+      await mkdir(project.resolve('.vscode'), { recursive: true });
+      await writeFile(
+        project.resolve('.vscode', 'settings.json'),
+        JSON.stringify({ 'acadus.latex.pdfSync': 'off' }),
+      );
+      return { target: project.dir, projects: [project] };
+    },
+  },
+  {
+    name: 'viewcommands',
+    userSettings: { 'acadus.ai.backend': 'none' },
+    async open() {
+      // The real extension over the iris example: the commands of the views through the shell's registry.
+      const plugin = await pluginCheckout();
+      if (!plugin) return undefined;
+      const project = await createTempProject(
+        path.join(plugin, 'examples', 'iris-classification'),
+        hostile,
+      );
+      await mkdir(project.resolve('.vscode'), { recursive: true });
+      await writeFile(
+        project.resolve('.vscode', 'settings.json'),
+        JSON.stringify({ 'acadus.runner.kind': 'built-in', 'acadus.latex.pdfSync': 'off' }),
+      );
+      return { target: project.dir, projects: [project] };
+    },
+  },
+  {
+    name: 'views',
+    harness: true,
+    async open() {
+      const plugin = await pluginCheckout();
+      if (!plugin) return undefined;
+      const project = await createTempProject(
+        path.join(plugin, 'examples', 'iris-classification'),
+        hostile,
+      );
+      // Run records for the Runs view: one that finished, one that failed with an error file, one still running.
+      await mkdir(project.resolve('.acadus', 'runs'), { recursive: true });
+      const record = (id: string, extra: Record<string, unknown>) =>
+        writeFile(
+          project.resolve('.acadus', 'runs', `${id}.json`),
+          JSON.stringify({
+            schema_version: 2,
+            run_id: id,
+            producer_id: 'train',
+            runner: 'built-in',
+            state_history: [],
+            script: 'scripts/train.py',
+            ...extra,
+          }),
+        );
+      await record('train-ok', {
+        state: 'finished',
+        timestamp: '2026-11-26T10:00:00Z',
+        exit_code: 0,
+        duration_ms: 900,
+      });
+      await record('train-bad', {
+        state: 'failed',
+        timestamp: '2026-11-26T11:00:00Z',
+        exit_code: 2,
+        duration_ms: 400,
+        stderr_file: 'train-bad.err',
+      });
+      await writeFile(
+        project.resolve('.acadus', 'runs', 'train-bad.err'),
+        'Traceback: it failed\n',
+      );
+      await record('train-live', {
+        state: 'running',
+        runner: 'acadus-exp',
+        timestamp: '2026-11-26T12:00:00Z',
+      });
+      return { target: project.dir, projects: [project] };
+    },
+  },
+  {
     name: 'import',
     async open() {
       const project = await withPdf(
@@ -311,6 +415,14 @@ const SUITES: readonly SuiteDefinition[] = [
     },
   },
 ];
+
+/** The views harness as an extension folder (see scripts/prepare-views-harness.mjs). */
+async function prepareHarness(): Promise<string> {
+  const { stdout } = await exec(process.execPath, [
+    path.join(repoRoot, 'scripts', 'prepare-views-harness.mjs'),
+  ]);
+  return stdout.trim().split('\n').at(-1) ?? '';
+}
 
 async function runSuite(definition: SuiteDefinition): Promise<void> {
   const userData = await mkdtemp(path.join(os.tmpdir(), 'acadus-vscode-user-'));
@@ -333,9 +445,15 @@ async function runSuite(definition: SuiteDefinition): Promise<void> {
         ? { vscodeExecutablePath: executable }
         : { version: process.env['ACADUS_VSCODE_VERSION'] ?? minimumVersion() }),
       cachePath: path.join(repoRoot, '.vscode-test'),
-      extensionDevelopmentPath,
+      extensionDevelopmentPath: definition.harness
+        ? await prepareHarness()
+        : extensionDevelopmentPath,
       extensionTestsPath: path.join(__dirname, 'suite', 'index.js'),
-      extensionTestsEnv: { ACADUS_SUITE: definition.name, ...definition.env },
+      extensionTestsEnv: {
+        ACADUS_SUITE: definition.name,
+        ...definition.env,
+        ...(definition.harness ? { ACADUS_HARNESS_PROJECT: opened.target } : {}),
+      },
       launchArgs: [
         opened.target,
         '--disable-extensions',

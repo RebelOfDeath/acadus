@@ -4,6 +4,7 @@ import type {
   OverviewLink,
   OverviewState,
 } from '@acadus/webview-ui/views/overview/protocol';
+import { OPEN_FILE_COMMAND } from '../commandIds';
 import { countProject } from '../model/provenance';
 import type { ProjectSnapshot } from '../ProjectModel';
 
@@ -138,7 +139,7 @@ function features(input: OverviewInputs): OverviewFeature[] {
         'Declare which script produces each figure and number. Acadus fingerprints its inputs and marks results stale when code or data change.',
       links: [
         link('Register producer…', 'acadus.registerProducer'),
-        link('Open manifest', 'acadus.views.openFile', ['.acadus/manifest.yaml']),
+        link('Open manifest', OPEN_FILE_COMMAND, ['.acadus/manifest.yaml']),
       ],
       topic: 'declaring-artifacts',
     },

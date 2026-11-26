@@ -1,0 +1,57 @@
+{
+  "steps": [
+    { "op": "openTex", "file": "__PROJECT__/paper/main.tex", "line": 1 },
+    { "op": "openPreview" },
+    { "op": "sleep", "ms": 900 },
+    { "op": "marker", "name": "shot:__THEME__-preview" },
+    { "op": "goto", "line": 99 },
+    { "op": "forward" },
+    { "op": "sleep", "ms": 500 },
+    { "op": "marker", "name": "shot:__THEME__-forward" },
+    { "op": "sleep", "ms": 2200 },
+    { "op": "goto", "line": 1 },
+    { "op": "sleep", "ms": 1200 },
+    { "op": "marker", "name": "click:meta:Provenance-Tracked" },
+    { "op": "waitInverse", "timeoutMs": 8000 },
+    { "op": "sleep", "ms": 300 },
+    { "op": "marker", "name": "shot:__THEME__-inverse" },
+    { "op": "sleep", "ms": 1200 },
+    {
+      "op": "editAppend",
+      "file": "__PROJECT__/paper/main.tex",
+      "text": "\n% edited after the compile\n"
+    },
+    { "op": "save" },
+    { "op": "sleep", "ms": 1500 },
+    { "op": "marker", "name": "shot:__THEME__-stale" },
+    { "op": "command", "id": "acadus.pdf.find" },
+    { "op": "sleep", "ms": 400 },
+    { "op": "marker", "name": "type:accuracy" },
+    { "op": "sleep", "ms": 1200 },
+    { "op": "marker", "name": "shot:__THEME__-find" },
+    {
+      "op": "replaceInFile",
+      "file": "__PROJECT__/paper/main.tex",
+      "from": "\\documentclass{article}",
+      "to": "\\documentclass{acadus-no-such-class}"
+    },
+    { "op": "command", "id": "acadus.compile" },
+    { "op": "sleep", "ms": 6000 },
+    { "op": "marker", "name": "shot:__THEME__-compile-error" },
+    { "op": "command", "id": "notifications.clearAll" },
+    {
+      "op": "replaceInFile",
+      "file": "__PROJECT__/paper/main.tex",
+      "from": "\\documentclass{acadus-no-such-class}",
+      "to": "\\documentclass{article}"
+    },
+    { "op": "command", "id": "acadus.compile" },
+    { "op": "sleep", "ms": 6000 },
+    { "op": "openPdf", "file": "__PROJECT__/paper/needs-symbol.pdf" },
+    { "op": "sleep", "ms": 2000 },
+    { "op": "marker", "name": "shot:__THEME__-missing-fonts" },
+    { "op": "openPdf", "file": "__PROJECT__/figures/confusion_matrix.pdf" },
+    { "op": "sleep", "ms": 1500 },
+    { "op": "marker", "name": "shot:__THEME__-standalone" }
+  ]
+}

@@ -239,6 +239,9 @@ describe('SyncTeX with the real tool (MAN-62)', () => {
     const forward = await sync.forward(path.join(dir.dir, 'paper', 'main.tex'), 4, pdf);
     expect(forward).toBeDefined();
     expect(forward!.page).toBe(1);
+    // The box of the line has a width and a height on the page (real synctex output).
+    expect(forward!.width).toBeGreaterThan(0);
+    expect(forward!.height).toBeGreaterThan(0);
     const inverse = await sync.inverse(forward!.page, forward!.x, forward!.y, pdf);
     expect(inverse).toBeDefined();
     expect(path.basename(inverse!.filePath)).toBe('main.tex');

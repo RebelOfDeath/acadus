@@ -1012,6 +1012,96 @@ Use `kind: difference` when VS Code forces a change. Use `kotlin-looks-wrong` wh
 
 > > > > > > > ws/e1-shell
 
+### PDF inverse sync works with double-click and Cmd or Ctrl and click
+
+- Kind: difference
+- Area: MAN-64, ACT-83, decision L18
+- Kotlin: `ui/latex/PdfPreviewPanel.kt` (`handleDoubleClick`)
+- TypeScript: `packages/webview-ui/src/pdf/controller.ts` (`inverseAt`), `packages/webview-ui/src/pdf/model/syncMath.ts` (`isSyncModifier`)
+- What differs or looks wrong: The plugin jumps to the source on a double-click only. The viewer has a text layer, where a double-click selects a word.
+- What was done: A double-click and a Cmd click (macOS) or Ctrl click (other systems) both jump to the source, and both clear the text selection they made. In a PDF with SyncTeX data a word cannot be selected by double-click; drag selection and copy work as usual. The first-use hint names both gestures.
+- Workstream: E3
+
+### One PDF preview serves a PDF
+
+- Kind: difference
+- Area: MAN-53, MAN-59, ACT-81
+- Kotlin: `ui/latex/AcadusLaTeXEditorWithPreview.kt`, `ui/latex/LaTeXPreviewFileEditorProvider.kt`
+- TypeScript: `packages/extension/src/pdf/preview.ts` (`openPreview`)
+- What differs or looks wrong: The plugin makes a preview panel for each `.tex` file, every one resolving to the root PDF. VS Code cannot hide its text editor, so the preview is a side panel.
+- What was done: The command `acadus.openPdfPreview` opens one preview per PDF and reveals it when it exists, so two `.tex` files of one manuscript show the same preview at the same position. The preview opens automatically beside the first `.tex` editor of a session only when `acadus.pdf.openPreviewAutomatically` is on. The panel title is `PDF Preview`.
+- Workstream: E3
+
+### The Compile button compiles the folder of its preview
+
+- Kind: kotlin-looks-wrong
+- Area: MAN-55, ACT-82
+- Kotlin: `ui/latex/PdfPreviewPanel.kt` (`StaleBanner`)
+- TypeScript: `packages/extension/src/pdf/register.ts` (`acadus.compile`), `packages/webview-ui/src/pdf/controller.ts` (`compile`)
+- What differs or looks wrong: The banner's Compile button picks `ProjectManager.openProjects.firstOrNull()`, which is the wrong project when several are open.
+- What was done: The button runs `acadus.compile` with the PDF's path, and the command compiles the workspace folder that holds that path. Without an argument it uses the folder of the active editor, then the only open folder.
+- Workstream: E3
+
+### Page cache budget of the PDF viewer
+
+- Kind: difference
+- Area: MAN-57, XC-40, decision L18
+- Kotlin: `ui/latex/PdfPreviewPanel.kt:107` (`RENDER_CACHE_BYTES`), `CHANGELOG.md`
+- TypeScript: `packages/webview-ui/src/pdf/model/cache.ts`, `packages/webview-ui/src/pdf/PdfViewer.ts`
+- What differs or looks wrong: The working tree caps the page cache at 128 MB and commit d4e8d2c and the changelog say 192 MB; one of them is stale. The plugin also keeps at most 12 pages and drops the cache after 30 s hidden.
+- What was done: 96 MB of canvases per viewer (measured in docs/spikes/pdf-viewer.md), pages in the render window are never released, and the farthest pages go first. There is no page count limit. A hidden viewer is destroyed by VS Code (`retainContextWhenHidden` is false) and restores its page, fraction and zoom from `getState`, so no 30 s timer exists.
+- Workstream: E3
+
+### Forward SyncTeX follows the caret line for scrolling too
+
+- Kind: kotlin-looks-wrong
+- Area: MAN-63, XC-41
+- Kotlin: `ui/latex/AcadusLaTeXEditorWithPreview.kt` (`scheduleSync`), `docs/manuscript.md`
+- TypeScript: `packages/extension/src/pdf/ForwardSyncScheduler.ts`
+- What differs or looks wrong: The documentation says the PDF follows the line at the middle of the source view while scrolling; the code uses the caret line for both triggers.
+- What was done: Ported as the code behaves (decision L18). A scroll event right after a caret move is ignored, and a scroll for a line already shown at the same PDF version runs no `synctex` process. The setting `acadus.pdf.followCaret` (default on) turns following off, since following every caret move is disruptive when a PDF is read alone.
+- Workstream: E3
+
+### The PDF viewer ships no character maps and no standard font files
+
+- Kind: difference
+- Area: MAN-57, decision L18
+- Kotlin: `ui/latex/PdfPreviewPanel.kt` (PDF box renders with its own font handling)
+- TypeScript: `packages/webview-ui/src/pdf/model/binaryData.ts`, `packages/webview-ui/src/pdf/loader.ts`
+- What differs or looks wrong: pdf.js reads `cmaps/` (1.2 MB) and `standard_fonts/` (0.8 MB) for documents that do not embed what they need. LaTeX output embeds its fonts.
+- What was done: Neither folder is bundled. The binary data factory serves the wasm decoders and refuses the other two kinds, so pdf.js falls back to a system font and the viewer shows a banner that says the PDF uses fonts or character maps that are not embedded, with a button that opens the file in the system viewer. In a browser pdf.js uses system fonts for the standard 14 fonts, so in practice the banner shows for predefined CJK character maps and for Symbol and ZapfDingbats.
+- Workstream: E3
+
+### The `.pdf` editor has priority option, and two commands switch the default
+
+- Kind: difference
+- Area: MAN-60, decision L18
+- Kotlin: `ui/latex/AcadusPdfFileEditorProvider.kt`
+- TypeScript: `packages/extension/contributions/pdf.json`, `packages/extension/src/pdf/defaultViewer.ts`
+- What differs or looks wrong: The plugin registers its viewer for every PDF unless the marketplace viewer is installed. A VS Code custom editor with priority `default` would replace the viewer a user already has.
+- What was done: Priority `option`. Acadus opens PDFs itself from its own actions (`Open PDF` in the compile notification, `Open in Acadus PDF Viewer` in the Explorer and the editor tab menu). `Acadus: Use Acadus PDF Viewer for PDF Files` sets `workbench.editorAssociations` for `*.pdf` in the user settings after a confirmation, and `Acadus: Use VS Code's Default for PDF Files` removes it. A setting that steps aside for LaTeX Workshop's viewer is not needed, since nothing is replaced unless the user asks.
+- Workstream: E3
+
+### The last view of each PDF is kept in workspace state
+
+- Kind: difference
+- Area: MAN-59
+- Kotlin: `engine/latex/LaTeXPdfViewStateService.kt`
+- TypeScript: `packages/extension/src/pdf/ViewStateStore.ts`
+- What differs or looks wrong: The plugin keeps the last page and offset in memory only, so a restart opens page 1 again.
+- What was done: The viewer saves page, fraction of the page and zoom for each PDF (100 PDFs at most, the least recently used go first) in `workspaceState` a moment after the last scroll, and mirrors the page and offset into core's `LaTeXPdfViewStateService`. A new preview and a restarted window open there. The webview's own `getState` wins for a viewer that was hidden and shown again.
+- Workstream: E3
+
+### Forward SyncTeX band uses the width of the box
+
+- Kind: difference
+- Area: MAN-63
+- Kotlin: `engine/latex/SyncTeXService.kt` (`parseViewOutput`)
+- TypeScript: `packages/extension/src/pdf/CoreLatexBackend.ts`, `packages/webview-ui/src/pdf/model/syncMath.ts`
+- What differs or looks wrong: The plugin's `parseViewOutput` ignores the `W:` line of `synctex view`, so its band spans the page width.
+- What was done: C3's `SyncTeXService.forward` returns `width` (the `W:` box) when synctex prints one. The viewer limits the band to that box, which matters in a two-column paper, and uses the full line width when `width` is absent.
+- Workstream: E3
+
 ### The review editor chooses per change and does not edit the current text
 
 - Kind: difference
@@ -1352,6 +1442,86 @@ Use `kind: difference` when VS Code forces a change. Use `kotlin-looks-wrong` wh
 - What was done: Both use the same retry. Without a git user the refusal comes back as it did. The arguments of the first call are the ones the Kotlin tests pin.
 - Workstream: C6
 
+### Provenance and Issues open on a single click
+
+- Kind: difference
+- Area: ACT-49, PRV-34, PRV-35
+- Kotlin: `ui/AcadusToolWindowFactory.kt` (`ProvenancePanel`, `IssuesPanel`: double click)
+- TypeScript: `packages/extension/src/views/provenance/ProvenanceTree.ts`, `packages/extension/src/views/issues/IssuesTree.ts`
+- What differs or looks wrong: The plugin opens a node on a double click. VS Code trees open an item on a single click, and a click that selects a row also runs its command.
+- What was done: The tree items carry a command (`acadus.provenance.openNode`, `acadus.issues.openIssue`) that opens what the plugin's double click opened. The Runs and Experiments tables keep Enter and double click, since they are tables inside a page.
+- Workstream: E4
+
+### The one-time hints are a view message and a banner
+
+- Kind: difference
+- Area: XC-26
+- Kotlin: `ui/AcadusToolWindowFactory.kt` (`GotItTooltip`, ids `acadus.gotit.stale` and `acadus.gotit.failedrun`)
+- TypeScript: `packages/extension/src/views/index.ts`, `packages/extension/src/views/Hints.ts`, `packages/extension/src/views/runs/RunsController.ts`
+- What differs or looks wrong: VS Code has no tooltip that points at a view.
+- What was done: The stale hint is the message line of the Issues tree view (text adapted from "double-click" to "click"). The failed-run hint is a dismissible banner above the Runs table. Each shows once per install, recorded in the extension's global state under the Kotlin ids.
+- Workstream: E4
+
+### Run and experiment views refresh from events and file watchers, not a 4 second timer
+
+- Kind: difference
+- Area: XC-44, RUN-48, IDX-05, PRV-37
+- Kotlin: `ui/AcadusToolWindowFactory.kt` (`RunsPanel`, the 4 s `Timer`), `ui/ExperimentsPanel.kt`
+- TypeScript: `packages/extension/src/views/runs/RunsController.ts`, `packages/extension/src/views/experiments/ExperimentsController.ts`, `packages/extension/src/views/ProjectModel.ts`
+- What differs or looks wrong: The plugin re-reads the records every 4 seconds while a run is active. The brief for the port forbids polling in views.
+- What was done: The views listen to `runsChanged`, `runStarted`, `runProgress`, `runFinished`, `experimentsChanged` and `propagationCompleted`, and to a file watcher on `.acadus/runs/*.json` and `.acadus/experiments/**` for changes made by acadus-exp itself. Bursts are collected for 150 ms. A view that is hidden pushes nothing and updates when it is shown. The Overview, Provenance and Issues views share one recomputation per burst (`ProjectModel`).
+- Workstream: E4
+
+### Context menus of the webview views are `webview/context` menus
+
+- Kind: difference
+- Area: RUN-50, IDX-04, REF-26, REF-30
+- Kotlin: `ui/AcadusToolWindowFactory.kt`, `ui/ExperimentsPanel.kt`, `ui/ZoteroReferencesPanel.kt` (popup menus)
+- TypeScript: `packages/extension/contributions/views.json`, `packages/webview-ui/src/kit/components/Table.tsx`
+- What differs or looks wrong: `view/item/context` menus exist only for tree views. A menu entry has one static title, so "Add to Bibliography" does not become "Add N to Bibliography".
+- What was done: Rows carry `data-vscode-context`, and the entries are `webview/context` menus whose `when` clauses read those keys (`runActive`, `experimentCanCancel`, `zoteroMissingCount`). The command receives the context object, which the commands read with `producerIdFrom`, `runIdFrom` and `experimentIdFrom`. The Experiments toolbar is inside the page, since a view title button cannot carry the selected experiment. E1's tree-style menu entries for these three views and its `viewsWelcome` entry for Experiments (webview views show no welcome content) were removed from `src/contributes/`; the page shows the note itself.
+- Workstream: E4
+
+### The Issues view is a tree view
+
+- Kind: difference
+- Area: PRV-35, ACT-54
+- Kotlin: `ui/AcadusToolWindowFactory.kt` (`IssuesPanel`, a list)
+- TypeScript: `packages/extension/src/contributes/views.ts`, `packages/extension/src/views/issues/IssuesTree.ts`
+- What differs or looks wrong: E1 declared the view as a webview. A tree gives the view badge, native keyboard and context menus, and one list for the rows.
+- What was done: `acadus.issues` is a tree view with the plugin's rows in the plugin's order and the badge `TreeView.badge`. The context menu entries apply to `issue.stale` rows only. The Problems panel entries of PRV-35 are not published by the view: E1 publishes manifest and graph problems at their lines and E2 the stale and unknown bindings.
+- Workstream: E4
+
+### Artifacts in the Provenance tree show their freshness as the icon
+
+- Kind: difference
+- Area: PRV-34
+- Kotlin: `ui/AcadusToolWindowFactory.kt` (`ProvenancePanel`: kind icon, reason in red text)
+- TypeScript: `packages/extension/src/views/provenance/ProvenanceTree.ts`, `packages/webview-ui/src/protocol/freshness.ts`
+- What differs or looks wrong: The plugin shows an image or value icon and writes the reason in red. A tree item description has no colour.
+- What was done: The icon is the freshness state (a codicon in a theme colour: passed, warning, failed, info, skipped) and the description keeps `kind, path` and the lower-case reason. Producers and inputs use the file icon of the editor's icon theme.
+- Workstream: E4
+
+### A multi-root window shows the project of the active editor
+
+- Kind: difference
+- Area: XC-57, XC-37
+- Kotlin: none (an IDE window has one project)
+- TypeScript: `packages/extension/src/views/ActiveProject.ts`, `packages/extension/src/views/ProjectHub.ts`
+- What differs or looks wrong: The sidebar has one set of views, and a window can hold several Acadus projects.
+- What was done: The views show the project that contains the file in focus and keep the last one while focus is elsewhere. The Provenance view names the project in its description when there are several.
+- Workstream: E4
+
+### The Zotero view lists libraries and collections in one tree above the items
+
+- Kind: difference
+- Area: REF-24
+- Kotlin: `ui/ZoteroReferencesPanel.kt` (collection tree on the left, items on the right)
+- TypeScript: `packages/webview-ui/src/views/zotero/ZoteroApp.tsx`
+- What differs or looks wrong: A sidebar is too narrow for two columns.
+- What was done: The panes are stacked (collections, items, the references in the `.bib` file) with draggable dividers. The library picker, the search field, the texts and the behaviour (REF-25 to REF-30) are the plugin's. Collections of all libraries load when the view opens, as in the plugin.
+- Workstream: E4
+
 ### Startup compile honours the PDF sync mode and skips a missing engine
 
 - Kind: difference
@@ -1381,3 +1551,13 @@ Use `kind: difference` when VS Code forces a change. Use `kotlin-looks-wrong` wh
 - What differs or looks wrong: Regenerate and Propagate asked for a target only through the Kotlin dialog.
 - What was done: Regenerate and Propagate asks with E5's quick pick (with the Check target button) when acadus-exp is the runner and more than one valid target exists, preselects by C5's rules, remembers the choice in workspace state and passes none for the implicit local target. Open Run Logs opens the stderr file, else the stdout file, of a run found in any tracked folder.
 - Workstream: E1
+
+### FIXED: with no recorded base, a push right after a pull overwrote the Overleaf edit
+
+- Kind: kotlin-looks-wrong
+- Area: OVL-07, OVL-09, OVL-11, decision L2
+- Kotlin: `adapters/OverleafSyncAdapter.kt:205` (no base means every file that differs on both sides is a conflict), `:249` (the base is set after every merge)
+- TypeScript: `packages/core/src/overleaf/OverleafSyncService.ts` (`baseCommit`, `conflictMarker`)
+- What differs or looks wrong: On the first sync there is no base, so a local `main.tex` that differs from Overleaf is a conflict. The pull leaves the shadow clone checked out at the remote tip. With the L2 recovery (the shadow HEAD is the base when none is stored) the next push took that unreviewed tip for a synced base, saw the Overleaf text as unchanged and the local text as a local-only change, and pushed over the Overleaf edit. In Kotlin the same push happened because the base had advanced after the conflicting pull (see the OVL-11 entry).
+- What was done (decision L1): while conflicts are open the service writes a marker inside the shadow clone's `.git` folder (`acadus-conflicts-open`). With that marker and no stored commit, the HEAD is not used as a base, so every file that differs between local and remote is a conflict again and the push stops with the conflicts (the caller shows `overleafPushBlockedMessage`). The marker survives a restart and is removed when the last conflict is resolved and the base moves. A first push without any pull is blocked the same way. A first sync with no differing file still pushes local-only files.
+- Workstream: C7

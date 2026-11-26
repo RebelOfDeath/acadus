@@ -363,6 +363,10 @@ a:hover,
   text-transform: uppercase;
 }
 
+.acadus-grid__header--hidden {
+  display: none;
+}
+
 .acadus-grid__heading-cell {
   display: flex;
   min-width: 0;
@@ -412,7 +416,6 @@ a:hover,
   display: flex;
   align-items: center;
   width: 100%;
-  min-width: max-content;
   height: var(--acadus-row-height);
   cursor: default;
 }
@@ -660,4 +663,9 @@ vscode-single-select {
     animation-duration: 0.01ms !important;
     transition-duration: 0.01ms !important;
   }
+}
+
+.acadus-pane-header__title {
+  margin: 0;
+  cursor: default;
 }

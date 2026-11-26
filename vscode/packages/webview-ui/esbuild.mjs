@@ -12,6 +12,7 @@ import { build, context } from 'esbuild';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
 import path from 'node:path';
+import { buildPdfViewer } from './esbuild.pdf.mjs';
 
 const production = process.argv.includes('--production');
 const watch = process.argv.includes('--watch');
@@ -74,3 +75,6 @@ if (watch) {
   const result = await build(options);
   if (production) report(result.metafile);
 }
+
+// The PDF viewer is its own bundle (an ES module with a worker); see esbuild.pdf.mjs.
+await buildPdfViewer({ production, watch });

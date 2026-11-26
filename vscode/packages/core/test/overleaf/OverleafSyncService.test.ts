@@ -478,6 +478,76 @@ describe('conflicts (OVL-11)', () => {
   });
 });
 
+describe('FIXED: a push never overwrites Overleaf changes that were not reviewed (no base)', () => {
+  const blocked = (paths: string[]) => paths.map((path) => ({ path }));
+
+  it('first sync: pull reports the difference, and a push right after sends nothing', async () => {
+    const t = await setup();
+    await t.write('main.tex', 'local main');
+    const pulled = await t.sync.pull();
+    expect(pulled.conflicts.map((c) => c.path)).toEqual(['main.tex']);
+    expect(t.platform.state.get('acadus.overleaf.lastSyncedCommit')).toBe('');
+    const pushed = await t.sync.push();
+    expect(pushed.success).toBe(true);
+    expect(pushed.conflicts.map((c) => c.path)).toEqual(['main.tex']);
+    expect(overleafPushBlockedMessage(blocked(pushed.conflicts.map((c) => c.path)))).toContain(
+      'Nothing was pushed',
+    );
+    expect(await t.remote.read('main.tex')).toBe('seed');
+    // And again, and after a pull again: still blocked.
+    expect((await t.sync.push()).conflicts).toHaveLength(1);
+    await t.sync.pull();
+    expect((await t.sync.push()).conflicts).toHaveLength(1);
+    expect(await t.remote.read('main.tex')).toBe('seed');
+    expect(await t.read('main.tex')).toBe('local main');
+  });
+
+  it('first sync: a push without any pull is blocked the same way', async () => {
+    const t = await setup();
+    await t.write('main.tex', 'local main');
+    const pushed = await t.sync.push();
+    expect(pushed.conflicts.map((c) => c.path)).toEqual(['main.tex']);
+    expect(await t.remote.read('main.tex')).toBe('seed');
+    expect((await t.sync.push()).conflicts).toHaveLength(1);
+    expect(await t.remote.read('main.tex')).toBe('seed');
+  });
+
+  it('stays blocked after a restart (a new service over the same shadow clone and an empty state)', async () => {
+    const t = await setup();
+    await t.write('main.tex', 'local main');
+    await t.sync.pull();
+    const restarted = new OverleafSyncService(t.workspace);
+    expect((await restarted.push()).conflicts.map((c) => c.path)).toEqual(['main.tex']);
+    expect(await t.remote.read('main.tex')).toBe('seed');
+  });
+
+  it('push after a resolved review goes through, and the mark is gone', async () => {
+    const t = await setup();
+    await t.write('main.tex', 'local main');
+    const pulled = await t.sync.pull();
+    t.platform.prompts.willReview({
+      files: [{ path: 'main.tex', content: 'merged', hunks: [], accepted: true }],
+    });
+    expect(await t.sync.reviewConflicts(pulled.conflicts)).toEqual([]);
+    const pushed = await t.sync.push();
+    expect(pushed.conflicts).toEqual([]);
+    expect(await t.remote.read('main.tex')).toBe('merged');
+    expect(t.platform.state.get('acadus.overleaf.lastSyncedCommit')).toBe(await t.remote.head());
+    await expect(
+      stat(path.join(t.project.dir, '.acadus/overleaf-shadow/.git/acadus-conflicts-open')),
+    ).rejects.toThrow();
+  });
+
+  it('first sync without a difference still syncs: a local-only file is pushed', async () => {
+    const t = await setup();
+    await t.write('main.tex', 'seed');
+    await t.write('new.tex', 'new');
+    const pushed = await t.sync.push();
+    expect(pushed.conflicts).toEqual([]);
+    expect(await t.remote.read('new.tex')).toBe('new');
+  });
+});
+
 describe('push retries', () => {
   class RacingRunner implements ProcessRunner {
     raced = false;

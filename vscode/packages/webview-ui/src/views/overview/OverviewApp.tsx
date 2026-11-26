@@ -125,7 +125,9 @@ function ProjectOverview(props: { state: Extract<OverviewState, { kind: 'project
         <GetStarted
           steps={state.getStarted.steps}
           run={run}
-          onHide={() => void client.request('hideGetStarted')}
+          onHide={() => {
+            client.request('hideGetStarted').catch(() => undefined);
+          }}
         />
       ) : null}
       <h2 class="ov-group">What Acadus does</h2>

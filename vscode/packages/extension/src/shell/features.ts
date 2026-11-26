@@ -1,4 +1,6 @@
+import { activatePdf } from '../pdf';
 import { activateReview } from '../review';
+import { activateViews } from '../views';
 import type { FeatureActivator } from './AcadusShell';
 
 /**
@@ -27,7 +29,11 @@ export const FEATURE_ACTIVATORS: readonly FeatureActivator[] = [
       },
     };
   },
+  // E3: the PDF viewer, the preview beside .tex editors and the compile command.
+  activatePdf,
   // E5: the review editor behind Prompts.review. The forms load on their first command (handlers/index.ts).
   activateReview,
   // import { activateEditor } from '../editor';  -> activateEditor,
+  // E4: the sidebar views. Registered synchronously, so the shell registers no placeholder for the views it claims.
+  activateViews,
 ];
