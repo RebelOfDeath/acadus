@@ -80,6 +80,12 @@ export class NodeFileSystem implements FileSystem {
     await this.ops.writeFile(filePath, data);
   }
 
+  async createExclusive(filePath: string, data: string | Uint8Array): Promise<void> {
+    await this.ops.mkdir(path.dirname(filePath), { recursive: true });
+    // `wx` fails with EEXIST when the path exists, which is the atomic claim.
+    await this.ops.writeFile(filePath, data, { flag: 'wx' });
+  }
+
   async writeFileAtomic(
     filePath: string,
     data: string | Uint8Array,
