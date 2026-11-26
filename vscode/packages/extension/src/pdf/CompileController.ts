@@ -1,18 +1,28 @@
 import * as vscode from 'vscode';
 import type { PdfContext } from './context';
-import type { CompileDiagnostic, CompileOutcome, CompileRun, PdfBackend } from './PdfBackend';
 import { COMPILE_TEXT, describeOutcome } from './compileMessages';
+import type {
+  CompileDiagnostic,
+  CompileOutcome,
+  CompileRun,
+  PdfBackend,
+  PdfBackendEvent,
+} from './PdfBackend';
 import { EDITOR_VIEW_TYPE } from './PdfEditorProvider';
 
 /**
  * `Acadus: Compile Manuscript` (decision L13) and the banner's Compile button: one compile at a time, a progress
  * display, one result notification at a time, errors with a line in the Problems panel, the log in an Output channel.
+ * Compiles that another trigger starts (the automatic PDF sync mode, the startup compile) end in a
+ * `compileFinished` event, which {@link reportEvent} shows the same way, with what the event carries.
  */
 export class CompileController implements vscode.Disposable {
   private readonly diagnostics = vscode.languages.createDiagnosticCollection('acadus-latex');
   private readonly output = vscode.window.createOutputChannel('Acadus: LaTeX');
   /** A result message is on screen and unanswered: a new result updates the status bar only. */
   private messageOpen = false;
+  /** Folders with a compile that this controller started: their `compileFinished` event is shown by `compileWith`. */
+  private readonly manual = new Set<string>();
   /** Folder of the last compile and its log, for `Show log`. */
   private readonly logs = new Map<string, string>();
 
@@ -27,32 +37,41 @@ export class CompileController implements vscode.Disposable {
       void vscode.window.setStatusBarMessage(COMPILE_TEXT.busy, 3000);
       return undefined;
     }
-    const run = await vscode.window.withProgress(
-      {
-        location: vscode.ProgressLocation.Notification,
-        title: COMPILE_TEXT.progress,
-        cancellable: false,
-      },
-      () => backend.compile(),
-    );
-    if (run.busy) {
-      void vscode.window.setStatusBarMessage(COMPILE_TEXT.busy, 3000);
+    this.manual.add(backend.root);
+    try {
+      const run = await vscode.window.withProgress(
+        {
+          location: vscode.ProgressLocation.Notification,
+          title: COMPILE_TEXT.progress,
+          cancellable: false,
+        },
+        () => backend.compile(),
+      );
+      if (run.busy) {
+        void vscode.window.setStatusBarMessage(COMPILE_TEXT.busy, 3000);
+        return run;
+      }
+      this.report(run.outcome, run.pdfPath, backend.root);
       return run;
+    } finally {
+      this.manual.delete(backend.root);
     }
-    this.report(run, backend.root);
-    return run;
   }
 
-  /** The result of a compile that another trigger started (automatic mode): the same display, without progress. */
-  report(run: Extract<CompileRun, { busy: false }>, folder: string): void {
-    const { outcome } = run;
+  /** The end of a compile that this controller did not start. Compiles it started are shown by `compileWith`. */
+  reportEvent(folder: string, e: PdfBackendEvent): void {
+    if (e.type !== 'compileFinished' || this.manual.has(folder)) return;
+    this.report(e.outcome, e.pdfPath, folder);
+  }
+
+  private report(outcome: CompileOutcome, pdfPath: string | undefined, folder: string): void {
     this.publishDiagnostics(outcome);
     if (!outcome.success) {
       this.output.appendLine(`--- LaTeX compile failed at ${new Date().toISOString()} ---`);
       this.output.appendLine(outcome.log);
     }
     if (outcome.logFile) this.logs.set(folder, outcome.logFile);
-    const message = describeOutcome(outcome, run.pdfPath !== undefined);
+    const message = describeOutcome(outcome, pdfPath !== undefined);
     void vscode.window.setStatusBarMessage(message.title, 4000);
     if (this.messageOpen) return;
     this.messageOpen = true;
@@ -68,8 +87,8 @@ export class CompileController implements vscode.Disposable {
           : vscode.window.showErrorMessage;
     void Promise.resolve(show(text, ...buttons))
       .then((choice) => {
-        if (choice === COMPILE_TEXT.openPdf && run.pdfPath) return this.openPdf(run.pdfPath);
-        if (choice === COMPILE_TEXT.showLog) return this.showLog(folder, run.pdfPath);
+        if (choice === COMPILE_TEXT.openPdf && pdfPath) return this.openPdf(pdfPath);
+        if (choice === COMPILE_TEXT.showLog) return this.showLog(folder, pdfPath);
         return undefined;
       })
       .finally(() => {

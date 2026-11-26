@@ -3,7 +3,11 @@
     {
       "viewType": "acadus.pdfViewer",
       "displayName": "Acadus PDF Viewer",
-      "selector": [{ "filenamePattern": "*.pdf" }],
+      "selector": [
+        {
+          "filenamePattern": "*.pdf"
+        }
+      ],
       "priority": "option"
     }
   ],
@@ -104,18 +108,22 @@
       "when": "activeWebviewPanelId == 'acadus.pdfPreview' || activeCustomEditorId == 'acadus.pdfViewer'"
     }
   ],
-  "configuration": {
-    "properties": {
-      "acadus.pdf.followCaret": {
-        "type": "boolean",
-        "default": true,
-        "markdownDescription": "Scroll the PDF preview to the caret line in the `.tex` editor (forward SyncTeX) after the caret rests for 200 ms."
-      },
-      "acadus.pdf.openPreviewAutomatically": {
-        "type": "boolean",
-        "default": false,
-        "markdownDescription": "Open the PDF preview beside the first `.tex` editor of a session."
+  "configuration": [
+    {
+      "title": "PDF Viewer",
+      "order": 12,
+      "properties": {
+        "acadus.pdf.followCaret": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "Scroll the PDF preview to the caret line in the `.tex` editor (forward SyncTeX) after the caret rests for 200 ms."
+        },
+        "acadus.pdf.openPreviewAutomatically": {
+          "type": "boolean",
+          "default": false,
+          "markdownDescription": "Open the PDF preview beside the first `.tex` editor of a session."
+        }
       }
     }
-  }
+  ]
 }

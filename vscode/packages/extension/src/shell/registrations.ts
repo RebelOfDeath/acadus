@@ -2,6 +2,7 @@ import {
   createAgentRegistration,
   InterpreterLocatorKey,
   registerGitServices,
+  registerLatexServices,
   registerImplementationServices,
   registerRecordServices,
   registerRunFormatServices,
@@ -40,5 +41,7 @@ export const CORE_REGISTRATIONS: readonly ServiceRegistration[] = [
     ),
   // C8: implementation records, plans and flows.
   registerImplementationServices,
-  // C2, C3, C5, C6, C7: add the registration of each area here when it lands on main.
+  // C3: LaTeX files, root document, compile, PDF state and SyncTeX (the PDF viewer reads them).
+  registerLatexServices,
+  // C2, C5, C6, C7: add the registration of each area here when it lands on main.
 ];

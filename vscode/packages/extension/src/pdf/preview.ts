@@ -42,7 +42,7 @@ export async function openPreview(
     void vscode.window.showWarningMessage(NO_ROOT_TEXT);
     return undefined;
   }
-  const existing = ctx.sessionsFor(target.pdf).find((s) => s.kind === 'preview');
+  const existing = (await ctx.sessionsFor(target.pdf)).find((s) => s.kind === 'preview');
   if (existing) {
     existing.panel.reveal(existing.panel.viewColumn, preserveFocus);
     return existing;

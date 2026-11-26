@@ -1,4 +1,4 @@
-import { stat } from 'node:fs/promises';
+import { realpath, stat } from 'node:fs/promises';
 import path from 'node:path';
 import * as vscode from 'vscode';
 import type {
@@ -63,6 +63,8 @@ export class ViewerSession implements vscode.Disposable {
   private stale = false;
   private disposed = false;
   private readonly infoData: SessionInfo;
+  /** Keys of this PDF's path and its real path, to match a path in either form. */
+  private readonly keys = new Set<string>();
   private readonly waiters: { loaded: (() => void)[]; reloaded: ((r: ReloadReport) => void)[] } = {
     loaded: [],
     reloaded: [],
@@ -93,6 +95,11 @@ export class ViewerSession implements vscode.Disposable {
       messages: [],
     };
     ctx.sessions.add(this);
+    this.keys.add(pdfKey(pdfPath));
+    void realpath(pdfPath).then(
+      (real) => this.keys.add(pdfKey(real)),
+      () => undefined,
+    );
     const webview = panel.webview;
     const pdfDir = vscode.Uri.file(path.dirname(pdfPath));
     const assets = this.assets();
@@ -270,6 +277,7 @@ export class ViewerSession implements vscode.Disposable {
       case 'state':
         this.infoData.lastState = m.state;
         this.ctx.viewStates.set(this.pdfPath, m.state);
+        this.backend().recordView?.(this.pdfPath, m.state.page, m.state.yPt ?? 0);
         break;
       case 'inverse':
         await this.inverse(m.page, m.x, m.y);
@@ -307,7 +315,7 @@ export class ViewerSession implements vscode.Disposable {
         void this.ctx.toggleFollowCaret();
         break;
       case 'compile':
-        void this.ctx.compile(this.pdfPath);
+        void vscode.commands.executeCommand('acadus.compile', this.pdfPath);
         break;
       case 'showLog':
         void vscode.commands.executeCommand('acadus.pdf.showCompileLog', this.pdfPath);
@@ -348,8 +356,11 @@ export class ViewerSession implements vscode.Disposable {
     for (const d of this.disposables.splice(0)) d.dispose();
   }
 
-  matches(pdfPath: string): boolean {
-    return pdfKey(this.pdfPath) === pdfKey(pdfPath);
+  /** Whether this viewer shows `pdfPath`, given as the path the editor uses or as the real path. */
+  async matches(pdfPath: string): Promise<boolean> {
+    if (this.keys.has(pdfKey(pdfPath))) return true;
+    const real = await realpath(pdfPath).catch(() => undefined);
+    return real !== undefined && this.keys.has(pdfKey(real));
   }
 }
 

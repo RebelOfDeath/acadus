@@ -13,3 +13,5 @@ export const commandIds = [
   'acadus.pdf.useAsDefaultViewer',
   'acadus.pdf.resetDefaultViewer',
 ] as const;
+
+export type CommandId = (typeof commandIds)[number];

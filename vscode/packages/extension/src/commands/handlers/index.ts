@@ -1,4 +1,5 @@
 import { type HandlerSource, handlers, lazyHandlers } from '../CommandRegistry';
+import { commandIds as pdfCommandIds } from '../../pdf/commands';
 import type { AcadusShell } from '../../shell/AcadusShell';
 import { SHELL_HANDLERS } from './shellHandlers';
 
@@ -18,6 +19,10 @@ type Source = HandlerSource<AcadusShell>;
  */
 export const HANDLER_SOURCES: readonly Source[] = [
   handlers<AcadusShell>(SHELL_HANDLERS),
+  lazyHandlers<AcadusShell>(
+    pdfCommandIds,
+    async () => (await import('../../pdf/handlers')).pdfHandlers,
+  ),
   lazyHandlers<AcadusShell>(['acadus.importPyCharmSettings'], async () => {
     const { importSettingsHandlers } = await import('./importSettings');
     return importSettingsHandlers;

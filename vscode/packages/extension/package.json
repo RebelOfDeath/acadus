@@ -501,6 +501,22 @@
             "markdownDescription": "Server connection: the knowledge base's slug, the last part of `<server>/kb/<slug>`."
           }
         }
+      },
+      {
+        "title": "PDF Viewer",
+        "order": 12,
+        "properties": {
+          "acadus.pdf.followCaret": {
+            "type": "boolean",
+            "default": true,
+            "markdownDescription": "Scroll the PDF preview to the caret line in the `.tex` editor (forward SyncTeX) after the caret rests for 200 ms."
+          },
+          "acadus.pdf.openPreviewAutomatically": {
+            "type": "boolean",
+            "default": false,
+            "markdownDescription": "Open the PDF preview beside the first `.tex` editor of a session."
+          }
+        }
       }
     ],
     "commands": [
@@ -971,6 +987,51 @@
         "command": "acadus.zotero",
         "title": "Show Zotero",
         "category": "Acadus"
+      },
+      {
+        "command": "acadus.pdf.open",
+        "title": "Open in Acadus PDF Viewer",
+        "category": "Acadus"
+      },
+      {
+        "command": "acadus.pdf.toggleFollowCaret",
+        "title": "Toggle PDF Follows Caret",
+        "category": "Acadus"
+      },
+      {
+        "command": "acadus.pdf.showCompileLog",
+        "title": "Show LaTeX Compile Log",
+        "category": "Acadus"
+      },
+      {
+        "command": "acadus.pdf.find",
+        "title": "Find in PDF",
+        "category": "Acadus"
+      },
+      {
+        "command": "acadus.pdf.zoomIn",
+        "title": "PDF Zoom In",
+        "category": "Acadus"
+      },
+      {
+        "command": "acadus.pdf.zoomOut",
+        "title": "PDF Zoom Out",
+        "category": "Acadus"
+      },
+      {
+        "command": "acadus.pdf.fitWidth",
+        "title": "PDF Fit Width",
+        "category": "Acadus"
+      },
+      {
+        "command": "acadus.pdf.useAsDefaultViewer",
+        "title": "Use Acadus PDF Viewer for PDF Files",
+        "category": "Acadus"
+      },
+      {
+        "command": "acadus.pdf.resetDefaultViewer",
+        "title": "Use VS Code's Default for PDF Files",
+        "category": "Acadus"
       }
     ],
     "submenus": [
@@ -1288,6 +1349,30 @@
         {
           "command": "acadus.zotero",
           "when": "acadus.hasManifest"
+        },
+        {
+          "command": "acadus.pdf.open",
+          "when": "resourceExtname == .pdf"
+        },
+        {
+          "command": "acadus.pdf.showCompileLog",
+          "when": "false"
+        },
+        {
+          "command": "acadus.pdf.find",
+          "when": "activeWebviewPanelId == 'acadus.pdfPreview' || activeCustomEditorId == 'acadus.pdfViewer'"
+        },
+        {
+          "command": "acadus.pdf.zoomIn",
+          "when": "activeWebviewPanelId == 'acadus.pdfPreview' || activeCustomEditorId == 'acadus.pdfViewer'"
+        },
+        {
+          "command": "acadus.pdf.zoomOut",
+          "when": "activeWebviewPanelId == 'acadus.pdfPreview' || activeCustomEditorId == 'acadus.pdfViewer'"
+        },
+        {
+          "command": "acadus.pdf.fitWidth",
+          "when": "activeWebviewPanelId == 'acadus.pdfPreview' || activeCustomEditorId == 'acadus.pdfViewer'"
         }
       ],
       "view/title": [
@@ -1513,6 +1598,11 @@
           "command": "acadus.trajectory.showForFile",
           "when": "acadus.hasAcadusDir && resourcePath =~ /[\\\\/]\\.acadus[\\\\/](plans[\\\\/][^\\\\/]+\\.md|implementations[\\\\/][^\\\\/]+\\.json|experiments[\\\\/][^\\\\/]+\\.yaml)$/",
           "group": "acadus@1"
+        },
+        {
+          "command": "acadus.pdf.open",
+          "when": "resourceExtname == .pdf && activeCustomEditorId != 'acadus.pdfViewer'",
+          "group": "1_open@5"
         }
       ],
       "explorer/context": [
@@ -1535,6 +1625,11 @@
           "submenu": "acadus.manuscriptFolderMenu",
           "when": "explorerResourceIsFolder && resourcePath in acadus.manuscriptRootPaths",
           "group": "acadus@4"
+        },
+        {
+          "command": "acadus.pdf.open",
+          "when": "resourceExtname == .pdf",
+          "group": "navigation@5"
         }
       ],
       "acadus.menu": [
@@ -1746,6 +1841,12 @@
         "key": "ctrl+alt+shift+r",
         "mac": "cmd+alt+shift+r",
         "when": "editorLangId == latex && editorTextFocus && !editorReadonly"
+      },
+      {
+        "command": "acadus.pdf.find",
+        "key": "ctrl+f",
+        "mac": "cmd+f",
+        "when": "activeWebviewPanelId == 'acadus.pdfPreview' || activeCustomEditorId == 'acadus.pdfViewer'"
       }
     ],
     "viewsContainers": {
@@ -1908,6 +2009,18 @@
             ]
           }
         ]
+      }
+    ],
+    "customEditors": [
+      {
+        "viewType": "acadus.pdfViewer",
+        "displayName": "Acadus PDF Viewer",
+        "selector": [
+          {
+            "filenamePattern": "*.pdf"
+          }
+        ],
+        "priority": "option"
       }
     ]
   },

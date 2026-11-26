@@ -24,36 +24,73 @@ export function projectRoot(): string {
 
 export const paperFile = (name: string): string => path.join(projectRoot(), 'paper', name);
 
-export async function waitFor<T>(what: string, probe: () => T | undefined | false | Promise<T | undefined | false>, timeoutMs = 20_000, intervalMs = 50): Promise<T> {
+export async function waitFor<T>(
+  what: string,
+  probe: () => T | undefined | false | Promise<T | undefined | false>,
+  timeoutMs = 20_000,
+  intervalMs = 50,
+): Promise<T> {
   const started = Date.now();
   for (;;) {
     const v = await probe();
     if (v) return v;
-    if (Date.now() - started > timeoutMs) throw new Error(`Timed out after ${timeoutMs} ms waiting for ${what}`);
+    if (Date.now() - started > timeoutMs)
+      throw new Error(`Timed out after ${timeoutMs} ms waiting for ${what}`);
     await new Promise((r) => setTimeout(r, intervalMs));
   }
 }
 
-export async function sessionFor(api: PdfHostApi, pdf: string, kind: 'editor' | 'preview'): Promise<ViewerSession> {
-  return waitFor(`a ${kind} session for ${path.basename(pdf)}`, () => api.pdf.liveSessions().find((s) => s.pdfPath === pdf && s.kind === kind));
+export async function sessionFor(
+  api: PdfHostApi,
+  pdf: string,
+  kind: 'editor' | 'preview',
+): Promise<ViewerSession> {
+  return waitFor(`a ${kind} session for ${path.basename(pdf)}`, () =>
+    api.pdf.liveSessions().find((s) => s.pdfPath === pdf && s.kind === kind),
+  );
 }
 
-export async function loaded(api: PdfHostApi, pdf: string, kind: 'editor' | 'preview'): Promise<ViewerSession> {
+export async function loaded(
+  api: PdfHostApi,
+  pdf: string,
+  kind: 'editor' | 'preview',
+): Promise<ViewerSession> {
   const s = await sessionFor(api, pdf, kind);
-  await waitFor(`${kind} of ${path.basename(pdf)} to load`, () => s.info.loads > 0 && s.info.pages > 0);
+  await waitFor(
+    `${kind} of ${path.basename(pdf)} to load`,
+    () => s.info.loads > 0 && s.info.pages > 0,
+  );
   return s;
 }
 
 /** `synctex view` and `synctex edit` run by the test itself, to compute what the viewer should show. */
-export async function cliForward(line: number, tex = 'main.tex'): Promise<{ page: number; x: number; y: number; h: number }> {
-  const { stdout } = await run(await tool('synctex'), ['view', '-i', `${line}:0:${tex}`, '-o', 'main.pdf'], { cwd: path.join(projectRoot(), 'paper') });
+export async function cliForward(
+  line: number,
+  tex = 'main.tex',
+): Promise<{ page: number; x: number; y: number; h: number }> {
+  const { stdout } = await run(
+    await tool('synctex'),
+    ['view', '-i', `${line}:0:${tex}`, '-o', 'main.pdf'],
+    { cwd: path.join(projectRoot(), 'paper') },
+  );
   const num = (key: string): number => Number(new RegExp(`^${key}:(.+)$`, 'm').exec(stdout)?.[1]);
   return { page: num('Page'), x: num('x'), y: num('y'), h: num('H') };
 }
 
-export async function cliEdit(page: number, x: number, y: number): Promise<{ file: string; line: number }> {
-  const { stdout } = await run(await tool('synctex'), ['edit', '-o', `${page}:${x}:${y}:main.pdf`], { cwd: path.join(projectRoot(), 'paper') });
-  return { file: /^Input:(.+)$/m.exec(stdout)?.[1] ?? '', line: Number(/^Line:(.+)$/m.exec(stdout)?.[1]) };
+export async function cliEdit(
+  page: number,
+  x: number,
+  y: number,
+): Promise<{ file: string; line: number }> {
+  const { stdout } = await run(
+    await tool('synctex'),
+    ['edit', '-o', `${page}:${x}:${y}:main.pdf`],
+    { cwd: path.join(projectRoot(), 'paper') },
+  );
+  return {
+    file: /^Input:(.+)$/m.exec(stdout)?.[1] ?? '',
+    line: Number(/^Line:(.+)$/m.exec(stdout)?.[1]),
+  };
 }
 
 async function tool(name: string): Promise<string> {

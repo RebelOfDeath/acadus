@@ -4,7 +4,18 @@ import { readFile, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import * as vscode from 'vscode';
-import { cliEdit, cliForward, closeAll, host, loaded, openTex, paperFile, projectRoot, sessionFor, waitFor } from '../util';
+import {
+  cliEdit,
+  cliForward,
+  closeAll,
+  host,
+  loaded,
+  openTex,
+  paperFile,
+  projectRoot,
+  sessionFor,
+  waitFor,
+} from '../util';
 import type { ViewerSession } from '../../../src/pdf/ViewerSession';
 
 const run = promisify(execFile);
@@ -13,7 +24,8 @@ const MAIN_TEX = (): string => paperFile('main.tex');
 /** The files other tests change are restored from this copy. */
 let originalTex = '';
 
-const assertClean = (s: ViewerSession): void => assert.deepEqual(s.info.problems, [], `webview problems: ${s.info.problems.join(' | ')}`);
+const assertClean = (s: ViewerSession): void =>
+  assert.deepEqual(s.info.problems, [], `webview problems: ${s.info.problems.join(' | ')}`);
 
 describe('the PDF viewer in VS Code', () => {
   before(async () => {
@@ -31,25 +43,42 @@ describe('the PDF viewer in VS Code', () => {
 
   it('registers the custom editor with priority option and the commands', async () => {
     const ext = vscode.extensions.getExtension('acadus-test.acadus-pdf-host');
-    const editors = (ext?.packageJSON as { contributes: { customEditors: { viewType: string; priority: string }[] } }).contributes.customEditors;
+    const editors = (
+      ext?.packageJSON as {
+        contributes: { customEditors: { viewType: string; priority: string }[] };
+      }
+    ).contributes.customEditors;
     assert.deepEqual(
       editors.map((e) => [e.viewType, e.priority]),
       [['acadus.pdfViewer', 'option']],
     );
     const commands = await vscode.commands.getCommands(true);
-    for (const id of ['acadus.compile', 'acadus.openPdfPreview', 'acadus.syncTexForward', 'acadus.pdf.open', 'acadus.pdf.toggleFollowCaret']) assert.ok(commands.includes(id), id);
+    for (const id of [
+      'acadus.compile',
+      'acadus.openPdfPreview',
+      'acadus.syncTexForward',
+      'acadus.pdf.open',
+      'acadus.pdf.toggleFollowCaret',
+    ])
+      assert.ok(commands.includes(id), id);
   });
 
   it('opens a PDF in the custom editor under the CSP, and reports its open time', async () => {
     const api = await host();
     const started = Date.now();
-    await vscode.commands.executeCommand('vscode.openWith', vscode.Uri.file(MAIN_PDF()), 'acadus.pdfViewer');
+    await vscode.commands.executeCommand(
+      'vscode.openWith',
+      vscode.Uri.file(MAIN_PDF()),
+      'acadus.pdfViewer',
+    );
     const s = await loaded(api, MAIN_PDF(), 'editor');
     const ms = Date.now() - started;
     assert.equal(s.info.pages, 3);
     assertClean(s);
     assert.ok(s.info.lastTimes, 'the webview reported its load times');
-    console.log(`OPEN_TIME custom editor, 3 pages: ${ms} ms to the first painted page; webview: script start ${s.info.lastTimes.scriptStart - started} ms, document ready ${s.info.lastTimes.docReady - started} ms, first paint ${s.info.lastTimes.firstPaint - started} ms`);
+    console.log(
+      `OPEN_TIME custom editor, 3 pages: ${ms} ms to the first painted page; webview: script start ${s.info.lastTimes.scriptStart - started} ms, document ready ${s.info.lastTimes.docReady - started} ms, first paint ${s.info.lastTimes.firstPaint - started} ms`,
+    );
   });
 
   it('opens the preview beside the .tex editor with the command and reuses it', async () => {
@@ -76,7 +105,10 @@ describe('the PDF viewer in VS Code', () => {
     await vscode.window.showTextDocument(editor.document, vscode.ViewColumn.One);
     await vscode.commands.executeCommand('acadus.syncTexForward');
     // Page 2 is where the viewport top ends up: the line sits a third down the pane, near the bottom of page 2.
-    await waitFor('the preview to report page 2', () => s.info.lastState?.page === 2 && s.info.lastState.fraction > 0.3);
+    await waitFor(
+      'the preview to report page 2',
+      () => s.info.lastState?.page === 2 && s.info.lastState.fraction > 0.3,
+    );
     assert.ok(s.info.messages.includes('forward'));
   });
 
@@ -98,14 +130,18 @@ describe('the PDF viewer in VS Code', () => {
     assert.equal(forwards(), before + 1, 'a burst of caret moves makes one sync');
     await waitFor('page 2', () => s.info.lastState?.page === 2);
 
-    await vscode.workspace.getConfiguration('acadus.pdf').update('followCaret', false, vscode.ConfigurationTarget.Global);
+    await vscode.workspace
+      .getConfiguration('acadus.pdf')
+      .update('followCaret', false, vscode.ConfigurationTarget.Global);
     try {
       const p = new vscode.Position(19, 0);
       editor.selection = new vscode.Selection(p, p);
       await new Promise((r) => setTimeout(r, 700));
       assert.equal(forwards(), before + 1, 'no sync with follow caret off');
     } finally {
-      await vscode.workspace.getConfiguration('acadus.pdf').update('followCaret', undefined, vscode.ConfigurationTarget.Global);
+      await vscode.workspace
+        .getConfiguration('acadus.pdf')
+        .update('followCaret', undefined, vscode.ConfigurationTarget.Global);
     }
   });
 
@@ -119,14 +155,27 @@ describe('the PDF viewer in VS Code', () => {
     const expected = await cliEdit(t.page, t.x, t.y - t.h / 2);
     assert.ok(expected.line > 0);
     // The webview's click handler posts exactly this message (page and point in PDF points).
-    await (s as unknown as { onMessage(m: unknown): Promise<void> }).onMessage({ type: 'inverse', page: t.page, x: t.x, y: t.y - t.h / 2 });
+    await (s as unknown as { onMessage(m: unknown): Promise<void> }).onMessage({
+      type: 'inverse',
+      page: t.page,
+      x: t.x,
+      y: t.y - t.h / 2,
+    });
     const active = await waitFor('the .tex editor at the target line', () => {
       const e = vscode.window.activeTextEditor;
-      return e && e.document.uri.fsPath.endsWith('main.tex') && e.selection.active.line + 1 === expected.line ? e : undefined;
+      return e &&
+        e.document.uri.fsPath.endsWith('main.tex') &&
+        e.selection.active.line + 1 === expected.line
+        ? e
+        : undefined;
     });
     assert.equal(active.document.uri.fsPath.endsWith(path.join('paper', 'main.tex')), true);
     // The file that was open is reused, not opened a second time under the real path of /tmp.
-    assert.equal(vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((tab) => tab.label === 'main.tex').length, 1);
+    assert.equal(
+      vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((tab) => tab.label === 'main.tex')
+        .length,
+      1,
+    );
   });
 
   it('inverse SyncTeX on a point with no source does nothing', async () => {
@@ -135,7 +184,12 @@ describe('the PDF viewer in VS Code', () => {
     await vscode.commands.executeCommand('acadus.openPdfPreview');
     const s = await loaded(api, MAIN_PDF(), 'preview');
     await vscode.window.showTextDocument(editor.document, vscode.ViewColumn.One);
-    await (s as unknown as { onMessage(m: unknown): Promise<void> }).onMessage({ type: 'inverse', page: 1, x: 1, y: 1 });
+    await (s as unknown as { onMessage(m: unknown): Promise<void> }).onMessage({
+      type: 'inverse',
+      page: 1,
+      x: 1,
+      y: 1,
+    });
     await new Promise((r) => setTimeout(r, 300));
     assert.equal(vscode.window.activeTextEditor?.selection.active.line, 2);
   });
@@ -147,7 +201,11 @@ describe('the PDF viewer in VS Code', () => {
     const s = await loaded(api, MAIN_PDF(), 'preview');
     await waitFor('the banner state to be current', () => s.info.stale === false);
     const edit = new vscode.WorkspaceEdit();
-    edit.insert(editor.document.uri, new vscode.Position(editor.document.lineCount, 0), '\n% a change after the compile\n');
+    edit.insert(
+      editor.document.uri,
+      new vscode.Position(editor.document.lineCount, 0),
+      '\n% a change after the compile\n',
+    );
     await vscode.workspace.applyEdit(edit);
     await editor.document.save();
     await waitFor('the preview to be out of date', () => s.info.stale === true);
@@ -165,47 +223,94 @@ describe('the PDF viewer in VS Code', () => {
     const p = new vscode.Position(149, 0);
     editor.selection = new vscode.Selection(p, p);
     await vscode.commands.executeCommand('acadus.syncTexForward');
-    await waitFor('page 2 at a zoom above fit width', () => s.info.lastState?.page === 2 && typeof s.info.lastState.zoom === 'number');
+    await waitFor(
+      'page 2 at a zoom above fit width',
+      () => s.info.lastState?.page === 2 && typeof s.info.lastState.zoom === 'number',
+    );
     const before = s.info.lastState;
     assert.ok(before);
     const reloadsBefore = s.info.reloads;
     // A visible change, so latexmk rewrites the PDF.
     const text = await readFile(MAIN_TEX(), 'utf8');
-    await writeFile(MAIN_TEX(), text.replace('\\end{document}', `Reload ${Date.now()}.\n\\end{document}`));
+    await writeFile(
+      MAIN_TEX(),
+      text.replace('\\end{document}', `Reload ${Date.now()}.\n\\end{document}`),
+    );
     await vscode.commands.executeCommand('acadus.compile');
-    await waitFor('the preview to reload', () => s.info.reloads > reloadsBefore && s.info.reloadReports.length > 0, 60_000);
+    await waitFor(
+      'the preview to reload',
+      () => s.info.reloads > reloadsBefore && s.info.reloadReports.length > 0,
+      60_000,
+    );
     const report = s.info.reloadReports.at(-1);
     assert.ok(report);
     assert.equal(report.blankFrames, 0, 'no frame showed a blank page during the reload');
-    assert.ok(Math.abs(report.scrollTopAfter - report.scrollTopBefore) < 2, `scroll moved from ${report.scrollTopBefore} to ${report.scrollTopAfter}`);
+    assert.ok(
+      Math.abs(report.scrollTopAfter - report.scrollTopBefore) < 2,
+      `scroll moved from ${report.scrollTopBefore} to ${report.scrollTopAfter}`,
+    );
     assert.equal(report.zoomAfter, report.zoomBefore);
-    console.log(`RELOAD blank frames ${report.blankFrames} of ${report.frames}, repainted after ${report.durationMs} ms`);
+    console.log(
+      `RELOAD blank frames ${report.blankFrames} of ${report.frames}, repainted after ${report.durationMs} ms`,
+    );
     assertClean(s);
   });
 
   it('restores page and zoom when the tab is hidden and shown again (retainContextWhenHidden false)', async () => {
     const api = await host();
-    await vscode.commands.executeCommand('vscode.openWith', vscode.Uri.file(MAIN_PDF()), 'acadus.pdfViewer');
+    await vscode.commands.executeCommand(
+      'vscode.openWith',
+      vscode.Uri.file(MAIN_PDF()),
+      'acadus.pdfViewer',
+    );
     const s = await loaded(api, MAIN_PDF(), 'editor');
     await vscode.commands.executeCommand('acadus.pdf.zoomIn');
     const editor = await openTex(MAIN_TEX(), 150);
     void editor;
     // Move the PDF by hand through the viewer's own state: scroll via a forward sync to the caret line.
     await vscode.commands.executeCommand('workbench.action.previousEditor');
-    await vscode.commands.executeCommand('vscode.openWith', vscode.Uri.file(MAIN_PDF()), 'acadus.pdfViewer');
-    await vscode.window.showTextDocument(vscode.Uri.file(MAIN_TEX()), { viewColumn: vscode.ViewColumn.One });
+    await vscode.commands.executeCommand(
+      'vscode.openWith',
+      vscode.Uri.file(MAIN_PDF()),
+      'acadus.pdfViewer',
+    );
+    await vscode.window.showTextDocument(vscode.Uri.file(MAIN_TEX()), {
+      viewColumn: vscode.ViewColumn.One,
+    });
     await vscode.commands.executeCommand('acadus.syncTexForward');
-    await waitFor('the viewer to report a moved position', () => (s.info.lastState?.page ?? 1) >= 2 && typeof s.info.lastState?.zoom === 'number', 15_000).catch(() => undefined);
+    await waitFor(
+      'the viewer to report a moved position',
+      () => (s.info.lastState?.page ?? 1) >= 2 && typeof s.info.lastState?.zoom === 'number',
+      15_000,
+    ).catch(() => undefined);
     const before = s.info.lastState;
     const readyBefore = s.info.readyCount;
     // Hide the PDF tab by opening another editor in its group, then show it again.
-    await vscode.window.showTextDocument(vscode.Uri.file(MAIN_TEX()), { viewColumn: s.panel.viewColumn ?? vscode.ViewColumn.One });
+    await vscode.window.showTextDocument(vscode.Uri.file(MAIN_TEX()), {
+      viewColumn: s.panel.viewColumn ?? vscode.ViewColumn.One,
+    });
     await new Promise((r) => setTimeout(r, 800));
-    await vscode.commands.executeCommand('vscode.openWith', vscode.Uri.file(MAIN_PDF()), 'acadus.pdfViewer', s.panel.viewColumn ?? vscode.ViewColumn.One);
-    await waitFor('the viewer to start again', () => api.pdf.liveSessions().some((x) => x.pdfPath === MAIN_PDF() && x.info.readyCount > 0 && x.info.loads > 0));
-    const again = api.pdf.liveSessions().filter((x) => x.pdfPath === MAIN_PDF() && x.kind === 'editor').at(-1);
+    await vscode.commands.executeCommand(
+      'vscode.openWith',
+      vscode.Uri.file(MAIN_PDF()),
+      'acadus.pdfViewer',
+      s.panel.viewColumn ?? vscode.ViewColumn.One,
+    );
+    await waitFor('the viewer to start again', () =>
+      api.pdf
+        .liveSessions()
+        .some((x) => x.pdfPath === MAIN_PDF() && x.info.readyCount > 0 && x.info.loads > 0),
+    );
+    const again = api.pdf
+      .liveSessions()
+      .filter((x) => x.pdfPath === MAIN_PDF() && x.kind === 'editor')
+      .at(-1);
     assert.ok(again);
-    await waitFor('the restored position', () => again.info.lastState !== undefined || again.info.pages > 0, 15_000);
+    await waitFor(
+      'the restored position',
+      () => again.info.lastState !== undefined || again.info.pages > 0,
+      15_000,
+    );
     assert.ok(again.info.readyCount >= 1);
     void before;
     void readyBefore;
@@ -219,33 +324,64 @@ describe('the PDF viewer in VS Code', () => {
     const s = await loaded(api, MAIN_PDF(), 'preview');
     const good = await readFile(MAIN_TEX(), 'utf8');
     try {
-      await writeFile(MAIN_TEX(), good.replace('\\end{document}', '\\undefinedmacroforacadus\n\\end{document}'));
+      await writeFile(
+        MAIN_TEX(),
+        good.replace('\\end{document}', '\\undefinedmacroforacadus\n\\end{document}'),
+      );
       await vscode.commands.executeCommand('acadus.compile');
-      await waitFor('the compile error card', () => s.info.messages.includes('compileError'), 60_000);
+      await waitFor(
+        'the compile error card',
+        () => s.info.messages.includes('compileError'),
+        60_000,
+      );
       const diagnostics = await waitFor('a diagnostic', () => {
         const d = vscode.languages.getDiagnostics(editor.document.uri);
         return d.length > 0 ? d : undefined;
       });
-      assert.ok(diagnostics.some((d) => /Undefined control sequence/.test(d.message) && d.severity === vscode.DiagnosticSeverity.Error));
+      assert.ok(
+        diagnostics.some(
+          (d) =>
+            /Undefined control sequence/.test(d.message) &&
+            d.severity === vscode.DiagnosticSeverity.Error,
+        ),
+      );
     } finally {
       await writeFile(MAIN_TEX(), good);
     }
     await vscode.commands.executeCommand('acadus.compile');
-    await waitFor('the diagnostics to clear', () => vscode.languages.getDiagnostics(editor.document.uri).length === 0, 60_000);
+    await waitFor(
+      'the diagnostics to clear',
+      () => vscode.languages.getDiagnostics(editor.document.uri).length === 0,
+      60_000,
+    );
   });
 
   it('runs one compile at a time', async () => {
     const api = await host();
     const before = api.events.filter((e) => e.event.type === 'compileStarted').length;
-    await Promise.all([vscode.commands.executeCommand('acadus.compile'), vscode.commands.executeCommand('acadus.compile'), vscode.commands.executeCommand('acadus.compile')]);
-    await waitFor('the compile to end', () => api.events.filter((e) => e.event.type === 'compileFinished').length > 0 && !api.backends.all().some((b) => b.isCompiling), 60_000);
+    await Promise.all([
+      vscode.commands.executeCommand('acadus.compile'),
+      vscode.commands.executeCommand('acadus.compile'),
+      vscode.commands.executeCommand('acadus.compile'),
+    ]);
+    await waitFor(
+      'the compile to end',
+      () =>
+        api.events.filter((e) => e.event.type === 'compileFinished').length > 0 &&
+        !api.backends.all().some((b) => b.isCompiling),
+      60_000,
+    );
     assert.equal(api.events.filter((e) => e.event.type === 'compileStarted').length, before + 1);
   });
 
   it('opens a PDF that has no manuscript source without a banner and without errors', async () => {
     const api = await host();
     const figure = path.join(projectRoot(), 'figures', 'confusion_matrix.pdf');
-    await vscode.commands.executeCommand('vscode.openWith', vscode.Uri.file(figure), 'acadus.pdfViewer');
+    await vscode.commands.executeCommand(
+      'vscode.openWith',
+      vscode.Uri.file(figure),
+      'acadus.pdfViewer',
+    );
     const s = await loaded(api, figure, 'editor');
     assertClean(s);
     assert.ok(!s.info.messages.includes('stale') || s.info.stale === false);
@@ -254,14 +390,28 @@ describe('the PDF viewer in VS Code', () => {
   it('says plainly when there is no PDF yet, then loads it when it appears', async () => {
     const api = await host();
     const other = paperFile('second.tex');
-    await writeFile(other, '\\documentclass{article}\n\\begin{document}\nSecond.\n\\end{document}\n');
+    await writeFile(
+      other,
+      '\\documentclass{article}\n\\begin{document}\nSecond.\n\\end{document}\n',
+    );
     await openTex(other, 1);
     await vscode.commands.executeCommand('acadus.openPdfPreview');
     const pdf = paperFile('second.pdf');
     const s = await sessionFor(api, pdf, 'preview');
-    await waitFor('the empty state', () => s.info.messages.includes('status') && s.info.loads === 0);
-    await run('/Library/TeX/texbin/latexmk', ['-pdf', '-synctex=1', '-interaction=nonstopmode', 'second.tex'], { cwd: path.dirname(other) });
-    await waitFor('the PDF to load after it appeared', () => s.info.loads > 0 && s.info.pages === 1, 30_000);
+    await waitFor(
+      'the empty state',
+      () => s.info.messages.includes('status') && s.info.loads === 0,
+    );
+    await run(
+      '/Library/TeX/texbin/latexmk',
+      ['-pdf', '-synctex=1', '-interaction=nonstopmode', 'second.tex'],
+      { cwd: path.dirname(other) },
+    );
+    await waitFor(
+      'the PDF to load after it appeared',
+      () => s.info.loads > 0 && s.info.pages === 1,
+      30_000,
+    );
     assertClean(s);
   });
 
@@ -269,22 +419,44 @@ describe('the PDF viewer in VS Code', () => {
     const api = await host();
     const file = paperFile('needs-fonts.pdf');
     await writeFile(file, nonEmbeddedFontPdf());
-    await vscode.commands.executeCommand('vscode.openWith', vscode.Uri.file(file), 'acadus.pdfViewer');
+    await vscode.commands.executeCommand(
+      'vscode.openWith',
+      vscode.Uri.file(file),
+      'acadus.pdfViewer',
+    );
     const s = await loaded(api, file, 'editor');
-    await waitFor('the missing data note', () => s.info.notes.some((n) => n.includes('needs data that is not bundled')), 15_000);
+    await waitFor(
+      'the missing data note',
+      () => s.info.notes.some((n) => n.includes('needs data that is not bundled')),
+      15_000,
+    );
     assertClean(s);
   });
 
   it('opens a PDF of 112 pages and renders only part of it', async () => {
     const api = await host();
     const big = paperFile('long.pdf');
-    const chapters = Array.from({ length: 112 }, (_, i) => `\\section{Part ${i + 1}}\nLorem ipsum ${i}. \\newpage\n`).join('');
+    const chapters = Array.from(
+      { length: 112 },
+      (_, i) => `\\section{Part ${i + 1}}\nLorem ipsum ${i}. \\newpage\n`,
+    ).join('');
     const tex = paperFile('long.tex');
-    await writeFile(tex, `\\documentclass{article}\n\\begin{document}\n${chapters}\\end{document}\n`);
-    await run('/Library/TeX/texbin/latexmk', ['-pdf', '-synctex=1', '-interaction=nonstopmode', 'long.tex'], { cwd: path.dirname(tex), timeout: 120_000 });
+    await writeFile(
+      tex,
+      `\\documentclass{article}\n\\begin{document}\n${chapters}\\end{document}\n`,
+    );
+    await run(
+      '/Library/TeX/texbin/latexmk',
+      ['-pdf', '-synctex=1', '-interaction=nonstopmode', 'long.tex'],
+      { cwd: path.dirname(tex), timeout: 120_000 },
+    );
     assert.ok((await stat(big)).size > 1000);
     const started = Date.now();
-    await vscode.commands.executeCommand('vscode.openWith', vscode.Uri.file(big), 'acadus.pdfViewer');
+    await vscode.commands.executeCommand(
+      'vscode.openWith',
+      vscode.Uri.file(big),
+      'acadus.pdfViewer',
+    );
     const s = await loaded(api, big, 'editor');
     assert.ok(s.info.pages >= 112);
     console.log(`OPEN_TIME custom editor, ${s.info.pages} pages: ${Date.now() - started} ms`);

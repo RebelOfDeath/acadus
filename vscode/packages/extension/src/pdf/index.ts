@@ -1,6 +1,7 @@
-export { commandIds } from './commands';
-export { registerPdf, type PdfApi, type PdfOptions } from './register';
-export type { BackendProvider, PdfContext, PdfSettings, PdfSyncMode } from './context';
+export { commandIds, type CommandId } from './commands';
+export { activatePdf, compileIfPdfMissing } from './activate';
+export { registerPdf, type Handler, type PdfApi, type PdfOptions } from './register';
+export type { BackendProvider, PdfContext, PdfSettings } from './context';
 export type {
   CompileDiagnostic,
   CompileOutcome,
@@ -11,4 +12,5 @@ export type {
   PdfLocation,
   SourceLocation,
 } from './PdfBackend';
+export { CoreLatexBackend } from './CoreLatexBackend';
 export { SyncTexCliBackend } from './SyncTexCliBackend';

@@ -11,7 +11,7 @@ export async function showForward(
   pdf: string,
   highlight: boolean,
 ): Promise<boolean> {
-  const sessions = ctx.sessionsFor(pdf).filter((s) => s.isVisible);
+  const sessions = (await ctx.sessionsFor(pdf)).filter((s) => s.isVisible);
   if (sessions.length === 0) return false;
   const backend = ctx.backends.forPath(pdf);
   if (!(await backend.isSyncTexAvailable())) {
@@ -39,7 +39,7 @@ export async function forwardSyncCommand(ctx: PdfContext): Promise<void> {
   if (!editor || !isTex(editor.document)) return;
   const target = await resolvePdf(ctx, editor);
   if (!target) return;
-  if (!ctx.sessionsFor(target.pdf).some((s) => s.isVisible)) {
+  if (!(await ctx.sessionsFor(target.pdf)).some((s) => s.isVisible)) {
     const session: ViewerSession | undefined = await openPreview(ctx, editor);
     if (!session) return;
     await session.whenLoaded();

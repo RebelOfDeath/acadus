@@ -1,58 +1,53 @@
-import path from 'node:path';
-import * as vscode from 'vscode';
-import {
-  NodeEnvironment,
-  NodeFileSystem,
-  NodeProcessRunner,
-  type FileSystem,
-  type Logger,
-  type ProcessRunner,
-} from '@acadus/core';
-import type { BackendProvider, PdfSettings } from './context';
+import type { AcadusWorkspace, Disposable } from '@acadus/core';
+import type { BackendProvider } from './context';
+import { CoreLatexBackend } from './CoreLatexBackend';
 import type { PdfBackend } from './PdfBackend';
-import { SyncTexCliBackend } from './SyncTexCliBackend';
+
+/** What the provider needs to know about the folders that Acadus tracks. The shell's `WorkspaceManager` offers it. */
+export interface WorkspaceLookup {
+  /** The tracked workspace that holds a path, if any. */
+  forPath(fsPath: string): AcadusWorkspace | undefined;
+  /** Called when tracked folders go away, so their backends are dropped. */
+  onRemoved(listener: (removed: readonly AcadusWorkspace[]) => void): Disposable;
+}
 
 /**
- * One {@link SyncTexCliBackend} per workspace folder, created on first use. A PDF outside every folder gets a
- * backend rooted at its own folder. Replaced by an adapter over C3's services when those land.
+ * A {@link CoreLatexBackend} for a path inside a folder that Acadus tracks, and the fallback for any other path (a PDF
+ * outside every Acadus folder keeps its viewer and SyncTeX, but has no sync mode and no compile state).
  */
-export class CliBackendProvider implements BackendProvider {
-  private readonly byRoot = new Map<string, SyncTexCliBackend>();
-  private readonly runner: ProcessRunner;
-  private readonly fs: FileSystem;
+export class ShellBackendProvider implements BackendProvider, Disposable {
+  private readonly byRoot = new Map<string, CoreLatexBackend>();
+  private readonly subscription: Disposable;
 
   constructor(
-    private readonly settings: PdfSettings,
-    log: Logger,
+    private readonly lookup: WorkspaceLookup,
+    private readonly fallback: BackendProvider,
   ) {
-    this.fs = new NodeFileSystem();
-    this.runner = new NodeProcessRunner(new NodeEnvironment(), log);
+    this.subscription = lookup.onRemoved((removed) => {
+      for (const w of removed) this.byRoot.delete(w.root);
+    });
   }
 
   forPath(fsPath: string): PdfBackend {
-    const folder =
-      vscode.workspace.getWorkspaceFolder(vscode.Uri.file(fsPath))?.uri.fsPath ??
-      path.dirname(fsPath);
-    return this.forFolder(folder);
-  }
-
-  forFolder(root: string): PdfBackend {
-    let b = this.byRoot.get(root);
-    if (!b) {
-      b = new SyncTexCliBackend({
-        root,
-        runner: this.runner,
-        fs: this.fs,
-        engine: () => this.settings.engine(root),
-        rootDocument: () => this.settings.rootDocument(root),
-        timeoutSeconds: () => this.settings.timeoutSeconds(root),
-      });
-      this.byRoot.set(root, b);
-    }
-    return b;
+    const workspace = this.lookup.forPath(fsPath);
+    return workspace ? this.core(workspace) : this.fallback.forPath(fsPath);
   }
 
   all(): PdfBackend[] {
-    return [...this.byRoot.values()];
+    return [...this.byRoot.values(), ...this.fallback.all()];
+  }
+
+  dispose(): void {
+    this.subscription.dispose();
+    this.byRoot.clear();
+  }
+
+  private core(workspace: AcadusWorkspace): CoreLatexBackend {
+    let backend = this.byRoot.get(workspace.root);
+    if (!backend) {
+      backend = new CoreLatexBackend(workspace);
+      this.byRoot.set(workspace.root, backend);
+    }
+    return backend;
   }
 }

@@ -1,9 +1,9 @@
 /**
- * What the PDF viewer needs from the LaTeX services (workstream C3): root document, SyncTeX lookups, whether
- * the PDF is current and compiling. C3's services have no port in `contracts/`, so the viewer codes against
- * this interface. `SyncTexCliBackend` implements it over the `synctex` and `latexmk` programs through
- * `ProcessRunner`; an adapter over `SyncTeXService`, `LaTeXProjectService` and `LaTeXPdfSyncService` replaces it
- * once those are on main (see the mapping in the comment of each method).
+ * What the PDF viewer needs from the LaTeX services (workstream C3): root document, SyncTeX lookups, whether the
+ * PDF is current, and compiling. C3's services have no port in `contracts/`, so the viewer codes against this
+ * interface. `CoreLatexBackend` adapts `SyncTeXService`, `LaTeXProjectService` and `LaTeXPdfSyncService` for a
+ * folder that Acadus tracks. `SyncTexCliBackend` runs the `synctex` and `latexmk` programs through
+ * `ProcessRunner` and serves a folder that Acadus does not track.
  */
 
 /** A place in the PDF: points from the page's top left, `height` is synctex's `H`, `width` its `W` when given. */
@@ -123,6 +123,18 @@ export interface PdfBackend {
 
   /** Whether a compile is running. */
   readonly isCompiling: boolean;
+
+  /** Where the viewer last was in a PDF, mirrored into core's view state service (MAN-59). Optional. */
+  recordView?(pdfPath: string, page: number, yPt: number): void;
+
+  /**
+   * A compile input (`.tex` or `.sty` file) was saved: do what the PDF sync mode asks (XC-16, ACT-92). Optional:
+   * a folder that Acadus does not track has no sync mode. C3: `LaTeXPdfSyncService.onInputChanged`.
+   */
+  inputChanged?(): Promise<void>;
+
+  /** Compile when the root document has no PDF next to it (XC-51). Optional. C3: `compileIfPdfMissing`. */
+  compileIfPdfMissing?(): Promise<void>;
 
   /** Compile start and end, and changes to the PDF's currency. C3: the `compileStarted`, `compileFinished` and `pdfStateChanged` events. */
   onEvent(listener: (event: PdfBackendEvent) => void): Disposable;

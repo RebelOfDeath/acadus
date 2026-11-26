@@ -13,6 +13,8 @@ export interface ViewState {
   page: number;
   /** Fraction (0 to 1) of that page that is above the top of the viewport. */
   fraction: number;
+  /** The same position in PDF points from the page's top, for core's view state service. */
+  yPt?: number;
   /** Absolute path of the PDF, so a restored panel knows what to open. */
   pdf?: string;
 }

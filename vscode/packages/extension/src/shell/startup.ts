@@ -6,6 +6,7 @@ import {
 } from '@acadus/core';
 import { maybeOfferPyCharmImport } from '../import';
 import { maybeHintMissingValuesFile } from '../notifications';
+import { compileIfPdfMissing } from '../pdf';
 import type { AcadusShell } from './AcadusShell';
 
 /**
@@ -55,6 +56,11 @@ const offerPyCharmImport: StartupTask = {
   },
 };
 
+const compileWhenPdfMissing: StartupTask = {
+  name: 'compile when the PDF is missing',
+  run: (shell, workspace) => compileIfPdfMissing(shell, workspace),
+};
+
 /**
  * The startup steps, in order. A core area that must start work for a tracked folder (resume of runs and
  * experiments, the Overleaf auto-pull timer, the compile when no PDF exists, the change processor) adds its
@@ -64,6 +70,7 @@ export const STARTUP_TASKS: readonly StartupTask[] = [
   graphAndStaleness,
   hintMissingValues,
   offerPyCharmImport,
+  compileWhenPdfMissing,
 ];
 
 /** Runs {@link STARTUP_TASKS} for every folder that gets tracked, now and later. */

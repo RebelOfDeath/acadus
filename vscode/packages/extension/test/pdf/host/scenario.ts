@@ -26,7 +26,8 @@ export async function runScenarioFromEnv(pdf: PdfApi): Promise<void> {
   const events = process.env['ACADUS_PDF_EVENTS'];
   if (!file || !events) return;
   const steps = (JSON.parse(readFileSync(file, 'utf8')) as { steps: Step[] }).steps;
-  const mark = (name: string): void => appendFileSync(events, JSON.stringify({ t: Date.now(), kind: 'marker', name }) + '\n');
+  const mark = (name: string): void =>
+    appendFileSync(events, JSON.stringify({ t: Date.now(), kind: 'marker', name }) + '\n');
   await sleep(1500);
   for (const step of steps) {
     switch (step.op) {
@@ -51,7 +52,11 @@ export async function runScenarioFromEnv(pdf: PdfApi): Promise<void> {
         await Promise.all(pdf.liveSessions().map((s) => s.whenLoaded()));
         break;
       case 'openPdf':
-        await vscode.commands.executeCommand('vscode.openWith', vscode.Uri.file(step.file), 'acadus.pdfViewer');
+        await vscode.commands.executeCommand(
+          'vscode.openWith',
+          vscode.Uri.file(step.file),
+          'acadus.pdfViewer',
+        );
         break;
       case 'goto': {
         const editor = vscode.window.activeTextEditor;
@@ -68,12 +73,18 @@ export async function runScenarioFromEnv(pdf: PdfApi): Promise<void> {
         await vscode.commands.executeCommand(step.id);
         break;
       case 'waitLoaded':
-        await Promise.all(pdf.liveSessions().map((s) => (s.info.loads > 0 ? Promise.resolve() : s.whenLoaded())));
+        await Promise.all(
+          pdf.liveSessions().map((s) => (s.info.loads > 0 ? Promise.resolve() : s.whenLoaded())),
+        );
         break;
       case 'waitInverse': {
         const before = vscode.window.activeTextEditor?.selection.active.line;
         const limit = Date.now() + (step.timeoutMs ?? 8000);
-        while (Date.now() < limit && vscode.window.activeTextEditor?.selection.active.line === before) await sleep(100);
+        while (
+          Date.now() < limit &&
+          vscode.window.activeTextEditor?.selection.active.line === before
+        )
+          await sleep(100);
         break;
       }
       case 'editAppend': {

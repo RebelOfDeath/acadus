@@ -7,7 +7,11 @@ export function run(): Promise<void> {
   mocha.addFile(path.join(__dirname, 'pdf.test.js'));
   return new Promise((resolve, reject) => {
     try {
-      mocha.run((failures) => (failures > 0 ? reject(new Error(`${failures} PDF viewer integration tests failed`)) : resolve()));
+      mocha.run((failures) =>
+        failures > 0
+          ? reject(new Error(`${failures} PDF viewer integration tests failed`))
+          : resolve(),
+      );
     } catch (error) {
       reject(error instanceof Error ? error : new Error(String(error)));
     }

@@ -217,6 +217,8 @@ export class PdfViewer {
       page: a.index + 1,
       fraction: a.fraction,
     };
+    const top = this.slots[a.index];
+    if (top) state.yPt = a.fraction * top.size.hPt;
     if (pdf) state.pdf = pdf;
     return state;
   }

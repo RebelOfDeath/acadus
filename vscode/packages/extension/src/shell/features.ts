@@ -1,3 +1,4 @@
+import { activatePdf } from '../pdf';
 import type { FeatureActivator } from './AcadusShell';
 
 /**
@@ -26,5 +27,7 @@ export const FEATURE_ACTIVATORS: readonly FeatureActivator[] = [
       },
     };
   },
+  // E3: the PDF viewer, the preview beside .tex editors and the compile command.
+  activatePdf,
   // import { activateEditor } from '../editor';  -> activateEditor,
 ];
