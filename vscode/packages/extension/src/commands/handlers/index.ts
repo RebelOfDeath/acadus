@@ -47,4 +47,8 @@ export const HANDLER_SOURCES: readonly Source[] = [
     ['acadus.explainFreshness'],
     async () => (await import('../../staleness/handlers')).stalenessHandlers,
   ),
+  lazyHandlers<AcadusShell>(
+    ['acadus.installAcadusExp', 'acadus.detectAcadusExp'],
+    async () => (await import('../../exp/handlers')).expHandlers,
+  ),
 ];

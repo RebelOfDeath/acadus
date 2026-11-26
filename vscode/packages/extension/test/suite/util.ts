@@ -84,15 +84,18 @@ export class RecordingWindow implements WindowPort {
   readonly inputs: InputRequest[] = [];
   answer: (request: MessageRequest) => string | undefined = () => undefined;
   inputAnswer: (request: InputRequest) => string | undefined = () => undefined;
+  /** The index of the entry a quick pick chooses (default: the first). */
+  pickAnswer: (request: QuickPickRequest) => number = () => 0;
+  readonly picks: QuickPickRequest[] = [];
 
   showMessage(request: MessageRequest): Promise<string | undefined> {
     this.messages.push(request);
     return Promise.resolve(this.answer(request));
   }
   showQuickPick(request: QuickPickRequest): Promise<readonly number[] | undefined> {
-    return Promise.resolve(
-      request.entries.length > 0 ? [request.entries[0]?.index ?? 0] : undefined,
-    );
+    this.picks.push(request);
+    const chosen = request.entries[this.pickAnswer(request)];
+    return Promise.resolve(chosen ? [chosen.index] : undefined);
   }
   showInput(request: InputRequest): Promise<string | undefined> {
     this.inputs.push(request);

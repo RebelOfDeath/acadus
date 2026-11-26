@@ -5,9 +5,12 @@ import {
   LaTeXCompilationServiceKey,
   LaTeXPdfSyncServiceKey,
   OverleafAutoPullKey,
+  resumeInFlightWork,
+  RunMonitorKey,
   ProvenanceGraphServiceKey,
   StalenessDetectorKey,
 } from '@acadus/core';
+import { resumedRunOf } from '../exp/resumedRun';
 import { maybeOfferPyCharmImport } from '../import';
 import { shouldCompileAtStartup } from '../latex/startupCompile';
 import { applyTexExclusions } from '../latex/texExclusions';
@@ -114,6 +117,29 @@ const compileIfPdfMissing: StartupTask = {
   },
 };
 
+/**
+ * Follow the runs and experiments that were in flight when the window last closed (XC-49), and tell the user
+ * when such a run ends (RUN-33): one notification by outcome, with Propagate from Current Outputs for a finished
+ * run. The progress tasks are not awaited, so opening a folder never waits for acadus-exp.
+ */
+const resumeInFlight: StartupTask = {
+  name: 'resume runs and experiments',
+  run(shell, workspace) {
+    const monitor = workspace.tryGet(RunMonitorKey);
+    if (!monitor) return;
+    shell.context.subscriptions.push(
+      monitor.onResumedRunEnded((end) => {
+        void shell.notifications.resumedRunEnded(resumedRunOf(end));
+      }),
+    );
+    void resumeInFlightWork(workspace).catch((error: unknown) => {
+      shell.log.warn(
+        `${workspace.name}: resuming runs failed: ${error instanceof Error ? error.message : String(error)}`,
+      );
+    });
+  },
+};
+
 const hintMissingValues: StartupTask = {
   name: 'missing values file hint',
   async run(shell, workspace) {
@@ -138,6 +164,7 @@ export const STARTUP_TASKS: readonly StartupTask[] = [
   graphProblems,
   graphAndStaleness,
   changeProcessing,
+  resumeInFlight,
   overleafAutoPull,
   compileIfPdfMissing,
   hintMissingValues,

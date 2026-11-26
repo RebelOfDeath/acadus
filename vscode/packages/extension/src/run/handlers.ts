@@ -4,6 +4,10 @@ import {
   ProvenanceGraphServiceKey,
   PropagationServiceKey,
   RunRecordStoreKey,
+  TargetCatalogKey,
+  lastTarget,
+  rememberTarget,
+  shouldAskForTarget,
   type PropagationResult,
   resolveSettings,
 } from '@acadus/core';
@@ -11,6 +15,7 @@ import { notAvailableMessage } from '../commands/CommandRegistry';
 import { targetWorkspace } from '../commands/targets';
 import type { AcadusShell } from '../shell/AcadusShell';
 import { bindingIdOnLine } from './caretBinding';
+import { targetPickItems } from '../exp/targetChoice';
 import { logFileOf, runIdOf } from './runLogs';
 import { reviewResults } from './rewriteFlow';
 
@@ -62,6 +67,34 @@ async function regenerateAllStale(shell: AcadusShell, argument?: unknown): Promi
   await finish(shell, workspace, results);
 }
 
+/**
+ * The target to run a producer on (RUN-39, ACT-104). With acadus-exp as the runner and more than one valid
+ * target, a quick pick offers them with the last choice first, and the choice is remembered for the producer.
+ * Resolves `null` when no choice is needed (the runner decides) and `undefined` when the user dismissed it.
+ */
+async function chooseTarget(
+  shell: AcadusShell,
+  workspace: AcadusWorkspace,
+  producerId: string,
+  manifestTarget: string | null,
+): Promise<string | null | undefined> {
+  const catalog = workspace.tryGet(TargetCatalogKey);
+  if (!catalog) return null;
+  const runner = resolveSettings((key) => workspace.platform.settings.get(key)).runner;
+  if (runner !== 'acadus-exp') return null;
+  const targets = await catalog.list();
+  if (!shouldAskForTarget(runner, targets)) return null;
+  const { state } = workspace.platform;
+  const items = targetPickItems(targets, lastTarget(state, producerId), manifestTarget);
+  const picked = await shell.platform.prompts.pick(
+    items.map((item) => ({ ...item })),
+    { title: `Run ${producerId} on which target?` },
+  );
+  if (picked === undefined) return undefined;
+  await rememberTarget(state, producerId, picked);
+  return picked;
+}
+
 /** Regenerate the producer of the binding on the caret line (ACT-05). Does nothing without a binding. */
 async function regenerateElement(shell: AcadusShell): Promise<void> {
   const binding = caretBinding();
@@ -76,9 +109,12 @@ async function regenerateElement(shell: AcadusShell): Promise<void> {
   }
   const producer = graph.producerForArtifact(binding.id);
   if (!producer) return;
+  const target = await chooseTarget(shell, workspace, producer.id, producer.target ?? null);
+  if (target === undefined) return;
   const result = await shell.platform.prompts.withProgress(
     { title: `Regenerating ${producer.id}`, cancellable: true },
-    (operation) => propagation.regenerateProducer(producer.id, operation, {}),
+    (operation) =>
+      propagation.regenerateProducer(producer.id, operation, target === null ? {} : { target }),
   );
   await finish(shell, workspace, [result]);
 }
