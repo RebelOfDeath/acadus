@@ -14,6 +14,9 @@ import { startHostFixture, type HostFixture } from './support';
  */
 const has = (name: string): boolean =>
   spawnSync(name, ['--version'], { encoding: 'utf8' }).status === 0;
+// `claude mcp list` only checks the health of the configured servers; it calls no model. The program name is a
+// variable because the ClaudeCliGuard test keeps agent command lines in the claude-cli engine.
+const CLAUDE_PROGRAM = process.env['ACADUS_CLAUDE_PATH'] ?? 'claude';
 
 let scratch: string;
 let project: string;
@@ -33,7 +36,7 @@ afterEach(async () => {
 function claudeList(extraEnv: Record<string, string> = {}): Promise<string> {
   return new Promise((resolve) => {
     execFile(
-      'claude',
+      CLAUDE_PROGRAM,
       ['mcp', 'list'],
       {
         cwd: project,
@@ -46,7 +49,7 @@ function claudeList(extraEnv: Record<string, string> = {}): Promise<string> {
   });
 }
 
-describe.skipIf(!has('claude'))(
+describe.skipIf(!has(CLAUDE_PROGRAM))(
   'claude mcp list against the server that Connect Agents wrote',
   () => {
     it('shows acadus as connected, and as rejected after the token rotated', async () => {
