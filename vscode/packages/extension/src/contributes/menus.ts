@@ -1,4 +1,4 @@
-import { COMMANDS } from './commands';
+import { COMMANDS, helpCommandOf } from './commands';
 
 export interface MenuItem {
   readonly command?: string;
@@ -105,7 +105,7 @@ const MANUSCRIPT_FOLDER_MENU: MenuItem[] = [
 
 function viewTitle(): MenuItem[] {
   const help = VIEW_IDS.map((view, index): MenuItem => ({
-    command: 'acadus.openDocsForView',
+    command: helpCommandOf(view),
     when: `view == ${view}`,
     group: `navigation@${90 + index}`,
   }));
@@ -113,6 +113,11 @@ function viewTitle(): MenuItem[] {
     {
       command: 'acadus.regenerateAllStale',
       when: 'view == acadus.overview',
+      group: 'navigation@1',
+    },
+    {
+      command: 'acadus.regenerateAllStale',
+      when: 'view == acadus.issues',
       group: 'navigation@1',
     },
     { submenu: 'acadus.menu', when: 'view == acadus.overview', group: '9_acadus' },

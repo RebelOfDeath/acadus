@@ -22,7 +22,7 @@ import {
   type CommandContext,
 } from './commands';
 import type { ViewsHost } from './host';
-import { ISSUES_HINT, IssuesTreeProvider, issuesBadge } from './issues/IssuesTree';
+import { IssuesTreeProvider, issuesBadge, issuesMessage } from './issues/IssuesTree';
 import { OnboardingTracker } from './OnboardingTracker';
 import { OverviewController } from './overview/OverviewController';
 import { ProjectHub } from './ProjectHub';
@@ -143,15 +143,11 @@ export function registerViews(
   );
   const showIssues = (list: readonly { kind: string }[]) => {
     issuesView.badge = issuesBadge(list.length);
-    const stale = list.some((issue) => issue.kind === 'stale');
-    if (!stale) issuesView.message = undefined;
-    else if (
-      issuesView.visible &&
-      issuesView.message === undefined &&
-      hints.takeOnce('acadus.gotit.stale')
-    ) {
-      issuesView.message = ISSUES_HINT;
-    }
+    issuesView.message = issuesMessage(issuesView.message, list, {
+      live: hub.context?.model.snapshot.live === true,
+      visible: issuesView.visible,
+      takeHint: () => hints.takeOnce('acadus.gotit.stale'),
+    });
   };
   own(issues.onDidRebuild(showIssues));
   own(issuesView.onDidChangeVisibility(() => showIssues(issues.current)));

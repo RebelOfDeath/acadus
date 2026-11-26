@@ -23,6 +23,14 @@ export interface CommandSpec {
 const HAS_MANIFEST = 'acadus.hasManifest';
 const HAS_DIR = 'acadus.hasAcadusDir';
 
+/** The views with a help button in their title. */
+const HELP_VIEWS = ['overview', 'provenance', 'issues', 'runs', 'experiments', 'zotero'] as const;
+
+/** The command of the help button of a view: `acadus.openDocsForView.runs` for `acadus.runs`. */
+export function helpCommandOf(viewId: string): string {
+  return `acadus.openDocsForView.${viewId.replace(/^acadus\./, '')}`;
+}
+
 export const COMMANDS: readonly CommandSpec[] = [
   // Project
   {
@@ -409,6 +417,14 @@ export const COMMANDS: readonly CommandSpec[] = [
     palette: false,
     act: 'ACT-46',
   },
+  // A title button cannot pass its view to a command, so each view has its own help command (parity item ACT-46).
+  ...HELP_VIEWS.map((view) => ({
+    id: helpCommandOf(`acadus.${view}`),
+    title: 'Open Documentation for This View',
+    icon: '$(question)',
+    palette: false as const,
+    act: 'ACT-46',
+  })),
   { id: 'acadus.about', title: 'About Acadus…', act: 'ACT-31' },
   { id: 'acadus.showLog', title: 'Show Log', act: 'XC-64' },
   { id: 'acadus.getStarted', title: 'Get Started', act: 'ACT-48' },

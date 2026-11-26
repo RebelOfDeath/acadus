@@ -3,7 +3,7 @@ import path from 'node:path';
 import * as prettier from 'prettier';
 import { describe, expect, it } from 'vitest';
 import { MANIFEST_PATH, restrictedConfigurationKeys, SETTING_KEYS } from '@acadus/core';
-import { COMMAND_IDS, COMMANDS } from '../../src/contributes/commands';
+import { COMMAND_IDS, COMMANDS, helpCommandOf } from '../../src/contributes/commands';
 import { applyGenerated, generateContributes } from '../../src/contributes/generate';
 import { readFragments } from '../../src/contributes/readFragments';
 import { KEYBINDINGS } from '../../src/contributes/keybindings';
@@ -305,7 +305,7 @@ describe('extension package.json', () => {
       const title = base.menus['view/title'] ?? [];
       for (const view of VIEW_IDS) {
         expect(
-          title.some((i) => i.command === 'acadus.openDocsForView' && i.when === `view == ${view}`),
+          title.some((i) => i.command === helpCommandOf(view) && i.when === `view == ${view}`),
           view,
         ).toBe(true);
       }

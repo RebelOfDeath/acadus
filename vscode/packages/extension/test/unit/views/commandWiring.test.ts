@@ -287,6 +287,36 @@ describe('the commands of the views in the shell registry', () => {
     ).toContain('There are no runs yet.');
   });
 
+  it('warns when removing a reference that was edited outside Acadus, keeps it, and offers the conflicts', async () => {
+    const { registry, project } = setup();
+    const edited = {
+      success: false,
+      message: "'k1' was edited outside Acadus. Resolve the conflict before removing it.",
+      needsConflictResolution: true,
+    };
+    project.ports.bibliography.remove = () => Promise.resolve(edited);
+    const status = await registry.run('acadus.zotero.removeFromBibliography', [
+      [{ citeKey: 'k1' }],
+    ]);
+    expect(status).toBe(edited.message);
+    const notice = project.test.platform.prompts
+      .callsOf('notify')
+      .map((c) => JSON.stringify(c.args))
+      .join();
+    expect(notice).toContain('"level":"warning"');
+    expect(notice).toContain('edited outside Acadus');
+    expect(notice).toContain('Resolve Conflicts');
+  });
+
+  it('says the outcome of removing one reference, and does not warn when nothing was edited', async () => {
+    const { registry, project } = setup();
+    const before = project.test.platform.prompts.callsOf('notify').length;
+    expect(await registry.run('acadus.zotero.removeFromBibliography', [{ citeKey: 'k1' }])).toBe(
+      'Removed.',
+    );
+    expect(project.test.platform.prompts.callsOf('notify').length).toBe(before);
+  });
+
   it('refreshes the Zotero view and the experiments from their commands', async () => {
     const { registry, project } = setup();
     const seen: unknown[] = [];
