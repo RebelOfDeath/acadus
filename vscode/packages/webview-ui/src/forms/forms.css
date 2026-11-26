@@ -1,3 +1,13 @@
+button {
+  font: inherit;
+  color: inherit;
+}
+
+code {
+  font-family: var(--vscode-editor-font-family, monospace);
+  font-size: 0.95em;
+}
+
 .form-shell {
   display: flex;
   flex-direction: column;

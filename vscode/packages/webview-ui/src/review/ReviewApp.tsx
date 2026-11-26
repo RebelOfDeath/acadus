@@ -109,6 +109,13 @@ export function ReviewApp() {
     setCursor(firstCursorOf(data.files, first) ?? firstCursorOf(data.files, 0));
   });
 
+  // The bootstrap sends `ready` as soon as the page is mounted, which can be before the listeners above are
+  // subscribed (effects run after the first paint) and the host's answer would be lost. Ask once more, now
+  // that they are; the host answers each `ready` with the state, so a second answer does no harm.
+  useEffect(() => {
+    client.notify('ready');
+  }, [client]);
+
   useHostListener<ReviewProtocol, 'command'>('command', ({ command }) => {
     switch (command) {
       case 'nextHunk':

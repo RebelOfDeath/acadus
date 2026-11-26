@@ -1,3 +1,13 @@
+button {
+  font: inherit;
+  color: inherit;
+}
+
+code {
+  font-family: var(--vscode-editor-font-family, monospace);
+  font-size: 0.95em;
+}
+
 .review {
   display: flex;
   flex-direction: column;
@@ -579,4 +589,11 @@ kbd {
 
 .main .acadus-empty {
   padding: 48px 24px;
+}
+
+body.vscode-high-contrast .hidden-run button,
+body.vscode-high-contrast .more-lines button {
+  color: var(--vscode-foreground);
+  background: transparent;
+  border: 1px dashed var(--vscode-contrastBorder, currentColor);
 }
