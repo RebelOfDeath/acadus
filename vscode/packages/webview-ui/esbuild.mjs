@@ -7,7 +7,11 @@ const watch = process.argv.includes('--watch');
 
 /** @type {import('esbuild').BuildOptions} */
 const options = {
-  entryPoints: { main: 'src/main.ts' },
+  entryPoints: {
+    main: 'src/main.ts',
+    review: 'src/review/main.tsx',
+    forms: 'src/forms/main.tsx',
+  },
   outdir: path.resolve('..', 'extension', 'media', 'webview'),
   bundle: true,
   platform: 'browser',
@@ -19,6 +23,9 @@ const options = {
   minify: production,
   logLevel: 'info',
   loader: { '.ttf': 'file' },
+  jsx: 'automatic',
+  jsxImportSource: 'preact',
+  assetNames: 'assets/[name]-[hash]',
 };
 
 if (watch) {
