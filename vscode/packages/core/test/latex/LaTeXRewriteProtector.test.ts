@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { AnchorProtector, LaTeXRewriteProtector } from '../../src/latex';
+import { LatexRewriteProtectorKey } from '../../src/ai/LatexRewriteProtector';
+import { LaTeXRewriteProtector } from '../../src/latex';
+import { latexWorkspace } from './helpers';
 
 const values = (spans: ReadonlyMap<string, string>) => [...spans.values()];
 
@@ -176,29 +178,13 @@ describe('MAN-19 details', () => {
   });
 });
 
-describe('AnchorProtector (MAN-20, RWR-08)', () => {
-  it('masks anchors and restores them byte for byte', () => {
-    const text = 'a <!--acadus:value id=x-->1<!--/acadus:value--> b';
-    const result = AnchorProtector.protect(text);
-    expect(result.masked).toBe('a ⟦A0⟧1⟦A1⟧ b');
-    expect(AnchorProtector.restore(result.masked, result.spans)).toBe(text);
-  });
-
-  it('the registration anchor example of RWR-08', () => {
-    const text = '<!--acadus:value id=acc-->92%<!--/acadus:value-->';
-    const result = AnchorProtector.protect(text);
-    expect(result.masked).toBe('⟦A0⟧92%⟦A1⟧');
-    expect(AnchorProtector.restore(result.masked, result.spans)).toBe(text);
-  });
-
-  it('finds nothing in a LaTeX passage', () => {
-    const result = AnchorProtector.protect('The accuracy is \\acadusvalue{acc}.');
-    expect(result.spans).toEqual([]);
-    expect(result.masked).toBe('The accuracy is \\acadusvalue{acc}.');
-  });
-
-  it('allows whitespace after the comment opener and ignores other comments', () => {
-    const result = AnchorProtector.protect('<!-- acadus:figure id=f --> <!-- other -->');
-    expect(result.spans).toEqual(['<!-- acadus:figure id=f -->']);
+describe('the LatexRewriteProtector port', () => {
+  it('is registered with the LaTeX services under the key the rewrite service reads', () => {
+    const { workspace } = latexWorkspace();
+    const protector = workspace.get(LatexRewriteProtectorKey);
+    expect(protector).toBe(LaTeXRewriteProtector);
+    const result = protector.protect('See \\ref{a} and $x$.');
+    expect(result.masked).toBe('See «P2» and «P1».');
+    expect(protector.restore(result.masked, result.spans)).toBe('See \\ref{a} and $x$.');
   });
 });

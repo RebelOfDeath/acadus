@@ -1,15 +1,11 @@
+import type { LatexRewriteProtector, ProtectedSentence } from '../ai/LatexRewriteProtector';
+
 /**
  * Masks the parts of a LaTeX passage that a rewrite must not change (math, citations, references,
  * `\acadusvalue` macros, other commands) with placeholders `«P1»`, `«P2»`, ..., and puts them back after
- * the model answered. Kotlin: `engine/latex/LaTeXRewriteProtector`.
+ * the model answered. Kotlin: `engine/latex/LaTeXRewriteProtector`. Registered as the
+ * `LatexRewriteProtector` port that the AI rewrite service (C4) uses.
  */
-export interface ProtectedSentence {
-  readonly masked: string;
-  /** Placeholder to the text it stands for, in the order the placeholders were made. */
-  readonly spans: ReadonlyMap<string, string>;
-  /** The passage is one math expression; it is not masked and the rewrite is a plain value replacement. */
-  readonly isFullyMath: boolean;
-}
 
 const DISPLAY_MATH_BRACKET = /\\\[.+?\\\]/gs;
 const DISPLAY_MATH_ENV =
@@ -34,7 +30,7 @@ function isEntirelyMathMode(sentence: string): boolean {
   return WHOLE_MATH_ENV.test(trimmed);
 }
 
-export const LaTeXRewriteProtector = {
+export const LaTeXRewriteProtector: LatexRewriteProtector = {
   /** Replace the protected spans by placeholders. Patterns run in a fixed order, so numbering follows pattern order. */
   protect(sentence: string): ProtectedSentence {
     if (isEntirelyMathMode(sentence)) {

@@ -1,4 +1,3 @@
-export * from './AnchorProtector';
 export * from './BiberThinCopy';
 export * from './BindingParser';
 export * from './CompilationResult';
