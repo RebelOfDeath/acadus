@@ -379,3 +379,77 @@ describe('the knowledge base tab of a hosted knowledge base', () => {
     await t.workspace.get(KnowledgeBaseServiceKey).releaseWebServer();
   });
 });
+
+describe('the buttons of the tab act on the folder of the tab (KB-36)', () => {
+  async function tabOf(t: KbTestWorkspace) {
+    const executed: { id: string; args: readonly unknown[] }[] = [];
+    const webview = new FakeWebview();
+    const controller = new KbTabController(webview, controllerEnvironment(executed), {
+      workspace: t.workspace,
+      hosted: undefined,
+      route: '',
+      ports: {
+        asExternalUri: (url) => Promise.resolve(url),
+        openExternal: () => Promise.resolve(),
+        theme: () => 'dark',
+        onDidChangeTheme: () => toDisposable(() => undefined),
+        setTitle: () => undefined,
+        setFrameOrigin: () => undefined,
+        copyToClipboard: () => undefined,
+        runCommand: () => Promise.resolve(undefined),
+      },
+    }).start();
+    disposables.push(controller);
+    return { webview, executed };
+  }
+
+  it('give each of two folders its own root, so a window with several folders asks nothing', async () => {
+    const a = await tabOf(await present());
+    const b = await tabOf(await present());
+    const rootOf = (n: { executed: { args: readonly unknown[] }[] }, i: number) =>
+      (n.executed[i]?.args[0] as { workspace: string }).workspace;
+
+    for (const tab of [a, b]) {
+      await tab.webview.request(1, 'command', { id: 'acadus.knowledgeBase.sync', args: [] });
+      await tab.webview.request(2, 'command', {
+        id: 'acadus.implementation.planFromIdea',
+        args: ['idea-trust-probe-l5hip2'],
+      });
+      await tab.webview.request(3, 'command', { id: 'acadus.trajectory.show', args: [] });
+      await tab.webview.request(4, 'command', { id: 'acadus.openDocs', args: ['knowledge-base'] });
+    }
+    expect(rootOf(a, 0)).not.toBe(rootOf(b, 0));
+    for (const tab of [a, b]) {
+      const root = rootOf(tab, 0);
+      expect(tab.executed[0]).toEqual({
+        id: 'acadus.knowledgeBase.sync',
+        args: [{ workspace: root }],
+      });
+      expect(tab.executed[1]).toEqual({
+        id: 'acadus.implementation.planFromIdea',
+        args: [{ workspace: root, ideaId: 'idea-trust-probe-l5hip2' }],
+      });
+      expect(tab.executed[2]).toEqual({
+        id: 'acadus.trajectory.show',
+        args: [{ workspace: root }],
+      });
+      // A command that is not about a knowledge base keeps its arguments.
+      expect(tab.executed[3]).toEqual({ id: 'acadus.openDocs', args: ['knowledge-base'] });
+    }
+  });
+});
+
+describe('a connection that is not filled in shows its own failure screen (KB-37)', () => {
+  it('says what is missing, not that acadus-kb is missing', async () => {
+    const t = await present();
+    await t.settings.update('acadus.knowledgeBase.connection', 'command', 'workspace');
+    const r = await rig(t);
+    await waitUntil(() => r.state().phase === 'failed');
+    const failed = r.state() as Extract<KbTabState, { phase: 'failed' }>;
+    expect(failed.message).toBe(
+      'A command connection needs the command prefix, for example docker exec -i NAME.',
+    );
+    expect(failed.title).toBe('The knowledge base did not start');
+    expect(failed.actions.map((a) => a.id)).toEqual(['retry', 'openSettings']);
+  });
+});

@@ -2,12 +2,20 @@ import { readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { FakeKbServer, FAKE_KB_TOKEN } from '@acadus/core/testing';
-import { KbServerAccountsKey, type KbServerKb, type NotifyOptions } from '@acadus/core';
+import {
+  KbServerAccountsKey,
+  KbServerSessionKey,
+  type KbServerKb,
+  type NotifyOptions,
+} from '@acadus/core';
 import {
   knownServers,
   manageSubscriptions,
+  refreshServerList,
+  serverStatus,
   signInToServer,
   signOutOfServer,
+  testServerConnection,
 } from '../../../src/kb/accounts';
 import { kbWorkspace, type KbTestWorkspace } from './support';
 
@@ -95,7 +103,7 @@ describe('signing in to a knowledge base server (ACT-108)', () => {
       'https://other.example.org',
       'Another server…',
     ]);
-    expect(items[0]?.description).toBe('alice@example.org');
+    expect(items[0]?.description).toBe('Signed in as alice@example.org');
   });
 
   it('does not store a token that was typed empty, and stops when the person cancels', async () => {
@@ -235,5 +243,104 @@ describe('the servers a sign-in can name', () => {
       'https://other.example.org',
       'https://third.example.org',
     ]);
+  });
+});
+
+describe('Test Connection and Refresh List (KB-38)', () => {
+  async function stored(token = FAKE_KB_TOKEN) {
+    const { server, t } = await serverAndWorkspace();
+    await accounts(t).storePat(server.url, token);
+    return { server, t };
+  }
+
+  it('checks the stored token without asking for one, and says who is signed in', async () => {
+    const { server, t } = await stored();
+    expect(await testServerConnection(t.workspace, server.url)).toBe(true);
+    expect(lastMessage(t)).toBe(
+      'Literature Knowledge Base: Signed in as alice@example.org; 2 knowledge base(s) readable.',
+    );
+    expect(t.prompts.callsOf('input')).toEqual([]);
+    expect(accounts(t).entry(server.url)).toMatchObject({
+      email: 'alice@example.org',
+      rejected: false,
+    });
+  });
+
+  it('says a server has no stored token, and checks nothing', async () => {
+    const { server, t } = await serverAndWorkspace();
+    expect(await testServerConnection(t.workspace, server.url)).toBe(false);
+    expect(lastMessage(t)).toBe(
+      `Literature Knowledge Base: No access token is stored for ${server.url}. Use Sign In to Knowledge Base Server.`,
+    );
+    expect(server.requests).toEqual([]);
+  });
+
+  it('marks a rejected token and says to enter a new one, with the status visible in the pickers', async () => {
+    const { server, t } = await stored('acadus_pat_old_oldoldoldoldoldold');
+    expect(await testServerConnection(t.workspace, server.url)).toBe(false);
+    expect(lastMessage(t)).toBe(
+      'Literature Knowledge Base: The server rejected the stored token (expired or revoked). Enter a new one with Sign In.',
+    );
+    expect(t.prompts.callsOf('notify').at(-1)?.args).toMatchObject({ level: 'warning' });
+    expect(accounts(t).isRejected(server.url)).toBe(true);
+    expect(JSON.stringify(t.prompts.callsOf('notify'))).not.toContain('oldold');
+
+    await accounts(t).signedIn('https://other.example.org', 'bob@example.org');
+    t.prompts.willPick(undefined);
+    await testServerConnection(t.workspace);
+    const items = t.prompts.callsOf('pick')[0]?.args as { label: string; description: string }[];
+    expect(items.find((i) => i.label === server.url)?.description).toBe('Token rejected');
+    expect(items.find((i) => i.label === 'https://other.example.org')?.description).toBe(
+      'Signed in as bob@example.org',
+    );
+  });
+
+  it('describes every state of a server in words', () => {
+    expect(serverStatus(undefined, false)).toBe('Not signed in.');
+    expect(serverStatus(undefined, true)).toBe('A token is stored and has not been checked yet.');
+    expect(serverStatus({ url: 'u', email: 'a@b.c', rejected: false, checkedAt: '' }, true)).toBe(
+      'Signed in as a@b.c.',
+    );
+    expect(
+      serverStatus({ url: 'u', email: 'a@b.c', rejected: true, checkedAt: '' }, true),
+    ).toContain('rejected the stored token');
+  });
+
+  it('says no server is known when nothing was ever signed in', async () => {
+    const t = await kbWorkspace({ fake: { version: '2.0.0' } });
+    expect(await testServerConnection(t.workspace)).toBe(false);
+    expect(lastMessage(t)).toContain('No knowledge base server is known yet.');
+    expect(await refreshServerList(t.workspace)).toBe(false);
+  });
+
+  it('Refresh List names the readable knowledge bases and marks the subscribed ones', async () => {
+    const { server, t } = await stored();
+    await t.workspace.get(KbServerSessionKey).verify(server.url, FAKE_KB_TOKEN);
+    await t.settings.update('acadus.knowledgeBase.serverUrl', server.url, 'workspace');
+    t.prompts.willPickMany((items) => items.slice(0, 1).map((item) => item.value));
+    await manageSubscriptions(t.workspace);
+
+    expect(await refreshServerList(t.workspace, server.url)).toBe(true);
+    expect(lastMessage(t)).toBe(
+      `Literature Knowledge Base: 2 knowledge base(s) readable on ${server.url}: hax (reader, subscribed), research-commons (contributor).`,
+    );
+  });
+
+  it('Refresh List with a rejected token reports the server message, not the token', async () => {
+    const { server, t } = await stored('acadus_pat_old_oldoldoldoldoldold');
+    expect(await refreshServerList(t.workspace, server.url)).toBe(false);
+    expect(lastMessage(t)).toContain('rejected the access token');
+    expect(lastMessage(t)).not.toContain('oldold');
+  });
+
+  it('emits the change that updates the context keys after a sign-in or a sign-out', async () => {
+    const { server, t } = await serverAndWorkspace();
+    const before = t.platform.events.names.filter((n) => n === 'knowledgeBaseChanged').length;
+    t.prompts.willInput(server.url).willInput(FAKE_KB_TOKEN);
+    await signInToServer(t.workspace);
+    t.prompts.willConfirm(true);
+    await signOutOfServer(t.workspace, server.url);
+    const after = t.platform.events.names.filter((n) => n === 'knowledgeBaseChanged').length;
+    expect(after - before).toBe(2);
   });
 });

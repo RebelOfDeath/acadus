@@ -1,6 +1,7 @@
 import {
   type AcadusWorkspace,
   type Disposable,
+  KbServerAccountsKey,
   KnowledgeBaseServiceKey,
   toDisposable,
 } from '@acadus/core';
@@ -16,6 +17,8 @@ export interface KbFacts {
   readonly hasHosted: boolean;
   /** Some folder subscribes to shared knowledge bases. */
   readonly hasUpstreams: boolean;
+  /** A token of a knowledge base server is stored (signed in, or rejected and still to be replaced). */
+  readonly signedIn: boolean;
 }
 
 /** The facts of every folder, combined: a key is on when any folder has it. */
@@ -24,6 +27,7 @@ export async function readKbFacts(workspaces: readonly AcadusWorkspace[]): Promi
   let isServer = false;
   let hasHosted = false;
   let hasUpstreams = false;
+  let signedIn = false;
   for (const workspace of workspaces) {
     try {
       const kb = workspace.get(KnowledgeBaseServiceKey);
@@ -32,11 +36,12 @@ export async function readKbFacts(workspaces: readonly AcadusWorkspace[]): Promi
       isServer ||= status.connection.kind === 'server';
       hasUpstreams ||= status.upstreams.length > 0;
       hasHosted ||= (await kb.hostedKbs()).length > 0;
+      signedIn ||= workspace.get(KbServerAccountsKey).all().length > 0;
     } catch {
       // A folder whose knowledge base cannot be read has none of these facts.
     }
   }
-  return { present, isServer, hasHosted, hasUpstreams };
+  return { present, isServer, hasHosted, hasUpstreams, signedIn };
 }
 
 /** Delay that merges a burst of changes into one read of the knowledge base facts. */
@@ -54,7 +59,11 @@ export class KbContextKeys implements Disposable {
   private timer: ReturnType<typeof setTimeout> | undefined;
   private disposed = false;
 
-  constructor(private readonly shell: AcadusShell) {}
+  constructor(
+    private readonly shell: AcadusShell,
+    /** Called with the folder whose knowledge base settings changed. */
+    private readonly onSettingsChanged?: (workspace: AcadusWorkspace) => void,
+  ) {}
 
   start(): this {
     const subscription = this.shell.workspaces.onDidChange(() => this.sync());
@@ -73,7 +82,9 @@ export class KbContextKeys implements Disposable {
       this.watched.set(workspace.root, [
         bus.on('knowledgeBaseChanged', () => this.refreshSoon()),
         bus.on('settingsChanged', ({ keys }) => {
-          if (keys.some((key) => key.startsWith('acadus.knowledgeBase.'))) this.refreshSoon();
+          if (!keys.some((key) => key.startsWith('acadus.knowledgeBase.'))) return;
+          this.refreshSoon();
+          this.onSettingsChanged?.(workspace);
         }),
         bus.on('configChanged', () => this.refreshSoon()),
         bus.on('filesChanged', ({ paths }) => {
@@ -105,6 +116,7 @@ export class KbContextKeys implements Disposable {
         keys.set('acadus.kbIsServer', facts.isServer),
         keys.set('acadus.kbHasHosted', facts.hasHosted),
         keys.set('acadus.kbHasUpstreams', facts.hasUpstreams),
+        keys.set('acadus.kbSignedIn', facts.signedIn),
       ]);
     }
     return facts;

@@ -8,6 +8,7 @@ import {
   type Operation,
 } from '@acadus/core';
 import { background, describeError, TitledNotifier } from './background';
+import { kbSettingsProblems } from './validate';
 import {
   commandConnectionText,
   hostedLabel,
@@ -30,6 +31,8 @@ export interface KbFlowEnvironment {
   copyToClipboard(text: string): PromiseLike<void> | void;
   /** Run a command of the extension by id. */
   runCommand(id: string, ...args: unknown[]): PromiseLike<unknown>;
+  /** Keep the derived `.acadus-kb/` folder out of the workspace's search and file watching (parity item KB-08). */
+  hideDerivedFolder(): PromiseLike<void> | void;
   /** Ask for a folder (the open-folder dialog). `undefined` when the person cancels. */
   chooseFolder(title: string): PromiseLike<string | undefined>;
 }
@@ -53,6 +56,12 @@ function openAction(env: KbFlowEnvironment) {
  */
 export async function checkTool(env: KbFlowEnvironment): Promise<boolean> {
   const { kb, prompts, notifier } = parts(env);
+  // A connection that is not filled in is said so, and not reported as a missing acadus-kb (parity item KB-37).
+  const [settingsProblem] = kbSettingsProblems(env.workspace.platform.settings);
+  if (settingsProblem !== undefined) {
+    void notifier.notify(settingsProblem, 'warning');
+    return false;
+  }
   const checked = await background(
     prompts,
     'Checking acadus-kb',
@@ -152,6 +161,7 @@ export async function setUpKnowledgeBase(env: KbFlowEnvironment): Promise<void> 
     if (created.kind === 'failed') return void notifier.notify(created.message, 'error');
     if (created.kind === 'cancelled') return;
     done = `Created a knowledge base in ${await kb.displayPath()}.`;
+    await hideDerived(env);
     return reportSetup(env, done, created.value);
   }
   const folder = await env.chooseFolder('Choose the Knowledge Base Folder (with acadus-kb.toml)');
@@ -163,7 +173,19 @@ export async function setUpKnowledgeBase(env: KbFlowEnvironment): Promise<void> 
   if (linked.kind === 'failed') return void notifier.notify(linked.message, 'error');
   if (linked.kind === 'cancelled') return;
   done = `Linked the knowledge base at ${await kb.displayPath()}.`;
+  await hideDerived(env);
   reportSetup(env, done, linked.value);
+}
+
+/** A failure to write the settings must not undo the setup. */
+async function hideDerived(env: KbFlowEnvironment): Promise<void> {
+  try {
+    await env.hideDerivedFolder();
+  } catch (error) {
+    env.workspace.platform.log.warn(
+      `Could not exclude .acadus-kb/ from search: ${describeError(error)}`,
+    );
+  }
 }
 
 type ConnectOutcome = { ok: true } | { ok: false; message: string };

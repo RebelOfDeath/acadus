@@ -32,6 +32,8 @@ export const suite = defineSuite({
         'acadus.knowledgeBase.executablePath': fake.executable,
         'acadus.implementation.worktreeRoot': path.join(scratch, 'worktrees'),
         'acadus.latex.pdfSync': 'off',
+        // An entry of the person's own, which Set Up must keep when it adds the exclusion of .acadus-kb/.
+        'search.exclude': { '**/node_modules': true },
       }),
     );
     await writeFile(

@@ -7,6 +7,7 @@ import { reviewOf } from '../review';
 import type { ShowReview } from '../implementation/branchDiff';
 import type { ImplementationFlowEnvironment } from '../implementation/flows';
 import type { KbFlowEnvironment } from './flows';
+import { KB_EXCLUSIONS, withExclusion } from './exclusions';
 import { KnowledgeBaseTabs } from './KnowledgeBaseTabs';
 import type { TrajectoryFlowEnvironment } from './trajectory/flows';
 import { TrajectoryPanels } from './trajectory/TrajectoryPanels';
@@ -85,6 +86,15 @@ export function kbEnvironment(shell: AcadusShell, workspace: AcadusWorkspace): K
     workspace,
     openTab: (route, hosted) => kbRuntime(shell).tabs.open(workspace, route ?? '', hosted),
     copyToClipboard: (text) => vscode.env.clipboard.writeText(text),
+    hideDerivedFolder: async () => {
+      const folder = vscode.Uri.file(workspace.root);
+      for (const { section, key, pattern } of KB_EXCLUSIONS) {
+        const config = vscode.workspace.getConfiguration(section, folder);
+        const current = config.inspect<Record<string, boolean>>(key)?.workspaceFolderValue;
+        const next = withExclusion(current, pattern);
+        if (next) await config.update(key, next, vscode.ConfigurationTarget.WorkspaceFolder);
+      }
+    },
     runCommand: (id, ...args) => vscode.commands.executeCommand(id, ...args),
     chooseFolder: async (title) => {
       const chosen = await vscode.window.showOpenDialog({

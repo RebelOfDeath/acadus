@@ -12,6 +12,11 @@ export interface LensSpec {
 const PLAN_FILE = /^\.acadus\/plans\/([^/]+)\.md$/;
 const RECORD_FILE = /^\.acadus\/implementations\/([^/]+)\.json$/;
 
+/** The id of the plan whose file `relativePath` (project-relative, with `/`) is, or `undefined` for any other path. */
+export function planIdOfPath(relativePath: string): string | undefined {
+  return PLAN_FILE.exec(relativePath)?.[1];
+}
+
 /** Whether a project-relative path (with `/`) is a plan or an implementation record. */
 export function isBannerFile(relativePath: string): boolean {
   return PLAN_FILE.test(relativePath) || RECORD_FILE.test(relativePath);

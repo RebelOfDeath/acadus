@@ -22,7 +22,11 @@ export const KB_COMMAND_IDS: readonly string[] = [
  * Commands of this workstream that `package.json` gets from `contributions/kb.json` and not from the shell's own
  * list, so the activator registers them itself.
  */
-export const KB_OWN_COMMAND_IDS: readonly string[] = ['acadus.discussResult'];
+export const KB_OWN_COMMAND_IDS: readonly string[] = [
+  'acadus.discussResult',
+  'acadus.knowledgeBase.testConnection',
+  'acadus.knowledgeBase.refreshList',
+];
 
 /** The commands the implementation handlers answer. */
 export const IMPLEMENTATION_COMMAND_IDS: readonly string[] = [

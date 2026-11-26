@@ -1,8 +1,15 @@
-import { type AcadusWorkspace, PlanServiceKey, type Plan, type PlanStatus } from '@acadus/core';
+import {
+  type AcadusWorkspace,
+  PlanServiceKey,
+  type Plan,
+  type PlanStatus,
+  planPath,
+} from '@acadus/core';
 import type { AcadusShell } from '../shell/AcadusShell';
 import { commandTarget } from '../kb/arguments';
 import { implementationEnvironment } from '../kb/runtime';
-import { saveIfDirty, workspaceFor } from '../kb/targets';
+import { activeFile, saveIfDirty, workspaceFor } from '../kb/targets';
+import { planIdOfPath } from './lensModel';
 import {
   approvePlan,
   choosePlan,
@@ -12,20 +19,28 @@ import {
   reviewImplementation,
 } from './flows';
 
-const PLAN_FILE = /^\.acadus\/plans\/([^/]+)\.md$/;
-
-/** The plan a command was asked about: the id it carries, or the plan file it was run on. */
-function planIdOf(workspace: AcadusWorkspace, argument: unknown): string | undefined {
+/**
+ * The plan a command was asked about: the id it carries, the plan file it was run on, or the plan file open in the
+ * active editor (the Command Palette passes nothing, parity item IMP-07).
+ */
+export function planIdOf(
+  workspace: AcadusWorkspace,
+  argument: unknown,
+  activeFilePath: string | undefined,
+): string | undefined {
   const target = commandTarget(argument);
   if (target.planId !== undefined) return target.planId;
-  if (target.uri === undefined) return undefined;
-  const relative = workspace.relativeOf(target.uri.fsPath);
-  return relative === undefined ? undefined : PLAN_FILE.exec(relative)?.[1];
+  const file = target.uri?.fsPath ?? (target.ideaId === undefined ? activeFilePath : undefined);
+  if (file === undefined) return undefined;
+  const relative = workspace.relativeOf(file);
+  return relative === undefined ? undefined : planIdOfPath(relative);
 }
 
 /**
- * The plan to act on: the one named by the caller, else the one the editor shows, else a choice among the plans
- * with `status` (the plans that have an implementation record when it is `undefined`).
+ * The plan to act on: the one named by the caller, else the plan file in the editor, else a choice among the plans
+ * with `status` (the plans that have an implementation record when it is `undefined`). With `saveFirst`, a plan
+ * file with unsaved edits is saved before the plan is read, so the plan that is approved or implemented is the one
+ * on screen (a CodeLens passes an id, never the file).
  */
 async function planFor(
   shell: AcadusShell,
@@ -33,10 +48,12 @@ async function planFor(
   argument: unknown,
   status: PlanStatus | undefined,
   title: string,
+  saveFirst = false,
 ): Promise<Plan | undefined> {
   const env = implementationEnvironment(shell, workspace);
-  const id = planIdOf(workspace, argument);
+  const id = planIdOf(workspace, argument, activeFile());
   if (id !== undefined) {
+    if (saveFirst) await saveIfDirty(workspace.resolve(planPath(id)));
     try {
       return await workspace.get(PlanServiceKey).load(id);
     } catch (error) {
@@ -67,14 +84,12 @@ export const IMPLEMENTATION_HANDLERS = {
     ),
   'acadus.implementation.approvePlan': (shell: AcadusShell, argument?: unknown) =>
     run(shell, argument, async (ws) => {
-      const fromFile = commandTarget(argument).uri;
-      if (fromFile) await saveIfDirty(fromFile.fsPath);
-      const plan = await planFor(shell, ws, argument, 'draft', 'Approve plan');
+      const plan = await planFor(shell, ws, argument, 'draft', 'Approve plan', true);
       if (plan) await approvePlan(implementationEnvironment(shell, ws), plan.id);
     }),
   'acadus.implementation.implementPlan': (shell: AcadusShell, argument?: unknown) =>
     run(shell, argument, async (ws) => {
-      const plan = await planFor(shell, ws, argument, 'approved', 'Implement plan');
+      const plan = await planFor(shell, ws, argument, 'approved', 'Implement plan', true);
       if (plan) await implementPlan(implementationEnvironment(shell, ws), plan);
     }),
   'acadus.implementation.review': (shell: AcadusShell, argument?: unknown) =>

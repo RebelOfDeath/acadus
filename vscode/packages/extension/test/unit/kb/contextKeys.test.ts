@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { readKbFacts } from '../../../src/kb/contextKeys';
-import { workspaceWithKb } from './support';
+import { KbServerAccountsKey } from '@acadus/core';
+import { kbWorkspace, workspaceWithKb } from './support';
 
 const connection = (kind: 'folder' | 'server') => ({
   kind,
@@ -32,7 +33,13 @@ function folder(options: {
 
 describe('the facts behind the when clauses of the knowledge base commands (ACT-11 to ACT-17)', () => {
   it('are all off with no folder or a folder without a knowledge base', async () => {
-    const none = { present: false, isServer: false, hasHosted: false, hasUpstreams: false };
+    const none = {
+      present: false,
+      isServer: false,
+      hasHosted: false,
+      hasUpstreams: false,
+      signedIn: false,
+    };
     expect(await readKbFacts([])).toEqual(none);
     expect(await readKbFacts([folder({ present: false })])).toEqual(none);
   });
@@ -43,12 +50,19 @@ describe('the facts behind the when clauses of the knowledge base commands (ACT-
         folder({ present: false }),
         folder({ present: true, upstreams: 2, hosted: 1 }),
       ]),
-    ).toEqual({ present: true, isServer: false, hasHosted: true, hasUpstreams: true });
+    ).toEqual({
+      present: true,
+      isServer: false,
+      hasHosted: true,
+      hasUpstreams: true,
+      signedIn: false,
+    });
     expect(await readKbFacts([folder({ present: true, kind: 'server', hosted: 1 })])).toEqual({
       present: true,
       isServer: true,
       hasHosted: true,
       hasUpstreams: false,
+      signedIn: false,
     });
   });
 
@@ -59,5 +73,20 @@ describe('the facts behind the when clauses of the knowledge base commands (ACT-
     expect(await readKbFacts([folder({ present: true, fails: true })])).toMatchObject({
       present: false,
     });
+  });
+});
+
+describe('the signed-in fact (ACT-37)', () => {
+  it('is on when a token of a server is stored, also a rejected one, and off otherwise', async () => {
+    const t = await kbWorkspace();
+    expect((await readKbFacts([t.workspace])).signedIn).toBe(false);
+    await t.workspace
+      .get(KbServerAccountsKey)
+      .signedIn('https://kb.example.org', 'alice@example.org');
+    expect((await readKbFacts([t.workspace])).signedIn).toBe(true);
+    await t.workspace.get(KbServerAccountsKey).markRejected('https://kb.example.org');
+    expect((await readKbFacts([t.workspace])).signedIn).toBe(true);
+    await t.workspace.get(KbServerAccountsKey).forget('https://kb.example.org');
+    expect((await readKbFacts([t.workspace])).signedIn).toBe(false);
   });
 });

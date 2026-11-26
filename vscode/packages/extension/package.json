@@ -1076,6 +1076,16 @@
         "category": "Acadus"
       },
       {
+        "command": "acadus.knowledgeBase.testConnection",
+        "title": "Test Knowledge Base Server Connection",
+        "category": "Acadus"
+      },
+      {
+        "command": "acadus.knowledgeBase.refreshList",
+        "title": "Refresh Knowledge Base Server List",
+        "category": "Acadus"
+      },
+      {
         "command": "acadus.pdf.open",
         "title": "Open in Acadus PDF Viewer",
         "category": "Acadus"
@@ -1519,6 +1529,14 @@
           "when": "acadus.kbPresent && !acadus.kbIsServer"
         },
         {
+          "command": "acadus.knowledgeBase.testConnection",
+          "when": "acadus.kbSignedIn"
+        },
+        {
+          "command": "acadus.knowledgeBase.refreshList",
+          "when": "acadus.kbSignedIn"
+        },
+        {
           "command": "acadus.pdf.open",
           "when": "resourceExtname == .pdf"
         },
@@ -1925,15 +1943,28 @@
         },
         {
           "command": "acadus.knowledgeBase.signIn",
-          "group": "2_server@1"
-        },
-        {
-          "command": "acadus.knowledgeBase.signOut",
-          "group": "2_server@2"
+          "group": "2_server@1",
+          "when": "acadus.kbPresent"
         },
         {
           "command": "acadus.knowledgeBase.manageSubscriptions",
-          "group": "2_server@3"
+          "group": "2_server@2",
+          "when": "acadus.kbPresent && !acadus.kbIsServer"
+        },
+        {
+          "command": "acadus.knowledgeBase.testConnection",
+          "group": "2_server@3",
+          "when": "acadus.kbSignedIn"
+        },
+        {
+          "command": "acadus.knowledgeBase.refreshList",
+          "group": "2_server@4",
+          "when": "acadus.kbSignedIn"
+        },
+        {
+          "command": "acadus.knowledgeBase.signOut",
+          "group": "2_server@5",
+          "when": "acadus.kbSignedIn"
         }
       ],
       "acadus.implementationMenu": [
