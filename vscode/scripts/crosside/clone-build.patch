@@ -1,0 +1,45 @@
+diff --git a/build.gradle.kts b/build.gradle.kts
+index a6e19dd..b130491 100644
+--- a/build.gradle.kts
++++ b/build.gradle.kts
+@@ -58,10 +58,21 @@ dependencies {
+     testImplementation(libs.opentest4j)
+ 
+     intellijPlatform {
+-        pycharmProfessional("2025.3.6")
++        local("@PYCHARM_APP@")
+ 
+         bundledPlugin("Pythonid")
+         bundledPlugin("Git4Idea")
++        bundledPlugin("com.intellij.platform.vcs")
++        bundledModule("intellij.platform.vcs.core")
++        bundledPlugin("com.intellij.modules.pty4j")
++        bundledPlugin("com.intellij.modules.jna")
++        bundledModule("intellij.libraries.winp")
++        bundledModule("intellij.libraries.proxy.vole")
++        bundledModule("intellij.libraries.rhino")
++        bundledModule("intellij.platform.ide.util.io.native")
++        bundledModule("intellij.platform.vcs.shared")
++        bundledModule("intellij.platform.vcs.impl.shared")
++        bundledPlugin("com.intellij.modules.jcef")
+         bundledPlugin("com.intellij.modules.json")
+         // Optional at runtime (acadus-mcp.xml): Acadus registers its MCP toolsets with the IDE's
+         // built-in MCP server so agents connected to the IDE can drive Acadus directly.
+@@ -71,7 +82,6 @@ dependencies {
+         // and inspections work in runIde without a manual install-restart cycle.
+         // 0.11.8 is the last release compatible with build 253 (2025.3).
+         // 1.0.0 requires build 262+ (2026.2) and would fail to load at runtime.
+-        plugin("nl.rubensten.texifyidea", "0.11.8")
+ 
+         testFramework(TestFrameworkType.Platform)
+     }
+@@ -173,3 +183,9 @@ intellijPlatformTesting {
+         }
+     }
+ }
++
++// Scratch clone only: Kotlin 2.2.0 tops out at JVM 24 while Gradle runs on JDK 25.
++tasks.withType<JavaCompile>().configureEach {
++    sourceCompatibility = "24"
++    targetCompatibility = "24"
++}
