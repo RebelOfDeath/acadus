@@ -1,13 +1,13 @@
 {
   "steps": [
     { "op": "openPdf", "file": "__PROJECT__/paper/long.pdf" },
-    { "op": "sleep", "ms": 1500 },
-    { "op": "marker", "name": "mem:before" },
-    { "op": "marker", "name": "scrollrun:2400:9000" },
-    { "op": "sleep", "ms": 600 },
-    { "op": "marker", "name": "mem:after-scroll" },
-    { "op": "marker", "name": "scrollrun:9000:6000" },
-    { "op": "marker", "name": "mem:after-fast-scroll" },
-    { "op": "sleep", "ms": 500 }
+    { "op": "sleep", "ms": 2000 },
+    { "op": "marker", "name": "mem:just opened" },
+    { "op": "marker", "name": "scrollrun:60000:6000" },
+    { "op": "marker", "name": "mem:after a scroll through 60000 px" },
+    { "op": "marker", "name": "scrollrun:100000:9000" },
+    { "op": "marker", "name": "mem:after a fast scroll to the end" },
+    { "op": "sleep", "ms": 1000 },
+    { "op": "marker", "name": "mem:one second later" }
   ]
 }

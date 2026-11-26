@@ -271,16 +271,28 @@ async function runTheme(theme, project, hostDir) {
   }
   await sample('end');
   clearInterval(sampler);
-  const webviewPeak = Math.max(
-    0,
-    ...samples.flatMap((s) => s.procs.filter((p) => p.type === 'renderer').map((p) => p.rssMB)),
-  );
+  // The webview is the renderer process that appeared last: the window's own renderer is there from the start.
+  const renderers = new Map();
+  samples.forEach((smp, index) => {
+    for (const p of smp.procs.filter((q) => q.type === 'renderer')) {
+      const entry = renderers.get(p.pid) ?? {
+        pid: p.pid,
+        appearedAt: index,
+        first: p.rssMB,
+        peak: 0,
+      };
+      entry.peak = Math.max(entry.peak, p.rssMB);
+      renderers.set(p.pid, entry);
+    }
+  });
+  const webview = [...renderers.values()].sort((a, b) => b.appearedAt - a.appearedAt)[0];
   const summary = {
     theme,
     scenario: scenarioName,
     done,
     shots,
-    webviewPeakRssMB: webviewPeak,
+    webviewFirstRssMB: webview?.first ?? 0,
+    webviewPeakRssMB: webview?.peak ?? 0,
     memory,
   };
   writeFileSync(
