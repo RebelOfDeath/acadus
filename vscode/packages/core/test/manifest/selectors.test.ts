@@ -96,13 +96,12 @@ describe('JsonSelector (FingerprintServiceTest selector cases)', () => {
     expect(extractJson('{"a": 1}', '$[0]')).toBeNull();
   });
 
-  // Known divergence of C1's reader from kotlinx (measured with kotlinx.serialization 1.11.0): a token that is not
-  // quoted, such as `abc`, `NaN` or `01`, is a literal there and a syntax error here, which is what acadus-exp's
-  // specification says. Pinned so the day it changes shows.
-  it.fails('reads a loose token as a literal, as kotlinx does', () => {
-    expect(extractJson('{"a": abc}', '$.a')).toBe('abc');
-    expect(extractJson('{"a": NaN}', '$.a')).toBe('NaN');
-    expect(extractJson('abc', '$')).toBe('abc');
+  // kotlinx reads a token that is not quoted, such as `abc`, `NaN` or `01`, as a literal. acadus-exp's specification
+  // says the file is JSON, so it is a syntax error here and nothing is found.
+  it('finds nothing in text that is not JSON, such as an unquoted token', () => {
+    expect(extractJson('{"a": abc}', '$.a')).toBeNull();
+    expect(extractJson('{"a": NaN}', '$.a')).toBeNull();
+    expect(extractJson('abc', '$')).toBeNull();
   });
 
   it('reads JSON the way kotlinx does for structure errors', () => {
@@ -126,11 +125,10 @@ describe('JsonSelector (FingerprintServiceTest selector cases)', () => {
     expect(extractJson('{"é": [true, null, {"k": "v"}]}', '$')).toBe('{"é":[true,null,{"k":"v"}]}');
   });
 
-  // Known defect of C1's reader: 50,000 nested brackets overflow the stack and the RangeError reaches the caller.
-  // The selector has no business throwing for any file text, so this is pinned until `extractJson` catches it.
-  it.fails('survives very deep nesting without throwing', () => {
+  it('survives very deep nesting without throwing', () => {
     const deep = `${'['.repeat(50000)}${']'.repeat(50000)}`;
     expect(() => extractJson(deep, '$')).not.toThrow();
+    expect(extractJson(deep, '$')).toBeNull();
   });
 });
 

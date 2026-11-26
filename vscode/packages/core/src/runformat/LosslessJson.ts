@@ -162,7 +162,13 @@ class Reader {
 
 /** Parse `text`. Throws {@link JsonSyntaxError}. A byte order mark is not JSON, as in kotlinx. */
 export function parseLosslessJson(text: string): JsonNode {
-  return new Reader(text).parseDocument();
+  try {
+    return new Reader(text).parseDocument();
+  } catch (error) {
+    // Tens of thousands of nested brackets overflow the stack; that is a document this reader cannot take, not a crash.
+    if (error instanceof RangeError) throw new JsonSyntaxError('the document is nested too deeply');
+    throw error;
+  }
 }
 
 /**
