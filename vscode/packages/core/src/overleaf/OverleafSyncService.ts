@@ -48,6 +48,27 @@ export function credentialHelperArgs(): string[] {
 
 class OverleafSyncError extends Error {}
 
+/** The command that pulls and opens the conflict review again (the Pull command of the Overleaf section). */
+export const OVERLEAF_RESOLVE_COMMAND = 'Acadus: Sync Overleaf Now';
+
+/**
+ * Why a push sent nothing, for the caller to show. A push stops at unresolved conflicts so it cannot overwrite
+ * the Overleaf edit (OVL-11); the text names the files and the action that reopens the review.
+ */
+export function overleafPushBlockedMessage(conflicts: readonly { path: string }[]): string {
+  const n = conflicts.length;
+  const shown = conflicts
+    .slice(0, 5)
+    .map((c) => c.path)
+    .join(', ');
+  const more = n > 5 ? `, and ${n - 5} more` : '';
+  return (
+    `Nothing was pushed: ${n} file${n === 1 ? '' : 's'} changed both here and on Overleaf (${shown}${more}). ` +
+    `Run "${OVERLEAF_RESOLVE_COMMAND}" to review and resolve the conflict${n === 1 ? '' : 's'}, then push again. ` +
+    `Agents resolve them with acadus_overleaf_resolve_conflicts.`
+  );
+}
+
 /** What `connect` did. Kotlin: `OverleafConnection` in `mcp/OverleafToolset.kt`. */
 export interface OverleafConnection {
   remoteUrl: string;
@@ -345,6 +366,7 @@ export class OverleafSyncService {
             operation,
           );
           if (merge.conflicts.length > 0) {
+            this.platform.log.info(overleafPushBlockedMessage(merge.conflicts));
             return { success: true, changedFiles: merge.changedFiles, conflicts: merge.conflicts };
           }
 
