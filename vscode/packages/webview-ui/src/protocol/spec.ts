@@ -71,3 +71,10 @@ export interface CommonProtocol {
     error: { message: string; stack?: string };
   };
 }
+
+/** A protocol with the messages every view understands added. Declare a view's protocol with it. */
+export interface WithCommon<P extends ProtocolSpec> {
+  requests: P['requests'] & CommonProtocol['requests'];
+  events: P['events'] & CommonProtocol['events'];
+  notifications: P['notifications'] & CommonProtocol['notifications'];
+}

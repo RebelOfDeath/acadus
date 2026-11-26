@@ -5,8 +5,9 @@ import {
   type MessageTransport,
   type ProtocolClient,
   type ProtocolSpec,
+  type WithCommon,
 } from '../protocol';
-import { HostProvider, type PageStateStore, type WithCommon } from './host';
+import { HostProvider, type PageStateStore } from './host';
 import { LiveRegion } from './components/LiveRegion';
 import { Toasts } from './components/Toasts';
 

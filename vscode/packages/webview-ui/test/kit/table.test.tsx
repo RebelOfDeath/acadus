@@ -89,7 +89,8 @@ describe('Table', () => {
       [...document.querySelectorAll('[role="columnheader"]')].map((e) => e.textContent),
     ).toEqual(['Producer', 'Duration']);
     expect(document.querySelectorAll('[role="gridcell"]')).toHaveLength(6);
-    expect(document.querySelectorAll('button[tabindex="-1"]').length).toBe(2);
+    // Sortable headings are buttons in the normal tab order.
+    expect(document.querySelectorAll('[role="columnheader"] button:not([disabled])')).toHaveLength(2);
   });
 
   it('shows the empty content when there are no rows', async () => {

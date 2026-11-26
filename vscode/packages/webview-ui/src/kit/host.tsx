@@ -1,19 +1,12 @@
 import { createContext, type ComponentChildren } from 'preact';
 import { useCallback, useContext, useEffect, useRef, useState } from 'preact/hooks';
 import type {
-  CommonProtocol,
   EventName,
   EventPayload,
   ProtocolClient,
   ProtocolSpec,
+  WithCommon,
 } from '../protocol';
-
-/** A protocol with the messages every view understands added. Declare a view's protocol with it. */
-export interface WithCommon<P extends ProtocolSpec> {
-  requests: P['requests'] & CommonProtocol['requests'];
-  events: P['events'] & CommonProtocol['events'];
-  notifications: P['notifications'] & CommonProtocol['notifications'];
-}
 
 /** What a page keeps across the editor hiding and showing it (the editor's `getState` and `setState`). */
 export interface PageStateStore {

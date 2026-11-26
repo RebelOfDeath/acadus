@@ -290,7 +290,6 @@ export function Table<Row>(props: TableProps<Row>) {
                 >
                   <button
                     type="button"
-                    tabIndex={-1}
                     class={cx(
                       'acadus-grid__heading',
                       sortable && 'acadus-grid__heading--sortable',
