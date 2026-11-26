@@ -170,11 +170,7 @@ from the file; otherwise a quick pick lists the knowledge base's ideas), from th
 idea on screen, else the list), from the CodeLens line above a plan or an implementation record, from **Idea Trajectory** in the
 Explorer or editor tab context menu on those files, from the context menu of an experiment in the Experiments view, or with the
 agent tool `acadus_idea_trajectory`. It opens as an editor tab (a webview), one per idea: opening the same idea again replaces its tab.
-<<<<<<< HEAD
-<!-- verify: E7 -->
-=======
 <!-- verify: E6 -->
->>>>>>> ws/e1-shell
 
 | Kind | From | Dated at |
 |---|---|---|

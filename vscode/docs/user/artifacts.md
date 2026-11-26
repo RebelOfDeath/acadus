@@ -14,13 +14,8 @@ and what to do with results that were produced outside the editor.
 | The manifest | Edit `.acadus/manifest.yaml` directly; see [Manifest](manifest.md) |
 | The Python helper | Declare artifacts in the script itself (below) |
 
-<<<<<<< HEAD
-The quick fix **Acadus: Declare as artifact** appears under the lightbulb (Cmd+. on macOS, Ctrl+.
-elsewhere) when the caret is inside such a call. A call whose path is a variable, as in `json.dump(obj, f)`, is not offered: put the caret on the `open("results/m.json", "w")` that names the file, or use Register as Producer.
-=======
 The quick fix **Acadus: Declare as Artifact** appears under the lightbulb (Cmd+. on macOS, Ctrl+.
-elsewhere) when the caret is inside such a call.
->>>>>>> ws/e1-shell
+elsewhere) when the caret is inside such a call. A call whose path is a variable, as in `json.dump(obj, f)`, is not offered: put the caret on the `open("results/m.json", "w")` that names the file, or use Register as Producer.
 
 An agent can do the same with `acadus_detect_artifacts`, `acadus_declare_artifact`, and
 `acadus_register_producer`; see [Agents](agents.md).

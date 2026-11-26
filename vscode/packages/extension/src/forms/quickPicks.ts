@@ -11,12 +11,8 @@ import {
   type TargetInfo,
   type TargetList,
 } from './targets';
-<<<<<<< HEAD
-import { zoteroPickItem, zoteroRows, type ZoteroPickItem } from './zoteroSearch';
-=======
 import { recordShownPick } from './shownPicks';
-import { zoteroRows, type ZoteroPickItem } from './zoteroSearch';
->>>>>>> ws/e1-shell
+import { zoteroPickItem, zoteroRows, type ZoteroPickItem } from './zoteroSearch';
 
 export interface TargetPickOptions {
   producerId: string;
@@ -69,7 +65,6 @@ export function pickTarget(options: TargetPickOptions): Promise<TargetInfo | und
       void options.check(target?.name).then(
         (result) => {
           quickPick.busy = false;
-<<<<<<< HEAD
           const status = targetCheckStatus(result);
           quickPick.placeholder = status;
           // The lines go into the pick, under the targets: a non-modal message would drop them, and a modal one
@@ -87,13 +82,6 @@ export function pickTarget(options: TargetPickOptions): Promise<TargetInfo | und
             })),
           ];
           if (active) quickPick.activeItems = [active];
-=======
-          quickPick.placeholder = targetCheckStatus(result);
-          // `detail` shows for modal messages only, so the lines that say what failed go in the text.
-          void vscode.window.showInformationMessage(
-            `Target ${result.target || target?.name || ''}: ${targetCheckStatus(result)}\n${formatTargetCheck(result)}`,
-          );
->>>>>>> ws/e1-shell
         },
         (error: unknown) => {
           quickPick.busy = false;
