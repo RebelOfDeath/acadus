@@ -23,6 +23,7 @@ import { GitFailure, GitWork } from './gitWork';
 import { type PlanService, PlanServiceKey } from './planService';
 import { planPath, randomSuffix, renderPlan } from './plans';
 import { allRecords, recordPath, writeRecord } from './record';
+import { AcadusExpKey } from '../exp/AcadusExpCli';
 import { ImplementationKbKey, ManifestReaderKey } from './seams';
 import { RunnerSmokeRunner, type SmokeResult, type SmokeRunner } from './smokeRunner';
 import { encodeSummary, type ImplementationSummary, summaryFromJson } from './summary';
@@ -316,7 +317,7 @@ export class ImplementationServiceImpl implements ImplementationService {
           'Upgrade acadus-kb, or use claude-cli for the implement role to let the agent read the knowledge base. The plan already holds the idea.',
       );
     }
-    const servers = await this.mcpServers(worktree, kbReadOnly, kbFlag, limits.acadusExpExecutable);
+    const servers = await this.mcpServers(worktree, kbReadOnly, kbFlag);
     const ideIncluded = servers.some((server) => server.name === IDE_MCP_SERVER_NAME);
     const job: AgentJob & { id: string } = {
       id: jobId,
@@ -625,9 +626,8 @@ export class ImplementationServiceImpl implements ImplementationService {
     worktree: string,
     withKb: boolean,
     kbFlag: boolean,
-    acadusExpConfigured: string,
   ): Promise<McpServerConfig[]> {
-    const { settings, mcp, process, env } = this.platform;
+    const { settings, mcp } = this.platform;
     const servers: McpServerConfig[] = [];
     if (settings.get('acadus.implementation.mcp.ide')) {
       const config = mcp.serverConfig();
@@ -654,16 +654,9 @@ export class ImplementationServiceImpl implements ImplementationService {
       }
     }
     if (settings.get('acadus.implementation.mcp.exp')) {
-      const executable = await process.findExecutable(
-        acadusExpConfigured.length > 0 ? acadusExpConfigured : 'acadus-exp',
-        {
-          extraDirs: [
-            path.join(env.homeDir, '.local', 'bin'),
-            path.join(this.base, '.venv', 'bin'),
-          ],
-          cwd: this.base,
-        },
-      );
+      // The one resolution of acadus-exp (setting, PATH, ~/.local/bin, the project's virtual environments) is C5's.
+      const found = await this.workspace.tryGet(AcadusExpKey)?.resolve();
+      const executable = found?.path;
       if (executable !== undefined) {
         servers.push({
           type: 'stdio',
