@@ -71,9 +71,12 @@ describe('FormsApp', () => {
     const element = (
       found.tagName === 'VSCODE-CHECKBOX' ? found : found.querySelector('vscode-checkbox')
     ) as HTMLElement & { checked: boolean };
+    // The library toggles on Space and dispatches its own `change`.
+    if (element.checked === checked) return;
     await act(() => {
-      element.checked = checked;
-      element.dispatchEvent(new Event('vsc-change', { bubbles: true }));
+      element.dispatchEvent(
+        new KeyboardEvent('keydown', { key: ' ', bubbles: true, cancelable: true }),
+      );
     });
   };
 
@@ -82,7 +85,8 @@ describe('FormsApp', () => {
     // The test DOM does not fire the slot events the control needs to learn its options, so the value is stubbed.
     await act(() => {
       Object.defineProperty(element, 'value', { configurable: true, writable: true, value });
-      element.dispatchEvent(new Event('vsc-change', { bubbles: true }));
+      // The select dispatches `change` on itself; it does not bubble.
+      element.dispatchEvent(new Event('change'));
     });
   };
 
