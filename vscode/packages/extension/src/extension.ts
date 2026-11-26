@@ -13,7 +13,6 @@ import { FEATURE_ACTIVATORS } from './shell/features';
 import { CORE_REGISTRATIONS } from './shell/registrations';
 import { StartupRunner } from './shell/startup';
 import { registerPlaceholderViews } from './shell/views';
-import { FRESHNESS_SCHEME, FreshnessDocuments } from './staleness/FreshnessDocuments';
 import { StatusBar } from './status/StatusBar';
 import { ContextKeys } from './workspaces/ContextKeys';
 import { WorkspaceManager } from './workspaces/WorkspaceManager';
@@ -62,11 +61,6 @@ export async function activate(context: vscode.ExtensionContext): Promise<Acadus
       for (const removed of change.removed) problemDiagnostics.detach(removed);
     }),
   );
-  const freshnessDocuments = new FreshnessDocuments();
-  context.subscriptions.push(
-    freshnessDocuments,
-    vscode.workspace.registerTextDocumentContentProvider(FRESHNESS_SCHEME, freshnessDocuments),
-  );
   const claimed = new Set<string>();
   const commands = new CommandRegistry<AcadusShell>(
     () => shell,
@@ -82,7 +76,6 @@ export async function activate(context: vscode.ExtensionContext): Promise<Acadus
     commands,
     contextKeys: keys,
     problemDiagnostics,
-    freshnessDocuments,
     notifications: new Notifications({
       prompts: platform.prompts,
       log: platform.log,

@@ -57,10 +57,6 @@ export const HANDLER_SOURCES: readonly Source[] = [
     async () => (await import('../../overleaf/handlers')).overleafHandlers,
   ),
   lazyHandlers<AcadusShell>(
-    ['acadus.explainFreshness'],
-    async () => (await import('../../staleness/handlers')).stalenessHandlers,
-  ),
-  lazyHandlers<AcadusShell>(
     ['acadus.installAcadusExp', 'acadus.detectAcadusExp'],
     async () => (await import('../../exp/handlers')).expHandlers,
   ),

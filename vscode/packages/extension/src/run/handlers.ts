@@ -7,7 +7,6 @@ import {
   TargetCatalogKey,
   lastTarget,
   rememberTarget,
-  shouldAskForTarget,
   type PropagationResult,
   resolveSettings,
 } from '@acadus/core';
@@ -15,7 +14,8 @@ import { notAvailableMessage } from '../commands/CommandRegistry';
 import { targetWorkspace } from '../commands/targets';
 import type { AcadusShell } from '../shell/AcadusShell';
 import { bindingIdOnLine } from './caretBinding';
-import { targetPickItems } from '../exp/targetChoice';
+import { toCheckResult, toTargetList } from '../exp/targetAdapter';
+import { pickTarget, preselectTarget, shouldAskForTarget } from '../forms';
 import { logFileOf, runIdOf } from './runLogs';
 import { reviewResults } from './rewriteFlow';
 
@@ -82,17 +82,19 @@ async function chooseTarget(
   if (!catalog) return null;
   const runner = resolveSettings((key) => workspace.platform.settings.get(key)).runner;
   if (runner !== 'acadus-exp') return null;
-  const targets = await catalog.list();
-  if (!shouldAskForTarget(runner, targets)) return null;
+  const list = toTargetList(await catalog.list());
+  if (!shouldAskForTarget(runner, list)) return null;
   const { state } = workspace.platform;
-  const items = targetPickItems(targets, lastTarget(state, producerId), manifestTarget);
-  const picked = await shell.platform.prompts.pick(
-    items.map((item) => ({ ...item })),
-    { title: `Run ${producerId} on which target?` },
-  );
+  const picked = await pickTarget({
+    producerId,
+    list,
+    initial: preselectTarget(list, lastTarget(state, producerId), manifestTarget ?? undefined),
+    check: async (name) => toCheckResult(await catalog.check(name)),
+  });
   if (picked === undefined) return undefined;
-  await rememberTarget(state, producerId, picked);
-  return picked;
+  // The implicit local target is chosen by passing none.
+  await rememberTarget(state, producerId, picked.name);
+  return picked.implicit ? null : picked.name;
 }
 
 /** Regenerate the producer of the binding on the caret line (ACT-05). Does nothing without a binding. */

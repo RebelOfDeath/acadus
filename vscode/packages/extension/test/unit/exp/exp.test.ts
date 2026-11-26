@@ -1,62 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { ExpRunSummary, ExpTarget, ExpTargetList, ResumedRunEnd } from '@acadus/core';
-import { targetPickItems } from '../../../src/exp/targetChoice';
+import { preselectTarget, shouldAskForTarget } from '../../../src/forms';
+import { toCheckResult, toTargetList } from '../../../src/exp/targetAdapter';
 import { resumedRunOf } from '../../../src/exp/resumedRun';
-
-function target(name: string, extra: Partial<ExpTarget> = {}): ExpTarget {
-  return {
-    name,
-    valid: true,
-    isDefault: false,
-    host: '',
-    scheduler: '',
-    env: '',
-    problems: [],
-    implicit: false,
-    ...extra,
-  };
-}
-
-function list(targets: ExpTarget[], defaultName: string | null = null): ExpTargetList {
-  return { targets, default: defaultName, problems: [] };
-}
-
-describe('targetPickItems', () => {
-  const targets = list(
-    [
-      target('local', { isDefault: true }),
-      target('hpc', { host: 'login.example.org', scheduler: 'slurm' }),
-      target('broken', { valid: false }),
-    ],
-    'local',
-  );
-
-  it('offers only valid targets with the host and scheduler as description', () => {
-    const items = targetPickItems(targets, undefined, undefined);
-    expect(items.map((i) => i.value)).toEqual(['local', 'hpc']);
-    expect(items.find((i) => i.value === 'hpc')?.description).toBe('login.example.org, slurm');
-  });
-
-  it('puts the target used last time first and says so', () => {
-    const items = targetPickItems(targets, 'hpc', undefined);
-    expect(items.map((i) => i.value)).toEqual(['hpc', 'local']);
-    expect(items[0]?.detail).toBe('used last time for this producer');
-    expect(items[1]?.detail).toBe('default');
-  });
-
-  it('falls back to the producer target, then the default, and skips an invalid or deleted choice', () => {
-    expect(targetPickItems(targets, undefined, 'hpc')[0]?.value).toBe('hpc');
-    expect(targetPickItems(targets, 'broken', undefined)[0]?.value).toBe('local');
-    expect(targetPickItems(targets, 'gone', 'also-gone')[0]?.value).toBe('local');
-  });
-
-  it('is empty without valid targets', () => {
-    expect(targetPickItems(list([target('x', { valid: false })]), undefined, undefined)).toEqual(
-      [],
-    );
-    expect(targetPickItems(list([]), undefined, undefined)).toEqual([]);
-  });
-});
 
 function end(summary: Partial<ExpRunSummary>, lostContact?: string): ResumedRunEnd {
   return {
@@ -114,5 +60,88 @@ describe('resumedRunOf (RUN-33)', () => {
       reason: 'acadus-exp did not answer in time',
     });
     expect(resumedRunOf(end({ runId: null })).runId).toBe('unknown');
+  });
+});
+
+function target(name: string, extra: Partial<ExpTarget> = {}): ExpTarget {
+  return {
+    name,
+    valid: true,
+    isDefault: false,
+    host: '',
+    scheduler: '',
+    env: '',
+    problems: [],
+    implicit: false,
+    ...extra,
+  };
+}
+
+function list(targets: ExpTarget[], defaultName: string | null = null): ExpTargetList {
+  return { targets, default: defaultName, problems: [] };
+}
+
+describe('the target list for the picker of the forms (RUN-36, ACT-104)', () => {
+  const core = list(
+    [
+      target('laptop', { isDefault: true, host: 'local', scheduler: 'direct', env: 'venv' }),
+      target('box', { host: 'gpu-box', scheduler: 'direct' }),
+      target('bad', { valid: false, problems: ['unknown host'] }),
+    ],
+    'laptop',
+  );
+
+  it('carries the summary, the problems and the implicit flag', () => {
+    const converted = toTargetList(core);
+    expect(converted.targets.map((t) => t.summary)).toEqual([
+      'local, direct, venv',
+      'gpu-box, direct',
+      '',
+    ]);
+    expect(converted.targets[2]?.problems).toEqual(['unknown host']);
+    expect(converted.error).toBeNull();
+    expect(toTargetList({ ...core, error: 'acadus-exp is not installed' }).error).toBe(
+      'acadus-exp is not installed',
+    );
+  });
+
+  it('preselects the default target, else the first valid one, and none without a valid one', () => {
+    expect(toTargetList(core).preselected?.name).toBe('laptop');
+    expect(toTargetList(list([target('a'), target('b')])).preselected?.name).toBe('a');
+    expect(toTargetList(list([target('x', { valid: false })])).preselected).toBeUndefined();
+  });
+
+  it('works with the picker rules: the last choice wins, and it asks only with several valid targets', () => {
+    const converted = toTargetList(core);
+    expect(preselectTarget(converted, 'box', undefined)?.name).toBe('box');
+    expect(preselectTarget(converted, 'bad', undefined)?.name).toBe('laptop');
+    expect(preselectTarget(converted, undefined, 'box')?.name).toBe('box');
+    expect(shouldAskForTarget('acadus-exp', converted)).toBe(true);
+    expect(shouldAskForTarget('built-in', converted)).toBe(false);
+    expect(shouldAskForTarget('acadus-exp', toTargetList(list([target('only')])))).toBe(false);
+  });
+});
+
+describe('toCheckResult', () => {
+  it('maps a passing check, a failing one and a check that did not run', () => {
+    const ok = toCheckResult({ target: 'box', checks: [], failed: 0, warnings: 0 });
+    expect(ok).toMatchObject({ ok: true, error: null, failed: 0, target: 'box' });
+    const bad = toCheckResult({
+      target: 'box',
+      checks: [{ check: 'ssh', status: 'failed', message: 'no route' }],
+      failed: 1,
+      warnings: 0,
+    });
+    expect(bad.ok).toBe(false);
+    expect(bad.checks).toHaveLength(1);
+    const none = toCheckResult({
+      target: '',
+      checks: [],
+      failed: 0,
+      warnings: 0,
+      error: 'not installed',
+    });
+    expect(none.ok).toBe(false);
+    expect(none.error).toBe('not installed');
   });
 });
