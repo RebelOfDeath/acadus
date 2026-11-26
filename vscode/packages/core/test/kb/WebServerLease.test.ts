@@ -1,11 +1,11 @@
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { createTestWorkspace } from '../../src/testing';
+import { registerConfigServices } from '../../src/config';
+import { type InMemoryResources, createTestWorkspace, sourceResources } from '../../src/testing';
 import { ImplementationKbKey } from '../../src/implementation';
 import { IdeationServiceKey, registerIdeationServices } from '../../src/ideation';
 import {
-  KbProjectConfigKey,
   KbServerAccountsKey,
   KbServerSessionKey,
   KnowledgeBaseError,
@@ -107,13 +107,17 @@ async function realKey(root: string): Promise<string> {
 describe('registerKbServices, registerTrajectoryServices and registerIdeationServices', () => {
   it('register every service of the area once, and building one starts no work', () => {
     const { workspace, platform } = createTestWorkspace({
-      registrations: [registerKbServices, registerTrajectoryServices, registerIdeationServices],
+      registrations: [
+        registerConfigServices,
+        registerKbServices,
+        registerTrajectoryServices,
+        registerIdeationServices,
+      ],
     });
     for (const key of [
       KnowledgeBaseServiceKey,
       KbServerAccountsKey,
       KbServerSessionKey,
-      KbProjectConfigKey,
       ImplementationKbKey,
       TrajectoryServiceKey,
       DiscussResultServiceKey,
@@ -130,19 +134,18 @@ describe('registerKbServices, registerTrajectoryServices and registerIdeationSer
     ).toThrow(/already registered/);
   });
 
-  it('lets another config reader replace the stand-in when it registers first', () => {
+  it('compose with the config services: the knowledge base path comes from AcadusConfig', async () => {
     const { workspace } = createTestWorkspace({
-      registrations: [
-        (registry) =>
-          registry.register(KbProjectConfigKey, () => ({
-            knowledgeBasePath: () => Promise.resolve('elsewhere'),
-            projectConfFile: () => '/project/.acadus/acadus.conf',
-            invalidate: () => undefined,
-          })),
-      ],
+      root: '/project',
+      files: { '/project/.acadus/acadus.conf': 'acadus.knowledge-base.path = "refs/kb"\n' },
+      platform: { resources: sourceResources() as unknown as InMemoryResources },
+      registrations: [registerConfigServices, registerKbServices],
     });
-    expect(workspace.get(KbProjectConfigKey).projectConfFile()).toBe(
-      '/project/.acadus/acadus.conf',
-    );
+    expect(await workspace.get(KnowledgeBaseServiceKey).root()).toBe('/project/refs/kb');
+  });
+
+  it('need the config services, and say so', () => {
+    const { workspace } = createTestWorkspace({ registrations: [registerKbServices] });
+    expect(() => workspace.get(KnowledgeBaseServiceKey)).toThrow(/acadus\.config/);
   });
 });

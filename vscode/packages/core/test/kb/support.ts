@@ -14,6 +14,8 @@ import {
 import {
   FakeAcadusKb,
   type FakeAcadusKbOptions,
+  type InMemoryResources,
+  sourceResources,
   HOSTILE_DIR_PREFIX,
   InMemorySecrets,
   InMemorySettings,
@@ -28,6 +30,7 @@ import {
   KnowledgeBaseServiceKey,
   registerKbServices,
 } from '../../src/kb';
+import { registerConfigServices } from '../../src/config';
 import { registerIdeationServices } from '../../src/ideation';
 import { registerTrajectoryServices } from '../../src/trajectory';
 import type { SettingValues } from '../../src/testing';
@@ -115,6 +118,7 @@ export async function kbWorkspace(options: KbTestOptions = {}): Promise<KbTestWo
       fs,
       documents: new FileDocuments(fs),
       process: new NodeProcessRunner(env),
+      resources: sourceResources() as unknown as InMemoryResources,
       // Real time: the web server's readiness check polls with the clock of the workspace.
       clock: new SystemClock(),
       env,
@@ -123,6 +127,7 @@ export async function kbWorkspace(options: KbTestOptions = {}): Promise<KbTestWo
       state: new InMemoryStateStore(),
     },
     registrations: options.registrations ?? [
+      registerConfigServices,
       registerKbServices,
       registerTrajectoryServices,
       registerIdeationServices,

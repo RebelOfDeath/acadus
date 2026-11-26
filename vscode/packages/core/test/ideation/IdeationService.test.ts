@@ -1,3 +1,4 @@
+import { registerConfigServices } from '../../src/config';
 import { execFileSync } from 'node:child_process';
 import { mkdir, readFile, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
@@ -49,6 +50,7 @@ async function setup(
   const t = await kbWorkspace({
     fake: { version: '2.0.0', ...(options.fake ?? {}) },
     registrations: [
+      registerConfigServices,
       registerKbServices,
       registerTrajectoryServices,
       registerIdeationServices,

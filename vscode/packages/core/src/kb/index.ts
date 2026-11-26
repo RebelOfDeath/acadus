@@ -2,7 +2,6 @@ export * from './AcadusKbCli';
 export * from './AcadusKbMcpClient';
 export * from './ImplementationKbAdapter';
 export * from './KbConnection';
-export * from './KbProjectConfig';
 export * from './KbProxy';
 export * from './KbServerAccounts';
 export * from './KbServerClient';

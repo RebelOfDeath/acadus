@@ -7,7 +7,6 @@ import {
   KnowledgeBaseError,
   claudeMdSection,
   kbNameFromToml,
-  readKnowledgeBasePathKey,
   withKnowledgeBasePath,
 } from '../../src/kb';
 import { kbWorkspace, tempDir } from './support';
@@ -611,45 +610,5 @@ describe('kbNameFromToml', () => {
     expect(kbNameFromToml('[kb]\nname = ""\n')).toBeUndefined();
     expect(kbNameFromToml('name = "top"\n')).toBeUndefined();
     expect(kbNameFromToml('[kb]\r\nname = "Crlf"\r\n')).toBe('Crlf');
-  });
-});
-
-describe('readKnowledgeBasePathKey', () => {
-  it('reads the shapes people write', () => {
-    expect(readKnowledgeBasePathKey('acadus.knowledge-base.path = "a"')).toBe('a');
-    expect(readKnowledgeBasePathKey('acadus.knowledge-base.path : b')).toBe('b');
-    expect(readKnowledgeBasePathKey('acadus { knowledge-base { path = "c" } }')).toBe('c');
-    expect(readKnowledgeBasePathKey('acadus.knowledge-base { path = "d" }')).toBe('d');
-    expect(
-      readKnowledgeBasePathKey(
-        'acadus {\n  knowledge-base {\n    # note\n    path = "e" // c\n  }\n}',
-      ),
-    ).toBe('e');
-    expect(readKnowledgeBasePathKey('"acadus"."knowledge-base".path = "q"')).toBe('q');
-  });
-
-  it('lets a later assignment win and ignores other keys, comments and lists', () => {
-    expect(
-      readKnowledgeBasePathKey(
-        'acadus.knowledge-base.path = "a"\nacadus.knowledge-base.path = "b"',
-      ),
-    ).toBe('b');
-    expect(
-      readKnowledgeBasePathKey('# acadus.knowledge-base.path = "no"\nother = 1'),
-    ).toBeUndefined();
-    expect(readKnowledgeBasePathKey('acadus.ai { path = "no" }')).toBeUndefined();
-    expect(
-      readKnowledgeBasePathKey(
-        'list = [1, 2, { path = "no" }]\nacadus.knowledge-base.path = "yes"',
-      ),
-    ).toBe('yes');
-    expect(readKnowledgeBasePathKey('')).toBeUndefined();
-    expect(readKnowledgeBasePathKey('acadus.knowledge-base.path = "a\\\\b"')).toBe('a\\b');
-  });
-
-  it('does not loop on malformed text', () => {
-    expect(readKnowledgeBasePathKey('}}}} {{{{ = = "')).toBeUndefined();
-    expect(readKnowledgeBasePathKey('acadus.knowledge-base.path')).toBeUndefined();
-    expect(readKnowledgeBasePathKey('acadus.knowledge-base.path = ')).toBe('');
   });
 });

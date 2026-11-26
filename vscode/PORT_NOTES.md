@@ -1122,16 +1122,6 @@ Use `kind: difference` when VS Code forces a change. Use `kotlin-looks-wrong` wh
 - What was done: `acadus.knowledgeBase.externalPath` (scope `machine-overridable`) is written to the workspace target. Clearing it removes the workspace value and, when a user-level value would still show, writes an empty workspace value over it.
 - Workstream: C6
 
-### acadus.knowledge-base.path is read by a stand-in until the config reader is wired
-
-- Kind: difference
-- Area: KB-01, KB-09, SET-22
-- Kotlin: `settings/AcadusConfig.kt` (`knowledgeBasePath`)
-- TypeScript: `packages/core/src/kb/KbProjectConfig.ts`
-- What differs or looks wrong: The layered HOCON reader belongs to C4 (`config/`). The knowledge base reads one key only.
-- What was done: `FileKbProjectConfig` scans `.acadus/acadus.conf` over `~/.acadus/acadus.conf` for the key (dotted or nested, quoted or bare, `#` and `//` comments, a later assignment wins, a layer that sets a blank value wins and reads as `literature`). It sits behind `KbProjectConfigKey`, so the lead can register an adapter over C4's config instead. Substitutions and includes are not followed.
-- Workstream: C6
-
 ### Files edited by Connect Agents and Link keep their line endings
 
 - Kind: difference
