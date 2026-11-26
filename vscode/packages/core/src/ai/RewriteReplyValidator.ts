@@ -37,7 +37,12 @@ export const RewriteReplyValidator = {
     }
 
     if (reply === undefined || reply === '') {
-      return { kind: 'degraded', sentence: maskedSentence, reason: 'model returned empty reply' };
+      return RewriteReplyValidator.degrade(
+        maskedSentence,
+        oldValue,
+        newValue,
+        'model returned empty reply',
+      );
     }
 
     // Only require the reply to restate the new value when the old value was literal text in the input. A
@@ -45,17 +50,23 @@ export const RewriteReplyValidator = {
     // rewrite legitimately never spells out the number in prose: the preserved macro renders it after
     // unmasking. Requiring it always would degrade every macro-bound rewrite.
     if (maskedSentence.includes(oldValue) && !reply.includes(newValue)) {
-      return { kind: 'degraded', sentence: maskedSentence, reason: 'model omitted the new value' };
+      return RewriteReplyValidator.degrade(
+        maskedSentence,
+        oldValue,
+        newValue,
+        'model omitted the new value',
+      );
     }
 
     const output = sentinelsOf(reply);
     const missing = [...sentinelsOf(maskedSentence)].filter((sentinel) => !output.has(sentinel));
     if (missing.length > 0) {
-      return {
-        kind: 'degraded',
-        sentence: maskedSentence,
-        reason: `model dropped sentinels: ${missing.join(', ')}`,
-      };
+      return RewriteReplyValidator.degrade(
+        maskedSentence,
+        oldValue,
+        newValue,
+        `model dropped sentinels: ${missing.join(', ')}`,
+      );
     }
 
     return { kind: 'proposed', sentence: reply };
