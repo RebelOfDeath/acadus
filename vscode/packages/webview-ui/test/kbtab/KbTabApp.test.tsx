@@ -192,6 +192,18 @@ describe('KbTabApp (KB-34, KB-35, KB-36)', () => {
     expect(notified('action')).toEqual([{ id: 'retry' }]);
   });
 
+  it('tells a frame the route it was asked for while it was still loading, once it has loaded', async () => {
+    await start(ready);
+    const win = withFrameWindow();
+    await event('route', { route: 'x/ideation/idea/idea-a-abcdef' });
+    win.postMessage.mockClear();
+    await act(() => frame()?.dispatchEvent(new Event('load')));
+    expect(win.postMessage).toHaveBeenCalledWith(
+      { type: 'acadus-route', route: 'x/ideation/idea/idea-a-abcdef' },
+      ready.origin,
+    );
+  });
+
   it('loads the page again when the generation changes, and keeps one frame', async () => {
     await start(ready);
     const first = frame();

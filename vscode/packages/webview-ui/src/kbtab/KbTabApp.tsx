@@ -32,7 +32,13 @@ export function KbTabApp() {
     theme.current = payload.theme;
     send(themeMessage(payload.theme));
   });
-  useHostListener<KbTabProtocol, 'route'>('route', (payload) => send(routeMessage(payload.route)));
+  // The route asked for last. A page that is still loading has not heard a route sent to it, so the frame is told
+  // again when it has loaded.
+  const route = useRef<string | undefined>(undefined);
+  useHostListener<KbTabProtocol, 'route'>('route', (payload) => {
+    route.current = payload.route;
+    send(routeMessage(payload.route));
+  });
 
   useEffect(() => {
     if (origin === undefined) return;
@@ -140,6 +146,7 @@ export function KbTabApp() {
             sandbox="allow-scripts allow-same-origin allow-forms allow-downloads"
             onLoad={() => {
               if (theme.current) send(themeMessage(theme.current));
+              if (route.current !== undefined) send(routeMessage(route.current));
             }}
           />
         )}

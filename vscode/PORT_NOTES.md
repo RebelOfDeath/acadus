@@ -1451,3 +1451,13 @@ Use `kind: difference` when VS Code forces a change. Use `kotlin-looks-wrong` wh
 - What differs or looks wrong: The plugin has no menu entry for the flow.
 - What was done: The flow of core (`discussResult`, `offerDiscussResult`) is unchanged. The command `acadus.discussResult` with `{ resultId, outcome?, statement?, tests?, message? }` runs it for any caller (Record Result, an agent tool): with `message` the person is first told and offered Discuss this result, without it the session starts at once. The palette entry asks for a result id. Nothing is sent to a model without the confirmation of the flow, which names the estimated cost.
 - Workstream: E6
+
+### The web server's token starts with a dash one time in 64 (FIXED)
+
+- Kind: kotlin-looks-wrong
+- Area: KB-23
+- Kotlin: `adapters/kb/KbWebServerRegistry.kt` (arguments of `acadus-kb serve web`)
+- TypeScript: `packages/core/src/kb/KbWebServerRegistry.ts`
+- What differs or looks wrong: The token is 24 random bytes in URL-safe Base64, so its first character is `-` in one case of 64. It is passed as a separate argument (`--token <token>`), and acadus-kb's argument parser then reads it as an option and stops with "argument --token: expected one argument". The knowledge base tab did not start for that session, and started on the next try.
+- What was done: FIXED. The token goes in one argument, `--token=<token>`. The test of the registry pins the argument list. The fix is in core (workstream C6's folder), found by the screenshot harness of the knowledge base tab.
+- Workstream: E6
