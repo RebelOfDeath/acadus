@@ -166,8 +166,15 @@ describe('runs that outlive the editor (RUN-32, XC-49, DSK-11)', () => {
   it('cancelling the progress task of a resumed run cancels the run', async () => {
     const id = await startRun('train', { states: ['running'] });
     await monitor().resumeInFlight(true);
-    setTimeout(() => h.platform.prompts.progress[0]?.cancel(), 150);
+    const timer = setInterval(() => {
+      const record = h.platform.prompts.progress[0];
+      if (record !== undefined) {
+        clearInterval(timer);
+        record.cancel();
+      }
+    }, 5);
     await monitor().whenIdle();
+    clearInterval(timer);
     expect(await h.fake.callsTo('cancel')).toHaveLength(1);
     expect(monitor().isTracked(id)).toBe(false);
   });
@@ -176,11 +183,19 @@ describe('runs that outlive the editor (RUN-32, XC-49, DSK-11)', () => {
     await startRun('train', { states: ['running'] });
     await monitor().resumeInFlight(true);
     const task = monitor().whenIdle();
-    setTimeout(() => {
-      h.workspace.dispose();
-      h.platform.prompts.progress[0]?.cancel();
-    }, 150);
+    // Close the window once the run has been asked about, so the watch is really in its loop.
+    const timer = setInterval(() => {
+      void h.fake.callsTo('status').then((calls) => {
+        const record = h.platform.prompts.progress[0];
+        if (calls.length > 0 && record !== undefined) {
+          clearInterval(timer);
+          h.workspace.dispose();
+          record.cancel();
+        }
+      });
+    }, 10);
     await task;
+    clearInterval(timer);
     expect(await h.fake.callsTo('cancel')).toHaveLength(0);
   });
 

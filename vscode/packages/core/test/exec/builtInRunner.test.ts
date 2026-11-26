@@ -443,15 +443,33 @@ describe('records (RUN-07, RUN-09, XC-43)', () => {
     expect(new Set(ids).size).toBe(2);
   });
 
-  run('runs of different producers do not wait for each other', async () => {
-    const rel = await script(h, 'nap.py', 'import time\ntime.sleep(1)\n');
-    const started = Date.now();
-    await Promise.all([
-      execution(h).runScript(producer({ id: 'one', script: rel }), NO_OPERATION),
-      execution(h).runScript(producer({ id: 'two', script: rel }), NO_OPERATION),
-    ]);
-    expect(Date.now() - started).toBeLessThan(1900);
-  });
+  run(
+    'runs of different producers do not wait for each other',
+    async () => {
+      const marks = path.join(h.project.dir, 'work', 'marks.txt');
+      await mkdir(path.dirname(marks), { recursive: true });
+      const rel = await script(
+        h,
+        'nap.py',
+        `
+      import time
+      f = open(${JSON.stringify(marks)}, 'a')
+      f.write('S')
+      f.flush()
+      time.sleep(3)
+      f.write('E')
+      f.close()
+      `,
+      );
+      await Promise.all([
+        execution(h).runScript(producer({ id: 'one', script: rel }), NO_OPERATION),
+        execution(h).runScript(producer({ id: 'two', script: rel }), NO_OPERATION),
+      ]);
+      // Both started before either ended (the same producer twice gives "SESE").
+      expect(await readFile(marks, 'utf8')).toBe('SSEE');
+    },
+    60_000,
+  );
 
   run('testReservedRunNameHoldsTheIdAndNoEmptyPlaceholderSurvivesARun', async () => {
     const store = h.workspace.get(RunRecordStoreKey);
