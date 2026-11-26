@@ -148,7 +148,7 @@ function BlockView({ block, file, layout, readOnly, accepted, focused, handlers 
 }
 
 function rangeText(start: number, count: number): string {
-  if (count === 0) return `no lines before line ${start}`;
+  if (count === 0) return 'no lines';
   if (count === 1) return `line ${start}`;
   return `lines ${start} to ${start + count - 1}`;
 }
@@ -195,7 +195,7 @@ function ChangeView({ block, file, layout, readOnly, accepted, focused, handlers
           Change {block.hunk + 1} of {file.hunkCount}
         </span>
         <span class="hunk-range">
-          Current {rangeText(block.currentStart, currentCount)}, incoming{' '}
+          Current: {rangeText(block.currentStart, currentCount)}. Incoming:{' '}
           {rangeText(block.incomingStart, incomingCount)}
         </span>
         {block.eolOnly && <span class="tag">Line endings only</span>}

@@ -172,3 +172,10 @@ kbd {
 vscode-button {
   flex: none;
 }
+
+/* A rejected choice is the quiet default; only an accepted one takes the accent colour. */
+.seg-btn.reject[aria-pressed='true'] {
+  color: var(--vscode-inputOption-activeForeground, var(--vscode-foreground));
+  background: var(--vscode-inputOption-activeBackground, var(--vscode-toolbar-activeBackground));
+  box-shadow: inset 0 0 0 1px var(--vscode-inputOption-activeBorder, transparent);
+}

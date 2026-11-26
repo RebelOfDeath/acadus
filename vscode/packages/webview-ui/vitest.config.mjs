@@ -4,7 +4,7 @@ export default defineProject({
   test: {
     name: 'webview-ui',
     environment: 'happy-dom',
-    include: ['test/**/*.test.ts'],
+    include: ['test/**/*.test.{ts,tsx}'],
     exclude: ['**/node_modules/**', '**/*.integration.test.ts'],
   },
 });
