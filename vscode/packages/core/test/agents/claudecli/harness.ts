@@ -16,6 +16,17 @@ import { ClaudeCliEngine } from '../../../src/agents/claudecli/ClaudeCliEngine';
 /** These tests run an engine against a stand-in program or a local server, never a real model. */
 const STAND_IN = { allowRealEngines: true };
 
+/**
+ * Engine options for tests that run a stand-in program: the version, probe and login steps have timeouts of 5 to
+ * 60 s in production, which a loaded machine can exceed just by starting node. A test that checks a timeout
+ * overrides the one it checks.
+ */
+export const LOAD_SAFE = {
+  versionTimeoutMs: 120_000,
+  probeTimeoutMs: 120_000,
+  loginTimeoutMs: 120_000,
+} as const;
+
 /** A workspace on a real temporary folder and the real process runner, with only the claude engine installed. */
 export function claudeWorkspace(
   project: TempProject,
@@ -36,7 +47,7 @@ export function claudeWorkspace(
       createAgentRegistration({
         service: STAND_IN,
         engines: (ws) => {
-          const engine = new ClaudeCliEngine(ws);
+          const engine = new ClaudeCliEngine(ws, LOAD_SAFE);
           engines.push(engine);
           return [engine];
         },

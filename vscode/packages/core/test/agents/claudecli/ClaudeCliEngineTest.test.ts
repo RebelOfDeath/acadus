@@ -7,6 +7,7 @@ import {
   claudeWorkspace,
   completionJob,
   fakeClaude,
+  LOAD_SAFE,
   processAlive,
   readPid,
   sleepingBody,
@@ -38,7 +39,7 @@ async function setup(
 describe('ClaudeCliEngineTest', () => {
   it('testTheEngineIsRegisteredWithClaudeCodeSkills', async () => {
     const { workspace, engines } = await setup();
-    const engine = new ClaudeCliEngine(workspace);
+    const engine = new ClaudeCliEngine(workspace, LOAD_SAFE);
     expect(engine.id).toBe('claude-cli');
     for (const capability of ['claude_code_skills', 'agentic', 'completion', 'mcp'] as const) {
       expect(engine.capabilities.has(capability)).toBe(true);
@@ -53,7 +54,7 @@ describe('ClaudeCliEngineTest', () => {
       stdout:
         '{"is_error":false,"result":"Rewritten.","total_cost_usd":0.02,"num_turns":1,"usage":{"input_tokens":7,"output_tokens":9}}\n',
     });
-    const engine = new ClaudeCliEngine(workspace);
+    const engine = new ClaudeCliEngine(workspace, LOAD_SAFE);
     const handle = engine.submit(completionJob(exe.path), null);
     const result = await handle.wait({ timeoutMs: 120_000 });
     const events: AgentEvent[] = [];
@@ -73,7 +74,7 @@ describe('ClaudeCliEngineTest', () => {
       stdout: '{"result":"ok"}\n',
       body: `process.stdout.write(''); `,
     });
-    const engine = new ClaudeCliEngine(workspace);
+    const engine = new ClaudeCliEngine(workspace, LOAD_SAFE);
     const prompt = 'Größe "x" 项目 🧪\nsecond line';
     const result = await engine
       .submit(
@@ -99,7 +100,7 @@ describe('ClaudeCliEngineTest', () => {
     const dir = project.resolve('work space ü 🧪');
     const { mkdir } = await import('node:fs/promises');
     await mkdir(dir);
-    const result = await new ClaudeCliEngine(workspace)
+    const result = await new ClaudeCliEngine(workspace, LOAD_SAFE)
       .submit(
         { role: 'implement', kind: 'agentic', prompt: 'p', executable: exe.path, workspace: dir },
         null,
@@ -116,7 +117,7 @@ describe('ClaudeCliEngineTest', () => {
     const exe = await fakeClaude(project, {
       body: `process.stdout.write(JSON.stringify({ result: process.env.ACADUS_MCP_TOKEN ?? 'missing' }) + '\\n'); process.exit(0);`,
     });
-    const result = await new ClaudeCliEngine(workspace)
+    const result = await new ClaudeCliEngine(workspace, LOAD_SAFE)
       .submit(completionJob(exe.path, { env: { ACADUS_MCP_TOKEN: 'tok-from-job' } }), null)
       .wait({ timeoutMs: 120_000 });
     expect(result.text).toBe('tok-from-job');
@@ -154,7 +155,7 @@ describe('ClaudeCliEngineTest', () => {
   it('an error envelope without text reports a generic message', async () => {
     const { project, workspace } = await setup();
     const exe = await fakeClaude(project, { stdout: '{"is_error":true}\n', exitCode: 1 });
-    const result = await new ClaudeCliEngine(workspace)
+    const result = await new ClaudeCliEngine(workspace, LOAD_SAFE)
       .submit(completionJob(exe.path), null)
       .wait({ timeoutMs: 120_000 });
     expect(result.error).toBe('claude CLI reported an error');
@@ -180,7 +181,7 @@ describe('ClaudeCliEngineTest', () => {
   it('a JSON value that is not an envelope object is unparseable too', async () => {
     const { project, workspace } = await setup();
     const exe = await fakeClaude(project, { stdout: '[1,2]\n' });
-    const result = await new ClaudeCliEngine(workspace)
+    const result = await new ClaudeCliEngine(workspace, LOAD_SAFE)
       .submit(completionJob(exe.path), null)
       .wait({ timeoutMs: 120_000 });
     expect(result.error).toContain('could not parse');
@@ -198,7 +199,7 @@ describe('ClaudeCliEngineTest', () => {
   it('a workspace folder that does not exist is also a start failure', async () => {
     const { project, workspace } = await setup();
     const exe = await fakeClaude(project, { stdout: '{"result":"ok"}\n' });
-    const result = await new ClaudeCliEngine(workspace)
+    const result = await new ClaudeCliEngine(workspace, LOAD_SAFE)
       .submit(
         {
           role: 'implement',
@@ -219,7 +220,7 @@ describe('ClaudeCliEngineTest', () => {
     const { project, workspace } = await setup();
     const pidFile = project.resolve('pid.txt');
     const exe = await fakeClaude(project, { body: sleepingBody(pidFile) });
-    const handle = new ClaudeCliEngine(workspace).submit(completionJob(exe.path), null);
+    const handle = new ClaudeCliEngine(workspace, LOAD_SAFE).submit(completionJob(exe.path), null);
     // Start the clock only once the stand-in is running and has left a child behind, so a slow start under
     // load cannot turn the timeout into a cancel of a process that never ran.
     const pid = await readPid(pidFile);
@@ -250,7 +251,7 @@ describe('ClaudeCliEngineTest', () => {
     const { project, workspace } = await setup();
     const pidFile = project.resolve('pid.txt');
     const exe = await fakeClaude(project, { body: sleepingBody(pidFile) });
-    const handle = new ClaudeCliEngine(workspace).submit(completionJob(exe.path), null);
+    const handle = new ClaudeCliEngine(workspace, LOAD_SAFE).submit(completionJob(exe.path), null);
     handle.cancel();
     handle.cancel();
     const result = await handle.wait({ timeoutMs: 120_000 });
@@ -259,7 +260,9 @@ describe('ClaudeCliEngineTest', () => {
 
   it('testCheckReportsMissingProgram', async () => {
     const { workspace } = await setup();
-    const status = await new ClaudeCliEngine(workspace).check('/nonexistent/acadus-test/claude');
+    const status = await new ClaudeCliEngine(workspace, LOAD_SAFE).check(
+      '/nonexistent/acadus-test/claude',
+    );
     expect(status.available).toBe(false);
     expect(status.detail).toContain('not found');
     expect(status.reason).toBe(status.detail);
@@ -271,7 +274,7 @@ describe('ClaudeCliEngineTest', () => {
       stdout: '{"result":"OK"}\n',
       body: versionThenProbe('9.9.9 (Claude Code)'),
     });
-    const status = await new ClaudeCliEngine(workspace).check(exe.path);
+    const status = await new ClaudeCliEngine(workspace, LOAD_SAFE).check(exe.path);
     expect(status.available).toBe(true);
     expect(status.version).toBe('9.9.9 (Claude Code)');
     expect(status.reason ?? null).toBeNull();
@@ -284,7 +287,7 @@ describe('ClaudeCliEngineTest', () => {
       stdout: '{"is_error":true,"result":"Please log in"}\n',
       body: versionThenProbe('9.9.9'),
     });
-    const status = await new ClaudeCliEngine(workspace).check(exe.path);
+    const status = await new ClaudeCliEngine(workspace, LOAD_SAFE).check(exe.path);
     expect(status.available).toBe(false);
     expect(status.detail).toContain('Please log in');
   });
@@ -296,7 +299,7 @@ describe('ClaudeCliEngineTest', () => {
       exitCode: 4,
       body: versionThenProbe('1.0'),
     });
-    const status = await new ClaudeCliEngine(workspace).check(exe.path);
+    const status = await new ClaudeCliEngine(workspace, LOAD_SAFE).check(exe.path);
     expect(status.available).toBe(false);
     expect(status.detail).toContain('1.0, but a headless call failed (exit 4): boom');
   });
@@ -304,14 +307,17 @@ describe('ClaudeCliEngineTest', () => {
   it('check reports an unparseable probe answer', async () => {
     const { project, workspace } = await setup();
     const exe = await fakeClaude(project, { stdout: 'hello\n', body: versionThenProbe('1.0') });
-    const status = await new ClaudeCliEngine(workspace).check(exe.path);
+    const status = await new ClaudeCliEngine(workspace, LOAD_SAFE).check(exe.path);
     expect(status.detail).toContain('1.0, but returned an unparseable response: hello');
   });
 
   it('check reports a probe that times out', async () => {
     const { project, workspace } = await setup();
     const exe = await fakeClaude(project, { delayMs: 30_000, body: versionThenProbe('1.0') });
-    const status = await new ClaudeCliEngine(workspace, { probeTimeoutMs: 1_000 }).check(exe.path);
+    const status = await new ClaudeCliEngine(workspace, {
+      ...LOAD_SAFE,
+      probeTimeoutMs: 1_000,
+    }).check(exe.path);
     expect(status.available).toBe(false);
     expect(status.detail).toBe('1.0, but a headless call timed out after 1s');
   });
@@ -319,7 +325,7 @@ describe('ClaudeCliEngineTest', () => {
   it('check treats a program that exits non-zero on --version as missing', async () => {
     const { project, workspace } = await setup();
     const exe = await fakeClaude(project, { exitCode: 2, stderr: 'bad\n' });
-    const status = await new ClaudeCliEngine(workspace).check(exe.path);
+    const status = await new ClaudeCliEngine(workspace, LOAD_SAFE).check(exe.path);
     expect(status.available).toBe(false);
     expect(status.detail).toContain('not found');
   });
@@ -331,7 +337,7 @@ describe('ClaudeCliEngineTest', () => {
       body: versionThenProbe('3.1'),
     });
     await platform.settings.update('acadus.agents.claudeCli.executablePath', exe.path, 'user');
-    const status = await new ClaudeCliEngine(workspace).check();
+    const status = await new ClaudeCliEngine(workspace, LOAD_SAFE).check();
     expect(status.available).toBe(true);
     expect(status.version).toBe('3.1');
   });
@@ -340,7 +346,7 @@ describe('ClaudeCliEngineTest', () => {
     const { project, workspace } = await setup();
     const exe = await fakeClaude(project, { stdout: '{"result":"ok"}\n' });
     const prompt = 'x'.repeat(100_000);
-    const result = await new ClaudeCliEngine(workspace)
+    const result = await new ClaudeCliEngine(workspace, LOAD_SAFE)
       .submit(completionJob(exe.path, { prompt }), null)
       .wait({ timeoutMs: 120_000 });
     expect(result.status).toBe('succeeded');

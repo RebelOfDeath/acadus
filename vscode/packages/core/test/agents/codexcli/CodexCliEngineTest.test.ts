@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { CancellationTokenSource, type AgentEvent, type AgentJob } from '../../../src';
 import { CodexCliEngine } from '../../../src/agents/codexcli/CodexCliEngine';
 import { useTempProjects } from '../../../src/testing/vitest';
-import { processAlive, readPid, sleepingBody, waitUntil } from '../claudecli/harness';
+import { LOAD_SAFE, processAlive, readPid, sleepingBody, waitUntil } from '../claudecli/harness';
 import {
   codexWorkspace,
   completionJob,
@@ -72,7 +72,7 @@ const happyEvents = [
 describe('CodexCliEngineTest', () => {
   it('testTheEngineIsRegisteredWithItsCapabilities', async () => {
     const { workspace } = await setup();
-    const engine = new CodexCliEngine(workspace);
+    const engine = new CodexCliEngine(workspace, LOAD_SAFE);
     expect(engine.id).toBe('codex-cli');
     expect([...engine.capabilities].sort()).toEqual(['agentic', 'completion', 'mcp', 'streaming']);
   });
@@ -82,7 +82,7 @@ describe('CodexCliEngineTest', () => {
     const exe = await fakeCodex(project, { stdout: jsonl(...happyEvents) });
     const dir = project.resolve('ws');
     await mkdir(dir);
-    const handle = new CodexCliEngine(workspace).submit(
+    const handle = new CodexCliEngine(workspace, LOAD_SAFE).submit(
       { role: 'implement', kind: 'agentic', prompt: 'p', executable: exe.path, workspace: dir },
       null,
     );
@@ -122,7 +122,7 @@ describe('CodexCliEngineTest', () => {
     });
     const ws = `${dir}/ws`;
     await mkdir(`${ws}/sub`, { recursive: true });
-    const result = await new CodexCliEngine(workspace)
+    const result = await new CodexCliEngine(workspace, LOAD_SAFE)
       .submit(
         { role: 'implement', kind: 'agentic', prompt: 'p', executable: exe.path, workspace: ws },
         null,
@@ -199,7 +199,7 @@ describe('CodexCliEngineTest', () => {
   it('an agentic job without a workspace runs in a scratch directory', async () => {
     const { project, workspace, scratchDirs } = await setup();
     const exe = await fakeCodex(project, { stdout: jsonl(message('ok'), turnCompleted()) });
-    const result = await new CodexCliEngine(workspace)
+    const result = await new CodexCliEngine(workspace, LOAD_SAFE)
       .submit({ role: 'implement', kind: 'agentic', prompt: 'p', executable: exe.path }, null)
       .wait({ timeoutMs: 120_000 });
     expect(result.status).toBe('succeeded');
@@ -235,7 +235,7 @@ setTimeout(() => {
 }, 100);
 `,
     });
-    const result = await new CodexCliEngine(workspace)
+    const result = await new CodexCliEngine(workspace, LOAD_SAFE)
       .submit(completionJob(exe.path), null)
       .wait({ timeoutMs: 120_000 });
     expect(result.error).toBeUndefined();
@@ -249,7 +249,7 @@ setTimeout(() => {
     const exe = await fakeCodex(project, {
       stdout: [event(message('Größe 项目 🧪')), event(turnCompleted())].join('\r\n') + '\r\n',
     });
-    const result = await new CodexCliEngine(workspace)
+    const result = await new CodexCliEngine(workspace, LOAD_SAFE)
       .submit(completionJob(exe.path), null)
       .wait({ timeoutMs: 120_000 });
     expect(result.text).toBe('Größe 项目 🧪');
@@ -260,7 +260,7 @@ setTimeout(() => {
     const exe = await fakeCodex(project, {
       stdout: jsonl(message('first', 'a'), message('second', 'b'), turnCompleted()),
     });
-    const result = await new CodexCliEngine(workspace)
+    const result = await new CodexCliEngine(workspace, LOAD_SAFE)
       .submit(completionJob(exe.path), null)
       .wait({ timeoutMs: 120_000 });
     expect(result.text).toBe('second');
@@ -275,7 +275,7 @@ setTimeout(() => {
         turnCompleted({ input_tokens: 3, cached_input_tokens: 9, output_tokens: 2 }),
       ),
     });
-    const result = await new CodexCliEngine(workspace)
+    const result = await new CodexCliEngine(workspace, LOAD_SAFE)
       .submit(completionJob(exe.path), null)
       .wait({ timeoutMs: 120_000 });
     expect(result.usage).toEqual({ inputTokens: 6, outputTokens: 3 });
@@ -300,7 +300,7 @@ setTimeout(() => {
     const exe = await fakeCodex(project, {
       stdout: jsonl({ type: 'error', message: 'retrying' }, message('fine'), turnCompleted()),
     });
-    const result = await new CodexCliEngine(workspace)
+    const result = await new CodexCliEngine(workspace, LOAD_SAFE)
       .submit(completionJob(exe.path), null)
       .wait({ timeoutMs: 120_000 });
     expect(result.status).toBe('succeeded');
@@ -341,7 +341,7 @@ setTimeout(() => {
   it('a finished turn without any message is a failure', async () => {
     const { project, workspace } = await setup();
     const exe = await fakeCodex(project, { stdout: jsonl(turnCompleted()) });
-    const result = await new CodexCliEngine(workspace)
+    const result = await new CodexCliEngine(workspace, LOAD_SAFE)
       .submit(completionJob(exe.path), null)
       .wait({ timeoutMs: 120_000 });
     expect(result.error).toContain('codex finished without a reply');
@@ -381,7 +381,7 @@ setTimeout(() => {
     const exe = await fakeCodex(project, {
       body: `process.stdout.write(${JSON.stringify(event(message('x')))}.replace('"x"', JSON.stringify(process.env.ACADUS_MCP_TOKEN ?? 'missing')) + '\\n' + ${JSON.stringify(event(turnCompleted()))} + '\\n'); process.exit(0);`,
     });
-    const result = await new CodexCliEngine(workspace)
+    const result = await new CodexCliEngine(workspace, LOAD_SAFE)
       .submit(completionJob(exe.path, { env: { ACADUS_MCP_TOKEN: 'tok-from-job' } }), null)
       .wait({ timeoutMs: 120_000 });
     expect(result.text).toBe('tok-from-job');
@@ -391,7 +391,7 @@ setTimeout(() => {
     const { project, workspace } = await setup();
     const pidFile = project.resolve('pid.txt');
     const exe = await fakeCodex(project, { body: sleepingBody(pidFile) });
-    const handle = new CodexCliEngine(workspace).submit(completionJob(exe.path), null);
+    const handle = new CodexCliEngine(workspace, LOAD_SAFE).submit(completionJob(exe.path), null);
     // Start the clock only once the stand-in is running and has left a child behind, so a slow start under
     // load cannot turn the timeout into a cancel of a process that never ran.
     const pid = await readPid(pidFile);
@@ -420,7 +420,7 @@ setTimeout(() => {
   it('a handle cancelled at once never leaves a process or a scratch directory behind', async () => {
     const { project, workspace, scratchDirs } = await setup();
     const exe = await fakeCodex(project, { body: sleepingBody(project.resolve('pid.txt')) });
-    const handle = new CodexCliEngine(workspace).submit(completionJob(exe.path), null);
+    const handle = new CodexCliEngine(workspace, LOAD_SAFE).submit(completionJob(exe.path), null);
     handle.cancel();
     const result = await handle.wait({ timeoutMs: 120_000 });
     expect(result.status).toBe('cancelled');
@@ -497,7 +497,9 @@ setTimeout(() => {
 
   it('testCheckReportsMissingProgram', async () => {
     const { workspace } = await setup();
-    const status = await new CodexCliEngine(workspace).check('/nonexistent/acadus-test/codex');
+    const status = await new CodexCliEngine(workspace, LOAD_SAFE).check(
+      '/nonexistent/acadus-test/codex',
+    );
     expect(status.available).toBe(false);
     expect(status.detail).toContain('not found');
   });
@@ -511,7 +513,7 @@ setTimeout(() => {
       stdout: 'Logged in using ChatGPT\n',
       body: loginBody('codex-cli 0.157.1', ''),
     });
-    const status = await new CodexCliEngine(workspace).check(exe.path);
+    const status = await new CodexCliEngine(workspace, LOAD_SAFE).check(exe.path);
     expect(status.available).toBe(true);
     expect(status.version).toBe('codex-cli 0.157.1');
     expect(status.detail).toBe('codex-cli 0.157.1, logged in using ChatGPT');
@@ -523,7 +525,7 @@ setTimeout(() => {
   it('check says logged in when the login command prints nothing', async () => {
     const { project, workspace } = await setup();
     const exe = await fakeCodex(project, { body: loginBody('codex-cli 1', '') });
-    const status = await new CodexCliEngine(workspace).check(exe.path);
+    const status = await new CodexCliEngine(workspace, LOAD_SAFE).check(exe.path);
     expect(status.detail).toBe('codex-cli 1, logged in');
   });
 
@@ -534,7 +536,7 @@ setTimeout(() => {
       exitCode: 1,
       body: loginBody('codex-cli 0.157.1', ''),
     });
-    const status = await new CodexCliEngine(workspace).check(exe.path);
+    const status = await new CodexCliEngine(workspace, LOAD_SAFE).check(exe.path);
     expect(status.available).toBe(false);
     expect(status.detail).toContain('not logged in');
     expect(status.detail).toContain('codex login');
@@ -547,7 +549,7 @@ setTimeout(() => {
       exitCode: 2,
       body: loginBody('codex-cli 0.1.0', ''),
     });
-    const status = await new CodexCliEngine(workspace).check(exe.path);
+    const status = await new CodexCliEngine(workspace, LOAD_SAFE).check(exe.path);
     expect(status.available).toBe(true);
     expect(status.detail).toContain('login not checked');
   });
@@ -555,7 +557,10 @@ setTimeout(() => {
   it('check reports a login command that times out', async () => {
     const { project, workspace } = await setup();
     const exe = await fakeCodex(project, { delayMs: 30_000, body: loginBody('codex-cli 2', '') });
-    const status = await new CodexCliEngine(workspace, { loginTimeoutMs: 1_000 }).check(exe.path);
+    const status = await new CodexCliEngine(workspace, {
+      ...LOAD_SAFE,
+      loginTimeoutMs: 1_000,
+    }).check(exe.path);
     expect(status.available).toBe(false);
     expect(status.detail).toBe('codex-cli 2, but `codex login status` timed out after 1s');
   });
@@ -564,7 +569,7 @@ setTimeout(() => {
     const { project, workspace, platform } = await setup();
     const exe = await fakeCodex(project, { stdout: 'ok\n', body: loginBody('codex-cli 5', '') });
     await platform.settings.update('acadus.agents.codex.executablePath', exe.path, 'user');
-    const status = await new CodexCliEngine(workspace).check();
+    const status = await new CodexCliEngine(workspace, LOAD_SAFE).check();
     expect(status.available).toBe(true);
     expect(status.version).toBe('codex-cli 5');
   });

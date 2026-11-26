@@ -1,5 +1,6 @@
 import { mkdir, readFile, readdir } from 'node:fs/promises';
 import { AgentServiceKey, type AgentJob, type AgentRoleName } from '../../../src';
+import { LOAD_SAFE } from '../claudecli/harness';
 import { CodexCliEngine } from '../../../src/agents/codexcli/CodexCliEngine';
 import { createAgentRegistration } from '../../../src/agents/register';
 import { registerConfigServices } from '../../../src/config/register';
@@ -36,7 +37,10 @@ export async function codexWorkspace(
     },
     registrations: [
       registerConfigServices,
-      createAgentRegistration({ engines: (ws) => [new CodexCliEngine(ws)], service: STAND_IN }),
+      createAgentRegistration({
+        engines: (ws) => [new CodexCliEngine(ws, LOAD_SAFE)],
+        service: STAND_IN,
+      }),
     ],
   });
   const roles: Record<string, { engine: string }> = {};
