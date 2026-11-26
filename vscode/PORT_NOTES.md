@@ -1010,6 +1010,118 @@ Use `kind: difference` when VS Code forces a change. Use `kotlin-looks-wrong` wh
 - What was done: Engine `vscode-lm` with the capabilities `completion` and `structured_output`, registered in the engine registry of each workspace only while the editor offers a language model, and never the default. A job that needs more than completion is refused with a clear message. A JSON schema is sent as an instruction to answer in JSON only; the agent layer validates the reply. The system prompt goes as the first user message, since the language model API has no system role. Consent is VS Code's own prompt.
 - Workstream: E1
 
+> > > > > > > ws/e1-shell
+
+### The review editor chooses per change and does not edit the current text
+
+- Kind: difference
+- Area: ACT-101, RWR-20, OVL-16, REF-31, SUP-26
+- Kotlin: `ui/PartialAcceptDiffPanel.kt`, `ui/PartialAcceptDiffDialog.kt`
+- TypeScript: `packages/extension/src/review/`, `packages/webview-ui/src/review/`
+- What differs or looks wrong: The plugin shows the current text as an editable side of the IDE diff viewer next to the incoming text and the user pulls hunks across with transfer arrows. The result is the edited text, so the user can also type into it.
+- What was done: The review is a webview with side by side and inline modes. Each hunk has Accept and Reject, there are Accept All and Reject All per file and overall, and the result is the current text with the accepted hunks of the incoming text applied (`ReviewResult`, decision L11). Typing into the current text is not possible in the review; the user edits the file afterwards. VS Code's diff editor has no per-hunk accept in its stable API, which is why the review is a webview.
+- Workstream: E5
+
+### Review texts without the plugin's dashes
+
+- Kind: difference
+- Area: OVL-16, SUP-22, SUP-26
+- Kotlin: `ui/PartialAcceptDiffPanel.kt` (instruction line), `actions/MigrateTemplateAction.kt` (uncommitted changes warning), `ui/TemplateMigrationReviewDialog.kt` (compile status)
+- TypeScript: `packages/webview-ui/src/review/ReviewApp.tsx`, `packages/extension/src/forms/templateFlow.ts`, `packages/extension/src/forms/migrationText.ts`
+- What differs or looks wrong: The plugin texts use a dash in the review instruction ("transfer arrows ... [dash] nothing outside ..."), in the warning ("overwrites the real files [dash] commit your work first") and in the compile warning ("did NOT compile cleanly [dash] review before applying").
+- What was done: The review line reads "Accept the changes you want. Changes you do not accept are left as they are." (the transfer arrows do not exist here). The other two texts use a full stop instead of the dash. The wording is otherwise the plugin's.
+- Workstream: E5
+
+### Closing the review tab discards
+
+- Kind: difference
+- Area: ACT-101, OVL-16
+- Kotlin: `ui/PartialAcceptDiffDialog.kt` (`DialogWrapper` cancel)
+- TypeScript: `packages/extension/src/review/ReviewPanel.ts`
+- What differs or looks wrong: Closing the plugin's dialog with the window button or Escape is Cancel, which is Discard.
+- What was done: Closing the tab, the title bar Discard button and the Discard button all resolve `Prompts.review` with `undefined`. The review is one tab per request, so several reviews can be open; the title bar buttons act on the one in front.
+- Workstream: E5
+
+### Files the review cannot show are left alone
+
+- Kind: difference
+- Area: ACT-101
+- Kotlin: `ui/PartialAcceptDiffPanel.kt`
+- TypeScript: `packages/extension/src/review/session.ts` (`classify`)
+- What differs or looks wrong: The plugin passes every file to the IDE text diff, which has no notion of a binary file in its own code.
+- What was done: A file with a NUL character on either side is shown as not reviewable and keeps its current state (an added binary file is not added, a removed one is not removed). The result for such a file never changes its content. Added and removed text files get the plugin's checkbox (`Add this file`, `Delete this file`), off by default.
+- Workstream: E5
+
+### Line diff details of the review
+
+- Kind: difference
+- Area: RWR-20
+- Kotlin: `ui/PartialAcceptDiffPanel.kt` (IntelliJ `ComparisonManager`)
+- TypeScript: `packages/extension/src/review/hunks.ts`
+- What differs or looks wrong: IntelliJ compares lines without their terminators and aligns changes with its own heuristics.
+- What was done: The review splits text into lines that keep their terminator (`\n`, `\r\n`, `\r`) and compares them whole, so a line that differs only in its ending is a change (shown as `Line endings only`) and a missing final newline is a change of the last line. Any selection of hunks joins back without losing or doubling a terminator. The diff is Myers' algorithm with the common start and end trimmed; above an edit distance of 1800 the differing middle is one hunk, flagged in the file header. Alignment of ambiguous changes can differ from IntelliJ's.
+- Workstream: E5
+
+### Initialize form preview follows the manuscript root
+
+- Kind: difference
+- Area: SUP-02
+- Kotlin: `ui/InitializeProjectDialog.kt` (`updatePreview` is not called for the root field)
+- TypeScript: `packages/webview-ui/src/forms/InitializeForm.tsx`
+- What differs or looks wrong: The plugin refreshes its preview on every template and checkbox change but not when the manuscript root text changes, so after editing the root the preview lists the old folder until another option changes.
+- What was done: The form refreshes the preview (after 120 ms) when the root changes too. The classification of paths into "Will create", "Will add a section to" and "Already there, left as it is" is the plugin's (`packages/extension/src/forms/preview.ts`). Connect to Overleaf still does not change the preview, since it adds no files.
+- Workstream: E5
+
+### Register Producer and Declare Artifact offer a kind list
+
+- Kind: difference
+- Area: PRV-17
+- Kotlin: `ui/RegisterProducerDialog.kt` (kind cell), `ui/DeclareArtifactDialog.kt`
+- TypeScript: `packages/webview-ui/src/forms/RegisterProducerForm.tsx`, `packages/extension/src/forms/values.ts` (`artifactKind`)
+- What differs or looks wrong: The plugin's table cell is free text where `figure` means a figure and anything else a value.
+- What was done: The form offers the two kinds in a list. The host still reads a kind the plugin way (`figure` in any case is a figure, anything else a value), so a message from elsewhere gets the same result. Fields are trimmed and a blank selector or format is left out, as in the plugin. The plugin's dialogs have no validation, so the forms have none either.
+- Workstream: E5
+
+### Zotero search is a quick pick
+
+- Kind: difference
+- Area: ACT-10
+- Kotlin: `ui/ZoteroSearchDialog.kt` (wraps the references panel)
+- TypeScript: `packages/extension/src/forms/quickPicks.ts` (`searchZotero`)
+- What differs or looks wrong: The plugin opens its references panel in a dialog.
+- What was done: The Zotero view (E4) is the list. `searchZotero` is the alternative named in the plan: a quick pick that queries as you type (300 ms after the last key, stale answers dropped) and returns the picked items, which the caller adds to the bibliography. It is wired to `acadus.searchZoteroLibrary` (the plugin's Search Zotero Library, which opens a search dialog); the search box of E4's Zotero view stays as it is.
+- Workstream: E5
+
+### Explain Freshness can regenerate
+
+- Kind: difference
+- Area: PRV-33, decision L2
+- Kotlin: `ui/ExplainFreshnessDialog.kt` (only an OK button)
+- TypeScript: `packages/webview-ui/src/forms/ExplainFreshnessForm.tsx`
+- What differs or looks wrong: The plugin's dialog has only OK.
+- What was done: The view has Refresh (it builds the report again) and, when C2's report says `offerRegenerate` (a version 1 fingerprint that does not match, or a version this build cannot check), Regenerate, which runs `acadus.regenerateElement` for the producer and refreshes. The text and the table are the report of C2's `explainFreshness`.
+- Workstream: E5
+
+### Change Paper Template asks before overwriting with the cancel button first
+
+- Kind: difference
+- Area: SUP-22
+- Kotlin: `actions/MigrateTemplateAction.kt` (`showYesNoDialog`)
+- TypeScript: `packages/extension/src/forms/templateFlow.ts`
+- What differs or looks wrong: The uncommitted-changes warning is a Yes/No dialog.
+- What was done: The warning is a modal at level `danger`, so Cancel is the default button and Enter does not proceed. The buttons are `Proceed Anyway` and `Cancel`; the count is in the text. The template pick is a quick pick with a description per template.
+- Workstream: E5
+
+### A manifest write that fails for another reason than an unreadable manifest propagates
+
+- Kind: kotlin-looks-wrong
+- Area: PRV-17, A1
+- Kotlin: `actions/RegisterProducerAction.kt`, `intention/DeclareArtifactIntention.kt`
+- TypeScript: `packages/extension/src/forms/producerFlows.ts`
+- What differs or looks wrong: Only `ManifestUnreadableException` is caught; any other exception (a file system error while writing) escapes the action and the user gets no message from Acadus.
+- What was done: Ported as it is: only `ManifestUnreadableError` becomes the message "Producer not registered" or "Artifact not declared"; other errors propagate to the command registry, which reports a failing command.
+- Workstream: E5
+
 ### Compile results reach the Problems panel and the notification through one hook
 
 - Kind: difference
@@ -1300,16 +1412,6 @@ Use `kind: difference` when VS Code forces a change. Use `kotlin-looks-wrong` wh
 - What was done: The extension listens to the save event, computes the staleness of the affected producers from the disk as it is then, and reads the last run duration through `RunRecordStore.lastRunDurationMs`, which matches on the record's producer id (FIXED in C1). Saves within 300 ms are handled together and one run at a time. The producers run in dependency order with a window progress that has no cancel button, as in the plugin.
 - Workstream: E2
 
-### Declare as artifact asks its questions one at a time
-
-- Kind: difference
-- Area: PRV-18, ACT-42
-- Kotlin: `ui/DeclareArtifactDialog.kt`, `intention/DeclareArtifactIntention.kt`
-- TypeScript: `packages/extension/src/editor/declareArtifact.ts`
-- What differs or looks wrong: The plugin shows one dialog with seven fields.
-- What was done: Input boxes and one pick, in the order of the dialog, each with the plugin's default. Producer id and artifact id must be letters, digits and underscores (the plugin lets anything through and writes a manifest that its own schema then rejects). A figure skips selector and format. The anchor goes to the clipboard and the notice shows it. E5's form can replace the steps.
-- Workstream: E2
-
 ### Manifest problems from the parser and from the schema
 
 - Kind: difference
@@ -1329,3 +1431,32 @@ Use `kind: difference` when VS Code forces a change. Use `kotlin-looks-wrong` wh
 - What differs or looks wrong: A graph that is still being built would make every binding look unknown.
 - What was done: The providers show nothing until the startup step `editor state` ran, after the graph and the staleness were computed. `recomputeAll` raises no `stalenessUpdated`, so the model's first snapshot is taken by that step and events are followed from then on.
 - Workstream: E2
+### Startup compile honours the PDF sync mode and skips a missing engine
+
+- Kind: difference
+- Area: XC-51, MAN-50
+- Kotlin: `startup/AcadusStartupActivity.kt` (`maybeCompileIfNoPdf`)
+- TypeScript: `packages/extension/src/latex/startupCompile.ts`, `packages/extension/src/shell/startup.ts`
+- What differs or looks wrong: The plugin compiles at project open when the root document has no PDF, whatever the PDF sync mode, and a missing LaTeX engine ends in a failure notification on every open.
+- What was done: The compile starts only when the PDF sync mode is not `off` and a LaTeX engine is installed; otherwise the reason goes to the `Acadus` log. A project without a LaTeX manuscript still does nothing.
+- Workstream: E1
+
+### Manifest and graph problems in the Problems panel
+
+- Kind: difference
+- Area: PRV-35, XC-04
+- Kotlin: `engine/ProvenanceGraphService.kt` (`publishProblems`)
+- TypeScript: `packages/extension/src/problems/`
+- What differs or looks wrong: The plugin shows problems in a notification and the Issues tab only. A `ManifestProblem` has a message and a file but no position.
+- What was done: After every graph rebuild the problems become diagnostics of the collection `Acadus manifest`. The line comes from the manifest text: the producer or artifact the message names (including the keys of a `values` block and a producer's index in the list), a cycle's first producer, or the line of the YAML syntax error; anything else goes to the first line. Problems in other files go to their first line. The notification stays.
+- Workstream: E1
+
+### Reports of the target and the run logs
+
+- Kind: difference
+- Area: RUN-36, ACT-55
+- Kotlin: `ui/TargetPicker.kt`
+- TypeScript: `packages/extension/src/exp/targetAdapter.ts`, `packages/extension/src/run/handlers.ts`
+- What differs or looks wrong: Regenerate and Propagate asked for a target only through the Kotlin dialog.
+- What was done: Regenerate and Propagate asks with E5's quick pick (with the Check target button) when acadus-exp is the runner and more than one valid target exists, preselects by C5's rules, remembers the choice in workspace state and passes none for the implicit local target. Open Run Logs opens the stderr file, else the stdout file, of a run found in any tracked folder.
+- Workstream: E1

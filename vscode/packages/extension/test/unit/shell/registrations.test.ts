@@ -19,17 +19,9 @@ function keysOf(registrations: readonly ServiceRegistration[]): string[] {
   return keys;
 }
 
-/**
- * Services that the shell does not register because another workstream has not landed yet. The test supplies
- * stand-ins so that every key of the list can be resolved. C5 has landed: its registrations are in the list.
- */
-const pendingOwners: ServiceRegistration = () => undefined;
-
 describe('the core registrations of the extension', () => {
   it('compose in one workspace without an "already registered" error', () => {
-    expect(() =>
-      createTestWorkspace({ registrations: [...CORE_REGISTRATIONS, pendingOwners] }),
-    ).not.toThrow();
+    expect(() => createTestWorkspace({ registrations: CORE_REGISTRATIONS })).not.toThrow();
   });
 
   it('register each key once', () => {
@@ -40,7 +32,7 @@ describe('the core registrations of the extension', () => {
 
   it('resolve every registered key, each one building its service without starting work', () => {
     const { workspace } = createTestWorkspace({
-      registrations: [...CORE_REGISTRATIONS, pendingOwners],
+      registrations: CORE_REGISTRATIONS,
     });
     const failures: string[] = [];
     for (const id of keysOf(CORE_REGISTRATIONS)) {
@@ -61,7 +53,7 @@ describe('the core registrations of the extension', () => {
 
   it('include the services the extension handlers rely on', () => {
     const { workspace } = createTestWorkspace({
-      registrations: [...CORE_REGISTRATIONS, pendingOwners],
+      registrations: CORE_REGISTRATIONS,
     });
     for (const key of [AgentServiceKey, AcadusConfigKey, InterpreterLocatorKey]) {
       expect(workspace.has(key), key.id).toBe(true);

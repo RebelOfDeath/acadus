@@ -1,4 +1,5 @@
 import { activateEditor } from '../editor';
+import { activateReview } from '../review';
 import type { FeatureActivator } from './AcadusShell';
 
 /**
@@ -29,4 +30,6 @@ export const FEATURE_ACTIVATORS: readonly FeatureActivator[] = [
   },
   // E2: editor features for .tex, Python and the manifest.
   activateEditor,
+  // E5: the review editor behind Prompts.review. The forms load on their first command (handlers/index.ts).
+  activateReview,
 ];

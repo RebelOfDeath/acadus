@@ -1,5 +1,7 @@
 import {
   createAgentRegistration,
+  registerExecServices,
+  registerExpServices,
   InterpreterLocatorKey,
   ManifestReaderKey,
   type ServiceKey,
@@ -24,8 +26,6 @@ import {
   registerTrajectoryServices,
   registerAiServices,
   registerConfigServices,
-  registerExecServices,
-  registerExpServices,
   type ServiceRegistration,
 } from '@acadus/core';
 import { observingCompilation } from '../latex/CompileHub';
@@ -97,7 +97,8 @@ export const CORE_REGISTRATIONS: readonly ServiceRegistration[] = [
   registerKbServices,
   registerTrajectoryServices,
   registerIdeationServices,
-  // C5: the execution service with its runners, and the acadus-exp services (experiments, promotion).
+  // C5: the execution service with the built-in runner, and the acadus-exp services (CLI, targets, run monitor,
+  // installer, experiments).
   registerExecServices,
   registerExpServices,
 ];

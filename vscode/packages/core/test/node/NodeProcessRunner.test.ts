@@ -1,9 +1,17 @@
 import { chmod, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { CancellationTokenSource, type ProcessResult, processSucceeded } from '../../src/contracts';
 import { NodeEnvironment, NodeProcessRunner } from '../../src/node';
 import { useTempProjects } from '../../src/testing/vitest';
+
+// Real child processes: on a loaded machine one can need many seconds to start or to die. Tests therefore wait
+// for the child to report that it runs before they rely on it, keep timeouts that must fire while the child
+// is running generous, and have no wall-clock upper bounds. A kill that failed shows as a hung test.
+vi.setConfig({ testTimeout: 120_000, hookTimeout: 120_000 });
+
+/** Long enough that a slow start cannot beat a timeout the test needs to fire on a running child. */
+const RUNNING_TIMEOUT_MS = 5_000;
 
 const node = process.execPath;
 const posix = process.platform !== 'win32';
@@ -23,7 +31,7 @@ function alive(pid: number): boolean {
   }
 }
 
-async function waitUntilDead(pid: number, ms = 5000): Promise<boolean> {
+async function waitUntilDead(pid: number, ms = 60_000): Promise<boolean> {
   const end = Date.now() + ms;
   while (Date.now() < end) {
     if (!alive(pid)) return true;
@@ -249,18 +257,16 @@ describe('NodeProcessRunner.run', () => {
 
   describe('timeout', () => {
     it('kills a process that runs too long and says so', async () => {
-      const started = Date.now();
       const r = await runner.run({ ...js('setInterval(()=>{},1000)'), timeoutMs: 300 });
       expect(r.timedOut).toBe(true);
       expect(r.cancelled).toBe(false);
       expect(processSucceeded(r)).toBe(false);
-      expect(Date.now() - started).toBeLessThan(5000);
     });
 
     it('keeps the output written before the kill', async () => {
       const r = await runner.run({
         ...js("process.stdout.write('partial'); setInterval(()=>{},1000)"),
-        timeoutMs: 500,
+        timeoutMs: RUNNING_TIMEOUT_MS,
       });
       expect(r.timedOut).toBe(true);
       expect(r.stdout).toBe('partial');
@@ -274,7 +280,11 @@ describe('NodeProcessRunner.run', () => {
         process.stdout.write(child.pid + ' ' + grandchild.pid + '\\n');
         setInterval(() => {}, 1000);
       `;
-      const r = await runner.run({ ...js(script), timeoutMs: 700, killGraceMs: 300 });
+      const r = await runner.run({
+        ...js(script),
+        timeoutMs: RUNNING_TIMEOUT_MS,
+        killGraceMs: 300,
+      });
       expect(r.timedOut).toBe(true);
       const [a, b] = r.stdout.trim().split(' ').map(Number);
       expect(a).toBeGreaterThan(0);
@@ -283,15 +293,14 @@ describe('NodeProcessRunner.run', () => {
     });
 
     it.skipIf(!posix)('escalates to SIGKILL for a process that ignores SIGTERM', async () => {
-      const started = Date.now();
+      // the handler must be installed before the timeout fires, or SIGTERM would end the process
       const r = await runner.run({
         ...js("process.on('SIGTERM', () => {}); setInterval(()=>{},1000)"),
-        timeoutMs: 200,
+        timeoutMs: RUNNING_TIMEOUT_MS,
         killGraceMs: 300,
       });
       expect(r.timedOut).toBe(true);
       expect(r.signal).toBe('SIGKILL');
-      expect(Date.now() - started).toBeLessThan(5000);
     });
   });
 
@@ -376,17 +385,24 @@ describe('NodeProcessRunner.run', () => {
   it.skipIf(!posix)(
     'does not hang when a background process keeps the output pipes open',
     async () => {
+      // the background process outlives the test's patience: the result must not wait for it
       const script = `
       const { spawn } = require('node:child_process');
-      const bg = spawn(process.execPath, ['-e', 'setTimeout(()=>{},3000)'], { stdio: 'inherit', detached: true });
+      const bg = spawn(process.execPath, ['-e', 'setTimeout(()=>{},60000)'], { stdio: 'inherit', detached: true });
       bg.unref();
-      process.stdout.write('started\\n');
+      process.stdout.write('started ' + bg.pid + '\\n');
     `;
-      const started = Date.now();
-      const r = await runner.run({ ...js(script), timeoutMs: 20_000 });
-      expect(r.stdout).toBe('started\n');
-      expect(r.exitCode).toBe(0);
-      expect(Date.now() - started).toBeLessThan(2500);
+      const r = await runner.run({ ...js(script), timeoutMs: 40_000 });
+      const [word, pid] = r.stdout.trim().split(' ');
+      try {
+        expect(word).toBe('started');
+        expect(r.exitCode).toBe(0);
+        expect(r.timedOut).toBe(false);
+        // the result came back while the background process still holds the pipes
+        expect(alive(Number(pid))).toBe(true);
+      } finally {
+        if (pid) process.kill(Number(pid), 'SIGKILL');
+      }
     },
   );
 
@@ -423,14 +439,21 @@ describe('NodeProcessRunner.spawn', () => {
   });
 
   it('kill ends the process and flags the result as cancelled; calling it twice is safe', async () => {
-    const proc = runner.spawn(js("process.stdout.write('up'); setInterval(()=>{},1000)"));
-    await new Promise((resolve) => setTimeout(resolve, 300));
+    let running!: () => void;
+    const up = new Promise<void>((resolve) => (running = resolve));
+    const proc = runner.spawn({
+      ...js("process.stdout.write('up\\n'); setInterval(()=>{},1000)"),
+      onStdoutLine: () => running(),
+    });
+    await up; // the child really runs
     expect(proc.pid).toBeGreaterThan(0);
+    const pid = proc.pid as number;
     proc.kill();
     proc.kill();
     const r = await proc.result;
     expect(r.cancelled).toBe(true);
-    expect(r.stdout).toBe('up');
+    expect(r.stdout).toBe('up\n');
+    expect(await waitUntilDead(pid)).toBe(true);
     expect(() => proc.kill()).not.toThrow();
     expect(() => proc.write('x')).not.toThrow();
   });

@@ -1,14 +1,9 @@
 import * as vscode from 'vscode';
 import {
-  type AcadusWorkspace,
   bindFigure,
-  bindingSnippet,
   ExperimentPromotionError,
   ExperimentPromotionKey,
-  ManifestUnreadableError,
-  ManifestWriteServiceKey,
   ProvenanceGraphServiceKey,
-  PythonArtifactHeuristicsKey,
   ToolError,
 } from '@acadus/core';
 import type { AcadusShell } from '../shell/AcadusShell';
@@ -17,7 +12,6 @@ import { figureChoice, isBoundByLineAbove } from './bindFigure';
 import { isTexDocument } from './env';
 import { lineHasIncludegraphics } from './scan';
 import { toggleLinkCommand, toggleStyleCommand } from './toggleCommands';
-import { declareArtifactSteps } from './declareArtifact';
 
 type Handler = (shell: AcadusShell, ...args: unknown[]) => unknown;
 
@@ -140,85 +134,6 @@ async function updateToLatestResult(shell: AcadusShell, argument?: unknown): Pro
   }
 }
 
-/** What Declare Artifact needs from the editor: the Python file and the position of the caret. */
-function pythonTarget(
-  uriArgument: unknown,
-  positionArgument: unknown,
-): { document: vscode.TextDocument; position: vscode.Position } | undefined {
-  const uri = uriFrom(uriArgument);
-  const editor = vscode.window.activeTextEditor;
-  const document = uri
-    ? vscode.workspace.textDocuments.find((d) => d.uri.toString() === uri.toString())
-    : editor?.document;
-  if (!document || document.languageId !== 'python') return undefined;
-  const position =
-    positionArgument instanceof vscode.Position
-      ? positionArgument
-      : positionArgument instanceof vscode.Range
-        ? positionArgument.start
-        : editor?.document === document
-          ? editor.selection.active
-          : undefined;
-  return position ? { document, position } : undefined;
-}
-
-/** Declare as Artifact (PRV-18, ACT-42): the dialog of the plugin as a series of questions. */
-async function declareArtifact(
-  shell: AcadusShell,
-  uriArgument?: unknown,
-  positionArgument?: unknown,
-): Promise<void> {
-  const target = pythonTarget(uriArgument, positionArgument);
-  if (!target) return;
-  const { document, position } = target;
-  const { prompts } = shell.platform;
-  const workspace: AcadusWorkspace | undefined = shell.workspaces.forUri(document.uri);
-  if (!workspace) return;
-  const script = workspace.relativeOf(document.uri.fsPath);
-  const heuristics = workspace.tryGet(PythonArtifactHeuristicsKey);
-  const writer = workspace.tryGet(ManifestWriteServiceKey);
-  if (script === undefined || !heuristics || !writer) return;
-  const candidate = await heuristics.candidateAt(document.getText(), {
-    line: position.line,
-    character: position.character,
-  });
-  if (!candidate) {
-    await prompts.notify({
-      level: 'info',
-      message:
-        'No artifact-producing call at the cursor. Acadus looks for savefig, to_csv, json.dump, etc.',
-    });
-    return;
-  }
-  const answers = await declareArtifactSteps(prompts, candidate, script);
-  if (!answers) return;
-  try {
-    const outcome = await writer.declareArtifact({
-      script,
-      producerId: answers.producerId.trim() === '' ? null : answers.producerId.trim(),
-      artifact: answers.artifact,
-      extraInputs: answers.extraInputs,
-    });
-    const anchor = bindingSnippet({ ...answers.artifact, id: outcome.artifactId });
-    await vscode.env.clipboard.writeText(anchor);
-    const notes = outcome.problems.map((note) => `\n\n${note}`).join('');
-    await prompts.notify({
-      level: 'info',
-      message: `Artifact '${outcome.artifactId}' declared in manifest.${notes}`,
-      detail: `Anchor snippet copied to clipboard:\n${anchor}`,
-    });
-  } catch (error) {
-    if (error instanceof ManifestUnreadableError) {
-      await prompts.notify({
-        level: 'error',
-        message: `Acadus: Artifact Not Declared. ${error.message}`,
-      });
-      return;
-    }
-    throw error;
-  }
-}
-
 /** The handlers of the commands that `package.json` declares and this folder owns. */
 export const editorHandlers: Readonly<Record<string, Handler>> = {
   'acadus.bindFigure': bindFigureCommand,
@@ -227,5 +142,4 @@ export const editorHandlers: Readonly<Record<string, Handler>> = {
   'acadus.toggleUnderline': () => toggleStyleCommand('underline'),
   'acadus.toggleLink': (shell) => toggleLinkCommand(shell),
   'acadus.updateToLatestResult': updateToLatestResult,
-  'acadus.declareArtifact': declareArtifact,
 };

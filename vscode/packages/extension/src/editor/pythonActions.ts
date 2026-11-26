@@ -52,7 +52,7 @@ export class PythonDeclareActions implements vscode.CodeActionProvider {
     action.command = {
       title: 'Acadus: Declare as artifact',
       command: 'acadus.declareArtifact',
-      arguments: [document.uri, position],
+      arguments: [document.uri, new vscode.Range(position, position)],
     };
     return [action];
   }

@@ -18,12 +18,31 @@ type Source = HandlerSource<AcadusShell>;
  */
 export const HANDLER_SOURCES: readonly Source[] = [
   handlers<AcadusShell>(SHELL_HANDLERS),
+  // E5: the forms and the flows around them.
+  lazyHandlers<AcadusShell>(
+    [
+      'acadus.initializeProject',
+      'acadus.migrateTemplate',
+      'acadus.registerProducer',
+      'acadus.declareArtifact',
+      'acadus.explainFreshness',
+      'acadus.openSkillRegistry',
+      'acadus.zotero.resolveConflicts',
+      'acadus.searchZoteroLibrary',
+    ],
+    async () => (await import('../../forms/handlers')).FORM_HANDLERS,
+  ),
   lazyHandlers<AcadusShell>(['acadus.importPyCharmSettings'], async () => {
     const { importSettingsHandlers } = await import('./importSettings');
     return importSettingsHandlers;
   }),
   lazyHandlers<AcadusShell>(
-    ['acadus.regenerateAllStale', 'acadus.regenerateElement', 'acadus.propagateFromOutputs'],
+    [
+      'acadus.regenerateAllStale',
+      'acadus.regenerateElement',
+      'acadus.propagateFromOutputs',
+      'acadus.openRunLogs',
+    ],
     async () => (await import('../../run/handlers')).runHandlers,
   ),
   lazyHandlers<AcadusShell>(
@@ -33,7 +52,6 @@ export const HANDLER_SOURCES: readonly Source[] = [
       'acadus.toggleItalic',
       'acadus.toggleUnderline',
       'acadus.toggleLink',
-      'acadus.declareArtifact',
       'acadus.updateToLatestResult',
     ],
     async () => (await import('../../editor/handlers')).editorHandlers,
@@ -49,5 +67,9 @@ export const HANDLER_SOURCES: readonly Source[] = [
   lazyHandlers<AcadusShell>(
     ['acadus.connectOverleaf', 'acadus.pullFromOverleaf', 'acadus.pushToOverleaf'],
     async () => (await import('../../overleaf/handlers')).overleafHandlers,
+  ),
+  lazyHandlers<AcadusShell>(
+    ['acadus.installAcadusExp', 'acadus.detectAcadusExp'],
+    async () => (await import('../../exp/handlers')).expHandlers,
   ),
 ];

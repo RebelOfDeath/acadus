@@ -1,0 +1,385 @@
+button {
+  font: inherit;
+  color: inherit;
+}
+
+code {
+  font-family: var(--vscode-editor-font-family, monospace);
+  font-size: 0.95em;
+}
+
+.form-shell {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  background: var(--vscode-editor-background);
+  --rule: var(--vscode-panel-border, rgba(128, 128, 128, 0.3));
+  --column: 680px;
+}
+
+.form-shell.narrow {
+  --column: 520px;
+}
+
+.form-shell.wide {
+  --column: 980px;
+}
+
+.form-scroll {
+  flex: 1;
+  overflow: auto;
+  padding: 28px 24px 24px;
+}
+
+.form-column {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  max-width: var(--column);
+  margin: 0 auto;
+}
+
+.form-header h1 {
+  font-size: 1.55em;
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+.form-subtitle {
+  margin-top: 6px;
+  line-height: 1.5;
+  color: var(--vscode-descriptionForeground);
+}
+
+.form-section {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-top: 14px;
+  border-top: 1px solid var(--rule);
+}
+
+.form-section h2 {
+  font-size: 0.85em;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--vscode-descriptionForeground);
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.field-label {
+  font-weight: 600;
+}
+
+.field-helper,
+.footer-note {
+  color: var(--vscode-descriptionForeground);
+  font-size: 0.92em;
+  line-height: 1.45;
+}
+
+.field-error {
+  color: var(--vscode-errorForeground);
+  font-size: 0.92em;
+}
+
+.checkbox-field {
+  gap: 2px;
+}
+
+.checkbox-field .field-helper {
+  margin-left: 26px;
+}
+
+vscode-textfield,
+vscode-textarea,
+vscode-single-select {
+  width: 100%;
+}
+
+code {
+  font-family: var(--vscode-editor-font-family, monospace);
+  font-size: 0.95em;
+}
+
+.template-card {
+  padding: 10px 12px;
+  border: 1px solid var(--rule);
+  border-radius: 6px;
+  background: var(--vscode-sideBar-background, transparent);
+}
+
+.template-name {
+  font-weight: 600;
+  margin-bottom: 2px;
+}
+
+.template-card p {
+  line-height: 1.5;
+}
+
+.template-files {
+  margin-top: 4px;
+  color: var(--vscode-descriptionForeground);
+}
+
+.preview {
+  min-height: 80px;
+  max-height: 280px;
+  overflow: auto;
+  padding: 10px 12px;
+  border: 1px solid var(--vscode-input-border, var(--rule));
+  border-radius: 4px;
+  background: var(--vscode-input-background);
+}
+
+.preview-group + .preview-group {
+  margin-top: 10px;
+}
+
+.preview-group h3 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 4px;
+  font-size: 1em;
+  font-weight: 600;
+}
+
+.preview-group ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.preview-group li {
+  display: flex;
+  gap: 8px;
+  padding: 1px 0 1px 22px;
+}
+
+.preview-group .mark {
+  width: 1ch;
+  text-align: center;
+  color: var(--vscode-descriptionForeground);
+}
+
+.preview-group.create h3 .codicon {
+  color: var(--vscode-gitDecoration-addedResourceForeground, var(--vscode-charts-green));
+}
+
+.preview-group.extend h3 .codicon {
+  color: var(--vscode-gitDecoration-modifiedResourceForeground, var(--vscode-charts-yellow));
+}
+
+.preview-group.keep h3 .codicon {
+  color: var(--vscode-descriptionForeground);
+}
+
+/* Footer */
+.form-footer {
+  border-top: 1px solid var(--rule);
+  padding: 10px 24px;
+  background: var(--vscode-editor-background);
+}
+
+.form-footer-inner {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  max-width: var(--column);
+  margin: 0 auto;
+}
+
+.form-footer-inner .footer-note {
+  margin-right: auto;
+}
+
+/* Tables */
+.table-wrap {
+  overflow: auto;
+  border: 1px solid var(--rule);
+  border-radius: 6px;
+}
+
+.grid-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.grid-table th {
+  position: sticky;
+  top: 0;
+  padding: 6px 10px;
+  text-align: left;
+  font-weight: 600;
+  white-space: nowrap;
+  background: var(
+    --vscode-sideBarSectionHeader-background,
+    var(--vscode-editorGroupHeader-tabsBackground)
+  );
+  border-bottom: 1px solid var(--rule);
+}
+
+.grid-table td {
+  padding: 4px 6px;
+  vertical-align: middle;
+  border-bottom: 1px solid var(--rule);
+}
+
+.grid-table tr:last-child td {
+  border-bottom: 0;
+}
+
+.grid-table .col-include {
+  width: 70px;
+  text-align: center;
+}
+
+.grid-table .col-kind {
+  width: 120px;
+}
+
+.grid-table tr.off td:not(.col-include) {
+  opacity: 0.5;
+}
+
+.grid-table td.missing code {
+  color: var(--vscode-errorForeground);
+}
+
+.freshness-text {
+  margin: 0;
+  padding: 12px 14px;
+  overflow: auto;
+  white-space: pre-wrap;
+  font-family: var(--vscode-editor-font-family, monospace);
+  font-size: var(--vscode-editor-font-size, 13px);
+  line-height: 1.6;
+  border: 1px solid var(--rule);
+  border-radius: 6px;
+  background: var(--vscode-textCodeBlock-background, var(--vscode-sideBar-background));
+}
+
+/* Feedback drafts */
+.draft-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 14px;
+  border: 1px solid var(--rule);
+  border-left: 3px solid var(--vscode-focusBorder);
+  border-radius: 6px;
+}
+
+.draft-card.off {
+  border-left-color: var(--rule);
+  opacity: 0.65;
+}
+
+/* Skill registry */
+.registry {
+  display: grid;
+  grid-template-columns: minmax(220px, 320px) minmax(0, 1fr);
+  gap: 20px;
+  min-height: 320px;
+}
+
+.registry-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.registry-list ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--rule);
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.registry-list li.empty {
+  padding: 12px;
+}
+
+.skill-item {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  width: 100%;
+  padding: 8px 12px;
+  border: 0;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+}
+
+.skill-item:hover {
+  background: var(--vscode-list-hoverBackground);
+}
+
+.skill-item.selected {
+  color: var(--vscode-list-activeSelectionForeground);
+  background: var(--vscode-list-activeSelectionBackground);
+}
+
+.skill-item.installed .skill-name {
+  font-weight: 700;
+}
+
+.skill-installed {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.9em;
+  opacity: 0.85;
+}
+
+.registry-detail {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px 18px;
+  border: 1px solid var(--rule);
+  border-radius: 6px;
+}
+
+.registry-detail h2 {
+  font-size: 1.2em;
+}
+
+.registry-detail p {
+  line-height: 1.5;
+}
+
+.attribution {
+  font-style: italic;
+  color: var(--vscode-descriptionForeground);
+}
+
+.registry-detail a {
+  color: var(--vscode-textLink-foreground);
+}
+
+.detail-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: auto;
+}
+
+@media (max-width: 700px) {
+  .registry {
+    grid-template-columns: 1fr;
+  }
+}

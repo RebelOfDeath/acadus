@@ -27,14 +27,13 @@ import { RecordingWindow, getExtension, sleep, waitFor } from './util';
 class EditorWindow extends RecordingWindow {
   /** Which entry of a quick pick to choose: by its label. The first entry when unset. */
   pickLabel: ((request: QuickPickRequest) => string | undefined) | undefined;
-  readonly picks: QuickPickRequest[] = [];
 
-  override showQuickPick(request: QuickPickRequest): Promise<readonly number[] | undefined> {
-    this.picks.push(request);
-    const label = this.pickLabel?.(request);
-    if (label === undefined) return super.showQuickPick(request);
-    const found = request.entries.find((entry) => entry.label === label);
-    return Promise.resolve(found ? [found.index] : undefined);
+  constructor() {
+    super();
+    this.pickAnswer = (request) => {
+      const label = this.pickLabel?.(request);
+      return label === undefined ? 0 : request.entries.findIndex((entry) => entry.label === label);
+    };
   }
 }
 
@@ -605,43 +604,6 @@ describe('Editor features on the iris-classification example', function () {
       );
       const print = await actionsAt(script.document.uri, new vscode.Range(3, 2, 3, 2));
       assert.ok(!print.some((a) => a.title === 'Acadus: Declare as artifact'));
-    });
-
-    it('declares the artifact with the defaults and copies the anchor to the clipboard', async () => {
-      window.inputs.length = 0;
-      window.picks.length = 0;
-      window.pickLabel = undefined;
-      window.inputAnswer = (request) => request.value ?? '';
-      await vscode.commands.executeCommand(
-        'acadus.declareArtifact',
-        script.document.uri,
-        new vscode.Position(2, 14),
-      );
-      const manifest = await readText('.acadus', 'manifest.yaml');
-      assert.match(manifest, /id: plot/);
-      assert.match(manifest, /fig_loss2/);
-      assert.match(manifest, /figures\/loss2\.png/);
-      assert.equal(
-        await vscode.env.clipboard.readText(),
-        '% acadus:figure id=fig_loss2\n\\includegraphics{figures/loss2.png}',
-      );
-      assert.ok(
-        window.texts().some((t) => t.includes("Artifact 'fig_loss2' declared in manifest.")),
-      );
-      const kinds = window.picks[0]?.entries.map((e) => e.label);
-      assert.deepEqual(kinds, ['figure', 'value']);
-    });
-
-    it('writes nothing when a step is dismissed', async () => {
-      const before = await readText('.acadus', 'manifest.yaml');
-      window.inputAnswer = (request) =>
-        request.title.endsWith('Artifact id') ? undefined : (request.value ?? '');
-      await vscode.commands.executeCommand(
-        'acadus.declareArtifact',
-        script.document.uri,
-        new vscode.Position(2, 14),
-      );
-      assert.equal(await readText('.acadus', 'manifest.yaml'), before);
     });
   });
 

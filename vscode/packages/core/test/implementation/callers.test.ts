@@ -137,6 +137,8 @@ describe('which feature submits which job (AGT-16, plan and implement)', () => {
 
   it('an engine that only completes can plan and cannot implement', async () => {
     const h = await createHarness(temp);
+    // The job carries the acadus-kb server (a fake here), so the engine also lacks MCP, whatever is installed.
+    h.kb.readOnlyMcp = true;
     const chat = new FakeAgentEngine('chat', new Set(['completion']));
     chat.reply(planJson);
     h.workspace.get(AgentEngineRegistryKey).register(chat);
