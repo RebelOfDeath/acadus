@@ -48,7 +48,7 @@ already in the `.bib` file are listed below.
 |---|---|
 | Items | Each item's title, then its authors, year, and DOI; a check marks the ones already in the `.bib` file. Select one or several and choose **Add to Bibliography**, which appends Zotero's own BibTeX export of each. Double-click shows an item in the Zotero app; the context menu also has **Zotero: Open in Zotero** and, for an item with a DOI, **Zotero: Open DOI**; **Zotero: Add to Bibliography** shows for an item that is not tracked yet |
 | Toolbar | **Add to Bibliography**, **Add All in Collection** (enabled while a collection is shown; it asks for a confirmation, items already there or whose cite key collides with an untracked entry are reported, and the file is written once) and **Open in Zotero**. **Refresh** and **Help** are in the view's title bar |
-| In references.bib | Every reference Acadus added, with its cite key and title; a warning marks one that changed outside Acadus. the trash button **Remove from Bibliography** deletes an entry, but only if it has not changed since Acadus wrote it; **Resolve N…** appears when there is something to review |
+| In references.bib | Every reference Acadus added, with its cite key and title; a warning marks one that changed outside Acadus. The trash button **Remove from Bibliography** deletes an entry, but only if it has not changed since Acadus wrote it; **Resolve N…** appears when there is something to review |
 
 Tracked references are recorded in `.acadus/zotero-references.json`. When
 Zotero is not running, or its local API is off, the item list says so, with
@@ -71,11 +71,11 @@ are searched in the Zotero view.
 ## Conflicts in the `.bib` file
 
 Acadus records the exact text of each entry it writes. When the file changes
-outside Acadus (a hand edit, an Overleaf pull, a teammate's commit), the next
-refresh of the Zotero view flags
+outside Acadus (a hand edit, an Overleaf pull, a teammate's commit), the Zotero view flags
 each tracked entry that was **edited outside Acadus** or **deleted from the .bib file**.
-The **Resolve N…** button in the header of the references list runs **Acadus: Zotero: Resolve Conflicts…**
-while a conflict exists.
+While a conflict exists, **Acadus: Zotero: Resolve Conflicts…** is in the Command Palette, and the
+**Resolve N…** button in the header of the references list runs the same command. Acadus looks for conflicts
+when a folder opens and after each change to a `.bib` file or to the list of tracked references.
 
 **Resolve Conflicts…** opens the [review editor](templates.md#the-review-editor)
 with one item per entry, labelled `<cite key> (modified)` or `<cite key>

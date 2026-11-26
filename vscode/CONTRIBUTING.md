@@ -156,4 +156,4 @@ No em dashes or en dashes, no "not X but Y" or "X rather than Y", no promotional
 
 ## Differences from the Kotlin plugin
 
-Add an entry to `PORT_NOTES.md` for every deliberate difference and for every place where the Kotlin behaviour looks wrong.
+Add an entry to `PORT_NOTES.md` for every deliberate difference and for every place where the Kotlin behaviour looks wrong. Every entry starts with a blank line before its `###` heading, so the union merge of two workstreams' entries stays clean under `prettier --check`.
