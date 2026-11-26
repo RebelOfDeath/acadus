@@ -177,3 +177,26 @@ describe('the user documentation', () => {
     expect(bad).toEqual([]);
   });
 });
+
+describe('the documentation site', () => {
+  it('lists every page of docs/user and every page a help topic opens in site/build.py', async () => {
+    const script = await readFile(path.join(repoRoot, 'site', 'build.py'), 'utf8');
+    const listed = new Set(
+      [...script.matchAll(/"(?:docs\/user\/[a-z-]+\.md|README\.md)"/g)].map((m) =>
+        m[0].slice(1, -1),
+      ),
+    );
+    for (const file of all.keys()) {
+      const source = file === 'README.md' ? file : `docs/user/${file}`;
+      expect(listed.has(source), `${source} is in site/build.py`).toBe(true);
+    }
+    const slugs = new Set(
+      [...script.matchAll(/\("([a-z-]+)", "(?:docs\/user\/[a-z-]+\.md|README\.md)"/g)].map(
+        (m) => m[1],
+      ),
+    );
+    for (const page of Object.values(HELP_TOPICS)) {
+      expect(slugs.has(page.replace(/\.html$/, '')), `${page} is built`).toBe(true);
+    }
+  });
+});

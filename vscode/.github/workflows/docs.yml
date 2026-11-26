@@ -1,0 +1,40 @@
+# Builds the documentation site from README.md and docs/user/ with site/build.py and publishes it to the
+# gh-pages branch (GitHub Pages, source "Deploy from a branch", gh-pages). One job, only on pushes to main
+# that touch the documentation.
+name: Docs
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'docs/user/**'
+      - 'site/**'
+      - 'README.md'
+      - '.github/workflows/docs.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: docs
+  cancel-in-progress: true
+
+jobs:
+  publish:
+    name: Build and publish
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install markdown
+      - run: python site/build.py --out build/site
+      - uses: peaceiris/actions-gh-pages@v4
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          publish_branch: gh-pages
+          publish_dir: build/site
+          force_orphan: true
+          commit_message: 'docs: build from ${{ github.sha }}'

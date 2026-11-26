@@ -1921,3 +1921,33 @@ Use `kind: difference` when VS Code forces a change. Use `kotlin-looks-wrong` wh
 - What differs or looks wrong: The plugin computes the identity from the configured interpreter only and has no `PATH` step, because PyCharm always has a project SDK. In VS Code a window with no Python selection and no virtual environment would record `python=unknown` while the built-in runner runs `python3` from `PATH` and records its version, so a project made in PyCharm opened as changed.
 - What was done: The fingerprint identity and the built-in runner resolve the interpreter through one function: a producer's own `interpreter` as written, else the locator's choice when the file exists, else the first of `python3`, `python` on `PATH` that answers `--version`, else none (`python=unknown`). The `PATH` answer is remembered per workspace service. Version 1 signatures still use only the locator, since they embed a path.
 - Workstream: C1
+
+### A role that names vscode-lm without a language model fails with the unavailable text
+
+- Kind: difference
+- Area: AGT-15
+- Kotlin: none (the plugin has no editor language model engine)
+- TypeScript: `packages/core/src/agents/AgentEngineRegistryImpl.ts` (`markAbsent`), `packages/core/src/agents/AgentService.ts`, `packages/extension/src/lm/LmEngineRegistrar.ts`
+- What differs or looks wrong: The engine is registered only while the editor offers a model, so without one a job naming it got the text of an engine that is not installed.
+- What was done: While no model exists the registrar marks `vscode-lm` absent with the reason `no language model is available (sign in to GitHub Copilot or install an extension that provides one)`. A job that names it fails with the "engine unavailable" text and that reason, and nothing falls back to another engine. The engine is still absent from the list of engines, and `acadus_agent_engines` with `check` reports the reason.
+- Workstream: E1
+
+### The walkthrough has steps for the AI backend, the key and the Overleaf token, and opens only when asked
+
+- Kind: difference
+- Area: ACT-102, ACT-48
+- Kotlin: `ui/AcadusSetupWizardDialog.kt`
+- TypeScript: `packages/extension/src/contributes/walkthrough.ts`, `packages/extension/media/walkthrough/`
+- What differs or looks wrong: The wizard shows once per installation and sets global defaults in its dialog. VS Code has no such dialog.
+- What was done: The Get Started walkthrough has a step each for the AI rewrite backend (the setting, the API key command and the connection test), the LaTeX toolchain, the Overleaf connection and the knowledge base. The Overleaf and knowledge base steps are done when the connection or the knowledge base exists, not when the command runs. The walkthrough opens only when the user runs **Acadus: Get Started**, so the state key `acadus.setupWalkthroughShown`, which nothing read, is removed.
+- Workstream: E1
+
+### Initialize opens the PDF preview beside the manuscript whatever the setting says
+
+- Kind: difference
+- Area: ACT-01, MAN-53
+- Kotlin: `actions/InitializeProjectAction.kt`
+- TypeScript: `packages/extension/src/forms/afterInitialize.ts`
+- What differs or looks wrong: The setting `acadus.pdf.openPreviewAutomatically` is off by default, so a first Initialize left the manuscript source and a compile notification without a PDF next to it.
+- What was done: After a successful Initialize the command opens `main.tex`, runs **Acadus: Open PDF Preview** and then compiles. The preview shows "No PDF yet" until the compile ends. The setting still decides what happens for other `.tex` editors.
+- Workstream: E1

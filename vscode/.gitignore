@@ -11,3 +11,5 @@ packages/extension/media/webview/
 # Copied from the repository root by scripts/package-vsix.mjs.
 packages/extension/LICENSE
 packages/extension/CHANGELOG.md
+# Built by site/build.py.
+build/

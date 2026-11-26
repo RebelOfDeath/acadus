@@ -2,10 +2,11 @@
  * Help topics and the documentation pages they open (parity items XC-27, XC-28, XC-29). The pages are the
  * files of `docs/user/` (and `README.md` as `index`), rendered one `.html` page each.
  *
- * The base address is one constant. The plugin publishes its pages with `site/build.py` to GitHub Pages; the
- * proposal for this repository is the same, from the `gh-pages` branch (see CONTRIBUTING.md, "Documentation").
- * Until that site exists this is the address of a public Pages site for the organization's repository; a
- * private repository's site has a generated `*.pages.github.io` address, which replaces this value.
+ * The base address is one constant. `site/build.py` renders the pages and `.github/workflows/docs.yml` publishes them
+ * to the `gh-pages` branch on pushes to `main` that touch the documentation (CONTRIBUTING.md, "Documentation").
+ * GitHub Pages is not enabled for the repository yet, and a private repository's site has a generated
+ * `*.pages.github.io` address. Until the first publish shows the real address, this is the address of a public
+ * Pages site for the organization's repository, which answers 404.
  */
 export const DOCS_BASE_URL = 'https://jetbrains-research.github.io/acadus-vscode';
 
