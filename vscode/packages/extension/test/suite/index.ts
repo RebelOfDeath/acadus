@@ -7,6 +7,8 @@ const FILES: Readonly<Record<string, string>> = {
   inactive: 'inactive.test.js',
   multiroot: 'multiroot.test.js',
   import: 'importSettings.test.js',
+  compile: 'compile.test.js',
+  iris: 'iris.test.js',
 };
 
 /** Entry point that VS Code calls inside the extension host. */
