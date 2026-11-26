@@ -5,9 +5,8 @@ import { ManifestReaderImpl } from './ManifestReaderImpl';
 import { ManifestWriteServiceImpl } from './ManifestWriteServiceImpl';
 
 /**
- * Registers the manifest writer and the manifest reader of the implementation flow (workstream C2). The reader
- * is registered under the same key as the stand-in of `registerImplementationServices`, and the registry refuses
- * a second registration of a key: a workspace composes one of the two.
+ * Registers the manifest writer and the manifest reader of the implementation flow (workstream C2).
+ * `registerImplementationServices` does not register a reader, so a workspace composes both.
  */
 export const registerManifestServices: ServiceRegistration = (registry) => {
   registry.register(

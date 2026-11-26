@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import { registerManifestServices } from '../../src/manifest';
 import { createTestWorkspace } from '../../src/testing';
 import {
-  BasicManifestReader,
   FeedbackServiceKey,
   ImplementationKbKey,
   ImplementationOpsKey,
@@ -17,6 +17,7 @@ describe('registerImplementationServices', () => {
     const kb = new FakeKb();
     const { workspace } = createTestWorkspace({
       registrations: [
+        registerManifestServices,
         registerImplementationServices,
         (registry) => registry.register(ImplementationKbKey, () => kb),
       ],
@@ -25,7 +26,19 @@ describe('registerImplementationServices', () => {
     expect(workspace.get(ImplementationServiceKey)).toBe(workspace.get(ImplementationServiceKey));
     expect(workspace.get(FeedbackServiceKey)).toBe(workspace.get(FeedbackServiceKey));
     expect(workspace.get(ImplementationOpsKey)).toBe(workspace.get(ImplementationOpsKey));
-    expect(workspace.get(ManifestReaderKey)).toBeInstanceOf(BasicManifestReader);
+  });
+
+  it('composes with the manifest services of C2 without error, and the plan service reads through its reader', async () => {
+    const { workspace } = createTestWorkspace({
+      files: {
+        '/project/.acadus/manifest.yaml': 'version: 1\nproducers:\n  - id: a\n    script: a.py\n',
+      },
+      registrations: [registerManifestServices, registerImplementationServices],
+    });
+    expect(workspace.get(ManifestReaderKey)).toBe(workspace.get(ManifestReaderKey));
+    expect(await workspace.get(PlanServiceKey).manifestSummary()).toBe(
+      '- a: script a.py, outputs none',
+    );
   });
 
   it('building a service does not start any work or touch the file system', () => {
@@ -39,7 +52,9 @@ describe('registerImplementationServices', () => {
   });
 
   it('the knowledge base belongs to another workstream: without it feedback has no service and says why', () => {
-    const { workspace } = createTestWorkspace({ registrations: [registerImplementationServices] });
+    const { workspace } = createTestWorkspace({
+      registrations: [registerManifestServices, registerImplementationServices],
+    });
     expect(() => workspace.get(FeedbackServiceKey)).toThrow(/acadus\.implementation\.kb/);
   });
 
@@ -52,7 +67,9 @@ describe('registerImplementationServices', () => {
   });
 
   it('the services are disposed with the workspace without error', () => {
-    const { workspace } = createTestWorkspace({ registrations: [registerImplementationServices] });
+    const { workspace } = createTestWorkspace({
+      registrations: [registerManifestServices, registerImplementationServices],
+    });
     workspace.get(ImplementationServiceKey);
     expect(() => workspace.dispose()).not.toThrow();
   });

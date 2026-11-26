@@ -4,6 +4,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { NO_OPERATION } from '../../src/contracts';
 import { ClaimGroundingServiceKey, registerGroundingServices } from '../../src/grounding';
 import { LaTeXCompilationServiceKey, LaTeXPdfSyncServiceKey } from '../../src/latex';
+import { VcsProvenanceServiceKey } from '../../src/git/VcsProvenanceService';
 import { tryApplyRewrite } from '../../src/propagation';
 import { useTempProjects } from '../../src/testing/vitest';
 import {
@@ -67,6 +68,7 @@ describe('iris example end to end (real latexmk, fake services)', () => {
           registry.register(StalenessDetectorKey, (ws) => new FakeStaleness(ws));
           registry.register(ExecutionServiceKey, () => new FakeExecution());
           registry.register(AiRewriteServiceKey, () => new FakeRewrite());
+          registry.register(VcsProvenanceServiceKey, () => new FakeVcs());
         },
       ],
       path.join(project.dir, 'home'),
@@ -75,7 +77,7 @@ describe('iris example end to end (real latexmk, fake services)', () => {
     const graph = workspace.get(ProvenanceGraphServiceKey) as FakeGraph;
     const execution = workspace.get(ExecutionServiceKey) as FakeExecution;
     const rewrite = workspace.get(AiRewriteServiceKey) as FakeRewrite;
-    const propagation = new PropagationServiceImpl(workspace, { vcs: new FakeVcs() });
+    const propagation = new PropagationServiceImpl(workspace);
     const sync = workspace.get(LaTeXPdfSyncServiceKey);
     const pdf = path.join(project.dir, 'paper', 'main.pdf');
     const mainTex = path.join(project.dir, 'paper', 'main.tex');
