@@ -44,7 +44,7 @@ Use `kind: difference` when VS Code forces a change. Use `kotlin-looks-wrong` wh
 
 - Kind: kotlin-looks-wrong
 - Area: OVL-11, OVL-07, OVL-09, XC-50
-- Kotlin: `adapters/OverleafSyncAdapter.kt:224` (`mergeRemoteIntoLocal`, the assignment to `overleafLastSyncedCommit` after the file loop)
+- Kotlin: `adapters/OverleafSyncAdapter.kt:249` (`mergeRemoteIntoLocal`, the assignment to `overleafLastSyncedCommit` after the file loop)
 - TypeScript: `packages/core/src/overleaf/OverleafSyncService.ts`
 - What differs or looks wrong: After a merge that found conflicts the Kotlin code still sets the last synced commit to the remote tip. The conflicting file then looks like a local-only change against the new base, so the next push sends the local text and overwrites the Overleaf edit without any prompt. The automatic pull, which shows nothing, makes this likely. A dismissed review also meant "keep local".
 - What was done (decision L1): the base stays where it was while conflicts exist. The service remembers the remote tip the conflicts were found against and the remote hash of each conflicting path. `applyConflictResolutions` records each resolved path, and when the last one is resolved the base moves to that tip. A resolved path whose remote version has not changed is not reported again while other conflicts stay open. Until then every pull reports the conflicts again and every push stops at them and sends nothing. Discarding the review leaves the conflicts open, which also differs from the Kotlin "discard means keep local". The open-conflict memory is in the service, not persisted: after a restart the next pull reports the unresolved conflicts again, which is safe.
@@ -54,7 +54,7 @@ Use `kind: difference` when VS Code forces a change. Use `kotlin-looks-wrong` wh
 
 - Kind: difference
 - Area: OVL-04, OVL-07, DSK-22, decision L2
-- Kotlin: `adapters/OverleafSyncAdapter.kt:207` (`ps.overleafLastSyncedCommit.ifBlank { null }`)
+- Kotlin: `adapters/OverleafSyncAdapter.kt:205` (`ps.overleafLastSyncedCommit.ifBlank { null }`)
 - TypeScript: `packages/core/src/overleaf/OverleafSyncService.ts` (`baseCommit`)
 - What differs or looks wrong: The last synced commit is IDE state, so a project opened in VS Code after PyCharm has none, and every file that differs on both sides would count as a conflict.
 - What was done: with no stored commit and a shadow clone that has a HEAD, that HEAD is the base. It is logged and no prompt is shown. A stored commit always wins. A shadow clone without a commit (just created) gives no base, as before.
@@ -74,7 +74,7 @@ Use `kind: difference` when VS Code forces a change. Use `kotlin-looks-wrong` wh
 
 - Kind: kotlin-looks-wrong
 - Area: OVL-01
-- Kotlin: `adapters/OverleafUrlNormalizer.kt:25` (`substringAfter('@', ...)`)
+- Kotlin: `adapters/OverleafUrlNormalizer.kt:22` (`substringAfter('@', ...)`)
 - TypeScript: `packages/core/src/overleaf/OverleafUrlNormalizer.ts`
 - What differs or looks wrong: `docs/parity/overleaf.md` says user info is dropped up to the last `@`. The code uses `substringAfter`, which splits at the first one. A path that contains an `@` after the host loses its start. Project ids and tokens do not contain `@`, so real input is not affected.
 - What was done: ported as the code behaves (first `@`), with a test.
@@ -104,7 +104,7 @@ Use `kind: difference` when VS Code forces a change. Use `kotlin-looks-wrong` wh
 
 - Kind: kotlin-looks-wrong
 - Area: OVL-07
-- Kotlin: `adapters/OverleafSyncAdapter.kt:352` (`snapshotAtCommit`)
+- Kotlin: `adapters/OverleafSyncAdapter.kt:375` (`snapshotAtCommit`)
 - TypeScript: `packages/core/src/overleaf/OverleafSyncService.ts` (`snapshotAtCommit`)
 - What differs or looks wrong: The base hash of a file is the SHA-256 of `git show` output decoded as text, while local and remote hashes are taken from bytes. For a binary file the two can differ, which can cause one spurious update or conflict, never data loss, since transfers copy bytes.
 - What was done: ported as it is. The process runner returns text, so the same decoding happens (invalid sequences become U+FFFD, as with the JVM).
