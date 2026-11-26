@@ -1101,3 +1101,112 @@ Use `kind: difference` when VS Code forces a change. Use `kotlin-looks-wrong` wh
 - What differs or looks wrong: Kotlin installs when the person clicks "Install acadus-exp", with no further question, and merges standard error into standard output with `withRedirectErrorStream`. `ProcessRunner` has no merged stream.
 - What was done: `install()` asks through `Prompts.confirm` (level `danger`: it runs a command that fetches code from GitHub) unless the caller passes `confirm: false`. Output lines from both streams, trimmed and without blank lines, are joined in the order the callbacks saw them, so the order of lines across the two streams is the order in which they arrived. The messages, the eight-line tail and the "Copy command" action are as in Kotlin; the shell writes the clipboard through the `copyCommand` option.
 - Workstream: C5
+### Knowledge base tab: reverse proxy design
+
+- Kind: difference
+- Area: KB-34, KB-35, KB-36, decision L8
+- Kotlin: `ui/kb/KnowledgeBaseEditor.kt`
+- TypeScript: `packages/core/src/kb/KbProxy.ts`
+- What differs or looks wrong: JCEF adds the token header to every request of the tab. A VS Code webview cannot add headers to the pages it loads.
+- What was done: A proxy in core (`KbReverseProxy`) listens on `127.0.0.1` on a random port and forwards to one fixed target, adding `X-Acadus-Token` (local server) or `Authorization: Bearer` (hosted server). E6 shows `asExternalUri(proxy.url(route))` in an iframe. The design: (1) the proxy's own session token is the first path segment (`/<token>/...`), because acadus-kb's page uses relative paths; the header `X-Acadus-Proxy-Token` and the cookie `acadus_kbproxy_<port>` (set when the page is served, so absolute links such as `/kb/<slug>/` of a hosted server work) are the other ways to present it; everything else gets 403, compared in constant time. (2) The `Host` header must name the machine (`127.0.0.1`, `localhost`, `[::1]`) or a host given in `allowedHosts`, against DNS rebinding; `allowAnyHost` exists for tunnels that rewrite it. (3) The credentials of the webview (`Cookie`, `Authorization`, `X-Acadus-Token`, `Origin`, `Referer`) are dropped, `Set-Cookie` of the target is dropped, and redirects are never followed; a `Location` into the knowledge base is rewritten to the proxy's address. (4) `X-Frame-Options`, the `frame-ancestors` part of the CSP, and `Strict-Transport-Security` of a hosted server are removed so the page can be embedded. (5) acadus-kb's web UI uses server-sent events (`api/stream/<id>`) and no websockets; event streams are passed through as they arrive and end the upstream request when the client leaves. A websocket upgrade is tunnelled through the same checks. (6) The proxy serves `<prefix>/__acadus/bridge.js` and injects it into HTML pages (the page's CSP allows scripts from its own origin): it applies the theme (`?acadus-theme=light|dark`, or a `{type: 'acadus-theme', theme}` message from the parent frame) and moves the page to a route (`{type: 'acadus-route', route}`), which covers KB-35's theme rule and KB-34's route change without a reload. The web server's own token stays in memory and goes to the target only.
+- Workstream: C6
+
+### External knowledge base path is a workspace setting
+
+- Kind: difference
+- Area: KB-07, SET-14
+- Kotlin: `engine/kb/KnowledgeBaseService.kt` (`link`)
+- TypeScript: `packages/core/src/kb/KnowledgeBaseServiceImpl.ts`
+- What differs or looks wrong: The plugin stores the external path in the project's IDE settings, which belong to the user. VS Code has no per-user project setting that stays out of `.vscode/settings.json`.
+- What was done: `acadus.knowledgeBase.externalPath` (scope `machine-overridable`) is written to the workspace target. Clearing it removes the workspace value and, when a user-level value would still show, writes an empty workspace value over it.
+- Workstream: C6
+
+### acadus.knowledge-base.path is read by a stand-in until the config reader is wired
+
+- Kind: difference
+- Area: KB-01, KB-09, SET-22
+- Kotlin: `settings/AcadusConfig.kt` (`knowledgeBasePath`)
+- TypeScript: `packages/core/src/kb/KbProjectConfig.ts`
+- What differs or looks wrong: The layered HOCON reader belongs to C4 (`config/`). The knowledge base reads one key only.
+- What was done: `FileKbProjectConfig` scans `.acadus/acadus.conf` over `~/.acadus/acadus.conf` for the key (dotted or nested, quoted or bare, `#` and `//` comments, a later assignment wins, a layer that sets a blank value wins and reads as `literature`). It sits behind `KbProjectConfigKey`, so the lead can register an adapter over C4's config instead. Substitutions and includes are not followed.
+- Workstream: C6
+
+### Files edited by Connect Agents and Link keep their line endings
+
+- Kind: difference
+- Area: KB-09, KB-11
+- Kotlin: `engine/kb/KnowledgeBaseService.kt` (`withKnowledgeBasePath`, `appendClaudeMdSection`)
+- TypeScript: `packages/core/src/kb/KnowledgeBaseServiceImpl.ts`
+- What differs or looks wrong: Kotlin writes `CLAUDE.md` and `acadus.conf` with `writeText` and appends `\n` lines, so a CRLF file ends up with mixed endings, and unsaved edits in an open editor are overwritten.
+- What was done: Both files are read and written through `Documents`, which hands over `\n` text and writes the file's own style back (decision L10), as one undo step in an open editor. The section text and the replaced or appended line are the same as in Kotlin.
+- Workstream: C6
+
+### Reconnect detection compares versions only after `--version` ran
+
+- Kind: kotlin-looks-wrong
+- Area: KB-11
+- Kotlin: `engine/kb/KnowledgeBaseService.kt:169` (`status`, `cachedTool`)
+- TypeScript: `packages/core/src/kb/KnowledgeBaseServiceImpl.ts` (`status`)
+- What differs or looks wrong: `agentsNeedReconnect` compares the stored acadus-kb version with the cached one only when `--version` has already run in this session, so right after startup a changed version is not reported until something calls `tool()`.
+- What was done: Ported as it is, with a test that pins the behaviour. A caller that wants the answer at once calls `tool()` first.
+- Workstream: C6
+
+### The web server's token is on its command line
+
+- Kind: kotlin-looks-wrong
+- Area: KB-23
+- Kotlin: `adapters/kb/KbWebServerRegistry.kt:107`
+- TypeScript: `packages/core/src/kb/KbWebServerRegistry.ts`
+- What differs or looks wrong: `acadus-kb serve web --port <p> --token <t>` shows the per-session token in the process list. acadus-kb also reads `ACADUS_WEB_TOKEN`, but a knowledge base's `.env` may set that variable too, and which one wins is not documented.
+- What was done: Ported as it is. The token is random (24 bytes), lives for one server process, is valid for a loopback server only, and is never the access token of an org server (those travel in the environment only, KB-14).
+- Workstream: C6
+
+### Server and connection texts that name Java
+
+- Kind: difference
+- Area: KB-17, KB-18
+- Kotlin: `adapters/kb/KbServers.kt`, `adapters/kb/KbServerClient.kt`
+- TypeScript: `packages/core/src/kb/KbServers.ts`, `packages/core/src/kb/KbServerClient.ts`
+- What differs or looks wrong: (1) `java.net.URI` decides which addresses are valid. The port parses addresses with the same rules by hand (a host name with an underscore has no host, a space is illegal, `user@` is credentials). (2) "Could not reach <server>: <ExceptionName>: <message>" names the Java exception; the port names the Node error code and message (`ECONNREFUSED: connect ECONNREFUSED 127.0.0.1:1`). (3) The Kotlin client has 10 s to connect and 20 s per request; `fetch` has one limit of 20 s for the whole request.
+- What was done: As described, with tests for each rule.
+- Workstream: C6
+
+### Trajectory times keep the text the file wrote
+
+- Kind: difference
+- Area: IDX-25, IDX-26
+- Kotlin: `trajectory/ProjectSide.kt`, `trajectory/TrajectoryJoin.kt`
+- TypeScript: `packages/core/src/trajectory/ProjectSide.ts`
+- What differs or looks wrong: SnakeYAML turns an unquoted timestamp in a plan's front matter into a `Date` and the plugin prints it back with `Instant.toString()`, which normalises the offset to UTC and pads the fraction to three digits. The `yaml` package keeps the text.
+- What was done: A plan's `created_at` shows as written (`2026-10-31T19:37:44.5Z` stays so; with an offset it stays with the offset). Sorting parses both forms, so the order is the same. Instants are held as milliseconds with a fraction, so nanosecond digits keep the order of events but not their exact text.
+- Workstream: C6
+
+### Probe caches live as long as the workspace
+
+- Kind: difference
+- Area: KB-04, KB-05, KB-21
+- Kotlin: `engine/kb/KnowledgeBaseService.kt` (`versions`, `contribute`, `ideation`, `seeding`, `readOnlyMcp` in the companion object)
+- TypeScript: `packages/core/src/kb/KnowledgeBaseServiceImpl.ts`
+- What differs or looks wrong: The Kotlin caches (the version of an executable, and whether it has `contribute`, `ideation`, `--seed` or `serve --read-only`) are static, so they last for the IDE session and are shared by every project.
+- What was done: Each workspace folder keeps its own, so a window with several folders runs `--version` once per folder. The answers are asked for once per executable and prefix, as before.
+- Workstream: C6
+
+### Notices of the Discuss Result flow have no title
+
+- Kind: difference
+- Area: IDX-35
+- Kotlin: `ui/DiscussResultFlow.kt`
+- TypeScript: `packages/core/src/trajectory/DiscussResultFlow.ts`
+- What differs or looks wrong: IntelliJ notifications have a title ("Result recorded", "Discuss a result"); VS Code messages have none.
+- What was done: The title is the start of the message (`Result recorded: Recorded <id>.`, `Discuss a result: <text>`). The confirmation keeps its title "Send the result as a turn", buttons "Send" and "Not now", and level `cost`.
+- Workstream: C6
+
+### Recording a result repeats with the git user when acadus-kb asks who is acting
+
+- Kind: difference
+- Area: IDX-20, IDX-23
+- Kotlin: `engine/kb/KnowledgeBaseService.kt:102` (`recordResult`, `recordResultWithArgs`)
+- TypeScript: `packages/core/src/kb/KnowledgeBaseServiceImpl.ts`
+- What differs or looks wrong: `ideation result add` records who acted, like `suggest`, `propose-edit`, `session new` and `say`. The plugin runs the other four through `asSomeone`, which answers "who is acting?" with the project's git `user.email` as `--user`. `recordResult` and `recordResultWithArgs` run the command once, so a knowledge base with no git user of its own (a linked folder outside a repository) refuses every result.
+- What was done: Both use the same retry. Without a git user the refusal comes back as it did. The arguments of the first call are the ones the Kotlin tests pin.
+- Workstream: C6

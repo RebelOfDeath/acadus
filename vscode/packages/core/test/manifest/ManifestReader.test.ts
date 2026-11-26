@@ -31,13 +31,12 @@ describe('ManifestReaderImpl (the seam of the implementation flow)', () => {
     ).toHaveLength(1);
   });
 
-  it('is registered under the implementation key, and the registry refuses a second registration of it', () => {
+  it('is registered under the implementation key and composes with the implementation services', () => {
     const { workspace } = createTestWorkspace({ registrations: [registerManifestServices] });
     expect(workspace.get(ManifestReaderKey)).toBeInstanceOf(ManifestReaderImpl);
-    expect(() =>
-      createTestWorkspace({
-        registrations: [registerImplementationServices, registerManifestServices],
-      }),
-    ).toThrow(/already registered/);
+    const both = createTestWorkspace({
+      registrations: [registerImplementationServices, registerManifestServices],
+    });
+    expect(both.workspace.get(ManifestReaderKey)).toBeInstanceOf(ManifestReaderImpl);
   });
 });
