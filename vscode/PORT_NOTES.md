@@ -129,6 +129,7 @@ Use `kind: difference` when VS Code forces a change. Use `kotlin-looks-wrong` wh
 - What differs or looks wrong: `Instant.toString()` writes microseconds on platforms whose clock has them, so `produced_at` varies in length.
 - What was done: `produced_at` uses the same millisecond form as every other instant of a record (`yyyy-MM-ddTHH:mm:ss.SSSZ`). Readers accept both.
 - Workstream: C1
+
 ### Agent, rewrite and config messages name VS Code settings
 
 - Kind: difference
