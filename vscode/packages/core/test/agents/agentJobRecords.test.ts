@@ -160,7 +160,7 @@ describe('writing records on disk', () => {
       expect(written).toBe(path.join(target, `${base.id}.json`));
       expect(await readFile(written, 'utf8')).toBe(formatAgentJobRecord(base));
       await writeAgentJobRecord(fs, target, { ...base, status: 'failed' });
-      expect(JSON.parse(await readFile(written, 'utf8')).status).toBe('failed');
+      expect((JSON.parse(await readFile(written, 'utf8')) as AgentJobRecord).status).toBe('failed');
       expect(await readdir(target)).toEqual([`${base.id}.json`]);
     } finally {
       await rm(dir, { recursive: true, force: true });
