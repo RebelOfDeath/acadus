@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project version="4">
+  <component name="AcadusProjectSettings">
+    <option name="compileAfterPropagate" value="true" />
+    <option name="doNotAskAboutInit" value="true" />
+    <option name="knowledgeBaseAgentsConnectedPath" value="$PROJECT_DIR$" />
+    <option name="knowledgeBaseAgentsConnectedVersion" value="1.1.0" />
+    <option name="latexPdfSync" value="AUTO" />
+    <option name="latexRootDocument" value="main.tex" />
+    <option name="manuscriptRoot" value="paper/" />
+    <option name="onboardingCompiled" value="true" />
+    <option name="onboardingDismissed" value="true" />
+    <option name="onboardingPropagated" value="true" />
+    <option name="overleafAutoPullMinutes" value="15" />
+    <option name="overleafLastSyncedCommit" value="0123456789abcdef0123456789abcdef01234567" />
+    <option name="overleafRemoteUrl" value="https://git@git.overleaf.com/6543210abcdef" />
+    <option name="paperTemplate" value="acm" />
+    <option name="seededFromAppSettings" value="true" />
+    <option name="zoteroBibPath" value="refs &amp; notes.bib" />
+  </component>
+</project>

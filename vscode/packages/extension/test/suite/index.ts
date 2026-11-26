@@ -1,14 +1,25 @@
 import Mocha from 'mocha';
 import path from 'node:path';
 
+/** Suite name (the value of ACADUS_SUITE) to the compiled test file. */
+const FILES: Readonly<Record<string, string>> = {
+  active: 'active.test.js',
+  inactive: 'inactive.test.js',
+  multiroot: 'multiroot.test.js',
+  import: 'importSettings.test.js',
+};
+
 /** Entry point that VS Code calls inside the extension host. */
 export function run(): Promise<void> {
-  const suite = process.env['ACADUS_SUITE'];
-  if (suite !== 'active' && suite !== 'inactive') {
-    return Promise.reject(new Error(`ACADUS_SUITE must be "active" or "inactive", got ${suite}`));
+  const suite = process.env['ACADUS_SUITE'] ?? '';
+  const file = FILES[suite];
+  if (!file) {
+    return Promise.reject(
+      new Error(`ACADUS_SUITE must be one of ${Object.keys(FILES).join(', ')}, got "${suite}"`),
+    );
   }
   const mocha = new Mocha({ ui: 'bdd', color: true, timeout: 60_000, reporter: 'spec' });
-  mocha.addFile(path.join(__dirname, `${suite}.test.js`));
+  mocha.addFile(path.join(__dirname, file));
   return new Promise((resolve, reject) => {
     try {
       mocha.run((failures) =>

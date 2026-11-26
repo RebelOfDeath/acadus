@@ -1,0 +1,153 @@
+%%%%%%%% Acadus starter manuscript for ICML (icml2026 style) %%%%%%%%
+%% Adapted from ICML's own example_paper.tex (official zip,
+%% https://media.icml.cc/Conferences/ICML2026/Styles/icml2026.zip),
+%% stripped of its explanatory prose but keeping its real formatting
+%% conventions as commented examples below. Before editing, read
+%% guidelines.md and, in the scaffolded project,
+%% .claude/skills/style-icml/SKILL.md.
+%%
+%% Never edit icml2026.sty.
+\documentclass{article}
+
+\usepackage{microtype}
+\usepackage{graphicx}
+\usepackage{subcaption}
+\usepackage{booktabs}
+\usepackage{hyperref}
+
+% Keeps hyperref and the algorithmic package's line numbers compatible.
+\newcommand{\theHalgorithm}{\arabic{algorithm}}
+
+% Use this line for the initial anonymized submission (double-blind review).
+\usepackage{icml2026}
+% For an arXiv/preprint posting instead, use:
+% \usepackage[preprint]{icml2026}
+% After acceptance, for the camera-ready version, use:
+% \usepackage[accepted]{icml2026}
+
+\usepackage{amsmath}
+\usepackage{amssymb}
+
+%% Acadus provenance macros (\acadusvalue{}, \acadusfigure{}) -- see the
+%% acadus skill (.claude/skills/acadus/SKILL.md) for binding syntax.
+\usepackage{acadus}
+
+% A short form of the title for running headers.
+\icmltitlerunning{Your Paper Title}
+
+\begin{document}
+
+\twocolumn[
+  \icmltitle{Your Paper Title}
+
+  % Author information is fine to include even for the anonymized
+  % submission -- icml2026.sty automatically strips it unless the
+  % [accepted] option is passed. Do not try to anonymize this block by hand.
+  \icmlsetsymbol{equal}{*}
+
+  \begin{icmlauthorlist}
+    \icmlauthor{John Doe}{uni}
+  \end{icmlauthorlist}
+
+  \icmlaffiliation{uni}{Example University, Example City, Country}
+
+  \icmlcorrespondingauthor{John Doe}{john.doe@example.edu}
+
+  % Keywords populate PDF metadata only -- they are not rendered in the paper.
+  \icmlkeywords{Machine Learning, ICML}
+
+  \vskip 0.3in
+]
+
+%% This call is REQUIRED even with no special notice -- it prints the
+%% affiliation footnote (or, in accepted mode, the copyright notice) and
+%% must appear right after the closing bracket above, before the abstract.
+\printAffiliationsAndNotice{}
+
+\begin{abstract}
+Write your abstract here: one paragraph, ideally 4--6 sentences.
+\end{abstract}
+
+\section{Introduction}
+
+Write your introduction here.
+
+\section{Related Work}
+
+Prior work has addressed related problems \citep{example2026}.
+
+\section{Tables and Figures}
+
+%% ICML convention: table title goes ABOVE the table, set in 9pt, centered
+%% (flush left if it runs 2+ lines). No vertical rules -- use booktabs.
+\begin{table}[t]
+  \caption{Example table caption.}
+  \label{tab:example}
+  \begin{center}
+    \begin{small}
+      \begin{sc}
+        \begin{tabular}{ll}
+          \toprule
+          Column A & Column B \\
+          \midrule
+          Value 1  & Value 2  \\
+          \bottomrule
+        \end{tabular}
+      \end{sc}
+    \end{small}
+  \end{center}
+\end{table}
+
+%% ICML convention: figure number/caption go AFTER the graphics, set in 9pt,
+%% centered (flush left if it runs 2+ lines). Do not put a title inside the
+%% figure itself -- the caption serves that purpose.
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\columnwidth]{figures/example}
+  \caption{Example figure caption.}
+  \label{fig:example}
+\end{figure}
+
+%% ICML convention: use the algorithm/algorithmic environments (bundled with
+%% this template) for pseudocode -- not a generic verbatim/listing block.
+\begin{algorithm}[tb]
+  \caption{Example Algorithm}
+  \label{alg:example}
+  \begin{algorithmic}
+    \STATE {\bfseries Input:} data $x_i$
+    \STATE Do something with $x_i$.
+  \end{algorithmic}
+\end{algorithm}
+
+\section{Conclusion}
+
+Write your conclusion here.
+
+\section*{Accessibility}
+
+Authors are kindly asked to make their submissions as accessible as possible; see
+the conference website for guidance.
+
+\section*{Software and Data}
+
+If accepted, link software/data here via a URL. Do not include identifying URLs
+in the anonymized submission -- use an anonymous link or Supplementary Material
+instead.
+
+%% Do not include this section in the anonymized submission -- only in the
+%% accepted/camera-ready version.
+\section*{Acknowledgements}
+
+Acknowledgements go here (accepted version only).
+
+%% Mandatory for main-track papers, even a brief boilerplate statement.
+\section*{Impact Statement}
+
+This paper presents work whose goal is to advance the field of Machine
+Learning. There are many potential societal consequences of our work, none
+which we feel must be specifically highlighted here.
+
+\bibliography{references}
+\bibliographystyle{icml2026}
+
+\end{document}

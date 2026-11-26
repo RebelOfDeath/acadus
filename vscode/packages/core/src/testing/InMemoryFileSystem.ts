@@ -154,6 +154,17 @@ export class InMemoryFileSystem implements FileSystem {
     });
   }
 
+  createExclusive(file: string, data: string | Uint8Array): Promise<void> {
+    return this.guard(() => {
+      this.check('writeFile');
+      const abs = this.norm(file);
+      this.mkdirSync(path.posix.dirname(abs));
+      if (this.nodes.has(abs)) throw err('EEXIST', 'file already exists', file);
+      this.writes.push(abs);
+      this.nodes.set(abs, { kind: 'file', data: this.bytes(data), mtimeMs: this.tick() });
+    });
+  }
+
   async writeFileAtomic(
     file: string,
     data: string | Uint8Array,

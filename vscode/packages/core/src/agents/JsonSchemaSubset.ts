@@ -143,7 +143,7 @@ function parse(text: string): { value: JsonValue } | null {
  * the first `[` to the last `]`. `null` when none of them parses (a reply of the JSON text `null` is
  * `{ value: null }`).
  */
-export function extractJson(reply: string): { value: JsonValue } | null {
+export function extractJsonReply(reply: string): { value: JsonValue } | null {
   const text = reply.trim();
   const whole = parse(text);
   if (whole) return whole;
@@ -171,4 +171,8 @@ export function parseSchema(schema: string): { value: JsonValue } | undefined {
   return parse(schema) ?? undefined;
 }
 
-export const JsonSchemaSubset = { validate: validateJsonSchema, extractJson, parseSchema };
+export const JsonSchemaSubset = {
+  validate: validateJsonSchema,
+  extractJson: extractJsonReply,
+  parseSchema,
+};

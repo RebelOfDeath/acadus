@@ -1,13 +1,31 @@
 // Bundles the extension into one file (dist/extension.js) and, for the integration tests, the
 // test runner and suites into out/test/. Run with --production to minify, --watch to rebuild.
 import { build, context } from 'esbuild';
-import { readdirSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, readdirSync, rmSync } from 'node:fs';
 import path from 'node:path';
 
 const production = process.argv.includes('--production');
 const watch = process.argv.includes('--watch');
 
 const onlyExtension = process.argv.includes('--extension-only');
+
+/**
+ * Copies the resources that core reads at run time (templates, prompts, `.sty` files, skills) to
+ * dist/resources, which the extension sets as the root of the Resources seam at activation. The README of
+ * the source folder stays behind.
+ */
+function copyResources() {
+  const from = path.resolve('..', 'core', 'resources');
+  const to = path.resolve('dist', 'resources');
+  rmSync(to, { recursive: true, force: true });
+  mkdirSync(to, { recursive: true });
+  if (!existsSync(from)) return;
+  cpSync(from, to, {
+    recursive: true,
+    filter: (source) => path.basename(source) !== 'README.md' || path.dirname(source) !== from,
+  });
+}
+copyResources();
 
 /** @type {import('esbuild').BuildOptions} */
 const common = {
