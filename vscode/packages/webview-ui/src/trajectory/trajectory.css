@@ -1,0 +1,63 @@
+.trajectory-header {
+  flex: none;
+  padding: 10px var(--acadus-gap) 4px;
+}
+
+.trajectory-header__title {
+  font-size: 1.15em;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.trajectory-notes {
+  margin-top: 4px;
+  padding: 6px var(--acadus-gap);
+  border-left: 2px solid var(--vscode-textBlockQuote-border, var(--vscode-panel-border));
+  background: var(--vscode-textBlockQuote-background, transparent);
+  border-radius: 0 var(--acadus-radius) var(--acadus-radius) 0;
+}
+
+.trajectory-filters {
+  flex: none;
+  flex-wrap: wrap;
+  row-gap: 0;
+  border-bottom: 1px solid var(--vscode-editorGroup-border, var(--vscode-panel-border));
+}
+
+.trajectory-filter {
+  display: inline-flex;
+  align-items: center;
+  padding-right: var(--acadus-gap);
+}
+
+.trajectory-kind {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.trajectory-filters vscode-single-select {
+  width: 140px;
+}
+
+/*
+ * A row of the table is as wide as its content, so a long text would push its columns out of line with the
+ * rows above. The cell is given no intrinsic width (width 0, min-width 100%) and cuts its text with an ellipsis.
+ */
+.trajectory-what {
+  display: block;
+  width: 0;
+  min-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.trajectory-what__title {
+  margin-right: 6px;
+}
+
+.trajectory-what .acadus-count {
+  margin-right: 6px;
+}

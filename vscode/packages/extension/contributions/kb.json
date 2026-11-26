@@ -1,0 +1,38 @@
+{
+  "commands": [
+    {
+      "command": "acadus.discussResult",
+      "title": "Discuss Result…",
+      "category": "Acadus"
+    }
+  ],
+  "menus": {
+    "commandPalette": [
+      {
+        "command": "acadus.discussResult",
+        "when": "acadus.kbPresent && !acadus.kbIsServer"
+      }
+    ],
+    "acadus.knowledgeBaseMenu": [
+      {
+        "command": "acadus.knowledgeBase.signIn",
+        "group": "2_server@1"
+      },
+      {
+        "command": "acadus.knowledgeBase.signOut",
+        "group": "2_server@2"
+      },
+      {
+        "command": "acadus.knowledgeBase.manageSubscriptions",
+        "group": "2_server@3"
+      }
+    ],
+    "webview/context": [
+      {
+        "command": "acadus.trajectory.openTarget",
+        "when": "webview == 'acadus.trajectory' && webviewSection == 'trajectoryEvent'",
+        "group": "navigation@1"
+      }
+    ]
+  }
+}

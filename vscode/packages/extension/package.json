@@ -1035,6 +1035,11 @@
         "category": "Acadus"
       },
       {
+        "command": "acadus.discussResult",
+        "title": "Discuss Result…",
+        "category": "Acadus"
+      },
+      {
         "command": "acadus.pdf.open",
         "title": "Open in Acadus PDF Viewer",
         "category": "Acadus"
@@ -1450,6 +1455,10 @@
           "when": "false"
         },
         {
+          "command": "acadus.discussResult",
+          "when": "acadus.kbPresent && !acadus.kbIsServer"
+        },
+        {
           "command": "acadus.pdf.open",
           "when": "resourceExtname == .pdf"
         },
@@ -1848,6 +1857,18 @@
           "command": "acadus.knowledgeBase.connectAgents",
           "when": "acadus.kbPresent",
           "group": "1_kb@6"
+        },
+        {
+          "command": "acadus.knowledgeBase.signIn",
+          "group": "2_server@1"
+        },
+        {
+          "command": "acadus.knowledgeBase.signOut",
+          "group": "2_server@2"
+        },
+        {
+          "command": "acadus.knowledgeBase.manageSubscriptions",
+          "group": "2_server@3"
         }
       ],
       "acadus.implementationMenu": [
@@ -1903,6 +1924,11 @@
         }
       ],
       "webview/context": [
+        {
+          "command": "acadus.trajectory.openTarget",
+          "when": "webview == 'acadus.trajectory' && webviewSection == 'trajectoryEvent'",
+          "group": "navigation@1"
+        },
         {
           "command": "acadus.cancelRun",
           "when": "webview == acadus.runs && webviewSection == run && runViaExp && runActive",

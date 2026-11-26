@@ -206,7 +206,8 @@ export class KbWebServerRegistry {
         argv: kbArgv({
           executable: options.executable,
           kbRoot: root,
-          args: ['serve', 'web', '--port', String(port), '--token', token],
+          // `--token=<value>` as one argument: a token that starts with `-` (one in 64) would read as an option.
+          args: ['serve', 'web', '--port', String(port), `--token=${token}`],
         }),
         cwd: root,
         ...(options.environment && Object.keys(options.environment).length > 0

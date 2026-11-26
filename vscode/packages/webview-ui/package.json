@@ -26,7 +26,9 @@
     "./views/*": "./src/views/*.ts",
     "./pdf/protocol": "./src/pdf/protocol.ts",
     "./review": "./src/review/protocol.ts",
-    "./forms": "./src/forms/protocol.ts"
+    "./forms": "./src/forms/protocol.ts",
+    "./trajectory/*": "./src/trajectory/*.ts",
+    "./kbtab/*": "./src/kbtab/*.ts"
   },
   "sideEffects": [
     "**/*.css"

@@ -1,0 +1,120 @@
+import {
+  type AcadusWorkspace,
+  type Disposable,
+  KnowledgeBaseServiceKey,
+  toDisposable,
+} from '@acadus/core';
+import type { AcadusShell } from '../shell/AcadusShell';
+
+/** The facts the `when` clauses of the knowledge base commands use. */
+export interface KbFacts {
+  /** A knowledge base is present in some folder. */
+  readonly present: boolean;
+  /** Some folder reaches a hosted knowledge base (a server connection). */
+  readonly isServer: boolean;
+  /** Some folder has a hosted knowledge base to open, its own or a subscription. */
+  readonly hasHosted: boolean;
+  /** Some folder subscribes to shared knowledge bases. */
+  readonly hasUpstreams: boolean;
+}
+
+/** The facts of every folder, combined: a key is on when any folder has it. */
+export async function readKbFacts(workspaces: readonly AcadusWorkspace[]): Promise<KbFacts> {
+  let present = false;
+  let isServer = false;
+  let hasHosted = false;
+  let hasUpstreams = false;
+  for (const workspace of workspaces) {
+    try {
+      const kb = workspace.get(KnowledgeBaseServiceKey);
+      const status = await kb.status();
+      present ||= status.present;
+      isServer ||= status.connection.kind === 'server';
+      hasUpstreams ||= status.upstreams.length > 0;
+      hasHosted ||= (await kb.hostedKbs()).length > 0;
+    } catch {
+      // A folder whose knowledge base cannot be read has none of these facts.
+    }
+  }
+  return { present, isServer, hasHosted, hasUpstreams };
+}
+
+/** Delay that merges a burst of changes into one read of the knowledge base facts. */
+export const KEYS_DEBOUNCE_MS = 250;
+
+/**
+ * Keeps the context keys `acadus.kbPresent`, `acadus.kbIsServer`, `acadus.kbHasHosted` and `acadus.kbHasUpstreams`
+ * in step with the knowledge bases of the tracked folders (parity items ACT-11 to ACT-17). It reads on start, when
+ * a folder is tracked or removed, and when the knowledge base is created or linked, its settings change, or its
+ * `acadus-kb.toml` or the project's `acadus.conf` change. Nothing runs without a tracked folder.
+ */
+export class KbContextKeys implements Disposable {
+  private readonly subscriptions: Disposable[] = [];
+  private readonly watched = new Map<string, Disposable[]>();
+  private timer: ReturnType<typeof setTimeout> | undefined;
+  private disposed = false;
+
+  constructor(private readonly shell: AcadusShell) {}
+
+  start(): this {
+    const subscription = this.shell.workspaces.onDidChange(() => this.sync());
+    this.subscriptions.push(toDisposable(() => void subscription.dispose()));
+    this.sync();
+    return this;
+  }
+
+  /** Subscribe to the events of the folders that are tracked now, then read the facts. */
+  private sync(): void {
+    const roots = new Set<string>();
+    for (const workspace of this.shell.workspaces.list()) {
+      roots.add(workspace.root);
+      if (this.watched.has(workspace.root)) continue;
+      const bus = workspace.platform.events;
+      this.watched.set(workspace.root, [
+        bus.on('knowledgeBaseChanged', () => this.refreshSoon()),
+        bus.on('settingsChanged', ({ keys }) => {
+          if (keys.some((key) => key.startsWith('acadus.knowledgeBase.'))) this.refreshSoon();
+        }),
+        bus.on('configChanged', () => this.refreshSoon()),
+        bus.on('filesChanged', ({ paths }) => {
+          if (paths.some((path) => path.endsWith('acadus-kb.toml'))) this.refreshSoon();
+        }),
+      ]);
+    }
+    for (const [root, handles] of [...this.watched]) {
+      if (roots.has(root)) continue;
+      for (const handle of handles) handle.dispose();
+      this.watched.delete(root);
+    }
+    this.refreshSoon();
+  }
+
+  private refreshSoon(): void {
+    if (this.disposed) return;
+    clearTimeout(this.timer);
+    this.timer = setTimeout(() => void this.refresh(), KEYS_DEBOUNCE_MS);
+  }
+
+  /** Read the facts and set the keys. */
+  async refresh(): Promise<KbFacts> {
+    const facts = await readKbFacts(this.shell.workspaces.list());
+    if (!this.disposed) {
+      const keys = this.shell.contextKeys;
+      await Promise.all([
+        keys.set('acadus.kbPresent', facts.present),
+        keys.set('acadus.kbIsServer', facts.isServer),
+        keys.set('acadus.kbHasHosted', facts.hasHosted),
+        keys.set('acadus.kbHasUpstreams', facts.hasUpstreams),
+      ]);
+    }
+    return facts;
+  }
+
+  dispose(): void {
+    this.disposed = true;
+    clearTimeout(this.timer);
+    for (const subscription of this.subscriptions.splice(0)) subscription.dispose();
+    for (const handles of this.watched.values()) for (const handle of handles) handle.dispose();
+    this.watched.clear();
+  }
+}

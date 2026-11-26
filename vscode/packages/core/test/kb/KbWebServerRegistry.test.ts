@@ -120,8 +120,7 @@ describe('KbWebServerRegistry', () => {
       'web',
       '--port',
       String(server.port),
-      '--token',
-      server.token,
+      `--token=${server.token}`,
     ]);
   });
 

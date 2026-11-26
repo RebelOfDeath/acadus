@@ -32,7 +32,10 @@ import { KbServers } from './KbServers';
  *   the page can be embedded. The proxy serves a small script, `<prefix>/__acadus/bridge.js`, that it injects
  *   into HTML pages: it applies the theme (`?acadus-theme=light|dark` on the first URL, or a
  *   `{type: 'acadus-theme', theme}` message from the parent frame) and moves the page to a route
- *   (`{type: 'acadus-route', route}`).
+ *   (`{type: 'acadus-route', route}`). In the other direction, a page that runs in a frame tells the parent
+ *   where it is (`{type: 'acadus-location', hash}` on load and on every hash change) and hands links and
+ *   `window.open` calls that leave its origin to the parent (`{type: 'acadus-open-external', url}`), so the
+ *   tab can open them in the system browser.
  */
 
 export interface KbProxyTarget {
@@ -130,6 +133,34 @@ const BRIDGE_SOURCE = `(function () {
       location.hash = '#/' + d.route.replace(/^#?\\/?/, '');
     }
   });
+  if (window.parent === window) return;
+  var post = function (message) {
+    try { window.parent.postMessage(message, '*'); } catch (e) {}
+  };
+  var report = function () { post({ type: 'acadus-location', hash: location.hash }); };
+  window.addEventListener('hashchange', report);
+  window.addEventListener('load', report);
+  var external = function (href) {
+    try {
+      var url = new URL(href, location.href);
+      return (url.protocol === 'http:' || url.protocol === 'https:') && url.origin !== location.origin
+        ? url.href : undefined;
+    } catch (e) { return undefined; }
+  };
+  document.addEventListener('click', function (event) {
+    var anchor = event.target && event.target.closest ? event.target.closest('a[href]') : null;
+    var url = anchor ? external(anchor.href) : undefined;
+    if (url === undefined) return;
+    event.preventDefault();
+    post({ type: 'acadus-open-external', url: url });
+  }, true);
+  var open = window.open;
+  window.open = function (href) {
+    var url = href === undefined || href === null ? undefined : external(String(href));
+    if (url === undefined) return open.apply(window, arguments);
+    post({ type: 'acadus-open-external', url: url });
+    return null;
+  };
 })();
 `;
 
@@ -255,6 +286,14 @@ export class KbReverseProxy {
   url(route = '', options: { theme?: 'light' | 'dark' } = {}): string {
     const query = options.theme ? `?acadus-theme=${options.theme}` : '';
     return `${this.origin}/${this.sessionToken}/${query}#/${route.trim().replace(/^#/, '').replace(/^\//, '')}`;
+  }
+
+  /**
+   * Accept one more host name in the `Host` header, for the address a forwarded port gets from `asExternalUri`
+   * (known only after the proxy listens, since some hosts put the port in the name).
+   */
+  allowHost(host: string): void {
+    this.allowedHosts.add(host.toLowerCase());
   }
 
   /** Point the proxy at another target (the web server restarted on a new port, a token was renewed). Open connections finish as they are. */
