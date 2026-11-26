@@ -31,7 +31,7 @@ export interface McpServiceDeps {
   endpoint: EndpointPublisher;
   terminals: TerminalEnvironment;
   serverVersion: string;
-  log: { info(message: string): void; warn(message: string): void };
+  log: { info(message: string): void; warn(message: string): void; trace?(message: string): void };
   /** Replaced in tests. */
   startServer?: typeof startMcpHttpServer;
 }
@@ -99,6 +99,7 @@ export class McpService {
         token,
         serverVersion: this.deps.serverVersion,
         log: (message) => log.info(message),
+        trace: (line) => log.trace?.(line),
       });
       if (this.disposed) {
         await server.dispose();

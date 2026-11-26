@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { defineProject } from 'vitest/config';
+import { configDefaults, defineProject } from 'vitest/config';
 
 // Pure tests of the extension's logic. The editor API is not available here: modules that import it
 // resolve to a stub, which is enough to import them and read their exports. Code that calls the editor
@@ -11,5 +11,7 @@ export default defineProject({
   test: {
     name: 'extension',
     include: ['test/unit/**/*.test.ts'],
+    // Opt-in tests that call real tools: vitest.integration.config.mjs.
+    exclude: [...configDefaults.exclude, '**/*.integration.test.ts'],
   },
 });

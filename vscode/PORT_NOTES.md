@@ -1520,3 +1520,43 @@ Use `kind: difference` when VS Code forces a change. Use `kotlin-looks-wrong` wh
 - What differs or looks wrong: Regenerate and Propagate asked for a target only through the Kotlin dialog.
 - What was done: Regenerate and Propagate asks with E5's quick pick (with the Check target button) when acadus-exp is the runner and more than one valid target exists, preselects by C5's rules, remembers the choice in workspace state and passes none for the implicit local target. Open Run Logs opens the stderr file, else the stdout file, of a run found in any tracked folder.
 - Workstream: E1
+
+### The MCP server answers from a stateless HTTP endpoint and stops a call on a cancelled notification
+
+- Kind: difference
+- Area: AGT-20, AGT-23, AGT-29, decision L16
+- Kotlin: `mcp/McpBridge.kt` (the IDE's MCP server carried sessions and cancellation)
+- TypeScript: `packages/extension/src/mcp/McpHttpServer.ts`, `packages/extension/src/mcp/protocol.ts`
+- What differs or looks wrong: The IDE server is stateful. A stateless server (decision L16) has no session to route a `notifications/cancelled` POST to the call it names, and the SDK client sends nothing but that notification when a call is aborted.
+- What was done: Calls in flight are tracked by their JSON-RPC id. A cancelled notification stops the one call that has that id (the cancellation is handed to its protocol server, so the handler's operation is cancelled and the confirmation refuses to run), and closes its response. When two calls use the same id at the same time nothing is cancelled, because the notification does not say which client sent it. A client that closes its HTTP request (Claude Code does) cancels the call through the closed connection. `tools/list` sends the table of `docs/parity/mcp-tools.json` as it is plus an optional `projectPath` on every tool (the IDE server added one too, with a description that cannot be read from this repository, so the text is Acadus's own). A tool result is the JSON text of the result object, as before, without `structuredContent`. An unknown tool or an argument that does not fit the schema is a protocol error (invalid params); every other failure is a result with `isError`.
+- Workstream: E7
+
+### Brave mode is the setting `acadus.mcp.braveMode`
+
+- Kind: difference
+- Area: AGT-25
+- Kotlin: `mcp/McpBridge.kt` (`McpBraveMode`)
+- TypeScript: `packages/extension/src/mcp/braveMode.ts`, `packages/extension/contributions/mcp.json`
+- What differs or looks wrong: Kotlin reads the MCP Server plugin's switch by reflection. VS Code has no such switch.
+- What was done: A machine-scope boolean setting, default false, declared in `contributions/mcp.json` (it is not in the settings registry of `contracts/`, which belongs to the lead: see the report). Only the user's own settings count; a value in the workspace or a folder is ignored, so a repository cannot switch it on, and a value that is not `true` or a read error counts as off. It is read at every confirmation, so a change applies to the next call.
+- Workstream: E7
+
+### Connect Agents writes the Claude Code entry into its configuration file, and gives Codex a variable name
+
+- Kind: difference
+- Area: AGT-30, decision L16
+- Kotlin: `engine/kb/KnowledgeBaseService.kt` (`connectAgents`, which only connected the knowledge base)
+- TypeScript: `packages/extension/src/mcp/connectAgents.ts`, `packages/extension/src/mcp/connectFlow.ts`
+- What differs or looks wrong: Decision L16 asks for the token in the local-scope entry of Claude Code. `claude mcp add` takes the header as an argument, which shows in the process list of the machine for as long as the command runs, and contracts rule 9 says a secret never goes into argv. `headersHelper` was tried and does not run before the folder has an interactively accepted trust, so it fails on a first connect.
+- What was done: The entry `projects["<real path of the folder>"].mcpServers.acadus` of `$CLAUDE_CONFIG_DIR/.claude.json` (else `~/.claude.json`) is written directly, with the token as a literal `Authorization: Bearer` header, after parsing the file and keeping everything else in it as it is. The write is atomic and keeps the file's permissions (a new file is `0600`); a file that is not valid JSON or whose `projects`, project entry or `mcpServers` is not an object is left alone and reported. A real `claude mcp list` against a temporary `CLAUDE_CONFIG_DIR` shows the entry as connected (`claudeAndCodex.integration.test.ts`). No `.mcp.json` is written. Codex gets `codex mcp add acadus --url <url> --bearer-token-env-var ACADUS_MCP_TOKEN` (no token in the arguments), after the user picked it, since its configuration is global. Integrated terminals get `ACADUS_MCP_URL` and `ACADUS_MCP_TOKEN` through the environment variable collection (not persistent). The result notification never contains the token; a `Copy Token` action copies it on request.
+- Workstream: E7
+
+### The MCP SDK is bundled in the extension and loads on the first tracked folder
+
+- Kind: difference
+- Area: AGT-20, decision L16
+- Kotlin: none
+- TypeScript: `packages/extension/src/mcp/McpHttpServer.ts`
+- What differs or looks wrong: The SDK adds about 0.9 MB to `dist/extension.js` and reads the `navigator` global of zod 4 at load, which the extension host logs as a deprecation warning.
+- What was done: `@modelcontextprotocol/sdk` is a dev dependency of the extension package that esbuild bundles. It is imported dynamically when the server starts, after activation, so `activate()` pays nothing and the warning appears only in a window with an Acadus folder.
+- Workstream: E7

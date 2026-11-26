@@ -50,6 +50,7 @@ export async function startHostFixture(
     tools: toolbox,
     serverVersion: '0.0.0-test',
     log: (m) => logs.push(m),
+    trace: (m) => logs.push(m),
     ...options,
   });
   const clients: Client[] = [];

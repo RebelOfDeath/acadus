@@ -23,6 +23,8 @@ export interface McpHttpServerOptions {
   /** Shown to clients in the `initialize` answer. */
   serverVersion: string;
   log?: ((message: string) => void) | undefined;
+  /** Called for every request with the method, path, answer and the JSON-RPC methods it carried. For diagnosing a client. */
+  trace?: ((line: string) => void) | undefined;
 }
 
 export interface RunningMcpHttpServer {
@@ -152,6 +154,15 @@ export async function startMcpHttpServer(
   }
 
   async function handle(req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {
+    if (options.trace) {
+      const trace = options.trace;
+      const started = Date.now();
+      res.on('close', () =>
+        trace(
+          `${req.method} ${req.url} -> ${res.statusCode} in ${Date.now() - started} ms (user agent: ${String(req.headers['user-agent'] ?? 'none')})`,
+        ),
+      );
+    }
     // A browser sends Origin on every cross-origin request, an MCP client never does.
     if (req.headers.origin !== undefined) return reply(res, 403, -32000, 'Origin not allowed');
     const host = req.headers.host ?? '';

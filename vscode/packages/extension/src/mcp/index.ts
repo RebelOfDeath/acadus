@@ -1,4 +1,4 @@
-import * as vscode from 'vscode';
+import type * as vscode from 'vscode';
 import type { AcadusShell } from '../shell/AcadusShell';
 import { setMcpService } from './runtime';
 
