@@ -22,7 +22,9 @@ export async function readFragments(extensionDir: string): Promise<Fragment[]> {
     try {
       parsed = JSON.parse(text);
     } catch (error) {
-      throw new Error(`contributions/${name} is not valid JSON: ${(error as Error).message}`);
+      throw new Error(`contributions/${name} is not valid JSON: ${(error as Error).message}`, {
+        cause: error,
+      });
     }
     if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
       throw new Error(`contributions/${name} must be an object with the shape of "contributes".`);

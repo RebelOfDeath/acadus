@@ -1,9 +1,15 @@
 import {
   createAgentRegistration,
+  InterpreterLocatorKey,
+  registerGitServices,
+  registerRecordServices,
+  registerRunFormatServices,
   registerAiServices,
   registerConfigServices,
   type ServiceRegistration,
 } from '@acadus/core';
+import { PythonInterpreterLocator } from '../python/PythonInterpreterLocator';
+import { createVscodePythonPort } from '../python/vscodePythonPort';
 
 /**
  * Every service registration of the core areas, in one list. A workspace is built from this list, so a
@@ -21,5 +27,15 @@ export const CORE_REGISTRATIONS: readonly ServiceRegistration[] = [
   registerConfigServices,
   createAgentRegistration(),
   registerAiServices,
-  // C1, C2, C3, C5, C6, C7, C8: add the registration of each area here when it lands on main.
+  // C1: run format, records and git.
+  registerRunFormatServices,
+  registerRecordServices,
+  registerGitServices,
+  // The interpreter a producer runs under comes from the Python extension's selection for the folder.
+  (registry) =>
+    registry.register(
+      InterpreterLocatorKey,
+      (workspace) => new PythonInterpreterLocator(workspace, createVscodePythonPort()),
+    ),
+  // C2, C3, C5, C6, C7, C8: add the registration of each area here when it lands on main.
 ];

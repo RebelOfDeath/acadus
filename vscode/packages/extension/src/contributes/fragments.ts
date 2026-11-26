@@ -24,7 +24,7 @@ function mergeInto(base: Json, extra: Json, trail: string, origin: string): Json
     if (current === undefined) {
       out[key] = value;
     } else if (Array.isArray(current) && Array.isArray(value)) {
-      out[key] = [...(current as unknown[]), ...value];
+      out[key] = [...(current as unknown[]), ...(value as unknown[])];
     } else if (isPlainObject(current) && isPlainObject(value)) {
       out[key] = mergeInto(current, value, `${here}.`, origin);
     } else {
