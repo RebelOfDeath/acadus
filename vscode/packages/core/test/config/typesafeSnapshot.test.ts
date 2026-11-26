@@ -103,7 +103,7 @@ async function run(testCase: Case) {
     { reference: layer('reference.conf'), user: layer('user.conf'), project: layer('project.conf') },
     { readFile: (file) => fs.readText(file), env: ENV },
   );
-  const errors = [...built.failedLayers];
+  const errors: string[] = [...built.failedLayers];
   if (built.full instanceof Error) errors.push('resolve');
   const typed: Record<string, unknown> = {};
   if (!(built.full instanceof Error) && testCase.typed) {
