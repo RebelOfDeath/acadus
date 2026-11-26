@@ -1,0 +1,265 @@
+{
+    "producers": [],
+    "bindings": [
+        {
+            "artifactId": "fig_loss",
+            "manuscriptPath": "acadus-plugin/examples/acadus-demo-latex/paper/main.tex",
+            "startOffset": 191,
+            "endOffset": 274,
+            "kind": "figure"
+        },
+        {
+            "artifactId": "acc",
+            "manuscriptPath": "acadus-plugin/examples/acadus-demo-latex/paper/main.tex",
+            "startOffset": 376,
+            "endOffset": 393,
+            "kind": "value"
+        },
+        {
+            "artifactId": "fig_pairplot",
+            "manuscriptPath": "acadus-plugin/examples/iris-classification/paper/main.tex",
+            "startOffset": 3202,
+            "endOffset": 3301,
+            "kind": "figure"
+        },
+        {
+            "artifactId": "fig_hparam",
+            "manuscriptPath": "acadus-plugin/examples/iris-classification/paper/main.tex",
+            "startOffset": 4758,
+            "endOffset": 4854,
+            "kind": "figure"
+        },
+        {
+            "artifactId": "fig_loss",
+            "manuscriptPath": "acadus-plugin/examples/iris-classification/paper/main.tex",
+            "startOffset": 5385,
+            "endOffset": 5481,
+            "kind": "figure"
+        },
+        {
+            "artifactId": "fig_confusion",
+            "manuscriptPath": "acadus-plugin/examples/iris-classification/paper/main.tex",
+            "startOffset": 6427,
+            "endOffset": 6534,
+            "kind": "figure"
+        },
+        {
+            "artifactId": "n_configs",
+            "manuscriptPath": "acadus-plugin/examples/iris-classification/paper/main.tex",
+            "startOffset": 1461,
+            "endOffset": 1484,
+            "kind": "value"
+        },
+        {
+            "artifactId": "acc",
+            "manuscriptPath": "acadus-plugin/examples/iris-classification/paper/main.tex",
+            "startOffset": 1547,
+            "endOffset": 1564,
+            "kind": "value"
+        },
+        {
+            "artifactId": "f1",
+            "manuscriptPath": "acadus-plugin/examples/iris-classification/paper/main.tex",
+            "startOffset": 1599,
+            "endOffset": 1615,
+            "kind": "value"
+        },
+        {
+            "artifactId": "n_classes",
+            "manuscriptPath": "acadus-plugin/examples/iris-classification/paper/main.tex",
+            "startOffset": 1937,
+            "endOffset": 1960,
+            "kind": "value"
+        },
+        {
+            "artifactId": "n_features",
+            "manuscriptPath": "acadus-plugin/examples/iris-classification/paper/main.tex",
+            "startOffset": 2003,
+            "endOffset": 2027,
+            "kind": "value"
+        },
+        {
+            "artifactId": "eda_n_samples",
+            "manuscriptPath": "acadus-plugin/examples/iris-classification/paper/main.tex",
+            "startOffset": 2563,
+            "endOffset": 2590,
+            "kind": "value"
+        },
+        {
+            "artifactId": "eda_count_setosa",
+            "manuscriptPath": "acadus-plugin/examples/iris-classification/paper/main.tex",
+            "startOffset": 2605,
+            "endOffset": 2635,
+            "kind": "value"
+        },
+        {
+            "artifactId": "eda_count_versicolor",
+            "manuscriptPath": "acadus-plugin/examples/iris-classification/paper/main.tex",
+            "startOffset": 2651,
+            "endOffset": 2685,
+            "kind": "value"
+        },
+        {
+            "artifactId": "eda_count_virginica",
+            "manuscriptPath": "acadus-plugin/examples/iris-classification/paper/main.tex",
+            "startOffset": 2709,
+            "endOffset": 2742,
+            "kind": "value"
+        },
+        {
+            "artifactId": "eda_petal_length_mean",
+            "manuscriptPath": "acadus-plugin/examples/iris-classification/paper/main.tex",
+            "startOffset": 2792,
+            "endOffset": 2827,
+            "kind": "value"
+        },
+        {
+            "artifactId": "eda_petal_length_std",
+            "manuscriptPath": "acadus-plugin/examples/iris-classification/paper/main.tex",
+            "startOffset": 2851,
+            "endOffset": 2885,
+            "kind": "value"
+        },
+        {
+            "artifactId": "eda_sepal_width_mean",
+            "manuscriptPath": "acadus-plugin/examples/iris-classification/paper/main.tex",
+            "startOffset": 2923,
+            "endOffset": 2957,
+            "kind": "value"
+        },
+        {
+            "artifactId": "eda_sepal_width_std",
+            "manuscriptPath": "acadus-plugin/examples/iris-classification/paper/main.tex",
+            "startOffset": 2962,
+            "endOffset": 2995,
+            "kind": "value"
+        },
+        {
+            "artifactId": "eda_petal_corr",
+            "manuscriptPath": "acadus-plugin/examples/iris-classification/paper/main.tex",
+            "startOffset": 3060,
+            "endOffset": 3088,
+            "kind": "value"
+        },
+        {
+            "artifactId": "n_train",
+            "manuscriptPath": "acadus-plugin/examples/iris-classification/paper/main.tex",
+            "startOffset": 3462,
+            "endOffset": 3483,
+            "kind": "value"
+        },
+        {
+            "artifactId": "n_test",
+            "manuscriptPath": "acadus-plugin/examples/iris-classification/paper/main.tex",
+            "startOffset": 3505,
+            "endOffset": 3525,
+            "kind": "value"
+        },
+        {
+            "artifactId": "n_configs",
+            "manuscriptPath": "acadus-plugin/examples/iris-classification/paper/main.tex",
+            "startOffset": 4489,
+            "endOffset": 4512,
+            "kind": "value"
+        },
+        {
+            "artifactId": "max_epochs",
+            "manuscriptPath": "acadus-plugin/examples/iris-classification/paper/main.tex",
+            "startOffset": 4546,
+            "endOffset": 4570,
+            "kind": "value"
+        },
+        {
+            "artifactId": "best_hidden",
+            "manuscriptPath": "acadus-plugin/examples/iris-classification/paper/main.tex",
+            "startOffset": 4596,
+            "endOffset": 4621,
+            "kind": "value"
+        },
+        {
+            "artifactId": "best_lr",
+            "manuscriptPath": "acadus-plugin/examples/iris-classification/paper/main.tex",
+            "startOffset": 4632,
+            "endOffset": 4653,
+            "kind": "value"
+        },
+        {
+            "artifactId": "best_alpha",
+            "manuscriptPath": "acadus-plugin/examples/iris-classification/paper/main.tex",
+            "startOffset": 4670,
+            "endOffset": 4694,
+            "kind": "value"
+        },
+        {
+            "artifactId": "max_epochs",
+            "manuscriptPath": "acadus-plugin/examples/iris-classification/paper/main.tex",
+            "startOffset": 5512,
+            "endOffset": 5536,
+            "kind": "value"
+        },
+        {
+            "artifactId": "n_test",
+            "manuscriptPath": "acadus-plugin/examples/iris-classification/paper/main.tex",
+            "startOffset": 5617,
+            "endOffset": 5637,
+            "kind": "value"
+        },
+        {
+            "artifactId": "acc",
+            "manuscriptPath": "acadus-plugin/examples/iris-classification/paper/main.tex",
+            "startOffset": 5684,
+            "endOffset": 5701,
+            "kind": "value"
+        },
+        {
+            "artifactId": "acc",
+            "manuscriptPath": "acadus-plugin/examples/iris-classification/paper/main.tex",
+            "startOffset": 6133,
+            "endOffset": 6150,
+            "kind": "value"
+        },
+        {
+            "artifactId": "precision",
+            "manuscriptPath": "acadus-plugin/examples/iris-classification/paper/main.tex",
+            "startOffset": 6176,
+            "endOffset": 6199,
+            "kind": "value"
+        },
+        {
+            "artifactId": "recall",
+            "manuscriptPath": "acadus-plugin/examples/iris-classification/paper/main.tex",
+            "startOffset": 6225,
+            "endOffset": 6245,
+            "kind": "value"
+        },
+        {
+            "artifactId": "f1",
+            "manuscriptPath": "acadus-plugin/examples/iris-classification/paper/main.tex",
+            "startOffset": 6271,
+            "endOffset": 6287,
+            "kind": "value"
+        },
+        {
+            "artifactId": "best_hidden",
+            "manuscriptPath": "acadus-plugin/examples/iris-classification/paper/main.tex",
+            "startOffset": 6674,
+            "endOffset": 6699,
+            "kind": "value"
+        },
+        {
+            "artifactId": "best_lr",
+            "manuscriptPath": "acadus-plugin/examples/iris-classification/paper/main.tex",
+            "startOffset": 6713,
+            "endOffset": 6734,
+            "kind": "value"
+        },
+        {
+            "artifactId": "acc",
+            "manuscriptPath": "acadus-plugin/examples/iris-classification/paper/main.tex",
+            "startOffset": 6744,
+            "endOffset": 6761,
+            "kind": "value"
+        }
+    ],
+    "fingerprints": {}
+}

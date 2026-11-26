@@ -1,0 +1,17 @@
+.runs-producer,
+.runs-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.runs-producer__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.runs-note {
+  padding: 4px 8px;
+}

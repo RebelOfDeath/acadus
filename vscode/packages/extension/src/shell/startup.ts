@@ -1,0 +1,113 @@
+import {
+  type AcadusWorkspace,
+  type Disposable,
+  ProvenanceGraphServiceKey,
+  StalenessDetectorKey,
+} from '@acadus/core';
+import { maybeOfferPyCharmImport } from '../import';
+import { maybeHintMissingValuesFile } from '../notifications';
+import type { AcadusShell } from './AcadusShell';
+
+/**
+ * One step of the sequence that runs when a folder with a manifest is tracked (parity item XC-47). The
+ * steps run in order, one folder at a time, off the activation path. A step that throws is logged and the
+ * next one runs. Nothing here runs in a folder without a manifest (XC-37).
+ */
+export interface StartupTask {
+  readonly name: string;
+  run(shell: AcadusShell, workspace: AcadusWorkspace): Promise<void> | void;
+}
+
+/**
+ * Rebuild the graph, then compute staleness, as the Kotlin activity does. Skipped silently while the
+ * services are not registered. The log lines name the steps in their order, which the integration test and
+ * a person reading the log can follow.
+ */
+const graphAndStaleness: StartupTask = {
+  name: 'graph and staleness',
+  async run(shell, workspace) {
+    const graph = workspace.tryGet(ProvenanceGraphServiceKey);
+    if (!graph) return;
+    const built = await graph.rebuild();
+    shell.log.info(
+      `${workspace.name}: graph rebuilt, ${built.producers.length} producers and ${built.bindings.length} bindings.`,
+    );
+    const staleness = workspace.tryGet(StalenessDetectorKey);
+    if (!staleness) return;
+    await staleness.recomputeAll();
+    shell.log.info(
+      `${workspace.name}: staleness computed, ${staleness.lastKnownStale().length} not fresh.`,
+    );
+  },
+};
+
+const hintMissingValues: StartupTask = {
+  name: 'missing values file hint',
+  async run(shell, workspace) {
+    await maybeHintMissingValuesFile(workspace, shell.notifications);
+  },
+};
+
+const offerPyCharmImport: StartupTask = {
+  name: 'PyCharm settings import offer',
+  async run(shell, workspace) {
+    await maybeOfferPyCharmImport(shell, workspace);
+  },
+};
+
+/**
+ * The startup steps, in order. A core area that must start work for a tracked folder (resume of runs and
+ * experiments, the Overleaf auto-pull timer, the compile when no PDF exists, the change processor) adds its
+ * step here and starts the work in the step, never in a service constructor.
+ */
+export const STARTUP_TASKS: readonly StartupTask[] = [
+  graphAndStaleness,
+  hintMissingValues,
+  offerPyCharmImport,
+];
+
+/** Runs {@link STARTUP_TASKS} for every folder that gets tracked, now and later. */
+export class StartupRunner implements Disposable {
+  private readonly started = new Set<string>();
+  private readonly subscription: { dispose(): unknown };
+  private disposed = false;
+
+  constructor(
+    private readonly shell: AcadusShell,
+    private readonly tasks: readonly StartupTask[] = STARTUP_TASKS,
+  ) {
+    this.subscription = shell.workspaces.onDidChange((change) => {
+      for (const workspace of change.added) this.schedule(workspace);
+    });
+  }
+
+  /** Run for the folders that are tracked now, after the current activation step finishes. */
+  start(): void {
+    for (const workspace of this.shell.workspaces.list()) this.schedule(workspace);
+  }
+
+  private schedule(workspace: AcadusWorkspace): void {
+    if (this.started.has(workspace.root)) return;
+    this.started.add(workspace.root);
+    // A macrotask, so the startup sequence is never part of the time activate() measures.
+    setTimeout(() => void this.runAll(workspace), 0);
+  }
+
+  private async runAll(workspace: AcadusWorkspace): Promise<void> {
+    for (const task of this.tasks) {
+      if (this.disposed || workspace.isDisposed) return;
+      try {
+        await task.run(this.shell, workspace);
+      } catch (error) {
+        this.shell.log.warn(
+          `Startup step "${task.name}" failed for ${workspace.name}: ${error instanceof Error ? error.message : String(error)}`,
+        );
+      }
+    }
+  }
+
+  dispose(): void {
+    this.disposed = true;
+    this.subscription.dispose();
+  }
+}
