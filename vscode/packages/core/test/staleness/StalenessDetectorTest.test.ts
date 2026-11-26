@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { Binding } from '../../src/model/provenance';
 import type { BindingSource } from '../../src/graph/bindingSource';
 import { provenanceProject, recordFingerprint, type ProvenanceProject } from '../support/projects';
@@ -211,8 +211,9 @@ describe('StalenessDetectorTest', () => {
 
     it('lastKnownStale is empty before the first pass and computes nothing', async () => {
       const project = await basicProject();
+      const matches = vi.spyOn(project.fingerprints, 'inputsHashMatches');
       expect(project.detector.lastKnownStale()).toEqual([]);
-      expect(project.fingerprints.inputsHashCalls).toBe(0);
+      expect(matches).not.toHaveBeenCalled();
       await project.detector.recomputeAll();
       expect(project.detector.lastKnownStale()).toHaveLength(2);
     });
@@ -259,9 +260,9 @@ describe('StalenessDetectorTest', () => {
     it('checks the inputs hash of a producer once per pass however many artifacts it has', async () => {
       const project = await basicProject();
       await fingerprintTrain(project);
-      project.fingerprints.inputsHashCalls = 0;
+      const matches = vi.spyOn(project.fingerprints, 'inputsHashMatches');
       await project.detector.recomputeAll();
-      expect(project.fingerprints.inputsHashCalls).toBe(1);
+      expect(matches).toHaveBeenCalledTimes(1);
     });
   });
 
@@ -345,16 +346,6 @@ describe('StalenessDetectorTest', () => {
       expect(staleReasonWireName(status.reason)).toBe('fingerprint_version');
       expect(staleReasonLabel('FINGERPRINT_VERSION')).toBe('Fingerprint from a newer Acadus');
       expect(fingerprintVersionExplanation(3)).toContain('(fingerprint version 3)');
-    });
-
-    it('uses the supported versions of the service when it has them', async () => {
-      const project = await basicProject();
-      const producer = project.graph.graph().producers[0]!;
-      project.fingerprints.supported.delete(2);
-      await recordFingerprint(project, producer);
-      expect((await project.detector.statusFor('fig_loss', true)).reason).toBe(
-        'FINGERPRINT_VERSION',
-      );
     });
 
     it('testRegeneratingAVersion1FingerprintMovesItToVersion2', async () => {

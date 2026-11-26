@@ -743,12 +743,12 @@ describe('manifest write output format (PRV-14)', () => {
 
   it('keeps CRLF line endings and a byte order mark', async () => {
     const original =
-      '﻿version: 1\r\nproducers:\r\n  - id: train\r\n    script: scripts/train.py\r\n    artifacts: []\r\n';
+      '\uFEFFversion: 1\r\nproducers:\r\n  - id: train\r\n    script: scripts/train.py\r\n    artifacts: []\r\n';
     const { writer, file } = await diskProject(original);
     await writer.declareArtifact({ script: 'x', producerId: 'train', artifact: newFigure });
     const bytes = await readFile(file);
     const text = bytes.toString('utf8');
-    expect(text.startsWith('﻿version: 1\r\n')).toBe(true);
+    expect(text.startsWith('\uFEFFversion: 1\r\n')).toBe(true);
     expect(text.replace(/\r\n/g, '')).not.toContain('\n');
     expect(parseManifestYaml(text.slice(1), 'm').producers[0]!.artifacts).toHaveLength(1);
   });

@@ -13,7 +13,7 @@ import {
   type ToStringOptions,
   type CreateNodeOptions,
 } from 'yaml';
-import { javaDoubleToString } from './javaFormat';
+import { javaDoubleToString } from './javaDouble';
 
 /**
  * YAML as the Kotlin plugin reads it. The plugin loads with SnakeYAML (YAML 1.1) and looks at values as

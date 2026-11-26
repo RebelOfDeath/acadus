@@ -1,12 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { fixturePath } from '@acadus/test-fixtures';
-import {
-  javaDoubleToString,
-  JavaFormatError,
-  javaFormatDouble,
-  kotlinToDoubleOrNull,
-} from '../../src/manifest';
+import { javaDoubleToString } from '../../src/manifest';
+import { JavaFormatError, javaFormatDouble, kotlinToDoubleOrNull } from '../../src/runformat';
 
 interface OracleCase {
   f: string;

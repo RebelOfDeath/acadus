@@ -3,7 +3,7 @@ import type { ManifestParseResult, ManifestProblem } from '../model/problems';
 import type { ArtifactDecl, Producer, ProducerTest } from '../model/provenance';
 import { IDEA_ID, KB_ID } from '../schemas/common';
 import { MAX_TESTS } from '../schemas/manifest';
-import { kotlinIsBlank } from './kotlinText';
+import { kotlinIsBlank } from '../runformat/kotlinText';
 import {
   isYamlList,
   isYamlMap,

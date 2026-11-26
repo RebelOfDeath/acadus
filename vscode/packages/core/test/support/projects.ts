@@ -1,26 +1,26 @@
 import type { AcadusWorkspace } from '../../src/contracts/workspace';
-import { FingerprintServiceKey } from '../../src/contracts/services';
 import {
-  ProvenanceGraphServiceKey,
-  StalenessDetectorKey,
   type ProvenanceGraphService,
+  ProvenanceGraphServiceKey,
   type StalenessDetector,
+  StalenessDetectorKey,
 } from '../../src/contracts/services';
-import type { Fingerprint, Producer } from '../../src/model/provenance';
 import type { ServiceRegistration } from '../../src/contracts/workspace';
+import { registerGitServices } from '../../src/git';
 import { registerGraphServices } from '../../src/graph';
-import { registerManifestServices } from '../../src/manifest';
-import { registerStalenessServices } from '../../src/staleness';
-import { createTestWorkspace, type TestWorkspaceOptions } from '../../src/testing';
-import { SimpleFingerprintService } from './SimpleFingerprintService';
 import type { BindingSource } from '../../src/graph/bindingSource';
 import { BindingSourceKey } from '../../src/graph/bindingSource';
+import { registerManifestServices } from '../../src/manifest';
+import type { Fingerprint, Producer } from '../../src/model/provenance';
+import {
+  FingerprintDetailsKey,
+  type FingerprintServiceDetails,
+  registerRunFormatServices,
+} from '../../src/runformat';
+import { registerStalenessServices } from '../../src/staleness';
+import { createTestWorkspace, type TestWorkspaceOptions } from '../../src/testing';
 
-export const registerSimpleFingerprints: ServiceRegistration = (registry) => {
-  registry.register(FingerprintServiceKey, (workspace) => new SimpleFingerprintService(workspace));
-};
-
-/** A binding source that reports fixed text, for the value-mismatch cases. */
+/** A binding source that reports fixed bindings, for the value-mismatch cases. */
 export function bindingSourceReturning(source: BindingSource): ServiceRegistration {
   return (registry) => registry.register(BindingSourceKey, () => source);
 }
@@ -29,11 +29,15 @@ export interface ProvenanceProject {
   workspace: AcadusWorkspace;
   graph: ProvenanceGraphService;
   detector: StalenessDetector;
-  fingerprints: SimpleFingerprintService;
+  /** The real fingerprint service of workstream C1. */
+  fingerprints: FingerprintServiceDetails;
   platform: ReturnType<typeof createTestWorkspace>['platform'];
 }
 
-/** A workspace with the C2 services, the simple fingerprint service and the given files (project-relative keys). */
+/**
+ * A workspace with the C2 services over the real fingerprint and git services of C1, and the given files
+ * (project-relative keys) in memory unless `platform.fs` says otherwise.
+ */
 export function provenanceProject(
   files: Record<string, string>,
   options: TestWorkspaceOptions & { bindings?: BindingSource } = {},
@@ -50,7 +54,8 @@ export function provenanceProject(
       registerGraphServices,
       registerStalenessServices,
       registerManifestServices,
-      registerSimpleFingerprints,
+      registerRunFormatServices,
+      registerGitServices,
       ...(options.bindings ? [bindingSourceReturning(options.bindings)] : []),
       ...(options.registrations ?? []),
     ],
@@ -60,7 +65,7 @@ export function provenanceProject(
     platform,
     graph: workspace.get(ProvenanceGraphServiceKey),
     detector: workspace.get(StalenessDetectorKey),
-    fingerprints: workspace.get(FingerprintServiceKey) as SimpleFingerprintService,
+    fingerprints: workspace.get(FingerprintDetailsKey),
   };
 }
 
@@ -74,11 +79,13 @@ export async function recordFingerprint(
     producerId: producer.id,
     inputsHash: await project.fingerprints.inputsHash(producer),
     outputsHash: Object.fromEntries(
-      await Promise.all(
-        producer.artifacts.map(
-          async (a) => [a.id, await project.fingerprints.outputHash(a)] as const,
-        ),
-      ),
+      (
+        await Promise.all(
+          producer.artifacts.map(
+            async (a) => [a.id, await project.fingerprints.outputHash(a)] as const,
+          ),
+        )
+      ).filter(([, hash]) => hash !== ''),
     ),
     producedAtCommit: 'abc123',
     producedAtIso: '2026-06-21T10:00:00Z',

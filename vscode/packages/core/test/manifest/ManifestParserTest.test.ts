@@ -388,7 +388,7 @@ describe('ManifestParserTest', () => {
 
     it('reads a UTF-8 manifest with a byte order mark, CRLF line endings and unicode', async () => {
       const text =
-        '﻿version: 1\r\nproducers:\r\n  - id: tränen\r\n    script: scripts/train 1.py\r\n';
+        '\uFEFFversion: 1\r\nproducers:\r\n  - id: tränen\r\n    script: scripts/train 1.py\r\n';
       const result = await parserFor({ [manifestPath]: text }).parseManifestFile();
       expect(result.problems).toEqual([]);
       expect(result.producers[0]).toMatchObject({ id: 'tränen', script: 'scripts/train 1.py' });

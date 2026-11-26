@@ -1,10 +1,13 @@
 import path from 'node:path';
 import type { FileSystem } from '../contracts/fs';
-import type { ProcessRunner } from '../contracts/process';
+import type { AcadusWorkspace } from '../contracts/workspace';
+import { GitHeadKey } from '../git/GitHead';
 import type { JsonObject } from '../model/json';
 import type { ArtifactDecl } from '../model/provenance';
-import { kotlinTrim } from './kotlinText';
-import { isFinishedSummary, readRunRecord, type RunRecordSummary } from './runRecordReader';
+import { kotlinTrim } from '../runformat/kotlinText';
+import type { RunRecord } from '../model/runRecord';
+import { isFinishedRecord } from '../model/runRecord';
+import { parseRunRecord } from '../records/RunRecords';
 
 /**
  * Where acadus-exp keeps an experiment's files, relative to the project (`docs/experiments.md` of acadus-exp),
@@ -209,19 +212,19 @@ export interface Superseded {
   experimentId: string;
   configuration: string;
   /** Finished runs of the configuration that the bound result does not cite, oldest first. */
-  newerRuns: RunRecordSummary[];
+  newerRuns: RunRecord[];
 }
 
 /** The newest of {@link Superseded.newerRuns}. */
-export function latestSupersedingRun(superseded: Superseded): RunRecordSummary {
-  return superseded.newerRuns[superseded.newerRuns.length - 1] as RunRecordSummary;
+export function latestSupersedingRun(superseded: Superseded): RunRecord {
+  return superseded.newerRuns[superseded.newerRuns.length - 1] as RunRecord;
 }
 
 /** The warning text of the Superseded Result inspection. Kotlin: `Superseded.message()`. */
 export function supersededMessage(superseded: Superseded): string {
   const n = superseded.newerRuns.length;
   const latest = latestSupersedingRun(superseded);
-  const at = latest.endedAt ?? latest.timestamp;
+  const at = latest.ended_at ?? latest.timestamp;
   return (
     `This value comes from experiment '${superseded.experimentId}', configuration ${superseded.configuration}, ` +
     `but ${n} newer finished run${n === 1 ? '' : 's'} of that configuration exist${n === 1 ? 's' : ''} ` +
@@ -257,36 +260,13 @@ export function sameParams(a: JsonObject | null, b: JsonObject | null): boolean 
 /** Whether commit `descendant` is `ancestor` or has it among its ancestors. */
 export type IsAncestor = (ancestor: string, descendant: string) => Promise<boolean>;
 
-/**
- * `git merge-base --is-ancestor`, cached per pair. False for anything else, including an unknown commit, no git
- * and a project that is not a repository. Kotlin: `GitHead.isAncestor`. Workstream C1 owns the git helpers;
- * this one is the single call the superseded rule needs.
- */
-export function gitIsAncestor(process: ProcessRunner, root: string): IsAncestor {
-  const cache = new Map<string, boolean>();
-  return async (ancestor, descendant) => {
-    if (ancestor === descendant) return true;
-    const key = `${ancestor}:${descendant}`;
-    const cached = cache.get(key);
-    if (cached !== undefined) return cached;
-    const result = await process.run({
-      argv: ['git', '--no-optional-locks', 'merge-base', '--is-ancestor', ancestor, descendant],
-      cwd: root,
-      timeoutMs: 15_000,
-    });
-    const answer = result.startError === undefined && result.exitCode === 0 && !result.timedOut;
-    cache.set(key, answer);
-    return answer;
-  };
-}
-
 interface CachedRuns {
   stamp: string;
-  records: RunRecordSummary[];
+  records: RunRecord[];
 }
 
-function endOf(record: RunRecordSummary): string | null {
-  return record.endedAt ?? record.timestamp;
+function endOf(record: RunRecord): string | null {
+  return record.ended_at ?? record.timestamp;
 }
 
 /**
@@ -315,7 +295,7 @@ export class ExperimentSupersession {
   ) {}
 
   /** The finished runs of `experimentId` in `.acadus/runs/` (aggregate records excluded), cached until the folder changes. */
-  async finishedRuns(experimentId: string): Promise<RunRecordSummary[]> {
+  async finishedRuns(experimentId: string): Promise<RunRecord[]> {
     const dir = path.join(this.root, '.acadus', 'runs');
     let entries;
     try {
@@ -333,17 +313,17 @@ export class ExperimentSupersession {
     const cached = this.cache.get(experimentId);
     if (cached?.stamp === stamp) return cached.records;
 
-    const records: RunRecordSummary[] = [];
+    const records: RunRecord[] = [];
     for (const entry of entries.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0))) {
       try {
-        const record = readRunRecord(
+        const record = parseRunRecord(
           await this.fs.readText(path.join(dir, entry.name)),
           entry.name.replace(/\.json$/, ''),
         );
         if (
-          record.experimentId === experimentId &&
-          isFinishedSummary(record) &&
-          !record.isAggregate
+          (record.experiment_id ?? null) === experimentId &&
+          isFinishedRecord(record) &&
+          !('aggregate_of' in record)
         ) {
           records.push(record);
         }
@@ -368,17 +348,17 @@ export class ExperimentSupersession {
     const all = await this.finishedRuns(origin.experimentId);
     const cited = new Set(config.runIds);
     const boundEnds = all
-      .filter((r) => cited.has(r.runId))
+      .filter((r) => cited.has(r.run_id))
       .map(endOf)
       .filter((end): end is string => end !== null);
     if (boundEnds.length === 0) return null;
     const boundEnd = boundEnds.reduce((a, b) => (a >= b ? a : b));
-    const newer: RunRecordSummary[] = [];
+    const newer: RunRecord[] = [];
     for (const run of all) {
-      if (cited.has(run.runId)) continue;
-      if (!sameParams(run.params, config.params)) continue;
+      if (cited.has(run.run_id)) continue;
+      if (!sameParams(run.params ?? null, config.params)) continue;
       if ((endOf(run) ?? '') <= boundEnd) continue;
-      if (!(await this.descends(aggregate.commit, run.producedAtCommit))) continue;
+      if (!(await this.descends(aggregate.commit, run.produced_at_commit ?? null))) continue;
       newer.push(run);
     }
     if (newer.length === 0) return null;
@@ -393,23 +373,29 @@ export class ExperimentSupersession {
     origin: Extract<ExperimentOrigin, { kind: 'pinned' }>,
   ): Promise<Superseded | null> {
     const all = await this.finishedRuns(origin.experimentId);
-    const bound = all.find((r) => r.runId === origin.runId);
+    const bound = all.find((r) => r.run_id === origin.runId);
     if (!bound) return null;
     const boundEnd = endOf(bound);
     if (boundEnd === null) return null;
-    const newer: RunRecordSummary[] = [];
+    const newer: RunRecord[] = [];
     for (const run of all) {
-      if (run.runId === bound.runId) continue;
-      if (run.seed !== bound.seed || !sameParams(run.params, bound.params)) continue;
+      if (run.run_id === bound.run_id) continue;
+      if (
+        (run.seed ?? null) !== (bound.seed ?? null) ||
+        !sameParams(run.params ?? null, bound.params ?? null)
+      )
+        continue;
       if ((endOf(run) ?? '') <= boundEnd) continue;
-      if (!(await this.descends(bound.producedAtCommit, run.producedAtCommit))) continue;
+      if (!(await this.descends(bound.produced_at_commit ?? null, run.produced_at_commit ?? null)))
+        continue;
       newer.push(run);
     }
     if (newer.length === 0) return null;
     return {
       experimentId: origin.experimentId,
       configuration:
-        formatExperimentParams(bound.params) + (bound.seed !== null ? `, seed ${bound.seed}` : ''),
+        formatExperimentParams(bound.params ?? null) +
+        (bound.seed !== null && bound.seed !== undefined ? `, seed ${bound.seed}` : ''),
       newerRuns: newer.sort(byEnd),
     };
   }
@@ -421,8 +407,15 @@ export class ExperimentSupersession {
   }
 }
 
-function byEnd(a: RunRecordSummary, b: RunRecordSummary): number {
+function byEnd(a: RunRecord, b: RunRecord): number {
   const x = endOf(a) ?? '';
   const y = endOf(b) ?? '';
   return x < y ? -1 : x > y ? 1 : 0;
+}
+
+/** The superseded rule for `workspace`, asking git through the workspace's `GitHead`. */
+export function experimentSupersessionOf(workspace: AcadusWorkspace): ExperimentSupersession {
+  return new ExperimentSupersession(workspace.platform.fs, workspace.root, (ancestor, descendant) =>
+    workspace.get(GitHeadKey).isAncestor(workspace.root, ancestor, descendant),
+  );
 }

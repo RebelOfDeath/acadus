@@ -1,4 +1,7 @@
 import type { FingerprintService } from '../contracts/services';
+import { FingerprintServiceKey } from '../contracts/services';
+import type { AcadusWorkspace } from '../contracts/workspace';
+import { FingerprintDetailsKey, type FingerprintCheck } from '../runformat/FingerprintService';
 import type { Fingerprint, Producer } from '../model/provenance';
 
 /**
@@ -17,6 +20,29 @@ export interface FingerprintCapabilities {
    * Kotlin: `currentInputsHash`. Without it only version 2 can be shown.
    */
   currentInputsHash?(producer: Producer, version: number): Promise<string>;
+  /**
+   * {@link FingerprintService.inputsHashMatches} with its reason (`matches`, `version`, `supported`,
+   * `recordedByAnotherEnvironment`). `FingerprintServiceDetails.check` of workstream C1.
+   */
+  check?(producer: Producer, fingerprint: Fingerprint): Promise<FingerprintCheck>;
+}
+
+/**
+ * The fingerprint service of a workspace: the one registered as `FingerprintDetailsKey` (C1's service, which is
+ * also the port's instance) or, where only the port is registered (a test double), the port.
+ */
+export function fingerprintServiceOf(workspace: AcadusWorkspace): FingerprintService {
+  return workspace.tryGet(FingerprintDetailsKey) ?? workspace.get(FingerprintServiceKey);
+}
+
+/** `check` of the service when it has it. */
+export function checkFingerprint(
+  service: FingerprintService,
+  producer: Producer,
+  fingerprint: Fingerprint,
+): Promise<FingerprintCheck> | undefined {
+  const capable = service as Capable;
+  return capable.check ? capable.check(producer, fingerprint) : undefined;
 }
 
 type Capable = FingerprintService & FingerprintCapabilities;
@@ -51,4 +77,4 @@ export async function currentInputsHashFor(
   return undefined;
 }
 
-export type { Fingerprint };
+export type { Fingerprint, FingerprintCheck };

@@ -1,14 +1,17 @@
 import type { AcadusWorkspace } from '../contracts/workspace';
 import {
-  FingerprintServiceKey,
   type FingerprintService,
   type ProvenanceGraphService,
   ProvenanceGraphServiceKey,
   type StalenessDetector,
 } from '../contracts/services';
 import type { Fingerprint, Producer, StaleStatus } from '../model/provenance';
-import { kotlinTrim } from '../manifest/kotlinText';
-import { runInPass, supportsFingerprintVersion } from './fingerprintCapabilities';
+import { kotlinTrim } from '../runformat/kotlinText';
+import {
+  fingerprintServiceOf,
+  runInPass,
+  supportsFingerprintVersion,
+} from './fingerprintCapabilities';
 
 /** What one pass keeps so artifacts of one producer do not repeat its work. */
 interface Pass {
@@ -52,7 +55,7 @@ export class StalenessDetectorImpl implements StalenessDetector {
   }
 
   private get fingerprints(): FingerprintService {
-    return this.workspace.get(FingerprintServiceKey);
+    return fingerprintServiceOf(this.workspace);
   }
 
   async statusFor(artifactId: string, fresh = false): Promise<StaleStatus> {

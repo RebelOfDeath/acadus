@@ -7,7 +7,7 @@ import type {
   ProvenanceGraph,
 } from '../model/provenance';
 import { fingerprintSchema } from '../schemas/graph';
-import { quoteJsonString } from '../manifest/JsonSelector';
+import { prettyJson } from '../records/prettyJson';
 
 /**
  * `.acadus/graph.json` as the Kotlin plugin writes and reads it. Kotlin: `ProvenanceGraphService.saveCache`
@@ -22,11 +22,9 @@ import { quoteJsonString } from '../manifest/JsonSelector';
  *   have no default, so they are written even when null.
  */
 
-type Printable = JsonValue | undefined;
-
 /** The properties of a producer that differ from their default, in Kotlin's declaration order. */
-function producerObject(p: Producer): Record<string, Printable> {
-  const out: Record<string, Printable> = { id: p.id, script: p.script };
+function producerObject(p: Producer): Record<string, JsonValue | undefined> {
+  const out: Record<string, JsonValue | undefined> = { id: p.id, script: p.script };
   if (p.interpreter !== 'project') out['interpreter'] = p.interpreter;
   if (p.inputs.length > 0) out['inputs'] = p.inputs;
   out['artifacts'] = p.artifacts.map(artifactObject);
@@ -81,40 +79,17 @@ function fingerprintObject(f: Fingerprint): Record<string, JsonValue> {
   return out;
 }
 
-const INDENT = '    ';
-
-/** `JsonElement` pretty printing of kotlinx.serialization. */
-function print(value: Printable, depth: number): string {
-  if (value === null || value === undefined) return 'null';
-  if (typeof value === 'string') return quoteJsonString(value);
-  if (typeof value === 'number' || typeof value === 'boolean') return String(value);
-  const inner = INDENT.repeat(depth + 1);
-  const outer = INDENT.repeat(depth);
-  if (Array.isArray(value)) {
-    if (value.length === 0) return '[]';
-    return `[\n${value.map((item) => inner + print(item, depth + 1)).join(',\n')}\n${outer}]`;
-  }
-  const entries = Object.entries(value).filter(([, v]) => v !== undefined);
-  if (entries.length === 0) return '{}';
-  return `{\n${entries
-    .map(([key, v]) => `${inner}${quoteJsonString(key)}: ${print(v, depth + 1)}`)
-    .join(',\n')}\n${outer}}`;
-}
-
 /** The text Kotlin's `json.encodeToString(graph)` gives. */
 export function encodeGraph(graph: ProvenanceGraph): string {
   const fingerprints: Record<string, JsonValue> = {};
   for (const [id, fingerprint] of Object.entries(graph.fingerprints)) {
     fingerprints[id] = fingerprintObject(fingerprint);
   }
-  return print(
-    {
-      producers: graph.producers.map(producerObject) as JsonValue[],
-      bindings: graph.bindings.map(bindingObject),
-      fingerprints,
-    },
-    0,
-  );
+  return prettyJson({
+    producers: graph.producers.map(producerObject) as JsonValue[],
+    bindings: graph.bindings.map(bindingObject),
+    fingerprints,
+  });
 }
 
 /** What reading the fingerprints of a `graph.json` found. */

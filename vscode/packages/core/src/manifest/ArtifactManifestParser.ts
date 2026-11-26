@@ -4,8 +4,10 @@ import type { FileSystem } from '../contracts/fs';
 import type { ManifestParseResult, ManifestProblem } from '../model/problems';
 import type { Producer } from '../model/provenance';
 import { parseManifestYaml } from './ManifestParser';
-import { isFinishedSummary, readRunRecord, type RunRecordSummary } from './runRecordReader';
-import { kotlinIsBlank } from './kotlinText';
+import type { RunRecord } from '../model/runRecord';
+import { isFinishedRecord } from '../model/runRecord';
+import { parseRunRecord } from '../records/RunRecords';
+import { kotlinIsBlank } from '../runformat/kotlinText';
 
 /** Project-relative path of the manifest. Kotlin: `AcadusProjectDetector.MANIFEST`. */
 export const MANIFEST = '.acadus/manifest.yaml';
@@ -15,7 +17,7 @@ const RACY_WINDOW_MS = 2000;
 
 interface CachedRecord {
   stamp: string;
-  summary: RunRecordSummary | null;
+  summary: RunRecord | null;
   error: string | null;
 }
 
@@ -105,7 +107,7 @@ export class ArtifactManifestParser {
       throw error;
     }
     const problems: ManifestProblem[] = [];
-    const byProducer = new Map<string, RunRecordSummary>();
+    const byProducer = new Map<string, RunRecord>();
     const names = entries
       .filter((e) => e.type !== 'directory' && e.name.endsWith('.json'))
       .map((e) => e.name)
@@ -125,21 +127,21 @@ export class ArtifactManifestParser {
       // Only a run that finished: a `running` record has no exit code yet. An aggregate record is
       // acadus-exp's account of an `experiment aggregate`; it has no script to run, and its artifact id
       // (`aggregate`) is the same for every experiment.
-      if (isFinishedSummary(record) && !record.isAggregate) {
-        const existing = byProducer.get(record.producerId);
+      if (isFinishedRecord(record) && !('aggregate_of' in record)) {
+        const existing = byProducer.get(record.producer_id);
         if (existing === undefined || (record.timestamp ?? '') > (existing.timestamp ?? '')) {
-          byProducer.set(record.producerId, record);
+          byProducer.set(record.producer_id, record);
         }
       }
     }
     for (const key of this.cache.keys()) if (!seen.has(path.basename(key))) this.cache.delete(key);
 
     const producers: Producer[] = [...byProducer.values()].map((record) => ({
-      id: record.producerId,
+      id: record.producer_id,
       script: record.script ?? '',
       interpreter: 'project',
-      inputs: record.inputs,
-      artifacts: record.artifacts,
+      inputs: record.inputs ?? [],
+      artifacts: record.artifacts ?? [],
       args: [],
       env: {},
       tests: [],
@@ -150,7 +152,7 @@ export class ArtifactManifestParser {
   private async readRecord(
     file: string,
     name: string,
-  ): Promise<'blank' | { summary: RunRecordSummary | null; error: string | null }> {
+  ): Promise<'blank' | { summary: RunRecord | null; error: string | null }> {
     try {
       const stat = await this.fs.stat(file);
       const stamp = stat ? `${stat.mtimeMs}:${stat.size}` : '';
@@ -159,9 +161,9 @@ export class ArtifactManifestParser {
       const content = await this.fs.readText(file);
       // An empty file is a run that has started and not finished: it holds its id until the record replaces it.
       if (kotlinIsBlank(content)) return 'blank';
-      let result: { summary: RunRecordSummary | null; error: string | null };
+      let result: { summary: RunRecord | null; error: string | null };
       try {
-        result = { summary: readRunRecord(content, name.replace(/\.json$/, '')), error: null };
+        result = { summary: parseRunRecord(content, name.replace(/\.json$/, '')), error: null };
       } catch (error) {
         result = { summary: null, error: errorMessage(error) };
       }

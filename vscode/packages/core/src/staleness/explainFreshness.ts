@@ -1,14 +1,12 @@
 import type { AcadusWorkspace } from '../contracts/workspace';
-import {
-  FingerprintServiceKey,
-  ProvenanceGraphServiceKey,
-  StalenessDetectorKey,
-} from '../contracts/services';
+import { ProvenanceGraphServiceKey, StalenessDetectorKey } from '../contracts/services';
 import { isGlobInput } from '../graph/glob';
 import { FileSystemTree } from '../node/FileSystemTree';
 import {
+  checkFingerprint,
   CURRENT_FINGERPRINT_VERSION,
   currentInputsHashFor,
+  fingerprintServiceOf,
   supportsFingerprintVersion,
 } from './fingerprintCapabilities';
 import { fingerprintVersionExplanation, staleReasonLabel } from './messages';
@@ -81,7 +79,7 @@ export async function explainFreshness(
   producerId: string,
 ): Promise<FreshnessReport | undefined> {
   const graphService = workspace.get(ProvenanceGraphServiceKey);
-  const fingerprints = workspace.get(FingerprintServiceKey);
+  const fingerprints = fingerprintServiceOf(workspace);
   const detector = workspace.get(StalenessDetectorKey);
   const graph = graphService.graph();
   const producer = graph.producers.find((p) => p.id === producerId);
@@ -109,13 +107,21 @@ export async function explainFreshness(
     ? await currentInputsHashFor(fingerprints, producer, version)
     : undefined;
   const recordedInputsHash = fingerprint?.inputsHash;
+  // The service says why a version 1 hash does not match (decision L2); without that, a version 1 mismatch
+  // is assumed to be the machine's.
+  const check =
+    fingerprint !== undefined && supported
+      ? ((await checkFingerprint(fingerprints, producer, fingerprint)) ?? undefined)
+      : undefined;
   const inputsHashMatches =
     fingerprint !== undefined && supported
-      ? await fingerprints.inputsHashMatches(producer, fingerprint)
+      ? (check?.matches ?? (await fingerprints.inputsHashMatches(producer, fingerprint)))
       : false;
-
   const recordedByAnotherEnvironment =
-    fingerprint !== undefined && supported && version === 1 && !inputsHashMatches;
+    fingerprint !== undefined &&
+    supported &&
+    !inputsHashMatches &&
+    (check?.recordedByAnotherEnvironment ?? version === 1);
   let inputsLine: string;
   if (!supported) {
     inputsLine = fingerprintVersionExplanation(version);
