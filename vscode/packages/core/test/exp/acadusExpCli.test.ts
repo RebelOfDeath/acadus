@@ -9,6 +9,7 @@ import {
   expArgv,
   registerExpServices,
 } from '../../src/exp';
+import { createTestWorkspace, FakeProcessRunner } from '../../src/testing';
 import { createExpHarness, pathWithoutAcadusExp, type ExpHarness } from './support/harness';
 
 let h: ExpHarness;
@@ -254,5 +255,65 @@ describe('acadus-exp executable detection (RUN-22, DSK-46)', () => {
     expect(ACADUS_EXP_INSTALL_COMMAND).toBe(
       'uv tool install git+https://github.com/JetBrains-Research/acadus-exp.git',
     );
+  });
+});
+
+describe('acadus-exp detection on Windows (RUN-22, a deliberate extension of the Kotlin code)', () => {
+  /** A workspace on a pretend Windows machine whose `findExecutable` knows only the files in `existing`. */
+  function windowsWorkspace(existing: Set<string>) {
+    const asked: string[] = [];
+    const process = new FakeProcessRunner();
+    process.findExecutable = (name: string) => {
+      asked.push(name);
+      return Promise.resolve(existing.has(name) ? `${name}.exe` : undefined);
+    };
+    const { workspace } = createTestWorkspace({
+      root: '/proj',
+      platform: { process },
+      env: { platform: 'win32', homeDir: '/home/me' },
+      registrations: [registerExpServices],
+    });
+    return { cli: workspace.get(AcadusExpKey), asked };
+  }
+
+  it('looks in Scripts of a virtual environment and in %USERPROFILE%\\.local\\bin, and keeps bin as well', async () => {
+    const { cli, asked } = windowsWorkspace(
+      new Set([
+        '/proj/.venv/Scripts/acadus-exp',
+        '/home/me/.local/bin/acadus-exp',
+        '/proj/venv/bin/acadus-exp',
+      ]),
+    );
+    const found = await cli.detect('');
+    expect(found).toEqual([
+      { path: '/home/me/.local/bin/acadus-exp.exe', source: 'uv tool' },
+      { path: '/proj/.venv/Scripts/acadus-exp.exe', source: 'project venv' },
+      { path: '/proj/venv/bin/acadus-exp.exe', source: 'project venv' },
+    ]);
+    expect(asked).toContain('/proj/venv/Scripts/acadus-exp');
+    expect(asked).toContain('/proj/.venv/bin/acadus-exp');
+  });
+
+  it('does not look in Scripts on other platforms', async () => {
+    const asked: string[] = [];
+    const process = new FakeProcessRunner();
+    process.findExecutable = (name: string) => {
+      asked.push(name);
+      return Promise.resolve(undefined);
+    };
+    const { workspace } = createTestWorkspace({
+      root: '/proj',
+      platform: { process },
+      registrations: [registerExpServices],
+    });
+    await workspace.get(AcadusExpKey).detect('');
+    expect(asked.some((name) => name.includes('Scripts'))).toBe(false);
+  });
+
+  it('a configured path with a backslash is a path on Windows and a bare name elsewhere', async () => {
+    const { cli, asked } = windowsWorkspace(new Set(['tools\\acadus-exp']));
+    const found = await cli.detect('tools\\acadus-exp');
+    expect(found[0]).toEqual({ path: 'tools\\acadus-exp.exe', source: 'configured' });
+    expect(asked[0]).toBe('tools\\acadus-exp');
   });
 });
