@@ -18,3 +18,5 @@ export * from './agents';
 export * from './config';
 export * from './ai';
 export * from './implementation';
+export * from './exec';
+export * from './exp';
