@@ -98,7 +98,12 @@ function lineView(line: string, dominant: LineEnding): LineView {
   return view;
 }
 
-function views(lines: readonly string[], from: number, to: number, dominant: LineEnding): LineView[] {
+function views(
+  lines: readonly string[],
+  from: number,
+  to: number,
+  dominant: LineEnding,
+): LineView[] {
   const out: LineView[] = [];
   for (let i = from; i < to; i++) out.push(lineView(lines[i] as string, dominant));
   return out;
@@ -303,7 +308,10 @@ export class ReviewSession {
   }
 
   /** Every line of both sides of one hunk. */
-  expandChange(file: number, hunk: number): { current: LineView[]; incoming: LineView[] } | undefined {
+  expandChange(
+    file: number,
+    hunk: number,
+  ): { current: LineView[]; incoming: LineView[] } | undefined {
     const diff = this.entries[file]?.diff;
     const range = diff?.hunks[hunk];
     if (!diff || !range) return undefined;
@@ -334,11 +342,21 @@ export class ReviewSession {
   }
 }
 
-function buildBlocks(diff: TextDiff, currentEnding: LineEnding, incomingEnding: LineEnding): DiffBlock[] {
+function buildBlocks(
+  diff: TextDiff,
+  currentEnding: LineEnding,
+  incomingEnding: LineEnding,
+): DiffBlock[] {
   const blocks: DiffBlock[] = [];
   const { currentLines, incomingLines, hunks } = diff;
 
-  const equalRun = (current: number, incoming: number, length: number, first: boolean, last: boolean): void => {
+  const equalRun = (
+    current: number,
+    incoming: number,
+    length: number,
+    first: boolean,
+    last: boolean,
+  ): void => {
     if (length <= 0) return;
     const before = first ? 0 : CONTEXT_LINES;
     const after = last ? 0 : CONTEXT_LINES;
@@ -387,8 +405,18 @@ function buildBlocks(diff: TextDiff, currentEnding: LineEnding, incomingEnding: 
       hunk: hunk.index,
       currentStart: hunk.currentStart + 1,
       incomingStart: hunk.incomingStart + 1,
-      current: views(currentLines, hunk.currentStart, hunk.currentStart + shownCurrent, currentEnding),
-      incoming: views(incomingLines, hunk.incomingStart, hunk.incomingStart + shownIncoming, incomingEnding),
+      current: views(
+        currentLines,
+        hunk.currentStart,
+        hunk.currentStart + shownCurrent,
+        currentEnding,
+      ),
+      incoming: views(
+        incomingLines,
+        hunk.incomingStart,
+        hunk.incomingStart + shownIncoming,
+        incomingEnding,
+      ),
       moreCurrent: hunk.currentCount - shownCurrent,
       moreIncoming: hunk.incomingCount - shownIncoming,
       eolOnly: isEolOnly(currentLines, incomingLines, hunk),
@@ -400,7 +428,11 @@ function buildBlocks(diff: TextDiff, currentEnding: LineEnding, incomingEnding: 
   return blocks;
 }
 
-function isEolOnly(current: readonly string[], incoming: readonly string[], hunk: HunkRange): boolean {
+function isEolOnly(
+  current: readonly string[],
+  incoming: readonly string[],
+  hunk: HunkRange,
+): boolean {
   if (hunk.currentCount !== hunk.incomingCount || hunk.currentCount === 0) return false;
   for (let i = 0; i < hunk.currentCount; i++) {
     const a = current[hunk.currentStart + i] as string;

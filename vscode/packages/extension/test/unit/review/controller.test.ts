@@ -60,7 +60,9 @@ describe('ReviewController', () => {
       { readOnly: false, layout: 'inline', post: (m) => posted.push(m), onFinish: () => {} },
     );
     controller.handle({ type: 'ready' });
-    expect(posted[0]).toMatchObject({ init: { applyLabel: 'Migrate', discardLabel: 'Keep mine', layout: 'inline' } });
+    expect(posted[0]).toMatchObject({
+      init: { applyLabel: 'Migrate', discardLabel: 'Keep mine', layout: 'inline' },
+    });
   });
 
   it('applies the state that comes with the apply message and finishes once', () => {
@@ -169,7 +171,11 @@ describe('renderWebviewHtml', () => {
     const attribute = /data-page="([^"]*)"/.exec(html)?.[1] ?? '';
     expect(attribute).not.toContain('<');
     expect(attribute).not.toContain('"');
-    const decoded = attribute.replaceAll('&quot;', '"').replaceAll('&lt;', '<').replaceAll('&gt;', '>').replaceAll('&amp;', '&');
+    const decoded = attribute
+      .replaceAll('&quot;', '"')
+      .replaceAll('&lt;', '<')
+      .replaceAll('&gt;', '>')
+      .replaceAll('&amp;', '&');
     expect(JSON.parse(decoded)).toEqual({ text: '"quoted" <b>' });
   });
 

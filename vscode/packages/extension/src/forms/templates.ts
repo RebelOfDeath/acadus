@@ -9,7 +9,8 @@ export const DEFAULT_TEMPLATES: readonly TemplateInfo[] = [
   {
     id: 'plain',
     name: 'Plain (no venue template)',
-    description: 'A plain article with the Acadus package. Choose this when no venue template is needed yet.',
+    description:
+      'A plain article with the Acadus package. Choose this when no venue template is needed yet.',
     files: [],
   },
   {
@@ -34,13 +35,28 @@ export const DEFAULT_TEMPLATES: readonly TemplateInfo[] = [
     id: 'icml',
     name: 'ICML',
     description: 'The ICML style and bibliography style, with the algorithm packages it needs.',
-    files: ['main.tex', 'icml2026.sty', 'icml2026.bst', 'algorithm.sty', 'algorithmic.sty', 'fancyhdr.sty', 'references.bib'],
+    files: [
+      'main.tex',
+      'icml2026.sty',
+      'icml2026.bst',
+      'algorithm.sty',
+      'algorithmic.sty',
+      'fancyhdr.sty',
+      'references.bib',
+    ],
   },
   {
     id: 'iclr',
     name: 'ICLR (iclr2026_conference)',
     description: 'The ICLR conference style with its bibliography style.',
-    files: ['main.tex', 'iclr2026_conference.sty', 'iclr2026_conference.bst', 'fancyhdr.sty', 'natbib.sty', 'references.bib'],
+    files: [
+      'main.tex',
+      'iclr2026_conference.sty',
+      'iclr2026_conference.bst',
+      'fancyhdr.sty',
+      'natbib.sty',
+      'references.bib',
+    ],
   },
   {
     id: 'aaai',

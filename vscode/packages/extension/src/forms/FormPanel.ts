@@ -59,7 +59,7 @@ export class FormPanel implements vscode.Disposable {
         this.disposed = true;
         this.controller.cancel();
         settle(undefined);
-        this.disposables.forEach((d) => d.dispose());
+        for (const d of this.disposables) d.dispose();
       }),
     );
   }

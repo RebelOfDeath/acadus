@@ -25,8 +25,15 @@ export async function askPromote(
   let stat = 'mean';
   if (options.withStat) {
     const picked = await prompts.pick(
-      PROMOTE_STATISTICS.map((value) => ({ value: value as string, label: value, picked: value === 'mean' })),
-      { title: 'Promote to manuscript (1 of 2): Statistic', placeholder: `Number: ${options.label}` },
+      PROMOTE_STATISTICS.map((value) => ({
+        value,
+        label: value,
+        picked: value === 'mean',
+      })),
+      {
+        title: 'Promote to manuscript (1 of 2): Statistic',
+        placeholder: `Number: ${options.label}`,
+      },
     );
     if (picked === undefined) return undefined;
     stat = picked;

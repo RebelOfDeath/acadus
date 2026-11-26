@@ -10,9 +10,18 @@
 // Needs the `code` binary (VSCODE_BIN overrides the macOS default) and playwright-core.
 import { spawn } from 'node:child_process';
 import { createServer } from 'node:net';
-import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  appendFileSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { setTimeout } from 'node:timers';
 import { build } from 'esbuild';
 import { chromium } from 'playwright-core';
 
@@ -24,13 +33,15 @@ const arg = (name, fallback) => {
   const at = argv.indexOf(`--${name}`);
   return at >= 0 && argv[at + 1] && !argv[at + 1].startsWith('--') ? argv[at + 1] : fallback;
 };
-const themes = { light: 'Default Light Modern', dark: 'Default Dark Modern', hc: 'Default High Contrast' };
+const themes = {
+  light: 'Default Light Modern',
+  dark: 'Default Dark Modern',
+  hc: 'Default High Contrast',
+};
 const selected = arg('theme', 'all') === 'all' ? Object.keys(themes) : [arg('theme', 'all')];
 const only = arg('only', '');
 const outDir = path.resolve(arg('out', path.join(repoRoot, 'docs', 'screenshots', 'review')));
 const bin = process.env.VSCODE_BIN ?? '/Applications/Visual Studio Code.app/Contents/MacOS/Code';
-const width = Number(arg('width', '1440'));
-const height = Number(arg('height', '900'));
 mkdirSync(outDir, { recursive: true });
 
 // Short paths: the IPC socket in the user data directory is limited to about 100 characters.
@@ -99,7 +110,8 @@ async function runTheme(theme) {
   const extensions = path.join(run, 'ext');
   const workspace = path.join(run, 'ws');
   const shotsDir = path.join(run, 'shots');
-  for (const dir of [path.join(userData, 'User'), extensions, workspace, shotsDir]) mkdirSync(dir, { recursive: true });
+  for (const dir of [path.join(userData, 'User'), extensions, workspace, shotsDir])
+    mkdirSync(dir, { recursive: true });
   writeFileSync(
     path.join(userData, 'User', 'settings.json'),
     JSON.stringify({
@@ -155,7 +167,9 @@ async function runTheme(theme) {
     page = browser.contexts()[0]?.pages()[0];
     if (!page) await new Promise((r) => setTimeout(r, 300));
   }
-  page.on('console', (m) => appendFileSync(path.join(run, 'console.log'), `[${m.type()}] ${m.text()}\n`));
+  page.on('console', (m) =>
+    appendFileSync(path.join(run, 'console.log'), `[${m.type()}] ${m.text()}\n`),
+  );
   let seen = 0;
   let done = false;
   const taken = [];
@@ -188,7 +202,9 @@ async function runTheme(theme) {
   }
   if (existsSync(path.join(run, 'console.log'))) {
     const log = readFileSync(path.join(run, 'console.log'), 'utf8');
-    const problems = log.split('\n').filter((l) => /\[(error|pageerror)\]/.test(l) && /acadus|webview|Refused|CSP/i.test(l));
+    const problems = log
+      .split('\n')
+      .filter((l) => /\[(error|pageerror)\]/.test(l) && /acadus|webview|Refused|CSP/i.test(l));
     for (const line of problems.slice(0, 10)) console.warn(`[${theme}] ${line}`);
   }
   console.log(`${theme}: ${done ? 'done' : 'timed out'}, ${taken.length} screenshots`);

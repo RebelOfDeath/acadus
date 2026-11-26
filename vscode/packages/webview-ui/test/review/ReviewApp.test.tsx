@@ -28,9 +28,34 @@ function init(overrides: Partial<ReviewInit> = {}): ReviewInit {
         hunkCount: 2,
         coarse: false,
         blocks: [
-          { kind: 'change', hunk: 0, currentStart: 1, incomingStart: 1, current: [{ t: 'the quick fox' }], incoming: [{ t: 'the slow fox' }], moreCurrent: 0, moreIncoming: 0, eolOnly: false },
-          { kind: 'equal', currentStart: 2, incomingStart: 2, lines: [{ t: 'same' }, { t: 'same too' }] },
-          { kind: 'change', hunk: 1, currentStart: 4, incomingStart: 4, current: [{ t: 'old tail' }], incoming: [{ t: 'new tail' }, { t: 'extra' }], moreCurrent: 0, moreIncoming: 0, eolOnly: false },
+          {
+            kind: 'change',
+            hunk: 0,
+            currentStart: 1,
+            incomingStart: 1,
+            current: [{ t: 'the quick fox' }],
+            incoming: [{ t: 'the slow fox' }],
+            moreCurrent: 0,
+            moreIncoming: 0,
+            eolOnly: false,
+          },
+          {
+            kind: 'equal',
+            currentStart: 2,
+            incomingStart: 2,
+            lines: [{ t: 'same' }, { t: 'same too' }],
+          },
+          {
+            kind: 'change',
+            hunk: 1,
+            currentStart: 4,
+            incomingStart: 4,
+            current: [{ t: 'old tail' }],
+            incoming: [{ t: 'new tail' }, { t: 'extra' }],
+            moreCurrent: 0,
+            moreIncoming: 0,
+            eolOnly: false,
+          },
         ],
       },
       {
@@ -102,7 +127,8 @@ describe('ReviewApp', () => {
     });
   };
 
-  const lastState = (): ReviewWebviewMessage | undefined => [...posted].reverse().find((m) => m.type === 'state');
+  const lastState = (): ReviewWebviewMessage | undefined =>
+    [...posted].reverse().find((m) => m.type === 'state');
 
   beforeEach(() => {
     document.body.replaceChildren();
@@ -172,10 +198,14 @@ describe('ReviewApp', () => {
     await mount();
     await press('j');
     await press('j');
-    expect(root.querySelector('.file-item.selected')?.getAttribute('aria-label')).toContain('notes.txt');
+    expect(root.querySelector('.file-item.selected')?.getAttribute('aria-label')).toContain(
+      'notes.txt',
+    );
     expect(posted).toContainEqual({ type: 'select', file: 1 });
     await press('j');
-    expect(root.querySelector('.file-item.selected')?.getAttribute('aria-label')).toContain('main.tex');
+    expect(root.querySelector('.file-item.selected')?.getAttribute('aria-label')).toContain(
+      'main.tex',
+    );
   });
 
   it('accepts everything in a file with Shift+A and rejects it again with Shift+R', async () => {
@@ -189,11 +219,17 @@ describe('ReviewApp', () => {
   it('switches files with the bracket keys', async () => {
     await mount();
     await press(']');
-    expect(root.querySelector('.file-item.selected')?.getAttribute('aria-label')).toContain('notes.txt');
+    expect(root.querySelector('.file-item.selected')?.getAttribute('aria-label')).toContain(
+      'notes.txt',
+    );
     await press('[');
-    expect(root.querySelector('.file-item.selected')?.getAttribute('aria-label')).toContain('main.tex');
+    expect(root.querySelector('.file-item.selected')?.getAttribute('aria-label')).toContain(
+      'main.tex',
+    );
     await press('[');
-    expect(root.querySelector('.file-item.selected')?.getAttribute('aria-label')).toContain('main.tex');
+    expect(root.querySelector('.file-item.selected')?.getAttribute('aria-label')).toContain(
+      'main.tex',
+    );
   });
 
   it('accepts everything with Accept All and clears it with Reject All', async () => {
@@ -203,7 +239,9 @@ describe('ReviewApp', () => {
     expect(lastState()).toMatchObject({
       state: [{ hunks: [true, true] }, { whole: true }, { hunks: [], whole: false }],
     });
-    await click([...root.querySelectorAll('vscode-button')].find((b) => b.textContent === 'Reject All'));
+    await click(
+      [...root.querySelectorAll('vscode-button')].find((b) => b.textContent === 'Reject All'),
+    );
     expect(lastState()).toMatchObject({
       state: [{ hunks: [false, false] }, { whole: false }, { hunks: [], whole: false }],
     });
@@ -233,11 +271,20 @@ describe('ReviewApp', () => {
   it('sends the state with Apply and with Ctrl+Enter, and discard with the Discard button', async () => {
     await mount();
     await press('a');
-    await click([...root.querySelectorAll('vscode-button')].find((b) => b.textContent === 'Apply Selected Changes'));
-    expect(posted.at(-1)).toMatchObject({ type: 'apply', state: [{ hunks: [true, false] }, {}, {}] });
+    await click(
+      [...root.querySelectorAll('vscode-button')].find(
+        (b) => b.textContent === 'Apply Selected Changes',
+      ),
+    );
+    expect(posted.at(-1)).toMatchObject({
+      type: 'apply',
+      state: [{ hunks: [true, false] }, {}, {}],
+    });
     await press('Enter', { ctrlKey: true });
     expect(posted.at(-1)?.type).toBe('apply');
-    await click([...root.querySelectorAll('vscode-button')].find((b) => b.textContent === 'Discard'));
+    await click(
+      [...root.querySelectorAll('vscode-button')].find((b) => b.textContent === 'Discard'),
+    );
     expect(posted.at(-1)).toEqual({ type: 'discard' });
   });
 
@@ -274,9 +321,21 @@ describe('ReviewApp', () => {
     data.files[0]!.blocks.unshift({ kind: 'hidden', currentStart: 1, incomingStart: 1, count: 30 });
     await mount(data);
     await click(root.querySelector('.hidden-run button'));
-    expect(posted.at(-1)).toEqual({ type: 'expand', file: 0, currentStart: 1, incomingStart: 1, count: 30 });
+    expect(posted.at(-1)).toEqual({
+      type: 'expand',
+      file: 0,
+      currentStart: 1,
+      incomingStart: 1,
+      count: 30,
+    });
     await act(() =>
-      listener?.({ type: 'expanded', file: 0, currentStart: 1, lines: [{ t: 'revealed line' }], remaining: 29 }),
+      listener?.({
+        type: 'expanded',
+        file: 0,
+        currentStart: 1,
+        lines: [{ t: 'revealed line' }],
+        remaining: 29,
+      }),
     );
     expect(root.textContent).toContain('revealed line');
     expect(root.querySelector('.hidden-run')?.textContent).toContain('29 unchanged lines');
@@ -306,6 +365,9 @@ describe('ReviewApp', () => {
     if (change?.kind === 'change') change.current = [{ t: long }];
     await mount(data);
     expect(root.textContent).toContain(long);
-    expect([...root.querySelectorAll('.num')].map((n) => n.textContent).slice(0, 2)).toEqual(['1', '1']);
+    expect([...root.querySelectorAll('.num')].map((n) => n.textContent).slice(0, 2)).toEqual([
+      '1',
+      '1',
+    ]);
   });
 });

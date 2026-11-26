@@ -1,9 +1,7 @@
 // Typings for the @vscode-elements web components used in JSX. Only what the webviews of this package use.
 import 'preact';
 
-type ElementProps = preact.JSX.HTMLAttributes<HTMLElement> & {
-  [attribute: string]: unknown;
-};
+type ElementProps = preact.JSX.HTMLAttributes<HTMLElement> & Record<string, unknown>;
 
 declare module 'preact' {
   namespace JSX {

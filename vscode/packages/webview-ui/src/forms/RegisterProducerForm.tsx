@@ -37,8 +37,8 @@ export function selectedArtifacts(rows: readonly Row[]): DeclaredArtifactValues[
 
 interface Props {
   data: RegisterProducerData;
-  onSubmit(values: RegisterProducerValues): void;
-  onCancel(): void;
+  onSubmit: (values: RegisterProducerValues) => void;
+  onCancel: () => void;
 }
 
 export function RegisterProducerForm({ data, onSubmit, onCancel }: Props) {
@@ -62,8 +62,8 @@ export function RegisterProducerForm({ data, onSubmit, onCancel }: Props) {
       title="Register Script as Producer"
       subtitle={
         <>
-          Declares the artifacts that <code>{data.scriptPath}</code> writes. Check the artifacts to declare. Edit ids,
-          selectors, and formats inline.
+          Declares the artifacts that <code>{data.scriptPath}</code> writes. Check the artifacts to
+          declare. Edit ids, selectors, and formats inline.
         </>
       }
       width="wide"
@@ -76,7 +76,9 @@ export function RegisterProducerForm({ data, onSubmit, onCancel }: Props) {
             Cancel
           </vscode-button>
           <vscode-button
-            onClick={() => onSubmit({ producerId: producerId.trim(), artifacts: selectedArtifacts(rows) })}
+            onClick={() =>
+              onSubmit({ producerId: producerId.trim(), artifacts: selectedArtifacts(rows) })
+            }
           >
             Register Producer
           </vscode-button>
@@ -125,7 +127,10 @@ export function RegisterProducerForm({ data, onSubmit, onCancel }: Props) {
                       update(index, { kind: valueOf(event) === 'figure' ? 'figure' : 'value' })
                     }
                   >
-                    <vscode-option value="figure" selected={row.kind === 'figure' ? true : undefined}>
+                    <vscode-option
+                      value="figure"
+                      selected={row.kind === 'figure' ? true : undefined}
+                    >
                       figure
                     </vscode-option>
                     <vscode-option value="value" selected={row.kind === 'value' ? true : undefined}>

@@ -6,7 +6,7 @@ import { FormShell } from './widgets';
 interface Props {
   data: ExplainFreshnessData;
   rpc: FormRpc;
-  onCancel(): void;
+  onCancel: () => void;
 }
 
 export function ExplainFreshnessForm({ data: initial, rpc, onCancel }: Props) {
@@ -31,6 +31,24 @@ export function ExplainFreshnessForm({ data: initial, rpc, onCancel }: Props) {
       width="wide"
       actions={
         <>
+          {data.offerRegenerate && (
+            <vscode-button
+              secondary
+              disabled={busy}
+              onClick={() => {
+                setBusy(true);
+                rpc
+                  .request('regenerate')
+                  .then(() => refresh())
+                  .catch((error: unknown) => {
+                    setBusy(false);
+                    setFailure(error instanceof Error ? error.message : String(error));
+                  });
+              }}
+            >
+              Regenerate
+            </vscode-button>
+          )}
           <vscode-button secondary disabled={busy} onClick={refresh}>
             Refresh
           </vscode-button>

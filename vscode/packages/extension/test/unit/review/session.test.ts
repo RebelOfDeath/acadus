@@ -27,7 +27,11 @@ describe('prefixFor', () => {
 });
 
 describe('ReviewSession results (PartialAcceptDiffPanel.results)', () => {
-  const modified: ReviewFile = { path: 'main.tex', current: 'a\nb\nc\nd\ne\n', incoming: 'A\nb\nc\nd\nE\n' };
+  const modified: ReviewFile = {
+    path: 'main.tex',
+    current: 'a\nb\nc\nd\ne\n',
+    incoming: 'A\nb\nc\nd\nE\n',
+  };
   const added: ReviewFile = { path: 'new.tex', current: null, incoming: 'new\n' };
   const removed: ReviewFile = { path: 'old.tex', current: 'old\n', incoming: null };
 
@@ -38,8 +42,22 @@ describe('ReviewSession results (PartialAcceptDiffPanel.results)', () => {
         path: 'main.tex',
         content: modified.current,
         hunks: [
-          { index: 0, currentStartLine: 1, currentLineCount: 1, incomingStartLine: 1, incomingLineCount: 1, accepted: false },
-          { index: 1, currentStartLine: 5, currentLineCount: 1, incomingStartLine: 5, incomingLineCount: 1, accepted: false },
+          {
+            index: 0,
+            currentStartLine: 1,
+            currentLineCount: 1,
+            incomingStartLine: 1,
+            incomingLineCount: 1,
+            accepted: false,
+          },
+          {
+            index: 1,
+            currentStartLine: 5,
+            currentLineCount: 1,
+            incomingStartLine: 5,
+            incomingLineCount: 1,
+            accepted: false,
+          },
         ],
         accepted: false,
       },
@@ -61,7 +79,12 @@ describe('ReviewSession results (PartialAcceptDiffPanel.results)', () => {
     const session = new ReviewSession(request(removed));
     expect(session.result().files[0]).toMatchObject({ content: 'old\n', accepted: false });
     session.setFile(0, true);
-    expect(session.result().files[0]).toEqual({ path: 'old.tex', content: null, hunks: [], accepted: true });
+    expect(session.result().files[0]).toEqual({
+      path: 'old.tex',
+      content: null,
+      hunks: [],
+      accepted: true,
+    });
     session.setFile(0, false);
     expect(session.result().files[0]).toMatchObject({ content: 'old\n' });
   });
@@ -78,7 +101,11 @@ describe('ReviewSession results (PartialAcceptDiffPanel.results)', () => {
   it('returns the incoming text for accept all and the current text again for reject all', () => {
     const session = new ReviewSession(request(modified, added, removed));
     session.setAll(true);
-    expect(session.result().files.map((f) => f.content)).toEqual([modified.incoming, 'new\n', null]);
+    expect(session.result().files.map((f) => f.content)).toEqual([
+      modified.incoming,
+      'new\n',
+      null,
+    ]);
     expect(session.counts()).toEqual({ accepted: 4, total: 4 });
     session.setAll(false);
     expect(session.result().files.map((f) => f.content)).toEqual([modified.current, null, 'old\n']);
@@ -113,13 +140,23 @@ describe('ReviewSession results (PartialAcceptDiffPanel.results)', () => {
   it('treats equal contents as identical with nothing to review', () => {
     const session = new ReviewSession(request({ path: 'same', current: 'x\n', incoming: 'x\n' }));
     expect(session.fileViews()[0]?.kind).toBe('identical');
-    expect(session.result().files[0]).toEqual({ path: 'same', content: 'x\n', hunks: [], accepted: false });
+    expect(session.result().files[0]).toEqual({
+      path: 'same',
+      content: 'x\n',
+      hunks: [],
+      accepted: false,
+    });
     expect(session.counts()).toEqual({ accepted: 0, total: 0 });
   });
 
   it('survives a file that is null on both sides', () => {
     const session = new ReviewSession(request({ path: 'ghost', current: null, incoming: null }));
-    expect(session.result().files[0]).toEqual({ path: 'ghost', content: null, hunks: [], accepted: false });
+    expect(session.result().files[0]).toEqual({
+      path: 'ghost',
+      content: null,
+      hunks: [],
+      accepted: false,
+    });
   });
 
   it('handles empty files: an empty current file takes the incoming text through its single hunk', () => {
@@ -133,11 +170,20 @@ describe('ReviewSession results (PartialAcceptDiffPanel.results)', () => {
   it('treats an added empty file as an added file with empty content', () => {
     const session = new ReviewSession(request({ path: 'empty.txt', current: null, incoming: '' }));
     session.setFile(0, true);
-    expect(session.result().files[0]).toEqual({ path: 'empty.txt', content: '', hunks: [], accepted: true });
+    expect(session.result().files[0]).toEqual({
+      path: 'empty.txt',
+      content: '',
+      hunks: [],
+      accepted: true,
+    });
   });
 
   it('shows binary files as not reviewable and never changes them', () => {
-    const binary: ReviewFile = { path: 'fig.png', current: 'PNG\u0000old', incoming: 'PNG\u0000new' };
+    const binary: ReviewFile = {
+      path: 'fig.png',
+      current: 'PNG\u0000old',
+      incoming: 'PNG\u0000new',
+    };
     const addedBinary: ReviewFile = { path: 'new.pdf', current: null, incoming: '%PDF\u0000' };
     const removedBinary: ReviewFile = { path: 'gone.bin', current: '\u0000\u0001', incoming: null };
     const session = new ReviewSession(request(binary, addedBinary, removedBinary));
@@ -157,7 +203,11 @@ describe('ReviewSession results (PartialAcceptDiffPanel.results)', () => {
 
   it('keeps CRLF in lines of rejected hunks and in lines outside the hunks', () => {
     const session = new ReviewSession(
-      request({ path: 'win.tex', current: 'a\r\nb\r\nc\r\nd\r\ne\r\n', incoming: 'a\r\nB\r\nc\r\nd\r\nE\r\n' }),
+      request({
+        path: 'win.tex',
+        current: 'a\r\nb\r\nc\r\nd\r\ne\r\n',
+        incoming: 'a\r\nB\r\nc\r\nd\r\nE\r\n',
+      }),
     );
     session.setHunk(0, 0, true);
     expect(session.result().files[0]?.content).toBe('a\r\nB\r\nc\r\nd\r\ne\r\n');
@@ -172,7 +222,10 @@ describe('ReviewSession results (PartialAcceptDiffPanel.results)', () => {
 
   it('adopts the state a webview sends and ignores entries that do not fit', () => {
     const session = new ReviewSession(request(modified, added));
-    session.adopt([{ hunks: [true, false], whole: false }, { hunks: [], whole: true }]);
+    session.adopt([
+      { hunks: [true, false], whole: false },
+      { hunks: [], whole: true },
+    ]);
     expect(session.state()).toEqual([
       { hunks: [true, false], whole: false },
       { hunks: [], whole: true },
@@ -192,7 +245,10 @@ describe('ReviewSession results (PartialAcceptDiffPanel.results)', () => {
       request({ path: 'kapitel/größe 日本.tex', current: 'α\n', incoming: 'β\n' }),
     );
     session.setFile(0, true);
-    expect(session.result().files[0]).toMatchObject({ path: 'kapitel/größe 日本.tex', content: 'β\n' });
+    expect(session.result().files[0]).toMatchObject({
+      path: 'kapitel/größe 日本.tex',
+      content: 'β\n',
+    });
   });
 });
 
@@ -206,14 +262,24 @@ describe('ReviewSession views', () => {
       ),
     );
     expect(session.fileViews().map((v) => v.prefix)).toEqual(['[~]', '[+]', '[-]']);
-    expect(session.fileViews().map((v) => v.whole?.label)).toEqual([undefined, 'Add this file', 'Delete this file']);
+    expect(session.fileViews().map((v) => v.whole?.label)).toEqual([
+      undefined,
+      'Add this file',
+      'Delete this file',
+    ]);
   });
 
   it('shows only a few lines of context around hunks and hides long unchanged runs', () => {
     const current = numbered(100);
     const incoming = current.replace('line 50\n', 'LINE 50\n');
     const [view] = new ReviewSession(request({ path: 'f', current, incoming })).fileViews();
-    expect(view?.blocks.map((b) => b.kind)).toEqual(['hidden', 'equal', 'change', 'equal', 'hidden']);
+    expect(view?.blocks.map((b) => b.kind)).toEqual([
+      'hidden',
+      'equal',
+      'change',
+      'equal',
+      'hidden',
+    ]);
     const hidden = view?.blocks[0];
     expect(hidden).toMatchObject({ kind: 'hidden', currentStart: 1, count: 49 - CONTEXT_LINES });
     const change = view?.blocks[2];
@@ -224,7 +290,13 @@ describe('ReviewSession views', () => {
     const current = numbered(12);
     const incoming = current.replace('line 3\n', 'X\n').replace('line 9\n', 'Y\n');
     const [view] = new ReviewSession(request({ path: 'f', current, incoming })).fileViews();
-    expect(view?.blocks.map((b) => b.kind)).toEqual(['equal', 'change', 'equal', 'change', 'equal']);
+    expect(view?.blocks.map((b) => b.kind)).toEqual([
+      'equal',
+      'change',
+      'equal',
+      'change',
+      'equal',
+    ]);
   });
 
   it('hides the middle of a long run between two hunks, with context on both sides', () => {
@@ -279,7 +351,9 @@ describe('ReviewSession views', () => {
   });
 
   it('refuses to expand ranges that do not exist', () => {
-    const session = new ReviewSession(request({ path: 'f', current: 'a\nb\n', incoming: 'a\nc\n' }));
+    const session = new ReviewSession(
+      request({ path: 'f', current: 'a\nb\n', incoming: 'a\nc\n' }),
+    );
     expect(session.expand(0, 0, 1)).toBeUndefined();
     expect(session.expand(0, 1, 99)).toBeUndefined();
     expect(session.expand(0, 1.5, 1)).toBeUndefined();
@@ -318,7 +392,9 @@ describe('ReviewSession views', () => {
   });
 
   it('does not call a text change a line ending change', () => {
-    const [view] = new ReviewSession(request({ path: 'f', current: 'a\r\n', incoming: 'b\n' })).fileViews();
+    const [view] = new ReviewSession(
+      request({ path: 'f', current: 'a\r\n', incoming: 'b\n' }),
+    ).fileViews();
     expect(view?.blocks[0]).toMatchObject({ kind: 'change', eolOnly: false });
   });
 

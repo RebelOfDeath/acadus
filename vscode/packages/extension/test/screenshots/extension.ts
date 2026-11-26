@@ -106,14 +106,17 @@ function formShots(): Shot[] {
               'figures/',
               `${o.manuscriptRoot}/main.tex`,
               `${o.manuscriptRoot}/acadus.sty`,
-              ...(o.paperTemplate === 'plain' ? [] : [`${o.manuscriptRoot}/${o.paperTemplate}.cls`]),
+              ...(o.paperTemplate === 'plain'
+                ? []
+                : [`${o.manuscriptRoot}/${o.paperTemplate}.cls`]),
               'CLAUDE.md (appended)',
               '.claude/skills/acadus/SKILL.md',
               '.gitignore (appended)',
               ...(o.createExampleProducer ? ['scripts/example.py'] : []),
               ...(o.appendRequirements ? ['requirements.txt (appended)'] : []),
             ],
-            exists: async (p) => ['CLAUDE.md', 'scripts', '.gitignore', 'data', 'results', 'figures'].includes(p),
+            exists: async (p) =>
+              ['CLAUDE.md', 'scripts', '.gitignore', 'data', 'results', 'figures'].includes(p),
           },
         });
         await shot('form-initialize', 2200);
@@ -155,8 +158,7 @@ function formShots(): Shot[] {
         const result = forms.explainFreshness({
           content: {
             producerId: 'train',
-            text:
-              'accuracy: Input changed\nfig_loss: Input changed\n\nInputs hash CHANGED (fingerprint version 2)\n  Recorded: sha256:5f2b9c0e41d7a…\n  Current:  sha256:a81c07be3399d…',
+            text: 'accuracy: Input changed\nfig_loss: Input changed\n\nInputs hash CHANGED (fingerprint version 2)\n  Recorded: sha256:5f2b9c0e41d7a…\n  Current:  sha256:a81c07be3399d…',
             inputs: [
               { path: 'data/iris.csv', hash: 'sha256:0f3a9d51c2b84…' },
               { path: 'scripts/train.py', hash: 'sha256:c91e7a20b6f53…' },

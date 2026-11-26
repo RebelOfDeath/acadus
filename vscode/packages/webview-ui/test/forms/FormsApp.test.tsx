@@ -12,7 +12,12 @@ import type { FormInit, InitializePreview, SkillView } from '../../src/forms/typ
 
 const TEMPLATES = [
   { id: 'plain', name: 'Plain (no venue template)', description: 'A plain article.', files: [] },
-  { id: 'acm', name: 'ACM (acmart, sigconf)', description: 'The ACM template.', files: ['main.tex', 'acmart.cls'] },
+  {
+    id: 'acm',
+    name: 'ACM (acmart, sigconf)',
+    description: 'The ACM template.',
+    files: ['main.tex', 'acmart.cls'],
+  },
 ];
 
 describe('FormsApp', () => {
@@ -28,7 +33,11 @@ describe('FormsApp', () => {
       (message as { done?: boolean }).done = true;
       const handler = answers[message.name];
       await act(async () => {
-        listener?.({ type: 'response', id: message.id, result: handler ? await handler(message.args) : undefined });
+        listener?.({
+          type: 'response',
+          id: message.id,
+          result: handler ? await handler(message.args) : undefined,
+        });
       });
     }
   };
@@ -52,7 +61,9 @@ describe('FormsApp', () => {
   };
 
   const setText = async (selector: string, value: string, index = 0): Promise<void> => {
-    const element = root.querySelectorAll(selector)[index] as unknown as { value: string } & HTMLElement;
+    const element = root.querySelectorAll(selector)[index] as unknown as {
+      value: string;
+    } & HTMLElement;
     expect(element).toBeTruthy();
     await act(() => {
       element.value = value;
@@ -61,7 +72,9 @@ describe('FormsApp', () => {
   };
 
   const setChecked = async (selector: string, checked: boolean, index = 0): Promise<void> => {
-    const element = root.querySelectorAll(selector)[index] as unknown as { checked: boolean } & HTMLElement;
+    const element = root.querySelectorAll(selector)[index] as unknown as {
+      checked: boolean;
+    } & HTMLElement;
     expect(element).toBeTruthy();
     await act(() => {
       element.checked = checked;
@@ -85,7 +98,8 @@ describe('FormsApp', () => {
   const press = async (label: string): Promise<void> => {
     await act(() => button(label).click());
   };
-  const last = (type: FormWebviewMessage['type']): FormWebviewMessage | undefined => [...posted].reverse().find((m) => m.type === type);
+  const last = (type: FormWebviewMessage['type']): FormWebviewMessage | undefined =>
+    [...posted].reverse().find((m) => m.type === type);
 
   beforeEach(() => {
     document.body.replaceChildren();
@@ -106,7 +120,11 @@ describe('FormsApp', () => {
   });
 
   it('cancels with Escape', async () => {
-    await mount({ kind: 'declareArtifact', title: 'x', data: { scriptPath: 'a.py', candidate: { suggestedId: 'a', kind: 'value', path: 'r.json' } } });
+    await mount({
+      kind: 'declareArtifact',
+      title: 'x',
+      data: { scriptPath: 'a.py', candidate: { suggestedId: 'a', kind: 'value', path: 'r.json' } },
+    });
     await act(() => {
       window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     });
@@ -114,8 +132,16 @@ describe('FormsApp', () => {
   });
 
   describe('Initialize', () => {
-    const preview = (create: string[], extend: string[] = [], keep: string[] = []): InitializePreview => ({ create, extend, keep });
-    const init: FormInit = { kind: 'initialize', title: 'Initialize Research Project', data: { templates: TEMPLATES, folderName: 'my paper' } };
+    const preview = (
+      create: string[],
+      extend: string[] = [],
+      keep: string[] = [],
+    ): InitializePreview => ({ create, extend, keep });
+    const init: FormInit = {
+      kind: 'initialize',
+      title: 'Initialize Research Project',
+      data: { templates: TEMPLATES, folderName: 'my paper' },
+    };
 
     const settle = async (): Promise<void> => {
       await act(async () => {
@@ -144,22 +170,32 @@ describe('FormsApp', () => {
     });
 
     it('shows the three preview groups with their marks', async () => {
-      answers['preview'] = () => preview(['.acadus/manifest.yaml', 'paper/main.tex'], ['CLAUDE.md'], ['scripts/']);
+      answers['preview'] = () =>
+        preview(['.acadus/manifest.yaml', 'paper/main.tex'], ['CLAUDE.md'], ['scripts/']);
       await mount(init);
       await settle();
-      const groups = [...root.querySelectorAll('.preview-group')].map((g) => g.querySelector('h3')?.textContent);
-      expect(groups).toEqual(['Will create', 'Will add a section to', 'Already there, left as it is']);
-      expect([...root.querySelectorAll('.preview-group.create li')].map((li) => li.textContent)).toEqual([
-        '+.acadus/manifest.yaml',
-        '+paper/main.tex',
+      const groups = [...root.querySelectorAll('.preview-group')].map(
+        (g) => g.querySelector('h3')?.textContent,
+      );
+      expect(groups).toEqual([
+        'Will create',
+        'Will add a section to',
+        'Already there, left as it is',
       ]);
+      expect(
+        [...root.querySelectorAll('.preview-group.create li')].map((li) => li.textContent),
+      ).toEqual(['+.acadus/manifest.yaml', '+paper/main.tex']);
     });
 
     it('updates the preview and the template card when the template changes', async () => {
       const asked: unknown[] = [];
       answers['preview'] = (args) => {
         asked.push(args);
-        return preview([(args as { paperTemplate: string }).paperTemplate === 'acm' ? 'paper/acmart.cls' : 'paper/main.tex']);
+        return preview([
+          (args as { paperTemplate: string }).paperTemplate === 'acm'
+            ? 'paper/acmart.cls'
+            : 'paper/main.tex',
+        ]);
       };
       await mount(init);
       await settle();
@@ -218,7 +254,9 @@ describe('FormsApp', () => {
       await act(async () => {
         await Promise.resolve();
       });
-      expect(root.querySelector('[data-testid=preview]')?.textContent).toContain('Preview unavailable');
+      expect(root.querySelector('[data-testid=preview]')?.textContent).toContain(
+        'Preview unavailable',
+      );
     });
 
     it('submits the edited values and cancels without them', async () => {
@@ -246,9 +284,13 @@ describe('FormsApp', () => {
     it('shows the plugin comments next to the options', async () => {
       await mount(init);
       const text = root.textContent ?? '';
-      expect(text).toContain('Bundled venue templates come with their own style-adherence skill and CLAUDE.md guidance.');
+      expect(text).toContain(
+        'Bundled venue templates come with their own style-adherence skill and CLAUDE.md guidance.',
+      );
       expect(text).toContain('Committing produced artifacts preserves the provenance commit hash.');
-      expect(text).toContain("Keep the manuscript root in sync with an Overleaf project's git remote.");
+      expect(text).toContain(
+        "Keep the manuscript root in sync with an Overleaf project's git remote.",
+      );
     });
   });
 
@@ -268,14 +310,24 @@ describe('FormsApp', () => {
     it('lists the candidates checked, with the file name as producer id', async () => {
       await mount(init);
       expect(root.querySelectorAll('tbody tr')).toHaveLength(2);
-      const ids = [...root.querySelectorAll('vscode-textfield')].map((e) => e.getAttribute('value') ?? (e as unknown as { value: string }).value);
+      const ids = [...root.querySelectorAll('vscode-textfield')].map(
+        (e) => e.getAttribute('value') ?? (e as unknown as { value: string }).value,
+      );
       expect(ids).toContain('train');
       expect(ids).toContain('fig_loss');
       await press('Register Producer');
-      expect((last('submit') as { values: { producerId: string; artifacts: unknown[] } }).values).toMatchObject({
+      expect(
+        (last('submit') as { values: { producerId: string; artifacts: unknown[] } }).values,
+      ).toMatchObject({
         producerId: 'train',
         artifacts: [
-          { id: 'fig_loss', kind: 'figure', path: 'figures/loss.png', selector: null, format: null },
+          {
+            id: 'fig_loss',
+            kind: 'figure',
+            path: 'figures/loss.png',
+            selector: null,
+            format: null,
+          },
           { id: 'm', kind: 'value', path: 'results/m.json', selector: null, format: null },
         ],
       });
@@ -320,7 +372,10 @@ describe('FormsApp', () => {
       await mount({
         kind: 'declareArtifact',
         title: 'Declare Artifact',
-        data: { scriptPath: 'scripts/train.py', candidate: { suggestedId: 'acc', kind: 'value', path: 'results/m.json' } },
+        data: {
+          scriptPath: 'scripts/train.py',
+          candidate: { suggestedId: 'acc', kind: 'value', path: 'results/m.json' },
+        },
       });
       const text = root.textContent ?? '';
       for (const hint of [
@@ -336,7 +391,13 @@ describe('FormsApp', () => {
       await press('Declare Artifact');
       expect((last('submit') as { values: unknown }).values).toEqual({
         producerId: 'train',
-        artifact: { id: 'acc', kind: 'figure', path: 'results/m.json', selector: '$.acc', format: null },
+        artifact: {
+          id: 'acc',
+          kind: 'figure',
+          path: 'results/m.json',
+          selector: '$.acc',
+          format: null,
+        },
         extraInputs: ['data/a.csv', 'data/b.csv'],
       });
     });
@@ -369,7 +430,10 @@ describe('FormsApp', () => {
     });
 
     it('refreshes by asking the host and replaces the content', async () => {
-      answers['refresh'] = () => ({ ...data, text: 'acc: fresh\n\nInputs hash: MATCH (fingerprint version 2)' });
+      answers['refresh'] = () => ({
+        ...data,
+        text: 'acc: fresh\n\nInputs hash: MATCH (fingerprint version 2)',
+      });
       await mount({ kind: 'explainFreshness', title: 'x', data });
       await press('Refresh');
       await respond();
@@ -388,21 +452,33 @@ describe('FormsApp', () => {
     const init: FormInit = {
       kind: 'recordResult',
       title: 't',
-      data: { experimentId: 'exp-1', idea: 'idea-x-abcdef@2', finished: 3, planned: 4, outcomes: ['supports', 'contradicts', 'mixed', 'inconclusive'] },
+      data: {
+        experimentId: 'exp-1',
+        idea: 'idea-x-abcdef@2',
+        finished: 3,
+        planned: 4,
+        outcomes: ['supports', 'contradicts', 'mixed', 'inconclusive'],
+      },
     };
 
     it('says what is cited and tested', async () => {
       await mount(init);
-      expect(root.querySelector('.form-subtitle')?.textContent).toBe('Cites 3 finished of 4 planned runs; testing idea-x-abcdef@2.');
-      await mount({ ...init, data: { ...init.data, idea: '' } } as FormInit);
-      expect(root.querySelector('.form-subtitle')?.textContent).toContain('the idea version in the experiment file (none is declared)');
+      expect(root.querySelector('.form-subtitle')?.textContent).toBe(
+        'Cites 3 finished of 4 planned runs; testing idea-x-abcdef@2.',
+      );
+      await mount({ ...init, data: { ...init.data, idea: '' } });
+      expect(root.querySelector('.form-subtitle')?.textContent).toContain(
+        'the idea version in the experiment file (none is declared)',
+      );
     });
 
     it('requires a statement and shows the plugin message', async () => {
       await mount(init);
       await press('Record result');
       expect(last('submit')).toBeUndefined();
-      expect(root.querySelector('[role=alert]')?.textContent).toBe('Write what the experiment showed.');
+      expect(root.querySelector('[role=alert]')?.textContent).toBe(
+        'Write what the experiment showed.',
+      );
       await setText('#statement', '  It held on all seeds.  ');
       await choose('#outcome', 'mixed');
       await setText('#tests', ' idea-x-abcdef@2 ');
@@ -426,19 +502,39 @@ describe('FormsApp', () => {
       title: 't',
       data: {
         drafts: [
-          { kind: 'edit', ideaId: 'idea-a-abcdef', type: 'idea', label: '', statement: 'New statement.', rationale: 'Because.' },
-          { kind: 'suggest', ideaId: 'idea-a-abcdef', type: 'question', label: 'Why?', statement: 'Does it scale?', rationale: 'Open.' },
+          {
+            kind: 'edit',
+            ideaId: 'idea-a-abcdef',
+            type: 'idea',
+            label: '',
+            statement: 'New statement.',
+            rationale: 'Because.',
+          },
+          {
+            kind: 'suggest',
+            ideaId: 'idea-a-abcdef',
+            type: 'question',
+            label: 'Why?',
+            statement: 'Does it scale?',
+            rationale: 'Open.',
+          },
         ],
       },
     };
 
     it('names the drafts as the plugin does and files both by default', async () => {
       await mount(init);
-      const labels = [...root.querySelectorAll('vscode-checkbox')].map((c) => c.getAttribute('label'));
+      const labels = [...root.querySelectorAll('vscode-checkbox')].map((c) =>
+        c.getAttribute('label'),
+      );
       expect(labels).toEqual(['Edit of idea-a-abcdef (statement)', 'Suggest a question']);
       expect(root.textContent).toContain('New statement');
       await press('File selected');
-      expect((last('submit') as { values: { drafts: { index: number }[] } }).values.drafts.map((d) => d.index)).toEqual([0, 1]);
+      expect(
+        (last('submit') as { values: { drafts: { index: number }[] } }).values.drafts.map(
+          (d) => d.index,
+        ),
+      ).toEqual([0, 1]);
     });
 
     it('files only the edited draft when the other is unchecked', async () => {
@@ -472,15 +568,23 @@ describe('FormsApp', () => {
       installed: false,
       ...over,
     });
-    const init = (skills: SkillView[] | undefined): FormInit => ({ kind: 'skillRegistry', title: 't', data: { skills } });
+    const init = (skills: SkillView[] | undefined): FormInit => ({
+      kind: 'skillRegistry',
+      title: 't',
+      data: { skills },
+    });
 
     it('shows the first entry selected with its attribution and the install button', async () => {
       await mount(init([skill()]));
-      expect(root.querySelector('.skill-item.selected')?.textContent).toContain('LaTeX Writing Advice');
+      expect(root.querySelector('.skill-item.selected')?.textContent).toContain(
+        'LaTeX Writing Advice',
+      );
       expect(root.querySelector('.attribution')?.textContent).toBe(
         'Adapted with attribution from Diomidis Spinellis -- latex-advice, licensed under CC BY-SA 4.0.',
       );
-      expect(root.querySelector('.status-line')?.textContent).toBe('Not installed in this project yet.');
+      expect(root.querySelector('.status-line')?.textContent).toBe(
+        'Not installed in this project yet.',
+      );
       expect(button('Add to Project')).toBeTruthy();
     });
 
@@ -489,9 +593,13 @@ describe('FormsApp', () => {
       await mount(init([skill()]));
       await press('Add to Project');
       await respond();
-      expect(posted.find((m) => m.type === 'request' && m.name === 'install')).toMatchObject({ args: 'latex-advice' });
+      expect(posted.find((m) => m.type === 'request' && m.name === 'install')).toMatchObject({
+        args: 'latex-advice',
+      });
       expect(root.querySelector('.skill-item')?.textContent).toContain('installed');
-      expect(root.querySelector('.status-line')?.textContent).toBe('Installed at .claude/skills/latex-advice/SKILL.md.');
+      expect(root.querySelector('.status-line')?.textContent).toBe(
+        'Installed at .claude/skills/latex-advice/SKILL.md.',
+      );
       expect(button('Remove from Project')).toBeTruthy();
     });
 
@@ -507,7 +615,10 @@ describe('FormsApp', () => {
       await mount(init([skill()]));
       await setText('.registry-search', 'zzz');
       expect(root.querySelectorAll('.skill-item')).toHaveLength(0);
-      const disabled = [...root.querySelectorAll('.detail-actions vscode-button')].map((b) => b.hasAttribute('disabled') || (b as unknown as { disabled?: boolean }).disabled === true);
+      const disabled = [...root.querySelectorAll('.detail-actions vscode-button')].map(
+        (b) =>
+          b.hasAttribute('disabled') || (b as unknown as { disabled?: boolean }).disabled === true,
+      );
       expect(disabled).toEqual([true, true]);
       await setText('.registry-search', 'HYGIENE');
       expect(root.querySelectorAll('.skill-item')).toHaveLength(1);

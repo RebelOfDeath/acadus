@@ -7,12 +7,12 @@ import type { DiffBlock, FileState, LineView, ReviewFileView, ReviewLayout } fro
 type ChangeBlock = Extract<DiffBlock, { kind: 'change' }>;
 
 export interface DiffHandlers {
-  onSetHunk(file: number, hunk: number, accepted: boolean): void;
-  onSetWhole(file: number, accepted: boolean): void;
-  onFocusStop(stop: Cursor): void;
-  onExpand(file: ReviewFileView, block: Extract<DiffBlock, { kind: 'hidden' }>): void;
-  onExpandChange(file: ReviewFileView, hunk: number): void;
-  onExpandWhole(file: ReviewFileView): void;
+  onSetHunk: (file: number, hunk: number, accepted: boolean) => void;
+  onSetWhole: (file: number, accepted: boolean) => void;
+  onFocusStop: (stop: Cursor) => void;
+  onExpand: (file: ReviewFileView, block: Extract<DiffBlock, { kind: 'hidden' }>) => void;
+  onExpandChange: (file: ReviewFileView, hunk: number) => void;
+  onExpandWhole: (file: ReviewFileView) => void;
 }
 
 interface DiffViewProps {
@@ -69,7 +69,9 @@ export function DiffView({ file, state, layout, readOnly, cursor, handlers }: Di
               layout={layout}
               readOnly={readOnly}
               accepted={block.kind === 'change' ? state?.hunks[block.hunk] === true : false}
-              focused={block.kind === 'change' && cursor?.file === file.id && cursor.hunk === block.hunk}
+              focused={
+                block.kind === 'change' && cursor?.file === file.id && cursor.hunk === block.hunk
+              }
               handlers={handlers}
             />
           ))}
@@ -78,7 +80,15 @@ export function DiffView({ file, state, layout, readOnly, cursor, handlers }: Di
   }
 }
 
-function Notice({ icon, title, children }: { icon: string; title: string; children: ComponentChildren }) {
+function Notice({
+  icon,
+  title,
+  children,
+}: {
+  icon: string;
+  title: string;
+  children: ComponentChildren;
+}) {
   return (
     <div class="notice">
       <Codicon name={icon} />
@@ -231,12 +241,22 @@ function ChangeView({ block, file, layout, readOnly, accepted, focused, handlers
                 key={i}
                 left={
                   block.current[i]
-                    ? { n: block.currentStart + i, line: block.current[i] as LineView, span: currentSpans.get(i), kind: 'removed' }
+                    ? {
+                        n: block.currentStart + i,
+                        line: block.current[i],
+                        span: currentSpans.get(i),
+                        kind: 'removed',
+                      }
                     : undefined
                 }
                 right={
                   block.incoming[i]
-                    ? { n: block.incomingStart + i, line: block.incoming[i] as LineView, span: incomingSpans.get(i), kind: 'added' }
+                    ? {
+                        n: block.incomingStart + i,
+                        line: block.incoming[i],
+                        span: incomingSpans.get(i),
+                        kind: 'added',
+                      }
                     : undefined
                 }
               />
@@ -344,7 +364,15 @@ const ENDING_LABEL: Record<string, string> = {
   none: 'No newline at end of file',
 };
 
-function LineText({ line, span, kind }: { line: LineView; span?: Span | undefined; kind?: 'added' | 'removed' | undefined }) {
+function LineText({
+  line,
+  span,
+  kind,
+}: {
+  line: LineView;
+  span?: Span | undefined;
+  kind?: 'added' | 'removed' | undefined;
+}) {
   const text = line.t;
   const content =
     span && span.to > span.from ? (
@@ -396,7 +424,7 @@ function WholeFileView({
             <input
               type="checkbox"
               checked={checked}
-              onChange={(event) => handlers.onSetWhole(file.id, (event.currentTarget as HTMLInputElement).checked)}
+              onChange={(event) => handlers.onSetWhole(file.id, event.currentTarget.checked)}
             />
             <span>{whole.label}</span>
           </label>

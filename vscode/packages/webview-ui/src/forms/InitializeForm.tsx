@@ -17,8 +17,8 @@ export const INITIALIZE_DEFAULTS: InitializeValues = {
 interface Props {
   data: InitializeData;
   rpc: FormRpc;
-  onSubmit(values: InitializeValues): void;
-  onCancel(): void;
+  onSubmit: (values: InitializeValues) => void;
+  onCancel: () => void;
 }
 
 const GROUPS: { key: 'create' | 'extend' | 'keep'; title: string; mark: string; icon: string }[] = [
@@ -28,7 +28,10 @@ const GROUPS: { key: 'create' | 'extend' | 'keep'; title: string; mark: string; 
 ];
 
 export function InitializeForm({ data, rpc, onSubmit, onCancel }: Props) {
-  const [values, setValues] = useState<InitializeValues>({ ...INITIALIZE_DEFAULTS, ...data.initial });
+  const [values, setValues] = useState<InitializeValues>({
+    ...INITIALIZE_DEFAULTS,
+    ...data.initial,
+  });
   const [preview, setPreview] = useState<InitializePreviewReply | 'loading'>('loading');
   const latest = useRef(0);
   const template = data.templates.find((t) => t.id === values.paperTemplate) ?? data.templates[0];
@@ -80,7 +83,8 @@ export function InitializeForm({ data, rpc, onSubmit, onCancel }: Props) {
       subtitle={
         data.folderName ? (
           <>
-            Sets up Acadus in <strong>{data.folderName}</strong>. Nothing that exists is overwritten.
+            Sets up Acadus in <strong>{data.folderName}</strong>. Nothing that exists is
+            overwritten.
           </>
         ) : (
           'Sets up Acadus in this folder. Nothing that exists is overwritten.'
@@ -118,7 +122,8 @@ export function InitializeForm({ data, rpc, onSubmit, onCancel }: Props) {
             <p>{template.description}</p>
             {template.files.length > 0 && (
               <p class="template-files">
-                Puts {template.files.map((file, i) => (
+                Puts{' '}
+                {template.files.map((file, i) => (
                   <>
                     {i > 0 && ', '}
                     <code>{file}</code>

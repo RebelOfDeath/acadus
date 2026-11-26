@@ -1,5 +1,6 @@
 // The actions behind the Register Producer and Declare Artifact forms: what the plugin's
 // `RegisterProducerAction` and `DeclareArtifactIntention` do around their dialogs (PRV-17, A1, A2).
+import { ManifestUnreadableError } from '@acadus/core';
 import type { ArtifactDecl, ManifestWriteService, Producer, Prompts } from '@acadus/core';
 import type {
   ArtifactCandidateData,
@@ -25,14 +26,18 @@ function toDecl(artifact: {
   };
 }
 
-export type RegisterProducerResult = 'no-candidates' | 'cancelled' | 'nothing-selected' | 'registered' | 'failed';
+export type RegisterProducerResult =
+  'no-candidates' | 'cancelled' | 'nothing-selected' | 'registered' | 'failed';
 
 export interface RegisterProducerDeps {
   /** Script path relative to the folder, with `/`. */
   scriptPath: string;
   /** What the scan of the file found (C2, `PythonArtifactHeuristics`). */
   candidates: readonly ArtifactCandidateData[];
-  form(data: { scriptPath: string; candidates: ArtifactCandidateData[] }): Promise<RegisterProducerValues | undefined>;
+  form(data: {
+    scriptPath: string;
+    candidates: ArtifactCandidateData[];
+  }): Promise<RegisterProducerValues | undefined>;
   manifest: Pick<ManifestWriteService, 'registerProducer'>;
   prompts: Notifier;
 }
@@ -41,7 +46,9 @@ export interface RegisterProducerDeps {
  * Register as Producer. With no candidates it says so and writes nothing. A form with no row checked also
  * writes nothing, as in the plugin. A manifest that cannot be written is reported, not thrown.
  */
-export async function registerProducerFlow(deps: RegisterProducerDeps): Promise<RegisterProducerResult> {
+export async function registerProducerFlow(
+  deps: RegisterProducerDeps,
+): Promise<RegisterProducerResult> {
   const { scriptPath, candidates, prompts } = deps;
   if (candidates.length === 0) {
     await prompts.notify({
@@ -73,6 +80,8 @@ export async function registerProducerFlow(deps: RegisterProducerDeps): Promise<
     });
     return 'registered';
   } catch (error) {
+    // Only an unreadable manifest is reported here, as in the plugin; anything else is a bug and propagates.
+    if (!(error instanceof ManifestUnreadableError)) throw error;
     void prompts.notify({
       level: 'error',
       message: 'Producer not registered.',
@@ -94,14 +103,19 @@ export type DeclareArtifactResult = 'cancelled' | 'declared' | 'failed';
 export interface DeclareArtifactDeps {
   scriptPath: string;
   candidate: ArtifactCandidateData;
-  form(data: { scriptPath: string; candidate: ArtifactCandidateData }): Promise<DeclareArtifactValues | undefined>;
+  form(data: {
+    scriptPath: string;
+    candidate: ArtifactCandidateData;
+  }): Promise<DeclareArtifactValues | undefined>;
   manifest: Pick<ManifestWriteService, 'declareArtifact'>;
   prompts: Notifier;
-  copyToClipboard(text: string): Promise<unknown> | unknown;
+  copyToClipboard(text: string): unknown;
 }
 
 /** Declare as artifact: write the manifest entry, copy the anchor with the id that was written, and say so. */
-export async function declareArtifactFlow(deps: DeclareArtifactDeps): Promise<DeclareArtifactResult> {
+export async function declareArtifactFlow(
+  deps: DeclareArtifactDeps,
+): Promise<DeclareArtifactResult> {
   const { scriptPath, candidate, prompts } = deps;
   const values = await deps.form({ scriptPath, candidate });
   if (!values) return 'cancelled';
@@ -124,6 +138,7 @@ export async function declareArtifactFlow(deps: DeclareArtifactDeps): Promise<De
     });
     return 'declared';
   } catch (error) {
+    if (!(error instanceof ManifestUnreadableError)) throw error;
     void prompts.notify({
       level: 'error',
       message: 'Artifact not declared.',

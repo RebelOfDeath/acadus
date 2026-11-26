@@ -31,4 +31,4 @@ export interface SkillRegistryPort {
 }
 
 /** Opens a web address in the user's browser. */
-export type OpenExternal = (url: string) => Promise<unknown> | unknown;
+export type OpenExternal = (url: string) => unknown;

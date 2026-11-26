@@ -9,8 +9,8 @@ export function validateStatement(statement: string): string | undefined {
 
 interface Props {
   data: RecordResultData;
-  onSubmit(values: RecordResultValues): void;
-  onCancel(): void;
+  onSubmit: (values: RecordResultValues) => void;
+  onCancel: () => void;
 }
 
 export function RecordResultForm({ data, onSubmit, onCancel }: Props) {

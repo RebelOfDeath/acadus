@@ -64,13 +64,15 @@ export class ReviewPanel implements vscode.Disposable {
       styleUri: webview.asWebviewUri(vscode.Uri.joinPath(mediaRoot, 'review.css')).toString(),
     });
     this.disposables.push(
-      webview.onDidReceiveMessage((message: ReviewWebviewMessage) => this.controller.handle(message)),
+      webview.onDidReceiveMessage((message: ReviewWebviewMessage) =>
+        this.controller.handle(message),
+      ),
       // Closing the tab is a discard, as closing the plugin's dialog is.
       this.panel.onDidDispose(() => {
         this.disposed = true;
         this.controller.discard();
         settle(undefined);
-        this.disposables.forEach((d) => d.dispose());
+        for (const d of this.disposables) d.dispose();
       }),
     );
   }

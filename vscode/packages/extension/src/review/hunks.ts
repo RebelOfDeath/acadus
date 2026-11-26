@@ -144,8 +144,7 @@ export function diffLineArrays(a: readonly string[], b: readonly string[]): Text
   let ai = 0;
   let bi = 0;
   let open: HunkRange | undefined;
-  for (let k = 0; k < ops.length; k++) {
-    const op = ops[k];
+  for (const op of ops) {
     if (op === 0) {
       open = undefined;
       ai++;

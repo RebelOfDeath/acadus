@@ -52,9 +52,14 @@ export interface FormsService {
   explainFreshness(args: {
     content: ExplainFreshnessData;
     refresh?: () => Promise<ExplainFreshnessData>;
+    /** Runs when the user presses Regenerate (shown when `content.offerRegenerate`); the view refreshes after it. */
+    regenerate?: () => Promise<unknown>;
   }): Promise<void>;
   /** The skill registry (SUP-30). Without a registry (no open project) it says so. Resolves when closed. */
-  skillRegistry(args: { registry: SkillRegistryPort | undefined; openExternal?: OpenExternal }): Promise<void>;
+  skillRegistry(args: {
+    registry: SkillRegistryPort | undefined;
+    openExternal?: OpenExternal;
+  }): Promise<void>;
   /** Record Result (IDX-22). */
   recordResult(data: RecordResultData): Promise<RecordResultValues | undefined>;
   /** Feedback (IMP-17). */
@@ -101,14 +106,24 @@ export function registerForms(context: FormsContext): FormsService {
       const raw = await open(
         { kind: 'initialize', title: 'Initialize Research Project', data },
         {
-          preview: (args): Promise<InitializePreviewReply> => initializePreviewReply(preview, args, list),
+          preview: (args): Promise<InitializePreviewReply> =>
+            initializePreviewReply(preview, args, list),
         },
       );
-      return raw === undefined ? undefined : parseInitializeValues(raw, list.map((t) => t.id));
+      return raw === undefined
+        ? undefined
+        : parseInitializeValues(
+            raw,
+            list.map((t) => t.id),
+          );
     },
 
     async registerProducer(data) {
-      const raw = await open({ kind: 'registerProducer', title: 'Register Script as Producer', data });
+      const raw = await open({
+        kind: 'registerProducer',
+        title: 'Register Script as Producer',
+        data,
+      });
       return raw === undefined ? undefined : parseRegisterProducerValues(raw);
     },
 
@@ -117,25 +132,31 @@ export function registerForms(context: FormsContext): FormsService {
       return raw === undefined ? undefined : parseDeclareArtifactValues(raw);
     },
 
-    async explainFreshness({ content, refresh }) {
+    async explainFreshness({ content, refresh, regenerate }) {
       await open(
         { kind: 'explainFreshness', title: `Freshness for '${content.producerId}'`, data: content },
-        refresh ? { refresh: () => refresh() } : {},
+        {
+          ...(refresh ? { refresh: () => refresh() } : {}),
+          ...(regenerate ? { regenerate: async () => void (await regenerate()) } : {}),
+        },
       );
     },
 
     async skillRegistry({ registry, openExternal }) {
-      const external: OpenExternal = openExternal ?? ((url) => vscode.env.openExternal(vscode.Uri.parse(url)));
+      const external: OpenExternal =
+        openExternal ?? ((url) => vscode.env.openExternal(vscode.Uri.parse(url)));
       let skills: readonly SkillView[] = registry ? await registry.list() : [];
       const handlers: FormHandlers = registry
         ? {
             list: async () => (skills = await registry.list()),
             install: async (id) => {
-              if (typeof id === 'string' && skills.some((s) => s.id === id)) await registry.install(id);
+              if (typeof id === 'string' && skills.some((s) => s.id === id))
+                await registry.install(id);
               return (skills = await registry.list());
             },
             uninstall: async (id) => {
-              if (typeof id === 'string' && skills.some((s) => s.id === id)) await registry.uninstall(id);
+              if (typeof id === 'string' && skills.some((s) => s.id === id))
+                await registry.uninstall(id);
               return (skills = await registry.list());
             },
             openSource: async (id) => {
@@ -157,12 +178,20 @@ export function registerForms(context: FormsContext): FormsService {
     },
 
     async recordResult(data) {
-      const raw = await open({ kind: 'recordResult', title: `Record experiment ${data.experimentId} as a result`, data });
+      const raw = await open({
+        kind: 'recordResult',
+        title: `Record experiment ${data.experimentId} as a result`,
+        data,
+      });
       return raw === undefined ? undefined : parseRecordResultValues(raw, data.outcomes);
     },
 
     async feedback(data) {
-      const raw = await open({ kind: 'feedback', title: 'Feed what was learned back to the idea', data });
+      const raw = await open({
+        kind: 'feedback',
+        title: 'Feed what was learned back to the idea',
+        data,
+      });
       return raw === undefined ? undefined : parseFeedbackValues(raw, data.drafts.length);
     },
   };

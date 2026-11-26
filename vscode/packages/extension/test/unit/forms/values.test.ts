@@ -38,7 +38,12 @@ describe('parseInitializeValues', () => {
   });
 
   it('uses the plugin defaults for what is missing or of the wrong type, and plain for an unknown template', () => {
-    expect(parseInitializeValues({ paperTemplate: 'nope', initGit: 'yes', manuscriptRoot: 3 }, templates)).toEqual({
+    expect(
+      parseInitializeValues(
+        { paperTemplate: 'nope', initGit: 'yes', manuscriptRoot: 3 },
+        templates,
+      ),
+    ).toEqual({
       manuscriptRoot: 'paper',
       paperTemplate: 'plain',
       createExampleProducer: false,
@@ -50,13 +55,14 @@ describe('parseInitializeValues', () => {
   });
 
   it('refuses anything that is not an object', () => {
-    for (const bad of [null, undefined, 'x', 5, [], [{}]]) expect(parseInitializeValues(bad, templates)).toBeUndefined();
+    for (const bad of [null, undefined, 'x', 5, [], [{}]])
+      expect(parseInitializeValues(bad, templates)).toBeUndefined();
   });
 
   it('keeps a manuscript root with spaces and unicode as it is', () => {
-    expect(parseInitializeValues({ manuscriptRoot: 'Arbeit 日本/paper' }, templates)?.manuscriptRoot).toBe(
-      'Arbeit 日本/paper',
-    );
+    expect(
+      parseInitializeValues({ manuscriptRoot: 'Arbeit 日本/paper' }, templates)?.manuscriptRoot,
+    ).toBe('Arbeit 日本/paper');
   });
 
   it('treats a blank root as paper when the scaffold runs', () => {
@@ -82,7 +88,13 @@ describe('parseRegisterProducerValues', () => {
       parseRegisterProducerValues({
         producerId: '  train ',
         artifacts: [
-          { id: ' fig_loss ', kind: 'figure', path: ' figures/loss.png ', selector: '  ', format: '' },
+          {
+            id: ' fig_loss ',
+            kind: 'figure',
+            path: ' figures/loss.png ',
+            selector: '  ',
+            format: '',
+          },
           { id: 'm', kind: 'other', path: 'results/m.json', selector: ' $.acc ', format: ' .2% ' },
         ],
       }),
@@ -100,7 +112,10 @@ describe('parseRegisterProducerValues', () => {
       producerId: 'x',
       artifacts: [],
     });
-    expect(parseRegisterProducerValues({ producerId: 'x' })).toEqual({ producerId: 'x', artifacts: [] });
+    expect(parseRegisterProducerValues({ producerId: 'x' })).toEqual({
+      producerId: 'x',
+      artifacts: [],
+    });
     expect(parseRegisterProducerValues('x')).toBeUndefined();
   });
 });
@@ -130,7 +145,12 @@ describe('parseRecordResultValues', () => {
   const outcomes = ['supports', 'contradicts', 'mixed', 'inconclusive'];
 
   it('trims and accepts a listed outcome with a statement', () => {
-    expect(parseRecordResultValues({ outcome: 'mixed', statement: '  It held. ', tests: ' idea-a-abcdef@2 ' }, outcomes)).toEqual({
+    expect(
+      parseRecordResultValues(
+        { outcome: 'mixed', statement: '  It held. ', tests: ' idea-a-abcdef@2 ' },
+        outcomes,
+      ),
+    ).toEqual({
       outcome: 'mixed',
       statement: 'It held.',
       tests: 'idea-a-abcdef@2',
@@ -138,7 +158,9 @@ describe('parseRecordResultValues', () => {
   });
 
   it('refuses a blank statement and an outcome that is not offered', () => {
-    expect(parseRecordResultValues({ outcome: 'mixed', statement: '   ' }, outcomes)).toBeUndefined();
+    expect(
+      parseRecordResultValues({ outcome: 'mixed', statement: '   ' }, outcomes),
+    ).toBeUndefined();
     expect(parseRecordResultValues({ outcome: 'great', statement: 'x' }, outcomes)).toBeUndefined();
   });
 });

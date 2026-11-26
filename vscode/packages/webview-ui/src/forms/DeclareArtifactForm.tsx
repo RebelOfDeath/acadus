@@ -13,8 +13,8 @@ export function splitExtraInputs(text: string): string[] {
 
 interface Props {
   data: DeclareArtifactData;
-  onSubmit(values: DeclareArtifactValues): void;
-  onCancel(): void;
+  onSubmit: (values: DeclareArtifactValues) => void;
+  onCancel: () => void;
 }
 
 export function DeclareArtifactForm({ data, onSubmit, onCancel }: Props) {

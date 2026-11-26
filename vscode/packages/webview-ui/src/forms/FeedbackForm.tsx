@@ -27,13 +27,18 @@ export function confirmedDrafts(rows: readonly Row[]): FeedbackValues['drafts'] 
 
 interface Props {
   data: FeedbackData;
-  onSubmit(values: FeedbackValues): void;
-  onCancel(): void;
+  onSubmit: (values: FeedbackValues) => void;
+  onCancel: () => void;
 }
 
 export function FeedbackForm({ data, onSubmit, onCancel }: Props) {
   const [rows, setRows] = useState<Row[]>(
-    data.drafts.map((d) => ({ use: true, label: d.label, statement: d.statement, rationale: d.rationale })),
+    data.drafts.map((d) => ({
+      use: true,
+      label: d.label,
+      statement: d.statement,
+      rationale: d.rationale,
+    })),
   );
   const update = (index: number, patch: Partial<Row>): void =>
     setRows((current) => current.map((row, i) => (i === index ? { ...row, ...patch } : row)));
@@ -50,7 +55,9 @@ export function FeedbackForm({ data, onSubmit, onCancel }: Props) {
           <vscode-button secondary onClick={onCancel}>
             Cancel
           </vscode-button>
-          <vscode-button onClick={() => onSubmit({ drafts: confirmedDrafts(rows) })}>File selected</vscode-button>
+          <vscode-button onClick={() => onSubmit({ drafts: confirmedDrafts(rows) })}>
+            File selected
+          </vscode-button>
         </>
       }
     >
@@ -61,7 +68,11 @@ export function FeedbackForm({ data, onSubmit, onCancel }: Props) {
           <section class={`draft-card${row.use ? '' : ' off'}`} key={index}>
             <CheckboxField
               id={`use-${index}`}
-              label={draft.kind === 'edit' ? `Edit of ${draft.ideaId} (statement)` : `Suggest a ${draft.type}`}
+              label={
+                draft.kind === 'edit'
+                  ? `Edit of ${draft.ideaId} (statement)`
+                  : `Suggest a ${draft.type}`
+              }
               checked={row.use}
               onChecked={(use) => update(index, { use })}
             />

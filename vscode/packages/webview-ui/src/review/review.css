@@ -262,7 +262,10 @@
   font-family: var(--vscode-font-family);
   font-size: var(--vscode-font-size);
   border-bottom: 1px solid var(--rule);
-  background: var(--vscode-sideBarSectionHeader-background, var(--vscode-editorGroupHeader-tabsBackground));
+  background: var(
+    --vscode-sideBarSectionHeader-background,
+    var(--vscode-editorGroupHeader-tabsBackground)
+  );
 }
 
 .hunk-title {

@@ -86,14 +86,21 @@ export interface ReviewInit {
   selectedFile: number;
 }
 
-export type ReviewCommand = 'nextHunk' | 'previousHunk' | 'toggleLayout' | 'acceptHunk' | 'rejectHunk';
+export type ReviewCommand =
+  'nextHunk' | 'previousHunk' | 'toggleLayout' | 'acceptHunk' | 'rejectHunk';
 
 /** Host to webview. */
 export type ReviewHostMessage =
   | { type: 'init'; init: ReviewInit }
   | { type: 'command'; command: ReviewCommand }
   | { type: 'expanded'; file: number; currentStart: number; lines: LineView[]; remaining: number }
-  | { type: 'expandedChange'; file: number; hunk: number; current: LineView[]; incoming: LineView[] }
+  | {
+      type: 'expandedChange';
+      file: number;
+      hunk: number;
+      current: LineView[];
+      incoming: LineView[];
+    }
   | { type: 'expandedWhole'; file: number; lines: LineView[]; more: number };
 
 /** Webview to host. */

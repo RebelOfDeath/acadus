@@ -86,7 +86,8 @@ kbd {
 }
 
 .seg-btn + .seg-btn {
-  border-left: 1px solid var(--vscode-button-border, var(--vscode-contrastBorder, rgba(128, 128, 128, 0.35)));
+  border-left: 1px solid
+    var(--vscode-button-border, var(--vscode-contrastBorder, rgba(128, 128, 128, 0.35)));
 }
 
 .seg-btn:hover {

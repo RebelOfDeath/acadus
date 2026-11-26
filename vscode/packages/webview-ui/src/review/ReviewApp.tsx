@@ -26,9 +26,9 @@ import type {
 
 export interface ReviewAppProps {
   /** Send a message to the extension. */
-  post(message: ReviewWebviewMessage): void;
+  post: (message: ReviewWebviewMessage) => void;
   /** Receive messages from the extension. Returns a function that stops the subscription. */
-  listen(listener: (message: ReviewHostMessage) => void): () => void;
+  listen: (listener: (message: ReviewHostMessage) => void) => () => void;
 }
 
 const STATUS_ICON: Record<string, { icon: string; label: string }> = {
@@ -121,14 +121,18 @@ export function ReviewApp({ post, listen }: ReviewAppProps) {
           case 'expanded':
             setFiles((current) =>
               current.map((file) =>
-                file.id === message.file ? expandHidden(file, message.currentStart, message.lines, message.remaining) : file,
+                file.id === message.file
+                  ? expandHidden(file, message.currentStart, message.lines, message.remaining)
+                  : file,
               ),
             );
             break;
           case 'expandedChange':
             setFiles((current) =>
               current.map((file) =>
-                file.id === message.file ? expandChangeBlock(file, message.hunk, message.current, message.incoming) : file,
+                file.id === message.file
+                  ? expandChangeBlock(file, message.hunk, message.current, message.incoming)
+                  : file,
               ),
             );
             break;
@@ -183,7 +187,8 @@ export function ReviewApp({ post, listen }: ReviewAppProps) {
     const onKey = (event: KeyboardEvent): void => {
       const target = event.target as HTMLElement | null;
       const tag = target?.tagName?.toLowerCase() ?? '';
-      if (tag === 'input' || tag === 'textarea' || tag === 'select' || target?.isContentEditable) return;
+      if (tag === 'input' || tag === 'textarea' || tag === 'select' || target?.isContentEditable)
+        return;
       if ((event.metaKey || event.ctrlKey) && event.key === 'Enter') {
         if (!readOnly) {
           event.preventDefault();
@@ -303,7 +308,8 @@ export function ReviewApp({ post, listen }: ReviewAppProps) {
         <div class="toolbar-actions">
           {!readOnly && (
             <span class="tally" aria-live="polite">
-              {totals.accepted} of {totals.total} {totals.total === 1 ? 'change' : 'changes'} accepted
+              {totals.accepted} of {totals.total} {totals.total === 1 ? 'change' : 'changes'}{' '}
+              accepted
             </span>
           )}
           <div class="seg" role="group" aria-label="Layout">
@@ -388,7 +394,11 @@ export function ReviewApp({ post, listen }: ReviewAppProps) {
                       </span>
                       {c.total > 0 && !readOnly && (
                         <span class={`count${c.accepted === c.total ? ' done' : ''}`}>
-                          {c.accepted === c.total ? <Codicon name="check" /> : `${c.accepted}/${c.total}`}
+                          {c.accepted === c.total ? (
+                            <Codicon name="check" />
+                          ) : (
+                            `${c.accepted}/${c.total}`
+                          )}
                         </span>
                       )}
                     </button>

@@ -82,7 +82,11 @@ export const overleafConflicts: ReviewRequest = {
 \end{table}
 `,
     },
-    { path: 'paper/notes.txt', current: 'Remember to rerun the baseline before submitting.\nAsk Anna about the appendix.\n', incoming: null },
+    {
+      path: 'paper/notes.txt',
+      current: 'Remember to rerun the baseline before submitting.\nAsk Anna about the appendix.\n',
+      incoming: null,
+    },
     { path: 'paper/figures/loss.png', current: 'PNG\u0000old', incoming: 'PNG\u0000new' },
   ],
 };
@@ -121,7 +125,8 @@ export const skills = [
   {
     id: 'acadus-voice',
     displayName: 'Acadus Writing Voice',
-    summary: 'Keeps rewrites in the register of the surrounding paper and leaves wording that is not tied to a value alone.',
+    summary:
+      'Keeps rewrites in the register of the surrounding paper and leaves wording that is not tied to a value alone.',
     sourceName: null,
     sourceUrl: null,
     license: null,
@@ -135,7 +140,8 @@ export const feedbackDrafts = [
     ideaId: 'idea-trust-calibration-probe-k3x9q2',
     type: 'hypothesis',
     label: '',
-    statement: 'Calibrated confidence improves acceptance of suggestions only when the model is right more than 70 percent of the time.',
+    statement:
+      'Calibrated confidence improves acceptance of suggestions only when the model is right more than 70 percent of the time.',
     rationale: 'The ablation in run 4 showed no gain below that accuracy.',
   },
   {
@@ -143,7 +149,8 @@ export const feedbackDrafts = [
     ideaId: 'idea-trust-calibration-probe-k3x9q2',
     type: 'question',
     label: 'Does the threshold depend on task difficulty?',
-    statement: 'Repeat the ablation on the hard split to see whether the 70 percent threshold moves.',
+    statement:
+      'Repeat the ablation on the hard split to see whether the 70 percent threshold moves.',
     rationale: 'All runs so far used the easy split.',
   },
 ];

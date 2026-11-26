@@ -2,7 +2,8 @@ import type { ComponentChildren } from 'preact';
 
 /** Value of the element that raised an event (the web components expose `value` and `checked` as properties). */
 export function valueOf(event: Event): string {
-  return String((event.currentTarget as unknown as { value?: unknown }).value ?? '');
+  const value = (event.currentTarget as unknown as { value?: unknown }).value;
+  return typeof value === 'string' ? value : '';
 }
 
 export function checkedOf(event: Event): boolean {
@@ -43,7 +44,7 @@ export interface TextFieldProps {
   id: string;
   label: string;
   value: string;
-  onValue(value: string): void;
+  onValue: (value: string) => void;
   helper?: ComponentChildren;
   error?: string | undefined;
   placeholder?: string;
@@ -51,7 +52,17 @@ export interface TextFieldProps {
   autofocus?: boolean;
 }
 
-export function TextField({ id, label, value, onValue, helper, error, placeholder, type, autofocus }: TextFieldProps) {
+export function TextField({
+  id,
+  label,
+  value,
+  onValue,
+  helper,
+  error,
+  placeholder,
+  type,
+  autofocus,
+}: TextFieldProps) {
   return (
     <FieldFrame id={id} label={label} helper={helper} error={error}>
       <vscode-textfield
@@ -72,13 +83,21 @@ export interface TextAreaFieldProps {
   id: string;
   label: string;
   value: string;
-  onValue(value: string): void;
+  onValue: (value: string) => void;
   rows?: number;
   helper?: ComponentChildren;
   error?: string | undefined;
 }
 
-export function TextAreaField({ id, label, value, onValue, rows, helper, error }: TextAreaFieldProps) {
+export function TextAreaField({
+  id,
+  label,
+  value,
+  onValue,
+  rows,
+  helper,
+  error,
+}: TextAreaFieldProps) {
   return (
     <FieldFrame id={id} label={label} helper={helper} error={error}>
       <vscode-textarea
@@ -99,7 +118,7 @@ export interface SelectFieldProps {
   label: string;
   value: string;
   options: { value: string; label: string }[];
-  onValue(value: string): void;
+  onValue: (value: string) => void;
   helper?: ComponentChildren;
 }
 
@@ -113,7 +132,11 @@ export function SelectField({ id, label, value, options, onValue, helper }: Sele
         onChange={(event: Event) => onValue(valueOf(event))}
       >
         {options.map((option) => (
-          <vscode-option key={option.value} value={option.value} selected={option.value === value ? true : undefined}>
+          <vscode-option
+            key={option.value}
+            value={option.value}
+            selected={option.value === value ? true : undefined}
+          >
             {option.label}
           </vscode-option>
         ))}
@@ -126,7 +149,7 @@ export interface CheckboxFieldProps {
   id: string;
   label: string;
   checked: boolean;
-  onChecked(checked: boolean): void;
+  onChecked: (checked: boolean) => void;
   helper?: ComponentChildren;
 }
 

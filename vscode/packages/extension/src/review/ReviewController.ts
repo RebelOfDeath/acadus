@@ -51,7 +51,11 @@ export class ReviewController {
         this.session.adopt(message.state);
         break;
       case 'select':
-        if (Number.isInteger(message.file) && message.file >= 0 && message.file < this.session.fileCount) {
+        if (
+          Number.isInteger(message.file) &&
+          message.file >= 0 &&
+          message.file < this.session.fileCount
+        ) {
           this.selectedFile = message.file;
         }
         break;
@@ -77,7 +81,12 @@ export class ReviewController {
       case 'expandChange': {
         const expanded = this.session.expandChange(message.file, message.hunk);
         if (expanded) {
-          this.options.post({ type: 'expandedChange', file: message.file, hunk: message.hunk, ...expanded });
+          this.options.post({
+            type: 'expandedChange',
+            file: message.file,
+            hunk: message.hunk,
+            ...expanded,
+          });
         }
         break;
       }

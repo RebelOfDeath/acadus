@@ -88,6 +88,8 @@ export interface ExplainFreshnessData {
   text: string;
   /** Input paths with the current hash prefix, or `missing`. */
   inputs: { path: string; hash: string }[];
+  /** A fingerprint recorded elsewhere or by a newer Acadus: the view offers Regenerate (decision L2). */
+  offerRegenerate?: boolean;
 }
 
 export interface SkillView {

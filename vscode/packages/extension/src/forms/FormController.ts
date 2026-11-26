@@ -62,7 +62,11 @@ export class FormController {
       if (!this.finished) this.options.post({ type: 'response', id, result });
     } catch (error) {
       if (!this.finished) {
-        this.options.post({ type: 'response', id, error: error instanceof Error ? error.message : String(error) });
+        this.options.post({
+          type: 'response',
+          id,
+          error: error instanceof Error ? error.message : String(error),
+        });
       }
     }
   }

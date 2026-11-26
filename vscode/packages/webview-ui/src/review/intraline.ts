@@ -54,7 +54,10 @@ export function similarity(a: string, b: string): number {
  * pair by position. Otherwise lines pair by position as long as they are similar enough to be an edit of
  * the same line, and the rest stay unpaired.
  */
-export function pairLines(current: readonly LineView[], incoming: readonly LineView[]): [number, number][] {
+export function pairLines(
+  current: readonly LineView[],
+  incoming: readonly LineView[],
+): [number, number][] {
   const pairs: [number, number][] = [];
   const count = Math.min(current.length, incoming.length);
   const sameLength = current.length === incoming.length;

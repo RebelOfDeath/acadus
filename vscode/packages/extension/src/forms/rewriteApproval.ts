@@ -12,7 +12,9 @@ import {
 export type ResolvePath = (relativePath: string) => string | undefined;
 
 function isMissing(error: unknown): boolean {
-  return typeof error === 'object' && error !== null && (error as { code?: unknown }).code === 'ENOENT';
+  return (
+    typeof error === 'object' && error !== null && (error as { code?: unknown }).code === 'ENOENT'
+  );
 }
 
 /**
@@ -33,7 +35,9 @@ export async function tryApplyRewrite(
   try {
     text = await deps.documents.readText(path);
   } catch (error) {
-    return isMissing(error) ? `${rewrite.manuscriptPath} not found` : `${rewrite.manuscriptPath} is not a text file`;
+    return isMissing(error)
+      ? `${rewrite.manuscriptPath} not found`
+      : `${rewrite.manuscriptPath} is not a text file`;
   }
   if (text.includes('\u0000')) return `${rewrite.manuscriptPath} is not a text file`;
 
@@ -43,7 +47,8 @@ export async function tryApplyRewrite(
     start = rewrite.sentenceStartOffset;
     end = rewrite.sentenceEndOffset;
     if (end > text.length || start > end) return 'document changed since rewrite was proposed';
-    if (text.slice(start, end) !== rewrite.originalSentence) return 'sentence changed since rewrite was proposed';
+    if (text.slice(start, end) !== rewrite.originalSentence)
+      return 'sentence changed since rewrite was proposed';
   } else {
     // Without offsets: the first exact occurrence of the original text, anchors included.
     start = text.indexOf(rewrite.originalSentence);
@@ -82,10 +87,15 @@ export function runSuccessText(
   rewriteAttempts = 0,
 ): string {
   const plural = (n: number, word: string): string => `${n} ${word}${n === 1 ? '' : 's'}`;
-  const parts = [`Regenerated ${plural(producerCount, 'producer')}`, `${plural(artifactCount, 'artifact')} updated`];
+  const parts = [
+    `Regenerated ${plural(producerCount, 'producer')}`,
+    `${plural(artifactCount, 'artifact')} updated`,
+  ];
   if (rewriteCount > 0) parts.push(`${plural(rewriteCount, 'rewrite')} proposed`);
   else if (rewriteAttempts > 0) {
-    parts.push(`AI rewrite checked ${plural(rewriteAttempts, 'passage')}, no wording change needed`);
+    parts.push(
+      `AI rewrite checked ${plural(rewriteAttempts, 'passage')}, no wording change needed`,
+    );
   }
   return parts.join(', ');
 }
@@ -132,7 +142,10 @@ export async function runRewriteApprovalFlow(
   }
 
   if (successes.length > 0) {
-    const artifacts = successes.reduce((sum, r) => sum + r.updatedArtifacts.filter((a) => a.changed).length, 0);
+    const artifacts = successes.reduce(
+      (sum, r) => sum + r.updatedArtifacts.filter((a) => a.changed).length,
+      0,
+    );
     const attempts = successes.reduce((sum, r) => sum + r.rewriteAttempts, 0);
     void deps.prompts.notify({
       level: 'info',

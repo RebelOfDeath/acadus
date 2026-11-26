@@ -35,7 +35,9 @@ export function moveCursor(
     // A cursor inside a file that has no stops (identical, binary) moves to the nearest stop in that direction.
     if (from) {
       const candidates = direction === 1 ? all : [...all].reverse();
-      const found = candidates.find((c) => (direction === 1 ? c.file > from.file : c.file < from.file));
+      const found = candidates.find((c) =>
+        direction === 1 ? c.file > from.file : c.file < from.file,
+      );
       if (found) return found;
     }
     return direction === 1 ? all[0] : all[all.length - 1];
@@ -49,7 +51,12 @@ export function firstCursorOf(files: readonly ReviewFileView[], file: number): C
 }
 
 /** A copy of `state` with one hunk set. */
-export function withHunk(state: readonly FileState[], file: number, hunk: number, accepted: boolean): FileState[] {
+export function withHunk(
+  state: readonly FileState[],
+  file: number,
+  hunk: number,
+  accepted: boolean,
+): FileState[] {
   return state.map((entry, index) =>
     index === file && hunk >= 0 && hunk < entry.hunks.length
       ? { ...entry, hunks: entry.hunks.map((flag, i) => (i === hunk ? accepted : flag)) }
@@ -68,7 +75,9 @@ export function withStop(
   if (!file) return [...state];
   if (file.kind === 'modified') return withHunk(state, stop.file, stop.hunk, accepted);
   if (file.kind === 'added' || file.kind === 'removed') {
-    return state.map((entry, index) => (index === stop.file ? { ...entry, whole: accepted } : entry));
+    return state.map((entry, index) =>
+      index === stop.file ? { ...entry, whole: accepted } : entry,
+    );
   }
   return [...state];
 }
@@ -91,19 +100,27 @@ export function withFile(
 }
 
 /** A copy of `state` with everything set. */
-export function withAll(files: readonly ReviewFileView[], state: readonly FileState[], accepted: boolean): FileState[] {
+export function withAll(
+  files: readonly ReviewFileView[],
+  state: readonly FileState[],
+  accepted: boolean,
+): FileState[] {
   let next = [...state];
   for (const file of files) next = withFile(files, next, file.id, accepted);
   return next;
 }
 
 /** How many choices of one file are accepted and how many there are. */
-export function fileCounts(file: ReviewFileView, state: FileState | undefined): { accepted: number; total: number } {
+export function fileCounts(
+  file: ReviewFileView,
+  state: FileState | undefined,
+): { accepted: number; total: number } {
   if (!state) return { accepted: 0, total: 0 };
   if (file.kind === 'modified') {
     return { accepted: state.hunks.filter(Boolean).length, total: state.hunks.length };
   }
-  if (file.kind === 'added' || file.kind === 'removed') return { accepted: state.whole ? 1 : 0, total: 1 };
+  if (file.kind === 'added' || file.kind === 'removed')
+    return { accepted: state.whole ? 1 : 0, total: 1 };
   return { accepted: 0, total: 0 };
 }
 
@@ -164,7 +181,13 @@ export function expandChangeBlock(
     ...file,
     blocks: file.blocks.map((block) =>
       block.kind === 'change' && block.hunk === hunk
-        ? { ...block, current: [...current], incoming: [...incoming], moreCurrent: 0, moreIncoming: 0 }
+        ? {
+            ...block,
+            current: [...current],
+            incoming: [...incoming],
+            moreCurrent: 0,
+            moreIncoming: 0,
+          }
         : block,
     ),
   };
@@ -178,5 +201,7 @@ export function clampFile(files: readonly ReviewFileView[], index: number): numb
 /** Split a path into folder (with the trailing slash) and file name. */
 export function splitPath(path: string): { dir: string; name: string } {
   const slash = path.lastIndexOf('/');
-  return slash < 0 ? { dir: '', name: path } : { dir: path.slice(0, slash + 1), name: path.slice(slash + 1) };
+  return slash < 0
+    ? { dir: '', name: path }
+    : { dir: path.slice(0, slash + 1), name: path.slice(slash + 1) };
 }

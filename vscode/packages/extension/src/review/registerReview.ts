@@ -98,7 +98,9 @@ export function registerReview(context: ReviewContext): ReviewService {
 
   context.subscriptions.push(
     vscode.commands.registerCommand(REVIEW_COMMANDS.apply, () => frontPanel()?.controller.apply()),
-    vscode.commands.registerCommand(REVIEW_COMMANDS.discard, () => frontPanel()?.controller.discard()),
+    vscode.commands.registerCommand(REVIEW_COMMANDS.discard, () =>
+      frontPanel()?.controller.discard(),
+    ),
     forward(REVIEW_COMMANDS.nextHunk, 'nextHunk'),
     forward(REVIEW_COMMANDS.previousHunk, 'previousHunk'),
     forward(REVIEW_COMMANDS.acceptHunk, 'acceptHunk'),

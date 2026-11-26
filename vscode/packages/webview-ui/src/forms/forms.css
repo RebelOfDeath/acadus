@@ -219,7 +219,10 @@ code {
   text-align: left;
   font-weight: 600;
   white-space: nowrap;
-  background: var(--vscode-sideBarSectionHeader-background, var(--vscode-editorGroupHeader-tabsBackground));
+  background: var(
+    --vscode-sideBarSectionHeader-background,
+    var(--vscode-editorGroupHeader-tabsBackground)
+  );
   border-bottom: 1px solid var(--rule);
 }
 

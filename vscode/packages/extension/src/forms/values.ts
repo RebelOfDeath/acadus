@@ -38,7 +38,10 @@ export function effectiveManuscriptRoot(root: string): string {
   return root.trim() === '' ? 'paper' : root;
 }
 
-export function parseInitializeValues(raw: unknown, knownTemplateIds: readonly string[]): InitializeValues | undefined {
+export function parseInitializeValues(
+  raw: unknown,
+  knownTemplateIds: readonly string[],
+): InitializeValues | undefined {
   if (!isObject(raw)) return undefined;
   const requested = text(raw['paperTemplate'], 'plain');
   return {
@@ -79,12 +82,18 @@ export function parseDeclareArtifactValues(raw: unknown): DeclareArtifactValues 
   const artifact = parseArtifact(raw['artifact']);
   if (!artifact) return undefined;
   const extra = Array.isArray(raw['extraInputs'])
-    ? raw['extraInputs'].filter((item): item is string => typeof item === 'string').map((s) => s.trim()).filter(Boolean)
+    ? raw['extraInputs']
+        .filter((item): item is string => typeof item === 'string')
+        .map((s) => s.trim())
+        .filter(Boolean)
     : [];
   return { producerId: text(raw['producerId']).trim(), artifact, extraInputs: extra };
 }
 
-export function parseRecordResultValues(raw: unknown, outcomes: readonly string[]): RecordResultValues | undefined {
+export function parseRecordResultValues(
+  raw: unknown,
+  outcomes: readonly string[],
+): RecordResultValues | undefined {
   if (!isObject(raw)) return undefined;
   const outcome = text(raw['outcome']);
   const statement = text(raw['statement']).trim();
@@ -100,7 +109,14 @@ export function parseFeedbackValues(raw: unknown, draftCount: number): FeedbackV
   for (const entry of raw['drafts']) {
     if (!isObject(entry)) continue;
     const index = entry['index'];
-    if (typeof index !== 'number' || !Number.isInteger(index) || index < 0 || index >= draftCount || seen.has(index)) continue;
+    if (
+      typeof index !== 'number' ||
+      !Number.isInteger(index) ||
+      index < 0 ||
+      index >= draftCount ||
+      seen.has(index)
+    )
+      continue;
     const statement = text(entry['statement']).trim();
     if (statement === '') continue;
     seen.add(index);

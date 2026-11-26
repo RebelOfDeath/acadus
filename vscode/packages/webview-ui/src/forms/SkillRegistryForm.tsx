@@ -9,7 +9,9 @@ export function filterSkills(skills: readonly SkillView[], query: string): Skill
   const needle = query.trim().toLowerCase();
   return skills.filter(
     (skill) =>
-      needle === '' || skill.displayName.toLowerCase().includes(needle) || skill.summary.toLowerCase().includes(needle),
+      needle === '' ||
+      skill.displayName.toLowerCase().includes(needle) ||
+      skill.summary.toLowerCase().includes(needle),
   );
 }
 
@@ -18,7 +20,7 @@ interface Props {
   rpc: FormRpc;
   /** Raised when the panel becomes visible again, to read the install state from disk anew. */
   refreshSignal: number;
-  onClose(): void;
+  onClose: () => void;
 }
 
 export function SkillRegistryForm({ data, rpc, refreshSignal, onClose }: Props) {
@@ -32,7 +34,9 @@ export function SkillRegistryForm({ data, rpc, refreshSignal, onClose }: Props) 
     rpc
       .request<SkillView[] | undefined>('list')
       .then((next) => setSkills(next))
-      .catch((error: unknown) => setFailure(error instanceof Error ? error.message : String(error)));
+      .catch((error: unknown) =>
+        setFailure(error instanceof Error ? error.message : String(error)),
+      );
   }, [rpc]);
 
   useEffect(() => {
@@ -118,7 +122,13 @@ export function SkillRegistryForm({ data, rpc, refreshSignal, onClose }: Props) 
                 {current.sourceUrl ? (
                   <>
                     Adapted with attribution from{' '}
-                    <a href={current.sourceUrl} onClick={(e) => { e.preventDefault(); void rpc.request('openSource', current.id); }}>
+                    <a
+                      href={current.sourceUrl}
+                      onClick={(e) => {
+                        e.preventDefault();
+                        void rpc.request('openSource', current.id);
+                      }}
+                    >
                       {current.sourceName}
                     </a>
                     , licensed under {current.license}.

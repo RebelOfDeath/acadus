@@ -5,7 +5,11 @@ import { FormController } from '../../../src/forms/FormController';
 import { initializePreviewReply } from '../../../src/forms/preview';
 import { DEFAULT_TEMPLATES } from '../../../src/forms/templates';
 
-const init: FormInit = { kind: 'recordResult', title: 'T', data: { experimentId: 'e', idea: '', finished: 1, planned: 2, outcomes: ['a'] } };
+const init: FormInit = {
+  kind: 'recordResult',
+  title: 'T',
+  data: { experimentId: 'e', idea: '', finished: 1, planned: 2, outcomes: ['a'] },
+};
 
 function setup(handlers?: Record<string, (args: unknown) => unknown>) {
   const posted: FormHostMessage[] = [];
@@ -56,7 +60,12 @@ describe('FormController', () => {
   });
 
   it('does not answer after the form finished', async () => {
-    const { controller, posted } = setup({ slow: async () => { await new Promise((r) => setTimeout(r, 5)); return 1; } });
+    const { controller, posted } = setup({
+      slow: async () => {
+        await new Promise((r) => setTimeout(r, 5));
+        return 1;
+      },
+    });
     controller.handle({ type: 'request', id: 1, name: 'slow' });
     controller.cancel();
     await new Promise((r) => setTimeout(r, 20));
@@ -73,7 +82,15 @@ describe('FormController', () => {
 });
 
 describe('initializePreviewReply', () => {
-  const values = { manuscriptRoot: '', paperTemplate: 'acm', createExampleProducer: true, initGit: false, appendRequirements: true, gitignoreArtifacts: false, connectOverleaf: true };
+  const values = {
+    manuscriptRoot: '',
+    paperTemplate: 'acm',
+    createExampleProducer: true,
+    initGit: false,
+    appendRequirements: true,
+    gitignoreArtifacts: false,
+    connectOverleaf: true,
+  };
 
   it('asks the scaffold with the effective root and classifies the entries against the folder', async () => {
     const seen: unknown[] = [];
@@ -88,13 +105,32 @@ describe('initializePreviewReply', () => {
       values,
       DEFAULT_TEMPLATES,
     );
-    expect(seen[0]).toMatchObject({ manuscriptRoot: 'paper', paperTemplate: 'acm', createExampleProducer: true });
-    expect(reply).toEqual({ create: ['.acadus/', 'paper/acmart.cls'], extend: ['CLAUDE.md'], keep: [] });
+    expect(seen[0]).toMatchObject({
+      manuscriptRoot: 'paper',
+      paperTemplate: 'acm',
+      createExampleProducer: true,
+    });
+    expect(reply).toEqual({
+      create: ['.acadus/', 'paper/acmart.cls'],
+      extend: ['CLAUDE.md'],
+      keep: [],
+    });
   });
 
   it('answers undefined (Preview unavailable) when the dry run throws or the request is malformed', async () => {
-    const failing = { entries: async () => { throw new Error('no'); }, exists: async () => false };
+    const failing = {
+      entries: async () => {
+        throw new Error('no');
+      },
+      exists: async () => false,
+    };
     expect(await initializePreviewReply(failing, values, DEFAULT_TEMPLATES)).toBeUndefined();
-    expect(await initializePreviewReply({ entries: async () => [], exists: async () => false }, 'junk', DEFAULT_TEMPLATES)).toBeUndefined();
+    expect(
+      await initializePreviewReply(
+        { entries: async () => [], exists: async () => false },
+        'junk',
+        DEFAULT_TEMPLATES,
+      ),
+    ).toBeUndefined();
   });
 });

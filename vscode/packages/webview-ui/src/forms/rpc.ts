@@ -2,14 +2,17 @@ import type { FormHostMessage, FormWebviewMessage } from './protocol';
 
 /** Requests from a form to the extension, answered by message id. */
 export interface FormRpc {
-  request<T>(name: string, args?: unknown): Promise<T>;
+  request: <T>(name: string, args?: unknown) => Promise<T>;
   /** Pass every host message to this so answers find their request. */
-  handle(message: FormHostMessage): void;
+  handle: (message: FormHostMessage) => void;
 }
 
 export function createRpc(post: (message: FormWebviewMessage) => void): FormRpc {
   let next = 1;
-  const pending = new Map<number, { resolve: (value: unknown) => void; reject: (error: Error) => void }>();
+  const pending = new Map<
+    number,
+    { resolve: (value: unknown) => void; reject: (error: Error) => void }
+  >();
   return {
     request<T>(name: string, args?: unknown): Promise<T> {
       const id = next++;

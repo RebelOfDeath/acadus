@@ -48,7 +48,9 @@ export function pickTarget(options: TargetPickOptions): Promise<TargetInfo | und
       quickPick.dispose();
       resolve(value);
     };
-    quickPick.onDidAccept(() => finish(quickPick.selectedItems[0]?.target ?? quickPick.activeItems[0]?.target));
+    quickPick.onDidAccept(() =>
+      finish(quickPick.selectedItems[0]?.target ?? quickPick.activeItems[0]?.target),
+    );
     quickPick.onDidHide(() => finish(undefined));
     quickPick.onDidTriggerButton(() => {
       const target = quickPick.activeItems[0]?.target;
@@ -66,7 +68,9 @@ export function pickTarget(options: TargetPickOptions): Promise<TargetInfo | und
         (error: unknown) => {
           quickPick.busy = false;
           quickPick.placeholder = 'The check did not run.';
-          void vscode.window.showErrorMessage(error instanceof Error ? error.message : String(error));
+          void vscode.window.showErrorMessage(
+            error instanceof Error ? error.message : String(error),
+          );
         },
       );
     });
@@ -127,7 +131,9 @@ export function searchZotero(options: ZoteroSearchOptions): Promise<ZoteroItem[]
             entry,
           }));
           quickPick.items = items;
-          quickPick.selectedItems = items.filter((item) => kept.some((k) => k.entry.key === item.entry.key));
+          quickPick.selectedItems = items.filter((item) =>
+            kept.some((k) => k.entry.key === item.entry.key),
+          );
           quickPick.busy = false;
           quickPick.placeholder = message ?? 'Search by title, author or year';
         },

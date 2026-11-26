@@ -40,7 +40,8 @@ export function renderWebviewHtml(page: WebviewPage): string {
     `font-src ${page.cspSource}`,
     `img-src ${page.cspSource} data:`,
   ].join('; ');
-  const data = page.data === undefined ? '' : ` data-page="${escapeHtml(JSON.stringify(page.data))}"`;
+  const data =
+    page.data === undefined ? '' : ` data-page="${escapeHtml(JSON.stringify(page.data))}"`;
   return `<!DOCTYPE html>
 <html lang="en">
 <head>

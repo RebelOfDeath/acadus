@@ -16,11 +16,15 @@ function acceptOnly(count: number, ...indexes: number[]): boolean[] {
 
 /** Reference: length of the longest common subsequence of two arrays. */
 function lcs(a: readonly string[], b: readonly string[]): number {
-  const table: number[][] = Array.from({ length: a.length + 1 }, () => new Array<number>(b.length + 1).fill(0));
+  const table: number[][] = Array.from({ length: a.length + 1 }, () =>
+    new Array<number>(b.length + 1).fill(0),
+  );
   for (let i = 1; i <= a.length; i++) {
     for (let j = 1; j <= b.length; j++) {
       table[i]![j] =
-        a[i - 1] === b[j - 1] ? table[i - 1]![j - 1]! + 1 : Math.max(table[i - 1]![j]!, table[i]![j - 1]!);
+        a[i - 1] === b[j - 1]
+          ? table[i - 1]![j - 1]! + 1
+          : Math.max(table[i - 1]![j]!, table[i]![j - 1]!);
     }
   }
   return table[a.length]![b.length]!;
@@ -118,7 +122,12 @@ describe('diffTexts', () => {
   it('merges adjacent changed lines into one hunk', () => {
     const diff = diffTexts('a\nb\nc\nd\n', 'a\nX\nY\nd\n');
     expect(diff.hunks).toHaveLength(1);
-    expect(diff.hunks[0]).toMatchObject({ currentStart: 1, currentCount: 2, incomingStart: 1, incomingCount: 2 });
+    expect(diff.hunks[0]).toMatchObject({
+      currentStart: 1,
+      currentCount: 2,
+      incomingStart: 1,
+      incomingCount: 2,
+    });
   });
 
   it('counts a line that differs only in its terminator as a change', () => {
@@ -138,8 +147,14 @@ describe('diffTexts', () => {
     const random = rng(42);
     const alphabet = ['a', 'b', 'c', 'd', 'e'];
     for (let round = 0; round < 300; round++) {
-      const a = Array.from({ length: Math.floor(random() * 14) }, () => alphabet[Math.floor(random() * 5)]! + '\n');
-      const b = Array.from({ length: Math.floor(random() * 14) }, () => alphabet[Math.floor(random() * 5)]! + '\n');
+      const a = Array.from(
+        { length: Math.floor(random() * 14) },
+        () => alphabet[Math.floor(random() * 5)]! + '\n',
+      );
+      const b = Array.from(
+        { length: Math.floor(random() * 14) },
+        () => alphabet[Math.floor(random() * 5)]! + '\n',
+      );
       const diff = diffTexts(a.join(''), b.join(''));
       const edits = diff.hunks.reduce((sum, h) => sum + h.currentCount + h.incomingCount, 0);
       expect(edits).toBe(a.length + b.length - 2 * lcs(a, b));
@@ -149,8 +164,14 @@ describe('diffTexts', () => {
   it('keeps hunks ordered, non-empty and separated by at least one unchanged line', () => {
     const random = rng(7);
     for (let round = 0; round < 200; round++) {
-      const a = Array.from({ length: Math.floor(random() * 30) }, () => String(Math.floor(random() * 6)) + '\n');
-      const b = Array.from({ length: Math.floor(random() * 30) }, () => String(Math.floor(random() * 6)) + '\n');
+      const a = Array.from(
+        { length: Math.floor(random() * 30) },
+        () => String(Math.floor(random() * 6)) + '\n',
+      );
+      const b = Array.from(
+        { length: Math.floor(random() * 30) },
+        () => String(Math.floor(random() * 6)) + '\n',
+      );
       const { hunks } = diffTexts(a.join(''), b.join(''));
       hunks.forEach((hunk, i) => {
         expect(hunk.index).toBe(i);
@@ -158,7 +179,9 @@ describe('diffTexts', () => {
         const previous = hunks[i - 1];
         if (previous) {
           expect(hunk.currentStart).toBeGreaterThan(previous.currentStart + previous.currentCount);
-          expect(hunk.incomingStart).toBeGreaterThan(previous.incomingStart + previous.incomingCount);
+          expect(hunk.incomingStart).toBeGreaterThan(
+            previous.incomingStart + previous.incomingCount,
+          );
         }
       });
     }
@@ -172,7 +195,12 @@ describe('applyHunks', () => {
     const diff = diffTexts(current, incoming);
     expect(applyHunks(diff, [])).toBe(current);
     expect(applyHunks(diff, acceptOnly(diff.hunks.length))).toBe(current);
-    expect(applyHunks(diff, diff.hunks.map(() => true))).toBe(incoming);
+    expect(
+      applyHunks(
+        diff,
+        diff.hunks.map(() => true),
+      ),
+    ).toBe(incoming);
     expect(applyAll(diff, true)).toBe(incoming);
     expect(applyAll(diff, false)).toBe(current);
   });
@@ -272,7 +300,9 @@ describe('applyHunks', () => {
       let text = '';
       for (let i = 0; i < lines; i++) {
         const last = i === lines - 1;
-        text += pieces[Math.floor(random() * pieces.length)]! + (last ? endings[Math.floor(random() * 4)]! : endings[Math.floor(random() * 3)]!);
+        text +=
+          pieces[Math.floor(random() * pieces.length)]! +
+          (last ? endings[Math.floor(random() * 4)]! : endings[Math.floor(random() * 3)]!);
       }
       return text;
     };
@@ -280,14 +310,27 @@ describe('applyHunks', () => {
       const current = randomText();
       const incoming = randomText();
       const diff = diffTexts(current, incoming);
-      expect(applyHunks(diff, diff.hunks.map(() => true))).toBe(incoming);
-      expect(applyHunks(diff, diff.hunks.map(() => false))).toBe(current);
+      expect(
+        applyHunks(
+          diff,
+          diff.hunks.map(() => true),
+        ),
+      ).toBe(incoming);
+      expect(
+        applyHunks(
+          diff,
+          diff.hunks.map(() => false),
+        ),
+      ).toBe(current);
       // Any selection starts and ends with text from one of the two sides and has the right line count.
       const mask = diff.hunks.map(() => random() < 0.5);
       const result = applyHunks(diff, mask);
       const expectedLines =
         diff.currentLines.length +
-        diff.hunks.reduce((sum, h) => sum + (mask[h.index] ? h.incomingCount - h.currentCount : 0), 0);
+        diff.hunks.reduce(
+          (sum, h) => sum + (mask[h.index] ? h.incomingCount - h.currentCount : 0),
+          0,
+        );
       expect(splitLines(result)).toHaveLength(expectedLines);
     }
   });
@@ -321,7 +364,12 @@ describe('large inputs', () => {
     const elapsed = performance.now() - started;
     expect(diff.coarse).toBe(false);
     expect(diff.hunks).toHaveLength(3);
-    expect(applyHunks(diff, diff.hunks.map(() => true))).toBe(changed.join(''));
+    expect(
+      applyHunks(
+        diff,
+        diff.hunks.map(() => true),
+      ),
+    ).toBe(changed.join(''));
     expect(elapsed).toBeLessThan(2000);
   });
 
@@ -330,7 +378,12 @@ describe('large inputs', () => {
     const changed = lines.map((line, i) => (i % 100_000 === 7 ? 'X\n' : line));
     const diff = diffTexts(lines.join(''), changed.join(''));
     expect(diff.hunks).toHaveLength(4);
-    expect(applyHunks(diff, diff.hunks.map(() => true))).toBe(changed.join(''));
+    expect(
+      applyHunks(
+        diff,
+        diff.hunks.map(() => true),
+      ),
+    ).toBe(changed.join(''));
   });
 
   it('falls back to one coarse hunk when the edit distance is too large, and still applies correctly', () => {
@@ -348,6 +401,11 @@ describe('large inputs', () => {
     const middleB = Array.from({ length: 3000 }, (_, i) => `b${i}\n`).join('');
     const diff = diffTexts(`head\n${middleA}tail\n`, `head\n${middleB}tail\n`);
     expect(diff.coarse).toBe(true);
-    expect(diff.hunks[0]).toMatchObject({ currentStart: 1, currentCount: 3000, incomingStart: 1, incomingCount: 3000 });
+    expect(diff.hunks[0]).toMatchObject({
+      currentStart: 1,
+      currentCount: 3000,
+      incomingStart: 1,
+      incomingCount: 3000,
+    });
   });
 });

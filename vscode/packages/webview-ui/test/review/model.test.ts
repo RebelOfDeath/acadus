@@ -29,7 +29,13 @@ function view(id: number, kind: ReviewFileView['kind'], hunkCount = 0): ReviewFi
   };
 }
 
-const files = [view(0, 'modified', 2), view(1, 'identical'), view(2, 'added'), view(3, 'binary'), view(4, 'modified', 1)];
+const files = [
+  view(0, 'modified', 2),
+  view(1, 'identical'),
+  view(2, 'added'),
+  view(3, 'binary'),
+  view(4, 'modified', 1),
+];
 const empty: FileState[] = [
   { hunks: [false, false], whole: false },
   { hunks: [], whole: false },
@@ -157,7 +163,17 @@ describe('expansion', () => {
     ...view(0, 'modified', 1),
     blocks: [
       { kind: 'hidden', currentStart: 1, incomingStart: 1, count: 10 },
-      { kind: 'change', hunk: 0, currentStart: 11, incomingStart: 11, current: [{ t: 'a' }], incoming: [{ t: 'b' }], moreCurrent: 3, moreIncoming: 0, eolOnly: false },
+      {
+        kind: 'change',
+        hunk: 0,
+        currentStart: 11,
+        incomingStart: 11,
+        current: [{ t: 'a' }],
+        incoming: [{ t: 'b' }],
+        moreCurrent: 3,
+        moreIncoming: 0,
+        eolOnly: false,
+      },
     ],
   };
 
@@ -174,13 +190,20 @@ describe('expansion', () => {
 
   it('replaces a partial hunk by the whole hunk', () => {
     const next = expandChangeBlock(file, 0, [{ t: 'a' }, { t: 'b' }], [{ t: 'c' }]);
-    expect(next.blocks[1]).toMatchObject({ moreCurrent: 0, moreIncoming: 0, current: [{ t: 'a' }, { t: 'b' }] });
+    expect(next.blocks[1]).toMatchObject({
+      moreCurrent: 0,
+      moreIncoming: 0,
+      current: [{ t: 'a' }, { t: 'b' }],
+    });
   });
 });
 
 describe('splitPath', () => {
   it('splits folder and name', () => {
-    expect(splitPath('paper/sections/intro.tex')).toEqual({ dir: 'paper/sections/', name: 'intro.tex' });
+    expect(splitPath('paper/sections/intro.tex')).toEqual({
+      dir: 'paper/sections/',
+      name: 'intro.tex',
+    });
     expect(splitPath('main.tex')).toEqual({ dir: '', name: 'main.tex' });
   });
 });

@@ -11,8 +11,8 @@ import { SkillRegistryForm } from './SkillRegistryForm';
 import type { FormInit } from './types';
 
 export interface FormsAppProps {
-  post(message: FormWebviewMessage): void;
-  listen(listener: (message: FormHostMessage) => void): () => void;
+  post: (message: FormWebviewMessage) => void;
+  listen: (listener: (message: FormHostMessage) => void) => () => void;
 }
 
 /** One webview page for every form: the extension says which form to show in its `init` message. */
@@ -63,7 +63,14 @@ export function FormsApp({ post, listen }: FormsAppProps) {
     case 'explainFreshness':
       return <ExplainFreshnessForm data={init.data} rpc={rpc} onCancel={cancel} />;
     case 'skillRegistry':
-      return <SkillRegistryForm data={init.data} rpc={rpc} refreshSignal={refreshSignal} onClose={cancel} />;
+      return (
+        <SkillRegistryForm
+          data={init.data}
+          rpc={rpc}
+          refreshSignal={refreshSignal}
+          onClose={cancel}
+        />
+      );
     case 'recordResult':
       return <RecordResultForm data={init.data} onSubmit={submit} onCancel={cancel} />;
     case 'feedback':

@@ -18,6 +18,20 @@ type Source = HandlerSource<AcadusShell>;
  */
 export const HANDLER_SOURCES: readonly Source[] = [
   handlers<AcadusShell>(SHELL_HANDLERS),
+  // E5: the forms and the flows around them.
+  lazyHandlers<AcadusShell>(
+    [
+      'acadus.initializeProject',
+      'acadus.migrateTemplate',
+      'acadus.registerProducer',
+      'acadus.declareArtifact',
+      'acadus.explainFreshness',
+      'acadus.connectOverleaf',
+      'acadus.openSkillRegistry',
+      'acadus.zotero.resolveConflicts',
+    ],
+    async () => (await import('../../forms/handlers')).FORM_HANDLERS,
+  ),
   lazyHandlers<AcadusShell>(['acadus.importPyCharmSettings'], async () => {
     const { importSettingsHandlers } = await import('./importSettings');
     return importSettingsHandlers;

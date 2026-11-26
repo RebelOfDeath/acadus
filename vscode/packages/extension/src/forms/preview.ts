@@ -57,7 +57,10 @@ export async function initializePreviewReply(
   args: unknown,
   templates: readonly TemplateInfo[],
 ): Promise<InitializePreviewReply> {
-  const values = parseInitializeValues(args, templates.map((t) => t.id));
+  const values = parseInitializeValues(
+    args,
+    templates.map((t) => t.id),
+  );
   if (!values) return undefined;
   try {
     const entries = await source.entries({

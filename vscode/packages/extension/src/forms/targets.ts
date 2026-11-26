@@ -39,7 +39,9 @@ export function preselectTarget(
 
 /** Ask only when acadus-exp is the runner and more than one valid target exists (`TargetPicker.shouldAsk`). */
 export function shouldAskForTarget(runner: string, list: TargetList): boolean {
-  return runner === 'acadus-exp' && list.error === null && list.targets.filter((t) => t.valid).length > 1;
+  return (
+    runner === 'acadus-exp' && list.error === null && list.targets.filter((t) => t.valid).length > 1
+  );
 }
 
 /** The label of a target in the picker: `name (default)`, then its summary as the description. */
