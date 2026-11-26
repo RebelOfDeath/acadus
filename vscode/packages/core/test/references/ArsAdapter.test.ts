@@ -15,7 +15,7 @@ import {
   registerReferencesServices,
   summarizeCitationReport,
 } from '../../src';
-import { createTestWorkspace, type FakeProcessRunner } from '../../src/testing';
+import { createTestWorkspace } from '../../src/testing';
 import { useTempProjects } from '../../src/testing/vitest';
 import { createRealWorkspace } from '../helpers/c7Workspace';
 import { FakeAgentService } from '../helpers/fakeAgentService';
