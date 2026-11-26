@@ -10,7 +10,8 @@
  *
  * A pattern the JDK rejects (an unclosed `[` or `{`, a range going backwards, nested groups) matches
  * nothing, as the Kotlin code's `runCatching { ... }.getOrDefault(false)` does. Differences from the JDK that
- * remain: `.` in `**` does not match `\u0085`, and a path is matched as given (the JDK normalises `a//b`).
+ * remain: `.` in `**` does not match `\u0085`. A path is normalised as `Paths.get` does (repeated and trailing
+ * separators dropped).
  */
 
 const REGEX_META = '.^$+{[]|()';
@@ -113,11 +114,17 @@ function toRegexSource(glob: string): string {
   return `${out}$`;
 }
 
+/** What `Paths.get(path)` does to a relative path's text: repeated separators collapse and a trailing one goes. */
+function normalizePath(path: string): string {
+  const collapsed = path.replace(/\/{2,}/g, '/');
+  return collapsed.length > 1 && collapsed.endsWith('/') ? collapsed.slice(0, -1) : collapsed;
+}
+
 /** A matcher for `glob`, or `null` when the JDK would reject the pattern. */
 export function compileGlob(glob: string): ((path: string) => boolean) | null {
   try {
     const regex = new RegExp(toRegexSource(glob));
-    return (path) => regex.test(path);
+    return (path) => regex.test(normalizePath(path));
   } catch {
     return null;
   }
