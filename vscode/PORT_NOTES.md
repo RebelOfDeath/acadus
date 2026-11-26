@@ -1431,6 +1431,7 @@ Use `kind: difference` when VS Code forces a change. Use `kotlin-looks-wrong` wh
 - What differs or looks wrong: A graph that is still being built would make every binding look unknown.
 - What was done: The providers show nothing until the startup step `editor state` ran, after the graph and the staleness were computed. `recomputeAll` raises no `stalenessUpdated`, so the model's first snapshot is taken by that step and events are followed from then on.
 - Workstream: E2
+
 ### Startup compile honours the PDF sync mode and skips a missing engine
 
 - Kind: difference
