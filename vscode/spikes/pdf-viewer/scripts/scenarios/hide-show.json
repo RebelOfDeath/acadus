@@ -1,0 +1,10 @@
+{"steps":[
+ {"op":"marker","name":"baseline"},
+ {"op":"open","pdf":"/tmp/f4spike/long2/main.pdf","mode":"editor","name":"long-editor"},
+ {"op":"scroll","name":"to-page-50","options":{"pxPerSec":50,"maxMs":600,"zoom":"width","startPage":50}},
+ {"op":"sleep","ms":2500},
+ {"op":"marker","name":"before-hide"},
+ {"op":"hideShow","hiddenMs":45000,"name":"hide45"},
+ {"op":"sleep","ms":3000},
+ {"op":"marker","name":"after-show"}
+]}
