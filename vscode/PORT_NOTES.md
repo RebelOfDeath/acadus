@@ -1191,3 +1191,73 @@ Use `kind: difference` when VS Code forces a change. Use `kotlin-looks-wrong` wh
 - What differs or looks wrong: A `resultId` that is not a result id is refused only when the session starts, which is after the first Allow or Deny question. The user is asked about something that cannot run. Nothing is lost.
 - What was done: Ported in the Kotlin order. A test pins it.
 - Workstream: E7
+
+### acadus_set_secret says VS Code's secret storage
+
+- Kind: difference
+- Area: AGT-28
+- Kotlin: `mcp/SettingsToolset.kt` (`SettingsOps.setSecret`)
+- TypeScript: `packages/core/src/ops/SettingsOps.ts` (`setSecret`)
+- What differs or looks wrong: The Kotlin reply is "Stored <name> in the IDE password safe."
+- What was done: The reply is "Stored <name> in VS Code's secret storage." The clearing reply, the secret names and the error texts are the Kotlin ones. No tool returns a secret value.
+- Workstream: E7
+
+### The dead compileAfterPropagate flag is not in the settings tool
+
+- Kind: difference
+- Area: MAN-51, SET-27
+- Kotlin: `mcp/SettingsToolset.kt` (`SettingsOps.settings`), `settings/AcadusSettings.kt:46`
+- TypeScript: `packages/core/src/ops/SettingsOps.ts`
+- What differs or looks wrong: `docs/parity/manuscript.md` (MAN-51) says `acadus_get_settings` still reports `compileAfterPropagate`. The Kotlin table in `SettingsToolset.kt` has no such row, so the tool never reported it and answers "Unknown setting 'compileAfterPropagate'..." when asked to change it.
+- What was done: The port follows the code. The flag has no VS Code setting (decision L12) and the tool does not list it. A test pins the unknown-setting answer.
+- Workstream: E7
+
+### acadus_update_setting validates the default engine against the registry
+
+- Kind: difference
+- Area: SET-27, AGT-45
+- Kotlin: `mcp/SettingsToolset.kt` (`agentDefaultEngine`, a free string there)
+- TypeScript: `packages/core/src/ops/SettingsOps.ts`, `packages/core/src/contracts/settingsRegistry.ts` (`acadus.agents.defaultEngine` is an enum)
+- What differs or looks wrong: The Kotlin setting accepted any engine id. The registry limits `acadus.agents.defaultEngine` to `claude-cli`, `codex-cli` and `openai-compatible`, so an engine id registered by another plugin cannot be set through the tool.
+- What was done: A value outside the three ids is refused with "Setting 'agentDefaultEngine' takes one of claude-cli, codex-cli, openai-compatible, not '<x>'." A blank value still resets to `claude-cli`. The per-role engine rows stay free strings, as in the registry.
+- Workstream: E7
+
+### A blocked Overleaf push reports the text of overleafPushBlockedMessage
+
+- Kind: difference
+- Area: OVL-11, OVL-20
+- Kotlin: `mcp/OverleafToolset.kt` (`OverleafOps.sync`, note "Nothing was pushed: resolve the conflicts with acadus_overleaf_resolve_conflicts, then push again.")
+- TypeScript: `packages/core/src/ops/OverleafOps.ts`
+- What differs or looks wrong: The service of workstream C7 returns success with the conflicts when a push is blocked and has its own text for it.
+- What was done: The `note` of the push report is `overleafPushBlockedMessage(conflicts)`, which names the files and `acadus_overleaf_resolve_conflicts`. The other notes are the Kotlin ones.
+- Workstream: E7
+
+### Template migration is refused before the user is asked
+
+- Kind: difference
+- Area: AGT-24, AGT-48
+- Kotlin: `mcp/ProjectSetupToolset.kt` (`prepareTemplateMigration`)
+- TypeScript: `packages/core/src/ops/tools/projectSetup.ts`
+- What differs or looks wrong: The Kotlin tool shows the confirmation first and then fails when the project has no `.acadus/` folder or the template id is unknown, so the user answers a question about something that cannot run.
+- What was done: Those two checks run before the confirmation, with the Kotlin texts. The checks that need the git state (same template, a pending migration, uncommitted changes) still run after it.
+- Workstream: E7
+
+### acadus_initialize_project starts the compile but does not open the manuscript
+
+- Kind: difference
+- Area: AGT-48, SET-01
+- Kotlin: `mcp/ProjectSetupToolset.kt` (`initialize`, `openManuscriptAndCompile`)
+- TypeScript: `packages/core/src/ops/ProjectSetupOps.ts`
+- What differs or looks wrong: The Kotlin tool opens the manuscript in the editor and compiles. Opening an editor is the host's work and core cannot do it.
+- What was done: A real run starts the background compile of the `ManuscriptLatex` seam when the LaTeX services are registered. The agent's call does not open an editor tab.
+- Workstream: E7
+
+### A first Overleaf sync that conflicts does not block the next push (found in C7's service)
+
+- Kind: wrong (found in the port, not fixed here)
+- Area: OVL-11
+- Kotlin: `adapters/OverleafSyncAdapter.kt`
+- TypeScript: `packages/core/src/overleaf/OverleafSyncService.ts` (`pull`, `push`)
+- What differs or looks wrong: With no recorded base (the first sync of a project), a local `main.tex` that differs from the Overleaf one is reported as a conflict by `pull`. A `push` right after it reports no conflict and sends the local text, so the Overleaf edit is overwritten. With a base (an earlier pull), the same sequence is blocked as the FIXED entry for OVL-11 says. Found while testing `acadus_overleaf_push` through the tool layer.
+- What was done: Nothing in this workstream, since the service belongs to C7. The tool tests use the case with a base.
+- Workstream: E7
