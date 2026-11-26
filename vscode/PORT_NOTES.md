@@ -1471,3 +1471,13 @@ Use `kind: difference` when VS Code forces a change. Use `kotlin-looks-wrong` wh
 - What differs or looks wrong: Regenerate and Propagate asked for a target only through the Kotlin dialog.
 - What was done: Regenerate and Propagate asks with E5's quick pick (with the Check target button) when acadus-exp is the runner and more than one valid target exists, preselects by C5's rules, remembers the choice in workspace state and passes none for the implicit local target. Open Run Logs opens the stderr file, else the stdout file, of a run found in any tracked folder.
 - Workstream: E1
+
+### FIXED: with no recorded base, a push right after a pull overwrote the Overleaf edit
+
+- Kind: kotlin-looks-wrong
+- Area: OVL-07, OVL-09, OVL-11, decision L2
+- Kotlin: `adapters/OverleafSyncAdapter.kt:205` (no base means every file that differs on both sides is a conflict), `:249` (the base is set after every merge)
+- TypeScript: `packages/core/src/overleaf/OverleafSyncService.ts` (`baseCommit`, `conflictMarker`)
+- What differs or looks wrong: On the first sync there is no base, so a local `main.tex` that differs from Overleaf is a conflict. The pull leaves the shadow clone checked out at the remote tip. With the L2 recovery (the shadow HEAD is the base when none is stored) the next push took that unreviewed tip for a synced base, saw the Overleaf text as unchanged and the local text as a local-only change, and pushed over the Overleaf edit. In Kotlin the same push happened because the base had advanced after the conflicting pull (see the OVL-11 entry).
+- What was done (decision L1): while conflicts are open the service writes a marker inside the shadow clone's `.git` folder (`acadus-conflicts-open`). With that marker and no stored commit, the HEAD is not used as a base, so every file that differs between local and remote is a conflict again and the push stops with the conflicts (the caller shows `overleafPushBlockedMessage`). The marker survives a restart and is removed when the last conflict is resolved and the base moves. A first push without any pull is blocked the same way. A first sync with no differing file still pushes local-only files.
+- Workstream: C7
