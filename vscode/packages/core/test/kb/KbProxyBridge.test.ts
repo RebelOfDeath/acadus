@@ -1,4 +1,5 @@
 import http from 'node:http';
+import vm from 'node:vm';
 import type { AddressInfo } from 'node:net';
 import { afterEach, describe, expect, it } from 'vitest';
 import { KbReverseProxy, localKbProxyTarget } from '../../src/kb';
@@ -64,14 +65,15 @@ async function runBridge(options: { framed: boolean; href?: string }) {
   win['parent'] = options.framed ? parent : win;
   const location = { search: '', hash: '#/paper/x', href: options.href ?? 'http://127.0.0.1:9/t/' };
   const doc = { addEventListener: add, documentElement: { dataset: {} as Record<string, string> } };
-  new Function('window', 'document', 'location', 'localStorage', 'URL', 'URLSearchParams', script)(
-    win,
-    doc,
-    { ...location, origin: new URL(location.href).origin },
-    { setItem: () => undefined },
+  const sandbox = {
+    window: win,
+    document: doc,
+    location: { ...location, origin: new URL(location.href).origin },
+    localStorage: { setItem: () => undefined },
     URL,
     URLSearchParams,
-  );
+  };
+  new vm.Script(script).runInNewContext(sandbox);
   return { posted, listeners, win, opened };
 }
 

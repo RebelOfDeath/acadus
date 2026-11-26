@@ -27,7 +27,7 @@ export interface ImplementationFlowEnvironment {
   /** The ideas of the knowledge base, for the chooser. Rejects when the knowledge base cannot list them. */
   listIdeas(operation: Operation): Promise<readonly KbIdeaRow[]>;
   /** Open a file of the project in an editor. */
-  openFile(absolutePath: string): PromiseLike<unknown> | unknown;
+  openFile(absolutePath: string): unknown;
   /**
    * The form that shows the proposals drafted from an implementation. Resolves with the ones the person kept, with
    * the text as edited, or `undefined` when the form was closed. Nothing is filed before it resolves.

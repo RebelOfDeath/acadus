@@ -243,9 +243,12 @@ export async function pullKnowledgeBases(env: KbFlowEnvironment): Promise<void> 
 export async function syncKnowledgeBase(env: KbFlowEnvironment): Promise<void> {
   const { kb, prompts, notifier } = parts(env);
   if (!(await checkTool(env))) return;
+  // `planSync` and `sync` are the knowledge base's own operation, not synchronous file system calls.
+  /* eslint-disable no-restricted-syntax */
   const planned = await background(prompts, 'Planning the knowledge base sync', (operation) =>
     kb.planSync(operation),
   );
+  /* eslint-enable no-restricted-syntax */
   if (planned.kind === 'cancelled') return;
   if (planned.kind === 'failed') return void notifier.notify(planned.message, 'error');
   const plan = planned.value;

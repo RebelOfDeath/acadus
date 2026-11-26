@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'preact/hooks';
+import { useEffect, useMemo, useState } from 'preact/hooks';
 import { Checkbox } from '../kit/components/Checkbox';
 import { EmptyState } from '../kit/components/EmptyState';
 import { announce } from '../kit/components/LiveRegion';
@@ -114,6 +114,16 @@ export function TrajectoryApp() {
   const [sort, setSort] = usePersistedState<SortState | null>('trajectory:sort', null);
   const [selection, setSelection] = useState<readonly string[]>([]);
   const [reloading, setReloading] = useState(false);
+  const [, setRestore] = usePersistedState<{ root: string; ideaId: string } | null>(
+    'restore',
+    null,
+  );
+  const workspace = state?.workspace;
+  const ideaOfState = state?.ideaId;
+  useEffect(() => {
+    if (workspace !== undefined && ideaOfState !== undefined)
+      setRestore({ root: workspace, ideaId: ideaOfState });
+  }, [workspace, ideaOfState]);
 
   const events = state?.events;
   const counts = useMemo(() => kindCounts(events ?? []), [events]);

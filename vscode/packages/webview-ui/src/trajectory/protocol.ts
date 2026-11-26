@@ -35,6 +35,8 @@ export interface TrajectoryRowData {
 }
 
 export interface TrajectoryState {
+  /** The root of the workspace folder, which the page keeps in its state so the panel can be restored. */
+  readonly workspace: string;
   readonly ideaId: string;
   readonly title: string | null;
   readonly status: string | null;

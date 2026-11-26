@@ -19,11 +19,11 @@ export interface TrajectoryFlowEnvironment {
   showTrajectory(trajectory: Trajectory): unknown;
   /** Show a page of the knowledge base tab. */
   openKnowledgeBase(route: string): unknown;
-  openFile(absolutePath: string): PromiseLike<unknown> | unknown;
+  openFile(absolutePath: string): unknown;
   /** Show an experiment of the project. Resolves with `false` when the project has no such experiment. */
-  showExperiment(id: string): PromiseLike<boolean> | boolean;
+  showExperiment(id: string): boolean | PromiseLike<boolean>;
   /** Open the logs of a run. Resolves with `false` when the run has none. */
-  openRunLogs(runId: string): PromiseLike<boolean> | boolean;
+  openRunLogs(runId: string): boolean | PromiseLike<boolean>;
 }
 
 function notifierOf(env: TrajectoryFlowEnvironment): TitledNotifier {
