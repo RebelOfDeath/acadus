@@ -1,3 +1,4 @@
+import { registerConfigServices } from '../../src/config';
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -8,8 +9,7 @@ import { KbTabOpenerKey, type KbTabOpener } from '../../src/ops/seams';
 import { registerOpsServices } from '../../src/ops/register';
 import { registerIdeationServices } from '../../src/ideation';
 import { registerTrajectoryServices } from '../../src/trajectory';
-import type { FakeAcadusKbOptions } from '../../src/testing';
-import { FakeKbServer, GOOD_TOKEN } from '../kb/FakeKbServer';
+import { FakeKbServer, FAKE_KB_TOKEN, type FakeAcadusKbOptions } from '../../src/testing';
 import { type KbTestWorkspace, kbWorkspace } from '../kb/support';
 import { TOOL_HANDLERS } from '../../src/ops/tools';
 import { Toolbox } from '../../src/ops/Toolbox';
@@ -23,7 +23,7 @@ afterEach(async () => {
 });
 
 async function fakeServer(): Promise<FakeKbServer> {
-  const server = await FakeKbServer.start({ tokens: [GOOD_TOKEN] });
+  const server = await FakeKbServer.start({ tokens: [FAKE_KB_TOKEN] });
   servers.push(server);
   return server;
 }
@@ -43,6 +43,7 @@ async function setup(options: { fake?: FakeAcadusKbOptions; opened?: Opened[] } 
     ...(options.fake ? { fake: options.fake } : {}),
     registrations: [
       registerOpsServices,
+      registerConfigServices,
       registerKbServices,
       registerTrajectoryServices,
       registerIdeationServices,
@@ -72,7 +73,7 @@ async function subscribed(
   });
   await s.t.settings.update('acadus.knowledgeBase.serverUrl', server.url, 'workspace');
   const accounts = s.t.workspace.get(KbServerAccountsKey);
-  await accounts.storePat(server.url, GOOD_TOKEN);
+  await accounts.storePat(server.url, FAKE_KB_TOKEN);
   await accounts.signedIn(server.url, 'alice@example.org');
   await s.t.kb.create();
   await s.t.kb.subscribe(server.url, [
@@ -252,7 +253,7 @@ describe('KnowledgeBaseOpsTest', () => {
     expect(status.server?.tokenRejected).toBe(false);
     expect(status.server?.account).toBe('alice@example.org');
     expect(status.nextSteps.some((s) => s.includes('acadus_kb_pull'))).toBe(true);
-    expect(JSON.stringify(status)).not.toContain(GOOD_TOKEN);
+    expect(JSON.stringify(status)).not.toContain(FAKE_KB_TOKEN);
   });
 
   it('testStatusSaysSoWhenTheServerRefusedTheToken', async () => {
@@ -299,7 +300,7 @@ describe('KnowledgeBaseOpsTest', () => {
     expect(ok.upstreams.map((u) => u.name)).toEqual(['hax']);
     expect(ok.upstreams[0]?.status).toBe('pulled');
     expect((await t.fake.environments()).at(-1)).toEqual({
-      [KbServers.tokenEnv(server.url)]: GOOD_TOKEN,
+      [KbServers.tokenEnv(server.url)]: FAKE_KB_TOKEN,
     });
 
     await t.fake.pullMode('stale401');

@@ -1,3 +1,4 @@
+import { registerConfigServices } from '../../src/config';
 import { mkdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -56,6 +57,7 @@ async function setup(
     fake: { version: '2.0.0', ...(options.fake ?? {}) },
     registrations: [
       registerOpsServices,
+      registerConfigServices,
       registerKbServices,
       registerTrajectoryServices,
       registerIdeationServices,

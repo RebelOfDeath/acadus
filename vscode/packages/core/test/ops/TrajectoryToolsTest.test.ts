@@ -1,3 +1,4 @@
+import { registerConfigServices } from '../../src/config';
 import { mkdir, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -37,6 +38,7 @@ async function setup(options: { sessionSeed?: boolean; ideation?: boolean } = {}
     },
     registrations: [
       registerOpsServices,
+      registerConfigServices,
       registerKbServices,
       registerTrajectoryServices,
       registerIdeationServices,
