@@ -1,7 +1,7 @@
 import { mkdir, readFile, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { FakeAcadusKb, writeFakeCli } from '../../src/testing';
+import { writeFakeCli } from '../../src/testing';
 import {
   CLAUDE_MD_HEADING,
   KnowledgeBaseError,

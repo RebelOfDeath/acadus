@@ -183,7 +183,7 @@ describe('KbServerClient', () => {
       timeoutMs: 50,
       fetch: (_input, init) =>
         new Promise((_resolve, reject) => {
-          init?.signal?.addEventListener('abort', () => reject(init.signal?.reason));
+          init?.signal?.addEventListener('abort', () => reject(new Error('aborted')));
         }),
     });
     const res = await stub.me('https://kb.example.org', 'tok');
@@ -197,7 +197,7 @@ describe('KbServerClient', () => {
     let seen: { url: string; init: RequestInit | undefined } | undefined;
     const stub = new KbServerClient({
       fetch: (input, init) => {
-        seen = { url: String(input), init };
+        seen = { url: typeof input === 'string' ? input : 'other', init };
         return Promise.resolve(new Response('{}', { status: 401 }));
       },
     });

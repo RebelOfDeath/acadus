@@ -442,7 +442,7 @@ describe('sign-in state', () => {
 
   it('records the time of the check from its clock', async () => {
     const t = await kbWorkspace();
-    t.platform.clock.advance(1000);
+    await t.platform.clock.advance(1000);
     await accounts(t).signedIn('https://kb.example.org', 'a@b.test');
     expect(accounts(t).entry('https://kb.example.org')?.checkedAt).toBe(
       new Date(t.platform.clock.now()).toISOString(),
