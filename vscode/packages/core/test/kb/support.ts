@@ -68,6 +68,10 @@ export interface KbTestOptions {
   /** Settings of the workspace layer. */
   workspaceSettings?: SettingValues;
   files?: Record<string, string>;
+  /** Run this `acadus-kb` instead of the fake (integration tests against the real CLI). */
+  executable?: string;
+  /** The environment of child processes, instead of the one of this process. */
+  env?: Readonly<Record<string, string | undefined>>;
   /** A project folder whose name has spaces, non-ASCII letters and an astral character. */
   hostile?: boolean;
   /** Replace the `/api/me` client of the service. */
@@ -89,10 +93,13 @@ export async function kbWorkspace(options: KbTestOptions = {}): Promise<KbTestWo
     await mkdir(path.dirname(file), { recursive: true });
     await new NodeFileSystem().writeFile(file, text);
   }
-  const env = new NodeEnvironment({ homeDir: home });
+  const env = new NodeEnvironment({ homeDir: home, ...(options.env ? { env: options.env } : {}) });
   const fs = new NodeFileSystem();
   const settings = new InMemorySettings({
-    user: { 'acadus.knowledgeBase.executablePath': fake.executable, ...options.settings },
+    user: {
+      'acadus.knowledgeBase.executablePath': options.executable ?? fake.executable,
+      ...options.settings,
+    },
     ...(options.workspaceSettings ? { workspace: options.workspaceSettings } : {}),
   });
   const { workspace, platform } = createTestWorkspace({
