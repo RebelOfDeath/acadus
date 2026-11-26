@@ -130,9 +130,10 @@ Outside the views, every command is in the Command Palette under `Acadus:`, and 
 Documentation** opens these pages in the browser. The status bar item shows `Acadus` when
 everything is fresh, `Acadus: N stale` with a warning color when something is stale, and `Acadus: N runs`
 while producers run; its tooltip lists each folder, and a click opens the Overview.
-In `.tex` files, each bound value gets a gutter marker, a CodeLens, hover documentation, an
-inlay hint with the bound value, and a warning in the Problems panel when it is stale.
-<!-- verify: E2 -->
+In `.tex` files, each binding that the manifest declares gets a gutter marker and hover documentation, and a
+value macro whose value can be read gets an inlay hint with that value. A stale binding gets a warning in the
+Problems panel and a CodeLens with its actions; the setting `acadus.editor.codeLens` set to `all` gives every
+binding a CodeLens.
 Manifest and graph problems also appear in the Problems panel, on the line of the manifest entry
 they name.
 

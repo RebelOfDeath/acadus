@@ -74,9 +74,9 @@ Where the plugin used a dialog or a tab:
 | Initialize, Register Producer, Declare Artifact, Explain Freshness, Skill Registry dialogs | Webview forms |
 | The partial accept diff | The review editor, a webview with per-change Accept and Reject. It does not let you type into the current text; edit the file afterwards. Closing the tab discards |
 | Rewrite approval dialog | A diff in the review editor to approve or reject as a whole |
-| Alt+Enter intentions (Declare as artifact, Regenerate and Propagate, Update to the latest result) | Quick fixes and CodeLens (`Cmd+.` or `Ctrl+.`) <!-- verify: E2 --> |
-| Gutter markers, inspections and hover through TeXiFy | Part of Acadus; no other extension is needed <!-- verify: E2 --> |
-| The IDE's PDF preview split | Acadus's own PDF viewer with SyncTeX <!-- verify: E3 --> |
+| Alt+Enter intentions (Declare as artifact, Regenerate and Propagate, Update to the latest result) | Quick fixes and CodeLens (`Cmd+.` or `Ctrl+.`) |
+| Gutter markers, inspections and hover through TeXiFy | Part of Acadus; no other extension is needed |
+| The IDE's PDF preview split | Acadus's own PDF viewer with SyncTeX |
 | The IDE's MCP server | The extension's own MCP server on `127.0.0.1` with a bearer token, one per window. **Acadus: Connect Agents** registers it for Claude Code <!-- verify: E7 --> |
 | F1 opens the page for the current tab | F1 is the Command Palette. Each Acadus view has a help button in its title bar |
 | Compile from the banner and notifications only | **Acadus: Compile Manuscript** is also a command, and LaTeX errors with a line go to the Problems panel |
@@ -85,7 +85,7 @@ Where the plugin used a dialog or a tab:
 The four formatting toggles keep their PyCharm keys, in LaTeX editors only: Ctrl or Cmd+Shift+B bold, Ctrl
 or Cmd+I italic, Ctrl or Cmd+U underline, and Ctrl or Cmd+Alt+Shift+R link. In `.tex` files Cmd+Shift+B
 therefore toggles bold and no longer runs the build task; Acadus has its own compile command. You can
-rebind any of them in the Keyboard Shortcuts editor. <!-- verify: E2 -->
+rebind any of them in the Keyboard Shortcuts editor.
 
 Behaviour that was fixed in the port, so it differs from the plugin:
 

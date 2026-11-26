@@ -68,7 +68,7 @@ The `plan` and `implement` roles pick their engine and model in `acadus.agents.r
 | Setting | Description |
 |---------|-------------|
 | `acadus.execution.timeoutSeconds` | Longest a producer run, smoke run or LaTeX compile may take, 1 to 3600, default 300. For acadus-exp it applies to runs on a target that runs on this machine |
-| `acadus.autoRegen.onSave` | Regenerate fast producers when their inputs are saved. Opt-in, default off <!-- verify: E2 --> |
+| `acadus.autoRegen.onSave` | Regenerate fast producers when their inputs are saved. Opt-in, default off |
 | `acadus.autoRegen.maxSeconds` | Only auto-regenerate producers whose last run took at most this long, 1 to 300, default 30 |
 
 ## Runner

@@ -1,8 +1,7 @@
 # The manifest
 
 `.acadus/manifest.yaml` declares the project's producers and their artifacts.
-Acadus validates it against a bundled JSON schema and completes its fields.
-<!-- verify: E2 -->
+Acadus validates it against a bundled JSON schema. It completes the artifact kinds after `kind:` and project file paths after `script:`, `path:`, `inputs:` and in list items.
 Problems it finds while reading the file appear in the Problems panel, on the line of the producer
 or artifact they name, and in a notification that lists the first five.
 Optional fields left out take the defaults listed here.
@@ -195,5 +194,4 @@ same folder and read the same way.
   root.
 - Schema validation and completion for the manifest are provided by Acadus. With the Red Hat YAML
   extension installed, the bundled schema is registered with it.
-  <!-- verify: E2 -->
 - Manifest problems also go to the Problems panel.

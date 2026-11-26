@@ -16,7 +16,6 @@ and what to do with results that were produced outside the editor.
 
 The quick fix **Acadus: Declare as artifact** appears under the lightbulb (Cmd+. on macOS, Ctrl+.
 elsewhere) when the caret is inside such a call.
-<!-- verify: E2 -->
 
 An agent can do the same with `acadus_detect_artifacts`, `acadus_declare_artifact`, and
 `acadus_register_producer`; see [Agents](agents.md).
@@ -144,7 +143,6 @@ instead, so the outputs come from the current inputs.
 - **Acadus: Declare as Artifact** and the Register as Producer form are webview forms and replace
   the PyCharm dialogs. The kind is a list with `figure` and `value`; PyCharm has a free-text cell.
 - The Declare as Artifact quick fix replaces the Alt+Enter intention.
-  <!-- verify: E2 -->
 - Writing the manifest keeps comments, key order, quoting, and line endings. The plugin rewrites
   the whole file and drops comments.
 - **Propagate from Current Outputs** asks for a producer when it is run without a binding or a

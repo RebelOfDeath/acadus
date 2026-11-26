@@ -119,7 +119,6 @@ A sweep of one producer over parameters and seeds is an [experiment](experiments
 
 With `acadus.autoRegen.onSave` on (it is off by default), saving an input of a producer reruns the stale
 producers that depend on it, if their last run took at most `acadus.autoRegen.maxSeconds` seconds (30 by default).
-<!-- verify: E2 -->
 
 ## Producers that only acadus-exp can run
 

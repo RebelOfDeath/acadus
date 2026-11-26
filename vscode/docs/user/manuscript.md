@@ -46,7 +46,6 @@ later, the macro gets a warning with the quick fix **Update to the latest
 result**; see [the superseded warning](experiments.md#the-superseded-warning).
 
 <!-- verify: E4 -->
-<!-- verify: E2 -->
 
 ## Figures
 
@@ -58,8 +57,6 @@ pick and adds a binding comment above the line:
 % acadus:figure id=fig_loss
 \includegraphics{figures/loss.pdf}
 ```
-
-<!-- verify: E2 -->
 
 or bind it with an option, which `acadus.sty` defines:
 
@@ -112,10 +109,8 @@ When the compile ends, a notification reports it:
 | Result | Notification |
 |---|---|
 | PDF written, exit code 0 | `LaTeX compiled successfully`, with **Open PDF** |
-| PDF written, but TeX reported errors | A warning, `LaTeX compiled with errors, PDF updated`, naming the first error, with **Open PDF** |
-| No PDF, or a failed bibliography step | An error, `LaTeX compilation failed`, with a one-line reason and **Show log**, which opens `<root>.log` |
-
-<!-- verify: E3 -->
+| PDF written, but TeX reported errors | A warning, `LaTeX compiled with errors, PDF updated` (`LaTeX compiled with errors (N errors), PDF updated` when there are several), naming the first error, with **Open PDF** |
+| No PDF, or a failed bibliography step | An error, `LaTeX compilation failed`, with a one-line reason and **Show log**, which opens `<root>.log`; **Open PDF** is added when a PDF exists, for example after a failed bibliography step |
 
 LaTeX errors and warnings with a known line also appear in the Problems panel
 under the source `Acadus LaTeX`, on the file TeX was reading (the root document
@@ -134,11 +129,9 @@ mode (see below).
 a `.tex` file, opens the root document's PDF in Acadus's own viewer beside the
 source. Until a PDF exists, the preview reads "No PDF yet. Compile to
 preview." A bar at the top says when the PDF is out of date with the
-propagated values, with a **Compile** button. The viewer has zoom buttons
-(25% to 400%) and **Fit**, and reloads when the PDF changes on disk. A failed
+propagated values, with a **Compile** button. The viewer has zoom out and zoom in buttons and a zoom
+list (25% to 400%, **Fit width**, **Fit page**), and reloads when the PDF changes on disk. A failed
 compile shows its log in place of the PDF.
-
-<!-- verify: E3 -->
 
 | PDF sync | After a propagation, or a change to a `.tex` or `.sty` file |
 |---|---|
@@ -159,13 +152,11 @@ and line.
 ## SyncTeX
 
 Moving the caret in a `.tex` file scrolls the PDF to the matching place and
-marks it with a yellow band. Double-click in the PDF, or Ctrl or Cmd+click, to
+marks it with a yellow band that fades after about a second. Double-click in the PDF, or Ctrl or Cmd+click, to
 jump to the source line, opening a chapter file if that is where it is. Both
 need `synctex` on PATH, which TeX Live and MiKTeX include; Acadus compiles with
 `-synctex=1`. **Acadus: SyncTeX Forward Search** runs the source-to-PDF
 direction on demand.
-
-<!-- verify: E3 -->
 
 ## Editing shortcuts
 
@@ -177,8 +168,6 @@ In LaTeX editors, and in the editor's context menu:
 | Toggle Italic (`\textit`) | Ctrl/Cmd+I |
 | Toggle Underline (`\underline`) | Ctrl/Cmd+U |
 | Toggle Link (`\href`) | Ctrl/Cmd+Alt+Shift+R |
-
-<!-- verify: E2 -->
 
 Ctrl or Cmd+Shift+B is also VS Code's **Run Build Task** key. In a LaTeX editor
 the bold toggle takes it, and it keeps its usual meaning in other editors.
@@ -192,8 +181,6 @@ gutter markers on bindings that show fresh or stale, a hover with each bound
 value and where it comes from, inlay hints that show the value after
 `\acadusvalue{id}`, warnings in the Problems panel for stale or unknown
 artifacts, and the **Regenerate and Propagate** quick fix on a stale binding.
-
-<!-- verify: E2 -->
 
 ## Differences from PyCharm
 

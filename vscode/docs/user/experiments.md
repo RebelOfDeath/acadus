@@ -74,7 +74,6 @@ says whether the macro goes into the open `.tex` file or onto the clipboard. Aca
 <!-- verify: E4 -->
 
 The insertion is one undoable edit, and the file is saved.
-<!-- verify: E2 -->
 
 The artifact reads the aggregate through acadus-exp's documented selector:
 
@@ -105,9 +104,9 @@ replaces the run that counts for that seed. Commit it with the manuscript.
 ## The superseded warning
 
 A value that comes from an experiment can be out of date without any file it reads having changed: more runs
-finished after the aggregate was made. The diagnostic **Acadus: value from a superseded experiment result** puts a
-warning on `\acadusvalue{id}` when that happens, and its quick fix **Update to the latest result** repairs it.
-<!-- verify: E2 -->
+finished after the aggregate was made. Acadus puts a warning (source `Acadus`, code `superseded`) on `\acadusvalue{id}`
+when that happens. It reads "This value comes from experiment '<id>', configuration <configuration>, but N newer
+finished runs of that configuration exist", with the time of the latest. Its quick fix **Update to the latest result** repairs it.
 
 A result is **superseded** when a finished run of the same experiment and configuration exists that
 
@@ -168,5 +167,4 @@ which form was recorded.
 - The plan question before a start is a modal with **Start** and **Cancel**.
 - The superseded warning is a diagnostic in the Problems panel with a quick fix, and it needs no
   extra extension.
-  <!-- verify: E2 -->
 - Closing the window leaves a followed experiment going, and the next start follows it again.

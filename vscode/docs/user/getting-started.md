@@ -17,10 +17,9 @@ compiled PDF, in about ten minutes.
 
 The optional acadus-exp helper (`acadus_exp.artifact`) needs Python 3.12 or later.
 
-No other extension is required. The editor features work on files whose language
-id is `latex` or `tex`, which VS Code's built-in LaTeX support provides, and they
-coexist with LaTeX Workshop.
-<!-- verify: E2 -->
+No other extension is required. The editor features work on `.tex` files in a
+folder that has `.acadus/manifest.yaml`. The entries in the editor context menu
+and the formatting keys apply to files whose language id is `latex`.
 
 Agents use the `acadus_*` tools through an MCP server that the extension runs
 itself; see [Agents](agents.md).
@@ -136,7 +135,6 @@ To regenerate one binding, put the caret on it and run **Acadus: Regenerate and
 Propagate**; the command appears in the Command Palette and the editor context
 menu while the caret is on a binding, and a stale binding also offers it as a
 quick fix.
-<!-- verify: E2 -->
 Acadus reruns the script, writes the new value into `acadus-values.tex`, and
 records the run. With nothing stale, it says so. The status bar item on the left
 shows `Acadus: N stale` while something is stale and `Acadus: N runs` while a
@@ -159,7 +157,6 @@ the title bar of `.tex` editors. LaTeX errors with a line number appear in the
 Problems panel, and the result notification offers **Open PDF** when a PDF
 exists. **Acadus: Open PDF Preview** shows the PDF next to the source in Acadus's
 own viewer.
-<!-- verify: E3 -->
 
 ## Next
 
@@ -179,7 +176,6 @@ own viewer.
   <!-- verify: E4 -->
 - TeXiFy IDEA is not needed. Gutter markers, hover values, inlay hints, and the
   regenerate quick fix are part of Acadus itself.
-  <!-- verify: E2 -->
 - **Acadus: Compile Manuscript** is new; PyCharm compiles from banners and
   notifications only.
 - The Python interpreter comes from the Python extension's selection for the
