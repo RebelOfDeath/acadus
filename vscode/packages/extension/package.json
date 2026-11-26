@@ -975,41 +975,41 @@
       {
         "command": "acadus.review.apply",
         "title": "Apply Selected Changes",
-        "category": "Acadus Review",
+        "category": "Acadus",
         "icon": "$(check)"
       },
       {
         "command": "acadus.review.discard",
         "title": "Discard Changes",
-        "category": "Acadus Review",
+        "category": "Acadus",
         "icon": "$(discard)"
       },
       {
         "command": "acadus.review.nextHunk",
         "title": "Next Change",
-        "category": "Acadus Review",
+        "category": "Acadus",
         "icon": "$(arrow-down)"
       },
       {
         "command": "acadus.review.previousHunk",
         "title": "Previous Change",
-        "category": "Acadus Review",
+        "category": "Acadus",
         "icon": "$(arrow-up)"
       },
       {
         "command": "acadus.review.acceptHunk",
         "title": "Accept Change",
-        "category": "Acadus Review"
+        "category": "Acadus"
       },
       {
         "command": "acadus.review.rejectHunk",
         "title": "Reject Change",
-        "category": "Acadus Review"
+        "category": "Acadus"
       },
       {
         "command": "acadus.review.toggleLayout",
         "title": "Toggle Side by Side and Inline",
-        "category": "Acadus Review",
+        "category": "Acadus",
         "icon": "$(split-horizontal)"
       }
     ],
