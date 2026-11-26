@@ -1491,6 +1491,7 @@ Use `kind: difference` when VS Code forces a change. Use `kotlin-looks-wrong` wh
 - What differs or looks wrong: With no recorded base (the first sync of a project), a local `main.tex` that differs from the Overleaf one is reported as a conflict by `pull`. A `push` right after it reports no conflict and sends the local text, so the Overleaf edit is overwritten. With a base (an earlier pull), the same sequence is blocked as the FIXED entry for OVL-11 says. Found while testing `acadus_overleaf_push` through the tool layer.
 - What was done: Nothing in this workstream, since the service belongs to C7. The tool tests use the case with a base.
 - Workstream: E7
+
 ### Startup compile honours the PDF sync mode and skips a missing engine
 
 - Kind: difference
