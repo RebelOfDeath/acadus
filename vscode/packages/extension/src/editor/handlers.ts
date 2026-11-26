@@ -96,7 +96,8 @@ async function bindFigureCommand(
   );
   if (chosen === undefined) return;
   try {
-    await bindFigure(workspace, uri.fsPath, line + 1, chosen);
+    // `bindFigure` of core takes the path relative to the project, as the agent tool does.
+    await bindFigure(workspace, workspace.relativeOf(uri.fsPath) ?? uri.fsPath, line + 1, chosen);
   } catch (error) {
     if (error instanceof ToolError) {
       await prompts.notify({ level: 'warning', message: error.message });
