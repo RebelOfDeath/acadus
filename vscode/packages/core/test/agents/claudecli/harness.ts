@@ -1,10 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
-import {
-  AgentServiceKey,
-  type AgentJob,
-  type AgentRoleName,
-} from '../../../src';
+import { AgentServiceKey, type AgentJob, type AgentRoleName } from '../../../src';
 import { createAgentRegistration } from '../../../src/agents/register';
 import { registerConfigServices } from '../../../src/config/register';
 import { NodeEnvironment, NodeFileSystem, NodeProcessRunner } from '../../../src/node';
@@ -18,7 +14,10 @@ import {
 import { ClaudeCliEngine } from '../../../src/agents/claudecli/ClaudeCliEngine';
 
 /** A workspace on a real temporary folder and the real process runner, with only the claude engine installed. */
-export function claudeWorkspace(project: TempProject, rows: Partial<Record<AgentRoleName, string>> = {}) {
+export function claudeWorkspace(
+  project: TempProject,
+  rows: Partial<Record<AgentRoleName, string>> = {},
+) {
   const env = new NodeEnvironment({ homeDir: project.resolve('home') });
   const engines: ClaudeCliEngine[] = [];
   const { workspace, platform } = createTestWorkspace({
@@ -28,7 +27,7 @@ export function claudeWorkspace(project: TempProject, rows: Partial<Record<Agent
       process: new NodeProcessRunner(env),
       env,
       resources: sourceResources(),
-    } as never,
+    },
     registrations: [
       registerConfigServices,
       createAgentRegistration({
@@ -73,10 +72,15 @@ export function processAlive(pid: number): boolean {
   }
 }
 
-export async function waitUntil(message: string, condition: () => boolean | Promise<boolean>, timeoutMs = 20_000) {
+export async function waitUntil(
+  message: string,
+  condition: () => boolean | Promise<boolean>,
+  timeoutMs = 20_000,
+) {
   const deadline = Date.now() + timeoutMs;
   while (!(await condition())) {
-    if (Date.now() > deadline) throw new Error(`gave up after ${timeoutMs}ms waiting for: ${message}`);
+    if (Date.now() > deadline)
+      throw new Error(`gave up after ${timeoutMs}ms waiting for: ${message}`);
     await new Promise((resolve) => setTimeout(resolve, 25));
   }
 }

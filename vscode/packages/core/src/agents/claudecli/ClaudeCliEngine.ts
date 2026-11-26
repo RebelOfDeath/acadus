@@ -179,7 +179,9 @@ export class ClaudeCliEngine implements AgentEngine {
     void running.result.then(
       (output) => {
         if (output.startError) {
-          log.info(`claude-cli could not start for job ${normalized.id}: ${output.startError.message}`);
+          log.info(
+            `claude-cli could not start for job ${normalized.id}: ${output.startError.message}`,
+          );
           handle.complete({
             status: 'failed',
             text: '',
@@ -222,7 +224,8 @@ export class ClaudeCliEngine implements AgentEngine {
     }
     if (usage) handle.emit({ type: 'usage', usage });
 
-    const exit = output.exitCode === null ? `signal ${output.signal ?? 'unknown'}` : String(output.exitCode);
+    const exit =
+      output.exitCode === null ? `signal ${output.signal ?? 'unknown'}` : String(output.exitCode);
     if (envelope?.isError) {
       return {
         status: 'failed',
@@ -261,9 +264,11 @@ export class ClaudeCliEngine implements AgentEngine {
       ? normalized.permissions.deniedTools
       : ClaudeCliEngine.deniedFor(normalized.permissions);
     if (denied.length > 0) extra.push('--disallowedTools', denied.join(','));
-    if (normalized.mcp.length > 0) extra.push('--mcp-config', ClaudeCliEngine.mcpConfigJson(normalized.mcp));
-    if (normalized.limits.maxTurns != null) extra.push('--max-turns', String(normalized.limits.maxTurns));
-    if (normalized.limits.maxCostUsd != null) {
+    if (normalized.mcp.length > 0)
+      extra.push('--mcp-config', ClaudeCliEngine.mcpConfigJson(normalized.mcp));
+    if (normalized.limits.maxTurns !== undefined && normalized.limits.maxTurns !== null)
+      extra.push('--max-turns', String(normalized.limits.maxTurns));
+    if (normalized.limits.maxCostUsd !== undefined && normalized.limits.maxCostUsd !== null) {
       extra.push('--max-budget-usd', String(normalized.limits.maxCostUsd));
     }
 
@@ -317,7 +322,8 @@ export class ClaudeCliEngine implements AgentEngine {
         entries[server.name] = entry;
       } else {
         const entry: Record<string, unknown> = { type: 'http', url: server.url };
-        if (server.headers && Object.keys(server.headers).length > 0) entry['headers'] = server.headers;
+        if (server.headers && Object.keys(server.headers).length > 0)
+          entry['headers'] = server.headers;
         entries[server.name] = entry;
       }
     }

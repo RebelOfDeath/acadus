@@ -91,7 +91,9 @@ export class CodexEventParser {
         break;
       }
       case 'turn.failed':
-        this.failure = codexErrorText(str(asObject(event['error']), 'message') ?? str(event, 'message'));
+        this.failure = codexErrorText(
+          str(asObject(event['error']), 'message') ?? str(event, 'message'),
+        );
         break;
       case 'error':
         this.failure = codexErrorText(str(event, 'message'));

@@ -30,7 +30,7 @@ export async function codexWorkspace(
       process: new NodeProcessRunner(env),
       env,
       resources: sourceResources(),
-    } as never,
+    },
     registrations: [
       registerConfigServices,
       createAgentRegistration({ engines: (ws) => [new CodexCliEngine(ws)] }),
@@ -43,7 +43,8 @@ export async function codexWorkspace(
     workspace,
     platform,
     agents: workspace.get(AgentServiceKey),
-    scratchDirs: async () => (await readdir(tempDir)).filter((name) => name.startsWith('acadus-codex-')),
+    scratchDirs: async () =>
+      (await readdir(tempDir)).filter((name) => name.startsWith('acadus-codex-')),
   };
 }
 
@@ -62,10 +63,20 @@ export const message = (text: string, id = 'a') => ({
   type: 'item.completed',
   item: { id, type: 'agent_message', text },
 });
-export const turnCompleted = (usage: Record<string, number> = {}) => ({ type: 'turn.completed', usage });
+export const turnCompleted = (usage: Record<string, number> = {}) => ({
+  type: 'turn.completed',
+  usage,
+});
 
 export function completionJob(executable: string, overrides: Partial<AgentJob> = {}): AgentJob {
-  return { role: 'rewrite', kind: 'completion', prompt: 'hi', systemPrompt: 'SYS', executable, ...overrides };
+  return {
+    role: 'rewrite',
+    kind: 'completion',
+    prompt: 'hi',
+    systemPrompt: 'SYS',
+    executable,
+    ...overrides,
+  };
 }
 
 export async function readText(file: string): Promise<string> {

@@ -24,7 +24,9 @@ const projects = useTempProjects();
 
 const SETTINGS_HINT = 'acadus.agents.roles';
 
-async function setup(rows = { rewrite: 'claude-cli', 'template-migration': 'claude-cli' } as const) {
+async function setup(
+  rows = { rewrite: 'claude-cli', 'template-migration': 'claude-cli' } as const,
+) {
   const project = await projects.create();
   return { project, ...claudeWorkspace(project, rows) };
 }
@@ -94,7 +96,10 @@ describe('ClaudeCliEngineTest', () => {
     const { mkdir } = await import('node:fs/promises');
     await mkdir(dir);
     const result = await new ClaudeCliEngine(workspace)
-      .submit({ role: 'implement', kind: 'agentic', prompt: 'p', executable: exe.path, workspace: dir }, null)
+      .submit(
+        { role: 'implement', kind: 'agentic', prompt: 'p', executable: exe.path, workspace: dir },
+        null,
+      )
       .wait({ timeoutMs: 20_000 });
     expect(result.status).toBe('succeeded');
     const [call] = await exe.invocations();
@@ -122,7 +127,10 @@ describe('ClaudeCliEngineTest', () => {
     expect(result.status).toBe('succeeded');
     const files = await readdir(project.resolve('.acadus', 'agent-jobs'));
     expect(files).toHaveLength(1);
-    const record = await readFile(project.resolve('.acadus', 'agent-jobs', files[0] as string), 'utf8');
+    const record = await readFile(
+      project.resolve('.acadus', 'agent-jobs', files[0] as string),
+      'utf8',
+    );
     expect(record).toContain('"engine": "claude-cli"');
     expect(record).toContain('"costUsd": 0.5');
   });
@@ -188,7 +196,13 @@ describe('ClaudeCliEngineTest', () => {
     const exe = await fakeClaude(project, { stdout: '{"result":"ok"}\n' });
     const result = await new ClaudeCliEngine(workspace)
       .submit(
-        { role: 'implement', kind: 'agentic', prompt: 'p', executable: exe.path, workspace: project.resolve('nope') },
+        {
+          role: 'implement',
+          kind: 'agentic',
+          prompt: 'p',
+          executable: exe.path,
+          workspace: project.resolve('nope'),
+        },
         null,
       )
       .wait({ timeoutMs: 20_000 });
@@ -268,7 +282,11 @@ describe('ClaudeCliEngineTest', () => {
 
   it('check reports a probe that exits with an error', async () => {
     const { project, workspace } = await setup();
-    const exe = await fakeClaude(project, { stderr: 'boom\n', exitCode: 4, body: versionThenProbe('1.0') });
+    const exe = await fakeClaude(project, {
+      stderr: 'boom\n',
+      exitCode: 4,
+      body: versionThenProbe('1.0'),
+    });
     const status = await new ClaudeCliEngine(workspace).check(exe.path);
     expect(status.available).toBe(false);
     expect(status.detail).toContain('1.0, but a headless call failed (exit 4): boom');

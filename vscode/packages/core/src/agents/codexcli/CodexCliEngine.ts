@@ -167,7 +167,8 @@ export class CodexCliEngine implements AgentEngine {
       );
     }
     if (login.exitCode === 0) {
-      const spoken = said === undefined ? 'logged in' : said.charAt(0).toLowerCase() + said.slice(1);
+      const spoken =
+        said === undefined ? 'logged in' : said.charAt(0).toLowerCase() + said.slice(1);
       return { available: true, version, reason: null, detail: `${version}, ${spoken}` };
     }
     // A release without the subcommand cannot tell; the job reports a login problem itself.
@@ -208,10 +209,10 @@ export class CodexCliEngine implements AgentEngine {
     const { fs, process, log } = this.workspace.platform;
     const completion = job.kind === 'completion';
     let cancelled = false;
-    let kill: (() => void) | undefined;
+    const control: { kill?: () => void } = {};
     handle.onCancel(() => {
       cancelled = true;
-      kill?.();
+      control.kill?.();
     });
 
     let scratch: string | null = null;
@@ -228,13 +229,24 @@ export class CodexCliEngine implements AgentEngine {
         return;
       }
     }
-    const workDir = completion ? (scratch as string) : (job.workspace ?? (scratch as string));
+    const workDir = completion ? scratch : (job.workspace ?? scratch);
+    if (workDir === null) {
+      // Not reachable: a scratch directory exists whenever the job has no workspace of its own.
+      handle.complete({
+        status: 'failed',
+        text: '',
+        error: 'Codex invocation failed: no working directory',
+      });
+      return;
+    }
     const removeScratch = async (): Promise<void> => {
       if (scratch === null) return;
       try {
         await fs.remove(scratch, { recursive: true, force: true });
       } catch (error) {
-        log.warn(`Could not remove ${scratch}: ${error instanceof Error ? error.message : String(error)}`);
+        log.warn(
+          `Could not remove ${scratch}: ${error instanceof Error ? error.message : String(error)}`,
+        );
       }
     };
 
@@ -261,7 +273,7 @@ export class CodexCliEngine implements AgentEngine {
       stdin: this.promptFor(job),
       onStdoutLine: (line) => parser.feedLine(line),
     });
-    kill = () => running.kill();
+    control.kill = () => running.kill();
     if (cancelled) running.kill();
 
     let output: ProcessResult;
