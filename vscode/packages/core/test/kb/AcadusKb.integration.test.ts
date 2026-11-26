@@ -1,3 +1,4 @@
+import { registerConfigServices } from '../../src/config';
 import { execFileSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
@@ -86,6 +87,7 @@ async function fresh(
     // A `.git` entry makes the project count as a repository, so `init` leaves the history to it.
     files: { '.git/HEAD': 'ref: refs/heads/main\n' },
     registrations: [
+      registerConfigServices,
       registerKbServices,
       registerTrajectoryServices,
       registerIdeationServices,

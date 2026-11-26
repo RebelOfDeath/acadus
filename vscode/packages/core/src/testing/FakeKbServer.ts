@@ -1,6 +1,6 @@
 import http from 'node:http';
 
-export const GOOD_TOKEN = 'acadus_pat_0123456789ab_secretsecretsecret';
+export const FAKE_KB_TOKEN = 'acadus_pat_0123456789ab_secretsecretsecret';
 
 /**
  * A stand-in for an acadus-kb org server's `/api/me`, on a free local port: a token in `tokens` gets the
@@ -31,7 +31,7 @@ export class FakeKbServer {
     } = {},
   ): Promise<FakeKbServer> {
     const fake = new FakeKbServer(
-      new Set(options.tokens ?? [GOOD_TOKEN]),
+      new Set(options.tokens ?? [FAKE_KB_TOKEN]),
       options.email ?? 'alice@example.org',
       options.kbs ?? [
         ['hax', 'HAX', 'reader'],

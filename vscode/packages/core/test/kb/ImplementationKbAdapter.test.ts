@@ -1,3 +1,4 @@
+import { registerConfigServices } from '../../src/config';
 import { execFileSync } from 'node:child_process';
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
@@ -18,7 +19,7 @@ async function setup(
 ): Promise<{ t: KbTestWorkspace; kb: KnowledgeBaseImplementationKb }> {
   const t = await kbWorkspace({
     fake: { version: '2.0.0', ...options.fake },
-    registrations: [registerKbServices, registerImplementationServices],
+    registrations: [registerConfigServices, registerKbServices, registerImplementationServices],
     ...(options.settings ? { settings: options.settings } : {}),
   });
   if (present) {

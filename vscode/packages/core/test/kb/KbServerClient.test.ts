@@ -1,7 +1,7 @@
 import net from 'node:net';
 import { describe, expect, it } from 'vitest';
 import { KbServerClient } from '../../src/kb';
-import { FakeKbServer, GOOD_TOKEN } from './FakeKbServer';
+import { FakeKbServer, FAKE_KB_TOKEN } from '../../src/testing';
 
 const client = new KbServerClient();
 
@@ -20,7 +20,7 @@ describe('KbServerClient', () => {
   it('lists the knowledge bases a valid token can read', async () => {
     const server = await FakeKbServer.start();
     try {
-      const res = await client.me(server.url, GOOD_TOKEN);
+      const res = await client.me(server.url, FAKE_KB_TOKEN);
       expect(res.kind).toBe('ok');
       if (res.kind !== 'ok') return;
       expect(res.value.email).toBe('alice@example.org');
@@ -28,7 +28,7 @@ describe('KbServerClient', () => {
       expect(res.value.kbs[1]?.role).toBe('contributor');
       expect(res.value.version).toBe('2.0.0');
       expect(res.value.readOnly).toBe(false);
-      expect(server.requests).toEqual([`/api/me Bearer ${GOOD_TOKEN}`]);
+      expect(server.requests).toEqual([`/api/me Bearer ${FAKE_KB_TOKEN}`]);
     } finally {
       await server.close();
     }
@@ -50,11 +50,11 @@ describe('KbServerClient', () => {
 
   it('reports a server that is not listening as unreachable, without the token', async () => {
     const port = await freePort();
-    const res = await client.me(`http://127.0.0.1:${port}`, GOOD_TOKEN);
+    const res = await client.me(`http://127.0.0.1:${port}`, FAKE_KB_TOKEN);
     expect(res.kind).toBe('unreachable');
     if (res.kind !== 'unreachable') return;
     expect(res.message.startsWith(`Could not reach http://127.0.0.1:${port}`)).toBe(true);
-    expect(res.message).not.toContain(GOOD_TOKEN);
+    expect(res.message).not.toContain(FAKE_KB_TOKEN);
   });
 
   it('does not follow a redirect, so the token stays with the server', async () => {
@@ -62,7 +62,7 @@ describe('KbServerClient', () => {
     const server = await FakeKbServer.start();
     try {
       server.redirectTo = `${elsewhere.url}/api/me`;
-      const res = await client.me(server.url, GOOD_TOKEN);
+      const res = await client.me(server.url, FAKE_KB_TOKEN);
       expect(res.kind).toBe('failed');
       if (res.kind === 'failed') {
         expect(res.status).toBe(302);
@@ -79,21 +79,21 @@ describe('KbServerClient', () => {
     const server = await FakeKbServer.start();
     try {
       server.body = '<html>hello</html>';
-      const html = await client.me(server.url, GOOD_TOKEN);
+      const html = await client.me(server.url, FAKE_KB_TOKEN);
       expect(html.kind === 'failed' && html.message).toContain('not like an acadus-kb server');
 
       server.body = '{"hello": "world"}';
-      const noAccount = await client.me(server.url, GOOD_TOKEN);
+      const noAccount = await client.me(server.url, FAKE_KB_TOKEN);
       expect(noAccount.kind === 'failed' && noAccount.message).toContain('no account in /api/me');
 
       server.body = '{"email": 5}';
-      const wrongKind = await client.me(server.url, GOOD_TOKEN);
+      const wrongKind = await client.me(server.url, FAKE_KB_TOKEN);
       expect(wrongKind.kind === 'failed' && wrongKind.message).toMatch(
         /not like an acadus-kb server\.$/,
       );
 
       server.body = '[1, 2]';
-      expect((await client.me(server.url, GOOD_TOKEN)).kind).toBe('failed');
+      expect((await client.me(server.url, FAKE_KB_TOKEN)).kind).toBe('failed');
     } finally {
       await server.close();
     }
@@ -104,7 +104,7 @@ describe('KbServerClient', () => {
     try {
       server.body =
         '{"email": "a@b.test", "kbs": [{"slug": "x"}, {"slug": ""}, {"slug": "y", "name": "Why"}]}';
-      const res = await client.me(server.url, GOOD_TOKEN);
+      const res = await client.me(server.url, FAKE_KB_TOKEN);
       expect(res.kind).toBe('ok');
       if (res.kind !== 'ok') return;
       expect(res.value.kbs).toEqual([
@@ -119,10 +119,10 @@ describe('KbServerClient', () => {
   });
 
   it('refuses plain http to a remote host before anything is sent', async () => {
-    const res = await client.me('http://kb.example.org', GOOD_TOKEN);
+    const res = await client.me('http://kb.example.org', FAKE_KB_TOKEN);
     expect(res.kind === 'failed' && res.message).toContain('plain http');
     expect(res.kind === 'failed' && res.status).toBe(0);
-    const bad = await client.me('nonsense', GOOD_TOKEN);
+    const bad = await client.me('nonsense', FAKE_KB_TOKEN);
     expect(bad.kind === 'failed' && bad.message).toContain('http or https URL');
   });
 
