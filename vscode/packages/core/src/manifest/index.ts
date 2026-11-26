@@ -5,6 +5,7 @@ export * from './JsonSelector';
 export * from './ManifestParser';
 export * from './ManifestWriteServiceImpl';
 export * from './register';
+export * from './experimentValues';
 export * from './javaFormat';
 export * from './kotlinText';
 export * from './runRecordReader';
