@@ -1,0 +1,9 @@
+version: 1
+producers:
+  - id: train
+    script: scripts/train.py
+    inputs: [data/raw.csv]
+    artifacts:
+      - id: fig_loss
+        kind: figure
+        path: figures/loss.png
