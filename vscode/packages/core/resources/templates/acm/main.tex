@@ -1,0 +1,111 @@
+%% Acadus starter manuscript for the ACM `acmart` class (`sigconf` style).
+%% Before editing, read guidelines.md (research notes) and, in the scaffolded
+%% project, .claude/skills/style-acm/SKILL.md — acmart has hard formatting
+%% rules that can trigger a desk rejection or return-for-revision.
+%%
+%% Verify `sigconf` is still the class option your venue requires; conference
+%% kits and journal templates use different options (sigconf, sigchi, sigplan,
+%% acmsmall, acmlarge, acmtog, manuscript). Never edit acmart.cls itself.
+\documentclass[sigconf]{acmart}
+
+%% Acadus provenance macros (\acadusvalue{}, \acadusfigure{}) -- see the
+%% acadus skill (.claude/skills/acadus/SKILL.md) for binding syntax.
+\usepackage{acadus}
+
+%% Rights management placeholders. Replace these with the values ACM emails
+%% you after rights confirmation -- do not invent values before then.
+\setcopyright{acmlicensed}
+\copyrightyear{2026}
+\acmYear{2026}
+\acmDOI{XXXXXXX.XXXXXXX}
+\acmConference[Conference acronym 'XX]{Name of the Conference}{Month Day--Day, Year}{City, Country}
+\acmISBN{978-1-4503-XXXX-X/2026/06}
+
+\begin{document}
+
+\title{Your Paper Title}
+
+\author{John Doe}
+\email{john.doe@example.edu}
+\orcid{0000-0000-0000-0000}
+\affiliation{%
+  \institution{Example University}
+  \city{Example City}
+  \country{Country}
+}
+
+%% Uncomment and adjust if the author list is long enough to overlap the page header.
+% \renewcommand{\shortauthors}{Doe}
+
+\begin{abstract}
+Write your abstract here.
+\end{abstract}
+
+%% CCS Concepts and keywords are required once the paper exceeds two pages.
+%% Generate the CCS codes at https://dl.acm.org/ccs.cfm -- never invent them.
+\begin{CCSXML}
+<ccs2012>
+ <concept>
+  <concept_id>00000000.0000000.0000000</concept_id>
+  <concept_desc>Generate the correct terms for your paper at https://dl.acm.org/ccs.cfm</concept_desc>
+  <concept_significance>500</concept_significance>
+ </concept>
+</ccs2012>
+\end{CCSXML}
+\ccsdesc[500]{Generate the correct terms for your paper}
+
+\keywords{keyword one, keyword two}
+
+\maketitle
+
+\section{Introduction}
+
+Write your introduction here.
+
+\section{Related Work}
+
+Prior work has addressed related problems~\cite{example2026}.
+
+\section{Tables and Figures}
+
+%% ACM convention: the caption goes ABOVE the table body. Use booktabs rules
+%% only (\toprule/\midrule/\bottomrule) -- never vertical rules, never double
+%% rules. Use `table*` instead of `table` for a full-width table in
+%% two-column layouts.
+\begin{table}
+  \caption{Table caption goes above the table.}
+  \label{tab:example}
+  \begin{tabular}{ll}
+    \toprule
+    Column A & Column B \\
+    \midrule
+    Value 1 & Value 2 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+%% ACM convention: the caption goes BELOW the figure. Every figure needs a
+%% \Description{} for accessibility (plain text, under 2000 characters, and
+%% not a restatement of the caption) -- required even when a caption exists.
+\begin{figure}
+  \centering
+  \includegraphics[width=\columnwidth]{figures/example}
+  \caption{Figure caption goes below the figure.}
+  \Description{A plain-text description of the figure's content, for screen readers.}
+  \label{fig:example}
+\end{figure}
+
+\section{Conclusion}
+
+Write your conclusion here.
+
+%% Acknowledgments belong in the `acks` environment, never a numbered or
+%% unnumbered \section, so ACM's metadata extraction can find them.
+\begin{acks}
+Acknowledgments go here.
+\end{acks}
+
+\bibliographystyle{ACM-Reference-Format}
+\bibliography{references}
+
+\end{document}

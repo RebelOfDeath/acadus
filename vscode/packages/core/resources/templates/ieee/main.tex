@@ -1,0 +1,95 @@
+%% Acadus starter manuscript for the IEEE `IEEEtran` class (conference style).
+%% Adapted from IEEEtran's own bare_conf.tex sample (CTAN IEEEtran package),
+%% stripped of its explanatory prose but keeping its real formatting
+%% conventions as commented examples below. Before editing, read
+%% guidelines.md and, in the scaffolded project,
+%% .claude/skills/style-ieee/SKILL.md.
+%%
+%% Verify `conference` is still the class option your venue requires --
+%% IEEE journals/transactions use `journal` (see bare_jrnl.tex conventions in
+%% guidelines.md) and some Computer Society conferences also need the
+%% `compsoc` option. Never edit IEEEtran.cls itself.
+\documentclass[conference]{IEEEtran}
+
+\usepackage{cite}
+\usepackage{graphicx}
+
+%% Acadus provenance macros (\acadusvalue{}, \acadusfigure{}) -- see the
+%% acadus skill (.claude/skills/acadus/SKILL.md) for binding syntax.
+\usepackage{acadus}
+
+% *** Do not adjust lengths that control margins, column widths, etc. ***
+% *** Do not use packages that alter fonts (such as pslatex).         ***
+% There should be no need to do such things with IEEEtran.cls V1.6 and later.
+
+\begin{document}
+
+\title{Your Paper Title}
+
+\author{\IEEEauthorblockN{John Doe}
+\IEEEauthorblockA{Example University\\
+Example City, Country\\
+Email: john.doe@example.edu}}
+
+\maketitle
+
+\begin{abstract}
+The abstract goes here.
+\end{abstract}
+
+\begin{IEEEkeywords}
+keyword one, keyword two
+\end{IEEEkeywords}
+
+\section{Introduction}
+
+Write your introduction here.
+
+\section{Related Work}
+
+Prior work has addressed related problems \cite{example2026}.
+
+\section{Tables and Figures}
+
+%% IEEE convention: the table caption goes BEFORE the table, is centered,
+%% and is numbered with Roman numerals under the label "TABLE" -- IEEEtran's
+%% \caption handles the numbering/label automatically, do not hardcode it.
+%% The descriptive text is capitalized like a title and has no trailing
+%% period.
+\begin{table}[!t]
+\caption{Example Table}
+\label{table_example}
+\centering
+\begin{tabular}{|c||c|}
+\hline
+Column A & Column B\\
+\hline
+Value 1 & Value 2\\
+\hline
+\end{tabular}
+\end{table}
+
+%% IEEE convention: the figure caption goes AFTER \includegraphics (i.e.
+%% below the figure), and \label must come after (or within) \caption --
+%% not before it.
+\begin{figure}[!t]
+\centering
+\includegraphics[width=2.5in]{figures/example}
+\caption{Example figure caption.}
+\label{fig_example}
+\end{figure}
+
+\section{Conclusion}
+
+Write your conclusion here.
+
+%% IEEE convention: acknowledgments use an unnumbered \section*, not a
+%% dedicated environment.
+\section*{Acknowledgment}
+
+The authors would like to thank...
+
+\bibliographystyle{IEEEtran}
+\bibliography{references}
+
+\end{document}
