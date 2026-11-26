@@ -145,25 +145,6 @@ describe('Notifications', () => {
     });
   });
 
-  describe('AI degraded (RWR-11)', () => {
-    it('shows one notification for the same reason twice and another for a new reason', async () => {
-      const { prompts, notifications, commands } = setup();
-      prompts.willNotify('open-settings').willNotify(undefined);
-      expect(await notifications.aiDegraded('/p', 'no key')).toBe(true);
-      expect(await notifications.aiDegraded('/p', 'no key')).toBe(false);
-      expect(await notifications.aiDegraded('/p', 'HTTP 401')).toBe(true);
-      expect(prompts.callsOf('notify')).toHaveLength(2);
-      expect(commands).toEqual([{ id: 'acadus.openSettings', args: [] }]);
-    });
-
-    it('keeps the reasons per workspace', async () => {
-      const { prompts, notifications } = setup();
-      prompts.lenient();
-      expect(await notifications.aiDegraded('/a', 'no key')).toBe(true);
-      expect(await notifications.aiDegraded('/b', 'no key')).toBe(true);
-    });
-  });
-
   describe('missing values file', () => {
     it('runs Regenerate All Stale for Generate Now and keeps the flag unset', async () => {
       const { prompts, notifications, commands } = setup();

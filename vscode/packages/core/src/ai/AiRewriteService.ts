@@ -19,6 +19,16 @@ import { SubstitutionBackend } from './SubstitutionBackend';
 export const AI_DEGRADED_TITLE = 'Acadus AI rewrite degraded to substitution';
 
 /**
+ * The action of the degraded notice. An action id that starts with `command:` asks the editor to run that
+ * command when the button is clicked (see `EditorPrompts`), so core needs no command seam. The command
+ * opens the Acadus settings.
+ */
+export const OPEN_SETTINGS_ACTION = Object.freeze({
+  id: 'command:acadus.openSettings',
+  label: 'Open Acadus Settings',
+});
+
+/**
  * Proposes a new wording for text that quoted a value which changed. Kotlin: `AiRewriteService`.
  *
  * The text is masked first (LaTeX spans, then Acadus anchors) so the model sees opaque tokens, the backend
@@ -156,7 +166,12 @@ export class AiRewriteServiceImpl implements AiRewriteService {
     this.notifiedReasons.add(reason);
     // Not awaited: an ignored notification can stay open for good.
     void this.workspace.platform.prompts
-      .notify({ level: 'warning', message: AI_DEGRADED_TITLE, detail: reason })
+      .notify({
+        level: 'warning',
+        message: AI_DEGRADED_TITLE,
+        detail: reason,
+        actions: [OPEN_SETTINGS_ACTION],
+      })
       .catch(() => undefined);
   }
 }

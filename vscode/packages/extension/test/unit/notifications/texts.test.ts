@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import { ACADUS_EXP_MISSING, type ExecutionResult, type PropagationResult } from '@acadus/core';
 import {
   acadusExpMissing,
-  aiDegraded,
   builtInRunnerSelected,
   count,
   countRun,
@@ -251,13 +250,6 @@ describe('rewrite notifications (XC-06)', () => {
       level: 'warning',
       message: 'Rewrite skipped: sentence changed since rewrite was proposed',
     });
-  });
-
-  it('puts the reason in the body of the degraded warning and offers the settings', () => {
-    const notice = aiDegraded('claude not found on PATH');
-    expect(notice.message).toBe('Acadus AI rewrite degraded to substitution');
-    expect(notice.detail).toBe('claude not found on PATH');
-    expect(notice.actions).toEqual([{ id: 'open-settings', label: 'Open Acadus Settings' }]);
   });
 });
 

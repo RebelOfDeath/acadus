@@ -290,15 +290,6 @@ export function rewriteSkipped(reason: string): Notice {
   return { level: 'warning', message: `Rewrite skipped: ${reason}` };
 }
 
-export function aiDegraded(reason: string): Notice {
-  return {
-    level: 'warning',
-    message: 'Acadus AI rewrite degraded to substitution',
-    detail: reason,
-    actions: [OPEN_SETTINGS_ACTION],
-  };
-}
-
 // XC-07
 
 export function runExported(relativePath: string): Notice {

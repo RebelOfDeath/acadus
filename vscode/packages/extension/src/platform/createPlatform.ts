@@ -69,7 +69,7 @@ export function createSharedPlatform(context: vscode.ExtensionContext): {
     mcp: new McpEndpointImpl(),
     diffs,
     window,
-    prompts: new EditorPrompts(window),
+    prompts: new EditorPrompts(window, (command) => vscode.commands.executeCommand(command)),
     secrets: new SecretStorageStore(context.secrets),
     fs,
     documents: new EditorDocuments(new VsCodeEditorHost(), new FileDocuments(fs)),

@@ -371,6 +371,22 @@ describe('MigratedCallersTest: rewrites', () => {
   });
 });
 
+describe('the degraded notice (ACT-86, RWR-11)', () => {
+  it('has the Open Acadus Settings button, whose id the editor maps to opening the settings', async () => {
+    const env = setup();
+    await env.useFake();
+    env.fake.fail('Not logged in');
+    await env.rewrite.proposeRewrite({ sentence: 'a 1', oldValue: '1', newValue: '2' });
+    const [note] = env.platform.prompts.callsOf('notify');
+    expect(note?.args).toEqual({
+      level: 'warning',
+      message: 'Acadus AI rewrite degraded to substitution',
+      detail: 'Not logged in',
+      actions: [{ id: 'command:acadus.openSettings', label: 'Open Acadus Settings' }],
+    });
+  });
+});
+
 describe('proposeRewrite pipeline (RWR-09)', () => {
   it('a fully math sentence makes no job', async () => {
     const env = setup();

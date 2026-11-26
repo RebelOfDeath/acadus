@@ -31,7 +31,6 @@ type ActionTable = Partial<Record<NotificationActionId, () => PromiseLike<unknow
 export class Notifications {
   private compileNoticeOpen = false;
   private readonly announcers = new Map<string, ProblemAnnouncer>();
-  private readonly degradedReasons = new Map<string, Set<string>>();
 
   constructor(private readonly deps: NotificationsDeps) {}
 
@@ -107,22 +106,6 @@ export class Notifications {
   /** XC-06: a rewrite that could not be applied. */
   async rewriteSkipped(reason: string): Promise<void> {
     await this.show(texts.rewriteSkipped(reason));
-  }
-
-  /**
-   * XC-06, RWR-11: the AI rewrite fell back to substitution. Shown once per distinct reason for each
-   * workspace (`workspaceKey`, its root). Resolves `true` when it showed one.
-   */
-  async aiDegraded(workspaceKey: string, reason: string): Promise<boolean> {
-    let seen = this.degradedReasons.get(workspaceKey);
-    if (!seen) {
-      seen = new Set();
-      this.degradedReasons.set(workspaceKey, seen);
-    }
-    if (seen.has(reason)) return false;
-    seen.add(reason);
-    await this.show(texts.aiDegraded(reason), { 'open-settings': this.openSettings });
-    return true;
   }
 
   /** XC-07: a run was exported. */

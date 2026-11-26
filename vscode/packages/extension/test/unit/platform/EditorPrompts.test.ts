@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CancellationTokenSource } from '@acadus/core';
+import { CancellationTokenSource, OPEN_SETTINGS_ACTION } from '@acadus/core';
 import {
   confirmationText,
   EditorPrompts,
@@ -401,5 +401,76 @@ describe('EditorPrompts.withProgress', () => {
     await expect(
       prompts.withProgress({ title: 'x' }, () => Promise.reject(new Error('boom'))),
     ).rejects.toThrow('boom');
+  });
+});
+
+describe('EditorPrompts.notify with a command action', () => {
+  function withCommands() {
+    const window = new FakeWindow();
+    const ran: string[] = [];
+    const prompts = new EditorPrompts(window, (command) => {
+      ran.push(command);
+    });
+    return { window, prompts, ran };
+  }
+  const settings = { id: 'command:acadus.openSettings', label: 'Open Acadus Settings' };
+
+  it('runs the command of the clicked action and resolves with its id', async () => {
+    const { window, prompts, ran } = withCommands();
+    window.messageAnswers.push('Open Acadus Settings');
+    const id = await prompts.notify({ level: 'warning', message: 'm', actions: [settings] });
+    expect(id).toBe('command:acadus.openSettings');
+    expect(ran).toEqual(['acadus.openSettings']);
+    expect(window.messages[0]?.buttons.map((b) => b.title)).toEqual(['Open Acadus Settings']);
+  });
+
+  it("opens the settings for the degraded rewrite notice's own action from core", async () => {
+    const { window, prompts, ran } = withCommands();
+    window.messageAnswers.push(OPEN_SETTINGS_ACTION.label);
+    await prompts.notify({ level: 'warning', message: 'm', actions: [OPEN_SETTINGS_ACTION] });
+    expect(ran).toEqual(['acadus.openSettings']);
+  });
+
+  it('runs nothing when the notification is dismissed', async () => {
+    const { prompts, ran } = withCommands();
+    expect(
+      await prompts.notify({ level: 'warning', message: 'm', actions: [settings] }),
+    ).toBeUndefined();
+    expect(ran).toEqual([]);
+  });
+
+  it('runs only Acadus commands, and only for command: ids', async () => {
+    const { window, prompts, ran } = withCommands();
+    for (const action of [
+      { id: 'command:workbench.action.reloadWindow', label: 'Reload' },
+      { id: 'open-settings', label: 'Open' },
+      { id: 'command:acadus.x; rm', label: 'Bad' },
+    ]) {
+      window.messageAnswers.push(action.label);
+      expect(await prompts.notify({ level: 'info', message: 'm', actions: [action] })).toBe(
+        action.id,
+      );
+    }
+    expect(ran).toEqual([]);
+  });
+
+  it('logs a failing command and still resolves with the id', async () => {
+    const window = new FakeWindow();
+    const prompts = new EditorPrompts(window, () => Promise.reject(new Error('gone')));
+    window.messageAnswers.push('Open Acadus Settings');
+    expect(await prompts.notify({ level: 'info', message: 'm', actions: [settings] })).toBe(
+      settings.id,
+    );
+    expect(
+      window.logs.some((l) => l.level === 'error' && l.message.includes('acadus.openSettings')),
+    ).toBe(true);
+  });
+
+  it('without a command runner the click only resolves the id', async () => {
+    const { window, prompts } = create();
+    window.messageAnswers.push('Open Acadus Settings');
+    expect(await prompts.notify({ level: 'info', message: 'm', actions: [settings] })).toBe(
+      settings.id,
+    );
   });
 });
