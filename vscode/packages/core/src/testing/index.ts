@@ -11,3 +11,5 @@ export * from './InMemoryDocuments';
 export * from './createTestWorkspace';
 export * from './InMemoryResources';
 export * from './FakeAgentEngine';
+export * from './FakeAcadusKb';
+export * from './FakeKbServer';

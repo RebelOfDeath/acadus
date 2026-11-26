@@ -1,11 +1,9 @@
 import path from 'node:path';
 import {
   type AcadusWorkspace,
-  type LaTeXEngine,
   LaTeXPdfSyncServiceKey,
   LaTeXPdfViewStateServiceKey,
   LaTeXProjectServiceKey,
-  LaTeXToolchainCheck,
   SyncTeXServiceKey,
   compileErrors,
   compileSucceeded,
@@ -56,12 +54,6 @@ export class CoreLatexBackend implements PdfBackend {
     return this.workspace.get(SyncTeXServiceKey).isAvailable();
   }
 
-  async isCompilerAvailable(): Promise<boolean> {
-    const engine: LaTeXEngine = this.workspace.platform.settings.get('acadus.latex.engine');
-    const result = await new LaTeXToolchainCheck(this.workspace.platform.process).validate(engine);
-    return result.found;
-  }
-
   rootDocument(): Promise<string | undefined> {
     return this.project.findRootDocument();
   }
@@ -98,28 +90,12 @@ export class CoreLatexBackend implements PdfBackend {
     return this.sync.isPdfCurrent();
   }
 
-  inputsHash(): Promise<string | undefined> {
-    return this.sync.computeCompileInputsHash();
-  }
-
-  hasCompiledPdf(): Promise<boolean> {
-    return this.sync.hasCompiledPdf();
-  }
-
   async compile(): Promise<CompileRun> {
     const run = await this.sync.compile(NO_OPERATION);
     if (run.busy) return { busy: true };
     const rootFile = run.result.rootFile;
     const pdfPath = await this.sync.rootPdf();
     return { busy: false, outcome: outcomeOf(run.result, this.workspace.root), rootFile, pdfPath };
-  }
-
-  inputChanged(): Promise<void> {
-    return this.sync.onInputChanged();
-  }
-
-  compileIfPdfMissing(): Promise<void> {
-    return this.sync.compileIfPdfMissing();
   }
 
   recordView(pdfPath: string, page: number, yPt: number): void {

@@ -81,9 +81,6 @@ export interface PdfBackend {
   /** C3: `SyncTeXService.isAvailable`. False makes the sync features do nothing, without an error. */
   isSyncTexAvailable(): Promise<boolean>;
 
-  /** Whether a LaTeX compiler can be started, so a startup compile can skip a machine without one (XC-51). C3: `LaTeXToolchainCheck`. */
-  isCompilerAvailable(): Promise<boolean>;
-
   /** The manuscript's root document. C3: `LaTeXProjectService.findRootDocument`. */
   rootDocument(): Promise<string | undefined>;
 
@@ -112,32 +109,17 @@ export interface PdfBackend {
   /** Whether `pdfPath` matches the sources; true for a PDF that is not a manuscript PDF. C3: `LaTeXPdfSyncService.isPdfCurrent` for the root PDF. */
   isPdfCurrent(pdfPath: string): Promise<boolean>;
 
-  /** A digest of the compile inputs, to show a notification once per distinct state. C3: `computeCompileInputsHash`. */
-  inputsHash(): Promise<string | undefined>;
-
-  /** True when the root document has a PDF, or when there is no manuscript. C3: `hasCompiledPdf`. */
-  hasCompiledPdf(): Promise<boolean>;
-
   /** Compile the manuscript, one at a time. C3: `LaTeXPdfSyncService.compile`. */
   compile(): Promise<CompileRun>;
 
   /** Whether a compile is running. */
   readonly isCompiling: boolean;
 
-  /** Where the viewer last was in a PDF, mirrored into core's view state service (MAN-59). Optional. */
-  recordView?(pdfPath: string, page: number, yPt: number): void;
-
-  /**
-   * A compile input (`.tex` or `.sty` file) was saved: do what the PDF sync mode asks (XC-16, ACT-92). Optional:
-   * a folder that Acadus does not track has no sync mode. C3: `LaTeXPdfSyncService.onInputChanged`.
-   */
-  inputChanged?(): Promise<void>;
-
-  /** Compile when the root document has no PDF next to it (XC-51). Optional. C3: `compileIfPdfMissing`. */
-  compileIfPdfMissing?(): Promise<void>;
-
   /** Compile start and end, and changes to the PDF's currency. C3: the `compileStarted`, `compileFinished` and `pdfStateChanged` events. */
   onEvent(listener: (event: PdfBackendEvent) => void): Disposable;
+
+  /** Where the viewer last was in a PDF, mirrored into core's view state service (MAN-59). Optional. */
+  recordView?(pdfPath: string, page: number, yPt: number): void;
 }
 
 /** The `.pdf` next to a root document: `<folder>/<base name>.pdf`. */

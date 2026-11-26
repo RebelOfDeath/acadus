@@ -188,16 +188,6 @@ describe('CoreLatexBackend over C3 services', () => {
     ).toBeUndefined();
   });
 
-  it('checks the engine setting for the compiler, and has a PDF or not', async () => {
-    const { backend, platform } = setup();
-    expect(await backend.isCompilerAvailable()).toBe(false);
-    fakeLatexmk(platform);
-    expect(await backend.isCompilerAvailable()).toBe(true);
-    expect(await backend.hasCompiledPdf()).toBe(false);
-    await backend.compile();
-    expect(await backend.hasCompiledPdf()).toBe(true);
-  });
-
   it("mirrors the last view into core's view state service", () => {
     const { backend, workspace } = setup();
     backend.recordView(`${ROOT}/paper/main.pdf`, 3, 120.5);
@@ -205,11 +195,6 @@ describe('CoreLatexBackend over C3 services', () => {
       page: 3,
       yPt: 120.5,
     });
-  });
-
-  it('hashes the inputs the way the plugin does', async () => {
-    const { backend } = setup();
-    expect(await backend.inputsHash()).toMatch(/^sha256:[0-9a-f]{64}$/);
   });
 });
 

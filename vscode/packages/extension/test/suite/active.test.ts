@@ -5,7 +5,7 @@ import path from 'node:path';
 import { promisify } from 'node:util';
 import * as vscode from 'vscode';
 import type { AcadusWorkspace } from '@acadus/core';
-import { SecretKeys } from '@acadus/core';
+import { PythonArtifactHeuristicsKey, SecretKeys, TexFilesKey } from '@acadus/core';
 import pkg from '../../package.json';
 import { ACTIVATION_BUDGET_MS } from '../../src/extension';
 import { collect, getExtension, sleep, waitFor, waitForEvent } from './util';
@@ -103,6 +103,31 @@ describe('in a folder with .acadus/manifest.yaml', () => {
     it('registers placeholder providers so every view can open', async () => {
       await vscode.commands.executeCommand('acadus.provenance.focus');
       await vscode.commands.executeCommand('acadus.overview.focus');
+    });
+  });
+
+  describe('bundled resources', () => {
+    it('loads the Python grammar from the bundle, so artifact detection works in the host', async () => {
+      const heuristics = workspace.get(PythonArtifactHeuristicsKey);
+      const candidates = await heuristics.candidatesInFile(
+        'import matplotlib.pyplot as plt\nplt.savefig("figures/loss.pdf")\n',
+      );
+      assert.ok(
+        candidates.some((c) => JSON.stringify(c).includes('figures/loss.pdf')),
+        JSON.stringify(candidates),
+      );
+    });
+
+    it('copies the resources of every core area to dist/resources', async () => {
+      const { resources } = workspace.platform;
+      const names = (await resources.list('.')).map((entry) => entry.name);
+      for (const folder of ['latex', 'prompts', 'python', 'skills', 'templates']) {
+        assert.ok(names.includes(folder), `${folder} is in dist/resources: ${names.join(', ')}`);
+      }
+      const python = (await resources.list('python')).map((entry) => entry.name);
+      assert.ok(
+        python.includes('tree-sitter-python.wasm') && python.includes('web-tree-sitter.wasm'),
+      );
     });
   });
 
@@ -249,6 +274,12 @@ describe('in a folder with .acadus/manifest.yaml', () => {
       await vscode.workspace.fs.writeFile(target, Buffer.from(text));
       const doc = await vscode.workspace.openTextDocument(target);
       await vscode.window.showTextDocument(doc);
+      // `undo` and edits go to the focused editor; wait until it is this one.
+      await waitFor(
+        () => vscode.window.activeTextEditor?.document.uri.toString() === doc.uri.toString(),
+        5_000,
+      );
+      await sleep(100);
       return { file: target.fsPath, doc };
     }
 
@@ -318,6 +349,36 @@ describe('in a folder with .acadus/manifest.yaml', () => {
     });
   });
 
+  describe('problems in the Problems panel', () => {
+    it('shows a manifest problem on the line it is about and clears it when fixed', async function () {
+      this.timeout(30_000);
+      const manifestUri = uri('.acadus', 'manifest.yaml');
+      const original = Buffer.from(await vscode.workspace.fs.readFile(manifestUri)).toString(
+        'utf8',
+      );
+      const diagnostics = () =>
+        vscode.languages.getDiagnostics(manifestUri).filter((d) => d.source === 'Acadus');
+      try {
+        // The artifact `accuracy` loses its path.
+        const broken = original.replace(/^\s+path: results\/summary\.json\n/m, '');
+        assert.notEqual(broken, original);
+        await vscode.workspace.fs.writeFile(manifestUri, Buffer.from(broken));
+        await waitFor(() => diagnostics().length > 0, 15_000);
+        const [problem] = diagnostics();
+        assert.ok(problem);
+        assert.match(problem.message, /Artifact 'accuracy' missing 'path'/);
+        const expectedLine = broken
+          .split('\n')
+          .findIndex((line) => line.includes('- id: accuracy'));
+        assert.equal(problem.range.start.line, expectedLine);
+        assert.equal(problem.severity, vscode.DiagnosticSeverity.Error);
+      } finally {
+        await vscode.workspace.fs.writeFile(manifestUri, Buffer.from(original));
+      }
+      await waitFor(() => diagnostics().length === 0, 15_000);
+    });
+  });
+
   describe('file events', () => {
     it('raises one filesChanged for a burst, after the debounce, with project-relative paths', async () => {
       const { events } = workspace.platform;
@@ -364,6 +425,47 @@ describe('in a folder with .acadus/manifest.yaml', () => {
         assert.deepEqual(
           all.filter((p) => /node_modules|\.venv|runs\/|graph\.json|exports\//.test(p)),
           [],
+        );
+      } finally {
+        batches.dispose();
+      }
+    });
+
+    it('reports created and deleted files and folders, so the .tex file list sees structure changes', async () => {
+      const { events } = workspace.platform;
+      const texFiles = workspace.get(TexFilesKey);
+      await texFiles.all();
+      const stamp = texFiles.structureStamp();
+      const batches = collect(events, 'filesChanged');
+      try {
+        const folder = uri('chapters');
+        await vscode.workspace.fs.createDirectory(folder);
+        await vscode.workspace.fs.writeFile(
+          vscode.Uri.joinPath(folder, 'intro.tex'),
+          Buffer.from('Intro.\n'),
+        );
+        await waitFor(
+          () => batches.items.some((b) => b.paths.includes('chapters/intro.tex')),
+          8_000,
+        );
+        const created = batches.items.flatMap((b) => [...b.paths]);
+        assert.ok(
+          created.includes('chapters'),
+          `the new folder is reported: ${created.join(', ')}`,
+        );
+        await waitFor(() => texFiles.structureStamp() !== stamp, 5_000);
+        assert.ok((await texFiles.all()).some((file) => file.endsWith('intro.tex')));
+
+        batches.clear();
+        await vscode.workspace.fs.delete(folder, { recursive: true });
+        await waitFor(() => batches.items.some((b) => b.paths.includes('chapters')), 8_000);
+        for (let i = 0; i < 40; i += 1) {
+          if (!(await texFiles.all()).some((file) => file.endsWith('intro.tex'))) break;
+          await sleep(100);
+        }
+        assert.equal(
+          (await texFiles.all()).some((file) => file.endsWith('intro.tex')),
+          false,
         );
       } finally {
         batches.dispose();

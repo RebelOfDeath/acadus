@@ -1,12 +1,9 @@
 /**
- * The commands of the viewer. The shell declares and routes the first three (`src/contributes/commands.ts`, handlers in
- * `handlers.ts`); the others are declared in `contributions/pdf.json` and registered by `registerPdf`.
+ * The commands of the viewer. The shell declares `acadus.openPdfPreview` and `acadus.syncTexForward` and routes them to
+ * the handlers in `handlers.ts`; the others are declared in `contributions/pdf.json` and registered by `registerPdf`.
+ * `acadus.compile` is the shell's too (`latex/handlers.ts`): the viewer's Compile button runs it.
  */
-export const shellCommandIds = [
-  'acadus.compile',
-  'acadus.openPdfPreview',
-  'acadus.syncTexForward',
-] as const;
+export const shellCommandIds = ['acadus.openPdfPreview', 'acadus.syncTexForward'] as const;
 
 export const ownCommandIds = [
   'acadus.pdf.toggleFollowCaret',
@@ -18,6 +15,7 @@ export const ownCommandIds = [
   'acadus.pdf.fitWidth',
   'acadus.pdf.useAsDefaultViewer',
   'acadus.pdf.resetDefaultViewer',
+  'acadus.pdf.sessions',
 ] as const;
 
 export const commandIds = [...shellCommandIds, ...ownCommandIds] as const;

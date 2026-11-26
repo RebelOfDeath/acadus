@@ -222,38 +222,7 @@ describe('compile', () => {
   });
 });
 
-describe('startup helpers', () => {
-  it('knows whether the root document has a PDF (XC-51)', async () => {
-    const { backend, fs } = setup();
-    expect(await backend.hasCompiledPdf()).toBe(true);
-    await fs.remove('/proj/paper/main.pdf');
-    expect(await backend.hasCompiledPdf()).toBe(false);
-  });
-
-  it('counts a project without a manuscript as having nothing to compile', async () => {
-    const backend = new SyncTexCliBackend({
-      root: '/none',
-      runner: new FakeProcessRunner(),
-      fs: new InMemoryFileSystem(),
-    });
-    expect(await backend.hasCompiledPdf()).toBe(true);
-  });
-
-  it('reports whether a compiler can be started', async () => {
-    const found = new FakeProcessRunner().provide('latexmk');
-    expect(await setup({ runner: found }).backend.isCompilerAvailable()).toBe(true);
-    expect(await setup().backend.isCompilerAvailable()).toBe(false);
-  });
-
-  it('gives a different inputs digest after a source file changes', async () => {
-    const { backend, fs } = setup();
-    const a = await backend.inputsHash();
-    expect(a).toMatch(/^mtime:[0-9a-f]{64}$/);
-    expect(await backend.inputsHash()).toBe(a);
-    fs.touch('/proj/paper/chapters/a.tex', 9999);
-    expect(await backend.inputsHash()).not.toBe(a);
-  });
-
+describe('root documents', () => {
   it('honours acadus.latex.rootDocument', async () => {
     const fs = new InMemoryFileSystem({
       '/proj/thesis/book.tex': '\\documentclass{book}',

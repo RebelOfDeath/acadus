@@ -1,4 +1,3 @@
-import { createHash } from 'node:crypto';
 import path from 'node:path';
 import type { FileSystem, ProcessRunner } from '@acadus/core';
 import { toOutcome } from './compileOutcome';
@@ -106,15 +105,6 @@ export class SyncTexCliBackend implements PdfBackend {
     return this.syncTex.isAvailable();
   }
 
-  async isCompilerAvailable(): Promise<boolean> {
-    const tool = await this.tool('latexmk');
-    return (
-      (await this.o.runner.findExecutable(tool, {
-        extraDirs: this.o.extraToolDirs ?? DEFAULT_TOOL_DIRS,
-      })) !== undefined
-    );
-  }
-
   findRoot(texPath: string, text?: string): Promise<string | undefined> {
     const configured = this.o.rootDocument?.().trim();
     return resolveRoot(
@@ -160,23 +150,6 @@ export class SyncTexCliBackend implements PdfBackend {
       if (stat && stat.mtimeMs > baseline) return false;
     }
     return true;
-  }
-
-  async inputsHash(): Promise<string | undefined> {
-    const root = await this.rootDocument();
-    if (root === undefined) return undefined;
-    const digest = createHash('sha256');
-    for (const file of await includeClosure(this.o.fs, root)) {
-      const stat = await this.o.fs.stat(file).catch(() => undefined);
-      digest.update(`${file}\u0000${stat?.mtimeMs ?? 0}\u0000${stat?.size ?? 0}\n`);
-    }
-    return `mtime:${digest.digest('hex')}`;
-  }
-
-  async hasCompiledPdf(): Promise<boolean> {
-    const root = await this.rootDocument();
-    if (root === undefined) return true;
-    return (await this.o.fs.stat(pdfPathFor(root)).catch(() => undefined)) !== undefined;
   }
 
   /** The root document of the project: the configured one, else the first `.tex` file with `\documentclass` in the root folder or `paper/`. */

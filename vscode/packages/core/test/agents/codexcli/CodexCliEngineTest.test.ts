@@ -1,5 +1,5 @@
 import { mkdir, realpath } from 'node:fs/promises';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { CancellationTokenSource, type AgentEvent, type AgentJob } from '../../../src';
 import { CodexCliEngine } from '../../../src/agents/codexcli/CodexCliEngine';
 import { useTempProjects } from '../../../src/testing/vitest';
@@ -19,6 +19,10 @@ import {
  * usage, failures, timeout, cancellation) runs without a real Codex or any usage. Port of CodexCliEngineTest.
  */
 const projects = useTempProjects();
+
+// Process tests start real child processes. On a loaded machine a process can take many seconds to start or
+// to die, so no test here has a wall-clock bound, and each has a per-test limit far above any engine timeout.
+vi.setConfig({ testTimeout: 180_000, hookTimeout: 180_000 });
 
 const ROLES = {
   rewrite: 'codex-cli',
@@ -82,7 +86,7 @@ describe('CodexCliEngineTest', () => {
       { role: 'implement', kind: 'agentic', prompt: 'p', executable: exe.path, workspace: dir },
       null,
     );
-    const result = await handle.wait({ timeoutMs: 20_000 });
+    const result = await handle.wait({ timeoutMs: 120_000 });
     const events: AgentEvent[] = [];
     handle.addListener((e) => events.push(e));
 
@@ -123,7 +127,7 @@ describe('CodexCliEngineTest', () => {
         { role: 'implement', kind: 'agentic', prompt: 'p', executable: exe.path, workspace: ws },
         null,
       )
-      .wait({ timeoutMs: 20_000 });
+      .wait({ timeoutMs: 120_000 });
     expect(result.changedFiles).toEqual(['sub/main.tex', '/elsewhere/x']);
   });
 
@@ -197,7 +201,7 @@ describe('CodexCliEngineTest', () => {
     const exe = await fakeCodex(project, { stdout: jsonl(message('ok'), turnCompleted()) });
     const result = await new CodexCliEngine(workspace)
       .submit({ role: 'implement', kind: 'agentic', prompt: 'p', executable: exe.path }, null)
-      .wait({ timeoutMs: 20_000 });
+      .wait({ timeoutMs: 120_000 });
     expect(result.status).toBe('succeeded');
     expect(await scratchDirs()).toEqual([]);
   });
@@ -233,7 +237,7 @@ setTimeout(() => {
     });
     const result = await new CodexCliEngine(workspace)
       .submit(completionJob(exe.path), null)
-      .wait({ timeoutMs: 20_000 });
+      .wait({ timeoutMs: 120_000 });
     expect(result.error).toBeUndefined();
     expect(result.status).toBe('succeeded');
     expect(result.text).toBe('split ok');
@@ -247,7 +251,7 @@ setTimeout(() => {
     });
     const result = await new CodexCliEngine(workspace)
       .submit(completionJob(exe.path), null)
-      .wait({ timeoutMs: 20_000 });
+      .wait({ timeoutMs: 120_000 });
     expect(result.text).toBe('Größe 项目 🧪');
   });
 
@@ -258,7 +262,7 @@ setTimeout(() => {
     });
     const result = await new CodexCliEngine(workspace)
       .submit(completionJob(exe.path), null)
-      .wait({ timeoutMs: 20_000 });
+      .wait({ timeoutMs: 120_000 });
     expect(result.text).toBe('second');
   });
 
@@ -273,7 +277,7 @@ setTimeout(() => {
     });
     const result = await new CodexCliEngine(workspace)
       .submit(completionJob(exe.path), null)
-      .wait({ timeoutMs: 20_000 });
+      .wait({ timeoutMs: 120_000 });
     expect(result.usage).toEqual({ inputTokens: 6, outputTokens: 3 });
   });
 
@@ -298,7 +302,7 @@ setTimeout(() => {
     });
     const result = await new CodexCliEngine(workspace)
       .submit(completionJob(exe.path), null)
-      .wait({ timeoutMs: 20_000 });
+      .wait({ timeoutMs: 120_000 });
     expect(result.status).toBe('succeeded');
   });
 
@@ -339,7 +343,7 @@ setTimeout(() => {
     const exe = await fakeCodex(project, { stdout: jsonl(turnCompleted()) });
     const result = await new CodexCliEngine(workspace)
       .submit(completionJob(exe.path), null)
-      .wait({ timeoutMs: 20_000 });
+      .wait({ timeoutMs: 120_000 });
     expect(result.error).toContain('codex finished without a reply');
   });
 
@@ -379,17 +383,22 @@ setTimeout(() => {
     });
     const result = await new CodexCliEngine(workspace)
       .submit(completionJob(exe.path, { env: { ACADUS_MCP_TOKEN: 'tok-from-job' } }), null)
-      .wait({ timeoutMs: 20_000 });
+      .wait({ timeoutMs: 120_000 });
     expect(result.text).toBe('tok-from-job');
   });
 
   it('testTimeoutKillsTheProcess', async () => {
-    const { project, agents } = await setup();
+    const { project, workspace } = await setup();
     const pidFile = project.resolve('pid.txt');
     const exe = await fakeCodex(project, { body: sleepingBody(pidFile) });
-    const result = await agents.run(completionJob(exe.path, { limits: { timeoutMs: 1_500 } }));
-    expect(result.status).toBe('timed_out');
+    const handle = new CodexCliEngine(workspace).submit(completionJob(exe.path), null);
+    // Start the clock only once the stand-in is running and has left a child behind, so a slow start under
+    // load cannot turn the timeout into a cancel of a process that never ran.
     const pid = await readPid(pidFile);
+    expect(processAlive(pid)).toBe(true);
+    const result = await handle.wait({ timeoutMs: 1_000 });
+    expect(result.status).toBe('timed_out');
+    expect(result.error).toContain('within 1 seconds');
     await waitUntil(`process ${pid} to be killed`, () => !processAlive(pid));
   });
 
@@ -413,7 +422,7 @@ setTimeout(() => {
     const exe = await fakeCodex(project, { body: sleepingBody(project.resolve('pid.txt')) });
     const handle = new CodexCliEngine(workspace).submit(completionJob(exe.path), null);
     handle.cancel();
-    const result = await handle.wait({ timeoutMs: 20_000 });
+    const result = await handle.wait({ timeoutMs: 120_000 });
     expect(result.status).toBe('cancelled');
     await waitUntil('the scratch directory to go', async () => (await scratchDirs()).length === 0);
   });

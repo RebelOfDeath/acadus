@@ -1,5 +1,5 @@
 export { commandIds, ownCommandIds, shellCommandIds, type CommandId } from './commands';
-export { activatePdf, compileIfPdfMissing } from './activate';
+export { activatePdf } from './activate';
 export { registerPdf, type Handler, type PdfApi, type PdfOptions } from './register';
 export type { BackendProvider, PdfContext, PdfSettings } from './context';
 export type {

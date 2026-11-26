@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ProcessResult } from '@acadus/core';
-import { COMPILE_TEXT, describeOutcome } from '../../../src/pdf/compileMessages';
+import { COMPILE_TEXT, describeOutcome } from '../../pdf/host/compileMessages';
 import {
   failureSummary,
   formatLog,

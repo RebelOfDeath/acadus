@@ -56,6 +56,11 @@
       "command": "acadus.pdf.resetDefaultViewer",
       "title": "Use VS Code's Default for PDF Files",
       "category": "Acadus"
+    },
+    {
+      "command": "acadus.pdf.sessions",
+      "title": "Show PDF Viewer State",
+      "category": "Acadus"
     }
   ],
   "menus": {
@@ -83,6 +88,10 @@
       {
         "command": "acadus.pdf.fitWidth",
         "when": "activeWebviewPanelId == 'acadus.pdfPreview' || activeCustomEditorId == 'acadus.pdfViewer'"
+      },
+      {
+        "command": "acadus.pdf.sessions",
+        "when": "false"
       }
     ],
     "explorer/context": [

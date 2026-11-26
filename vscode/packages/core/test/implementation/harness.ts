@@ -29,6 +29,9 @@ import {
   registerImplementationServices,
   renderPlan,
 } from '../../src/implementation';
+import { registerExecServices } from '../../src/exec';
+import { registerExpServices } from '../../src/exp';
+import { registerManifestServices } from '../../src/manifest';
 import {
   createAgentTestWorkspace,
   type FakeAgentEngine,
@@ -302,6 +305,9 @@ export async function createHarness(
       resources: sourceResources(),
     },
     registrations: [
+      registerManifestServices,
+      registerExecServices,
+      registerExpServices,
       registerImplementationServices,
       (registry) => {
         if (!options.withoutKb) registry.register(ImplementationKbKey, () => kb);
@@ -309,6 +315,9 @@ export async function createHarness(
     ],
   });
   const agents = new AgentScript(fake, platform);
+  // Hermetic: whether acadus-exp is installed on the machine must not change the job's MCP servers. A test that
+  // wants the server turns the setting on and names a program.
+  await platform.settings.update('acadus.implementation.mcp.exp', false, 'user');
   await platform.settings.update('acadus.implementation.worktreeRoot', worktrees, 'workspace');
 
   const git = (dir = base) => new GitWork(platform.process, dir);

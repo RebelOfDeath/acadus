@@ -1,9 +1,12 @@
 import * as vscode from 'vscode';
-import { MANIFEST_PATH } from '@acadus/core';
+import { disposeSharedKbWebServers, MANIFEST_PATH } from '@acadus/core';
 import { CommandRegistry } from './commands/CommandRegistry';
 import { HANDLER_SOURCES } from './commands/handlers';
 import { COMMANDS, commandTitle } from './contributes/commands';
+import { compileHub } from './latex/CompileHub';
+import { CompileReporter } from './latex/CompileReporter';
 import { Notifications } from './notifications';
+import { ProblemDiagnostics } from './problems/ProblemDiagnostics';
 import { createSharedPlatform } from './platform/createPlatform';
 import type { AcadusShell } from './shell/AcadusShell';
 import { FEATURE_ACTIVATORS } from './shell/features';
@@ -51,6 +54,13 @@ export async function activate(context: vscode.ExtensionContext): Promise<Acadus
   const workspaces = new WorkspaceManager(platform, context, CORE_REGISTRATIONS, keys);
   context.subscriptions.push(workspaces);
 
+  const problemDiagnostics = new ProblemDiagnostics();
+  context.subscriptions.push(problemDiagnostics);
+  context.subscriptions.push(
+    workspaces.onDidChange((change) => {
+      for (const removed of change.removed) problemDiagnostics.detach(removed);
+    }),
+  );
   const claimed = new Set<string>();
   const commands = new CommandRegistry<AcadusShell>(
     () => shell,
@@ -65,6 +75,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<Acadus
     resolver: workspaces.resolver,
     commands,
     contextKeys: keys,
+    problemDiagnostics,
     notifications: new Notifications({
       prompts: platform.prompts,
       log: platform.log,
@@ -110,6 +121,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<Acadus
   context.subscriptions.push(...registerPlaceholderViews(claimed));
   const statusBar = new StatusBar(workspaces);
   context.subscriptions.push(statusBar);
+  context.subscriptions.push(new CompileReporter(compileHub, workspaces, shell.notifications));
   const startup = new StartupRunner(shell);
   context.subscriptions.push(startup);
   startup.start();
@@ -132,6 +144,8 @@ export async function activate(context: vscode.ExtensionContext): Promise<Acadus
   };
 }
 
-export function deactivate(): void {
-  // Everything registered in activate is disposed through context.subscriptions.
+export async function deactivate(): Promise<void> {
+  // Everything registered in activate is disposed through context.subscriptions. The knowledge base web
+  // servers are child processes shared by the folders, and none may outlive the extension host.
+  await disposeSharedKbWebServers();
 }

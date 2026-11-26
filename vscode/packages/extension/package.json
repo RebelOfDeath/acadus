@@ -1032,6 +1032,51 @@
         "command": "acadus.pdf.resetDefaultViewer",
         "title": "Use VS Code's Default for PDF Files",
         "category": "Acadus"
+      },
+      {
+        "command": "acadus.pdf.sessions",
+        "title": "Show PDF Viewer State",
+        "category": "Acadus"
+      },
+      {
+        "command": "acadus.review.apply",
+        "title": "Apply Selected Changes",
+        "category": "Acadus",
+        "icon": "$(check)"
+      },
+      {
+        "command": "acadus.review.discard",
+        "title": "Discard Changes",
+        "category": "Acadus",
+        "icon": "$(discard)"
+      },
+      {
+        "command": "acadus.review.nextHunk",
+        "title": "Next Change",
+        "category": "Acadus",
+        "icon": "$(arrow-down)"
+      },
+      {
+        "command": "acadus.review.previousHunk",
+        "title": "Previous Change",
+        "category": "Acadus",
+        "icon": "$(arrow-up)"
+      },
+      {
+        "command": "acadus.review.acceptHunk",
+        "title": "Accept Change",
+        "category": "Acadus"
+      },
+      {
+        "command": "acadus.review.rejectHunk",
+        "title": "Reject Change",
+        "category": "Acadus"
+      },
+      {
+        "command": "acadus.review.toggleLayout",
+        "title": "Toggle Side by Side and Inline",
+        "category": "Acadus",
+        "icon": "$(split-horizontal)"
       }
     ],
     "submenus": [
@@ -1373,6 +1418,38 @@
         {
           "command": "acadus.pdf.fitWidth",
           "when": "activeWebviewPanelId == 'acadus.pdfPreview' || activeCustomEditorId == 'acadus.pdfViewer'"
+        },
+        {
+          "command": "acadus.pdf.sessions",
+          "when": "false"
+        },
+        {
+          "command": "acadus.review.apply",
+          "when": "activeWebviewPanelId == 'acadus.review'"
+        },
+        {
+          "command": "acadus.review.discard",
+          "when": "activeWebviewPanelId == 'acadus.review'"
+        },
+        {
+          "command": "acadus.review.nextHunk",
+          "when": "activeWebviewPanelId == 'acadus.review'"
+        },
+        {
+          "command": "acadus.review.previousHunk",
+          "when": "activeWebviewPanelId == 'acadus.review'"
+        },
+        {
+          "command": "acadus.review.acceptHunk",
+          "when": "activeWebviewPanelId == 'acadus.review'"
+        },
+        {
+          "command": "acadus.review.rejectHunk",
+          "when": "activeWebviewPanelId == 'acadus.review'"
+        },
+        {
+          "command": "acadus.review.toggleLayout",
+          "when": "activeWebviewPanelId == 'acadus.review'"
         }
       ],
       "view/title": [
@@ -1591,6 +1668,31 @@
           "command": "acadus.knowledgeBase.openInBrowser",
           "when": "activeWebviewPanelId == acadus.knowledgeBase",
           "group": "navigation@2"
+        },
+        {
+          "command": "acadus.review.previousHunk",
+          "when": "activeWebviewPanelId == 'acadus.review'",
+          "group": "navigation@1"
+        },
+        {
+          "command": "acadus.review.nextHunk",
+          "when": "activeWebviewPanelId == 'acadus.review'",
+          "group": "navigation@2"
+        },
+        {
+          "command": "acadus.review.toggleLayout",
+          "when": "activeWebviewPanelId == 'acadus.review'",
+          "group": "navigation@3"
+        },
+        {
+          "command": "acadus.review.discard",
+          "when": "activeWebviewPanelId == 'acadus.review'",
+          "group": "navigation@4"
+        },
+        {
+          "command": "acadus.review.apply",
+          "when": "activeWebviewPanelId == 'acadus.review'",
+          "group": "navigation@5"
         }
       ],
       "editor/title/context": [
@@ -1847,6 +1949,16 @@
         "key": "ctrl+f",
         "mac": "cmd+f",
         "when": "activeWebviewPanelId == 'acadus.pdfPreview' || activeCustomEditorId == 'acadus.pdfViewer'"
+      },
+      {
+        "command": "acadus.review.nextHunk",
+        "key": "alt+f5",
+        "when": "activeWebviewPanelId == 'acadus.review'"
+      },
+      {
+        "command": "acadus.review.previousHunk",
+        "key": "shift+alt+f5",
+        "when": "activeWebviewPanelId == 'acadus.review'"
       }
     ],
     "viewsContainers": {
@@ -2042,6 +2154,7 @@
     "@types/vscode": "1.101.0",
     "@vscode/test-electron": "^3.1.0",
     "@vscode/vsce": "^4.1.1",
-    "mocha": "^12.0.3"
+    "mocha": "^12.0.3",
+    "yaml": "^2.9.1"
   }
 }

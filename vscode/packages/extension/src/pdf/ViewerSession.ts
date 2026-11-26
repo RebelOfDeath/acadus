@@ -119,7 +119,16 @@ export class ViewerSession implements vscode.Disposable {
     this.endpoint = new ViewEndpoint<PdfProtocol>(webview, {
       requests: {
         inverse: (p) => this.inverse(p.page, p.x, p.y),
-        command: commandHandler((id, args) => vscode.commands.executeCommand(id, ...args)),
+        // A path in the arguments becomes a URI: the shell's commands pick the folder from one (`acadus.compile` compiles
+        // the folder of this PDF, not the first project that is open).
+        command: commandHandler((id, args) =>
+          vscode.commands.executeCommand(
+            id,
+            ...args.map((a) =>
+              typeof a === 'string' && path.isAbsolute(a) ? vscode.Uri.file(a) : a,
+            ),
+          ),
+        ),
       },
       notifications: {
         ready: () => this.onReady(),

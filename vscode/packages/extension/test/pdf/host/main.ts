@@ -1,7 +1,9 @@
 // The test host: a minimal extension that registers the PDF viewer with the contributions of
-// contributions/pdf.json and nothing else, so the viewer is tested on its own (the shell, E1, is not on this
-// branch). `runPdfTests.mjs` assembles it into out/pdf-host and runs the suites in test/pdf/suite/ inside it.
-import type * as vscode from 'vscode';
+// contributions/pdf.json and nothing else, so the viewer is tested on its own, without the shell. It stands in for the
+// shell's `acadus.compile` with a controller that runs the CLI backend. `runPdfTests.mjs` assembles it into out/pdf-host
+// and runs the suites in test/pdf/suite/ inside it.
+import * as vscode from 'vscode';
+import { CompileController } from './CompileController';
 import { CliBackendProvider } from '../../../src/pdf/cliBackends';
 import { registerPdf, type PdfApi } from '../../../src/pdf';
 import type { PdfBackendEvent } from '../../../src/pdf/PdfBackend';
@@ -35,6 +37,20 @@ export function activate(context: vscode.ExtensionContext): PdfHostApi {
     return b;
   };
   const pdf = registerPdf(context, { backends });
+  const compiler = new CompileController(backends);
+  context.subscriptions.push(
+    compiler,
+    vscode.commands.registerCommand('acadus.compile', async (arg?: unknown) => {
+      const given =
+        arg instanceof vscode.Uri ? arg.fsPath : typeof arg === 'string' ? arg : undefined;
+      const folders = vscode.workspace.workspaceFolders;
+      const target =
+        given ??
+        vscode.window.activeTextEditor?.document.uri.fsPath ??
+        (folders && folders.length === 1 ? folders[0]?.uri.fsPath : undefined);
+      if (target) await compiler.compile(target);
+    }),
+  );
   void runScenarioFromEnv(pdf);
   return { pdf, backends, events };
 }

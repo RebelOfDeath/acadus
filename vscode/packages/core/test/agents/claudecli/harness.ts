@@ -75,7 +75,7 @@ export function processAlive(pid: number): boolean {
 export async function waitUntil(
   message: string,
   condition: () => boolean | Promise<boolean>,
-  timeoutMs = 20_000,
+  timeoutMs = 90_000,
 ) {
   const deadline = Date.now() + timeoutMs;
   while (!(await condition())) {

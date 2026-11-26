@@ -1,12 +1,11 @@
 import * as vscode from 'vscode';
 import type { Logger } from '@acadus/core';
 import type { ViewerCommand } from '@acadus/webview-ui/pdf/protocol';
-import type { BackendProvider, PdfContext, PdfSettings } from './context';
-import { shellCommandIds, type CommandId } from './commands';
+import { type CommandId, shellCommandIds } from './commands';
 import { CliBackendProvider } from './cliBackends';
-import type { CompileController } from './CompileController';
+import type { BackendProvider, PdfContext, PdfSettings } from './context';
 import { installFollowCaret } from './followCaret';
-import type { PdfBackend, PdfBackendEvent } from './PdfBackend';
+import type { PdfBackend } from './PdfBackend';
 import { EDITOR_VIEW_TYPE, PdfEditorProvider } from './PdfEditorProvider';
 import { PREVIEW_VIEW_TYPE, isTex, openPreview, previewSerializer } from './preview';
 import type { SessionInfo, ViewerSession } from './ViewerSession';
@@ -14,7 +13,7 @@ import { ViewStateStore } from './ViewStateStore';
 import { vscodeSettings } from './vscodeSettings';
 
 const HINT_KEY = 'acadus.pdf.hintDismissed';
-const INPUT_CHECK_DELAY_MS = 500;
+const SOURCE_CHECK_DELAY_MS = 300;
 
 export type Handler = (...args: unknown[]) => unknown;
 
@@ -26,9 +25,9 @@ export interface PdfOptions {
   /** The LaTeX services. Default: `synctex` and `latexmk` through `ProcessRunner` (`SyncTexCliBackend`). */
   backends?: BackendProvider;
   /**
-   * Register `acadus.compile`, `acadus.openPdfPreview` and `acadus.syncTexForward` with `vscode.commands`. Default true.
-   * The extension shell passes false: it declares and routes those three itself, and calls their handlers in
-   * {@link PdfApi.handlers}. The `acadus.pdf.*` commands are always registered here.
+   * Register `acadus.openPdfPreview` and `acadus.syncTexForward` with `vscode.commands`. Default true. The extension
+   * shell passes false: it declares and routes those two itself, and calls their handlers in {@link PdfApi.handlers}.
+   * The `acadus.pdf.*` commands are always registered here.
    */
   registerShellCommands?: boolean;
 }
@@ -41,18 +40,15 @@ export interface PdfApi extends vscode.Disposable {
   sessions(): SessionInfo[];
   /** The open viewers themselves, for the tests. */
   liveSessions(): readonly ViewerSession[];
-  /** Compile the manuscript of the folder that holds a path (the same as `Acadus: Compile Manuscript`). */
-  compile(fsPath: string): Promise<void>;
-  /** The end of a compile that the viewer did not start (automatic PDF sync, startup): result message, Problems panel. */
-  reportCompileEvent(folder: string, event: PdfBackendEvent): void;
   openPreview(editor?: vscode.TextEditor): Promise<ViewerSession | undefined>;
 }
 
 /**
  * Registers the PDF viewer: the `.pdf` custom editor, the preview beside `.tex` editors and its serializer, the
- * follow-the-caret forward sync, the compile command and the triggers around it. Cheap: no process runs, no file is
- * read and no webview is created until a command or an editor needs one. The custom editor, the commands, menus,
- * keybindings and settings are declared in `contributions/pdf.json`.
+ * follow-the-caret forward sync, and the commands. Cheap: no process runs, no file is read and no webview is created
+ * until a command or an editor needs one. The custom editor, the commands, menus, keybindings and settings are
+ * declared in `contributions/pdf.json`. Compiling is not part of it: `acadus.compile` belongs to the shell, and the
+ * viewer only listens to what a compile does to the PDF.
  */
 export function registerPdf(context: vscode.ExtensionContext, options: PdfOptions = {}): PdfApi {
   const disposables: vscode.Disposable[] = [];
@@ -71,16 +67,6 @@ export function registerPdf(context: vscode.ExtensionContext, options: PdfOption
   const viewStates = new ViewStateStore(context.workspaceState);
   const sessions = new Set<ViewerSession>();
 
-  let compiler: CompileController | undefined;
-  const loadCompiler = async (): Promise<CompileController> => {
-    if (!compiler) {
-      const { CompileController } = await import('./CompileController');
-      compiler = new CompileController(ctx);
-      disposables.push(compiler);
-    }
-    return compiler;
-  };
-
   const ctx: PdfContext = {
     extensionUri: context.extensionUri,
     log,
@@ -97,9 +83,6 @@ export function registerPdf(context: vscode.ExtensionContext, options: PdfOption
       const hits = await Promise.all(all.map((s) => s.matches(pdf)));
       return all.filter((_, i) => hits[i]);
     },
-    compile: async (fsPath) => {
-      await (await loadCompiler()).compile(fsPath);
-    },
     forwardSyncActive: async () => {
       const { forwardSyncCommand } = await import('./sync');
       await forwardSyncCommand(ctx);
@@ -109,7 +92,7 @@ export function registerPdf(context: vscode.ExtensionContext, options: PdfOption
     },
   };
 
-  const handlers = commandHandlers(ctx, loadCompiler);
+  const handlers = commandHandlers(ctx);
   for (const [id, handler] of Object.entries(handlers)) {
     const shellOwned = (shellCommandIds as readonly string[]).includes(id);
     if (!shellOwned || options.registerShellCommands !== false)
@@ -142,7 +125,6 @@ export function registerPdf(context: vscode.ExtensionContext, options: PdfOption
       void openPreview(ctx, editor, true);
     }),
   );
-
   const current = vscode.window.activeTextEditor;
   if (current && isTex(current.document)) ctx.lastTexEditor = current;
   disposables.push(watchSources(ctx));
@@ -151,9 +133,6 @@ export function registerPdf(context: vscode.ExtensionContext, options: PdfOption
     handlers,
     sessions: () => [...sessions].map((s) => s.info),
     liveSessions: () => [...sessions],
-    compile: (fsPath) => ctx.compile(fsPath),
-    reportCompileEvent: (folder, event) =>
-      void loadCompiler().then((c) => c.reportEvent(folder, event)),
     openPreview: (editor) => openPreview(ctx, editor),
     dispose: () => {
       void viewStates.flush();
@@ -167,8 +146,9 @@ export function registerPdf(context: vscode.ExtensionContext, options: PdfOption
 }
 
 /**
- * A saved `.tex` or `.sty` file changes what the PDF should be: the banner of every viewer of that folder re-checks
- * and the backend does what the PDF sync mode asks (XC-16). One check per folder, a moment after the last save.
+ * A saved `.tex` or `.sty` file can make the PDF out of date: the banner of every viewer of that folder checks again a
+ * moment after the last save. What the PDF sync mode does about it (XC-16) is C3's service, which the shell's change
+ * processor calls.
  */
 function watchSources(ctx: PdfContext): vscode.Disposable {
   const timers = new Map<PdfBackend, ReturnType<typeof setTimeout>>();
@@ -183,12 +163,7 @@ function watchSources(ctx: PdfContext): vscode.Disposable {
         for (const s of [...ctx.sessions]) {
           if (ctx.backends.forPath(s.pdfPath) === backend) void s.refreshStale();
         }
-        void backend
-          .inputChanged?.()
-          .catch((e: unknown) =>
-            ctx.log.warn(`PDF sync check failed: ${e instanceof Error ? e.message : String(e)}`),
-          );
-      }, INPUT_CHECK_DELAY_MS),
+      }, SOURCE_CHECK_DELAY_MS),
     );
   });
   return {
@@ -200,45 +175,37 @@ function watchSources(ctx: PdfContext): vscode.Disposable {
   };
 }
 
-function commandHandlers(
-  ctx: PdfContext,
-  loadCompiler: () => Promise<CompileController>,
-): Record<CommandId, Handler> {
+function commandHandlers(ctx: PdfContext): Record<CommandId, Handler> {
   /** The viewer the user is looking at: the active panel, else the first visible one. */
   const activeSession = (): ViewerSession | undefined =>
     [...ctx.sessions].find((s) => s.panel.active) ?? [...ctx.sessions].find((s) => s.isVisible);
   const toViewer = (command: ViewerCommand): void =>
     activeSession()?.emit('viewerCommand', { command });
-  const pathArg = (arg: unknown): string | undefined => {
+  const pathOf = (arg: unknown): string | undefined => {
     if (arg instanceof vscode.Uri) return arg.fsPath;
-    if (typeof arg === 'string') return arg;
+    if (typeof arg === 'string' && arg.length > 0) return arg;
     const tab = vscode.window.tabGroups.activeTabGroup.activeTab?.input;
     if (tab instanceof vscode.TabInputCustom || tab instanceof vscode.TabInputText)
       return tab.uri.fsPath;
     return undefined;
   };
-  /** What a compile is for: a PDF or file the caller names, the active editor's file, else the only folder. */
-  const compileTarget = (arg: unknown): string | undefined => {
-    const given = arg instanceof vscode.Uri || typeof arg === 'string' ? pathArg(arg) : undefined;
-    if (given) return given;
-    const editor = vscode.window.activeTextEditor;
-    if (editor) return editor.document.uri.fsPath;
-    const folders = vscode.workspace.workspaceFolders;
-    return folders && folders.length === 1 ? folders[0]?.uri.fsPath : undefined;
-  };
 
   return {
-    'acadus.compile': async (...args) => {
-      const target = compileTarget(args[0]);
-      if (!target) {
-        void vscode.window.showInformationMessage(
-          'Open a .tex file or a folder with a LaTeX manuscript first.',
+    'acadus.openPdfPreview': async (...args) => {
+      // The result notification of a compile passes the PDF's path: that opens the PDF itself, in the viewer.
+      const given = args[0];
+      if (
+        (given instanceof vscode.Uri && /\.pdf$/i.test(given.fsPath)) ||
+        (typeof given === 'string' && /\.pdf$/i.test(given))
+      ) {
+        await vscode.commands.executeCommand(
+          'vscode.openWith',
+          given instanceof vscode.Uri ? given : vscode.Uri.file(given),
+          EDITOR_VIEW_TYPE,
+          vscode.ViewColumn.Beside,
         );
         return;
       }
-      await ctx.compile(target);
-    },
-    'acadus.openPdfPreview': async () => {
       await openPreview(ctx);
     },
     'acadus.syncTexForward': async () => {
@@ -248,7 +215,7 @@ function commandHandlers(
       await ctx.toggleFollowCaret();
     },
     'acadus.pdf.open': async (...args) => {
-      const file = pathArg(args[0]);
+      const file = pathOf(args[0]);
       if (file)
         await vscode.commands.executeCommand(
           'vscode.openWith',
@@ -257,13 +224,8 @@ function commandHandlers(
         );
     },
     'acadus.pdf.showCompileLog': async (...args) => {
-      const compiler = await loadCompiler();
-      const file = compileTarget(args[0]);
-      if (file)
-        await compiler.showLog(
-          file,
-          typeof args[0] === 'string' && args[0].endsWith('.pdf') ? args[0] : undefined,
-        );
+      const { showCompileLog } = await import('./compileLog');
+      await showCompileLog(ctx, pathOf(args[0]));
     },
     'acadus.pdf.find': () => toViewer('find'),
     'acadus.pdf.zoomIn': () => toViewer('zoomIn'),
@@ -277,5 +239,7 @@ function commandHandlers(
       const { setDefaultViewer } = await import('./defaultViewer');
       await setDefaultViewer(false);
     },
+    /** The state of the open viewers, for diagnostics and the integration tests. */
+    'acadus.pdf.sessions': () => [...ctx.sessions].map((s) => s.info),
   };
 }

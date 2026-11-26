@@ -37,8 +37,6 @@ export interface PdfContext {
   dismissHint(): void;
   /** The viewers of a PDF. Paths are compared by real path: SyncTeX names `/private/tmp/x` where the editor has `/tmp/x`. */
   sessionsFor(pdfPath: string): Promise<ViewerSession[]>;
-  /** Compile the manuscript of the folder that holds `fsPath`. Single flight. */
-  compile(fsPath: string): Promise<void>;
   /** Run a forward lookup for the caret of the active `.tex` editor and show it in the viewers. */
   forwardSyncActive(): Promise<void>;
   toggleFollowCaret(): Promise<void>;

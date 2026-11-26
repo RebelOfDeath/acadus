@@ -24,7 +24,9 @@
   "exports": {
     "./protocol": "./src/protocol/index.ts",
     "./views/*": "./src/views/*.ts",
-    "./pdf/protocol": "./src/pdf/protocol.ts"
+    "./pdf/protocol": "./src/pdf/protocol.ts",
+    "./review": "./src/review/protocol.ts",
+    "./forms": "./src/forms/protocol.ts"
   },
   "sideEffects": [
     "**/*.css"

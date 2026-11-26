@@ -260,6 +260,7 @@ describe('the implement flow', () => {
     await mkdir(path.dirname(exp), { recursive: true });
     await writeFile(exp, posix ? '#!/bin/sh\nexit 0\n' : '@echo off\r\n');
     await chmod(exp, 0o755);
+    await setting(h, 'acadus.implementation.mcp.exp', true);
     await setting(h, 'acadus.runner.acadusExpExecutable', exp);
     const plan = await h.approvedPlan();
     const prepared = await h.impl.prepare(plan.id);
@@ -293,6 +294,7 @@ describe('the implement flow', () => {
 
   it('acadus-exp is left out when it cannot be found', async () => {
     const h = await createHarness(temp);
+    await setting(h, 'acadus.implementation.mcp.exp', true);
     await setting(
       h,
       'acadus.runner.acadusExpExecutable',
