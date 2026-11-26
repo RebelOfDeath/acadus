@@ -62,6 +62,8 @@ export class ViewerSession implements vscode.Disposable {
   private visible: boolean;
   private canCompile = false;
   private stale = false;
+  /** A compile is running: set by the backend's events, since the backend still reports it running while it publishes the end. */
+  private compiling = false;
   private disposed = false;
   private readonly infoData: SessionInfo;
   private readonly endpoint: ViewEndpoint<PdfProtocol>;
@@ -164,9 +166,11 @@ export class ViewerSession implements vscode.Disposable {
       if (this.disposed) return;
       switch (e.type) {
         case 'compileStarted':
+          this.compiling = true;
           if (this.canCompile) this.emit('stale', { stale: this.stale, compiling: true });
           break;
         case 'compileFinished':
+          this.compiling = false;
           if (e.success) this.emit('status', { kind: 'clear', text: '' });
           else this.emit('compileError', { summary: e.outcome.summary, log: e.outcome.log });
           void this.refreshStale();
@@ -289,7 +293,7 @@ export class ViewerSession implements vscode.Disposable {
     const current = await backend.isPdfCurrent(this.pdfPath).catch(() => true);
     if (this.disposed) return;
     this.stale = !current;
-    this.emit('stale', { stale: this.stale, compiling: backend.isCompiling });
+    this.emit('stale', { stale: this.stale, compiling: this.compiling });
   }
 
   showStatus(kind: 'info' | 'error' | 'clear', text: string, log?: string): void {

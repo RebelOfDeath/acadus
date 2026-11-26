@@ -1,7 +1,8 @@
 // Drives the screenshot runs. When ACADUS_PDF_SCENARIO names a JSON file of steps, the host performs them and
 // writes marker lines to ACADUS_PDF_EVENTS; the harness (screenshots.mjs) takes a screenshot or clicks inside the
 // webview when it sees a marker, then the scenario continues. Test code only: the product has no such hook.
-import { appendFileSync, readFileSync } from 'node:fs';
+import { appendFileSync, existsSync, readFileSync } from 'node:fs';
+import { readFile, writeFile } from 'node:fs/promises';
 import * as vscode from 'vscode';
 import type { PdfApi } from '../../../src/pdf';
 
@@ -17,7 +18,8 @@ type Step =
   | { op: 'waitLoaded' }
   | { op: 'waitInverse'; timeoutMs?: number }
   | { op: 'editAppend'; file: string; text: string }
-  | { op: 'save' };
+  | { op: 'save' }
+  | { op: 'replaceInFile'; file: string; from: string; to: string };
 
 const sleep = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
 
@@ -26,8 +28,14 @@ export async function runScenarioFromEnv(pdf: PdfApi): Promise<void> {
   const events = process.env['ACADUS_PDF_EVENTS'];
   if (!file || !events) return;
   const steps = (JSON.parse(readFileSync(file, 'utf8')) as { steps: Step[] }).steps;
-  const mark = (name: string): void =>
-    appendFileSync(events, JSON.stringify({ t: Date.now(), kind: 'marker', name }) + '\n');
+  let markers = 0;
+  /** Writes a marker and waits until the harness has dealt with it (a screenshot must show this moment, not a later one). */
+  const mark = async (name: string): Promise<void> => {
+    const n = ++markers;
+    appendFileSync(events, JSON.stringify({ t: Date.now(), kind: 'marker', n, name }) + '\n');
+    const deadline = Date.now() + 30_000;
+    while (!existsSync(`${events}.ack${n}`) && Date.now() < deadline) await sleep(50);
+  };
   await sleep(1500);
   for (const step of steps) {
     switch (step.op) {
@@ -35,7 +43,7 @@ export async function runScenarioFromEnv(pdf: PdfApi): Promise<void> {
         await sleep(step.ms);
         break;
       case 'marker':
-        mark(step.name);
+        await mark(step.name);
         break;
       case 'openTex': {
         const doc = await vscode.workspace.openTextDocument(step.file);
@@ -97,6 +105,11 @@ export async function runScenarioFromEnv(pdf: PdfApi): Promise<void> {
       case 'save':
         await vscode.window.activeTextEditor?.document.save();
         break;
+      case 'replaceInFile': {
+        const text = await readFile(step.file, 'utf8');
+        await writeFile(step.file, text.replace(step.from, step.to));
+        break;
+      }
     }
   }
   appendFileSync(events, JSON.stringify({ t: Date.now(), kind: 'scenario-done' }) + '\n');

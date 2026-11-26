@@ -1011,3 +1011,93 @@ Use `kind: difference` when VS Code forces a change. Use `kotlin-looks-wrong` wh
 - Workstream: E1
 
 > > > > > > > ws/e1-shell
+
+### PDF inverse sync works with double-click and Cmd or Ctrl and click
+
+- Kind: difference
+- Area: MAN-64, ACT-83, decision L18
+- Kotlin: `ui/latex/PdfPreviewPanel.kt` (`handleDoubleClick`)
+- TypeScript: `packages/webview-ui/src/pdf/controller.ts` (`inverseAt`), `packages/webview-ui/src/pdf/model/syncMath.ts` (`isSyncModifier`)
+- What differs or looks wrong: The plugin jumps to the source on a double-click only. The viewer has a text layer, where a double-click selects a word.
+- What was done: A double-click and a Cmd click (macOS) or Ctrl click (other systems) both jump to the source, and both clear the text selection they made. In a PDF with SyncTeX data a word cannot be selected by double-click; drag selection and copy work as usual. The first-use hint names both gestures.
+- Workstream: E3
+
+### One PDF preview serves a PDF
+
+- Kind: difference
+- Area: MAN-53, MAN-59, ACT-81
+- Kotlin: `ui/latex/AcadusLaTeXEditorWithPreview.kt`, `ui/latex/LaTeXPreviewFileEditorProvider.kt`
+- TypeScript: `packages/extension/src/pdf/preview.ts` (`openPreview`)
+- What differs or looks wrong: The plugin makes a preview panel for each `.tex` file, every one resolving to the root PDF. VS Code cannot hide its text editor, so the preview is a side panel.
+- What was done: The command `acadus.openPdfPreview` opens one preview per PDF and reveals it when it exists, so two `.tex` files of one manuscript show the same preview at the same position. The preview opens automatically beside the first `.tex` editor of a session only when `acadus.pdf.openPreviewAutomatically` is on. The panel title is `PDF Preview`.
+- Workstream: E3
+
+### The Compile button compiles the folder of its preview
+
+- Kind: kotlin-looks-wrong
+- Area: MAN-55, ACT-82
+- Kotlin: `ui/latex/PdfPreviewPanel.kt` (`StaleBanner`)
+- TypeScript: `packages/extension/src/pdf/register.ts` (`acadus.compile`), `packages/webview-ui/src/pdf/controller.ts` (`compile`)
+- What differs or looks wrong: The banner's Compile button picks `ProjectManager.openProjects.firstOrNull()`, which is the wrong project when several are open.
+- What was done: The button runs `acadus.compile` with the PDF's path, and the command compiles the workspace folder that holds that path. Without an argument it uses the folder of the active editor, then the only open folder.
+- Workstream: E3
+
+### Page cache budget of the PDF viewer
+
+- Kind: difference
+- Area: MAN-57, XC-40, decision L18
+- Kotlin: `ui/latex/PdfPreviewPanel.kt:107` (`RENDER_CACHE_BYTES`), `CHANGELOG.md`
+- TypeScript: `packages/webview-ui/src/pdf/model/cache.ts`, `packages/webview-ui/src/pdf/PdfViewer.ts`
+- What differs or looks wrong: The working tree caps the page cache at 128 MB and commit d4e8d2c and the changelog say 192 MB; one of them is stale. The plugin also keeps at most 12 pages and drops the cache after 30 s hidden.
+- What was done: 96 MB of canvases per viewer (measured in docs/spikes/pdf-viewer.md), pages in the render window are never released, and the farthest pages go first. There is no page count limit. A hidden viewer is destroyed by VS Code (`retainContextWhenHidden` is false) and restores its page, fraction and zoom from `getState`, so no 30 s timer exists.
+- Workstream: E3
+
+### Forward SyncTeX follows the caret line for scrolling too
+
+- Kind: kotlin-looks-wrong
+- Area: MAN-63, XC-41
+- Kotlin: `ui/latex/AcadusLaTeXEditorWithPreview.kt` (`scheduleSync`), `docs/manuscript.md`
+- TypeScript: `packages/extension/src/pdf/ForwardSyncScheduler.ts`
+- What differs or looks wrong: The documentation says the PDF follows the line at the middle of the source view while scrolling; the code uses the caret line for both triggers.
+- What was done: Ported as the code behaves (decision L18). A scroll event right after a caret move is ignored, and a scroll for a line already shown at the same PDF version runs no `synctex` process. The setting `acadus.pdf.followCaret` (default on) turns following off, since following every caret move is disruptive when a PDF is read alone.
+- Workstream: E3
+
+### The PDF viewer ships no character maps and no standard font files
+
+- Kind: difference
+- Area: MAN-57, decision L18
+- Kotlin: `ui/latex/PdfPreviewPanel.kt` (PDF box renders with its own font handling)
+- TypeScript: `packages/webview-ui/src/pdf/model/binaryData.ts`, `packages/webview-ui/src/pdf/loader.ts`
+- What differs or looks wrong: pdf.js reads `cmaps/` (1.2 MB) and `standard_fonts/` (0.8 MB) for documents that do not embed what they need. LaTeX output embeds its fonts.
+- What was done: Neither folder is bundled. The binary data factory serves the wasm decoders and refuses the other two kinds, so pdf.js falls back to a system font and the viewer shows a banner that says the PDF uses fonts or character maps that are not embedded, with a button that opens the file in the system viewer. In a browser pdf.js uses system fonts for the standard 14 fonts, so in practice the banner shows for predefined CJK character maps and for Symbol and ZapfDingbats.
+- Workstream: E3
+
+### The `.pdf` editor has priority option, and two commands switch the default
+
+- Kind: difference
+- Area: MAN-60, decision L18
+- Kotlin: `ui/latex/AcadusPdfFileEditorProvider.kt`
+- TypeScript: `packages/extension/contributions/pdf.json`, `packages/extension/src/pdf/defaultViewer.ts`
+- What differs or looks wrong: The plugin registers its viewer for every PDF unless the marketplace viewer is installed. A VS Code custom editor with priority `default` would replace the viewer a user already has.
+- What was done: Priority `option`. Acadus opens PDFs itself from its own actions (`Open PDF` in the compile notification, `Open in Acadus PDF Viewer` in the Explorer and the editor tab menu). `Acadus: Use Acadus PDF Viewer for PDF Files` sets `workbench.editorAssociations` for `*.pdf` in the user settings after a confirmation, and `Acadus: Use VS Code's Default for PDF Files` removes it. A setting that steps aside for LaTeX Workshop's viewer is not needed, since nothing is replaced unless the user asks.
+- Workstream: E3
+
+### The last view of each PDF is kept in workspace state
+
+- Kind: difference
+- Area: MAN-59
+- Kotlin: `engine/latex/LaTeXPdfViewStateService.kt`
+- TypeScript: `packages/extension/src/pdf/ViewStateStore.ts`
+- What differs or looks wrong: The plugin keeps the last page and offset in memory only, so a restart opens page 1 again.
+- What was done: The viewer saves page, fraction of the page and zoom for each PDF (100 PDFs at most, the least recently used go first) in `workspaceState` a moment after the last scroll, and mirrors the page and offset into core's `LaTeXPdfViewStateService`. A new preview and a restarted window open there. The webview's own `getState` wins for a viewer that was hidden and shown again.
+- Workstream: E3
+
+### Forward SyncTeX band covers the full width of the line
+
+- Kind: difference
+- Area: MAN-63
+- Kotlin: `engine/latex/SyncTeXService.kt` (`parseViewOutput`)
+- TypeScript: `packages/extension/src/pdf/CoreLatexBackend.ts`, `packages/extension/src/pdf/synctex.ts`
+- What differs or looks wrong: `SyncTeXService` ignores the `W:` line of `synctex view`. The spike used it to limit the band to one column of a two-column paper.
+- What was done: The viewer supports a width (`PdfLocation.width`) and the backend for folders that Acadus does not track passes it. The backend over core's service does not have it, so the band spans the page width as the plugin's does.
+- Workstream: E3

@@ -45,7 +45,7 @@ export async function buildPdfViewer({ production, watch }) {
     recursive: true,
     filter: (src) => !/LICENSE|nowasm|quickjs/.test(src),
   });
-  await cp(path.join(pdfjs, 'LICENSE'), path.join(out, 'LICENSE-pdfjs.txt'));
+  await cp(path.join(pdfjs, 'LICENSE'), path.join(out, 'LICENSE-pdfjs.md'));
 
   if (watch) {
     const ctx = await context(options);

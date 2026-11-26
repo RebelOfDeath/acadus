@@ -205,15 +205,77 @@ body.xsync-armed .page {
   }
 }
 
-/* Find matches sit on the transparent text layer; the page stays white, so the highlight is drawn behind the glyphs' boxes. */
+/* Find matches. The page is white in every theme, so the colours are fixed. The highlight API marks the match itself;
+   the classes are the fallback and mark the whole text item. */
+::highlight(pdf-find) {
+  background-color: rgb(255 226 0 / 55%);
+}
+::highlight(pdf-find-current) {
+  background-color: rgb(255 140 0 / 75%);
+}
 .textLayer .find-hit {
-  background: var(--vscode-editor-findMatchHighlightBackground, rgba(234, 92, 0, 0.33));
+  background: rgb(255 226 0 / 45%);
+  mix-blend-mode: multiply;
   border-radius: 2px;
 }
 .textLayer .find-current {
-  background: var(--vscode-editor-findMatchBackground, rgba(162, 98, 0, 0.6));
-  outline: 1px solid
-    var(--vscode-editor-findMatchBorder, var(--vscode-contrastActiveBorder, transparent));
+  background: rgb(255 140 0 / 60%);
+  outline: 1px solid var(--vscode-contrastActiveBorder, transparent);
+}
+
+/* SyncTeX highlight and click marker. */
+.sync-hl {
+  position: absolute;
+  left: 0;
+  right: 0;
+  z-index: 3;
+  pointer-events: none;
+  background: rgb(255, 200, 0);
+  mix-blend-mode: multiply;
+  opacity: 0;
+  animation: sync-flash 1.4s ease-out forwards;
+}
+@keyframes sync-flash {
+  0% {
+    opacity: 0.55;
+  }
+  60% {
+    opacity: 0.35;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+.sync-dot {
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  margin: -7px 0 0 -7px;
+  border-radius: 50%;
+  z-index: 3;
+  pointer-events: none;
+  border: 2px solid var(--vscode-focusBorder, #007fd4);
+  animation: sync-dot 0.6s ease-out forwards;
+}
+@keyframes sync-dot {
+  from {
+    opacity: 1;
+    transform: scale(0.6);
+  }
+  to {
+    opacity: 0;
+    transform: scale(1.8);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sync-hl {
+    animation-duration: 0.01s;
+    opacity: 0.35;
+  }
+  .sync-dot {
+    animation: none;
+    opacity: 0;
+  }
 }
 
 /* SyncTeX highlight and click marker. */

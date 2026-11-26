@@ -113,6 +113,22 @@ describe('the PDF viewer in VS Code', () => {
     assert.ok(s.info.messages.includes('forward'));
   });
 
+  it('forward SyncTeX works from the PDF toolbar, where no text editor is active', async () => {
+    const api = await host();
+    const editor = await openTex(MAIN_TEX(), 150);
+    void editor;
+    await vscode.commands.executeCommand('acadus.openPdfPreview');
+    const s = await loaded(api, MAIN_PDF(), 'preview');
+    // Focus the preview: the active editor is now the webview, and `activeTextEditor` is undefined.
+    s.panel.reveal(s.panel.viewColumn, false);
+    await waitFor(
+      'the preview to be active',
+      () => s.panel.active && vscode.window.activeTextEditor === undefined,
+    );
+    await vscode.commands.executeCommand('acadus.syncTexForward');
+    await waitFor('the preview to show page 2', () => s.info.lastState?.page === 2);
+  });
+
   it('follows the caret after it rests, and not when the setting is off', async () => {
     const api = await host();
     const editor = await openTex(MAIN_TEX(), 1);

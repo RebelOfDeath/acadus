@@ -1,0 +1,13 @@
+{
+  "steps": [
+    { "op": "openPdf", "file": "__PROJECT__/paper/long.pdf" },
+    { "op": "sleep", "ms": 1500 },
+    { "op": "marker", "name": "mem:before" },
+    { "op": "marker", "name": "scrollrun:2400:9000" },
+    { "op": "sleep", "ms": 600 },
+    { "op": "marker", "name": "mem:after-scroll" },
+    { "op": "marker", "name": "scrollrun:9000:6000" },
+    { "op": "marker", "name": "mem:after-fast-scroll" },
+    { "op": "sleep", "ms": 500 }
+  ]
+}

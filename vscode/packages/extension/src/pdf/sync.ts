@@ -32,10 +32,22 @@ export async function showForward(
   return true;
 }
 
-/** `Acadus: SyncTeX Forward Search`: the caret line of the active `.tex` editor, opening the preview when none shows (ACT-83). */
+/**
+ * The `.tex` editor a forward search is for: the active one, else (when the command runs from the PDF toolbar and the PDF
+ * has the focus) the one that was active last if it is still open, else any visible `.tex` editor.
+ */
+export function currentTexEditor(ctx: PdfContext): vscode.TextEditor | undefined {
+  const active = vscode.window.activeTextEditor;
+  if (active && isTex(active.document)) return active;
+  const last = ctx.lastTexEditor;
+  if (last && vscode.window.visibleTextEditors.includes(last)) return last;
+  return vscode.window.visibleTextEditors.find((e) => isTex(e.document));
+}
+
+/** `Acadus: SyncTeX Forward Search`: the caret line of the `.tex` editor, opening the preview when none shows (ACT-83). */
 export async function forwardSyncCommand(ctx: PdfContext): Promise<void> {
-  const editor = vscode.window.activeTextEditor;
-  if (!editor || !isTex(editor.document)) return;
+  const editor = currentTexEditor(ctx);
+  if (!editor) return;
   const target = await resolvePdf(ctx, editor);
   if (!target) return;
   if (!(await ctx.sessionsFor(target.pdf)).some((s) => s.isVisible)) {

@@ -89,6 +89,7 @@ export function registerPdf(context: vscode.ExtensionContext, options: PdfOption
     viewStates,
     sessions,
     lastInverseAt: 0,
+    lastTexEditor: undefined,
     hintDismissed: () => context.globalState.get<boolean>(HINT_KEY, false),
     dismissHint: () => void context.globalState.update(HINT_KEY, true),
     sessionsFor: async (pdf) => {
@@ -134,6 +135,7 @@ export function registerPdf(context: vscode.ExtensionContext, options: PdfOption
   let autoOpened = false;
   disposables.push(
     vscode.window.onDidChangeActiveTextEditor((editor) => {
+      if (editor && isTex(editor.document)) ctx.lastTexEditor = editor;
       if (autoOpened || !editor || !isTex(editor.document) || !settings.openPreviewAutomatically())
         return;
       autoOpened = true;
@@ -141,6 +143,8 @@ export function registerPdf(context: vscode.ExtensionContext, options: PdfOption
     }),
   );
 
+  const current = vscode.window.activeTextEditor;
+  if (current && isTex(current.document)) ctx.lastTexEditor = current;
   disposables.push(watchSources(ctx));
 
   const api: PdfApi = {

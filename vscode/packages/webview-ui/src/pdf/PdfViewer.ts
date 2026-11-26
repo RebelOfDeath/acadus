@@ -1,7 +1,7 @@
 import type { PDFDocumentProxy, PDFPageProxy, RenderTask } from 'pdfjs-dist';
 import { DEFAULT_CACHE_BYTES, canvasBytes, outputScale, planEviction } from './model/cache';
 import { needsExternalData } from './model/errors';
-import { findInPage, stepMatch, type PageMatch } from './model/find';
+import { findInPage, joinItems, stepMatch, type PageMatch } from './model/find';
 import {
   CSS_UNITS,
   PAD,
@@ -138,6 +138,8 @@ export class PdfViewer {
   };
   private matches: PageMatch[] = [];
   private pageYs = new Map<number, number[]>();
+  /** The text items of each scanned page, to place a highlight inside an item. */
+  private pageItems = new Map<number, string[]>();
   private findSeq = 0;
 
   constructor(
@@ -309,6 +311,7 @@ export class PdfViewer {
     this.paintInfo = { reload: isReload, version };
     this.matches = [];
     this.pageYs.clear();
+    this.pageItems.clear();
     if (this.findState.query)
       void this.runFind(this.findState.query, this.findState.matchCase, undefined);
     else this.emitUi();
@@ -835,6 +838,7 @@ export class PdfViewer {
           }
         }
         this.pageYs.set(n, yList);
+        this.pageItems.set(n, items);
         page.cleanup();
       } catch (e) {
         this.events.log(`find: page ${n}: ${e instanceof Error ? e.message : String(e)}`);
@@ -879,10 +883,53 @@ export class PdfViewer {
   }
 
   private refreshHighlights(): void {
+    if (highlightApi()) {
+      this.paintHighlights();
+      return;
+    }
     for (const s of this.slots) this.applyFindHighlights(s);
   }
 
+  /**
+   * With the CSS Custom Highlight API the match is marked inside its text item, so a word is highlighted and not the
+   * whole line. Without it (the test DOM) the text items that hold the match get a class.
+   */
+  private paintHighlights(): void {
+    const all: Range[] = [];
+    const current: Range[] = [];
+    if (this.findState.query !== '') {
+      this.matches.forEach((m, i) => {
+        const slot = this.slots[m.page - 1];
+        const items = this.pageItems.get(m.page);
+        if (!slot?.textDivs || !items) return;
+        const { starts } = joinItems(items);
+        for (let k = m.itemStart; k <= m.itemEnd; k++) {
+          const node = slot.textDivs[k]?.firstChild;
+          if (!node || node.nodeType !== Node.TEXT_NODE) continue;
+          const length = items[k]?.length ?? 0;
+          const from = k === m.itemStart ? Math.max(0, m.start - (starts[k] ?? 0)) : 0;
+          const to = k === m.itemEnd ? Math.min(length, m.end - (starts[k] ?? 0)) : length;
+          if (to <= from) continue;
+          const range = new Range();
+          range.setStart(node, from);
+          range.setEnd(node, to);
+          all.push(range);
+          if (i === this.findState.current) current.push(range);
+        }
+      });
+    }
+    const registry = CSS.highlights;
+    if (all.length === 0) registry.delete('pdf-find');
+    else registry.set('pdf-find', new Highlight(...all));
+    if (current.length === 0) registry.delete('pdf-find-current');
+    else registry.set('pdf-find-current', new Highlight(...current));
+  }
+
   private applyFindHighlights(s: Slot): void {
+    if (highlightApi()) {
+      this.paintHighlights();
+      return;
+    }
     if (!s.textDivs) return;
     for (const d of s.textDivs) d.classList.remove('find-hit', 'find-current');
     if (this.findState.query === '') return;
@@ -895,4 +942,9 @@ export class PdfViewer {
       }
     });
   }
+}
+
+/** Whether the browser has the CSS Custom Highlight API. */
+function highlightApi(): boolean {
+  return typeof CSS !== 'undefined' && 'highlights' in CSS && typeof Highlight !== 'undefined';
 }

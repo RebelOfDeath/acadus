@@ -28,6 +28,8 @@ export interface PdfContext {
   readonly backends: BackendProvider;
   readonly viewStates: ViewStateStore;
   readonly sessions: Set<ViewerSession>;
+  /** The `.tex` editor that was active last: the command runs from the PDF toolbar, where no text editor is active. */
+  lastTexEditor: vscode.TextEditor | undefined;
   /** Time of the last inverse jump; follow-the-caret ignores the caret move it causes. */
   lastInverseAt: number;
   /** Whether the first-use hint (MAN-61) was dismissed. */
