@@ -10,10 +10,12 @@
     "test:agent-integration": "vitest run --config vitest.agent-integration.config.mjs"
   },
   "devDependencies": {
-    "@acadus/test-fixtures": "*"
+    "@acadus/test-fixtures": "*",
+    "tree-sitter-python": "0.25.0"
   },
   "dependencies": {
     "@o3co/ts.hocon": "1.14.3",
+    "web-tree-sitter": "0.27.2",
     "yaml": "^2.9.1",
     "zod": "^4.6.7"
   },
