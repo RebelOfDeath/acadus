@@ -1,2 +1,8 @@
 /** Workspace-relative path of the manifest. The extension activates on a folder that contains it. */
 export const MANIFEST_PATH = '.acadus/manifest.yaml';
+
+export * from './model';
+export * from './schemas';
+export * from './contracts';
+export * from './runtime';
+export * from './node';
