@@ -34,7 +34,7 @@ interface Config {
  * `agent install`, `sync --plan`, `add --plan`, `kind show`, `upstreams`, `pull`, `contribute`, `ideation ...`,
  * `serve web` (a tiny server with `/healthz`) and `serve mcp` (a stdio JSON-RPC echo). Every call's
  * arguments go to {@link calls}, and every call's access-token environment variables (names starting with
- * `ACADUS_PAT_`) go to {@link environments}, so a test can assert that a token reached the process through
+ * `ACADUS_PAT_`, and `ACADUS_WEB_TOKEN`) go to {@link environments}, so a test can assert that a token reached the process through
  * its environment and never through its arguments.
  *
  * `ideation result add` reads the `--run` export (and asks "who is acting?" for a statement that contains NOUSER unless `--user=` is given), answers with a result id and a status proposal as
@@ -164,6 +164,15 @@ export class FakeAcadusKb {
     await writeFile(path.join(this.dir, 'agent-mode'), mode);
   }
 
+  /** The process id of the last `serve web` the fake ran, or `undefined`. */
+  async serverPid(): Promise<number | undefined> {
+    try {
+      return Number(await readFile(path.join(this.dir, 'serve.pid'), 'utf8'));
+    } catch {
+      return undefined;
+    }
+  }
+
   /** `ok` (default), `stale401`, or `offline`. */
   async pullMode(mode: 'ok' | 'stale401' | 'offline'): Promise<void> {
     await writeFile(path.join(this.dir, 'pull-mode'), mode);
@@ -215,7 +224,7 @@ const fail = (value, code = 1) => { out(value); process.exit(code); };
 
 log('calls.log', JSON.stringify(argv));
 const tokens = {};
-for (const [k, v] of Object.entries(process.env)) if (k.startsWith('ACADUS_PAT_')) tokens[k] = v;
+for (const [k, v] of Object.entries(process.env)) if (k.startsWith('ACADUS_PAT_') || k === 'ACADUS_WEB_TOKEN') tokens[k] = v;
 log('env.log', JSON.stringify(tokens));
 
 let args = argv;
@@ -377,6 +386,7 @@ if (cmd === 'init') {
 } else if (cmd === 'serve' && args[1] === 'web') {
   const http = require('node:http');
   const port = Number(args[args.indexOf('--port') + 1]);
+  fs.writeFileSync(path.join(here, 'serve.pid'), String(process.pid));
   http.createServer((req, res) => {
     if (req.url === '/__crash') process.exit(1);
     res.statusCode = req.url === '/healthz' ? 200 : 404;

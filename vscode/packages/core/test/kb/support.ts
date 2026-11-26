@@ -79,6 +79,8 @@ export interface KbTestOptions {
   executable?: string;
   /** The environment of child processes, instead of the one of this process. */
   env?: Readonly<Record<string, string | undefined>>;
+  /** The project folder, made when it does not exist. Default: a new temporary folder. */
+  root?: string;
   /** The home folder of the test; made when not given. */
   home?: string;
   /** A project folder whose name has spaces, non-ASCII letters and an astral character. */
@@ -93,7 +95,9 @@ export interface KbTestOptions {
  * as `acadus-kb`. Settings, state, secrets and prompts are the in-memory doubles.
  */
 export async function kbWorkspace(options: KbTestOptions = {}): Promise<KbTestWorkspace> {
-  const root = await tempDir(options.hostile ? HOSTILE_DIR_PREFIX : 'acadus-kb-project-');
+  const root =
+    options.root ?? (await tempDir(options.hostile ? HOSTILE_DIR_PREFIX : 'acadus-kb-project-'));
+  await mkdir(root, { recursive: true });
   const home = options.home ?? (await tempDir('acadus-kb-home-'));
   const toolDir = await tempDir('acadus-kb-tool-');
   const fake = await FakeAcadusKb.create(toolDir, options.fake);

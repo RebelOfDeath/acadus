@@ -1382,16 +1382,6 @@ Use `kind: difference` when VS Code forces a change. Use `kotlin-looks-wrong` wh
 - What was done: Ported as it is, with a test that pins the behaviour. A caller that wants the answer at once calls `tool()` first.
 - Workstream: C6
 
-### The web server's token is on its command line
-
-- Kind: kotlin-looks-wrong
-- Area: KB-23
-- Kotlin: `adapters/kb/KbWebServerRegistry.kt:107`
-- TypeScript: `packages/core/src/kb/KbWebServerRegistry.ts`
-- What differs or looks wrong: `acadus-kb serve web --port <p> --token <t>` shows the per-session token in the process list. acadus-kb also reads `ACADUS_WEB_TOKEN`, but a knowledge base's `.env` may set that variable too, and which one wins is not documented.
-- What was done: Ported as it is. The token is random (24 bytes), lives for one server process, is valid for a loopback server only, and is never the access token of an org server (those travel in the environment only, KB-14).
-- Workstream: C6
-
 ### Server and connection texts that name Java
 
 - Kind: difference
@@ -1951,3 +1941,13 @@ Use `kind: difference` when VS Code forces a change. Use `kotlin-looks-wrong` wh
 - What differs or looks wrong: VS Code has no apply hook for settings, no buttons next to them, and no excluded-folder marker.
 - What was done: When a `acadus.knowledgeBase.*` setting changes, a warning names the first problem in the words of the settings page (a command connection needs the command prefix, a server connection needs an address and the slug, an address must be https unless it is localhost, the budget above 0), once for each distinct problem. The same check runs before a command or the tab uses the connection, so an empty command prefix is reported as that and not as "acadus-kb is not installed". Test Knowledge Base Server Connection checks the stored token without asking for one, Refresh Knowledge Base Server List reads the knowledge bases it can read and marks the subscribed ones, and the server pickers show each server's state in words ("Signed in as ...", "Token rejected"). The Literature Knowledge Base submenu offers Sign In and Update Subscriptions only when the project has a knowledge base (Update Subscriptions not for a hosted one) and Test, Refresh and Sign Out only while a token is stored (`acadus.kbSignedIn`). Set Up adds `**/.acadus-kb/**` to `files.watcherExclude` and `**/.acadus-kb` to `search.exclude` of the workspace folder, keeping the entries that exist.
 - Workstream: E6
+
+### The web server ends with its parent, and its token is in the environment
+
+- Kind: difference
+- Area: KB-23, DSK-53
+- Kotlin: `adapters/kb/KbWebServerRegistry.kt:107`
+- TypeScript: `packages/core/src/kb/KbWebServerRegistry.ts`
+- What differs or looks wrong: The plugin passes the per-session token as `--token` and relies on an orderly stop; a killed IDE leaves `acadus-kb serve web` running. acadus-kb has no parent watch (no stdin check, no flag), but it reads the token from `ACADUS_WEB_TOKEN` when `--token` is absent.
+- What was done: The token goes in `ACADUS_WEB_TOKEN`, so the process list no longer shows it. On POSIX the server runs under a small `sh` script (`PARENT_WATCH_SCRIPT`) that checks the extension host's pid once a second and ends the server's process group when the parent is gone, however it died (`kill -9` included); a test kills a parent process and waits for the server to end. On Windows there is no such watch: only an orderly stop ends the server.
+- Workstream: C6

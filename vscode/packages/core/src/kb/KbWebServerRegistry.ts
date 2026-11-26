@@ -71,6 +71,8 @@ export interface AcquireWebServerOptions {
   /** The caller holds a lease already, so a restart after a crash does not count it twice. */
   alreadyLeased?: boolean;
   operation?: Operation;
+  /** End the server when this process dies, even by `kill -9` (POSIX; default true). */
+  watchParent?: boolean;
   /** Goes to the server process only: the access tokens of the knowledge base's upstreams. */
   environment?: Readonly<Record<string, string>>;
   log?: Logger;
@@ -80,6 +82,19 @@ interface Entry {
   server: RunningWebServer;
   leases: number;
 }
+
+/**
+ * Runs the server (`$@` after the parent's pid) and ends it when the parent process is gone, however the
+ * parent died: acadus-kb has no way to follow its parent (no stdin watch, no flag), so a shell watches the pid
+ * once a second. A server that ends by itself ends the shell too. POSIX only; on Windows the server ends with
+ * an orderly stop only.
+ */
+export const PARENT_WATCH_SCRIPT = `parent=$1; shift
+"$@" &
+child=$!
+while kill -0 "$parent" 2>/dev/null && kill -0 "$child" 2>/dev/null; do sleep 1; done
+kill -TERM 0 2>/dev/null
+wait "$child" 2>/dev/null`;
 
 const START_ATTEMPTS = 3;
 const READY_TIMEOUT_MS = 120_000;
@@ -202,17 +217,26 @@ export class KbWebServerRegistry {
       const collect = (line: string): void => {
         if (output.length < MAX_OUTPUT_CHARS) output += `${line}\n`;
       };
+      const serveArgv = kbArgv({
+        executable: options.executable,
+        kbRoot: root,
+        args: ['serve', 'web', '--port', String(port)],
+      });
       const child = options.process.spawn({
-        argv: kbArgv({
-          executable: options.executable,
-          kbRoot: root,
-          // `--token=<value>` as one argument: a token that starts with `-` (one in 64) would read as an option.
-          args: ['serve', 'web', '--port', String(port), `--token=${token}`],
-        }),
+        argv:
+          options.watchParent === false || process.platform === 'win32'
+            ? serveArgv
+            : [
+                '/bin/sh',
+                '-c',
+                PARENT_WATCH_SCRIPT,
+                'acadus-kb-watch',
+                String(process.pid),
+                ...serveArgv,
+              ],
         cwd: root,
-        ...(options.environment && Object.keys(options.environment).length > 0
-          ? { env: options.environment }
-          : {}),
+        // The server reads its token from `ACADUS_WEB_TOKEN`, so it is not in the process list.
+        env: { ...(options.environment ?? {}), ACADUS_WEB_TOKEN: token },
         onStdoutLine: collect,
         onStderrLine: collect,
       });
