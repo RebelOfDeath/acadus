@@ -144,6 +144,8 @@ export const YAML_STRING_OPTIONS: ToStringOptions & CreateNodeOptions = {
   indent: 2,
   lineWidth: 0,
   minContentWidth: 0,
+  // `{a: 1}` and `[x, y]`, as the manifest docs and the plugin's own files write them.
+  flowCollectionPadding: false,
 };
 
 /** A manifest that is not valid YAML. `message` is the parser's, for "Failed to read manifest: ...". */
