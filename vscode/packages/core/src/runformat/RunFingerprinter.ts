@@ -36,7 +36,10 @@ export interface RunFingerprinter {
    * The artifacts whose file was last modified at or after `startedAtMs` (milliseconds, truncated): the ones this run
    * wrote. A missing file, a folder and a file last modified before the start are not.
    */
-  artifactsWrittenSince(artifacts: readonly ArtifactDecl[], startedAtMs: number): Promise<ArtifactDecl[]>;
+  artifactsWrittenSince(
+    artifacts: readonly ArtifactDecl[],
+    startedAtMs: number,
+  ): Promise<ArtifactDecl[]>;
   /**
    * The hash of what the producer reads, the hash of each output the run wrote (a file last modified before the run
    * started is not this run's, and has no hash), and the commit and dirty flag of the git repository that holds the
@@ -55,12 +58,16 @@ export const RunFingerprinterKey = serviceKey<RunFingerprinter>('acadus.runFinge
 export class RunFingerprinterImpl implements RunFingerprinter {
   constructor(private readonly workspace: AcadusWorkspace) {}
 
-  async artifactsWrittenSince(artifacts: readonly ArtifactDecl[], startedAtMs: number): Promise<ArtifactDecl[]> {
+  async artifactsWrittenSince(
+    artifacts: readonly ArtifactDecl[],
+    startedAtMs: number,
+  ): Promise<ArtifactDecl[]> {
     const written: ArtifactDecl[] = [];
     for (const artifact of artifacts) {
       const stat = await this.workspace.platform.fs.stat(this.workspace.resolve(artifact.path));
       // `mtimeMs` is a double of nanoseconds; the small offset keeps a time of exactly N ms from reading as N - 1.
-      if (stat?.type === 'file' && Math.floor(stat.mtimeMs + 0.001) >= startedAtMs) written.push(artifact);
+      if (stat?.type === 'file' && Math.floor(stat.mtimeMs + 0.001) >= startedAtMs)
+        written.push(artifact);
     }
     return written;
   }
@@ -82,10 +89,13 @@ export class RunFingerprinterImpl implements RunFingerprinter {
       if (inputsHash.length === 0) return null;
       const written = await this.artifactsWrittenSince(producer.artifacts, startedAtMs);
       const base = this.workspace.root;
-      const script = path.isAbsolute(producer.script) ? producer.script : path.join(base, producer.script);
+      const script = path.isAbsolute(producer.script)
+        ? producer.script
+        : path.join(base, producer.script);
       const args: string[] = [];
       for (const arg of producer.args) {
-        if (!arg.startsWith('-') && (await fs.stat(path.join(base, arg))) !== undefined) args.push(arg);
+        if (!arg.startsWith('-') && (await fs.stat(path.join(base, arg))) !== undefined)
+          args.push(arg);
       }
       const ownFiles = [...new Set([producer.script, ...producer.inputs, ...args])];
       const gitHead = this.workspace.get(GitHeadKey);
@@ -115,7 +125,10 @@ export class RunFingerprinterImpl implements RunFingerprinter {
   }
 
   /** Where the script's repository is, relative to the project root, when it is not the project root's own repository; else `null`. */
-  private async repoRootRelativeToProject(root: string | null, base: string): Promise<string | null> {
+  private async repoRootRelativeToProject(
+    root: string | null,
+    base: string,
+  ): Promise<string | null> {
     if (root === null) return null;
     const gitHead = this.workspace.get(GitHeadKey);
     const projectRepo = await gitHead.repositoryRoot(base);

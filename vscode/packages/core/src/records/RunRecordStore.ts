@@ -36,6 +36,8 @@ export interface RunRecordStore {
    * creating the empty file `<id>.json` exclusively. The record overwrites that file when the run ends.
    */
   claimRunId(producerId: string, at: Date | number): Promise<string>;
+  /** Delete the placeholder of a claimed id when nothing was written to it (the run died first). A written record is kept. */
+  releaseClaim(runId: string): Promise<void>;
   /**
    * The most recent finished run of `producerId`, by record timestamp. Only records whose `producer_id` is exactly
    * `producerId` count: the Kotlin lookup matched file names by prefix and could pick another producer's record.
@@ -174,6 +176,12 @@ export class RunRecordStoreImpl implements RunRecordStore {
       }
       candidate = `${base}-${n++}`;
     }
+  }
+
+  async releaseClaim(runId: string): Promise<void> {
+    const file = path.join(this.runsDir(), `${runId}.json`);
+    const stat = await this.fs.lstat(file);
+    if (stat?.type === 'file' && stat.size === 0) await this.fs.remove(file, { force: true });
   }
 
   async lastFinishedRun(producerId: string): Promise<RunRecord | undefined> {

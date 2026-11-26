@@ -7,7 +7,11 @@ import type { JsonObject } from '../model/json';
 import type { ArtifactDecl, Fingerprint, Producer } from '../model/provenance';
 import type { EnvironmentIdentity } from '../model/runRecord';
 import { FileSystemTree } from '../node/FileSystemTree';
-import { InterpreterLocatorKey, type InterpreterLocator, VirtualEnvLocator } from './InterpreterLocator';
+import {
+  InterpreterLocatorKey,
+  type InterpreterLocator,
+  VirtualEnvLocator,
+} from './InterpreterLocator';
 import { inputsHashV1, inputsHashV2 } from './InputsHash';
 import { kotlinTrim } from './kotlinText';
 import { outputHashOf, valueFileText } from './OutputHash';
@@ -95,7 +99,9 @@ export interface FingerprintServiceDetails extends FingerprintService {
    */
   inPass<T>(block: () => Promise<T>): Promise<T>;
 }
-export const FingerprintDetailsKey = serviceKey<FingerprintServiceDetails>('acadus.fingerprint.details');
+export const FingerprintDetailsKey = serviceKey<FingerprintServiceDetails>(
+  'acadus.fingerprint.details',
+);
 
 interface StampedValue<T> {
   readonly stamp: string;
@@ -118,7 +124,10 @@ export class FingerprintServiceImpl implements FingerprintServiceDetails {
   }
 
   private get locator(): InterpreterLocator {
-    return this.workspace.tryGet(InterpreterLocatorKey) ?? (this.fallbackLocator ??= new VirtualEnvLocator(this.workspace));
+    return (
+      this.workspace.tryGet(InterpreterLocatorKey) ??
+      (this.fallbackLocator ??= new VirtualEnvLocator(this.workspace))
+    );
   }
   private fallbackLocator: InterpreterLocator | undefined;
 
@@ -160,7 +169,11 @@ export class FingerprintServiceImpl implements FingerprintServiceDetails {
 
   async inputsHash(
     producer: Producer,
-    options: { environment?: EnvironmentIdentity; params?: JsonObject | null; seed?: number | null } = {},
+    options: {
+      environment?: EnvironmentIdentity;
+      params?: JsonObject | null;
+      seed?: number | null;
+    } = {},
   ): Promise<string> {
     const environment = options.environment ?? (await this.environmentIdentityFor(producer));
     return inputsHashV2(this.tree(), producer, environment, options.params, options.seed);
@@ -193,12 +206,22 @@ export class FingerprintServiceImpl implements FingerprintServiceDetails {
     const tree = this.tree();
     const hashes: string[] = [];
     for (const engine of LEGACY_LATEX_ENGINES) {
-      hashes.push(await inputsHashV1(tree, producer, await this.signatureOf(project, `;latex-engine:${engine}`)));
+      hashes.push(
+        await inputsHashV1(
+          tree,
+          producer,
+          await this.signatureOf(project, `;latex-engine:${engine}`),
+        ),
+      );
     }
     return hashes;
   }
 
-  async inputsHashMatchesAt(producer: Producer, recorded: string, version: number): Promise<boolean> {
+  async inputsHashMatchesAt(
+    producer: Producer,
+    recorded: string,
+    version: number,
+  ): Promise<boolean> {
     if (version === FINGERPRINT_VERSION) return (await this.inputsHash(producer)) === recorded;
     if (version === LEGACY_FINGERPRINT_VERSION) {
       if ((await this.inputsHashV1(producer)) === recorded) return true;
@@ -208,7 +231,11 @@ export class FingerprintServiceImpl implements FingerprintServiceDetails {
   }
 
   inputsHashMatches(producer: Producer, fingerprint: Fingerprint): Promise<boolean> {
-    return this.inputsHashMatchesAt(producer, fingerprint.inputsHash, fingerprint.fingerprintVersion);
+    return this.inputsHashMatchesAt(
+      producer,
+      fingerprint.inputsHash,
+      fingerprint.fingerprintVersion,
+    );
   }
 
   async check(producer: Producer, fingerprint: Fingerprint): Promise<FingerprintCheck> {
@@ -242,7 +269,8 @@ export class FingerprintServiceImpl implements FingerprintServiceDetails {
     if (lock !== null) pairs.push(`lock=${lock}`);
     pairs.push(`python=${python ?? 'unknown'}`);
     const identity: EnvironmentIdentity = { kind: 'bare', identity: pairs.join(';') };
-    if (python === null) identity.details = { note: "The interpreter's version could not be determined." };
+    if (python === null)
+      identity.details = { note: "The interpreter's version could not be determined." };
     return identity;
   }
 
@@ -281,7 +309,9 @@ export class FingerprintServiceImpl implements FingerprintServiceDetails {
     const raw = await this.interpreterVersion(interpreterPath);
     if (raw === 'unknown' || raw === 'unavailable') return null;
     const firstLine = raw.split(/\r\n|\n|\r/)[0] ?? '';
-    const version = kotlinTrim(firstLine.startsWith('Python') ? firstLine.slice('Python'.length) : firstLine);
+    const version = kotlinTrim(
+      firstLine.startsWith('Python') ? firstLine.slice('Python'.length) : firstLine,
+    );
     return version.length > 0 ? version : null;
   }
 
@@ -289,14 +319,21 @@ export class FingerprintServiceImpl implements FingerprintServiceDetails {
 
   /** `mtime:size`, and whether a rewrite within the clock's resolution could still go unseen. */
   private stampOf(stat: { mtimeMs: number; size: number }): { stamp: string; racy: boolean } {
-    return { stamp: `${stat.mtimeMs}:${stat.size}`, racy: this.now() - stat.mtimeMs <= RACY_WINDOW_MS };
+    return {
+      stamp: `${stat.mtimeMs}:${stat.size}`,
+      racy: this.now() - stat.mtimeMs <= RACY_WINDOW_MS,
+    };
   }
 
   async outputHash(artifact: ArtifactDecl): Promise<string> {
     const file = this.workspace.resolve(artifact.path);
     const stat = await this.fs.stat(file);
     if (stat === undefined || stat.type === 'directory') return '';
-    if (artifact.kind === 'value' && artifact.selector !== null && artifact.selector !== undefined) {
+    if (
+      artifact.kind === 'value' &&
+      artifact.selector !== null &&
+      artifact.selector !== undefined
+    ) {
       // Formatting every value of a large results file is slow, so the hash is kept per file version.
       const key = `${file}\u0000${artifact.selector}\u0000${artifact.format ?? ''}`;
       const { stamp, racy } = this.stampOf(stat);
@@ -317,7 +354,8 @@ export class FingerprintServiceImpl implements FingerprintServiceDetails {
   }
 
   async extractFormattedValue(artifact: ArtifactDecl): Promise<string | undefined> {
-    if (artifact.kind !== 'value' || artifact.selector === null || artifact.selector === undefined) return undefined;
+    if (artifact.kind !== 'value' || artifact.selector === null || artifact.selector === undefined)
+      return undefined;
     const file = this.workspace.resolve(artifact.path);
     const stat = await this.fs.stat(file);
     if (stat === undefined || stat.type === 'directory') return undefined;
@@ -346,4 +384,3 @@ export class FingerprintServiceImpl implements FingerprintServiceDetails {
     this.valueHashes.clear();
   }
 }
-
