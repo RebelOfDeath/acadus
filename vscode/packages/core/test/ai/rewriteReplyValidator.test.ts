@@ -154,6 +154,44 @@ describe('RewriteReplyValidatorTest', () => {
   });
 });
 
+describe('a reply that fails validation falls back to substitution (FIXED, PORT_NOTES)', () => {
+  const masked = 'Accuracy is «P1» at 92% on ⟦A0⟧.';
+
+  it('a dropped sentinel keeps the substituted value in the masked text', () => {
+    expect(RewriteReplyValidator.validate('Accuracy is 95% now.', masked, '92%', '95%')).toEqual({
+      kind: 'degraded',
+      sentence: 'Accuracy is «P1» at 95% on ⟦A0⟧.',
+      reason: 'model dropped sentinels: «P1», ⟦A0⟧',
+    });
+  });
+
+  it('an empty reply substitutes the value', () => {
+    expect(RewriteReplyValidator.validate('  ', masked, '92%', '95%')).toEqual({
+      kind: 'degraded',
+      sentence: 'Accuracy is «P1» at 95% on ⟦A0⟧.',
+      reason: 'model returned empty reply',
+    });
+  });
+
+  it('a reply without the new value substitutes the value', () => {
+    expect(
+      RewriteReplyValidator.validate('Accuracy is «P1» and ⟦A0⟧.', masked, '92%', '95%'),
+    ).toEqual({
+      kind: 'degraded',
+      sentence: 'Accuracy is «P1» at 95% on ⟦A0⟧.',
+      reason: 'model omitted the new value',
+    });
+  });
+
+  it('a macro-masked value has nothing to substitute, so the masked text stays as it is', () => {
+    expect(RewriteReplyValidator.validate('', 'Accuracy is «P1».', '0.93', '0.27')).toEqual({
+      kind: 'degraded',
+      sentence: 'Accuracy is «P1».',
+      reason: 'model returned empty reply',
+    });
+  });
+});
+
 describe('SubstitutionBackend (AiRewriteFallbackTest basics)', () => {
   const backend = new SubstitutionBackend();
   it('replaces the first occurrence and is always available', async () => {
