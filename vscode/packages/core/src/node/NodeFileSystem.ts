@@ -1,7 +1,8 @@
-import { randomBytes } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import * as nodeFs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
+import { HASH_CHUNK_BYTES } from './hash';
 import type {
   DirEntry,
   FileStat,
@@ -15,6 +16,7 @@ import type {
 export type FsOps = Pick<
   typeof nodeFs,
   | 'readFile'
+  | 'open'
   | 'writeFile'
   | 'rename'
   | 'rm'
@@ -63,6 +65,31 @@ export class NodeFileSystem implements FileSystem {
 
   async readFile(filePath: string): Promise<Uint8Array> {
     return await this.ops.readFile(filePath);
+  }
+
+  async hashFile(filePath: string): Promise<string> {
+    const handle = await this.ops.open(filePath, 'r');
+    try {
+      if ((await handle.stat()).isDirectory()) {
+        throw Object.assign(
+          new Error(`EISDIR: illegal operation on a directory, read '${filePath}'`),
+          {
+            code: 'EISDIR',
+          },
+        );
+      }
+      const digest = createHash('sha256');
+      const buffer = Buffer.allocUnsafe(HASH_CHUNK_BYTES);
+      for (;;) {
+        // Each read is asynchronous, so the event loop runs between chunks.
+        const { bytesRead } = await handle.read(buffer, 0, HASH_CHUNK_BYTES, null);
+        if (bytesRead === 0) break;
+        digest.update(buffer.subarray(0, bytesRead));
+      }
+      return `sha256:${digest.digest('hex')}`;
+    } finally {
+      await handle.close();
+    }
   }
 
   async readText(filePath: string): Promise<string> {

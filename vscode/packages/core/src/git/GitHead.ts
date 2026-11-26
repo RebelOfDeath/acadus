@@ -5,7 +5,6 @@ import type { FileSystem } from '../contracts/fs';
 import type { ProcessRunner } from '../contracts/process';
 import { processSucceeded } from '../contracts/process';
 import { serviceKey } from '../contracts/workspace';
-import { sha256Hash } from '../node/hash';
 import { isNormalizedCommit } from './commit';
 
 /**
@@ -192,16 +191,16 @@ export class GitHeadImpl implements GitHead {
       const file = path.join(root, ...rel.split('/'));
       const stat = await this.deps.fs.stat(file);
       if (stat?.type !== 'file') continue;
-      let bytes: Uint8Array;
+      let hash: string;
       try {
-        bytes = await this.deps.fs.readFile(file);
+        hash = await this.deps.fs.hashFile(file);
       } catch {
         continue;
       }
       digest.update('\u0000untracked:', 'utf8');
       digest.update(rel, 'utf8');
       digest.update(Buffer.from([0]));
-      digest.update(sha256Hash(bytes), 'ascii');
+      digest.update(hash, 'ascii');
     }
     return `sha256:${digest.digest('hex')}`;
   }

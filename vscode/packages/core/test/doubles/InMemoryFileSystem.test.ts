@@ -2,6 +2,18 @@ import { describe, expect, it } from 'vitest';
 import { InMemoryDocuments, InMemoryFileSystem } from '../../src/testing';
 
 describe('InMemoryFileSystem', () => {
+  it('hashFile gives the SHA-256 of the bytes and fails like readFile', async () => {
+    const fs = new InMemoryFileSystem({ '/p/a.txt': 'abc', '/p/empty': '' });
+    expect(await fs.hashFile('/p/a.txt')).toBe(
+      'sha256:ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad',
+    );
+    expect(await fs.hashFile('/p/empty')).toBe(
+      'sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855',
+    );
+    await expect(fs.hashFile('/p/missing')).rejects.toMatchObject({ code: 'ENOENT' });
+    await expect(fs.hashFile('/p')).rejects.toMatchObject({ code: 'EISDIR' });
+  });
+
   it('createExclusive creates once, makes parents, and fails with EEXIST afterwards', async () => {
     const fs = new InMemoryFileSystem();
     await fs.createExclusive('/p/a/claim.json', '');

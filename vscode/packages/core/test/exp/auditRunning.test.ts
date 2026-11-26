@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { NO_OPERATION } from '../../src/contracts';
 import { AcadusExpRunner, ExpResult, parseTargetList, shouldAskForTarget } from '../../src/exp';
 import type { Producer } from '../../src/model/provenance';
+import type { JsonObject } from '../../src/model/json';
 import { createExpHarness, type ExpHarness } from './support/harness';
 import { expRegistrations } from './support/setup';
 
@@ -58,7 +59,7 @@ describe('audit A: running', () => {
   );
 
   // `targets list` of acadus-exp 0.2.0 with one configured target (.acadus/compute.yaml with `laptop`, default laptop).
-  const ONE_CONFIGURED_TARGET_0_2_0 = {
+  const ONE_CONFIGURED_TARGET_0_2_0: JsonObject = {
     status: 'success',
     default: 'laptop',
     targets: [

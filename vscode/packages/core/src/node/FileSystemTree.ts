@@ -1,6 +1,5 @@
 import path from 'node:path';
 import { type FileSystem, isIgnoredFileName, type ProjectTree } from '../contracts';
-import { sha256Hash } from './hash';
 import { NodeFileSystem } from './NodeFileSystem';
 
 /**
@@ -35,15 +34,14 @@ export class FileSystemTree implements ProjectTree {
     const key = `${file}\0${stat.mtimeMs}\0${stat.size}`;
     const cached = this.cache.get(key);
     if (cached !== undefined) return cached;
-    let bytes: Uint8Array;
+    let hash: string;
     try {
-      bytes = await this.fs.readFile(file);
+      hash = await this.fs.hashFile(file);
     } catch (error) {
       // The file vanished between stat and read: it does not exist for the hash's purposes.
       if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null;
       throw error;
     }
-    const hash = sha256Hash(bytes);
     if (this.now() - stat.mtimeMs > RACY_WINDOW_MS) this.cache.set(key, hash);
     return hash;
   }

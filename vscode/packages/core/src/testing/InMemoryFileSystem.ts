@@ -1,4 +1,5 @@
 import path from 'node:path';
+import { sha256Hash } from '../node/hash';
 import type {
   DirEntry,
   FileStat,
@@ -133,6 +134,10 @@ export class InMemoryFileSystem implements FileSystem {
       if (node.kind !== 'file') throw err('EISDIR', 'illegal operation on a directory', file);
       return new Uint8Array(node.data);
     });
+  }
+
+  async hashFile(file: string): Promise<string> {
+    return sha256Hash(await this.readFile(file));
   }
 
   async readText(file: string): Promise<string> {
