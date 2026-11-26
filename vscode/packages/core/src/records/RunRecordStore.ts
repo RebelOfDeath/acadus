@@ -1,11 +1,9 @@
-import { open } from 'node:fs/promises';
 import path from 'node:path';
 import type { AcadusWorkspace } from '../contracts/workspace';
 import type { FileSystem } from '../contracts/fs';
 import { serviceKey } from '../contracts/workspace';
 import type { RunRecord } from '../model/runRecord';
 import { isFinishedRecord } from '../model/runRecord';
-import { NodeFileSystem } from '../node/NodeFileSystem';
 import { runIdStamp } from './instants';
 import { encodeRunRecord, parseRunRecord } from './RunRecords';
 
@@ -59,24 +57,14 @@ const READ_CONCURRENCY = 32;
 
 /** Create `file` only when it does not exist. `true` when this call created it. */
 async function createExclusively(fs: FileSystem, file: string): Promise<boolean> {
-  if (fs instanceof NodeFileSystem) {
-    try {
-      const handle = await open(file, 'wx');
-      await handle.close();
-      return true;
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code === 'EEXIST') return false;
-      throw error;
-    }
+  try {
+    await fs.createExclusive(file, '');
+    return true;
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'EEXIST') return false;
+    throw error;
   }
-  // Other file systems (the in-memory double) have no exclusive create. This is atomic within one process.
-  if ((await fs.lstat(file)) !== undefined) return false;
-  await fs.writeFile(file, '');
-  return true;
 }
-
-/** Names being claimed in this process, so two concurrent claims cannot both pass the `lstat` fallback above. */
-const claiming = new Set<string>();
 
 export class RunRecordStoreImpl implements RunRecordStore {
   constructor(private readonly workspace: AcadusWorkspace) {}
@@ -181,14 +169,7 @@ export class RunRecordStoreImpl implements RunRecordStore {
     let n = 2;
     for (;;) {
       const file = path.join(dir, `${candidate}.json`);
-      if (!claiming.has(file)) {
-        claiming.add(file);
-        try {
-          if (await createExclusively(this.fs, file)) return candidate;
-        } finally {
-          claiming.delete(file);
-        }
-      }
+      if (await createExclusively(this.fs, file)) return candidate;
       candidate = `${base}-${n++}`;
     }
   }
