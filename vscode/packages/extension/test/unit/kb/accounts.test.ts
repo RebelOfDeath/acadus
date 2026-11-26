@@ -177,7 +177,7 @@ describe('the subscriptions of a knowledge base (ACT-108)', () => {
     const { server, t } = await signedIn();
     t.prompts.willPickMany((items) => items.map((item) => item.value));
     await manageSubscriptions(t.workspace);
-    t.prompts.willPickMany((items) =>
+    t.prompts.willPickMany<KbServerKb>((items) =>
       items.filter((item) => item.value.slug === 'hax').map((i) => i.value),
     );
 
