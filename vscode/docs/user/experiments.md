@@ -6,7 +6,6 @@ The **Experiments** view of the Acadus view container starts one, follows it, co
 number into a value in the manuscript, and records the experiment as one result in the knowledge base.
 Experiments need the acadus-exp runner. With the built-in runner the view shows a note with a link to the
 runner setting ([Running producers](running.md)).
-<!-- verify: E4 -->
 
 ## The view
 
@@ -40,7 +39,7 @@ stopped, and the target.
 | Promote to Manuscript | Inserts the selected number into the open `.tex` file, see below |
 | Record Result | Records the experiment in the knowledge base, see below |
 
-Refresh is in the view's title bar. The other actions are in the toolbar at the top of the view and in the context menus of the rows (which read, for example, `Experiments: Run`), and every action is in the Command Palette as `Acadus: Experiments: ...`. Open Logs and Promote to Manuscript need a selected row, so they do nothing from the Command Palette.
+Refresh is in the view's title bar. The other actions are in the toolbar at the top of the view and in the context menus of the rows (which read, for example, `Experiments: Run`), and every action is in the Command Palette as `Acadus: Experiments: ...`. From the Command Palette, an action that needs an experiment, a run or a number asks for it with a quick pick when nothing is selected: Open Logs asks for a run, and Promote to Manuscript asks for the experiment, the metric and the configuration.
 When every run already finished at this commit, the plan question says so and a **Start** starts them all again
 (`--rerun`).
 
@@ -134,7 +133,6 @@ into `.acadus/exports/<id>/` and prints the command, and then runs that `acadus-
 on the knowledge base folder, every value passed as `--flag=value`. acadus-kb files a status proposal for you to
 decide and never changes an idea's status. The same limits as for [one run](ideation.md) apply: a knowledge
 base in a local folder with the `ideation` extension. An experiment with unfinished runs is refused by acadus-exp.
-<!-- verify: E4 -->
 
 An older acadus-kb may not read the bundle or the `acadus-run/2` format. Acadus decides from acadus-kb's own
 error text and tries these in order:

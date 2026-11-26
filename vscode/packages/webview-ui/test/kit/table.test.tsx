@@ -224,6 +224,59 @@ describe('Table', () => {
     expect(rowEls()[1]?.getAttribute('aria-selected')).toBe('true');
   });
 
+  it('gives cells a tooltip with their full text when asked, and not otherwise', async () => {
+    function Titled(props: { titles: boolean }) {
+      return (
+        <Table
+          label="Runs"
+          columns={columns}
+          rows={runs(2)}
+          rowKey={(r) => r.id}
+          selection={[]}
+          onSelectionChange={() => undefined}
+          cellTitles={props.titles}
+        />
+      );
+    }
+    view = await mount(<Titled titles />);
+    expect(
+      [...document.querySelectorAll('[role="gridcell"]')].map((c) => c.getAttribute('title')),
+    ).toEqual(['p0', '0 s', 'p1', '1 s']);
+    view.unmount();
+    view = await mount(<Titled titles={false} />);
+    expect(document.querySelector('[role="gridcell"]')?.hasAttribute('title')).toBe(false);
+  });
+
+  it('starts a text column at the width of its longest text, the same in every row, and not below its minimum', async () => {
+    const wide: Column<Run>[] = [
+      { id: 'a', header: 'A', minWidth: 40, render: (r) => r.producer },
+      {
+        id: 'b',
+        header: 'B',
+        minWidth: 40,
+        render: (r) => (r.seconds === 0 ? '0.9333 ± 0.0136 and more' : 'x'),
+      },
+      { id: 'c', header: 'C', minWidth: 120, render: (r) => <span>{r.id}</span> },
+    ];
+    view = await mount(
+      <Table
+        label="W"
+        columns={wide}
+        rows={runs(2)}
+        rowKey={(r) => r.id}
+        selection={[]}
+        onSelectionChange={() => undefined}
+      />,
+    );
+    const basis = (cell: Element) => (cell as HTMLElement).style.flexBasis;
+    const cells = [...document.querySelectorAll('[role="gridcell"]')];
+    expect(basis(cells[0] as Element)).toBe('40px');
+    expect(basis(cells[1] as Element)).toBe(`${24 * 7 + 14}px`);
+    expect(basis(cells[4] as Element)).toBe(basis(cells[1] as Element));
+    // Markup cells start at their minimum.
+    expect(basis(cells[2] as Element)).toBe('120px');
+  });
+
   it('drops a selected row that disappears from the data', async () => {
     const onSelection = vi.fn();
     view = await mount(

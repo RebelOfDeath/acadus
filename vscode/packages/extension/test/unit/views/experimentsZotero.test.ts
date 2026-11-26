@@ -419,7 +419,6 @@ function experimentsPort(over: Partial<ExperimentsPort> = {}): ExperimentsPort {
       Promise.resolve({ ok: true, runs: 1, configurations: 1, path: 'p', unchanged: false }),
     dryRun: () => Promise.resolve({ error: 'x' }),
     promote: () => Promise.resolve({ error: 'x' }),
-    recordResult: () => Promise.resolve(ok),
     ...over,
   };
 }

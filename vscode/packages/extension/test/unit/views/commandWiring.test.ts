@@ -61,7 +61,6 @@ describe('the commands of the views in the shell registry', () => {
       unchanged: false,
     }),
     promote: () => Promise.resolve({ error: 'no' }),
-    recordResult: record('recordResult', ok),
   };
 
   function setup() {
@@ -113,7 +112,15 @@ describe('the commands of the views in the shell registry', () => {
       registerCommand: (id: string, handler: (...args: unknown[]) => unknown) =>
         registry.add(handlers({ [id]: (_ctx, ...args) => handler(...args) })),
     } as unknown as ViewsHost;
-    const context = { host, hub: project.hub, reloadZotero: vi.fn() };
+    const context = {
+      host,
+      hub: project.hub,
+      reloadZotero: vi.fn(),
+      recordResult: (_workspace: unknown, id: string) => (
+        calls.push(`recordResult:["${id}"]`),
+        Promise.resolve()
+      ),
+    };
     const table = viewCommandHandlers(context);
     registerAll(host, table);
     project.test.platform.prompts.lenient();
@@ -239,6 +246,45 @@ describe('the commands of the views in the shell registry', () => {
     await registry.run('acadus.checkTarget', [{ producerId: 'train' }]);
     await registry.run('acadus.regenerateOnTarget', [{ producerId: 'train' }]);
     expect(project.test.platform.prompts.callsOf('notify').length).toBeGreaterThanOrEqual(2);
+  });
+
+  it('asks with a quick pick when export, open logs or promote run from the palette with nothing selected', async () => {
+    const { registry, project } = setup();
+    const prompts = project.test.platform.prompts;
+    const entry = (runId: string, producerId: string) => ({
+      runId,
+      producerId,
+      script: null,
+      timestamp: '2026-11-26T10:00:00Z',
+      state: 'finished',
+      exitCode: 0,
+      timedOut: false,
+      runner: 'built-in',
+      target: null,
+      detail: null,
+      durationMs: 1,
+      stdoutFile: null,
+      stderrFile: null,
+    });
+    project.ports.runs.list = () => Promise.resolve([entry('r9', 'train')]);
+    calls.length = 0;
+    prompts.willPick<string>((items) => items[0]?.value);
+    await registry.run('acadus.exportRun', []);
+    expect(calls).toEqual(['exportRun:["r9"]']);
+    const picks = prompts.callsOf('pick');
+    expect(picks).toHaveLength(1);
+    expect(JSON.stringify(picks[0]?.args)).toContain('train');
+    // No runs: a message, and nothing exported.
+    project.ports.runs.list = () => Promise.resolve([]);
+    calls.length = 0;
+    await registry.run('acadus.exportRun', []);
+    expect(calls).toEqual([]);
+    expect(
+      prompts
+        .callsOf('notify')
+        .map((c) => JSON.stringify(c.args))
+        .join(),
+    ).toContain('There are no runs yet.');
   });
 
   it('refreshes the Zotero view and the experiments from their commands', async () => {

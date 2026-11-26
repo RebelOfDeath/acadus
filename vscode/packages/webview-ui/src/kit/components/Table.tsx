@@ -19,6 +19,8 @@ export interface Column<Row> {
   readonly header: string;
   /** What the cell shows. */
   render: (row: Row) => ComponentChildren;
+  /** The text of the cell tooltip and the width estimate, for a cell that renders markup. */
+  title?: (row: Row) => string | undefined;
   /** The value to sort by. A column without it cannot be sorted. */
   sortValue?: (row: Row) => SortValue;
   /** Share of the free width (default 1). */
@@ -60,6 +62,8 @@ export interface TableProps<Row> {
   /** Shown instead of the rows when there are none. */
   empty?: ComponentChildren;
   rowHeight?: number;
+  /** Give each cell a tooltip with its full text, for tables whose cells can be cut (a row tooltip does not show then). */
+  cellTitles?: boolean;
   /** Leave out the heading row, for a list of one column. */
   hideHeader?: boolean;
   /** Class for a row, for example to dim finished runs. */
@@ -258,8 +262,31 @@ export function Table<Row>(props: TableProps<Row>) {
 
   const activeId =
     state.active === undefined || activeIndex < 0 ? undefined : `${id}-r-${activeIndex}`;
+  // A column that shows plain text starts at the width of its longest text (so a value is not cut while there is
+  // room) and shrinks to its minimum when the table is narrow. Every row uses the same basis, so columns line up.
+  const bases = useMemo(() => {
+    const result = new Map<string, number>();
+    for (const column of columns) {
+      const minimum = column.minWidth ?? 56;
+      let longest = column.header.length;
+      let plain = true;
+      for (const row of rows.slice(0, 200)) {
+        const text = cellText(column, row);
+        if (text === undefined) {
+          plain = false;
+          break;
+        }
+        longest = Math.max(longest, text.length);
+      }
+      result.set(
+        column.id,
+        plain ? Math.min(MAX_BASIS, Math.max(minimum, longest * CHAR_WIDTH + 14)) : minimum,
+      );
+    }
+    return result;
+  }, [columns, rows]);
   const widthFor = (column: Column<Row>) => ({
-    flex: `${column.flex ?? 1} 1 0px`,
+    flex: `${column.flex ?? 1} 1 ${bases.get(column.id) ?? column.minWidth ?? 56}px`,
     minWidth: `${column.minWidth ?? 56}px`,
   });
 
@@ -371,6 +398,7 @@ export function Table<Row>(props: TableProps<Row>) {
                           column.align === 'end' && 'acadus-grid__cell--end',
                         )}
                         style={widthFor(column)}
+                        title={props.cellTitles ? cellText(column, row) : undefined}
                       >
                         {column.render(row)}
                       </div>
@@ -393,6 +421,19 @@ export function Table<Row>(props: TableProps<Row>) {
 /** The `data-vscode-context` of a row: the data of the menu, with the editor's default web menu items turned off. */
 export function contextAttribute(context: Record<string, unknown> | undefined): string | undefined {
   return context ? JSON.stringify({ preventDefaultContextMenuItems: true, ...context }) : undefined;
+}
+
+/** Pixels per character that the widths of text columns are estimated with, and the widest such column. */
+const CHAR_WIDTH = 7;
+const MAX_BASIS = 320;
+
+/** The text of a cell: the column's `title`, else the plain text it renders, else `undefined` (a cell with markup). */
+function cellText<Row>(column: Column<Row>, row: Row): string | undefined {
+  const given = column.title?.(row);
+  if (given !== undefined) return given;
+  const rendered = column.render(row);
+  if (rendered === null || rendered === undefined || rendered === false) return '';
+  return textOf(rendered);
 }
 
 /** The text of a cell, for the accessible name of its row. Only plain strings and numbers give text. */

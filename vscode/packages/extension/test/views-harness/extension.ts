@@ -159,7 +159,6 @@ export async function activate(context: vscode.ExtensionContext): Promise<Harnes
           problems: [],
         })
       ),
-      recordResult: (id) => (record('experiments.recordResult', id), Promise.resolve(ok)),
     },
     zotero: {
       testConnection: () =>

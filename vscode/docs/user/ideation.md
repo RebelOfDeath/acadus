@@ -161,7 +161,6 @@ An experiment is recorded the same way as one result that cites every finished r
 **Experiments: Record Result** in the Experiments view (a form asks for the outcome, the statement,
 and optionally the idea version) or the agent tool `acadus_record_experiment_result`. See
 [Experiments](experiments.md).
-<!-- verify: E4 -->
 
 ## The idea trajectory
 
@@ -230,7 +229,7 @@ call returned.
 ## Differences from PyCharm
 
 - The trajectory is an editor tab (a webview), not a tab of the tool window. The banners above a plan and an implementation record are CodeLens lines, since VS Code has no editor banner.
-- Export Run for acadus-kb sits in the Runs view's context menu and in the Command Palette. A run that cannot be exported shows its reason in a notification.
+- Export Run for acadus-kb sits in the Runs view's context menu and in the Command Palette, where a quick pick asks for the run. A run that cannot be exported shows its reason in a notification.
 - Notifications of the discuss flow have no title; the title is the start of the message.
 - Trajectory times that come from a plan's front matter show as written in the file (`2026-10-31T19:37:44.5Z` stays so, with its offset if it has one). The order of events is the same.
 - A project and its runs stay byte compatible with PyCharm: exports, run records, and plans written by either side are read by the other. A version 1 fingerprint recorded in PyCharm may not reproduce in VS Code; see [Running producers](running.md).

@@ -3,7 +3,7 @@ import { experimentIdFrom, runIdFrom, stringArgument } from '../arguments';
 import type { CommandContext } from '../commands';
 import { openProjectFile } from '../files';
 import type { PromotionEditor, PromotionRequest } from '@acadus/core';
-import { chooseTarget } from '../commands';
+import { chooseTarget, pickRun } from '../commands';
 import { confirmExperimentStart } from '../../forms/experimentConfirm';
 import { askPromote } from '../../forms/promote';
 
@@ -149,21 +149,20 @@ export function experimentsHandlers(context: CommandContext): Record<string, Han
       }
     },
     'acadus.experiments.openLogs': async (argument) => {
-      const runId = runIdFrom(argument);
+      const runId = runIdFrom(argument) ?? (await pickRun(context));
       if (!runId) return;
       // The shell opens the log and says when there is none.
       await vscode.commands.executeCommand('acadus.openRunLogs', runId);
     },
     'acadus.experiments.recordResult': async (argument) => {
       const id = await resolveId(context, argument);
-      const port = ports();
-      if (!id || !port) return;
-      const result = await port.recordResult(id);
-      say(
-        context,
-        result.ok ? 'info' : 'warning',
-        result.message ?? (result.ok ? 'The result was recorded.' : 'Recording failed.'),
-      );
+      const workspace = context.hub.workspace;
+      if (!id || !workspace) return;
+      if (!context.recordResult) {
+        say(context, 'info', 'Recording a result is not available in this build yet.');
+        return;
+      }
+      await context.recordResult(workspace, id);
     },
     'acadus.experiments.promote': (argument) => promote(context, argument),
   };
@@ -178,25 +177,46 @@ async function promote(context: CommandContext, argument: unknown): Promise<void
   const bag =
     typeof argument === 'object' && argument !== null ? (argument as Record<string, unknown>) : {};
   let metric = stringArgument(bag, 'metric');
-  const configId = stringArgument(bag, 'configId');
+  let configId = stringArgument(bag, 'configId');
   const runId = stringArgument(bag, 'runId');
   const prompts = view.workspace.platform.prompts;
 
-  if (metric === undefined && runId !== undefined) {
+  // From the Command Palette nothing is selected: ask for the metric, and for a configuration unless a run is given.
+  if (metric === undefined || (configId === undefined && runId === undefined)) {
     const compared = await view.ports.experiments.compare(experimentId);
-    const metrics = 'comparison' in compared ? compared.comparison.metrics : [];
-    if (metrics.length === 0) {
-      say(context, 'warning', 'The value could not be promoted.');
+    if (!('comparison' in compared)) {
+      say(context, 'warning', compared.error || 'The value could not be promoted.');
       return;
     }
-    metric =
-      metrics.length === 1
-        ? metrics[0]
-        : await prompts.pick(
-            metrics.map((m) => ({ value: m, label: m })),
-            { title: 'Which metric?' },
-          );
-    if (metric === undefined) return;
+    const { metrics, configurations } = compared.comparison;
+    if (metric === undefined) {
+      if (metrics.length === 0) {
+        say(context, 'warning', 'The value could not be promoted.');
+        return;
+      }
+      metric =
+        metrics.length === 1
+          ? metrics[0]
+          : await prompts.pick(
+              metrics.map((m) => ({ value: m, label: m })),
+              { title: 'Promote to manuscript: Metric' },
+            );
+      if (metric === undefined) return;
+    }
+    if (configId === undefined && runId === undefined) {
+      if (configurations.length === 0) {
+        say(context, 'warning', 'The value could not be promoted.');
+        return;
+      }
+      configId =
+        configurations.length === 1
+          ? configurations[0]?.id
+          : await prompts.pick(
+              configurations.map((c) => ({ value: c.id, label: c.key || c.id })),
+              { title: `Promote to manuscript: Configuration for ${metric}` },
+            );
+      if (configId === undefined) return;
+    }
   }
   if (metric === undefined) return;
 

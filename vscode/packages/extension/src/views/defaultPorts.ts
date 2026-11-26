@@ -45,7 +45,6 @@ export function defaultPorts(workspace: AcadusWorkspace): ViewPorts {
       aggregate: () =>
         Promise.resolve({ ok: false, message: `Aggregating an experiment ${NOT_YET}` }),
       promote: () => Promise.resolve({ error: `Promoting a value ${NOT_YET}` }),
-      recordResult: () => Promise.resolve({ ok: false, message: `Recording a result ${NOT_YET}` }),
     },
     zotero: {
       testConnection: () =>

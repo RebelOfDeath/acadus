@@ -12,6 +12,8 @@ import { toCheckResult, toTargetList } from '../exp/targetAdapter';
 import { artifactIdFrom, producerIdFrom, runIdFrom, stringArgument } from './arguments';
 import { OPEN_FILE_COMMAND } from './commandIds';
 import { openProjectFile } from './files';
+import { RUNS_LIMIT } from './runs/FileRunsSource';
+import { runRow } from './runs/display';
 import type { ViewsHost } from './host';
 import type { Issue } from './model/issues';
 import { artifactTarget, MANIFEST_FILE } from './model/navigation';
@@ -27,6 +29,8 @@ export interface CommandContext {
   /** Replace the default regenerate flow (E1's flow with the rewrite review) when the shell provides one. */
   /** Tell the Zotero view to reload (`acadus.zotero.refresh`, after adding or removing a reference). */
   readonly reloadZotero: (scope: 'all' | 'tracked') => void;
+  /** The Record Result flow, with E5's form (`recordExperimentResult`). */
+  readonly recordResult?: (workspace: AcadusWorkspace, experimentId: string) => Promise<void>;
   readonly regenerate?: (
     workspace: AcadusWorkspace,
     producerId: string,
@@ -122,6 +126,36 @@ async function afterRunAction(
     void workspace.platform.prompts.notify({ level: 'warning', message: result.message });
   }
   workspace.platform.events.emit('runsChanged');
+}
+
+/**
+ * The run for a palette command that got none: a quick pick of the project's runs, newest first. `undefined` when
+ * there are none (a message says so) or the person dismissed it.
+ */
+export async function pickRun(context: CommandContext): Promise<string | undefined> {
+  const view = context.hub.context;
+  if (!view) {
+    await noProject();
+    return undefined;
+  }
+  const prompts = view.workspace.platform.prompts;
+  const entries = await view.ports.runs.list(RUNS_LIMIT);
+  if (entries.length === 0) {
+    void prompts.notify({ level: 'info', message: 'There are no runs yet.' });
+    return undefined;
+  }
+  return await prompts.pick(
+    entries.map((entry) => {
+      const row = runRow(entry);
+      return {
+        value: entry.runId,
+        label: entry.producerId || entry.runId,
+        description: [row.started, row.stateText].filter((part) => part !== '').join(' · '),
+        detail: entry.runId,
+      };
+    }),
+    { title: 'Choose a run', placeholder: 'Choose a run' },
+  );
 }
 
 async function exportRun(context: CommandContext, runId: string): Promise<void> {
@@ -320,7 +354,7 @@ export function coreViewHandlers(context: CommandContext): Record<string, Handle
       );
     },
     'acadus.exportRun': async (argument) => {
-      const runId = runIdFrom(argument);
+      const runId = runIdFrom(argument) ?? (await pickRun(context));
       if (runId) await exportRun(context, runId);
     },
     'acadus.regenerateOnTarget': (argument) => regenerateOnTarget(context, argument),
