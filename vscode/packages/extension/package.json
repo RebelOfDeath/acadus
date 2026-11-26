@@ -854,6 +854,11 @@
         "icon": "$(go-to-file)"
       },
       {
+        "command": "acadus.experiments.reveal",
+        "title": "Experiments: Show in View",
+        "category": "Acadus"
+      },
+      {
         "command": "acadus.experiments.openLogs",
         "title": "Experiments: Open Logs",
         "category": "Acadus"
@@ -1403,6 +1408,10 @@
         {
           "command": "acadus.experiments.openFile",
           "when": "acadus.hasManifest"
+        },
+        {
+          "command": "acadus.experiments.reveal",
+          "when": "false"
         },
         {
           "command": "acadus.experiments.openLogs",

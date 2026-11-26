@@ -1509,7 +1509,7 @@ Use `kind: difference` when VS Code forces a change. Use `kotlin-looks-wrong` wh
 - Kotlin: `ui/TrajectoryTab.kt` (`TrajectoryNavigator`)
 - TypeScript: `packages/extension/src/kb/runtime.ts` (`trajectoryEnvironment`), `packages/extension/src/kb/trajectory/flows.ts`
 - What differs or looks wrong: The plugin selects the experiment in its Experiments tab and opens a run's logs from the Runs tab.
-- What was done: An experiment target opens `.acadus/experiments/<id>.yaml` (through `acadus.experiments.openFile` when that command has a handler) and warns `Experiment <id> is not in the Experiments tab (it needs the acadus-exp runner).` when the file does not exist. A run target runs `acadus.openRunLogs` and says `Run <id> has no log files.` when it answers `false` or has no handler. The context menu of a row with several targets is the `webview/context` entry of `acadus.trajectory.openTarget` with a quick pick. Times of the table are written in the time zone of the webview, the person's own, in the form `yyyy-MM-dd HH:mm`.
+- What was done: An experiment target runs `acadus.experiments.reveal`, which shows the Experiments view and selects the experiment in it (the controller sends the choice with its next state, so a view that was never open selects it when it loads). When the view cannot show the experiment (the built-in runner, an experiment acadus-exp does not list, a build without the view), the target opens `.acadus/experiments/<id>.yaml` instead, and the warning `Experiment <id> is not in the Experiments tab (it needs the acadus-exp runner).` appears only when there is no such file either. A run target runs `acadus.openRunLogs` and says `Run <id> has no log files.` when it answers `false` or has no handler. The context menu of a row with several targets is the `webview/context` entry of `acadus.trajectory.openTarget` with a quick pick. Times of the table are written in the time zone of the webview, the person's own, in the form `yyyy-MM-dd HH:mm`.
 - Workstream: E6
 
 ### Discuss Result has a command
@@ -1950,4 +1950,14 @@ Use `kind: difference` when VS Code forces a change. Use `kotlin-looks-wrong` wh
 - TypeScript: `packages/extension/src/kb/validate.ts`, `packages/extension/src/kb/settingsCheck.ts`, `packages/extension/src/kb/accounts.ts`, `packages/extension/src/kb/exclusions.ts`
 - What differs or looks wrong: VS Code has no apply hook for settings, no buttons next to them, and no excluded-folder marker.
 - What was done: When a `acadus.knowledgeBase.*` setting changes, a warning names the first problem in the words of the settings page (a command connection needs the command prefix, a server connection needs an address and the slug, an address must be https unless it is localhost, the budget above 0), once for each distinct problem. The same check runs before a command or the tab uses the connection, so an empty command prefix is reported as that and not as "acadus-kb is not installed". Test Knowledge Base Server Connection checks the stored token without asking for one, Refresh Knowledge Base Server List reads the knowledge bases it can read and marks the subscribed ones, and the server pickers show each server's state in words ("Signed in as ...", "Token rejected"). The Literature Knowledge Base submenu offers Sign In and Update Subscriptions only when the project has a knowledge base (Update Subscriptions not for a hosted one) and Test, Refresh and Sign Out only while a token is stored (`acadus.kbSignedIn`). Set Up adds `**/.acadus-kb/**` to `files.watcherExclude` and `**/.acadus-kb` to `search.exclude` of the workspace folder, keeping the entries that exist.
+- Workstream: E6
+
+### The knowledge base tab has no high-contrast look of its own
+
+- Kind: difference
+- Area: KB-35, XC-39
+- Kotlin: `ui/kb/KnowledgeBaseEditor.kt` (`applyTheme`)
+- TypeScript: `packages/extension/src/kb/tabModel.ts` (`themeOfKind`)
+- What differs or looks wrong: acadus-kb's web UI knows three theme values, `light`, `dark` and `auto` (`localStorage['acadus-theme']`, `assets/web/app.js`), and has no high-contrast theme or contrast flag, so the tab in a high-contrast theme looks like the dark or light page. The page also prints its own footer, which includes the full path of the knowledge base folder and the `claude -p` command line; that is acadus-kb's page and is left as it is.
+- What was done: A high-contrast theme maps to the page theme of the same brightness (`dark` for Default High Contrast, `light` for High Contrast Light), as in the plugin. The toolbar and the failure screens of the tab are Acadus's own pages and follow the high-contrast theme with outlines. A compact embedded mode with a contrast flag is a request to acadus-kb.
 - Workstream: E6

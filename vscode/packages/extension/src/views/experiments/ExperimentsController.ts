@@ -32,6 +32,7 @@ export interface ExperimentsDependencies {
 export class ExperimentsController extends ViewController<ExperimentsProtocol> {
   private timer: Disposable | undefined;
   private lastRunning = false;
+  private pendingReveal: string | undefined;
 
   constructor(
     webview: WebviewLike,
@@ -39,6 +40,12 @@ export class ExperimentsController extends ViewController<ExperimentsProtocol> {
     private readonly deps: ExperimentsDependencies,
   ) {
     super(webview, env);
+  }
+
+  /** Select an experiment in the page, once the page has the list (it is sent with the next state). */
+  reveal(id: string): void {
+    this.pendingReveal = id;
+    this.invalidate();
   }
 
   override start(): this {
@@ -109,10 +116,13 @@ export class ExperimentsController extends ViewController<ExperimentsProtocol> {
     }
     const listed = await ports.list();
     this.lastRunning = listed.entries.some((e) => e.state === 'running');
+    const reveal = this.pendingReveal;
+    this.pendingReveal = undefined;
     await this.endpoint.emit('state', {
       kind: 'ready',
       experiments: listed.entries.map(experimentRow),
       ...(listed.error ? { error: listed.error } : {}),
+      ...(reveal ? { reveal } : {}),
     });
   }
 }

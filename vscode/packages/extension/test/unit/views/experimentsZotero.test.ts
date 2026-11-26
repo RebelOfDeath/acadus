@@ -444,14 +444,14 @@ describe('ExperimentsController', () => {
     const project = testProject({ ports: { experiments: port } });
     const webview = new FakeWebview();
     let watcher: () => void = () => undefined;
-    new ExperimentsController(webview, testEnvironment(), {
+    const controller = new ExperimentsController(webview, testEnvironment(), {
       hub: project.hub,
       watchExperiments: (_root, onChange) => {
         watcher = onChange;
         return { dispose: () => undefined };
       },
     }).start();
-    return { project, webview, fireWatcher: () => watcher() };
+    return { project, webview, controller, fireWatcher: () => watcher() };
   }
   const last = (webview: FakeWebview) => webview.events('state').at(-1) as ExperimentsState;
 
@@ -492,6 +492,24 @@ describe('ExperimentsController', () => {
       kind: 'ready',
       error: 'acadus-exp is not installed',
     });
+  });
+
+  it('sends a revealed experiment once, with the next state (a trajectory row names it)', async () => {
+    const { webview, controller } = setup(
+      experimentsPort({ list: () => Promise.resolve({ entries: [entry('a'), entry('b')] }) }),
+    );
+    webview.ready();
+    await settle();
+    expect(last(webview)).not.toHaveProperty('reveal');
+
+    controller.reveal('b');
+    await settle();
+    expect(last(webview)).toMatchObject({ kind: 'ready', reveal: 'b' });
+
+    // Pushed again for another reason, the state no longer carries the request.
+    webview.ready();
+    await settle();
+    expect(last(webview)).not.toHaveProperty('reveal');
   });
 
   it('loads the status, then the comparison, and formats both', async () => {

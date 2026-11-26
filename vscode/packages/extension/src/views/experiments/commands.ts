@@ -148,6 +148,15 @@ export function experimentsHandlers(context: CommandContext): Record<string, Han
         say(context, 'warning', `${target} was not found.`);
       }
     },
+    /** Select an experiment in the Experiments view (a trajectory row). Resolves with `false` when it is not listed. */
+    'acadus.experiments.reveal': async (argument) => {
+      const id = experimentIdFrom(argument);
+      const port = ports();
+      if (!id || !port || !context.revealExperiment || !port.runnerIsExp()) return false;
+      const listed = await port.list();
+      if (!listed.entries.some((entry) => entry.id === id)) return false;
+      return await context.revealExperiment(id);
+    },
     'acadus.experiments.openLogs': async (argument) => {
       const runId = runIdFrom(argument) ?? (await pickRun(context));
       if (!runId) return;

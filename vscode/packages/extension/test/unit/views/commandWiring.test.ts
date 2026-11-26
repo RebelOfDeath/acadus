@@ -158,6 +158,7 @@ describe('the commands of the views in the shell registry', () => {
         'acadus.experiments.promote',
         'acadus.experiments.recordResult',
         'acadus.experiments.refresh',
+        'acadus.experiments.reveal',
         'acadus.experiments.run',
         'acadus.goToManuscript',
         'acadus.refreshRun',
