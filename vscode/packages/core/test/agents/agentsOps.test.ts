@@ -138,6 +138,20 @@ describe('AgentsOpsTest (AGT-52): acadus_agent_jobs', () => {
     expect(report.unreadable).toBe(3);
   });
 
+  it('FIXED (L1): a .summary.json file is not a job record and is not counted as unreadable', async () => {
+    const { ops, record, platform } = setup();
+    record('a', { finished: '2026-10-31T10:00:01Z' });
+    platform.fs.setFile(
+      `${JOBS}/a.summary.json`,
+      '{"summary":"what the implement job did","deviations":[]}',
+    );
+    platform.fs.setFile(`${JOBS}/b.summary.json`, '{ not json');
+    const report = await ops.jobs(null, null, 20);
+    expect(report.jobs.map((j) => j.id)).toEqual(['a']);
+    expect(report.unreadable).toBe(0);
+    expect(report.matching).toBe(1);
+  });
+
   it('testRecordsWithFieldsFromALaterVersionStillRead', async () => {
     const { ops, platform } = setup();
     platform.fs.setFile(

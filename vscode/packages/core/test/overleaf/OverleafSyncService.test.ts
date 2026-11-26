@@ -17,6 +17,7 @@ import { NodeEnvironment, NodeProcessRunner } from '../../src/node';
 import {
   credentialHelperArgs,
   OVERLEAF_TOKEN_ENV,
+  overleafPushBlockedMessage,
   OverleafCredentialsKey,
   OverleafSyncService,
   OverleafSyncServiceKey,
@@ -336,6 +337,25 @@ describe('conflicts (OVL-11)', () => {
     // And again: pushing stays blocked until the conflict is resolved.
     expect((await t.sync.push()).conflicts).toHaveLength(1);
     expect(await t.remote.read('main.tex')).toBe('remote change');
+  });
+
+  it('a refused push says why and names the action that reopens the review', async () => {
+    const t = await conflicted();
+    const pushed = await t.sync.push();
+    const message = overleafPushBlockedMessage(pushed.conflicts);
+    expect(message).toBe(
+      'Nothing was pushed: 1 file changed both here and on Overleaf (main.tex). ' +
+        'Run "Acadus: Sync Overleaf Now" to review and resolve the conflict, then push again. ' +
+        'Agents resolve them with acadus_overleaf_resolve_conflicts.',
+    );
+    expect(t.platform.log.entries.some((e) => e.message === message)).toBe(true);
+    const many = overleafPushBlockedMessage(
+      Array.from({ length: 7 }, (_, i) => ({ path: `f${i}.tex` })),
+    );
+    expect(many).toContain(
+      '7 files changed both here and on Overleaf (f0.tex, f1.tex, f2.tex, f3.tex, f4.tex, and 2 more)',
+    );
+    expect(many).toContain('resolve the conflicts, then');
   });
 
   it('testKeepLocalResolutionStopsReconflictingOnNextPull (keep local recorded through the resolution)', async () => {

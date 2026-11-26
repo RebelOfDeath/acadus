@@ -40,6 +40,56 @@ Use `kind: difference` when VS Code forces a change. Use `kotlin-looks-wrong` wh
 - What was done: `AgentJob.env` (variables for the engine's child process) and `McpServerConfig.Http.headers` (values may refer to `${NAME}`) were added, so the extension's own MCP server can authenticate without putting a token into a command line or a config file.
 - Workstream: F3
 
+### Figure comment lookup keeps its binding (FIXED)
+
+- Kind: kotlin-looks-wrong
+- Area: MAN-02
+- Kotlin: `engine/latex/LaTeXBindingParser.kt`:115 (`parseFigureCommentBindings`)
+- TypeScript: `packages/core/src/latex/LaTeXBindingParser.ts` (`parseFigureCommentBindings`)
+- What differs or looks wrong: After `% acadus:figure id=X` the Kotlin code searches the rest of the file for an `\includegraphics{...}` without options, and only when none exists anywhere later does it look for `\includegraphics[...]{...}`. A comment followed by an include with options therefore lost its binding, silently, whenever an option-less include appeared later in the same file.
+- What was done: FIXED. The nearer of the two forms after the comment is the one that is checked. The other rules (only whitespace between the comment and the command, no binding without an include) are unchanged. A test covers the case (`FIXED: a comment before an include with options keeps its binding ...`).
+- Workstream: C3
+
+### Backslash in a generated value is written and read back correctly (FIXED)
+
+- Kind: kotlin-looks-wrong
+- Area: MAN-10, DSK-25
+- Kotlin: `engine/latex/LaTeXValuePropagator.kt`:85 (`escapeForLaTeX`, `unescapeFromLaTeX`)
+- TypeScript: `packages/core/src/latex/escaping.ts`
+- What differs or looks wrong: The Kotlin escape turns `\` into `\textbackslash{}`, then escapes the braces of that replacement, so `a\b` is written as `a\textbackslash\{\}b`. LaTeX prints that as `a\{}b`, and `unescapeFromLaTeX` does not reverse it. The final replacement of `\textbackslash{}` by `\textbackslash ` never matches because the braces were escaped before it.
+- What was done: FIXED. One pass over the characters writes a backslash as `\textbackslash ` (with the space the Kotlin step intended, which has no brace and so survives the values reader that stops at the first `}`). Values without a backslash come out byte for byte as before. The unescape works in one pass and also reads `\textbackslash{}` and the form the Kotlin plugin wrote, so values files from the plugin stay readable.
+- Workstream: C3
+
+### The values reader ends a value at the first closing brace
+
+- Kind: kotlin-looks-wrong
+- Area: MAN-06
+- Kotlin: `engine/latex/LaTeXBindingParser.kt`:230 (`parseGeneratedValuesContent`)
+- TypeScript: `packages/core/src/latex/generatedValues.ts`
+- What differs or looks wrong: Both definition forms are read with `\{([^}]*)\}`, so a value that contains a brace ends at it. The escapes of `{`, `}` (`\{`, `\}`) and of `~` and `^` (`\textasciitilde{}`, `\textasciicircum{}`) contain braces, so such a value is read back cut short: `{a}` reads as `{a\`. Grounding then reports a mismatch against the artifact's real value.
+- What was done: Ported as it is, to stay byte compatible with what the plugin reads and writes. The file itself compiles correctly because LaTeX reads the whole definition.
+- Workstream: C3
+
+### Paragraph boundaries accept CRLF and space-only blank lines
+
+- Kind: difference
+- Area: MAN-07, RWR-10
+- Kotlin: `engine/latex/LaTeXBindingParser.kt`:192 (`paragraphAround`)
+- TypeScript: `packages/core/src/latex/LaTeXBindingParser.ts` (`paragraphAround`)
+- What differs or looks wrong: Kotlin recognises only an exact `\n\n` as the end of a paragraph, so a line that holds spaces or tabs, or a CRLF line break, does not end it and the "paragraph" runs to the next exact blank line or the end of the file.
+- What was done: A blank line is a line break, then only spaces, tabs and carriage returns, then a line break. The rest is as in Kotlin (a blank line is the only boundary, leading whitespace of the paragraph is trimmed, the last paragraph ends at the end of the text). Manuscript text comes from `Documents`, which gives `\n` only, so the CRLF case matters for text read from other sources.
+- Workstream: C3
+
+### `.tex` file discovery without an IDE index
+
+- Kind: difference
+- Area: MAN-05, XC-35
+- Kotlin: `engine/latex/TexFiles.kt`
+- TypeScript: `packages/core/src/latex/TexFiles.ts`
+- What differs or looks wrong: Kotlin walks the IDE's virtual file system (children in the index's order, folders excluded through IDE settings) and learns of structure changes from `BulkFileListener` events with a kind (create, delete, move, rename). VS Code's `filesChanged` event carries paths only.
+- What was done: The walk is depth first with children sorted by name, and `TexFiles.setExclusion` takes the predicate the extension builds from `files.exclude` and `search.exclude`. An event path counts as a structure change when a `.tex` file appeared or went (compared with the last walk), or a folder appeared inside a walked folder or a walked folder went. Paths in hidden or skipped folders are ignored, and an event with more than 500 paths invalidates the list at once. Content changes never walk again. The first file with `\documentclass` or a magic comment wins in walk order, so the order can differ from the IDE's when file names differ in case.
+- Workstream: C3
+
 ### A failed commit of leftover work is not reported
 
 - Kind: kotlin-looks-wrong
@@ -550,6 +600,106 @@ Use `kind: difference` when VS Code forces a change. Use `kotlin-looks-wrong` wh
 - What was done: `engineChoices(installed, saved)` returns the list a picker shows, with the saved choice appended when it is not installed.
 - Workstream: C4
 
+### Compile cancellation stops latexmk and its children, and a timeout is its own result (FIXED)
+
+- Kind: kotlin-looks-wrong
+- Area: MAN-39
+- Kotlin: `engine/latex/LaTeXCompilationService.kt`:148 (`runProcess`), `engine/latex/LaTeXPdfSyncService.kt` (`compileIfIdle`)
+- TypeScript: `packages/core/src/latex/LaTeXCompilationService.ts`, `packages/core/src/latex/CompilationResult.ts`
+- What differs or looks wrong: The progress indicator of a compile is used for text only, so cancelling does not stop latexmk and it runs until the timeout. A process killed by the timeout comes back as an ordinary result with an unspecified exit code, and the log of a half-finished run is parsed as if it were complete.
+- What was done: FIXED. The operation's token goes to the process runner, which ends the whole process group (latexmk, the engine, biber), and a cancelled compile returns at once with `cancelled: true` and no parsing. A time limit sets `timedOut` and `timeoutSeconds`, `success` is false for both, and `failureSummary` reads `LaTeX timed out after N seconds` and `LaTeX compilation was cancelled`. Tests with a real fake `latexmk` that starts a child check that the child is gone.
+- Workstream: C3
+
+### `-file-line-error` hides TeX errors from the log parser
+
+- Kind: kotlin-looks-wrong
+- Area: MAN-38, MAN-41
+- Kotlin: `engine/latex/LaTeXCompilationService.kt`:189 (`buildCommandLine`), `engine/latex/LaTeXLogParser.kt`:26
+- TypeScript: `packages/core/src/latex/LaTeXLogParser.ts`, `packages/core/src/latex/LaTeXLogDiagnostics.ts`
+- What differs or looks wrong: pdflatex, xelatex and lualatex run with `-file-line-error`, which replaces the `! message` line of an error with `./file.tex:15: message`. The parser only reads `! message`, so a compile with these engines reports no parsed errors, and a compile that wrote a PDF in spite of an error counts as a clean success. latexmk does not pass the option and is not affected.
+- What was done: `parseLatexLog` is ported as it is, so the entries match Kotlin. The structured diagnostics for the Problems panel (decision L13, `parseLogDiagnostics`) also read the `file:line: message` form, so the editor shows these errors. An integration test with a real pdflatex covers both sides.
+- Workstream: C3
+
+### The failure log prints "Line null"
+
+- Kind: kotlin-looks-wrong
+- Area: MAN-47
+- Kotlin: `engine/latex/LaTeXPdfSyncService.kt`:304 (`formatFailureLog`)
+- TypeScript: `packages/core/src/latex/CompilationResult.ts` (`formatFailureLog`)
+- What differs or looks wrong: An error without a line number is listed as `Line null: <message>`, because the template prints the null.
+- What was done: Ported as it is, with a test that pins it. The text appears in the compile log that the preview shows.
+- Workstream: C3
+
+### Style files are refreshed by the first version line only
+
+- Kind: kotlin-looks-wrong
+- Area: MAN-14, DSK-26
+- Kotlin: `engine/latex/LaTeXCompilationService.kt`:247 (`extractStyVersion`)
+- TypeScript: `packages/core/src/latex/LaTeXCompilationService.ts` (`ensureStyPresent`)
+- What differs or looks wrong: The copy next to the manuscript is replaced when the first line among the first ten that contains `ProvidesPackage` or `Version` differs. In `acadus.sty` that is the header line `%% Version 0.1.0, ...`, and the `\ProvidesPackage` line is the fifteenth, so a change that touches only `\ProvidesPackage` does not refresh existing copies.
+- What was done: Ported as it is. The bundled files stay unchanged (decision L14), so the rule applies to them as before.
+- Workstream: C3
+
+### The compile-inputs hash reads bytes from disk
+
+- Kind: difference
+- Area: MAN-48, DSK-08
+- Kotlin: `engine/latex/LaTeXPdfSyncService.kt`:215 (`computeCompileInputsHash`)
+- TypeScript: `packages/core/src/latex/LaTeXPdfSyncService.ts`
+- What differs or looks wrong: Kotlin reads the include closure and the file bytes through the virtual file system, which holds the saved content. Core reads manuscripts through `Documents`, which includes unsaved editor text.
+- What was done: The closure and the bytes of the hash come from disk (`resolveIncludedFiles(root, { fromDisk: true })` and `FileSystem.readFile`), in the closure order of Kotlin, so the hash equals the one the PyCharm plugin computes and an unsaved edit does not mark the PDF out of date before it is saved. Root document detection and bindings read the editor text.
+- Workstream: C3
+
+### SyncTeX paths are read from the PDF folder first
+
+- Kind: difference
+- Area: MAN-62
+- Kotlin: `engine/latex/SyncTeXService.kt`:130 (`resolveTexPath`)
+- TypeScript: `packages/core/src/latex/SyncTeXService.ts` (`inverse`)
+- What differs or looks wrong: Kotlin makes a relative `Input:` path of `synctex edit` absolute against the project root. TeX ran in the PDF's folder, so for a manuscript in `paper/` the relative path does not exist at the project root.
+- What was done: A relative path is tried against the PDF's folder first, then the project root; an absolute path is normalised. A path that resolves nowhere is returned as printed, as in Kotlin. On macOS synctex prints `/private/tmp/...` for a project under `/tmp`, so the extension compares real paths.
+- Workstream: C3
+
+### A failing rewrite call or values step does not fail a propagation or a compile
+
+- Kind: difference
+- Area: MAN-11, MAN-17
+- Kotlin: `engine/PropagationService.kt`:261 (`rewritesForChangedValues`), `engine/latex/LaTeXCompilationService.kt`:74
+- TypeScript: `packages/core/src/propagation/PropagationServiceImpl.ts`, `packages/core/src/latex/LaTeXCompilationService.ts`
+- What differs or looks wrong: In Kotlin an exception from the rewrite service ends `regenerateProducer` after the producer ran, before the values file and the fingerprint are written, and an exception while writing the missing values file stops the compile.
+- What was done: The error is logged and the step is skipped: the attempt counts in `rewriteAttempts`, the values file and the fingerprint are still written, and a compile still runs. A cancelled operation stops asking the model for the remaining paragraphs and finishes the propagation.
+- Workstream: C3
+
+### A magic comment must name a file
+
+- Kind: difference
+- Area: MAN-35, MAN-36
+- Kotlin: `engine/latex/LaTeXProjectService.kt`:53, `:144`
+- TypeScript: `packages/core/src/latex/LaTeXProjectService.ts`
+- What differs or looks wrong: `% !TEX root = <path>` that resolves to a folder yields that folder as the root document in Kotlin, which then fails to compile.
+- What was done: A target that is not a file counts as unresolved, and detection continues as for a missing target.
+- Workstream: C3
+
+### The toolchain signature keeps an empty first line
+
+- Kind: kotlin-looks-wrong
+- Area: MAN-45
+- Kotlin: `engine/latex/LaTeXCompilationService.kt`:167 (`resolveToolchainSignature`)
+- TypeScript: `packages/core/src/latex/LaTeXToolchainCheck.ts`
+- What differs or looks wrong: `lines().firstOrNull()` of an empty output is the empty string, so the `unknown` fallback never applies and the signature reads `latexmk:`.
+- What was done: Ported as it is. The signature is only used by tests.
+- Workstream: C3
+
+### Figure binding from the agent tool and the editor action differ
+
+- Kind: kotlin-looks-wrong
+- Area: MAN-28, AGT-44
+- Kotlin: `actions/BindFigureAction.kt`, `mcp/ManuscriptToolset.kt`:63
+- TypeScript: `packages/core/src/latex/ManuscriptOps.ts` (`bindFigure`)
+- What differs or looks wrong: The editor action inserts the comment at column 0 and does not look for an existing binding; the tool keeps the line's indentation and refuses a bound line.
+- What was done: Core implements the tool's version (`bindFigure`). The editor action is part of the extension's editor features (E2), which can call the same function after picking the artifact, as the checklist proposes.
+- Workstream: C3
+
 ### FIXED: Initialize reported "Regenerated 0 producers, N artifacts updated"
 
 - Kind: kotlin-looks-wrong
@@ -609,3 +759,255 @@ Use `kind: difference` when VS Code forces a change. Use `kotlin-looks-wrong` wh
 - What differs or looks wrong: Kotlin catches every throwable and returns it in a `Result`, and the action shows "Acadus: Template Migration Failed".
 - What was done: `prepareMigration` rejects with the error (including a cancellation), and the caller shows the same dialog. A compile that fails to run counts as a failed compile, as in Kotlin. The review of content changes is built by `reviewRequest` for `Prompts.review` (decision L11) instead of a dialog.
 - Workstream: C7
+
+### Manifest writes keep comments, key order, layout and quoting
+
+- Kind: difference
+- Area: PRV-14, PRV-10, DSK-02
+- Kotlin: `engine/ManifestWriteService.kt:221` (`save`)
+- TypeScript: `packages/core/src/manifest/ManifestWriteServiceImpl.ts`
+- What differs or looks wrong: The Kotlin writer loads the manifest into maps and dumps the whole document again with SnakeYAML, which drops every comment, the blank lines, the flow style (`inputs: [a, b]`) and the original quoting.
+- What was done: The writer edits the document with the `yaml` package's Document API, so everything it did not touch stays as it was, byte for byte (a test appends an artifact to the iris example and compares with the original text plus the new entry). It also keeps the file's line endings (CRLF), a byte order mark, the indentation step, and whether lists sit at their key's indentation (`producers:` then `- id:`, as SnakeYAML writes them). A new entry is written in block style with plain scalars where YAML allows them, so `selector: $.acc` and `format: .2%` are not quoted, while `"%d"`, `"yes"` and `"1e3"` are. A flow list that holds maps (or nothing) becomes a block list when an entry is appended to it, so the new entry is laid out like the others; a flow list of strings is left alone. A manifest of only comments (the scaffold's skeleton has `producers:` with example comments below it) keeps its comments. The result reads the same by the parser of the plugin and by acadus-exp 0.2.0 (an opt-in test runs `acadus-exp manifest check` on the output).
+- Workstream: C2
+
+### Manifest write: the graph is rebuilt before the call returns
+
+- Kind: difference
+- Area: PRV-10, PRV-11, PRV-12, AGT-41
+- Kotlin: `engine/ManifestWriteService.kt:253` (`triggerRebuild`)
+- TypeScript: `packages/core/src/manifest/ManifestWriteServiceImpl.ts`
+- What differs or looks wrong: The Kotlin service starts the rebuild on a pooled thread and publishes `graphRebuilt` itself; only the MCP tools rebuild synchronously afterwards.
+- What was done: Every write awaits `rebuild()` (which raises `graphRebuilt`), so the next call, from a tool or from the editor, sees the write. A rebuild that fails is logged and does not undo the write. Writes run one at a time, so two calls in a row do not lose an update.
+- Workstream: C2
+
+### ManifestWriteService quirks ported as they are
+
+- Kind: kotlin-looks-wrong
+- Area: PRV-10, PRV-11, PRV-12
+- Kotlin: `engine/ManifestWriteService.kt:65` (`collectArtifactIds`), `:86` (`registerProducer`), `:136` (`declareExperimentValue`), `:162` (`repointArtifact`)
+- TypeScript: `packages/core/src/manifest/ManifestWriteServiceImpl.ts`
+- What differs or looks wrong: (1) The collision check for a new artifact id looks only at `artifacts` entries with an explicit `id`; the artifacts a `kind: values` shorthand or a producer-level `values` block expand to are not seen, so a declared id can repeat one of them and the graph then reports a duplicate. (2) `registerProducer` for a new producer makes the ids unique against the manifest before the producer is added, so two artifacts with the same id in one call both keep it. (3) For a new producer it writes only `id`, `script`, `interpreter` (when not `project`), `inputs` and `artifacts`; `args`, `env`, `cwd`, `tests` and `run` of the given producer are dropped. (4) `declareExperimentValue` reuses an artifact whose `path` and `selector` match, and an artifact without a selector counts as matching a null one. (5) `repointArtifact` returns true for every artifact it found, also when the path did not change, and then writes and rebuilds.
+- What was done: ported as they are, with tests. A write that would produce the same text as the file holds is skipped (no new modification time), which Kotlin does not do.
+- Workstream: C2
+
+### Manifest reading uses the `yaml` package in YAML 1.1 mode
+
+- Kind: difference
+- Area: PRV-01, PRV-02, PRV-05, PRV-07
+- Kotlin: `engine/ArtifactManifestParser.kt:51` (`parseYamlContent`, `Yaml().load`)
+- TypeScript: `packages/core/src/manifest/yamlValues.ts`, `packages/core/src/manifest/ManifestParser.ts`
+- What differs or looks wrong: SnakeYAML builds `String`, `Int`, `Long`, `Double`, `Boolean`, `List` and `Map`; the problem texts and the `env` values use their `toString()`. The `yaml` package builds JavaScript values.
+- What was done: The loader keeps an integer and a float apart (`2` and `2.0` read differently, and `env: {A: 2.0}` gives `"2.0"` as in Kotlin), keeps maps in insertion order with the first position and the last value of a repeated key, expands aliases and `<<` merge keys, and turns `yes`, `no`, `on`, `off` and `true`/`false` in their three spellings into booleans but not a bare `y` or `n` (SnakeYAML and PyYAML do not either; the `yaml` package's 1.1 schema does). Known differences: a YAML syntax error message is the `yaml` package's, not SnakeYAML's; a manifest that is not a mapping gives "Failed to read manifest: the manifest must be a YAML mapping" where Kotlin gives a class cast message; `1e3` (no dot) reads as a number here and may read as a string in older SnakeYAML; an integer beyond 2^53 loses digits in the kept `run` and `params` JSON.
+- Workstream: C2
+
+### graph.json is written like kotlinx writes it, with two small differences
+
+- Kind: difference
+- Area: PRV-24, DSK-07
+- Kotlin: `engine/ProvenanceGraphService.kt:362` (`saveCache`)
+- TypeScript: `packages/core/src/graph/graphJson.ts`, `packages/core/src/graph/ProvenanceGraphServiceImpl.ts`
+- What differs or looks wrong: The Kotlin save writes `graph.json.tmp` and renames it, and writes the file on every rebuild. A YAML float with an integral value in a producer's `run` or `params` is written as `2.0` by Kotlin (`Double`).
+- What was done: The bytes follow kotlinx (four-space indent, `[]` and `{}`, no trailing newline, default-valued properties left out; a test reproduces a file the plugin wrote, and a hand-written expectation covers every optional property). The save goes through `FileSystem.writeFileAtomic` (temporary name `.graph.json.<random>.tmp`, as every shared file does), and a rebuild whose text is the same as the last write leaves the file alone. A float with an integral value is written as `2`, since the kept JSON has JavaScript numbers; the producers of `graph.json` are never read back, so only the text differs.
+- Workstream: C2
+
+### The graph announces problems through its own service; paths are native
+
+- Kind: difference
+- Area: XC-05, PRV-09, XC-36
+- Kotlin: `engine/ProvenanceGraphService.kt:104` (`publishProblems`)
+- TypeScript: `packages/core/src/graph/ProvenanceGraphServiceImpl.ts`
+- What differs or looks wrong: Kotlin notifies from the service through `AcadusNotifications`. `AcadusEventMap` has no `problemsChanged` event yet.
+- What was done: `GraphProblemAnnouncementsKey` (the same instance as the graph) has `onDidAnnounceProblems`, which fires with `{ added, all }` when a rebuild finds a problem that was not in the previous set, and not otherwise. The `path` of a problem is the native absolute path of the file, not the IDE's `/` path. A rebuild that is overtaken by a newer call stops and gives the newer result, and raises one `graphRebuilt` (XC-36). The bindings come from a `BindingSource` that workstream C3 registers (`graph/bindingSource.ts`); without one the graph has none.
+- Workstream: C2
+
+### Staleness snapshot rules differ in two details
+
+- Kind: difference
+- Area: PRV-32, XC-31
+- Kotlin: `engine/StalenessDetector.kt:59` (`recomputeAfterChange`), `:96` (`computeAndSnapshot`)
+- TypeScript: `packages/core/src/staleness/StalenessDetectorImpl.ts`
+- What differs or looks wrong: Kotlin merges whatever a pass computed into the snapshot when it ends, so a slow pass that started before a newer one can overwrite the newer result, or put back an entry that a fingerprint write just dropped. The listener raises `stalenessChanged` with the statuses it recomputed; `StalenessDetector` itself raises nothing.
+- What was done: A pass that started before a newer one never overwrites it, and an entry dropped by `invalidateSnapshotForProducer` is not put back by a pass that started before the drop. `recomputeAfterChange` raises `stalenessUpdated` itself, with every artifact that is not fresh (the contract's wording); `recomputeAll` and `allStale` raise nothing, as in Kotlin. The inputs hash of a producer is checked once per pass however many artifacts it has, and `outputHash` is computed only for an artifact with a recorded hash, which gives the same status with less work.
+- Workstream: C2
+
+### Explain Freshness texts
+
+- Kind: difference
+- Area: PRV-33, RUN-19, decision L2
+- Kotlin: `ui/ExplainFreshnessDialog.kt:50`
+- TypeScript: `packages/core/src/staleness/explainFreshness.ts`
+- What differs or looks wrong: (1) A row of a missing input shows `missing…` in Kotlin (the code appends the ellipsis to every cell); the checklist says `missing`. (2) For a producer that never ran, the dialog says `Inputs hash CHANGED (fingerprint version 2)` with `Recorded: N/A…`. (3) The dialog has no text for a version 1 fingerprint recorded elsewhere.
+- What was done: (1) `missing` without the ellipsis, as the checklist says. (2) Ported as it is. (3) A version 1 fingerprint that does not match, where `FingerprintServiceDetails.check` says `recordedByAnotherEnvironment`, gets the text `VERSION_1_ENVIRONMENT_NOTE` after the hash lines and `offerRegenerate: true` (also set for a version this build cannot check). The report is data plus the text of the dialog; the extension renders it.
+- Workstream: C2
+
+### Manifest completion: the list-item rule and the walk
+
+- Kind: kotlin-looks-wrong
+- Area: PRV-15
+- Kotlin: `completion/ManifestCompletionContributor.kt:41`, `engine/latex/TexFiles.kt:76` (`shouldEnter`)
+- TypeScript: `packages/core/src/manifest/completion.ts`
+- What differs or looks wrong: Any line that starts with `- ` (after the indentation) offers file paths, also `- id:` and `- kind:`, where an id or a kind is expected. The walk skips every name that starts with `.` (files too) except the `.acadus` folder at the root.
+- What was done: ported as it is. The IDE's excluded folders become a callback (`isExcluded`) that the extension fills from `files.exclude` and `search.exclude`.
+- Workstream: C2
+
+### PythonArtifactHeuristics reports what it finds without checking that a file is written
+
+- Kind: kotlin-looks-wrong
+- Area: PRV-19, PRV-17, PRV-18, AGT-41
+- Kotlin: `engine/PythonArtifactHeuristics.kt:54` (`fromCall`)
+- TypeScript: `packages/core/src/python/rules.ts`
+- What differs or looks wrong: (1) A read is reported as an artifact: `pd.read_csv("data/in.csv")` and `open("data/raw.txt")` give value candidates, since the extension fallback has no write check. (2) Any call whose first string literal ends in a known extension matches, including `print("Saved to out.png")`, which gives a figure with the path `Saved to out.png`. (3) Paths built in code are missed (`Path("results") / "m.json"`, `os.path.join("results", "a.png")`, a variable); two accidental hits follow from (2): `Path("results/m.json").write_text(s)` through the `Path(...)` call and `os.path.join(OUT, "a.png")` through the inner `join`. (4) Keyword arguments never match (`df.to_csv(path_or_buf="a.csv")`), and `np.save("a.npy", x)` and every path without `png`, `svg`, `pdf`, `jpg`, `jpeg`, `json`, `csv`, `tsv` or `txt` finds nothing. (5) A Windows path in a raw string keeps its backslashes in the id (only `/` splits the name).
+- What was done: ported as they are; the cases are in `packages/core/test/python/cases.ts` (68, from the spike).
+- Workstream: C2
+
+### PythonArtifactHeuristics: PSI assumptions and the parser
+
+- Kind: difference
+- Area: PRV-19, decision L17
+- Kotlin: `engine/PythonArtifactHeuristics.kt`
+- TypeScript: `packages/core/src/python/TreeSitterDetector.ts`, `packages/core/src/python/literal.ts`
+- What differs or looks wrong: The plugin reads PyCharm's PSI. Two of its behaviours were read from the platform's code and not run (the spike lists them): `PyStringLiteralExpression.stringValue` of an f-string keeps the replacement field text, and a decorator is a `PyCallExpression`.
+- What was done: The port parses with web-tree-sitter and tree-sitter-python (WebAssembly, loaded on first use), behind the `PythonArtifactDetector` interface. It keeps both assumptions: `plt.savefig(f"figures/{name}.png")` is a figure with the path `figures/{name}.png` and the id `fig_{name}`, and `@register("results/x.json")` is found. If a Kotlin test shows otherwise, only `literal.ts` and the case table change. A source above 2 MiB is not scanned. `candidateAt` takes the nearest enclosing call of a position and does not climb to an outer call when that one is no candidate.
+- Workstream: C2
+
+### The staleness benchmark always runs
+
+- Kind: difference
+- Area: XC-31, PRV-31, RUN-20
+- Kotlin: `StalenessBenchmarkTest.kt` (`ACADUS_BENCH=1`)
+- TypeScript: `packages/core/test/staleness/StalenessBenchmark.test.ts`
+- What differs or looks wrong: The Kotlin benchmark runs only with `ACADUS_BENCH=1` and has no assertion about time.
+- What was done: The port always runs (about a second) and fails when a warm pass takes more than 500 ms, a cold one more than 3 seconds, or when one pass lists a folder more than once (one walk per pass). With `ACADUS_BENCH=1` it prints the timings. On the Kotlin shape (10 producers, 20 artifacts, 20 CSV inputs matched by one glob, 5,000 files in `.venv`, version 1 fingerprints) a pass took about 28 ms warm and 32 ms cold, with 109 folders listed per pass (one walk), on the development machine (macOS, Node 24). The Kotlin figure was not measured: the plugin's test needs the IDE.
+- Workstream: C2
+
+### FIXED: summary files in the jobs folder are counted as unreadable records
+
+- Kind: kotlin-looks-wrong
+- Area: AGT-52, DSK-13, decision L1
+- Kotlin: `mcp/AgentsToolset.kt` (`AgentsOps.jobs`, the `listFiles` filter on the `json` extension)
+- TypeScript: `packages/core/src/agents/AgentsOps.ts`
+- What differs or looks wrong: The implementation workflow writes `<job id>.summary.json` next to the job records. `acadus_agent_jobs` reads every `*.json` file as a record, so each summary is counted in `unreadable`.
+- What was done: FIXED. `AgentsOps.jobs` skips names that end in `.summary.json` (the folder has no other reader in core). Tests in `test/agents/agentsOps.test.ts` and `test/implementation/callers.test.ts`. The plugin needs the same filter.
+- Workstream: C4
+
+### Import settings from PyCharm
+
+- Kind: difference
+- Area: SET-28, DSK-49, DSK-50, decision L2
+- Kotlin: `settings/AcadusProjectSettings.kt`, `settings/RunnerSettings.kt` (`AcadusRunnerSettings`)
+- TypeScript: `packages/extension/src/import/`
+- What differs or looks wrong: The plugin keeps project settings in `.idea/acadus.xml` and `.idea/acadus-runner.xml`. The extension never reads `.idea` on its own (decision D1).
+- What was done: The command `Acadus: Import Settings from PyCharm` reads only those two files, shows what it would set, and writes VS Code workspace settings and workspace state after confirmation. It adds and never overwrites (a value is skipped when VS Code already has it or the workspace sets another), never writes `.idea`, never imports secrets, and is offered once by a notification. Dropped options: `seededFromAppSettings` (settings layer live), `compileAfterPropagate` (decision L12), `texifySuggestionDismissed` (no TeXiFy suggestion). `overleafLastSyncedCommit` is imported into workspace state as well as being recoverable from the shadow clone (decision L2). The guard test for `.idea` mentions exempts this folder.
+- Workstream: E1
+
+### Notification texts and actions
+
+- Kind: difference
+- Area: XC-01 to XC-14, RWR-11
+- Kotlin: `ui/AcadusNotifications.kt`
+- TypeScript: `packages/extension/src/notifications/`
+- What differs or looks wrong: VS Code messages have no HTML and cannot be expired. Some texts name the plugin's settings page.
+- What was done: HTML is dropped (`<br>` becomes a new line, `<code>` is removed). `Settings > Tools > Acadus` becomes the setting key in the Settings editor, "the plugin" becomes "Acadus", and the Runs "tab" becomes "view". The Overleaf not-connected text reads `Connect to Overleaf first (Acadus: Connect to Overleaf).` with an added `Connect to Overleaf…` button. The Initialize result has its own message (`Created N items. Skipped M existing items.`) instead of the run summary (see the next entry). Every notification is also written to the `Acadus` log (XC-01).
+- Workstream: E1
+
+### Initialize reported "Regenerated 0 producers"
+
+- Kind: kotlin-looks-wrong (FIXED, decision L1)
+- Area: ACT-01, XC-03, XC-24
+- Kotlin: `actions/InitializeAcadusProjectAction.kt` (`notifyRunSuccess(project, 0, created, 0)`)
+- TypeScript: `packages/extension/src/notifications/texts.ts` (`projectInitialized`)
+- What differs or looks wrong: Initialize ends with the regeneration summary, which reads "Regenerated 0 producers, N artifacts updated" for created files.
+- What was done: `projectInitialized(created, skipped)` says what was created and what existed. Fix the plugin the same way.
+- Workstream: E1
+
+### Problem announcements keep the last announced set
+
+- Kind: difference
+- Area: XC-04, XC-05
+- Kotlin: `engine/ProvenanceGraphService.kt` (`publishProblems`)
+- TypeScript: `packages/extension/src/notifications/ProblemAnnouncer.ts`
+- What differs or looks wrong: The announcement is made by the shell from the problems of a rebuild, not by the graph service.
+- What was done: The memory is the set last announced, not the set last seen. A shrinking set does not announce again; an empty set resets the memory, so the same problem announced later is new again. The message still lists every current problem.
+- Workstream: E1
+
+### Documentation topics for runs and implementation
+
+- Kind: difference
+- Area: XC-27, XC-28, ACT-46
+- Kotlin: `settings/AcadusWebHelpProvider.kt`
+- TypeScript: `packages/extension/src/help/docs.ts`
+- What differs or looks wrong: No topic maps to `running.html` or `implementation.html`, although both pages exist. The Runs tab opens `artifacts.html`.
+- What was done: Topics `running` and `implementation` were added, and the Runs view opens `running.html`. The help base address is one constant.
+- Workstream: E1
+
+### The Acadus menu is a submenu of the Overview, and its sections follow the intent
+
+- Kind: difference
+- Area: ACT-36 to ACT-41
+- Kotlin: `META-INF/plugin.xml` (`Acadus.Actions`)
+- TypeScript: `packages/extension/src/contributes/menus.ts`
+- What differs or looks wrong: Extensions cannot add to the Tools menu. In `plugin.xml` the `Overleaf` separator precedes Idea Trajectory and the Implementation submenu, which puts them under the wrong heading.
+- What was done: The menu is the submenu `acadus.menu` in the `...` menu of the Overview. Idea Trajectory and Implementation form their own section (`5_ideas`) and Overleaf has the three Overleaf commands. Every command also stays in the Command Palette.
+- Workstream: E1
+
+### The Set up Acadus suggestion and the TeXiFy suggestion
+
+- Kind: difference
+- Area: XC-12, XC-13, ACT-89, ACT-90, decision L6
+- Kotlin: `startup/AcadusStartupActivity.kt` (`maybePromptInit`, `maybeSuggestTexify`)
+- TypeScript: `packages/extension/src/contributes/views.ts` (`VIEWS_WELCOME`)
+- What differs or looks wrong: The plugin scans for `.py` and `.tex` files at project open and shows a notification. Activation is limited to `workspaceContains:.acadus/manifest.yaml` and commands, so a folder without a manifest never runs the extension.
+- What was done: The Acadus view container is always contributed. Without a manifest its Provenance view shows a welcome with Initialize Research Project, the PyCharm import, the walkthrough and the documentation. No scan runs and no `doNotAskAboutInit` flag is needed (the state key exists for the commands that use it). The TeXiFy suggestion is dropped because no extra extension is needed.
+- Workstream: E1
+
+### Untrusted workspaces
+
+- Kind: difference
+- Area: L7 (executable settings)
+- Kotlin: none
+- TypeScript: `packages/extension/src/contributes/generate.ts`, `packages/extension/src/platform/TrustedProcessRunner.ts`
+- What differs or looks wrong: The plugin has no notion of workspace trust.
+- What was done: The extension declares limited support. The settings that choose programs to run are listed in `restrictedConfigurations`, and the process runner starts nothing in an untrusted workspace (a start error with code `EPERM` that says to trust the workspace).
+- Workstream: E1
+
+### State kept per folder, and file events for renames
+
+- Kind: difference
+- Area: SET-17, XC-70
+- Kotlin: `settings/AcadusProjectSettings.kt`, `startup/AcadusVfsListener.kt`
+- TypeScript: `packages/extension/src/platform/MementoStateStore.ts`, `packages/extension/src/platform/watchers/`
+- What differs or looks wrong: VS Code's `workspaceState` is shared by every folder of a window, where the plugin's project state belongs to one project. The Kotlin listener ignores moves, so a renamed script keeps its producer fresh until the next content change.
+- What was done: Workspace-scoped state is stored as `<key>@<folder uri>`. A rename arrives as a delete and a create, so both paths are reported. The listener also drops the folders `node_modules`, `.venv`, `venv`, `.git`, `.idea`, caches and `files.watcherExclude` folders, and the temporary files of atomic writes.
+- Workstream: E1
+
+### About text names the extension's repository
+
+- Kind: difference
+- Area: ACT-31, XC-30
+- Kotlin: `actions/AboutAcadusAction.kt`, `ui/AboutAcadusDialog.kt`
+- TypeScript: `packages/extension/src/help/docs.ts` (`aboutText`)
+- What differs or looks wrong: The Kotlin text links the plugin repository and a JetBrains Slack channel.
+- What was done: The links are the documentation site, the issue tracker and the repository of `JetBrains-Research/acadus-vscode`. The notice that Acadus is an internal project without a support team is kept.
+- Workstream: E1
+
+### Compile Manuscript command
+
+- Kind: difference
+- Area: MAN-50, ACT-82, decision L13
+- Kotlin: `engine/latex/LaTeXPdfSyncService.kt`
+- TypeScript: `packages/extension/src/contributes/commands.ts`
+- What differs or looks wrong: The plugin compiles only from banners, notifications and automatic modes. MAN-50 proposes the id `acadus.compileManuscript`, actions.md and the walkthrough use `acadus.compile`.
+- What was done: The command is `acadus.compile` with the title `Compile Manuscript`, in the Command Palette, the editor title of LaTeX files and the Acadus menu. Its handler belongs to E3.
+- Workstream: E1
+
+### The vscode-lm agent engine
+
+- Kind: difference
+- Area: AGT-15
+- Kotlin: none (engines `claude-cli`, `codex-cli`, `openai-compatible`)
+- TypeScript: `packages/extension/src/lm/`
+- What differs or looks wrong: The plugin has no engine on the editor's language models.
+- What was done: Engine `vscode-lm` with the capabilities `completion` and `structured_output`, registered in the engine registry of each workspace only while the editor offers a language model, and never the default. A job that needs more than completion is refused with a clear message. A JSON schema is sent as an instruction to answer in JSON only; the agent layer validates the reply. The system prompt goes as the first user message, since the language model API has no system role. Consent is VS Code's own prompt.
+- Workstream: E1
+
+> > > > > > > ws/e1-shell

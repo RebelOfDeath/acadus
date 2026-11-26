@@ -9,7 +9,11 @@ All notable changes to the extension are listed here. The format follows
 ### Added
 
 - Repository scaffold: npm workspaces (`core`, `extension`, `webview-ui`, `test-fixtures`), TypeScript, esbuild, vitest, ESLint, Prettier.
-- Minimal extension that activates in folders with `.acadus/manifest.yaml`, with the command `Acadus: Show Version` and an `Acadus` output channel.
+- Extension shell: activation on `.acadus/manifest.yaml`, one workspace per folder with a manifest, lazy services, the `Acadus` log channel, and the VS Code implementations of the platform seams (prompts, settings, state, secrets, documents, resources, file events, git changes).
+- All commands of the parity checklist with menus, keybindings for the formatting toggles, the Acadus view container with its welcome content, a Get Started walkthrough, and a status bar item.
+- `Acadus: Import Settings from PyCharm`, offered once for projects that have `.idea/acadus.xml` or `.idea/acadus-runner.xml`.
+- A `vscode-lm` agent engine for completion jobs, registered while the editor offers a language model.
+- Limited support for untrusted workspaces: programs do not start and the executable settings are ignored.
 - Guard tests: `packages/core` never imports `vscode`, only `packages/core/src/agents/claudecli/` builds a `claude` command line, and the activation events stay limited.
 - Test helpers in `packages/core`: temporary project from a fixture folder, and a scripted fake CLI.
 - CI on pull requests and `main`, and a release workflow that attaches the VSIX to a GitHub release.

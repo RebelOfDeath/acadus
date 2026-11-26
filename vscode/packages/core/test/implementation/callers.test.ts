@@ -225,29 +225,25 @@ describe('which feature submits which job (AGT-16, plan and implement)', () => {
     expect(o.summary?.summary).toBe('Built the probe producer');
   });
 
-  // Decision L1 (FIXED): `.summary.json` files are not job records and are not counted as unreadable. The port of
-  // AgentsOps (workstream C4) does not skip them yet, so this is a known failure until it does. Remove `.fails` then.
-  it.fails(
-    'the jobs tool lists the plan and implement jobs and does not count the summary file as an unreadable record',
-    async () => {
-      const h = await createHarness(temp);
-      h.agents.reply(planJson);
-      await h.plans.planFromIdea(IDEA_ID);
-      h.agents.behavior = (job) => h.agentWork(job.workspace!);
-      const o = await h.impl.implement((await h.approvedPlan()).id);
-      const summaryFile = path.join(
-        h.base,
-        '.acadus',
-        'agent-jobs',
-        `${o.record.agent.job_id}.summary.json`,
-      );
-      expect((await h.platform.fs.stat(summaryFile))?.type).toBe('file');
-      const report = await new AgentsOps(h.workspace).jobs(null, null, 20);
-      expect(report.unreadable).toBe(0);
-      expect(report.jobs.map((j) => j.role).sort()).toEqual(['implement', 'plan']);
-      expect((await new AgentsOps(h.workspace).jobs('implement', null, 20)).jobs[0]?.id).toBe(
-        o.record.agent.job_id,
-      );
-    },
-  );
+  // Decision L1 (FIXED): `.summary.json` files are not job records and are not counted as unreadable.
+  it('the jobs tool lists the plan and implement jobs and does not count the summary file as an unreadable record', async () => {
+    const h = await createHarness(temp);
+    h.agents.reply(planJson);
+    await h.plans.planFromIdea(IDEA_ID);
+    h.agents.behavior = (job) => h.agentWork(job.workspace!);
+    const o = await h.impl.implement((await h.approvedPlan()).id);
+    const summaryFile = path.join(
+      h.base,
+      '.acadus',
+      'agent-jobs',
+      `${o.record.agent.job_id}.summary.json`,
+    );
+    expect((await h.platform.fs.stat(summaryFile))?.type).toBe('file');
+    const report = await new AgentsOps(h.workspace).jobs(null, null, 20);
+    expect(report.unreadable).toBe(0);
+    expect(report.jobs.map((j) => j.role).sort()).toEqual(['implement', 'plan']);
+    expect((await new AgentsOps(h.workspace).jobs('implement', null, 20)).jobs[0]?.id).toBe(
+      o.record.agent.job_id,
+    );
+  });
 });
