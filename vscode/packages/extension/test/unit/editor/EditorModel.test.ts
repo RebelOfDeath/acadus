@@ -128,10 +128,10 @@ describe('EditorModel', () => {
     let heard = 0;
     model.onDidChange(() => (heard += 1));
     for (let i = 0; i < 5; i += 1) platform.events.emit('stalenessUpdated', { statuses: [] });
-    platform.clock.advance(REFRESH_DEBOUNCE_MS - 1);
+    await platform.clock.advance(REFRESH_DEBOUNCE_MS - 1);
     await new Promise((resolve) => setTimeout(resolve, 20));
     expect(heard).toBe(0);
-    platform.clock.advance(1);
+    await platform.clock.advance(1);
     await new Promise((resolve) => setTimeout(resolve, 20));
     expect(heard).toBe(1);
   });
@@ -152,7 +152,7 @@ describe('EditorModel', () => {
     ]) {
       const before = versions.length;
       emit();
-      platform.clock.advance(REFRESH_DEBOUNCE_MS);
+      await platform.clock.advance(REFRESH_DEBOUNCE_MS);
       await model.refresh();
       expect(versions.length).toBeGreaterThan(before);
     }
@@ -164,11 +164,11 @@ describe('EditorModel', () => {
     let heard = 0;
     model.onDidChange(() => (heard += 1));
     platform.events.emit('filesChanged', { paths: ['paper/main.tex', 'notes.md'] });
-    platform.clock.advance(REFRESH_DEBOUNCE_MS * 2);
+    await platform.clock.advance(REFRESH_DEBOUNCE_MS * 2);
     await new Promise((resolve) => setTimeout(resolve, 20));
     expect(heard).toBe(0);
     platform.events.emit('filesChanged', { paths: ['figures/f.pdf'] });
-    platform.clock.advance(REFRESH_DEBOUNCE_MS);
+    await platform.clock.advance(REFRESH_DEBOUNCE_MS);
     await new Promise((resolve) => setTimeout(resolve, 20));
     expect(heard).toBe(1);
   });
@@ -177,7 +177,7 @@ describe('EditorModel', () => {
     const { model, platform } = fixture();
     expect(model.snapshot().ready).toBe(false);
     platform.events.emit('graphRebuilt');
-    platform.clock.advance(REFRESH_DEBOUNCE_MS * 2);
+    await platform.clock.advance(REFRESH_DEBOUNCE_MS * 2);
     await new Promise((resolve) => setTimeout(resolve, 20));
     expect(model.snapshot().version).toBe(0);
     await model.start();

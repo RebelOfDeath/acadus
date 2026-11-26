@@ -5,6 +5,7 @@ import {
   ProvenanceGraphServiceKey,
   StalenessDetectorKey,
 } from '@acadus/core';
+import { editorStartupTask } from '../editor/startupTask';
 import { maybeOfferPyCharmImport } from '../import';
 import { applyTexExclusions } from '../latex/texExclusions';
 import { maybeHintMissingValuesFile } from '../notifications';
@@ -97,6 +98,7 @@ export const STARTUP_TASKS: readonly StartupTask[] = [
   graphProblems,
   graphAndStaleness,
   changeProcessing,
+  editorStartupTask,
   hintMissingValues,
   offerPyCharmImport,
 ];

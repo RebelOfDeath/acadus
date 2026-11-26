@@ -501,6 +501,29 @@
             "markdownDescription": "Server connection: the knowledge base's slug, the last part of `<server>/kb/<slug>`."
           }
         }
+      },
+      {
+        "id": "acadus.editor",
+        "title": "Editor",
+        "order": 12,
+        "properties": {
+          "acadus.editor.codeLens": {
+            "type": "string",
+            "enum": [
+              "attention",
+              "all",
+              "off"
+            ],
+            "enumDescriptions": [
+              "Show a code lens where a result needs attention (stale or superseded) and above every figure comment.",
+              "Show a code lens above every binding the manifest declares.",
+              "Show no code lenses."
+            ],
+            "default": "attention",
+            "scope": "window",
+            "markdownDescription": "Which bindings in `.tex` files get a code lens with the actions Regenerate, Explain Freshness and Go to Producer."
+          }
+        }
       }
     ],
     "commands": [
@@ -971,6 +994,16 @@
         "command": "acadus.zotero",
         "title": "Show Zotero",
         "category": "Acadus"
+      },
+      {
+        "command": "acadus.editor.regenerate",
+        "title": "Regenerate and Propagate (Binding)",
+        "category": "Acadus"
+      },
+      {
+        "command": "acadus.goToProducer",
+        "title": "Go to Producer",
+        "category": "Acadus"
       }
     ],
     "submenus": [
@@ -1288,6 +1321,14 @@
         {
           "command": "acadus.zotero",
           "when": "acadus.hasManifest"
+        },
+        {
+          "command": "acadus.editor.regenerate",
+          "when": "false"
+        },
+        {
+          "command": "acadus.goToProducer",
+          "when": "false"
         }
       ],
       "view/title": [
@@ -1908,6 +1949,24 @@
             ]
           }
         ]
+      }
+    ],
+    "colors": [
+      {
+        "id": "acadus.staleValueBackground",
+        "description": "Background of a value in the manuscript whose result is out of date.",
+        "defaults": {
+          "dark": "#cca70033",
+          "light": "#bf880033",
+          "highContrast": "#00000000",
+          "highContrastLight": "#00000000"
+        }
+      }
+    ],
+    "yamlValidation": [
+      {
+        "fileMatch": "**/.acadus/manifest.yaml",
+        "url": "./dist/resources/schemas/acadus-manifest.schema.json"
       }
     ]
   },

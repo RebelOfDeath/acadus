@@ -42,16 +42,20 @@ export class EditorEnv implements vscode.Disposable {
     this.models.delete(workspace);
   }
 
-  /** The model of a workspace, created on first use. The first snapshot is computed in the background. */
+  /** The model of a workspace, created on first use. It stays empty until {@link start} runs for the workspace. */
   modelOf(workspace: AcadusWorkspace): EditorModel {
     let model = this.models.get(workspace);
     if (!model) {
       model = new EditorModel(workspace);
       model.onDidChange(() => this.changed.fire(workspace));
       this.models.set(workspace, model);
-      void model.refresh();
     }
     return model;
+  }
+
+  /** The startup step of a workspace: compute the first snapshot, after the graph and the staleness exist. */
+  start(workspace: AcadusWorkspace): Promise<void> {
+    return this.modelOf(workspace).start();
   }
 
   /** The tracked workspace that holds a file, if there is one. */

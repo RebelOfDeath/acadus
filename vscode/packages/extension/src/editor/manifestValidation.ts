@@ -21,7 +21,7 @@ let compiled: { schema: unknown; validate: ValidateFunction } | undefined;
 
 /** The validator for `schema`, compiled once per schema object. */
 function validatorFor(schema: unknown): ValidateFunction {
-  if (compiled?.schema === schema) return compiled.validate;
+  if (compiled && compiled.schema === schema) return compiled.validate;
   const ajv = new Ajv({ allErrors: true, strict: false, allowUnionTypes: true, verbose: true });
   const validate = ajv.compile(schema as object);
   compiled = { schema, validate };
@@ -65,7 +65,7 @@ function keyNodeAt(
   const parent = doc.getIn(segments, true);
   if (!isMap(parent)) return undefined;
   const pair = parent.items.find((item) => isScalar(item.key) && String(item.key.value) === key);
-  return isScalar(pair?.key) ? (pair.key as Node) : undefined;
+  return isScalar(pair?.key) ? pair.key : undefined;
 }
 
 function lineEnd(text: string, from: number): number {
@@ -78,7 +78,7 @@ function describeType(value: unknown): string {
   if (value === null) return 'null';
   if (Array.isArray(value)) return 'a list';
   if (typeof value === 'object') return 'a map';
-  return typeof value === 'string' ? `'${value}'` : String(value);
+  return typeof value === 'string' ? `'${value}'` : `${value as number | boolean | undefined}`;
 }
 
 /** The branch requirements of an `anyOf` whose branches are all `required` lists: `script`, `run`. */

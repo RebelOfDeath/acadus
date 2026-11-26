@@ -27,6 +27,18 @@ export const HANDLER_SOURCES: readonly Source[] = [
     async () => (await import('../../run/handlers')).runHandlers,
   ),
   lazyHandlers<AcadusShell>(
+    [
+      'acadus.bindFigure',
+      'acadus.toggleBold',
+      'acadus.toggleItalic',
+      'acadus.toggleUnderline',
+      'acadus.toggleLink',
+      'acadus.declareArtifact',
+      'acadus.updateToLatestResult',
+    ],
+    async () => (await import('../../editor/handlers')).editorHandlers,
+  ),
+  lazyHandlers<AcadusShell>(
     ['acadus.compile'],
     async () => (await import('../../latex/handlers')).latexHandlers,
   ),
