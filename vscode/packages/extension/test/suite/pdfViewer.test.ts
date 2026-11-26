@@ -117,7 +117,9 @@ describe('the PDF viewer in the Acadus extension', () => {
     await waitForSession('the PDF to be out of date', (all) =>
       all.some((s) => s.kind === 'editor' && s.stale),
     );
-    const reloads = (await sessions()).find((s) => s.kind === 'editor')?.reloads ?? 0;
+    const before = (await sessions()).find((s) => s.kind === 'editor');
+    const reloads = before?.reloads ?? 0;
+    const reports = before?.reloadReports.length ?? 0;
     // A visible change, so latexmk writes a new PDF.
     const text = await readFile(main.fsPath, 'utf8');
     await writeFile(
@@ -127,7 +129,15 @@ describe('the PDF viewer in the Acadus extension', () => {
     await vscode.commands.executeCommand('acadus.compile', main);
     await waitForSession(
       'the viewer to reload and be current',
-      (all) => all.some((s) => s.kind === 'editor' && !s.stale && s.reloads > reloads),
+      // The report of the reload comes after the reload is counted, so wait for both.
+      (all) =>
+        all.some(
+          (s) =>
+            s.kind === 'editor' &&
+            !s.stale &&
+            s.reloads > reloads &&
+            s.reloadReports.length > reports,
+        ),
       60_000,
     );
     const report = (await sessions()).find((s) => s.kind === 'editor')?.reloadReports.at(-1);
