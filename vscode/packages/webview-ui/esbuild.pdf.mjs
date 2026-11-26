@@ -24,8 +24,9 @@ export async function buildPdfViewer({ production, watch }) {
     // pdf.js is an ES module with top-level await, and the page loads the bundle as a module.
     format: 'esm',
     target: 'chrome120',
-    // The minified pdf.js build is smaller than what esbuild makes of the unminified one.
-    alias: { 'pdfjs-dist': 'pdfjs-dist/build/pdf.min.mjs' },
+    // The legacy build: the modern one needs `Uint8Array.prototype.toHex` and other features of Chromium 140, and VS Code 1.101
+    // (the minimum) runs Chromium 134. The minified build is smaller than what esbuild makes of the unminified one.
+    alias: { 'pdfjs-dist': 'pdfjs-dist/legacy/build/pdf.min.mjs' },
     // The kit stylesheet imports the codicon font; esbuild copies it next to viewer.css.
     loader: { '.ttf': 'file' },
     jsx: 'automatic',
@@ -39,7 +40,10 @@ export async function buildPdfViewer({ production, watch }) {
 
   // The worker is a separate file: it is 1.3 MB and loads in parallel with the PDF. It is named .js so the
   // extension's .vscodeignore allow list ships it; the viewer starts it as a module worker from a blob.
-  await cp(path.join(pdfjs, 'build', 'pdf.worker.min.mjs'), path.join(out, 'pdf.worker.js'));
+  await cp(
+    path.join(pdfjs, 'legacy', 'build', 'pdf.worker.min.mjs'),
+    path.join(out, 'pdf.worker.js'),
+  );
   // JBIG2, JPEG 2000 and ICC profile decoders, fetched on demand. cmaps/ and standard_fonts/ are left out (decision L18).
   await cp(path.join(pdfjs, 'wasm'), path.join(out, 'wasm'), {
     recursive: true,

@@ -56,10 +56,16 @@ export async function loaded(
   kind: 'editor' | 'preview',
 ): Promise<ViewerSession> {
   const s = await sessionFor(api, pdf, kind);
-  await waitFor(
-    `${kind} of ${path.basename(pdf)} to load`,
-    () => s.info.loads > 0 && s.info.pages > 0,
-  );
+  try {
+    await waitFor(
+      `${kind} of ${path.basename(pdf)} to load`,
+      () => s.info.loads > 0 && s.info.pages > 0,
+    );
+  } catch (error) {
+    // What the viewer knows when it did not load: the webview's errors and the messages sent to it.
+    const info = JSON.stringify({ ...s.info, lastState: undefined, lastTimes: undefined });
+    throw new Error(`${(error as Error).message}: ${info}`, { cause: error });
+  }
   return s;
 }
 

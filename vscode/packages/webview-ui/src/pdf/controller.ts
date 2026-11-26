@@ -66,10 +66,14 @@ export class PdfController {
       error: (message) => o.client.notify('error', { message }),
       log: (message) => o.client.notify('log', { message }),
     });
+    this.subscribeToHost();
   }
 
-  /** Subscribe to the host's events, install the input handlers. The first message to the host (`ready`) is the kit's. */
-  start(): void {
+  /**
+   * Listen to the host. This runs in the constructor, which runs while the page renders: the kit sends `ready` right
+   * after that render, and the host answers at once, so a listener added in an effect could miss the document.
+   */
+  private subscribeToHost(): void {
     const { client } = this.o;
     const on = <K extends Parameters<typeof client.on>[0]>(
       name: K,
@@ -114,6 +118,11 @@ export class PdfController {
     on('hint', (m) => this.o.store.set({ hint: m.text }));
     on('viewerCommand', (m) => this.runCommand(m.command));
     on('focus', () => this.viewerElement.focus());
+  }
+
+  /** Install the input handlers. */
+  start(): void {
+    const { client } = this.o;
 
     // CSP violations and errors go to the host log; the webview console is hard to reach.
     this.listen<SecurityPolicyViolationEvent>(document, 'securitypolicyviolation', (e) =>

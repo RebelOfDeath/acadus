@@ -3,7 +3,14 @@ import path from 'node:path';
 
 /** Entry point that VS Code calls inside the extension host for the PDF viewer suites. */
 export function run(): Promise<void> {
-  const mocha = new Mocha({ ui: 'bdd', color: true, timeout: 90_000, reporter: 'spec' });
+  const grep = process.env['ACADUS_PDF_GREP'];
+  const mocha = new Mocha({
+    ui: 'bdd',
+    color: true,
+    timeout: 90_000,
+    reporter: 'spec',
+    ...(grep ? { grep } : {}),
+  });
   mocha.addFile(path.join(__dirname, 'pdf.test.js'));
   return new Promise((resolve, reject) => {
     try {

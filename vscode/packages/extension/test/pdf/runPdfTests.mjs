@@ -11,6 +11,7 @@
 // Environment:
 //   ACADUS_VSCODE_PATH     use this VS Code executable instead of downloading one
 //   ACADUS_VSCODE_VERSION  version to download (default: the minimum from package.json)
+//   ACADUS_PDF_GREP        run only the tests whose name matches this text
 //   ACADUS_IRIS_PROJECT    the example project to copy (default: acadus-plugin/examples/iris-classification)
 import { runTests } from '@vscode/test-electron';
 import { execFile } from 'node:child_process';
@@ -90,7 +91,10 @@ async function main() {
       cachePath: path.join(repoRoot, '.vscode-test'),
       extensionDevelopmentPath: host,
       extensionTestsPath: path.join(extensionDir, 'out', 'test', 'pdf', 'suite', 'index.js'),
-      extensionTestsEnv: { ACADUS_PDF_PROJECT: project },
+      extensionTestsEnv: {
+        ACADUS_PDF_PROJECT: project,
+        ACADUS_PDF_GREP: process.env.ACADUS_PDF_GREP ?? '',
+      },
       launchArgs: [
         project,
         '--disable-extensions',
