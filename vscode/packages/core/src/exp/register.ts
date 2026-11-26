@@ -18,8 +18,8 @@ export interface ExpRegistrationOptions {
 
 /**
  * The acadus-exp services of one workspace: the CLI wrapper, the target catalog, the run monitor, the installer, the
- * experiment service, the result recorder and the poll policy. The recorder reads the knowledge base through
- * `ResultKnowledgeBaseKey`, which the caller registers (workstream C6's service has the shape).
+ * experiment service, the result recorder and the poll policy. The recorder uses the knowledge base service of
+ * workstream C6, or a service registered under `ResultKnowledgeBaseKey`.
  * Registering twice throws, so pass the options to this function once instead of replacing a key.
  */
 export function createExpRegistration(options: ExpRegistrationOptions = {}): ServiceRegistration {

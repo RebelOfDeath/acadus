@@ -3,12 +3,12 @@ import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
   addArguments,
-  discussResultHint,
   ExperimentResultError,
   ExperimentResultRecorderKey,
   ResultKnowledgeBaseKey,
   type ExperimentResultRecorder,
 } from '../../src/exp';
+import { discussResultHint } from '../../src/trajectory/DiscussResult';
 import { createExpHarness, type ExpHarness } from './support/harness';
 import { FakeResultKb, type FakeResultKbOptions } from './support/FakeResultKb';
 import * as fixtures from './support/ExperimentFixtures';

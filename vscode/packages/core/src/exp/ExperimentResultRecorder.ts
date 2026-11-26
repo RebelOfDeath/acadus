@@ -5,6 +5,8 @@ import type { AcadusWorkspace } from '../contracts/workspace';
 import { serviceKey } from '../contracts/workspace';
 import { ExperimentServiceKey } from './ExperimentService';
 import { testText } from './ExperimentModels';
+import { KnowledgeBaseServiceKey } from '../kb/KnowledgeBaseService';
+import { discussResultHint } from '../trajectory/DiscussResult';
 import { getString, isObject } from './jsonAccess';
 
 /** A refusal with a message for the person or the agent: bad argument, no experiment, no usable knowledge base. Kotlin: `ExperimentResultException`. */
@@ -27,9 +29,9 @@ export interface KbRecordOutcome {
 
 /**
  * What the recorder needs from the project's knowledge base. Workstream C6's `KnowledgeBaseService` has these three methods
- * with these shapes (Kotlin: `KnowledgeBaseService.recordResultProblem`, `requirePresent`, `recordResultWithArgs`); whoever
- * wires the services registers it under {@link ResultKnowledgeBaseKey}. A refusal of the knowledge base is an error named
- * `KnowledgeBaseError`, whose message is for the person.
+ * with these shapes (Kotlin: `KnowledgeBaseService.recordResultProblem`, `requirePresent`, `recordResultWithArgs`), and the
+ * recorder uses it when nothing is registered under {@link ResultKnowledgeBaseKey} (which a test or another host can do). A
+ * refusal of the knowledge base is an error named `KnowledgeBaseError`, whose message is for the person.
  */
 export interface ResultKnowledgeBase {
   /**
@@ -84,11 +86,6 @@ const VALUE_FLAGS: ReadonlySet<string> = new Set([
   '--user',
   '--kb',
 ]);
-
-/** The hint the recorder gives after a result was recorded. Kotlin: `DiscussResultService.hint`. */
-export function discussResultHint(resultId: string): string {
-  return `To discuss this result in a new ideation session, call acadus_discuss_result with resultId ${resultId}.`;
-}
 
 /**
  * The arguments after `acadus-kb ideation result add` in the printed `argv`, every value joined to its flag as
@@ -179,7 +176,10 @@ export class ExperimentResultRecorderImpl implements ExperimentResultRecorder {
   }
 
   private get kb(): ResultKnowledgeBase {
-    const kb = this.workspace.tryGet(ResultKnowledgeBaseKey);
+    // The project's knowledge base service (workstream C6) has the shape; a test or another host can register its own.
+    const kb =
+      this.workspace.tryGet(ResultKnowledgeBaseKey) ??
+      this.workspace.tryGet(KnowledgeBaseServiceKey);
     if (kb === undefined) {
       throw new ExperimentResultError('The knowledge base is not available in this workspace.');
     }

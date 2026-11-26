@@ -84,7 +84,7 @@ function toJavaString({ digits, scale }: Decimal): string {
  * A number to four significant digits without trailing zeros: `0.615`, `0.007071`, `12`, `1.2E-7`. Plain notation
  * when `precision - scale` is between -4 and 9, else Java's scientific notation. Empty for `null`, NaN and infinity.
  */
-export function number(value: number | null | undefined): string {
+function number(value: number | null | undefined): string {
   if (value === null || value === undefined || !Number.isFinite(value)) return '';
   if (value === 0) return '0';
   const negative = value < 0;
@@ -96,19 +96,19 @@ export function number(value: number | null | undefined): string {
 }
 
 /** `0.615 ± 0.007071`, or just the mean for one run (the spread is not defined), or empty with no values. */
-export function meanStd(stats: MetricStats | null | undefined): string {
+function meanStd(stats: MetricStats | null | undefined): string {
   if (stats === null || stats === undefined || stats.n === 0 || stats.mean === null) return '';
   if (stats.std === null) return number(stats.mean);
   return `${number(stats.mean)} ± ${number(stats.std)}`;
 }
 
 /** `3/8` on a progress bar: runs that ended over runs planned. */
-export function progress(counts: ExpCounts | null | undefined): string {
+function progress(counts: ExpCounts | null | undefined): string {
   return counts === null || counts === undefined ? '' : `${countEnded(counts)}/${counts.planned}`;
 }
 
 /** `2 failed, 1 cancelled` for the run problems of `counts`, or empty. */
-export function problemText(counts: ExpCounts | null | undefined): string {
+function problemText(counts: ExpCounts | null | undefined): string {
   if (counts === null || counts === undefined) return '';
   return [
     counts.failed > 0 ? `${counts.failed} failed` : undefined,
@@ -120,7 +120,7 @@ export function problemText(counts: ExpCounts | null | undefined): string {
 }
 
 /** `depth=2, lr=0.1` for a parameter object, in the order the object has them. */
-export function params(value: JsonObject | null | undefined): string {
+function params(value: JsonObject | null | undefined): string {
   if (value === null || value === undefined) return '';
   return Object.entries(value)
     .map(([key, item]) => `${key}=${primitiveText(item) ?? JSON.stringify(item)}`)
@@ -128,7 +128,7 @@ export function params(value: JsonObject | null | undefined): string {
 }
 
 /** The line above the run table: state, progress, the driver, why it stopped, warnings. Kotlin: `ExperimentsPanel.summaryLine`. */
-export function summaryLine(
+function summaryLine(
   status: ExperimentStatus | null | undefined,
   statusError: string | null | undefined,
 ): string {

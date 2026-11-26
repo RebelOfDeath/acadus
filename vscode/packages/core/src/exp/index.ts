@@ -7,7 +7,6 @@ export * from './ExperimentFormat';
 export * from './ExperimentModels';
 export * from './ExperimentPromotion';
 export * from './ExperimentResultRecorder';
-export * from './jsonAccess';
 export * from './register';
 export * from './resumeInFlight';
 export * from './RunLogs';

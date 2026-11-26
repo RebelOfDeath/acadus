@@ -13,7 +13,7 @@ import type { JsonObject } from '../model/json';
 import { ACADUS_EXP_MISSING } from '../model/execution';
 import { AcadusExpKey, type ExpResult } from './AcadusExpCli';
 import { MISSING_MESSAGE } from './AcadusExpRunner';
-import { progress as progressText } from './ExperimentFormat';
+import { ExperimentFormat } from './ExperimentFormat';
 import {
   isInProgress,
   parseExperimentComparison,
@@ -373,7 +373,9 @@ export class ExperimentServiceImpl implements ExperimentService {
         failures = 0;
         const s = parseExperimentStatus(r.json);
         if (last === undefined || !sameCounts(s.counts, last.counts) || s.state !== last.state) {
-          progress.report({ message: `Experiment ${id}: ${progressText(s.counts)} runs ended` });
+          progress.report({
+            message: `Experiment ${id}: ${ExperimentFormat.progress(s.counts)} runs ended`,
+          });
           onStatus(s);
           this.notifyChanged(id);
         }

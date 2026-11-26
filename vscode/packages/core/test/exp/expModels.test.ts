@@ -4,11 +4,11 @@ import {
   isActiveSummary,
   isLocalTarget,
   isSettledSummary,
-  lastJsonLine,
   parseRunSummary,
   preselectedTarget,
   targetSummary,
 } from '../../src/exp';
+import { lastJsonLine } from '../../src/exp/jsonAccess';
 import type { JsonObject } from '../../src/model/json';
 
 const obj = (value: unknown) => JSON.parse(JSON.stringify(value)) as JsonObject;
