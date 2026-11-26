@@ -6,6 +6,7 @@ import { COMMANDS, commandTitle } from './contributes/commands';
 import { compileHub } from './latex/CompileHub';
 import { CompileReporter } from './latex/CompileReporter';
 import { Notifications } from './notifications';
+import { ProblemDiagnostics } from './problems/ProblemDiagnostics';
 import { createSharedPlatform } from './platform/createPlatform';
 import type { AcadusShell } from './shell/AcadusShell';
 import { FEATURE_ACTIVATORS } from './shell/features';
@@ -53,6 +54,13 @@ export async function activate(context: vscode.ExtensionContext): Promise<Acadus
   const workspaces = new WorkspaceManager(platform, context, CORE_REGISTRATIONS, keys);
   context.subscriptions.push(workspaces);
 
+  const problemDiagnostics = new ProblemDiagnostics();
+  context.subscriptions.push(problemDiagnostics);
+  context.subscriptions.push(
+    workspaces.onDidChange((change) => {
+      for (const removed of change.removed) problemDiagnostics.detach(removed);
+    }),
+  );
   const claimed = new Set<string>();
   const commands = new CommandRegistry<AcadusShell>(
     () => shell,
@@ -67,6 +75,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<Acadus
     resolver: workspaces.resolver,
     commands,
     contextKeys: keys,
+    problemDiagnostics,
     notifications: new Notifications({
       prompts: platform.prompts,
       log: platform.log,
