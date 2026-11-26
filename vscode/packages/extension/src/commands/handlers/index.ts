@@ -26,7 +26,6 @@ export const HANDLER_SOURCES: readonly Source[] = [
       'acadus.registerProducer',
       'acadus.declareArtifact',
       'acadus.explainFreshness',
-      'acadus.connectOverleaf',
       'acadus.openSkillRegistry',
       'acadus.zotero.resolveConflicts',
     ],

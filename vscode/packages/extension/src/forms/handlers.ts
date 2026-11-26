@@ -3,12 +3,8 @@
 import * as vscode from 'vscode';
 import {
   BibSyncServiceKey,
-  embeddedOverleafToken,
   explainFreshness as buildFreshnessReport,
   ManifestWriteServiceKey,
-  normalizeOverleafUrl,
-  OverleafCredentialsKey,
-  OverleafSyncServiceKey,
   paperTemplateFromId,
   PERSONAL_ZOTERO_LIBRARY,
   ProjectScaffolderKey,
@@ -31,7 +27,6 @@ import { targetFolder, targetWorkspace } from '../commands/targets';
 import type { AcadusShell } from '../shell/AcadusShell';
 import { freshnessView } from './freshness';
 import { migrationSummary } from './migrationText';
-import { connectOverleafFlow, type OverleafConnectPort } from './overleafConnect';
 import { declareArtifactFlow, registerProducerFlow } from './producerFlows';
 import { registerForms, type FormsService } from './registerForms';
 import { searchZotero } from './quickPicks';
@@ -119,7 +114,9 @@ async function initializeProject(shell: AcadusShell, argument?: unknown): Promis
     });
     return;
   }
-  if (values.connectOverleaf) await connectOverleaf(shell, workspace);
+  // Connect to Overleaf is its own command (the Overleaf handlers connect the folder).
+  if (values.connectOverleaf)
+    await vscode.commands.executeCommand('acadus.connectOverleaf', folder.uri);
   const result = { created: report.created, skipped: report.skipped };
   void prompts.notify({
     level: 'info',
@@ -245,37 +242,6 @@ async function explainFreshness(shell: AcadusShell, argument?: unknown): Promise
     regenerate: () =>
       Promise.resolve(vscode.commands.executeCommand('acadus.regenerateElement', id)),
   });
-}
-
-// ------------------------------------------------------------------------------------------------ Overleaf
-
-function overleafPort(workspace: AcadusWorkspace): OverleafConnectPort {
-  const credentials = workspace.get(OverleafCredentialsKey);
-  const sync = workspace.get(OverleafSyncServiceKey);
-  return {
-    normalize: normalizeOverleafUrl,
-    embeddedToken: embeddedOverleafToken,
-    defaultToken: () => credentials.resolveDefaultToken(),
-    save: async (remoteUrl, token) => {
-      await workspace.platform.settings.update('acadus.overleaf.remoteUrl', remoteUrl, 'workspace');
-      await credentials.storeToken(remoteUrl, token === '' ? null : token);
-      await sync.ensureShadowIgnored();
-    },
-  };
-}
-
-async function connectOverleaf(shell: AcadusShell, argument?: unknown): Promise<void> {
-  const workspace =
-    argument && typeof argument === 'object' && 'platform' in argument
-      ? (argument as AcadusWorkspace)
-      : await targetWorkspace(shell, argument);
-  if (!workspace) return;
-  const current = workspace.platform.settings.get('acadus.overleaf.remoteUrl');
-  await connectOverleafFlow(
-    shell.platform.prompts,
-    overleafPort(workspace),
-    current ? { currentUrl: current } : {},
-  );
 }
 
 // --------------------------------------------------------------------------------------- Skill registry
@@ -425,7 +391,6 @@ export const FORM_HANDLERS: Readonly<Record<string, Handler>> = {
   'acadus.registerProducer': registerProducer,
   'acadus.declareArtifact': declareArtifact,
   'acadus.explainFreshness': explainFreshness,
-  'acadus.connectOverleaf': connectOverleaf,
   'acadus.openSkillRegistry': openSkillRegistry,
   'acadus.zotero.resolveConflicts': resolveBibConflicts,
 };
