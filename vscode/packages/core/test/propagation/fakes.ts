@@ -28,7 +28,10 @@ import type {
 } from '../../src/model/provenance';
 import type { ManifestProblem } from '../../src/model/problems';
 import { sha256Hash } from '../../src/node';
-import type { VcsProvenance } from '../../src/propagation';
+import {
+  type VcsProvenanceService,
+  VcsProvenanceServiceKey,
+} from '../../src/git/VcsProvenanceService';
 import { latexWorkspace, type LatexTestWorkspace } from '../latex/helpers';
 import { registerGroundingServices } from '../../src/grounding';
 import { registerPropagationServices, PropagationServiceImpl } from '../../src/propagation';
@@ -330,7 +333,7 @@ export class FakeRewrite implements AiRewriteService {
   }
 }
 
-export class FakeVcs implements VcsProvenance {
+export class FakeVcs implements VcsProvenanceService {
   commit: string | null = 'abc1234';
   dirty = false;
   currentCommit(): Promise<string | null> {
@@ -361,6 +364,7 @@ export function propagationFixture(
   setup: (fixture: PropagationFixture) => void = () => undefined,
 ): PropagationFixture {
   const holder: Partial<PropagationFixture> = {};
+  const vcs = new FakeVcs();
   const fakes: ServiceRegistration = (registry) => {
     registry.register(
       FingerprintServiceKey,
@@ -373,12 +377,11 @@ export function propagationFixture(
     registry.register(StalenessDetectorKey, (ws) => (holder.staleness = new FakeStaleness(ws)));
     registry.register(ExecutionServiceKey, () => (holder.execution = new FakeExecution()));
     registry.register(AiRewriteServiceKey, () => (holder.rewrite = new FakeRewrite()));
+    registry.register(VcsProvenanceServiceKey, () => vcs);
   };
   const ctx = latexWorkspace(files, {
     registrations: [registerGroundingServices, registerPropagationServices, fakes],
   });
-  // The propagation service is built directly so the fake VCS replaces the git command line.
-  const vcs = new FakeVcs();
   ctx.workspace.get(ExecutionServiceKey);
   ctx.workspace.get(AiRewriteServiceKey);
   const fixture = {
@@ -389,7 +392,7 @@ export function propagationFixture(
     execution: ctx.workspace.get(ExecutionServiceKey) as FakeExecution,
     rewrite: ctx.workspace.get(AiRewriteServiceKey) as FakeRewrite,
     vcs,
-    propagation: new PropagationServiceImpl(ctx.workspace, { vcs }),
+    propagation: new PropagationServiceImpl(ctx.workspace),
     write: (relative: string, text: string) => ctx.platform.fs.writeFile(ctx.abs(relative), text),
     read: (relative: string) => ctx.platform.fs.readText(ctx.abs(relative)),
   };

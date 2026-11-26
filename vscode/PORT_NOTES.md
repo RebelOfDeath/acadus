@@ -670,16 +670,6 @@ Use `kind: difference` when VS Code forces a change. Use `kotlin-looks-wrong` wh
 - What was done: The error is logged and the step is skipped: the attempt counts in `rewriteAttempts`, the values file and the fingerprint are still written, and a compile still runs. A cancelled operation stops asking the model for the remaining paragraphs and finishes the propagation.
 - Workstream: C3
 
-### Propagation reads the repository state through its own small interface
-
-- Kind: difference
-- Area: MAN-16
-- Kotlin: `adapters/VcsProvenanceService.kt`, `engine/PropagationService.kt`:99
-- TypeScript: `packages/core/src/propagation/VcsProvenance.ts`
-- What differs or looks wrong: Kotlin asks the IDE's Git integration for the current revision (first 7 characters) and whether staged or tracked changes exist. Core has no port for it.
-- What was done: `VcsProvenance` (`currentCommit`, `isDirty`) with a default over `git rev-parse HEAD` and `git status --porcelain --untracked-files=no`, run in the workspace folder. Untracked files do not make a run dirty, as in the IDE's change list. The fingerprint version is written as 2, a constant in the propagation code until workstream C1 exports one.
-- Workstream: C3
-
 ### A magic comment must name a file
 
 - Kind: difference
