@@ -102,6 +102,8 @@ export interface ExpRunOptions {
   timeoutMs?: number;
   /** Ends the process when cancelled. */
   token?: CancellationToken;
+  /** The project the command is about (`--project` and the working directory). Default: the workspace folder; a worktree for a smoke run. */
+  root?: string;
 }
 
 export const DEFAULT_COMMAND_TIMEOUT_MS = 60_000;
@@ -223,9 +225,10 @@ export class AcadusExpCli implements AcadusExp {
     args: readonly string[],
     options: ExpRunOptions = {},
   ): Promise<ExpResult> {
+    const root = options.root ?? this.workspace.root;
     const result = await this.process.run({
-      argv: expArgv(executable, this.workspace.root, args),
-      cwd: this.workspace.root,
+      argv: expArgv(executable, root, args),
+      cwd: root,
       timeoutMs: options.timeoutMs ?? DEFAULT_COMMAND_TIMEOUT_MS,
       token: options.token ?? NEVER_CANCELLED,
     });

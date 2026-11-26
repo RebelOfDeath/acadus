@@ -1,9 +1,26 @@
 import type { ServiceRegistration } from '../contracts/workspace';
 import { AcadusExpCli, AcadusExpKey } from './AcadusExpCli';
+import { RunMonitorKey, RunMonitorService } from './RunMonitorService';
+import { DEFAULT_POLL_POLICY, type PollPolicy, PollPolicyKey } from './RunWatcher';
 import { TargetCatalogImpl, TargetCatalogKey } from './TargetCatalog';
 
-/** Registers the acadus-exp CLI wrapper and the target catalog. */
-export const registerExpServices: ServiceRegistration = (registry) => {
-  registry.register(AcadusExpKey, (workspace) => new AcadusExpCli(workspace));
-  registry.register(TargetCatalogKey, (workspace) => new TargetCatalogImpl(workspace));
-};
+export interface ExpRegistrationOptions {
+  /** How often runs and experiments are asked for their state. Tests pass a fast policy. */
+  pollPolicy?: PollPolicy;
+}
+
+/**
+ * The acadus-exp services of one workspace: the CLI wrapper, the target catalog, the run monitor and the poll policy.
+ * Registering twice throws, so pass the options to this function once instead of replacing a key.
+ */
+export function createExpRegistration(options: ExpRegistrationOptions = {}): ServiceRegistration {
+  return (registry) => {
+    registry.register(PollPolicyKey, () => options.pollPolicy ?? DEFAULT_POLL_POLICY);
+    registry.register(AcadusExpKey, (workspace) => new AcadusExpCli(workspace));
+    registry.register(TargetCatalogKey, (workspace) => new TargetCatalogImpl(workspace));
+    registry.register(RunMonitorKey, (workspace) => new RunMonitorService(workspace));
+  };
+}
+
+/** {@link createExpRegistration} with the default poll policy. */
+export const registerExpServices: ServiceRegistration = createExpRegistration();
