@@ -13,6 +13,7 @@ import {
 import {
   FakeAcadusKb,
   type FakeAcadusKbOptions,
+  HOSTILE_DIR_PREFIX,
   InMemorySecrets,
   InMemorySettings,
   InMemoryStateStore,
@@ -65,6 +66,8 @@ export interface KbTestOptions {
   /** Settings of the workspace layer. */
   workspaceSettings?: SettingValues;
   files?: Record<string, string>;
+  /** A project folder whose name has spaces, non-ASCII letters and an astral character. */
+  hostile?: boolean;
   /** Replace the `/api/me` client of the service. */
   serverClient?: Pick<KbServerClient, 'me'>;
   registrations?: readonly ServiceRegistration[];
@@ -75,7 +78,7 @@ export interface KbTestOptions {
  * as `acadus-kb`. Settings, state, secrets and prompts are the in-memory doubles.
  */
 export async function kbWorkspace(options: KbTestOptions = {}): Promise<KbTestWorkspace> {
-  const root = await tempDir('acadus-kb-project-');
+  const root = await tempDir(options.hostile ? HOSTILE_DIR_PREFIX : 'acadus-kb-project-');
   const home = await tempDir('acadus-kb-home-');
   const toolDir = await tempDir('acadus-kb-tool-');
   const fake = await FakeAcadusKb.create(toolDir, options.fake);

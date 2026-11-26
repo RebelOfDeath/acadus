@@ -159,6 +159,11 @@ export class FakeAcadusKb {
     return (await this.lines('says.log')).map((l) => JSON.parse(l) as string[]);
   }
 
+  /** What `agent install` does: `success` (default), `partial` (the skill landed, Claude Code was not reachable), or `failure`. */
+  async agentMode(mode: 'success' | 'partial' | 'failure'): Promise<void> {
+    await writeFile(path.join(this.dir, 'agent-mode'), mode);
+  }
+
   /** `ok` (default), `stale401`, or `offline`. */
   async pullMode(mode: 'ok' | 'stale401' | 'offline'): Promise<void> {
     await writeFile(path.join(this.dir, 'pull-mode'), mode);
@@ -275,14 +280,19 @@ if (cmd === 'init') {
   fs.mkdirSync(path.join(root, 'papers'), { recursive: true });
   out({ status: 'success', root });
 } else if (cmd === 'agent') {
+  const mode = (read('agent-mode') || 'success').trim();
+  if (mode === 'failure') fail({ status: 'failure', reason: 'could not write the skill' });
   const skill = path.join(process.cwd(), '.claude', 'skills', 'acadus-kb');
   fs.mkdirSync(skill, { recursive: true });
   fs.writeFileSync(path.join(skill, 'SKILL.md'), '---\\nname: acadus-kb\\n---\\n');
+  if (mode === 'partial') fail({ status: 'partial', steps: ['copy the skill'] });
   out({ status: 'success', steps: ['copy the skill', 'claude mcp add --scope local acadus-kb'] });
 } else if (cmd === 'kind') {
   out({ status: 'success', kind: 'personal' });
 } else if ((cmd === 'sync' || cmd === 'add') && args.includes('--plan')) {
   out({ status: 'success', plan: { intake: 2, cards_planned: 3, estimated_cost_usd: 0.75 } });
+} else if (cmd === 'sync' || cmd === 'add') {
+  out({ status: 'success', ran: cmd });
 } else if (cmd === 'upstreams') {
   const ups = upstreams();
   if (ups.some((u) => u.name === 'reject-me')) fail({ status: 'failure', reason: 'upstreams entry 1: the name reject-me is not accepted' });
