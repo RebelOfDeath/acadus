@@ -7,3 +7,5 @@ export * from './contracts';
 export * from './runtime';
 export * from './node';
 export * from './kb';
+export * from './trajectory';
+export * from './ideation';

@@ -32,6 +32,18 @@ export function contentOrNull(value: unknown): string | undefined {
   return undefined;
 }
 
+/**
+ * The text of a YAML or JSON scalar (`toString()` in Kotlin): strings, numbers, booleans and dates;
+ * `undefined` for `null`, objects and arrays, which Kotlin would print as noise.
+ */
+export function scalarText(value: unknown): string | undefined {
+  if (typeof value === 'string') return value;
+  if (typeof value === 'number' || typeof value === 'boolean' || typeof value === 'bigint')
+    return String(value);
+  if (value instanceof Date) return value.toISOString();
+  return undefined;
+}
+
 /** A string value only (Kotlin: a primitive with `isString`). */
 export function stringOrNull(value: unknown): string | undefined {
   return typeof value === 'string' ? value : undefined;
