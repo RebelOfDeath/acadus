@@ -1,5 +1,7 @@
 import type { ServiceRegistration } from '../contracts/workspace';
 import { AcadusExpCli, AcadusExpKey } from './AcadusExpCli';
+import { AcadusExpInstallerImpl, AcadusExpInstallerKey } from './AcadusExpInstaller';
+import { ExperimentServiceImpl, ExperimentServiceKey } from './ExperimentService';
 import { RunMonitorKey, RunMonitorService } from './RunMonitorService';
 import { DEFAULT_POLL_POLICY, type PollPolicy, PollPolicyKey } from './RunWatcher';
 import { TargetCatalogImpl, TargetCatalogKey } from './TargetCatalog';
@@ -10,7 +12,8 @@ export interface ExpRegistrationOptions {
 }
 
 /**
- * The acadus-exp services of one workspace: the CLI wrapper, the target catalog, the run monitor and the poll policy.
+ * The acadus-exp services of one workspace: the CLI wrapper, the target catalog, the run monitor, the installer, the
+ * experiment service and the poll policy.
  * Registering twice throws, so pass the options to this function once instead of replacing a key.
  */
 export function createExpRegistration(options: ExpRegistrationOptions = {}): ServiceRegistration {
@@ -19,6 +22,8 @@ export function createExpRegistration(options: ExpRegistrationOptions = {}): Ser
     registry.register(AcadusExpKey, (workspace) => new AcadusExpCli(workspace));
     registry.register(TargetCatalogKey, (workspace) => new TargetCatalogImpl(workspace));
     registry.register(RunMonitorKey, (workspace) => new RunMonitorService(workspace));
+    registry.register(AcadusExpInstallerKey, (workspace) => new AcadusExpInstallerImpl(workspace));
+    registry.register(ExperimentServiceKey, (workspace) => new ExperimentServiceImpl(workspace));
   };
 }
 
