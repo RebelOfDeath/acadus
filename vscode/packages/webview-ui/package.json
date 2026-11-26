@@ -21,7 +21,10 @@
   },
   "exports": {
     "./protocol": "./src/protocol/index.ts",
-    "./views/*": "./src/views/*.ts"
+    "./views/*": "./src/views/*.ts",
+    "./trajectory/*": "./src/trajectory/*.ts",
+    "./kbtab/*": "./src/kbtab/*.ts",
+    "./feedback/*": "./src/feedback/*.ts"
   },
   "sideEffects": [
     "**/*.css"

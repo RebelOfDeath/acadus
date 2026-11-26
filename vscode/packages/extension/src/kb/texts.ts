@@ -49,11 +49,3 @@ export function isKnowledgeBaseFile(fileName: string): boolean {
 export function hostedLabel(name: string, url: string): string {
   return `${name} (${url})`;
 }
-
-/** The idea an acadus-kb route names: `x/ideation/idea/<id>`; nothing for any other route. */
-export const IDEA_ID_PATTERN = /idea-[a-z0-9-]+-[a-z2-7]{6}/;
-
-export function ideaIdOfHash(hash: string): string | undefined {
-  const match = /#\/x\/ideation\/idea\/(idea-[a-z0-9-]+-[a-z2-7]{6})(?![a-z0-9-])/.exec(hash);
-  return match?.[1];
-}
