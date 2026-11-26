@@ -1371,3 +1371,83 @@ Use `kind: difference` when VS Code forces a change. Use `kotlin-looks-wrong` wh
 - What differs or looks wrong: `ideation result add` records who acted, like `suggest`, `propose-edit`, `session new` and `say`. The plugin runs the other four through `asSomeone`, which answers "who is acting?" with the project's git `user.email` as `--user`. `recordResult` and `recordResultWithArgs` run the command once, so a knowledge base with no git user of its own (a linked folder outside a repository) refuses every result.
 - What was done: Both use the same retry. Without a git user the refusal comes back as it did. The arguments of the first call are the ones the Kotlin tests pin.
 - Workstream: C6
+
+### Knowledge base tab: a webview page with a frame, and two additions to the proxy's bridge
+
+- Kind: difference
+- Area: KB-34, KB-35, KB-36, ACT-79, ACT-80
+- Kotlin: `ui/kb/KnowledgeBaseEditor.kt`
+- TypeScript: `packages/extension/src/kb/KnowledgeBaseTabs.ts`, `packages/extension/src/kb/KbTabController.ts`, `packages/webview-ui/src/kbtab/`, `packages/core/src/kb/KbProxy.ts` (bridge script, `allowHost`)
+- What differs or looks wrong: The plugin embeds a browser (JCEF) and adds the token header to its requests, intercepts navigation and popups, and reads the page's address for the Plan from idea and Trajectory buttons. A webview cannot do any of that for a page it frames.
+- What was done: The tab is a webview panel with a toolbar page of the kit and a frame that loads the page from the reverse proxy of core (decision L8, `asExternalUri` of the proxy's address, `frame-src` in the page's policy names exactly that origin). The page tells the frame the theme and the route by `postMessage` (no reload). Two additions to the proxy's bridge script, which runs in the framed page: it reports its location (`#/...`) on load and on each hash change, so the toolbar knows the idea on screen (parity item KB-36), and it hands clicks on links and `window.open` calls that leave its origin to the parent (`acadus-open-external`), which opens them in the system browser and keeps the tab where it is (KB-35). `KbReverseProxy.allowHost` accepts the host name of a forwarded address after the proxy has started, since a forwarded address can contain the port. These three edits are in core (workstream C6's folder) and are covered by `packages/core/test/kb/KbProxyBridge.test.ts`. The frame is sandboxed without `allow-popups` and `allow-top-navigation`. The panel keeps its page while hidden (`retainContextWhenHidden`), since the page is a live application with running jobs; it has no serializer, so it is not restored after a reload. A start failure shows a screen with the buttons that fit the reason (Retry, Copy Install Command and Open Settings when acadus-kb is missing, Sign In when the server rejects the token).
+- Workstream: E6
+
+### Set Up Literature Knowledge Base asks with a quick pick
+
+- Kind: difference
+- Area: KB-25
+- Kotlin: `actions/kb/KnowledgeBaseActions.kt:106` (`SetUpKnowledgeBaseAction`)
+- TypeScript: `packages/extension/src/kb/flows.ts` (`setUpKnowledgeBase`)
+- What differs or looks wrong: The plugin shows one dialog with the explanation and three buttons (Create in ..., Link Existing..., Cancel). `Prompts` has a two-button `confirm` and no three-button message.
+- What was done: A quick pick with two rows, "Create in <path>" and "Link Existing...", whose title carries the explanation. Dismissing it is Cancel. The texts of the other prompts and notices are the plugin's. The no-subscription message of Open Subscribed Knowledge Base names the command Update Knowledge Base Subscriptions in place of the plugin's "Settings > Tools > Acadus" path.
+- Workstream: E6
+
+### Server sign-in checks the token before it keeps it
+
+- Kind: difference
+- Area: ACT-108, KB-19
+- Kotlin: `settings/AcadusConfigurable.kt` (`testKbServer`, `signOutOfKbServer`, `updateKbSubscriptions`), `settings/KbServerCredentials.kt`
+- TypeScript: `packages/extension/src/kb/accounts.ts`
+- What differs or looks wrong: The settings page keeps the typed token in the form and stores it when the settings are applied, and Test connection is a separate button. VS Code has no such form.
+- What was done: Sign In to Knowledge Base Server asks for the address and the token, checks the token with `/api/me`, and stores it in SecretStorage only when the server accepts it. A rejected, unreachable or malformed answer stores nothing and reports the server's own message, which never contains the token. The report is the plugin's text (`Signed in as <email>; N knowledge base(s) readable.`). Sign Out and Update Knowledge Base Subscriptions follow the plugin (confirmation, token and list entry removed, subscriptions kept; subscribe the checked ones and unsubscribe the unchecked ones that were subscribed).
+- Workstream: E6
+
+### Plan and record banners are CodeLenses that read the editor
+
+- Kind: difference
+- Area: IMP-22, IMP-23, XC-25
+- Kotlin: `ui/implementation/PlanEditorNotification.kt`, `ui/implementation/ImplementationRecordNotification.kt`
+- TypeScript: `packages/extension/src/implementation/lensModel.ts`, `packages/extension/src/implementation/codeLens.ts`
+- What differs or looks wrong: IntelliJ shows an editor banner with links. VS Code has no banner API.
+- What was done: CodeLenses on line 1 with the banner's texts: the sentence as the first lens, without a command, then one lens per action. The lenses are computed from the text of the editor, so a status edited in the front matter changes them as it is typed, where the plugin reads the file from disk when it opens. Changes on disk refresh them (debounced by 150 ms). Approve Plan saves the plan file first when the editor holds unsaved edits, so the approval reads what the person sees.
+- Workstream: E6
+
+### Offering "Mark plan implemented" repeats until the branch is merged (FIXED)
+
+- Kind: kotlin-looks-wrong
+- Area: IMP-21, XC-52
+- Kotlin: `ui/implementation/ImplementationFlows.kt:176` (`offerMerged`)
+- TypeScript: `packages/extension/src/implementation/flows.ts` (`MergedOffer`)
+- What differs or looks wrong: `offerMerged` adds a plan to its once-per-session set (`offered.add(plan.id)`) before it asks `isMerged`. A plan that is not merged at the first repository change is therefore never offered again in that session, so the notification never appears for the common case of merging after the first commit or checkout.
+- What was done: FIXED. A plan joins the set when its offer is made, so it is checked again at every later change until it is merged and offered once. A check that fails counts as not merged and is repeated. Checks that arrive while one runs are merged into one more run. Tests: `FIXED: a plan that was not merged at the first check is offered once it is merged`.
+- Workstream: E6
+
+### Review Implementation and the commit range diff open in the read-only review editor
+
+- Kind: difference
+- Area: IMP-19, IDX-31, ACT-23
+- Kotlin: `ui/implementation/ReviewDiff.kt`, `ui/implementation/ImplementationFlows.kt` (`review`)
+- TypeScript: `packages/extension/src/implementation/branchDiff.ts`
+- What differs or looks wrong: The plugin opens one IDE diff per changed file with the titles "Base <8>" and "Branch <8>".
+- What was done: One review editor in read-only mode (decision L11, `ReviewService.review(request, { readOnly: true })`) with one entry per changed file, the base content on the current side and the branch content on the incoming side (`null` for a file that is added or deleted). The record files under `.acadus/implementations/` are left out as before, and the summary names the first 8 characters of both commits. Nothing is applied from it. The editor shows the diff of each file with its own file name, so a run's files list in the review editor's file list.
+- Workstream: E6
+
+### Trajectory targets that reach other views use their commands
+
+- Kind: difference
+- Area: IDX-31, ACT-77
+- Kotlin: `ui/TrajectoryTab.kt` (`TrajectoryNavigator`)
+- TypeScript: `packages/extension/src/kb/runtime.ts` (`trajectoryEnvironment`), `packages/extension/src/kb/trajectory/flows.ts`
+- What differs or looks wrong: The plugin selects the experiment in its Experiments tab and opens a run's logs from the Runs tab.
+- What was done: An experiment target opens `.acadus/experiments/<id>.yaml` (through `acadus.experiments.openFile` when that command has a handler) and warns `Experiment <id> is not in the Experiments tab (it needs the acadus-exp runner).` when the file does not exist. A run target runs `acadus.openRunLogs` and says `Run <id> has no log files.` when it answers `false` or has no handler. The context menu of a row with several targets is the `webview/context` entry of `acadus.trajectory.openTarget` with a quick pick. Times of the table are written in the time zone of the webview, the person's own, in the form `yyyy-MM-dd HH:mm`.
+- Workstream: E6
+
+### Discuss Result has a command
+
+- Kind: difference
+- Area: IDX-35, ACT-95
+- Kotlin: `ui/DiscussResultFlow.kt` (reached from the Result recorded notification and the `acadus_discuss_result` tool)
+- TypeScript: `packages/extension/src/kb/handlers.ts` (`acadus.discussResult`), `packages/extension/src/kb/discuss.ts`, `packages/extension/contributions/kb.json`
+- What differs or looks wrong: The plugin has no menu entry for the flow.
+- What was done: The flow of core (`discussResult`, `offerDiscussResult`) is unchanged. The command `acadus.discussResult` with `{ resultId, outcome?, statement?, tests?, message? }` runs it for any caller (Record Result, an agent tool): with `message` the person is first told and offered Discuss this result, without it the session starts at once. The palette entry asks for a result id. Nothing is sent to a model without the confirmation of the flow, which names the estimated cost.
+- Workstream: E6
