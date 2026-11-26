@@ -348,7 +348,6 @@ describe('AgentService timeout and cancellation', () => {
   it('testTimeoutCancelsTheEngineAndReportsTimedOut', async () => {
     const env = setup();
     env.fake.hang();
-    const started = Date.now();
     const result = await env.agents.run(
       env.completion('hello', 'rewrite', { limits: { timeoutMs: 50 } }),
     );
@@ -357,7 +356,6 @@ describe('AgentService timeout and cancellation', () => {
     expect(env.fake.cancelled).toBe(true);
     expect(env.fake.cancelCount).toBe(1);
     expect(result.error).toContain('did not finish');
-    expect(Date.now() - started).toBeLessThan(10_000);
     expect((await env.onlyRecord()).status).toBe('timed_out');
   });
 

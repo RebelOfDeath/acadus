@@ -7,6 +7,7 @@ const FILES: Readonly<Record<string, string>> = {
   inactive: 'inactive.test.js',
   multiroot: 'multiroot.test.js',
   import: 'importSettings.test.js',
+  review: 'review.test.js',
   compile: 'compile.test.js',
   iris: 'iris.test.js',
   overleaf: 'overleaf.test.js',

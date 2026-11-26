@@ -1,8 +1,8 @@
 // Starts VS Code with the extension and runs the suites in test/suite/ inside it, one window per suite.
 //
 // Suites (see SUITES below): `active` (a folder with a manifest), `inactive` (a folder without one),
-// `multiroot` (a workspace file with several folders), `import` (a PyCharm project), `views` (the sidebar views
-// over fake services, in the iris example).
+// `multiroot` (a workspace file with several folders), `import` (a PyCharm project), `review` (the review
+// editor and the forms in the active project), `views` (the sidebar views over fake services, in the iris example).
 //
 // Environment:
 //   ACADUS_VSCODE_PATH     use this VS Code executable instead of downloading one
@@ -115,6 +115,13 @@ const SUITES: readonly SuiteDefinition[] = [
       // The third folder is only created here; the suite adds it by path from ACADUS_EXTRA_FOLDER.
       process.env['ACADUS_EXTRA_FOLDER'] = extra.dir;
       return { target: file, projects: [tracked, plain, extra], scratch };
+    },
+  },
+  {
+    name: 'review',
+    async open() {
+      const project = await createTempProject(path.join(fixturesRoot, 'tiny-project'), hostile);
+      return { target: project.dir, projects: [project] };
     },
   },
   {

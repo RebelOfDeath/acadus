@@ -29,6 +29,8 @@ import {
   registerImplementationServices,
   renderPlan,
 } from '../../src/implementation';
+import { registerExecServices } from '../../src/exec';
+import { registerExpServices } from '../../src/exp';
 import { registerManifestServices } from '../../src/manifest';
 import {
   createAgentTestWorkspace,
@@ -304,6 +306,8 @@ export async function createHarness(
     },
     registrations: [
       registerManifestServices,
+      registerExecServices,
+      registerExpServices,
       registerImplementationServices,
       (registry) => {
         if (!options.withoutKb) registry.register(ImplementationKbKey, () => kb);
