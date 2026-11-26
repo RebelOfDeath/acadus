@@ -7,18 +7,20 @@ export interface DiagnosticSpec {
   readonly message: string;
   readonly start: { readonly line: number; readonly character: number };
   readonly end: { readonly line: number; readonly character: number };
-  /** `unknown-artifact`, `stale-artifact` or `manifest-problem`. */
+  /** `unknown-artifact` or `stale-artifact`. */
   readonly code: string;
 }
 
 /** Diagnostics by project-relative file, in the order they were found. */
 export type DiagnosticsByFile = ReadonlyMap<string, readonly DiagnosticSpec[]>;
 
+/** The manifest, where problems with no file of their own are shown. */
 export const MANIFEST_FILE = '.acadus/manifest.yaml';
 
 /**
- * The Problems panel entries for a snapshot (parity item PRV-35): an error for each manifest or graph problem
- * and for each binding whose artifact is not declared, and a warning for each binding of a stale artifact.
+ * The Problems panel entries for a snapshot (parity item PRV-35): an error for each binding whose artifact is not
+ * declared, and a warning for each binding of a stale artifact. Manifest and graph problems are not here: the shell
+ * publishes them at their lines (`src/problems`), and the Issues view lists them.
  * `readText` gives the text a file has in the editor (offsets refer to it), or `undefined` when it cannot be
  * read, in which case the diagnostic goes to the first line.
  */
@@ -48,16 +50,6 @@ export async function computeDiagnostics(
       end: positionFromOffset(content, Math.max(startOffset, endOffset)),
     };
   };
-
-  const zero = { start: { line: 0, character: 0 }, end: { line: 0, character: 0 } };
-  for (const problem of snapshot.problems) {
-    add(problem.path || MANIFEST_FILE, {
-      severity: 'error',
-      message: problem.message,
-      code: 'manifest-problem',
-      ...zero,
-    });
-  }
 
   const declared = new Set(snapshot.graph.producers.flatMap((p) => p.artifacts.map((a) => a.id)));
   const staleReason = new Map(

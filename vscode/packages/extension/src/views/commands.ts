@@ -7,7 +7,7 @@ import {
   shouldAskForTarget,
 } from '@acadus/core';
 import { pickTarget } from '../forms/quickPicks';
-import { toCheckResult, toTargetList } from './targetAdapter';
+import { toCheckResult, toTargetList } from '../exp/targetAdapter';
 import { artifactIdFrom, producerIdFrom, runIdFrom, stringArgument } from './arguments';
 import { OPEN_FILE_COMMAND } from './commandIds';
 import { openProjectFile } from './files';
@@ -27,8 +27,6 @@ export interface CommandContext {
   /** Replace the default regenerate flow (E1's flow with the rewrite review) when the shell provides one. */
   /** Tell the Zotero view to reload (`acadus.zotero.refresh`, after adding or removing a reference). */
   readonly reloadZotero: (scope: 'all' | 'tracked') => void;
-  /** Move focus to the search box of the Zotero view. */
-  readonly focusZoteroSearch: () => void;
   readonly regenerate?: (
     workspace: AcadusWorkspace,
     producerId: string,
@@ -112,44 +110,35 @@ async function openIssue(context: CommandContext, issue: Issue): Promise<void> {
   }
 }
 
-/** Open the stderr file of a run, else its stdout. Kotlin: `openRunLogs`. `false` when there is none. */
-export async function openRunLogs(context: CommandContext, runId: string): Promise<boolean> {
-  const workspace = currentWorkspace(context);
-  const ports = context.hub.context?.ports;
-  if (!workspace || !ports) return false;
-  const entry = await ports.runs.find(runId);
-  const name = entry?.stderrFile ?? entry?.stdoutFile;
-  // A name from a record must stay inside .acadus/runs.
-  if (!name || /[\\/]/.test(name) || name.includes('..')) return false;
-  return await openProjectFile(workspace, { path: `.acadus/runs/${name}` }, { preview: false });
-}
-
 async function afterRunAction(
   workspace: AcadusWorkspace,
   result: { ok: boolean; message?: string },
 ): Promise<void> {
-  if (!result.ok && result.message) void vscode.window.showWarningMessage(result.message);
+  if (!result.ok && result.message) {
+    void workspace.platform.prompts.notify({ level: 'warning', message: result.message });
+  }
   workspace.platform.events.emit('runsChanged');
 }
 
 async function exportRun(context: CommandContext, runId: string): Promise<void> {
-  const context_ = context.hub.context;
-  if (!context_) return;
-  const result = await vscode.window.withProgress(
-    { location: vscode.ProgressLocation.Window, title: 'Exporting run for acadus-kb' },
-    () => context_.ports.runs.export(runId),
+  const view = context.hub.context;
+  if (!view) return;
+  const prompts = view.workspace.platform.prompts;
+  const result = await prompts.withProgress(
+    { title: 'Exporting run for acadus-kb', location: 'window', cancellable: false },
+    () => view.ports.runs.export(runId),
   );
-  if (result.ok) {
-    const open = 'Open File';
-    const answer = await vscode.window.showInformationMessage(
-      `Run exported for acadus-kb: ${result.path}`,
-      open,
-    );
-    if (answer === open)
-      await openProjectFile(context_.workspace, { path: result.path }, { preview: false });
-  } else {
-    void vscode.window.showWarningMessage(`Run not exported: ${result.message}`);
+  if (!result.ok) {
+    await prompts.notify({ level: 'warning', message: `Run not exported: ${result.message}` });
+    return;
   }
+  const answer = await prompts.notify({
+    level: 'info',
+    message: `Run exported for acadus-kb: ${result.path}`,
+    actions: [{ id: 'open', label: 'Open File' }],
+  });
+  if (answer === 'open')
+    await openProjectFile(view.workspace, { path: result.path }, { preview: false });
 }
 
 /**
@@ -280,31 +269,24 @@ type Handler = (...args: unknown[]) => unknown;
 /** The commands of the Provenance, Issues and Runs views, and the internal commands tree items run. */
 export function registerCoreViewCommands(context: CommandContext): Disposable[] {
   const { host } = context;
-  // Commands that tree items and links run. They have no palette entry and no contribution, so the shell's
-  // table does not know them and they are registered with the editor directly.
-  const internal: Record<string, Handler> = {
-    [OPEN_NODE_COMMAND]: (node) => openNode(context, node as ProvenanceNode),
-    [OPEN_ISSUE_COMMAND]: (issue) => openIssue(context, issue as Issue),
-    [OPEN_FILE_COMMAND]: async (path, offset) => {
-      const workspace = currentWorkspace(context);
-      const relative = stringArgument(path);
-      if (!workspace || !relative) return false;
-      return await openProjectFile(workspace, {
-        path: relative,
-        ...(typeof offset === 'number' ? { offset } : {}),
-      });
-    },
-  };
-  const table: Record<string, Handler> = {
+  const internal = internalHandlers(context);
+  return [
+    ...Object.entries(internal).map(([id, handler]) => {
+      const registration = vscode.commands.registerCommand(id, handler);
+      return { dispose: () => void registration.dispose() };
+    }),
+    ...registerAll(host, coreViewHandlers(context)),
+  ];
+}
+
+/** The handlers of the contributed commands of the Provenance, Issues and Runs views, and of the targets. */
+export function coreViewHandlers(context: CommandContext): Record<string, Handler> {
+  return {
     'acadus.goToManuscript': async (argument) => {
       const workspace = currentWorkspace(context);
       const artifactId = artifactIdFrom(argument);
       if (!workspace) return await noProject();
       if (artifactId) await openArtifact(context, workspace, artifactId);
-    },
-    'acadus.openRunLogs': (argument) => {
-      const runId = runIdFrom(argument);
-      return runId ? openRunLogs(context, runId) : false;
     },
     'acadus.cancelRun': async (argument) => {
       const view = context.hub.context;
@@ -337,13 +319,23 @@ export function registerCoreViewCommands(context: CommandContext): Disposable[] 
     'acadus.regenerateOnTarget': (argument) => regenerateOnTarget(context, argument),
     'acadus.checkTarget': (argument) => checkTarget(context, argument),
   };
-  return [
-    ...Object.entries(internal).map(([id, handler]) => {
-      const registration = vscode.commands.registerCommand(id, handler);
-      return { dispose: () => void registration.dispose() };
-    }),
-    ...registerAll(host, table),
-  ];
+}
+
+/** The commands that tree items and links run. */
+function internalHandlers(context: CommandContext): Record<string, Handler> {
+  return {
+    [OPEN_NODE_COMMAND]: (node) => openNode(context, node as ProvenanceNode),
+    [OPEN_ISSUE_COMMAND]: (issue) => openIssue(context, issue as Issue),
+    [OPEN_FILE_COMMAND]: async (path, offset) => {
+      const workspace = currentWorkspace(context);
+      const relative = stringArgument(path);
+      if (!workspace || !relative) return false;
+      return await openProjectFile(workspace, {
+        path: relative,
+        ...(typeof offset === 'number' ? { offset } : {}),
+      });
+    },
+  };
 }
 
 /**

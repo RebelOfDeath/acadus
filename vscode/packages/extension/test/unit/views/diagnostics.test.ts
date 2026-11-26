@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { computeDiagnostics, MANIFEST_FILE } from '../../../src/views/model/diagnostics';
+import { computeDiagnostics } from '../../../src/views/model/diagnostics';
 import { artifact, binding, producer, snapshot } from './fixtures';
 
 const texts: Record<string, string> = {
@@ -18,14 +18,10 @@ describe('computeDiagnostics', () => {
     problems: [{ message: 'Duplicate id', path: 'a/manifest.yaml' }, { message: 'Broken YAML' }],
   });
 
-  it('reports errors for problems and unknown ids, and a warning for a stale binding', async () => {
+  it('reports an error for an unknown id and a warning for a stale binding, and none for manifest problems', async () => {
     const result = await computeDiagnostics(state, read);
-    expect(result.get('a/manifest.yaml')?.[0]).toMatchObject({
-      severity: 'error',
-      message: 'Duplicate id',
-      code: 'manifest-problem',
-    });
-    expect(result.get(MANIFEST_FILE)?.[0]).toMatchObject({ message: 'Broken YAML' });
+    // Manifest problems are published by the shell, at their lines, so they are not repeated here.
+    expect([...result.keys()]).toEqual(['paper/main.tex']);
     const tex = result.get('paper/main.tex') ?? [];
     expect(tex.map((d) => [d.severity, d.code])).toEqual([
       ['warning', 'stale-artifact'],

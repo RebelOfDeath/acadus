@@ -11,8 +11,6 @@ export interface ZoteroDependencies {
   readonly hub: ProjectHub;
   /** The refresh commands of the view (`acadus.zotero.refresh`, `acadus.searchZoteroLibrary`) call these. */
   readonly onReload: (listener: (scope: 'all' | 'tracked') => void) => Disposable;
-  /** Called when `acadus.searchZoteroLibrary` asks for the search box. */
-  readonly onFocusSearch: (listener: () => void) => Disposable;
 }
 
 /**
@@ -41,9 +39,6 @@ export class ZoteroController extends ViewController<ZoteroProtocol> {
       this.deps.onReload((scope) => {
         void this.endpoint.emit('reload', { scope });
       }),
-    );
-    this.track(
-      this.deps.onFocusSearch(() => void this.endpoint.emit('focus', { target: 'search' })),
     );
     this.track({ dispose: () => this.timer?.dispose() });
     return this;

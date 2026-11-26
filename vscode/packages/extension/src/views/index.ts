@@ -8,7 +8,12 @@ import { corePorts } from './corePorts';
 import { experimentsHandlers } from './experiments/commands';
 import { ExperimentsController } from './experiments/ExperimentsController';
 import { GlobalStateHints } from './Hints';
-import { registerAll, registerCoreViewCommands, type CommandContext } from './commands';
+import {
+  coreViewHandlers,
+  registerAll,
+  registerCoreViewCommands,
+  type CommandContext,
+} from './commands';
 import type { ViewsHost } from './host';
 import { IssuesDiagnostics } from './issues/IssuesDiagnostics';
 import { ISSUES_HINT, IssuesTreeProvider, issuesBadge } from './issues/IssuesTree';
@@ -20,6 +25,17 @@ import { RunsController } from './runs/RunsController';
 import type { ControllerEnvironment } from './ViewController';
 import { ZoteroController } from './zotero/ZoteroController';
 import { zoteroHandlers } from './zotero/commands';
+
+/** Every contributed command the views handle, by id. The shell's command registry gets these handlers. */
+export function viewCommandHandlers(
+  context: CommandContext,
+): Record<string, (...args: unknown[]) => unknown> {
+  return {
+    ...coreViewHandlers(context),
+    ...experimentsHandlers(context),
+    ...zoteroHandlers(context),
+  };
+}
 
 export type { ViewsHost, WorkspaceSource, ViewsLog } from './host';
 export type { ViewPorts } from './ports';
@@ -78,12 +94,10 @@ export function registerViews(
   const hub = own(new ProjectHub(host));
   const hints = new GlobalStateHints(host.context.globalState);
   const reload = own(new vscode.EventEmitter<'all' | 'tracked'>());
-  const focusSearch = own(new vscode.EventEmitter<void>());
   const commandContext: CommandContext = {
     host,
     hub,
     reloadZotero: (scope) => reload.fire(scope),
-    focusZoteroSearch: () => focusSearch.fire(),
     ...(options.regenerate ? { regenerate: options.regenerate } : {}),
   };
   /** The environment of one view: its log lines carry the view id. */
@@ -156,7 +170,6 @@ export function registerViews(
       new ZoteroController(webview, envFor('acadus.zotero'), {
         hub,
         onReload: (listener) => reload.event(listener),
-        onFocusSearch: (listener) => focusSearch.event(listener),
       }).start(),
   };
   for (const spec of WEBVIEWS) {

@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+/* global document, setTimeout */
 // Takes screenshots of the Acadus sidebar views in VS Code, in light, dark and high-contrast themes.
 //
 //   npm run build
@@ -11,7 +12,7 @@
 // Needs the VS Code app (VSCODE_BIN overrides the macOS default) and playwright-core. The window is driven over
 // the Chrome DevTools protocol, so nothing is injected into the extension.
 import { spawn } from 'node:child_process';
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import path from 'node:path';

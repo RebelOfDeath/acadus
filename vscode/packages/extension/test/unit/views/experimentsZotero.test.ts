@@ -717,7 +717,6 @@ describe('ZoteroController', () => {
         reloads.push(listener);
         return { dispose: () => undefined };
       },
-      onFocusSearch: () => ({ dispose: () => undefined }),
     }).start();
     return {
       project,

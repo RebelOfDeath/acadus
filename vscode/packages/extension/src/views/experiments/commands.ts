@@ -1,7 +1,6 @@
 import * as vscode from 'vscode';
 import { experimentIdFrom, runIdFrom, stringArgument } from '../arguments';
 import type { CommandContext } from '../commands';
-import { openRunLogs } from '../commands';
 import { openProjectFile } from '../files';
 import type { PromotionEditor, PromotionRequest } from '@acadus/core';
 import { chooseTarget } from '../commands';
@@ -13,11 +12,18 @@ type Handler = (...args: unknown[]) => unknown;
 const NOTICE_TITLE = 'Experiments';
 
 /** The notifications of the Experiments view carry the title as a prefix, since VS Code messages have none. */
-function say(level: 'info' | 'warning' | 'error', text: string): void {
-  const message = `${NOTICE_TITLE}: ${text}`;
-  if (level === 'error') void vscode.window.showErrorMessage(message);
-  else if (level === 'warning') void vscode.window.showWarningMessage(message);
-  else void vscode.window.showInformationMessage(message);
+function say(context: CommandContext, level: 'info' | 'warning' | 'error', text: string): void {
+  void context.hub.workspace?.platform.prompts.notify({
+    level,
+    message: `${NOTICE_TITLE}: ${text}`,
+  });
+}
+
+/** A progress display in the status bar around `work`, through the prompts seam. */
+function working<T>(context: CommandContext, title: string, work: () => Promise<T>): Promise<T> {
+  const prompts = context.hub.workspace?.platform.prompts;
+  if (!prompts) return work();
+  return prompts.withProgress({ title, location: 'window', cancellable: false }, work);
 }
 
 function announce(context: CommandContext, experimentId: string): void {
@@ -32,7 +38,7 @@ async function resolveId(context: CommandContext, argument: unknown): Promise<st
   if (!view) return undefined;
   const listed = await view.ports.experiments.list();
   if (listed.entries.length === 0) {
-    say('info', listed.error ?? 'No experiments.');
+    say(context, 'info', listed.error ?? 'No experiments.');
     return undefined;
   }
   return await view.workspace.platform.prompts.pick(
@@ -61,7 +67,11 @@ export function experimentsHandlers(context: CommandContext): Record<string, Han
       const listed = await port.list();
       const entry = listed.entries.find((e) => e.id === id);
       if (entry && !entry.valid) {
-        say('warning', `Experiment ${id} is invalid and cannot run: ${entry.problems.join('; ')}`);
+        say(
+          context,
+          'warning',
+          `Experiment ${id} is invalid and cannot run: ${entry.problems.join('; ')}`,
+        );
         return;
       }
       const choice = await chooseTarget(context, {
@@ -74,7 +84,7 @@ export function experimentsHandlers(context: CommandContext): Record<string, Han
       // The plan first, so a run that starts nothing new, or a lot, is seen before it starts.
       const planned = await port.dryRun(id, choice.target);
       if ('error' in planned) {
-        say('error', `Experiment ${id} did not start: ${planned.error}`);
+        say(context, 'error', `Experiment ${id} did not start: ${planned.error}`);
         return;
       }
       const { plan } = planned;
@@ -85,23 +95,24 @@ export function experimentsHandlers(context: CommandContext): Record<string, Han
         everyRunFinished: plan.toRun === 0 && plan.skipped > 0,
       });
       if (!answer.start) return;
-      const result = await vscode.window.withProgress(
-        { location: vscode.ProgressLocation.Window, title: `Starting experiment ${id}` },
-        () => port.run(id, choice.target, answer.rerun),
+      const result = await working(context, `Starting experiment ${id}`, () =>
+        port.run(id, choice.target, answer.rerun),
       );
       if (!result.ok)
-        say('error', `Experiment ${id} did not start: ${result.message ?? 'unknown error'}`);
+        say(
+          context,
+          'error',
+          `Experiment ${id} did not start: ${result.message ?? 'unknown error'}`,
+        );
       announce(context, id);
     },
     'acadus.experiments.cancel': async (argument) => {
       const id = await resolveId(context, argument);
       const port = ports();
       if (!id || !port) return;
-      const result = await vscode.window.withProgress(
-        { location: vscode.ProgressLocation.Window, title: `Cancelling experiment ${id}` },
-        () => port.cancel(id),
-      );
+      const result = await working(context, `Cancelling experiment ${id}`, () => port.cancel(id));
       say(
+        context,
         result.ok ? 'info' : 'error',
         result.ok
           ? `Experiment ${id} cancelled.`
@@ -113,17 +124,17 @@ export function experimentsHandlers(context: CommandContext): Record<string, Han
       const id = await resolveId(context, argument);
       const port = ports();
       if (!id || !port) return;
-      const result = await vscode.window.withProgress(
-        { location: vscode.ProgressLocation.Window, title: `Aggregating experiment ${id}` },
-        () => port.aggregate(id),
+      const result = await working(context, `Aggregating experiment ${id}`, () =>
+        port.aggregate(id),
       );
       if (result.ok) {
         say(
+          context,
           'info',
           `Aggregated ${result.runs} runs of ${id} into ${result.configurations} configurations (${result.path})${result.unchanged ? ', unchanged' : ''}`,
         );
       } else {
-        say('error', `Aggregating ${id} failed: ${result.message}`);
+        say(context, 'error', `Aggregating ${id} failed: ${result.message}`);
       }
       announce(context, id);
     },
@@ -134,13 +145,14 @@ export function experimentsHandlers(context: CommandContext): Record<string, Han
       const path = await view.ports.experiments.filePath(id);
       const target = path ?? `.acadus/experiments/${id}.yaml`;
       if (!path || !(await openProjectFile(view.workspace, { path: target }, { preview: false }))) {
-        say('warning', `${target} was not found.`);
+        say(context, 'warning', `${target} was not found.`);
       }
     },
     'acadus.experiments.openLogs': async (argument) => {
       const runId = runIdFrom(argument);
       if (!runId) return;
-      if (!(await openRunLogs(context, runId))) say('info', `Run ${runId} has no log files yet.`);
+      // The shell opens the log and says when there is none.
+      await vscode.commands.executeCommand('acadus.openRunLogs', runId);
     },
     'acadus.experiments.recordResult': async (argument) => {
       const id = await resolveId(context, argument);
@@ -148,6 +160,7 @@ export function experimentsHandlers(context: CommandContext): Record<string, Han
       if (!id || !port) return;
       const result = await port.recordResult(id);
       say(
+        context,
         result.ok ? 'info' : 'warning',
         result.message ?? (result.ok ? 'The result was recorded.' : 'Recording failed.'),
       );
@@ -173,7 +186,7 @@ async function promote(context: CommandContext, argument: unknown): Promise<void
     const compared = await view.ports.experiments.compare(experimentId);
     const metrics = 'comparison' in compared ? compared.comparison.metrics : [];
     if (metrics.length === 0) {
-      say('warning', 'The value could not be promoted.');
+      say(context, 'warning', 'The value could not be promoted.');
       return;
     }
     metric =
@@ -205,15 +218,16 @@ async function promote(context: CommandContext, argument: unknown): Promise<void
   };
   const result = await view.ports.experiments.promote(request, editor);
   if ('error' in result) {
-    say('warning', result.error || 'The value could not be promoted.');
+    say(context, 'warning', result.error || 'The value could not be promoted.');
     return;
   }
-  for (const problem of result.problems) say('warning', problem);
+  for (const problem of result.problems) say(context, 'warning', problem);
   if (result.inserted) {
-    say('info', `Inserted ${result.snippet}.`);
+    say(context, 'info', `Inserted ${result.snippet}.`);
   } else {
     await vscode.env.clipboard.writeText(result.snippet);
     say(
+      context,
       'info',
       `Declared ${result.artifactId}. No .tex file was open, so ${result.snippet} is on the clipboard: paste it where the number belongs.`,
     );

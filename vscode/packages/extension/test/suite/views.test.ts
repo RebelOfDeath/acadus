@@ -168,14 +168,6 @@ describe('the sidebar views', () => {
   });
 
   describe('Runs commands', () => {
-    it('opens the error output of a failed run, and nothing for a run with no log', async () => {
-      assert.equal(await vscode.commands.executeCommand('acadus.openRunLogs', 'train-bad'), true);
-      assert.ok(vscode.window.activeTextEditor?.document.uri.fsPath.endsWith('train-bad.err'));
-      await vscode.commands.executeCommand('workbench.action.closeAllEditors');
-      assert.equal(await vscode.commands.executeCommand('acadus.openRunLogs', 'train-ok'), false);
-      assert.equal(vscode.window.activeTextEditor, undefined);
-    });
-
     it('takes the run from a string and from the context of a webview menu', async () => {
       api.calls.length = 0;
       await vscode.commands.executeCommand('acadus.cancelRun', 'train-live');

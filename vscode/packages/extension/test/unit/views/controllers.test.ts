@@ -444,24 +444,4 @@ describe('RunsController', () => {
     await settle();
     expect(webview.events('state')).toHaveLength(2);
   });
-
-  it('refuses a log name that leaves the runs folder', async () => {
-    const project = testProject({
-      files: {
-        '/project/.acadus/runs/a.json': runRecord('a', { stderr_file: '../../secret.txt' }),
-        '/project/secret.txt': 'x',
-      },
-    });
-    const { openRunLogs } = await import('../../../src/views/commands');
-    const result = await openRunLogs(
-      {
-        host: {} as never,
-        hub: project.hub,
-        reloadZotero: () => undefined,
-        focusZoteroSearch: () => undefined,
-      },
-      'a',
-    );
-    expect(result).toBe(false);
-  });
 });

@@ -43,10 +43,12 @@ export function addStatus(
 async function addItems(context: CommandContext, items: readonly ZoteroItem[]): Promise<string> {
   const view = context.hub.context;
   if (!view || items.length === 0) return '';
-  const outcomes = await vscode.window.withProgress(
+  const prompts = view.workspace.platform.prompts;
+  const outcomes = await prompts.withProgress(
     {
-      location: vscode.ProgressLocation.Window,
       title: `Adding ${plural(items.length, 'reference')}…`,
+      location: 'window',
+      cancellable: false,
     },
     () => view.ports.bibliography.add(items),
   );
@@ -55,7 +57,7 @@ async function addItems(context: CommandContext, items: readonly ZoteroItem[]): 
     : true;
   const failures = outcomes.filter((o) => !o.success).map((o) => o.message);
   if (items.length > 1 && failures.length > 0) {
-    void vscode.window.showWarningMessage('Zotero', { modal: true, detail: failures.join('\n') });
+    void prompts.notify({ level: 'warning', message: 'Zotero', detail: failures.join('\n') });
   }
   context.reloadZotero('tracked');
   return addStatus(outcomes, declared);
@@ -67,10 +69,6 @@ type Handler = (...args: unknown[]) => unknown;
 export function zoteroHandlers(context: CommandContext): Record<string, Handler> {
   return {
     'acadus.zotero.refresh': () => context.reloadZotero('all'),
-    'acadus.searchZoteroLibrary': async () => {
-      await vscode.commands.executeCommand('acadus.zotero.focus');
-      context.focusZoteroSearch();
-    },
     'acadus.zotero.addToBibliography': (argument) =>
       addItems(context, itemsFrom(argument, 'missing')),
     'acadus.zotero.addAllInCollection': async (argument) => {
@@ -82,16 +80,13 @@ export function zoteroHandlers(context: CommandContext): Record<string, Handler>
       const collection = stringArgument(bag, 'collectionName') ?? 'the collection';
       const library = stringArgument(bag, 'libraryName') ?? '';
       if (items.length === 0) return '';
-      const yes = 'Yes';
-      const answer = await vscode.window.showInformationMessage(
-        'Zotero',
-        {
-          modal: true,
-          detail: `Add ${plural(items.length, 'reference')} from “${collection}” (${library}) to the bibliography?`,
-        },
-        yes,
-      );
-      return answer === yes ? await addItems(context, items) : '';
+      const confirmed = await context.hub.workspace?.platform.prompts.confirm({
+        title: 'Zotero',
+        message: `Add ${plural(items.length, 'reference')} from “${collection}” (${library}) to the bibliography?`,
+        confirmLabel: 'Yes',
+        cancelLabel: 'No',
+      });
+      return confirmed === true ? await addItems(context, items) : '';
     },
     'acadus.zotero.openInZotero': async (argument) => {
       const view = context.hub.context;
