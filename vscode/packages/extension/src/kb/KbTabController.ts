@@ -26,7 +26,7 @@ import type { WebviewLike } from '../views/messaging';
 export interface KbTabPorts {
   /** `vscode.env.asExternalUri` of an address: the same one on a local machine, a forwarded one in a remote window. */
   asExternalUri(url: string): Promise<string>;
-  openExternal(url: string): Promise<unknown>;
+  openExternal(url: string): PromiseLike<unknown>;
   theme(): KbTheme;
   onDidChangeTheme(listener: () => void): Disposable;
   setTitle(title: string): void;

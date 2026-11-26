@@ -1,0 +1,58 @@
+.trajectory-header {
+  flex: none;
+  padding: 10px var(--acadus-gap) 4px;
+}
+
+.trajectory-header__title {
+  font-size: 1.15em;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.trajectory-notes {
+  margin-top: 4px;
+  padding: 6px var(--acadus-gap);
+  border-left: 2px solid var(--vscode-textBlockQuote-border, var(--vscode-panel-border));
+  background: var(--vscode-textBlockQuote-background, transparent);
+  border-radius: 0 var(--acadus-radius) var(--acadus-radius) 0;
+}
+
+.trajectory-filters {
+  flex: none;
+  flex-wrap: wrap;
+  row-gap: 0;
+  border-bottom: 1px solid var(--vscode-editorGroup-border, var(--vscode-panel-border));
+}
+
+.trajectory-filter {
+  display: inline-flex;
+  align-items: center;
+  padding-right: var(--acadus-gap);
+}
+
+.trajectory-kind {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.trajectory-what {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.trajectory-what__title {
+  flex: none;
+  max-width: 55%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.trajectory-what__detail {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
