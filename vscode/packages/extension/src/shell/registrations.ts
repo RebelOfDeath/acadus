@@ -1,6 +1,10 @@
 import {
   createAgentRegistration,
   InterpreterLocatorKey,
+  registerIdeationServices,
+  registerKbServices,
+  registerManifestServices,
+  registerTrajectoryServices,
   registerGitServices,
   registerImplementationServices,
   registerRecordServices,
@@ -40,5 +44,11 @@ export const CORE_REGISTRATIONS: readonly ServiceRegistration[] = [
     ),
   // C8: implementation records, plans and flows.
   registerImplementationServices,
-  // C2, C3, C5, C6, C7: add the registration of each area here when it lands on main.
+  // C2: the manifest reader that the implementation services read manifests with.
+  registerManifestServices,
+  // C6: the knowledge base, its sign-in helpers, the trajectory, Discuss Result and result recording.
+  registerKbServices,
+  registerTrajectoryServices,
+  registerIdeationServices,
+  // C3, C5, C7: add the registration of each area here when it lands on main.
 ];

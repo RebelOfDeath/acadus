@@ -1,0 +1,104 @@
+import * as vscode from 'vscode';
+import { type AcadusWorkspace, KnowledgeBaseServiceKey, type Operation } from '@acadus/core';
+import type { AcadusShell } from '../shell/AcadusShell';
+import { showFeedbackForm } from '../implementation/FeedbackPanel';
+import type { ImplementationFlowEnvironment } from '../implementation/flows';
+import type { KbFlowEnvironment } from './flows';
+import { KnowledgeBaseTabs } from './KnowledgeBaseTabs';
+import type { TrajectoryFlowEnvironment } from './trajectory/flows';
+import { TrajectoryPanels } from './trajectory/TrajectoryPanels';
+
+/** The editor-side objects of the knowledge base, the trajectory and the implementation features, made on first use. */
+export class KbRuntime implements vscode.Disposable {
+  readonly tabs: KnowledgeBaseTabs;
+  readonly trajectories: TrajectoryPanels;
+
+  constructor(private readonly shell: AcadusShell) {
+    this.tabs = new KnowledgeBaseTabs(shell);
+    this.trajectories = new TrajectoryPanels(shell, (workspace) =>
+      trajectoryEnvironment(shell, workspace),
+    );
+  }
+
+  dispose(): void {
+    this.tabs.dispose();
+    this.trajectories.dispose();
+  }
+}
+
+const runtimes = new WeakMap<AcadusShell, KbRuntime>();
+
+/** The runtime of this shell. It is disposed with the extension. */
+export function kbRuntime(shell: AcadusShell): KbRuntime {
+  let runtime = runtimes.get(shell);
+  if (!runtime) {
+    runtime = new KbRuntime(shell);
+    runtimes.set(shell, runtime);
+    shell.context.subscriptions.push(runtime);
+  }
+  return runtime;
+}
+
+async function openDocument(absolutePath: string): Promise<void> {
+  await vscode.window.showTextDocument(vscode.Uri.file(absolutePath), { preview: false });
+}
+
+export function kbEnvironment(shell: AcadusShell, workspace: AcadusWorkspace): KbFlowEnvironment {
+  return {
+    workspace,
+    openTab: (route, hosted) => kbRuntime(shell).tabs.open(workspace, route ?? '', hosted),
+    copyToClipboard: (text) => vscode.env.clipboard.writeText(text),
+    runCommand: (id, ...args) => vscode.commands.executeCommand(id, ...args),
+    chooseFolder: async (title) => {
+      const chosen = await vscode.window.showOpenDialog({
+        title,
+        openLabel: 'Link',
+        canSelectFolders: true,
+        canSelectFiles: false,
+        canSelectMany: false,
+        defaultUri: vscode.Uri.file(workspace.root),
+      });
+      return chosen?.[0]?.fsPath;
+    },
+  };
+}
+
+export function trajectoryEnvironment(
+  shell: AcadusShell,
+  workspace: AcadusWorkspace,
+): TrajectoryFlowEnvironment {
+  return {
+    workspace,
+    showTrajectory: (trajectory) => kbRuntime(shell).trajectories.show(workspace, trajectory),
+    openKnowledgeBase: (route) => kbRuntime(shell).tabs.open(workspace, route),
+    openFile: openDocument,
+    showExperiment: async (id) => {
+      const file = workspace.resolve(`.acadus/experiments/${id}.yaml`);
+      const stat = await workspace.platform.fs.stat(file).catch(() => undefined);
+      if (stat?.type !== 'file') return false;
+      if (shell.commands.isWired('acadus.experiments.openFile')) {
+        await vscode.commands.executeCommand('acadus.experiments.openFile', { experimentId: id });
+      } else {
+        await openDocument(file);
+      }
+      return true;
+    },
+    openRunLogs: async (runId) => {
+      if (!shell.commands.isWired('acadus.openRunLogs')) return false;
+      return (await vscode.commands.executeCommand('acadus.openRunLogs', runId)) !== false;
+    },
+  };
+}
+
+export function implementationEnvironment(
+  shell: AcadusShell,
+  workspace: AcadusWorkspace,
+): ImplementationFlowEnvironment {
+  return {
+    workspace,
+    listIdeas: (operation: Operation) =>
+      workspace.get(KnowledgeBaseServiceKey).ideas(100, operation),
+    openFile: openDocument,
+    feedbackForm: (plan, drafts) => showFeedbackForm(shell, plan, drafts),
+  };
+}

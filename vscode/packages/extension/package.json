@@ -971,6 +971,11 @@
         "command": "acadus.zotero",
         "title": "Show Zotero",
         "category": "Acadus"
+      },
+      {
+        "command": "acadus.discussResult",
+        "title": "Discuss Result…",
+        "category": "Acadus"
       }
     ],
     "submenus": [
@@ -1288,6 +1293,10 @@
         {
           "command": "acadus.zotero",
           "when": "acadus.hasManifest"
+        },
+        {
+          "command": "acadus.discussResult",
+          "when": "acadus.kbPresent && !acadus.kbIsServer"
         }
       ],
       "view/title": [
@@ -1667,6 +1676,18 @@
           "command": "acadus.knowledgeBase.connectAgents",
           "when": "acadus.kbPresent",
           "group": "1_kb@6"
+        },
+        {
+          "command": "acadus.knowledgeBase.signIn",
+          "group": "2_server@1"
+        },
+        {
+          "command": "acadus.knowledgeBase.signOut",
+          "group": "2_server@2"
+        },
+        {
+          "command": "acadus.knowledgeBase.manageSubscriptions",
+          "group": "2_server@3"
         }
       ],
       "acadus.implementationMenu": [
@@ -1719,6 +1740,13 @@
           "command": "acadus.checkCitations",
           "when": "acadus.arsConfigured",
           "group": "2_results@2"
+        }
+      ],
+      "webview/context": [
+        {
+          "command": "acadus.trajectory.openTarget",
+          "when": "webview == 'acadus.trajectory' && webviewSection == 'trajectoryEvent'",
+          "group": "navigation@1"
         }
       ]
     },

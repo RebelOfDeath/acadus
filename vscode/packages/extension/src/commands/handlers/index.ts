@@ -1,4 +1,5 @@
 import { type HandlerSource, handlers, lazyHandlers } from '../CommandRegistry';
+import { IMPLEMENTATION_COMMAND_IDS, KB_COMMAND_IDS } from '../../kb/commandIds';
 import type { AcadusShell } from '../../shell/AcadusShell';
 import { SHELL_HANDLERS } from './shellHandlers';
 
@@ -22,4 +23,13 @@ export const HANDLER_SOURCES: readonly Source[] = [
     const { importSettingsHandlers } = await import('./importSettings');
     return importSettingsHandlers;
   }),
+  // E6: the knowledge base, the trajectory, Discuss Result and the implementation commands.
+  lazyHandlers<AcadusShell>(
+    KB_COMMAND_IDS,
+    async () => (await import('../../kb/handlers')).KB_HANDLERS,
+  ),
+  lazyHandlers<AcadusShell>(
+    IMPLEMENTATION_COMMAND_IDS,
+    async () => (await import('../../implementation/handlers')).IMPLEMENTATION_HANDLERS,
+  ),
 ];

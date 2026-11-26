@@ -1,5 +1,5 @@
 import * as vscode from 'vscode';
-import { MANIFEST_PATH } from '@acadus/core';
+import { disposeSharedKbWebServers, MANIFEST_PATH } from '@acadus/core';
 import { CommandRegistry } from './commands/CommandRegistry';
 import { HANDLER_SOURCES } from './commands/handlers';
 import { COMMANDS, commandTitle } from './contributes/commands';
@@ -132,6 +132,8 @@ export async function activate(context: vscode.ExtensionContext): Promise<Acadus
   };
 }
 
-export function deactivate(): void {
-  // Everything registered in activate is disposed through context.subscriptions.
+export function deactivate(): Promise<void> {
+  // Everything registered in activate is disposed through context.subscriptions. The web servers of the
+  // knowledge base are child processes shared by the folders; they end here, and the host waits for it.
+  return disposeSharedKbWebServers();
 }

@@ -1,3 +1,5 @@
+import { activateImplementation } from '../implementation';
+import { activateKnowledgeBase } from '../kb';
 import type { FeatureActivator } from './AcadusShell';
 
 /**
@@ -27,4 +29,7 @@ export const FEATURE_ACTIVATORS: readonly FeatureActivator[] = [
     };
   },
   // import { activateEditor } from '../editor';  -> activateEditor,
+  // E6: the knowledge base context keys, and the plan and record banners with the merged-branch offer.
+  activateKnowledgeBase,
+  activateImplementation,
 ];

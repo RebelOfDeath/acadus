@@ -40,6 +40,11 @@ export class TrajectoryController extends ViewController<TrajectoryProtocol> {
     return this.current;
   }
 
+  /** Read the trajectory again and show it. */
+  async reloadNow(): Promise<void> {
+    await this.deps.reload(this.current.ideaId);
+  }
+
   /** Show a newer trajectory of the same idea. */
   update(trajectory: Trajectory): void {
     this.current = trajectory;
@@ -50,7 +55,7 @@ export class TrajectoryController extends ViewController<TrajectoryProtocol> {
     return {
       openTarget: async ({ event, target }) => this.openTarget(event, target),
       reload: async () => {
-        await this.deps.reload(this.current.ideaId);
+        await this.reloadNow();
       },
     };
   }
