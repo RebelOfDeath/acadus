@@ -88,9 +88,9 @@ describe('maxSecondsOf', () => {
   it('reads the setting within 1 to 300', () => {
     const { workspace, platform } = createTestWorkspace();
     expect(maxSecondsOf(workspace)).toBe(30);
-    platform.settings.setRaw('acadus.autoRegen.maxSeconds', 0);
+    platform.settings.setRaw('acadus.autoRegen.maxSeconds', 0, 'user');
     expect(maxSecondsOf(workspace)).toBeGreaterThanOrEqual(1);
-    platform.settings.setRaw('acadus.autoRegen.maxSeconds', 100_000);
+    platform.settings.setRaw('acadus.autoRegen.maxSeconds', 100_000, 'user');
     expect(maxSecondsOf(workspace)).toBeLessThanOrEqual(300);
   });
 });

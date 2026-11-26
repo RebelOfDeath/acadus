@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import {
   InterpreterLocatorKey,
   ManifestReaderKey,
-  SmokeBackendsKey,
   AgentServiceKey,
   AcadusConfigKey,
   type ServiceKey,
@@ -21,13 +20,10 @@ function keysOf(registrations: readonly ServiceRegistration[]): string[] {
 }
 
 /**
- * Services that the shell does not register because another workstream has not landed yet (C5 owns the
- * smoke run backends of the implementation flow). The test supplies stand-ins so that
- * every key of the list can be resolved.
+ * Services that the shell does not register because another workstream has not landed yet. The test supplies
+ * stand-ins so that every key of the list can be resolved. C5 has landed: its registrations are in the list.
  */
-const pendingOwners: ServiceRegistration = (registry) => {
-  registry.register(SmokeBackendsKey, () => ({}) as never);
-};
+const pendingOwners: ServiceRegistration = () => undefined;
 
 describe('the core registrations of the extension', () => {
   it('compose in one workspace without an "already registered" error', () => {

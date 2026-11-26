@@ -24,6 +24,8 @@ import {
   registerTrajectoryServices,
   registerAiServices,
   registerConfigServices,
+  registerExecServices,
+  registerExpServices,
   type ServiceRegistration,
 } from '@acadus/core';
 import { observingCompilation } from '../latex/CompileHub';
@@ -95,5 +97,7 @@ export const CORE_REGISTRATIONS: readonly ServiceRegistration[] = [
   registerKbServices,
   registerTrajectoryServices,
   registerIdeationServices,
-  // C5: add the registration (registerExecServices, registerExpServices) when it lands on main.
+  // C5: the execution service with its runners, and the acadus-exp services (experiments, promotion).
+  registerExecServices,
+  registerExpServices,
 ];
