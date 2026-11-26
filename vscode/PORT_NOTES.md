@@ -379,3 +379,13 @@ Use `kind: difference` when VS Code forces a change. Use `kotlin-looks-wrong` wh
 - What differs or looks wrong: The IDE combo keeps a saved engine that is no longer installed. The `acadus.agents.defaultEngine` setting is an enum of the three shipped engines, so a value outside it reads as the default. Role rows (`acadus.agents.roles`) take any engine name, and so does `acadus.agents.default-engine` in a config file.
 - What was done: `engineChoices(installed, saved)` returns the list a picker shows, with the saved choice appended when it is not installed.
 - Workstream: C4
+
+### FIXED: summary files in the jobs folder are counted as unreadable records
+
+- Kind: kotlin-looks-wrong
+- Area: AGT-52, DSK-13, decision L1
+- Kotlin: `mcp/AgentsToolset.kt` (`AgentsOps.jobs`, the `listFiles` filter on the `json` extension)
+- TypeScript: `packages/core/src/agents/AgentsOps.ts`
+- What differs or looks wrong: The implementation workflow writes `<job id>.summary.json` next to the job records. `acadus_agent_jobs` reads every `*.json` file as a record, so each summary is counted in `unreadable`.
+- What was done: FIXED. `AgentsOps.jobs` skips names that end in `.summary.json` (the folder has no other reader in core). Tests in `test/agents/agentsOps.test.ts` and `test/implementation/callers.test.ts`. The plugin needs the same filter.
+- Workstream: C4
