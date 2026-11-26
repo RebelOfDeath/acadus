@@ -1,5 +1,6 @@
 import * as pdfjs from 'pdfjs-dist';
 import type { PDFDocumentProxy } from 'pdfjs-dist';
+import { makeBinaryDataFactory, type MissingKind } from './model/binaryData';
 
 let workerReady: Promise<void> | undefined;
 
@@ -31,16 +32,22 @@ export async function fetchBytes(url: string): Promise<Uint8Array> {
 }
 
 /**
- * Open a PDF from its bytes. No `cMapUrl` and no `standardFontDataUrl`: LaTeX output embeds its fonts, and
- * the data is not bundled (decision L18). The wasm decoders (JBIG2, JPEG 2000, ICC) are fetched from
- * `wasm/` next to the viewer, by the main thread because the worker's fetches to resource URLs bypass the
- * webview's service worker (a wasm request took 30 s in the spike).
+ * Open a PDF from its bytes. No `cMapUrl` and no `standardFontDataUrl`: LaTeX output embeds its fonts, and the
+ * data is not bundled (decision L18). A document that asks for it is reported through `onMissingData`. The wasm
+ * decoders are fetched from `wasm/` next to the viewer by the main thread, because a worker's fetches to resource
+ * URLs bypass the webview's service worker (a wasm request took 30 s in the spike).
  */
 export async function openPdf(
   data: Uint8Array,
   resourceBase: string,
+  onMissingData: (kind: MissingKind, filename: string) => void,
 ): Promise<{ doc: PDFDocumentProxy; first: { wPt: number; hPt: number } }> {
-  const task = pdfjs.getDocument({ data, wasmUrl: `${resourceBase}wasm/`, useWorkerFetch: false });
+  const task = pdfjs.getDocument({
+    data,
+    wasmUrl: `${resourceBase}wasm/`,
+    useWorkerFetch: false,
+    BinaryDataFactory: makeBinaryDataFactory(onMissingData, fetchBytes),
+  });
   const doc = await task.promise;
   const page = await doc.getPage(1);
   const vp = page.getViewport({ scale: 1 });

@@ -6,6 +6,7 @@ import type { BackendProvider, PdfContext, PdfSettings } from './context';
 import type { CompileController } from './CompileController';
 import type { SyncController } from './SyncController';
 import { installFollowCaret } from './followCaret';
+import { type commandIds } from './commands';
 import { EDITOR_VIEW_TYPE, PdfEditorProvider } from './PdfEditorProvider';
 import { PREVIEW_VIEW_TYPE, isTex, openPreview, previewSerializer } from './preview';
 import type { SessionInfo, ViewerSession } from './ViewerSession';
@@ -182,22 +183,6 @@ export function registerPdf(context: vscode.ExtensionContext, options: PdfOption
   context.subscriptions.push(api);
   return api;
 }
-
-/** The ids of the commands `registerPdf` handles. */
-export const commandIds = [
-  'acadus.compile',
-  'acadus.openPdfPreview',
-  'acadus.syncTexForward',
-  'acadus.pdf.toggleFollowCaret',
-  'acadus.pdf.open',
-  'acadus.pdf.showCompileLog',
-  'acadus.pdf.find',
-  'acadus.pdf.zoomIn',
-  'acadus.pdf.zoomOut',
-  'acadus.pdf.fitWidth',
-  'acadus.pdf.useAsDefaultViewer',
-  'acadus.pdf.resetDefaultViewer',
-] as const;
 
 type Handler = (...args: unknown[]) => unknown;
 

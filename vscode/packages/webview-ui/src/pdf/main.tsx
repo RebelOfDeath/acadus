@@ -15,6 +15,7 @@ import type {
   WebviewToHost,
 } from './protocol';
 import { Banners, FindBar, Overlay, Toolbar, type Actions } from './ui/Chrome';
+import { NEEDS_DATA_TEXT } from './model/errors';
 import { TEXT } from './ui/texts';
 import { initialState, Store, type AppState } from './ui/store';
 
@@ -78,18 +79,19 @@ const viewer = new PdfViewer(viewerEl, pagesEl, pdfjs as unknown as PdfjsApi, {
     });
   },
   reloaded: (report) => post({ type: 'reload-report', report }),
-  needsData: (message) => {
-    post({ type: 'log', message: `document needs data that is not bundled: ${message}` });
-    store.set({
-      needsData:
-        'This PDF uses fonts or character maps that are not embedded in it, and Acadus does not include the font data pdf.js needs for them. Text may be missing or wrong. Open it in your system PDF viewer instead.',
-    });
-  },
+  needsData: (message) => reportNeedsData(message),
   error: (message) => post({ type: 'error', message }),
   log: (message) => post({ type: 'log', message }),
 });
 
 // ---------------------------------------------------------------- loading
+
+/** The document needs fonts or character maps that Acadus does not ship (decision L18): say so, once. */
+function reportNeedsData(detail: string): void {
+  if (store.get().needsData) return;
+  post({ type: 'log', message: `document needs data that is not bundled: ${detail}` });
+  store.set({ needsData: NEEDS_DATA_TEXT });
+}
 
 async function openDocument(
   url: string,
@@ -103,7 +105,9 @@ async function openDocument(
     // The worker script (1.3 MB) and the PDF load in parallel.
     const [, data] = await Promise.all([ensureWorker(resourceBase), fetchBytes(url)]);
     const fetchDone = Date.now();
-    const { doc, first } = await openPdf(data, resourceBase);
+    const { doc, first } = await openPdf(data, resourceBase, (kind, filename) =>
+      reportNeedsData(`${kind}: ${filename}`),
+    );
     if (seq !== loadSeq) {
       void doc.loadingTask.destroy();
       return;

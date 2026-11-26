@@ -1,4 +1,5 @@
-export { registerPdf, commandIds, type PdfApi, type PdfOptions } from './register';
+export { commandIds } from './commands';
+export { registerPdf, type PdfApi, type PdfOptions } from './register';
 export type { BackendProvider, PdfContext, PdfSettings, PdfSyncMode } from './context';
 export type {
   CompileDiagnostic,
