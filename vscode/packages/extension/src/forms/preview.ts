@@ -1,4 +1,10 @@
-import type { InitializePreview } from '@acadus/webview-ui/src/forms/types';
+import type {
+  InitializePreview,
+  InitializePreviewReply,
+  TemplateInfo,
+} from '@acadus/webview-ui/src/forms/types';
+import type { InitializePreviewSource } from './ports';
+import { effectiveManuscriptRoot, parseInitializeValues } from './values';
 
 const APPENDED = ' (appended)';
 
@@ -43,4 +49,27 @@ export function previewText(preview: InitializePreview): string {
   group('Will add a section to', '~', preview.extend);
   group('Already there, left as it is', '=', preview.keep);
   return lines.join('\n');
+}
+
+/** Answers the Initialize form's `preview` request: the dry run of the scaffold sorted against the folder. */
+export async function initializePreviewReply(
+  source: InitializePreviewSource,
+  args: unknown,
+  templates: readonly TemplateInfo[],
+): Promise<InitializePreviewReply> {
+  const values = parseInitializeValues(args, templates.map((t) => t.id));
+  if (!values) return undefined;
+  try {
+    const entries = await source.entries({
+      manuscriptRoot: effectiveManuscriptRoot(values.manuscriptRoot),
+      paperTemplate: values.paperTemplate,
+      createExampleProducer: values.createExampleProducer,
+      initGit: values.initGit,
+      appendRequirements: values.appendRequirements,
+      gitignoreArtifacts: values.gitignoreArtifacts,
+    });
+    return await classifyPreview(entries, (path) => source.exists(path));
+  } catch {
+    return undefined;
+  }
 }

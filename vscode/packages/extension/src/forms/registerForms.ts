@@ -19,10 +19,9 @@ import type {
 import type { FormHandlers } from './FormController';
 import { FormPanel } from './FormPanel';
 import type { InitializePreviewSource, OpenExternal, SkillRegistryPort } from './ports';
-import { classifyPreview } from './preview';
+import { initializePreviewReply } from './preview';
 import { DEFAULT_TEMPLATES } from './templates';
 import {
-  effectiveManuscriptRoot,
   parseDeclareArtifactValues,
   parseFeedbackValues,
   parseInitializeValues,
@@ -169,25 +168,4 @@ export function registerForms(context: FormsContext): FormsService {
   };
 }
 
-/** Answers the Initialize form's `preview` request. Exported for tests. */
-export async function initializePreviewReply(
-  source: InitializePreviewSource,
-  args: unknown,
-  templates: readonly TemplateInfo[],
-): Promise<InitializePreviewReply> {
-  const values = parseInitializeValues(args, templates.map((t) => t.id));
-  if (!values) return undefined;
-  try {
-    const entries = await source.entries({
-      manuscriptRoot: effectiveManuscriptRoot(values.manuscriptRoot),
-      paperTemplate: values.paperTemplate,
-      createExampleProducer: values.createExampleProducer,
-      initGit: values.initGit,
-      appendRequirements: values.appendRequirements,
-      gitignoreArtifacts: values.gitignoreArtifacts,
-    });
-    return await classifyPreview(entries, (path) => source.exists(path));
-  } catch {
-    return undefined;
-  }
-}
+export { initializePreviewReply };
