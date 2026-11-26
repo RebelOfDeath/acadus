@@ -207,7 +207,7 @@ describe('MigratedCallersTest: rewrites', () => {
     });
     expect(outcome).toEqual({
       kind: 'degraded',
-      sentence: 'Accuracy is «P1» at 92%.',
+      sentence: 'Accuracy is «P1» at 95%.',
       reason: 'model dropped sentinels: «P1»',
     });
   });
@@ -399,7 +399,7 @@ describe('proposeRewrite pipeline (RWR-09)', () => {
     expect(result).toBe('We obtain $x$ in \\cite{a} and 0.27.');
   });
 
-  it('a sentinel-dropping reply yields the unchanged text and one notification (Kotlin behaviour, PORT_NOTES)', async () => {
+  it('a sentinel-dropping reply yields the substitution text and one notification (RWR-09)', async () => {
     const env = setup();
     await env.useFake();
     env.fake.reply('We get 0.27 now.');
@@ -409,9 +409,8 @@ describe('proposeRewrite pipeline (RWR-09)', () => {
       newValue: '0.27',
       isLaTeX: true,
     };
-    // Kotlin returns the masked text unchanged for a reply that fails validation (PORT_NOTES)
-    expect(await env.rewrite.proposeRewrite(request)).toBe('We get \\cite{a} 0.93.');
-    expect(await env.rewrite.proposeRewrite(request)).toBe('We get \\cite{a} 0.93.');
+    expect(await env.rewrite.proposeRewrite(request)).toBe('We get \\cite{a} 0.27.');
+    expect(await env.rewrite.proposeRewrite(request)).toBe('We get \\cite{a} 0.27.');
     const notes = env.platform.prompts.callsOf('notify');
     expect(notes).toHaveLength(1);
     expect(notes[0]?.args).toMatchObject({

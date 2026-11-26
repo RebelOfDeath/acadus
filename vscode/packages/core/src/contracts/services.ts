@@ -145,11 +145,39 @@ export interface AiRewriteService {
     oldValue: string;
     newValue: string;
     isLaTeX?: boolean;
+    /** The surrounding paragraph. Used only when `acadus.ai.context` is `paragraph`. */
+    paragraph?: string | null;
+    /** Lines describing the other tracked values in `sentence`. */
+    valueContext?: string | null;
   }): Promise<string>;
   /** Whether a rewrite backend is usable. */
   isAvailable(): Promise<boolean>;
 }
 export const AiRewriteServiceKey = serviceKey<AiRewriteService>('acadus.aiRewrite');
+
+/** A sentence with its protected spans replaced by `«P1»`, `«P2»`, ... Kotlin: `ProtectedSentence`. */
+export interface ProtectedSentence {
+  masked: string;
+  /** Placeholder to the text it replaced, in replacement order. */
+  spans: ReadonlyMap<string, string>;
+  /** The sentence is entirely math, so no model should see it. */
+  isFullyMath: boolean;
+}
+
+/**
+ * Masks the parts of a LaTeX sentence that a rewrite must not change (math, citations, references,
+ * `\acadusvalue`, other commands) and puts them back afterwards. C3 implements it (parity items RWR-07,
+ * MAN-19) and registers it under {@link LatexRewriteProtectorKey}; the AI rewrite service (C4) uses it. Until
+ * one is registered, a LaTeX rewrite is never sent to a model: the service substitutes the value instead.
+ * Kotlin: `LaTeXRewriteProtector`.
+ */
+export interface LatexRewriteProtector {
+  protect(sentence: string): ProtectedSentence;
+  restore(rewritten: string, spans: ReadonlyMap<string, string>): string;
+}
+export const LatexRewriteProtectorKey = serviceKey<LatexRewriteProtector>(
+  'acadus.latex.rewriteProtector',
+);
 
 /** What a manifest write did. Kotlin: `ManifestWriteService.WriteOutcome`. */
 export interface ManifestWriteOutcome {

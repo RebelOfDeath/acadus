@@ -60,14 +60,14 @@ Use `kind: difference` when VS Code forces a change. Use `kotlin-looks-wrong` wh
 - What was done: Ported as it is, with a test that pins the text.
 - Workstream: C4
 
-### A rewrite reply that fails validation is returned unchanged
+### FIXED: a rewrite reply that fails validation is returned unchanged
 
 - Kind: kotlin-looks-wrong
 - Area: RWR-06, RWR-09
 - Kotlin: `adapters/ai/RewriteReplyValidator.kt:25`, `:34`, `:41`; `adapters/AiRewriteService.kt:70`
-- TypeScript: `packages/core/src/ai/RewriteReplyValidator.ts`, `packages/core/src/ai/AiRewriteService.ts`
-- What differs or looks wrong: `validate` returns the masked input, without the value substituted, for an empty reply, a reply without the new value and a reply that drops a sentinel. `AiRewriteService` says "substitution fallback already applied inside the backend", and the parity acceptance for RWR-09 expects "the substitution text". `PropagationService` then sees a rewrite equal to the paragraph and proposes nothing, so a bad model reply loses the proposal (a notification names the reason). Only `degrade` (timeouts, failed jobs) substitutes.
-- What was done: Ported as it is, and the tests pin the unchanged text. Substituting in these three cases is a one-line change in `RewriteReplyValidator.validate`; the lead decides whether to treat it as a data-loss style bug (decision L1) and fix it in both IDEs.
+- TypeScript: `packages/core/src/ai/RewriteReplyValidator.ts`
+- What differs or looks wrong: `validate` returns the masked input, without the value substituted, for an empty reply, a reply without the new value and a reply that drops a sentinel. `AiRewriteService` says "substitution fallback already applied inside the backend", and the parity acceptance for RWR-09 expects "the substitution text". `PropagationService` then sees a rewrite equal to the paragraph and proposes nothing, so a bad model reply loses the proposal. Only `degrade` (timeouts, failed jobs) substitutes.
+- What was done: FIXED (decision L1). The three cases go through `degrade`, so the first occurrence of the old value is replaced by the new one (a macro-masked value has nothing to replace and stays as it is), and the reason is unchanged. Tests in `test/ai/rewriteReplyValidator.test.ts` and `test/ai/aiRewriteService.test.ts`. The plugin needs the same one-line change in each of the three returns.
 - Workstream: C4
 
 ### An explicit blank in a config file hides the bundled default
