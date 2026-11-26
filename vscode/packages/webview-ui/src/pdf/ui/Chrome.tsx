@@ -6,22 +6,22 @@ import { useStore, type AppState, type Store } from './store';
 
 /** What the chrome can ask for. The page column and the host are behind these. */
 export interface Actions {
-  prevPage(): void;
-  nextPage(): void;
-  goToPage(n: number): void;
-  zoomIn(): void;
-  zoomOut(): void;
-  setZoom(mode: ZoomMode): void;
-  openFind(): void;
-  closeFind(): void;
-  find(query: string, matchCase: boolean): void;
-  findNext(direction: 1 | -1): void;
-  forwardSync(): void;
-  toggleFollow(): void;
-  compile(): void;
-  showLog(): void;
-  openExternal(): void;
-  dismissHint(): void;
+  prevPage: () => void;
+  nextPage: () => void;
+  goToPage: (n: number) => void;
+  zoomIn: () => void;
+  zoomOut: () => void;
+  setZoom: (mode: ZoomMode) => void;
+  openFind: () => void;
+  closeFind: () => void;
+  find: (query: string, matchCase: boolean) => void;
+  findNext: (direction: 1 | -1) => void;
+  forwardSync: () => void;
+  toggleFollow: () => void;
+  compile: () => void;
+  showLog: () => void;
+  openExternal: () => void;
+  dismissHint: () => void;
 }
 
 const PRESETS = [25, 50, 75, 100, 125, 150, 200, 300, 400];
@@ -140,7 +140,7 @@ function PageBox({
 }: {
   page: number;
   pages: number;
-  onGo(n: number): void;
+  onGo: (n: number) => void;
   disabled: boolean;
 }) {
   const ref = useRef<HTMLInputElement | null>(null);

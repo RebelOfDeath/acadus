@@ -821,7 +821,6 @@ export class PdfViewer {
     for (let n = 1; n <= doc.numPages; n++) {
       if (seq !== this.findSeq || this.doc !== doc) return;
       let items: string[];
-      let ys = this.pageYs.get(n);
       try {
         const page = await doc.getPage(n);
         const content = await page.getTextContent();
@@ -830,10 +829,9 @@ export class PdfViewer {
         for (const it of content.items) {
           if ('str' in it) {
             items.push(it.str);
-            yList.push(it.transform[5] ?? 0);
+            yList.push((it.transform as number[])[5] ?? 0);
           }
         }
-        ys = yList;
         this.pageYs.set(n, yList);
         page.cleanup();
       } catch (e) {
@@ -855,7 +853,6 @@ export class PdfViewer {
         this.emitUi();
       }
       if (n % 8 === 0) await new Promise((r) => setTimeout(r, 0));
-      void ys;
     }
     if (seq === this.findSeq) {
       this.findState = { ...this.findState, searching: false };

@@ -6,7 +6,14 @@ import { chooseRestore } from './model/viewState';
 import { clickToPdfPoint, isSyncModifier } from './model/syncMath';
 import { ensureWorker, fetchBytes, openPdf } from './loader';
 import { PdfViewer, type PdfjsApi } from './PdfViewer';
-import type { HostCommand, HostToWebview, LoadTimes, ViewState, WebviewToHost } from './protocol';
+import type {
+  HostCommand,
+  HostToWebview,
+  LoadTimes,
+  ViewState,
+  ViewerCommand,
+  WebviewToHost,
+} from './protocol';
 import { Banners, FindBar, Overlay, Toolbar, type Actions } from './ui/Chrome';
 import { TEXT } from './ui/texts';
 import { initialState, Store, type AppState } from './ui/store';
@@ -306,7 +313,7 @@ window.addEventListener('message', (ev: MessageEvent<HostToWebview>) => {
   }
 });
 
-function runCommand(command: import('./protocol').ViewerCommand): void {
+function runCommand(command: ViewerCommand): void {
   switch (command) {
     case 'find':
       actions.openFind();
