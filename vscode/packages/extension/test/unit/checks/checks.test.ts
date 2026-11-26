@@ -78,6 +78,8 @@ function withEngines(seen: (string | null | undefined)[]): ServiceRegistration {
       find: (id) => engines.find((e) => e.id === id),
       ids: () => engines.map((e) => e.id),
       register: () => ({ dispose() {} }),
+      markAbsent: () => ({ dispose() {} }),
+      absentReason: () => undefined,
       check: (id, executable) => {
         const engine = engines.find((e) => e.id === id);
         return engine

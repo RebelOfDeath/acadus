@@ -61,9 +61,9 @@ export function pickTarget(options: TargetPickOptions): Promise<TargetInfo | und
         (result) => {
           quickPick.busy = false;
           quickPick.placeholder = targetCheckStatus(result);
+          // `detail` shows for modal messages only, so the lines that say what failed go in the text.
           void vscode.window.showInformationMessage(
-            `Target ${result.target || target?.name || ''}: ${targetCheckStatus(result)}`,
-            { detail: formatTargetCheck(result), modal: false },
+            `Target ${result.target || target?.name || ''}: ${targetCheckStatus(result)}\n${formatTargetCheck(result)}`,
           );
         },
         (error: unknown) => {
