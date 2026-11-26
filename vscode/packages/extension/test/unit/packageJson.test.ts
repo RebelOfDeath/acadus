@@ -69,6 +69,7 @@ const CONTEXT_KEYS = new Set([
   'acadus.kbIsServer',
   'acadus.kbHasHosted',
   'acadus.kbHasUpstreams',
+  'acadus.kbSignedIn',
   'acadus.runnerIsExp',
   'acadus.manuscriptRootPaths',
   'acadus.caretOnIncludegraphics',

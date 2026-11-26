@@ -194,6 +194,18 @@ describe('TrajectoryApp (IDX-30, ACT-76, ACT-77, ACT-78)', () => {
     expect(host.lastRequest('reload')).toBeDefined();
   });
 
+  it('has a Help button that opens the page on ideation', async () => {
+    await show();
+    const help = [...document.querySelectorAll<HTMLButtonElement>('button')].find((b) =>
+      b.textContent?.includes('Help'),
+    );
+    await act(() => help?.click());
+    expect(host.lastRequest('command')?.params).toEqual({
+      id: 'acadus.openDocs',
+      args: ['ideation'],
+    });
+  });
+
   it('shows a new state of the same idea, as after Reload', async () => {
     await show();
     await act(() =>

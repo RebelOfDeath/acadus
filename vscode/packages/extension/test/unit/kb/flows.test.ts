@@ -543,3 +543,69 @@ describe('Open Subscribed Knowledge Base (KB-28)', () => {
     expect(env.tabs).toEqual([{ route: '', hosted: hosted[1] }]);
   });
 });
+
+describe('the derived folder is kept out of search and file watching (KB-08)', () => {
+  const acadusProject = { files: { '.acadus/manifest.yaml': 'version: 1\n' } };
+
+  it('is hidden after Create and after Link, and not when the person dismisses the choice', async () => {
+    const t = await kbWorkspace(acadusProject);
+    t.prompts.willPick('create');
+    const env = recordedEnvironment(t.workspace);
+    await setUpKnowledgeBase(env);
+    expect(env.hidden).toBe(1);
+
+    const u = await kbWorkspace(acadusProject);
+    const other = path.join(u.root, '..', `linked-${path.basename(u.root)}`);
+    await mkdir(other, { recursive: true });
+    await writeFile(path.join(other, 'acadus-kb.toml'), '[kb]\nname = "o"\n');
+    u.prompts.willPick('link');
+    const linking = recordedEnvironment(u.workspace);
+    linking.folder = other;
+    await setUpKnowledgeBase(linking);
+    expect(linking.hidden).toBe(1);
+
+    const v = await kbWorkspace(acadusProject);
+    v.prompts.willPick(undefined);
+    const dismissed = recordedEnvironment(v.workspace);
+    await setUpKnowledgeBase(dismissed);
+    expect(dismissed.hidden).toBe(0);
+  });
+
+  it('does not undo the setup when the settings cannot be written', async () => {
+    const t = await kbWorkspace(acadusProject);
+    t.prompts.willPick('create');
+    const env = recordedEnvironment(t.workspace);
+    env.hideDerivedFolder = () => Promise.reject(new Error('settings are read-only'));
+    await setUpKnowledgeBase(env);
+    expect(await t.kb.isPresent()).toBe(true);
+    expect(messages(t.prompts)[0]).toContain('Created a knowledge base in literature/.');
+  });
+});
+
+describe('a connection that is not filled in is said so (KB-37)', () => {
+  it('names the missing command prefix, and does not claim acadus-kb is not installed', async () => {
+    const t = await kbWorkspace();
+    await t.settings.update('acadus.knowledgeBase.connection', 'command', 'workspace');
+    const env = recordedEnvironment(t.workspace);
+    expect(await checkTool(env)).toBe(false);
+    expect(messages(t.prompts)).toEqual([
+      `${TITLE}A command connection needs the command prefix, for example docker exec -i NAME.`,
+    ]);
+    expect(t.prompts.callsOf('confirm')).toEqual([]);
+    expect(env.clipboard).toEqual([]);
+  });
+
+  it('names the missing slug of a server connection', async () => {
+    const t = await kbWorkspace();
+    await t.settings.update('acadus.knowledgeBase.connection', 'server', 'workspace');
+    await t.settings.update(
+      'acadus.knowledgeBase.serverUrl',
+      'https://kb.example.org',
+      'workspace',
+    );
+    expect(await checkTool(recordedEnvironment(t.workspace))).toBe(false);
+    expect(messages(t.prompts)).toEqual([
+      `${TITLE}A server connection needs the knowledge base's slug.`,
+    ]);
+  });
+});

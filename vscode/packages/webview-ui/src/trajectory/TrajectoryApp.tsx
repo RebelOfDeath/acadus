@@ -7,7 +7,7 @@ import { IconButton } from '../kit/components/IconButton';
 import { Select } from '../kit/components/Select';
 import { Table, type Column } from '../kit/components/Table';
 import { Toolbar, ToolbarSeparator, ToolbarSpacer } from '../kit/components/Toolbar';
-import { useClient, useHostEvent, usePersistedState } from '../kit/host';
+import { useClient, useCommand, useHostEvent, usePersistedState } from '../kit/host';
 import type { SortState } from '../kit/sort';
 import {
   formatWhen,
@@ -103,6 +103,7 @@ function describe(row: TrajectoryRowData): string {
 export function TrajectoryApp() {
   const state = useHostEvent<TrajectoryProtocol, 'state'>('state');
   const client = useClient<TrajectoryProtocol>();
+  const command = useCommand();
   // The kit subscribes to the host's events after the first paint, and the host may answer the first `ready` before
   // that. Saying it again once the subscription exists makes the host send the state a second time.
   useEffect(() => client.notify('ready'), [client]);
@@ -203,6 +204,13 @@ export function TrajectoryApp() {
           disabled={reloading}
         >
           Reload
+        </IconButton>
+        <IconButton
+          icon="question"
+          label="Help on the idea trajectory"
+          onClick={() => command('acadus.openDocs', 'ideation')}
+        >
+          Help
         </IconButton>
       </Toolbar>
       <Table

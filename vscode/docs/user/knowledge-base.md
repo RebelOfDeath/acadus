@@ -6,7 +6,6 @@ project with [its own documentation](https://didactic-adventure-wn74pkr.pages.gi
 concepts, claims, open challenges, and typed links between them, each backed by a quote from the
 paper that it checks against the text. Acadus opens that graph in an editor tab and connects the
 project's agents to it, so they can ground answers and manuscript claims in your literature.
-<!-- verify: E6 -->
 
 A knowledge base that has acadus-kb's ideation extension can also hold the results of a project's
 runs, linked to the idea versions they tested: see [Ideas and results](ideation.md).
@@ -41,8 +40,7 @@ Run **Acadus: Set Up Literature Knowledge Base…** from the Command Palette, us
 **Set up…** link of the **Knowledge base** block in the Overview, or follow the optional step in
 the Get Started walkthrough. The command is also in the Overview's **...** menu under
 **Acadus > Literature Knowledge Base**. The project must be an Acadus project already; if it is not,
-a prompt offers to initialize it first. A modal then asks you to:
-<!-- verify: E6 -->
+a prompt offers to initialize it first. A quick pick then asks you to (dismissing it cancels):
 
 - **Create** a knowledge base in the project. It goes in `literature/`, or wherever
   `acadus.knowledge-base.path` in `.acadus/acadus.conf` points (a path relative to the project
@@ -54,8 +52,9 @@ a prompt offers to initialize it first. A modal then asks you to:
   A linked knowledge base keeps its own git history.
 
 Either way Acadus then connects Claude Code to it (see below) and adds the derived `.acadus-kb/`
-folder (index, text cache, PDFs) to the workspace's `files.watcherExclude` and `search.exclude`.
-<!-- verify: E6 -->
+folder (index, text cache, PDFs) to the workspace folder's `files.watcherExclude` and `search.exclude`,
+in `.vscode/settings.json`. It adds one entry to each and keeps the entries you have; an entry for
+the same pattern that you set, even to `false`, is left as it is.
 
 ## Ways to reach a knowledge base
 
@@ -89,7 +88,6 @@ group an argument that holds spaces) and starts the program directly.
 **Acadus: Sign Out of Knowledge Base Server…** deletes the token from the keychain and keeps your
 subscriptions in `acadus-kb.toml`. One token serves every workspace on this machine that signs in to
 the same address.
-<!-- verify: E6 -->
 
 If the server answers 401 (the token expired or was revoked), Acadus keeps the stored token,
 marks the server as rejected, and says so in the tab and in `acadus_kb_status`.
@@ -102,7 +100,6 @@ With a signed-in server and a personal knowledge base in a local folder, run **A
 Knowledge Base Subscriptions…**. A multi-select quick pick lists the knowledge bases your token can
 read as "name (slug, role)", with the ones you follow already ticked. Tick the ones to follow and
 confirm; unticking one unsubscribes. The command reports how many you subscribed to and left.
-<!-- verify: E6 -->
 
 Subscribing adds one `[[upstreams]]` table per knowledge base to the personal knowledge base's
 `acadus-kb.toml`:
@@ -134,7 +131,6 @@ search, then cover your own records and the mirrors; see the
 [acadus-kb federation docs](https://didactic-adventure-wn74pkr.pages.github.io/federation.html).
 Two personal knowledge bases, in two projects, can subscribe to the same shared one: each keeps its
 own `[[upstreams]]` and mirror, and they share the one stored token.
-<!-- verify: E6 -->
 
 Contributing a paper or a concept to a shared knowledge base is the `acadus_kb_contribute` tool,
 which runs `acadus-kb contribute` once the installed acadus-kb has it; until then the tool says the
@@ -146,25 +142,23 @@ command is missing and sends nothing. There is no menu command for it.
 challenges, contradictions, traversal, Ask, and the Review page for proposals. The tab starts the
 knowledge base's web server in the background and follows the VS Code color theme; links to outside
 pages open in your browser. The tab's toolbar has **Sync**, **Plan from idea**, **Trajectory**,
-**Reload**, **Open in Browser**, and **Help**. **Reload** and **Open in Browser** are also the commands
+**Reload**, **Open in Browser**, and **Help**. A knowledge base on a server has no **Sync** button, since
+syncing runs on the server. The buttons act on the knowledge base the tab shows, also in a window with
+several folders. **Reload** and **Open in Browser** are also the commands
 **Acadus: Reload Knowledge Base** and **Acadus: Open Knowledge Base in Browser**, and sit in the
 editor title bar while the tab is active.
-<!-- verify: E6 -->
 
 **Plan from idea** works on the idea the tab shows (`Ideas`, then an idea): it drafts an implementation plan for that idea version, and the other commands are in the Overview's **...** menu under **Acadus > Implementation**. With no idea on screen, it asks which idea. **Trajectory** opens the timeline of the idea on screen, or asks which idea. See [Implementation](implementation.md) and [Ideas and results](ideation.md#the-idea-trajectory).
-<!-- verify: E6 -->
 
 The tab is a webview. A webview cannot add the access token to the requests of the page it shows, so
 the extension host runs a small reverse proxy on `127.0.0.1` that adds the token and forwards each
 request to the knowledge base's web server. VS Code exposes the proxy to the webview, so the tab also works in
 a remote window. The proxy answers only to the tab that holds its session token, refuses requests
 whose `Host` header does not name the machine, and drops the cookies and credentials of the page.
-<!-- verify: E6 -->
 
 The server runs only while a tab shows it. Workspace folders in the same window that use the same knowledge
 base share one server; different knowledge bases get their own, on their own ports, so several
 projects never see each other's papers. Each VS Code window runs its own. The tab is not reopened when you reload the window.
-<!-- verify: E6 -->
 
 ### Hosted knowledge bases
 
@@ -182,7 +176,6 @@ identities need one), so the page's saves work as they are. Before the tab loads
 the token with `/api/me` and that the token can read the knowledge base, and shows the
 server's answer in the tab if it cannot. A token that is read-only can browse and cannot change
 anything, as in a browser.
-<!-- verify: E6 -->
 
 ## Adding papers and syncing
 
@@ -193,9 +186,9 @@ anything, as in a browser.
   `inbox/`, Zotero if you enabled it in `acadus-kb.toml`, and cards whose prompt changed.
 
 Both show acadus-kb's own estimate first (papers, cards, and cost) in a modal with a **Run** button, and stop starting model calls
-at the budget in `acadus.knowledgeBase.budgetUsd` (default 5, in US dollars; a user setting). A card costs about $0.25 with
-Sonnet 5. Nothing syncs by itself.
-<!-- verify: E6 -->
+at the budget in `acadus.knowledgeBase.budgetUsd` (default 5, in US dollars; a user setting). The cost depends on how many cards
+acadus-kb has to compute and on the model, so read it from the estimate before you press **Run**.
+Nothing syncs by itself.
 
 To have the knowledge base follow your Zotero library, set `[sources.zotero]` in its
 `acadus-kb.toml`; acadus-kb reads Zotero's database read-only. Its `source_ids.zotero` keys are
@@ -224,7 +217,6 @@ when it is missing. With a **command** connection, connect agents from a termina
 New Claude Code sessions in the project pick it up. Collaborators run **Acadus: Connect Agents to
 Knowledge Base** once on their own machine. Run it again after moving the project or upgrading
 acadus-kb; `acadus_kb_status` reports when it is due.
-<!-- verify: E6 -->
 
 This command connects the project's knowledge base. **Acadus: Connect Agents** is a different command: it connects agents to the extension's own MCP server, described in [Agents](agents.md#connecting-an-agent).
 
@@ -263,11 +255,12 @@ last pull, and the server (never the token).
 ## Differences from PyCharm
 
 - The tab is a webview behind a reverse proxy in the extension host (decision L8). PyCharm's browser component adds the token header itself.
-- The connection settings are VS Code settings (`acadus.knowledgeBase.*`) in the Settings editor. `connection`, `remoteRoot`, `serverUrl`, and `serverSlug` are per workspace folder; `command`, `externalPath`, and `executablePath` are machine-overridable. The PyCharm settings page has buttons for **Test connection**, **Sign out**, **Refresh List**, and **Update Subscriptions**; VS Code has the commands **Sign In to Knowledge Base Server…**, **Sign Out of Knowledge Base Server…**, and **Update Knowledge Base Subscriptions…** instead, and the subscription list is a quick pick.
+- The connection settings are VS Code settings (`acadus.knowledgeBase.*`) in the Settings editor. `connection`, `remoteRoot`, `serverUrl`, and `serverSlug` are per workspace folder; `command`, `externalPath`, and `executablePath` are machine-overridable. The PyCharm settings page has buttons for **Test connection**, **Sign out**, **Refresh List**, and **Update Subscriptions**; VS Code has the commands **Sign In to Knowledge Base Server…**, **Test Knowledge Base Server Connection**, **Refresh Knowledge Base Server List**, **Sign Out of Knowledge Base Server…**, and **Update Knowledge Base Subscriptions…** instead, and the subscription list is a quick pick. **Test Knowledge Base Server Connection** checks the stored token without asking for one and says who you are signed in as, or that the server rejected the token; the server pickers also show each server's state ("Signed in as ...", "Token rejected"). **Refresh Knowledge Base Server List** lists the knowledge bases the token can read now and marks the subscribed ones. The **Acadus > Literature Knowledge Base** menu shows Sign In and Update Subscriptions only when the project has a knowledge base (Update Subscriptions not for a hosted one), and Test, Refresh and Sign Out only while a token is stored.
+- A connection that is not filled in is reported when you change the setting and before a command uses it: a command connection without a command prefix, a server connection without an address or slug, a server address that is not an https address (http only for localhost). The message names what is missing; it does not say that acadus-kb is not installed.
 - The external knowledge base path is a workspace setting, which lives in `.vscode/settings.json` when the folder is open. VS Code has no per-user project setting that stays out of that file. Keep the file out of git if you link a folder by an absolute path.
 - Access tokens are stored in VS Code's secret storage under the same key as in PyCharm, and never imported by **Acadus: Import Settings from PyCharm…**: sign in again. The import does carry over the other knowledge base settings and the record of which project connected its agents.
 - Every window runs its own web server and its own caches of acadus-kb's version and capabilities, one set per workspace folder.
-- New: `.acadus-kb/` is added to `files.watcherExclude` and `search.exclude`, which stands in for PyCharm's excluded folder.
+- New: Set Up adds `.acadus-kb/` to the workspace folder's `files.watcherExclude` and `search.exclude`, which stands in for PyCharm's excluded folder.
 - New: in an untrusted workspace the executable settings are ignored and nothing starts.
 
 See also: [References](references.md), [Settings](settings.md), and acadus-kb's own

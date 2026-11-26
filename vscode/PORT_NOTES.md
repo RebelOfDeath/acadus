@@ -1921,3 +1921,13 @@ Use `kind: difference` when VS Code forces a change. Use `kotlin-looks-wrong` wh
 - What differs or looks wrong: The plugin computes the identity from the configured interpreter only and has no `PATH` step, because PyCharm always has a project SDK. In VS Code a window with no Python selection and no virtual environment would record `python=unknown` while the built-in runner runs `python3` from `PATH` and records its version, so a project made in PyCharm opened as changed.
 - What was done: The fingerprint identity and the built-in runner resolve the interpreter through one function: a producer's own `interpreter` as written, else the locator's choice when the file exists, else the first of `python3`, `python` on `PATH` that answers `--version`, else none (`python=unknown`). The `PATH` answer is remembered per workspace service. Version 1 signatures still use only the locator, since they embed a path.
 - Workstream: C1
+
+### Knowledge base settings are checked when they change, and server tokens can be tested
+
+- Kind: difference
+- Area: KB-37, KB-38, KB-08, ACT-37
+- Kotlin: `settings/AcadusConfigurable.kt` (validation on apply, Test connection, Refresh List, the status label)
+- TypeScript: `packages/extension/src/kb/validate.ts`, `packages/extension/src/kb/settingsCheck.ts`, `packages/extension/src/kb/accounts.ts`, `packages/extension/src/kb/exclusions.ts`
+- What differs or looks wrong: VS Code has no apply hook for settings, no buttons next to them, and no excluded-folder marker.
+- What was done: When a `acadus.knowledgeBase.*` setting changes, a warning names the first problem in the words of the settings page (a command connection needs the command prefix, a server connection needs an address and the slug, an address must be https unless it is localhost, the budget above 0), once for each distinct problem. The same check runs before a command or the tab uses the connection, so an empty command prefix is reported as that and not as "acadus-kb is not installed". Test Knowledge Base Server Connection checks the stored token without asking for one, Refresh Knowledge Base Server List reads the knowledge bases it can read and marks the subscribed ones, and the server pickers show each server's state in words ("Signed in as ...", "Token rejected"). The Literature Knowledge Base submenu offers Sign In and Update Subscriptions only when the project has a knowledge base (Update Subscriptions not for a hosted one) and Test, Refresh and Sign Out only while a token is stored (`acadus.kbSignedIn`). Set Up adds `**/.acadus-kb/**` to `files.watcherExclude` and `**/.acadus-kb` to `search.exclude` of the workspace folder, keeping the entries that exist.
+- Workstream: E6

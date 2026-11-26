@@ -170,7 +170,6 @@ from the file; otherwise a quick pick lists the knowledge base's ideas), from th
 idea on screen, else the list), from the CodeLens line above a plan or an implementation record, from **Idea Trajectory** in the
 Explorer or editor tab context menu on those files, from the context menu of an experiment in the Experiments view, or with the
 agent tool `acadus_idea_trajectory`. It opens as an editor tab (a webview), one per idea: opening the same idea again replaces its tab.
-<!-- verify: E6 -->
 <!-- verify: E7 -->
 
 | Kind | From | Dated at |
@@ -220,7 +219,6 @@ acadus-kb has no way to store an opening context with a new session, so the seed
 which calls a model and files suggestions. Acadus asks first in a modal, says that a turn costs money, and shows the estimate that
 `ideation say --plan` gives, with **Send** and **Not now** buttons. If you say no, the empty session stays. If an acadus-kb offers `--seed` on `session new`
 (Acadus reads that from the command's help), the seed is stored with the session and nothing is asked.
-<!-- verify: E6 -->
 
 The agent tool `acadus_discuss_result(resultId, send, session)` starts the session after one confirmation and returns the
 seed. With `send` it also sends the seed after a second confirmation that names the estimate, or into the `session` an earlier

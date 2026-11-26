@@ -29,14 +29,27 @@ export async function knownServers(workspace: AcadusWorkspace): Promise<string[]
   return [...found];
 }
 
+/**
+ * What is known about a server, in words (parity item KB-38): the account when the last check passed, a rejection
+ * the person has to act on, or a token that was never checked.
+ */
+export function serverStatus(entry: KbServerEntry | undefined, hasToken: boolean): string {
+  if (entry?.rejected === true) {
+    return 'The server rejected the stored token (expired or revoked). Enter a new one with Sign In.';
+  }
+  if (entry !== undefined && entry.email !== '') return `Signed in as ${entry.email}.`;
+  return hasToken ? 'A token is stored and has not been checked yet.' : 'Not signed in.';
+}
+
 function serverLabel(
   entry: KbServerEntry | undefined,
   url: string,
-): { label: string; description?: string } {
-  if (entry === undefined || entry.email === '') return { label: url };
+  hasToken = entry !== undefined,
+): { label: string; description: string } {
+  const status = serverStatus(entry, hasToken);
   return {
     label: url,
-    description: entry.rejected ? `${entry.email}, token rejected` : entry.email,
+    description: entry?.rejected ? 'Token rejected' : status.replace(/\.$/, ''),
   };
 }
 
@@ -55,7 +68,16 @@ async function chooseServer(
   else {
     chosen = await prompts.pick<string | symbol>(
       [
-        ...servers.map((url) => ({ value: url, ...serverLabel(accounts.entry(url), url) })),
+        ...(await Promise.all(
+          servers.map(async (url) => ({
+            value: url,
+            ...serverLabel(
+              accounts.entry(url),
+              url,
+              (await accounts.resolvePat(url)) !== undefined,
+            ),
+          })),
+        )),
         { value: typed, label: 'Another server…' },
       ],
       { title },
@@ -116,6 +138,7 @@ export async function signInToServer(
   }
   await workspace.get(KbServerAccountsKey).storePat(url, token.trim());
   const count = result.value.kbs.length;
+  reportChanged(workspace);
   void notifier.notify(`Signed in as ${result.value.email}; ${count} knowledge base(s) readable.`);
   return true;
 }
@@ -154,6 +177,7 @@ export async function signOutOfServer(
   if (!yes) return false;
   await accounts.storePat(url, undefined);
   await accounts.forget(url);
+  reportChanged(workspace);
   void notifier.notify(`Signed out of ${url}.`);
   return true;
 }
@@ -223,6 +247,120 @@ export async function manageSubscriptions(workspace: AcadusWorkspace): Promise<b
   }
   void notifier.notify(
     `Subscribed to ${changed.value.length} knowledge base(s), unsubscribed from ${toRemove.length}.`,
+  );
+  return true;
+}
+
+function reportChanged(workspace: AcadusWorkspace): void {
+  // The context keys (Sign Out is offered only to a person who is signed in) follow this event.
+  workspace.platform.events.emit('knowledgeBaseChanged');
+}
+
+/** The server a check is about: the one given, or one the person picks among the servers known. */
+async function serverToCheck(
+  workspace: AcadusWorkspace,
+  server: string | undefined,
+  title: string,
+): Promise<string | undefined> {
+  if (server !== undefined) return KbServers.normalize(server);
+  const { prompts } = workspace.platform;
+  const known = await knownServers(workspace);
+  if (known.length === 0) {
+    void new TitledNotifier(prompts, KB_TITLE).notify(
+      'No knowledge base server is known yet. Use Sign In to Knowledge Base Server.',
+    );
+    return undefined;
+  }
+  return await chooseServer(workspace, title);
+}
+
+/**
+ * Test Connection (parity item KB-38): asks the server who the stored token is, and says how many knowledge bases
+ * it can read. A server with no stored token says so. A rejected token says to enter a new one.
+ */
+export async function testServerConnection(
+  workspace: AcadusWorkspace,
+  server?: string,
+): Promise<boolean> {
+  const { prompts } = workspace.platform;
+  const notifier = new TitledNotifier(prompts, KB_TITLE);
+  const url = await serverToCheck(
+    workspace,
+    server,
+    'Test the connection to a knowledge base server',
+  );
+  if (url === undefined) return false;
+  const accounts = workspace.get(KbServerAccountsKey);
+  const pat = await accounts.resolvePat(url);
+  if (pat === undefined) {
+    void notifier.notify(
+      `No access token is stored for ${url}. Use Sign In to Knowledge Base Server.`,
+      'warning',
+    );
+    return false;
+  }
+  const checked = await background(prompts, `Checking the token with ${url}`, () =>
+    workspace.get(KbServerSessionKey).verify(url, pat),
+  );
+  if (checked.kind !== 'done') {
+    if (checked.kind === 'failed') void notifier.notify(checked.message, 'error');
+    return false;
+  }
+  reportChanged(workspace);
+  const result = checked.value;
+  if (result.kind === 'ok') {
+    void notifier.notify(
+      `Signed in as ${result.value.email}; ${result.value.kbs.length} knowledge base(s) readable.`,
+    );
+    return true;
+  }
+  void notifier.notify(
+    result.kind === 'rejected'
+      ? serverStatus({ url, email: '', rejected: true, checkedAt: '' }, true)
+      : (serverResultProblem(result) ?? 'The server did not answer.'),
+    result.kind === 'rejected' ? 'warning' : 'error',
+  );
+  return false;
+}
+
+/**
+ * Refresh List (parity item KB-38): reads the knowledge bases the stored token can read now, and says which of
+ * them this project subscribes to.
+ */
+export async function refreshServerList(
+  workspace: AcadusWorkspace,
+  server?: string,
+): Promise<boolean> {
+  const { prompts } = workspace.platform;
+  const notifier = new TitledNotifier(prompts, KB_TITLE);
+  const url = await serverToCheck(workspace, server, 'Refresh the knowledge bases of a server');
+  if (url === undefined) return false;
+  if ((await workspace.get(KbServerAccountsKey).resolvePat(url)) === undefined) {
+    void notifier.notify(
+      `No access token is stored for ${url}. Use Sign In to Knowledge Base Server.`,
+      'warning',
+    );
+    return false;
+  }
+  const kb = workspace.get(KnowledgeBaseServiceKey);
+  const loaded = await background(prompts, `Listing the knowledge bases of ${url}`, async () => ({
+    readable: await workspace.get(KbServerSessionKey).readable(url),
+    subscribed: await kb.subscriptionsOn(url),
+  }));
+  if (loaded.kind !== 'done') {
+    if (loaded.kind === 'failed') void notifier.notify(loaded.message, 'error');
+    return false;
+  }
+  reportChanged(workspace);
+  const { readable, subscribed } = loaded.value;
+  const slugs = new Set(
+    subscribed.map((upstream) => (upstream.url ? KbServers.split(upstream.url)?.slug : undefined)),
+  );
+  const list = readable
+    .map((entry) => `${entry.slug} (${entry.role}${slugs.has(entry.slug) ? ', subscribed' : ''})`)
+    .join(', ');
+  void notifier.notify(
+    `${readable.length} knowledge base(s) readable on ${url}${readable.length > 0 ? `: ${list}` : ''}.`,
   );
   return true;
 }

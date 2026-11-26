@@ -101,6 +101,8 @@ export interface RecordedKbEnvironment extends KbFlowEnvironment {
   readonly tabs: { route: string | undefined; hosted: HostedKb | undefined }[];
   readonly clipboard: string[];
   readonly commands: { id: string; args: unknown[] }[];
+  /** How many times the derived folder was hidden from search. */
+  hidden: number;
   folder: string | undefined;
 }
 
@@ -113,9 +115,11 @@ export function recordedEnvironment(workspace: AcadusWorkspace): RecordedKbEnvir
     tabs,
     clipboard,
     commands,
+    hidden: 0,
     folder: undefined,
     openTab: (route, hosted) => void tabs.push({ route, hosted }),
     copyToClipboard: (text) => void clipboard.push(text),
+    hideDerivedFolder: () => void environment.hidden++,
     runCommand: (id, ...args) => {
       commands.push({ id, args });
       return Promise.resolve(undefined);

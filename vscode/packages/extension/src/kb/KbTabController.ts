@@ -18,6 +18,8 @@ import type {
   WithCommon,
 } from '@acadus/webview-ui/protocol';
 import { describeError } from './background';
+import { toolbarArguments } from './arguments';
+import { kbSettingsProblems } from './validate';
 import { failureState, forwardedHost, frameUrl, tabTitle } from './tabModel';
 import { ViewController, type ControllerEnvironment } from '../views/ViewController';
 import type { WebviewLike } from '../views/messaging';
@@ -69,7 +71,12 @@ export class KbTabController extends ViewController<KbTabProtocol> {
     env: ControllerEnvironment,
     private readonly options: KbTabOptions,
   ) {
-    super(webview, env);
+    // The buttons of the tab act on the knowledge base the tab shows, so a window with several folders does not
+    // ask which one (parity item KB-36).
+    super(webview, {
+      ...env,
+      execute: (id, args) => env.execute(id, toolbarArguments(id, args, options.workspace.root)),
+    });
     this.route = options.route;
     this.name = options.hosted?.name;
     this.track(options.ports.onDidChangeTheme(() => this.sendTheme()));
@@ -170,6 +177,8 @@ export class KbTabController extends ViewController<KbTabProtocol> {
           if (hosted) {
             return hostedKbProxyTarget(hosted, await kb.hostedAccess(hosted));
           }
+          const [settingsProblem] = kbSettingsProblems(workspace.platform.settings);
+          if (settingsProblem !== undefined) throw new Error(settingsProblem);
           const tool = await kb.tool();
           const problem = tool.problem(await kb.needsServerFeatures());
           if (problem !== undefined) throw new ToolProblem(problem, tool.executable === undefined);

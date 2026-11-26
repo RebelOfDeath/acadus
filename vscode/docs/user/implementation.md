@@ -14,7 +14,6 @@ The steps, in order:
 All of it works through the [agent job layer](agents.md#agent-jobs-and-engines), so the engine and model of the `plan` and `implement` roles are the ones in the setting `acadus.agents.roles` (and `acadus.agents.defaultEngine` for a role that names none).
 
 The commands are in the Command Palette as **Acadus: Plan from Idea…**, **Approve Plan…**, **Implement Plan…**, **Review Implementation…**, and **Mark Plan Implemented…**. They appear when the folder has an `.acadus/` directory. The same commands are in the Overview's **...** menu under **Acadus > Implementation**.
-<!-- verify: E6 -->
 
 ## Requirements
 
@@ -29,7 +28,6 @@ The commands are in the Command Palette as **Acadus: Plan from Idea…**, **Appr
 **Acadus: Plan from Idea…** lists the knowledge base's ideas in a quick pick (each with its type, status, and version) and plans the one you pick. In the knowledge base tab, the **Plan from idea** button plans the idea on screen. An agent connected to the extension's MCP server can call `acadus_plan_idea`.
 
 Acadus reads the idea with `acadus-kb ideation show` and `ideation trajectory`, summarizes the manifest and counts the project's files by language, and submits a `plan` job (a completion, read only, with a JSON Schema for the answer) with the prompt template `plan/v1`. The reply is rendered to `.acadus/plans/<plan id>.md` and opened in the editor, and a notification says "Drafted plan <id> for <idea@n>. Edit it, then approve it." The plan is a project file, in git.
-<!-- verify: E6 -->
 
 ````markdown
 ---
@@ -76,12 +74,10 @@ params:
 The first two acceptance criteria are written by Acadus, so every plan names the producer to add or change with `tests: idea@version`, and a smoke configuration. The smoke block is a `producer` (its manifest id), an optional `target`, and `params`. It is what the check runs, so keep it small. Edit the plan freely before approving it; Acadus reads it back as you left it (a file with CRLF line endings, or bullets written as `* item`, still reads).
 
 A CodeLens line on the first line of a plan file shows its state and the next steps. A draft reads "Draft plan for <idea@n>. Edit it, then approve it." followed by **Approve plan** and **Idea trajectory**. An approved plan reads "Approved plan for <idea@n>." followed by **Implement plan**, **Review the diff**, **Mark plan implemented**, and **Idea trajectory**. An implemented or abandoned plan shows its status and **Idea trajectory**. An implementation record in `.acadus/implementations/` gets a line "Implementation of plan <plan> for <idea>@<version> (<state>)." with **Idea trajectory**.
-<!-- verify: E6 -->
 
 ## Approving
 
 The CodeLens above a draft plan has **Approve plan**, **Acadus: Approve Plan…** does the same from the Command Palette (with the plan file open it takes that file; with one draft plan it goes straight to the question; with several it shows a quick pick), and `acadus_approve_plan` does the same for an agent. Each asks first, in a modal ("Approve plan <id> for <idea@n>, as <user name>? An agent will build exactly what it says."), since approval is your decision; for an agent the prompt is skipped only when the brave-mode setting is on (see [Agents](agents.md#safety)). Approval records who and when in the frontmatter. The name is your operating system user name.
-<!-- verify: E6 -->
 
 ## Implementing
 
@@ -94,10 +90,8 @@ The CodeLens above a draft plan has **Approve plan**, **Acadus: Approve Plan…*
 5. When it ends, Acadus checks the definition of done and finalizes the record. A progress notification with a **Cancel** button shows while it runs; cancelling cancels the job and marks the record `abandoned`.
 
 The Acadus tools reach the agent as an HTTP MCP server named `acadus-ide`, the extension's own server, with its token in the job's environment and never in a command line or a config file. When the extension's MCP server is not running the entry is left out without an error. See [Agents](agents.md#connecting-an-agent).
-<!-- verify: E6 -->
 
 When the job ends, a notification gives the outcome: "Implementation <id> is done: all checks passed on branch <branch>.", a warning that names each failed check, or "Implementation <id> was cancelled and marked abandoned. The worktree is at <path>." It offers **Review the diff** unless the implementation was abandoned.
-<!-- verify: E6 -->
 
 ### What the agent is told
 
@@ -143,17 +137,14 @@ When the job returns a summary, Acadus drafts proposals for the idea and shows t
 - in both cases each thing that was hard becomes an `ideation-suggest` of type `question`.
 
 You can edit or drop each one: a checkbox, and editable title, statement, and reason fields. Only **File selected** sends anything. Acadus files them with the acadus-kb CLI, `ideation suggest` and `ideation propose-edit`, which only file proposals. They are proposals: an author accepts or drops each in acadus-kb. The ids go into the record's `suggestions` and the record is committed again.
-<!-- verify: E6 -->
 
 An agent calls `acadus_implementation_feedback`. Without `confirm: true` it returns the drafts and files nothing. With it, Acadus still asks you first, in a modal, unless brave mode is on.
 
 ## Review and merge
 
 **Acadus: Review Implementation…** (or the **Review the diff** button on the result notification or the CodeLens) opens the branch against `base_commit` as one diff per changed file, with the base on the left. The record file itself is left out. `acadus_review_implementation` returns the commits and changed files. Merge the branch with git or a pull request; Acadus never merges.
-<!-- verify: E6 -->
 
 When the branch is merged into the current branch, Acadus offers **Mark plan implemented** in a notification, which sets the plan's status to `implemented`. Acadus notices the merge by watching the repository. The command **Acadus: Mark Plan Implemented…** and the plan's CodeLens do the same, and ask for confirmation when the branch is not merged. `acadus_mark_plan_implemented` refuses until a merge is detected unless `force` is set.
-<!-- verify: E6 -->
 
 ## Settings
 

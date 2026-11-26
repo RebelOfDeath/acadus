@@ -129,7 +129,7 @@ describe('The knowledge base, the trajectory and the implementation flow', () =>
   const git = (...args: string[]) =>
     exec('git', ['-c', 'user.useConfigOnly=false', ...args], { cwd: folder.uri.fsPath });
   const planFile = () => rel('.acadus', 'plans', `${planId}.md`);
-  const target = () => ({ workspace: workspace.root, planId });
+  const target = (id: string = planId) => ({ workspace: workspace.root, planId: id });
   const closeAll = () => vscode.commands.executeCommand('workbench.action.closeAllEditors');
   const answerModals = (title: string) => {
     window.answer = (request) =>
@@ -177,6 +177,16 @@ describe('The knowledge base, the trajectory and the implementation flow', () =>
         ),
         texts().join('\n'),
       );
+      // The derived folder is kept out of search and file watching; the person's own entries stay.
+      const settings = JSON.parse(
+        await readFile(rel('.vscode', 'settings.json'), 'utf8'),
+      ) as Record<string, unknown>;
+      assert.deepEqual(settings['search.exclude'], {
+        '**/node_modules': true,
+        '**/.acadus-kb': true,
+      });
+      assert.deepEqual(settings['files.watcherExclude'], { '**/.acadus-kb/**': true });
+      assert.equal(typeof settings['acadus.knowledgeBase.executablePath'], 'string');
       const keys = getExtension().exports.shell.contextKeys;
       await waitFor(() => keys.get('acadus.kbPresent') === true, 10_000);
       assert.equal(keys.get('acadus.kbIsServer'), false);
@@ -389,6 +399,10 @@ describe('The knowledge base, the trajectory and the implementation flow', () =>
         undefined,
       );
       assert.deepEqual(workspace.get(KbServerAccountsKey).all(), []);
+      await waitFor(
+        () => getExtension().exports.shell.contextKeys.get('acadus.kbSignedIn') === false,
+        10_000,
+      );
       await closeAll();
       await waitFor(() => runtime().tabs.openCount() === 0, 10_000);
       await vscode.commands.executeCommand('acadus.knowledgeBase.openHosted');
@@ -716,6 +730,77 @@ describe('The knowledge base, the trajectory and the implementation flow', () =>
       });
       await waitFor(() => mentions('Sent the result as the first turn of'), 20_000);
       assert.equal((await fake.sayCalls()).length, 1);
+    });
+  });
+
+  describe('plans from the palette and from a CodeLens', () => {
+    const plans = () => workspace.get(PlanServiceKey);
+    const file = (id: string) => rel('.acadus', 'plans', `${id}.md`);
+
+    it('the palette Approve Plan takes the plan file open in the editor, not the first plan listed', async function () {
+      this.timeout(60_000);
+      const base = await plans().load(planId);
+      // The newer plan is listed first, so a chooser that took the first entry would approve it.
+      await plans().write({
+        ...base,
+        id: 'plan-newer-aaaaaa',
+        status: 'draft',
+        createdAt: '2026-11-20T10:00:00Z',
+        approvedAt: null,
+        approvedBy: null,
+      });
+      await plans().write({
+        ...base,
+        id: 'plan-older-bbbbbb',
+        status: 'draft',
+        createdAt: '2026-11-10T10:00:00Z',
+        approvedAt: null,
+        approvedBy: null,
+      });
+      await vscode.window.showTextDocument(vscode.Uri.file(file('plan-older-bbbbbb')));
+      window.messages.length = 0;
+      answerModals('Approve');
+      await vscode.commands.executeCommand('acadus.implementation.approvePlan');
+      assert.equal((await plans().load('plan-older-bbbbbb')).status, 'approved');
+      assert.equal((await plans().load('plan-newer-aaaaaa')).status, 'draft');
+      const modal = window.messages.find((request) => request.modal);
+      assert.match(modal?.detail ?? '', /Approve plan plan-older-bbbbbb for/);
+    });
+
+    it('the CodeLens Approve saves the edit on screen first, so that plan is the one approved', async function () {
+      this.timeout(60_000);
+      const base = await plans().load(planId);
+      await plans().write({
+        ...base,
+        id: 'plan-typed-cccccc',
+        status: 'draft',
+        brief: '',
+        approvedAt: null,
+        approvedBy: null,
+      });
+      const uri = vscode.Uri.file(file('plan-typed-cccccc'));
+      const document = await vscode.workspace.openTextDocument(uri);
+      await vscode.window.showTextDocument(document);
+      const at = document.getText().indexOf('## Brief');
+      const edit = new vscode.WorkspaceEdit();
+      edit.insert(
+        uri,
+        document.positionAt(at + '## Brief\n\n'.length),
+        'Typed in the editor, not saved.',
+      );
+      assert.ok(await vscode.workspace.applyEdit(edit));
+      assert.equal(document.isDirty, true);
+      window.messages.length = 0;
+      answerModals('Approve');
+      await vscode.commands.executeCommand(
+        'acadus.implementation.approvePlan',
+        target('plan-typed-cccccc'),
+      );
+      const approved = await plans().load('plan-typed-cccccc');
+      assert.equal(approved.status, 'approved');
+      assert.match(approved.brief, /Typed in the editor, not saved\./);
+      assert.equal(document.isDirty, false);
+      assert.ok(!texts().some((text) => text.includes('empty brief')), texts().join('\n'));
     });
   });
 });

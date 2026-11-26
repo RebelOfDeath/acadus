@@ -13,7 +13,13 @@ import {
   setUpKnowledgeBase,
   syncKnowledgeBase,
 } from './flows';
-import { manageSubscriptions, signInToServer, signOutOfServer } from './accounts';
+import {
+  manageSubscriptions,
+  refreshServerList,
+  signInToServer,
+  signOutOfServer,
+  testServerConnection,
+} from './accounts';
 import { kbEnvironment, kbRuntime, trajectoryEnvironment } from './runtime';
 import { activeFile, workspaceFor } from './targets';
 import { showTrajectory, showTrajectoryForFile } from './trajectory/flows';
@@ -73,6 +79,10 @@ export const KB_HANDLERS = {
     withWorkspace(shell, argument, [], (ws) => signOutOfServer(ws)),
   'acadus.knowledgeBase.manageSubscriptions': (shell: AcadusShell, argument?: unknown) =>
     withWorkspace(shell, argument, [], (ws) => manageSubscriptions(ws)),
+  'acadus.knowledgeBase.testConnection': (shell: AcadusShell, argument?: unknown) =>
+    withWorkspace(shell, argument, [], (ws) => testServerConnection(ws)),
+  'acadus.knowledgeBase.refreshList': (shell: AcadusShell, argument?: unknown) =>
+    withWorkspace(shell, argument, [], (ws) => refreshServerList(ws)),
 
   /**
    * Idea Trajectory. With an idea id (the knowledge base tab, an agent) it shows that idea. Otherwise it uses the
