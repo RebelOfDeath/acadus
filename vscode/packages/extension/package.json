@@ -1722,6 +1722,11 @@
           "command": "acadus.toggleLink",
           "when": "editorLangId == latex",
           "group": "acadus@5"
+        },
+        {
+          "command": "acadus.registerProducer",
+          "when": "resourceExtname == .py && acadus.hasAcadusDir",
+          "group": "acadus@6"
         }
       ],
       "editor/title": [
@@ -1775,6 +1780,11 @@
         {
           "command": "acadus.trajectory.showForFile",
           "when": "acadus.hasAcadusDir && resourcePath =~ /[\\\\/]\\.acadus[\\\\/](plans[\\\\/][^\\\\/]+\\.md|implementations[\\\\/][^\\\\/]+\\.json|experiments[\\\\/][^\\\\/]+\\.yaml)$/",
+          "group": "acadus@1"
+        },
+        {
+          "command": "acadus.registerProducer",
+          "when": "resourceExtname == .py && acadus.hasAcadusDir",
           "group": "acadus@1"
         },
         {

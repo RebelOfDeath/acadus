@@ -1,6 +1,6 @@
 import * as vscode from 'vscode';
 import { type EditorEnv, isTexDocument } from './env';
-import { guttersFor, provenanceLines, staleValueSpans } from './model';
+import { guttersFor, staleValueSpans } from './model';
 
 /** The wait after the last edit before the decorations of a document are computed again. */
 export const DECORATION_DEBOUNCE_MS = 120;
@@ -103,27 +103,19 @@ export class BindingDecorations implements vscode.Disposable {
     if (!snapshot) return;
     const spans = this.env.spansOf(document);
 
-    // One marker per line; a stale binding wins over a fresh one on the same line.
-    const byLine = new Map<number, { state: 'fresh' | 'stale'; text: string }>();
+    // One marker per line; a stale binding wins over a fresh one on the same line. The marker has no hover of
+    // its own: the hover provider shows the same text, and a markdown string per line is lexed by the editor
+    // on every call, which cost more than the rest of this method together.
+    const byLine = new Map<number, 'fresh' | 'stale'>();
     for (const marker of guttersFor(spans, snapshot)) {
       const line = document.positionAt(marker.span.start).line;
-      const present = byLine.get(line);
-      if (present?.state === 'stale') continue;
-      const artifact = snapshot.artifacts.get(marker.span.id);
-      byLine.set(line, {
-        state: marker.state,
-        text: artifact ? provenanceLines(artifact).join('  \n') : '',
-      });
+      if (byLine.get(line) === 'stale') continue;
+      byLine.set(line, marker.state);
     }
-    const fresh: vscode.DecorationOptions[] = [];
-    const stale: vscode.DecorationOptions[] = [];
-    for (const [line, marker] of byLine) {
-      const range = new vscode.Range(line, 0, line, 0);
-      const option: vscode.DecorationOptions = {
-        range,
-        ...(marker.text ? { hoverMessage: new vscode.MarkdownString(marker.text) } : {}),
-      };
-      (marker.state === 'fresh' ? fresh : stale).push(option);
+    const fresh: vscode.Range[] = [];
+    const stale: vscode.Range[] = [];
+    for (const [line, state] of byLine) {
+      (state === 'fresh' ? fresh : stale).push(new vscode.Range(line, 0, line, 0));
     }
     editor.setDecorations(this.types.fresh, fresh);
     editor.setDecorations(this.types.stale, stale);

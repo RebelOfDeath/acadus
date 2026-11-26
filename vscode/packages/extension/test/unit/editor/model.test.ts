@@ -55,10 +55,23 @@ describe('problemsFor (MAN-25, LaTeXStaleArtifactInspectionTest)', () => {
       scanBindings('Accuracy \\acadusvalue{acc}.'),
       snapshot(artifact({ id: 'acc', reason: 'NEVER_PRODUCED' })),
     );
+    // The Kotlin text, then the artifact and its producer, so rows in the Problems panel differ.
     expect(problems.map((p) => p.message)).toEqual([
-      'Artifact is out of date with its producing code',
+      'Artifact is out of date with its producing code: acc (producer train)',
     ]);
     expect(problems[0]?.code).toBe('never_produced');
+  });
+
+  it('gives every stale binding a message of its own', () => {
+    const snap = snapshot(
+      artifact({ id: 'a', reason: 'INPUT_CHANGED', producerId: 'p1' }),
+      artifact({ id: 'b', reason: 'INPUT_CHANGED', producerId: 'p2' }),
+    );
+    const messages = problemsFor(scanBindings('\\acadusvalue{a} \\acadusvalue{b}'), snap).map(
+      (p) => p.message,
+    );
+    expect(new Set(messages).size).toBe(2);
+    expect(messages[1]).toContain('b (producer p2)');
   });
 
   it('testAFigureCommentWithAnUnknownIdIsStillReported', () => {

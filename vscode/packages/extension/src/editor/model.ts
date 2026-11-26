@@ -105,7 +105,9 @@ export function problemsFor(
       problems.push({
         kind: 'stale',
         severity: 'warning',
-        message,
+        // The Kotlin text, then which artifact and producer it is: ten stale numbers are ten rows in the
+        // Problems panel, and the rows must tell them apart.
+        message: `${message}: ${artifact.id} (producer ${artifact.producerId})`,
         code: staleReasonWireName(artifact.reason),
         span,
         artifactId: span.id,

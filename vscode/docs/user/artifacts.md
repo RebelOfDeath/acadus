@@ -9,13 +9,13 @@ and what to do with results that were produced outside the editor.
 
 | Way | How |
 |---|---|
-| Register as Producer | Right-click a Python script in the Explorer and choose **Register as Producer**, or run **Acadus: Register as Producer** with the script active (with no Python file active it opens a file picker for the script). The form lists the output-writing calls it detected; check the ones to declare and edit each id, kind, path, selector, and format |
-| Declare as Artifact | Put the caret on a call that writes an output (`plt.savefig(...)`, `json.dump(...)`) and run **Acadus: Declare as Artifact**. The form fills in the kind and path from the call. A quick fix on the call offers the same action |
+| Register as Producer | Right-click a Python script in the Explorer or in its editor and choose **Register as Producer**, or run **Acadus: Register as Producer** with the script active (with no Python file active it opens a file picker for the script). The form lists the output-writing calls it detected; check the ones to declare and edit each id, kind, path, selector, and format |
+| Declare as Artifact | Put the caret on a call that writes an output and names it with a string literal (`plt.savefig("figures/loss.png")`, `df.to_csv("results/r.csv")`, `open("results/m.json", "w")`) and run **Acadus: Declare as Artifact**. The form fills in the kind and path from the call. A quick fix on the call offers the same action |
 | The manifest | Edit `.acadus/manifest.yaml` directly; see [Manifest](manifest.md) |
 | The Python helper | Declare artifacts in the script itself (below) |
 
 The quick fix **Acadus: Declare as artifact** appears under the lightbulb (Cmd+. on macOS, Ctrl+.
-elsewhere) when the caret is inside such a call.
+elsewhere) when the caret is inside such a call. A call whose path is a variable, as in `json.dump(obj, f)`, is not offered: put the caret on the `open("results/m.json", "w")` that names the file, or use Register as Producer.
 
 An agent can do the same with `acadus_detect_artifacts`, `acadus_declare_artifact`, and
 `acadus_register_producer`; see [Agents](agents.md).
