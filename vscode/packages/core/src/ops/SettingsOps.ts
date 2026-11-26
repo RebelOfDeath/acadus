@@ -123,7 +123,8 @@ export class SettingsOps {
   }
 
   private rawText(key: SettingKey): string {
-    return String(this.platform.settings.get(key) as unknown as string | number | boolean);
+    const value: unknown = this.raw(key);
+    return typeof value === 'string' ? value : JSON.stringify(value);
   }
 
   private async write(
