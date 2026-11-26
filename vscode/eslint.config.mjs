@@ -15,6 +15,8 @@ export default defineConfig(
       'artifacts/**',
       'packages/extension/media/webview/**',
       'packages/test-fixtures/fixtures/**',
+      'docs/**',
+      'spikes/**',
     ],
   },
   js.configs.recommended,
@@ -33,6 +35,10 @@ export default defineConfig(
       '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_' }],
       '@typescript-eslint/consistent-type-definitions': ['error', 'interface'],
       eqeqeq: ['error', 'always'],
+      // Interface implementations and test doubles return promises without awaiting, and no-op
+      // methods are intentional (NULL_LOGGER, NO_PROGRESS).
+      '@typescript-eslint/require-await': 'off',
+      '@typescript-eslint/no-empty-function': 'off',
     },
   },
   {
