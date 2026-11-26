@@ -1121,3 +1121,43 @@ Use `kind: difference` when VS Code forces a change. Use `kotlin-looks-wrong` wh
 - What differs or looks wrong: `ideation result add` records who acted, like `suggest`, `propose-edit`, `session new` and `say`. The plugin runs the other four through `asSomeone`, which answers "who is acting?" with the project's git `user.email` as `--user`. `recordResult` and `recordResultWithArgs` run the command once, so a knowledge base with no git user of its own (a linked folder outside a repository) refuses every result.
 - What was done: Both use the same retry. Without a git user the refusal comes back as it did. The arguments of the first call are the ones the Kotlin tests pin.
 - Workstream: C6
+
+### Run log names that leave the runs folder read as no log
+
+- Kind: difference
+- Area: AGT-27, AGT-40
+- Kotlin: `mcp/ProvenanceToolset.kt:225` (`ProvenanceOps.readRunLog`)
+- TypeScript: `packages/core/src/ops/ProvenanceOps.ts`
+- What differs or looks wrong: The run id is checked for `/`, `\` and `..`, but the log file name inside the record (`stdout_file`, `stderr_file`) is joined to the runs folder as it is. A record that names `../../secret` makes the tool read that file, and a run record is a file a repository can ship.
+- What was done: The log is read through `RunRecordStore.readLog`, which refuses names with a separator or `..` and answers an empty text, the same as a missing log. Names of files in `.acadus/runs/` written by the plugin and acadus-exp are plain file names, so nothing legitimate changes.
+- Workstream: E7
+
+### The freshness report has an empty current hash for a fingerprint version this build cannot check
+
+- Kind: difference
+- Area: AGT-40
+- Kotlin: `mcp/ProvenanceToolset.kt:158` (`ProvenanceOps.explainFreshness`)
+- TypeScript: `packages/core/src/ops/ProvenanceOps.ts`
+- What differs or looks wrong: The Kotlin report always has a current inputs hash, computed under the rules of the recorded version. A fingerprint written by a newer Acadus has a version that this build has no rules for, so no hash exists.
+- What was done: `currentInputsHash` is the empty string and `inputsHashMatches` is false for such a producer. The per-artifact status still says `fingerprint_version`, so the agent sees why.
+- Workstream: E7
+
+### acadus_compile_manuscript leaves out timedOut and cancelled
+
+- Kind: difference
+- Area: AGT-44
+- Kotlin: `mcp/ManuscriptToolset.kt:30` (`CompileReport`)
+- TypeScript: `packages/core/src/ops/tools/manuscript.ts`
+- What differs or looks wrong: The LaTeX area's `compileManuscript` reports `timedOut` and `cancelled` besides the nine fields of the Kotlin `CompileReport`. The tool catalog (`docs/parity/mcp-tools.json`) has exactly the nine.
+- What was done: The tool maps the report to the nine fields. A timeout or a cancel shows as `success: false` with the `outputTail` rule of Kotlin, as before.
+- Workstream: E7
+
+### acadus_regenerate_all_stale asks before it checks for an Acadus project
+
+- Kind: wrong (ported as it is)
+- Area: AGT-42, AGT-24
+- Kotlin: `mcp/RegenerationToolset.kt:183` (`regenerateAllStale`)
+- TypeScript: `packages/core/src/ops/tools/regeneration.ts`
+- What differs or looks wrong: The tool shows the Allow or Deny question first and fails with "not an Acadus project yet" only inside the task, so a folder without `.acadus/` gets a question and then an error. The other regeneration tools check the project before they ask. Nothing is lost.
+- What was done: Ported in the Kotlin order. A test pins it.
+- Workstream: E7
