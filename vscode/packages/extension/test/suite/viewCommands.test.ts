@@ -1,5 +1,6 @@
 import * as assert from 'node:assert/strict';
 import * as vscode from 'vscode';
+import { ProvenanceGraphServiceKey } from '@acadus/core';
 import { getExtension, waitFor } from './util';
 
 /**
@@ -45,6 +46,13 @@ describe('the commands of the sidebar views', () => {
   });
 
   it('go to the manuscript for an artifact, from an id and from a menu context', async () => {
+    // The graph is built after activation, so the first attempts may find nothing to open.
+    const workspace = getExtension().exports.shell.workspaces.list()[0];
+    assert.ok(workspace);
+    await waitFor(
+      () => workspace.get(ProvenanceGraphServiceKey).producerForArtifact('acc') !== undefined,
+      30_000,
+    );
     for (const argument of ['acc', { artifactId: 'acc' }, { webview: 'x', artifactId: 'acc' }]) {
       await vscode.commands.executeCommand('workbench.action.closeAllEditors');
       await vscode.commands.executeCommand('acadus.goToManuscript', argument);

@@ -1,6 +1,7 @@
 import * as vscode from 'vscode';
 import {
   PropagationServiceKey,
+  ProvenanceGraphServiceKey,
   type AcadusWorkspace,
   type Disposable,
   preselectTarget,
@@ -39,7 +40,8 @@ function currentWorkspace(context: CommandContext): AcadusWorkspace | undefined 
 }
 
 async function noProject(): Promise<void> {
-  await vscode.window.showInformationMessage(
+  // A notification stays until the user closes it, so nothing waits for it.
+  void vscode.window.showInformationMessage(
     'No Acadus project is open. Open a folder with .acadus/manifest.yaml, or run Acadus: Initialize Research Project.',
   );
 }
@@ -78,9 +80,12 @@ async function openArtifact(
   workspace: AcadusWorkspace,
   artifactId: string,
 ): Promise<boolean> {
-  const snapshot = context.hub.context?.model.snapshot;
-  if (!snapshot) return false;
-  const target = await artifactTarget(workspace, snapshot.graph, artifactId);
+  // The graph of the service is the current one; the snapshot of the view can be 150 ms behind it.
+  const graph =
+    workspace.tryGet(ProvenanceGraphServiceKey)?.graph() ??
+    context.hub.context?.model.snapshot.graph;
+  if (!graph) return false;
+  const target = await artifactTarget(workspace, graph, artifactId);
   if (!target) {
     void vscode.window.showInformationMessage(`There is no file to open for ${artifactId} yet.`);
     return false;
@@ -129,16 +134,19 @@ async function exportRun(context: CommandContext, runId: string): Promise<void> 
     () => view.ports.runs.export(runId),
   );
   if (!result.ok) {
-    await prompts.notify({ level: 'warning', message: `Run not exported: ${result.message}` });
+    void prompts.notify({ level: 'warning', message: `Run not exported: ${result.message}` });
     return;
   }
-  const answer = await prompts.notify({
-    level: 'info',
-    message: `Run exported for acadus-kb: ${result.path}`,
-    actions: [{ id: 'open', label: 'Open File' }],
-  });
-  if (answer === 'open')
-    await openProjectFile(view.workspace, { path: result.path }, { preview: false });
+  const path = result.path;
+  void prompts
+    .notify({
+      level: 'info',
+      message: `Run exported for acadus-kb: ${path}`,
+      actions: [{ id: 'open', label: 'Open File' }],
+    })
+    .then((answer) =>
+      answer === 'open' ? openProjectFile(view.workspace, { path }, { preview: false }) : undefined,
+    );
 }
 
 /**
@@ -157,12 +165,12 @@ export async function chooseTarget(
   const catalog = await ports.targets.list();
   if (catalog.error) {
     if (!options.always) return { cancelled: false, target: null };
-    await prompts.notify({ level: 'warning', message: catalog.error });
+    void prompts.notify({ level: 'warning', message: catalog.error });
     return { cancelled: true };
   }
   const valid = catalog.targets.filter((target) => target.valid);
   if (options.always && valid.length === 0) {
-    await prompts.notify({
+    void prompts.notify({
       level: 'warning',
       message: 'No valid acadus-exp target is configured.',
     });
@@ -221,7 +229,7 @@ async function regenerateDirectly(
   const propagation = workspace.tryGet(PropagationServiceKey);
   const prompts = workspace.platform.prompts;
   if (!propagation) {
-    await prompts.notify({
+    void prompts.notify({
       level: 'info',
       message: 'Regenerating a producer is not available in this build yet.',
     });
@@ -230,7 +238,7 @@ async function regenerateDirectly(
   const result = await prompts.withProgress({ title: `Regenerating ${producerId}` }, (operation) =>
     propagation.regenerateProducer(producerId, operation, { target }),
   );
-  await prompts.notify({
+  void prompts.notify({
     level: 'info',
     message: `Regenerated ${producerId}: ${result.updatedArtifacts.length} artifacts updated, ${result.proposedRewrites.length} rewrites proposed.`,
   });
@@ -257,7 +265,7 @@ async function checkTarget(context: CommandContext, argument: unknown): Promise<
     : result.checks.length === 0
       ? 'No checks were reported.'
       : result.checks.map((c) => `[${c.status}] ${c.check}: ${c.message}`).join('\n');
-  await prompts.notify({
+  void prompts.notify({
     level: ok ? 'info' : 'warning',
     message: `Target ${result.target || target || ''}`.trim(),
     detail: (ok ? 'All checks passed.\n\n' : '') + lines,

@@ -46,7 +46,11 @@ const VIEWS = {
   zotero: { name: 'Zotero', command: 'Acadus: Show Zotero' },
 };
 const views = option('views', Object.keys(VIEWS).join(',')).split(',');
-const THEME_NAMES = { light: 'Default Light Modern', dark: 'Default Dark Modern', hc: 'Default High Contrast' };
+const THEME_NAMES = {
+  light: 'Default Light Modern',
+  dark: 'Default Dark Modern',
+  hc: 'Default High Contrast',
+};
 const bin = process.env.VSCODE_BIN ?? '/Applications/Visual Studio Code.app/Contents/MacOS/Code';
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -57,8 +61,17 @@ function prepareProject(tmp) {
     recursive: true,
     filter: (source) => !source.endsWith('.DS_Store'),
   });
-  const leftovers = path.join(acadus, 'acadus-plugin', 'python', 'examples', 'iris-classification', '.acadus', 'runs');
-  if (existsSync(leftovers)) cpSync(leftovers, path.join(project, '.acadus', 'runs'), { recursive: true });
+  const leftovers = path.join(
+    acadus,
+    'acadus-plugin',
+    'python',
+    'examples',
+    'iris-classification',
+    '.acadus',
+    'runs',
+  );
+  if (existsSync(leftovers))
+    cpSync(leftovers, path.join(project, '.acadus', 'runs'), { recursive: true });
   return project;
 }
 
@@ -99,7 +112,8 @@ async function runTheme(theme) {
       'acadus.zotero.localApiBaseUrl': 'http://127.0.0.1:9',
     }),
   );
-  const devPath = mode === 'demo' ? prepareViewsHarness(root) : path.join(root, 'packages', 'extension');
+  const devPath =
+    mode === 'demo' ? prepareViewsHarness(root) : path.join(root, 'packages', 'extension');
   const port = await freePort();
   const child = spawn(
     bin,
@@ -129,11 +143,17 @@ async function runTheme(theme) {
     if (!browser) throw new Error('could not attach to VS Code');
     let page;
     for (let i = 0; i < 100 && !page; i++) {
-      page = browser.contexts()[0]?.pages().find((p) => !p.url().startsWith('devtools'));
+      page = browser
+        .contexts()[0]
+        ?.pages()
+        .find((p) => !p.url().startsWith('devtools'));
       if (!page) await sleep(300);
     }
     page.on('console', (message) => {
-      if (['error', 'warning'].includes(message.type()) && /acadus|webview|Acadus/.test(message.text() + message.location().url)) {
+      if (
+        ['error', 'warning'].includes(message.type()) &&
+        /acadus|webview|Acadus/.test(message.text() + message.location().url)
+      ) {
         console.error(`[console ${message.type()}] ${message.text().slice(0, 300)}`);
       }
     });
@@ -169,7 +189,9 @@ async function widenSidebar(page) {
 
 async function runCommand(page, title) {
   await page.keyboard.press('F1');
-  await page.waitForSelector('.quick-input-widget:not([style*="display: none"]) input', { timeout: 10000 });
+  await page.waitForSelector('.quick-input-widget:not([style*="display: none"]) input', {
+    timeout: 10000,
+  });
   await page.keyboard.type(title, { delay: 8 });
   await sleep(400);
   await page.keyboard.press('Enter');
@@ -182,7 +204,13 @@ async function showOnly(page, name) {
   const count = await headers.count();
   for (let i = 0; i < count; i++) {
     const header = headers.nth(i);
-    const title = (await header.locator('.title').first().textContent().catch(() => ''))?.trim();
+    const title = (
+      await header
+        .locator('.title')
+        .first()
+        .textContent()
+        .catch(() => '')
+    )?.trim();
     const expanded = (await header.getAttribute('aria-expanded')) === 'true';
     const wanted = title?.toLowerCase() === name.toLowerCase();
     if (wanted !== expanded) await header.click({ position: { x: 24, y: 10 } });
@@ -195,7 +223,14 @@ async function waitForContent(page, view) {
   const deadline = Date.now() + 20000;
   while (Date.now() < deadline) {
     if (view === 'provenance' || view === 'issues') {
-      if ((await page.locator('.part.sidebar .pane-body.expanded .monaco-list-row, .part.sidebar .pane-body .monaco-list-row').count()) > 0) return;
+      if (
+        (await page
+          .locator(
+            '.part.sidebar .pane-body.expanded .monaco-list-row, .part.sidebar .pane-body .monaco-list-row',
+          )
+          .count()) > 0
+      )
+        return;
       if ((await page.locator('.part.sidebar .welcome-view-content').count()) > 0) return;
     } else {
       // The page of a view sets its own title (`Acadus Runs`), so the right frame is found by it.
