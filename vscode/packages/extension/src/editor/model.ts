@@ -301,13 +301,15 @@ export type CodeLensMode = 'attention' | 'all' | 'off';
  * Freshness and Go to Producer; one whose output drifted also offers Use Current Outputs; a superseded value
  * offers the update. In the `attention` mode a fresh value macro has no lens (a paper holds dozens, and a lens
  * adds a line above each), and a figure comment gets Explain Freshness and Go to Producer; `all` gives every
- * known binding the same two. Two bindings of one producer on one line share a lens.
+ * known binding the same two. In the attention mode the bindings of one producer in one paragraph share a lens (above the first); in `all` mode those on one line do.
  */
 export function lensesFor(
   spans: readonly BindingSpan[],
   snapshot: EditorSnapshot,
   lineOf: (offset: number) => number,
   mode: CodeLensMode = 'attention',
+  /** The paragraph of an offset (blank lines separate paragraphs). Defaults to the line. */
+  paragraphOf: (offset: number) => number = lineOf,
 ): LensModel[] {
   if (mode === 'off') return [];
   const lenses: LensModel[] = [];
@@ -315,8 +317,11 @@ export function lensesFor(
   for (const span of spans) {
     const artifact = snapshot.artifacts.get(span.id);
     if (!artifact) continue;
-    const line = lineOf(span.start);
-    const key = `${line}:${artifact.producerId}`;
+    // In the attention mode a producer gets one lens per paragraph, so a paragraph full of stale numbers
+    // has one row of actions above it and not one above each line.
+    const place =
+      mode === 'all' || span.kind === 'figure' ? lineOf(span.start) : paragraphOf(span.start);
+    const key = `${place}:${artifact.producerId}:${span.kind}`;
     if (seen.has(key)) continue;
     const stale = artifact.reason !== 'NONE';
     const superseded = span.kind === 'value' && artifact.superseded !== undefined;

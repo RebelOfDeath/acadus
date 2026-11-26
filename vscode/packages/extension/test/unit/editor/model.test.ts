@@ -277,6 +277,21 @@ describe('lensesFor (MAN-21, RUN-44)', () => {
     expect(lensesFor(scanBindings(text), snap, lineOf(text), 'off')).toEqual([]);
   });
 
+  it('gives one lens per producer and paragraph in the attention mode, one per line in all mode', () => {
+    const text = '\\acadusvalue{a}\n\\acadusvalue{b}\n\n\\acadusvalue{a}';
+    const snap = snapshot(
+      artifact({ id: 'a', reason: 'INPUT_CHANGED' }),
+      artifact({ id: 'b', reason: 'INPUT_CHANGED' }),
+    );
+    const paragraphOf = (offset: number) => (offset < text.indexOf('\n\n') ? 0 : 1);
+    expect(
+      lensesFor(scanBindings(text), snap, lineOf(text), 'attention', paragraphOf).map(
+        (l) => l.offset,
+      ),
+    ).toEqual([0, text.lastIndexOf('\\acadusvalue')]);
+    expect(lensesFor(scanBindings(text), snap, lineOf(text), 'all', paragraphOf)).toHaveLength(3);
+  });
+
   it('shares one lens between bindings of one producer on a line, and skips unknown ids', () => {
     const text = '\\acadusvalue{a} \\acadusvalue{b} \\acadusvalue{nope}';
     const snap = snapshot(

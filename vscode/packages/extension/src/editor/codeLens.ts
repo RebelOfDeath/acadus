@@ -77,11 +77,19 @@ export class BindingCodeLenses implements vscode.CodeLensProvider, vscode.Dispos
     if (!isTexDocument(document)) return [];
     const snapshot = this.env.snapshotOf(document);
     if (!snapshot?.ready) return [];
+    // A paragraph ends at a blank line; the number of blank lines before a line numbers its paragraph.
+    const blankBefore: number[] = [];
+    let blanks = 0;
+    for (let line = 0; line < document.lineCount; line += 1) {
+      if (document.lineAt(line).isEmptyOrWhitespace) blanks += 1;
+      blankBefore.push(blanks);
+    }
     const lenses = lensesFor(
       this.env.spansOf(document),
       snapshot,
       (offset) => document.positionAt(offset).line,
       codeLensMode(),
+      (offset) => blankBefore[document.positionAt(offset).line] ?? 0,
     );
     return lenses.flatMap((lens) => {
       const position = document.positionAt(lens.offset);
