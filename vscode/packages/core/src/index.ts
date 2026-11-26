@@ -7,3 +7,5 @@ export * from './contracts';
 export * from './runtime';
 export * from './node';
 export * from './manifest';
+export * from './graph';
+export * from './staleness';

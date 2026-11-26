@@ -154,7 +154,7 @@ class JsonReader {
 }
 
 /** Kotlin's `printQuoted`: `"` and `\` escaped, control characters as `\b \t \n \f \r` or `\u00xx`. */
-function quote(text: string): string {
+export function quoteJsonString(text: string): string {
   let out = '"';
   for (const c of text) {
     const code = c.charCodeAt(0);
@@ -175,11 +175,11 @@ function quote(text: string): string {
 function compact(node: JsonNode): string {
   switch (node.kind) {
     case 'literal':
-      return node.isString ? quote(node.content) : node.content;
+      return node.isString ? quoteJsonString(node.content) : node.content;
     case 'array':
       return `[${node.items.map(compact).join(',')}]`;
     case 'object':
-      return `{${[...node.entries].map(([key, value]) => `${quote(key)}:${compact(value)}`).join(',')}}`;
+      return `{${[...node.entries].map(([key, value]) => `${quoteJsonString(key)}:${compact(value)}`).join(',')}}`;
   }
 }
 
