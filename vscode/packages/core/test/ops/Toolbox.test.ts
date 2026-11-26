@@ -32,7 +32,7 @@ describe('validateArguments', () => {
       stream: 'stderr',
       maxChars: 20000,
     });
-    expect(validateArguments(specOf('acadus_status'), {}).args).toEqual({});
+    expect(validateArguments(specOf('acadus_status'), {}).args).toEqual({ reindex: false });
     expect(validateArguments(specOf('acadus_initialize_project'), {}).args).toMatchObject({
       manuscriptRoot: 'paper',
       template: 'plain',

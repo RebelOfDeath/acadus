@@ -43,6 +43,14 @@ export interface ToolboxOptions {
   log?: Logger;
 }
 
+function isBrave(read: () => boolean): boolean {
+  try {
+    return read();
+  } catch {
+    return false;
+  }
+}
+
 const DECLINED_PREFIX = 'Acadus: ';
 
 /**
@@ -126,13 +134,7 @@ export class Toolbox {
       session: workspace.get(McpSessionKey),
       operation,
       async confirm(title, details) {
-        let brave = false;
-        try {
-          brave = braveMode();
-        } catch {
-          brave = false;
-        }
-        if (brave) return;
+        if (isBrave(braveMode)) return;
         if (aborted()) {
           throw new ToolError(
             'The request was cancelled before the user was asked, so nothing was run.',
