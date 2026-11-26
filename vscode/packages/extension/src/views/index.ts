@@ -191,8 +191,8 @@ export function registerViews(
       hub,
       provenance,
       issues,
-      issuesView: issuesView as vscode.TreeView<unknown>,
-      provenanceView: provenanceView as vscode.TreeView<unknown>,
+      issuesView: issuesView,
+      provenanceView: provenanceView,
     },
   };
 }
