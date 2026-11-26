@@ -3,6 +3,13 @@ import type { AcadusKbResult } from '../kb/AcadusKbCli';
 import { KnowledgeBaseError } from '../kb/errors';
 import { asObject, contentOrNull } from '../kb/jsonAccess';
 import { KnowledgeBaseServiceKey } from '../kb/KnowledgeBaseService';
+import {
+  type ExportVersion,
+  type ExportedRun,
+  type RunExportService,
+  RunExportError,
+  RunExportServiceKey,
+} from '../records';
 import { discussResultHint } from '../trajectory/DiscussResult';
 import {
   type IdeationService,
@@ -12,7 +19,6 @@ import {
   RESULT_TESTS_PATTERN,
   UNKNOWN_EXPORT_FORMAT_TEXT,
 } from './IdeationService';
-import { type RunExportFormat, RunExportPortKey, type WrittenRunExport } from './RunExportPort';
 
 export class IdeationServiceImpl implements IdeationService {
   constructor(private readonly workspace: AcadusWorkspace) {}
@@ -21,10 +27,14 @@ export class IdeationServiceImpl implements IdeationService {
     return this.workspace.get(KnowledgeBaseServiceKey);
   }
 
-  private get exporter() {
-    const port = this.workspace.tryGet(RunExportPortKey);
-    if (!port) throw new ToolError('Exporting a run is not available here.');
-    return port;
+  /** The export of C1, with its refusals reported as tool errors (Kotlin: `guarded`). */
+  private async guarded<T>(work: (exporter: RunExportService) => Promise<T>): Promise<T> {
+    try {
+      return await work(this.workspace.get(RunExportServiceKey));
+    } catch (error) {
+      if (error instanceof RunExportError) throw new ToolError(error.message);
+      throw error;
+    }
   }
 
   async recordRunResult(
@@ -52,10 +62,8 @@ export class IdeationServiceImpl implements IdeationService {
     if (problem !== undefined) return { success: false, supported: false, message: problem };
 
     const runId = request.runId.trim();
-    const attempt = async (
-      format: RunExportFormat,
-    ): Promise<[WrittenRunExport, AcadusKbResult]> => {
-      const written = await this.exporter.exportRun(runId, format);
+    const attempt = async (format: ExportVersion): Promise<[ExportedRun, AcadusKbResult]> => {
+      const written = await this.guarded((exporter) => exporter.export(runId, format));
       let answer: AcadusKbResult;
       try {
         answer = await this.kb.recordResult(
@@ -88,7 +96,7 @@ export class IdeationServiceImpl implements IdeationService {
         supported: true,
         message: result.failureMessage(),
         exportPath,
-        exportFormat: exported.format,
+        exportFormat: exported.export.format,
       };
     }
     const id = contentOrNull(asObject(result.json?.['result'])?.['id']);
@@ -102,7 +110,7 @@ export class IdeationServiceImpl implements IdeationService {
       supported: true,
       message: id !== undefined ? `Recorded ${id}.` : 'Recorded the result.',
       exportPath,
-      exportFormat: exported.format,
+      exportFormat: exported.export.format,
       resultId: id,
       acadusKbResult: lastLine,
       next: id !== undefined ? discussResultHint(id) : undefined,
@@ -116,7 +124,7 @@ export class IdeationServiceImpl implements IdeationService {
     tests: string,
   ): Promise<string> {
     const clean = runId.trim();
-    const recorded = await this.exporter.runTests(clean);
+    const recorded = (await this.guarded((exporter) => exporter.loadRecord(clean))).tests ?? [];
     const declared = recorded.map((t) => `${t.idea}@${t.version}`).join(', ');
     const versions =
       tests.trim() !== ''

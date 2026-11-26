@@ -2,13 +2,8 @@ import { mkdir, readFile, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { ToolError } from '../../src';
-import {
-  IdeationServiceKey,
-  type RunExportFormat,
-  type RunExportPort,
-  RunExportPortKey,
-  registerIdeationServices,
-} from '../../src/ideation';
+import { IdeationServiceKey, registerIdeationServices } from '../../src/ideation';
+import { registerRecordServices } from '../../src/records';
 import { registerKbServices } from '../../src/kb';
 import type { FakeAcadusKb, FakeAcadusKbOptions } from '../../src/testing';
 import { registerTrajectoryServices } from '../../src/trajectory';
@@ -17,28 +12,29 @@ import { type KbTestWorkspace, kbWorkspace } from '../kb/support';
 const IDEA = 'idea-trust-calibration-probe-k3x5q2';
 const RUN = 'calibration-2026-10-19T09-14-22-481';
 
-interface PortOptions {
-  tests?: { idea: string; version: number }[];
-  /** Formats the port was asked for, in order. */
-  formats: RunExportFormat[];
-}
-
-/** A stand-in for the run export of workstream C1: writes a file in the shape the fake acadus-kb reads. */
-function exporter(root: string, options: PortOptions): RunExportPort {
-  const known = new Set([RUN]);
+/** The record of a finished run, with the fingerprint an export needs, as a run record of version 2. */
+function runRecord(tests: { idea: string; version: number }[]): object {
+  const at = '2026-10-19T09:14:22.481Z';
   return {
-    async exportRun(runId, format) {
-      if (!known.has(runId)) throw new Error(`No run '${runId}' in .acadus/runs.`);
-      options.formats.push(format);
-      const file = path.join(root, '.acadus', 'exports', `${runId}.json`);
-      await mkdir(path.dirname(file), { recursive: true });
-      await writeFile(file, JSON.stringify({ format, tests: options.tests ?? [] }));
-      return { file, format };
-    },
-    runTests(runId) {
-      if (!known.has(runId)) return Promise.reject(new Error(`No run '${runId}' in .acadus/runs.`));
-      return Promise.resolve(options.tests ?? []);
-    },
+    schema_version: 2,
+    run_id: RUN,
+    producer_id: 'calibration',
+    runner: 'acadus-exp',
+    state: 'finished',
+    state_history: [{ state: 'finished', at }],
+    timestamp: at,
+    script: 'scripts/calibration.py',
+    inputs: ['data/sessions.csv'],
+    artifacts: [{ id: 'calibration_plot', kind: 'figure', path: 'out/calibration.png' }],
+    exit_code: 0,
+    duration_ms: 8120,
+    inputs_hash: `sha256:${'9f'.repeat(32)}`,
+    outputs_hash: { calibration_plot: `sha256:${'77'.repeat(32)}` },
+    produced_at_commit: '3f1c9a7b52e04d8a6c1f90b3e7d2a4c58b6e0f19',
+    produced_at: '2026-10-19T09:14:30.002Z',
+    produced_dirty: false,
+    in_git: true,
+    tests: tests.map((t) => ({ kb: null, ...t })),
   };
 }
 
@@ -46,35 +42,28 @@ async function setup(
   options: {
     fake?: FakeAcadusKbOptions;
     tests?: { idea: string; version: number }[];
-    port?: boolean;
     kb?: boolean;
   } = {},
-): Promise<{ t: KbTestWorkspace; formats: RunExportFormat[]; fake: FakeAcadusKb }> {
-  const formats: RunExportFormat[] = [];
-  let rootOfWorkspace = '';
+): Promise<{ t: KbTestWorkspace; fake: FakeAcadusKb }> {
   const t = await kbWorkspace({
     fake: { version: '2.0.0', ...(options.fake ?? {}) },
     registrations: [
       registerKbServices,
       registerTrajectoryServices,
       registerIdeationServices,
-      (registry) => {
-        if (options.port === false) return;
-        registry.register(RunExportPortKey, (ws) => {
-          rootOfWorkspace = ws.root;
-          return exporter(rootOfWorkspace, {
-            tests: options.tests ?? [{ idea: IDEA, version: 1 }],
-            formats,
-          });
-        });
-      },
+      registerRecordServices,
     ],
   });
+  await mkdir(path.join(t.root, '.acadus', 'runs'), { recursive: true });
+  await writeFile(
+    path.join(t.root, '.acadus', 'runs', `${RUN}.json`),
+    JSON.stringify(runRecord(options.tests ?? [{ idea: IDEA, version: 1 }])),
+  );
   if (options.kb !== false) {
     await mkdir(path.join(t.root, 'literature'), { recursive: true });
     await writeFile(path.join(t.root, 'literature', 'acadus-kb.toml'), '[kb]\nname = "t"\n');
   }
-  return { t, formats, fake: t.fake };
+  return { t, fake: t.fake };
 }
 
 const service = (t: KbTestWorkspace) => t.workspace.get(IdeationServiceKey);
@@ -126,7 +115,7 @@ describe('IdeationService.recordRunResult', () => {
   });
 
   it('sends the version 2 export when acadus-kb reads it', async () => {
-    const { t, formats, fake } = await setup();
+    const { t, fake } = await setup();
     const res = await service(t).recordRunResult({
       runId: RUN,
       outcome: 'supports',
@@ -134,12 +123,11 @@ describe('IdeationService.recordRunResult', () => {
       tests: `${IDEA}@1`,
     });
     expect(res.exportFormat).toBe('acadus-run/2');
-    expect(formats).toEqual(['acadus-run/2']);
     expect(await fake.exportFormats()).toEqual(['acadus-run/2']);
   });
 
   it('exports again as version 1 for an acadus-kb that does not know version 2', async () => {
-    const { t, formats, fake } = await setup({ fake: { runExport2: false } });
+    const { t, fake } = await setup({ fake: { runExport2: false } });
 
     const res = await service(t).recordRunResult({
       runId: RUN,
@@ -150,7 +138,6 @@ describe('IdeationService.recordRunResult', () => {
 
     expect(res.success).toBe(true);
     expect(res.exportFormat).toBe('acadus-run/1');
-    expect(formats).toEqual(['acadus-run/2', 'acadus-run/1']);
     expect(await fake.exportFormats()).toEqual(['acadus-run/2', 'acadus-run/1']);
     const written = JSON.parse(await readFile(path.join(t.root, res.exportPath ?? ''), 'utf8')) as {
       format: string;
@@ -159,7 +146,7 @@ describe('IdeationService.recordRunResult', () => {
   });
 
   it('does not try version 1 for another failure', async () => {
-    const { t, formats, fake } = await setup();
+    const { t, fake } = await setup();
     const res = await service(t).recordRunResult({
       runId: RUN,
       outcome: 'supports',
@@ -171,12 +158,11 @@ describe('IdeationService.recordRunResult', () => {
     expect(res.exportFormat).toBe('acadus-run/2');
     expect(res.exportPath).toBe(`.acadus/exports/${RUN}.json`);
     expect(res.resultId).toBeUndefined();
-    expect(formats).toEqual(['acadus-run/2']);
     expect(await fake.exportFormats()).toEqual(['acadus-run/2']);
   });
 
   it('uses an explicit format as given and does not retry', async () => {
-    const { t, formats, fake } = await setup({ fake: { runExport2: false } });
+    const { t, fake } = await setup({ fake: { runExport2: false } });
     const first = await service(t).recordRunResult({
       runId: RUN,
       outcome: 'supports',
@@ -185,7 +171,6 @@ describe('IdeationService.recordRunResult', () => {
     });
     expect(first.success).toBe(false);
     expect(first.message).toContain('unknown run export format');
-    expect(formats).toEqual(['acadus-run/2']);
     const second = await service(t).recordRunResult({
       runId: RUN,
       outcome: 'supports',
@@ -242,7 +227,7 @@ describe('IdeationService.recordRunResult', () => {
 
   it('reports command and server connections as unsupported and writes nothing', async () => {
     for (const kind of ['command', 'server'] as const) {
-      const { t, formats, fake } = await setup();
+      const { t, fake } = await setup();
       await t.settings.update('acadus.knowledgeBase.connection', kind, 'workspace');
 
       const res = await service(t).recordRunResult({
@@ -255,14 +240,13 @@ describe('IdeationService.recordRunResult', () => {
       expect(res.supported, kind).toBe(false);
       expect(res.message).toContain(kind);
       expect(res.message).toContain('local folder');
-      expect(formats).toEqual([]);
       expect(await exists(path.join(t.root, '.acadus', 'exports', `${RUN}.json`))).toBe(false);
       expect((await fake.calls()).some((c) => c.includes('result'))).toBe(false);
     }
   });
 
   it('reports an acadus-kb without ideation as unsupported', async () => {
-    const { t, formats, fake } = await setup({ fake: { ideation: false } });
+    const { t, fake } = await setup({ fake: { ideation: false } });
     const res = await service(t).recordRunResult({
       runId: RUN,
       outcome: 'supports',
@@ -271,7 +255,6 @@ describe('IdeationService.recordRunResult', () => {
     expect(res.supported).toBe(false);
     expect(res.message).toContain('ideation');
     expect(res.message).toContain('uv tool upgrade');
-    expect(formats).toEqual([]);
     expect((await fake.calls()).some((c) => c.includes('"result"') || c.includes('result'))).toBe(
       false,
     );
@@ -289,7 +272,7 @@ describe('IdeationService.recordRunResult', () => {
   });
 
   it('checks its arguments before anything else', async () => {
-    const { t, formats } = await setup();
+    const { t } = await setup();
     const refuse = async (
       request: Parameters<ReturnType<typeof service>['recordRunResult']>[0],
     ) => {
@@ -322,7 +305,6 @@ describe('IdeationService.recordRunResult', () => {
     expect(
       await refuse({ runId: RUN, outcome: 'supports', statement: 'S', tests: 'idea-short-abc@1' }),
     ).toBe(tests);
-    expect(formats).toEqual([]);
   });
 
   it('takes the four outcomes in any case', async () => {
@@ -358,13 +340,6 @@ describe('IdeationService.recordRunResult', () => {
       .catch((e: unknown) => e);
     expect(error).toBeInstanceOf(ToolError);
     expect((error as Error).message).toContain('This project has no knowledge base at literature/');
-  });
-
-  it('says so when no run export is wired in', async () => {
-    const { t } = await setup({ port: false });
-    await expect(
-      service(t).recordRunResult({ runId: RUN, outcome: 'supports', statement: 'S' }),
-    ).rejects.toThrow('Exporting a run is not available here.');
   });
 
   it('trims the run id', async () => {

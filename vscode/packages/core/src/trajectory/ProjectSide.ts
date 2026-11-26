@@ -1,16 +1,10 @@
 import path from 'node:path';
 import { parse as parseYaml } from 'yaml';
 import type { FileSystem } from '../contracts';
-import {
-  type ExpTest,
-  type ImplementationRecord,
-  type ProducerTest,
-  deriveRunState,
-} from '../model';
-import { timeFromRunId } from '../records/instants';
+import type { ExpTest, ImplementationRecord, ProducerTest, RunRecord } from '../model';
+import { parseRunRecord } from '../records/RunRecords';
 import { instantToString, parseEventInstant } from './TrajectoryModel';
 import {
-  type JsonObject,
   asObject,
   contentOrNull,
   intOrNull,
@@ -275,18 +269,7 @@ function testsOf(raw: unknown): ExpTest[] {
   return out;
 }
 
-/** The text of a run record's `timestamp`, or its `started_at`, as acadus-exp wrote it. */
-function runInstantText(o: JsonObject): string | undefined {
-  const timestamp =
-    typeof o['timestamp'] === 'string' && o['timestamp'] !== '' ? o['timestamp'] : undefined;
-  if (timestamp !== undefined) return timestamp;
-  return typeof o['started_at'] === 'string' && o['started_at'] !== ''
-    ? o['started_at']
-    : undefined;
-}
-
 interface RunRecordFacts {
-  fileId: string;
   runId: string;
   producerId: string;
   state: string;
@@ -299,61 +282,36 @@ interface RunRecordFacts {
   seed: number | null;
 }
 
-/** The facts of a run record, read the way `RunRecords.parse` reads version 1 and 2; `undefined` for a file that is not one. */
+/** The facts of a run record as the shared reader of workstream C1 reads it (versions 1 and 2); `undefined` for a file that is not one. */
 function readRunRecord(text: string, fileId: string): RunRecordFacts | undefined {
-  const raw = parseJsonObject(text);
-  if (!raw) return undefined;
-  // A JSON null reads like an absent key.
-  const o: JsonObject = Object.fromEntries(Object.entries(raw).filter(([, v]) => v !== null));
-  const version = o['schema_version'] === undefined ? 1 : o['schema_version'];
-  if (version !== 1 && version !== 2) return undefined;
-  if (typeof o['producer_id'] !== 'string') return undefined;
-  const runId = typeof o['run_id'] === 'string' && o['run_id'] !== '' ? o['run_id'] : fileId;
-  if (runId === '') return undefined;
-  let state: string;
-  let at = runInstantText(o);
-  let exitCode: number | null;
-  if (version === 2) {
-    for (const required of ['runner', 'state', 'state_history'])
-      if (!(required in raw)) return undefined;
-    if (!('timestamp' in raw)) return undefined;
-    if (typeof o['state'] !== 'string') return undefined;
-    state = o['state'];
-    exitCode = intOrNull(o['exit_code']) ?? null;
-  } else {
-    const exit = intOrNull(o['exit_code']) ?? 0;
-    exitCode = exit;
-    state = deriveRunState(exit, o['timed_out'] === true, o['cancelled'] === true);
-    at =
-      (typeof o['timestamp'] === 'string' && o['timestamp'] !== '' ? o['timestamp'] : undefined) ??
-      timeFromRunId(runId) ??
-      undefined;
+  let record: RunRecord;
+  try {
+    record = parseRunRecord(text, fileId);
+  } catch {
+    return undefined;
   }
-  const tests: ProducerTest[] = [];
-  for (const t of Array.isArray(o['tests']) ? (o['tests'] as unknown[]) : []) {
-    const test = asObject(t);
-    const idea = typeof test?.['idea'] === 'string' ? test['idea'] : undefined;
-    const v = intOrNull(test?.['version']);
-    if (idea === undefined || v === undefined) continue;
-    tests.push({ idea, version: v, kb: typeof test?.['kb'] === 'string' ? test['kb'] : null });
-  }
-  const params = asObject(o['params']);
+  const at =
+    typeof record.timestamp === 'string' && record.timestamp !== ''
+      ? record.timestamp
+      : typeof record.started_at === 'string' && record.started_at !== ''
+        ? record.started_at
+        : undefined;
+  const params = record.params ? asObject(record.params) : undefined;
   return {
-    fileId,
-    runId,
-    producerId: o['producer_id'],
-    state,
-    exitCode,
+    runId: record.run_id,
+    producerId: record.producer_id,
+    state: record.state,
+    exitCode: record.exit_code ?? null,
     at,
-    experimentId: typeof o['experiment_id'] === 'string' ? o['experiment_id'] : null,
-    tests,
-    commit: typeof o['produced_at_commit'] === 'string' ? o['produced_at_commit'] : null,
+    experimentId: record.experiment_id ?? null,
+    tests: record.tests ?? [],
+    commit: record.produced_at_commit ?? null,
     params: params
       ? Object.entries(params)
           .map(([k, v]) => `${k}=${contentOrNull(v) ?? JSON.stringify(v)}`)
           .join(',')
       : null,
-    seed: intOrNull(o['seed']) ?? null,
+    seed: record.seed ?? null,
   };
 }
 

@@ -1,5 +1,5 @@
 import { type Operation, serviceKey } from '../contracts';
-import type { RunExportFormat } from './RunExportPort';
+import type { ExportVersion } from '../records';
 
 /** The outcomes `acadus-kb ideation result add` takes. Kotlin: `IdeationOps.OUTCOMES`. */
 export const RESULT_OUTCOMES = ['supports', 'contradicts', 'mixed', 'inconclusive'] as const;
@@ -42,7 +42,7 @@ export interface RecordRunResultRequest {
   /** `<idea id>@<version>` or the long form; empty or absent when the run's record names exactly one. */
   readonly tests?: string;
   /** Export in exactly this format and do not retry. Default: `acadus-run/2`, then `acadus-run/1` when acadus-kb does not know `/2`. */
-  readonly format?: RunExportFormat;
+  readonly format?: ExportVersion;
 }
 
 /**
