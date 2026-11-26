@@ -261,3 +261,37 @@ describe('cancel and refresh from the Runs view (RUN-34)', () => {
     expect(await h.fake.calls()).toHaveLength(0);
   });
 });
+
+describe('resuming everything on activation (XC-49)', () => {
+  it('starts a progress task for a run and for an experiment left in flight, and nothing for a clean folder', async () => {
+    const { resumeInFlightWork } = await import('../../src/exp');
+    expect(await resumeInFlightWork(h.workspace)).toEqual({ runs: [], experiments: [] });
+    expect(await h.fake.calls()).toHaveLength(0);
+
+    const id = await startRun('train', { states: ['running', 'finished'] });
+    await h.fake.experiment('sweep', (await import('./support/ExperimentFixtures')).running());
+    await h.write(
+      '.acadus/experiments/sweep.state.json',
+      '{"invocation": {"state": "running"}, "items": [{"state": "running"}]}',
+    );
+    const resumed = await resumeInFlightWork(h.workspace);
+    expect(resumed.runs.map((s) => s.runId)).toEqual([id]);
+    expect(resumed.experiments).toEqual(['sweep']);
+    await monitor().whenIdle();
+    await h.workspace.get((await import('../../src/exp')).ExperimentServiceKey).whenIdle();
+    expect(h.platform.prompts.progress.map((p) => p.options.title).sort()).toEqual([
+      'Acadus: experiment sweep',
+      `Acadus: run ${id} (running)`,
+    ]);
+  });
+
+  it('resumes nothing with the built-in runner', async () => {
+    const { resumeInFlightWork } = await import('../../src/exp');
+    await startRun('train', { states: ['running', 'finished'] });
+    await h.write('.acadus/experiments/sweep.state.json', '{"items": [{"state": "running"}]}');
+    await h.platform.settings.update('acadus.runner.kind', 'built-in', 'workspace');
+    const before = (await h.fake.calls()).length;
+    expect(await resumeInFlightWork(h.workspace)).toEqual({ runs: [], experiments: [] });
+    expect((await h.fake.calls()).length).toBe(before);
+  });
+});

@@ -253,7 +253,7 @@ describe('the process (RUN-06, RUN-09)', () => {
     expect(record!.state_history.map((e) => e.state)).toEqual(['running', 'cancelled']);
   });
 
-  run('cancelling ends the whole process tree, not only the interpreter', async () => {
+  run('cancelling ends the whole process tree, children of the interpreter included', async () => {
     const pidFile = path.join(h.project.dir, 'child.pid');
     const rel = await script(
       h,

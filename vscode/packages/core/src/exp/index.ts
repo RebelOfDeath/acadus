@@ -9,6 +9,7 @@ export * from './ExperimentPromotion';
 export * from './ExperimentResultRecorder';
 export * from './jsonAccess';
 export * from './register';
+export * from './resumeInFlight';
 export * from './RunLogs';
 export * from './RunMonitorService';
 export * from './RunWatcher';

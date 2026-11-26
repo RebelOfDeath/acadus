@@ -9,6 +9,7 @@ import {
   RunWatcher,
   type Watched,
 } from '../../src/exp';
+import type { JsonValue } from '../../src/model/json';
 import { ManualClock } from '../../src/testing';
 
 /** The poll policy and the watcher over virtual time (XC-45, RUN-26, RUN-27): no process, no waiting. */
@@ -48,7 +49,7 @@ describe('the back-off of the poll policy (XC-45)', () => {
   });
 });
 
-type Answer = Record<string, unknown> | { fail: string; code?: string } | 'nothing';
+type Answer = Record<string, JsonValue> | { fail: string; code?: string } | 'nothing';
 
 /** An `AcadusExp` that answers `status` from a script, `logs` with nothing, and records every call with its virtual time. */
 function scripted(clock: ManualClock, statuses: (n: number) => Answer) {
