@@ -51,7 +51,7 @@ describe('Compile Manuscript', () => {
     assert.ok(window.progress.some((p) => p.title === 'Compiling LaTeX manuscript'));
   });
 
-  it('shows Show log for a failed compile and keeps the diagnostics of the last compile only', async function () {
+  it('reports success and keeps the diagnostics of the last compile only', async function () {
     this.timeout(120_000);
     await writeFile(
       main.fsPath,
@@ -67,5 +67,39 @@ describe('Compile Manuscript', () => {
       notice.buttons.map((b) => b.title),
       ['Open PDF'],
     );
+  });
+
+  it('shows Show log for a compile that fails and opens the log of TeX', async function () {
+    this.timeout(120_000);
+    // A document class that does not exist stops TeX before it writes a PDF.
+    await writeFile(
+      main.fsPath,
+      '\\documentclass{acadus-no-such-class}\n\\begin{document}\nx\n\\end{document}\n',
+    );
+    window.messages.length = 0;
+    window.answer = (request) =>
+      request.buttons.some((b) => b.title === 'Show log') ? 'Show log' : undefined;
+    try {
+      await vscode.commands.executeCommand('acadus.compile');
+      await waitFor(() => window.messages.some((m) => /^LaTeX compil/.test(m.message)), 20_000);
+      const notice = window.messages.find((m) => /^LaTeX compil/.test(m.message));
+      assert.ok(notice);
+      assert.equal(notice.severity, 'error');
+      assert.match(notice.message, /^LaTeX compilation failed\n.*acadus-no-such-class/);
+      assert.ok(
+        notice.buttons.some((b) => b.title === 'Show log'),
+        JSON.stringify(notice.buttons),
+      );
+      await waitFor(
+        () => vscode.window.activeTextEditor?.document.fileName.endsWith('main.log') === true,
+        10_000,
+      );
+      assert.match(
+        vscode.window.activeTextEditor?.document.getText() ?? '',
+        /acadus-no-such-class/,
+      );
+    } finally {
+      window.answer = () => undefined;
+    }
   });
 });

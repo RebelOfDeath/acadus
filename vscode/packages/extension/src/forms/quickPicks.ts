@@ -11,6 +11,7 @@ import {
   type TargetInfo,
   type TargetList,
 } from './targets';
+import { recordShownPick } from './shownPicks';
 import { zoteroRows, type ZoteroPickItem } from './zoteroSearch';
 
 export interface TargetPickOptions {
@@ -75,6 +76,7 @@ export function pickTarget(options: TargetPickOptions): Promise<TargetInfo | und
       );
     });
     quickPick.show();
+    recordShownPick(quickPick.title);
   });
 }
 

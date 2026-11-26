@@ -53,6 +53,22 @@ async function open(...parts: string[]): Promise<vscode.TextEditor> {
   return await vscode.window.showTextDocument(document);
 }
 
+/** Make the document's editor the active one, which the commands act on, and return it. Other windows can take the focus. */
+async function focused(document: vscode.TextDocument): Promise<vscode.TextEditor> {
+  for (let attempt = 0; attempt < 5; attempt += 1) {
+    await vscode.window.showTextDocument(document, { preserveFocus: false });
+    try {
+      await waitFor(() => vscode.window.activeTextEditor?.document === document, 3000);
+      break;
+    } catch {
+      // Try again: the window may have lost the focus between the two calls.
+    }
+  }
+  const editor = vscode.window.activeTextEditor;
+  assert.ok(editor && editor.document === document, `${document.fileName} is the active editor`);
+  return editor;
+}
+
 function positionOf(document: vscode.TextDocument, needle: string, delta = 0): vscode.Position {
   const index = document.getText().indexOf(needle);
   assert.ok(index >= 0, `"${needle}" is in ${document.fileName}`);
@@ -333,6 +349,7 @@ describe('Editor features on the iris-classification example', function () {
 
     it('sets the context keys from the caret line', async () => {
       const keys = getExtension().exports.shell.contextKeys;
+      scratch = await focused(scratch.document);
       scratch.selection = new vscode.Selection(1, 6, 1, 6);
       await waitFor(() => keys.get('acadus.caretOnIncludegraphics') === true, 3000);
       assert.equal(keys.get('acadus.caretOnBinding'), false);
@@ -348,6 +365,7 @@ describe('Editor features on the iris-classification example', function () {
     });
 
     it('puts the comment above the line with its indentation, saves, and undoes in one step', async () => {
+      scratch = await focused(scratch.document);
       scratch.selection = new vscode.Selection(1, 6, 1, 6);
       window.pickLabel = (request) =>
         request.entries.find((entry) => entry.label.startsWith('fig_loss '))?.label;
@@ -378,7 +396,7 @@ describe('Editor features on the iris-classification example', function () {
         uriOf('paper', 'crlf.tex'),
         Buffer.from('a\r\n  \\includegraphics{figures/training_loss.pdf}\r\nb\r\n'),
       );
-      const crlf = await open('paper', 'crlf.tex');
+      const crlf = await focused((await open('paper', 'crlf.tex')).document);
       try {
         crlf.selection = new vscode.Selection(1, 4, 1, 4);
         window.pickLabel = (request) =>
@@ -397,6 +415,7 @@ describe('Editor features on the iris-classification example', function () {
     });
 
     it('does not bind a line that a comment binds already', async () => {
+      scratch = await focused(scratch.document);
       await scratch.edit((builder) =>
         builder.insert(new vscode.Position(1, 0), '    % acadus:figure id=fig_loss\n'),
       );

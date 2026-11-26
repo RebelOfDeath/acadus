@@ -56,19 +56,18 @@ describe('acadus-exp runs and targets', () => {
     editor.selection = new vscode.Selection(line, 3, line, 3);
     await waitFor(() => vscode.window.activeTextEditor?.document === doc, 5_000);
 
-    // The picker is a real quick pick: move to the second target and accept it.
-    const targetListings = async () =>
-      (await calls()).filter((call) => call.includes('targets') && call.includes('list')).length;
-    const listed = await targetListings();
+    // The picker is a real quick pick: move to the second target and accept it. Keys sent before it is on
+    // screen go nowhere, so wait for the extension to say it showed the pick, then for the pick to be
+    // the one in front.
+    const api = getExtension().exports;
+    const title = 'Run summary on a target';
+    const shownBefore = api.shownQuickPicks().filter((t) => t === title).length;
     const running = vscode.commands.executeCommand('acadus.regenerateElement');
-    // The quick pick opens after acadus-exp has listed the targets, and keys sent earlier go nowhere. A fixed
-    // pause is too short on a busy machine: wait for the `targets list` call, then leave the answer and the
-    // picker a moment to show and take focus.
-    for (let i = 0; i < 1_200; i += 1) {
-      if ((await targetListings()) > listed) break;
-      await sleep(25);
-    }
-    await sleep(2_000);
+    await waitFor(
+      () => api.shownQuickPicks().filter((t) => t === title).length > shownBefore,
+      60_000,
+    );
+    await sleep(300);
     await vscode.commands.executeCommand('workbench.action.quickOpenSelectNext');
     await vscode.commands.executeCommand('workbench.action.acceptSelectedQuickOpenItem');
     await running;
