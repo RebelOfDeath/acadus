@@ -28,7 +28,7 @@ export function activatePdf(shell: AcadusShell): vscode.Disposable {
   const api = registerPdf(shell.context, {
     log: shell.log,
     backends: provider,
-    registerCommands: false,
+    registerShellCommands: false,
   });
   instances.set(shell, api);
 

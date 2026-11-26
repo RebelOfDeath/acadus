@@ -1,8 +1,14 @@
-/** The ids of the commands `registerPdf` handles. */
-export const commandIds = [
+/**
+ * The commands of the viewer. The shell declares and routes the first three (`src/contributes/commands.ts`, handlers in
+ * `handlers.ts`); the others are declared in `contributions/pdf.json` and registered by `registerPdf`.
+ */
+export const shellCommandIds = [
   'acadus.compile',
   'acadus.openPdfPreview',
   'acadus.syncTexForward',
+] as const;
+
+export const ownCommandIds = [
   'acadus.pdf.toggleFollowCaret',
   'acadus.pdf.open',
   'acadus.pdf.showCompileLog',
@@ -14,4 +20,8 @@ export const commandIds = [
   'acadus.pdf.resetDefaultViewer',
 ] as const;
 
-export type CommandId = (typeof commandIds)[number];
+export const commandIds = [...shellCommandIds, ...ownCommandIds] as const;
+
+export type ShellCommandId = (typeof shellCommandIds)[number];
+export type OwnCommandId = (typeof ownCommandIds)[number];
+export type CommandId = ShellCommandId | OwnCommandId;

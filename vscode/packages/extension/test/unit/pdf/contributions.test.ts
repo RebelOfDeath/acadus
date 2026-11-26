@@ -1,7 +1,8 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { commandIds } from '../../../src/pdf/commands';
+import { commandIds, ownCommandIds, shellCommandIds } from '../../../src/pdf/commands';
+import { COMMAND_IDS } from '../../../src/contributes/commands';
 
 const fragment = JSON.parse(
   readFileSync(path.join(__dirname, '..', '..', '..', 'contributions', 'pdf.json'), 'utf8'),
@@ -10,11 +11,15 @@ const fragment = JSON.parse(
   commands: { command: string; title: string; category: string }[];
   menus: Record<string, { command: string; when?: string }[]>;
   keybindings: { command: string }[];
-  configuration: { title?: string; properties: Record<string, { type: string; default: unknown }> };
+  configuration: {
+    title?: string;
+    order?: number;
+    properties: Record<string, { type: string; default: unknown }>;
+  }[];
 };
 
 /** The commands E1's shell declares in `src/contributes/commands.ts`; the fragment must not repeat them. */
-const DECLARED_BY_SHELL = ['acadus.compile', 'acadus.openPdfPreview', 'acadus.syncTexForward'];
+const DECLARED_BY_SHELL: readonly string[] = shellCommandIds;
 
 describe('contributions/pdf.json', () => {
   it('registers the PDF custom editor with priority option (decision L18)', () => {
@@ -35,6 +40,11 @@ describe('contributions/pdf.json', () => {
       expect(DECLARED_BY_SHELL).not.toContain(id);
     }
     expect(new Set(declared).size).toBe(declared.length);
+  });
+
+  it('leaves the three commands of the shell to the shell, and the shell declares them', () => {
+    for (const id of shellCommandIds) expect(COMMAND_IDS.has(id)).toBe(true);
+    for (const id of ownCommandIds) expect(COMMAND_IDS.has(id)).toBe(false);
   });
 
   it('gives every command the Acadus category and a title without the category', () => {
@@ -59,13 +69,16 @@ describe('contributions/pdf.json', () => {
     );
   });
 
-  it('adds settings without a title, so it merges with the generated configuration', () => {
-    expect(fragment.configuration.title).toBeUndefined();
-    expect(Object.keys(fragment.configuration.properties).sort()).toEqual([
+  it('adds its settings as one configuration section after the generated ones', () => {
+    expect(fragment.configuration).toHaveLength(1);
+    const section = fragment.configuration[0];
+    expect(section?.title).toBe('PDF Viewer');
+    expect(section?.order).toBeGreaterThan(11);
+    expect(Object.keys(section?.properties ?? {}).sort()).toEqual([
       'acadus.pdf.followCaret',
       'acadus.pdf.openPreviewAutomatically',
     ]);
-    expect(fragment.configuration.properties['acadus.pdf.followCaret']).toMatchObject({
+    expect(section?.properties['acadus.pdf.followCaret']).toMatchObject({
       type: 'boolean',
       default: true,
     });

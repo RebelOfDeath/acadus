@@ -316,7 +316,9 @@ describe('the PDF viewer in VS Code', () => {
       });
       assert.ok(
         diagnostics.some(
-          (d) => /Emergency stop|not found/i.test(d.message) && d.severity === vscode.DiagnosticSeverity.Error,
+          (d) =>
+            /Emergency stop|not found/i.test(d.message) &&
+            d.severity === vscode.DiagnosticSeverity.Error,
         ),
       );
     } finally {

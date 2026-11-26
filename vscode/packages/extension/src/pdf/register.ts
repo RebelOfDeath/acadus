@@ -2,7 +2,7 @@ import * as vscode from 'vscode';
 import type { Logger } from '@acadus/core';
 import type { ViewerCommand } from '@acadus/webview-ui/pdf/protocol';
 import type { BackendProvider, PdfContext, PdfSettings } from './context';
-import type { CommandId } from './commands';
+import { shellCommandIds, type CommandId } from './commands';
 import { CliBackendProvider } from './cliBackends';
 import type { CompileController } from './CompileController';
 import { installFollowCaret } from './followCaret';
@@ -26,10 +26,11 @@ export interface PdfOptions {
   /** The LaTeX services. Default: `synctex` and `latexmk` through `ProcessRunner` (`SyncTexCliBackend`). */
   backends?: BackendProvider;
   /**
-   * Register the commands with `vscode.commands`. Default true. The extension shell passes false: it declares and
-   * routes every command itself, and calls the handlers in {@link PdfApi.handlers}.
+   * Register `acadus.compile`, `acadus.openPdfPreview` and `acadus.syncTexForward` with `vscode.commands`. Default true.
+   * The extension shell passes false: it declares and routes those three itself, and calls their handlers in
+   * {@link PdfApi.handlers}. The `acadus.pdf.*` commands are always registered here.
    */
-  registerCommands?: boolean;
+  registerShellCommands?: boolean;
 }
 
 /** What the extension shell and the integration tests can use from the viewer. */
@@ -108,8 +109,9 @@ export function registerPdf(context: vscode.ExtensionContext, options: PdfOption
   };
 
   const handlers = commandHandlers(ctx, loadCompiler);
-  if (options.registerCommands !== false) {
-    for (const [id, handler] of Object.entries(handlers))
+  for (const [id, handler] of Object.entries(handlers)) {
+    const shellOwned = (shellCommandIds as readonly string[]).includes(id);
+    if (!shellOwned || options.registerShellCommands !== false)
       disposables.push(vscode.commands.registerCommand(id, handler));
   }
 

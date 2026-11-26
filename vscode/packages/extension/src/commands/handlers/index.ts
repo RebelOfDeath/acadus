@@ -1,5 +1,5 @@
 import { type HandlerSource, handlers, lazyHandlers } from '../CommandRegistry';
-import { commandIds as pdfCommandIds } from '../../pdf/commands';
+import { shellCommandIds as pdfCommandIds } from '../../pdf/commands';
 import type { AcadusShell } from '../../shell/AcadusShell';
 import { SHELL_HANDLERS } from './shellHandlers';
 

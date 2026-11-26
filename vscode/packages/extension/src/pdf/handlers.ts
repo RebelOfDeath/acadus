@@ -1,7 +1,7 @@
 import type { CommandHandler } from '../commands/CommandRegistry';
 import type { AcadusShell } from '../shell/AcadusShell';
 import { pdfOf } from './activate';
-import { commandIds } from './commands';
+import { shellCommandIds } from './commands';
 
 /**
  * The handlers of the viewer's commands for the shell's command registry (`commands/handlers/index.ts`). The shell
@@ -10,7 +10,7 @@ import { commandIds } from './commands';
  */
 export const pdfHandlers: Readonly<Record<string, CommandHandler<AcadusShell>>> =
   Object.fromEntries(
-    commandIds.map((id) => [
+    shellCommandIds.map((id) => [
       id,
       (shell: AcadusShell, ...args: readonly unknown[]) => pdfOf(shell).handlers[id](...args),
     ]),

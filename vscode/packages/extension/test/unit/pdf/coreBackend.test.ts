@@ -136,6 +136,14 @@ describe('CoreLatexBackend over C3 services', () => {
     expect(seen).toHaveLength(3);
   });
 
+  it('tells the viewer to re-check the banner when propagation completed', () => {
+    const { backend, platform } = setup();
+    const seen: PdfBackendEvent[] = [];
+    backend.onEvent((e) => seen.push(e));
+    platform.events.emit('propagationCompleted');
+    expect(seen).toEqual([{ type: 'pdfStateChanged' }]);
+  });
+
   it('turns a failed compile into a failure outcome with the summary and a failure event', async () => {
     const { backend, platform } = setup();
     platform.process

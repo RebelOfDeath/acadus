@@ -33,7 +33,8 @@ export const initialState: AppState = {
   followCaret: true,
   stale: false,
   compiling: false,
-  status: undefined,
+  // The first thing a viewer says, until the host answers with the document or with why there is none (MAN-54).
+  status: { kind: 'info', text: 'Resolving PDF…' },
   compileError: undefined,
   needsData: undefined,
   toast: undefined,

@@ -142,6 +142,8 @@ export class CoreLatexBackend implements PdfBackend {
         }),
       ),
       events.on('pdfStateChanged', () => listener({ type: 'pdfStateChanged' })),
+      // Propagation writes the values file the compile reads: the PDF may now be out of date (MAN-55).
+      events.on('propagationCompleted', () => listener({ type: 'pdfStateChanged' })),
     ];
     return { dispose: () => subscriptions.forEach((s) => s.dispose()) };
   }
