@@ -42,6 +42,8 @@ export interface SessionInfo {
   stale: boolean;
   /** Errors and CSP violations the webview reported. */
   problems: string[];
+  /** Other messages the webview logged, such as a document that needs fonts Acadus does not ship. */
+  notes: string[];
   messages: string[];
 }
 
@@ -87,6 +89,7 @@ export class ViewerSession implements vscode.Disposable {
       reloadReports: [],
       stale: false,
       problems: [],
+      notes: [],
       messages: [],
     };
     ctx.sessions.add(this);
@@ -280,6 +283,7 @@ export class ViewerSession implements vscode.Disposable {
         break;
       case 'log':
         if (m.message.startsWith('CSP violation')) this.infoData.problems.push(m.message);
+        else if (this.infoData.notes.length < 50) this.infoData.notes.push(m.message);
         this.ctx.log.debug(`PDF viewer: ${m.message}`);
         break;
       case 'reload-report':
