@@ -1386,7 +1386,7 @@ Use `kind: difference` when VS Code forces a change. Use `kotlin-looks-wrong` wh
 
 - Kind: difference
 - Area: KB-25
-- Kotlin: `actions/kb/KnowledgeBaseActions.kt:106` (`SetUpKnowledgeBaseAction`)
+- Kotlin: `actions/kb/KnowledgeBaseActions.kt:103` (`SetUpKnowledgeBaseAction`)
 - TypeScript: `packages/extension/src/kb/flows.ts` (`setUpKnowledgeBase`)
 - What differs or looks wrong: The plugin shows one dialog with the explanation and three buttons (Create in ..., Link Existing..., Cancel). `Prompts` has a two-button `confirm` and no three-button message.
 - What was done: A quick pick with two rows, "Create in <path>" and "Link Existing...", whose title carries the explanation. Dismissing it is Cancel. The texts of the other prompts and notices are the plugin's. The no-subscription message of Open Subscribed Knowledge Base names the command Update Knowledge Base Subscriptions in place of the plugin's "Settings > Tools > Acadus" path.
@@ -1416,7 +1416,7 @@ Use `kind: difference` when VS Code forces a change. Use `kotlin-looks-wrong` wh
 
 - Kind: kotlin-looks-wrong
 - Area: IMP-21, XC-52
-- Kotlin: `ui/implementation/ImplementationFlows.kt:176` (`offerMerged`)
+- Kotlin: `ui/implementation/ImplementationFlows.kt:193` (`offerMerged`)
 - TypeScript: `packages/extension/src/implementation/flows.ts` (`MergedOffer`)
 - What differs or looks wrong: `offerMerged` adds a plan to its once-per-session set (`offered.add(plan.id)`) before it asks `isMerged`. A plan that is not merged at the first repository change is therefore never offered again in that session, so the notification never appears for the common case of merging after the first commit or checkout.
 - What was done: FIXED. A plan joins the set when its offer is made, so it is checked again at every later change until it is merged and offered once. A check that fails counts as not merged and is repeated. Checks that arrive while one runs are merged into one more run. Tests: `FIXED: a plan that was not merged at the first check is offered once it is merged`.
@@ -1429,7 +1429,7 @@ Use `kind: difference` when VS Code forces a change. Use `kotlin-looks-wrong` wh
 - Kotlin: `ui/implementation/ReviewDiff.kt`, `ui/implementation/ImplementationFlows.kt` (`review`)
 - TypeScript: `packages/extension/src/implementation/branchDiff.ts`
 - What differs or looks wrong: The plugin opens one IDE diff per changed file with the titles "Base <8>" and "Branch <8>".
-- What was done: One review editor in read-only mode (decision L11, `ReviewService.review(request, { readOnly: true })`) with one entry per changed file, the base content on the current side and the branch content on the incoming side (`null` for a file that is added or deleted). The record files under `.acadus/implementations/` are left out as before, and the summary names the first 8 characters of both commits. Nothing is applied from it. The editor shows the diff of each file with its own file name, so a run's files list in the review editor's file list.
+- What was done: One review editor in read-only mode (decision L11, `ReviewService.review(request, { readOnly: true })`) with one entry per changed file, the base content on the current side and the branch content on the incoming side (`null` for a file that is added or deleted). The record files under `.acadus/implementations/` are left out as before, and the summary names the first 8 characters of both commits. Nothing is applied from it.
 - Workstream: E6
 
 ### Trajectory targets that reach other views use their commands
