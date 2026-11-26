@@ -579,7 +579,8 @@ describe('in a folder with .acadus/manifest.yaml', () => {
 
     it('lets the MCP host publish an endpoint that the platform reads', () => {
       const { mcp } = workspace.platform;
-      assert.equal(mcp.current(), undefined);
+      // The window's own MCP server (E7) may be running: the test replaces its endpoint and puts it back.
+      const original = mcp.current();
       const seen: unknown[] = [];
       const subscription = mcp.onDidChange((info) => seen.push(info?.url));
       shell().platform.mcp.set({ url: 'http://127.0.0.1:1234/mcp', token: 't' });
@@ -588,10 +589,12 @@ describe('in a folder with .acadus/manifest.yaml', () => {
         assert.equal(mcp.serverConfig()?.name, 'acadus');
         assert.equal(mcp.environment()['ACADUS_MCP_TOKEN'], 't');
       } finally {
-        shell().platform.mcp.set(undefined);
+        shell().platform.mcp.set(
+          original ? { url: original.url, token: original.token } : undefined,
+        );
         subscription.dispose();
       }
-      assert.deepEqual(seen, ['http://127.0.0.1:1234/mcp', undefined]);
+      assert.deepEqual(seen, ['http://127.0.0.1:1234/mcp', original?.url]);
     });
 
     it('starts no process in an untrusted workspace (the runner is trust aware)', async () => {

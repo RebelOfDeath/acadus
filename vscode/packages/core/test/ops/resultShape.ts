@@ -18,13 +18,22 @@ interface Catalog {
   types: Record<string, { fields: Field[] }>;
 }
 
-const catalog = JSON.parse(
-  readFileSync(join(__dirname, '..', '..', '..', '..', 'docs', 'parity', 'mcp-tools.json'), 'utf8'),
-) as Catalog;
+let loaded: Catalog | undefined;
+/** Read on first use. `ACADUS_MCP_TOOLS_JSON` names the file when this module is bundled and `__dirname` no longer points here. */
+function catalogData(): Catalog {
+  loaded ??= JSON.parse(
+    readFileSync(
+      process.env['ACADUS_MCP_TOOLS_JSON'] ??
+        join(__dirname, '..', '..', '..', '..', 'docs', 'parity', 'mcp-tools.json'),
+      'utf8',
+    ),
+  ) as Catalog;
+  return loaded;
+}
 
 function check(schema: Schema, value: unknown, path: string, problems: string[]): void {
   if (schema.$ref) {
-    const type = catalog.types[schema.$ref.replace('#/types/', '')];
+    const type = catalogData().types[schema.$ref.replace('#/types/', '')];
     if (!type) {
       problems.push(`${path}: unknown type ${schema.$ref}`);
       return;
@@ -89,7 +98,7 @@ function check(schema: Schema, value: unknown, path: string, problems: string[])
 
 /** The problems with `value` as the result of `tool`: wrong or extra fields, missing required fields, wrong types. Empty when it matches `docs/parity/mcp-tools.json`. */
 export function resultShapeProblems(tool: string, value: unknown): string[] {
-  const entry = catalog.tools.find((t) => t.name === tool);
+  const entry = catalogData().tools.find((t) => t.name === tool);
   if (!entry) return [`${tool}: not in the catalog`];
   const problems: string[] = [];
   if (entry.resultType === 'String') {

@@ -7,6 +7,7 @@ import * as vscode from 'vscode';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
 import { ACADUS_MCP_TOKEN_ENV, ACADUS_MCP_URL_ENV } from '@acadus/core';
+import { resultShapeProblems } from '../../../core/test/ops/resultShape';
 import { RecordingWindow, getExtension, waitFor } from './util';
 
 /**
@@ -141,6 +142,47 @@ describe('The MCP server of the extension on the iris-classification example', (
       stale.json.artifacts.every((a: { status: string }) => a.status !== 'fresh'),
       stale.text,
     );
+  });
+
+  it('returns the fields of docs/parity/mcp-tools.json from the read-only tools', async function () {
+    this.timeout(120_000);
+    process.env['ACADUS_MCP_TOOLS_JSON'] = path.join(
+      getExtension().extensionPath,
+      '..',
+      '..',
+      'docs',
+      'parity',
+      'mcp-tools.json',
+    );
+    const calls: [string, Record<string, unknown>][] = [
+      ['acadus_status', {}],
+      ['acadus_list_artifacts', {}],
+      ['acadus_list_producers', {}],
+      ['acadus_explain_freshness', { producerId: 'train' }],
+      ['acadus_list_bindings', {}],
+      ['acadus_verify_values', {}],
+      ['acadus_list_runs', {}],
+      ['acadus_list_pending_rewrites', {}],
+      ['acadus_agent_jobs', {}],
+      ['acadus_agent_engines', {}],
+      ['acadus_list_templates', {}],
+      ['acadus_list_skills', {}],
+      ['acadus_targets', {}],
+      ['acadus_get_settings', {}],
+      ['acadus_kb_status', {}],
+      ['acadus_bib_status', {}],
+      ['acadus_detect_artifacts', { script: 'scripts/train.py' }],
+    ];
+    const failures: string[] = [];
+    for (const [name, args] of calls) {
+      const result = await call(name, args);
+      if (result.isError) {
+        failures.push(`${name}: ${result.text}`);
+        continue;
+      }
+      failures.push(...resultShapeProblems(name, result.json));
+    }
+    assert.deepEqual(failures, []);
   });
 
   it('reports a bad argument and an unknown producer', async () => {
