@@ -40,7 +40,7 @@ export interface ProvenanceGraphService {
   dependentsOf(changedPath: string): Set<string>;
   /** Artifact ids affected by a change to `changedPath`. */
   affectedBy(changedPath: string): Set<string>;
-  /** Producer id to the producers it depends on. */
+  /** Producer id to the producers downstream of it: those with an input equal to the path of one of its artifacts. */
   producerDag(): Map<string, Set<string>>;
   /** `ids` in dependency order (producers before their dependents). */
   topologicalOrder(ids: ReadonlySet<string>): string[];
