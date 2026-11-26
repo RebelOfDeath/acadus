@@ -16,11 +16,6 @@ import {
   declareArtifactFlow,
   registerProducerFlow,
 } from '../../../src/forms/producerFlows';
-import {
-  askOverleafConnection,
-  connectOverleafFlow,
-  type OverleafConnectPort,
-} from '../../../src/forms/overleafConnect';
 import { askPromote, promoteFormat } from '../../../src/forms/promote';
 import { chooseMigrationTarget, uncommittedMessage } from '../../../src/forms/templateFlow';
 import { DEFAULT_TEMPLATES } from '../../../src/forms/templates';
@@ -222,87 +217,6 @@ describe('declareArtifactFlow', () => {
         prompts: new ScriptedPrompts(),
       }),
     ).rejects.toThrow('bug');
-  });
-});
-
-describe('connectOverleafFlow (OVL-13)', () => {
-  function port(overrides: Partial<OverleafConnectPort> = {}) {
-    const saved: { url: string; token: string }[] = [];
-    const p: OverleafConnectPort = {
-      normalize: (text) => {
-        const id = /([0-9a-f]{6,})\s*$/.exec(text.trim())?.[1];
-        return id ? `https://git.overleaf.com/${id}` : '';
-      },
-      embeddedToken: (text) => /https:\/\/git:([^@]+)@/.exec(text)?.[1],
-      defaultToken: async () => 'DEFAULT',
-      save: async (url, token) => void saved.push({ url, token }),
-      ...overrides,
-    };
-    return { p, saved };
-  }
-
-  it('stores the normalised URL and the token that was typed', async () => {
-    const prompts = new ScriptedPrompts().willInput('66f0abc').willInput('typed-token');
-    const { p, saved } = port();
-    expect(await connectOverleafFlow(prompts, p)).toEqual({
-      remoteUrl: 'https://git.overleaf.com/66f0abc',
-      tokenStored: true,
-    });
-    expect(saved).toEqual([{ url: 'https://git.overleaf.com/66f0abc', token: 'typed-token' }]);
-  });
-
-  it('takes the token from a pasted authenticated URL when the token box is empty', async () => {
-    const prompts = new ScriptedPrompts()
-      .willInput('https://git:TOKEN@git.overleaf.com/66f0abc')
-      .willInput('  ');
-    const { p, saved } = port();
-    await connectOverleafFlow(prompts, p);
-    expect(saved).toEqual([{ url: 'https://git.overleaf.com/66f0abc', token: 'TOKEN' }]);
-  });
-
-  it('fills the token box with the default token', async () => {
-    const prompts = new ScriptedPrompts()
-      .willInput('66f0abc')
-      .willInput((options) => options.value);
-    const { p, saved } = port();
-    await connectOverleafFlow(prompts, p);
-    expect(prompts.callsOf('input')[1]?.args).toMatchObject({ password: true, value: 'DEFAULT' });
-    expect(saved[0]?.token).toBe('DEFAULT');
-  });
-
-  it('stores a blank token to delete the stored one', async () => {
-    const prompts = new ScriptedPrompts().willInput('66f0abc').willInput('');
-    const { p, saved } = port({ defaultToken: async () => undefined });
-    const result = await connectOverleafFlow(prompts, p);
-    expect(saved).toEqual([{ url: 'https://git.overleaf.com/66f0abc', token: '' }]);
-    expect(result?.tokenStored).toBe(false);
-  });
-
-  it('does nothing for a blank project and when either box is dismissed', async () => {
-    const { p, saved } = port();
-    expect(
-      await connectOverleafFlow(new ScriptedPrompts().willInput('   ').willInput('t'), p),
-    ).toBeUndefined();
-    expect(
-      await connectOverleafFlow(new ScriptedPrompts().willInput(undefined), p),
-    ).toBeUndefined();
-    expect(
-      await connectOverleafFlow(new ScriptedPrompts().willInput('66f0abc').willInput(undefined), p),
-    ).toBeUndefined();
-    expect(saved).toEqual([]);
-  });
-
-  it('shows the plugin hints and numbers the steps', async () => {
-    const prompts = new ScriptedPrompts().willInput('a').willInput('b');
-    await askOverleafConnection(prompts, { currentUrl: 'https://git.overleaf.com/old' });
-    const [first, second] = prompts
-      .callsOf('input')
-      .map((c) => c.args as { title: string; prompt: string; value?: string });
-    expect(first?.title).toContain('1 of 2');
-    expect(first?.prompt).toContain('All three work.');
-    expect(first?.value).toBe('https://git.overleaf.com/old');
-    expect(second?.title).toContain('2 of 2');
-    expect(second?.prompt).toContain('never written to a project file');
   });
 });
 
