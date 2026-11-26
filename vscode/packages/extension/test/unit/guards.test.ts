@@ -46,8 +46,9 @@ describe('IDE settings stay isolated (SET-01, DSK-47, DSK-56, decision D1)', () 
         file.startsWith('packages/extension/src/import/') ||
         // A comment that says settings are never read from there.
         file === 'packages/core/src/contracts/settings.ts' ||
-        // The folder names the file listener never reports.
-        file === 'packages/extension/src/platform/watchers/ignore.ts',
+        // Lists of folders that the file listener and the implementation plan service skip.
+        file === 'packages/extension/src/platform/watchers/ignore.ts' ||
+        file === 'packages/core/src/implementation/planService.ts',
     );
     expect(found).toEqual([]);
   });
