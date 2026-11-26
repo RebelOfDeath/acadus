@@ -10,7 +10,13 @@ export interface Rect {
 }
 
 /** A click on a page element as a point in PDF points from the page's top left (what `synctex edit` takes). */
-export function clickToPdfPoint(clientX: number, clientY: number, pageRect: Rect, wPt: number, hPt: number): { x: number; y: number } | undefined {
+export function clickToPdfPoint(
+  clientX: number,
+  clientY: number,
+  pageRect: Rect,
+  wPt: number,
+  hPt: number,
+): { x: number; y: number } | undefined {
   if (pageRect.width <= 0 || pageRect.height <= 0) return undefined;
   return {
     x: ((clientX - pageRect.left) / pageRect.width) * wPt,
@@ -41,14 +47,22 @@ export function forwardTarget(
   const yCss = (loc.y / page.hPt) * page.height;
   const scrollTop = Math.max(0, page.top + yCss - viewport.height / 3);
   const xCss = loc.x * cssScale;
-  const scrollLeft = xCss < viewport.scrollLeft || xCss > viewport.scrollLeft + viewport.width ? Math.max(0, xCss - viewport.width / 2) : undefined;
+  const scrollLeft =
+    xCss < viewport.scrollLeft || xCss > viewport.scrollLeft + viewport.width
+      ? Math.max(0, xCss - viewport.width / 2)
+      : undefined;
   const bandH = Math.max(loc.h * cssScale + 2, 8);
   const top = clamp(yCss - loc.h * cssScale - 1, 0, Math.max(0, page.height - bandH));
   const hasWidth = loc.w !== undefined && loc.w > 0;
   return {
     scrollTop,
     scrollLeft,
-    band: { top, height: bandH, left: hasWidth ? loc.x * cssScale : undefined, width: hasWidth ? (loc.w ?? 0) * cssScale : undefined },
+    band: {
+      top,
+      height: bandH,
+      left: hasWidth ? loc.x * cssScale : undefined,
+      width: hasWidth ? (loc.w ?? 0) * cssScale : undefined,
+    },
   };
 }
 

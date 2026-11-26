@@ -1,6 +1,7 @@
 // Bundles the webview app into the extension's media folder: media/webview/main.js and main.css.
 import { build, context } from 'esbuild';
 import path from 'node:path';
+import { buildPdfViewer } from './esbuild.pdf.mjs';
 
 const production = process.argv.includes('--production');
 const watch = process.argv.includes('--watch');
@@ -27,3 +28,6 @@ if (watch) {
 } else {
   await build(options);
 }
+
+// The PDF viewer is its own bundle (an ES module with a worker); see esbuild.pdf.mjs.
+await buildPdfViewer({ production, watch });

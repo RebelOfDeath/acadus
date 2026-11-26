@@ -1,0 +1,406 @@
+/* Colours come from VS Code theme variables only, so light, dark and high contrast themes all work. */
+html,
+body {
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  background: var(--vscode-editor-background);
+  color: var(--vscode-foreground);
+  font-family: var(--vscode-font-family);
+  font-size: var(--vscode-font-size);
+}
+
+body {
+  display: flex;
+  flex-direction: column;
+}
+
+#chrome {
+  flex: none;
+  z-index: 10;
+}
+
+#main {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.toolbar,
+.findbar {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 8px;
+  min-height: 34px;
+  background: var(--vscode-editorWidget-background, var(--vscode-editor-background));
+  border-bottom: 1px solid
+    var(
+      --vscode-editorWidget-border,
+      var(--vscode-panel-border, var(--vscode-contrastBorder, transparent))
+    );
+}
+
+.toolbar .sep {
+  width: 1px;
+  height: 16px;
+  margin: 0 4px;
+  background: var(--vscode-editorWidget-border, var(--vscode-panel-border, currentColor));
+  opacity: 0.6;
+}
+
+.toolbar .spacer {
+  flex: 1;
+}
+.pagebox {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.page-input {
+  width: 48px;
+}
+.page-count {
+  color: var(--vscode-descriptionForeground);
+  white-space: nowrap;
+}
+.zoom {
+  width: 112px;
+}
+.find-input {
+  width: 220px;
+}
+.find-count {
+  min-width: 72px;
+  color: var(--vscode-descriptionForeground);
+  white-space: nowrap;
+}
+
+.banner {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 8px;
+  min-height: 30px;
+  border-bottom: 1px solid
+    var(--vscode-inputValidation-warningBorder, var(--vscode-contrastBorder, transparent));
+}
+.banner.warning {
+  background: var(--vscode-inputValidation-warningBackground);
+  color: var(--vscode-foreground);
+}
+.banner.info {
+  background: var(--vscode-inputValidation-infoBackground);
+  border-bottom-color: var(
+    --vscode-inputValidation-infoBorder,
+    var(--vscode-contrastBorder, transparent)
+  );
+  color: var(--vscode-foreground);
+}
+.banner-text {
+  flex: 1;
+}
+.banner vscode-icon {
+  color: var(--vscode-notificationsWarningIcon-foreground, currentColor);
+}
+
+#viewer {
+  position: absolute;
+  inset: 0;
+  overflow: auto;
+  background: var(--vscode-editorGroup-background, var(--vscode-editor-background));
+  outline: none;
+}
+#viewer:focus-visible {
+  outline: 1px solid var(--vscode-focusBorder);
+  outline-offset: -1px;
+}
+
+#pages {
+  box-sizing: border-box;
+  width: max-content;
+  min-width: 100%;
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  --user-unit: 1;
+  --scale-factor: 1;
+  --total-scale-factor: calc(var(--scale-factor) * var(--user-unit));
+}
+
+.page {
+  position: relative;
+  flex: none;
+  /* The page itself stays white in every theme. */
+  background: #fff;
+  box-shadow: 0 1px 4px var(--vscode-widget-shadow, rgba(0, 0, 0, 0.35));
+  outline: 1px solid var(--vscode-contrastBorder, transparent);
+}
+.page > canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+body.xsync-armed .page {
+  cursor: crosshair;
+}
+
+/* Text layer, reduced from pdf.js web/pdf_viewer.css. */
+.textLayer {
+  color-scheme: only light;
+  position: absolute;
+  text-align: initial;
+  inset: 0;
+  overflow: clip;
+  opacity: 1;
+  line-height: 1;
+  letter-spacing: normal;
+  word-spacing: normal;
+  text-size-adjust: none;
+  forced-color-adjust: none;
+  transform-origin: 0 0;
+  caret-color: CanvasText;
+  z-index: 1;
+  --min-font-size: 1;
+  --text-scale-factor: calc(var(--total-scale-factor) * var(--min-font-size));
+  --min-font-size-inv: calc(1 / var(--min-font-size));
+}
+.textLayer :is(span, br) {
+  color: transparent;
+  position: absolute;
+  white-space: pre;
+  cursor: text;
+  transform-origin: 0% 0%;
+  user-select: text;
+}
+.textLayer > :not(.markedContent),
+.textLayer .markedContent span:not(.markedContent) {
+  z-index: 1;
+  --font-height: 0;
+  font-size: calc(var(--text-scale-factor) * var(--font-height));
+  --scale-x: 1;
+  --rotate: 0deg;
+  transform: rotate(var(--rotate)) scaleX(var(--scale-x)) scale(var(--min-font-size-inv));
+}
+.textLayer .markedContent {
+  display: contents;
+}
+.textLayer span[role='img'] {
+  user-select: none;
+  cursor: default;
+}
+.textLayer ::selection {
+  background: color-mix(
+    in srgb,
+    var(--vscode-editor-selectionBackground, #3390ff) 70%,
+    transparent
+  );
+  color: transparent;
+}
+.textLayer .endOfContent {
+  display: block;
+  position: absolute;
+  inset: 100% 0 0;
+  z-index: 0;
+  cursor: default;
+  user-select: none;
+}
+.textLayer.selecting .endOfContent {
+  top: 0;
+}
+
+/* SyncTeX highlight and click marker. */
+.sync-hl {
+  position: absolute;
+  left: 0;
+  right: 0;
+  z-index: 3;
+  pointer-events: none;
+  background: rgb(255, 200, 0);
+  mix-blend-mode: multiply;
+  opacity: 0;
+  animation: sync-flash 1.4s ease-out forwards;
+}
+@keyframes sync-flash {
+  0% {
+    opacity: 0.55;
+  }
+  60% {
+    opacity: 0.35;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+.sync-dot {
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  margin: -7px 0 0 -7px;
+  border-radius: 50%;
+  z-index: 3;
+  pointer-events: none;
+  border: 2px solid var(--vscode-focusBorder, #007fd4);
+  animation: sync-dot 0.6s ease-out forwards;
+}
+@keyframes sync-dot {
+  from {
+    opacity: 1;
+    transform: scale(0.6);
+  }
+  to {
+    opacity: 0;
+    transform: scale(1.8);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sync-hl {
+    animation-duration: 0.01s;
+    opacity: 0.35;
+  }
+  .sync-dot {
+    animation: none;
+    opacity: 0;
+  }
+}
+
+/* Find matches sit on the transparent text layer; the page stays white, so the highlight is drawn behind the glyphs' boxes. */
+.textLayer .find-hit {
+  background: var(--vscode-editor-findMatchHighlightBackground, rgba(234, 92, 0, 0.33));
+  border-radius: 2px;
+}
+.textLayer .find-current {
+  background: var(--vscode-editor-findMatchBackground, rgba(162, 98, 0, 0.6));
+  outline: 1px solid
+    var(--vscode-editor-findMatchBorder, var(--vscode-contrastActiveBorder, transparent));
+}
+
+/* SyncTeX highlight and click marker. */
+.sync-hl {
+  position: absolute;
+  left: 0;
+  right: 0;
+  z-index: 3;
+  pointer-events: none;
+  background: rgb(255, 200, 0);
+  mix-blend-mode: multiply;
+  opacity: 0;
+  animation: sync-flash 1.4s ease-out forwards;
+}
+@keyframes sync-flash {
+  0% {
+    opacity: 0.55;
+  }
+  60% {
+    opacity: 0.35;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+.sync-dot {
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  margin: -7px 0 0 -7px;
+  border-radius: 50%;
+  z-index: 3;
+  pointer-events: none;
+  border: 2px solid var(--vscode-focusBorder, #007fd4);
+  animation: sync-dot 0.6s ease-out forwards;
+}
+@keyframes sync-dot {
+  from {
+    opacity: 1;
+    transform: scale(0.6);
+  }
+  to {
+    opacity: 0;
+    transform: scale(1.8);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sync-hl {
+    animation-duration: 0.01s;
+    opacity: 0.35;
+  }
+  .sync-dot {
+    animation: none;
+    opacity: 0;
+  }
+}
+
+/* Status and error cards in place of the pages. */
+#overlay {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 5;
+}
+.card {
+  position: absolute;
+  inset: 0;
+  pointer-events: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 16px;
+  box-sizing: border-box;
+  background: var(--vscode-editor-background);
+  text-align: center;
+}
+.card-title {
+  font-size: 1.15em;
+}
+.card.error .card-title {
+  color: var(--vscode-errorForeground);
+  font-weight: 600;
+}
+.card-summary {
+  color: var(--vscode-descriptionForeground);
+}
+.card pre {
+  margin: 0;
+  width: 100%;
+  max-width: 100%;
+  max-height: 55%;
+  overflow: auto;
+  box-sizing: border-box;
+  text-align: left;
+  padding: 8px;
+  background: var(--vscode-textCodeBlock-background);
+  border: 1px solid var(--vscode-contrastBorder, transparent);
+  font-family: var(--vscode-editor-font-family);
+  font-size: var(--vscode-editor-font-size);
+}
+.card pre:focus-visible {
+  outline: 1px solid var(--vscode-focusBorder);
+}
+.card-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.toast {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  z-index: 6;
+  max-width: 60%;
+  padding: 6px 10px;
+  border-radius: 4px;
+  pointer-events: auto;
+  background: var(--vscode-notifications-background);
+  color: var(--vscode-notifications-foreground);
+  border: 1px solid var(--vscode-notifications-border, var(--vscode-contrastBorder, transparent));
+}

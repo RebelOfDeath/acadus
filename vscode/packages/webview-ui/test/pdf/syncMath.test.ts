@@ -12,13 +12,21 @@ describe('inverse sync coordinates', () => {
 
   it('uses the rendered size, so any zoom maps to the same points', () => {
     const small = clickToPdfPoint(60, 40, { left: 0, top: 0, width: 204, height: 264 }, 612, 792);
-    const large = clickToPdfPoint(240, 160, { left: 0, top: 0, width: 816, height: 1056 }, 612, 792);
+    const large = clickToPdfPoint(
+      240,
+      160,
+      { left: 0, top: 0, width: 816, height: 1056 },
+      612,
+      792,
+    );
     expect(small?.x).toBeCloseTo(large?.x ?? 0, 6);
     expect(small?.y).toBeCloseTo(large?.y ?? 0, 6);
   });
 
   it('gives nothing for a page with no size', () => {
-    expect(clickToPdfPoint(1, 1, { left: 0, top: 0, width: 0, height: 0 }, 612, 792)).toBeUndefined();
+    expect(
+      clickToPdfPoint(1, 1, { left: 0, top: 0, width: 0, height: 0 }, 612, 792),
+    ).toBeUndefined();
   });
 
   it('treats Cmd as the sync modifier on macOS and Ctrl elsewhere', () => {
@@ -41,7 +49,12 @@ describe('forward sync target', () => {
   });
 
   it('never scrolls above the top', () => {
-    const t = forwardTarget({ x: 100, y: 5, h: 10 }, { top: 8, height: 1056, hPt: 792 }, 96 / 72, vp);
+    const t = forwardTarget(
+      { x: 100, y: 5, h: 10 },
+      { top: 8, height: 1056, hPt: 792 },
+      96 / 72,
+      vp,
+    );
     expect(t.scrollTop).toBe(0);
   });
 

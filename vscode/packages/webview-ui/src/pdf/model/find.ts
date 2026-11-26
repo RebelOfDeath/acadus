@@ -36,7 +36,12 @@ function indexOfItem(starts: readonly number[], offset: number): number {
 }
 
 /** All matches of `query` on one page. Whitespace runs in the page text and the query compare equal to a single space. */
-export function findInPage(page: number, items: readonly string[], query: string, matchCase: boolean): PageMatch[] {
+export function findInPage(
+  page: number,
+  items: readonly string[],
+  query: string,
+  matchCase: boolean,
+): PageMatch[] {
   const q = normalise(query, matchCase);
   if (q.length === 0) return [];
   const { text, starts } = joinItems(items);
@@ -60,7 +65,13 @@ export function findInPage(page: number, items: readonly string[], query: string
     const start = map[at] ?? 0;
     const endFlat = at + q.length - 1;
     const end = (map[endFlat] ?? start) + 1;
-    out.push({ page, itemStart: indexOfItem(starts, start), itemEnd: indexOfItem(starts, end - 1), start, end });
+    out.push({
+      page,
+      itemStart: indexOfItem(starts, start),
+      itemEnd: indexOfItem(starts, end - 1),
+      start,
+      end,
+    });
     from = at + Math.max(1, q.length);
   }
   return out;
@@ -72,7 +83,11 @@ function normalise(q: string, matchCase: boolean): string {
 }
 
 /** The index of the next match after `current` (wrapping), or the first when there is no current one. */
-export function stepMatch(count: number, current: number | undefined, direction: 1 | -1): number | undefined {
+export function stepMatch(
+  count: number,
+  current: number | undefined,
+  direction: 1 | -1,
+): number | undefined {
   if (count === 0) return undefined;
   if (current === undefined) return direction > 0 ? 0 : count - 1;
   return (current + direction + count) % count;

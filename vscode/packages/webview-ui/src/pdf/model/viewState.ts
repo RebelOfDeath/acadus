@@ -6,8 +6,14 @@ export function parseViewState(value: unknown): ViewState | undefined {
   if (typeof value !== 'object' || value === null) return undefined;
   const v = value as Record<string, unknown>;
   const zoom = parseZoom(v['zoom']);
-  const page = typeof v['page'] === 'number' && Number.isFinite(v['page']) ? Math.max(1, Math.floor(v['page'])) : 1;
-  const fraction = typeof v['fraction'] === 'number' && Number.isFinite(v['fraction']) ? clamp(v['fraction'], 0, 1) : 0;
+  const page =
+    typeof v['page'] === 'number' && Number.isFinite(v['page'])
+      ? Math.max(1, Math.floor(v['page']))
+      : 1;
+  const fraction =
+    typeof v['fraction'] === 'number' && Number.isFinite(v['fraction'])
+      ? clamp(v['fraction'], 0, 1)
+      : 0;
   if (zoom === undefined && v['page'] === undefined) return undefined;
   const state: ViewState = { zoom: zoom ?? 'width', page, fraction };
   if (typeof v['pdf'] === 'string') state.pdf = v['pdf'];
@@ -29,7 +35,11 @@ export function fitToDocument(state: ViewState, pages: number): ViewState {
  * The state to restore when a document is opened: the webview's own `getState` wins (it is the freshest,
  * kept by VS Code across hide and show), but only for the same PDF; then the host's remembered position.
  */
-export function chooseRestore(webviewState: unknown, hostState: ViewState | undefined, pdfPath: string): ViewState | undefined {
+export function chooseRestore(
+  webviewState: unknown,
+  hostState: ViewState | undefined,
+  pdfPath: string,
+): ViewState | undefined {
   const own = parseViewState(webviewState);
   if (own && (own.pdf === undefined || own.pdf === pdfPath)) return own;
   return hostState ? parseViewState(hostState) : undefined;

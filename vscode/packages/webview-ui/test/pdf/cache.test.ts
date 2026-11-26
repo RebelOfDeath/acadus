@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_CACHE_BYTES, MAX_CANVAS_PIXELS, canvasBytes, outputScale, planEviction } from '../../src/pdf/model/cache';
+import {
+  DEFAULT_CACHE_BYTES,
+  MAX_CANVAS_PIXELS,
+  canvasBytes,
+  outputScale,
+  planEviction,
+} from '../../src/pdf/model/cache';
 
 const MB = 1024 * 1024;
 
@@ -14,7 +20,11 @@ describe('page cache budget', () => {
   });
 
   it('releases the farthest pages first until the total fits', () => {
-    const entries = Array.from({ length: 10 }, (_, index) => ({ index, bytes: 20 * MB, distance: Math.abs(index - 5) * 1000 }));
+    const entries = Array.from({ length: 10 }, (_, index) => ({
+      index,
+      bytes: 20 * MB,
+      distance: Math.abs(index - 5) * 1000,
+    }));
     const out = planEviction(entries, 4, 6, 96 * MB);
     // 200 MB held, budget 96 MB: six pages must go (200 - 6 * 20 = 80).
     expect(out).toHaveLength(6);

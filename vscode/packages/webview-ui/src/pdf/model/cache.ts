@@ -6,9 +6,15 @@ export const DEFAULT_CACHE_BYTES = 96 * 1024 * 1024;
 export const MAX_CANVAS_PIXELS = 16_777_216;
 
 /** Output scale (canvas pixels per CSS pixel): the device pixel ratio, reduced when the canvas would be too large. */
-export function outputScale(cssWidth: number, cssHeight: number, dpr: number, maxPixels = MAX_CANVAS_PIXELS): number {
+export function outputScale(
+  cssWidth: number,
+  cssHeight: number,
+  dpr: number,
+  maxPixels = MAX_CANVAS_PIXELS,
+): number {
   const ratio = dpr > 0 && Number.isFinite(dpr) ? dpr : 1;
-  if (cssWidth * cssHeight * ratio * ratio > maxPixels) return Math.sqrt(maxPixels / (cssWidth * cssHeight));
+  if (cssWidth * cssHeight * ratio * ratio > maxPixels)
+    return Math.sqrt(maxPixels / (cssWidth * cssHeight));
   return ratio;
 }
 
@@ -28,11 +34,18 @@ export interface CacheEntry {
  * The pages whose canvases to release so the total fits the budget. Pages in `[first, last]` (the render
  * window) are never released; the others go farthest first, until the total fits.
  */
-export function planEviction(entries: readonly CacheEntry[], first: number, last: number, budget: number): number[] {
+export function planEviction(
+  entries: readonly CacheEntry[],
+  first: number,
+  last: number,
+  budget: number,
+): number[] {
   let total = 0;
   for (const e of entries) total += e.bytes;
   if (total <= budget) return [];
-  const candidates = entries.filter((e) => e.bytes > 0 && (e.index < first || e.index > last)).sort((a, b) => b.distance - a.distance);
+  const candidates = entries
+    .filter((e) => e.bytes > 0 && (e.index < first || e.index > last))
+    .sort((a, b) => b.distance - a.distance);
   const out: number[] = [];
   for (const c of candidates) {
     if (total <= budget) break;

@@ -3,17 +3,35 @@ import { chooseRestore, fitToDocument, parseViewState } from '../../src/pdf/mode
 
 describe('view state restore', () => {
   it('reads a saved state', () => {
-    expect(parseViewState({ zoom: 1.5, page: 7, fraction: 0.25, pdf: '/p/main.pdf' })).toEqual({ zoom: 1.5, page: 7, fraction: 0.25, pdf: '/p/main.pdf' });
-    expect(parseViewState({ zoom: 'page', page: 2, fraction: 0 })).toEqual({ zoom: 'page', page: 2, fraction: 0 });
+    expect(parseViewState({ zoom: 1.5, page: 7, fraction: 0.25, pdf: '/p/main.pdf' })).toEqual({
+      zoom: 1.5,
+      page: 7,
+      fraction: 0.25,
+      pdf: '/p/main.pdf',
+    });
+    expect(parseViewState({ zoom: 'page', page: 2, fraction: 0 })).toEqual({
+      zoom: 'page',
+      page: 2,
+      fraction: 0,
+    });
   });
 
   it('rejects things that are not a state', () => {
-    for (const v of [undefined, null, 5, 'x', [], {}, { foo: 1 }]) expect(parseViewState(v)).toBeUndefined();
+    for (const v of [undefined, null, 5, 'x', [], {}, { foo: 1 }])
+      expect(parseViewState(v)).toBeUndefined();
   });
 
   it('repairs out-of-range values from a stale or hand-edited state', () => {
-    expect(parseViewState({ zoom: 99, page: -3, fraction: 7 })).toEqual({ zoom: 4, page: 1, fraction: 1 });
-    expect(parseViewState({ zoom: 'huge', page: 4.9, fraction: Number.NaN })).toEqual({ zoom: 'width', page: 4, fraction: 0 });
+    expect(parseViewState({ zoom: 99, page: -3, fraction: 7 })).toEqual({
+      zoom: 4,
+      page: 1,
+      fraction: 1,
+    });
+    expect(parseViewState({ zoom: 'huge', page: 4.9, fraction: Number.NaN })).toEqual({
+      zoom: 'width',
+      page: 4,
+      fraction: 0,
+    });
     expect(parseViewState({ zoom: -1, page: 3 })).toEqual({ zoom: 'width', page: 3, fraction: 0 });
   });
 
@@ -33,6 +51,8 @@ describe('view state restore', () => {
   });
 
   it('accepts a state saved without a path', () => {
-    expect(chooseRestore({ zoom: 1, page: 4, fraction: 0 }, undefined, '/p/a.pdf')).toMatchObject({ page: 4 });
+    expect(chooseRestore({ zoom: 1, page: 4, fraction: 0 }, undefined, '/p/a.pdf')).toMatchObject({
+      page: 4,
+    });
   });
 });

@@ -53,15 +53,33 @@ export interface ReloadReport {
   durationMs: number;
 }
 
-export type ViewerCommand = 'find' | 'zoomIn' | 'zoomOut' | 'fitWidth' | 'fitPage' | 'nextPage' | 'prevPage';
+export type ViewerCommand =
+  'find' | 'zoomIn' | 'zoomOut' | 'fitWidth' | 'fitPage' | 'nextPage' | 'prevPage';
 
 export type HostToWebview =
-  | { type: 'load'; url: string; version: number; fileName: string; pdfPath: string; restore?: ViewState; opts: ViewerOptions; stale: boolean }
+  | {
+      type: 'load';
+      url: string;
+      version: number;
+      fileName: string;
+      pdfPath: string;
+      restore?: ViewState;
+      opts: ViewerOptions;
+      stale: boolean;
+    }
   | { type: 'reload'; url: string; version: number }
   | { type: 'status'; kind: StatusKind; text: string; log?: string }
   | { type: 'stale'; stale: boolean; compiling: boolean }
   | { type: 'compileError'; summary: string; log: string }
-  | { type: 'forward'; page: number; x: number; y: number; h: number; w?: number; highlight: boolean }
+  | {
+      type: 'forward';
+      page: number;
+      x: number;
+      y: number;
+      h: number;
+      w?: number;
+      highlight: boolean;
+    }
   | { type: 'visibility'; visible: boolean }
   | { type: 'followCaret'; value: boolean }
   | { type: 'command'; command: ViewerCommand }
