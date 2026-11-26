@@ -382,7 +382,18 @@ describe('Editor features on the iris-classification example', function () {
       );
       assert.equal(window.picks[0]?.title, 'Bind Image to Figure Artifact');
 
-      await vscode.commands.executeCommand('undo');
+      // `undo` acts on the focused editor, and another window can take the focus. Undo again only while the
+      // comment is still there after a wait, which means the first undo went to another editor.
+      for (let attempt = 0; attempt < 4; attempt += 1) {
+        scratch = await focused(scratch.document);
+        await vscode.commands.executeCommand('undo');
+        try {
+          await waitFor(() => !scratch.document.getText().includes('acadus:figure'), 1500);
+          break;
+        } catch {
+          // The undo did not reach this editor; try again with the focus restored.
+        }
+      }
       assert.ok(
         !scratch.document.getText().includes('acadus:figure'),
         'one undo removes the comment',
