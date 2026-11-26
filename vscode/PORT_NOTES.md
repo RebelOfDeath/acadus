@@ -1010,8 +1010,6 @@ Use `kind: difference` when VS Code forces a change. Use `kotlin-looks-wrong` wh
 - What was done: Engine `vscode-lm` with the capabilities `completion` and `structured_output`, registered in the engine registry of each workspace only while the editor offers a language model, and never the default. A job that needs more than completion is refused with a clear message. A JSON schema is sent as an instruction to answer in JSON only; the agent layer validates the reply. The system prompt goes as the first user message, since the language model API has no system role. Consent is VS Code's own prompt.
 - Workstream: E1
 
-> > > > > > > ws/e1-shell
-
 ### Compile results reach the Problems panel and the notification through one hook
 
 - Kind: difference
@@ -1051,6 +1049,7 @@ Use `kind: difference` when VS Code forces a change. Use `kotlin-looks-wrong` wh
 - What differs or looks wrong: The plugin skips the IDE's excluded content folders. VS Code has `files.exclude` and `search.exclude`.
 - What was done: `TexFiles.setExclusion` receives a predicate built from the enabled patterns of both settings (a small glob matcher for `**`, `*`, `?`, classes and alternatives; conditional entries count as off) and is rebuilt when either setting changes.
 - Workstream: E1
+
 ### Runner messages name the VS Code setting
 
 - Kind: difference
