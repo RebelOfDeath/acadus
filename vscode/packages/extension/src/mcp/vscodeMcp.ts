@@ -1,6 +1,12 @@
 import { createHash } from 'node:crypto';
 import * as vscode from 'vscode';
-import { TOOL_HANDLERS, TOOL_SPECS, Toolbox, ACADUS_MCP_TOKEN_ENV, ACADUS_MCP_URL_ENV } from '@acadus/core';
+import {
+  TOOL_HANDLERS,
+  TOOL_SPECS,
+  Toolbox,
+  ACADUS_MCP_TOKEN_ENV,
+  ACADUS_MCP_URL_ENV,
+} from '@acadus/core';
 import type { AcadusShell } from '../shell/AcadusShell';
 import { BRAVE_MODE_SETTING, readBraveMode } from './braveMode';
 import { McpService, type McpStorage, type TerminalEnvironment } from './McpService';
@@ -11,7 +17,10 @@ export const MCP_PROVIDER_ID = 'acadus.mcpServers';
 /** A key for this window's folders, so two windows keep different ports and tokens. */
 export function workspaceKey(): string {
   const folders = (vscode.workspace.workspaceFolders ?? []).map((f) => f.uri.toString()).sort();
-  return createHash('sha256').update(folders.join('|') || 'none').digest('hex').slice(0, 12);
+  return createHash('sha256')
+    .update(folders.join('|') || 'none')
+    .digest('hex')
+    .slice(0, 12);
 }
 
 function storageFor(context: vscode.ExtensionContext): McpStorage {
@@ -30,7 +39,8 @@ function terminalsFor(context: vscode.ExtensionContext): TerminalEnvironment {
     apply(url, token) {
       // Not persistent: a value from an earlier window must not come back after a reload.
       collection.persistent = false;
-      collection.description = 'Acadus MCP server address and token for agents started in this window';
+      collection.description =
+        'Acadus MCP server address and token for agents started in this window';
       collection.replace(ACADUS_MCP_URL_ENV, url);
       collection.replace(ACADUS_MCP_TOKEN_ENV, token);
     },

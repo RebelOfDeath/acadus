@@ -24,7 +24,10 @@ interface CatalogTool {
   parameters: Param[];
 }
 const catalog = JSON.parse(
-  readFileSync(join(__dirname, '..', '..', '..', '..', '..', 'docs', 'parity', 'mcp-tools.json'), 'utf8'),
+  readFileSync(
+    join(__dirname, '..', '..', '..', '..', '..', 'docs', 'parity', 'mcp-tools.json'),
+    'utf8',
+  ),
 ) as { tools: CatalogTool[]; types: Record<string, { fields: (Param & { optional: boolean })[] }> };
 
 /** The catalog's schema with `$ref` replaced by the type's fields (the form the server sends). */
@@ -80,7 +83,12 @@ describe('AcadusMcpToolRegistrationTest: tools/list against docs/parity/mcp-tool
       expect(
         [...(schema.required ?? [])].filter((r) => r !== 'projectPath').sort(),
         entry.name,
-      ).toEqual(entry.parameters.filter((p) => !p.optional).map((p) => p.name).sort());
+      ).toEqual(
+        entry.parameters
+          .filter((p) => !p.optional)
+          .map((p) => p.name)
+          .sort(),
+      );
       expect(schema.required ?? [], entry.name).not.toContain('projectPath');
     }
   });
@@ -107,7 +115,9 @@ describe('AcadusMcpToolRegistrationTest: tools/list against docs/parity/mcp-tool
     expect(args('acadus_status')).toEqual(['reindex']);
     const record = tools.find((t) => t.name === 'acadus_record_result')!.description!;
     expect(record).toContain('supported is false');
-    expect(tools.find((t) => t.name === 'acadus_discuss_result')!.description).toContain('costs money');
+    expect(tools.find((t) => t.name === 'acadus_discuss_result')!.description).toContain(
+      'costs money',
+    );
   });
 
   it('has no dash punctuation in descriptions or schemas and trimmed descriptions', async () => {
@@ -115,7 +125,9 @@ describe('AcadusMcpToolRegistrationTest: tools/list against docs/parity/mcp-tool
     const { tools } = await (await f.client()).listTools();
     for (const tool of tools) {
       expect(tool.description).toBe(tool.description?.trim());
-      expect(`${tool.description}${JSON.stringify(tool.inputSchema)}`, tool.name).not.toMatch(/[–—]/);
+      expect(`${tool.description}${JSON.stringify(tool.inputSchema)}`, tool.name).not.toMatch(
+        /[–—]/,
+      );
     }
   });
 });

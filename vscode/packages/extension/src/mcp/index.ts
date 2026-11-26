@@ -30,7 +30,9 @@ export function activateMcp(shell: AcadusShell): vscode.Disposable {
         await service.start();
       })
       .catch((error: unknown) => {
-        shell.log.warn(`The MCP server could not be set up: ${error instanceof Error ? error.message : String(error)}`);
+        shell.log.warn(
+          `The MCP server could not be set up: ${error instanceof Error ? error.message : String(error)}`,
+        );
       })
       .finally(() => {
         starting = false;

@@ -1,5 +1,10 @@
 import type { Event, McpEndpointInfo } from '@acadus/core';
-import { startMcpHttpServer, newToken, type RunningMcpHttpServer, type ToolSource } from './McpHttpServer';
+import {
+  startMcpHttpServer,
+  newToken,
+  type RunningMcpHttpServer,
+  type ToolSource,
+} from './McpHttpServer';
 
 /** Where the port and token survive a window reload: the port in workspace state, the token in the secret store. */
 export interface McpStorage {
@@ -106,7 +111,9 @@ export class McpService {
       );
       this.publish();
     } catch (error) {
-      log.warn(`The MCP server could not start: ${error instanceof Error ? error.message : String(error)}`);
+      log.warn(
+        `The MCP server could not start: ${error instanceof Error ? error.message : String(error)}`,
+      );
     }
   }
 

@@ -13,6 +13,7 @@ const FILES: Readonly<Record<string, string>> = {
   overleaf: 'overleaf.test.js',
   startup: 'startup.test.js',
   exp: 'exp.test.js',
+  mcp: 'mcp.test.js',
 };
 
 /** Entry point that VS Code calls inside the extension host. */

@@ -49,7 +49,8 @@ export async function runConnectAgents(deps: {
         value: 'codex',
         label: 'Codex',
         description: 'all projects',
-        detail: "Adds an acadus server to Codex's config.toml. The token stays in the ACADUS_MCP_TOKEN variable.",
+        detail:
+          "Adds an acadus server to Codex's config.toml. The token stays in the ACADUS_MCP_TOKEN variable.",
         picked: false,
       },
     ],
@@ -83,7 +84,8 @@ export async function runConnectAgents(deps: {
       }
     } catch (error) {
       claude = 'failed';
-      const message = error instanceof ClaudeConfigError ? error.message : `Claude Code: ${String(error)}`;
+      const message =
+        error instanceof ClaudeConfigError ? error.message : `Claude Code: ${String(error)}`;
       lines.push(message);
       log.warn(`Connect Agents (Claude Code): ${message}`);
     }

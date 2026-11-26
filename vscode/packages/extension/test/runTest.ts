@@ -1,7 +1,7 @@
 // Starts VS Code with the extension and runs the suites in test/suite/ inside it, one window per suite.
 //
 // Suites (see SUITES below): `active` (a folder with a manifest), `inactive` (a folder without one),
-// `multiroot` (a workspace file with several folders), `import` (a PyCharm project), `review` (the review
+// `multiroot` (a workspace file with several folders), `mcp` (the MCP server over the iris example), `import` (a PyCharm project), `review` (the review
 // editor and the forms in the active project).
 //
 // Environment:
@@ -272,6 +272,27 @@ const SUITES: readonly SuiteDefinition[] = [
     name: 'iris',
     userSettings: { 'acadus.ai.backend': 'none' },
     async open() {
+      const plugin = await pluginCheckout();
+      if (!plugin) return undefined;
+      const project = await createTempProject(
+        path.join(plugin, 'examples', 'iris-classification'),
+        hostile,
+      );
+      await writeFile(project.resolve('scripts', 'eda.py'), FAKE_EDA);
+      await writeFile(project.resolve('scripts', 'train.py'), FAKE_TRAIN);
+      await mkdir(project.resolve('.vscode'), { recursive: true });
+      await writeFile(
+        project.resolve('.vscode', 'settings.json'),
+        JSON.stringify({ 'acadus.runner.kind': 'built-in', 'acadus.latex.pdfSync': 'off' }),
+      );
+      return { target: project.dir, projects: [project] };
+    },
+  },
+  {
+    name: 'mcp',
+    userSettings: { 'acadus.ai.backend': 'none' },
+    async open() {
+      // The iris example with stand-ins for its producers, for the MCP server's integration suite.
       const plugin = await pluginCheckout();
       if (!plugin) return undefined;
       const project = await createTempProject(
