@@ -174,7 +174,7 @@ describe('the implement flow', () => {
 
   it('acadus-kb is read-only for an engine that can deny tools by name', async () => {
     const h = await createHarness(temp);
-    h.agents.setRow('implement', 'claude-cli');
+    await h.agents.setRow('implement', 'claude-cli');
     await onlyKb(h);
     const prepared = await h.impl.prepare((await h.approvedPlan()).id);
     expect(prepared.job.mcp).toHaveLength(1);
@@ -209,7 +209,7 @@ describe('the implement flow', () => {
       const h = await createHarness(temp);
       h.kb.readOnlyMcp = true;
       await onlyKb(h);
-      if (engine !== 'fake') h.agents.setRow('implement', engine);
+      if (engine !== 'fake') await h.agents.setRow('implement', engine);
       const prepared = await h.impl.prepare((await h.approvedPlan()).id);
       const server = prepared.job.mcp![0]!;
       expect(server.type === 'stdio' && server.args).toEqual([
@@ -226,7 +226,7 @@ describe('the implement flow', () => {
 
   it('an older acadus-kb that has no read-only flag falls back to the deny list with the warning only for other engines', async () => {
     const h = await createHarness(temp);
-    h.agents.setRow('implement', 'claude-cli');
+    await h.agents.setRow('implement', 'claude-cli');
     await onlyKb(h);
     const prepared = await h.impl.prepare((await h.approvedPlan()).id);
     const server = prepared.job.mcp![0]!;

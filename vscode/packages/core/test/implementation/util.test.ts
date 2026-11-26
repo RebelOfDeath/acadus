@@ -2,7 +2,7 @@ import { mkdir, symlink } from 'node:fs/promises';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { NodeFileSystem } from '../../src';
-import { canonicalPath, isInside, isoSeconds, newJobId } from '../../src/implementation/util';
+import { canonicalPath, isInside, isoSeconds } from '../../src/implementation/util';
 import { ManualClock } from '../../src/testing';
 import { useTempProjects } from '../../src/testing/vitest';
 
@@ -14,13 +14,6 @@ describe('helpers of the implementation flow', () => {
     expect(isoSeconds(clock)).toMatch(/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$/);
     const fixed = { ...clock, now: () => Date.UTC(2026, 9, 31, 9, 5, 7, 999) };
     expect(isoSeconds(fixed as never)).toBe('2026-10-31T09:05:07Z');
-  });
-
-  it('newJobId is role, local time and six hex characters', () => {
-    const local = new Date(2026, 9, 31, 9, 5, 7);
-    const clock = { now: () => local.getTime() } as never;
-    expect(newJobId('implement', clock)).toMatch(/^implement-20261031T090507-[0-9a-f]{6}$/);
-    expect(newJobId('implement', clock)).not.toBe(newJobId('implement', clock));
   });
 
   it('isInside compares path segments, not text prefixes', () => {

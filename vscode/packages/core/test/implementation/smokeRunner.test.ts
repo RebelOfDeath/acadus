@@ -1,6 +1,6 @@
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   CancellationTokenSource,
   NodeEnvironment,
@@ -19,6 +19,7 @@ import { createTestWorkspace } from '../../src/testing';
 import { useTempProjects } from '../../src/testing/vitest';
 
 const temp = useTempProjects();
+vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
 
 function producer(overrides: Partial<Producer> = {}): Producer {
   return {

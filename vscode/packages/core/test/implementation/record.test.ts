@@ -1,6 +1,6 @@
 import { readdir, readFile, writeFile, mkdir } from 'node:fs/promises';
 import path from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { ImplementationRecord } from '../../src';
 import { NodeFileSystem } from '../../src';
 import {
@@ -17,6 +17,7 @@ import { useTempProjects } from '../../src/testing/vitest';
 import { SchemaCheck } from './schemaCheck';
 
 const temp = useTempProjects();
+vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
 const fs = new NodeFileSystem();
 const COMMIT = 'a'.repeat(40);
 

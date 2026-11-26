@@ -2,6 +2,7 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { AgentJob, JsonObject } from '../../src';
+import { agentMessages } from '../../src/agents';
 import {
   ImplementationError,
   osUserName,
@@ -160,16 +161,12 @@ describe('plan from idea', () => {
 
   it('reports an unavailable engine and writes no plan', async () => {
     const h = await createHarness(temp);
-    h.agents.behavior = () => ({
-      status: 'failed',
-      text: '',
-      error: 'The agent engine "x" is not available: not logged in',
-      engineUnavailable: true,
-    });
+    h.agents.engine.fail('not logged in', { engineUnavailable: true });
     const e = await refused(() => h.plans.planFromIdea(IDEA_ID));
     expect(e.message).toBe(
-      'The plan job failed: The agent engine "x" is not available: not logged in',
+      `The plan job failed: ${agentMessages.engineUnavailable('fake', 'not logged in', 'plan')}`,
     );
+    expect(e.message).toContain('is not available: not logged in');
     expect(await h.plans.list()).toEqual([]);
   });
 
@@ -199,11 +196,12 @@ describe('plan from idea', () => {
     expect(await h.plans.list()).toEqual([]);
   });
 
-  it('a reply that is not an object (a parsed array) is refused', async () => {
+  it('a JSON array is not a plan', async () => {
     const h = await createHarness(temp);
-    h.agents.behavior = () => ({ status: 'succeeded', text: '[1]', parsed: [1] });
+    h.agents.reply('[1]');
     const e = await refused(() => h.plans.planFromIdea(IDEA_ID));
-    expect(e.message).toBe('The plan job succeeded: no plan came back');
+    expect(e.message).toMatch(/^The plan job invalid output: /);
+    expect(await h.plans.list()).toEqual([]);
   });
 
   describe('reading the reply loosely', () => {

@@ -1,5 +1,6 @@
 import path from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
+import { newJobId, PromptTemplates } from '../agents';
 import { AgentServiceKey } from '../contracts/agents';
 import type { Operation } from '../contracts/progress';
 import { NO_OPERATION } from '../contracts/progress';
@@ -21,12 +22,11 @@ import { ImplementationError } from './errors';
 import { GitFailure, GitWork } from './gitWork';
 import { type PlanService, PlanServiceKey } from './planService';
 import { planPath, randomSuffix, renderPlan } from './plans';
-import { loadPromptTemplate } from './promptTemplates';
 import { allRecords, recordPath, writeRecord } from './record';
 import { ImplementationKbKey, ManifestReaderKey } from './seams';
 import { RunnerSmokeRunner, type SmokeResult, type SmokeRunner } from './smokeRunner';
 import { encodeSummary, type ImplementationSummary, summaryFromJson } from './summary';
-import { canonicalPath, isInside, isoSeconds, newJobId } from './util';
+import { canonicalPath, isInside, isoSeconds } from './util';
 
 /** The engines that can deny a tool by its name under `edit-and-run` (codex-cli refuses such a job). Used only with an acadus-kb that has no `--read-only` MCP mode. */
 export const KB_DENY_ENGINES: ReadonlySet<string> = new Set(['claude-cli']);
@@ -244,12 +244,12 @@ export class ImplementationServiceImpl implements ImplementationService {
       );
     }
 
-    const template = await loadPromptTemplate(this.platform.resources, 'implement');
+    const template = await new PromptTemplates(this.platform.resources).load('implement');
     const resolved = await this.workspace.get(AgentServiceKey).resolve('implement');
     const trimmed = plan.id.replace(/^plan-/, '');
     const slug = trimmed.slice(0, Math.max(0, trimmed.length - 7));
     const implId = `impl-${slug.length > 0 ? slug : 'work'}-${randomSuffix()}`;
-    const jobId = newJobId('implement', clock);
+    const jobId = newJobId('implement', clock.now());
 
     try {
       await git.worktreeAdd(worktree, branch, commit);

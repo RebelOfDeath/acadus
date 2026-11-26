@@ -1,6 +1,5 @@
 import os from 'node:os';
 import path from 'node:path';
-import { randomUUID } from 'node:crypto';
 import type { Clock } from '../contracts/clock';
 import type { FileSystem } from '../contracts/fs';
 
@@ -18,18 +17,6 @@ export function osUserName(): string | undefined {
     // Some systems have no passwd entry for the user.
   }
   return process.env['USER'] ?? process.env['USERNAME'];
-}
-
-const pad = (n: number, width = 2) => String(n).padStart(width, '0');
-
-/**
- * A file-name-safe job id: the role, the local time, and six random characters. Kotlin: `AgentJob.newJobId`.
- * The record of an implementation names the job before it runs, so the flow makes the id itself.
- */
-export function newJobId(role: string, clock: Clock): string {
-  const d = new Date(clock.now());
-  const stamp = `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}T${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}`;
-  return `${role}-${stamp}-${randomUUID().slice(0, 6)}`;
 }
 
 /** The path with symbolic links resolved as far as it exists; the rest is appended as written. Never rejects. */

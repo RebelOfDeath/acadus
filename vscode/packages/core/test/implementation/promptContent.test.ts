@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { createPromptTemplate, loadPromptTemplate } from '../../src/implementation';
-import { InMemoryResources, sourceResources } from '../../src/testing';
+import { PromptTemplates } from '../../src/agents';
+import { sourceResources } from '../../src/testing';
 
-const resources = sourceResources();
+const templates = new PromptTemplates(sourceResources());
 
 describe('the plan and implement prompts', () => {
   it('the implement prompt states the rules', async () => {
-    const text = (await loadPromptTemplate(resources, 'implement')).text.toLowerCase();
+    const text = (await templates.load('implement')).text.toLowerCase();
     for (const needle of [
       'only in the current directory',
       'small steps',
@@ -30,8 +30,8 @@ describe('the plan and implement prompts', () => {
   });
 
   it('prompts name their version and keep placeholders to the known set', async () => {
-    const implement = await loadPromptTemplate(resources, 'implement');
-    const plan = await loadPromptTemplate(resources, 'plan');
+    const implement = await templates.load('implement');
+    const plan = await templates.load('plan');
     expect(implement.version).toBe(1);
     expect(plan.version).toBe(1);
     expect(implement.ref).toEqual({ id: 'implement', version: 1 });
@@ -57,63 +57,35 @@ describe('the plan and implement prompts', () => {
 
   it('prompts follow the house style: no em dash, en dash or double hyphen', async () => {
     for (const id of ['implement', 'plan']) {
-      const { text } = await loadPromptTemplate(resources, id);
+      const { text } = await templates.load(id);
       expect(
         text.includes('—') || text.includes('–') || text.includes(' -- '),
         `${id} has a dash`,
       ).toBe(false);
     }
   });
-});
 
-describe('prompt templates', () => {
-  it('render replaces each placeholder and never searches the values again', () => {
-    const template = createPromptTemplate('t', 1, 'a {{x}} b {{y_2}} c {{x}}');
-    expect(template.render({ x: '{{y_2}}', y_2: 'Y' })).toBe('a {{y_2}} b Y c {{y_2}}');
-  });
-
-  it('a placeholder without a value throws the documented message', () => {
-    const template = createPromptTemplate('plan', 1, 'needs {{missing}}');
-    expect(() => template.render({})).toThrow(
-      'Prompt template plan v1 needs a value for {{missing}}',
+  it('render with a missing value throws the documented message, for both templates', async () => {
+    const plan = await templates.load('plan');
+    const implement = await templates.load('implement');
+    expect(() => plan.render({})).toThrow('Prompt template plan v1 needs a value for {{idea_id}}');
+    expect(() => implement.render({ plan_id: 'p' })).toThrow(
+      'Prompt template implement v1 needs a value for {{idea_ref}}',
     );
-    expect(() => template.render()).toThrow('{{missing}}');
   });
 
-  it('a value of the empty string is a value; inherited object keys are not', () => {
-    const template = createPromptTemplate('t', 2, '[{{a}}][{{toString}}]');
-    expect(() => template.render({ a: '' })).toThrow('{{toString}}');
-    expect(template.render({ a: '', toString: 'x' })).toBe('[][x]');
-  });
-
-  it('text without placeholders and braces that are not placeholders stay as they are', () => {
-    const template = createPromptTemplate('t', 1, '{ {x} } {{1a}} {{ a }} {{a-b}}');
-    expect(template.render()).toBe('{ {x} } {{1a}} {{ a }} {{a-b}}');
-  });
-
-  it('loads the current version from the index and an explicit version', async () => {
-    const files = new InMemoryResources({
-      'prompts/index.properties': '# comment\nplan = 2\n\nimplement=1\n',
-      'prompts/plan/v1.txt': 'one',
-      'prompts/plan/v2.txt': 'two',
+  it('both templates render completely with the variables the flow gives them', async () => {
+    const implement = await templates.load('implement');
+    const text = implement.render({
+      plan_id: 'plan-x-abcdef',
+      idea_ref: 'idea-x-abcdef@2',
+      branch: 'acadus/plan-x-abcdef',
+      base_commit: 'a'.repeat(40),
+      idea_id: 'idea-x-abcdef',
+      idea_version: '2',
     });
-    expect((await loadPromptTemplate(files, 'plan')).text).toBe('two');
-    expect((await loadPromptTemplate(files, 'plan', 1)).text).toBe('one');
-  });
-
-  it('says what is missing', async () => {
-    const files = new InMemoryResources({
-      'prompts/index.properties': 'plan=3\n',
-      'prompts/plan/v1.txt': 'one',
-    });
-    await expect(loadPromptTemplate(files, 'nope')).rejects.toThrow(
-      'No prompt template named nope',
-    );
-    await expect(loadPromptTemplate(files, 'plan')).rejects.toThrow(
-      'Prompt template plan has no version 3',
-    );
-    await expect(loadPromptTemplate(new InMemoryResources({}), 'plan')).rejects.toThrow(
-      'No prompt template named plan',
-    );
+    expect(text).not.toContain('{{');
+    expect(text).toContain('idea: idea-x-abcdef');
+    expect(text).toContain('acadus/plan-x-abcdef');
   });
 });

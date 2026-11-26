@@ -1,6 +1,7 @@
 import path from 'node:path';
 import type { Operation } from '../contracts/progress';
 import { NO_OPERATION } from '../contracts/progress';
+import { PromptTemplates } from '../agents';
 import { AgentServiceKey } from '../contracts/agents';
 import { type AcadusWorkspace, serviceKey } from '../contracts/workspace';
 import type { JsonObject, JsonValue } from '../model/json';
@@ -10,7 +11,6 @@ import type { AgentJob } from '../model/agents';
 import { ImplementationError } from './errors';
 import { readIdea, type KbIdea } from './ideas';
 import { newPlanId, parsePlan, PLANS_DIR, planPath, renderPlan } from './plans';
-import { loadPromptTemplate } from './promptTemplates';
 import { ImplementationKbKey, ManifestReaderKey } from './seams';
 import { isoSeconds, osUserName } from './util';
 
@@ -221,7 +221,7 @@ export class PlanServiceImpl implements PlanService {
   async planFromIdea(ideaId: string, operation: Operation = NO_OPERATION): Promise<Plan> {
     const { resources, clock } = this.workspace.platform;
     const idea = await readIdea(this.workspace.get(ImplementationKbKey), ideaId, operation);
-    const template = await loadPromptTemplate(resources, 'plan');
+    const template = await new PromptTemplates(resources).load('plan');
     const prompt = template.render({
       idea_id: idea.id,
       idea_type: idea.type,

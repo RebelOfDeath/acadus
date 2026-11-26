@@ -1,12 +1,13 @@
 import { mkdir, writeFile, symlink } from 'node:fs/promises';
 import path from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { CancellationTokenSource, NodeEnvironment, NodeProcessRunner } from '../../src';
 import { GIT_TIMEOUT_MS, GitFailure, GitWork } from '../../src/implementation';
 import { FakeProcessRunner } from '../../src/testing';
 import { useTempProjects } from '../../src/testing/vitest';
 
 const temp = useTempProjects();
+vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
 const runner = new NodeProcessRunner(new NodeEnvironment());
 
 async function repository(hostile = false): Promise<{ dir: string; git: GitWork }> {

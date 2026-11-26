@@ -1,19 +1,15 @@
 import { mkdir, writeFile } from 'node:fs/promises';
+import { vi } from 'vitest';
 import path from 'node:path';
 import {
-  AgentServiceKey,
   type AcadusWorkspace,
   type AgentJob,
   type AgentResult,
-  type AgentService,
   type JsonObject,
-  type Operation,
   type Plan,
-  type ResolvedRole,
   NodeEnvironment,
   NodeFileSystem,
   NodeProcessRunner,
-  NO_OPERATION,
   SystemClock,
 } from '../../src';
 import {
@@ -33,8 +29,16 @@ import {
   registerImplementationServices,
   renderPlan,
 } from '../../src/implementation';
-import { createTestWorkspace, type TestPlatform, sourceResources } from '../../src/testing';
+import {
+  createAgentTestWorkspace,
+  type FakeAgentEngine,
+  type TestPlatform,
+  sourceResources,
+} from '../../src/testing';
 import type { TempProjects } from '../../src/testing';
+
+// Tests here run real git and real files, and the whole suite runs in parallel: allow for a loaded machine.
+vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
 
 export const IDEA_ID = 'idea-trust-probe-l5hip2';
 export const KB_ID = 'kb-3vw0f207sqhmnf7wbj3bk3fda8';
@@ -67,63 +71,53 @@ export function manifestWithProbe(tests = true): string {
   return text;
 }
 
-/** A minimal check of a JSON Schema reply: the top level is an object and has every required key. */
-function schemaProblem(schemaText: string, value: unknown): string | undefined {
-  const schema = JSON.parse(schemaText) as { required?: string[] };
-  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
-    return 'the reply is not a JSON object';
-  }
-  const missing = (schema.required ?? []).filter((key) => !(key in value));
-  return missing.length > 0 ? `the reply lacks ${missing.join(', ')}` : undefined;
-}
-
-export type AgentBehavior = (
-  job: AgentJob,
-  operation: Operation,
-) => AgentResult | Promise<AgentResult>;
+export type AgentBehavior = (job: AgentJob) => AgentResult | Promise<AgentResult>;
 
 /**
- * A scriptable {@link AgentService}: it records every job, answers with what `behavior` returns, and checks a
- * structured reply against the job's schema the way the real layer does (an object with the required keys,
- * else `invalid_output` and no parsed reply).
+ * Scripts the agent layer's {@link FakeAgentEngine} with results instead of handles. The real `AgentService`
+ * sits in front of it, so engine choice, capability checks, schema checks of the reply and job records are the
+ * real ones. A behaviour that throws completes the job as failed and keeps the error in `errors`.
  */
-export class FakeAgents implements AgentService {
-  readonly submitted: AgentJob[] = [];
-  readonly rows = new Map<string, ResolvedRole>();
-  behavior: AgentBehavior = () => ({ status: 'failed', text: '', error: 'no behaviour scripted' });
+export class AgentScript {
+  readonly errors: unknown[] = [];
+
+  constructor(
+    readonly engine: FakeAgentEngine,
+    private readonly platform: TestPlatform,
+  ) {}
+
+  /** Every job the engine received, oldest first. */
+  get submitted(): AgentJob[] {
+    return this.engine.submitted.map((entry) => entry.job);
+  }
+
+  set behavior(behavior: AgentBehavior) {
+    this.engine.behavior = (job, handle) => {
+      Promise.resolve()
+        .then(() => behavior(job))
+        .then(
+          (result) => handle.complete(result),
+          (error: unknown) => {
+            this.errors.push(error);
+            handle.complete({ status: 'failed', text: '', error: String(error) });
+          },
+        );
+    };
+  }
 
   /** Answers every job with `text`. */
   reply(text: string): void {
-    this.behavior = () => ({ status: 'succeeded', text });
+    this.engine.reply(text);
   }
 
-  setRow(role: string, engine: string, model: string | null = null): void {
-    this.rows.set(role, { role, engineId: engine, model });
-  }
-
-  resolve(role: string): Promise<ResolvedRole> {
-    return Promise.resolve(this.rows.get(role) ?? { role, engineId: 'fake', model: null });
-  }
-
-  async run(job: AgentJob, operation: Operation = NO_OPERATION): Promise<AgentResult> {
-    this.submitted.push(job);
-    const raw = await this.behavior(job, operation);
-    if (
-      raw.status !== 'succeeded' ||
-      raw.parsed !== undefined ||
-      job.output?.type !== 'json-schema'
-    ) {
-      return raw;
-    }
-    let value: unknown;
-    try {
-      value = JSON.parse(raw.text);
-    } catch {
-      return { ...raw, status: 'invalid_output', error: 'The reply is not JSON.' };
-    }
-    const problem = schemaProblem(job.output.schema, value);
-    if (problem !== undefined) return { ...raw, status: 'invalid_output', error: problem };
-    return { ...raw, parsed: value as JsonObject };
+  /** The engine and model the role uses, written to the roles setting. */
+  async setRow(role: string, engine: string, model = ''): Promise<void> {
+    const rows = this.platform.settings.get('acadus.agents.roles');
+    await this.platform.settings.update(
+      'acadus.agents.roles',
+      { ...rows, [role]: { engine, model } },
+      'user',
+    );
   }
 }
 
@@ -248,7 +242,7 @@ export interface Harness {
   /** The project: a git repository with one commit. */
   base: string;
   worktrees: string;
-  agents: FakeAgents;
+  agents: AgentScript;
   kb: FakeKb;
   plans: PlanService;
   impl: ImplementationService;
@@ -288,11 +282,18 @@ export async function createHarness(
   const worktrees = path.join(scratch, 'worktrees');
   await mkdir(base, { recursive: true });
 
-  const env = new NodeEnvironment();
-  const agents = new FakeAgents();
+  const home = path.join(scratch, 'home');
+  await mkdir(path.join(home, '.acadus'), { recursive: true });
+  // The fake engine is every role's engine, as the layered configuration of the test machine says.
+  await writeFile(
+    path.join(home, '.acadus', 'acadus.conf'),
+    'acadus.agents.default-engine = "fake"\n',
+  );
+  const env = new NodeEnvironment({ homeDir: home });
   const kb = new FakeKb();
-  const { workspace, platform } = createTestWorkspace({
+  const { workspace, platform, fake } = createAgentTestWorkspace({
     root: base,
+    defaultEngine: null,
     platform: {
       fs: new NodeFileSystem(),
       process: new NodeProcessRunner(env),
@@ -303,11 +304,11 @@ export async function createHarness(
     registrations: [
       registerImplementationServices,
       (registry) => {
-        registry.register(AgentServiceKey, () => agents);
         if (!options.withoutKb) registry.register(ImplementationKbKey, () => kb);
       },
     ],
   });
+  const agents = new AgentScript(fake, platform);
   await platform.settings.update('acadus.implementation.worktreeRoot', worktrees, 'workspace');
 
   const git = (dir = base) => new GitWork(platform.process, dir);
