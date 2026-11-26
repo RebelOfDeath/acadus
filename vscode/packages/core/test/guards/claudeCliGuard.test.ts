@@ -36,7 +36,9 @@ const roots = ['core', 'extension', 'webview-ui', 'test-fixtures'].flatMap((name
   path.join(packagesDir, name, 'src'),
   path.join(packagesDir, name, 'test'),
 ]);
-const exempt = (file: string) => file.includes(enginePackage);
+// The engine's own tests pin the command line, so they name the flags.
+const engineTests = 'packages/core/test/agents/claudecli/';
+const exempt = (file: string) => file.includes(enginePackage) || file.includes(engineTests);
 
 describe('ClaudeCliGuard', () => {
   it('no code outside the engine package builds claude commands', async () => {

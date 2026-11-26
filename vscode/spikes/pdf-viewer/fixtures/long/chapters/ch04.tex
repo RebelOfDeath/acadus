@@ -1,0 +1,21 @@
+\chapter{Chapter 4}
+\section{Text}
+\lipsum[1-12]
+\section{Math}
+\begin{align}
+  \int_0^\infty e^{-x^2}\,dx &= \frac{\sqrt{\pi}}{2}, \\
+  \sum_{k=1}^{n} k^3 &= \left(\frac{n(n+1)}{2}\right)^2.
+\end{align}
+\lipsum[13-22]
+\section{Figure}
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}
+  \draw[thick,->] (0,0) -- (4,0) node[right] {$x$};
+  \draw[thick,->] (0,0) -- (0,3) node[above] {$y$};
+  \draw[blue,domain=0:3.5,samples=100] plot (\x,{2.5*exp(-0.5*\x)*cos(deg(2*\x))+0.5});
+  \foreach \i in {1,...,40} \fill[red] ({rnd*4},{rnd*3}) circle (0.03);
+\end{tikzpicture}
+\caption{Synthetic figure in chapter 4$.}
+\end{figure}
+\lipsum[23-75]
