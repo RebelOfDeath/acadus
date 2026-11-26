@@ -1557,6 +1557,6 @@ Use `kind: difference` when VS Code forces a change. Use `kotlin-looks-wrong` wh
 - Area: AGT-20, decision L16
 - Kotlin: none
 - TypeScript: `packages/extension/src/mcp/McpHttpServer.ts`
-- What differs or looks wrong: The SDK adds about 0.9 MB to `dist/extension.js` and reads the `navigator` global of zod 4 at load, which the extension host logs as a deprecation warning.
+- What differs or looks wrong: The SDK adds about 0.3 MB to the minified `dist/extension.js` (its own code 165 KB, its ajv 117 KB and its HTTP adapter 22 KB; zod is already bundled for core) and reads the `navigator` global of zod 4 at load, which the extension host logs as a deprecation warning.
 - What was done: `@modelcontextprotocol/sdk` is a dev dependency of the extension package that esbuild bundles. It is imported dynamically when the server starts, after activation, so `activate()` pays nothing and the warning appears only in a window with an Acadus folder.
 - Workstream: E7
