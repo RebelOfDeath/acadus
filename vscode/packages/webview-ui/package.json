@@ -13,5 +13,17 @@
   },
   "devDependencies": {
     "happy-dom": "^21.0.4"
-  }
+  },
+  "dependencies": {
+    "@vscode-elements/elements": "^2.5.1",
+    "@vscode/codicons": "^0.0.45",
+    "preact": "^11.2.0"
+  },
+  "exports": {
+    "./protocol": "./src/protocol/index.ts",
+    "./views/*": "./src/views/*.ts"
+  },
+  "sideEffects": [
+    "**/*.css"
+  ]
 }
