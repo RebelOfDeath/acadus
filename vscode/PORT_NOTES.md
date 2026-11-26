@@ -1971,6 +1971,7 @@ Use `kind: difference` when VS Code forces a change. Use `kotlin-looks-wrong` wh
 - What differs or looks wrong: The setting `acadus.pdf.openPreviewAutomatically` is off by default, so a first Initialize left the manuscript source and a compile notification without a PDF next to it.
 - What was done: After a successful Initialize the command opens `main.tex`, runs **Acadus: Open PDF Preview** and then compiles. The preview shows "No PDF yet" until the compile ends. The setting still decides what happens for other `.tex` editors.
 - Workstream: E1
+
 ### The knowledge base tab has no high-contrast look of its own
 
 - Kind: difference
@@ -1980,6 +1981,7 @@ Use `kind: difference` when VS Code forces a change. Use `kotlin-looks-wrong` wh
 - What differs or looks wrong: acadus-kb's web UI knows three theme values, `light`, `dark` and `auto` (`localStorage['acadus-theme']`, `assets/web/app.js`), and has no high-contrast theme or contrast flag, so the tab in a high-contrast theme looks like the dark or light page. The page also prints its own footer, which includes the full path of the knowledge base folder and the `claude -p` command line; that is acadus-kb's page and is left as it is.
 - What was done: A high-contrast theme maps to the page theme of the same brightness (`dark` for Default High Contrast, `light` for High Contrast Light), as in the plugin. The toolbar and the failure screens of the tab are Acadus's own pages and follow the high-contrast theme with outlines. A compact embedded mode with a contrast flag is a request to acadus-kb.
 - Workstream: E6
+
 ### The web server ends with its parent, and its token is in the environment
 
 - Kind: difference
