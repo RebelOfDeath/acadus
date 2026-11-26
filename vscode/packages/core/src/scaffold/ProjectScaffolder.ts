@@ -8,7 +8,14 @@ import {
   serviceKey,
   ToolError,
 } from '../contracts';
-import { PAPER_TEMPLATES, type PaperTemplate, detectPaperTemplate, findPaperTemplate, paperTemplateFromId, PLAIN_TEMPLATE } from './PaperTemplate';
+import {
+  PAPER_TEMPLATES,
+  type PaperTemplate,
+  detectPaperTemplate,
+  findPaperTemplate,
+  paperTemplateFromId,
+  PLAIN_TEMPLATE,
+} from './PaperTemplate';
 import {
   ACADUS_CLAUDE_MD_SNIPPET,
   ACADUS_CONF_TEMPLATE,
@@ -58,8 +65,7 @@ export function requirementName(line: string): string | undefined {
   const text = line.trim();
   if (text === '' || text.startsWith('#') || text.startsWith('-')) return undefined;
   let name = '';
-  for (let i = 0; i < text.length; i += 1) {
-    const unit = text[i] as string;
+  for (const unit of text.split('')) {
     if (/^[\p{L}\p{Nd}]$/u.test(unit) || unit === '-' || unit === '_' || unit === '.') name += unit;
     else break;
   }
@@ -142,7 +148,11 @@ export async function scaffoldProject(
       if (!existing.includes(content.trim())) {
         // A blank line between sections, so appended Markdown headings stay headings.
         const gap =
-          existing === '' || existing.endsWith('\n\n') ? '' : existing.endsWith('\n') ? '\n' : '\n\n';
+          existing === '' || existing.endsWith('\n\n')
+            ? ''
+            : existing.endsWith('\n')
+              ? '\n'
+              : '\n\n';
         await fs.writeFile(abs(rel), `${existing}${gap}${content.trimEnd()}\n`);
         created.push(`${rel} (appended)`);
       } else {
@@ -175,7 +185,9 @@ export async function scaffoldProject(
       existing = parsed;
     }
 
-    const marketplaces = isRecord(existing?.extraKnownMarketplaces) ? existing.extraKnownMarketplaces : {};
+    const marketplaces = isRecord(existing?.extraKnownMarketplaces)
+      ? existing.extraKnownMarketplaces
+      : {};
     if (ARS_MARKETPLACE_KEY in marketplaces) {
       skipped.push(rel);
       return;
@@ -185,7 +197,9 @@ export async function scaffoldProject(
       ...existing,
       extraKnownMarketplaces: {
         ...marketplaces,
-        [ARS_MARKETPLACE_KEY]: { source: { source: 'github', repo: 'Imbad0202/academic-research-skills' } },
+        [ARS_MARKETPLACE_KEY]: {
+          source: { source: 'github', repo: 'Imbad0202/academic-research-skills' },
+        },
       },
       enabledPlugins: { ...plugins, [ARS_PLUGIN_KEY]: true },
     };
@@ -223,7 +237,8 @@ export async function scaffoldProject(
     const snippet = await bundled(`templates/${template.id}/claude-md-snippet.md`);
     if (snippet !== undefined) await appendFile('CLAUDE.md', snippet);
     const skill = await bundled(`templates/${template.id}/SKILL.md`);
-    if (skill !== undefined) await createFile(`.claude/skills/style-${template.id}/SKILL.md`, skill);
+    if (skill !== undefined)
+      await createFile(`.claude/skills/style-${template.id}/SKILL.md`, skill);
   }
 
   // acadus.sty, so `\usepackage{acadus}` resolves before the first compile (which also self-heals it).
@@ -244,7 +259,8 @@ export async function scaffoldProject(
       lines = splitLines(await fs.readText(abs('requirements.txt')));
     }
     // A line that already names acadus-exp, however it pins it, is left alone.
-    if (lines.some((line) => requirementName(line) === 'acadus-exp')) skipped.push('requirements.txt');
+    if (lines.some((line) => requirementName(line) === 'acadus-exp'))
+      skipped.push('requirements.txt');
     else await appendFile('requirements.txt', `${ACADUS_EXP_REQUIREMENT}\n`);
   }
 
@@ -303,7 +319,12 @@ export class ProjectScaffolder {
 
   /** Scaffold into the project folder. Kotlin: `ProjectScaffolder.scaffold`. */
   async scaffold(manuscriptRoot: string, options: ScaffoldOptions = {}): Promise<ScaffoldResult> {
-    return await scaffoldProject(this.workspace.platform, this.workspace.root, manuscriptRoot, options);
+    return await scaffoldProject(
+      this.workspace.platform,
+      this.workspace.root,
+      manuscriptRoot,
+      options,
+    );
   }
 
   /** What `scaffold` would create, found by scaffolding into a throwaway folder. */
@@ -333,9 +354,13 @@ export class ProjectScaffolder {
         `Unknown template '${request.template ?? ''}'. Use one of ${PAPER_TEMPLATES.map((t) => t.id).join(', ')}.`,
       );
     }
-    const trimmed = trimEndChar(trimStartChar((request.manuscriptRoot ?? 'paper').trim(), '/'), '/');
+    const trimmed = trimEndChar(
+      trimStartChar((request.manuscriptRoot ?? 'paper').trim(), '/'),
+      '/',
+    );
     const root = trimmed === '' ? 'paper' : trimmed;
-    if (root.includes('..')) throw new ToolError('The manuscript root must be a folder inside the project.');
+    if (root.includes('..'))
+      throw new ToolError('The manuscript root must be a folder inside the project.');
     const options: ScaffoldOptions = {
       createExampleProducer: request.createExampleProducer ?? false,
       initGitIfAbsent: request.initGitIfAbsent ?? false,
@@ -365,7 +390,10 @@ export class ProjectScaffolder {
     const recorded = state.get('acadus.paperTemplate');
     if (recorded !== PLAIN_TEMPLATE.id) return recorded;
     const manuscriptRoot = settings.get('acadus.manuscript.root').trim();
-    const dir = path.resolve(this.workspace.root, manuscriptRoot === '' ? 'paper/' : manuscriptRoot);
+    const dir = path.resolve(
+      this.workspace.root,
+      manuscriptRoot === '' ? 'paper/' : manuscriptRoot,
+    );
     return (await detectPaperTemplate(fs, dir))?.id ?? recorded;
   }
 

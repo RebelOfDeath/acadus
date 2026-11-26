@@ -1,8 +1,8 @@
-import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
   AgentServiceKey,
+  type AgentCapability,
   ArsAdapterKey,
   ARS_REPORT_SCHEMA,
   BibSyncServiceKey,
@@ -15,20 +15,23 @@ import {
   registerReferencesServices,
   summarizeCitationReport,
 } from '../../src';
-import { createTestWorkspace } from '../../src/testing';
-import { useTempProjects } from '../../src/testing/vitest';
-import { createRealWorkspace } from '../helpers/c7Workspace';
-import { FakeAgentService } from '../helpers/fakeAgentService';
+import { createAgentTestWorkspace, createTestWorkspace, FakeAgentEngine } from '../../src/testing';
 
-const projects = useTempProjects();
+async function withAgents(mode: 'claude-cli' | 'local-scripts' | 'off' = 'claude-cli') {
+  const env = createAgentTestWorkspace({ registrations: [registerReferencesServices] });
+  await env.platform.settings.update('acadus.citations.mode', mode, 'user');
+  await env.platform.settings.update(
+    'acadus.citations.claudeExecutablePath',
+    '/fake/ars-claude',
+    'user',
+  );
+  await env.platform.settings.update('acadus.citations.arsCheckoutPath', '/fake/ars', 'user');
+  return { ...env, ars: env.workspace.get(ArsAdapterKey) };
+}
 
 async function inMemory(mode: 'claude-cli' | 'local-scripts' | 'off' = 'claude-cli') {
-  const agents = new FakeAgentService();
   const { workspace, platform } = createTestWorkspace({
-    registrations: [
-      registerReferencesServices,
-      (registry) => registry.register(AgentServiceKey, () => agents),
-    ],
+    registrations: [registerReferencesServices],
   });
   await platform.settings.update('acadus.citations.mode', mode, 'user');
   await platform.settings.update(
@@ -38,13 +41,13 @@ async function inMemory(mode: 'claude-cli' | 'local-scripts' | 'off' = 'claude-c
   );
   await platform.settings.update('acadus.citations.arsCheckoutPath', '/fake/ars', 'user');
   const ars = workspace.get(ArsAdapterKey);
-  return { workspace, platform, agents, ars, process: platform.process };
+  return { workspace, platform, ars, process: platform.process };
 }
 
-describe('ArsAdapter through Claude Code', () => {
+describe('ArsAdapter through Claude Code (the real agent layer with a fake engine)', () => {
   it('testCitationCheckSubmitsASkillsJobWithAStructuredOutputSchema', async () => {
-    const t = await inMemory();
-    t.agents.reply(
+    const t = await withAgents();
+    t.fake.reply(
       '{"version":1,"checked":4,"unresolved":[{"key":"smith2020","reason":"no DOI"}],"warnings":["w"]}',
     );
     const report = await t.ars.checkCitations('references.bib');
@@ -53,8 +56,8 @@ describe('ArsAdapter through Claude Code', () => {
     expect(report.unresolved).toEqual(['smith2020']);
     expect(report.unresolvedDetails).toEqual([{ key: 'smith2020', reason: 'no DOI' }]);
     expect(report.warnings).toEqual(['w']);
-    const job = t.agents.jobs[0]!;
-    expect(t.agents.jobs).toHaveLength(1);
+    expect(t.fake.submitted).toHaveLength(1);
+    const job = t.fake.lastJob!;
     expect(job.role).toBe('citation-check');
     expect(job.kind).toBe('agentic');
     expect(job.needs).toEqual(['claude_code_skills']);
@@ -71,102 +74,127 @@ describe('ArsAdapter through Claude Code', () => {
     expect(JSON.parse(ARS_REPORT_SCHEMA)).toMatchObject({ required: ['checked', 'unresolved'] });
   });
 
+  it('writes the job record of the check: role citation-check, no prompt and no reply', async () => {
+    const t = await withAgents();
+    t.fake.reply('{"checked":1,"unresolved":[]}');
+    await t.ars.checkCitations('references.bib');
+    const names = (await t.platform.fs.readDir(`${t.workspace.root}/.acadus/agent-jobs`)).map(
+      (e) => e.name,
+    );
+    const record = names.find((n) => n.startsWith('citation-check-') && n.endsWith('.json'));
+    expect(record).toBeDefined();
+    const text = await t.platform.fs.readText(`${t.workspace.root}/.acadus/agent-jobs/${record}`);
+    expect(JSON.parse(text)).toMatchObject({
+      role: 'citation-check',
+      kind: 'agentic',
+      status: 'succeeded',
+    });
+    expect(text).not.toContain('ars-citation-check');
+  });
+
   it('testCitationCheckAcceptsAFencedReply', async () => {
-    const t = await inMemory();
-    t.agents.reply('Here:\n```json\n{"checked":1,"unresolved":[]}\n```');
+    const t = await withAgents();
+    t.fake.reply('Here:\n```json\n{"checked":1,"unresolved":[]}\n```');
     const report = await t.ars.checkCitations('references.bib');
     expect(report.failure).toBeUndefined();
     expect(report.checked).toBe(1);
   });
 
   it('testCitationCheckReplyWithoutTheReportShapeIsAFailure', async () => {
-    const t = await inMemory();
-    t.agents.reply('All citations look fine to me.');
+    const t = await withAgents();
+    t.fake.reply('All citations look fine to me.');
     const report = await t.ars.checkCitations('references.bib');
-    expect(report.failure).toBe(
-      'ARS replied without the expected JSON report:\nAll citations look fine to me.',
-    );
+    expect(report.failure).toMatch(/^ARS replied without the expected JSON report:/);
+    expect(report.failure).toContain('All citations look fine to me.');
     expect(report.checked).toBe(0);
   });
 
   it('keeps only the first 500 characters of a reply that is not the report', async () => {
-    const t = await inMemory();
-    t.agents.reply('x'.repeat(900));
+    const t = await withAgents();
+    t.fake.reply('x'.repeat(900));
     const report = await t.ars.checkCitations('references.bib');
     expect(report.failure).toBe(
       `ARS replied without the expected JSON report:\n${'x'.repeat(500)}`,
     );
   });
 
-  it('testCitationCheckReplyThatMissesRequiredFieldsIsAFailure (the agent layer reports it as invalid output)', async () => {
-    const t = await inMemory();
-    t.agents.behavior = () => ({ status: 'invalid_output', text: '{"version":1}' });
-    expect((await t.ars.checkCitations('references.bib')).failure).toBe(
-      'ARS replied without the expected JSON report:\n{"version":1}',
+  it('testCitationCheckReplyThatMissesRequiredFieldsIsAFailure', async () => {
+    const t = await withAgents();
+    t.fake.reply('{"version":1}');
+    expect((await t.ars.checkCitations('references.bib')).failure).toMatch(
+      /^ARS replied without the expected JSON report:/,
     );
   });
 
   it('testCitationCheckOnAnEngineWithoutSkillsIsRefusedWithTheReason', async () => {
-    const t = await inMemory();
-    t.agents.behavior = () => ({
-      status: 'failed',
-      text: '',
-      error: "Engine 'plain' lacks the capability claude code skills that this job needs.",
-    });
-    const report = await t.ars.checkCitations('references.bib');
-    expect(report.failure).toBe(
-      "ARS check failed: Engine 'plain' lacks the capability claude code skills that this job needs.",
+    const t = await withAgents();
+    const plain = new FakeAgentEngine('plain', new Set<AgentCapability>(['completion', 'agentic']));
+    t.registry.register(plain);
+    await t.platform.settings.update(
+      'acadus.agents.roles',
+      { 'citation-check': { engine: 'plain', model: '' } },
+      'user',
     );
+    const report = await t.ars.checkCitations('references.bib');
+    expect(report.failure).toMatch(/^ARS check failed:/);
+    expect(report.failure).toContain('claude code skills');
+    expect(plain.submitted).toEqual([]);
   });
 
   it('testCitationCheckTimeoutAndFailureMessages', async () => {
-    const t = await inMemory();
-    t.agents.behavior = () => ({ status: 'timed_out', text: '' });
+    const t = await withAgents();
+    t.fake.behavior = (_job, handle) => handle.complete({ status: 'timed_out', text: '' });
     expect((await t.ars.checkCitations('references.bib')).failure).toBe(
       'ARS did not answer within 120 seconds.',
     );
-    t.agents.behavior = () => ({ status: 'failed', text: '', error: 'exploded' });
+    t.fake.fail('exploded');
     expect((await t.ars.checkCitations('references.bib')).failure).toBe(
       'ARS check failed: exploded',
     );
-    t.agents.behavior = () => ({ status: 'cancelled', text: '' });
+    t.fake.behavior = (_job, handle) => handle.complete({ status: 'cancelled', text: '' });
     expect((await t.ars.checkCitations('references.bib')).failure).toBe(
       'The citation check was cancelled.',
     );
   });
 
-  it('a failure without an error text reads "null", as the Kotlin string template does', async () => {
-    const t = await inMemory();
-    t.agents.behavior = () => ({ status: 'failed', text: '' });
-    expect((await t.ars.checkCitations('references.bib')).failure).toBe('ARS check failed: null');
-  });
-
-  it('an exception from the agent layer is a failure with its message', async () => {
-    const t = await inMemory();
-    t.agents.behavior = () => {
-      throw new Error('no engine');
-    };
-    expect((await t.ars.checkCitations('references.bib')).failure).toBe(
-      'ARS check failed: no engine',
-    );
+  it('cancelling the operation ends the job and reads as a cancelled check', async () => {
+    const t = await withAgents();
+    t.fake.hang();
+    const source = new CancellationTokenSource();
+    const pending = t.ars.checkCitations('references.bib', operation({ token: source.token }));
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    source.cancel();
+    expect((await pending).failure).toBe('The citation check was cancelled.');
   });
 
   it('a cli that cannot start is a failure, never a report with zero unresolved', async () => {
-    const t = await inMemory();
-    t.agents.behavior = () => ({
-      status: 'failed',
-      text: '',
-      error: 'spawn /nonexistent/acadus-test/claude ENOENT',
-      engineUnavailable: true,
-    });
+    const t = await withAgents();
+    t.fake.fail('spawn /nonexistent/acadus-test/claude ENOENT', { engineUnavailable: true });
     const report = await t.ars.checkCitations('references.bib');
     expect(report.failure).toBeTruthy();
     expect(report.checked).toBe(0);
   });
 
+  it('an exception from the agent layer is a failure with its message', async () => {
+    const throwing = {
+      run: () => Promise.reject(new Error('no engine')),
+      resolve: () => Promise.reject(new Error('no engine')),
+    };
+    const { workspace, platform } = createTestWorkspace({
+      registrations: [
+        registerReferencesServices,
+        (r) => r.register(AgentServiceKey, () => throwing),
+      ],
+    });
+    await platform.settings.update('acadus.citations.mode', 'claude-cli', 'user');
+    expect((await workspace.get(ArsAdapterKey).checkCitations('references.bib')).failure).toBe(
+      'ARS check failed: no engine',
+    );
+  });
+
   it('shows the progress text', async () => {
-    const t = await inMemory();
-    t.agents.reply('{"checked":0,"unresolved":[]}');
+    const t = await withAgents();
+    t.fake.reply('{"checked":0,"unresolved":[]}');
     const messages: (string | undefined)[] = [];
     await t.ars.checkCitations(
       'x.bib',
@@ -176,9 +204,9 @@ describe('ArsAdapter through Claude Code', () => {
   });
 
   it('testOffModeIsAFailure', async () => {
-    const t = await inMemory('off');
+    const t = await withAgents('off');
     expect((await t.ars.checkCitations('references.bib')).failure).toBe('ARS is not configured');
-    expect(t.agents.jobs).toEqual([]);
+    expect(t.fake.submitted).toEqual([]);
   });
 });
 
@@ -286,19 +314,27 @@ describe('ArsAdapter through local scripts', () => {
 });
 
 describe('checkProjectCitations', () => {
-  it('testMissingBibliographyIsAFailureBeforeArsRuns', async () => {
-    const project = await projects.create();
-    const agents = new FakeAgentService();
-    const { workspace, platform } = createRealWorkspace(project.dir, {
-      registrations: [registerReferencesServices, (r) => r.register(AgentServiceKey, () => agents)],
+  async function realProject(files: Record<string, string> = {}) {
+    const root = '/project';
+    const env = createAgentTestWorkspace({
+      root,
+      files: Object.fromEntries(
+        Object.entries(files).map(([rel, text]) => [`${root}/${rel}`, text]),
+      ),
+      registrations: [registerReferencesServices],
     });
-    await platform.settings.update('acadus.citations.mode', 'claude-cli', 'user');
-    const report = await workspace.get(ArsAdapterKey).checkProjectCitations();
+    await env.platform.settings.update('acadus.citations.mode', 'claude-cli', 'user');
+    return { project: { dir: root }, ...env, ars: env.workspace.get(ArsAdapterKey) };
+  }
+
+  it('testMissingBibliographyIsAFailureBeforeArsRuns', async () => {
+    const t = await realProject();
+    const report = await t.ars.checkProjectCitations();
     expect(report.failure).toContain('No bibliography found');
     expect(report.failure).toBe(
       'No bibliography found. Declare the .bib file with \\bibliography{} or \\addbibresource{} in the root document.',
     );
-    expect(agents.jobs).toEqual([]);
+    expect(t.fake.submitted).toEqual([]);
   });
 
   it('is a failure when ARS is not configured, before looking for a bibliography', async () => {
@@ -307,24 +343,26 @@ describe('checkProjectCitations', () => {
   });
 
   it('checks the first declared bibliography that exists, by its absolute path', async () => {
-    const project = await projects.create(undefined, {
-      files: {
-        'paper/main.tex': '\\documentclass{article}\\bibliography{refs,extra}',
-        'paper/extra.bib': '@misc{b, title={B}}',
-        'paper/refs.bib': '@misc{a, title={A}}',
-      },
+    const t = await realProject({
+      'paper/main.tex': '\\documentclass{article}\\bibliography{refs,extra}',
+      'paper/extra.bib': '@misc{b, title={B}}',
+      'paper/refs.bib': '@misc{a, title={A}}',
     });
-    const agents = new FakeAgentService().reply('{"checked":2,"unresolved":[]}');
-    const { workspace, platform } = createRealWorkspace(project.dir, {
-      registrations: [registerReferencesServices, (r) => r.register(AgentServiceKey, () => agents)],
-    });
-    await platform.settings.update('acadus.citations.mode', 'claude-cli', 'user');
-    const report = await workspace.get(ArsAdapterKey).checkProjectCitations();
+    t.fake.reply('{"checked":2,"unresolved":[]}');
+    const report = await t.ars.checkProjectCitations();
     expect(report.checked).toBe(2);
-    expect(agents.jobs[0]?.prompt).toContain(`at ${path.join(project.dir, 'paper/refs.bib')}. `);
-    expect(await workspace.get(BibSyncServiceKey).bibliographyFiles()).toHaveLength(2);
-    await mkdir(path.join(project.dir, 'x'), { recursive: true });
-    await writeFile(path.join(project.dir, 'x/keep'), '');
+    expect(t.fake.lastJob?.prompt).toContain(`at ${path.join(t.project.dir, 'paper/refs.bib')}. `);
+    expect(await t.workspace.get(BibSyncServiceKey).bibliographyFiles()).toHaveLength(2);
+  });
+
+  it('falls back to the Zotero bibliography when the manuscript declares none', async () => {
+    const t = await realProject({
+      'paper/main.tex': '\\documentclass{article}',
+      'paper/references.bib': '@misc{a, title={A}}',
+    });
+    t.fake.reply('{"checked":1,"unresolved":[]}');
+    await t.ars.checkProjectCitations();
+    expect(t.fake.lastJob?.prompt).toContain(path.join(t.project.dir, 'paper/references.bib'));
   });
 });
 

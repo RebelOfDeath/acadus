@@ -91,7 +91,10 @@ export async function detectPaperTemplate(
   for (const template of PAPER_TEMPLATES) {
     if (template === PLAIN_TEMPLATE) continue;
     const marker = template.manuscriptFiles[1];
-    if (marker !== undefined && (await fs.stat(path.join(manuscriptDir, marker)))?.type === 'file') {
+    if (
+      marker !== undefined &&
+      (await fs.stat(path.join(manuscriptDir, marker)))?.type === 'file'
+    ) {
       return template;
     }
   }
@@ -105,5 +108,7 @@ export async function detectPaperTemplate(
  * the author's content. Other `.tex` files (a section included from `main.tex`) are content too.
  */
 export const INFRASTRUCTURE_FILES: ReadonlySet<string> = new Set(
-  PAPER_TEMPLATES.flatMap((t) => t.manuscriptFiles).filter((f) => f !== 'main.tex' && f !== 'references.bib'),
+  PAPER_TEMPLATES.flatMap((t) => t.manuscriptFiles).filter(
+    (f) => f !== 'main.tex' && f !== 'references.bib',
+  ),
 );

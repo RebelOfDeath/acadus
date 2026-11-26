@@ -15,6 +15,7 @@ import {
 import { snapshotDir } from '../migration/DirDiff';
 import type { OverleafSyncConflict, OverleafSyncResult } from '../model/overleaf';
 import { sha256Hex } from '../node/hash';
+import { ensureGitignoreEntry } from '../scaffold/gitignore';
 import { OverleafCredentialsKey } from './OverleafCredentials';
 import {
   effectiveOverleafUrl,
@@ -200,18 +201,10 @@ export class OverleafSyncService {
 
   /** Append the shadow clone to `.gitignore` so it never lands in the user's repository. Kotlin: `ensureShadowIgnored`. */
   async ensureShadowIgnored(): Promise<void> {
-    const gitignore = this.workspace.resolve('.gitignore');
-    const fs = this.platform.fs;
-    let existing: string;
-    try {
-      existing = await fs.readText(gitignore);
-    } catch {
-      existing = '';
-    }
-    if (existing.includes(SHADOW_IGNORE_ENTRY)) return;
-    await fs.writeFile(
-      gitignore,
-      existing.trim() === '' ? `${SHADOW_IGNORE_ENTRY}\n` : `${existing}\n${SHADOW_IGNORE_ENTRY}\n`,
+    await ensureGitignoreEntry(
+      this.platform.fs,
+      this.workspace.resolve('.gitignore'),
+      SHADOW_IGNORE_ENTRY,
     );
   }
 
