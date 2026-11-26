@@ -53,7 +53,7 @@ export interface ManifestReading {
 }
 
 /**
- * Parses the text of a `.acadus/manifest.yaml`. Workstream C2 owns the real parser (Kotlin:
+ * Parses the text of a `.acadus/manifest.yaml`. Workstream C2 owns the parser and registers it with `registerManifestServices`; it is the real parser (Kotlin:
  * `ArtifactManifestParser.parseYamlContent`); the implementation flow uses it on the project's manifest
  * and on the manifest of a worktree and of the base commit. Never throws.
  */
