@@ -637,6 +637,19 @@ describe('what is synced', () => {
     expect(await t.read('main.tex')).toBe('seed');
   });
 
+  it('does not follow a link to a folder (no loop), and syncs a link to a file as that file', async () => {
+    const t = await setup();
+    await t.sync.pull();
+    await t.write('real.tex', 'real');
+    await mkdir(t.paper('sub'), { recursive: true });
+    await symlink(t.paper('sub'), t.paper('sub/loop'));
+    await symlink(t.paper('real.tex'), t.paper('link.tex'));
+    const result = await t.sync.push();
+    expect(result.success).toBe(true);
+    expect(await t.remote.read('link.tex')).toBe('real');
+    expect((await t.remote.files()).filter((f) => f.includes('loop'))).toEqual([]);
+  });
+
   it('does not enter .git folders inside the manuscript', async () => {
     const t = await setup();
     await t.sync.pull();

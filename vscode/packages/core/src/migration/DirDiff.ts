@@ -35,7 +35,8 @@ export async function snapshotDir(
       const rel = relative === '' ? entry.name : `${relative}/${entry.name}`;
       const full = path.join(current, entry.name);
       let type = entry.type;
-      if (type === 'symlink') type = (await fs.stat(full))?.type ?? 'other';
+      // A link to a file counts as that file; a link to a folder is not entered (no loops).
+      if (type === 'symlink') type = (await fs.stat(full))?.type === 'file' ? 'file' : 'other';
       if (type === 'directory') {
         if (!exclude.has(entry.name)) await visit(full, rel);
       } else if (type === 'file') {

@@ -268,7 +268,8 @@ export class OverleafSyncService {
         for (const entry of await fs.readDir(dir)) {
           const full = path.join(dir, entry.name);
           let type = entry.type;
-          if (type === 'symlink') type = (await fs.stat(full))?.type ?? 'other';
+          // A link to a file counts as that file; a link to a folder is not entered (no loops).
+          if (type === 'symlink') type = (await fs.stat(full))?.type === 'file' ? 'file' : 'other';
           if (type === 'directory') {
             if (entry.name !== '.git') await visit(full);
           } else if (type === 'file' && !(await this.isBuildArtifact(full))) {
