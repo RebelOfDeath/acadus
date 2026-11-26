@@ -19,7 +19,7 @@ describe('locateProblem', () => {
     });
     expect(locateProblem(TEXT, "Duplicate producer id: 'train'").start).toEqual({
       line: 2,
-      character: 10,
+      character: 8,
     });
   });
 

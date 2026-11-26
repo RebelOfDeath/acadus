@@ -16,11 +16,23 @@ describe('declareArtifactSteps (PRV-18)', () => {
     const answers = await declareArtifactSteps(prompts, FIGURE, 'scripts/train.py');
     expect(answers).toEqual({
       producerId: 'train',
-      artifact: { id: 'fig_loss', kind: 'figure', path: 'figures/loss.png', selector: null, format: null },
+      artifact: {
+        id: 'fig_loss',
+        kind: 'figure',
+        path: 'figures/loss.png',
+        selector: null,
+        format: null,
+      },
       extraInputs: [],
     });
     // A figure has no selector and no format step: producer, id, kind, path, extra inputs.
-    expect(prompts.calls.map((call) => call.method)).toEqual(['input', 'input', 'pick', 'input', 'input']);
+    expect(prompts.calls.map((call) => call.method)).toEqual([
+      'input',
+      'input',
+      'pick',
+      'input',
+      'input',
+    ]);
   });
 
   it('asks for selector and format of a value and splits the extra inputs', async () => {
@@ -77,13 +89,11 @@ describe('declareArtifactSteps (PRV-18)', () => {
       return undefined;
     });
     await declareArtifactSteps(prompts, VALUE, 'x.py');
-    const second = new ScriptedPrompts()
-      .willInput('p')
-      .willInput((options) => {
-        expect(options.validate?.('')).toBeDefined();
-        expect(options.validate?.('a b')).toBeDefined();
-        return undefined;
-      });
+    const second = new ScriptedPrompts().willInput('p').willInput((options) => {
+      expect(options.validate?.('')).toBeDefined();
+      expect(options.validate?.('a b')).toBeDefined();
+      return undefined;
+    });
     await declareArtifactSteps(second, VALUE, 'x.py');
     const fourth = new ScriptedPrompts()
       .willInput('p')
