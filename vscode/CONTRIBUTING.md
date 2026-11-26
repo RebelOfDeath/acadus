@@ -66,6 +66,23 @@ These fail the build when broken.
 | Menus, `when` clauses, keybindings, settings, editors | A fragment `packages/extension/contributions/<area>.json` (see its README), then `npm run generate -w packages/extension`.                                                                                                                                                                                          |
 | A context key                                         | `shell.contextKeys.set(key, value)`. Keys used in `when` clauses are listed in `packageJson.test.ts`; add yours there.                                                                                                                                                                                              |
 
+### Forms and the review editor (E5)
+
+The review editor and the forms are reached through functions, never through UI code of your own. Import them from `../forms` and `../review`.
+
+| You want                                                                                        | You call                                                                                                                                                                                 |
+| ----------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A review of files with per-change accept (Overleaf, `.bib`, template migration, implementation) | `workspace.platform.prompts.review(request)`. It opens the review editor and resolves with the `ReviewResult`, or `undefined` on discard. Nothing is written by it.                      |
+| The same diff for reading, without accept controls                                              | `reviewOf(shell).review(request, { readOnly: true })` (`src/review`). Always resolves `undefined`.                                                                                       |
+| A target for a run (Regenerate Element, experiments)                                            | `pickTarget({ producerId, list, initial, check })` and `preselectTarget`, `shouldAskForTarget` (`src/forms`). A quick pick with a Check target button; `undefined` means cancel the run. |
+| Record Result or Feedback                                                                       | `formsOf(shell).recordResult(data)` and `formsOf(shell).feedback(data)`. Both resolve with the values or `undefined`.                                                                    |
+| Promote to manuscript                                                                           | `askPromote(prompts, { label, withStat, hasTexFile })` resolves `{ stat, format }` or `undefined`.                                                                                       |
+| The question before an experiment starts (IDX-08)                                               | `confirmExperimentStart(prompts, { experimentId, plan, warnings, everyRunFinished })` resolves `{ start, rerun }`; `rerun` means pass `--rerun`.                                         |
+| Search the Zotero library as you type                                                           | `searchZotero({ search })` resolves the picked items. The command `acadus.searchZoteroLibrary` uses it.                                                                                  |
+| Any other form (Initialize, Explain Freshness, skills)                                          | `formsOf(shell)` returns the `FormsService`. The command handlers in `src/forms/handlers.ts` show how each is fed from the services.                                                     |
+
+A new form is a component in `packages/webview-ui/src/forms/`, an entry in `FormInit` and `FormsProtocol`, and a method of `FormsService`. Webviews use the kit (`src/kit/`) and the shared protocol; the review editor and the forms are built that way.
+
 The folder scan is the only awaited work in `activate()`; everything else is created on demand. Folders without `.acadus/manifest.yaml` get no watcher beyond two that notice the manifest appearing. The seams the services see (`prompts`, `settings`, `state`, `secrets`, `documents`, `resources`, `env`, `mcp`) are implemented in `src/platform/` over small ports, so their logic runs under vitest; the glue to `vscode` is a thin file next to each.
 
 ## Bundling and the VSIX
