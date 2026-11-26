@@ -90,7 +90,7 @@ describe('form controls', () => {
     const box = document.querySelector('vscode-checkbox') as HTMLElement & { checked: boolean };
     box.checked = true;
     await act(() => {
-      box.dispatchEvent(new CustomEvent('vsc-change', { bubbles: true }));
+      box.dispatchEvent(new CustomEvent('change', { bubbles: true }));
     });
     expect(onChange).toHaveBeenCalledWith(true);
   });
@@ -113,7 +113,7 @@ describe('form controls', () => {
     // The test DOM does not fire the slot events the control needs to learn its options, so the value is stubbed.
     Object.defineProperty(select, 'value', { configurable: true, value: '7' });
     await act(() => {
-      select.dispatchEvent(new CustomEvent('vsc-change', { bubbles: true }));
+      select.dispatchEvent(new CustomEvent('change', { bubbles: true }));
     });
     expect(onChange).toHaveBeenCalledWith('7');
   });

@@ -164,8 +164,8 @@ export function CompactCheckbox({
     const element = ref.current;
     if (!element) return;
     const handler = (): void => onChange(element.checked);
-    element.addEventListener('vsc-change', handler);
-    return () => element.removeEventListener('vsc-change', handler);
+    element.addEventListener('change', handler);
+    return () => element.removeEventListener('change', handler);
   });
   return <vscode-checkbox ref={ref} aria-label={label} checked={checked} />;
 }

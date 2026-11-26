@@ -12,22 +12,23 @@ Node 22 or newer. npm workspaces are used; pnpm is not.
 
 ## Commands
 
-| Command                                  | What it does                                                                                                |
-| ---------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| `npm run build`                          | Bundles the extension, the integration test files, and the webview app                                      |
-| `npm run build:prod`                     | Same, minified, without the test files                                                                      |
-| `npm run watch`                          | Rebuilds the extension and the webview app on change                                                        |
-| `npm run typecheck`                      | `tsc` in every package, strict mode                                                                         |
-| `npm run lint`                           | ESLint (flat config, type-aware)                                                                            |
-| `npm run format`                         | Prettier, writes changes                                                                                    |
-| `npm run format:check`                   | Prettier, fails on differences                                                                              |
-| `npm test`                               | vitest in `core`, `extension` (manifest checks) and `webview-ui`                                            |
-| `npm run test:watch`                     | vitest in watch mode                                                                                        |
-| `npm run test:tools`                     | Opt-in tests that need real external tools, named `*.integration.test.ts`; they skip when a tool is missing |
-| `npm run test:integration`               | Builds, then runs the extension tests in a real VS Code (see `README.md` for xvfb and version overrides)    |
-| `npm run generate -w packages/extension` | Rewrites the generated parts of the extension's `package.json` (see "The extension shell")                  |
-| `npm run package`                        | Production build and `artifacts/acadus-<version>.vsix`; checks the file list and the size                   |
-| `npm run check`                          | typecheck, lint, format check, unit tests, build                                                            |
+| Command                                  | What it does                                                                                                                                                                   |
+| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `npm run build`                          | Bundles the extension, the integration test files, and the webview app                                                                                                         |
+| `npm run build:prod`                     | Same, minified, without the test files                                                                                                                                         |
+| `npm run watch`                          | Rebuilds the extension and the webview app on change                                                                                                                           |
+| `npm run typecheck`                      | `tsc` in every package, strict mode                                                                                                                                            |
+| `npm run lint`                           | ESLint (flat config, type-aware)                                                                                                                                               |
+| `npm run format`                         | Prettier, writes changes                                                                                                                                                       |
+| `npm run format:check`                   | Prettier, fails on differences                                                                                                                                                 |
+| `npm test`                               | vitest in `core`, `extension` (manifest checks) and `webview-ui`                                                                                                               |
+| `npm run test:watch`                     | vitest in watch mode                                                                                                                                                           |
+| `npm run test:tools`                     | Opt-in tests that need real external tools, named `*.integration.test.ts`; they skip when a tool is missing                                                                    |
+| `npm run test:forms`                     | Drives every form in a real VS Code window through the DevTools protocol and checks each control's value in the result (needs `playwright-core`, installed with the workspace) |
+| `npm run test:integration`               | Builds, then runs the extension tests in a real VS Code (see `README.md` for xvfb and version overrides)                                                                       |
+| `npm run generate -w packages/extension` | Rewrites the generated parts of the extension's `package.json` (see "The extension shell")                                                                                     |
+| `npm run package`                        | Production build and `artifacts/acadus-<version>.vsix`; checks the file list and the size                                                                                      |
+| `npm run check`                          | typecheck, lint, format check, unit tests, build                                                                                                                               |
 
 Run one test file: `npx vitest run packages/core/test/testing/tempProject.test.ts`.
 

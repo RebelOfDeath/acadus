@@ -73,7 +73,7 @@ describe('FormsApp', () => {
     ) as HTMLElement & { checked: boolean };
     await act(() => {
       element.checked = checked;
-      element.dispatchEvent(new Event('vsc-change', { bubbles: true }));
+      element.dispatchEvent(new Event('change', { bubbles: true }));
     });
   };
 
@@ -82,7 +82,7 @@ describe('FormsApp', () => {
     // The test DOM does not fire the slot events the control needs to learn its options, so the value is stubbed.
     await act(() => {
       Object.defineProperty(element, 'value', { configurable: true, writable: true, value });
-      element.dispatchEvent(new Event('vsc-change', { bubbles: true }));
+      element.dispatchEvent(new Event('change', { bubbles: true }));
     });
   };
 
