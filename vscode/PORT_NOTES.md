@@ -1092,14 +1092,14 @@ Use `kind: difference` when VS Code forces a change. Use `kotlin-looks-wrong` wh
 - What was done: The viewer saves page, fraction of the page and zoom for each PDF (100 PDFs at most, the least recently used go first) in `workspaceState` a moment after the last scroll, and mirrors the page and offset into core's `LaTeXPdfViewStateService`. A new preview and a restarted window open there. The webview's own `getState` wins for a viewer that was hidden and shown again.
 - Workstream: E3
 
-### Forward SyncTeX band covers the full width of the line
+### Forward SyncTeX band uses the width of the box
 
 - Kind: difference
 - Area: MAN-63
 - Kotlin: `engine/latex/SyncTeXService.kt` (`parseViewOutput`)
-- TypeScript: `packages/extension/src/pdf/CoreLatexBackend.ts`, `packages/extension/src/pdf/synctex.ts`
-- What differs or looks wrong: `SyncTeXService` ignores the `W:` line of `synctex view`. The spike used it to limit the band to one column of a two-column paper.
-- What was done: The viewer supports a width (`PdfLocation.width`) and the backend for folders that Acadus does not track passes it. The backend over core's service does not have it, so the band spans the page width as the plugin's does.
+- TypeScript: `packages/extension/src/pdf/CoreLatexBackend.ts`, `packages/webview-ui/src/pdf/model/syncMath.ts`
+- What differs or looks wrong: The plugin's `parseViewOutput` ignores the `W:` line of `synctex view`, so its band spans the page width.
+- What was done: C3's `SyncTeXService.forward` returns `width` (the `W:` box) when synctex prints one. The viewer limits the band to that box, which matters in a two-column paper, and uses the full line width when `width` is absent.
 - Workstream: E3
 
 ### The review editor chooses per change and does not edit the current text

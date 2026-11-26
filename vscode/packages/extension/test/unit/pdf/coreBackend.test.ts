@@ -180,6 +180,22 @@ describe('CoreLatexBackend over C3 services', () => {
     });
   });
 
+  it('passes the width of the box on, for the forward band, and leaves it out when synctex printed none', async () => {
+    const { backend, platform } = setup({ [`${ROOT}/paper/main.pdf`]: 'pdf' });
+    platform.process.when(['synctex', 'view', '**'], { stdout: VIEW });
+    const withWidth = await backend.forward(`${ROOT}/paper/main.tex`, 1, `${ROOT}/paper/main.pdf`);
+    expect(withWidth).toEqual({ page: 2, x: 100.5, y: 200.25, height: 9, width: 50 });
+    const other = setup({ [`${ROOT}/paper/main.pdf`]: 'pdf' });
+    other.platform.process.when(['synctex', 'view', '**'], { stdout: 'Page:1\nx:1\ny:2\nH:3\n' });
+    const without = await other.backend.forward(
+      `${ROOT}/paper/main.tex`,
+      1,
+      `${ROOT}/paper/main.pdf`,
+    );
+    expect(without).toEqual({ page: 1, x: 1, y: 2, height: 3 });
+    expect(without && 'width' in without).toBe(false);
+  });
+
   it('treats a missing synctex as not available, without an error', async () => {
     const { backend } = setup();
     expect(await backend.isSyncTexAvailable()).toBe(false);
