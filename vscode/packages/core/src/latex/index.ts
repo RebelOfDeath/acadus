@@ -20,3 +20,4 @@ export * from './paths';
 export * from './register';
 export * from './SyncTeXService';
 export * from './TexFiles';
+export * from './ManuscriptOps';
