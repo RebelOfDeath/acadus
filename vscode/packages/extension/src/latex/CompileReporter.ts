@@ -1,9 +1,11 @@
 import * as vscode from 'vscode';
+import { compileSucceeded } from '@acadus/core';
 import type { AcadusWorkspace, CompilationResult, Disposable } from '@acadus/core';
 import type { Notifications } from '../notifications';
 import type { WorkspaceManager } from '../workspaces/WorkspaceManager';
 import { type FileProblem, groupDiagnostics, logPathOf } from './compileDiagnostics';
 import type { CompileHub } from './CompileHub';
+import { shouldNotifyFailure } from './compileToast';
 
 /**
  * Shows what a compile produced: LaTeX errors and warnings with a known line in the Problems panel
@@ -21,6 +23,9 @@ export class CompileReporter implements vscode.Disposable {
     private readonly hub: CompileHub,
     workspaces: WorkspaceManager,
     private readonly notifications: Notifications,
+    /** Whether a PDF viewer of this PDF is visible: its error card then says what a failure toast would. */
+    private readonly viewerVisible: (pdfPath: string | null) => Promise<boolean> = () =>
+      Promise.resolve(false),
   ) {
     this.subscriptions.push(
       hub.onResult((workspace, result) => this.setDiagnostics(workspace, result)),
@@ -44,12 +49,23 @@ export class CompileReporter implements vscode.Disposable {
       workspace.platform.events.on('compileFinished', (event) => {
         const result = this.hub.lastResult(workspace);
         if (!result) return;
-        void this.notifications.compileResult(result, {
-          pdfPath: event.pdfPath ?? null,
-          logPath: logPathOf(event.rootFile),
-        });
+        void this.report(result, event.pdfPath ?? null, logPathOf(event.rootFile));
       }),
     );
+  }
+
+  /**
+   * The result notification. A failure is shown by the error card of a visible PDF viewer, so the toast is left out then;
+   * the Problems entries stay either way.
+   */
+  private async report(
+    result: CompilationResult,
+    pdfPath: string | null,
+    logPath: string | null,
+  ): Promise<void> {
+    const visible = await this.viewerVisible(pdfPath).catch(() => false);
+    if (!shouldNotifyFailure(compileSucceeded(result), visible)) return;
+    await this.notifications.compileResult(result, { pdfPath, logPath });
   }
 
   private detach(workspace: AcadusWorkspace): void {

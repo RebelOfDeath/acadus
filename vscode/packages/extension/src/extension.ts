@@ -5,6 +5,7 @@ import { HANDLER_SOURCES } from './commands/handlers';
 import { COMMANDS, commandTitle } from './contributes/commands';
 import { compileHub } from './latex/CompileHub';
 import { CompileReporter } from './latex/CompileReporter';
+import { pdfOf } from './pdf/activate';
 import { Notifications } from './notifications';
 import { ProblemDiagnostics } from './problems/ProblemDiagnostics';
 import { createSharedPlatform } from './platform/createPlatform';
@@ -142,7 +143,11 @@ export async function activate(context: vscode.ExtensionContext): Promise<Acadus
   context.subscriptions.push(...registerPlaceholderViews(claimed));
   const statusBar = new StatusBar(workspaces);
   context.subscriptions.push(statusBar);
-  context.subscriptions.push(new CompileReporter(compileHub, workspaces, shell.notifications));
+  context.subscriptions.push(
+    new CompileReporter(compileHub, workspaces, shell.notifications, (pdfPath) =>
+      pdfPath === null ? Promise.resolve(false) : pdfOf(shell).hasVisibleViewer(pdfPath),
+    ),
+  );
   const startup = new StartupRunner(shell);
   context.subscriptions.push(startup);
   startup.start();
