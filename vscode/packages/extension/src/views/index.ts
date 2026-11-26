@@ -1,8 +1,15 @@
 import * as vscode from 'vscode';
-import { PropagationServiceKey, resolveSettings, type Disposable } from '@acadus/core';
+import {
+  KbTabOpenerKey,
+  PropagationServiceKey,
+  resolveSettings,
+  type Disposable,
+} from '@acadus/core';
 import type { AcadusShell } from '../shell/AcadusShell';
 import { handlers, notAvailableMessage } from '../commands/CommandRegistry';
+import { formsOf } from '../forms';
 import { reviewResults } from '../run/rewriteFlow';
+import { recordExperimentResult } from './experiments/recordResult';
 import { AcadusWebviewViewProvider } from './AcadusWebviewView';
 import { corePorts } from './corePorts';
 import { experimentsHandlers } from './experiments/commands';
@@ -82,7 +89,10 @@ export interface RegisteredViews extends vscode.Disposable {
  */
 export function registerViews(
   host: ViewsHost,
-  options: { regenerate?: CommandContext['regenerate'] } = {},
+  options: {
+    regenerate?: CommandContext['regenerate'];
+    recordResult?: CommandContext['recordResult'];
+  } = {},
 ): RegisteredViews {
   const disposables: { dispose(): void }[] = [];
   const own = <T extends { dispose(): void }>(item: T): T => {
@@ -98,6 +108,7 @@ export function registerViews(
     hub,
     reloadZotero: (scope) => reload.fire(scope),
     ...(options.regenerate ? { regenerate: options.regenerate } : {}),
+    ...(options.recordResult ? { recordResult: options.recordResult } : {}),
   };
   /** The environment of one view: its log lines carry the view id. */
   const envFor = (viewId: string): ControllerEnvironment => ({
@@ -226,6 +237,16 @@ export function activateViews(shell: AcadusShell): RegisteredViews {
     ports: corePorts,
   };
   return registerViews(host, {
+    // Record Result asks E5's form, then records through the result recorder of C5.
+    recordResult: (workspace, experimentId) =>
+      recordExperimentResult(
+        {
+          workspace,
+          form: (data) => formsOf(shell).recordResult(data),
+          openKnowledgeBase: (route) => workspace.tryGet(KbTabOpenerKey)?.openKnowledgeBase(route),
+        },
+        experimentId,
+      ),
     // "Regenerate on Target…" runs the producer like the other regenerate commands and hands the result to the
     // rewrite review of the shell.
     regenerate: async (workspace, producerId, target) => {

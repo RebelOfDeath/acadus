@@ -111,8 +111,6 @@ export interface ExperimentsPort {
     request: PromotionRequest,
     editor?: PromotionEditor,
   ): Promise<PromotionResult | { error: string }>;
-  /** C5 and C6: record the experiment as one result in the knowledge base. */
-  recordResult(id: string): Promise<ActionOutcome>;
 }
 
 export interface ActionOutcome {

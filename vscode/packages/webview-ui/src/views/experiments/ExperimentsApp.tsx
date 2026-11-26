@@ -48,6 +48,7 @@ const LIST_COLUMNS: Column<ExperimentRow>[] = [
     header: 'Experiment',
     flex: 2,
     minWidth: 84,
+    title: (row) => row.id,
     render: (row) => <strong>{row.id}</strong>,
     sortValue: (row) => row.id,
   },
@@ -288,6 +289,7 @@ function Detail(props: {
       <TabPanel tabsId="exp-detail" id="runs" selected={props.tab}>
         <Table
           label="Runs of the experiment"
+          cellTitles
           columns={RUN_COLUMNS}
           rows={loaded?.runs ?? []}
           rowKey={(r) => String(r.index)}
@@ -309,6 +311,7 @@ function Detail(props: {
       <TabPanel tabsId="exp-detail" id="comparison" selected={props.tab}>
         <Table
           label="Comparison of the configurations"
+          cellTitles
           columns={COMPARE_COLUMNS}
           rows={loaded?.comparison ?? []}
           rowKey={(r) => r.key}
@@ -490,6 +493,7 @@ export function ExperimentsApp() {
         first={
           <Table
             label="Experiments"
+            cellTitles
             columns={LIST_COLUMNS}
             rows={experiments}
             rowKey={(row) => row.id}

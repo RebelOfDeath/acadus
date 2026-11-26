@@ -194,11 +194,5 @@ function experimentsPort(workspace: AcadusWorkspace, service: ExperimentService)
         throw error;
       }
     },
-    // The Record Result form (E5) asks for the outcome and the statement first.
-    recordResult: () =>
-      Promise.resolve({
-        ok: false,
-        message: 'Recording a result needs its form, which is not available in this build yet.',
-      }),
   };
 }
