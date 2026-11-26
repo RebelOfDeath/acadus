@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-return -- tool results are poked as JSON */
 import { describe, expect, it } from 'vitest';
 import { FileDocuments, NodeFileSystem } from '../../src/node';
 import { ManifestOps } from '../../src/ops/ManifestOps';

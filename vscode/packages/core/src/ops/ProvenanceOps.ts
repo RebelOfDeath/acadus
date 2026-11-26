@@ -26,7 +26,7 @@ import {
   supportsFingerprintVersion,
 } from '../staleness/fingerprintCapabilities';
 import { bindingSnippet, staleReasonWireName } from '../staleness/messages';
-import { McpSession, McpSessionKey } from './McpSession';
+import { type McpSession, McpSessionKey } from './McpSession';
 import { lineOf, relativize, requireAcadusProject, tail, toolError } from './support';
 
 /** Kotlin: `OnboardingStatus`. */

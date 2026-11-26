@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-return -- tool results are poked as JSON */
 import { describe, expect, it } from 'vitest';
 import { ToolError } from '../../src';
 import { ProvenanceOps } from '../../src/ops/ProvenanceOps';

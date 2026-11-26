@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-return -- tool results are poked as JSON */
 import { describe, expect, it } from 'vitest';
 import {
   createWorkspaceResolver,
@@ -24,7 +25,7 @@ function setup() {
   });
   const call = async (name: string, args: Record<string, unknown> = {}) => {
     const outcome = await toolbox.call(name, args);
-    return { ...outcome, json: outcome.isError ? undefined : (JSON.parse(outcome.text) as any) };
+    return { ...outcome, json: outcome.isError ? undefined : JSON.parse(outcome.text) };
   };
   const record = (id: string, finished: string, extra: Partial<AgentJobRecord> = {}) =>
     env.platform.fs.setFile(
@@ -43,7 +44,7 @@ function setup() {
         finishedAt: finished,
         durationMs: 1000,
         ...extra,
-      } as AgentJobRecord),
+      }),
     );
   return { ...env, call, record };
 }
