@@ -1442,6 +1442,86 @@ Use `kind: difference` when VS Code forces a change. Use `kotlin-looks-wrong` wh
 - What was done: Both use the same retry. Without a git user the refusal comes back as it did. The arguments of the first call are the ones the Kotlin tests pin.
 - Workstream: C6
 
+### Provenance and Issues open on a single click
+
+- Kind: difference
+- Area: ACT-49, PRV-34, PRV-35
+- Kotlin: `ui/AcadusToolWindowFactory.kt` (`ProvenancePanel`, `IssuesPanel`: double click)
+- TypeScript: `packages/extension/src/views/provenance/ProvenanceTree.ts`, `packages/extension/src/views/issues/IssuesTree.ts`
+- What differs or looks wrong: The plugin opens a node on a double click. VS Code trees open an item on a single click, and a click that selects a row also runs its command.
+- What was done: The tree items carry a command (`acadus.provenance.openNode`, `acadus.issues.openIssue`) that opens what the plugin's double click opened. The Runs and Experiments tables keep Enter and double click, since they are tables inside a page.
+- Workstream: E4
+
+### The one-time hints are a view message and a banner
+
+- Kind: difference
+- Area: XC-26
+- Kotlin: `ui/AcadusToolWindowFactory.kt` (`GotItTooltip`, ids `acadus.gotit.stale` and `acadus.gotit.failedrun`)
+- TypeScript: `packages/extension/src/views/index.ts`, `packages/extension/src/views/Hints.ts`, `packages/extension/src/views/runs/RunsController.ts`
+- What differs or looks wrong: VS Code has no tooltip that points at a view.
+- What was done: The stale hint is the message line of the Issues tree view (text adapted from "double-click" to "click"). The failed-run hint is a dismissible banner above the Runs table. Each shows once per install, recorded in the extension's global state under the Kotlin ids.
+- Workstream: E4
+
+### Run and experiment views refresh from events and file watchers, not a 4 second timer
+
+- Kind: difference
+- Area: XC-44, RUN-48, IDX-05, PRV-37
+- Kotlin: `ui/AcadusToolWindowFactory.kt` (`RunsPanel`, the 4 s `Timer`), `ui/ExperimentsPanel.kt`
+- TypeScript: `packages/extension/src/views/runs/RunsController.ts`, `packages/extension/src/views/experiments/ExperimentsController.ts`, `packages/extension/src/views/ProjectModel.ts`
+- What differs or looks wrong: The plugin re-reads the records every 4 seconds while a run is active. The brief for the port forbids polling in views.
+- What was done: The views listen to `runsChanged`, `runStarted`, `runProgress`, `runFinished`, `experimentsChanged` and `propagationCompleted`, and to a file watcher on `.acadus/runs/*.json` and `.acadus/experiments/**` for changes made by acadus-exp itself. Bursts are collected for 150 ms. A view that is hidden pushes nothing and updates when it is shown. The Overview, Provenance and Issues views share one recomputation per burst (`ProjectModel`).
+- Workstream: E4
+
+### Context menus of the webview views are `webview/context` menus
+
+- Kind: difference
+- Area: RUN-50, IDX-04, REF-26, REF-30
+- Kotlin: `ui/AcadusToolWindowFactory.kt`, `ui/ExperimentsPanel.kt`, `ui/ZoteroReferencesPanel.kt` (popup menus)
+- TypeScript: `packages/extension/contributions/views.json`, `packages/webview-ui/src/kit/components/Table.tsx`
+- What differs or looks wrong: `view/item/context` menus exist only for tree views. A menu entry has one static title, so "Add to Bibliography" does not become "Add N to Bibliography".
+- What was done: Rows carry `data-vscode-context`, and the entries are `webview/context` menus whose `when` clauses read those keys (`runActive`, `experimentCanCancel`, `zoteroMissingCount`). The command receives the context object, which the commands read with `producerIdFrom`, `runIdFrom` and `experimentIdFrom`. The Experiments toolbar is inside the page, since a view title button cannot carry the selected experiment. E1's tree-style menu entries for these three views and its `viewsWelcome` entry for Experiments (webview views show no welcome content) were removed from `src/contributes/`; the page shows the note itself.
+- Workstream: E4
+
+### The Issues view is a tree view
+
+- Kind: difference
+- Area: PRV-35, ACT-54
+- Kotlin: `ui/AcadusToolWindowFactory.kt` (`IssuesPanel`, a list)
+- TypeScript: `packages/extension/src/contributes/views.ts`, `packages/extension/src/views/issues/IssuesTree.ts`
+- What differs or looks wrong: E1 declared the view as a webview. A tree gives the view badge, native keyboard and context menus, and one list for the rows.
+- What was done: `acadus.issues` is a tree view with the plugin's rows in the plugin's order and the badge `TreeView.badge`. The context menu entries apply to `issue.stale` rows only. The Problems panel entries of PRV-35 are not published by the view: E1 publishes manifest and graph problems at their lines and E2 the stale and unknown bindings.
+- Workstream: E4
+
+### Artifacts in the Provenance tree show their freshness as the icon
+
+- Kind: difference
+- Area: PRV-34
+- Kotlin: `ui/AcadusToolWindowFactory.kt` (`ProvenancePanel`: kind icon, reason in red text)
+- TypeScript: `packages/extension/src/views/provenance/ProvenanceTree.ts`, `packages/webview-ui/src/protocol/freshness.ts`
+- What differs or looks wrong: The plugin shows an image or value icon and writes the reason in red. A tree item description has no colour.
+- What was done: The icon is the freshness state (a codicon in a theme colour: passed, warning, failed, info, skipped) and the description keeps `kind, path` and the lower-case reason. Producers and inputs use the file icon of the editor's icon theme.
+- Workstream: E4
+
+### A multi-root window shows the project of the active editor
+
+- Kind: difference
+- Area: XC-57, XC-37
+- Kotlin: none (an IDE window has one project)
+- TypeScript: `packages/extension/src/views/ActiveProject.ts`, `packages/extension/src/views/ProjectHub.ts`
+- What differs or looks wrong: The sidebar has one set of views, and a window can hold several Acadus projects.
+- What was done: The views show the project that contains the file in focus and keep the last one while focus is elsewhere. The Provenance view names the project in its description when there are several.
+- Workstream: E4
+
+### The Zotero view lists libraries and collections in one tree above the items
+
+- Kind: difference
+- Area: REF-24
+- Kotlin: `ui/ZoteroReferencesPanel.kt` (collection tree on the left, items on the right)
+- TypeScript: `packages/webview-ui/src/views/zotero/ZoteroApp.tsx`
+- What differs or looks wrong: A sidebar is too narrow for two columns.
+- What was done: The panes are stacked (collections, items, the references in the `.bib` file) with draggable dividers. The library picker, the search field, the texts and the behaviour (REF-25 to REF-30) are the plugin's. Collections of all libraries load when the view opens, as in the plugin.
+- Workstream: E4
+
 ### Startup compile honours the PDF sync mode and skips a missing engine
 
 - Kind: difference

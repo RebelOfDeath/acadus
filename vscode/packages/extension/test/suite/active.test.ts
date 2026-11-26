@@ -82,8 +82,10 @@ describe('in a folder with .acadus/manifest.yaml', () => {
     });
 
     it('says plainly that a command without a handler is not available yet, and does not fail', async () => {
-      assert.equal(shell().commands.isWired('acadus.cancelRun'), false);
-      const result = await vscode.commands.executeCommand('acadus.cancelRun');
+      // Whichever contributed command has no handler yet: workstreams wire theirs one by one.
+      const unwired = pkg.contributes.commands.find((c) => !shell().commands.isWired(c.command));
+      if (!unwired) return;
+      const result = await vscode.commands.executeCommand(unwired.command);
       assert.equal(result, undefined);
     });
 

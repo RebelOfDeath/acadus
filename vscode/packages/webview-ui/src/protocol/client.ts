@@ -50,6 +50,9 @@ export interface ClientOptions {
 
 const DEFAULT_TIMEOUT_MS = 30_000;
 
+/** How many events of one name are kept for a listener that is not there yet. */
+const MAX_UNHEARD = 20;
+
 /**
  * The webview end of the protocol. Requests carry an increasing id, so answers match even when they arrive out
  * of order, and each has a timeout so a host that went away does not leave the UI waiting for good.
@@ -70,11 +73,22 @@ export function createClient<P extends ProtocolSpec>(
     }
   >();
   const listeners = new Map<string, Set<(payload: unknown) => void>>();
+  // An event that arrives before anything listens for it is kept for the first listener. A page sends `ready` as
+  // soon as it is mounted, and the host answers at once, which can be before the effects that subscribe have run.
+  const unheard = new Map<string, unknown[]>();
 
   const unsubscribe = transport.onMessage((data) => {
     if (!isHostToWebview(data)) return;
     if (data.type === 'event') {
-      for (const listener of [...(listeners.get(data.name) ?? [])]) listener(data.payload);
+      const current = [...(listeners.get(data.name) ?? [])];
+      if (current.length === 0) {
+        const kept = unheard.get(data.name) ?? [];
+        kept.push(data.payload);
+        // Only the latest few are worth keeping: a state event replaces the one before it.
+        unheard.set(data.name, kept.slice(-MAX_UNHEARD));
+        return;
+      }
+      for (const listener of current) listener(data.payload);
       return;
     }
     const waiting = pending.get(data.id);
@@ -109,6 +123,11 @@ export function createClient<P extends ProtocolSpec>(
       if (!set) listeners.set(name, (set = new Set()));
       const typed = listener as (payload: unknown) => void;
       set.add(typed);
+      const kept = unheard.get(name);
+      if (kept) {
+        unheard.delete(name);
+        for (const payload of kept) typed(payload);
+      }
       return () => set.delete(typed);
     },
     dispose() {
@@ -120,6 +139,7 @@ export function createClient<P extends ProtocolSpec>(
         pending.delete(id);
       }
       listeners.clear();
+      unheard.clear();
     },
   };
 }

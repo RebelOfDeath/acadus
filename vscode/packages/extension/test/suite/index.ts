@@ -11,6 +11,8 @@ const FILES: Readonly<Record<string, string>> = {
   compile: 'compile.test.js',
   iris: 'iris.test.js',
   overleaf: 'overleaf.test.js',
+  views: 'views.test.js',
+  viewcommands: 'viewCommands.test.js',
   startup: 'startup.test.js',
   exp: 'exp.test.js',
   pdf: 'pdfViewer.test.js',

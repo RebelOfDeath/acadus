@@ -35,7 +35,6 @@ export const VIEWS: readonly ViewSpec[] = [
   {
     id: 'acadus.issues',
     name: 'Issues',
-    type: 'webview',
     when: 'acadus.hasManifest',
     note: 'Stale and broken items',
   },
@@ -91,11 +90,5 @@ export const VIEWS_WELCOME: readonly WelcomeSpec[] = [
       'Acadus keeps a LaTeX manuscript in step with the Python code that produced its results. This folder has no Acadus project yet.\n[Initialize Research Project](command:acadus.initializeProject)\nIf you used Acadus in PyCharm, [import its settings](command:acadus.importPyCharmSettings).\n[Open the Get Started walkthrough](' +
       WALKTHROUGH_LINK +
       ')\n[Read the documentation](command:acadus.openDocs)',
-  },
-  {
-    view: 'acadus.experiments',
-    when: 'acadus.hasManifest && !acadus.runnerIsExp',
-    contents:
-      'Experiments need the acadus-exp runner. This project uses the built-in runner.\n[Open Acadus Settings](command:acadus.openSettings)',
   },
 ];

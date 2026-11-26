@@ -70,7 +70,11 @@ export function runEntryFromJson(fileId: string, jsonText: string): RunEntry | u
   }
   const parsed = safeParse(runRecordFileSchema, value);
   if (!parsed.ok) return undefined;
-  const record = parsed.value as unknown as Json;
+  return runEntryFromRecord(fileId, parsed.value);
+}
+
+/** The entry of a record read by core's `RunRecordStore` (or by the schema), with its file name for a missing id. */
+export function runEntryFromRecord(fileId: string, record: Json): RunEntry {
   const runner = text(record['runner']) ?? 'built-in';
   const exitCode = typeof record['exit_code'] === 'number' ? record['exit_code'] : null;
   const timedOut = record['timed_out'] === true;
