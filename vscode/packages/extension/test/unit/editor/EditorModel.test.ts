@@ -123,23 +123,22 @@ describe('EditorModel', () => {
   });
 
   it('recomputes once after a burst of events, after the debounce', async () => {
-    const { model, platform, state } = fixture();
+    const { model, platform } = fixture();
+    await model.start();
     let heard = 0;
     model.onDidChange(() => (heard += 1));
     for (let i = 0; i < 5; i += 1) platform.events.emit('stalenessUpdated', { statuses: [] });
-    expect(heard).toBe(0);
     platform.clock.advance(REFRESH_DEBOUNCE_MS - 1);
-    await Promise.resolve();
+    await new Promise((resolve) => setTimeout(resolve, 20));
     expect(heard).toBe(0);
     platform.clock.advance(1);
-    await model.refresh();
-    expect(heard).toBeGreaterThanOrEqual(1);
-    expect(state.extracts).toBe(1);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(heard).toBe(1);
   });
 
   it('reacts to graph, staleness, propagation, run and experiment events and to an output file change', async () => {
     const { model, platform } = fixture();
-    await model.refresh();
+    await model.start();
     const versions: number[] = [];
     model.onDidChange((s) => versions.push(s.version));
     for (const emit of [
@@ -161,7 +160,7 @@ describe('EditorModel', () => {
 
   it('ignores a change of a file that holds no output', async () => {
     const { model, platform } = fixture();
-    await model.refresh();
+    await model.start();
     let heard = 0;
     model.onDidChange(() => (heard += 1));
     platform.events.emit('filesChanged', { paths: ['paper/main.tex', 'notes.md'] });
@@ -174,11 +173,23 @@ describe('EditorModel', () => {
     expect(heard).toBe(1);
   });
 
+  it('ignores events until it is started, and marks the first snapshot ready', async () => {
+    const { model, platform } = fixture();
+    expect(model.snapshot().ready).toBe(false);
+    platform.events.emit('graphRebuilt');
+    platform.clock.advance(REFRESH_DEBOUNCE_MS * 2);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(model.snapshot().version).toBe(0);
+    await model.start();
+    expect(model.snapshot().ready).toBe(true);
+  });
+
   it('gives an empty snapshot without a graph service and stops after dispose', async () => {
     const { workspace } = createTestWorkspace();
     const empty = new EditorModel(workspace);
     await empty.refresh();
     expect(empty.snapshot().artifacts.size).toBe(0);
+    expect(empty.snapshot().ready).toBe(false);
     empty.dispose();
     await empty.refresh();
     expect(empty.snapshot().version).toBe(1);

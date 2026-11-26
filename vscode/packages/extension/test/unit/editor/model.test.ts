@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
+  EMPTY_SNAPSHOT,
+  type HoverModel,
   type ArtifactView,
   type EditorSnapshot,
   guttersFor,
@@ -11,7 +13,7 @@ import {
   staleMessage,
   staleValueSpans,
 } from '../../../src/editor/model';
-import { scanBindings } from '../../../src/editor/scan';
+import { type BindingSpan, scanBindings } from '../../../src/editor/scan';
 
 function artifact(partial: Partial<ArtifactView> & { id: string }): ArtifactView {
   return {
@@ -29,7 +31,7 @@ function artifact(partial: Partial<ArtifactView> & { id: string }): ArtifactView
 }
 
 function snapshot(...artifacts: ArtifactView[]): EditorSnapshot {
-  return { version: 1, artifacts: new Map(artifacts.map((a) => [a.id, a])) };
+  return { version: 1, ready: true, artifacts: new Map(artifacts.map((a) => [a.id, a])) };
 }
 
 const FRESH = artifact({
@@ -103,28 +105,38 @@ describe('problemsFor (MAN-25, LaTeXStaleArtifactInspectionTest)', () => {
   });
 });
 
+function hover(text: string, snap: EditorSnapshot): HoverModel {
+  const span = scanBindings(text)[0];
+  const result = span ? hoverFor(span, snap) : undefined;
+  if (!result) throw new Error('no hover');
+  return result;
+}
+
 describe('hoverFor (MAN-21, MAN-22, MAN-23)', () => {
   it('starts with the value and names the file it comes from', () => {
-    const hover = hoverFor(scanBindings('\\acadusvalue{acc}')[0]!, snapshot(FRESH));
-    expect(hover.headline).toEqual({ type: 'value', value: '0.924' });
-    expect(hover.content).toBe('Value from results/metrics.json');
-    expect(hover.provenance[0]).toBe('acc = 0.924');
+    const model = hover('\\acadusvalue{acc}', snapshot(FRESH));
+    expect(model.headline).toEqual({ type: 'value', value: '0.924' });
+    expect(model.content).toBe('Value from results/metrics.json');
+    expect(model.provenance[0]).toBe('acc = 0.924');
   });
 
   it('says a value is not yet computed when its output cannot be read', () => {
-    const hover = hoverFor(
-      scanBindings('\\acadusvalue{acc}')[0]!,
-      snapshot(artifact({ id: 'acc', value: undefined })),
-    );
-    expect(hover.headline).toEqual({ type: 'pending' });
-    expect(hover.content).toBe('Not yet computed, run Regenerate All Stale');
+    const model = hover('\\acadusvalue{acc}', snapshot(artifact({ id: 'acc', value: undefined })));
+    expect(model.headline).toEqual({ type: 'pending' });
+    expect(model.content).toBe('Not yet computed, run Regenerate All Stale');
   });
 
   it('says to check the manifest for an unknown id', () => {
-    const hover = hoverFor(scanBindings('\\acadusvalue{nope}')[0]!, snapshot());
-    expect(hover.headline).toEqual({ type: 'unknown' });
-    expect(hover.content).toBe('Unknown artifact, check manifest.yaml');
-    expect(hover.provenance).toEqual([]);
+    const model = hover('\\acadusvalue{nope}', snapshot());
+    expect(model.headline).toEqual({ type: 'unknown' });
+    expect(model.content).toBe('Unknown artifact, check manifest.yaml');
+    expect(model.provenance).toEqual([]);
+  });
+
+  it('shows nothing while the project is still being read', () => {
+    const span = scanBindings('\\acadusvalue{acc}')[0];
+    expect(hoverFor(span as BindingSpan, EMPTY_SNAPSHOT)).toBeUndefined();
+    expect(problemsFor(scanBindings('\\acadusvalue{acc}'), EMPTY_SNAPSHOT)).toEqual([]);
   });
 
   it('shows the provenance block of the marker tooltip and ends with the reason when stale', () => {
@@ -150,12 +162,12 @@ describe('hoverFor (MAN-21, MAN-22, MAN-23)', () => {
   });
 
   it('describes a figure by its provenance only', () => {
-    const hover = hoverFor(
-      scanBindings('% acadus:figure id=fig')[0]!,
+    const model = hover(
+      '% acadus:figure id=fig',
       snapshot(artifact({ id: 'fig', kind: 'figure', path: 'figures/f.pdf' })),
     );
-    expect(hover.headline).toEqual({ type: 'figure' });
-    expect(hover.provenance).toContain('Output: figures/f.pdf');
+    expect(model.headline).toEqual({ type: 'figure' });
+    expect(model.provenance).toContain('Output: figures/f.pdf');
   });
 });
 

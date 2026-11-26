@@ -48,6 +48,7 @@ export class EditorModel implements Disposable {
   private running: Promise<void> | undefined;
   private dirty = false;
   private disposed = false;
+  private started = false;
   private supersession: ExperimentSupersession | undefined;
   private outputPaths = new Set<string>();
 
@@ -84,9 +85,19 @@ export class EditorModel implements Disposable {
     return toDisposable(() => this.listeners.delete(listener));
   }
 
+  /**
+   * Compute the first snapshot and follow the events from now on. The startup steps call it once the graph and
+   * the staleness of the project were computed; events that come before are ignored, since a snapshot of a graph
+   * that is still being built would show every binding as unknown.
+   */
+  start(): Promise<void> {
+    this.started = true;
+    return this.refresh();
+  }
+
   /** Recompute soon. Bursts of events share one computation. */
   schedule(): void {
-    if (this.disposed) return;
+    if (this.disposed || !this.started) return;
     this.timer?.dispose();
     this.timer = this.workspace.platform.clock.setTimer(() => {
       this.timer = undefined;
@@ -121,7 +132,7 @@ export class EditorModel implements Disposable {
   private async compute(): Promise<void> {
     const graphService = this.workspace.tryGet(ProvenanceGraphServiceKey);
     if (!graphService) {
-      this.publish(new Map());
+      this.publish(new Map(), false);
       return;
     }
     const graph = graphService.graph();
@@ -171,12 +182,12 @@ export class EditorModel implements Disposable {
 
     const artifacts = new Map<string, ArtifactView>();
     for (const view of views) if (view && !artifacts.has(view.id)) artifacts.set(view.id, view);
-    this.publish(artifacts);
+    this.publish(artifacts, true);
   }
 
-  private publish(artifacts: Map<string, ArtifactView>): void {
+  private publish(artifacts: Map<string, ArtifactView>, ready: boolean): void {
     if (this.disposed) return;
-    this.current = { version: this.current.version + 1, artifacts };
+    this.current = { version: this.current.version + 1, ready, artifacts };
     for (const listener of [...this.listeners]) {
       try {
         listener(this.current);

@@ -27,10 +27,15 @@ export interface ArtifactView {
 export interface EditorSnapshot {
   /** Raised on every change, so a provider can tell that what it saw is out of date. */
   readonly version: number;
+  /**
+   * False until the graph and the staleness of the project were read once (the startup steps). Before that an
+   * empty snapshot would make every binding look unknown, so providers show nothing.
+   */
+  readonly ready: boolean;
   readonly artifacts: ReadonlyMap<string, ArtifactView>;
 }
 
-export const EMPTY_SNAPSHOT: EditorSnapshot = { version: 0, artifacts: new Map() };
+export const EMPTY_SNAPSHOT: EditorSnapshot = { version: 0, ready: false, artifacts: new Map() };
 
 /** The kinds of problem the editor reports on a binding. */
 export type ProblemKind = 'unknown' | 'stale' | 'superseded';
@@ -79,6 +84,7 @@ export function problemsFor(
   snapshot: EditorSnapshot,
 ): BindingProblem[] {
   const problems: BindingProblem[] = [];
+  if (!snapshot.ready) return problems;
   for (const span of spans) {
     const artifact = snapshot.artifacts.get(span.id);
     if (!artifact) {
@@ -165,7 +171,8 @@ export type HoverHeadline =
  * cannot be read yet says so and points to Regenerate All Stale (MAN-22, MAN-23); an unknown id says to check
  * the manifest; a figure comment shows the provenance block only. Anything stale gets its reason last.
  */
-export function hoverFor(span: BindingSpan, snapshot: EditorSnapshot): HoverModel {
+export function hoverFor(span: BindingSpan, snapshot: EditorSnapshot): HoverModel | undefined {
+  if (!snapshot.ready) return undefined;
   const artifact = snapshot.artifacts.get(span.id);
   if (!artifact) {
     return {
