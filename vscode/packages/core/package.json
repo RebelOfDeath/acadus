@@ -6,12 +6,14 @@
   "license": "Apache-2.0",
   "type": "module",
   "scripts": {
-    "typecheck": "tsc -p tsconfig.json"
+    "typecheck": "tsc -p tsconfig.json",
+    "test:agent-integration": "vitest run --config vitest.agent-integration.config.mjs"
   },
   "devDependencies": {
     "@acadus/test-fixtures": "*"
   },
   "dependencies": {
+    "@o3co/ts.hocon": "1.14.3",
     "yaml": "^2.9.1",
     "zod": "^4.6.7"
   },
