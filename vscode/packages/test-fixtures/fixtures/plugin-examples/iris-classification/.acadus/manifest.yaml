@@ -1,0 +1,102 @@
+version: 1
+producers:
+  # Exploratory analysis. Its statistics use the `kind: values` shorthand: one value
+  # artifact per key, with the id <prefix><key> (eda_n_samples, eda_petal_corr, ...).
+  - id: eda
+    script: scripts/eda.py
+    inputs: [data/iris.csv]
+    artifacts:
+      - id: fig_pairplot
+        kind: figure
+        path: figures/eda_pairplot.pdf
+      - kind: values
+        path: results/eda_summary.json
+        prefix: eda_
+        entries:
+          n_samples: {selector: "$.n_samples"}
+          count_setosa: {selector: "$.count_setosa"}
+          count_versicolor: {selector: "$.count_versicolor"}
+          count_virginica: {selector: "$.count_virginica"}
+          petal_length_mean: {selector: "$.petal_length_mean", format: ".2f"}
+          petal_length_std: {selector: "$.petal_length_std", format: ".2f"}
+          sepal_width_mean: {selector: "$.sepal_width_mean", format: ".2f"}
+          sepal_width_std: {selector: "$.sepal_width_std", format: ".2f"}
+          petal_corr: {selector: "$.petal_corr", format: ".2f"}
+
+  # Training with a grid search, every artifact declared in full.
+  - id: train
+    script: scripts/train.py
+    inputs: [data/iris.csv, scripts/train.py]
+    artifacts:
+      # Figures
+      - id: fig_loss
+        kind: figure
+        path: figures/training_loss.pdf
+      - id: fig_confusion
+        kind: figure
+        path: figures/confusion_matrix.pdf
+      - id: fig_hparam
+        kind: figure
+        path: figures/hparam_search.pdf
+
+      # Primary metrics
+      - id: acc
+        kind: value
+        path: results/metrics.json
+        selector: $.accuracy
+        format: ".2%"
+      - id: f1
+        kind: value
+        path: results/metrics.json
+        selector: $.f1_macro
+        format: ".4f"
+      - id: precision
+        kind: value
+        path: results/metrics.json
+        selector: $.precision_macro
+        format: ".4f"
+      - id: recall
+        kind: value
+        path: results/metrics.json
+        selector: $.recall_macro
+        format: ".4f"
+
+      # Best hyperparameters
+      - id: best_hidden
+        kind: value
+        path: results/metrics.json
+        selector: $.best_hidden_size
+      - id: best_lr
+        kind: value
+        path: results/metrics.json
+        selector: $.best_learning_rate
+      - id: best_alpha
+        kind: value
+        path: results/metrics.json
+        selector: $.best_alpha
+
+      # Dataset info
+      - id: n_train
+        kind: value
+        path: results/metrics.json
+        selector: $.n_train
+      - id: n_test
+        kind: value
+        path: results/metrics.json
+        selector: $.n_test
+      - id: n_features
+        kind: value
+        path: results/metrics.json
+        selector: $.n_features
+      - id: n_classes
+        kind: value
+        path: results/metrics.json
+        selector: $.n_classes
+      - id: n_configs
+        kind: value
+        path: results/metrics.json
+        selector: $.n_configs_searched
+      - id: max_epochs
+        kind: value
+        path: results/metrics.json
+        selector: $.max_epochs

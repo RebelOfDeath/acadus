@@ -18,7 +18,7 @@ import {
 import { type NormalizedAgentJob, jobModel, normalizeJob } from './AgentJob';
 import { javaInstant, redactSecrets, writeAgentJobRecord } from './AgentJobRecords';
 import { AgentRoleResolver, FALLBACK_ENGINE } from './AgentRoleResolver';
-import { extractJson, parseSchema, validateJsonSchema } from './JsonSchemaSubset';
+import { extractJsonReply, parseSchema, validateJsonSchema } from './JsonSchemaSubset';
 import { agentMessages } from './messages';
 
 export interface AgentServiceOptions {
@@ -204,7 +204,7 @@ export class AgentServiceImpl implements AgentService {
 }
 
 function checkOutput(result: AgentResult, schema: JsonValue): AgentResult {
-  const value = extractJson(result.text);
+  const value = extractJsonReply(result.text);
   if (!value) {
     return { ...result, status: 'invalid_output', error: agentMessages.noJson };
   }

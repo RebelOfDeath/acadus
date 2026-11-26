@@ -16,13 +16,26 @@
     "vscode": "^1.101.0"
   },
   "main": "./dist/extension.js",
+  "extensionKind": [
+    "workspace"
+  ],
   "activationEvents": [
     "workspaceContains:.acadus/manifest.yaml"
   ],
   "capabilities": {
     "untrustedWorkspaces": {
-      "supported": false,
-      "description": "Acadus runs the producer scripts and tools of the project."
+      "supported": "limited",
+      "description": "In a workspace you have not trusted, Acadus reads the project but starts no programs, and it ignores the settings that choose which programs to run.",
+      "restrictedConfigurations": [
+        "acadus.runner.acadusExpExecutable",
+        "acadus.agents.claudeCli.executablePath",
+        "acadus.agents.codex.executablePath",
+        "acadus.implementation.worktreeRoot",
+        "acadus.citations.claudeExecutablePath",
+        "acadus.citations.arsCheckoutPath",
+        "acadus.knowledgeBase.executablePath",
+        "acadus.knowledgeBase.command"
+      ]
     },
     "virtualWorkspaces": {
       "supported": false,
@@ -30,11 +43,1871 @@
     }
   },
   "contributes": {
+    "configuration": [
+      {
+        "id": "acadus.manuscript",
+        "title": "Manuscript",
+        "order": 1,
+        "properties": {
+          "acadus.manuscript.root": {
+            "type": "string",
+            "default": "paper/",
+            "scope": "resource",
+            "markdownDescription": "Folder holding the manuscript, relative to the project root."
+          }
+        }
+      },
+      {
+        "id": "acadus.implementation",
+        "title": "Implementation",
+        "order": 2,
+        "properties": {
+          "acadus.implementation.worktreeRoot": {
+            "type": "string",
+            "default": "",
+            "scope": "machine-overridable",
+            "markdownDescription": "Where each implement job gets its git worktree, outside the project. Empty means `<project parent>/.acadus-worktrees/<project>/`."
+          },
+          "acadus.implementation.timeoutMinutes": {
+            "type": "integer",
+            "default": 60,
+            "minimum": 1,
+            "maximum": 1440,
+            "scope": "application",
+            "markdownDescription": "How long an implement job may run before it is stopped and recorded as failed."
+          },
+          "acadus.implementation.maxCostUsd": {
+            "type": "number",
+            "default": 10,
+            "exclusiveMinimum": 0,
+            "scope": "application",
+            "markdownDescription": "Cost cap passed to engines that can enforce one."
+          },
+          "acadus.implementation.mcp.ide": {
+            "type": "boolean",
+            "default": true,
+            "scope": "application",
+            "markdownDescription": "Give the implementing agent the extension's Acadus tools (when its MCP server is running)."
+          },
+          "acadus.implementation.mcp.kb": {
+            "type": "boolean",
+            "default": true,
+            "scope": "application",
+            "markdownDescription": "Give the implementing agent acadus-kb in read-only mode."
+          },
+          "acadus.implementation.mcp.exp": {
+            "type": "boolean",
+            "default": true,
+            "scope": "application",
+            "markdownDescription": "Give the implementing agent acadus-exp, to run the smoke configuration."
+          }
+        }
+      },
+      {
+        "id": "acadus.execution",
+        "title": "Execution",
+        "order": 3,
+        "properties": {
+          "acadus.execution.timeoutSeconds": {
+            "type": "integer",
+            "default": 300,
+            "minimum": 1,
+            "maximum": 3600,
+            "scope": "application",
+            "markdownDescription": "Longest a producer run, smoke run or LaTeX compile may take, in seconds. For acadus-exp it applies to runs on a target that runs on this machine."
+          },
+          "acadus.autoRegen.onSave": {
+            "type": "boolean",
+            "default": false,
+            "scope": "application",
+            "markdownDescription": "Regenerate fast producers when their inputs are saved."
+          },
+          "acadus.autoRegen.maxSeconds": {
+            "type": "integer",
+            "default": 30,
+            "minimum": 1,
+            "maximum": 300,
+            "scope": "application",
+            "markdownDescription": "Only auto-regenerate producers whose last run took at most this many seconds."
+          }
+        }
+      },
+      {
+        "id": "acadus.runner",
+        "title": "Runner",
+        "order": 4,
+        "properties": {
+          "acadus.runner.default": {
+            "type": "string",
+            "default": "acadus-exp",
+            "enum": [
+              "acadus-exp",
+              "built-in"
+            ],
+            "scope": "application",
+            "markdownDescription": "The runner of every workspace that does not choose its own."
+          },
+          "acadus.runner.kind": {
+            "type": "string",
+            "default": "",
+            "enum": [
+              "",
+              "acadus-exp",
+              "built-in"
+            ],
+            "enumDescriptions": [
+              "Use the default runner",
+              "Run producers through acadus-exp",
+              "Run Python scripts on this machine with the built-in runner"
+            ],
+            "scope": "resource",
+            "markdownDescription": "The runner for this workspace. Nothing switches it automatically."
+          },
+          "acadus.runner.acadusExpExecutable": {
+            "type": "string",
+            "default": "",
+            "scope": "machine-overridable",
+            "markdownDescription": "A path or a bare name. Empty looks on PATH, in `~/.local/bin` and in the project's `.venv/bin`."
+          }
+        }
+      },
+      {
+        "id": "acadus.ai-rewrite",
+        "title": "AI Rewrite",
+        "order": 5,
+        "properties": {
+          "acadus.ai.backend": {
+            "type": "string",
+            "default": "claude-cli",
+            "enum": [
+              "claude-cli",
+              "http",
+              "none"
+            ],
+            "scope": "application",
+            "markdownDescription": "Backend that proposes prose rewrites. A `provider` in `.acadus/acadus.conf` wins over this setting."
+          },
+          "acadus.ai.http.baseUrl": {
+            "type": "string",
+            "default": "",
+            "scope": "application",
+            "markdownDescription": "Base URL of an OpenAI-compatible endpoint, for example `https://openrouter.ai/api/v1`."
+          },
+          "acadus.ai.http.model": {
+            "type": "string",
+            "default": "",
+            "scope": "application",
+            "markdownDescription": "Model id for the HTTP backend, for example `openai/gpt-4o-mini`."
+          },
+          "acadus.ai.claudeCli.model": {
+            "type": "string",
+            "default": "claude-sonnet-5",
+            "scope": "application",
+            "markdownDescription": "Model alias or id passed to `claude --model`."
+          }
+        }
+      },
+      {
+        "id": "acadus.agents",
+        "title": "Agents",
+        "order": 6,
+        "properties": {
+          "acadus.agents.defaultEngine": {
+            "type": "string",
+            "default": "claude-cli",
+            "enum": [
+              "claude-cli",
+              "codex-cli",
+              "openai-compatible"
+            ],
+            "scope": "application",
+            "markdownDescription": "The engine of every role that names none. Nothing switches engine automatically."
+          },
+          "acadus.agents.roles": {
+            "type": "object",
+            "default": {},
+            "scope": "application",
+            "properties": {
+              "rewrite": {
+                "type": "object",
+                "properties": {
+                  "engine": {
+                    "type": "string"
+                  },
+                  "model": {
+                    "type": "string"
+                  }
+                },
+                "additionalProperties": false
+              },
+              "citation-check": {
+                "type": "object",
+                "properties": {
+                  "engine": {
+                    "type": "string"
+                  },
+                  "model": {
+                    "type": "string"
+                  }
+                },
+                "additionalProperties": false
+              },
+              "template-migration": {
+                "type": "object",
+                "properties": {
+                  "engine": {
+                    "type": "string"
+                  },
+                  "model": {
+                    "type": "string"
+                  }
+                },
+                "additionalProperties": false
+              },
+              "plan": {
+                "type": "object",
+                "properties": {
+                  "engine": {
+                    "type": "string"
+                  },
+                  "model": {
+                    "type": "string"
+                  }
+                },
+                "additionalProperties": false
+              },
+              "implement": {
+                "type": "object",
+                "properties": {
+                  "engine": {
+                    "type": "string"
+                  },
+                  "model": {
+                    "type": "string"
+                  }
+                },
+                "additionalProperties": false
+              },
+              "health-check": {
+                "type": "object",
+                "properties": {
+                  "engine": {
+                    "type": "string"
+                  },
+                  "model": {
+                    "type": "string"
+                  }
+                },
+                "additionalProperties": false
+              }
+            },
+            "additionalProperties": false,
+            "markdownDescription": "The engine and model per role. Blank means the default engine and the engine's own model."
+          },
+          "acadus.agents.claudeCli.executablePath": {
+            "type": "string",
+            "default": "claude",
+            "scope": "machine-overridable",
+            "markdownDescription": "Path to the `claude` program, or `claude` to find it on PATH."
+          },
+          "acadus.agents.codex.executablePath": {
+            "type": "string",
+            "default": "codex",
+            "scope": "machine-overridable",
+            "markdownDescription": "Path to the `codex` program, or `codex` to find it on PATH."
+          }
+        }
+      },
+      {
+        "id": "acadus.latex",
+        "title": "LaTeX",
+        "order": 7,
+        "properties": {
+          "acadus.latex.engine": {
+            "type": "string",
+            "default": "latexmk",
+            "enum": [
+              "latexmk",
+              "pdflatex",
+              "xelatex",
+              "lualatex"
+            ],
+            "scope": "application",
+            "markdownDescription": "LaTeX engine for compiling the manuscript."
+          },
+          "acadus.latex.rootDocument": {
+            "type": "string",
+            "default": "",
+            "scope": "resource",
+            "markdownDescription": "Project-relative root `.tex` file. Empty means detection (`% !TEX root`, then `\\documentclass`)."
+          },
+          "acadus.latex.generatedValuesPath": {
+            "type": "string",
+            "default": "acadus-values.tex",
+            "scope": "resource",
+            "markdownDescription": "Project-relative path of the generated values file. `acadus.sty` loads only `acadus-values.tex`; any other path needs `\\input{...}` in the preamble."
+          },
+          "acadus.latex.pdfSync": {
+            "type": "string",
+            "default": "notify",
+            "enum": [
+              "off",
+              "notify",
+              "auto"
+            ],
+            "enumDescriptions": [
+              "Never",
+              "Show a notification",
+              "Compile automatically"
+            ],
+            "scope": "resource",
+            "markdownDescription": "What happens to the PDF when propagated values change."
+          }
+        }
+      },
+      {
+        "id": "acadus.citation-checking",
+        "title": "Citation Checking",
+        "order": 8,
+        "properties": {
+          "acadus.citations.mode": {
+            "type": "string",
+            "default": "claude-cli",
+            "enum": [
+              "claude-cli",
+              "local-scripts",
+              "off"
+            ],
+            "scope": "application",
+            "markdownDescription": "How citations are checked. ARS (academic-research-skills) is licensed CC-BY-NC-4.0, for internal noncommercial use only."
+          },
+          "acadus.citations.claudeExecutablePath": {
+            "type": "string",
+            "default": "claude",
+            "scope": "machine-overridable",
+            "markdownDescription": "The `claude` program the citation check uses in `claude-cli` mode."
+          },
+          "acadus.citations.arsCheckoutPath": {
+            "type": "string",
+            "default": "",
+            "scope": "machine-overridable",
+            "markdownDescription": "ARS checkout whose scripts `local-scripts` mode runs."
+          }
+        }
+      },
+      {
+        "id": "acadus.overleaf-sync",
+        "title": "Overleaf Sync",
+        "order": 9,
+        "properties": {
+          "acadus.overleaf.remoteUrl": {
+            "type": "string",
+            "default": "",
+            "scope": "resource",
+            "markdownDescription": "Git URL of the connected Overleaf project. Set by Connect to Overleaf. The token is in the secret store."
+          },
+          "acadus.overleaf.autoPullMinutes": {
+            "type": "integer",
+            "default": 0,
+            "minimum": 0,
+            "maximum": 1440,
+            "scope": "resource",
+            "markdownDescription": "Pull from Overleaf every N minutes. 0 means manual only."
+          }
+        }
+      },
+      {
+        "id": "acadus.zotero-library",
+        "title": "Zotero Library",
+        "order": 10,
+        "properties": {
+          "acadus.zotero.localApiBaseUrl": {
+            "type": "string",
+            "default": "http://127.0.0.1:23119",
+            "scope": "resource",
+            "markdownDescription": "Local API of the Zotero desktop client (needs Settings > Advanced > Allow other applications)."
+          },
+          "acadus.zotero.additionalGroupIds": {
+            "type": "string",
+            "default": "",
+            "scope": "resource",
+            "markdownDescription": "Comma-separated group ids, only for a group that does not show up on its own."
+          },
+          "acadus.zotero.bibPath": {
+            "type": "string",
+            "default": "references.bib",
+            "scope": "resource",
+            "markdownDescription": "The `.bib` file tracked references are written to, relative to the root document's folder."
+          }
+        }
+      },
+      {
+        "id": "acadus.literature-knowledge-base",
+        "title": "Literature Knowledge Base",
+        "order": 11,
+        "properties": {
+          "acadus.knowledgeBase.executablePath": {
+            "type": "string",
+            "default": "acadus-kb",
+            "scope": "machine-overridable",
+            "markdownDescription": "The acadus-kb CLI. A bare name is looked up on PATH and in `~/.local/bin`."
+          },
+          "acadus.knowledgeBase.budgetUsd": {
+            "type": "number",
+            "default": 5,
+            "exclusiveMinimum": 0,
+            "scope": "application",
+            "markdownDescription": "Most one knowledge base sync or add may spend on model calls, in USD. Agents can lower it for a run, never raise it."
+          },
+          "acadus.knowledgeBase.connection": {
+            "type": "string",
+            "default": "folder",
+            "enum": [
+              "folder",
+              "command",
+              "server"
+            ],
+            "scope": "resource",
+            "markdownDescription": "How this workspace reaches its knowledge base."
+          },
+          "acadus.knowledgeBase.externalPath": {
+            "type": "string",
+            "default": "",
+            "scope": "machine-overridable",
+            "markdownDescription": "Absolute path of a knowledge base outside the project, for you only."
+          },
+          "acadus.knowledgeBase.command": {
+            "type": "string",
+            "default": "",
+            "scope": "machine-overridable",
+            "markdownDescription": "Command connection: the program and arguments that run a command there, such as `docker exec -i NAME`. No shell runs it."
+          },
+          "acadus.knowledgeBase.remoteRoot": {
+            "type": "string",
+            "default": "",
+            "scope": "resource",
+            "markdownDescription": "Command connection: the knowledge base folder as that command sees it."
+          },
+          "acadus.knowledgeBase.serverUrl": {
+            "type": "string",
+            "default": "",
+            "scope": "resource",
+            "markdownDescription": "An acadus-kb org server such as `https://kb.example.org`. Plain `http` only for `localhost`."
+          },
+          "acadus.knowledgeBase.serverSlug": {
+            "type": "string",
+            "default": "",
+            "scope": "resource",
+            "markdownDescription": "Server connection: the knowledge base's slug, the last part of `<server>/kb/<slug>`."
+          }
+        }
+      }
+    ],
     "commands": [
       {
-        "command": "acadus.showVersion",
-        "title": "Show Version",
+        "command": "acadus.initializeProject",
+        "title": "Initialize Research Project…",
         "category": "Acadus"
+      },
+      {
+        "command": "acadus.migrateTemplate",
+        "title": "Change Paper Template…",
+        "category": "Acadus"
+      },
+      {
+        "command": "acadus.reindexProject",
+        "title": "Reindex Provenance Graph",
+        "category": "Acadus"
+      },
+      {
+        "command": "acadus.importPyCharmSettings",
+        "title": "Import Settings from PyCharm…",
+        "category": "Acadus"
+      },
+      {
+        "command": "acadus.regenerateAllStale",
+        "title": "Regenerate All Stale Artifacts",
+        "category": "Acadus",
+        "icon": "$(play)"
+      },
+      {
+        "command": "acadus.regenerateElement",
+        "title": "Regenerate and Propagate",
+        "category": "Acadus"
+      },
+      {
+        "command": "acadus.propagateFromOutputs",
+        "title": "Propagate from Current Outputs",
+        "category": "Acadus"
+      },
+      {
+        "command": "acadus.registerProducer",
+        "title": "Register as Producer",
+        "category": "Acadus"
+      },
+      {
+        "command": "acadus.declareArtifact",
+        "title": "Declare as Artifact",
+        "category": "Acadus"
+      },
+      {
+        "command": "acadus.updateToLatestResult",
+        "title": "Update to the Latest Result",
+        "category": "Acadus"
+      },
+      {
+        "command": "acadus.explainFreshness",
+        "title": "Explain Freshness…",
+        "category": "Acadus"
+      },
+      {
+        "command": "acadus.regenerateOnTarget",
+        "title": "Regenerate on Target…",
+        "category": "Acadus"
+      },
+      {
+        "command": "acadus.checkTarget",
+        "title": "Check Target…",
+        "category": "Acadus"
+      },
+      {
+        "command": "acadus.goToManuscript",
+        "title": "Go to Manuscript",
+        "category": "Acadus"
+      },
+      {
+        "command": "acadus.openRunLogs",
+        "title": "Open Run Logs",
+        "category": "Acadus"
+      },
+      {
+        "command": "acadus.cancelRun",
+        "title": "Cancel Run",
+        "category": "Acadus"
+      },
+      {
+        "command": "acadus.refreshRun",
+        "title": "Refresh Run Status",
+        "category": "Acadus"
+      },
+      {
+        "command": "acadus.exportRun",
+        "title": "Export Run for acadus-kb",
+        "category": "Acadus"
+      },
+      {
+        "command": "acadus.bindFigure",
+        "title": "Bind as Figure",
+        "category": "Acadus"
+      },
+      {
+        "command": "acadus.toggleBold",
+        "title": "Toggle Bold",
+        "category": "Acadus"
+      },
+      {
+        "command": "acadus.toggleItalic",
+        "title": "Toggle Italic",
+        "category": "Acadus"
+      },
+      {
+        "command": "acadus.toggleUnderline",
+        "title": "Toggle Underline",
+        "category": "Acadus"
+      },
+      {
+        "command": "acadus.toggleLink",
+        "title": "Toggle Link",
+        "category": "Acadus"
+      },
+      {
+        "command": "acadus.compile",
+        "title": "Compile Manuscript",
+        "category": "Acadus",
+        "icon": "$(play-circle)"
+      },
+      {
+        "command": "acadus.openPdfPreview",
+        "title": "Open PDF Preview",
+        "category": "Acadus",
+        "icon": "$(open-preview)"
+      },
+      {
+        "command": "acadus.syncTexForward",
+        "title": "SyncTeX Forward Search",
+        "category": "Acadus"
+      },
+      {
+        "command": "acadus.checkCitations",
+        "title": "Check Citations (ARS)",
+        "category": "Acadus"
+      },
+      {
+        "command": "acadus.searchZoteroLibrary",
+        "title": "Zotero Library…",
+        "category": "Acadus"
+      },
+      {
+        "command": "acadus.zotero.refresh",
+        "title": "Zotero: Refresh",
+        "category": "Acadus",
+        "icon": "$(refresh)"
+      },
+      {
+        "command": "acadus.zotero.addToBibliography",
+        "title": "Zotero: Add to Bibliography",
+        "category": "Acadus",
+        "icon": "$(add)"
+      },
+      {
+        "command": "acadus.zotero.addAllInCollection",
+        "title": "Zotero: Add All in Collection",
+        "category": "Acadus"
+      },
+      {
+        "command": "acadus.zotero.openInZotero",
+        "title": "Zotero: Open in Zotero",
+        "category": "Acadus"
+      },
+      {
+        "command": "acadus.zotero.openDoi",
+        "title": "Zotero: Open DOI",
+        "category": "Acadus"
+      },
+      {
+        "command": "acadus.zotero.removeFromBibliography",
+        "title": "Zotero: Remove from Bibliography",
+        "category": "Acadus"
+      },
+      {
+        "command": "acadus.zotero.resolveConflicts",
+        "title": "Zotero: Resolve Conflicts…",
+        "category": "Acadus"
+      },
+      {
+        "command": "acadus.zotero.testConnection",
+        "title": "Test Zotero Connection",
+        "category": "Acadus"
+      },
+      {
+        "command": "acadus.knowledgeBase.open",
+        "title": "Open Knowledge Base",
+        "category": "Acadus"
+      },
+      {
+        "command": "acadus.knowledgeBase.setUp",
+        "title": "Set Up Literature Knowledge Base…",
+        "category": "Acadus"
+      },
+      {
+        "command": "acadus.knowledgeBase.openHosted",
+        "title": "Open Subscribed Knowledge Base…",
+        "category": "Acadus"
+      },
+      {
+        "command": "acadus.knowledgeBase.sync",
+        "title": "Sync Knowledge Base",
+        "category": "Acadus"
+      },
+      {
+        "command": "acadus.knowledgeBase.pull",
+        "title": "Pull Subscribed Knowledge Bases",
+        "category": "Acadus"
+      },
+      {
+        "command": "acadus.knowledgeBase.connectAgents",
+        "title": "Connect Agents to Knowledge Base",
+        "category": "Acadus"
+      },
+      {
+        "command": "acadus.knowledgeBase.add",
+        "title": "Add to Knowledge Base",
+        "category": "Acadus"
+      },
+      {
+        "command": "acadus.knowledgeBase.reload",
+        "title": "Reload Knowledge Base",
+        "category": "Acadus",
+        "icon": "$(refresh)"
+      },
+      {
+        "command": "acadus.knowledgeBase.openInBrowser",
+        "title": "Open Knowledge Base in Browser",
+        "category": "Acadus",
+        "icon": "$(link-external)"
+      },
+      {
+        "command": "acadus.knowledgeBase.signIn",
+        "title": "Sign In to Knowledge Base Server…",
+        "category": "Acadus"
+      },
+      {
+        "command": "acadus.knowledgeBase.signOut",
+        "title": "Sign Out of Knowledge Base Server…",
+        "category": "Acadus"
+      },
+      {
+        "command": "acadus.knowledgeBase.manageSubscriptions",
+        "title": "Update Knowledge Base Subscriptions…",
+        "category": "Acadus"
+      },
+      {
+        "command": "acadus.trajectory.show",
+        "title": "Idea Trajectory…",
+        "category": "Acadus"
+      },
+      {
+        "command": "acadus.trajectory.showForFile",
+        "title": "Idea Trajectory",
+        "category": "Acadus"
+      },
+      {
+        "command": "acadus.trajectory.openTarget",
+        "title": "Trajectory: Open Target",
+        "category": "Acadus"
+      },
+      {
+        "command": "acadus.trajectory.reload",
+        "title": "Trajectory: Reload",
+        "category": "Acadus"
+      },
+      {
+        "command": "acadus.experiments.refresh",
+        "title": "Experiments: Refresh",
+        "category": "Acadus",
+        "icon": "$(refresh)"
+      },
+      {
+        "command": "acadus.experiments.run",
+        "title": "Experiments: Run",
+        "category": "Acadus",
+        "icon": "$(play)"
+      },
+      {
+        "command": "acadus.experiments.cancel",
+        "title": "Experiments: Cancel",
+        "category": "Acadus",
+        "icon": "$(debug-stop)"
+      },
+      {
+        "command": "acadus.experiments.aggregate",
+        "title": "Experiments: Aggregate",
+        "category": "Acadus",
+        "icon": "$(symbol-structure)"
+      },
+      {
+        "command": "acadus.experiments.openFile",
+        "title": "Experiments: Open Experiment File",
+        "category": "Acadus",
+        "icon": "$(go-to-file)"
+      },
+      {
+        "command": "acadus.experiments.openLogs",
+        "title": "Experiments: Open Logs",
+        "category": "Acadus"
+      },
+      {
+        "command": "acadus.experiments.promote",
+        "title": "Experiments: Promote to Manuscript",
+        "category": "Acadus"
+      },
+      {
+        "command": "acadus.experiments.recordResult",
+        "title": "Experiments: Record Result",
+        "category": "Acadus"
+      },
+      {
+        "command": "acadus.implementation.planFromIdea",
+        "title": "Plan from Idea…",
+        "category": "Acadus"
+      },
+      {
+        "command": "acadus.implementation.approvePlan",
+        "title": "Approve Plan…",
+        "category": "Acadus"
+      },
+      {
+        "command": "acadus.implementation.implementPlan",
+        "title": "Implement Plan…",
+        "category": "Acadus"
+      },
+      {
+        "command": "acadus.implementation.review",
+        "title": "Review Implementation…",
+        "category": "Acadus"
+      },
+      {
+        "command": "acadus.implementation.markImplemented",
+        "title": "Mark Plan Implemented…",
+        "category": "Acadus"
+      },
+      {
+        "command": "acadus.connectOverleaf",
+        "title": "Connect to Overleaf…",
+        "category": "Acadus"
+      },
+      {
+        "command": "acadus.pullFromOverleaf",
+        "title": "Pull from Overleaf",
+        "category": "Acadus"
+      },
+      {
+        "command": "acadus.pushToOverleaf",
+        "title": "Push to Overleaf",
+        "category": "Acadus"
+      },
+      {
+        "command": "acadus.openSkillRegistry",
+        "title": "Open Skill Registry…",
+        "category": "Acadus"
+      },
+      {
+        "command": "acadus.agents.checkEngine",
+        "title": "Check Agent Engine…",
+        "category": "Acadus"
+      },
+      {
+        "command": "acadus.rewrite.testConnection",
+        "title": "Test AI Rewrite Connection",
+        "category": "Acadus"
+      },
+      {
+        "command": "acadus.setApiKey",
+        "title": "Set AI Rewrite API Key…",
+        "category": "Acadus"
+      },
+      {
+        "command": "acadus.latex.validateToolchain",
+        "title": "Validate LaTeX Toolchain",
+        "category": "Acadus"
+      },
+      {
+        "command": "acadus.latex.installToolchain",
+        "title": "Install LaTeX Toolchain…",
+        "category": "Acadus"
+      },
+      {
+        "command": "acadus.detectAcadusExp",
+        "title": "Detect acadus-exp",
+        "category": "Acadus"
+      },
+      {
+        "command": "acadus.installAcadusExp",
+        "title": "Install acadus-exp",
+        "category": "Acadus"
+      },
+      {
+        "command": "acadus.useBuiltInRunner",
+        "title": "Use the Built-in Runner",
+        "category": "Acadus"
+      },
+      {
+        "command": "acadus.mcp.connectAgents",
+        "title": "Connect Agents",
+        "category": "Acadus"
+      },
+      {
+        "command": "acadus.mcp.rotateToken",
+        "title": "Rotate MCP Token",
+        "category": "Acadus"
+      },
+      {
+        "command": "acadus.openSettings",
+        "title": "Open Acadus Settings…",
+        "category": "Acadus"
+      },
+      {
+        "command": "acadus.openDocs",
+        "title": "Open Acadus Documentation",
+        "category": "Acadus"
+      },
+      {
+        "command": "acadus.openDocsForView",
+        "title": "Open Documentation for This View",
+        "category": "Acadus",
+        "icon": "$(question)"
+      },
+      {
+        "command": "acadus.about",
+        "title": "About Acadus…",
+        "category": "Acadus"
+      },
+      {
+        "command": "acadus.showLog",
+        "title": "Show Log",
+        "category": "Acadus"
+      },
+      {
+        "command": "acadus.getStarted",
+        "title": "Get Started",
+        "category": "Acadus"
+      },
+      {
+        "command": "acadus.overview",
+        "title": "Show Overview",
+        "category": "Acadus"
+      },
+      {
+        "command": "acadus.provenance",
+        "title": "Show Provenance",
+        "category": "Acadus"
+      },
+      {
+        "command": "acadus.issues",
+        "title": "Show Issues",
+        "category": "Acadus"
+      },
+      {
+        "command": "acadus.runs",
+        "title": "Show Runs",
+        "category": "Acadus"
+      },
+      {
+        "command": "acadus.experiments",
+        "title": "Show Experiments",
+        "category": "Acadus"
+      },
+      {
+        "command": "acadus.zotero",
+        "title": "Show Zotero",
+        "category": "Acadus"
+      }
+    ],
+    "submenus": [
+      {
+        "id": "acadus.menu",
+        "label": "Acadus"
+      },
+      {
+        "id": "acadus.knowledgeBaseMenu",
+        "label": "Literature Knowledge Base"
+      },
+      {
+        "id": "acadus.implementationMenu",
+        "label": "Implementation"
+      },
+      {
+        "id": "acadus.manuscriptFolderMenu",
+        "label": "Acadus"
+      }
+    ],
+    "menus": {
+      "commandPalette": [
+        {
+          "command": "acadus.initializeProject",
+          "when": "workspaceFolderCount > 0"
+        },
+        {
+          "command": "acadus.migrateTemplate",
+          "when": "acadus.hasAcadusDir"
+        },
+        {
+          "command": "acadus.reindexProject",
+          "when": "acadus.hasManifest"
+        },
+        {
+          "command": "acadus.importPyCharmSettings",
+          "when": "workspaceFolderCount > 0"
+        },
+        {
+          "command": "acadus.regenerateAllStale",
+          "when": "acadus.hasManifest"
+        },
+        {
+          "command": "acadus.regenerateElement",
+          "when": "editorLangId == latex && acadus.caretOnBinding"
+        },
+        {
+          "command": "acadus.propagateFromOutputs",
+          "when": "acadus.hasManifest"
+        },
+        {
+          "command": "acadus.registerProducer",
+          "when": "acadus.hasAcadusDir"
+        },
+        {
+          "command": "acadus.declareArtifact",
+          "when": "editorLangId == python"
+        },
+        {
+          "command": "acadus.updateToLatestResult",
+          "when": "false"
+        },
+        {
+          "command": "acadus.explainFreshness",
+          "when": "acadus.hasManifest"
+        },
+        {
+          "command": "acadus.regenerateOnTarget",
+          "when": "acadus.hasManifest && acadus.runnerIsExp"
+        },
+        {
+          "command": "acadus.checkTarget",
+          "when": "acadus.hasManifest && acadus.runnerIsExp"
+        },
+        {
+          "command": "acadus.goToManuscript",
+          "when": "false"
+        },
+        {
+          "command": "acadus.openRunLogs",
+          "when": "false"
+        },
+        {
+          "command": "acadus.cancelRun",
+          "when": "false"
+        },
+        {
+          "command": "acadus.refreshRun",
+          "when": "false"
+        },
+        {
+          "command": "acadus.exportRun",
+          "when": "acadus.hasManifest"
+        },
+        {
+          "command": "acadus.bindFigure",
+          "when": "editorLangId == latex && acadus.caretOnIncludegraphics"
+        },
+        {
+          "command": "acadus.toggleBold",
+          "when": "editorLangId == latex"
+        },
+        {
+          "command": "acadus.toggleItalic",
+          "when": "editorLangId == latex"
+        },
+        {
+          "command": "acadus.toggleUnderline",
+          "when": "editorLangId == latex"
+        },
+        {
+          "command": "acadus.toggleLink",
+          "when": "editorLangId == latex"
+        },
+        {
+          "command": "acadus.compile",
+          "when": "acadus.hasManifest"
+        },
+        {
+          "command": "acadus.openPdfPreview",
+          "when": "editorLangId == latex"
+        },
+        {
+          "command": "acadus.syncTexForward",
+          "when": "editorLangId == latex"
+        },
+        {
+          "command": "acadus.checkCitations",
+          "when": "acadus.hasManifest && acadus.arsConfigured"
+        },
+        {
+          "command": "acadus.searchZoteroLibrary",
+          "when": "acadus.hasManifest"
+        },
+        {
+          "command": "acadus.zotero.refresh",
+          "when": "false"
+        },
+        {
+          "command": "acadus.zotero.addToBibliography",
+          "when": "false"
+        },
+        {
+          "command": "acadus.zotero.addAllInCollection",
+          "when": "false"
+        },
+        {
+          "command": "acadus.zotero.openInZotero",
+          "when": "false"
+        },
+        {
+          "command": "acadus.zotero.openDoi",
+          "when": "false"
+        },
+        {
+          "command": "acadus.zotero.removeFromBibliography",
+          "when": "false"
+        },
+        {
+          "command": "acadus.zotero.resolveConflicts",
+          "when": "acadus.hasManifest && acadus.bibConflicts"
+        },
+        {
+          "command": "acadus.zotero.testConnection",
+          "when": "acadus.hasAcadusDir"
+        },
+        {
+          "command": "acadus.knowledgeBase.openHosted",
+          "when": "acadus.kbHasHosted"
+        },
+        {
+          "command": "acadus.knowledgeBase.sync",
+          "when": "acadus.kbPresent && !acadus.kbIsServer"
+        },
+        {
+          "command": "acadus.knowledgeBase.pull",
+          "when": "acadus.kbHasUpstreams"
+        },
+        {
+          "command": "acadus.knowledgeBase.connectAgents",
+          "when": "acadus.kbPresent"
+        },
+        {
+          "command": "acadus.knowledgeBase.add",
+          "when": "false"
+        },
+        {
+          "command": "acadus.knowledgeBase.reload",
+          "when": "acadus.kbPresent"
+        },
+        {
+          "command": "acadus.knowledgeBase.openInBrowser",
+          "when": "acadus.kbPresent"
+        },
+        {
+          "command": "acadus.trajectory.show",
+          "when": "acadus.hasAcadusDir"
+        },
+        {
+          "command": "acadus.trajectory.showForFile",
+          "when": "false"
+        },
+        {
+          "command": "acadus.trajectory.openTarget",
+          "when": "false"
+        },
+        {
+          "command": "acadus.trajectory.reload",
+          "when": "false"
+        },
+        {
+          "command": "acadus.experiments.refresh",
+          "when": "acadus.hasManifest"
+        },
+        {
+          "command": "acadus.experiments.run",
+          "when": "acadus.hasManifest"
+        },
+        {
+          "command": "acadus.experiments.cancel",
+          "when": "acadus.hasManifest"
+        },
+        {
+          "command": "acadus.experiments.aggregate",
+          "when": "acadus.hasManifest"
+        },
+        {
+          "command": "acadus.experiments.openFile",
+          "when": "acadus.hasManifest"
+        },
+        {
+          "command": "acadus.experiments.openLogs",
+          "when": "acadus.hasManifest"
+        },
+        {
+          "command": "acadus.experiments.promote",
+          "when": "acadus.hasManifest"
+        },
+        {
+          "command": "acadus.experiments.recordResult",
+          "when": "acadus.hasManifest"
+        },
+        {
+          "command": "acadus.implementation.planFromIdea",
+          "when": "acadus.hasAcadusDir"
+        },
+        {
+          "command": "acadus.implementation.approvePlan",
+          "when": "acadus.hasAcadusDir"
+        },
+        {
+          "command": "acadus.implementation.implementPlan",
+          "when": "acadus.hasAcadusDir"
+        },
+        {
+          "command": "acadus.implementation.review",
+          "when": "acadus.hasAcadusDir"
+        },
+        {
+          "command": "acadus.implementation.markImplemented",
+          "when": "acadus.hasAcadusDir"
+        },
+        {
+          "command": "acadus.connectOverleaf",
+          "when": "acadus.hasAcadusDir"
+        },
+        {
+          "command": "acadus.pullFromOverleaf",
+          "when": "acadus.overleafConnected"
+        },
+        {
+          "command": "acadus.pushToOverleaf",
+          "when": "acadus.overleafConnected"
+        },
+        {
+          "command": "acadus.openSkillRegistry",
+          "when": "acadus.hasAcadusDir"
+        },
+        {
+          "command": "acadus.useBuiltInRunner",
+          "when": "acadus.hasManifest"
+        },
+        {
+          "command": "acadus.mcp.connectAgents",
+          "when": "acadus.hasManifest"
+        },
+        {
+          "command": "acadus.mcp.rotateToken",
+          "when": "acadus.hasManifest"
+        },
+        {
+          "command": "acadus.openDocsForView",
+          "when": "false"
+        },
+        {
+          "command": "acadus.overview",
+          "when": "acadus.hasManifest"
+        },
+        {
+          "command": "acadus.provenance",
+          "when": "acadus.hasManifest"
+        },
+        {
+          "command": "acadus.issues",
+          "when": "acadus.hasManifest"
+        },
+        {
+          "command": "acadus.runs",
+          "when": "acadus.hasManifest"
+        },
+        {
+          "command": "acadus.experiments",
+          "when": "acadus.hasManifest"
+        },
+        {
+          "command": "acadus.zotero",
+          "when": "acadus.hasManifest"
+        }
+      ],
+      "view/title": [
+        {
+          "command": "acadus.regenerateAllStale",
+          "when": "view == acadus.overview",
+          "group": "navigation@1"
+        },
+        {
+          "submenu": "acadus.menu",
+          "when": "view == acadus.overview",
+          "group": "9_acadus"
+        },
+        {
+          "command": "acadus.reindexProject",
+          "when": "view == acadus.provenance",
+          "group": "9_acadus@1"
+        },
+        {
+          "command": "acadus.experiments.refresh",
+          "when": "view == acadus.experiments",
+          "group": "navigation@1"
+        },
+        {
+          "command": "acadus.zotero.refresh",
+          "when": "view == acadus.zotero",
+          "group": "navigation@1"
+        },
+        {
+          "command": "acadus.openDocsForView",
+          "when": "view == acadus.overview",
+          "group": "navigation@90"
+        },
+        {
+          "command": "acadus.openDocsForView",
+          "when": "view == acadus.provenance",
+          "group": "navigation@91"
+        },
+        {
+          "command": "acadus.openDocsForView",
+          "when": "view == acadus.issues",
+          "group": "navigation@92"
+        },
+        {
+          "command": "acadus.openDocsForView",
+          "when": "view == acadus.runs",
+          "group": "navigation@93"
+        },
+        {
+          "command": "acadus.openDocsForView",
+          "when": "view == acadus.experiments",
+          "group": "navigation@94"
+        },
+        {
+          "command": "acadus.openDocsForView",
+          "when": "view == acadus.zotero",
+          "group": "navigation@95"
+        }
+      ],
+      "view/item/context": [
+        {
+          "command": "acadus.explainFreshness",
+          "when": "view == acadus.provenance && viewItem =~ /^(producer|artifact)/",
+          "group": "1_freshness@1"
+        },
+        {
+          "command": "acadus.explainFreshness",
+          "when": "view == acadus.issues",
+          "group": "1_freshness@1"
+        },
+        {
+          "command": "acadus.regenerateOnTarget",
+          "when": "view == acadus.provenance && viewItem =~ /^(producer|artifact)/ && acadus.runnerIsExp",
+          "group": "2_run@1"
+        },
+        {
+          "command": "acadus.checkTarget",
+          "when": "view == acadus.provenance && viewItem =~ /^(producer|artifact)/ && acadus.runnerIsExp",
+          "group": "2_run@2"
+        },
+        {
+          "command": "acadus.propagateFromOutputs",
+          "when": "view == acadus.provenance && viewItem =~ /^(producer|artifact)/",
+          "group": "2_run@3"
+        },
+        {
+          "command": "acadus.propagateFromOutputs",
+          "when": "view == acadus.issues",
+          "group": "2_run@3"
+        },
+        {
+          "command": "acadus.goToManuscript",
+          "when": "view == acadus.issues",
+          "group": "3_navigate@1"
+        },
+        {
+          "command": "acadus.openRunLogs",
+          "when": "view == acadus.runs",
+          "group": "inline@1"
+        },
+        {
+          "command": "acadus.cancelRun",
+          "when": "view == acadus.runs && viewItem == run.active.exp",
+          "group": "1_run@1"
+        },
+        {
+          "command": "acadus.refreshRun",
+          "when": "view == acadus.runs && viewItem =~ /^run\\.(active\\.)?exp/",
+          "group": "1_run@2"
+        },
+        {
+          "command": "acadus.exportRun",
+          "when": "view == acadus.runs",
+          "group": "2_export@1"
+        },
+        {
+          "command": "acadus.experiments.run",
+          "when": "view == acadus.experiments",
+          "group": "inline@1"
+        },
+        {
+          "command": "acadus.experiments.cancel",
+          "when": "view == acadus.experiments && viewItem == experiment.running",
+          "group": "1_run@2"
+        },
+        {
+          "command": "acadus.experiments.aggregate",
+          "when": "view == acadus.experiments",
+          "group": "1_run@3"
+        },
+        {
+          "command": "acadus.experiments.openFile",
+          "when": "view == acadus.experiments",
+          "group": "3_open@1"
+        },
+        {
+          "command": "acadus.experiments.openLogs",
+          "when": "view == acadus.experiments",
+          "group": "3_open@2"
+        },
+        {
+          "command": "acadus.trajectory.show",
+          "when": "view == acadus.experiments && viewItem == experiment.withIdea",
+          "group": "4_ideas@1"
+        },
+        {
+          "command": "acadus.zotero.addToBibliography",
+          "when": "view == acadus.zotero",
+          "group": "inline@1"
+        },
+        {
+          "command": "acadus.zotero.removeFromBibliography",
+          "when": "view == acadus.zotero",
+          "group": "1_bib@2"
+        },
+        {
+          "command": "acadus.zotero.openInZotero",
+          "when": "view == acadus.zotero",
+          "group": "2_open@1"
+        },
+        {
+          "command": "acadus.zotero.openDoi",
+          "when": "view == acadus.zotero",
+          "group": "2_open@2"
+        }
+      ],
+      "editor/context": [
+        {
+          "command": "acadus.regenerateElement",
+          "when": "editorLangId == latex && acadus.caretOnBinding",
+          "group": "acadus@0"
+        },
+        {
+          "command": "acadus.bindFigure",
+          "when": "editorLangId == latex && acadus.caretOnIncludegraphics",
+          "group": "acadus@1"
+        },
+        {
+          "command": "acadus.toggleBold",
+          "when": "editorLangId == latex",
+          "group": "acadus@2"
+        },
+        {
+          "command": "acadus.toggleItalic",
+          "when": "editorLangId == latex",
+          "group": "acadus@3"
+        },
+        {
+          "command": "acadus.toggleUnderline",
+          "when": "editorLangId == latex",
+          "group": "acadus@4"
+        },
+        {
+          "command": "acadus.toggleLink",
+          "when": "editorLangId == latex",
+          "group": "acadus@5"
+        }
+      ],
+      "editor/title": [
+        {
+          "command": "acadus.openPdfPreview",
+          "when": "editorLangId == latex",
+          "group": "navigation@1"
+        },
+        {
+          "command": "acadus.compile",
+          "when": "editorLangId == latex && acadus.hasManifest",
+          "group": "navigation@2"
+        },
+        {
+          "command": "acadus.knowledgeBase.reload",
+          "when": "activeWebviewPanelId == acadus.knowledgeBase",
+          "group": "navigation@1"
+        },
+        {
+          "command": "acadus.knowledgeBase.openInBrowser",
+          "when": "activeWebviewPanelId == acadus.knowledgeBase",
+          "group": "navigation@2"
+        }
+      ],
+      "editor/title/context": [
+        {
+          "command": "acadus.trajectory.showForFile",
+          "when": "acadus.hasAcadusDir && resourcePath =~ /[\\\\/]\\.acadus[\\\\/](plans[\\\\/][^\\\\/]+\\.md|implementations[\\\\/][^\\\\/]+\\.json|experiments[\\\\/][^\\\\/]+\\.yaml)$/",
+          "group": "acadus@1"
+        }
+      ],
+      "explorer/context": [
+        {
+          "command": "acadus.registerProducer",
+          "when": "resourceExtname == .py && acadus.hasAcadusDir",
+          "group": "acadus@1"
+        },
+        {
+          "command": "acadus.knowledgeBase.add",
+          "when": "acadus.kbPresent && !acadus.kbIsServer && resourceExtname =~ /^\\.(pdf|bib)$/i",
+          "group": "acadus@2"
+        },
+        {
+          "command": "acadus.trajectory.showForFile",
+          "when": "acadus.hasAcadusDir && resourcePath =~ /[\\\\/]\\.acadus[\\\\/](plans[\\\\/][^\\\\/]+\\.md|implementations[\\\\/][^\\\\/]+\\.json|experiments[\\\\/][^\\\\/]+\\.yaml)$/",
+          "group": "acadus@3"
+        },
+        {
+          "submenu": "acadus.manuscriptFolderMenu",
+          "when": "explorerResourceIsFolder && resourcePath in acadus.manuscriptRootPaths",
+          "group": "acadus@4"
+        }
+      ],
+      "acadus.menu": [
+        {
+          "command": "acadus.initializeProject",
+          "group": "1_project@1"
+        },
+        {
+          "command": "acadus.migrateTemplate",
+          "when": "acadus.hasAcadusDir",
+          "group": "1_project@2"
+        },
+        {
+          "command": "acadus.reindexProject",
+          "when": "acadus.hasManifest",
+          "group": "1_project@3"
+        },
+        {
+          "command": "acadus.regenerateAllStale",
+          "when": "acadus.hasManifest",
+          "group": "2_results@1"
+        },
+        {
+          "command": "acadus.regenerateElement",
+          "when": "acadus.caretOnBinding",
+          "group": "2_results@2"
+        },
+        {
+          "command": "acadus.propagateFromOutputs",
+          "when": "acadus.hasManifest",
+          "group": "2_results@3"
+        },
+        {
+          "command": "acadus.registerProducer",
+          "when": "acadus.hasAcadusDir",
+          "group": "2_results@4"
+        },
+        {
+          "command": "acadus.compile",
+          "when": "acadus.hasManifest",
+          "group": "3_manuscript@1"
+        },
+        {
+          "command": "acadus.bindFigure",
+          "when": "acadus.caretOnIncludegraphics",
+          "group": "3_manuscript@2"
+        },
+        {
+          "command": "acadus.checkCitations",
+          "when": "acadus.hasManifest && acadus.arsConfigured",
+          "group": "3_manuscript@3"
+        },
+        {
+          "command": "acadus.searchZoteroLibrary",
+          "when": "acadus.hasManifest",
+          "group": "4_literature@1"
+        },
+        {
+          "submenu": "acadus.knowledgeBaseMenu",
+          "group": "4_literature@2"
+        },
+        {
+          "command": "acadus.trajectory.show",
+          "when": "acadus.hasAcadusDir",
+          "group": "5_ideas@1"
+        },
+        {
+          "submenu": "acadus.implementationMenu",
+          "when": "acadus.hasAcadusDir",
+          "group": "5_ideas@2"
+        },
+        {
+          "command": "acadus.connectOverleaf",
+          "when": "acadus.hasAcadusDir",
+          "group": "6_overleaf@1"
+        },
+        {
+          "command": "acadus.pullFromOverleaf",
+          "when": "acadus.overleafConnected",
+          "group": "6_overleaf@2"
+        },
+        {
+          "command": "acadus.pushToOverleaf",
+          "when": "acadus.overleafConnected",
+          "group": "6_overleaf@3"
+        },
+        {
+          "command": "acadus.openSkillRegistry",
+          "when": "acadus.hasAcadusDir",
+          "group": "7_agents@1"
+        },
+        {
+          "command": "acadus.openSettings",
+          "group": "8_settings@1"
+        },
+        {
+          "command": "acadus.openDocs",
+          "group": "8_settings@2"
+        },
+        {
+          "command": "acadus.about",
+          "group": "8_settings@3"
+        }
+      ],
+      "acadus.knowledgeBaseMenu": [
+        {
+          "command": "acadus.knowledgeBase.open",
+          "group": "1_kb@1"
+        },
+        {
+          "command": "acadus.knowledgeBase.setUp",
+          "group": "1_kb@2"
+        },
+        {
+          "command": "acadus.knowledgeBase.openHosted",
+          "when": "acadus.kbHasHosted",
+          "group": "1_kb@3"
+        },
+        {
+          "command": "acadus.knowledgeBase.sync",
+          "when": "acadus.kbPresent && !acadus.kbIsServer",
+          "group": "1_kb@4"
+        },
+        {
+          "command": "acadus.knowledgeBase.pull",
+          "when": "acadus.kbHasUpstreams",
+          "group": "1_kb@5"
+        },
+        {
+          "command": "acadus.knowledgeBase.connectAgents",
+          "when": "acadus.kbPresent",
+          "group": "1_kb@6"
+        }
+      ],
+      "acadus.implementationMenu": [
+        {
+          "command": "acadus.implementation.planFromIdea",
+          "when": "acadus.hasAcadusDir",
+          "group": "1_implementation@1"
+        },
+        {
+          "command": "acadus.implementation.approvePlan",
+          "when": "acadus.hasAcadusDir",
+          "group": "1_implementation@2"
+        },
+        {
+          "command": "acadus.implementation.implementPlan",
+          "when": "acadus.hasAcadusDir",
+          "group": "1_implementation@3"
+        },
+        {
+          "command": "acadus.implementation.review",
+          "when": "acadus.hasAcadusDir",
+          "group": "1_implementation@4"
+        },
+        {
+          "command": "acadus.implementation.markImplemented",
+          "when": "acadus.hasAcadusDir",
+          "group": "1_implementation@5"
+        }
+      ],
+      "acadus.manuscriptFolderMenu": [
+        {
+          "command": "acadus.connectOverleaf",
+          "group": "1_overleaf@1"
+        },
+        {
+          "command": "acadus.pullFromOverleaf",
+          "when": "acadus.overleafConnected",
+          "group": "1_overleaf@2"
+        },
+        {
+          "command": "acadus.pushToOverleaf",
+          "when": "acadus.overleafConnected",
+          "group": "1_overleaf@3"
+        },
+        {
+          "command": "acadus.regenerateAllStale",
+          "group": "2_results@1"
+        },
+        {
+          "command": "acadus.checkCitations",
+          "when": "acadus.arsConfigured",
+          "group": "2_results@2"
+        }
+      ]
+    },
+    "keybindings": [
+      {
+        "command": "acadus.toggleBold",
+        "key": "ctrl+shift+b",
+        "mac": "cmd+shift+b",
+        "when": "editorLangId == latex && editorTextFocus && !editorReadonly"
+      },
+      {
+        "command": "acadus.toggleItalic",
+        "key": "ctrl+i",
+        "mac": "cmd+i",
+        "when": "editorLangId == latex && editorTextFocus && !editorReadonly"
+      },
+      {
+        "command": "acadus.toggleUnderline",
+        "key": "ctrl+u",
+        "mac": "cmd+u",
+        "when": "editorLangId == latex && editorTextFocus && !editorReadonly"
+      },
+      {
+        "command": "acadus.toggleLink",
+        "key": "ctrl+alt+shift+r",
+        "mac": "cmd+alt+shift+r",
+        "when": "editorLangId == latex && editorTextFocus && !editorReadonly"
+      }
+    ],
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "acadus",
+          "title": "Acadus",
+          "icon": "media/acadus.svg"
+        }
+      ]
+    },
+    "views": {
+      "acadus": [
+        {
+          "id": "acadus.overview",
+          "name": "Overview",
+          "type": "webview",
+          "when": "acadus.hasManifest"
+        },
+        {
+          "id": "acadus.provenance",
+          "name": "Provenance"
+        },
+        {
+          "id": "acadus.issues",
+          "name": "Issues",
+          "type": "webview",
+          "when": "acadus.hasManifest"
+        },
+        {
+          "id": "acadus.runs",
+          "name": "Runs",
+          "type": "webview",
+          "when": "acadus.hasManifest"
+        },
+        {
+          "id": "acadus.experiments",
+          "name": "Experiments",
+          "type": "webview",
+          "when": "acadus.hasManifest"
+        },
+        {
+          "id": "acadus.zotero",
+          "name": "Zotero",
+          "type": "webview",
+          "when": "acadus.hasManifest"
+        }
+      ]
+    },
+    "viewsWelcome": [
+      {
+        "view": "acadus.provenance",
+        "contents": "Open a folder to use Acadus. It keeps a LaTeX manuscript in step with the Python code that produced its results.\n[Open Folder](command:workbench.action.files.openFolder)",
+        "when": "workspaceFolderCount == 0"
+      },
+      {
+        "view": "acadus.provenance",
+        "contents": "Acadus keeps a LaTeX manuscript in step with the Python code that produced its results. This folder has no Acadus project yet.\n[Initialize Research Project](command:acadus.initializeProject)\nIf you used Acadus in PyCharm, [import its settings](command:acadus.importPyCharmSettings).\n[Open the Get Started walkthrough](command:workbench.action.openWalkthrough?%22JetBrains-Research.acadus%23acadus.getStarted%22)\n[Read the documentation](command:acadus.openDocs)",
+        "when": "workspaceFolderCount > 0 && !acadus.hasManifest"
+      },
+      {
+        "view": "acadus.experiments",
+        "contents": "Experiments need the acadus-exp runner. This project uses the built-in runner.\n[Open Acadus Settings](command:acadus.openSettings)",
+        "when": "acadus.hasManifest && !acadus.runnerIsExp"
+      }
+    ],
+    "walkthroughs": [
+      {
+        "id": "acadus.getStarted",
+        "title": "Get Started with Acadus",
+        "description": "Set up a project, bind a result to the manuscript and keep the PDF honest.",
+        "steps": [
+          {
+            "id": "acadus.step.initialize",
+            "title": "Initialize the project",
+            "description": "Create the `.acadus` folder, the manuscript folder and an example producer in this folder.\n[Initialize Research Project](command:acadus.initializeProject)",
+            "media": {
+              "markdown": "media/walkthrough/initialize.md"
+            },
+            "completionEvents": [
+              "onContext:acadus.hasManifest"
+            ]
+          },
+          {
+            "id": "acadus.step.settings",
+            "title": "Review your settings",
+            "description": "Check the LaTeX engine, the AI rewrite backend and the runner. Coming from PyCharm? Import the settings you had there.\n[Open Acadus Settings](command:acadus.openSettings)\n[Import Settings from PyCharm](command:acadus.importPyCharmSettings)",
+            "media": {
+              "markdown": "media/walkthrough/settings.md"
+            },
+            "completionEvents": [
+              "onCommand:acadus.openSettings",
+              "onCommand:acadus.importPyCharmSettings"
+            ]
+          },
+          {
+            "id": "acadus.step.toolchain",
+            "title": "Check your LaTeX toolchain",
+            "description": "Acadus compiles the manuscript with latexmk. Check that it is installed, or open the install page for your system.\n[Validate LaTeX Toolchain](command:acadus.latex.validateToolchain)",
+            "media": {
+              "markdown": "media/walkthrough/toolchain.md"
+            },
+            "completionEvents": [
+              "onCommand:acadus.latex.validateToolchain"
+            ]
+          },
+          {
+            "id": "acadus.step.producer",
+            "title": "Register a producer",
+            "description": "A producer is a script that writes a figure or a number. Pick a Python file and declare what it writes.\n[Register as Producer](command:acadus.registerProducer)",
+            "media": {
+              "markdown": "media/walkthrough/producer.md"
+            },
+            "completionEvents": [
+              "onCommand:acadus.registerProducer"
+            ]
+          },
+          {
+            "id": "acadus.step.bind",
+            "title": "Bind a value in the manuscript",
+            "description": "Put `\\acadusvalue{id}` where a number belongs, or bind a figure with a `% acadus:figure id=...` comment above `\\includegraphics`.",
+            "media": {
+              "markdown": "media/walkthrough/bind.md"
+            },
+            "completionEvents": [
+              "onCommand:acadus.bindFigure"
+            ]
+          },
+          {
+            "id": "acadus.step.regenerate",
+            "title": "Regenerate and review",
+            "description": "Run the stale producers. Acadus proposes the changed sentences and you approve each one.\n[Regenerate All Stale Artifacts](command:acadus.regenerateAllStale)",
+            "media": {
+              "markdown": "media/walkthrough/regenerate.md"
+            },
+            "completionEvents": [
+              "onCommand:acadus.regenerateAllStale"
+            ]
+          },
+          {
+            "id": "acadus.step.compile",
+            "title": "Compile the PDF",
+            "description": "Compile the manuscript and open the preview next to the source.\n[Compile Manuscript](command:acadus.compile)",
+            "media": {
+              "markdown": "media/walkthrough/compile.md"
+            },
+            "completionEvents": [
+              "onCommand:acadus.compile"
+            ]
+          },
+          {
+            "id": "acadus.step.knowledgeBase",
+            "title": "Start a literature knowledge base (optional)",
+            "description": "Collect the papers behind the manuscript in an acadus-kb knowledge base.\n[Set Up Literature Knowledge Base](command:acadus.knowledgeBase.setUp)",
+            "media": {
+              "markdown": "media/walkthrough/knowledge-base.md"
+            },
+            "completionEvents": [
+              "onCommand:acadus.knowledgeBase.setUp"
+            ]
+          }
+        ]
       }
     ]
   },
@@ -44,7 +1917,9 @@
     "build:prod": "node esbuild.mjs --production",
     "watch": "node esbuild.mjs --watch",
     "test:integration": "node out/test/runTest.js",
-    "package": "node ../../scripts/package-vsix.mjs"
+    "package": "node ../../scripts/package-vsix.mjs",
+    "generate": "node ../../scripts/generate-package-json.mjs",
+    "generate:check": "node ../../scripts/generate-package-json.mjs --check"
   },
   "devDependencies": {
     "@acadus/core": "*",

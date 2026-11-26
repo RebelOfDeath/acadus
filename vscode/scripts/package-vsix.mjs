@@ -18,6 +18,7 @@ const allowed = [
   /^extension\/changelog\.md$/i,
   /^extension\/dist\/extension\.js$/,
   /^extension\/media\/(?!.*\.map$).+/,
+  /^extension\/dist\/resources\/.+/,
 ];
 /** Size budget for the whole VSIX. Raise it on purpose when a workstream adds bundled resources. */
 const maxVsixBytes = 2 * 1024 * 1024;
