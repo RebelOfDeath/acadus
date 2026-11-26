@@ -1,10 +1,24 @@
 import {
   createAgentRegistration,
   InterpreterLocatorKey,
+  ManifestReaderKey,
+  type ServiceKey,
   registerGitServices,
+  registerGraphServices,
+  registerGroundingServices,
   registerImplementationServices,
+  registerLatexServices,
+  registerManifestServices,
+  registerMigrationServices,
+  registerOverleafServices,
+  registerPropagationServices,
+  registerPythonServices,
   registerRecordServices,
+  registerReferencesServices,
   registerRunFormatServices,
+  registerScaffoldServices,
+  registerSkillServices,
+  registerStalenessServices,
   registerAiServices,
   registerConfigServices,
   type ServiceRegistration,
@@ -23,6 +37,22 @@ import { createVscodePythonPort } from '../python/vscodePythonPort';
  *
  * Factories run on the first `get` and must not start work, so a long list costs nothing at activation.
  */
+/**
+ * A registration without some of its keys. The implementation area registers a stand-in manifest reader
+ * under the key that C2's reader owns, and a workspace composes one of the two.
+ */
+function withoutKeys(
+  registration: ServiceRegistration,
+  skipped: readonly ServiceKey<unknown>[],
+): ServiceRegistration {
+  return (registry) =>
+    registration({
+      register: (key, factory) => {
+        if (!skipped.some((s) => s.id === key.id)) registry.register(key, factory);
+      },
+    });
+}
+
 export const CORE_REGISTRATIONS: readonly ServiceRegistration[] = [
   // C4: the layered configuration, the agent service with its engines, the AI rewrite service.
   registerConfigServices,
@@ -38,7 +68,22 @@ export const CORE_REGISTRATIONS: readonly ServiceRegistration[] = [
       InterpreterLocatorKey,
       (workspace) => new PythonInterpreterLocator(workspace, createVscodePythonPort()),
     ),
-  // C8: implementation records, plans and flows.
-  registerImplementationServices,
-  // C2, C3, C5, C6, C7: add the registration of each area here when it lands on main.
+  // C2: manifest, graph, staleness, Python artifact detection.
+  registerManifestServices,
+  registerGraphServices,
+  registerStalenessServices,
+  registerPythonServices,
+  // C3: LaTeX, propagation, grounding.
+  registerLatexServices,
+  registerPropagationServices,
+  registerGroundingServices,
+  // C7: references, Overleaf, scaffold, migration, skills.
+  registerReferencesServices,
+  registerOverleafServices,
+  registerScaffoldServices,
+  registerMigrationServices,
+  registerSkillServices,
+  // C8: implementation records, plans and flows. Its stand-in manifest reader is left out; C2's is used.
+  withoutKeys(registerImplementationServices, [ManifestReaderKey]),
+  // C5 and C6: add the registration of each area here when it lands on main.
 ];
