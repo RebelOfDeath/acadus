@@ -26,6 +26,11 @@ export interface Column<Row> {
   /** The narrowest the column gets, in pixels (default 56). */
   readonly minWidth?: number;
   readonly align?: 'end';
+  /**
+   * The column shows only when the table is at least this wide, in pixels. A narrow sidebar then keeps the
+   * columns that matter and leaves the rest to the row tooltip.
+   */
+  readonly minTableWidth?: number;
 }
 
 export interface TableProps<Row> {
@@ -69,17 +74,21 @@ const HEADER_HEIGHT = 22;
  * names the active row, the pattern of the WAI-ARIA grid.
  */
 export function Table<Row>(props: TableProps<Row>) {
-  const { columns, rowKey, multiple = false, rowHeight = 24 } = props;
+  const { rowKey, multiple = false, rowHeight = 24 } = props;
   const id = useId();
   const viewport = useRef<HTMLDivElement>(null);
   const grid = useRef<HTMLDivElement>(null);
-  const [scroll, setScroll] = useState({ top: 0, height: 0 });
+  const [scroll, setScroll] = useState({ top: 0, height: 0, width: 0 });
+  // Before the first measurement (and in a test DOM) the width is 0 and every column shows.
+  const columns = props.columns.filter(
+    (column) => !column.minTableWidth || scroll.width === 0 || scroll.width >= column.minTableWidth,
+  );
 
   const rows = useMemo(() => {
     const valueOf = (row: Row, column: string) =>
-      columns.find((c) => c.id === column)?.sortValue?.(row);
+      props.columns.find((c) => c.id === column)?.sortValue?.(row);
     return sortRows(props.rows, props.sort, valueOf);
-  }, [props.rows, props.sort, columns]);
+  }, [props.rows, props.sort, props.columns]);
   const keys = useMemo(() => rows.map(rowKey), [rows, rowKey]);
   const byKey = useMemo(() => new Map(rows.map((row) => [rowKey(row), row])), [rows, rowKey]);
 
@@ -112,7 +121,12 @@ export function Table<Row>(props: TableProps<Row>) {
   useLayoutEffect(() => {
     const element = viewport.current;
     if (!element) return;
-    const measure = () => setScroll({ top: element.scrollTop, height: element.clientHeight });
+    const measure = () =>
+      setScroll({
+        top: element.scrollTop,
+        height: element.clientHeight,
+        width: element.clientWidth,
+      });
     measure();
     if (typeof ResizeObserver === 'undefined') return;
     const observer = new ResizeObserver(measure);
@@ -271,7 +285,11 @@ export function Table<Row>(props: TableProps<Row>) {
         ref={viewport}
         onScroll={(event) => {
           const element = event.currentTarget;
-          setScroll({ top: element.scrollTop, height: element.clientHeight });
+          setScroll({
+            top: element.scrollTop,
+            height: element.clientHeight,
+            width: element.clientWidth,
+          });
         }}
       >
         <div class="acadus-grid__content" style={{ minWidth: `${totalWidth}px` }}>

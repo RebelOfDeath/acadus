@@ -22,5 +22,8 @@
   "exports": {
     "./protocol": "./src/protocol/index.ts",
     "./views/*": "./src/views/*.ts"
-  }
+  },
+  "sideEffects": [
+    "**/*.css"
+  ]
 }

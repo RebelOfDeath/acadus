@@ -1,7 +1,11 @@
 import { useState } from 'preact/hooks';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act } from 'preact/test-utils';
-import { Button, Checkbox, LinkButton, Select, TextField } from '../../src/kit/components/forms';
+import { Button } from '../../src/kit/components/Button';
+import { Checkbox } from '../../src/kit/components/Checkbox';
+import { LinkButton } from '../../src/kit/components/LinkButton';
+import { Select } from '../../src/kit/components/Select';
+import { TextField } from '../../src/kit/components/TextField';
 import { mount, press, type Mounted } from '../helpers';
 
 let view: Mounted | undefined;
@@ -13,7 +17,14 @@ afterEach(() => {
 
 describe('form controls', () => {
   it('registers the editor-styled elements', async () => {
-    view = await mount(<Button>OK</Button>);
+    view = await mount(
+      <div>
+        <Button>OK</Button>
+        <TextField label="a" value="" onInput={() => {}} />
+        <Checkbox label="b" checked={false} onChange={() => {}} />
+        <Select label="c" value="1" options={[{ value: '1', label: 'One' }]} onChange={() => {}} />
+      </div>,
+    );
     for (const tag of [
       'vscode-button',
       'vscode-textfield',

@@ -32,6 +32,8 @@ export interface FactsPort {
   /** Whether the PDF matches the propagated values, or `undefined` when it cannot be told. */
   pdfCurrent(): Promise<boolean | undefined>;
   knowledgeBase(): Promise<KnowledgeBaseFacts | undefined>;
+  /** C7 `PaperTemplate.fromId(id).displayName`: the name of a venue template for the Overview. */
+  templateName(id: string): string;
 }
 
 /** A run as the Runs view shows it. Built from a record by `RunEntry` helpers. */
@@ -58,6 +60,8 @@ export interface RunEntry {
 export interface RunsPort {
   /** Newest first, at most `limit`. Records that cannot be read are left out. */
   list(limit: number): Promise<readonly RunEntry[]>;
+  /** The record of one run, or `undefined`. */
+  find(runId: string): Promise<RunEntry | undefined>;
   /** Whether a record is `queued` or `running`. Reads files and starts no process. */
   hasActive(): Promise<boolean>;
   cancel(runId: string): Promise<{ ok: boolean; message?: string }>;

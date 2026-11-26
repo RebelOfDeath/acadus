@@ -26,6 +26,7 @@ export abstract class ViewController<P extends ProtocolSpec> {
   private dirty = false;
   private ready = false;
   private disposed = false;
+  private readonly owned: { dispose(): void }[] = [];
 
   constructor(
     private readonly webview: WebviewLike,
@@ -41,7 +42,7 @@ export abstract class ViewController<P extends ProtocolSpec> {
       requests: {
         ...this.requests(),
         command: commandHandler((id, args) => this.env.execute(id, args)),
-      },
+      } as RequestHandlers<WithCommon<P>>,
       notifications: {
         ready: () => {
           this.ready = true;
@@ -49,10 +50,16 @@ export abstract class ViewController<P extends ProtocolSpec> {
           void this.pushSafely();
         },
         ...this.notifications(),
-      } as NotificationHandlers<WithCommon<P>>,
+      },
       log: this.env.log,
     });
     return this;
+  }
+
+  /** Dispose `item` with the controller. Returns it. */
+  protected track<T extends { dispose(): void }>(item: T): T {
+    this.owned.push(item);
+    return item;
   }
 
   /** The handlers of the view's own requests (everything but `command`). */
@@ -90,6 +97,7 @@ export abstract class ViewController<P extends ProtocolSpec> {
 
   dispose(): void {
     this.disposed = true;
+    for (const item of this.owned.splice(0)) item.dispose();
     this.endpoint?.dispose();
   }
 

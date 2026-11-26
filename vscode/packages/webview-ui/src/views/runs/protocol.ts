@@ -35,6 +35,8 @@ export interface RunsState {
   readonly runs: readonly RunRow[];
   /** Whether more records exist than the 200 shown. */
   readonly truncated: boolean;
+  /** A one-time hint to show (parity item XC-26), or `undefined`. */
+  readonly hint?: string;
 }
 
 export type RunsProtocol = WithCommon<{
