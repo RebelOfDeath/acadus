@@ -3,10 +3,12 @@ import { MANIFEST_PATH } from '@acadus/core';
 import { CommandRegistry } from './commands/CommandRegistry';
 import { HANDLER_SOURCES } from './commands/handlers';
 import { COMMANDS, commandTitle } from './contributes/commands';
+import { Notifications } from './notifications';
 import { createSharedPlatform } from './platform/createPlatform';
 import type { AcadusShell } from './shell/AcadusShell';
 import { FEATURE_ACTIVATORS } from './shell/features';
 import { CORE_REGISTRATIONS } from './shell/registrations';
+import { StartupRunner } from './shell/startup';
 import { registerPlaceholderViews } from './shell/views';
 import { StatusBar } from './status/StatusBar';
 import { ContextKeys } from './workspaces/ContextKeys';
@@ -20,6 +22,8 @@ export interface AcadusApi {
   readonly activationMs: number;
   /** Time from the start of the extension host to the end of `activate`, in milliseconds. */
   readonly hostUptimeMs: number;
+  /** Milliseconds spent in each step of `activate`, in order. Read it when the activation budget is at risk. */
+  readonly activationPhases: Readonly<Record<string, number>>;
   /** The shell, for the integration tests and for the workstreams' own tests. Not a public API. */
   readonly shell: AcadusShell;
   /** The status bar item's current content. */
@@ -31,10 +35,18 @@ export const ACTIVATION_BUDGET_MS = 50;
 
 export async function activate(context: vscode.ExtensionContext): Promise<AcadusApi> {
   const started = performance.now();
+  const phases: Record<string, number> = {};
+  let last = started;
+  const mark = (name: string): void => {
+    const now = performance.now();
+    phases[name] = Math.round((now - last) * 100) / 100;
+    last = now;
+  };
   const version = String((context.extension.packageJSON as { version: string }).version);
 
   const { platform, subscriptions } = createSharedPlatform(context);
   context.subscriptions.push(...subscriptions);
+  mark('shared platform');
   const keys = new ContextKeys();
   const workspaces = new WorkspaceManager(platform, context, CORE_REGISTRATIONS, keys);
   context.subscriptions.push(workspaces);
@@ -53,12 +65,24 @@ export async function activate(context: vscode.ExtensionContext): Promise<Acadus
     resolver: workspaces.resolver,
     commands,
     contextKeys: keys,
+    notifications: new Notifications({
+      prompts: platform.prompts,
+      log: platform.log,
+      runCommand: (id, ...args) => vscode.commands.executeCommand(id, ...args),
+      openFile: async (path, line) => {
+        const position = line === undefined ? undefined : new vscode.Position(line - 1, 0);
+        await vscode.window.showTextDocument(vscode.Uri.file(path), {
+          ...(position ? { selection: new vscode.Range(position, position) } : {}),
+        });
+      },
+    }),
     claimView(viewId) {
       claimed.add(viewId);
       return new vscode.Disposable(() => claimed.delete(viewId));
     },
   };
 
+  mark('shell');
   for (const source of HANDLER_SOURCES) commands.add(source);
   for (const spec of COMMANDS) {
     context.subscriptions.push(
@@ -73,28 +97,36 @@ export async function activate(context: vscode.ExtensionContext): Promise<Acadus
     );
   }
 
+  mark('commands');
   // The folder scan is the only awaited work: one stat per folder. Everything else is lazy.
   await workspaces.start();
+  mark('folder scan');
 
   for (const activator of FEATURE_ACTIVATORS) {
     const disposable = activator(shell);
     if (disposable) context.subscriptions.push(disposable);
   }
+  mark('features');
   context.subscriptions.push(...registerPlaceholderViews(claimed));
   const statusBar = new StatusBar(workspaces);
   context.subscriptions.push(statusBar);
+  const startup = new StartupRunner(shell);
+  context.subscriptions.push(startup);
+  startup.start();
+  mark('status bar and startup');
 
   const activationMs = Math.round((performance.now() - started) * 100) / 100;
   const hostUptimeMs = Math.round(process.uptime() * 1000);
   const tracked = workspaces.list().length;
   platform.log.info(
     `Acadus ${version} activated in ${activationMs} ms, ${hostUptimeMs} ms after the extension host started. ` +
-      `${tracked} folder${tracked === 1 ? '' : 's'} with ${MANIFEST_PATH}.`,
+      `${tracked} folder${tracked === 1 ? '' : 's'} with ${MANIFEST_PATH}. Steps: ${JSON.stringify(phases)}.`,
   );
   return {
     version,
     activationMs,
     hostUptimeMs,
+    activationPhases: phases,
     shell,
     statusBar: () => statusBar.current(),
   };

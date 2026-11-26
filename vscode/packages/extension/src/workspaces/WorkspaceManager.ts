@@ -41,15 +41,6 @@ export interface WorkspaceChange {
   readonly removed: readonly AcadusWorkspace[];
 }
 
-async function exists(uri: vscode.Uri, type: vscode.FileType): Promise<boolean> {
-  try {
-    const stat = await vscode.workspace.fs.stat(uri);
-    return (stat.type & type) !== 0;
-  } catch {
-    return false;
-  }
-}
-
 /**
  * One {@link AcadusWorkspace} per workspace folder that has `.acadus/manifest.yaml`, created when the folder
  * is added or gets a manifest and disposed when it is removed (parity items XC-37, XC-47, XC-48).
@@ -115,7 +106,8 @@ export class WorkspaceManager implements vscode.Disposable {
 
   private async scanAll(): Promise<void> {
     await Promise.all((vscode.workspace.workspaceFolders ?? []).map((folder) => this.add(folder)));
-    await this.refreshKeys();
+    // The context keys follow a moment later; nothing waits for them.
+    void this.refreshKeys();
   }
 
   /** The workspaces of folders that have a manifest. */
@@ -191,15 +183,15 @@ export class WorkspaceManager implements vscode.Disposable {
 
   /** Look at the folder once and set up whatever its state calls for. */
   private async detect(entry: Entry): Promise<void> {
+    // Through the node file system seam: the extension host runs where the files are, and a stat there is
+    // a local call, where the editor's file system API is a round trip to the main process.
+    const { fs } = this.shared;
     const [dir, manifest] = await Promise.all([
-      exists(vscode.Uri.joinPath(entry.folder.uri, '.acadus'), vscode.FileType.Directory),
-      exists(
-        vscode.Uri.joinPath(entry.folder.uri, ...MANIFEST_PATH.split('/')),
-        vscode.FileType.File,
-      ),
+      fs.stat(entry.workspace.resolve('.acadus')),
+      fs.stat(entry.workspace.resolve(MANIFEST_PATH)),
     ]);
-    entry.hasAcadusDir = dir;
-    this.setManifest(entry, manifest);
+    entry.hasAcadusDir = dir?.type === 'directory';
+    this.setManifest(entry, manifest?.type === 'file');
     // Keep the sentinels for the whole life of the folder: they cost two inotify-style watches, and they are
     // how a folder without a manifest notices that Initialize created one.
     entry.sentinels ??= this.watchSentinels(entry);

@@ -249,7 +249,11 @@ export class VsCodeLmEngine implements AgentEngine {
     };
   }
 
-  submit(job: AgentJob, resolvedModel: string | null, _workspace?: AcadusWorkspace | null): AgentHandle {
+  submit(
+    job: AgentJob,
+    resolvedModel: string | null,
+    _workspace?: AcadusWorkspace | null,
+  ): AgentHandle {
     const jobId = job.id ?? newJobId(job.role, this.clock.now());
     const refusal = unsupportedReason(job);
     if (refusal) return settledHandle(jobId, failed(refusal));
@@ -272,11 +276,11 @@ export class VsCodeLmEngine implements AgentEngine {
       };
       try {
         const stream = this.port.send({
-            model,
-            messages: messagesFor(job),
-            justification: `Acadus runs the ${job.role} job on this model.`,
-            token,
-          });
+          model,
+          messages: messagesFor(job),
+          justification: `Acadus runs the ${job.role} job on this model.`,
+          token,
+        });
         const iterator = stream[Symbol.asyncIterator]();
         for (;;) {
           const next = await nextOrCancelled(iterator, token);

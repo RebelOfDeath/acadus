@@ -58,6 +58,8 @@ export function isRelevantChange(
   if (ACADUS_NOISE_FILES.has(relative)) return false;
   if (ACADUS_NOISE_FOLDERS.some((folder) => relative.startsWith(folder))) return false;
   const name = relative.slice(relative.lastIndexOf('/') + 1);
+  // The folder itself (created or deleted) is as irrelevant as what is inside it.
+  if (IGNORED_FOLDER_NAMES.has(name)) return false;
   if (ATOMIC_TEMP.test(name)) return false;
   if (name === '.DS_Store') return false;
   if (relative.startsWith('.acadus/')) return true;

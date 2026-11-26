@@ -11,5 +11,20 @@ import type { FeatureActivator } from './AcadusShell';
  * `shell.claimView`). Heavy modules are imported lazily inside it.
  */
 export const FEATURE_ACTIVATORS: readonly FeatureActivator[] = [
+  // E1: the vscode-lm engine. Loaded after activation so the language model API is not touched at startup.
+  (shell) => {
+    let activation: { dispose(): void } | undefined;
+    let disposed = false;
+    void import('../lm').then(({ activateLmEngine }) => {
+      if (disposed) return;
+      activation = activateLmEngine(shell);
+    });
+    return {
+      dispose: () => {
+        disposed = true;
+        activation?.dispose();
+      },
+    };
+  },
   // import { activateEditor } from '../editor';  -> activateEditor,
 ];
