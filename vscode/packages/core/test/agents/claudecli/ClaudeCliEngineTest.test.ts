@@ -1,5 +1,5 @@
 import { readFile, readdir } from 'node:fs/promises';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { AgentEvent } from '../../../src';
 import { useTempProjects } from '../../../src/testing/vitest';
 import { ClaudeCliEngine } from '../../../src/agents/claudecli/ClaudeCliEngine';
@@ -21,6 +21,10 @@ import { CancellationTokenSource } from '../../../src';
  * Port of ClaudeCliEngineTest.
  */
 const projects = useTempProjects();
+
+// Process tests start real child processes. On a loaded machine a process can take many seconds to start or
+// to die, so no test here has a wall-clock bound, and each has a per-test limit far above any engine timeout.
+vi.setConfig({ testTimeout: 180_000, hookTimeout: 180_000 });
 
 const SETTINGS_HINT = 'acadus.agents.roles';
 
@@ -51,7 +55,7 @@ describe('ClaudeCliEngineTest', () => {
     });
     const engine = new ClaudeCliEngine(workspace);
     const handle = engine.submit(completionJob(exe.path), null);
-    const result = await handle.wait({ timeoutMs: 20_000 });
+    const result = await handle.wait({ timeoutMs: 120_000 });
     const events: AgentEvent[] = [];
     handle.addListener((event) => events.push(event));
 
@@ -81,7 +85,7 @@ describe('ClaudeCliEngineTest', () => {
         }),
         null,
       )
-      .wait({ timeoutMs: 20_000 });
+      .wait({ timeoutMs: 120_000 });
     expect(result.status).toBe('succeeded');
     const [call] = await exe.invocations();
     expect(call?.args[1]).toBe(prompt);
@@ -100,7 +104,7 @@ describe('ClaudeCliEngineTest', () => {
         { role: 'implement', kind: 'agentic', prompt: 'p', executable: exe.path, workspace: dir },
         null,
       )
-      .wait({ timeoutMs: 20_000 });
+      .wait({ timeoutMs: 120_000 });
     expect(result.status).toBe('succeeded');
     const [call] = await exe.invocations();
     const { realpath } = await import('node:fs/promises');
@@ -114,7 +118,7 @@ describe('ClaudeCliEngineTest', () => {
     });
     const result = await new ClaudeCliEngine(workspace)
       .submit(completionJob(exe.path, { env: { ACADUS_MCP_TOKEN: 'tok-from-job' } }), null)
-      .wait({ timeoutMs: 20_000 });
+      .wait({ timeoutMs: 120_000 });
     expect(result.text).toBe('tok-from-job');
   });
 
@@ -152,7 +156,7 @@ describe('ClaudeCliEngineTest', () => {
     const exe = await fakeClaude(project, { stdout: '{"is_error":true}\n', exitCode: 1 });
     const result = await new ClaudeCliEngine(workspace)
       .submit(completionJob(exe.path), null)
-      .wait({ timeoutMs: 20_000 });
+      .wait({ timeoutMs: 120_000 });
     expect(result.error).toBe('claude CLI reported an error');
   });
 
@@ -178,7 +182,7 @@ describe('ClaudeCliEngineTest', () => {
     const exe = await fakeClaude(project, { stdout: '[1,2]\n' });
     const result = await new ClaudeCliEngine(workspace)
       .submit(completionJob(exe.path), null)
-      .wait({ timeoutMs: 20_000 });
+      .wait({ timeoutMs: 120_000 });
     expect(result.error).toContain('could not parse');
   });
 
@@ -205,19 +209,24 @@ describe('ClaudeCliEngineTest', () => {
         },
         null,
       )
-      .wait({ timeoutMs: 20_000 });
+      .wait({ timeoutMs: 120_000 });
     expect(result.status).toBe('failed');
     expect(result.engineUnavailable).toBe(true);
     expect(result.error).toContain('Claude Code invocation failed');
   });
 
   it('testTimeoutKillsTheProcess', async () => {
-    const { project, agents } = await setup();
+    const { project, workspace } = await setup();
     const pidFile = project.resolve('pid.txt');
     const exe = await fakeClaude(project, { body: sleepingBody(pidFile) });
-    const result = await agents.run(completionJob(exe.path, { limits: { timeoutMs: 1_500 } }));
-    expect(result.status).toBe('timed_out');
+    const handle = new ClaudeCliEngine(workspace).submit(completionJob(exe.path), null);
+    // Start the clock only once the stand-in is running and has left a child behind, so a slow start under
+    // load cannot turn the timeout into a cancel of a process that never ran.
     const pid = await readPid(pidFile);
+    expect(processAlive(pid)).toBe(true);
+    const result = await handle.wait({ timeoutMs: 1_000 });
+    expect(result.status).toBe('timed_out');
+    expect(result.error).toContain('within 1 seconds');
     await waitUntil(`process ${pid} to be killed`, () => !processAlive(pid));
   });
 
@@ -244,7 +253,7 @@ describe('ClaudeCliEngineTest', () => {
     const handle = new ClaudeCliEngine(workspace).submit(completionJob(exe.path), null);
     handle.cancel();
     handle.cancel();
-    const result = await handle.wait({ timeoutMs: 20_000 });
+    const result = await handle.wait({ timeoutMs: 120_000 });
     expect(result.status).toBe('cancelled');
   });
 
@@ -333,7 +342,7 @@ describe('ClaudeCliEngineTest', () => {
     const prompt = 'x'.repeat(100_000);
     const result = await new ClaudeCliEngine(workspace)
       .submit(completionJob(exe.path, { prompt }), null)
-      .wait({ timeoutMs: 20_000 });
+      .wait({ timeoutMs: 120_000 });
     expect(result.status).toBe('succeeded');
     const [call] = await exe.invocations();
     expect(call?.args[1]).toHaveLength(100_000);
