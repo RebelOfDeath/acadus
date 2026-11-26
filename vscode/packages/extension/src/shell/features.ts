@@ -1,5 +1,6 @@
 import { activateImplementation } from '../implementation';
 import { activateKnowledgeBase } from '../kb';
+import { activateReview } from '../review';
 import type { FeatureActivator } from './AcadusShell';
 
 /**
@@ -28,6 +29,8 @@ export const FEATURE_ACTIVATORS: readonly FeatureActivator[] = [
       },
     };
   },
+  // E5: the review editor behind Prompts.review. The forms load on their first command (handlers/index.ts).
+  activateReview,
   // import { activateEditor } from '../editor';  -> activateEditor,
   // E6: the knowledge base context keys, and the plan and record banners with the merged-branch offer.
   activateKnowledgeBase,

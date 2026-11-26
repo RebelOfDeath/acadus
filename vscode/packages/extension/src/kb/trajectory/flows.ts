@@ -7,7 +7,7 @@ import {
 } from '@acadus/core';
 import path from 'node:path';
 import { background, TitledNotifier } from '../background';
-import { showBranchDiff } from '../../implementation/branchDiff';
+import { showBranchDiff, type ShowReview } from '../../implementation/branchDiff';
 import { ideaChoice } from '../../implementation/flows';
 
 export const TRAJECTORY_TITLE = 'Idea trajectory';
@@ -24,6 +24,8 @@ export interface TrajectoryFlowEnvironment {
   showExperiment(id: string): boolean | PromiseLike<boolean>;
   /** Open the logs of a run. Resolves with `false` when the run has none. */
   openRunLogs(runId: string): boolean | PromiseLike<boolean>;
+  /** Show a diff for reading in the review editor (read-only). */
+  showReview: ShowReview;
 }
 
 function notifierOf(env: TrajectoryFlowEnvironment): TitledNotifier {
@@ -136,11 +138,16 @@ export async function openTrajectoryTarget(
       }
       return;
     case 'commit-diff': {
-      const shown = await showBranchDiff(env.workspace, env.workspace.root, {
-        base: target.base,
-        head: target.head,
-        title: `Idea trajectory: ${target.base.slice(0, 7)}..${target.head.slice(0, 7)}`,
-      });
+      const shown = await showBranchDiff(
+        env.workspace,
+        env.workspace.root,
+        {
+          base: target.base,
+          head: target.head,
+          title: `Idea trajectory: ${target.base.slice(0, 7)}..${target.head.slice(0, 7)}`,
+        },
+        env.showReview,
+      );
       if (shown.kind !== 'shown') {
         void notifier.notify(
           `No changes, or the commits are not in this repository: ${target.base.slice(0, 7)}..${target.head.slice(0, 7)}.`,

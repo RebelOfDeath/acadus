@@ -17,7 +17,7 @@ import {
   planPath,
 } from '@acadus/core';
 import { background, describeError, TitledNotifier } from '../kb/background';
-import { showBranchDiff } from './branchDiff';
+import { showBranchDiff, type ShowReview } from './branchDiff';
 
 export const IMPLEMENTATION_TITLE = 'Acadus implementation';
 
@@ -36,6 +36,8 @@ export interface ImplementationFlowEnvironment {
     plan: Plan,
     drafts: readonly ProposalDraft[],
   ): PromiseLike<readonly ProposalDraft[] | undefined>;
+  /** Show a diff for reading in the review editor (read-only: no accept controls, no result). */
+  showReview: ShowReview;
 }
 
 function parts(env: ImplementationFlowEnvironment) {
@@ -283,11 +285,16 @@ export async function reviewImplementation(
     void notifier.notify(`The branch ${record.branch} is gone.`, 'warning');
     return;
   }
-  const shown = await showBranchDiff(workspace, dir, {
-    base: record.base_commit,
-    head: tip,
-    title: `Implementation of ${planId}`,
-  });
+  const shown = await showBranchDiff(
+    workspace,
+    dir,
+    {
+      base: record.base_commit,
+      head: tip,
+      title: `Implementation of ${planId}`,
+    },
+    env.showReview,
+  );
   if (shown.kind === 'failed') void notifier.notify(shown.message, 'error');
   else if (shown.kind === 'empty') {
     void notifier.notify('The branch has no changes against its base commit.', 'warning');

@@ -49,7 +49,7 @@ export function credentialHelperArgs(): string[] {
 class OverleafSyncError extends Error {}
 
 /** The command that pulls and opens the conflict review again (the Pull command of the Overleaf section). */
-export const OVERLEAF_RESOLVE_COMMAND = 'Acadus: Sync Overleaf Now';
+export const OVERLEAF_RESOLVE_COMMAND = 'Acadus: Pull from Overleaf';
 
 /**
  * Why a push sent nothing, for the caller to show. A push stops at unresolved conflicts so it cannot overwrite

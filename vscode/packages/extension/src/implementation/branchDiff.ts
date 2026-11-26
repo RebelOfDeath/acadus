@@ -1,5 +1,8 @@
-import { type AcadusWorkspace, GitWork, type ReviewFile } from '@acadus/core';
+import { type AcadusWorkspace, GitWork, type ReviewFile, type ReviewRequest } from '@acadus/core';
 import { background } from '../kb/background';
+
+/** Opens a review request for reading. The review editor in read-only mode resolves with nothing. */
+export type ShowReview = (request: ReviewRequest) => PromiseLike<unknown>;
 
 /** What to compare: two commits of the repository that holds `dir`. */
 export interface BranchDiffRequest {
@@ -40,14 +43,15 @@ export async function branchDiffFiles(
 }
 
 /**
- * Shows the changes between `base` and `head` in the review editor of `Prompts.review`, one entry per changed
- * file, the base on the current side and the branch on the incoming side. It is a way to read the change: the
- * result of the review is not applied anywhere, and nothing is merged.
+ * Shows the changes between `base` and `head` in the review editor, read-only (`show` opens it that way): one
+ * entry per changed file, the base on the current side and the branch on the incoming side. It is a way to read
+ * the change; nothing is applied and nothing is merged.
  */
 export async function showBranchDiff(
   workspace: AcadusWorkspace,
   dir: string,
   request: BranchDiffRequest,
+  show: ShowReview,
 ): Promise<BranchDiffResult> {
   const { prompts, process } = workspace.platform;
   const git = new GitWork(process, dir);
@@ -57,12 +61,10 @@ export async function showBranchDiff(
   if (prepared.kind === 'cancelled') return { kind: 'shown' };
   if (prepared.kind === 'failed') return { kind: 'failed', message: prepared.message };
   if (prepared.value.length === 0) return { kind: 'empty' };
-  await prompts.review({
+  await show({
     title: request.title,
-    summary: `Base ${request.base.slice(0, 8)} on the left, branch ${request.head.slice(0, 8)} on the right. Nothing is applied from this review.`,
+    summary: `Base ${request.base.slice(0, 8)} on the left, branch ${request.head.slice(0, 8)} on the right.`,
     files: prepared.value,
-    applyLabel: 'Done',
-    discardLabel: 'Close',
   });
   return { kind: 'shown' };
 }

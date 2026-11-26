@@ -1,12 +1,15 @@
 import {
   type AcadusWorkspace,
   type Disposable,
+  GraphProblemAnnouncementsKey,
   ProvenanceGraphServiceKey,
   StalenessDetectorKey,
 } from '@acadus/core';
 import { maybeOfferPyCharmImport } from '../import';
+import { applyTexExclusions } from '../latex/texExclusions';
 import { maybeHintMissingValuesFile } from '../notifications';
 import type { AcadusShell } from './AcadusShell';
+import { startChangeProcessing } from './changeProcessor';
 
 /**
  * One step of the sequence that runs when a folder with a manifest is tracked (parity item XC-47). The
@@ -41,6 +44,35 @@ const graphAndStaleness: StartupTask = {
   },
 };
 
+/** Hide what `files.exclude` and `search.exclude` hide from the walk for `.tex` files, before the first walk. */
+const texExclusions: StartupTask = {
+  name: 'LaTeX file exclusions',
+  run(shell, workspace) {
+    shell.context.subscriptions.push(applyTexExclusions(workspace));
+  },
+};
+
+/** Turn the problems that a graph rebuild announces into notifications (XC-04). */
+const graphProblems: StartupTask = {
+  name: 'graph problem notifications',
+  run(shell, workspace) {
+    workspace.tryGet(GraphProblemAnnouncementsKey)?.onDidAnnounceProblems(({ all }) => {
+      void shell.notifications.graphProblems(
+        workspace.root,
+        all.map((problem) => ({ message: problem.message, path: problem.path ?? null })),
+      );
+    });
+  },
+};
+
+/** React to file changes: graph, staleness and the PDF sync (XC-71). */
+const changeProcessing: StartupTask = {
+  name: 'file change processing',
+  run(shell, workspace) {
+    shell.context.subscriptions.push(startChangeProcessing(workspace));
+  },
+};
+
 const hintMissingValues: StartupTask = {
   name: 'missing values file hint',
   async run(shell, workspace) {
@@ -61,7 +93,10 @@ const offerPyCharmImport: StartupTask = {
  * step here and starts the work in the step, never in a service constructor.
  */
 export const STARTUP_TASKS: readonly StartupTask[] = [
+  texExclusions,
+  graphProblems,
   graphAndStaleness,
+  changeProcessing,
   hintMissingValues,
   offerPyCharmImport,
 ];

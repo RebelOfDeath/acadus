@@ -20,8 +20,8 @@ const allowed = [
   /^extension\/media\/(?!.*\.map$).+/,
   /^extension\/dist\/resources\/.+/,
 ];
-/** Size budget for the whole VSIX. Raise it on purpose when a workstream adds bundled resources. */
-const maxVsixBytes = 2 * 1024 * 1024;
+/** Size budget for the whole VSIX. Today the VSIX is about 0.75 MB with the core resources; the rest is headroom for the PDF viewer (pdf.js) and the webview apps. Raise it on purpose. */
+const maxVsixBytes = 6 * 1024 * 1024;
 
 function run(command, args, options = {}) {
   const result = spawnSync(command, args, { stdio: 'inherit', cwd: repoRoot, ...options });

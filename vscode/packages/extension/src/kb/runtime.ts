@@ -1,23 +1,50 @@
 import * as vscode from 'vscode';
 import { type AcadusWorkspace, KnowledgeBaseServiceKey, type Operation } from '@acadus/core';
 import type { AcadusShell } from '../shell/AcadusShell';
-import { showFeedbackForm } from '../implementation/FeedbackPanel';
+import { feedbackData, keptDrafts } from '../implementation/feedbackForm';
+import { registerForms, type FormsService } from '../forms';
+import { reviewServiceOf } from '../review';
+import type { ShowReview } from '../implementation/branchDiff';
 import type { ImplementationFlowEnvironment } from '../implementation/flows';
 import type { KbFlowEnvironment } from './flows';
 import { KnowledgeBaseTabs } from './KnowledgeBaseTabs';
 import type { TrajectoryFlowEnvironment } from './trajectory/flows';
 import { TrajectoryPanels } from './trajectory/TrajectoryPanels';
 
+/**
+ * Show a diff for reading: the review editor in read-only mode when the review feature is active, else the
+ * review of `Prompts` (which then offers its accept controls, and whose result is dropped).
+ */
+export function showReviewForReading(shell: AcadusShell): ShowReview {
+  return (request) => {
+    const service = reviewServiceOf(shell);
+    return service
+      ? service.review(request, { readOnly: true })
+      : shell.platform.prompts.review(request);
+  };
+}
+
 /** The editor-side objects of the knowledge base, the trajectory and the implementation features, made on first use. */
 export class KbRuntime implements vscode.Disposable {
   readonly tabs: KnowledgeBaseTabs;
   readonly trajectories: TrajectoryPanels;
+  private formsService: FormsService | undefined;
 
   constructor(private readonly shell: AcadusShell) {
     this.tabs = new KnowledgeBaseTabs(shell);
     this.trajectories = new TrajectoryPanels(shell, (workspace) =>
       trajectoryEnvironment(shell, workspace),
     );
+  }
+
+  /** The webview forms of the forms area (the feedback form), made on first use. */
+  get forms(): FormsService {
+    this.formsService ??= registerForms({
+      extensionUri: this.shell.context.extensionUri,
+      subscriptions: this.shell.context.subscriptions,
+      log: this.shell.log,
+    });
+    return this.formsService;
   }
 
   dispose(): void {
@@ -87,6 +114,7 @@ export function trajectoryEnvironment(
       if (!shell.commands.isWired('acadus.openRunLogs')) return false;
       return (await vscode.commands.executeCommand('acadus.openRunLogs', runId)) !== false;
     },
+    showReview: showReviewForReading(shell),
   };
 }
 
@@ -99,6 +127,8 @@ export function implementationEnvironment(
     listIdeas: (operation: Operation) =>
       workspace.get(KnowledgeBaseServiceKey).ideas(100, operation),
     openFile: openDocument,
-    feedbackForm: (plan, drafts) => showFeedbackForm(shell, plan, drafts),
+    feedbackForm: async (_plan, drafts) =>
+      keptDrafts(drafts, await kbRuntime(shell).forms.feedback(feedbackData(drafts))),
+    showReview: showReviewForReading(shell),
   };
 }

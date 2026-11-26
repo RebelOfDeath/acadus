@@ -1,0 +1,163 @@
+import { describe, expect, it } from 'vitest';
+import type { PropagationResult, ProposedRewrite } from '@acadus/core';
+import { createTestWorkspace, RecordingLogger } from '@acadus/core/testing';
+import { Notifications } from '../../../src/notifications';
+import { bindingIdOnLine } from '../../../src/run/caretBinding';
+import { reviewResults } from '../../../src/run/rewriteFlow';
+
+describe('bindingIdOnLine', () => {
+  it('finds the id of a figure comment and of a value macro', () => {
+    expect(bindingIdOnLine('% acadus:figure id=fig_loss')).toBe('fig_loss');
+    expect(bindingIdOnLine('  %acadus:figure   id=a1')).toBe('a1');
+    expect(bindingIdOnLine('Accuracy is \\acadusvalue{accuracy} on test.')).toBe('accuracy');
+    expect(bindingIdOnLine('\\acadusvalue {x}')).toBe('x');
+  });
+
+  it('prefers the figure comment and returns undefined for other lines', () => {
+    expect(bindingIdOnLine('% acadus:figure id=a \\acadusvalue{b}')).toBe('a');
+    expect(bindingIdOnLine('plain text')).toBeUndefined();
+    expect(bindingIdOnLine('\\acadusvalue{}')).toBeUndefined();
+    expect(bindingIdOnLine('\\acadusvalue{not valid}')).toBeUndefined();
+    expect(bindingIdOnLine('')).toBeUndefined();
+  });
+});
+
+const SENTENCE = 'Accuracy is 90%.';
+
+function rewrite(partial: Partial<ProposedRewrite> = {}): ProposedRewrite {
+  return {
+    binding: {} as never,
+    originalSentence: SENTENCE,
+    proposedSentence: 'Accuracy is 93%.',
+    manuscriptPath: 'paper/main.tex',
+    sentenceStartOffset: 0,
+    sentenceEndOffset: SENTENCE.length,
+    ...partial,
+  };
+}
+
+function ok(
+  rewrites: ProposedRewrite[],
+  extra: Partial<PropagationResult> = {},
+): PropagationResult {
+  return {
+    producerId: 'train',
+    executed: { exitCode: 0, stdout: '', stderr: '', durationMs: 1 },
+    updatedArtifacts: [{ artifactId: 'accuracy', oldHash: 'a', newHash: 'b', changed: true }],
+    proposedRewrites: rewrites,
+    rewriteAttempts: rewrites.length,
+    ...extra,
+  };
+}
+
+function setup(text = `${SENTENCE}\n`) {
+  const { workspace, platform } = createTestWorkspace({
+    root: '/p',
+    files: { '/p/paper/main.tex': text },
+  });
+  const notifyPrompts = platform.prompts;
+  const notifications = new Notifications({
+    prompts: notifyPrompts,
+    log: new RecordingLogger(),
+    runCommand: () => Promise.resolve(undefined),
+    openFile: () => Promise.resolve(),
+  });
+  return { workspace, platform, notifications };
+}
+
+const options = { timeoutSeconds: 300 };
+
+describe('reviewResults', () => {
+  it('asks to approve each rewrite, applies an approved one as an edit and marks the onboarding step', async () => {
+    const { workspace, platform, notifications } = setup();
+    platform.prompts.willApproveDiff(true).lenient();
+    const summary = await reviewResults(workspace, notifications, [ok([rewrite()])], options);
+    expect(summary).toEqual({ failures: 0, approved: 1, skipped: 0 });
+    expect(await platform.fs.readText('/p/paper/main.tex')).toBe('Accuracy is 93%.\n');
+    expect(platform.state.get('acadus.onboarding.approved')).toBe(true);
+    const diff = platform.prompts.callsOf('approveDiff')[0]?.args as {
+      title: string;
+      original: string;
+      proposed: string;
+    };
+    expect(diff.title).toBe('Review rewrite in paper/main.tex');
+    expect([diff.original, diff.proposed]).toEqual([SENTENCE, 'Accuracy is 93%.']);
+  });
+
+  it('leaves the manuscript alone when the rewrite is rejected', async () => {
+    const { workspace, platform, notifications } = setup();
+    platform.prompts.willApproveDiff(false).lenient();
+    const summary = await reviewResults(workspace, notifications, [ok([rewrite()])], options);
+    expect(summary).toEqual({ failures: 0, approved: 0, skipped: 1 });
+    expect(await platform.fs.readText('/p/paper/main.tex')).toBe(`${SENTENCE}\n`);
+    expect(platform.state.get('acadus.onboarding.approved')).toBe(false);
+  });
+
+  it('does not show a rewrite whose text did not change', async () => {
+    const { workspace, platform, notifications } = setup();
+    platform.prompts.lenient();
+    const same = rewrite({ proposedSentence: SENTENCE });
+    await reviewResults(workspace, notifications, [ok([same])], options);
+    expect(platform.prompts.callsOf('approveDiff')).toEqual([]);
+  });
+
+  it('reports an approved rewrite that no longer fits as skipped, with the reason', async () => {
+    const { workspace, platform, notifications } = setup('Accuracy is 88%.\n');
+    platform.prompts.willApproveDiff(true).lenient();
+    const summary = await reviewResults(workspace, notifications, [ok([rewrite()])], options);
+    expect(summary.skipped).toBe(1);
+    expect(await platform.fs.readText('/p/paper/main.tex')).toBe('Accuracy is 88%.\n');
+    const notices = platform.prompts
+      .callsOf('notify')
+      .map((c) => (c.args as { message: string }).message);
+    expect(notices).toContain('Rewrite skipped: sentence changed since rewrite was proposed');
+  });
+
+  it('notifies each failed producer, skips its rewrites and sums up the successes', async () => {
+    const { workspace, platform, notifications } = setup();
+    platform.prompts.lenient();
+    const failed = ok([rewrite()], {
+      producerId: 'bad',
+      executed: { exitCode: 3, stdout: '', stderr: 'x', durationMs: 1 },
+    });
+    const summary = await reviewResults(workspace, notifications, [failed, ok([])], options);
+    expect(summary).toEqual({ failures: 1, approved: 0, skipped: 0 });
+    expect(platform.prompts.callsOf('approveDiff')).toEqual([]);
+    const messages = platform.prompts
+      .callsOf('notify')
+      .map((c) => (c.args as { message: string }).message);
+    expect(messages).toContain('bad failed (exit 3)');
+    expect(messages).toContain('Regenerated 1 producer, 1 artifact updated');
+  });
+
+  it('shows no summary when nothing succeeded', async () => {
+    const { workspace, platform, notifications } = setup();
+    platform.prompts.lenient();
+    const failed = ok([], { executed: { exitCode: 1, stdout: '', stderr: '', durationMs: 1 } });
+    await reviewResults(workspace, notifications, [failed], options);
+    const messages = platform.prompts
+      .callsOf('notify')
+      .map((c) => (c.args as { message: string }).message);
+    expect(messages.some((m) => m.startsWith('Regenerated'))).toBe(false);
+  });
+
+  it('handles several rewrites in order, each decided on its own', async () => {
+    const text = `${SENTENCE} Other 1.\n`;
+    const { workspace, platform, notifications } = setup(text);
+    const second = rewrite({
+      originalSentence: 'Other 1.',
+      proposedSentence: 'Other 2.',
+      sentenceStartOffset: SENTENCE.length + 1,
+      sentenceEndOffset: SENTENCE.length + 1 + 'Other 1.'.length,
+    });
+    platform.prompts.willApproveDiff(false).willApproveDiff(true).lenient();
+    const summary = await reviewResults(
+      workspace,
+      notifications,
+      [ok([rewrite(), second])],
+      options,
+    );
+    expect(summary).toEqual({ failures: 0, approved: 1, skipped: 1 });
+    expect(await platform.fs.readText('/p/paper/main.tex')).toBe(`${SENTENCE} Other 2.\n`);
+  });
+});

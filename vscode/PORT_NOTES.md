@@ -1012,6 +1012,266 @@ Use `kind: difference` when VS Code forces a change. Use `kotlin-looks-wrong` wh
 
 > > > > > > > ws/e1-shell
 
+### The review editor chooses per change and does not edit the current text
+
+- Kind: difference
+- Area: ACT-101, RWR-20, OVL-16, REF-31, SUP-26
+- Kotlin: `ui/PartialAcceptDiffPanel.kt`, `ui/PartialAcceptDiffDialog.kt`
+- TypeScript: `packages/extension/src/review/`, `packages/webview-ui/src/review/`
+- What differs or looks wrong: The plugin shows the current text as an editable side of the IDE diff viewer next to the incoming text and the user pulls hunks across with transfer arrows. The result is the edited text, so the user can also type into it.
+- What was done: The review is a webview with side by side and inline modes. Each hunk has Accept and Reject, there are Accept All and Reject All per file and overall, and the result is the current text with the accepted hunks of the incoming text applied (`ReviewResult`, decision L11). Typing into the current text is not possible in the review; the user edits the file afterwards. VS Code's diff editor has no per-hunk accept in its stable API, which is why the review is a webview.
+- Workstream: E5
+
+### Review texts without the plugin's dashes
+
+- Kind: difference
+- Area: OVL-16, SUP-22, SUP-26
+- Kotlin: `ui/PartialAcceptDiffPanel.kt` (instruction line), `actions/MigrateTemplateAction.kt` (uncommitted changes warning), `ui/TemplateMigrationReviewDialog.kt` (compile status)
+- TypeScript: `packages/webview-ui/src/review/ReviewApp.tsx`, `packages/extension/src/forms/templateFlow.ts`, `packages/extension/src/forms/migrationText.ts`
+- What differs or looks wrong: The plugin texts use a dash in the review instruction ("transfer arrows ... [dash] nothing outside ..."), in the warning ("overwrites the real files [dash] commit your work first") and in the compile warning ("did NOT compile cleanly [dash] review before applying").
+- What was done: The review line reads "Accept the changes you want. Changes you do not accept are left as they are." (the transfer arrows do not exist here). The other two texts use a full stop instead of the dash. The wording is otherwise the plugin's.
+- Workstream: E5
+
+### Closing the review tab discards
+
+- Kind: difference
+- Area: ACT-101, OVL-16
+- Kotlin: `ui/PartialAcceptDiffDialog.kt` (`DialogWrapper` cancel)
+- TypeScript: `packages/extension/src/review/ReviewPanel.ts`
+- What differs or looks wrong: Closing the plugin's dialog with the window button or Escape is Cancel, which is Discard.
+- What was done: Closing the tab, the title bar Discard button and the Discard button all resolve `Prompts.review` with `undefined`. The review is one tab per request, so several reviews can be open; the title bar buttons act on the one in front.
+- Workstream: E5
+
+### Files the review cannot show are left alone
+
+- Kind: difference
+- Area: ACT-101
+- Kotlin: `ui/PartialAcceptDiffPanel.kt`
+- TypeScript: `packages/extension/src/review/session.ts` (`classify`)
+- What differs or looks wrong: The plugin passes every file to the IDE text diff, which has no notion of a binary file in its own code.
+- What was done: A file with a NUL character on either side is shown as not reviewable and keeps its current state (an added binary file is not added, a removed one is not removed). The result for such a file never changes its content. Added and removed text files get the plugin's checkbox (`Add this file`, `Delete this file`), off by default.
+- Workstream: E5
+
+### Line diff details of the review
+
+- Kind: difference
+- Area: RWR-20
+- Kotlin: `ui/PartialAcceptDiffPanel.kt` (IntelliJ `ComparisonManager`)
+- TypeScript: `packages/extension/src/review/hunks.ts`
+- What differs or looks wrong: IntelliJ compares lines without their terminators and aligns changes with its own heuristics.
+- What was done: The review splits text into lines that keep their terminator (`\n`, `\r\n`, `\r`) and compares them whole, so a line that differs only in its ending is a change (shown as `Line endings only`) and a missing final newline is a change of the last line. Any selection of hunks joins back without losing or doubling a terminator. The diff is Myers' algorithm with the common start and end trimmed; above an edit distance of 1800 the differing middle is one hunk, flagged in the file header. Alignment of ambiguous changes can differ from IntelliJ's.
+- Workstream: E5
+
+### Initialize form preview follows the manuscript root
+
+- Kind: difference
+- Area: SUP-02
+- Kotlin: `ui/InitializeProjectDialog.kt` (`updatePreview` is not called for the root field)
+- TypeScript: `packages/webview-ui/src/forms/InitializeForm.tsx`
+- What differs or looks wrong: The plugin refreshes its preview on every template and checkbox change but not when the manuscript root text changes, so after editing the root the preview lists the old folder until another option changes.
+- What was done: The form refreshes the preview (after 120 ms) when the root changes too. The classification of paths into "Will create", "Will add a section to" and "Already there, left as it is" is the plugin's (`packages/extension/src/forms/preview.ts`). Connect to Overleaf still does not change the preview, since it adds no files.
+- Workstream: E5
+
+### Register Producer and Declare Artifact offer a kind list
+
+- Kind: difference
+- Area: PRV-17
+- Kotlin: `ui/RegisterProducerDialog.kt` (kind cell), `ui/DeclareArtifactDialog.kt`
+- TypeScript: `packages/webview-ui/src/forms/RegisterProducerForm.tsx`, `packages/extension/src/forms/values.ts` (`artifactKind`)
+- What differs or looks wrong: The plugin's table cell is free text where `figure` means a figure and anything else a value.
+- What was done: The form offers the two kinds in a list. The host still reads a kind the plugin way (`figure` in any case is a figure, anything else a value), so a message from elsewhere gets the same result. Fields are trimmed and a blank selector or format is left out, as in the plugin. The plugin's dialogs have no validation, so the forms have none either.
+- Workstream: E5
+
+### Connect to Overleaf asks in two input boxes
+
+- Kind: difference
+- Area: OVL-13
+- Kotlin: `ui/OverleafConnectDialog.kt`, `ui/OverleafConnectPanel.kt`, `actions/ConnectOverleafAction.kt`
+- TypeScript: `packages/extension/src/forms/overleafConnect.ts`
+- What differs or looks wrong: The plugin shows one dialog with a text field and a password field.
+- What was done: Two input boxes with the plugin's hints as their prompts: the project, then the token as a password box that is filled with the default token when there is one. The rules after the answers are the plugin's: a blank project does nothing, the token is the typed one, else the one in a pasted authenticated URL, and a blank token deletes the stored one.
+- Workstream: E5
+
+### Zotero search is a quick pick
+
+- Kind: difference
+- Area: ACT-10
+- Kotlin: `ui/ZoteroSearchDialog.kt` (wraps the references panel)
+- TypeScript: `packages/extension/src/forms/quickPicks.ts` (`searchZotero`)
+- What differs or looks wrong: The plugin opens its references panel in a dialog.
+- What was done: The Zotero view (E4) is the list. `searchZotero` is the alternative named in the plan: a quick pick that queries as you type (300 ms after the last key, stale answers dropped) and returns the picked items, which the caller adds to the bibliography. It is not wired to `acadus.searchZoteroLibrary`, whose behaviour is to focus the view.
+- Workstream: E5
+
+### Explain Freshness can regenerate
+
+- Kind: difference
+- Area: PRV-33, decision L2
+- Kotlin: `ui/ExplainFreshnessDialog.kt` (only an OK button)
+- TypeScript: `packages/webview-ui/src/forms/ExplainFreshnessForm.tsx`
+- What differs or looks wrong: The plugin's dialog has only OK.
+- What was done: The view has Refresh (it builds the report again) and, when C2's report says `offerRegenerate` (a version 1 fingerprint that does not match, or a version this build cannot check), Regenerate, which runs `acadus.regenerateElement` for the producer and refreshes. The text and the table are the report of C2's `explainFreshness`.
+- Workstream: E5
+
+### Change Paper Template asks before overwriting with the cancel button first
+
+- Kind: difference
+- Area: SUP-22
+- Kotlin: `actions/MigrateTemplateAction.kt` (`showYesNoDialog`)
+- TypeScript: `packages/extension/src/forms/templateFlow.ts`
+- What differs or looks wrong: The uncommitted-changes warning is a Yes/No dialog.
+- What was done: The warning is a modal at level `danger`, so Cancel is the default button and Enter does not proceed. The buttons are `Proceed Anyway` and `Cancel`; the count is in the text. The template pick is a quick pick with a description per template.
+- Workstream: E5
+
+### A manifest write that fails for another reason than an unreadable manifest propagates
+
+- Kind: kotlin-looks-wrong
+- Area: PRV-17, A1
+- Kotlin: `actions/RegisterProducerAction.kt`, `intention/DeclareArtifactIntention.kt`
+- TypeScript: `packages/extension/src/forms/producerFlows.ts`
+- What differs or looks wrong: Only `ManifestUnreadableException` is caught; any other exception (a file system error while writing) escapes the action and the user gets no message from Acadus.
+- What was done: Ported as it is: only `ManifestUnreadableError` becomes the message "Producer not registered" or "Artifact not declared"; other errors propagate to the command registry, which reports a failing command.
+- Workstream: E5
+
+### The rewrite approval flow uses `Documents` and the editor's undo
+
+- Kind: difference
+- Area: RWR-19
+- Kotlin: `ui/RewriteApprovalFlow.kt` (`tryApplyRewrite`)
+- TypeScript: `packages/extension/src/forms/rewriteApproval.ts`
+- What differs or looks wrong: The plugin replaces the range in the IDE document in a write command and saves.
+- What was done: `Documents.applyEdits` with the text it read as `expectedText`, so an edit that races with typing is refused as "document changed since rewrite was proposed" instead of landing on moved text. The offsets refer to the text of `Documents.readText` (`\n` line endings, decision L10), and a CRLF file keeps its line endings. The skip reasons and their texts are the plugin's, plus the binary case ("is not a text file") for a file with a NUL character.
+- Workstream: E5
+
+### Compile results reach the Problems panel and the notification through one hook
+
+- Kind: difference
+- Area: MAN-47, MAN-50, decision L13
+- Kotlin: `engine/latex/LaTeXPdfSyncService.kt` (`notifySuccess`, `notifyFailure`)
+- TypeScript: `packages/extension/src/latex/CompileHub.ts`, `packages/extension/src/latex/CompileReporter.ts`, `packages/extension/src/latex/handlers.ts`
+- What differs or looks wrong: The `compileFinished` event does not carry the diagnostics, and the plugin has no compile command.
+- What was done: The extension wraps `LaTeXCompilationService.compileFile` when a workspace builds it, so the result of every compile (command, PDF sync, agent tool) reaches one reporter. It writes the errors and warnings with a line into the `Acadus LaTeX` diagnostic collection (replacing the earlier ones of that folder) and shows the result notification on `compileFinished`: success, a PDF with errors (warning), or a failure with `Show log`. At most one compile notification is open at a time; a result that arrives while one is unanswered goes to the log only. `Acadus: Compile Manuscript` runs `LaTeXPdfSyncService.compile` under a cancellable progress notification.
+- Workstream: E1
+
+### Regenerate flows: empty runs, the Overview link and rewrite approval
+
+- Kind: difference
+- Area: ACT-04, ACT-05, ACT-06, RWR-17
+- Kotlin: `actions/RegenerateAllStaleAction.kt`, `actions/PropagateFromOutputsAction.kt`, `ui/RewriteApprovalFlow.kt`
+- TypeScript: `packages/extension/src/run/`
+- What differs or looks wrong: (1) Regenerate All Stale with nothing stale ends with no message. (2) Propagate from Current Outputs reads the producer from the caret line and does nothing without an editor, so the Overview link does nothing (kotlin-looks-wrong). (3) The approval dialog lets the user edit the proposed passage.
+- What was done: (1) The command says `Nothing is stale.` (2) Without a producer argument and without a binding on the caret line, a quick pick asks for the producer. (3) Each rewrite is shown with `Prompts.approveDiff` (approve or reject, no editing) until the review editor of E5 replaces it. Failures and the summary follow the Kotlin flow; the `acadus-exp` target picker is not offered yet (it needs workstream C5).
+- Workstream: E1
+
+### A push blocked by conflicts is reported, not looped
+
+- Kind: difference
+- Area: OVL-15, OVL-11
+- Kotlin: `actions/PushToOverleafAction.kt`
+- TypeScript: `packages/extension/src/overleaf/handlers.ts`
+- What differs or looks wrong: The Kotlin action reviews the conflicts and pushes again, up to 5 rounds.
+- What was done: A push that finds conflicts sends nothing. The notification shows C7's `overleafPushBlockedMessage` with the action `Pull from Overleaf`, which runs the Pull command and its review. `OVERLEAF_RESOLVE_COMMAND` in core was changed from `Acadus: Sync Overleaf Now` to `Acadus: Pull from Overleaf`, the title the palette shows (a test compares them).
+- Workstream: E1
+
+### The `.tex` file list leaves out what the editor hides
+
+- Kind: difference
+- Area: MAN-17 (file discovery), decision L13
+- Kotlin: `engine/latex/TexFiles.kt`
+- TypeScript: `packages/extension/src/latex/glob.ts`, `packages/extension/src/latex/texExclusions.ts`
+- What differs or looks wrong: The plugin skips the IDE's excluded content folders. VS Code has `files.exclude` and `search.exclude`.
+- What was done: `TexFiles.setExclusion` receives a predicate built from the enabled patterns of both settings (a small glob matcher for `**`, `*`, `?`, classes and alternatives; conditional entries count as off) and is rebuilt when either setting changes.
+- Workstream: E1
+
+### Runner messages name the VS Code setting
+
+- Kind: difference
+- Area: RUN-01, RUN-04, XC-09
+- Kotlin: `adapters/exp/AcadusExpRunner.kt:101` (`MISSING_MESSAGE`), `adapters/ExecutionService.kt:68` and `:74` (the two built-in refusals), `adapters/exp/AcadusExpInstaller.kt` and `ui/AcadusNotifications.kt:212` (`notifyAcadusExpInstalled`)
+- TypeScript: `packages/core/src/exp/AcadusExpRunner.ts` (`MISSING_MESSAGE`), `packages/core/src/exec/BuiltInRunner.ts`, `packages/core/src/exp/AcadusExpInstaller.ts`
+- What differs or looks wrong: The Kotlin texts end with "Settings > Tools > Acadus", which does not exist in VS Code.
+- What was done: The missing-executable text ends "choose the built-in runner in the Acadus settings (acadus.runner.kind)." and the two refusals end "Select acadus-exp as the runner in the Acadus settings (acadus.runner.kind).", the same hint as the implementation smoke runner. The install notification names `acadus.runner.acadusExpExecutable`. Everything else, including the failure codes `acadus-exp-missing` and `not-supported`, is as in Kotlin. The "No project base path" refusal is not ported: a workspace always has a root.
+- Workstream: C5
+
+### A process that a signal ends is recorded with 128 plus the signal number
+
+- Kind: difference
+- Area: RUN-09, RUN-06
+- Kotlin: `adapters/ExecutionService.kt:121` (`output.exitCode`), `:301`
+- TypeScript: `packages/core/src/exec/exitCode.ts`, `packages/core/src/exec/ProcessLauncher.ts`
+- What differs or looks wrong: A built-in run that times out or is cancelled is killed, and the JVM reports exit code 143 (128 plus SIGTERM) or 137 for it. Node reports no exit code and a signal name. `ProcessResult.exitCode` is `null` in that case, and a run record's `exit_code` and `ExecutionResult.exitCode` are numbers.
+- What was done: The recorded exit code is 128 plus the signal number (143 for SIGTERM, 137 for SIGKILL), as on the JVM and in a POSIX shell, so a timed-out run reads the same in both IDEs. A process that never started has no exit code in its record (state `failed`, as in Kotlin) and `ExecutionResult.exitCode` 1. The same rule gives acadus-exp commands an exit code for `failureMessage` ("acadus-exp exited with code 137"). On Windows the process tree is ended with `taskkill /T /F`, which gives exit code 1 and no signal; that path is not covered by tests on Linux and macOS.
+- Workstream: C5
+
+### The built-in runner starts its command with its own launcher
+
+- Kind: difference
+- Area: RUN-06, XC-43
+- Kotlin: `adapters/ExecutionService.kt:117-123` (`redirectOutput`, `redirectError`, `CapturingProcessHandler`)
+- TypeScript: `packages/core/src/exec/ProcessLauncher.ts`
+- What differs or looks wrong: The run record hashes the exact bytes the command wrote, so the plugin redirects the process's streams straight into `<run id>.out` and `<run id>.err`. `ProcessRunner` captures text (decoded as UTF-8 with invalid bytes replaced, and cut at 8 MiB), so it cannot give those bytes, and `ProcessSpec` has no way to redirect to a file.
+- What was done: `exec/ProcessLauncher.ts` is a seam (`ProcessLauncher`) with a default on `node:child_process` that hands file descriptors to the child, in its own process group on POSIX, with the timeout, the cancellation token and the kill grace of `ProcessRunner`. The environment is the platform environment plus the producer's variables. Standard input is closed. A contract change that folds this into `ProcessSpec` (`stdoutFile`, `stderrFile`) would remove the seam; the lead decides.
+- Workstream: C5
+
+### A declared interpreter that is a relative path is the project's
+
+- Kind: difference
+- Area: RUN-05
+- Kotlin: `adapters/ExecutionService.kt:77` (`File(it).exists()`)
+- TypeScript: `packages/core/src/exec/BuiltInRunner.ts`
+- What differs or looks wrong: Kotlin checks a producer's `interpreter` path with `File(path).exists()`, which resolves a relative path against the IDE's working directory, a folder with no meaning for the project.
+- What was done: A relative `interpreter` is resolved against the project root, checked there, and run from there (the record's `command` holds the resolved path). An absolute path is used as it is. A configured interpreter that does not exist is skipped before the PATH probe, as in Kotlin.
+- Workstream: C5
+
+### acadus-exp detection also looks where Windows puts it
+
+- Kind: difference
+- Area: RUN-22, DSK-46
+- Kotlin: `adapters/exp/AcadusExpCli.kt:41-55` (`detect`, `resolveConfigured`)
+- TypeScript: `packages/core/src/exp/AcadusExpCli.ts`
+- What differs or looks wrong: The Kotlin code looks in `bin/` of a virtual environment only, and takes a configured path with a separator from the IDE's working directory.
+- What was done: Order and sources are unchanged (`configured`, `PATH`, `uv tool`, `project venv`). On Windows the project's `.venv` and `venv` are also searched in `Scripts`, `PATHEXT` extensions apply, and a configured path with a backslash is a path. `~/.local/bin` is where `uv tool install` puts programs on every platform. A relative configured path is taken from the project root. `uv` is found the same way (`PATH`, `~/.local/bin`, `~/.cargo/bin`). C8's executable lookup for the acadus-exp MCP server uses `findExecutable` with extra folders, which differs in two ways (it also searches the extra folders for a configured bare name and does not look in `venv/bin`); it should call `AcadusExpKey.resolve()`.
+- Workstream: C5
+
+### A closing window leaves followed runs and experiments going
+
+- Kind: difference
+- Area: RUN-28, RUN-32, IDX-10
+- Kotlin: `adapters/exp/RunWatcher.kt:77-82`, `adapters/exp/ExperimentService.kt:178`
+- TypeScript: `packages/core/src/exp/RunWatcher.ts` (`mayCancel`), `packages/core/src/exp/RunMonitorService.ts`, `packages/core/src/exp/ExperimentService.ts` (`followToEnd`)
+- What differs or looks wrong: The experiment follow already skips `experiment cancel` when the project is closing. The run watcher sends `cancel` whenever its indicator is cancelled, and IntelliJ cancels the tasks of a closing project, so closing the IDE during a regenerate cancelled a detached run that is meant to outlive the IDE.
+- What was done: When the workspace is disposed (the window closes or the extension deactivates) a watch ends without sending `cancel` and leaves the run as it is; the next activation follows it again. A cancel the person asks for, from the progress notification, is sent once as before.
+- Workstream: C5
+
+### Run and experiment waits are driven by the clock and woken by a cancel
+
+- Kind: difference
+- Area: RUN-26, XC-45, IDX-10
+- Kotlin: `adapters/exp/RunWatcher.kt:158-166` (`sleep`), `adapters/exp/ExperimentService.kt:182`
+- TypeScript: `packages/core/src/exp/RunWatcher.ts`, `packages/core/src/exp/ExperimentService.ts`
+- What differs or looks wrong: Kotlin sleeps in steps of 100 ms and tests the indicator between steps, and `RunWatcher.defaultPolicy` is a global that tests overwrite.
+- What was done: `Clock.sleep(delay, token)` ends at once when the token is cancelled, and the loop then sends the one `cancel`; after it was sent the waits run to their end. The delays are the same (500 ms, factor 1.6, cap 5 s; 30 s while a host cannot be reached; 30 failed polls; 90 s of grace after a cancel). The policy is a service (`PollPolicyKey`) that `createExpRegistration({ pollPolicy })` sets, so no global is mutated, and tests drive it over virtual time with `ManualClock`.
+- Workstream: C5
+
+### Parameter values in experiment tables print through JavaScript
+
+- Kind: difference
+- Area: IDX-07
+- Kotlin: `adapters/exp/ExperimentModels.kt:331` (`ExperimentFormat.params`), `JsonPrimitive.contentOrNull`
+- TypeScript: `packages/core/src/exp/ExperimentFormat.ts` (`params`), `packages/core/src/exp/jsonAccess.ts`
+- What differs or looks wrong: kotlinx keeps the text of a number (`1e-05`), so the Experiments view shows `lr=1e-05` for a parameter acadus-exp wrote that way. `JSON.parse` has lost the text, and a number prints as `0.00001`. The same applies to a number read as text by `getString`.
+- What was done: Numbers print through `String(number)`. Only the text shown in the view and in tool results is affected: the pinned-run file keeps the parameters as acadus-exp wrote them (it is read with the lossless reader), and `ExperimentFormat.number` follows Java's `BigDecimal` rules exactly (decision L9).
+- Workstream: C5
+
+### Installing acadus-exp asks first and merges the output lines in arrival order
+
+- Kind: difference
+- Area: XC-09, RUN-29
+- Kotlin: `adapters/exp/AcadusExpInstaller.kt:30-49`, `ui/AcadusNotifications.kt:185`
+- TypeScript: `packages/core/src/exp/AcadusExpInstaller.ts`
+- What differs or looks wrong: Kotlin installs when the person clicks "Install acadus-exp", with no further question, and merges standard error into standard output with `withRedirectErrorStream`. `ProcessRunner` has no merged stream.
+- What was done: `install()` asks through `Prompts.confirm` (level `danger`: it runs a command that fetches code from GitHub) unless the caller passes `confirm: false`. Output lines from both streams, trimmed and without blank lines, are joined in the order the callbacks saw them, so the order of lines across the two streams is the order in which they arrived. The messages, the eight-line tail and the "Copy command" action are as in Kotlin; the shell writes the clipboard through the `copyCommand` option.
+- Workstream: C5
+
 ### Knowledge base tab: reverse proxy design
 
 - Kind: difference

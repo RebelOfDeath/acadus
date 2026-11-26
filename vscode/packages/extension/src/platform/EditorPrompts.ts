@@ -45,12 +45,21 @@ export function notificationText(options: { message: string; detail?: string }):
  * - `pick` and `pickMany` are quick picks. `pickMany` resolves `[]` when the user accepts none.
  * - `notify` shows a notification with action buttons and resolves with the id of the clicked action.
  * - `approveDiff` opens the editor's diff view and asks in a modal.
- * - `review` is a temporary implementation (workstream E5 replaces it with the review editor): it opens a
- *   diff per file and asks to accept all changes or discard.
+ * - `review` opens the review editor (`setReviewer`, plugged in by `src/review`). Until one is set, a temporary
+ *   fallback opens a diff per file and asks to accept all changes or discard.
  * - `withProgress` shows a notification (or the status bar) and passes a cancellation token to the work.
  */
 export class EditorPrompts implements Prompts {
+  private reviewer: ((request: ReviewRequest) => Promise<ReviewResult | undefined>) | undefined;
+
   constructor(private readonly window: WindowPort) {}
+
+  /** Plug in the review editor (`undefined` restores the fallback). Called by the review feature on activation. */
+  setReviewer(
+    reviewer: ((request: ReviewRequest) => Promise<ReviewResult | undefined>) | undefined,
+  ): void {
+    this.reviewer = reviewer;
+  }
 
   async confirm(options: ConfirmOptions): Promise<boolean> {
     const level = options.level ?? 'normal';
@@ -140,6 +149,7 @@ export class EditorPrompts implements Prompts {
   }
 
   async review(request: ReviewRequest): Promise<ReviewResult | undefined> {
+    if (this.reviewer) return await this.reviewer(request);
     const changed = request.files.filter((file) => file.current !== file.incoming);
     for (const file of changed) {
       await this.window.showDiff(

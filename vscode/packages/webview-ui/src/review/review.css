@@ -1,0 +1,599 @@
+button {
+  font: inherit;
+  color: inherit;
+}
+
+code {
+  font-family: var(--vscode-editor-font-family, monospace);
+  font-size: 0.95em;
+}
+
+.review {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  background: var(--vscode-editor-background);
+
+  --added-line: var(--vscode-diffEditor-insertedLineBackground, rgba(155, 185, 85, 0.2));
+  --removed-line: var(--vscode-diffEditor-removedLineBackground, rgba(255, 0, 0, 0.2));
+  --added-text: var(--vscode-diffEditor-insertedTextBackground, rgba(156, 204, 44, 0.25));
+  --removed-text: var(--vscode-diffEditor-removedTextBackground, rgba(255, 0, 0, 0.3));
+  --added-border: var(--vscode-diffEditor-insertedTextBorder, transparent);
+  --removed-border: var(--vscode-diffEditor-removedTextBorder, transparent);
+  --rule: var(--vscode-panel-border, rgba(128, 128, 128, 0.3));
+}
+
+/* Toolbar */
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--rule);
+}
+
+.toolbar-heading {
+  min-width: 260px;
+  flex: 1 1 320px;
+}
+
+.toolbar h1 {
+  font-size: 1.2em;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.subtitle {
+  margin-top: 2px;
+  color: var(--vscode-descriptionForeground);
+  line-height: 1.4;
+}
+
+.toolbar-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.tally {
+  margin-right: 4px;
+  color: var(--vscode-descriptionForeground);
+  font-variant-numeric: tabular-nums;
+}
+
+/* File list and main pane */
+.body {
+  display: grid;
+  grid-template-columns: minmax(180px, 280px) minmax(0, 1fr);
+  flex: 1;
+  min-height: 0;
+}
+
+.files {
+  overflow: auto;
+  padding: 6px 0;
+  border-right: 1px solid var(--rule);
+  background: var(--vscode-sideBar-background, transparent);
+}
+
+.files ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.file-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 4px 12px;
+  border: 0;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+  min-height: 26px;
+}
+
+.file-item:hover {
+  background: var(--vscode-list-hoverBackground);
+}
+
+.file-item.selected {
+  color: var(--vscode-list-activeSelectionForeground);
+  background: var(--vscode-list-activeSelectionBackground);
+}
+
+.file-name {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  gap: 0 6px;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.file-name .base {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.file-name .dir {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  opacity: 0.7;
+  font-size: 0.9em;
+}
+
+.file-item .count {
+  flex: none;
+  min-width: 2.2em;
+  text-align: right;
+  font-size: 0.9em;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.8;
+}
+
+.file-item .count.done {
+  color: var(--vscode-charts-green, var(--vscode-testing-iconPassed));
+  opacity: 1;
+}
+
+.status {
+  display: inline-flex;
+  flex: none;
+}
+
+.status.added {
+  color: var(--vscode-gitDecoration-addedResourceForeground, var(--vscode-charts-green));
+}
+
+.status.removed {
+  color: var(--vscode-gitDecoration-deletedResourceForeground, var(--vscode-charts-red));
+}
+
+.status.modified {
+  color: var(--vscode-gitDecoration-modifiedResourceForeground, var(--vscode-charts-yellow));
+}
+
+.status.binary,
+.status.identical {
+  color: var(--vscode-descriptionForeground);
+}
+
+.main {
+  position: relative;
+  overflow: auto;
+  min-width: 0;
+  padding-bottom: 24px;
+}
+
+.file-header {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 12px;
+  padding: 6px 16px;
+  border-bottom: 1px solid var(--rule);
+  background: var(--vscode-editor-background);
+}
+
+.file-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.file-path {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+}
+
+.file-kind {
+  color: var(--vscode-descriptionForeground);
+}
+
+.file-actions {
+  display: flex;
+  gap: 4px;
+}
+
+/* Diff */
+.diff,
+.block.whole {
+  font-family: var(--vscode-editor-font-family, monospace);
+  font-size: var(--vscode-editor-font-size, 13px);
+  line-height: 1.55;
+}
+
+.block.equal {
+  margin: 0 16px;
+  color: var(--vscode-editor-foreground);
+}
+
+.block.equal:first-child,
+.hidden-run + .block.equal {
+  margin-top: 8px;
+}
+
+.block.change,
+.block.whole {
+  margin: 10px 16px;
+  border: 1px solid var(--rule);
+  border-left-width: 3px;
+  border-radius: 6px;
+  overflow: hidden;
+  background: var(--vscode-editor-background);
+}
+
+.block.change.accepted,
+.block.whole.accepted {
+  border-left-color: var(--vscode-charts-green, var(--vscode-testing-iconPassed));
+}
+
+.block.change.rejected,
+.block.whole.rejected {
+  border-left-color: var(--vscode-descriptionForeground);
+}
+
+.block.change.focused,
+.block.whole.focused {
+  outline: 1px solid var(--vscode-focusBorder);
+  outline-offset: 1px;
+}
+
+.hunk-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  padding: 4px 8px 4px 12px;
+  font-family: var(--vscode-font-family);
+  font-size: var(--vscode-font-size);
+  border-bottom: 1px solid var(--rule);
+  background: var(
+    --vscode-sideBarSectionHeader-background,
+    var(--vscode-editorGroupHeader-tabsBackground)
+  );
+}
+
+.hunk-title {
+  font-weight: 600;
+}
+
+.hunk-range {
+  flex: 1;
+  min-width: 120px;
+  color: var(--vscode-descriptionForeground);
+}
+
+.hunk-bar .seg-btn {
+  padding: 1px 8px;
+}
+
+.whole-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+}
+
+.whole-check input {
+  margin: 0;
+  accent-color: var(--vscode-button-background);
+}
+
+.row.side {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
+
+.cell {
+  display: grid;
+  grid-template-columns: 5ch minmax(0, 1fr);
+  min-width: 0;
+}
+
+.cell.incoming {
+  border-left: 1px solid var(--rule);
+}
+
+.block.equal.side-by-side .row.side .cell.incoming {
+  border-left-color: transparent;
+}
+
+.cell.removed,
+.row.inline.removed {
+  background: var(--removed-line);
+}
+
+.cell.added,
+.row.inline.added {
+  background: var(--added-line);
+}
+
+.cell.filler {
+  background: var(--vscode-diffEditor-diagonalFill, transparent);
+  background-image: repeating-linear-gradient(
+    135deg,
+    var(--vscode-diffEditor-diagonalFill, rgba(128, 128, 128, 0.15)) 0 1px,
+    transparent 1px 6px
+  );
+}
+
+.row.inline {
+  display: grid;
+  grid-template-columns: 5ch 5ch 2ch minmax(0, 1fr);
+}
+
+.block.whole .row.inline {
+  grid-template-columns: 5ch 2ch minmax(0, 1fr);
+}
+
+.num {
+  padding-right: 8px;
+  text-align: right;
+  user-select: none;
+  color: var(--vscode-editorLineNumber-foreground);
+  font-variant-numeric: tabular-nums;
+}
+
+.sign {
+  user-select: none;
+  text-align: center;
+  color: var(--vscode-descriptionForeground);
+}
+
+.text {
+  min-width: 0;
+  padding-right: 8px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  tab-size: 4;
+}
+
+.eol {
+  margin-left: 8px;
+  padding: 0 4px;
+  border-radius: 3px;
+  font-family: var(--vscode-font-family);
+  font-size: 0.8em;
+  color: var(--vscode-descriptionForeground);
+  border: 1px solid var(--rule);
+  user-select: none;
+}
+
+mark {
+  color: inherit;
+  border-radius: 2px;
+}
+
+mark.added {
+  background: var(--added-text);
+  outline: 1px solid var(--added-border);
+}
+
+mark.removed {
+  background: var(--removed-text);
+  outline: 1px solid var(--removed-border);
+}
+
+/* What ends up in the file: the side that is not taken is quieter. */
+.block.change.accepted .cell.removed .text,
+.block.change.accepted .row.inline.removed .text {
+  opacity: 0.55;
+  text-decoration: line-through;
+  text-decoration-color: var(--vscode-descriptionForeground);
+}
+
+.block.change.rejected .cell.added .text,
+.block.change.rejected .row.inline.added .text,
+.block.whole.rejected .row .text {
+  opacity: 0.6;
+}
+
+.hidden-run {
+  margin: 4px 16px;
+}
+
+.hidden-run button,
+.more-lines button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+  padding: 3px 8px;
+  border: 0;
+  border-radius: 4px;
+  cursor: pointer;
+  font-family: var(--vscode-font-family);
+  font-size: var(--vscode-font-size);
+  color: var(--vscode-descriptionForeground);
+  background: var(--vscode-editor-inactiveSelectionBackground, rgba(128, 128, 128, 0.12));
+}
+
+.hidden-run button:hover,
+.more-lines button:hover {
+  color: var(--vscode-foreground);
+  background: var(--vscode-list-hoverBackground);
+}
+
+.more-lines {
+  padding: 4px;
+  border-top: 1px solid var(--rule);
+}
+
+.empty-file {
+  padding: 8px 12px;
+  font-family: var(--vscode-font-family);
+  color: var(--vscode-descriptionForeground);
+}
+
+/* Shortcut hints */
+.hints {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+  padding: 6px 16px;
+  border-top: 1px solid var(--rule);
+  font-size: 0.9em;
+  color: var(--vscode-descriptionForeground);
+}
+
+/* High contrast themes draw edges instead of colour fills. */
+body.vscode-high-contrast .block.change,
+body.vscode-high-contrast .block.whole,
+body.vscode-high-contrast .cell.removed,
+body.vscode-high-contrast .cell.added {
+  border-color: var(--vscode-contrastBorder);
+}
+
+body.vscode-high-contrast .cell.added .text,
+body.vscode-high-contrast .row.inline.added .text {
+  box-shadow: inset 2px 0 0 var(--vscode-diffEditor-insertedTextBorder, currentColor);
+}
+
+body.vscode-high-contrast .cell.removed .text,
+body.vscode-high-contrast .row.inline.removed .text {
+  box-shadow: inset 2px 0 0 var(--vscode-diffEditor-removedTextBorder, currentColor);
+}
+
+@media (max-width: 760px) {
+  .body {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+
+  .files {
+    max-height: 140px;
+    border-right: 0;
+    border-bottom: 1px solid var(--rule);
+  }
+}
+
+/* Controls of the review editor that the kit does not have. */
+kbd {
+  display: inline-block;
+  padding: 0 5px;
+  min-width: 1.6em;
+  text-align: center;
+  font: inherit;
+  font-size: 0.92em;
+  line-height: 1.5;
+  color: var(--vscode-keybindingLabel-foreground);
+  background: var(--vscode-keybindingLabel-background);
+  border: 1px solid var(--vscode-keybindingLabel-border);
+  border-bottom-color: var(--vscode-keybindingLabel-bottomBorder);
+  border-radius: 3px;
+}
+
+/* A group of toggle buttons where one is pressed. */
+.seg {
+  display: inline-flex;
+  border: 1px solid var(--vscode-button-border, var(--vscode-contrastBorder, transparent));
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.seg-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 10px;
+  border: 0;
+  cursor: pointer;
+  color: var(--vscode-button-secondaryForeground);
+  background: var(--vscode-button-secondaryBackground);
+}
+
+.seg-btn + .seg-btn {
+  border-left: 1px solid
+    var(--vscode-button-border, var(--vscode-contrastBorder, rgba(128, 128, 128, 0.35)));
+}
+
+.seg-btn:hover {
+  background: var(--vscode-button-secondaryHoverBackground);
+}
+
+.seg-btn[aria-pressed='true'] {
+  color: var(--vscode-button-foreground);
+  background: var(--vscode-button-background);
+}
+
+.seg-btn[aria-pressed='true']:hover {
+  background: var(--vscode-button-hoverBackground);
+}
+
+.seg-btn .codicon {
+  font-size: 14px;
+}
+
+.link-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 6px;
+  border: 0;
+  border-radius: 3px;
+  background: transparent;
+  cursor: pointer;
+  color: var(--vscode-textLink-foreground);
+}
+
+.link-btn:hover:not(:disabled) {
+  color: var(--vscode-textLink-activeForeground);
+  background: var(--vscode-toolbar-hoverBackground);
+}
+
+.link-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.tag {
+  display: inline-block;
+  padding: 0 6px;
+  border-radius: 3px;
+  font-size: 0.9em;
+  line-height: 1.6;
+  color: var(--vscode-badge-foreground);
+  background: var(--vscode-badge-background);
+}
+
+/* A rejected choice is the quiet default; only an accepted one takes the accent colour. */
+.seg-btn.reject[aria-pressed='true'] {
+  color: var(--vscode-inputOption-activeForeground, var(--vscode-foreground));
+  background: var(--vscode-inputOption-activeBackground, var(--vscode-toolbar-activeBackground));
+  box-shadow: inset 0 0 0 1px var(--vscode-inputOption-activeBorder, transparent);
+}
+
+.diff-banner {
+  margin: 12px 16px 0;
+}
+
+.main .acadus-empty {
+  padding: 48px 24px;
+}
+
+body.vscode-high-contrast .hidden-run button,
+body.vscode-high-contrast .more-lines button {
+  color: var(--vscode-foreground);
+  background: transparent;
+  border: 1px dashed var(--vscode-contrastBorder, currentColor);
+}

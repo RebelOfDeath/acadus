@@ -3,7 +3,7 @@ import type { AcadusWorkspace, ResultFacts } from '@acadus/core';
 import { experimentIdFrom } from '../views/arguments';
 import type { AcadusShell } from '../shell/AcadusShell';
 import { commandTarget } from './arguments';
-import { discussNow } from './discuss';
+import { discussNow, offerDiscussion } from './discuss';
 import {
   addToKnowledgeBase,
   connectAgentsToKnowledgeBase,
@@ -114,17 +114,26 @@ export const KB_HANDLERS = {
 
   /**
    * Discuss a result in a new session of the knowledge base. The argument names the result (`{ resultId, outcome?,
-   * statement?, tests? }`); without one the command asks for its id. The flow asks before anything that costs money.
+   * statement?, tests?, message? }`); without one the command asks for its id. With a `message` (a result was just
+   * recorded) the person is first told and offered Discuss this result. The flow asks before anything that costs money.
    */
   'acadus.discussResult': (shell: AcadusShell, argument?: unknown) =>
     withWorkspace(shell, argument, [], async (ws) => {
       const facts = await resultFacts(ws, argument);
-      if (facts) await discussNow(shell, ws, facts);
+      if (!facts) return;
+      // A caller that has just recorded the result passes `message`: the person is told, and offered the discussion.
+      const message =
+        typeof argument === 'object' && argument !== null
+          ? (argument as { message?: unknown }).message
+          : undefined;
+      if (typeof message === 'string' && message !== '') {
+        await offerDiscussion(shell, ws, message, facts);
+      } else await discussNow(shell, ws, facts);
     }),
 };
 
-function optional<K extends string>(key: K, value: string | undefined): { [P in K]?: string } {
-  return (value === undefined ? {} : { [key]: value }) as { [P in K]?: string };
+function optional<K extends string>(key: K, value: string | undefined): Partial<Record<K, string>> {
+  return (value === undefined ? {} : { [key]: value }) as Partial<Record<K, string>>;
 }
 
 async function resultFacts(

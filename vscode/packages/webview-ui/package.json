@@ -12,7 +12,8 @@
     "watch": "node esbuild.mjs --watch"
   },
   "devDependencies": {
-    "happy-dom": "^21.0.4"
+    "happy-dom": "^21.0.4",
+    "playwright-core": "^1.65.1"
   },
   "dependencies": {
     "@vscode-elements/elements": "^2.5.1",
@@ -24,7 +25,8 @@
     "./views/*": "./src/views/*.ts",
     "./trajectory/*": "./src/trajectory/*.ts",
     "./kbtab/*": "./src/kbtab/*.ts",
-    "./feedback/*": "./src/feedback/*.ts"
+    "./review": "./src/review/protocol.ts",
+    "./forms": "./src/forms/protocol.ts"
   },
   "sideEffects": [
     "**/*.css"
