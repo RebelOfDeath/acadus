@@ -1921,3 +1921,13 @@ Use `kind: difference` when VS Code forces a change. Use `kotlin-looks-wrong` wh
 - What differs or looks wrong: The plugin computes the identity from the configured interpreter only and has no `PATH` step, because PyCharm always has a project SDK. In VS Code a window with no Python selection and no virtual environment would record `python=unknown` while the built-in runner runs `python3` from `PATH` and records its version, so a project made in PyCharm opened as changed.
 - What was done: The fingerprint identity and the built-in runner resolve the interpreter through one function: a producer's own `interpreter` as written, else the locator's choice when the file exists, else the first of `python3`, `python` on `PATH` that answers `--version`, else none (`python=unknown`). The `PATH` answer is remembered per workspace service. Version 1 signatures still use only the locator, since they embed a path.
 - Workstream: C1
+
+### Knowledge base texts name VS Code settings and commands
+
+- Kind: difference
+- Area: KB-04, KB-19, KB-20, KB-26, SET-13, SET-15
+- Kotlin: `engine/kb/KnowledgeBaseService.kt`, `engine/kb/KbServerSession.kt`
+- TypeScript: `packages/core/src/kb/KnowledgeBaseService.ts`, `packages/core/src/kb/KbServerSession.ts`, `packages/core/src/kb/KnowledgeBaseServiceImpl.ts`
+- What differs or looks wrong: The plugin's texts send people to "Settings > Tools > Acadus" and its "Literature Knowledge Base" page, which VS Code does not have.
+- What was done: The not-installed text names the `acadus.knowledgeBase.executablePath` setting. The not-signed-in texts name the command "Acadus: Sign In to Knowledge Base Server", and the no-subscriptions text names "Acadus: Update Knowledge Base Subscriptions". The rest of each text is as in Kotlin.
+- Workstream: C6

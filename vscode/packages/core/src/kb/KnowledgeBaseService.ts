@@ -91,7 +91,7 @@ export class KnowledgeBaseTool {
 
   problem(serverFeatures = false): string | undefined {
     if (this.executable === undefined) {
-      return `acadus-kb is not installed. Install it with \`${KB_INSTALL_COMMAND}\`, or set its path in Settings > Tools > Acadus.`;
+      return `acadus-kb is not installed. Install it with \`${KB_INSTALL_COMMAND}\`, or set its path in the acadus.knowledgeBase.executablePath setting.`;
     }
     if (this.version === undefined) {
       return `acadus-kb at ${[...this.prefix, this.executable].join(' ')} does not run (\`acadus-kb --version\` failed).`;
