@@ -66,7 +66,8 @@ export function parseTargetList(result: ExpResult): ExpTargetList {
         scheduler: getString(summary, 'scheduler') ?? '',
         env: getString(summary, 'env') ?? '',
         problems: problemTexts(element['problems']),
-        implicit: false,
+        // acadus-exp 0.2.0 lists the implicit `local` target itself, marked `"implicit": true`.
+        implicit: getBool(element, 'implicit') ?? false,
       },
     ];
   });
@@ -140,12 +141,13 @@ export function preselectTarget(
   return named(last) ?? named(manifestTarget) ?? preselectedTarget(targets);
 }
 
-/** Whether to ask for a target at all: acadus-exp is the runner and more than one valid target is there to choose from. Kotlin: `TargetPicker.shouldAsk`. */
+/** Whether to ask for a target at all: acadus-exp is the runner and more than one valid configured target is there to choose from. The implicit local target acadus-exp lists is not a choice
+ * of its own. Kotlin: `TargetPicker.shouldAsk`. */
 export function shouldAskForTarget(runner: string, targets: ExpTargetList): boolean {
   return (
     runner === 'acadus-exp' &&
     (targets.error === undefined || targets.error === null) &&
-    targets.targets.filter((t) => t.valid).length > 1
+    targets.targets.filter((t) => t.valid && !t.implicit).length > 1
   );
 }
 

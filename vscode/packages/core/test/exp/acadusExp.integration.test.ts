@@ -20,6 +20,7 @@ import {
   RunMonitorKey,
   TargetCatalogKey,
   checkPassed,
+  shouldAskForTarget,
   isInProgress,
   pollPolicy,
 } from '../../src/exp';
@@ -254,6 +255,9 @@ describe.skipIf(executable === undefined)('a real acadus-exp run (integration)',
     const list = await catalog.list();
     expect(list.error).toBeUndefined();
     expect(list.targets.map((t) => t.name)).toEqual(['local']);
+    // The real 0.2.0 output marks the local target itself, so a run on it gets the timeout and no picker opens.
+    expect(list.targets[0]?.implicit).toBe(true);
+    expect(shouldAskForTarget('acadus-exp', list)).toBe(false);
     const check = await catalog.check(null);
     expect(checkPassed(check)).toBe(true);
     expect(check.checks.some((c) => c.check === 'workdir')).toBe(true);
