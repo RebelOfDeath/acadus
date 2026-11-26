@@ -326,7 +326,7 @@ describe('Toolbox: settings tools', () => {
     const t = setup();
     const toolbox = new Toolbox({
       specs: TOOL_SPECS,
-      handlers: settingsTools as ToolHandlers,
+      handlers: settingsTools,
       resolver: createWorkspaceResolver(
         () => [t.workspace],
         () => undefined,
@@ -374,7 +374,7 @@ describe('Toolbox: settings tools', () => {
       value: 'PDFLATEX',
     });
     expect(outcome.isError).toBe(false);
-    expect(JSON.parse(outcome.text).value).toBe('PDFLATEX');
+    expect((JSON.parse(outcome.text) as { value: string }).value).toBe('PDFLATEX');
     expect(t.platform.prompts.calls).toHaveLength(0);
   });
 

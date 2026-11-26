@@ -19,18 +19,18 @@ export const ROOT = '/project';
  */
 export function opsProject(
   files: Record<string, string> = {},
-  options: Omit<TestWorkspaceOptions, 'files' | 'root'> & {
+  options: Omit<TestWorkspaceOptions, 'files'> & {
     handlers?: ToolHandlers;
     extra?: ServiceRegistration[];
   } = {},
 ) {
-  const { handlers = TOOL_HANDLERS, extra = [], ...rest } = options;
+  const { handlers = TOOL_HANDLERS, extra = [], root = ROOT, ...rest } = options;
   const absolute: Record<string, string> = {};
   for (const [relative, content] of Object.entries(files))
-    absolute[`${ROOT}/${relative}`] = content;
+    absolute[`${root}/${relative}`] = content;
   const env = createToolboxEnv({
     ...rest,
-    root: ROOT,
+    root,
     files: absolute,
     handlers,
     platform: { resources: sourceResources(), ...rest.platform },
@@ -49,7 +49,7 @@ export function opsProject(
   });
   return {
     ...env,
-    abs: (relative: string) => `${ROOT}/${relative}`,
+    abs: (relative: string) => `${root}/${relative}`,
     /** Call a tool and parse its text as JSON when it is not an error. */
     async call(name: string, args: Record<string, unknown> = {}) {
       const outcome = await env.toolbox.call(name, args);

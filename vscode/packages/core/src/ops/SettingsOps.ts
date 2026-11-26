@@ -122,6 +122,10 @@ export class SettingsOps {
     return this.platform.settings.get(key);
   }
 
+  private rawText(key: SettingKey): string {
+    return String(this.raw(key) as string | number | boolean);
+  }
+
   private async write(
     key: SettingKey,
     value: unknown,
@@ -161,7 +165,7 @@ export class SettingsOps {
       description,
       allowed: null,
       choosesExecutable: options.choosesExecutable ?? false,
-      get: () => Promise.resolve(String(this.raw(registryKey))),
+      get: () => Promise.resolve(this.rawText(registryKey)),
       set: (value) =>
         this.write(
           registryKey,
@@ -189,7 +193,7 @@ export class SettingsOps {
       description,
       allowed: ['true', 'false'],
       choosesExecutable: false,
-      get: () => Promise.resolve(String(this.raw(registryKey))),
+      get: () => Promise.resolve(this.rawText(registryKey)),
       set: (value) => {
         if (value !== 'true' && value !== 'false') {
           return Promise.reject(
@@ -216,7 +220,7 @@ export class SettingsOps {
       description: `${description} Range ${min} to ${max}.`,
       allowed: null,
       choosesExecutable: false,
-      get: () => Promise.resolve(String(this.raw(registryKey))),
+      get: () => Promise.resolve(this.rawText(registryKey)),
       set: (value) => {
         const n = /^[+-]?\d+$/.test(value) ? Number.parseInt(value, 10) : Number.NaN;
         if (!Number.isInteger(n) || n < min || n > max) {
@@ -246,7 +250,7 @@ export class SettingsOps {
       description,
       allowed: [...allowed],
       choosesExecutable: false,
-      get: () => Promise.resolve(wireName(String(this.raw(registryKey)))),
+      get: () => Promise.resolve(wireName(this.rawText(registryKey))),
       set: (value) => {
         const match = allowed.find((name) => name.toLowerCase() === value.toLowerCase());
         if (match === undefined) {
