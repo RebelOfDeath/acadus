@@ -45,7 +45,7 @@ export function notAvailableMessage(title: string): string {
 
 /**
  * The one table that maps contributed command ids to handlers. `package.json` declares every command; a
- * workstream adds a {@link HandlerSource} to the list in `commands/handlers/index.ts` and never touches
+ * workstream adds a {@link HandlerSource} to its area file (`src/areas/<area>.ts`) and never touches
  * `package.json`. A command without a handler says plainly that it is not available yet.
  */
 export class CommandRegistry<Context> {

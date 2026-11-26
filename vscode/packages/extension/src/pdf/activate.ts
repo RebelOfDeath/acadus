@@ -8,7 +8,7 @@ import { registerPdf } from './register';
 const instances = new WeakMap<AcadusShell, PdfApi>();
 
 /**
- * The PDF viewer as a feature of the shell (`src/shell/features.ts`): the backends come from the tracked folders'
+ * The PDF viewer as a feature of the shell (`src/areas/pdf.ts`): the backends come from the tracked folders'
  * services, the log is the `Acadus` channel, and the commands the shell declares are routed to the handlers in
  * `handlers.ts`. A PDF outside the folders that Acadus tracks keeps its viewer and SyncTeX through the `synctex`
  * program.

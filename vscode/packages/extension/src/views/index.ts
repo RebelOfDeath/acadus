@@ -210,7 +210,7 @@ export function registerViews(
 }
 
 /**
- * The feature activator E1's shell calls (`src/shell/features.ts`). It adapts the shell to {@link ViewsHost}: the
+ * The feature activator E1's shell calls (`src/areas/views.ts`). It adapts the shell to {@link ViewsHost}: the
  * shell's command registry takes the handlers, its workspace manager is the workspace source, and the ports come
  * from the core services that are registered in each workspace.
  */

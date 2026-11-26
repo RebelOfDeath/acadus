@@ -38,7 +38,7 @@ Run one test file: `npx vitest run packages/core/test/testing/tempProject.test.t
 - Tests that need an external tool use `writeFakeCli` and `runFakeCli` from `@acadus/core/testing`. No test calls a real `claude`, `codex`, or model endpoint.
 - Tests that need a real external tool are named `*.integration.test.ts` and skip when the tool is missing.
 - Extension tests that need the editor go in `packages/extension/test/suite` (mocha, run inside VS Code). Pure checks of the extension's files go in `packages/extension/test/unit` (vitest).
-- The PDF viewer has two more kinds of checks, both needing `latexmk` and `synctex`: the `pdf` suite of `test/runTest.ts` (the viewer inside the real extension, on the iris example), and `packages/extension/test/pdf`, which runs the viewer alone in a small test extension (`node packages/extension/test/pdf/runPdfTests.mjs`) and takes the screenshots in the light, dark and high contrast themes (`node packages/extension/test/pdf/screenshots.mjs --out docs/screenshots/pdf`; `--scenario memory` measures memory on a long document).
+- The PDF viewer has two more kinds of checks, both needing `latexmk` and `synctex`: the `pdf` suite (`test/suites/pdf.ts`) (the viewer inside the real extension, on the iris example), and `packages/extension/test/pdf`, which runs the viewer alone in a small test extension (`node packages/extension/test/pdf/runPdfTests.mjs`) and takes the screenshots in the light, dark and high contrast themes (`node packages/extension/test/pdf/screenshots.mjs --out docs/screenshots/pdf`; `--scenario memory` measures memory on a long document).
 
 ## Guard rails
 
@@ -55,17 +55,37 @@ These fail the build when broken.
 
 ## The extension shell
 
-`packages/extension/src` is built so that each workstream plugs in at one named place and edits no shared file beyond one line.
+`packages/extension/src` is built so that each workstream plugs in at one named place. Handlers, features and integration suites are collected from files of their own, so adding one edits no shared list and two workstreams do not conflict there.
 
-| You add                                               | Where                                                                                                                                                                                                                                                                                                               |
-| ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| The `ServiceRegistration` of a core area              | One entry in `src/shell/registrations.ts` (`CORE_REGISTRATIONS`). Every folder with Acadus gets it; factories run on first `get`.                                                                                                                                                                                   |
-| A handler for a command                               | A table `{ [commandId]: (shell, ...args) => unknown }` in your folder and one `lazyHandlers([...ids], () => import(...))` entry in `src/commands/handlers/index.ts`. `package.json` already declares every command of `docs/parity/actions.md`; a command without a handler tells the user it is not available yet. |
-| A feature (providers, code lenses, webview panels)    | One activator in `src/shell/features.ts`, called after the shell is up with the `AcadusShell` (`shell.workspaces`, `shell.platform`, `shell.notifications`, `shell.contextKeys`, `shell.commands`).                                                                                                                 |
-| A sidebar view                                        | `shell.claimView('acadus.<view>')` and your own provider. Unclaimed views get a placeholder.                                                                                                                                                                                                                        |
-| A step that starts work when a folder gets a manifest | One entry in `STARTUP_TASKS` (`src/shell/startup.ts`). Never start work in a service constructor.                                                                                                                                                                                                                   |
-| Menus, `when` clauses, keybindings, settings, editors | A fragment `packages/extension/contributions/<area>.json` (see its README), then `npm run generate -w packages/extension`.                                                                                                                                                                                          |
-| A context key                                         | `shell.contextKeys.set(key, value)`. Keys used in `when` clauses are listed in `packageJson.test.ts`; add yours there.                                                                                                                                                                                              |
+| You add                                               | Where                                                                                                                                                                                                                                                                                                                                                                |
+| ----------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The `ServiceRegistration` of a core area              | One entry in `src/shell/registrations.ts` (`CORE_REGISTRATIONS`). Every folder with Acadus gets it; factories run on first `get`.                                                                                                                                                                                                                                    |
+| A handler for a command                               | A table `{ [commandId]: (shell, ...args) => unknown }` in your folder, and one `lazyHandlers([...ids], async () => (await import(...)).table)` in the `handlers` of your area file `src/areas/<area>.ts` (see below). `package.json` already declares every command of `docs/parity/actions.md`; a command without a handler tells the user it is not available yet. |
+| A feature (providers, code lenses, webview panels)    | One activator in the `features` of your area file `src/areas/<area>.ts`, called after the shell is up with the `AcadusShell` (`shell.workspaces`, `shell.platform`, `shell.notifications`, `shell.contextKeys`, `shell.commands`).                                                                                                                                   |
+| A sidebar view                                        | `shell.claimView('acadus.<view>')` and your own provider. Unclaimed views get a placeholder.                                                                                                                                                                                                                                                                         |
+| A step that starts work when a folder gets a manifest | One entry in `STARTUP_TASKS` (`src/shell/startup.ts`), which is a list because the steps run in order. Never start work in a service constructor.                                                                                                                                                                                                                    |
+| Menus, `when` clauses, keybindings, settings, editors | A fragment `packages/extension/contributions/<area>.json` (see its README), then `npm run generate -w packages/extension`.                                                                                                                                                                                                                                           |
+| A context key                                         | `shell.contextKeys.set(key, value)`. Keys used in `when` clauses are listed in `packageJson.test.ts`; add yours there.                                                                                                                                                                                                                                               |
+
+### Areas and integration suites
+
+An area is one file `src/areas/<area>.ts` that exports `area` (the `Area` interface of `src/shell/areas.ts`): the feature activators and the command handler sources of one part of the extension.
+
+```ts
+export const area: Area = {
+  features: [activateEditor],
+  handlers: [
+    lazyHandlers<AcadusShell>(
+      ['acadus.bindFigure', 'acadus.toggleBold'],
+      async () => (await import('../editor/handlers')).editorHandlers,
+    ),
+  ],
+};
+```
+
+The esbuild bundle and vitest build the virtual module `virtual:acadus-areas` from every file of `src/areas/` (`scripts/areas-module.mjs`), in file name order, and `FEATURE_ACTIVATORS` and `HANDLER_SOURCES` are derived from it. A new file is picked up by the next build or test run. Tests fail when two areas claim one command or an area names a command that `package.json` does not declare.
+
+An integration suite is one file `packages/extension/test/suites/<name>.ts` that exports `suite = defineSuite({ name, testFile, open, userSettings?, env?, harness? })` (see `test/support/definition.ts`). `open()` builds the folder or workspace the window opens (`test/support/projects.ts` has `irisProject()`, `withPdf()` and the fixture paths) and returns `undefined` to skip the suite when a tool is missing. `testFile` names the mocha file in `test/suite/` without extension (`editor.test`). `runTest.ts` runs every compiled file of `test/suites/` in name order, unless its name starts with `_`. Two suites with one name fail the run. `ACADUS_SUITES=name,name` selects some.
 
 ### Forms and the review editor (E5)
 
