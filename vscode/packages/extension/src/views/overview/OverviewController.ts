@@ -41,7 +41,7 @@ export class OverviewController extends ViewController<OverviewProtocol> {
         await workspace.platform.state.update('acadus.onboarding.dismissed', true);
         this.invalidate();
       },
-    } as Omit<RequestHandlers<WithCommon<OverviewProtocol>>, 'command'>;
+    };
   }
 
   protected async push(): Promise<void> {

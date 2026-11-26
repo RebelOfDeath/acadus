@@ -76,7 +76,7 @@ export class RunsController extends ViewController<RunsProtocol> {
         if (result === false) throw new RequestError(`Run ${runId} has no log files.`, 'no-logs');
         return true;
       },
-    } as Omit<RequestHandlers<WithCommon<RunsProtocol>>, 'command'>;
+    };
   }
 
   protected async push(): Promise<void> {
