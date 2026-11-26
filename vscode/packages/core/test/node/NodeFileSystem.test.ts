@@ -42,6 +42,37 @@ describe('NodeFileSystem', () => {
     await expect(fs.readText(p.resolve('nope.txt'))).rejects.toMatchObject({ code: 'ENOENT' });
   });
 
+  describe('createExclusive', () => {
+    it('creates the file and its parents, and fails with EEXIST when the path exists', async () => {
+      const project = await dir(true);
+      const file = path.join(project.dir, 'a', 'b', 'claim.json');
+      await fs.createExclusive(file, '');
+      expect(await fs.readText(file)).toBe('');
+      await expect(fs.createExclusive(file, 'other')).rejects.toMatchObject({ code: 'EEXIST' });
+      expect(await fs.readText(file)).toBe('');
+      await expect(fs.createExclusive(path.join(project.dir, 'a'), 'x')).rejects.toMatchObject({
+        code: 'EEXIST',
+      });
+    });
+
+    it('lets exactly one of many concurrent callers win', async () => {
+      const project = await dir();
+      const file = path.join(project.dir, 'claim');
+      const results = await Promise.allSettled(
+        Array.from({ length: 30 }, (_, i) => fs.createExclusive(file, `caller ${i}`)),
+      );
+      expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
+      expect(await fs.readText(file)).toMatch(/^caller \d+$/);
+    });
+
+    it('does not follow a dangling link', async () => {
+      const project = await dir();
+      const link = path.join(project.dir, 'link');
+      await symlink(path.join(project.dir, 'missing'), link);
+      await expect(fs.createExclusive(link, 'x')).rejects.toMatchObject({ code: 'EEXIST' });
+    });
+  });
+
   describe('writeFileAtomic', () => {
     it('creates the target folder when it is missing', async () => {
       const p = await dir();

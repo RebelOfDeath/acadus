@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { JsonValue } from '../../src/model/json';
-import { JsonSchemaSubset, extractJson, validateJsonSchema } from '../../src/agents';
+import { JsonSchemaSubset, extractJsonReply, validateJsonSchema } from '../../src/agents';
 
 const errors = (schema: string, value: string): string[] =>
   validateJsonSchema(JSON.parse(schema) as JsonValue, JSON.parse(value) as JsonValue);
@@ -60,20 +60,20 @@ describe('JsonSchemaSubset', () => {
   });
 
   it('testExtractFromPlainFencedAndProseWrappedReplies', () => {
-    const a = (text: string) => (extractJson(text)?.value as { a: number }).a;
+    const a = (text: string) => (extractJsonReply(text)?.value as { a: number }).a;
     expect(a('{"a":1}')).toBe(1);
     expect(a('```json\n{"a":1}\n```')).toBe(1);
     expect(a('Sure. Here it is: {"a":1} Hope that helps.')).toBe(1);
   });
 
   it('testExtractGivesNullWhenThereIsNoJson', () => {
-    expect(extractJson('')).toBeNull();
-    expect(extractJson('nothing to see {here')).toBeNull();
-    expect(extractJson('{not json} and more {still not}')).toBeNull();
+    expect(extractJsonReply('')).toBeNull();
+    expect(extractJsonReply('nothing to see {here')).toBeNull();
+    expect(extractJsonReply('{not json} and more {still not}')).toBeNull();
   });
 
   it('testExtractAcceptsAnArray', () => {
-    expect((extractJson('result: [1, 2]')?.value as unknown[]).length).toBe(2);
+    expect((extractJsonReply('result: [1, 2]')?.value as unknown[]).length).toBe(2);
   });
 
   it('testSchemaFromObjectRoundTrips', () => {
@@ -103,7 +103,7 @@ describe('JsonSchemaSubset', () => {
       ['an integer given as 2.5', '{"checked":2.5}', ['$.checked: expected integer, got number']],
       ['an unknown keyword (minimum) that must not fail', '{"checked":-1}', []],
     ])('%s', (_name, reply, expected) => {
-      const found = extractJson(reply);
+      const found = extractJsonReply(reply);
       expect(found).not.toBeNull();
       const schema = JSON.parse(
         _name.includes('minimum')
@@ -157,17 +157,17 @@ describe('JsonSchemaSubset', () => {
       ]);
     });
     it('extracts the first object even when prose has stray braces before it is closed', () => {
-      expect(extractJson('use {x} then {"a": 1}')).toBeNull();
+      expect(extractJsonReply('use {x} then {"a": 1}')).toBeNull();
     });
     it('a reply that is only the JSON text null parses to null', () => {
-      expect(extractJson('null')).toEqual({ value: null });
+      expect(extractJsonReply('null')).toEqual({ value: null });
     });
     it('handles unicode and CRLF in a fenced reply', () => {
-      const found = extractJson('```json\r\n{"a":"ü 项目"}\r\n```');
+      const found = extractJsonReply('```json\r\n{"a":"ü 项目"}\r\n```');
       expect(found?.value).toEqual({ a: 'ü 项目' });
     });
     it('a lower-case fence tag other than json still works through the brace span', () => {
-      expect(extractJson('```text\n{"a":1}\n```')?.value).toEqual({ a: 1 });
+      expect(extractJsonReply('```text\n{"a":1}\n```')?.value).toEqual({ a: 1 });
     });
   });
 });

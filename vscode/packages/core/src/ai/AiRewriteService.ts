@@ -1,27 +1,19 @@
 import { AcadusConfigKey } from '../config/AcadusConfig';
-import { type AcadusWorkspace, type AiRewriteService, resolveSettings } from '../contracts';
+import {
+  type AcadusWorkspace,
+  type AiRewriteService,
+  LatexRewriteProtectorKey,
+  type ProtectedSentence,
+  resolveSettings,
+} from '../contracts';
 import { AgentRoleResolver } from '../agents/AgentRoleResolver';
 import { PromptTemplates, REWRITE_SYSTEM, type PromptTemplate } from '../agents/PromptTemplates';
 import { AgentRole } from '../model/agents';
 import { AgentJobRewriteBackend } from './AgentJobRewriteBackend';
 import { AnchorProtector } from './AnchorProtector';
-import { LatexRewriteProtectorKey, type ProtectedSentence } from './LatexRewriteProtector';
 import type { RewriteBackend } from './RewriteBackend';
 import { replaceFirst } from './RewriteReplyValidator';
 import { SubstitutionBackend } from './SubstitutionBackend';
-
-/** What `proposeRewrite` takes: the port's fields plus the two the propagation caller passes. */
-export interface ProposeRewriteRequest {
-  /** The text that quoted `oldValue` (the whole paragraph, in the propagation flow). */
-  sentence: string;
-  oldValue: string;
-  newValue: string;
-  isLaTeX?: boolean;
-  /** The surrounding paragraph. Used only when `acadus.ai.context` is `paragraph`. */
-  paragraph?: string | null;
-  /** Lines describing the other tracked values in `sentence`. */
-  valueContext?: string | null;
-}
 
 /** The title of the notice a degraded rewrite raises. Kotlin: `AcadusNotifications.notifyAiDegraded`. */
 export const AI_DEGRADED_TITLE = 'Acadus AI rewrite degraded to substitution';
@@ -49,7 +41,9 @@ export class AiRewriteServiceImpl implements AiRewriteService {
     return this.systemPrompt;
   }
 
-  async proposeRewrite(request: ProposeRewriteRequest): Promise<string> {
+  async proposeRewrite(
+    request: Parameters<AiRewriteService['proposeRewrite']>[0],
+  ): Promise<string> {
     const { sentence, oldValue, newValue } = request;
     const log = this.workspace.platform.log;
 
