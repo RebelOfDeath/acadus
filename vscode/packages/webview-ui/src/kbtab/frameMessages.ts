@@ -32,6 +32,8 @@ export function readFrameMessage(
   frameWindow: unknown,
   frameOrigin: string,
 ): FrameMessage | undefined {
+  // A frame that is not there (no window) never matches: a message without a source is not the frame's.
+  if (frameWindow === null || frameWindow === undefined) return undefined;
   if (event.source !== frameWindow || event.origin !== frameOrigin) return undefined;
   const data = event.data;
   if (typeof data !== 'object' || data === null) return undefined;

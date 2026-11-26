@@ -4,6 +4,7 @@ import {
   GitWork,
   type KbIdeaRow,
   type NotifyOptions,
+  type Plan,
   type ProposalDraft,
   type ReviewRequest,
   encodeRecord,
@@ -130,7 +131,7 @@ describe('Plan from Idea (IMP-05)', () => {
   it('lists the ideas with their type, status and version, and plans the chosen one', async () => {
     const { h, env, prompts } = await harness();
     h.agents.reply(planJson);
-    prompts.willPick((items) => (items as { value: KbIdeaRow }[])[0]?.value);
+    prompts.willPick<KbIdeaRow>((items) => items[0]?.value);
 
     await planFromIdea(env);
 
@@ -273,7 +274,7 @@ describe('choosing a plan (IMP-07)', () => {
     expect(prompts.callsOf('pick')).toEqual([]);
 
     await h.plans.write({ ...plan, id: 'plan-other-abc123', title: 'Another plan' });
-    prompts.willPick((items) => (items as { value: { id: string } }[])[1]?.value);
+    prompts.willPick<Plan>((items) => items[1]?.value);
     const chosen = await choosePlan(env, 'approved', 'Implement plan');
     const items = prompts.callsOf('pick')[0]?.args as { label: string; description: string }[];
     expect(items.map((i) => i.label).sort()).toEqual([plan.id, 'plan-other-abc123'].sort());

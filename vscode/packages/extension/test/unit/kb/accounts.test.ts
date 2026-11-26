@@ -2,7 +2,7 @@ import { readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { FakeKbServer, FAKE_KB_TOKEN } from '@acadus/core/testing';
-import { KbServerAccountsKey, type NotifyOptions } from '@acadus/core';
+import { KbServerAccountsKey, type KbServerKb, type NotifyOptions } from '@acadus/core';
 import {
   knownServers,
   manageSubscriptions,

@@ -129,9 +129,10 @@ export function TrajectoryApp() {
   const counts = useMemo(() => kindCounts(events ?? []), [events]);
   const versions = useMemo(() => versionsOf(events ?? []), [events]);
   const hidden = useMemo(() => new Set(hiddenKinds), [hiddenKinds]);
-  const version = versionChoice === ALL_VERSIONS ? undefined : Number(versionChoice);
+  const chosenVersion = Number.parseInt(versionChoice, 10);
+  const version = Number.isInteger(chosenVersion) && chosenVersion > 0 ? chosenVersion : undefined;
   const rows = useMemo(
-    () => visibleEvents(events ?? [], hidden, Number.isFinite(version) ? version : undefined),
+    () => visibleEvents(events ?? [], hidden, version),
     [events, hidden, version],
   );
   if (!state) return null;
