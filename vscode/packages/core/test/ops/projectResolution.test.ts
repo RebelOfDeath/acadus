@@ -41,19 +41,25 @@ describe('AGT-22 projectPath over several open folders', () => {
 
   it('acts on the folder that projectPath names, also for a path inside it', async () => {
     const { toolbox } = twoFolders();
-    expect(JSON.parse((await toolbox.call('acadus_status', { projectPath: '/work/beta' })).text)).toEqual({
+    expect(
+      JSON.parse((await toolbox.call('acadus_status', { projectPath: '/work/beta' })).text),
+    ).toEqual({
       root: '/work/beta',
       name: 'beta',
     });
     expect(
-      JSON.parse((await toolbox.call('acadus_status', { projectPath: '/work/alpha/paper/main.tex' })).text),
+      JSON.parse(
+        (await toolbox.call('acadus_status', { projectPath: '/work/alpha/paper/main.tex' })).text,
+      ),
     ).toMatchObject({ root: '/work/alpha' });
   });
 
   it('takes the folder of the active editor when no projectPath is given', async () => {
     const { toolbox, setActive } = twoFolders();
     setActive('/work/beta/scripts/train.py');
-    expect(JSON.parse((await toolbox.call('acadus_status', {})).text)).toMatchObject({ root: '/work/beta' });
+    expect(JSON.parse((await toolbox.call('acadus_status', {})).text)).toMatchObject({
+      root: '/work/beta',
+    });
   });
 
   it('refuses a relative projectPath and a path outside every folder', async () => {
@@ -70,7 +76,9 @@ describe('AGT-22 projectPath over several open folders', () => {
     const a = createTestWorkspace({ root: '/work/alpha', registrations: [registerOpsServices] });
     const b = createTestWorkspace({ root: '/work/beta', registrations: [registerOpsServices] });
     const { McpSessionKey } = await import('../../src');
-    a.workspace.get(McpSessionKey).setOverleafConflicts([{ path: 'x.tex', localContent: 'a', remoteContent: 'b' }]);
+    a.workspace
+      .get(McpSessionKey)
+      .setOverleafConflicts([{ path: 'x.tex', localContent: 'a', remoteContent: 'b' }]);
     expect(b.workspace.get(McpSessionKey).overleafConflicts().size).toBe(0);
     expect(a.workspace.get(McpSessionKey).overleafConflicts().size).toBe(1);
   });

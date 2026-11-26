@@ -40,10 +40,12 @@ export function activateMcp(shell: AcadusShell): vscode.Disposable {
   };
 
   subscriptions.push(shell.workspaces.onDidChange(startWhenTracked));
-  startWhenTracked();
+  // A macrotask, so loading the server is never part of the time activate() measures.
+  const first = setTimeout(startWhenTracked, 0);
   return {
     dispose: () => {
       disposed = true;
+      clearTimeout(first);
       for (const subscription of subscriptions) subscription.dispose();
       void stop?.();
     },

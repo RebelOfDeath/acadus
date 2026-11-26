@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-argument, @typescript-eslint/no-unsafe-assignment */
 import { chmod, mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
@@ -40,9 +41,17 @@ describe('Connect Agents: Claude Code local scope (AGT-30, decision L16)', () =>
     const file = path.join(home, '.claude.json');
     await writeFile(
       file,
-      JSON.stringify({ userID: 'u', projects: { '/other': { allowedTools: ['x'], mcpServers: { a: {} } } } }),
+      JSON.stringify({
+        userID: 'u',
+        projects: { '/other': { allowedTools: ['x'], mcpServers: { a: {} } } },
+      }),
     );
-    const result = await registerWithClaudeCode({ env: env(), projectRoot: project, url: URL_, token: TOKEN });
+    const result = await registerWithClaudeCode({
+      env: env(),
+      projectRoot: project,
+      url: URL_,
+      token: TOKEN,
+    });
     expect(result.changed).toBe(true);
     expect(result.configPath).toBe(file);
     const config = await readConfig(file);
@@ -81,7 +90,9 @@ describe('Connect Agents: Claude Code local scope (AGT-30, decision L16)', () =>
     });
     expect(result.configPath).toBe(path.join(dir, '.claude.json'));
     expect(claudeConfigPath(env({ CLAUDE_CONFIG_DIR: dir }))).toBe(result.configPath);
-    expect(claudeConfigPath(env({ CLAUDE_CONFIG_DIR: '  ' }))).toBe(path.join(home, '.claude.json'));
+    expect(claudeConfigPath(env({ CLAUDE_CONFIG_DIR: '  ' }))).toBe(
+      path.join(home, '.claude.json'),
+    );
     if (process.platform !== 'win32') {
       expect((await stat(result.configPath)).mode & 0o777).toBe(0o600);
     }
@@ -109,7 +120,12 @@ describe('Connect Agents: Claude Code local scope (AGT-30, decision L16)', () =>
     const { symlink, realpath } = await import('node:fs/promises');
     const link = path.join(scratch, 'link');
     await symlink(project, link);
-    const result = await registerWithClaudeCode({ env: env(), projectRoot: link, url: URL_, token: TOKEN });
+    const result = await registerWithClaudeCode({
+      env: env(),
+      projectRoot: link,
+      url: URL_,
+      token: TOKEN,
+    });
     expect(result.projectKey).toBe(await realpath(project));
   });
 
@@ -144,10 +160,25 @@ describe('Connect Agents: Codex', () => {
   it('removes an older entry and adds the server with the token variable, never the token', async () => {
     const { platform } = createTestWorkspace();
     platform.process.provide('codex', '/usr/bin/codex');
-    platform.process.when(['/usr/bin/codex', 'mcp', 'remove', 'acadus'], { exitCode: 1, stderr: 'no such server' });
-    platform.process.when(['/usr/bin/codex', 'mcp', 'add', 'acadus', '--url', URL_, '--bearer-token-env-var', 'ACADUS_MCP_TOKEN'], {
-      exitCode: 0,
+    platform.process.when(['/usr/bin/codex', 'mcp', 'remove', 'acadus'], {
+      exitCode: 1,
+      stderr: 'no such server',
     });
+    platform.process.when(
+      [
+        '/usr/bin/codex',
+        'mcp',
+        'add',
+        'acadus',
+        '--url',
+        URL_,
+        '--bearer-token-env-var',
+        'ACADUS_MCP_TOKEN',
+      ],
+      {
+        exitCode: 0,
+      },
+    );
     const result = await registerWithCodex({
       process: platform.process,
       executable: 'codex',
@@ -165,19 +196,40 @@ describe('Connect Agents: Codex', () => {
 
   it('says so when Codex is missing, and reports the first line of a failure', async () => {
     const { platform } = createTestWorkspace();
-    const missing = await registerWithCodex({ process: platform.process, executable: 'codex', url: URL_, cwd: project, env: {} });
+    const missing = await registerWithCodex({
+      process: platform.process,
+      executable: 'codex',
+      url: URL_,
+      cwd: project,
+      env: {},
+    });
     expect(missing).toMatchObject({ ok: false });
     expect(missing.message).toContain('Codex was not found');
     platform.process.provide('codex', '/usr/bin/codex');
     platform.process.when(['/usr/bin/codex', 'mcp', 'remove', '*'], { exitCode: 0 });
-    platform.process.when(['/usr/bin/codex', 'mcp', 'add', '**'], { exitCode: 2, stderr: 'bad flag\nusage...' });
-    const failed = await registerWithCodex({ process: platform.process, executable: 'codex', url: URL_, cwd: project, env: {} });
+    platform.process.when(['/usr/bin/codex', 'mcp', 'add', '**'], {
+      exitCode: 2,
+      stderr: 'bad flag\nusage...',
+    });
+    const failed = await registerWithCodex({
+      process: platform.process,
+      executable: 'codex',
+      url: URL_,
+      cwd: project,
+      env: {},
+    });
     expect(failed).toEqual({ ok: false, message: 'codex mcp add failed: bad flag' });
   });
 });
 
 describe('Connect Agents flow', () => {
-  const info: McpServiceInfo = { url: URL_, token: TOKEN, serverName: 'acadus', port: 5555, generation: 1 };
+  const info: McpServiceInfo = {
+    url: URL_,
+    token: TOKEN,
+    serverName: 'acadus',
+    port: 5555,
+    generation: 1,
+  };
 
   function flowEnv(extra: Record<string, string> = {}) {
     const t = createTestWorkspace({ root: project, env: { homeDir: home, env: extra } });
@@ -190,7 +242,10 @@ describe('Connect Agents flow', () => {
     const result = await runConnectAgents({ workspace: t.workspace, info });
     expect(result?.claude).toBe('registered');
     const config = await readConfig(path.join(home, '.claude.json'));
-    expect(Object.values(config.projects as Record<string, any>)[0].mcpServers.acadus.headers.Authorization).toBe(`Bearer ${TOKEN}`);
+    expect(
+      Object.values(config.projects as Record<string, any>)[0].mcpServers.acadus.headers
+        .Authorization,
+    ).toBe(`Bearer ${TOKEN}`);
     const shown = JSON.stringify(t.platform.prompts.calls.filter((c) => c.method === 'notify'));
     expect(shown).not.toContain(TOKEN);
     expect(result?.lines.join('\n')).toContain('Claude Code: the acadus server is set for');
@@ -224,13 +279,21 @@ describe('Connect Agents flow', () => {
     const t = flowEnv();
     const copied: string[] = [];
     t.platform.prompts.willPickMany(['claude']).willNotify('copy-token');
-    await runConnectAgents({ workspace: t.workspace, info, copyToClipboard: async (text) => void copied.push(text) });
+    await runConnectAgents({
+      workspace: t.workspace,
+      info,
+      copyToClipboard: async (text) => void copied.push(text),
+    });
     await new Promise((resolve) => setTimeout(resolve, 20));
     expect(copied).toEqual([TOKEN]);
     const t2 = flowEnv();
     t2.platform.prompts.willPickMany(['claude']).willNotify(undefined);
     const other: string[] = [];
-    await runConnectAgents({ workspace: t2.workspace, info, copyToClipboard: async (text) => void other.push(text) });
+    await runConnectAgents({
+      workspace: t2.workspace,
+      info,
+      copyToClipboard: async (text) => void other.push(text),
+    });
     await new Promise((resolve) => setTimeout(resolve, 20));
     expect(other).toEqual([]);
   });

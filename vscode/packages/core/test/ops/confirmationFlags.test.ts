@@ -42,7 +42,11 @@ const ALWAYS_CONFIRM = [
   'acadus_regenerate_all_stale',
   'acadus_check_target',
 ];
-const CONDITIONAL = ['acadus_implementation_feedback', 'acadus_update_setting', 'acadus_discuss_result'];
+const CONDITIONAL = [
+  'acadus_implementation_feedback',
+  'acadus_update_setting',
+  'acadus_discuss_result',
+];
 
 describe('AGT-24 the tools that confirm match the per-tool flag table', () => {
   const calls = confirmCalls();
@@ -59,7 +63,9 @@ describe('AGT-24 the tools that confirm match the per-tool flag table', () => {
 
   it('no other tool asks', () => {
     const allowed = new Set([...ALWAYS_CONFIRM, ...CONDITIONAL]);
-    const others = [...calls].filter(([name, n]) => n > 0 && !allowed.has(name)).map(([name]) => name);
+    const others = [...calls]
+      .filter(([name, n]) => n > 0 && !allowed.has(name))
+      .map(([name]) => name);
     expect(others).toEqual([]);
   });
 

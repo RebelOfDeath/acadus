@@ -74,9 +74,18 @@ describe('McpService lifecycle (decision L16)', () => {
     expect(info.url).toMatch(/^http:\/\/127\.0\.0\.1:\d+\/mcp$/);
     expect(storage.stored.port).toBe(info.port);
     expect(storage.stored.token).toBe(info.token);
-    expect(endpoint.current()).toMatchObject({ url: info.url, token: info.token, serverName: 'acadus' });
-    expect(endpoint.environment()).toEqual({ ACADUS_MCP_TOKEN: info.token, ACADUS_MCP_URL: info.url });
-    expect(endpoint.serverConfig()?.headers).toEqual({ Authorization: 'Bearer ${ACADUS_MCP_TOKEN}' });
+    expect(endpoint.current()).toMatchObject({
+      url: info.url,
+      token: info.token,
+      serverName: 'acadus',
+    });
+    expect(endpoint.environment()).toEqual({
+      ACADUS_MCP_TOKEN: info.token,
+      ACADUS_MCP_URL: info.url,
+    });
+    expect(endpoint.serverConfig()?.headers).toEqual({
+      Authorization: 'Bearer ${ACADUS_MCP_TOKEN}',
+    });
     expect(terminal).toMatchObject({ url: info.url, token: info.token });
     expect(await post(info.port, info.token)).toBe(200);
   });

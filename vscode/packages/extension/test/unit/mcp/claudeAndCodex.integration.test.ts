@@ -12,7 +12,8 @@ import { startHostFixture, type HostFixture } from './support';
  * wrote, as a health check. No model is called. `CLAUDE_CONFIG_DIR` and `HOME` point at temporary folders, so
  * the real `~/.claude.json` is never read or written. Skips when `claude` is not on PATH.
  */
-const has = (name: string): boolean => spawnSync(name, ['--version'], { encoding: 'utf8' }).status === 0;
+const has = (name: string): boolean =>
+  spawnSync(name, ['--version'], { encoding: 'utf8' }).status === 0;
 
 let scratch: string;
 let project: string;
@@ -45,50 +46,71 @@ function claudeList(extraEnv: Record<string, string> = {}): Promise<string> {
   });
 }
 
-describe.skipIf(!has('claude'))('claude mcp list against the server that Connect Agents wrote', () => {
-  it('shows acadus as connected, and as rejected after the token rotated', async () => {
-    f = await startHostFixture({ acadus_status: async () => 'ok' });
-    const t = createTestWorkspace({ root: project, env: { homeDir: scratch, env: { CLAUDE_CONFIG_DIR: scratch } } });
-    t.platform.prompts.willPickMany(['claude']).willNotify(undefined);
-    const info = { url: f.server.url, token: f.token, serverName: 'acadus' as const, port: f.server.port, generation: 1 };
-    await runConnectAgents({ workspace: t.workspace, info });
-    const first = await claudeList();
-    expect(first, f.logs.join('\n')).toMatch(/acadus: .*Connected/);
+describe.skipIf(!has('claude'))(
+  'claude mcp list against the server that Connect Agents wrote',
+  () => {
+    it('shows acadus as connected, and as rejected after the token rotated', async () => {
+      f = await startHostFixture({ acadus_status: async () => 'ok' });
+      const t = createTestWorkspace({
+        root: project,
+        env: { homeDir: scratch, env: { CLAUDE_CONFIG_DIR: scratch } },
+      });
+      t.platform.prompts.willPickMany(['claude']).willNotify(undefined);
+      const info = {
+        url: f.server.url,
+        token: f.token,
+        serverName: 'acadus' as const,
+        port: f.server.port,
+        generation: 1,
+      };
+      await runConnectAgents({ workspace: t.workspace, info });
+      const first = await claudeList();
+      expect(first, f.logs.join('\n')).toMatch(/acadus: .*Connected/);
 
-    f.server.setToken('another-token-value');
-    expect(await claudeList()).toMatch(/401|reject|Failed|Unauthorized/i);
+      f.server.setToken('another-token-value');
+      expect(await claudeList()).toMatch(/401|reject|Failed|Unauthorized/i);
 
-    t.platform.prompts.willPickMany(['claude']).willNotify(undefined);
-    await runConnectAgents({ workspace: t.workspace, info: { ...info, token: 'another-token-value' } });
-    expect(await claudeList()).toMatch(/acadus: .*Connected/);
-  });
-});
-
-describe.skipIf(!has('codex'))('codex mcp add writes the server into a temporary CODEX_HOME', () => {
-  it('lists the server with the token variable and no token', async () => {
-    const codexHome = path.join(scratch, 'codex-home');
-    await mkdir(codexHome, { recursive: true });
-    await writeFile(path.join(codexHome, 'config.toml'), '');
-    f = await startHostFixture({});
-    const { registerWithCodex } = await import('../../../src/mcp/connectAgents');
-    const { NodeProcessRunner, NodeEnvironment } = await import('@acadus/core');
-    const environment = new NodeEnvironment({
-      homeDir: scratch,
-      env: { ...process.env, HOME: scratch, CODEX_HOME: codexHome },
+      t.platform.prompts.willPickMany(['claude']).willNotify(undefined);
+      await runConnectAgents({
+        workspace: t.workspace,
+        info: { ...info, token: 'another-token-value' },
+      });
+      expect(await claudeList()).toMatch(/acadus: .*Connected/);
     });
-    const result = await registerWithCodex({
-      process: new NodeProcessRunner(environment),
-      executable: 'codex',
-      url: f.server.url,
-      cwd: project,
-      env: {},
+  },
+);
+
+describe.skipIf(!has('codex'))(
+  'codex mcp add writes the server into a temporary CODEX_HOME',
+  () => {
+    it('lists the server with the token variable and no token', async () => {
+      const codexHome = path.join(scratch, 'codex-home');
+      await mkdir(codexHome, { recursive: true });
+      await writeFile(path.join(codexHome, 'config.toml'), '');
+      f = await startHostFixture({});
+      const { registerWithCodex } = await import('../../../src/mcp/connectAgents');
+      const { NodeProcessRunner, NodeEnvironment } = await import('@acadus/core');
+      const environment = new NodeEnvironment({
+        homeDir: scratch,
+        env: { ...process.env, HOME: scratch, CODEX_HOME: codexHome },
+      });
+      const result = await registerWithCodex({
+        process: new NodeProcessRunner(environment),
+        executable: 'codex',
+        url: f.server.url,
+        cwd: project,
+        env: {},
+      });
+      expect(result.ok, result.message).toBe(true);
+      const toml = (await import('node:fs/promises')).readFile(
+        path.join(codexHome, 'config.toml'),
+        'utf8',
+      );
+      const text = await toml;
+      expect(text).toContain('[mcp_servers.acadus]');
+      expect(text).toContain(f.server.url);
+      expect(text).toContain('ACADUS_MCP_TOKEN');
+      expect(text).not.toContain(f.token);
     });
-    expect(result.ok, result.message).toBe(true);
-    const toml = (await import('node:fs/promises')).readFile(path.join(codexHome, 'config.toml'), 'utf8');
-    const text = await toml;
-    expect(text).toContain('[mcp_servers.acadus]');
-    expect(text).toContain(f.server.url);
-    expect(text).toContain('ACADUS_MCP_TOKEN');
-    expect(text).not.toContain(f.token);
-  });
-});
+  },
+);
