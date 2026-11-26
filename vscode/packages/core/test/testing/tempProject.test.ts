@@ -75,10 +75,14 @@ describe('createTempProject', () => {
   it('removes the directory and rethrows when the fixture is missing', async () => {
     const before = new Set(await readdir(os.tmpdir()));
     await expect(
-      createTempProject(path.join(os.tmpdir(), 'no such fixture folder')),
+      createTempProject(path.join(os.tmpdir(), 'no such fixture folder'), {
+        prefix: 'acadus-leakcheck-',
+      }),
     ).rejects.toThrow();
     const after = await readdir(os.tmpdir());
-    const leaked = after.filter((name) => !before.has(name) && name.startsWith('acadus-'));
+    const leaked = after.filter(
+      (name) => !before.has(name) && name.startsWith('acadus-leakcheck-'),
+    );
     expect(leaked).toEqual([]);
   });
 
