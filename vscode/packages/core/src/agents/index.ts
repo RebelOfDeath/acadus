@@ -9,3 +9,11 @@ export * from './AgentRoleResolver';
 export * from './AgentJobRecords';
 export * from './AgentService';
 export * from './register';
+export * from './defaultEngines';
+export { ClaudeCliEngine } from './claudecli/ClaudeCliEngine';
+export { CodexCliEngine } from './codexcli/CodexCliEngine';
+export {
+  EndpointScrub,
+  OpenAiCompatibleEngine,
+  type OpenAiCompatibleEngineOptions,
+} from './openai';
