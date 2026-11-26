@@ -13,6 +13,7 @@ import type { AcadusShell } from './shell/AcadusShell';
 import { FEATURE_ACTIVATORS } from './shell/features';
 import { CORE_REGISTRATIONS } from './shell/registrations';
 import { StartupRunner } from './shell/startup';
+import { shownQuickPicks } from './forms/shownPicks';
 import { registerPlaceholderViews } from './shell/views';
 import { StatusBar } from './status/StatusBar';
 import { ContextKeys } from './workspaces/ContextKeys';
@@ -34,6 +35,8 @@ export interface AcadusApi {
   readonly shell: AcadusShell;
   /** The status bar item's current content. */
   statusBar(): { text: string; tooltip: string; visible: boolean };
+  /** The titles of the quick picks the extension showed, oldest first (the last 100). For the integration tests. */
+  shownQuickPicks(): readonly string[];
 }
 
 /** The activation budget of the tiny fixture project, in milliseconds (checked by the integration test). */
@@ -167,6 +170,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<Acadus
     scanMs: () => scanMs,
     shell,
     statusBar: () => statusBar.current(),
+    shownQuickPicks,
   };
 }
 

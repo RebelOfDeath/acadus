@@ -1951,3 +1951,33 @@ Use `kind: difference` when VS Code forces a change. Use `kotlin-looks-wrong` wh
 - What differs or looks wrong: VS Code has no apply hook for settings, no buttons next to them, and no excluded-folder marker.
 - What was done: When a `acadus.knowledgeBase.*` setting changes, a warning names the first problem in the words of the settings page (a command connection needs the command prefix, a server connection needs an address and the slug, an address must be https unless it is localhost, the budget above 0), once for each distinct problem. The same check runs before a command or the tab uses the connection, so an empty command prefix is reported as that and not as "acadus-kb is not installed". Test Knowledge Base Server Connection checks the stored token without asking for one, Refresh Knowledge Base Server List reads the knowledge bases it can read and marks the subscribed ones, and the server pickers show each server's state in words ("Signed in as ...", "Token rejected"). The Literature Knowledge Base submenu offers Sign In and Update Subscriptions only when the project has a knowledge base (Update Subscriptions not for a hosted one) and Test, Refresh and Sign Out only while a token is stored (`acadus.kbSignedIn`). Set Up adds `**/.acadus-kb/**` to `files.watcherExclude` and `**/.acadus-kb` to `search.exclude` of the workspace folder, keeping the entries that exist.
 - Workstream: E6
+
+### A role that names vscode-lm without a language model fails with the unavailable text
+
+- Kind: difference
+- Area: AGT-15
+- Kotlin: none (the plugin has no editor language model engine)
+- TypeScript: `packages/core/src/agents/AgentEngineRegistryImpl.ts` (`markAbsent`), `packages/core/src/agents/AgentService.ts`, `packages/extension/src/lm/LmEngineRegistrar.ts`
+- What differs or looks wrong: The engine is registered only while the editor offers a model, so without one a job naming it got the text of an engine that is not installed.
+- What was done: While no model exists the registrar marks `vscode-lm` absent with the reason `no language model is available (sign in to GitHub Copilot or install an extension that provides one)`. A job that names it fails with the "engine unavailable" text and that reason, and nothing falls back to another engine. The engine is still absent from the list of engines, and `acadus_agent_engines` with `check` reports the reason.
+- Workstream: E1
+
+### The walkthrough has steps for the AI backend, the key and the Overleaf token, and opens only when asked
+
+- Kind: difference
+- Area: ACT-102, ACT-48
+- Kotlin: `ui/AcadusSetupWizardDialog.kt`
+- TypeScript: `packages/extension/src/contributes/walkthrough.ts`, `packages/extension/media/walkthrough/`
+- What differs or looks wrong: The wizard shows once per installation and sets global defaults in its dialog. VS Code has no such dialog.
+- What was done: The Get Started walkthrough has a step each for the AI rewrite backend (the setting, the API key command and the connection test), the LaTeX toolchain, the Overleaf connection and the knowledge base. The Overleaf and knowledge base steps are done when the connection or the knowledge base exists, not when the command runs. The walkthrough opens only when the user runs **Acadus: Get Started**, so the state key `acadus.setupWalkthroughShown`, which nothing read, is removed.
+- Workstream: E1
+
+### Initialize opens the PDF preview beside the manuscript whatever the setting says
+
+- Kind: difference
+- Area: ACT-01, MAN-53
+- Kotlin: `actions/InitializeProjectAction.kt`
+- TypeScript: `packages/extension/src/forms/afterInitialize.ts`
+- What differs or looks wrong: The setting `acadus.pdf.openPreviewAutomatically` is off by default, so a first Initialize left the manuscript source and a compile notification without a PDF next to it.
+- What was done: After a successful Initialize the command opens `main.tex`, runs **Acadus: Open PDF Preview** and then compiles. The preview shows "No PDF yet" until the compile ends. The setting still decides what happens for other `.tex` editors.
+- Workstream: E1

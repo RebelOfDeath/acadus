@@ -158,6 +158,28 @@ describe('AgentService refusals', () => {
     expect((await env.onlyRecord()).status).toBe('failed');
   });
 
+  it('testEngineMarkedAbsentFailsWithTheUnavailableTextAndItsReason', async () => {
+    const env = setup();
+    const registry = env.workspace.get(AgentEngineRegistryKey);
+    const mark = registry.markAbsent('vscode-lm', 'no language model is available');
+    await env.setRows({ rewrite: { engine: 'vscode-lm' } });
+    const result = await env.agents.run(env.completion('hi', AgentRole.REWRITE));
+
+    expect(result.status).toBe('failed');
+    expect(result.error).toBe(
+      'The agent engine "vscode-lm" is not available: no language model is available. Change the engine for the "rewrite" role in the Acadus agent settings (acadus.agents.roles), or fix the engine.',
+    );
+    expect(registry.ids()).not.toContain('vscode-lm');
+    expect(await registry.check('vscode-lm')).toMatchObject({
+      available: false,
+      reason: 'no language model is available',
+    });
+
+    mark.dispose();
+    const after = await env.agents.run(env.completion('hi', AgentRole.REWRITE));
+    expect(after.error).toContain('is not installed');
+  });
+
   it('testEngineThatCannotRunAgenticJobsIsRefused', async () => {
     const env = setup();
     const completionOnly = new FakeAgentEngine('chat', new Set(['completion']));

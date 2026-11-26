@@ -111,9 +111,24 @@ async function main(): Promise<void> {
       );
     }
   }
+  // Every selected suite runs, so one failure does not hide the suites after it. The run fails at the end.
+  const passed: string[] = [];
+  const failed: { name: string; error: unknown }[] = [];
   for (const definition of suites) {
     if (wanted && !wanted.includes(definition.name)) continue;
-    await runSuite(definition);
+    try {
+      await runSuite(definition);
+      passed.push(definition.name);
+    } catch (error) {
+      console.error(`\n=== suite: ${definition.name} FAILED:`, error);
+      failed.push({ name: definition.name, error });
+    }
+  }
+  console.log(`\n=== summary: ${passed.length} suite(s) passed, ${failed.length} failed`);
+  if (passed.length > 0) console.log(`passed: ${passed.join(', ')}`);
+  if (failed.length > 0) {
+    console.log(`failed: ${failed.map((entry) => entry.name).join(', ')}`);
+    throw new Error(`Suites failed: ${failed.map((entry) => entry.name).join(', ')}.`);
   }
 }
 

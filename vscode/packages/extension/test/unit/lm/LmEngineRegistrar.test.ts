@@ -9,14 +9,24 @@ import {
   toDisposable,
 } from '@acadus/core';
 import { createTestWorkspace } from '@acadus/core/testing';
-import { LmEngineRegistrar } from '../../../src/lm/LmEngineRegistrar';
+import { LmEngineRegistrar, NO_LANGUAGE_MODEL_REASON } from '../../../src/lm/LmEngineRegistrar';
 import { VSCODE_LM_ENGINE_ID, VsCodeLmEngine } from '../../../src/lm/VsCodeLmEngine';
 import { FakePort } from './fakePort';
 
-function fakeRegistry(): AgentEngineRegistry & { engines: Map<string, AgentEngine> } {
+function fakeRegistry(): AgentEngineRegistry & {
+  engines: Map<string, AgentEngine>;
+  absent: Map<string, string>;
+} {
   const engines = new Map<string, AgentEngine>();
+  const absent = new Map<string, string>();
   return {
     engines,
+    absent,
+    markAbsent(id, reason) {
+      absent.set(id, reason);
+      return toDisposable(() => absent.delete(id));
+    },
+    absentReason: (id) => (engines.has(id) ? undefined : absent.get(id)),
     all: () => [...engines.values()],
     find: (id) => engines.get(id),
     ids: () => [...engines.keys()],
@@ -71,6 +81,27 @@ describe('LmEngineRegistrar', () => {
     port.fireChanged();
     await registrar.refresh();
     expect(registry.ids()).toEqual([]);
+  });
+
+  it('marks the engine absent with the reason while no model exists, and clears the mark when one appears', async () => {
+    const registry = fakeRegistry();
+    const { registrar, port } = setup([workspaceWith(registry)]);
+    port.models = [];
+    await registrar.refresh();
+    expect(registry.absentReason(VSCODE_LM_ENGINE_ID)).toBe(NO_LANGUAGE_MODEL_REASON);
+    expect(NO_LANGUAGE_MODEL_REASON).toMatch(/no language model is available/);
+    expect(registry.ids()).toEqual([]);
+    port.models = [{ id: 'm', name: 'M', vendor: 'v', family: 'f' }];
+    port.fireChanged();
+    await registrar.refresh();
+    expect(registry.absent.size).toBe(0);
+    expect(registry.ids()).toEqual([VSCODE_LM_ENGINE_ID]);
+    port.models = [];
+    port.fireChanged();
+    await registrar.refresh();
+    expect(registry.absentReason(VSCODE_LM_ENGINE_ID)).toBe(NO_LANGUAGE_MODEL_REASON);
+    registrar.dispose();
+    expect(registry.absent.size).toBe(0);
   });
 
   it('skips a workspace whose registry is not registered yet, silently', async () => {

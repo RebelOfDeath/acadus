@@ -63,6 +63,14 @@ export interface AgentEngineRegistry {
   ids(): string[];
   /** Add an engine; the returned handle removes it. A second engine with the same id replaces nothing and throws. */
   register(engine: AgentEngine): Disposable;
+  /**
+   * Say that the engine called `id` exists but cannot be used now, for the `reason`. A job that names it fails
+   * with the "engine unavailable" text and that reason, not with "not installed". The returned handle removes
+   * the mark. The mark does not make the engine appear in `all`, `find` or `ids`.
+   */
+  markAbsent(id: string, reason: string): Disposable;
+  /** The reason given to {@link markAbsent} for `id`, when it is marked and no engine with that id is registered. */
+  absentReason(id: string): string | undefined;
   /** `AgentEngine.check` for the engine called `id`, or an unavailable status when none has that id. */
   check(id: string, executable?: string | null, operation?: Operation): Promise<EngineStatus>;
 }

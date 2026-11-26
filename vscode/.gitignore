@@ -11,6 +11,11 @@ packages/extension/media/webview/
 # Copied from the repository root by scripts/package-vsix.mjs.
 packages/extension/LICENSE
 packages/extension/CHANGELOG.md
+<<<<<<< HEAD
 
 # Generated screenshot sets (regenerate with scripts/capture-current/run.mjs)
 docs/screenshots/current/
+=======
+# Built by site/build.py.
+build/
+>>>>>>> ws/e1-shell

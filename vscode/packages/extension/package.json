@@ -2257,6 +2257,18 @@
             ]
           },
           {
+            "id": "acadus.step.ai",
+            "title": "Choose the AI backend and its key",
+            "description": "Pick the backend that proposes rewritten sentences, then store its API key and test the connection. Optional: with the backend `none` values still update.\n[Open AI Rewrite Settings](command:workbench.action.openSettings?%5B%22acadus.ai.backend%22%5D)\n[Set AI Rewrite API Key](command:acadus.setApiKey)\n[Test AI Rewrite Connection](command:acadus.rewrite.testConnection)",
+            "media": {
+              "markdown": "media/walkthrough/ai.md"
+            },
+            "completionEvents": [
+              "onCommand:acadus.setApiKey",
+              "onCommand:acadus.rewrite.testConnection"
+            ]
+          },
+          {
             "id": "acadus.step.toolchain",
             "title": "Check your LaTeX toolchain",
             "description": "Acadus compiles the manuscript with latexmk. Check that it is installed, or open the install page for your system.\n[Validate LaTeX Toolchain](command:acadus.latex.validateToolchain)",
@@ -2312,6 +2324,17 @@
             ]
           },
           {
+            "id": "acadus.step.overleaf",
+            "title": "Connect Overleaf (optional)",
+            "description": "Sync the manuscript with an Overleaf project. The command asks for its git URL and your Overleaf git token.\n[Connect to Overleaf](command:acadus.connectOverleaf)",
+            "media": {
+              "markdown": "media/walkthrough/overleaf.md"
+            },
+            "completionEvents": [
+              "onContext:acadus.overleafConnected"
+            ]
+          },
+          {
             "id": "acadus.step.knowledgeBase",
             "title": "Start a literature knowledge base (optional)",
             "description": "Collect the papers behind the manuscript in an acadus-kb knowledge base.\n[Set Up Literature Knowledge Base](command:acadus.knowledgeBase.setUp)",
@@ -2319,7 +2342,7 @@
               "markdown": "media/walkthrough/knowledge-base.md"
             },
             "completionEvents": [
-              "onCommand:acadus.knowledgeBase.setUp"
+              "onContext:acadus.kbPresent"
             ]
           }
         ]

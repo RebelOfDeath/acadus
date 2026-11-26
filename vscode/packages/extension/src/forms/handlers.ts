@@ -27,6 +27,7 @@ import type { SkillView, TemplateInfo } from '@acadus/webview-ui/forms';
 import type { CommandHandler } from '../commands/CommandRegistry';
 import { targetFolder, targetWorkspace } from '../commands/targets';
 import type { AcadusShell } from '../shell/AcadusShell';
+import { afterInitialize } from './afterInitialize';
 import { freshnessView } from './freshness';
 import { migrationSummary } from './migrationText';
 import { declareArtifactFlow, registerProducerFlow } from './producerFlows';
@@ -110,12 +111,18 @@ async function initializeProject(shell: AcadusShell, argument?: unknown): Promis
     message: initializeNotificationText(result),
     detail: initializeSummaryText(result),
   });
-  // Open the manuscript and get a PDF compiling right away, as the plugin does after the first initialization.
+  // Open the manuscript with the PDF preview beside it and get a PDF compiling right away (ACT-01).
   const main = workspace.resolve(...report.manuscriptRoot.split('/').filter(Boolean), 'main.tex');
-  if ((await fs.stat(main)) !== undefined) {
-    await vscode.window.showTextDocument(vscode.Uri.file(main), { preview: false });
-  }
-  await vscode.commands.executeCommand('acadus.compile');
+  await afterInitialize(
+    {
+      exists: async (file) => (await fs.stat(file)) !== undefined,
+      show: async (file) => {
+        await vscode.window.showTextDocument(vscode.Uri.file(file), { preview: false });
+      },
+      run: (command) => Promise.resolve(vscode.commands.executeCommand(command)),
+    },
+    main,
+  );
 }
 
 // ----------------------------------------------------------------------------- Producers and artifacts

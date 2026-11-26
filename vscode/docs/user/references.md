@@ -135,7 +135,7 @@ file; `acadus_check_citations` runs ARS. See [Agents](agents.md).
 
 - The Zotero settings are VS Code settings with workspace folder scope. A PyCharm
   project keeps its values in `.idea/acadus.xml`, which **Acadus: Import Settings
-  from PyCharm** reads once. The citation mode is a user setting.
+  from PyCharm…** reads once. The citation mode is a user setting.
 - Zotero needs no key, so nothing secret is involved. Zotero's local API is
   reached from the machine the extension runs on, so with remote development
   (SSH, WSL, containers) forward the port or point

@@ -135,28 +135,32 @@ describe('the user documentation', () => {
     expect(unknown).toEqual([]);
   });
 
-  it('names only commands that exist when it writes "Acadus: <title>" in bold or code', () => {
-    const strip = (title: string) =>
-      title
-        .replace(/\s+/g, ' ')
-        .replace(/(…|\.\.\.)$/, '')
-        .trim()
-        .toLowerCase();
-    const titles = COMMANDS.map((c) => strip(`Acadus: ${c.title}`));
+  it('names only commands that exist when it writes "Acadus: <title>" in bold or code, with the title as contributed', async () => {
+    // Case and the trailing ellipsis count: the title is what the Command Palette shows.
+    const normal = (title: string) => title.replace(/\s+/g, ' ').trim();
+    const manifest = JSON.parse(
+      await readFile(path.join(repoRoot, 'packages', 'extension', 'package.json'), 'utf8'),
+    ) as { contributes: { commands: { title: string }[] } };
+    const titles = [
+      ...COMMANDS.map((c) => c.title),
+      ...manifest.contributes.commands.map((c) => c.title),
+    ].map((title) => normal(`Acadus: ${title}`));
     // Text that Acadus shows and that is not a command: status bar texts and a diagnostic prefix.
     const notCommands = [
-      /^acadus: n (stale|runs?)$/,
-      /^acadus: value from a superseded/,
-      /^acadus:$/,
+      /^Acadus: N (stale|runs?)$/,
+      /^Acadus: value from a superseded/,
+      /^Acadus:$/,
+      /^Acadus: …$/,
     ];
     const unknown: string[] = [];
     for (const [file, text] of all) {
       for (const [, raw] of text.matchAll(/(?:\*\*|`)(Acadus:[^*`]*?)(?:\*\*|`)/g)) {
         if (!raw) continue;
-        const title = strip(raw);
+        const title = normal(raw);
         if (notCommands.some((pattern) => pattern.test(title))) continue;
         // `Acadus: Experiments: ...` names a family of commands.
-        if (/(…|\.\.\.)$/.test(raw.trim()) && titles.some((t) => t.startsWith(title))) continue;
+        if (/\.\.\.$/.test(title) && titles.some((t) => t.startsWith(title.slice(0, -3).trim())))
+          continue;
         if (!titles.includes(title)) unknown.push(`${file}: ${raw.replace(/\s+/g, ' ')}`);
       }
     }
@@ -171,5 +175,28 @@ describe('the user documentation', () => {
       }
     }
     expect(bad).toEqual([]);
+  });
+});
+
+describe('the documentation site', () => {
+  it('lists every page of docs/user and every page a help topic opens in site/build.py', async () => {
+    const script = await readFile(path.join(repoRoot, 'site', 'build.py'), 'utf8');
+    const listed = new Set(
+      [...script.matchAll(/"(?:docs\/user\/[a-z-]+\.md|README\.md)"/g)].map((m) =>
+        m[0].slice(1, -1),
+      ),
+    );
+    for (const file of all.keys()) {
+      const source = file === 'README.md' ? file : `docs/user/${file}`;
+      expect(listed.has(source), `${source} is in site/build.py`).toBe(true);
+    }
+    const slugs = new Set(
+      [...script.matchAll(/\("([a-z-]+)", "(?:docs\/user\/[a-z-]+\.md|README\.md)"/g)].map(
+        (m) => m[1],
+      ),
+    );
+    for (const page of Object.values(HELP_TOPICS)) {
+      expect(slugs.has(page.replace(/\.html$/, '')), `${page} is built`).toBe(true);
+    }
   });
 });

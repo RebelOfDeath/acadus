@@ -114,6 +114,14 @@ export class AgentServiceImpl implements AgentService {
     const registry = this.registry;
     const engine = registry.find(resolved.engineId);
     if (!engine) {
+      const absent = registry.absentReason(resolved.engineId);
+      if (absent !== undefined) {
+        return {
+          status: 'failed',
+          text: '',
+          error: agentMessages.engineUnavailable(resolved.engineId, absent, job.role),
+        };
+      }
       return {
         status: 'failed',
         text: '',

@@ -7,6 +7,7 @@ import { agentMessages } from './messages';
 /** The installed engines, in registration order. Kotlin: `AgentEngines` over the `agentEngine` extension point. */
 export class AgentEngineRegistryImpl implements AgentEngineRegistry {
   private readonly engines: AgentEngine[] = [];
+  private readonly absent = new Map<string, string>();
 
   constructor(initial: readonly AgentEngine[] = []) {
     for (const engine of initial) this.register(engine);
@@ -22,6 +23,17 @@ export class AgentEngineRegistryImpl implements AgentEngineRegistry {
 
   ids(): string[] {
     return this.engines.map((engine) => engine.id);
+  }
+
+  markAbsent(id: string, reason: string): Disposable {
+    this.absent.set(id, reason);
+    return toDisposable(() => {
+      if (this.absent.get(id) === reason) this.absent.delete(id);
+    });
+  }
+
+  absentReason(id: string): string | undefined {
+    return this.find(id) ? undefined : this.absent.get(id);
   }
 
   register(engine: AgentEngine): Disposable {
@@ -42,6 +54,8 @@ export class AgentEngineRegistryImpl implements AgentEngineRegistry {
   ): Promise<EngineStatus> {
     const engine = this.find(id);
     if (!engine) {
+      const absent = this.absentReason(id);
+      if (absent !== undefined) return { available: false, reason: absent, detail: absent };
       const reason = agentMessages.unknownEngine(id, this.ids().join(', '));
       return { available: false, reason, detail: reason };
     }
