@@ -1239,3 +1239,93 @@ Use `kind: difference` when VS Code forces a change. Use `kotlin-looks-wrong` wh
 - What differs or looks wrong: `ideation result add` records who acted, like `suggest`, `propose-edit`, `session new` and `say`. The plugin runs the other four through `asSomeone`, which answers "who is acting?" with the project's git `user.email` as `--user`. `recordResult` and `recordResultWithArgs` run the command once, so a knowledge base with no git user of its own (a linked folder outside a repository) refuses every result.
 - What was done: Both use the same retry. Without a git user the refusal comes back as it did. The arguments of the first call are the ones the Kotlin tests pin.
 - Workstream: C6
+
+### Bindings in comments and escaped signs are not bindings in the editor
+
+- Kind: difference
+- Area: MAN-21, MAN-22, MAN-24, MAN-25
+- Kotlin: `ui/LaTeXProvenanceLineMarkerProvider.kt`, `inspection/LaTeXStaleArtifactInspection.kt` (PSI leaves and command elements)
+- TypeScript: `packages/extension/src/editor/scan.ts` (`scanBindings`)
+- What differs or looks wrong: The Kotlin providers see LaTeX's syntax tree, where a comment is one leaf and `\\` is a command. The extension has no tree for `.tex`, so it scans text with the same regular expressions.
+- What was done: The scan skips a macro that sits after an unescaped `%` on its line, text inside `verbatim`, `lstlisting` and `minted`, a figure comment whose `%` is escaped (`\%`), and `\acadusvalue` directly after a `\\`. Core's binding parser, which propagation uses, still reads all of these. A macro in a comment therefore gets no marker, hint or warning in the editor, and propagation may still rewrite it.
+- Workstream: E2
+
+### Gutter markers, hover and annotator are one hover and one marker per line
+
+- Kind: difference
+- Area: MAN-21, MAN-22, MAN-23
+- Kotlin: `ui/LaTeXValueAnnotator.kt`, `ui/LaTeXValueDocumentationProvider.kt`, `ui/LaTeXProvenanceLineMarkerProvider.kt`
+- TypeScript: `packages/extension/src/editor/hover.ts`, `decorations.ts`
+- What differs or looks wrong: VS Code shows one hover per position, and a gutter shows one icon per line.
+- What was done: One hover holds the annotator text (`id = value`, the file), the documentation texts (`Not yet computed, run Regenerate All Stale`, `Unknown artifact, check manifest.yaml`), the provenance block of the marker tooltip, the reason, and links to Regenerate and Propagate, Explain Freshness and Go to Producer. A line with several bindings gets one gutter icon, the stale one when any is stale. The marker tooltip is also the hover of the icon. A stale value macro gets a tint (colour `acadus.staleValueBackground`, a dotted outline in high contrast themes).
+- Workstream: E2
+
+### Code lenses appear where a result needs attention
+
+- Kind: difference
+- Area: MAN-21, RUN-44
+- Kotlin: none (the plugin has no code lens)
+- TypeScript: `packages/extension/src/editor/model.ts` (`lensesFor`), setting `acadus.editor.codeLens`
+- What differs or looks wrong: A paper binds dozens of numbers, and a lens above each adds a line each.
+- What was done: By default a lens (Regenerate, Explain Freshness, Go to Producer, plus Use current outputs for a drifted output and Update to latest result for a superseded value) appears above a stale or superseded binding, one per producer and paragraph, and above every figure comment. The setting `all` gives every known binding a lens on its own line, `off` none.
+- Workstream: E2
+
+### Diagnostic codes are the lower-case reason
+
+- Kind: difference
+- Area: MAN-25, MAN-26
+- Kotlin: `inspection/LaTeXStaleArtifactInspection.kt`
+- TypeScript: `packages/extension/src/editor/model.ts` (`problemsFor`)
+- What differs or looks wrong: The checklist says the code equals the staleness reason; the superseded code is lower case (`superseded`).
+- What was done: All codes are lower case, as the MCP tools write reasons (`input_changed`, `never_produced`, `value_mismatch`, `unknown_artifact`, `superseded`). The collection is `acadus`, the source `Acadus`. The Issues view of E4 publishes the same stale and unknown bindings in its own collection, so the Problems panel shows them twice until one side drops them.
+- Workstream: E2
+
+### Bind as Figure keeps the indentation and refuses a bound line
+
+- Kind: difference
+- Area: MAN-28, ACT-08
+- Kotlin: `actions/BindFigureAction.kt`
+- TypeScript: `packages/extension/src/editor/handlers.ts` (`bindFigureCommand`), core `bindFigure`
+- What differs or looks wrong: The editor action inserts at column 0 and does not look for an existing binding (see "Figure binding from the agent tool and the editor action differ").
+- What was done: The command picks the figure, then calls core's `bindFigure`, which is the agent tool's version: the comment keeps the line's indentation, a line whose previous line is a figure comment is refused with a message, and the file is saved. The message for no declared figure reads "Use the Quick Fix on a Python call to declare one first" where the plugin says Alt+Enter.
+- Workstream: E2
+
+### Auto-regenerate on save runs after the save and checks staleness live
+
+- Kind: difference
+- Area: RUN-46, XC-72
+- Kotlin: `startup/AutoRegenOnSaveListener.kt`
+- TypeScript: `packages/extension/src/editor/autoRegen.ts`
+- What differs or looks wrong: The Kotlin listener runs before the document is saved, so its staleness check sees the previous content on disk. It also matched run records by file name prefix (decision L1).
+- What was done: The extension listens to the save event, computes the staleness of the affected producers from the disk as it is then, and reads the last run duration through `RunRecordStore.lastRunDurationMs`, which matches on the record's producer id (FIXED in C1). Saves within 300 ms are handled together and one run at a time. The producers run in dependency order with a window progress that has no cancel button, as in the plugin.
+- Workstream: E2
+
+### Declare as artifact asks its questions one at a time
+
+- Kind: difference
+- Area: PRV-18, ACT-42
+- Kotlin: `ui/DeclareArtifactDialog.kt`, `intention/DeclareArtifactIntention.kt`
+- TypeScript: `packages/extension/src/editor/declareArtifact.ts`
+- What differs or looks wrong: The plugin shows one dialog with seven fields.
+- What was done: Input boxes and one pick, in the order of the dialog, each with the plugin's default. Producer id and artifact id must be letters, digits and underscores (the plugin lets anything through and writes a manifest that its own schema then rejects). A figure skips selector and format. The anchor goes to the clipboard and the notice shows it. E5's form can replace the steps.
+- Workstream: E2
+
+### Manifest problems from the parser and from the schema
+
+- Kind: difference
+- Area: PRV-16, DSK-03, PRV-35
+- Kotlin: `settings/AcadusManifestSchemaProviderFactory.kt`
+- TypeScript: `packages/extension/src/editor/manifestValidation.ts`, `manifestFeatures.ts`, `contributions/editor.json` (`yamlValidation`)
+- What differs or looks wrong: The IDE's JSON schema engine wrote the messages; VS Code has none of its own for YAML.
+- What was done: With `redhat.vscode-yaml` installed the schema reaches it through `contributes.yamlValidation` and the extension adds no schema diagnostics. Without it the extension validates the parsed YAML with ajv 8 (draft-07, the bundled schema unchanged) and places each error on the value, the key of an unknown property, or the first line of the entry that lacks a property. For `oneOf` it keeps the closest branch and for an `anyOf` of required properties it names them. The parser's own problems for the manifest file are shown on the entry they name. The Issues view of E4 also lists parser problems, on the first line.
+- Workstream: E2
+
+### Editor state is empty until the startup steps ran
+
+- Kind: difference
+- Area: MAN-21 to MAN-27
+- Kotlin: none
+- TypeScript: `packages/extension/src/editor/EditorModel.ts`, `startupTask.ts`, `packages/extension/src/shell/startup.ts` (one entry)
+- What differs or looks wrong: A graph that is still being built would make every binding look unknown.
+- What was done: The providers show nothing until the startup step `editor state` ran, after the graph and the staleness were computed. `recomputeAll` raises no `stalenessUpdated`, so the model's first snapshot is taken by that step and events are followed from then on.
+- Workstream: E2
