@@ -1101,6 +1101,7 @@ Use `kind: difference` when VS Code forces a change. Use `kotlin-looks-wrong` wh
 - What differs or looks wrong: `SyncTeXService` ignores the `W:` line of `synctex view`. The spike used it to limit the band to one column of a two-column paper.
 - What was done: The viewer supports a width (`PdfLocation.width`) and the backend for folders that Acadus does not track passes it. The backend over core's service does not have it, so the band spans the page width as the plugin's does.
 - Workstream: E3
+
 ### The review editor chooses per change and does not edit the current text
 
 - Kind: difference
