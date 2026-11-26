@@ -28,7 +28,9 @@ export class PromptTemplate {
     return this.text.replace(PLACEHOLDER, (_whole, name: string) => {
       const value = Object.hasOwn(variables, name) ? variables[name] : undefined;
       if (value === undefined) {
-        throw new Error(`Prompt template ${this.id} v${this.version} needs a value for {{${name}}}`);
+        throw new Error(
+          `Prompt template ${this.id} v${this.version} needs a value for {{${name}}}`,
+        );
       }
       return value;
     });

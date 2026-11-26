@@ -1,10 +1,5 @@
 import path from 'node:path';
-import {
-  type AcadusWorkspace,
-  type Disposable,
-  SecretKeys,
-  serviceKey,
-} from '../contracts';
+import { type AcadusWorkspace, type Disposable, SecretKeys, serviceKey } from '../contracts';
 import type { ConfigDocument, ConfigReader } from './ConfigReader';
 import { HoconConfigReader } from './HoconConfigReader';
 
@@ -227,6 +222,9 @@ export class AcadusConfigImpl implements AcadusConfig, Disposable {
   ): Promise<Cached> {
     const { fs, resources, env } = this.workspace.platform;
     this.referenceText ??= resources.readText('reference.conf');
+    this.referenceText.catch(() => {
+      this.referenceText = null; // try again on the next read
+    });
     const [referenceText, user, project] = await Promise.all([
       this.referenceText,
       userMtime === 0 ? null : this.readLayer(userFile),
@@ -319,7 +317,7 @@ export class AcadusConfigImpl implements AcadusConfig, Disposable {
    * `reference.conf` always supplies a value.
    */
   private async layered(configPath: string, settingsValue: string): Promise<string> {
-    let explicit: string | null = null;
+    let explicit: string | null;
     try {
       explicit = (await this.overrideView()).getString(configPath);
     } catch {

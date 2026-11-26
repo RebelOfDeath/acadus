@@ -8,7 +8,9 @@ import {
   ConfigResolveError,
 } from './ConfigReader';
 
-function definedEnv(env: Readonly<Record<string, string | undefined>> | undefined): Record<string, string> {
+function definedEnv(
+  env: Readonly<Record<string, string | undefined>> | undefined,
+): Record<string, string> {
   const out: Record<string, string> = {};
   for (const [key, value] of Object.entries(env ?? {})) if (value !== undefined) out[key] = value;
   return out;
@@ -89,7 +91,10 @@ class HoconDocument implements ConfigDocument {
     if (!(fallback instanceof HoconDocument)) {
       throw new TypeError('A document can only fall back to a document of the same reader.');
     }
-    return new HoconDocument(this.config.withFallback(fallback.config), { ...fallback.env, ...this.env });
+    return new HoconDocument(this.config.withFallback(fallback.config), {
+      ...fallback.env,
+      ...this.env,
+    });
   }
 
   withoutPath(path: string): ConfigDocument {

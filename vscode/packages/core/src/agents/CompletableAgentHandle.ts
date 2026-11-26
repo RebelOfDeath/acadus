@@ -102,7 +102,9 @@ export class CompletableAgentHandle implements AgentHandle {
     }
   }
 
-  wait(options: { token?: CancellationToken; timeoutMs?: number | null } = {}): Promise<AgentResult> {
+  wait(
+    options: { token?: CancellationToken; timeoutMs?: number | null } = {},
+  ): Promise<AgentResult> {
     const { token } = options;
     const timeoutMs = options.timeoutMs ?? null;
     return new Promise<AgentResult>((resolve) => {

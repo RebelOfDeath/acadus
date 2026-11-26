@@ -95,7 +95,11 @@ export class AgentServiceImpl implements AgentService {
       return {
         status: 'failed',
         text: '',
-        error: agentMessages.engineNotInstalled(resolved.engineId, job.role, registry.ids().join(', ')),
+        error: agentMessages.engineNotInstalled(
+          resolved.engineId,
+          job.role,
+          registry.ids().join(', '),
+        ),
       };
     }
 
@@ -121,7 +125,10 @@ export class AgentServiceImpl implements AgentService {
     }
 
     const handle = engine.submit(job, model, this.workspace);
-    const raw = await handle.wait({ token: operation.token, timeoutMs: job.limits.timeoutMs ?? null });
+    const raw = await handle.wait({
+      token: operation.token,
+      timeoutMs: job.limits.timeoutMs ?? null,
+    });
 
     let withEngineContext = raw;
     if (raw.engineUnavailable) {

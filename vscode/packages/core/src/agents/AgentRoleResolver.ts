@@ -54,8 +54,7 @@ export class AgentRoleResolver {
       (await this.legacyEngine(role)) ??
       (await this.defaultEngine());
 
-    let model =
-      (await config.agentRoleOverride(role, 'model')) ?? nonBlank(row?.model);
+    let model = (await config.agentRoleOverride(role, 'model')) ?? nonBlank(row?.model);
     if (model === null && role === AgentRole.REWRITE && engine === 'claude-cli') {
       model = nonBlank(
         await config.resolveClaudeCliModel(this.settings.get('acadus.ai.claudeCli.model')),
@@ -76,7 +75,7 @@ export class AgentRoleResolver {
    * because it always has.
    */
   async rewriteBackend(): Promise<AiBackend> {
-    let provider: string | null = null;
+    let provider: string | null;
     try {
       provider = await this.config.aiProviderOverride();
     } catch {
@@ -143,7 +142,10 @@ export function agentRolesToSave(
  * The engines a picker offers: the installed ones, then the saved choice when it is not installed any
  * more, so a retired engine stays visible and selectable.
  */
-export function engineChoices(installed: readonly string[], saved: string | null | undefined): string[] {
+export function engineChoices(
+  installed: readonly string[],
+  saved: string | null | undefined,
+): string[] {
   const choices = [...installed];
   const kept = saved?.trim();
   if (kept && !choices.includes(kept)) choices.push(kept);

@@ -5,14 +5,10 @@ import { AgentEngineRegistryKey, AgentServiceKey } from '../contracts/agents';
 import type { Operation } from '../contracts/progress';
 import { createAgentRegistration } from '../agents/register';
 import { CompletableAgentHandle } from '../agents/CompletableAgentHandle';
-import type {
-  AgentCapability,
-  AgentJob,
-  AgentResult,
-  EngineStatus,
-} from '../model/agents';
+import type { AgentCapability, AgentJob, AgentResult, EngineStatus } from '../model/agents';
 import { registerConfigServices } from '../config/register';
 import { createTestWorkspace, type TestWorkspaceOptions } from './createTestWorkspace';
+import { type InMemoryResources, sourceResources } from './InMemoryResources';
 
 /** What a scripted engine received. */
 export interface FakeSubmission {
@@ -47,7 +43,7 @@ export class FakeAgentEngine implements AgentEngine {
   };
 
   constructor(
-    readonly id: string = 'fake',
+    readonly id = 'fake',
     readonly capabilities: ReadonlySet<AgentCapability> = new Set<AgentCapability>([
       'completion',
       'agentic',
@@ -88,7 +84,8 @@ export class FakeAgentEngine implements AgentEngine {
   }
 
   fail(error: string, extra: Partial<AgentResult> = {}): void {
-    this.behavior = (_job, handle) => handle.complete({ status: 'failed', text: '', error, ...extra });
+    this.behavior = (_job, handle) =>
+      handle.complete({ status: 'failed', text: '', error, ...extra });
   }
 }
 
@@ -111,6 +108,8 @@ export function createAgentTestWorkspace(options: AgentTestWorkspaceOptions = {}
   const fake = new FakeAgentEngine();
   const { workspace, platform } = createTestWorkspace({
     ...options,
+    // the layered configuration reads the bundled reference.conf
+    platform: { resources: sourceResources() as unknown as InMemoryResources, ...options.platform },
     registrations: [
       registerConfigServices,
       createAgentRegistration({ engines: () => [fake] }),

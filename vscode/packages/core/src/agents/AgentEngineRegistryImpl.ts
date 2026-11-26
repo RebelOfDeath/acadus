@@ -35,7 +35,11 @@ export class AgentEngineRegistryImpl implements AgentEngineRegistry {
     });
   }
 
-  async check(id: string, executable?: string | null, operation?: Operation): Promise<EngineStatus> {
+  async check(
+    id: string,
+    executable?: string | null,
+    operation?: Operation,
+  ): Promise<EngineStatus> {
     const engine = this.find(id);
     if (!engine) {
       const reason = agentMessages.unknownEngine(id, this.ids().join(', '));

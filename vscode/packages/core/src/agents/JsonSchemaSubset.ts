@@ -62,7 +62,9 @@ function deepEqual(a: JsonValue, b: JsonValue): boolean {
     const keys = Object.keys(a);
     return (
       keys.length === Object.keys(b).length &&
-      keys.every((key) => Object.hasOwn(b, key) && deepEqual(a[key] as JsonValue, b[key] as JsonValue))
+      keys.every(
+        (key) => Object.hasOwn(b, key) && deepEqual(a[key] as JsonValue, b[key] as JsonValue),
+      )
     );
   }
   return false;
@@ -86,7 +88,9 @@ function check(schema: Json, value: JsonValue, path: string, errors: string[]): 
 
   const allowedValues = schema['enum'];
   if (Array.isArray(allowedValues) && !allowedValues.some((item) => deepEqual(item, value))) {
-    errors.push(`${path}: must be one of ${allowedValues.map((item) => JSON.stringify(item)).join(', ')}`);
+    errors.push(
+      `${path}: must be one of ${allowedValues.map((item) => JSON.stringify(item)).join(', ')}`,
+    );
   }
 
   if (isObject(value)) {
@@ -94,13 +98,15 @@ function check(schema: Json, value: JsonValue, path: string, errors: string[]): 
     if (Array.isArray(required)) {
       for (const name of required) {
         if (typeof name !== 'string') continue;
-        if (!Object.hasOwn(value, name)) errors.push(`${path}: missing required property "${name}"`);
+        if (!Object.hasOwn(value, name))
+          errors.push(`${path}: missing required property "${name}"`);
       }
     }
     const properties = schema['properties'];
     if (isObject(properties)) {
       for (const [key, propertySchema] of Object.entries(properties)) {
-        if (Object.hasOwn(value, key)) check(propertySchema, value[key] as JsonValue, `${path}.${key}`, errors);
+        if (Object.hasOwn(value, key))
+          check(propertySchema, value[key] as JsonValue, `${path}.${key}`, errors);
       }
     }
   }
