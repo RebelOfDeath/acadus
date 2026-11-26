@@ -1,5 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-argument, @typescript-eslint/no-unsafe-call -- the shared fixtures are untyped JSON */
-import { readFile } from 'node:fs/promises';
+import { readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { createDiskTree } from '../../src/node';
@@ -27,6 +27,7 @@ import {
   type JsonObjectNode,
   UnsupportedFormatError,
 } from '../../src/runformat';
+import { createGitHead, git } from '../git/gitSupport';
 import { useTempProjects } from '../../src/testing/vitest';
 import {
   applyCaseMtimes,
@@ -211,6 +212,44 @@ describe('run format fixtures: exports', () => {
         if (!(error instanceof RunExportError)) throw error;
         expect(error.code, `${name}: refusal code (${error.message})`).toBe(expected.refused);
       }
+    }
+  });
+});
+
+describe('run format fixtures: git', () => {
+  it('reports the commit, the dirty flag and the patch hash of every case', async () => {
+    const cases = await loadCases('git');
+    expect(cases.length).toBeGreaterThan(10);
+    const gitHead = createGitHead();
+    for (const [name, c] of cases) {
+      const project = await projects.create();
+      const dir = project.dir;
+      const setup = c['git'];
+      await writeCaseFiles(dir, c['files']);
+      if (typeof setup.gitignore === 'string')
+        await writeFile(path.join(dir, '.gitignore'), setup.gitignore);
+      if (setup.init === true) {
+        await git(dir, 'init', '-q', '-b', 'main');
+        const commit: string[] = setup.commit ?? [];
+        if (commit.length > 0) {
+          const extra = setup.gitignore === undefined ? [] : ['.gitignore'];
+          await git(dir, 'add', '--', ...commit, ...extra);
+          await git(dir, 'commit', '-q', '-m', 'init');
+        }
+      }
+      await writeCaseFiles(dir, setup.then_files ?? {});
+      const stage: string[] = setup.stage ?? [];
+      if (stage.length > 0) await git(dir, 'add', '--', ...stage);
+
+      const state = await gitHead.inspect(path.join(dir, ...(c['script'] as string).split('/')), {
+        ownFiles: c['own_files'] ?? [],
+        ownBase: dir,
+      });
+      const expected = c['expect'];
+      expect(state.inGit, `${name}: in git`).toBe(expected.in_git);
+      expect(state.commit !== null, `${name}: has a commit`).toBe(expected.has_commit);
+      expect(state.dirty, `${name}: dirty`).toBe(expected.dirty);
+      expect(state.patchHash, `${name}: patch hash`).toBe(expected.patch_hash ?? null);
     }
   });
 });
