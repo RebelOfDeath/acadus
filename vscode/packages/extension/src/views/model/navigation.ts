@@ -1,5 +1,8 @@
 import type { AcadusWorkspace, ProvenanceGraph } from '@acadus/core';
 
+/** The manifest, where problems with no file of their own are opened. */
+export const MANIFEST_FILE = '.acadus/manifest.yaml';
+
 /** A place to open: a project-relative file (with `/`) and, for a manuscript binding, an offset. */
 export interface OpenTarget {
   readonly path: string;

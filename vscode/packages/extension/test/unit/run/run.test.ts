@@ -93,6 +93,23 @@ describe('reviewResults', () => {
     expect(platform.state.get('acadus.onboarding.approved')).toBe(false);
   });
 
+  it('marks the onboarding step only for an applied rewrite, not for a rejected or skipped one', async () => {
+    const rejected = setup();
+    rejected.platform.prompts.willApproveDiff(false).lenient();
+    await reviewResults(rejected.workspace, rejected.notifications, [ok([rewrite()])], options);
+    expect(rejected.platform.state.get('acadus.onboarding.approved')).toBe(false);
+
+    const skipped = setup('Accuracy is 88%.\n');
+    skipped.platform.prompts.willApproveDiff(true).lenient();
+    await reviewResults(skipped.workspace, skipped.notifications, [ok([rewrite()])], options);
+    expect(skipped.platform.state.get('acadus.onboarding.approved')).toBe(false);
+
+    const applied = setup();
+    applied.platform.prompts.willApproveDiff(true).lenient();
+    await reviewResults(applied.workspace, applied.notifications, [ok([rewrite()])], options);
+    expect(applied.platform.state.get('acadus.onboarding.approved')).toBe(true);
+  });
+
   it('does not show a rewrite whose text did not change', async () => {
     const { workspace, platform, notifications } = setup();
     platform.prompts.lenient();

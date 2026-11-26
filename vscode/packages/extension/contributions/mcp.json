@@ -1,0 +1,8 @@
+{
+  "mcpServerDefinitionProviders": [
+    {
+      "id": "acadus.mcpServers",
+      "label": "Acadus"
+    }
+  ]
+}

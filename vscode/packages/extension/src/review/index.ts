@@ -1,4 +1,4 @@
-export { activateReview, reviewServiceOf } from './activate';
+export { activateReview, reviewOf } from './activate';
 export {
   registerReview,
   REVIEW_COMMANDS,

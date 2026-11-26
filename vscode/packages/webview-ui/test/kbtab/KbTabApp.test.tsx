@@ -197,7 +197,7 @@ describe('KbTabApp (KB-34, KB-35, KB-36)', () => {
     const win = withFrameWindow();
     await event('route', { route: 'x/ideation/idea/idea-a-abcdef' });
     win.postMessage.mockClear();
-    await act(() => frame()?.dispatchEvent(new Event('load')));
+    await act(() => void frame()?.dispatchEvent(new Event('load')));
     expect(win.postMessage).toHaveBeenCalledWith(
       { type: 'acadus-route', route: 'x/ideation/idea/idea-a-abcdef' },
       ready.origin,

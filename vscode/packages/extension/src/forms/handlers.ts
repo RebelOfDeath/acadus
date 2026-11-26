@@ -28,29 +28,13 @@ import type { AcadusShell } from '../shell/AcadusShell';
 import { freshnessView } from './freshness';
 import { migrationSummary } from './migrationText';
 import { declareArtifactFlow, registerProducerFlow } from './producerFlows';
-import { registerForms, type FormsService } from './registerForms';
+import { formsOf } from './shellForms';
 import { searchZotero } from './quickPicks';
 import { chooseMigrationTarget } from './templateFlow';
 import { DEFAULT_TEMPLATES } from './templates';
 import type { SkillRegistryPort } from './ports';
 
 type Handler = CommandHandler<AcadusShell>;
-
-const formsByShell = new WeakMap<AcadusShell, FormsService>();
-
-/** The webview forms of this window, created on first use. */
-function formsOf(shell: AcadusShell): FormsService {
-  let forms = formsByShell.get(shell);
-  if (!forms) {
-    forms = registerForms({
-      extensionUri: shell.context.extensionUri,
-      subscriptions: shell.context.subscriptions,
-      log: shell.log,
-    });
-    formsByShell.set(shell, forms);
-  }
-  return forms;
-}
 
 function templateViews(
   list: readonly { id: string; name: string; manuscriptFiles: readonly string[] }[],
@@ -310,6 +294,12 @@ export async function searchZoteroLibrary(
   });
 }
 
+/** The command `Zotero Library…`: the search quick pick, then the picked items go into the bibliography. */
+async function searchZoteroCommand(shell: AcadusShell, argument?: unknown): Promise<void> {
+  const workspace = await targetWorkspace(shell, argument);
+  if (workspace) await searchZoteroLibrary(shell, workspace);
+}
+
 async function resolveBibConflicts(shell: AcadusShell, argument?: unknown): Promise<void> {
   const workspace = await targetWorkspace(shell, argument);
   if (!workspace) return;
@@ -393,4 +383,5 @@ export const FORM_HANDLERS: Readonly<Record<string, Handler>> = {
   'acadus.explainFreshness': explainFreshness,
   'acadus.openSkillRegistry': openSkillRegistry,
   'acadus.zotero.resolveConflicts': resolveBibConflicts,
+  'acadus.searchZoteroLibrary': searchZoteroCommand,
 };

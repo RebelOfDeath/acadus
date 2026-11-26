@@ -17,11 +17,6 @@ export function FormsApp() {
   const [init, setInit] = useState<FormInit | undefined>();
   useHostListener<FormsProtocol, 'init'>('init', setInit);
 
-  // See ReviewApp: the bootstrap's `ready` can arrive before the listener exists, so ask once more.
-  useEffect(() => {
-    client.notify('ready');
-  }, [client]);
-
   // Escape closes a form, like a dialog. Controls that use Escape themselves stop it first.
   useEffect(() => {
     const onKey = (event: KeyboardEvent): void => {

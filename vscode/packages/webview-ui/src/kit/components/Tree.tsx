@@ -1,6 +1,7 @@
 import type { ComponentChildren } from 'preact';
 import { useMemo, useRef } from 'preact/hooks';
 import { Icon } from './Icon';
+import { contextAttribute } from './Table';
 
 export interface TreeNode {
   readonly id: string;
@@ -51,6 +52,8 @@ export function Tree(props: {
   const { nodes, expanded, selected } = props;
   const flat = useMemo(() => flatten(nodes, expanded), [nodes, expanded]);
   const root = useRef<HTMLDivElement>(null);
+  // A click selects its own item and then focuses the tree; that focus must not select the first item.
+  const clicking = useRef(false);
   const index = flat.findIndex((item) => item.node.id === selected);
 
   const toggle = (id: string, open: boolean) => {
@@ -111,8 +114,14 @@ export function Tree(props: {
       onKeyDown={onKeyDown}
       onFocus={(event) => {
         // Focus from the keyboard lands on the selected item, or the first.
-        if (event.target === event.currentTarget && selected === undefined && flat[0])
+        if (
+          !clicking.current &&
+          event.target === event.currentTarget &&
+          selected === undefined &&
+          flat[0]
+        ) {
           props.onSelect(flat[0].node.id);
+        }
       }}
     >
       {flat.map((item) => {
@@ -131,10 +140,12 @@ export function Tree(props: {
             aria-selected={item.node.id === selected}
             title={item.node.text}
             style={{ paddingLeft: `${(item.level - 1) * 12 + 2}px` }}
-            data-vscode-context={item.node.context ? JSON.stringify(item.node.context) : undefined}
+            data-vscode-context={contextAttribute(item.node.context)}
             onMouseDown={() => {
               props.onSelect(item.node.id);
+              clicking.current = true;
               root.current?.focus({ preventScroll: true });
+              clicking.current = false;
             }}
             onDblClick={() => props.onActivate?.(item.node)}
           >

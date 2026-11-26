@@ -189,6 +189,7 @@ describe('Table', () => {
   it('gives each row the data for the editor context menu, including how many are selected', async () => {
     view = await mount(<Harness rows={runs(4)} multiple initialSelection={['run-0', 'run-1']} />);
     expect(JSON.parse(rowEls()[1]?.getAttribute('data-vscode-context') ?? '{}')).toEqual({
+      preventDefaultContextMenuItems: true,
       runId: 'run-1',
       selectedCount: 2,
     });

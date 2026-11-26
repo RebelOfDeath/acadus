@@ -1,6 +1,7 @@
 import * as vscode from 'vscode';
 import type { AcadusShell } from '../shell/AcadusShell';
 import { KbContextKeys } from './contextKeys';
+import { bindTabOpener } from './tabOpener';
 
 export { offerDiscussion, discussNow } from './discuss';
 
@@ -11,6 +12,7 @@ export { offerDiscussion, discussNow } from './discuss';
  */
 export function activateKnowledgeBase(shell: AcadusShell): vscode.Disposable {
   const keys = new KbContextKeys(shell);
+  const opener = bindTabOpener(shell);
   const timer = setTimeout(() => keys.start(), 0);
   // Discuss Result is declared by `contributions/kb.json`, so the shell's own registration loop does not cover it.
   const discuss = vscode.commands.registerCommand(
@@ -30,5 +32,6 @@ export function activateKnowledgeBase(shell: AcadusShell): vscode.Disposable {
     clearTimeout(timer);
     keys.dispose();
     discuss.dispose();
+    opener.dispose();
   });
 }

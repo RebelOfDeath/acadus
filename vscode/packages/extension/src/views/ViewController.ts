@@ -45,6 +45,7 @@ export abstract class ViewController<P extends ProtocolSpec> {
       } as RequestHandlers<WithCommon<P>>,
       notifications: {
         ready: () => {
+          this.env.log.info('page ready');
           this.ready = true;
           this.dirty = false;
           void this.pushSafely();

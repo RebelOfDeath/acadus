@@ -45,6 +45,26 @@ describe('parseViewOutput (MAN-62)', () => {
       x: 236.605042,
       y: 134.764618,
       height: 6.918498,
+      width: 343.71106,
+    });
+  });
+
+  it('returns the box width W when present and leaves it out when synctex printed none', () => {
+    expect(parseViewOutput('Page:1\nx:1\ny:2\nW:30.5\nH:3\n')).toEqual({
+      page: 1,
+      x: 1,
+      y: 2,
+      height: 3,
+      width: 30.5,
+    });
+    expect(parseViewOutput('Page:1\nx:1\ny:2\nH:3\n')).toEqual({ page: 1, x: 1, y: 2, height: 3 });
+    // W after H still counts, and a width of the next record does not leak in.
+    expect(parseViewOutput('Page:1\nx:1\ny:2\nH:3\nW:9\nPage:2\nx:5\ny:6\nH:7\nW:8\n')).toEqual({
+      page: 1,
+      x: 1,
+      y: 2,
+      height: 3,
+      width: 9,
     });
   });
 
@@ -141,7 +161,13 @@ describe('SyncTeXService', () => {
       4,
       '/project/paper/main.pdf',
     );
-    expect(location).toEqual({ page: 1, x: 236.605042, y: 134.764618, height: 6.918498 });
+    expect(location).toEqual({
+      page: 1,
+      x: 236.605042,
+      y: 134.764618,
+      height: 6.918498,
+      width: 343.71106,
+    });
     expect(runner.calls[0]).toMatchObject({ cwd: '/project/paper', timeoutMs: 10_000 });
     expect(
       await service.forward('/project/paper/sections/a.tex', 4, '/project/paper/main.pdf'),

@@ -8,8 +8,13 @@ import type {
   ZoteroLibrary,
   TrackedReference,
   BibConflict,
+  BibSyncOutcome,
   ExpTargetCheck,
   ExpTargetList,
+  ExperimentPlan,
+  PromotionEditor,
+  PromotionRequest,
+  PromotionResult,
 } from '@acadus/core';
 
 /**
@@ -85,6 +90,34 @@ export interface ExperimentsPort {
   compare(id: string): Promise<{ comparison: ExperimentComparison } | { error: string }>;
   /** Whether any experiment has a run in flight, read from the state files. */
   inFlight(): Promise<boolean>;
+  /** The project-relative path of the experiment's YAML file, or `undefined` when it does not exist. */
+  filePath(id: string): Promise<string | undefined>;
+  /** `experiment run --dry-run`: the plan, or the error. */
+  dryRun(id: string, target: string | null): Promise<{ plan: ExperimentPlan } | { error: string }>;
+  /** Start the experiment (`experiment run --detach`) and follow it. Resolves when it was started, or with the error. */
+  run(id: string, target: string | null, rerun: boolean): Promise<ActionOutcome>;
+  cancel(id: string): Promise<ActionOutcome>;
+  aggregate(
+    id: string,
+  ): Promise<
+    | { ok: true; runs: number; configurations: number; path: string; unchanged: boolean }
+    | { ok: false; message: string }
+  >;
+  /**
+   * C5 `ExperimentPromotion.promote`: declare the value as an artifact and insert its macro through `editor`, if
+   * one is given. `error` is the message of a promotion that could not be done.
+   */
+  promote(
+    request: PromotionRequest,
+    editor?: PromotionEditor,
+  ): Promise<PromotionResult | { error: string }>;
+  /** C5 and C6: record the experiment as one result in the knowledge base. */
+  recordResult(id: string): Promise<ActionOutcome>;
+}
+
+export interface ActionOutcome {
+  readonly ok: boolean;
+  readonly message?: string;
 }
 
 /** The result of `ZoteroAdapter.testConnection`. */
@@ -117,6 +150,10 @@ export interface BibliographyPort {
   /** The file name of the first declared `.bib` file, or `undefined`. */
   bibName(): Promise<string | undefined>;
   isBibliographyDeclared(): Promise<boolean>;
+  /** C7 `BibSyncService.addReferences`: one outcome per item, written in one `.bib` write. */
+  add(items: readonly ZoteroItem[]): Promise<readonly BibSyncOutcome[]>;
+  /** C7 `BibSyncService.removeReference`. */
+  remove(citeKey: string): Promise<BibSyncOutcome>;
 }
 
 /** C5 target catalog (`acadus-exp targets list` and `targets check`). */

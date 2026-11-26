@@ -22,6 +22,7 @@ const CONFIGURATION_SECTIONS: readonly { title: string; prefix: string; order: n
   { title: 'Overleaf Sync', prefix: 'acadus.overleaf.', order: 9 },
   { title: 'Zotero Library', prefix: 'acadus.zotero.', order: 10 },
   { title: 'Literature Knowledge Base', prefix: 'acadus.knowledgeBase.', order: 11 },
+  { title: 'Agent Tools', prefix: 'acadus.mcp.', order: 12 },
 ];
 
 /** One configuration section per settings group, in the order of the Kotlin settings page. */

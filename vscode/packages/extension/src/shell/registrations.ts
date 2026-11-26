@@ -1,5 +1,7 @@
 import {
   createAgentRegistration,
+  registerExecServices,
+  registerExpServices,
   InterpreterLocatorKey,
   ManifestReaderKey,
   type ServiceKey,
@@ -12,6 +14,7 @@ import {
   registerLatexServices,
   registerManifestServices,
   registerMigrationServices,
+  registerOpsServices,
   registerOverleafServices,
   registerPropagationServices,
   registerPythonServices,
@@ -26,6 +29,7 @@ import {
   registerConfigServices,
   type ServiceRegistration,
 } from '@acadus/core';
+import { registerKbTabOpener } from '../kb/tabOpener';
 import { observingCompilation } from '../latex/CompileHub';
 import { PythonInterpreterLocator } from '../python/PythonInterpreterLocator';
 import { createVscodePythonPort } from '../python/vscodePythonPort';
@@ -95,5 +99,12 @@ export const CORE_REGISTRATIONS: readonly ServiceRegistration[] = [
   registerKbServices,
   registerTrajectoryServices,
   registerIdeationServices,
-  // C5: add the registration (registerExecServices, registerExpServices) when it lands on main.
+  // C5: the execution service with the built-in runner, and the acadus-exp services (CLI, targets, run monitor,
+  // installer, experiments).
+  registerExecServices,
+  registerExpServices,
+  // E7: the pending rewrites, Overleaf conflicts and template migration of the MCP tools (per folder).
+  registerOpsServices,
+  // E6: the tab opener the tools of the MCP host use to show a knowledge base page or a trajectory.
+  registerKbTabOpener,
 ];

@@ -604,6 +604,10 @@ export class OverleafSyncService {
       // The Kotlin adapter advanced the base here, so a later push saw the conflicting file as a local-only
       // change and overwrote the Overleaf edit (OVL-11). The base stays until the conflicts are resolved.
       this.pending = { commit: head, paths: new Set(conflicts.map((c) => c.path)), remoteHashes };
+      // The checkout above moved the shadow clone's HEAD to a remote tip nobody reviewed. Mark that, so the
+      // HEAD is never taken for a synced base (decision L2) while these conflicts are open, not even after a
+      // restart. Without the mark the next push would see the Overleaf edit as the base and overwrite it.
+      await this.platform.fs.writeFile(this.conflictMarker(ctx.shadowDir), '');
     }
     return { changedFiles, conflicts };
   }
@@ -612,6 +616,9 @@ export class OverleafSyncService {
   private async baseCommit(shadowDir: string, operation: Operation): Promise<string | undefined> {
     const stored = this.platform.state.get('acadus.overleaf.lastSyncedCommit').trim();
     if (stored !== '') return stored;
+    // Open conflicts from an earlier merge: the HEAD is an unreviewed remote tip, not a synced state.
+    if ((await this.platform.fs.lstat(this.conflictMarker(shadowDir))) !== undefined)
+      return undefined;
     try {
       const head = (await this.git(shadowDir, ['rev-parse', 'HEAD'], operation)).stdout.trim();
       if (head !== '') {
@@ -631,6 +638,14 @@ export class OverleafSyncService {
     this.pending = undefined;
     this.acknowledged.clear();
     await this.platform.state.update('acadus.overleaf.lastSyncedCommit', commit);
+    await this.platform.fs.remove(this.conflictMarker(this.workspace.resolve(SHADOW_DIR)), {
+      force: true,
+    });
+  }
+
+  /** A file inside the shadow clone's `.git` folder that says conflicts are open. */
+  private conflictMarker(shadowDir: string): string {
+    return path.join(shadowDir, '.git', 'acadus-conflicts-open');
   }
 
   private async ensureShadowRepo(shadowDir: string, operation: Operation): Promise<void> {

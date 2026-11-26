@@ -10,6 +10,8 @@ import {
   GitWork,
   ImplementationServiceKey,
   KbServerAccountsKey,
+  KbTabOpenerKey,
+  KnowledgeBaseOps,
   PlanServiceKey,
   SecretKeys,
 } from '@acadus/core';
@@ -641,6 +643,30 @@ describe('The knowledge base, the trajectory and the implementation flow', () =>
         vscode.Uri.file(rel('.acadus', 'manifest.yaml')),
       );
       assert.ok(mentions('Idea trajectory: This file does not name an idea.'), texts().join('\n'));
+    });
+  });
+
+  describe('the tab opener of the tools of the MCP host', () => {
+    it('acadus_kb_open shows its page in the knowledge base tab', async function () {
+      this.timeout(60_000);
+      await closeAll();
+      await waitFor(() => runtime().tabs.openCount() === 0, 10_000);
+      const opened = await new KnowledgeBaseOps(workspace).open('paper', 'lovelace2024');
+      assert.equal(opened.route, 'paper/lovelace2024');
+      await waitFor(() => labels().some((label) => label.startsWith('Knowledge Base')), 20_000);
+      await waitFor(
+        () => runtime().tabs.controllerFor(workspace)?.currentRoute === 'paper/lovelace2024',
+        10_000,
+      );
+      assert.equal(runtime().tabs.openCount(), 1);
+    });
+
+    it('showing a trajectory through it opens the panel of the idea', async function () {
+      this.timeout(60_000);
+      await closeAll();
+      await workspace.get(KbTabOpenerKey).openTrajectory(IDEA);
+      await waitFor(() => labels().includes('Trajectory: trust-probe-l5hip2'), 20_000);
+      assert.equal(runtime().trajectories.openCount(), 1);
     });
   });
 

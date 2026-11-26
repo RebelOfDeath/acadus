@@ -82,8 +82,10 @@ describe('in a folder with .acadus/manifest.yaml', () => {
     });
 
     it('says plainly that a command without a handler is not available yet, and does not fail', async () => {
-      assert.equal(shell().commands.isWired('acadus.cancelRun'), false);
-      const result = await vscode.commands.executeCommand('acadus.cancelRun');
+      // Whichever contributed command has no handler yet: workstreams wire theirs one by one.
+      const unwired = pkg.contributes.commands.find((c) => !shell().commands.isWired(c.command));
+      if (!unwired) return;
+      const result = await vscode.commands.executeCommand(unwired.command);
       assert.equal(result, undefined);
     });
 
@@ -274,6 +276,12 @@ describe('in a folder with .acadus/manifest.yaml', () => {
       await vscode.workspace.fs.writeFile(target, Buffer.from(text));
       const doc = await vscode.workspace.openTextDocument(target);
       await vscode.window.showTextDocument(doc);
+      // `undo` and edits go to the focused editor; wait until it is this one.
+      await waitFor(
+        () => vscode.window.activeTextEditor?.document.uri.toString() === doc.uri.toString(),
+        5_000,
+      );
+      await sleep(100);
       return { file: target.fsPath, doc };
     }
 
@@ -340,6 +348,36 @@ describe('in a folder with .acadus/manifest.yaml', () => {
       await assert.rejects(documents.readText(uri('does-not-exist.txt').fsPath), {
         code: 'ENOENT',
       });
+    });
+  });
+
+  describe('problems in the Problems panel', () => {
+    it('shows a manifest problem on the line it is about and clears it when fixed', async function () {
+      this.timeout(30_000);
+      const manifestUri = uri('.acadus', 'manifest.yaml');
+      const original = Buffer.from(await vscode.workspace.fs.readFile(manifestUri)).toString(
+        'utf8',
+      );
+      const diagnostics = () =>
+        vscode.languages.getDiagnostics(manifestUri).filter((d) => d.source === 'Acadus');
+      try {
+        // The artifact `accuracy` loses its path.
+        const broken = original.replace(/^\s+path: results\/summary\.json\n/m, '');
+        assert.notEqual(broken, original);
+        await vscode.workspace.fs.writeFile(manifestUri, Buffer.from(broken));
+        await waitFor(() => diagnostics().length > 0, 15_000);
+        const [problem] = diagnostics();
+        assert.ok(problem);
+        assert.match(problem.message, /Artifact 'accuracy' missing 'path'/);
+        const expectedLine = broken
+          .split('\n')
+          .findIndex((line) => line.includes('- id: accuracy'));
+        assert.equal(problem.range.start.line, expectedLine);
+        assert.equal(problem.severity, vscode.DiagnosticSeverity.Error);
+      } finally {
+        await vscode.workspace.fs.writeFile(manifestUri, Buffer.from(original));
+      }
+      await waitFor(() => diagnostics().length === 0, 15_000);
     });
   });
 
@@ -543,7 +581,8 @@ describe('in a folder with .acadus/manifest.yaml', () => {
 
     it('lets the MCP host publish an endpoint that the platform reads', () => {
       const { mcp } = workspace.platform;
-      assert.equal(mcp.current(), undefined);
+      // The window's own MCP server (E7) may be running: the test replaces its endpoint and puts it back.
+      const original = mcp.current();
       const seen: unknown[] = [];
       const subscription = mcp.onDidChange((info) => seen.push(info?.url));
       shell().platform.mcp.set({ url: 'http://127.0.0.1:1234/mcp', token: 't' });
@@ -552,10 +591,12 @@ describe('in a folder with .acadus/manifest.yaml', () => {
         assert.equal(mcp.serverConfig()?.name, 'acadus');
         assert.equal(mcp.environment()['ACADUS_MCP_TOKEN'], 't');
       } finally {
-        shell().platform.mcp.set(undefined);
+        shell().platform.mcp.set(
+          original ? { url: original.url, token: original.token } : undefined,
+        );
         subscription.dispose();
       }
-      assert.deepEqual(seen, ['http://127.0.0.1:1234/mcp', undefined]);
+      assert.deepEqual(seen, ['http://127.0.0.1:1234/mcp', original?.url]);
     });
 
     it('starts no process in an untrusted workspace (the runner is trust aware)', async () => {

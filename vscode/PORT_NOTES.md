@@ -1012,6 +1012,96 @@ Use `kind: difference` when VS Code forces a change. Use `kotlin-looks-wrong` wh
 
 > > > > > > > ws/e1-shell
 
+### PDF inverse sync works with double-click and Cmd or Ctrl and click
+
+- Kind: difference
+- Area: MAN-64, ACT-83, decision L18
+- Kotlin: `ui/latex/PdfPreviewPanel.kt` (`handleDoubleClick`)
+- TypeScript: `packages/webview-ui/src/pdf/controller.ts` (`inverseAt`), `packages/webview-ui/src/pdf/model/syncMath.ts` (`isSyncModifier`)
+- What differs or looks wrong: The plugin jumps to the source on a double-click only. The viewer has a text layer, where a double-click selects a word.
+- What was done: A double-click and a Cmd click (macOS) or Ctrl click (other systems) both jump to the source, and both clear the text selection they made. In a PDF with SyncTeX data a word cannot be selected by double-click; drag selection and copy work as usual. The first-use hint names both gestures.
+- Workstream: E3
+
+### One PDF preview serves a PDF
+
+- Kind: difference
+- Area: MAN-53, MAN-59, ACT-81
+- Kotlin: `ui/latex/AcadusLaTeXEditorWithPreview.kt`, `ui/latex/LaTeXPreviewFileEditorProvider.kt`
+- TypeScript: `packages/extension/src/pdf/preview.ts` (`openPreview`)
+- What differs or looks wrong: The plugin makes a preview panel for each `.tex` file, every one resolving to the root PDF. VS Code cannot hide its text editor, so the preview is a side panel.
+- What was done: The command `acadus.openPdfPreview` opens one preview per PDF and reveals it when it exists, so two `.tex` files of one manuscript show the same preview at the same position. The preview opens automatically beside the first `.tex` editor of a session only when `acadus.pdf.openPreviewAutomatically` is on. The panel title is `PDF Preview`.
+- Workstream: E3
+
+### The Compile button compiles the folder of its preview
+
+- Kind: kotlin-looks-wrong
+- Area: MAN-55, ACT-82
+- Kotlin: `ui/latex/PdfPreviewPanel.kt` (`StaleBanner`)
+- TypeScript: `packages/extension/src/pdf/register.ts` (`acadus.compile`), `packages/webview-ui/src/pdf/controller.ts` (`compile`)
+- What differs or looks wrong: The banner's Compile button picks `ProjectManager.openProjects.firstOrNull()`, which is the wrong project when several are open.
+- What was done: The button runs `acadus.compile` with the PDF's path, and the command compiles the workspace folder that holds that path. Without an argument it uses the folder of the active editor, then the only open folder.
+- Workstream: E3
+
+### Page cache budget of the PDF viewer
+
+- Kind: difference
+- Area: MAN-57, XC-40, decision L18
+- Kotlin: `ui/latex/PdfPreviewPanel.kt:107` (`RENDER_CACHE_BYTES`), `CHANGELOG.md`
+- TypeScript: `packages/webview-ui/src/pdf/model/cache.ts`, `packages/webview-ui/src/pdf/PdfViewer.ts`
+- What differs or looks wrong: The working tree caps the page cache at 128 MB and commit d4e8d2c and the changelog say 192 MB; one of them is stale. The plugin also keeps at most 12 pages and drops the cache after 30 s hidden.
+- What was done: 96 MB of canvases per viewer (measured in docs/spikes/pdf-viewer.md), pages in the render window are never released, and the farthest pages go first. There is no page count limit. A hidden viewer is destroyed by VS Code (`retainContextWhenHidden` is false) and restores its page, fraction and zoom from `getState`, so no 30 s timer exists.
+- Workstream: E3
+
+### Forward SyncTeX follows the caret line for scrolling too
+
+- Kind: kotlin-looks-wrong
+- Area: MAN-63, XC-41
+- Kotlin: `ui/latex/AcadusLaTeXEditorWithPreview.kt` (`scheduleSync`), `docs/manuscript.md`
+- TypeScript: `packages/extension/src/pdf/ForwardSyncScheduler.ts`
+- What differs or looks wrong: The documentation says the PDF follows the line at the middle of the source view while scrolling; the code uses the caret line for both triggers.
+- What was done: Ported as the code behaves (decision L18). A scroll event right after a caret move is ignored, and a scroll for a line already shown at the same PDF version runs no `synctex` process. The setting `acadus.pdf.followCaret` (default on) turns following off, since following every caret move is disruptive when a PDF is read alone.
+- Workstream: E3
+
+### The PDF viewer ships no character maps and no standard font files
+
+- Kind: difference
+- Area: MAN-57, decision L18
+- Kotlin: `ui/latex/PdfPreviewPanel.kt` (PDF box renders with its own font handling)
+- TypeScript: `packages/webview-ui/src/pdf/model/binaryData.ts`, `packages/webview-ui/src/pdf/loader.ts`
+- What differs or looks wrong: pdf.js reads `cmaps/` (1.2 MB) and `standard_fonts/` (0.8 MB) for documents that do not embed what they need. LaTeX output embeds its fonts.
+- What was done: Neither folder is bundled. The binary data factory serves the wasm decoders and refuses the other two kinds, so pdf.js falls back to a system font and the viewer shows a banner that says the PDF uses fonts or character maps that are not embedded, with a button that opens the file in the system viewer. In a browser pdf.js uses system fonts for the standard 14 fonts, so in practice the banner shows for predefined CJK character maps and for Symbol and ZapfDingbats.
+- Workstream: E3
+
+### The `.pdf` editor has priority option, and two commands switch the default
+
+- Kind: difference
+- Area: MAN-60, decision L18
+- Kotlin: `ui/latex/AcadusPdfFileEditorProvider.kt`
+- TypeScript: `packages/extension/contributions/pdf.json`, `packages/extension/src/pdf/defaultViewer.ts`
+- What differs or looks wrong: The plugin registers its viewer for every PDF unless the marketplace viewer is installed. A VS Code custom editor with priority `default` would replace the viewer a user already has.
+- What was done: Priority `option`. Acadus opens PDFs itself from its own actions (`Open PDF` in the compile notification, `Open in Acadus PDF Viewer` in the Explorer and the editor tab menu). `Acadus: Use Acadus PDF Viewer for PDF Files` sets `workbench.editorAssociations` for `*.pdf` in the user settings after a confirmation, and `Acadus: Use VS Code's Default for PDF Files` removes it. A setting that steps aside for LaTeX Workshop's viewer is not needed, since nothing is replaced unless the user asks.
+- Workstream: E3
+
+### The last view of each PDF is kept in workspace state
+
+- Kind: difference
+- Area: MAN-59
+- Kotlin: `engine/latex/LaTeXPdfViewStateService.kt`
+- TypeScript: `packages/extension/src/pdf/ViewStateStore.ts`
+- What differs or looks wrong: The plugin keeps the last page and offset in memory only, so a restart opens page 1 again.
+- What was done: The viewer saves page, fraction of the page and zoom for each PDF (100 PDFs at most, the least recently used go first) in `workspaceState` a moment after the last scroll, and mirrors the page and offset into core's `LaTeXPdfViewStateService`. A new preview and a restarted window open there. The webview's own `getState` wins for a viewer that was hidden and shown again.
+- Workstream: E3
+
+### Forward SyncTeX band uses the width of the box
+
+- Kind: difference
+- Area: MAN-63
+- Kotlin: `engine/latex/SyncTeXService.kt` (`parseViewOutput`)
+- TypeScript: `packages/extension/src/pdf/CoreLatexBackend.ts`, `packages/webview-ui/src/pdf/model/syncMath.ts`
+- What differs or looks wrong: The plugin's `parseViewOutput` ignores the `W:` line of `synctex view`, so its band spans the page width.
+- What was done: C3's `SyncTeXService.forward` returns `width` (the `W:` box) when synctex prints one. The viewer limits the band to that box, which matters in a two-column paper, and uses the full line width when `width` is absent.
+- Workstream: E3
+
 ### The review editor chooses per change and does not edit the current text
 
 - Kind: difference
@@ -1082,16 +1172,6 @@ Use `kind: difference` when VS Code forces a change. Use `kotlin-looks-wrong` wh
 - What was done: The form offers the two kinds in a list. The host still reads a kind the plugin way (`figure` in any case is a figure, anything else a value), so a message from elsewhere gets the same result. Fields are trimmed and a blank selector or format is left out, as in the plugin. The plugin's dialogs have no validation, so the forms have none either.
 - Workstream: E5
 
-### Connect to Overleaf asks in two input boxes
-
-- Kind: difference
-- Area: OVL-13
-- Kotlin: `ui/OverleafConnectDialog.kt`, `ui/OverleafConnectPanel.kt`, `actions/ConnectOverleafAction.kt`
-- TypeScript: `packages/extension/src/forms/overleafConnect.ts`
-- What differs or looks wrong: The plugin shows one dialog with a text field and a password field.
-- What was done: Two input boxes with the plugin's hints as their prompts: the project, then the token as a password box that is filled with the default token when there is one. The rules after the answers are the plugin's: a blank project does nothing, the token is the typed one, else the one in a pasted authenticated URL, and a blank token deletes the stored one.
-- Workstream: E5
-
 ### Zotero search is a quick pick
 
 - Kind: difference
@@ -1099,7 +1179,7 @@ Use `kind: difference` when VS Code forces a change. Use `kotlin-looks-wrong` wh
 - Kotlin: `ui/ZoteroSearchDialog.kt` (wraps the references panel)
 - TypeScript: `packages/extension/src/forms/quickPicks.ts` (`searchZotero`)
 - What differs or looks wrong: The plugin opens its references panel in a dialog.
-- What was done: The Zotero view (E4) is the list. `searchZotero` is the alternative named in the plan: a quick pick that queries as you type (300 ms after the last key, stale answers dropped) and returns the picked items, which the caller adds to the bibliography. It is not wired to `acadus.searchZoteroLibrary`, whose behaviour is to focus the view.
+- What was done: The Zotero view (E4) is the list. `searchZotero` is the alternative named in the plan: a quick pick that queries as you type (300 ms after the last key, stale answers dropped) and returns the picked items, which the caller adds to the bibliography. It is wired to `acadus.searchZoteroLibrary` (the plugin's Search Zotero Library, which opens a search dialog); the search box of E4's Zotero view stays as it is.
 - Workstream: E5
 
 ### Explain Freshness can regenerate
@@ -1130,16 +1210,6 @@ Use `kind: difference` when VS Code forces a change. Use `kotlin-looks-wrong` wh
 - TypeScript: `packages/extension/src/forms/producerFlows.ts`
 - What differs or looks wrong: Only `ManifestUnreadableException` is caught; any other exception (a file system error while writing) escapes the action and the user gets no message from Acadus.
 - What was done: Ported as it is: only `ManifestUnreadableError` becomes the message "Producer not registered" or "Artifact not declared"; other errors propagate to the command registry, which reports a failing command.
-- Workstream: E5
-
-### The rewrite approval flow uses `Documents` and the editor's undo
-
-- Kind: difference
-- Area: RWR-19
-- Kotlin: `ui/RewriteApprovalFlow.kt` (`tryApplyRewrite`)
-- TypeScript: `packages/extension/src/forms/rewriteApproval.ts`
-- What differs or looks wrong: The plugin replaces the range in the IDE document in a write command and saves.
-- What was done: `Documents.applyEdits` with the text it read as `expectedText`, so an edit that races with typing is refused as "document changed since rewrite was proposed" instead of landing on moved text. The offsets refer to the text of `Documents.readText` (`\n` line endings, decision L10), and a CRLF file keeps its line endings. The skip reasons and their texts are the plugin's, plus the binary case ("is not a text file") for a file with a NUL character.
 - Workstream: E5
 
 ### Compile results reach the Problems panel and the notification through one hook
@@ -1461,3 +1531,383 @@ Use `kind: difference` when VS Code forces a change. Use `kotlin-looks-wrong` wh
 - What differs or looks wrong: The token is 24 random bytes in URL-safe Base64, so its first character is `-` in one case of 64. It is passed as a separate argument (`--token <token>`), and acadus-kb's argument parser then reads it as an option and stops with "argument --token: expected one argument". The knowledge base tab did not start for that session, and started on the next try.
 - What was done: FIXED. The token goes in one argument, `--token=<token>`. The test of the registry pins the argument list. The fix is in core (workstream C6's folder), found by the screenshot harness of the knowledge base tab.
 - Workstream: E6
+
+### Provenance and Issues open on a single click
+
+- Kind: difference
+- Area: ACT-49, PRV-34, PRV-35
+- Kotlin: `ui/AcadusToolWindowFactory.kt` (`ProvenancePanel`, `IssuesPanel`: double click)
+- TypeScript: `packages/extension/src/views/provenance/ProvenanceTree.ts`, `packages/extension/src/views/issues/IssuesTree.ts`
+- What differs or looks wrong: The plugin opens a node on a double click. VS Code trees open an item on a single click, and a click that selects a row also runs its command.
+- What was done: The tree items carry a command (`acadus.provenance.openNode`, `acadus.issues.openIssue`) that opens what the plugin's double click opened. The Runs and Experiments tables keep Enter and double click, since they are tables inside a page.
+- Workstream: E4
+
+### The one-time hints are a view message and a banner
+
+- Kind: difference
+- Area: XC-26
+- Kotlin: `ui/AcadusToolWindowFactory.kt` (`GotItTooltip`, ids `acadus.gotit.stale` and `acadus.gotit.failedrun`)
+- TypeScript: `packages/extension/src/views/index.ts`, `packages/extension/src/views/Hints.ts`, `packages/extension/src/views/runs/RunsController.ts`
+- What differs or looks wrong: VS Code has no tooltip that points at a view.
+- What was done: The stale hint is the message line of the Issues tree view (text adapted from "double-click" to "click"). The failed-run hint is a dismissible banner above the Runs table. Each shows once per install, recorded in the extension's global state under the Kotlin ids.
+- Workstream: E4
+
+### Run and experiment views refresh from events and file watchers, not a 4 second timer
+
+- Kind: difference
+- Area: XC-44, RUN-48, IDX-05, PRV-37
+- Kotlin: `ui/AcadusToolWindowFactory.kt` (`RunsPanel`, the 4 s `Timer`), `ui/ExperimentsPanel.kt`
+- TypeScript: `packages/extension/src/views/runs/RunsController.ts`, `packages/extension/src/views/experiments/ExperimentsController.ts`, `packages/extension/src/views/ProjectModel.ts`
+- What differs or looks wrong: The plugin re-reads the records every 4 seconds while a run is active. The brief for the port forbids polling in views.
+- What was done: The views listen to `runsChanged`, `runStarted`, `runProgress`, `runFinished`, `experimentsChanged` and `propagationCompleted`, and to a file watcher on `.acadus/runs/*.json` and `.acadus/experiments/**` for changes made by acadus-exp itself. Bursts are collected for 150 ms. A view that is hidden pushes nothing and updates when it is shown. The Overview, Provenance and Issues views share one recomputation per burst (`ProjectModel`).
+- Workstream: E4
+
+### Context menus of the webview views are `webview/context` menus
+
+- Kind: difference
+- Area: RUN-50, IDX-04, REF-26, REF-30
+- Kotlin: `ui/AcadusToolWindowFactory.kt`, `ui/ExperimentsPanel.kt`, `ui/ZoteroReferencesPanel.kt` (popup menus)
+- TypeScript: `packages/extension/contributions/views.json`, `packages/webview-ui/src/kit/components/Table.tsx`
+- What differs or looks wrong: `view/item/context` menus exist only for tree views. A menu entry has one static title, so "Add to Bibliography" does not become "Add N to Bibliography".
+- What was done: Rows carry `data-vscode-context`, and the entries are `webview/context` menus whose `when` clauses read those keys (`runActive`, `experimentCanCancel`, `zoteroMissingCount`). The command receives the context object, which the commands read with `producerIdFrom`, `runIdFrom` and `experimentIdFrom`. The Experiments toolbar is inside the page, since a view title button cannot carry the selected experiment. E1's tree-style menu entries for these three views and its `viewsWelcome` entry for Experiments (webview views show no welcome content) were removed from `src/contributes/`; the page shows the note itself.
+- Workstream: E4
+
+### The Issues view is a tree view
+
+- Kind: difference
+- Area: PRV-35, ACT-54
+- Kotlin: `ui/AcadusToolWindowFactory.kt` (`IssuesPanel`, a list)
+- TypeScript: `packages/extension/src/contributes/views.ts`, `packages/extension/src/views/issues/IssuesTree.ts`
+- What differs or looks wrong: E1 declared the view as a webview. A tree gives the view badge, native keyboard and context menus, and one list for the rows.
+- What was done: `acadus.issues` is a tree view with the plugin's rows in the plugin's order and the badge `TreeView.badge`. The context menu entries apply to `issue.stale` rows only. The Problems panel entries of PRV-35 are not published by the view: E1 publishes manifest and graph problems at their lines and E2 the stale and unknown bindings.
+- Workstream: E4
+
+### Artifacts in the Provenance tree show their freshness as the icon
+
+- Kind: difference
+- Area: PRV-34
+- Kotlin: `ui/AcadusToolWindowFactory.kt` (`ProvenancePanel`: kind icon, reason in red text)
+- TypeScript: `packages/extension/src/views/provenance/ProvenanceTree.ts`, `packages/webview-ui/src/protocol/freshness.ts`
+- What differs or looks wrong: The plugin shows an image or value icon and writes the reason in red. A tree item description has no colour.
+- What was done: The icon is the freshness state (a codicon in a theme colour: passed, warning, failed, info, skipped) and the description keeps `kind, path` and the lower-case reason. Producers and inputs use the file icon of the editor's icon theme.
+- Workstream: E4
+
+### A multi-root window shows the project of the active editor
+
+- Kind: difference
+- Area: XC-57, XC-37
+- Kotlin: none (an IDE window has one project)
+- TypeScript: `packages/extension/src/views/ActiveProject.ts`, `packages/extension/src/views/ProjectHub.ts`
+- What differs or looks wrong: The sidebar has one set of views, and a window can hold several Acadus projects.
+- What was done: The views show the project that contains the file in focus and keep the last one while focus is elsewhere. The Provenance view names the project in its description when there are several.
+- Workstream: E4
+
+### The Zotero view lists libraries and collections in one tree above the items
+
+- Kind: difference
+- Area: REF-24
+- Kotlin: `ui/ZoteroReferencesPanel.kt` (collection tree on the left, items on the right)
+- TypeScript: `packages/webview-ui/src/views/zotero/ZoteroApp.tsx`
+- What differs or looks wrong: A sidebar is too narrow for two columns.
+- What was done: The panes are stacked (collections, items, the references in the `.bib` file) with draggable dividers. The library picker, the search field, the texts and the behaviour (REF-25 to REF-30) are the plugin's. Collections of all libraries load when the view opens, as in the plugin.
+- Workstream: E4
+
+### Bindings in comments and escaped signs are not bindings in the editor
+
+- Kind: difference
+- Area: MAN-21, MAN-22, MAN-24, MAN-25
+- Kotlin: `ui/LaTeXProvenanceLineMarkerProvider.kt`, `inspection/LaTeXStaleArtifactInspection.kt` (PSI leaves and command elements)
+- TypeScript: `packages/extension/src/editor/scan.ts` (`scanBindings`)
+- What differs or looks wrong: The Kotlin providers see LaTeX's syntax tree, where a comment is one leaf and `\\` is a command. The extension has no tree for `.tex`, so it scans text with the same regular expressions.
+- What was done: The scan skips a macro that sits after an unescaped `%` on its line, text inside `verbatim`, `lstlisting` and `minted`, a figure comment whose `%` is escaped (`\%`), and `\acadusvalue` directly after a `\\`. Core's binding parser, which propagation uses, still reads all of these. A macro in a comment therefore gets no marker, hint or warning in the editor, and propagation may still rewrite it.
+- Workstream: E2
+
+### Gutter markers, hover and annotator are one hover and one marker per line
+
+- Kind: difference
+- Area: MAN-21, MAN-22, MAN-23
+- Kotlin: `ui/LaTeXValueAnnotator.kt`, `ui/LaTeXValueDocumentationProvider.kt`, `ui/LaTeXProvenanceLineMarkerProvider.kt`
+- TypeScript: `packages/extension/src/editor/hover.ts`, `decorations.ts`
+- What differs or looks wrong: VS Code shows one hover per position, and a gutter shows one icon per line.
+- What was done: One hover holds the annotator text (`id = value`, the file), the documentation texts (`Not yet computed, run Regenerate All Stale`, `Unknown artifact, check manifest.yaml`), the provenance block of the marker tooltip, the reason, and links to Regenerate and Propagate, Explain Freshness and Go to Producer. A line with several bindings gets one gutter icon, the stale one when any is stale. The marker tooltip is also the hover of the icon. A stale value macro gets a tint (colour `acadus.staleValueBackground`, a dotted outline in high contrast themes).
+- Workstream: E2
+
+### Code lenses appear where a result needs attention
+
+- Kind: difference
+- Area: MAN-21, RUN-44
+- Kotlin: none (the plugin has no code lens)
+- TypeScript: `packages/extension/src/editor/model.ts` (`lensesFor`), setting `acadus.editor.codeLens`
+- What differs or looks wrong: A paper binds dozens of numbers, and a lens above each adds a line each.
+- What was done: By default a lens (Regenerate, Explain Freshness, Go to Producer, plus Use current outputs for a drifted output and Update to latest result for a superseded value) appears above a stale or superseded binding, one per producer and paragraph, and above every figure comment. The setting `all` gives every known binding a lens on its own line, `off` none.
+- Workstream: E2
+
+### Diagnostic codes are the lower-case reason
+
+- Kind: difference
+- Area: MAN-25, MAN-26
+- Kotlin: `inspection/LaTeXStaleArtifactInspection.kt`
+- TypeScript: `packages/extension/src/editor/model.ts` (`problemsFor`)
+- What differs or looks wrong: The checklist says the code equals the staleness reason; the superseded code is lower case (`superseded`).
+- What was done: All codes are lower case, as the MCP tools write reasons (`input_changed`, `never_produced`, `value_mismatch`, `unknown_artifact`, `superseded`). The collection is `acadus`, the source `Acadus`. The Issues view of E4 publishes the same stale and unknown bindings in its own collection, so the Problems panel shows them twice until one side drops them.
+- Workstream: E2
+
+### Bind as Figure keeps the indentation and refuses a bound line
+
+- Kind: difference
+- Area: MAN-28, ACT-08
+- Kotlin: `actions/BindFigureAction.kt`
+- TypeScript: `packages/extension/src/editor/handlers.ts` (`bindFigureCommand`), core `bindFigure`
+- What differs or looks wrong: The editor action inserts at column 0 and does not look for an existing binding (see "Figure binding from the agent tool and the editor action differ").
+- What was done: The command picks the figure, then calls core's `bindFigure`, which is the agent tool's version: the comment keeps the line's indentation, a line whose previous line is a figure comment is refused with a message, and the file is saved. The message for no declared figure reads "Use the Quick Fix on a Python call to declare one first" where the plugin says Alt+Enter.
+- Workstream: E2
+
+### Auto-regenerate on save runs after the save and checks staleness live
+
+- Kind: difference
+- Area: RUN-46, XC-72
+- Kotlin: `startup/AutoRegenOnSaveListener.kt`
+- TypeScript: `packages/extension/src/editor/autoRegen.ts`
+- What differs or looks wrong: The Kotlin listener runs before the document is saved, so its staleness check sees the previous content on disk. It also matched run records by file name prefix (decision L1).
+- What was done: The extension listens to the save event, computes the staleness of the affected producers from the disk as it is then, and reads the last run duration through `RunRecordStore.lastRunDurationMs`, which matches on the record's producer id (FIXED in C1). Saves within 300 ms are handled together and one run at a time. The producers run in dependency order with a window progress that has no cancel button, as in the plugin.
+- Workstream: E2
+
+### Manifest problems from the parser and from the schema
+
+- Kind: difference
+- Area: PRV-16, DSK-03, PRV-35
+- Kotlin: `settings/AcadusManifestSchemaProviderFactory.kt`
+- TypeScript: `packages/extension/src/editor/manifestValidation.ts`, `manifestFeatures.ts`, `contributions/editor.json` (`yamlValidation`)
+- What differs or looks wrong: The IDE's JSON schema engine wrote the messages; VS Code has none of its own for YAML.
+- What was done: With `redhat.vscode-yaml` installed the schema reaches it through `contributes.yamlValidation` and the extension adds no schema diagnostics. Without it the extension validates the parsed YAML with ajv 8 (draft-07, the bundled schema unchanged) and places each error on the value, the key of an unknown property, or the first line of the entry that lacks a property. For `oneOf` it keeps the closest branch and for an `anyOf` of required properties it names them. The parser's own problems for the manifest file are shown on the entry they name. The Issues view of E4 also lists parser problems, on the first line.
+- Workstream: E2
+
+### Editor state is empty until the startup steps ran
+
+- Kind: difference
+- Area: MAN-21 to MAN-27
+- Kotlin: none
+- TypeScript: `packages/extension/src/editor/EditorModel.ts`, `startupTask.ts`, `packages/extension/src/shell/startup.ts` (one entry)
+- What differs or looks wrong: A graph that is still being built would make every binding look unknown.
+- What was done: The providers show nothing until the startup step `editor state` ran, after the graph and the staleness were computed. `recomputeAll` raises no `stalenessUpdated`, so the model's first snapshot is taken by that step and events are followed from then on.
+- Workstream: E2
+
+### Run log names that leave the runs folder read as no log
+
+- Kind: difference
+- Area: AGT-27, AGT-40
+- Kotlin: `mcp/ProvenanceToolset.kt:369` (`ProvenanceOps.readRunLog`)
+- TypeScript: `packages/core/src/ops/ProvenanceOps.ts`
+- What differs or looks wrong: The run id is checked for `/`, `\` and `..`, but the log file name inside the record (`stdout_file`, `stderr_file`) is joined to the runs folder as it is. A record that names `../../secret` makes the tool read that file, and a run record is a file a repository can ship.
+- What was done: The log is read through `RunRecordStore.readLog`, which refuses names with a separator or `..` and answers an empty text, the same as a missing log. Names of files in `.acadus/runs/` written by the plugin and acadus-exp are plain file names, so nothing legitimate changes.
+- Workstream: E7
+
+### The freshness report has an empty current hash for a fingerprint version this build cannot check
+
+- Kind: difference
+- Area: AGT-40
+- Kotlin: `mcp/ProvenanceToolset.kt:287` (`ProvenanceOps.explainFreshness`)
+- TypeScript: `packages/core/src/ops/ProvenanceOps.ts`
+- What differs or looks wrong: The Kotlin report always has a current inputs hash, computed under the rules of the recorded version. A fingerprint written by a newer Acadus has a version that this build has no rules for, so no hash exists.
+- What was done: `currentInputsHash` is the empty string and `inputsHashMatches` is false for such a producer. The per-artifact status still says `fingerprint_version`, so the agent sees why.
+- Workstream: E7
+
+### acadus_compile_manuscript leaves out timedOut and cancelled
+
+- Kind: difference
+- Area: AGT-44
+- Kotlin: `mcp/ManuscriptToolset.kt:25` (`CompileReport`)
+- TypeScript: `packages/core/src/ops/tools/manuscript.ts`
+- What differs or looks wrong: The LaTeX area's `compileManuscript` reports `timedOut` and `cancelled` besides the nine fields of the Kotlin `CompileReport`. The tool catalog (`docs/parity/mcp-tools.json`) has exactly the nine.
+- What was done: The tool maps the report to the nine fields. A timeout or a cancel shows as `success: false` with the `outputTail` rule of Kotlin, as before.
+- Workstream: E7
+
+### acadus_regenerate_all_stale asks before it checks for an Acadus project
+
+- Kind: wrong (ported as it is)
+- Area: AGT-42, AGT-24
+- Kotlin: `mcp/RegenerationToolset.kt:213` (`regenerateAllStale`)
+- TypeScript: `packages/core/src/ops/tools/regeneration.ts`
+- What differs or looks wrong: The tool shows the Allow or Deny question first and fails with "not an Acadus project yet" only inside the task, so a folder without `.acadus/` gets a question and then an error. The other regeneration tools check the project before they ask. Nothing is lost.
+- What was done: Ported in the Kotlin order. A test pins it.
+- Workstream: E7
+
+### A running implement agent cannot call acadus_implement_plan
+
+- Kind: difference
+- Area: AGT-53, AGT-31, C8 open point
+- Kotlin: `mcp/ImplementationToolset.kt` (`implementPlan`); no guard exists there
+- TypeScript: `packages/core/src/ops/implementationGuard.ts`, `packages/core/src/ops/tools/implementation.ts`
+- What differs or looks wrong: An implement job gets the IDE's MCP server (`acadus-ide`), so the agent could call `acadus_implement_plan` and start an implementation inside an implementation. The Kotlin plugin has no check, and its server gave the agent no credentials, so the agent was never meant to be a caller.
+- What was done: Before it asks anything, the tool refuses with "An implement agent is already running for this project ..." while a worktree under the worktree folder holds an implementation record in state `running`. A record does not count when the job's own record `.acadus/agent-jobs/<job id>.json` exists (the job ended) or when it is older than the implement time limit plus ten minutes (the job died with its window). The check covers the whole project, so a person's own agent in a terminal is refused too while an implement job runs. Tests: `ImplementationToolsTest`.
+- Workstream: E7
+
+### Showing a knowledge base page or a trajectory goes through a seam
+
+- Kind: difference
+- Area: AGT-49, AGT-54
+- Kotlin: `mcp/KnowledgeBaseToolset.kt` (`open`), `mcp/TrajectoryToolset.kt` (`ideaTrajectory`, `discussResult`), which call `KnowledgeBaseTab.open` and `TrajectoryTab.open` on the UI thread
+- TypeScript: `packages/core/src/ops/seams.ts` (`KbTabOpenerKey`), `packages/core/src/ops/KnowledgeBaseOps.ts`, `packages/core/src/ops/tools/trajectory.ts`
+- What differs or looks wrong: The editor tabs belong to the extension, and core must not import them.
+- What was done: The tools call an optional `KbTabOpener` service of the workspace (`openKnowledgeBase(route, hosted?)`, `openTrajectory(ideaId)`). The extension registers it; without one the tools still validate, return the route and skip the showing.
+- Workstream: E7
+
+### acadus_discuss_result asks before it checks the result id
+
+- Kind: wrong (ported as it is)
+- Area: AGT-54, AGT-24
+- Kotlin: `mcp/TrajectoryToolset.kt:140` (`discussResult`), `TrajectoryOps.cleanResult`
+- TypeScript: `packages/core/src/ops/tools/trajectory.ts`
+- What differs or looks wrong: A `resultId` that is not a result id is refused only when the session starts, which is after the first Allow or Deny question. The user is asked about something that cannot run. Nothing is lost.
+- What was done: Ported in the Kotlin order. A test pins it.
+- Workstream: E7
+
+### acadus_set_secret says VS Code's secret storage
+
+- Kind: difference
+- Area: AGT-28
+- Kotlin: `mcp/SettingsToolset.kt` (`SettingsOps.setSecret`)
+- TypeScript: `packages/core/src/ops/SettingsOps.ts` (`setSecret`)
+- What differs or looks wrong: The Kotlin reply is "Stored <name> in the IDE password safe."
+- What was done: The reply is "Stored <name> in VS Code's secret storage." The clearing reply, the secret names and the error texts are the Kotlin ones. No tool returns a secret value.
+- Workstream: E7
+
+### The dead compileAfterPropagate flag is not in the settings tool
+
+- Kind: difference
+- Area: MAN-51, SET-27
+- Kotlin: `mcp/SettingsToolset.kt` (`SettingsOps.settings`), `settings/AcadusSettings.kt:46`
+- TypeScript: `packages/core/src/ops/SettingsOps.ts`
+- What differs or looks wrong: `docs/parity/manuscript.md` (MAN-51) says `acadus_get_settings` still reports `compileAfterPropagate`. The Kotlin table in `SettingsToolset.kt` has no such row, so the tool never reported it and answers "Unknown setting 'compileAfterPropagate'..." when asked to change it.
+- What was done: The port follows the code. The flag has no VS Code setting (decision L12) and the tool does not list it. A test pins the unknown-setting answer.
+- Workstream: E7
+
+### acadus_update_setting validates the default engine against the registry
+
+- Kind: difference
+- Area: SET-27, AGT-45
+- Kotlin: `mcp/SettingsToolset.kt` (`agentDefaultEngine`, a free string there)
+- TypeScript: `packages/core/src/ops/SettingsOps.ts`, `packages/core/src/contracts/settingsRegistry.ts` (`acadus.agents.defaultEngine` is an enum)
+- What differs or looks wrong: The Kotlin setting accepted any engine id. The registry limits `acadus.agents.defaultEngine` to `claude-cli`, `codex-cli` and `openai-compatible`, so an engine id registered by another plugin cannot be set through the tool.
+- What was done: A value outside the three ids is refused with "Setting 'agentDefaultEngine' takes one of claude-cli, codex-cli, openai-compatible, not '<x>'." A blank value still resets to `claude-cli`. The per-role engine rows stay free strings, as in the registry.
+- Workstream: E7
+
+### A blocked Overleaf push reports the text of overleafPushBlockedMessage
+
+- Kind: difference
+- Area: OVL-11, OVL-20
+- Kotlin: `mcp/OverleafToolset.kt` (`OverleafOps.sync`, note "Nothing was pushed: resolve the conflicts with acadus_overleaf_resolve_conflicts, then push again.")
+- TypeScript: `packages/core/src/ops/OverleafOps.ts`
+- What differs or looks wrong: The service of workstream C7 returns success with the conflicts when a push is blocked and has its own text for it.
+- What was done: The `note` of the push report is `overleafPushBlockedMessage(conflicts)`, which names the files and `acadus_overleaf_resolve_conflicts`. The other notes are the Kotlin ones.
+- Workstream: E7
+
+### Template migration is refused before the user is asked
+
+- Kind: difference
+- Area: AGT-24, AGT-48
+- Kotlin: `mcp/ProjectSetupToolset.kt` (`prepareTemplateMigration`)
+- TypeScript: `packages/core/src/ops/tools/projectSetup.ts`
+- What differs or looks wrong: The Kotlin tool shows the confirmation first and then fails when the project has no `.acadus/` folder or the template id is unknown, so the user answers a question about something that cannot run.
+- What was done: Those two checks run before the confirmation, with the Kotlin texts. The checks that need the git state (same template, a pending migration, uncommitted changes) still run after it.
+- Workstream: E7
+
+### acadus_initialize_project starts the compile but does not open the manuscript
+
+- Kind: difference
+- Area: AGT-48, SET-01
+- Kotlin: `mcp/ProjectSetupToolset.kt` (`initialize`, `openManuscriptAndCompile`)
+- TypeScript: `packages/core/src/ops/ProjectSetupOps.ts`
+- What differs or looks wrong: The Kotlin tool opens the manuscript in the editor and compiles. Opening an editor is the host's work and core cannot do it.
+- What was done: A real run starts the background compile of the `ManuscriptLatex` seam when the LaTeX services are registered. The agent's call does not open an editor tab.
+- Workstream: E7
+
+### A first Overleaf sync that conflicts does not block the next push (found in C7's service)
+
+- Kind: wrong (found in the port, not fixed here)
+- Area: OVL-11
+- Kotlin: `adapters/OverleafSyncAdapter.kt`
+- TypeScript: `packages/core/src/overleaf/OverleafSyncService.ts` (`pull`, `push`)
+- What differs or looks wrong: With no recorded base (the first sync of a project), a local `main.tex` that differs from the Overleaf one is reported as a conflict by `pull`. A `push` right after it reports no conflict and sends the local text, so the Overleaf edit is overwritten. With a base (an earlier pull), the same sequence is blocked as the FIXED entry for OVL-11 says. Found while testing `acadus_overleaf_push` through the tool layer.
+- What was done: Nothing in this workstream, since the service belongs to C7. The tool tests use the case with a base.
+- Workstream: E7
+
+### Startup compile honours the PDF sync mode and skips a missing engine
+
+- Kind: difference
+- Area: XC-51, MAN-50
+- Kotlin: `startup/AcadusStartupActivity.kt` (`maybeCompileIfNoPdf`)
+- TypeScript: `packages/extension/src/latex/startupCompile.ts`, `packages/extension/src/shell/startup.ts`
+- What differs or looks wrong: The plugin compiles at project open when the root document has no PDF, whatever the PDF sync mode, and a missing LaTeX engine ends in a failure notification on every open.
+- What was done: The compile starts only when the PDF sync mode is not `off` and a LaTeX engine is installed; otherwise the reason goes to the `Acadus` log. A project without a LaTeX manuscript still does nothing.
+- Workstream: E1
+
+### Manifest and graph problems in the Problems panel
+
+- Kind: difference
+- Area: PRV-35, XC-04
+- Kotlin: `engine/ProvenanceGraphService.kt` (`publishProblems`)
+- TypeScript: `packages/extension/src/problems/`
+- What differs or looks wrong: The plugin shows problems in a notification and the Issues tab only. A `ManifestProblem` has a message and a file but no position.
+- What was done: After every graph rebuild the problems become diagnostics of the collection `Acadus manifest`. The line comes from the manifest text: the producer or artifact the message names (including the keys of a `values` block and a producer's index in the list), a cycle's first producer, or the line of the YAML syntax error; anything else goes to the first line. Problems in other files go to their first line. The notification stays.
+- Workstream: E1
+
+### Reports of the target and the run logs
+
+- Kind: difference
+- Area: RUN-36, ACT-55
+- Kotlin: `ui/TargetPicker.kt`
+- TypeScript: `packages/extension/src/exp/targetAdapter.ts`, `packages/extension/src/run/handlers.ts`
+- What differs or looks wrong: Regenerate and Propagate asked for a target only through the Kotlin dialog.
+- What was done: Regenerate and Propagate asks with E5's quick pick (with the Check target button) when acadus-exp is the runner and more than one valid target exists, preselects by C5's rules, remembers the choice in workspace state and passes none for the implicit local target. Open Run Logs opens the stderr file, else the stdout file, of a run found in any tracked folder.
+- Workstream: E1
+
+### FIXED: with no recorded base, a push right after a pull overwrote the Overleaf edit
+
+- Kind: kotlin-looks-wrong
+- Area: OVL-07, OVL-09, OVL-11, decision L2
+- Kotlin: `adapters/OverleafSyncAdapter.kt:205` (no base means every file that differs on both sides is a conflict), `:249` (the base is set after every merge)
+- TypeScript: `packages/core/src/overleaf/OverleafSyncService.ts` (`baseCommit`, `conflictMarker`)
+- What differs or looks wrong: On the first sync there is no base, so a local `main.tex` that differs from Overleaf is a conflict. The pull leaves the shadow clone checked out at the remote tip. With the L2 recovery (the shadow HEAD is the base when none is stored) the next push took that unreviewed tip for a synced base, saw the Overleaf text as unchanged and the local text as a local-only change, and pushed over the Overleaf edit. In Kotlin the same push happened because the base had advanced after the conflicting pull (see the OVL-11 entry).
+- What was done (decision L1): while conflicts are open the service writes a marker inside the shadow clone's `.git` folder (`acadus-conflicts-open`). With that marker and no stored commit, the HEAD is not used as a base, so every file that differs between local and remote is a conflict again and the push stops with the conflicts (the caller shows `overleafPushBlockedMessage`). The marker survives a restart and is removed when the last conflict is resolved and the base moves. A first push without any pull is blocked the same way. A first sync with no differing file still pushes local-only files.
+- Workstream: C7
+
+### The MCP server answers from a stateless HTTP endpoint and stops a call on a cancelled notification
+
+- Kind: difference
+- Area: AGT-20, AGT-23, AGT-29, decision L16
+- Kotlin: `mcp/McpBridge.kt` (the IDE's MCP server carried sessions and cancellation)
+- TypeScript: `packages/extension/src/mcp/McpHttpServer.ts`, `packages/extension/src/mcp/protocol.ts`
+- What differs or looks wrong: The IDE server is stateful. A stateless server (decision L16) has no session to route a `notifications/cancelled` POST to the call it names, and the SDK client sends nothing but that notification when a call is aborted.
+- What was done: Calls in flight are tracked by their JSON-RPC id. A cancelled notification stops the one call that has that id (the cancellation is handed to its protocol server, so the handler's operation is cancelled and the confirmation refuses to run), and closes its response. When two calls use the same id at the same time nothing is cancelled, because the notification does not say which client sent it. A client that closes its HTTP request (Claude Code does) cancels the call through the closed connection. `tools/list` sends the table of `docs/parity/mcp-tools.json` as it is plus an optional `projectPath` on every tool (the IDE server added one too, with a description that cannot be read from this repository, so the text is Acadus's own). A tool result is the JSON text of the result object, as before, without `structuredContent`. An unknown tool or an argument that does not fit the schema is a protocol error (invalid params); every other failure is a result with `isError`.
+- Workstream: E7
+
+### Brave mode is the setting `acadus.mcp.braveMode`
+
+- Kind: difference
+- Area: AGT-25
+- Kotlin: `mcp/McpBridge.kt` (`McpBraveMode`)
+- TypeScript: `packages/core/src/contracts/settingsRegistry.ts`, `packages/extension/src/mcp/braveMode.ts`
+- What differs or looks wrong: Kotlin reads the MCP Server plugin's switch by reflection. VS Code has no such switch.
+- What was done: A machine-scope boolean setting, default false, in the settings registry. Only the user's own settings count (the user value is read through `Settings.inspect`); a value in the workspace or a folder is ignored, so a repository cannot switch it on, and a value that is not `true` or a read error counts as off. It is read at every confirmation, so a change applies to the next call.
+- Workstream: E7
+
+### Connect Agents writes the Claude Code entry into its configuration file, and gives Codex a variable name
+
+- Kind: difference
+- Area: AGT-30, decision L16
+- Kotlin: `engine/kb/KnowledgeBaseService.kt` (`connectAgents`, which only connected the knowledge base)
+- TypeScript: `packages/extension/src/mcp/connectAgents.ts`, `packages/extension/src/mcp/connectFlow.ts`
+- What differs or looks wrong: Decision L16 asks for the token in the local-scope entry of Claude Code. `claude mcp add` takes the header as an argument, which shows in the process list of the machine for as long as the command runs, and contracts rule 9 says a secret never goes into argv. `headersHelper` was tried and does not run before the folder has an interactively accepted trust, so it fails on a first connect.
+- What was done: The entry `projects["<real path of the folder>"].mcpServers.acadus` of `$CLAUDE_CONFIG_DIR/.claude.json` (else `~/.claude.json`) is written directly, with the token as a literal `Authorization: Bearer` header, after parsing the file and keeping everything else in it as it is. The write is atomic and keeps the file's permissions (a new file is `0600`); a file that is not valid JSON or whose `projects`, project entry or `mcpServers` is not an object is left alone and reported. A real `claude mcp list` against a temporary `CLAUDE_CONFIG_DIR` shows the entry as connected (`claudeAndCodex.integration.test.ts`). No `.mcp.json` is written. Codex gets `codex mcp add acadus --url <url> --bearer-token-env-var ACADUS_MCP_TOKEN` (no token in the arguments), after the user picked it, since its configuration is global. Integrated terminals get `ACADUS_MCP_URL` and `ACADUS_MCP_TOKEN` through the environment variable collection (not persistent). The result notification never contains the token; a `Copy Token` action copies it on request.
+- Workstream: E7
+
+### The MCP SDK is bundled in the extension and loads on the first tracked folder
+
+- Kind: difference
+- Area: AGT-20, decision L16
+- Kotlin: none
+- TypeScript: `packages/extension/src/mcp/McpHttpServer.ts`
+- What differs or looks wrong: The SDK adds about 0.3 MB to the minified `dist/extension.js` (its own code 165 KB, its ajv 117 KB and its HTTP adapter 22 KB; zod is already bundled for core) and reads the `navigator` global of zod 4 at load, which the extension host logs as a deprecation warning.
+- What was done: `@modelcontextprotocol/sdk` is a dev dependency of the extension package that esbuild bundles. It is imported dynamically when the server starts, after activation, so `activate()` pays nothing and the warning appears only in a window with an Acadus folder.
+- Workstream: E7

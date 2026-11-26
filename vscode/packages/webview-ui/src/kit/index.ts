@@ -25,3 +25,4 @@ export * from './components/Checkbox';
 export * from './components/LinkButton';
 export * from './components/Select';
 export * from './components/TextField';
+export * from './components/PaneHeader';

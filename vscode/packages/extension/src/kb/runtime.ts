@@ -3,7 +3,7 @@ import { type AcadusWorkspace, KnowledgeBaseServiceKey, type Operation } from '@
 import type { AcadusShell } from '../shell/AcadusShell';
 import { feedbackData, keptDrafts } from '../implementation/feedbackForm';
 import { registerForms, type FormsService } from '../forms';
-import { reviewServiceOf } from '../review';
+import { reviewOf } from '../review';
 import type { ShowReview } from '../implementation/branchDiff';
 import type { ImplementationFlowEnvironment } from '../implementation/flows';
 import type { KbFlowEnvironment } from './flows';
@@ -17,10 +17,12 @@ import { TrajectoryPanels } from './trajectory/TrajectoryPanels';
  */
 export function showReviewForReading(shell: AcadusShell): ShowReview {
   return (request) => {
-    const service = reviewServiceOf(shell);
-    return service
-      ? service.review(request, { readOnly: true })
-      : shell.platform.prompts.review(request);
+    try {
+      return reviewOf(shell).review(request, { readOnly: true });
+    } catch {
+      // The review editor has not activated: the review of `Prompts` shows the same files with its accept controls.
+      return shell.platform.prompts.review(request);
+    }
   };
 }
 

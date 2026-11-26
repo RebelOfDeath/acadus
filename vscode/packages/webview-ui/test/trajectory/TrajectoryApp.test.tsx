@@ -170,7 +170,7 @@ describe('TrajectoryApp (IDX-30, ACT-76, ACT-77, ACT-78)', () => {
   it('gives a row with targets a context for the menu, and a row without none', async () => {
     await show();
     const context = (index: number) => rows()[index]?.getAttribute('data-vscode-context');
-    expect(JSON.parse(context(2) ?? '{}')).toEqual({
+    expect(JSON.parse(context(2) ?? '{}')).toMatchObject({
       webviewSection: 'trajectoryEvent',
       ideaId: 'idea-depth-helps-j2mxzq',
       eventIndex: 2,

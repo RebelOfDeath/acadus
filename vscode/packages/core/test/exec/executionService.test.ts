@@ -321,18 +321,30 @@ describe('the process launcher', () => {
   });
 
   it('kills a process that ignores SIGTERM after the grace period', async () => {
+    const { CancellationTokenSource } = await import('../../src/contracts');
+    const source = new CancellationTokenSource();
+    // The child prints a line once its SIGTERM handler is installed; only then is the process asked to end.
+    const ready = (async () => {
+      for (let i = 0; i < 2_400; i += 1) {
+        const text = await readFile(files().stdoutFile, 'utf8').catch(() => '');
+        if (text.includes('ready')) break;
+        await new Promise((resolve) => setTimeout(resolve, 25));
+      }
+      source.cancel();
+    })();
     const result = await launcher().run({
-      argv: ['/bin/sh', '-c', 'trap "" TERM; while true; do sleep 1; done'],
+      argv: ['/bin/sh', '-c', 'trap "" TERM; echo ready; while true; do sleep 1; done'],
       cwd: h.project.dir,
       env: {},
-      timeoutMs: 100,
+      token: source.token,
       killGraceMs: 200,
       ...files(),
     });
-    expect(result.timedOut).toBe(true);
+    await ready;
+    expect(result.cancelled).toBe(true);
     expect(result.signal).toBe('SIGKILL');
     expect(result.recordedExitCode).toBe(137);
-  });
+  }, 60_000);
 
   it('does not start anything with a token that was cancelled before the run', async () => {
     const { CancellationTokenSource } = await import('../../src/contracts');

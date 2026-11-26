@@ -1,4 +1,9 @@
-import type { AcadusWorkspace, HostedKb } from '@acadus/core';
+import {
+  type AcadusWorkspace,
+  type HostedKb,
+  KbTabOpenerKey,
+  type ServiceRegistration,
+} from '@acadus/core';
 import type { AcadusShell } from '../shell/AcadusShell';
 import { kbRuntime, trajectoryEnvironment } from './runtime';
 import { showIdeaTrajectory } from './trajectory/flows';
@@ -21,3 +26,33 @@ export function createTabOpener(shell: AcadusShell, workspace: AcadusWorkspace):
     },
   };
 }
+
+let boundShell: AcadusShell | undefined;
+
+/** The feature binds the shell once it is up; the registration below needs it when a tool asks for a tab. */
+export function bindTabOpener(shell: AcadusShell): { dispose(): void } {
+  boundShell = shell;
+  return {
+    dispose: () => {
+      if (boundShell === shell) boundShell = undefined;
+    },
+  };
+}
+
+/**
+ * Registers the tab opener of the workspace under the key the `acadus_*` tools resolve (`acadus_kb_open`,
+ * `acadus_idea_trajectory` with `open`, the discuss tools). Without a shell, which only happens before the
+ * features activate, the opener says so instead of showing nothing.
+ */
+export const registerKbTabOpener: ServiceRegistration = (registry) =>
+  registry.register(KbTabOpenerKey, (workspace): TabOpener => {
+    const shell = (): AcadusShell => {
+      if (!boundShell) throw new Error('The knowledge base tabs are not available yet.');
+      return boundShell;
+    };
+    return {
+      openKnowledgeBase: (route, hosted) =>
+        createTabOpener(shell(), workspace).openKnowledgeBase(route, hosted),
+      openTrajectory: (ideaId) => createTabOpener(shell(), workspace).openTrajectory(ideaId),
+    };
+  });

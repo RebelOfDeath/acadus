@@ -1,0 +1,100 @@
+{
+  "viewsWelcome": [
+    {
+      "view": "acadus.provenance",
+      "when": "acadus.hasManifest",
+      "contents": "No producers declared yet.\n[Register a producer](command:acadus.registerProducer)"
+    }
+  ],
+  "menus": {
+    "webview/context": [
+      {
+        "command": "acadus.cancelRun",
+        "when": "webview == acadus.runs && webviewSection == run && runViaExp && runActive",
+        "group": "1_run@1"
+      },
+      {
+        "command": "acadus.refreshRun",
+        "when": "webview == acadus.runs && webviewSection == run && runViaExp",
+        "group": "1_run@2"
+      },
+      {
+        "command": "acadus.exportRun",
+        "when": "webview == acadus.runs && webviewSection == run",
+        "group": "2_export@1"
+      },
+      {
+        "command": "acadus.openRunLogs",
+        "when": "webview == acadus.runs && webviewSection == run && runHasLogs",
+        "group": "3_open@1"
+      },
+
+      {
+        "command": "acadus.experiments.run",
+        "when": "webview == acadus.experiments && webviewSection == experiment && experimentValid",
+        "group": "1_run@1"
+      },
+      {
+        "command": "acadus.experiments.cancel",
+        "when": "webview == acadus.experiments && webviewSection == experiment && experimentCanCancel",
+        "group": "1_run@2"
+      },
+      {
+        "command": "acadus.experiments.aggregate",
+        "when": "webview == acadus.experiments && webviewSection == experiment && experimentValid",
+        "group": "1_run@3"
+      },
+      {
+        "command": "acadus.experiments.openFile",
+        "when": "webview == acadus.experiments && webviewSection == experiment",
+        "group": "2_open@1"
+      },
+      {
+        "command": "acadus.experiments.recordResult",
+        "when": "webview == acadus.experiments && webviewSection == experiment && experimentValid",
+        "group": "2_open@2"
+      },
+      {
+        "command": "acadus.trajectory.show",
+        "when": "webview == acadus.experiments && webviewSection == experiment && experimentHasIdea",
+        "group": "3_ideas@1"
+      },
+      {
+        "command": "acadus.experiments.openLogs",
+        "when": "webview == acadus.experiments && webviewSection == experimentRun && hasRunId",
+        "group": "1_open@1"
+      },
+      {
+        "command": "acadus.experiments.promote",
+        "when": "webview == acadus.experiments && webviewSection == experimentRun && hasRunId",
+        "group": "2_promote@1"
+      },
+      {
+        "command": "acadus.experiments.promote",
+        "when": "webview == acadus.experiments && webviewSection == experimentCompare",
+        "group": "2_promote@1"
+      },
+
+      {
+        "command": "acadus.zotero.addToBibliography",
+        "when": "webview == acadus.zotero && webviewSection == zoteroItem && zoteroMissingCount > 0",
+        "group": "1_bib@1"
+      },
+      {
+        "command": "acadus.zotero.openInZotero",
+        "when": "webview == acadus.zotero && webviewSection == zoteroItem",
+        "group": "2_open@1"
+      },
+      {
+        "command": "acadus.zotero.openDoi",
+        "when": "webview == acadus.zotero && webviewSection == zoteroItem && zoteroHasDoi",
+        "group": "2_open@2"
+      },
+      {
+        "command": "acadus.zotero.removeFromBibliography",
+        "when": "webview == acadus.zotero && webviewSection == zoteroTracked",
+        "group": "1_bib@1"
+      }
+    ]
+  }
+}

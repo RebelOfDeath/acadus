@@ -1,8 +1,13 @@
 /**
- * Help topics and the documentation pages they open (parity items XC-27, XC-28, XC-29). The base address is
- * one constant so a decision about a separate VS Code documentation site changes one line.
+ * Help topics and the documentation pages they open (parity items XC-27, XC-28, XC-29). The pages are the
+ * files of `docs/user/` (and `README.md` as `index`), rendered one `.html` page each.
+ *
+ * The base address is one constant. The plugin publishes its pages with `site/build.py` to GitHub Pages; the
+ * proposal for this repository is the same, from the `gh-pages` branch (see CONTRIBUTING.md, "Documentation").
+ * Until that site exists this is the address of a public Pages site for the organization's repository; a
+ * private repository's site has a generated `*.pages.github.io` address, which replaces this value.
  */
-export const DOCS_BASE_URL = 'https://crispy-umbrella-o85wk21.pages.github.io';
+export const DOCS_BASE_URL = 'https://jetbrains-research.github.io/acadus-vscode';
 
 /** Topic id (the part after `com.jetbrains.acadus.` in the plugin) to page. */
 export const HELP_TOPICS: Readonly<Record<string, string>> = {
@@ -31,6 +36,7 @@ export const HELP_TOPICS: Readonly<Record<string, string>> = {
   // Added in the port: both pages exist but no topic of the plugin maps to them (parity item XC-27).
   running: 'running.html',
   implementation: 'implementation.html',
+  pycharm: 'coming-from-pycharm.html',
 };
 
 /** The documentation address for a topic. An unknown or missing topic opens the home page. */

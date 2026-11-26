@@ -18,15 +18,17 @@
   "dependencies": {
     "@vscode-elements/elements": "^2.5.1",
     "@vscode/codicons": "^0.0.45",
+    "pdfjs-dist": "^6.5.438",
     "preact": "^11.2.0"
   },
   "exports": {
     "./protocol": "./src/protocol/index.ts",
     "./views/*": "./src/views/*.ts",
-    "./trajectory/*": "./src/trajectory/*.ts",
-    "./kbtab/*": "./src/kbtab/*.ts",
+    "./pdf/protocol": "./src/pdf/protocol.ts",
     "./review": "./src/review/protocol.ts",
-    "./forms": "./src/forms/protocol.ts"
+    "./forms": "./src/forms/protocol.ts",
+    "./trajectory/*": "./src/trajectory/*.ts",
+    "./kbtab/*": "./src/kbtab/*.ts"
   },
   "sideEffects": [
     "**/*.css"

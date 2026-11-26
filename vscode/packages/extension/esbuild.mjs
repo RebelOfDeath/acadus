@@ -4,6 +4,7 @@ import { build, context } from 'esbuild';
 import { cpSync, existsSync, mkdirSync, readdirSync, rmSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
+import { areasEsbuildPlugin } from '../../scripts/areas-module.mjs';
 
 const production = process.argv.includes('--production');
 const watch = process.argv.includes('--watch');
@@ -40,6 +41,7 @@ const webTreeSitter = require.resolve('web-tree-sitter');
 
 /** @type {import('esbuild').BuildOptions} */
 const common = {
+  plugins: [areasEsbuildPlugin(path.resolve('src', 'areas'))],
   alias: { 'web-tree-sitter': webTreeSitter },
   bundle: true,
   platform: 'node',
