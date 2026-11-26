@@ -28,6 +28,7 @@ export const HANDLER_SOURCES: readonly Source[] = [
       'acadus.explainFreshness',
       'acadus.openSkillRegistry',
       'acadus.zotero.resolveConflicts',
+      'acadus.searchZoteroLibrary',
     ],
     async () => (await import('../../forms/handlers')).FORM_HANDLERS,
   ),
