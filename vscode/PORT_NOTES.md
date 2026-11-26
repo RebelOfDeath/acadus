@@ -339,3 +339,63 @@ Use `kind: difference` when VS Code forces a change. Use `kotlin-looks-wrong` wh
 - What differs or looks wrong: The IDE combo keeps a saved engine that is no longer installed. The `acadus.agents.defaultEngine` setting is an enum of the three shipped engines, so a value outside it reads as the default. Role rows (`acadus.agents.roles`) take any engine name, and so does `acadus.agents.default-engine` in a config file.
 - What was done: `engineChoices(installed, saved)` returns the list a picker shows, with the saved choice appended when it is not installed.
 - Workstream: C4
+
+### FIXED: Initialize reported "Regenerated 0 producers, N artifacts updated"
+
+- Kind: kotlin-looks-wrong
+- Area: ACT-01, SUP-02 (completion of Initialize Research Project)
+- Kotlin: `actions/InitializeAcadusProjectAction.kt:67` (`notifyRunSuccess(project, 0, result.created.size, 0)`), `ui/AcadusNotifications.kt:66`
+- TypeScript: `packages/core/src/scaffold/ProjectScaffolder.ts` (`initializeNotificationText`, `initializeSummaryText`)
+- What differs or looks wrong: Initialize reuses the balloon of a regeneration, so a scaffold reads "Regenerated 0 producers, N artifacts updated", which describes something that did not happen.
+- What was done (decision L1): a neutral text, "Initialized the Acadus project: N items created." (singular for 1). The "Acadus: Project Initialized" dialog text ("Created N item(s). Skipped M existing item(s)." or "Nothing to create.") is unchanged. The extension shows these texts; the helpers are in core.
+- Workstream: C7
+
+### FIXED: an unreadable .claude/settings.json was replaced by the ARS configuration
+
+- Kind: kotlin-looks-wrong
+- Area: SUP-06, DSK-34
+- Kotlin: `engine/ProjectScaffolder.kt:313` (`runCatching { Json.parseToJsonElement(...).jsonObject }.getOrNull()`, then `tmp.renameTo(f)`)
+- TypeScript: `packages/core/src/scaffold/ProjectScaffolder.ts` (`mergeArsClaudeSettings`)
+- What differs or looks wrong: When `.claude/settings.json` exists but is not a JSON object (a syntax error, a comment, an array), the Kotlin code treats it as absent and writes a new file over it, so whatever the user wrote there is lost.
+- What was done (decision L1, the rule for code that overwrites user data): such a file is left as it is and reported as skipped. The ARS plugin is then not registered until the file is fixed. A file that parses is merged as in Kotlin (other keys kept, `extraKnownMarketplaces` then `enabledPlugins` added at the end, nothing written when the marketplace key is already there). The merged file is pretty printed with 4 spaces from parsed JSON, so a number written as `1.0` comes back as `1`.
+- Workstream: C7
+
+### Scaffolder texts that the Kotlin plugin keeps in source are TypeScript constants
+
+- Kind: difference
+- Area: AGT-33, SUP-04, SUP-05, SUP-07, SUP-08, SUP-12, SUP-13, DSK-30
+- Kotlin: `engine/ProjectScaffolder.kt:60` (`ACADUS_SKILL_MD`), `:217` (`ACADUS_CLAUDE_MD_SNIPPET`) and the manifest, config, example producer and `.gitignore` texts in `scaffold`
+- TypeScript: `packages/core/src/scaffold/texts.ts`
+- What differs or looks wrong: These six texts are not resource files in the plugin, so they cannot be copied with `git ls-files` (decision L14).
+- What was done: they were extracted from the Kotlin source with `trimIndent` and the `${'$'}` escape applied and are TypeScript constants. A test compares the SHA-256 of each with the value computed from the Kotlin source (`packages/core/test/scaffold/kotlinHashes.json`), so the skill and the `.gitignore` block stay identical to what PyCharm writes. The em dash in the config comment and in the skill is data.
+- Workstream: C7
+
+### ProjectScaffolder quirks ported as they are
+
+- Kind: kotlin-looks-wrong
+- Area: SUP-03, SUP-08, SUP-13, SUP-15, SUP-16, DSK-37
+- Kotlin: `engine/ProjectScaffolder.kt` (`appendFile` at `:285`, `createDir`, the `git init` call at `:453`)
+- TypeScript: `packages/core/src/scaffold/ProjectScaffolder.ts`
+- What differs or looks wrong: (1) A file that `appendFile` creates gets the text as it is, so a new `CLAUDE.md` and a new `.gitignore` have no trailing newline, while an append adds one. (2) The "already contains" test is a plain substring check, so a commented-out `.gitignore` line counts as present. (3) The exit code of `git init` is not checked; only a program that cannot start gives ".git/ (init failed)". (4) `createDir` trims the trailing `/` of the manuscript root, but file paths and result strings use the root as passed, so a root of `paper/` gives `paper//main.tex` in the result strings. (5) CRLF files are not special-cased.
+- What was done: ported as it is, with tests.
+- Workstream: C7
+
+### TemplateMigrationService quirks ported as they are
+
+- Kind: kotlin-looks-wrong
+- Area: SUP-23, SUP-25, SUP-28, DSK-31, DSK-35
+- Kotlin: `engine/TemplateMigrationService.kt:286` (`style-` folders), `:314` (the appended snippet)
+- TypeScript: `packages/core/src/migration/TemplateMigrationService.ts`
+- What differs or looks wrong: (1) Every `.claude/skills/style-*` folder other than the target's is deleted, including one the user made by hand. (2) When `CLAUDE.md` is missing and the target is a venue, the new text is `"" + "\n\n" + snippet + "\n"`, so the file starts with two blank lines. (3) A snippet is removed only on an exact match, so an edited one stays next to the new one. (4) The agent summary strings contain an em dash; they are program text and are kept as they are.
+- What was done: ported as it is, with tests.
+- Workstream: C7
+
+### Template migration returns a rejection where Kotlin returns a Result
+
+- Kind: difference
+- Area: SUP-23
+- Kotlin: `engine/TemplateMigrationService.kt:104` (`Result<MigrationPreview>` from `runCatching`)
+- TypeScript: `packages/core/src/migration/TemplateMigrationService.ts` (`prepareMigration`)
+- What differs or looks wrong: Kotlin catches every throwable and returns it in a `Result`, and the action shows "Acadus: Template Migration Failed".
+- What was done: `prepareMigration` rejects with the error (including a cancellation), and the caller shows the same dialog. A compile that fails to run counts as a failed compile, as in Kotlin. The review of content changes is built by `reviewRequest` for `Prompts.review` (decision L11) instead of a dialog.
+- Workstream: C7
