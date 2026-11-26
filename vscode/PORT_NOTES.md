@@ -44,7 +44,7 @@ Use `kind: difference` when VS Code forces a change. Use `kotlin-looks-wrong` wh
 
 - Kind: kotlin-looks-wrong
 - Area: MAN-02
-- Kotlin: `engine/latex/LaTeXBindingParser.kt`:100 (`parseFigureCommentBindings`)
+- Kotlin: `engine/latex/LaTeXBindingParser.kt`:115 (`parseFigureCommentBindings`)
 - TypeScript: `packages/core/src/latex/LaTeXBindingParser.ts` (`parseFigureCommentBindings`)
 - What differs or looks wrong: After `% acadus:figure id=X` the Kotlin code searches the rest of the file for an `\includegraphics{...}` without options, and only when none exists anywhere later does it look for `\includegraphics[...]{...}`. A comment followed by an include with options therefore lost its binding, silently, whenever an option-less include appeared later in the same file.
 - What was done: FIXED. The nearer of the two forms after the comment is the one that is checked. The other rules (only whitespace between the comment and the command, no binding without an include) are unchanged. A test covers the case (`FIXED: a comment before an include with options keeps its binding ...`).
@@ -54,7 +54,7 @@ Use `kind: difference` when VS Code forces a change. Use `kotlin-looks-wrong` wh
 
 - Kind: kotlin-looks-wrong
 - Area: MAN-10, DSK-25
-- Kotlin: `engine/latex/LaTeXValuePropagator.kt`:84 (`escapeForLaTeX`, `unescapeFromLaTeX`)
+- Kotlin: `engine/latex/LaTeXValuePropagator.kt`:85 (`escapeForLaTeX`, `unescapeFromLaTeX`)
 - TypeScript: `packages/core/src/latex/escaping.ts`
 - What differs or looks wrong: The Kotlin escape turns `\` into `\textbackslash{}`, then escapes the braces of that replacement, so `a\b` is written as `a\textbackslash\{\}b`. LaTeX prints that as `a\{}b`, and `unescapeFromLaTeX` does not reverse it. The final replacement of `\textbackslash{}` by `\textbackslash ` never matches because the braces were escaped before it.
 - What was done: FIXED. One pass over the characters writes a backslash as `\textbackslash ` (with the space the Kotlin step intended, which has no brace and so survives the values reader that stops at the first `}`). Values without a backslash come out byte for byte as before. The unescape works in one pass and also reads `\textbackslash{}` and the form the Kotlin plugin wrote, so values files from the plugin stay readable.
@@ -64,7 +64,7 @@ Use `kind: difference` when VS Code forces a change. Use `kotlin-looks-wrong` wh
 
 - Kind: kotlin-looks-wrong
 - Area: MAN-06
-- Kotlin: `engine/latex/LaTeXBindingParser.kt`:216 (`parseGeneratedValuesContent`)
+- Kotlin: `engine/latex/LaTeXBindingParser.kt`:230 (`parseGeneratedValuesContent`)
 - TypeScript: `packages/core/src/latex/generatedValues.ts`
 - What differs or looks wrong: Both definition forms are read with `\{([^}]*)\}`, so a value that contains a brace ends at it. The escapes of `{`, `}` (`\{`, `\}`) and of `~` and `^` (`\textasciitilde{}`, `\textasciicircum{}`) contain braces, so such a value is read back cut short: `{a}` reads as `{a\`. Grounding then reports a mismatch against the artifact's real value.
 - What was done: Ported as it is, to stay byte compatible with what the plugin reads and writes. The file itself compiles correctly because LaTeX reads the whole definition.
@@ -74,7 +74,7 @@ Use `kind: difference` when VS Code forces a change. Use `kotlin-looks-wrong` wh
 
 - Kind: difference
 - Area: MAN-07, RWR-10
-- Kotlin: `engine/latex/LaTeXBindingParser.kt`:141 (`paragraphAround`)
+- Kotlin: `engine/latex/LaTeXBindingParser.kt`:192 (`paragraphAround`)
 - TypeScript: `packages/core/src/latex/LaTeXBindingParser.ts` (`paragraphAround`)
 - What differs or looks wrong: Kotlin recognises only an exact `\n\n` as the end of a paragraph, so a line that holds spaces or tabs, or a CRLF line break, does not end it and the "paragraph" runs to the next exact blank line or the end of the file.
 - What was done: A blank line is a line break, then only spaces, tabs and carriage returns, then a line break. The rest is as in Kotlin (a blank line is the only boundary, leading whitespace of the paragraph is trimmed, the last paragraph ends at the end of the text). Manuscript text comes from `Documents`, which gives `\n` only, so the CRLF case matters for text read from other sources.
@@ -219,3 +219,113 @@ Use `kind: difference` when VS Code forces a change. Use `kotlin-looks-wrong` wh
 - What differs or looks wrong: The IDE combo keeps a saved engine that is no longer installed. The `acadus.agents.defaultEngine` setting is an enum of the three shipped engines, so a value outside it reads as the default. Role rows (`acadus.agents.roles`) take any engine name, and so does `acadus.agents.default-engine` in a config file.
 - What was done: `engineChoices(installed, saved)` returns the list a picker shows, with the saved choice appended when it is not installed.
 - Workstream: C4
+
+### Compile cancellation stops latexmk and its children, and a timeout is its own result (FIXED)
+
+- Kind: kotlin-looks-wrong
+- Area: MAN-39
+- Kotlin: `engine/latex/LaTeXCompilationService.kt`:148 (`runProcess`), `engine/latex/LaTeXPdfSyncService.kt` (`compileIfIdle`)
+- TypeScript: `packages/core/src/latex/LaTeXCompilationService.ts`, `packages/core/src/latex/CompilationResult.ts`
+- What differs or looks wrong: The progress indicator of a compile is used for text only, so cancelling does not stop latexmk and it runs until the timeout. A process killed by the timeout comes back as an ordinary result with an unspecified exit code, and the log of a half-finished run is parsed as if it were complete.
+- What was done: FIXED. The operation's token goes to the process runner, which ends the whole process group (latexmk, the engine, biber), and a cancelled compile returns at once with `cancelled: true` and no parsing. A time limit sets `timedOut` and `timeoutSeconds`, `success` is false for both, and `failureSummary` reads `LaTeX timed out after N seconds` and `LaTeX compilation was cancelled`. Tests with a real fake `latexmk` that starts a child check that the child is gone.
+- Workstream: C3
+
+### `-file-line-error` hides TeX errors from the log parser
+
+- Kind: kotlin-looks-wrong
+- Area: MAN-38, MAN-41
+- Kotlin: `engine/latex/LaTeXCompilationService.kt`:189 (`buildCommandLine`), `engine/latex/LaTeXLogParser.kt`:26
+- TypeScript: `packages/core/src/latex/LaTeXLogParser.ts`, `packages/core/src/latex/LaTeXLogDiagnostics.ts`
+- What differs or looks wrong: pdflatex, xelatex and lualatex run with `-file-line-error`, which replaces the `! message` line of an error with `./file.tex:15: message`. The parser only reads `! message`, so a compile with these engines reports no parsed errors, and a compile that wrote a PDF in spite of an error counts as a clean success. latexmk does not pass the option and is not affected.
+- What was done: `parseLatexLog` is ported as it is, so the entries match Kotlin. The structured diagnostics for the Problems panel (decision L13, `parseLogDiagnostics`) also read the `file:line: message` form, so the editor shows these errors. An integration test with a real pdflatex covers both sides.
+- Workstream: C3
+
+### The failure log prints "Line null"
+
+- Kind: kotlin-looks-wrong
+- Area: MAN-47
+- Kotlin: `engine/latex/LaTeXPdfSyncService.kt`:304 (`formatFailureLog`)
+- TypeScript: `packages/core/src/latex/CompilationResult.ts` (`formatFailureLog`)
+- What differs or looks wrong: An error without a line number is listed as `Line null: <message>`, because the template prints the null.
+- What was done: Ported as it is, with a test that pins it. The text appears in the compile log that the preview shows.
+- Workstream: C3
+
+### Style files are refreshed by the first version line only
+
+- Kind: kotlin-looks-wrong
+- Area: MAN-14, DSK-26
+- Kotlin: `engine/latex/LaTeXCompilationService.kt`:247 (`extractStyVersion`)
+- TypeScript: `packages/core/src/latex/LaTeXCompilationService.ts` (`ensureStyPresent`)
+- What differs or looks wrong: The copy next to the manuscript is replaced when the first line among the first ten that contains `ProvidesPackage` or `Version` differs. In `acadus.sty` that is the header line `%% Version 0.1.0, ...`, and the `\ProvidesPackage` line is the fifteenth, so a change that touches only `\ProvidesPackage` does not refresh existing copies.
+- What was done: Ported as it is. The bundled files stay unchanged (decision L14), so the rule applies to them as before.
+- Workstream: C3
+
+### The compile-inputs hash reads bytes from disk
+
+- Kind: difference
+- Area: MAN-48, DSK-08
+- Kotlin: `engine/latex/LaTeXPdfSyncService.kt`:215 (`computeCompileInputsHash`)
+- TypeScript: `packages/core/src/latex/LaTeXPdfSyncService.ts`
+- What differs or looks wrong: Kotlin reads the include closure and the file bytes through the virtual file system, which holds the saved content. Core reads manuscripts through `Documents`, which includes unsaved editor text.
+- What was done: The closure and the bytes of the hash come from disk (`resolveIncludedFiles(root, { fromDisk: true })` and `FileSystem.readFile`), in the closure order of Kotlin, so the hash equals the one the PyCharm plugin computes and an unsaved edit does not mark the PDF out of date before it is saved. Root document detection and bindings read the editor text.
+- Workstream: C3
+
+### SyncTeX paths are read from the PDF folder first
+
+- Kind: difference
+- Area: MAN-62
+- Kotlin: `engine/latex/SyncTeXService.kt`:130 (`resolveTexPath`)
+- TypeScript: `packages/core/src/latex/SyncTeXService.ts` (`inverse`)
+- What differs or looks wrong: Kotlin makes a relative `Input:` path of `synctex edit` absolute against the project root. TeX ran in the PDF's folder, so for a manuscript in `paper/` the relative path does not exist at the project root.
+- What was done: A relative path is tried against the PDF's folder first, then the project root; an absolute path is normalised. A path that resolves nowhere is returned as printed, as in Kotlin. On macOS synctex prints `/private/tmp/...` for a project under `/tmp`, so the extension compares real paths.
+- Workstream: C3
+
+### A failing rewrite call or values step does not fail a propagation or a compile
+
+- Kind: difference
+- Area: MAN-11, MAN-17
+- Kotlin: `engine/PropagationService.kt`:261 (`rewritesForChangedValues`), `engine/latex/LaTeXCompilationService.kt`:74
+- TypeScript: `packages/core/src/propagation/PropagationServiceImpl.ts`, `packages/core/src/latex/LaTeXCompilationService.ts`
+- What differs or looks wrong: In Kotlin an exception from the rewrite service ends `regenerateProducer` after the producer ran, before the values file and the fingerprint are written, and an exception while writing the missing values file stops the compile.
+- What was done: The error is logged and the step is skipped: the attempt counts in `rewriteAttempts`, the values file and the fingerprint are still written, and a compile still runs. A cancelled operation stops asking the model for the remaining paragraphs and finishes the propagation.
+- Workstream: C3
+
+### Propagation reads the repository state through its own small interface
+
+- Kind: difference
+- Area: MAN-16
+- Kotlin: `adapters/VcsProvenanceService.kt`, `engine/PropagationService.kt`:99
+- TypeScript: `packages/core/src/propagation/VcsProvenance.ts`
+- What differs or looks wrong: Kotlin asks the IDE's Git integration for the current revision (first 7 characters) and whether staged or tracked changes exist. Core has no port for it.
+- What was done: `VcsProvenance` (`currentCommit`, `isDirty`) with a default over `git rev-parse HEAD` and `git status --porcelain --untracked-files=no`, run in the workspace folder. Untracked files do not make a run dirty, as in the IDE's change list. The fingerprint version is written as 2, a constant in the propagation code until workstream C1 exports one.
+- Workstream: C3
+
+### A magic comment must name a file
+
+- Kind: difference
+- Area: MAN-35, MAN-36
+- Kotlin: `engine/latex/LaTeXProjectService.kt`:53, `:144`
+- TypeScript: `packages/core/src/latex/LaTeXProjectService.ts`
+- What differs or looks wrong: `% !TEX root = <path>` that resolves to a folder yields that folder as the root document in Kotlin, which then fails to compile.
+- What was done: A target that is not a file counts as unresolved, and detection continues as for a missing target.
+- Workstream: C3
+
+### The toolchain signature keeps an empty first line
+
+- Kind: kotlin-looks-wrong
+- Area: MAN-45
+- Kotlin: `engine/latex/LaTeXCompilationService.kt`:167 (`resolveToolchainSignature`)
+- TypeScript: `packages/core/src/latex/LaTeXToolchainCheck.ts`
+- What differs or looks wrong: `lines().firstOrNull()` of an empty output is the empty string, so the `unknown` fallback never applies and the signature reads `latexmk:`.
+- What was done: Ported as it is. The signature is only used by tests.
+- Workstream: C3
+
+### Figure binding from the agent tool and the editor action differ
+
+- Kind: kotlin-looks-wrong
+- Area: MAN-28, AGT-44
+- Kotlin: `actions/BindFigureAction.kt`, `mcp/ManuscriptToolset.kt`:70
+- TypeScript: `packages/core/src/latex/ManuscriptOps.ts` (`bindFigure`)
+- What differs or looks wrong: The editor action inserts the comment at column 0 and does not look for an existing binding; the tool keeps the line's indentation and refuses a bound line.
+- What was done: Core implements the tool's version (`bindFigure`). The editor action is part of the extension's editor features (E2), which can call the same function after picking the artifact, as the checklist proposes.
+- Workstream: C3
