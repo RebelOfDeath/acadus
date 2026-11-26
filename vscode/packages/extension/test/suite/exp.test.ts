@@ -57,12 +57,15 @@ describe('acadus-exp runs and targets', () => {
     await waitFor(() => vscode.window.activeTextEditor?.document === doc, 5_000);
 
     // The picker is a real quick pick: move to the second target and accept it.
-    const listsBefore = (await calls()).filter((call) => call.includes('list')).length;
+    const targetListings = async () =>
+      (await calls()).filter((call) => call.includes('targets') && call.includes('list')).length;
+    const listed = await targetListings();
     const running = vscode.commands.executeCommand('acadus.regenerateElement');
-    // The quick pick opens after `targets list` has answered, so a fixed pause is too short on a busy machine: wait for
-    // the call, then leave the answer and the picker a moment to show.
+    // The quick pick opens after acadus-exp has listed the targets, and keys sent earlier go nowhere. A fixed
+    // pause is too short on a busy machine: wait for the `targets list` call, then leave the answer and the
+    // picker a moment to show and take focus.
     for (let i = 0; i < 1_200; i += 1) {
-      if ((await calls()).filter((call) => call.includes('list')).length > listsBefore) break;
+      if ((await targetListings()) > listed) break;
       await sleep(25);
     }
     await sleep(2_000);
