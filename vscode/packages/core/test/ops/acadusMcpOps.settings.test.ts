@@ -136,7 +136,7 @@ describe('AcadusMcpOpsTest (settings)', () => {
   it('testGeneratedValuesPathIsResolvedFromTheProject', async () => {
     const t = setup();
     await t.ops.update('generatedValuesPath', 'paper/values.tex');
-    const get = (key: never) => t.platform.settings.get(key);
+    const get: Parameters<typeof resolveSettings>[0] = (key) => t.platform.settings.get(key);
     expect(resolveSettings(get).generatedValuesPath).toBe('paper/values.tex');
     await t.ops.update('generatedValuesPath', '  ');
     expect(resolveSettings(get).generatedValuesPath).toBe('acadus-values.tex');
