@@ -45,3 +45,48 @@ export class VirtualEnvLocator implements InterpreterLocator {
     return undefined;
   }
 }
+
+/** The names the `PATH` probe tries, in order. Kotlin: `ExecutionService.resolveInterpreter`. */
+const PATH_PROBE_NAMES = ['python3', 'python'] as const;
+const PATH_PROBE_TIMEOUT_MS = 15_000;
+
+/** Remembers the interpreter found on `PATH`, so a staleness pass does not start a process for every artifact. */
+export interface PathInterpreterCache {
+  name?: string;
+}
+
+/**
+ * The interpreter a producer runs under when it is not one that names its own: the locator's choice (the Python
+ * extension's selection, else a virtual environment in the project) when that file exists, else the first of
+ * `python3`, `python` on `PATH` that answers `--version` with exit code 0, else `undefined`. A producer that names its own
+ * interpreter gets it as written.
+ *
+ * The built-in runner and the environment identity of a fingerprint both resolve through this one function, so the
+ * identity recorded for a run is the identity the fingerprint check computes (decision L20). The Kotlin plugin has no
+ * `PATH` step in the identity, since PyCharm always has a project interpreter.
+ */
+export async function resolveInterpreter(
+  workspace: AcadusWorkspace,
+  producer: Producer,
+  pathCache?: PathInterpreterCache,
+): Promise<string | undefined> {
+  const declared = declaredInterpreter(producer);
+  if (declared !== undefined) return declared;
+  const locator = workspace.tryGet(InterpreterLocatorKey) ?? new VirtualEnvLocator(workspace);
+  const configured = await locator.locate(producer);
+  if (configured !== undefined && (await workspace.platform.fs.stat(configured)) !== undefined) {
+    return configured;
+  }
+  if (pathCache?.name !== undefined) return pathCache.name;
+  for (const name of PATH_PROBE_NAMES) {
+    const result = await workspace.platform.process.run({
+      argv: [name, '--version'],
+      timeoutMs: PATH_PROBE_TIMEOUT_MS,
+    });
+    if (result.startError === undefined && result.exitCode === 0) {
+      if (pathCache !== undefined) pathCache.name = name;
+      return name;
+    }
+  }
+  return undefined;
+}

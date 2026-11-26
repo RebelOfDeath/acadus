@@ -22,9 +22,9 @@ everything fresh and the same values, and the reverse.
      values, run records, fingerprints, Explain Freshness), part 2 (the TypeScript core regenerates `train` and
      writes `<out>/project-after-ts`), negative controls, and part 3 (Overleaf base recovery from the plugin's
      shadow clone).
-     Part 2b also leaves `<out>/project-after-ts-no-interpreter`, a regeneration in a window with no interpreter
-     selected; run `run-kotlin.sh check` on it to see the plugin report every artifact as changed (the check is
-     expected to fail there, see the report).
+     Part 2b opens the project in a window with no interpreter selected: the environment identity is the one of
+     `python3` on PATH (decision L20), so the PyCharm artifacts stay fresh. It also leaves
+     `<out>/project-after-ts-no-interpreter`, a regeneration in such a window; `run-kotlin.sh check` on it passes.
    - `packages/extension/test/unit/import/crossIde.integration.test.ts`: Import Settings from PyCharm against
      the `.idea` files of step 2.
 4. `run-kotlin.sh check <out> <out>/project-after-ts` runs the same Kotlin test in check mode: the plugin reads the
@@ -68,5 +68,5 @@ clone.
 - The AI rewrite service returns the sentence unchanged. No value changes in the check, so no rewrite is asked
   for in any case.
 - On the VS Code side the interpreter locator is a fixed one that returns the SDK's path, standing in for the
-  Python extension's selection. Without a `.venv` the default locator answers nothing and the environment
-  identity differs (see the report).
+  Python extension's selection. Part 2b leaves it out: with no `.venv` and no selection the identity is that of
+  `python3` on PATH (decision L20), which is also the SDK here, so the project stays fresh.

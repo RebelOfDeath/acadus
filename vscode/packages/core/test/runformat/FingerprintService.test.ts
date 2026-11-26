@@ -231,7 +231,7 @@ describe('environment identity (RUN-17, PRV-27)', () => {
   it('asks the interpreter locator that the extension registered', async () => {
     const { workspace } = createTestWorkspace({
       root: ROOT,
-      files: { [`${ROOT}/scripts/train.py`]: 'x' },
+      files: { [`${ROOT}/scripts/train.py`]: 'x', '/from/python/ext': '#!/bin/sh' },
       platform: {
         process: new FakeProcessRunner().when(['/from/python/ext', '--version'], {
           stdout: 'Python 3.10.1',
@@ -259,6 +259,111 @@ describe('environment identity (RUN-17, PRV-27)', () => {
     expect(
       (await service.environmentIdentityFor(producer({ interpreter: '/nope/python' }))).identity,
     ).toBe('python=unknown');
+  });
+});
+
+describe('interpreter resolution shared with the built-in runner (decision L20)', () => {
+  const files = { [`${ROOT}/scripts/train.py`]: 'x' };
+
+  function withProcess(
+    process: FakeProcessRunner,
+    locator?: string,
+    extraFiles: Record<string, string> = {},
+  ) {
+    return createTestWorkspace({
+      root: ROOT,
+      files: { ...files, ...extraFiles },
+      platform: { process },
+      registrations: [
+        registerRunFormatServices,
+        ...(locator === undefined
+          ? []
+          : [
+              (registry: Parameters<typeof registerRunFormatServices>[0]) =>
+                registry.register(InterpreterLocatorKey, () => ({
+                  locate: () => Promise.resolve(locator),
+                })),
+            ]),
+      ],
+    });
+  }
+
+  it('with no interpreter selected, the identity is the one of python3 on PATH', async () => {
+    const process = new FakeProcessRunner().when(['python3', '--version'], {
+      stdout: 'Python 3.12.10\n',
+    });
+    const { workspace } = withProcess(process);
+    const identity = await workspace.get(FingerprintDetailsKey).environmentIdentityFor(producer());
+    expect(identity.identity).toBe('python=3.12.10');
+    expect(identity.details).toBeUndefined();
+  });
+
+  it('falls through to python when python3 does not run', async () => {
+    const process = new FakeProcessRunner().when(['python', '--version'], {
+      stdout: 'Python 3.9.1',
+    });
+    const { workspace } = withProcess(process);
+    expect(
+      (await workspace.get(FingerprintDetailsKey).environmentIdentityFor(producer())).identity,
+    ).toBe('python=3.9.1');
+  });
+
+  it('the locator wins over PATH when its file exists', async () => {
+    const process = new FakeProcessRunner()
+      .when(['/sel/python', '--version'], { stdout: 'Python 3.11.2' })
+      .when(['python3', '--version'], { stdout: 'Python 3.12.10' });
+    const { workspace } = withProcess(process, '/sel/python', { '/sel/python': '#!/bin/sh' });
+    expect(
+      (await workspace.get(FingerprintDetailsKey).environmentIdentityFor(producer())).identity,
+    ).toBe('python=3.11.2');
+    expect(process.callsTo('python3')).toHaveLength(0);
+  });
+
+  it('a locator answer that does not exist falls through to PATH, as the runner does', async () => {
+    const process = new FakeProcessRunner().when(['python3', '--version'], {
+      stdout: 'Python 3.12.10',
+    });
+    const { workspace } = withProcess(process, '/gone/python');
+    expect(
+      (await workspace.get(FingerprintDetailsKey).environmentIdentityFor(producer())).identity,
+    ).toBe('python=3.12.10');
+  });
+
+  it('with nothing found the identity is python=unknown, with the note', async () => {
+    const { workspace } = withProcess(new FakeProcessRunner());
+    expect(await workspace.get(FingerprintDetailsKey).environmentIdentityFor(producer())).toEqual({
+      kind: 'bare',
+      identity: 'python=unknown',
+      details: { note: "The interpreter's version could not be determined." },
+    });
+  });
+
+  it('a producer that names its own interpreter never falls back to PATH', async () => {
+    const process = new FakeProcessRunner().when(['python3', '--version'], {
+      stdout: 'Python 3.12.10',
+    });
+    const { workspace } = withProcess(process);
+    const identity = await workspace
+      .get(FingerprintDetailsKey)
+      .environmentIdentityFor(producer({ interpreter: '/nope/python' }));
+    expect(identity.identity).toBe('python=unknown');
+  });
+
+  it('the identity equals the one the built-in runner resolves to, and PATH is probed once per service', async () => {
+    const { resolveProjectInterpreter } = await import('../../src/exec/interpreter');
+    const process = new FakeProcessRunner().when(['python3', '--version'], {
+      stdout: 'Python 3.12.10',
+    });
+    const { workspace } = withProcess(process);
+    const service = workspace.get(FingerprintDetailsKey);
+    const resolved = await resolveProjectInterpreter(workspace, producer());
+    expect(resolved).toBe('python3');
+    const before = process.callsTo('python3').length;
+    await service.environmentIdentityFor(producer());
+    await service.environmentIdentityFor(producer());
+    await service.inputsHash(producer());
+    // One probe for the version of `python3`, one for the PATH answer; later calls use both caches.
+    expect(process.callsTo('python3').length - before).toBe(2);
   });
 });
 

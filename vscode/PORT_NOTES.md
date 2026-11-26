@@ -1911,3 +1911,13 @@ Use `kind: difference` when VS Code forces a change. Use `kotlin-looks-wrong` wh
 - What differs or looks wrong: The SDK adds about 0.3 MB to the minified `dist/extension.js` (its own code 165 KB, its ajv 117 KB and its HTTP adapter 22 KB; zod is already bundled for core) and reads the `navigator` global of zod 4 at load, which the extension host logs as a deprecation warning.
 - What was done: `@modelcontextprotocol/sdk` is a dev dependency of the extension package that esbuild bundles. It is imported dynamically when the server starts, after activation, so `activate()` pays nothing and the warning appears only in a window with an Acadus folder.
 - Workstream: E7
+
+### The environment identity resolves the interpreter like the built-in runner
+
+- Kind: difference
+- Area: PRV-27, RUN-17, RUN-05, decision L20
+- Kotlin: `engine/FingerprintService.kt` (`environmentIdentityFor`), `adapters/ExecutionService.kt` (`configuredInterpreter`, `resolveInterpreter`)
+- TypeScript: `packages/core/src/runformat/InterpreterLocator.ts` (`resolveInterpreter`), `packages/core/src/exec/interpreter.ts`
+- What differs or looks wrong: The plugin computes the identity from the configured interpreter only and has no `PATH` step, because PyCharm always has a project SDK. In VS Code a window with no Python selection and no virtual environment would record `python=unknown` while the built-in runner runs `python3` from `PATH` and records its version, so a project made in PyCharm opened as changed.
+- What was done: The fingerprint identity and the built-in runner resolve the interpreter through one function: a producer's own `interpreter` as written, else the locator's choice when the file exists, else the first of `python3`, `python` on `PATH` that answers `--version`, else none (`python=unknown`). The `PATH` answer is remembered per workspace service. Version 1 signatures still use only the locator, since they embed a path.
+- Workstream: C1

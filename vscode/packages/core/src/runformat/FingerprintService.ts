@@ -10,6 +10,8 @@ import { FileSystemTree } from '../node/FileSystemTree';
 import {
   InterpreterLocatorKey,
   type InterpreterLocator,
+  type PathInterpreterCache,
+  resolveInterpreter,
   VirtualEnvLocator,
 } from './InterpreterLocator';
 import { inputsHashV1, inputsHashV2 } from './InputsHash';
@@ -115,6 +117,7 @@ export class FingerprintServiceImpl implements FingerprintServiceDetails {
   private readonly diskHashes = new Map<string, string>();
   private readonly valueHashes = new Map<string, StampedValue<string>>();
   private readonly interpreterOutput = new Map<string, Promise<string>>();
+  private readonly pathInterpreter: PathInterpreterCache = {};
   private readonly passTree = new AsyncLocalStorage<WalkOnce>();
 
   constructor(private readonly workspace: AcadusWorkspace) {}
@@ -259,7 +262,14 @@ export class FingerprintServiceImpl implements FingerprintServiceDetails {
   // --- environment -------------------------------------------------------------------------
 
   async environmentIdentityFor(producer: Producer): Promise<EnvironmentIdentity> {
-    return this.environmentIdentity(await this.safeLocate(producer));
+    // The same resolution as the built-in runner (decision L20): the locator, then `python3` or `python` on PATH.
+    let interpreter: string | undefined;
+    try {
+      interpreter = await resolveInterpreter(this.workspace, producer, this.pathInterpreter);
+    } catch {
+      interpreter = undefined;
+    }
+    return this.environmentIdentity(interpreter);
   }
 
   async environmentIdentity(interpreterPath: string | undefined): Promise<EnvironmentIdentity> {
