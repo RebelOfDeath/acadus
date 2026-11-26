@@ -20,3 +20,4 @@ export * from './workspace';
 export * from './errors';
 export * from './mcp';
 export * from './projects';
+export * from './resources';

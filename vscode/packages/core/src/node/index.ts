@@ -6,3 +6,4 @@ export * from './NodeEnvironment';
 export * from './NodeProcessRunner';
 export * from './ConsoleLogger';
 export * from './FileDocuments';
+export * from './DirectoryResources';

@@ -11,6 +11,7 @@ The interfaces in `packages/core/src/contracts/` and the types in `packages/core
 | `src/model/` | Data shapes ported from the Kotlin `model/` package, plus the agent, implementation, plan and experiment shapes. Types and a few tiny pure helpers. No parsing. |
 | `src/schemas/` | zod schemas for every file format on disk. They accept what the Kotlin plugin writes or accepts. |
 | `src/contracts/` | The seam interfaces, the settings and state registries, the ports of shared services, and small runtime helpers that belong to a contract (cancellation tokens, `resolveSettings`, `resolveWorkspace`). |
+| `packages/core/resources/` | Bundled resources copied from the plugin (see its README). |
 | `src/runtime/` | Implementations that need nothing from Node or VS Code: the event bus, the workspace container, the MCP endpoint holder. |
 | `src/node/` | Implementations on plain Node: process runner, file system, project tree, clock, environment, logger, file-backed documents. |
 | `src/testing/` | Test doubles for every seam, `createTestWorkspace`, the temporary project helper, the fake CLI helper. |
@@ -33,6 +34,7 @@ Each row names what the seam replaces. Details are in the sections below.
 | `SecretStore` and `SecretKeys` | `contracts/secrets.ts` | `PasswordSafe` (`OverleafCredentials`, `KbServerCredentials`, `AcadusConfig.storeApiKey`) |
 | `Settings`, `SETTINGS` | `contracts/settings.ts`, `settingsRegistry.ts` | `AcadusSettings`, `AcadusProjectSettings`, `AcadusRunnerDefaults`, `AcadusRunnerSettings` |
 | `StateStore`, `STATE` | `contracts/state.ts` | the flag fields of those classes and `AcadusWorkspaceSettings` |
+| `Resources` | `contracts/resources.ts` | `getResourceAsStream` and the plugin's `src/main/resources` (templates, prompts, `.sty` files, skills, `reference.conf`, the manifest schema) |
 | `Logger` | `contracts/logger.ts` | `thisLogger()`, `logger<T>()` |
 | `Clock` | `contracts/clock.ts` | `Instant.now()`, `Thread.sleep`, timers |
 | `Environment` | `contracts/environment.ts` | `System.getenv`, `user.home`, `java.io.tmpdir`, `~/Library/Caches/Acadus` |
@@ -103,6 +105,10 @@ Services that only one workstream or the extension uses (LaTeX, Zotero, Overleaf
 `ProjectTree` is the idea of `engine/runformat/ProjectTree.kt`, made async: `fileHash(rel)`, `exists(rel)`, `walk()`. `FileSystemTree(fs, root)` implements it over any `FileSystem`; `createDiskTree(root)` is the local-disk case (`DiskTree`). The walk does not enter symbolic links to folders, skips the names of `isIgnoredFileName`, and yields sorted paths with `/`. The hash cache keys on path, modification time and size, and skips files written within the last two seconds, as the Kotlin class does. Workstream C1 owns the hash rules built on top.
 
 `Documents` is described in rules 4 and 5. `FileDocuments(fs)` implements it for files on disk; the extension's implementation reads open editors first. `applyEdits` takes offsets against the text from `readText`, applies all edits or none, and answers `false` when the text no longer fits (`expectedText` mismatch or out-of-range edits), so the caller can re-read and retry.
+
+## Bundled resources
+
+`platform.resources` (`Resources`) reads the files the plugin bundles: `path(relative)` for code that must hand a path to a tool or copy a folder, `readText(relative)`, and `list(relativeDir)`. Paths are relative with `/`, and a path that is absolute or contains `..` is rejected. The root is `packages/core/resources/` from source and in tests, and the folder the extension bundle ships otherwise (E1 copies the folder to `dist/resources` and sets the root at activation). Never locate a resource relative to a source file. Every file in that folder is copied unchanged from `git ls-files` of the plugin's `src/main/resources` (decision L14); `packages/core/resources/README.md` says which workstream copies which folder. Tests use `InMemoryResources` for a few files, or `sourceResources()` for the real folder.
 
 ## Events
 

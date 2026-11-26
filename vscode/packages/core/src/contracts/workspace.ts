@@ -8,6 +8,7 @@ import type { Logger } from './logger';
 import type { McpEndpoint } from './mcp';
 import type { ProcessRunner } from './process';
 import type { Prompts } from './prompts';
+import type { Resources } from './resources';
 import type { SecretStore } from './secrets';
 import type { Settings } from './settings';
 import type { StateStore } from './state';
@@ -51,6 +52,8 @@ export interface PlatformServices {
   readonly env: Environment;
   /** The extension's own MCP server (shared by all folders of the window). */
   readonly mcp: McpEndpoint;
+  /** Files the plugin bundles (templates, prompts, `.sty` files, skills). */
+  readonly resources: Resources;
 }
 
 /**

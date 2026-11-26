@@ -10,6 +10,7 @@ import { McpEndpointImpl } from '../runtime/McpEndpointImpl';
 import { FakeProcessRunner } from './FakeProcessRunner';
 import { InMemoryDocuments } from './InMemoryDocuments';
 import { InMemoryFileSystem } from './InMemoryFileSystem';
+import { InMemoryResources } from './InMemoryResources';
 import { InMemorySecrets, InMemorySettings, InMemoryStateStore } from './InMemoryStores';
 import { ManualClock } from './ManualClock';
 import { RecordingEventBus } from './RecordingEventBus';
@@ -30,6 +31,8 @@ export interface TestPlatform extends PlatformServices {
   readonly clock: ManualClock;
   /** Settable: `mcp.set({ url, token })` starts "the server". Not running by default. */
   readonly mcp: McpEndpointImpl;
+  /** Empty by default; pass `platform: { resources: sourceResources() }` for the real bundled files. */
+  readonly resources: InMemoryResources;
 }
 
 /** An {@link Environment} that looks like a Linux machine with a fixed home, so tests do not depend on the host. */
@@ -78,6 +81,7 @@ export function createTestWorkspace(options: TestWorkspaceOptions = {}): {
     clock: new ManualClock(),
     env: fakeEnvironment(options.env),
     mcp: new McpEndpointImpl(),
+    resources: new InMemoryResources(),
     ...options.platform,
   } as TestPlatform;
   const workspace = createWorkspace({
