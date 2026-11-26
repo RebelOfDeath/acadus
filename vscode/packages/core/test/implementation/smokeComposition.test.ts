@@ -74,6 +74,7 @@ describe('the implementation flow with the runners of C5', () => {
       const exp = await FakeAcadusExp.create();
       await exp.scenario('probe', { states: ['queued', 'running', 'finished'] });
       await h.platform.settings.update('acadus.runner.acadusExpExecutable', exp.executable, 'user');
+      await h.platform.settings.update('acadus.implementation.mcp.exp', true, 'user');
       await h.platform.settings.update('acadus.implementation.mcp.ide', false, 'user');
       await h.platform.settings.update('acadus.implementation.mcp.kb', false, 'user');
       h.impl.smokeRunner = new RunnerSmokeRunner(h.workspace);
