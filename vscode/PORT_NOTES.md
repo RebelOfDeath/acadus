@@ -1629,7 +1629,7 @@ Use `kind: difference` when VS Code forces a change. Use `kotlin-looks-wrong` wh
 - Kotlin: `ui/LaTeXValueAnnotator.kt`, `ui/LaTeXValueDocumentationProvider.kt`, `ui/LaTeXProvenanceLineMarkerProvider.kt`
 - TypeScript: `packages/extension/src/editor/hover.ts`, `decorations.ts`
 - What differs or looks wrong: VS Code shows one hover per position, and a gutter shows one icon per line.
-- What was done: One hover holds the annotator text (`id = value`, the file), the documentation texts (`Not yet computed, run Regenerate All Stale`, `Unknown artifact, check manifest.yaml`), the provenance block of the marker tooltip, the reason, and links to Regenerate and Propagate, Explain Freshness and Go to Producer. A line with several bindings gets one gutter icon, the stale one when any is stale. The marker tooltip is also the hover of the icon. A stale value macro gets a tint (colour `acadus.staleValueBackground`, a dotted outline in high contrast themes).
+- What was done: One hover holds the annotator text (`id = value`, the file), the documentation texts (`Not yet computed, run Regenerate All Stale`, `Unknown artifact, check manifest.yaml`), the provenance block of the marker tooltip, the reason, and links to Regenerate and Propagate, Explain Freshness and Go to Producer. A line with several bindings gets one gutter icon, the stale one when any is stale. The gutter icon has no hover of its own (a markdown string per line cost more than the rest of the decoration update), so the provenance text is in the hover of the binding. A stale value macro gets a tint (colour `acadus.staleValueBackground`, a dotted outline in high contrast themes).
 - Workstream: E2
 
 ### Code lenses appear where a result needs attention
@@ -1649,7 +1649,7 @@ Use `kind: difference` when VS Code forces a change. Use `kotlin-looks-wrong` wh
 - Kotlin: `inspection/LaTeXStaleArtifactInspection.kt`
 - TypeScript: `packages/extension/src/editor/model.ts` (`problemsFor`)
 - What differs or looks wrong: The checklist says the code equals the staleness reason; the superseded code is lower case (`superseded`).
-- What was done: All codes are lower case, as the MCP tools write reasons (`input_changed`, `never_produced`, `value_mismatch`, `unknown_artifact`, `superseded`). The collection is `acadus`, the source `Acadus`. The Issues view of E4 publishes the same stale and unknown bindings in its own collection, so the Problems panel shows them twice until one side drops them.
+- What was done: All codes are lower case, as the MCP tools write reasons (`input_changed`, `never_produced`, `value_mismatch`, `unknown_artifact`, `superseded`). The collection is `acadus`, the source `Acadus`. Stale messages add the artifact and producer after the Kotlin text (`Artifact is out of date with its producing code: acc (producer train)`), so that rows in the Problems panel can be told apart.
 - Workstream: E2
 
 ### Bind as Figure keeps the indentation and refuses a bound line
@@ -1672,14 +1672,14 @@ Use `kind: difference` when VS Code forces a change. Use `kotlin-looks-wrong` wh
 - What was done: The extension listens to the save event, computes the staleness of the affected producers from the disk as it is then, and reads the last run duration through `RunRecordStore.lastRunDurationMs`, which matches on the record's producer id (FIXED in C1). Saves within 300 ms are handled together and one run at a time. The producers run in dependency order with a window progress that has no cancel button, as in the plugin.
 - Workstream: E2
 
-### Manifest problems from the parser and from the schema
+### Manifest schema errors without the YAML extension
 
 - Kind: difference
 - Area: PRV-16, DSK-03, PRV-35
 - Kotlin: `settings/AcadusManifestSchemaProviderFactory.kt`
 - TypeScript: `packages/extension/src/editor/manifestValidation.ts`, `manifestFeatures.ts`, `contributions/editor.json` (`yamlValidation`)
 - What differs or looks wrong: The IDE's JSON schema engine wrote the messages; VS Code has none of its own for YAML.
-- What was done: With `redhat.vscode-yaml` installed the schema reaches it through `contributes.yamlValidation` and the extension adds no schema diagnostics. Without it the extension validates the parsed YAML with ajv 8 (draft-07, the bundled schema unchanged) and places each error on the value, the key of an unknown property, or the first line of the entry that lacks a property. For `oneOf` it keeps the closest branch and for an `anyOf` of required properties it names them. The parser's own problems for the manifest file are shown on the entry they name. The Issues view of E4 also lists parser problems, on the first line.
+- What was done: With `redhat.vscode-yaml` installed the schema reaches it through `contributes.yamlValidation` and the extension adds no schema diagnostics. Without it the extension validates the parsed YAML with ajv 8 (draft-07, the bundled schema unchanged) and places each error on the value, the key of an unknown property, or the first line of the entry that lacks a property. For `oneOf` it keeps the closest branch and for an `anyOf` of required properties it names them. The problems of the manifest parser and the graph are published by E1 (decision L19), not here.
 - Workstream: E2
 
 ### Editor state is empty until the startup steps ran

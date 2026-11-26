@@ -13,8 +13,28 @@
   ],
   "menus": {
     "commandPalette": [
-      { "command": "acadus.editor.regenerate", "when": "false" },
-      { "command": "acadus.goToProducer", "when": "false" }
+      {
+        "command": "acadus.editor.regenerate",
+        "when": "false"
+      },
+      {
+        "command": "acadus.goToProducer",
+        "when": "false"
+      }
+    ],
+    "editor/context": [
+      {
+        "command": "acadus.registerProducer",
+        "when": "resourceExtname == .py && acadus.hasAcadusDir",
+        "group": "acadus@6"
+      }
+    ],
+    "editor/title/context": [
+      {
+        "command": "acadus.registerProducer",
+        "when": "resourceExtname == .py && acadus.hasAcadusDir",
+        "group": "acadus@1"
+      }
     ]
   },
   "colors": [

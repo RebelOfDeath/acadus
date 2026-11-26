@@ -6,12 +6,9 @@ import {
   listProjectFiles,
   MANIFEST_KIND_COMPLETIONS,
   manifestCompletionKind,
-  MANIFEST_PATH,
-  ProvenanceGraphServiceKey,
 } from '@acadus/core';
 import { excludePredicate } from '../latex/glob';
 import type { EditorEnv } from './env';
-import { locateProblem } from './manifestProblems';
 
 export const MANIFEST_SELECTOR: vscode.DocumentSelector = [
   { language: 'yaml', pattern: '**/.acadus/manifest.yaml', scheme: 'file' },
@@ -99,9 +96,9 @@ export class ManifestCompletion implements vscode.CompletionItemProvider {
 export const MANIFEST_DEBOUNCE_MS = 250;
 
 /**
- * Diagnostics of the manifest (PRV-16, DSK-03): schema errors from the bundled schema unless the Red Hat
- * YAML extension is installed (it validates through the `yamlValidation` contribution), and the problems the
- * manifest parser reports for the file, placed on the entry they name when it can be found.
+ * Diagnostics of the manifest (PRV-16, DSK-03): schema errors from the bundled schema, unless the Red Hat
+ * YAML extension is installed (it validates through the `yamlValidation` contribution). The problems of the
+ * manifest parser and the graph are E1's (decision L19) and are not published here.
  */
 export class ManifestDiagnostics implements vscode.Disposable {
   private readonly collection = vscode.languages.createDiagnosticCollection('acadus.manifest');
@@ -196,21 +193,6 @@ export class ManifestDiagnostics implements vscode.Disposable {
       } catch (error) {
         workspace.platform.log.warn(
           `The manifest could not be validated: ${error instanceof Error ? error.message : String(error)}`,
-        );
-      }
-    }
-    const yamlErrors = diagnostics.some((d) => d.code === 'yaml-syntax');
-    if (!yamlErrors) {
-      for (const problem of workspace.tryGet(ProvenanceGraphServiceKey)?.problems() ?? []) {
-        if (problem.path !== undefined && problem.path !== null && problem.path !== MANIFEST_PATH)
-          continue;
-        const range = locateProblem(text, problem.message);
-        add(
-          range.start,
-          range.end,
-          problem.message,
-          'manifest-problem',
-          vscode.DiagnosticSeverity.Warning,
         );
       }
     }
