@@ -1,5 +1,6 @@
 import type { OverviewProtocol } from '@acadus/webview-ui/views/overview/protocol';
 import type { RequestHandlers, WithCommon } from '@acadus/webview-ui/protocol';
+import { mcpService, onMcpServiceChange } from '../../mcp/runtime';
 import type { ProjectHub } from '../ProjectHub';
 import type { ControllerEnvironment } from '../ViewController';
 import { ViewController } from '../ViewController';
@@ -30,6 +31,7 @@ export class OverviewController extends ViewController<OverviewProtocol> {
         workspace.platform.mcp.onDidChange(() => this.invalidate()),
       ]),
     );
+    this.track(onMcpServiceChange(() => this.invalidate()));
     return this;
   }
 
@@ -65,6 +67,8 @@ export class OverviewController extends ViewController<OverviewProtocol> {
           autoPullMinutes: settings.get('acadus.overleaf.autoPullMinutes'),
         },
         mcpRunning: mcp.current() !== undefined,
+        mcpPort: mcpService()?.info()?.port,
+        mcpAgents: mcpService()?.recentClients() ?? [],
         onboarding: {
           dismissed: state.get('acadus.onboarding.dismissed'),
           propagated: state.get('acadus.onboarding.propagated'),

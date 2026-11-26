@@ -25,6 +25,8 @@ export interface McpHttpServerOptions {
   log?: ((message: string) => void) | undefined;
   /** Called for every request with the method, path, answer and the JSON-RPC methods it carried. For diagnosing a client. */
   trace?: ((line: string) => void) | undefined;
+  /** Called with the name a client gives in its `initialize` request, so the Overview can say which agents use the server. */
+  onClient?: ((name: string) => void) | undefined;
 }
 
 export interface RunningMcpHttpServer {
@@ -211,6 +213,12 @@ export async function startMcpHttpServer(
         });
       }
       if (message.method === 'notifications/cancelled') cancelCall(message.params);
+      if (message.method === 'initialize') {
+        const info = (message.params as { clientInfo?: { name?: unknown } } | undefined)
+          ?.clientInfo;
+        if (typeof info?.name === 'string' && info.name.trim() !== '')
+          options.onClient?.(info.name.trim());
+      }
     }
     for (const call of calls) inFlight.add(call);
     res.on('close', () => {

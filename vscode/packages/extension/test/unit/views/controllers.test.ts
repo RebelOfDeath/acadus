@@ -273,6 +273,24 @@ describe('buildOverviewState', () => {
     expect(agents(true)?.description).toContain('VS Code has no built-in server');
   });
 
+  it('shows the state of the MCP server: its port and the agents seen on it (AGT-34)', () => {
+    const description = (inputs: Partial<OverviewInputs>) =>
+      projectState(baseInputs({ mcpRunning: true, ...inputs })).features.find(
+        (f) => f.id === 'agents',
+      )?.description;
+    expect(description({ mcpPort: 52293, mcpAgents: [] })).toContain(
+      'The server is running on port 52293. No agent has connected in this window yet.',
+    );
+    expect(
+      description({ mcpPort: 52293, mcpAgents: ['claude-code', 'codex-mcp-client'] }),
+    ).toContain('Connected recently: claude-code, codex-mcp-client.');
+    expect(description({})).toContain('The server is running. No agent has connected');
+    const stopped = projectState(baseInputs({ mcpRunning: false })).features.find(
+      (f) => f.id === 'agents',
+    );
+    expect(stopped?.description).not.toContain('The server is running');
+  });
+
   it('names the template and gives every feature a documentation topic', () => {
     const state = projectState(baseInputs({ templateName: 'ACM (acmart, sigconf)' }));
     expect(state.features.find((f) => f.id === 'template')?.description).toContain(

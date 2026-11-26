@@ -141,6 +141,23 @@ describe('McpService lifecycle (decision L16)', () => {
     expect(endpointChanges).toEqual([next.token]);
   });
 
+  it('remembers which agents said hello, newest first, for the Overview (AGT-34)', async () => {
+    current = setup();
+    const { service } = current;
+    await service.start();
+    const info = service.info()!;
+    expect(service.recentClients()).toEqual([]);
+    const events: number[] = [];
+    service.onDidChangeClients(() => events.push(1));
+    expect(await post(info.port, info.token)).toBe(200);
+    expect(service.recentClients()).toEqual(['raw']);
+    expect(events).toHaveLength(1);
+    // The same agent again within a minute is not news.
+    await post(info.port, info.token);
+    expect(events).toHaveLength(1);
+    expect(service.recentClients(1_000, Date.now() + 5_000)).toEqual([]);
+  });
+
   it('rotating before the server runs starts it', async () => {
     current = setup();
     expect(current.service.info()).toBeUndefined();

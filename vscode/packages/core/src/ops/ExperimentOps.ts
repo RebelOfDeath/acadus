@@ -262,7 +262,7 @@ export class ExperimentOps {
     await requireAcadusProject(this.workspace);
     if (this.workspace.get(ExecutionServiceKey).runnerKind() !== 'acadus-exp') {
       toolError(
-        'Experiments need the acadus-exp runner, and this project uses the built-in runner (Settings > Tools > Acadus).',
+        'Experiments need the acadus-exp runner, and this project uses the built-in runner (VS Code setting acadus.runner.kind).',
       );
     }
   }

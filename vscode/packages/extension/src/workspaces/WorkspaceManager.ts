@@ -115,6 +115,14 @@ export class WorkspaceManager implements vscode.Disposable {
     return [...this.entries.values()].filter((e) => e.hasManifest).map((e) => e.workspace);
   }
 
+  /**
+   * The workspaces of every folder of the window, with or without a manifest. For the MCP server, whose tools
+   * also work before setup (decision L21).
+   */
+  listAll(): AcadusWorkspace[] {
+    return [...this.entries.values()].map((e) => e.workspace);
+  }
+
   /** The tracked workspace for a folder or any URI inside one (the innermost folder wins). */
   forUri(uri: vscode.Uri): AcadusWorkspace | undefined {
     if (uri.scheme !== 'file') return undefined;

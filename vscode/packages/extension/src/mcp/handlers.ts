@@ -3,13 +3,14 @@ import type { AcadusWorkspace } from '@acadus/core';
 import type { AcadusShell } from '../shell/AcadusShell';
 import { runConnectAgents } from './connectFlow';
 import { mcpService } from './runtime';
+import { mcpResolver } from './vscodeMcp';
 
 /** The workspace folder a command acts on: the only one, else the one the user picks. */
 async function chooseWorkspace(shell: AcadusShell): Promise<AcadusWorkspace | undefined> {
-  const list = shell.workspaces.list();
+  const list = shell.workspaces.listAll();
   if (list.length <= 1) return list[0];
   try {
-    return shell.resolver.resolve();
+    return mcpResolver(shell).resolve();
   } catch {
     return shell.platform.prompts.pick(
       list.map((w) => ({ value: w, label: w.name, description: w.root })),
@@ -59,7 +60,7 @@ export const mcpHandlers = {
     }
     const workspace = await chooseWorkspace(shell);
     if (!workspace) {
-      void vscode.window.showWarningMessage('Open a folder with an Acadus project first.');
+      void vscode.window.showWarningMessage('Open a folder first.');
       return;
     }
     await runConnectAgents({

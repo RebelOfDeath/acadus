@@ -54,6 +54,8 @@ export class McpService {
   private generation = 1;
   private disposed = false;
   private readonly listeners = new Set<(info: McpServiceInfo | undefined) => void>();
+  private readonly clients = new Map<string, number>();
+  private readonly clientListeners = new Set<() => void>();
 
   constructor(private readonly deps: McpServiceDeps) {}
 
@@ -62,6 +64,33 @@ export class McpService {
     this.listeners.add(wrapped);
     return { dispose: () => void this.listeners.delete(wrapped) };
   };
+
+  /** Fires when a client says hello that was not seen in the last minute, or a new name appears. */
+  readonly onDidChangeClients: Event<void> = (listener) => {
+    const wrapped = (): void => void listener();
+    this.clientListeners.add(wrapped);
+    return { dispose: () => void this.clientListeners.delete(wrapped) };
+  };
+
+  /**
+   * The names clients gave in `initialize` during the last `maxAgeMs`, newest first. The server is stateless, so
+   * this is what is known of "connected": an agent that connected recently.
+   */
+  recentClients(maxAgeMs = 15 * 60_000, now = Date.now()): string[] {
+    return [...this.clients]
+      .filter(([, seen]) => now - seen <= maxAgeMs)
+      .sort((a, b) => b[1] - a[1])
+      .map(([name]) => name);
+  }
+
+  private noteClient(name: string): void {
+    const now = Date.now();
+    const previous = this.clients.get(name);
+    this.clients.set(name, now);
+    if (previous === undefined || now - previous > 60_000) {
+      for (const listener of [...this.clientListeners]) listener();
+    }
+  }
 
   info(): McpServiceInfo | undefined {
     const server = this.server;
@@ -100,6 +129,7 @@ export class McpService {
         serverVersion: this.deps.serverVersion,
         log: (message) => log.info(message),
         trace: (line) => log.trace?.(line),
+        onClient: (name) => this.noteClient(name),
       });
       if (this.disposed) {
         await server.dispose();
@@ -149,6 +179,7 @@ export class McpService {
     this.deps.terminals.clear();
     for (const listener of [...this.listeners]) listener(undefined);
     this.listeners.clear();
+    this.clientListeners.clear();
     return server ? server.dispose() : Promise.resolve();
   }
 }

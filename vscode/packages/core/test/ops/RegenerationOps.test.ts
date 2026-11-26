@@ -389,7 +389,7 @@ describe('RegenerationToolset through the toolbox (AGT-42, AGT-24, AGT-26)', () 
     await f.graph.rebuild();
     const ops = new RegenerationOps(f.workspace, f.session);
     const text =
-      'A target or parameters need the acadus-exp runner, and this project uses the built-in runner (Settings > Tools > Acadus).';
+      'A target or parameters need the acadus-exp runner, and this project uses the built-in runner (VS Code setting acadus.runner.kind).';
     expect(
       (await toolFailure(() => ops.regenerate('train', operation({}), 'box', null))).message,
     ).toBe(text);
