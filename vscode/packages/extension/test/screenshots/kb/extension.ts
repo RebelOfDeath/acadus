@@ -98,7 +98,9 @@ export async function activate(): Promise<void> {
           vscode.ConfigurationTarget.Workspace,
         );
         try {
-          await vscode.commands.executeCommand('acadus.knowledgeBase.open');
+          // The Open command asks to copy the install command first, so the tab is opened the way a
+          // notification's Open Knowledge Base button opens it.
+          await runtime().tabs.open(workspace);
           await waitFor(() => runtime()?.tabs.current()?.tabState.phase === 'failed', 30_000);
           await shot('kb-tab-missing-tool', 2500);
         } finally {
