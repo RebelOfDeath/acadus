@@ -5,6 +5,7 @@ export * from './ExpModels';
 export * from './ExperimentService';
 export * from './ExperimentFormat';
 export * from './ExperimentModels';
+export * from './ExperimentResultRecorder';
 export * from './jsonAccess';
 export * from './register';
 export * from './RunLogs';
