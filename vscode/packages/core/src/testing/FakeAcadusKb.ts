@@ -37,7 +37,7 @@ interface Config {
  * `ACADUS_PAT_`) go to {@link environments}, so a test can assert that a token reached the process through
  * its environment and never through its arguments.
  *
- * `ideation result add` reads the `--run` export, answers with a result id and a status proposal as
+ * `ideation result add` reads the `--run` export (and asks "who is acting?" for a statement that contains NOUSER unless `--user=` is given), answers with a result id and a status proposal as
  * acadus-kb does, and fails when the statement contains FAIL (and with acadus-kb's "unknown run export
  * format" for an `acadus-run/2` file unless `runExport2`). `pull` behaves as {@link pullMode} says: `ok`
  * (default), `stale401` (the server refused the token), or `offline`. An `[[upstreams]]` entry named
@@ -325,6 +325,7 @@ if (cmd === 'init') {
   const exported = JSON.parse(fs.readFileSync(opt('--run'), 'utf8'));
   log('formats.log', exported.format || '');
   if (exported.format === 'acadus-run/2' && !CONFIG.export2) fail({ status: 'failure', error: "unknown run export format 'acadus-run/2'; this acadus-kb reads 'acadus-run/1'" });
+  if (opt('--statement').includes('NOUSER') && !optEq('--user')) fail({ status: 'failure', reason: 'who is acting? pass --user EMAIL or set ACADUS_USER (this knowledge base has no git user.email)' });
   if (opt('--statement').includes('FAIL')) fail({ status: 'failure', reason: 'result add: the run did not pass' });
   const tests = opt('--tests') || exported.tests[0].idea + '@' + exported.tests[0].version;
   fs.writeFileSync(path.join(here, 'statement.log'), opt('--statement'));

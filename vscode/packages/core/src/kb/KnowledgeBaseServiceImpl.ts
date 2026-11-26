@@ -688,7 +688,7 @@ export class KnowledgeBaseServiceImpl implements KnowledgeBaseService {
       `--statement=${statement}`,
     ];
     if (tests !== undefined && tests.trim() !== '') args.push(`--tests=${tests.trim()}`);
-    return this.run(args, KB_PLAN_TIMEOUT_MS, operation);
+    return this.asSomeone(args, operation);
   }
 
   async recordResultWithArgs(
@@ -698,7 +698,7 @@ export class KnowledgeBaseServiceImpl implements KnowledgeBaseService {
     this.requireFolderConnection('record a result');
     const problem = await this.recordResultProblem();
     if (problem !== undefined) throw new KnowledgeBaseError(problem);
-    return this.run(['ideation', 'result', 'add', ...addArgs], KB_PLAN_TIMEOUT_MS, operation);
+    return this.asSomeone(['ideation', 'result', 'add', ...addArgs], operation);
   }
 
   // --- Ideas: planning, feedback, trajectories, sessions --------------------------------------

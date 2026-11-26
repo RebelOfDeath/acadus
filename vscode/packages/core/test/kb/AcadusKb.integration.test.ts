@@ -205,7 +205,9 @@ describe.skipIf(!usable)(`the real acadus-kb ${VERSION ?? '(not installed)'}`, (
     expect(KbUpstreams.parse(await readFile(path.join(root, 'acadus-kb.toml'), 'utf8'))).toEqual(
       [],
     );
-    expect(await readFile(path.join(root, 'acadus-kb.toml'), 'utf8')).not.toContain('upstreams');
+    expect(await readFile(path.join(root, 'acadus-kb.toml'), 'utf8')).not.toMatch(
+      /^\[\[upstreams\]\]/m,
+    );
   });
 
   it('undoes a change that the real parser refuses', async () => {

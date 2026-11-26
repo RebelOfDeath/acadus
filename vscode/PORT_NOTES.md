@@ -479,3 +479,13 @@ Use `kind: difference` when VS Code forces a change. Use `kotlin-looks-wrong` wh
 - What differs or looks wrong: IntelliJ notifications have a title ("Result recorded", "Discuss a result"); VS Code messages have none.
 - What was done: The title is the start of the message (`Result recorded: Recorded <id>.`, `Discuss a result: <text>`). The confirmation keeps its title "Send the result as a turn", buttons "Send" and "Not now", and level `cost`.
 - Workstream: C6
+
+### Recording a result repeats with the git user when acadus-kb asks who is acting
+
+- Kind: difference
+- Area: IDX-20, IDX-23
+- Kotlin: `engine/kb/KnowledgeBaseService.kt:102` (`recordResult`, `recordResultWithArgs`)
+- TypeScript: `packages/core/src/kb/KnowledgeBaseServiceImpl.ts`
+- What differs or looks wrong: `ideation result add` records who acted, like `suggest`, `propose-edit`, `session new` and `say`. The plugin runs the other four through `asSomeone`, which answers "who is acting?" with the project's git `user.email` as `--user`. `recordResult` and `recordResultWithArgs` run the command once, so a knowledge base with no git user of its own (a linked folder outside a repository) refuses every result.
+- What was done: Both use the same retry. Without a git user the refusal comes back as it did. The arguments of the first call are the ones the Kotlin tests pin.
+- Workstream: C6

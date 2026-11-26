@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import { mkdir, readFile, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -202,6 +203,37 @@ describe('IdeationService.recordRunResult', () => {
       expect(await fake.lastStatement()).toBe(statement);
       expect(await lastResultAdd(fake)).toContain(`--statement=${statement}`);
     }
+  });
+
+  it('repeats the command with the git user when acadus-kb asks who is acting', async () => {
+    const { t, fake } = await setup();
+    execFileSync('git', ['init', '-q'], { cwd: t.root });
+    execFileSync('git', ['config', 'user.email', 'dev@example.org'], { cwd: t.root });
+
+    const res = await service(t).recordRunResult({
+      runId: RUN,
+      outcome: 'supports',
+      statement: 'NOUSER and so on',
+    });
+
+    expect(res.success).toBe(true);
+    const adds = (await fake.calls()).filter((c) => c.includes('add'));
+    expect(adds).toHaveLength(2);
+    expect(adds[0]?.some((a) => a.startsWith('--user'))).toBe(false);
+    expect(adds[1]?.at(-1)).toBe('--user=dev@example.org');
+  });
+
+  it('reports the refusal when there is no git user either', async () => {
+    const { t } = await setup();
+    execFileSync('git', ['init', '-q'], { cwd: t.root });
+    execFileSync('git', ['config', 'user.email', ''], { cwd: t.root });
+    const res = await service(t).recordRunResult({
+      runId: RUN,
+      outcome: 'supports',
+      statement: 'NOUSER',
+    });
+    expect(res.success).toBe(false);
+    expect(res.message).toContain('who is acting?');
   });
 
   it('passes the long form of tests as given', async () => {
