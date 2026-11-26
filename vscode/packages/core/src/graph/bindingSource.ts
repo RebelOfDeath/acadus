@@ -7,7 +7,7 @@ import type { CancellationToken } from '../contracts/cancellation';
  * `BindingParser`s that `ProvenanceGraphService.bindingParsers()` collects, of which the LaTeX one is the
  * only one that exists.
  *
- * The LaTeX engine (workstream C3) implements this and registers it under {@link BindingSourceKey}. Until it
+ * The LaTeX engine (workstream C3) implements this: its `LaTeXBindingParserKey` has the same id as {@link BindingSourceKey}. Until it
  * does, a rebuild finds no bindings. The source reads manuscripts through `Documents`, so unsaved text
  * counts, and it fills `renderedText` of value bindings from the generated values file.
  *
@@ -19,4 +19,8 @@ export interface BindingSource {
   parseAll(token?: CancellationToken): Promise<BindingParseResult>;
 }
 
-export const BindingSourceKey = serviceKey<BindingSource>('acadus.bindingSource');
+/**
+ * The id is the one workstream C3 declares for its binding parser (`LaTeXBindingParserKey` in `latex/BindingParser.ts`,
+ * whose `parseAll()` fits this interface), so the LaTeX engine's registration answers this key with no adapter.
+ */
+export const BindingSourceKey = serviceKey<BindingSource>('acadus.latex.bindingParser');
