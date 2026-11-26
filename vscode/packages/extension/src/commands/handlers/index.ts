@@ -61,4 +61,13 @@ export const HANDLER_SOURCES: readonly Source[] = [
     ['acadus.installAcadusExp', 'acadus.detectAcadusExp'],
     async () => (await import('../../exp/handlers')).expHandlers,
   ),
+  lazyHandlers<AcadusShell>(
+    [
+      'acadus.latex.validateToolchain',
+      'acadus.zotero.testConnection',
+      'acadus.rewrite.testConnection',
+      'acadus.agents.checkEngine',
+    ],
+    async () => (await import('../../checks/handlers')).checkHandlers,
+  ),
 ];
