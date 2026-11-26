@@ -88,7 +88,10 @@ const child = spawn(
     '--disable-workspace-trust',
     path.join(run, 'ws'),
   ],
-  { env: { ...process.env, ACADUS_SHOT_DIR: run }, stdio: 'ignore' },
+  {
+    env: { ...process.env, ACADUS_SHOT_DIR: run, ACADUS_FORBID_REAL_ENGINES: '1' },
+    stdio: 'ignore',
+  },
 );
 let browser;
 for (let i = 0; i < 100 && !browser; i++) {

@@ -2,7 +2,7 @@
   "name": "acadus",
   "displayName": "Acadus",
   "description": "Keeps a LaTeX research manuscript in step with the Python code that produced its results.",
-  "version": "0.0.1",
+  "version": "0.1.0",
   "publisher": "JetBrains-Research",
   "license": "Apache-2.0",
   "repository": {

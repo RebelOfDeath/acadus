@@ -6,6 +6,10 @@ All notable changes to the extension are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-11-27
+
+First release of the VS Code port of the Acadus PyCharm plugin. Every feature of the plugin is ported; the parity audits are in docs/audit/. Open issues and follow-up work are listed in docs/known-issues.md. Overleaf sync has known data-loss risks with binary files and Overleaf-only root files (OVL-10, OVL-05, OVL-04): keep a copy of the Overleaf project until they are fixed.
+
 ### Added
 
 - Repository scaffold: npm workspaces (`core`, `extension`, `webview-ui`, `test-fixtures`), TypeScript, esbuild, vitest, ESLint, Prettier.

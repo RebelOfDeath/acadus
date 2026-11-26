@@ -1,7 +1,7 @@
 {
   "name": "acadus-vscode",
   "private": true,
-  "version": "0.0.1",
+  "version": "0.1.0",
   "description": "Acadus for VS Code: keeps a LaTeX manuscript in step with the code that produced its results.",
   "license": "Apache-2.0",
   "engines": {
