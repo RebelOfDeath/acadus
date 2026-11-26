@@ -1,4 +1,9 @@
-import type { ServiceRegistration } from '@acadus/core';
+import {
+  createAgentRegistration,
+  registerAiServices,
+  registerConfigServices,
+  type ServiceRegistration,
+} from '@acadus/core';
 
 /**
  * Every service registration of the core areas, in one list. A workspace is built from this list, so a
@@ -12,5 +17,9 @@ import type { ServiceRegistration } from '@acadus/core';
  * Factories run on the first `get` and must not start work, so a long list costs nothing at activation.
  */
 export const CORE_REGISTRATIONS: readonly ServiceRegistration[] = [
-  // import { registerRunFormatServices } from '@acadus/core';  -> registerRunFormatServices,
+  // C4: the layered configuration, the agent service with its engines, the AI rewrite service.
+  registerConfigServices,
+  createAgentRegistration(),
+  registerAiServices,
+  // C1, C2, C3, C5, C6, C7, C8: add the registration of each area here when it lands on main.
 ];
