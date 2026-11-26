@@ -1,0 +1,13 @@
+import { performance } from 'node:perf_hooks';
+const t0 = performance.now();
+const { TreeSitterDetector } = await import('../src/treeSitterDetector.js');
+const { grammarWasm, runtimeWasm } = await import('../src/wasmPaths.js');
+const importMs = performance.now() - t0;
+const rss0 = process.memoryUsage().rss;
+const t1 = performance.now();
+const d = await TreeSitterDetector.create({ runtimeWasm, grammarWasm });
+const initMs = performance.now() - t1;
+const t2 = performance.now();
+d.detect('plt.savefig("a.png")\n');
+const firstParseMs = performance.now() - t2;
+console.log(JSON.stringify({ importMs: +importMs.toFixed(1), initMs: +initMs.toFixed(1), firstTinyParseMs: +firstParseMs.toFixed(1), rssDeltaMb: +((process.memoryUsage().rss - rss0) / 1048576).toFixed(1) }));
