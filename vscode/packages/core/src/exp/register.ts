@@ -1,6 +1,7 @@
 import type { ServiceRegistration } from '../contracts/workspace';
 import { AcadusExpCli, AcadusExpKey } from './AcadusExpCli';
 import { AcadusExpInstallerImpl, AcadusExpInstallerKey } from './AcadusExpInstaller';
+import { ExperimentPromotionImpl, ExperimentPromotionKey } from './ExperimentPromotion';
 import {
   ExperimentResultRecorderImpl,
   ExperimentResultRecorderKey,
@@ -29,6 +30,10 @@ export function createExpRegistration(options: ExpRegistrationOptions = {}): Ser
     registry.register(RunMonitorKey, (workspace) => new RunMonitorService(workspace));
     registry.register(AcadusExpInstallerKey, (workspace) => new AcadusExpInstallerImpl(workspace));
     registry.register(ExperimentServiceKey, (workspace) => new ExperimentServiceImpl(workspace));
+    registry.register(
+      ExperimentPromotionKey,
+      (workspace) => new ExperimentPromotionImpl(workspace),
+    );
     registry.register(
       ExperimentResultRecorderKey,
       (workspace) => new ExperimentResultRecorderImpl(workspace),
