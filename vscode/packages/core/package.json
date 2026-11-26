@@ -9,10 +9,10 @@
     "typecheck": "tsc -p tsconfig.json"
   },
   "devDependencies": {
-    "@acadus/test-fixtures": "*",
-    "yaml": "^2.9.1"
+    "@acadus/test-fixtures": "*"
   },
   "dependencies": {
+    "yaml": "^2.9.1",
     "zod": "^4.6.7"
   },
   "sideEffects": false,
