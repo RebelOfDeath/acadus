@@ -503,9 +503,22 @@
         }
       },
       {
+        "id": "acadus.agent-tools",
+        "title": "Agent Tools",
+        "order": 12,
+        "properties": {
+          "acadus.mcp.braveMode": {
+            "type": "boolean",
+            "default": false,
+            "scope": "machine",
+            "markdownDescription": "Run Acadus agent tools that execute code or publish without asking first. Only your user settings count: a value in `.vscode/settings.json` is ignored."
+          }
+        }
+      },
+      {
         "id": "acadus.editor",
         "title": "Editor",
-        "order": 12,
+        "order": 13,
         "properties": {
           "acadus.editor.codeLens": {
             "type": "string",
@@ -527,7 +540,7 @@
       },
       {
         "title": "PDF Viewer",
-        "order": 12,
+        "order": 14,
         "properties": {
           "acadus.pdf.followCaret": {
             "type": "boolean",
@@ -2198,6 +2211,12 @@
         "url": "./dist/resources/schemas/acadus-manifest.schema.json"
       }
     ],
+    "mcpServerDefinitionProviders": [
+      {
+        "id": "acadus.mcpServers",
+        "label": "Acadus"
+      }
+    ],
     "customEditors": [
       {
         "viewType": "acadus.pdfViewer",
@@ -2225,6 +2244,7 @@
     "@acadus/core": "*",
     "@acadus/test-fixtures": "*",
     "@acadus/webview-ui": "*",
+    "@modelcontextprotocol/sdk": "^1.32.2",
     "@types/mocha": "^10.0.10",
     "@types/vscode": "1.101.0",
     "@vscode/test-electron": "^3.1.0",

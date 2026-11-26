@@ -69,8 +69,8 @@ describe('the settings registry against docs/parity/settings.md', () => {
   const rows = parseDraftTable();
   const properties = parseDraftJson();
 
-  it('reads the 41 rows of the draft table', () => {
-    expect(rows).toHaveLength(41);
+  it('reads the 42 rows of the draft table', () => {
+    expect(rows).toHaveLength(42);
   });
 
   it('has exactly the keys of the draft, in its order', () => {
@@ -153,7 +153,8 @@ describe('the registry itself', () => {
       const def = SETTINGS[key];
       expect(def.description.length, key).toBeGreaterThan(10);
       expect(def.description, key).not.toMatch(/[–—]| -- /);
-      expect(def.origin.kotlin, key).toMatch(/^Acadus\w+\.\w+/);
+      // `acadus.mcp.braveMode` stands for the MCP Server plugin's switch (AGT-25), which Acadus read by reflection.
+      expect(def.origin.kotlin, key).toMatch(/^(Acadus\w+|McpServerSettings)\.\w+/);
     }
   });
 

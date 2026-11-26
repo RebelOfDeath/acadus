@@ -120,7 +120,7 @@
   "configuration": [
     {
       "title": "PDF Viewer",
-      "order": 12,
+      "order": 14,
       "properties": {
         "acadus.pdf.followCaret": {
           "type": "boolean",

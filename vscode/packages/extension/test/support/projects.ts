@@ -1,9 +1,9 @@
-import { access, writeFile } from 'node:fs/promises';
+import { access, mkdir, writeFile } from 'node:fs/promises';
 import { execFile } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { promisify } from 'node:util';
-import type { TempProject } from '@acadus/core/testing';
+import { createTempProject, type TempProject } from '@acadus/core/testing';
 
 export const exec = promisify(execFile);
 
@@ -72,5 +72,27 @@ with open("results/metrics.json", "w") as f:
  */
 export async function withPdf(project: TempProject): Promise<TempProject> {
   await writeFile(project.resolve('main.pdf'), '%PDF-1.4\n');
+  return project;
+}
+
+/**
+ * The iris example of the plugin with stand-ins for its producers and the built-in runner, or `undefined`
+ * when there is no plugin checkout. The suites of the features that need a project with real artifacts
+ * (iris, editor, mcp) open it.
+ */
+export async function irisProject(): Promise<TempProject | undefined> {
+  const plugin = await pluginCheckout();
+  if (!plugin) return undefined;
+  const project = await createTempProject(
+    path.join(plugin, 'examples', 'iris-classification'),
+    hostile,
+  );
+  await writeFile(project.resolve('scripts', 'eda.py'), FAKE_EDA);
+  await writeFile(project.resolve('scripts', 'train.py'), FAKE_TRAIN);
+  await mkdir(project.resolve('.vscode'), { recursive: true });
+  await writeFile(
+    project.resolve('.vscode', 'settings.json'),
+    JSON.stringify({ 'acadus.runner.kind': 'built-in', 'acadus.latex.pdfSync': 'off' }),
+  );
   return project;
 }

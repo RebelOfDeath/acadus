@@ -39,7 +39,7 @@
     {
       "id": "acadus.editor",
       "title": "Editor",
-      "order": 12,
+      "order": 13,
       "properties": {
         "acadus.editor.codeLens": {
           "type": "string",

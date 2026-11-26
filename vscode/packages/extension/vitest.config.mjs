@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { defineProject } from 'vitest/config';
+import { configDefaults, defineProject } from 'vitest/config';
 import { areasVitePlugin } from '../../scripts/areas-module.mjs';
 
 // Pure tests of the extension's logic. The editor API is not available here: modules that import it
@@ -13,5 +13,7 @@ export default defineProject({
   test: {
     name: 'extension',
     include: ['test/unit/**/*.test.ts'],
+    // Opt-in tests that call real tools: vitest.integration.config.mjs.
+    exclude: [...configDefaults.exclude, '**/*.integration.test.ts'],
   },
 });
