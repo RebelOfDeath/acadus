@@ -176,7 +176,8 @@ class CrossIdeProjectTest : HeavyPlatformTestCase() {
 
     /** An Overleaf push to a local bare repository: leaves `.acadus/overleaf-shadow/` and the synced commit. */
     private fun overleafPush() {
-        val remote = Files.createTempDirectory("crosside-overleaf").toFile()
+        // Next to the project, so the TypeScript side finds it through the URL in `.idea/acadus.xml`.
+        val remote = File(projectDir.parentFile, "overleaf").also { it.deleteRecursively(); it.mkdirs() }
         val bare = File(remote, "remote.git")
         git("init", "-q", "--bare", "-b", "main", bare.path, dir = remote)
         // The remote starts with the manuscript's main.tex, as an Overleaf project that already has a paper.
