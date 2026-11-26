@@ -2,7 +2,12 @@ import { execFile } from 'node:child_process';
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { promisify } from 'node:util';
-import type { AcadusWorkspace, PlatformServices, ServiceRegistration } from '../../src/contracts';
+import type {
+  AcadusWorkspace,
+  PlatformServices,
+  Resources,
+  ServiceRegistration,
+} from '../../src/contracts';
 import { FileDocuments, NodeEnvironment, NodeFileSystem, NodeProcessRunner } from '../../src/node';
 import { createTestWorkspace, sourceResources, type TestPlatform } from '../../src/testing';
 
@@ -40,7 +45,7 @@ export function createRealWorkspace(
       documents: new FileDocuments(fs),
       process: new NodeProcessRunner(env),
       env,
-      ...(options.resources ? { resources: sourceResources() } : {}),
+      ...(options.resources ? { resources: bundledResources() } : {}),
       ...options.platform,
     },
   });
@@ -147,4 +152,28 @@ export class FakeOverleafRemote {
   async head(): Promise<string> {
     return (await git(this.dir, 'rev-parse', 'main')).trim();
   }
+}
+
+/** The text standing in for `latex/acadus.sty` (a resource of the LaTeX workstream) when the real folder does not have it yet. */
+export const STAND_IN_ACADUS_STY =
+  '\\ProvidesPackage{acadus}\n% stand-in for the bundled acadus.sty\n';
+
+/**
+ * The bundled resources of `packages/core/resources/`, plus a stand-in `latex/acadus.sty` when that file is
+ * not there (the LaTeX workstream copies it). Everything else is the real file.
+ */
+export function bundledResources(): Resources {
+  const base = sourceResources();
+  return {
+    path: (relative) => base.path(relative),
+    readText: async (relative) => {
+      try {
+        return await base.readText(relative);
+      } catch (error) {
+        if (relative === 'latex/acadus.sty') return STAND_IN_ACADUS_STY;
+        throw error;
+      }
+    },
+    list: (relativeDir) => base.list(relativeDir),
+  };
 }
