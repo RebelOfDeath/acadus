@@ -363,6 +363,10 @@ a:hover,
   text-transform: uppercase;
 }
 
+.acadus-grid__header--hidden {
+  display: none;
+}
+
 .acadus-grid__heading-cell {
   display: flex;
   min-width: 0;

@@ -60,6 +60,8 @@ export interface TableProps<Row> {
   /** Shown instead of the rows when there are none. */
   empty?: ComponentChildren;
   rowHeight?: number;
+  /** Leave out the heading row, for a list of one column. */
+  hideHeader?: boolean;
   /** Class for a row, for example to dim finished runs. */
   rowClass?: (row: Row) => string | undefined;
 }
@@ -75,6 +77,7 @@ const HEADER_HEIGHT = 22;
  */
 export function Table<Row>(props: TableProps<Row>) {
   const { rowKey, multiple = false, rowHeight = 24 } = props;
+  const headerHeight = props.hideHeader ? 0 : HEADER_HEIGHT;
   const id = useId();
   const viewport = useRef<HTMLDivElement>(null);
   const grid = useRef<HTMLDivElement>(null);
@@ -138,7 +141,7 @@ export function Table<Row>(props: TableProps<Row>) {
     count: rows.length,
     rowHeight,
     scrollTop: scroll.top,
-    viewportHeight: Math.max(0, scroll.height - HEADER_HEIGHT),
+    viewportHeight: Math.max(0, scroll.height - headerHeight),
   });
 
   // Keep the active row in view.
@@ -151,7 +154,7 @@ export function Table<Row>(props: TableProps<Row>) {
       rowHeight,
       scrollTop: element.scrollTop,
       viewportHeight: element.clientHeight,
-      stickyTop: HEADER_HEIGHT,
+      stickyTop: headerHeight,
     });
     if (top !== undefined) element.scrollTop = top;
   }, [activeIndex, rowHeight]);
@@ -168,10 +171,7 @@ export function Table<Row>(props: TableProps<Row>) {
     )
       return;
     const modifiers = { shift: event.shiftKey, toggle: event.ctrlKey || event.metaKey };
-    const page = Math.max(
-      1,
-      Math.floor(Math.max(0, scroll.height - HEADER_HEIGHT) / rowHeight) - 1,
-    );
+    const page = Math.max(1, Math.floor(Math.max(0, scroll.height - headerHeight) / rowHeight) - 1);
     let next: SelectionState | undefined;
     switch (event.key) {
       case 'ArrowDown':
@@ -293,7 +293,11 @@ export function Table<Row>(props: TableProps<Row>) {
         }}
       >
         <div class="acadus-grid__content" style={{ minWidth: `${totalWidth}px` }}>
-          <div class="acadus-grid__header" role="row" aria-rowindex={1}>
+          <div
+            class={cx('acadus-grid__header', props.hideHeader && 'acadus-grid__header--hidden')}
+            role="row"
+            aria-rowindex={1}
+          >
             {columns.map((column, index) => {
               const sorted = props.sort?.column === column.id ? props.sort.direction : undefined;
               const sortable = column.sortValue !== undefined && props.onSortChange !== undefined;

@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'preact/hooks';
-import { Banner } from '../../kit/components/Banner';
 import { EmptyState } from '../../kit/components/EmptyState';
 import { Icon, type IconTone } from '../../kit/components/Icon';
 import { IconButton } from '../../kit/components/IconButton';
@@ -23,7 +22,7 @@ import type {
   ZoteroProtocol,
 } from './protocol';
 
-const plural = (n: number, noun: string) => `${n} ${noun}${n === 1 ? '' : 's'}`;
+const plural = (n: number, noun: string, many = `${noun}s`) => `${n} ${n === 1 ? noun : many}`;
 
 function itemIcon(itemType: string): string {
   switch (itemType) {
@@ -457,6 +456,7 @@ export function ZoteroApp() {
                 <PaneHeader title={header} id="zot-items-header" />
                 <Table
                   label="Items"
+                  hideHeader
                   columns={columns}
                   rows={itemRows}
                   rowKey={(item) => item.key}
@@ -512,13 +512,9 @@ export function ZoteroApp() {
                     </>
                   }
                 />
-                {conflicts > 0 ? (
-                  <Banner tone="warning">
-                    {plural(conflicts, 'entry')} changed outside Acadus.
-                  </Banner>
-                ) : null}
                 <Table
                   label="References in the bibliography"
+                  hideHeader
                   columns={trackedColumns}
                   rows={tracked?.entries ?? []}
                   rowKey={(t) => t.zoteroKey}

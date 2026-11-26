@@ -47,7 +47,7 @@ const LIST_COLUMNS: Column<ExperimentRow>[] = [
     id: 'id',
     header: 'Experiment',
     flex: 2,
-    minWidth: 100,
+    minWidth: 84,
     render: (row) => <strong>{row.id}</strong>,
     sortValue: (row) => row.id,
   },

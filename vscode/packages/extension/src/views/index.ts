@@ -48,6 +48,17 @@ function watchFiles(root: string, glob: string, onChange: () => void): Disposabl
   };
 }
 
+export interface RegisteredViews extends vscode.Disposable {
+  /** What the integration tests look at. Not part of the extension's API. */
+  readonly testing: {
+    readonly hub: ProjectHub;
+    readonly provenance: ProvenanceTreeProvider;
+    readonly issues: IssuesTreeProvider;
+    readonly issuesView: vscode.TreeView<unknown>;
+    readonly provenanceView: vscode.TreeView<unknown>;
+  };
+}
+
 /**
  * Registers the sidebar views of Acadus: the Provenance and Issues trees, and the Overview, Runs, Experiments and
  * Zotero webview views, with their commands and the Problems panel diagnostics. Everything refreshes from the
@@ -56,7 +67,7 @@ function watchFiles(root: string, glob: string, onChange: () => void): Disposabl
 export function registerViews(
   host: ViewsHost,
   options: { regenerate?: CommandContext['regenerate'] } = {},
-): vscode.Disposable {
+): RegisteredViews {
   const disposables: { dispose(): void }[] = [];
   const own = <T extends { dispose(): void }>(item: T): T => {
     disposables.push(item);
@@ -74,10 +85,15 @@ export function registerViews(
     focusZoteroSearch: () => focusSearch.fire(),
     ...(options.regenerate ? { regenerate: options.regenerate } : {}),
   };
-  const env: ControllerEnvironment = {
-    log: host.log,
+  /** The environment of one view: its log lines carry the view id. */
+  const envFor = (viewId: string): ControllerEnvironment => ({
+    log: {
+      info: (message) => host.log.info(`${viewId}: ${message}`),
+      warn: (message) => host.log.warn(`${viewId}: ${message}`),
+      error: (message) => host.log.error(`${viewId}: ${message}`),
+    },
     execute: (id, args) => vscode.commands.executeCommand(id, ...args),
-  };
+  });
 
   // Trees.
   own(host.claimView('acadus.provenance'));
@@ -122,20 +138,21 @@ export function registerViews(
     string,
     (webview: vscode.Webview) => { dispose(): void; setVisible(v: boolean): void }
   > = {
-    'acadus.overview': (webview) => new OverviewController(webview, env, hub).start(),
+    'acadus.overview': (webview) =>
+      new OverviewController(webview, envFor('acadus.overview'), hub).start(),
     'acadus.runs': (webview) =>
-      new RunsController(webview, env, {
+      new RunsController(webview, envFor('acadus.runs'), {
         hub,
         hints,
         watchRuns: (root, onChange) => watchFiles(root, '.acadus/runs/*.json', onChange),
       }).start(),
     'acadus.experiments': (webview) =>
-      new ExperimentsController(webview, env, {
+      new ExperimentsController(webview, envFor('acadus.experiments'), {
         hub,
         watchExperiments: (root, onChange) => watchFiles(root, '.acadus/experiments/**', onChange),
       }).start(),
     'acadus.zotero': (webview) =>
-      new ZoteroController(webview, env, {
+      new ZoteroController(webview, envFor('acadus.zotero'), {
         hub,
         onReload: (listener) => reload.event(listener),
         onFocusSearch: (listener) => focusSearch.event(listener),
@@ -170,6 +187,13 @@ export function registerViews(
         .splice(0)
         .reverse()
         .forEach((d) => d.dispose()),
+    testing: {
+      hub,
+      provenance,
+      issues,
+      issuesView: issuesView as vscode.TreeView<unknown>,
+      provenanceView: provenanceView as vscode.TreeView<unknown>,
+    },
   };
 }
 
@@ -178,7 +202,7 @@ export function registerViews(
  * shell's command registry takes the handlers, its workspace manager is the workspace source, and the ports come
  * from the core services that are registered in each workspace.
  */
-export function activateViews(shell: AcadusShell): vscode.Disposable {
+export function activateViews(shell: AcadusShell): RegisteredViews {
   const host: ViewsHost = {
     context: shell.context,
     log: shell.log,
