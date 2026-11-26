@@ -9,7 +9,7 @@ import {
   type ProvenanceGraph,
   type StaleStatus,
 } from '@acadus/core';
-import { createTestWorkspace } from '@acadus/core/testing';
+import { createTestWorkspace, type ScriptedPrompts } from '@acadus/core/testing';
 import { registerViews, type RegisteredViews } from '../../src/views';
 import { defaultPorts } from '../../src/views/defaultPorts';
 import type { ViewPorts } from '../../src/views/ports';
@@ -35,6 +35,8 @@ import {
 export interface HarnessApi {
   readonly views: RegisteredViews;
   readonly root: string;
+  /** The prompts of the fake workspace, for scripting answers. */
+  readonly prompts: ScriptedPrompts;
   readonly log: string[];
   readonly calls: { name: string; args: unknown[] }[];
   /** Replace the staleness and tell the views, as a recompute would. */
@@ -228,6 +230,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<Harnes
   return {
     views,
     root,
+    prompts: platform.prompts,
     log,
     calls,
     graph,

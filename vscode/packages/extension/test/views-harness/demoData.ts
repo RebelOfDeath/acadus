@@ -19,36 +19,40 @@ import type {
  * the bindings are found in the real manuscript so that opening one lands on a real line.
  */
 
-export const ARTIFACTS = {
-  eda: [
-    { id: 'fig_pairplot', kind: 'figure', path: 'figures/eda_pairplot.pdf' },
-    {
-      id: 'eda_n_samples',
-      kind: 'value',
-      path: 'results/eda_summary.json',
-      selector: '$.n_samples',
-    },
-  ],
-  train: [
-    { id: 'fig_loss', kind: 'figure', path: 'figures/training_loss.pdf' },
-    { id: 'acc', kind: 'value', path: 'results/metrics.json', selector: '$.accuracy' },
-    { id: 'f1', kind: 'value', path: 'results/metrics.json', selector: '$.f1' },
-    { id: 'precision', kind: 'value', path: 'results/metrics.json', selector: '$.precision' },
-  ],
-} as const;
-
+/**
+ * The graph for a manuscript: every id it binds is declared (the ids of `eda_` and `fig_pairplot` by the producer
+ * `eda`, the others by `train`), plus one binding to an id that no producer declares.
+ */
 export function demoGraph(manuscript: string): ProvenanceGraph {
   const bindings: ProvenanceGraph['bindings'] = [];
-  for (const match of manuscript.matchAll(/\\acadusvalue\{([A-Za-z0-9_]+)\}/g)) {
-    const id = match[1] as string;
+  const kinds = new Map<string, 'figure' | 'value'>();
+  const add = (id: string, kind: 'figure' | 'value', index: number, length: number) => {
+    kinds.set(id, kind);
     bindings.push({
       artifactId: id,
       manuscriptPath: 'paper/main.tex',
-      startOffset: match.index,
-      endOffset: match.index + match[0].length,
-      kind: 'value',
+      startOffset: index,
+      endOffset: index + length,
+      kind,
     });
+  };
+  for (const match of manuscript.matchAll(/\\acadusvalue\{([A-Za-z0-9_]+)\}/g)) {
+    add(match[1] as string, 'value', match.index, match[0].length);
   }
+  for (const match of manuscript.matchAll(/% acadus:figure id=([A-Za-z0-9_]+)/g)) {
+    add(match[1] as string, 'figure', match.index, match[0].length);
+  }
+  const artifact = (id: string): ProvenanceGraph['producers'][number]['artifacts'][number] =>
+    kinds.get(id) === 'figure'
+      ? { id, kind: 'figure', path: `figures/${id}.pdf` }
+      : {
+          id,
+          kind: 'value',
+          path: id.startsWith('eda_') ? 'results/eda_summary.json' : 'results/metrics.json',
+          selector: `$.${id}`,
+        };
+  const ids = [...kinds.keys()];
+  const mine = (id: string) => id.startsWith('eda_') || id === 'fig_pairplot';
   // A binding to an id the manifest does not declare, at the start of the document body.
   const body = manuscript.indexOf('\\begin{document}');
   bindings.push({
@@ -65,7 +69,7 @@ export function demoGraph(manuscript: string): ProvenanceGraph {
         script: 'scripts/eda.py',
         interpreter: 'project',
         inputs: ['data/iris.csv'],
-        artifacts: ARTIFACTS.eda.map((a) => ({ ...a })),
+        artifacts: ids.filter(mine).map(artifact),
         args: [],
         env: {},
         tests: [],
@@ -75,7 +79,7 @@ export function demoGraph(manuscript: string): ProvenanceGraph {
         script: 'scripts/train.py',
         interpreter: 'project',
         inputs: ['data/iris.csv', 'scripts/train.py'],
-        artifacts: ARTIFACTS.train.map((a) => ({ ...a })),
+        artifacts: ids.filter((id) => !mine(id)).map(artifact),
         args: [],
         env: {},
         tests: [],

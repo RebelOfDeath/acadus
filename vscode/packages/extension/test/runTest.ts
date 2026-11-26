@@ -1,7 +1,8 @@
 // Starts VS Code with the extension and runs the suites in test/suite/ inside it, one window per suite.
 //
 // Suites (see SUITES below): `active` (a folder with a manifest), `inactive` (a folder without one),
-// `multiroot` (a workspace file with several folders), `import` (a PyCharm project).
+// `multiroot` (a workspace file with several folders), `import` (a PyCharm project), `views` (the sidebar views
+// over fake services, in the iris example).
 //
 // Environment:
 //   ACADUS_VSCODE_PATH     use this VS Code executable instead of downloading one
@@ -39,6 +40,8 @@ interface SuiteDefinition {
   open(): Promise<Opened | undefined>;
   /** Written to the user settings of the test window (settings that a folder cannot hold). */
   readonly userSettings?: Record<string, unknown>;
+  /** Run the views harness (test/views-harness) instead of the extension. See scripts/prepare-views-harness.mjs. */
+  readonly harness?: boolean;
 }
 
 /** The checkout of the Kotlin plugin, which holds the example projects. `ACADUS_PLUGIN_PATH` overrides the search. */
@@ -197,6 +200,56 @@ const SUITES: readonly SuiteDefinition[] = [
     },
   },
   {
+    name: 'views',
+    harness: true,
+    async open() {
+      const plugin = await pluginCheckout();
+      if (!plugin) return undefined;
+      const project = await createTempProject(
+        path.join(plugin, 'examples', 'iris-classification'),
+        hostile,
+      );
+      // Run records for the Runs view: one that finished, one that failed with an error file, one still running.
+      await mkdir(project.resolve('.acadus', 'runs'), { recursive: true });
+      const record = (id: string, extra: Record<string, unknown>) =>
+        writeFile(
+          project.resolve('.acadus', 'runs', `${id}.json`),
+          JSON.stringify({
+            schema_version: 2,
+            run_id: id,
+            producer_id: 'train',
+            runner: 'built-in',
+            state_history: [],
+            script: 'scripts/train.py',
+            ...extra,
+          }),
+        );
+      await record('train-ok', {
+        state: 'finished',
+        timestamp: '2026-11-26T10:00:00Z',
+        exit_code: 0,
+        duration_ms: 900,
+      });
+      await record('train-bad', {
+        state: 'failed',
+        timestamp: '2026-11-26T11:00:00Z',
+        exit_code: 2,
+        duration_ms: 400,
+        stderr_file: 'train-bad.err',
+      });
+      await writeFile(
+        project.resolve('.acadus', 'runs', 'train-bad.err'),
+        'Traceback: it failed\n',
+      );
+      await record('train-live', {
+        state: 'running',
+        runner: 'acadus-exp',
+        timestamp: '2026-11-26T12:00:00Z',
+      });
+      return { target: project.dir, projects: [project] };
+    },
+  },
+  {
     name: 'import',
     async open() {
       const project = await createTempProject(path.join(fixturesRoot, 'pycharm-project'), hostile);
@@ -204,6 +257,14 @@ const SUITES: readonly SuiteDefinition[] = [
     },
   },
 ];
+
+/** The views harness as an extension folder (see scripts/prepare-views-harness.mjs). */
+async function prepareHarness(): Promise<string> {
+  const { stdout } = await exec(process.execPath, [
+    path.join(repoRoot, 'scripts', 'prepare-views-harness.mjs'),
+  ]);
+  return stdout.trim().split('\n').at(-1) ?? '';
+}
 
 async function runSuite(definition: SuiteDefinition): Promise<void> {
   const userData = await mkdtemp(path.join(os.tmpdir(), 'acadus-vscode-user-'));
@@ -226,9 +287,14 @@ async function runSuite(definition: SuiteDefinition): Promise<void> {
         ? { vscodeExecutablePath: executable }
         : { version: process.env['ACADUS_VSCODE_VERSION'] ?? minimumVersion() }),
       cachePath: path.join(repoRoot, '.vscode-test'),
-      extensionDevelopmentPath,
+      extensionDevelopmentPath: definition.harness
+        ? await prepareHarness()
+        : extensionDevelopmentPath,
       extensionTestsPath: path.join(__dirname, 'suite', 'index.js'),
-      extensionTestsEnv: { ACADUS_SUITE: definition.name },
+      extensionTestsEnv: {
+        ACADUS_SUITE: definition.name,
+        ...(definition.harness ? { ACADUS_HARNESS_PROJECT: opened.target } : {}),
+      },
       launchArgs: [
         opened.target,
         '--disable-extensions',
