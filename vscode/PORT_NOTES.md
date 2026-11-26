@@ -729,3 +729,13 @@ Use `kind: difference` when VS Code forces a change. Use `kotlin-looks-wrong` wh
 - What differs or looks wrong: The Kotlin benchmark runs only with `ACADUS_BENCH=1` and has no assertion about time.
 - What was done: The port always runs (about a second) and fails when a warm pass takes more than 500 ms, a cold one more than 3 seconds, or when one pass lists a folder more than once (one walk per pass). With `ACADUS_BENCH=1` it prints the timings. On the Kotlin shape (10 producers, 20 artifacts, 20 CSV inputs matched by one glob, 5,000 files in `.venv`, version 1 fingerprints) a pass took about 28 ms warm and 32 ms cold, with 109 folders listed per pass (one walk), on the development machine (macOS, Node 24). The Kotlin figure was not measured: the plugin's test needs the IDE.
 - Workstream: C2
+
+### FIXED: summary files in the jobs folder are counted as unreadable records
+
+- Kind: kotlin-looks-wrong
+- Area: AGT-52, DSK-13, decision L1
+- Kotlin: `mcp/AgentsToolset.kt` (`AgentsOps.jobs`, the `listFiles` filter on the `json` extension)
+- TypeScript: `packages/core/src/agents/AgentsOps.ts`
+- What differs or looks wrong: The implementation workflow writes `<job id>.summary.json` next to the job records. `acadus_agent_jobs` reads every `*.json` file as a record, so each summary is counted in `unreadable`.
+- What was done: FIXED. `AgentsOps.jobs` skips names that end in `.summary.json` (the folder has no other reader in core). Tests in `test/agents/agentsOps.test.ts` and `test/implementation/callers.test.ts`. The plugin needs the same filter.
+- Workstream: C4
