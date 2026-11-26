@@ -12,6 +12,8 @@ const FILES: Readonly<Record<string, string>> = {
   iris: 'iris.test.js',
   overleaf: 'overleaf.test.js',
   views: 'views.test.js',
+  startup: 'startup.test.js',
+  exp: 'exp.test.js',
 };
 
 /** Entry point that VS Code calls inside the extension host. */

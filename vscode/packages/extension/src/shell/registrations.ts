@@ -1,5 +1,7 @@
 import {
   createAgentRegistration,
+  registerExecServices,
+  registerExpServices,
   InterpreterLocatorKey,
   ManifestReaderKey,
   type ServiceKey,
@@ -97,7 +99,8 @@ export const CORE_REGISTRATIONS: readonly ServiceRegistration[] = [
   registerKbServices,
   registerTrajectoryServices,
   registerIdeationServices,
-  // C5: the runners (built-in, acadus-exp) and the experiment services.
+  // C5: the execution service with the built-in runner, and the acadus-exp services (CLI, targets, run monitor,
+  // installer, experiments).
   registerExecServices,
   registerExpServices,
 ];

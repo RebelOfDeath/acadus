@@ -12,24 +12,20 @@ import { RecordingWindow, getExtension, waitFor } from './util';
 /**
  * A temporary copy of the iris-classification example with stand-ins for its two producers (no numpy or
  * matplotlib needed). Runs through the real command, the real propagation service and the built-in runner.
- * Needs the execution service of workstream C5; without it the suite reports that and stops.
  */
 describe('Regenerate All Stale Artifacts on the iris-classification example', () => {
   let workspace: AcadusWorkspace;
   let window: RecordingWindow;
   let restore: { dispose(): void } | undefined;
 
-  before(async function () {
+  before(async () => {
     const extension = getExtension();
     await waitFor(() => extension.isActive, 30_000);
     await extension.exports.shell.workspaces.ready;
     const found = extension.exports.shell.workspaces.list()[0];
     assert.ok(found, 'the example is a tracked Acadus workspace');
     workspace = found;
-    if (!workspace.has(ExecutionServiceKey)) {
-      console.log('SKIPPED: no ExecutionService is registered yet (workstream C5).');
-      return this.skip();
-    }
+    assert.ok(workspace.has(ExecutionServiceKey), 'the execution service of C5 is registered');
     window = new RecordingWindow();
     // Approve every proposed rewrite.
     window.answer = (request) => (request.modal ? request.buttons[0]?.title : undefined);
@@ -58,6 +54,48 @@ describe('Regenerate All Stale Artifacts on the iris-classification example', ()
     );
     const stale = await workspace.get(StalenessDetectorKey).allStale();
     assert.ok(stale.length > 0, 'nothing was produced in this copy yet');
+  });
+
+  it('offers to install acadus-exp or use the built-in runner when acadus-exp is missing, and switches only on the click', async function () {
+    this.timeout(60_000);
+    const { settings } = workspace.platform;
+    await settings.update('acadus.runner.kind', 'acadus-exp', 'workspace');
+    // A configured path that does not exist is never replaced by another executable.
+    await settings.update('acadus.runner.acadusExpExecutable', '/no/such/acadus-exp', 'workspace');
+    window.messages.length = 0;
+    window.answer = (request) =>
+      request.message.startsWith('acadus-exp is not installed')
+        ? 'Use the built-in runner'
+        : undefined;
+    try {
+      await vscode.commands.executeCommand('acadus.regenerateAllStale');
+      const missing = window.messages.find((m) =>
+        m.message.startsWith('acadus-exp is not installed'),
+      );
+      assert.ok(missing, window.texts().join('\n---\n'));
+      assert.equal(missing.severity, 'error');
+      assert.deepEqual(
+        missing.buttons.map((b) => b.title),
+        ['Install acadus-exp', 'Use the built-in runner', 'Open Acadus Settings'],
+      );
+      await waitFor(() => settings.get('acadus.runner.kind') === 'built-in', 10_000);
+      assert.equal(
+        settings.inspect('acadus.runner.kind').user,
+        undefined,
+        'only the folder value changed',
+      );
+      await waitFor(
+        () =>
+          window
+            .texts()
+            .some((t) => t.startsWith('The built-in runner is selected for this project')),
+        10_000,
+      );
+    } finally {
+      await settings.update('acadus.runner.acadusExpExecutable', undefined, 'workspace');
+      await settings.update('acadus.runner.kind', 'built-in', 'workspace');
+      window.answer = (request) => (request.modal ? request.buttons[0]?.title : undefined);
+    }
   });
 
   it('runs both producers, writes the values file, records the runs and leaves nothing stale', async function () {

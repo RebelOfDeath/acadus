@@ -94,8 +94,22 @@ describe('Pull from and Push to Overleaf', () => {
       blocked.buttons.map((b) => b.title),
       ['Pull from Overleaf'],
     );
-    // The Pull command ran and the review was offered; accepting it applies the remote text.
-    await waitFor(() => window.diffs.length > 0, 20_000);
+    // The Pull command ran and opened the review editor; accept the change in it and apply.
+    const reviewTabs = () =>
+      vscode.window.tabGroups.all
+        .flatMap((group) => group.tabs)
+        .filter(
+          (tab) =>
+            tab.input instanceof vscode.TabInputWebview &&
+            tab.input.viewType.endsWith('acadus.review'),
+        );
+    await waitFor(() => reviewTabs().length === 1, 30_000);
+    // Commands for the page are dropped until its script runs, and accepting is idempotent: repeat it.
+    for (let i = 0; i < 12; i += 1) {
+      await vscode.commands.executeCommand('acadus.review.acceptHunk');
+      await new Promise((resolve) => setTimeout(resolve, 250));
+    }
+    await vscode.commands.executeCommand('acadus.review.apply');
     for (let i = 0; i < 80; i += 1) {
       if ((await readFile(local('main.tex'), 'utf8')) === 'Remote edit of main.\n') break;
       await new Promise((resolve) => setTimeout(resolve, 250));

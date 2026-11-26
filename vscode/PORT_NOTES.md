@@ -1431,3 +1431,32 @@ Use `kind: difference` when VS Code forces a change. Use `kotlin-looks-wrong` wh
 - What differs or looks wrong: A sidebar is too narrow for two columns.
 - What was done: The panes are stacked (collections, items, the references in the `.bib` file) with draggable dividers. The library picker, the search field, the texts and the behaviour (REF-25 to REF-30) are the plugin's. Collections of all libraries load when the view opens, as in the plugin.
 - Workstream: E4
+### Startup compile honours the PDF sync mode and skips a missing engine
+
+- Kind: difference
+- Area: XC-51, MAN-50
+- Kotlin: `startup/AcadusStartupActivity.kt` (`maybeCompileIfNoPdf`)
+- TypeScript: `packages/extension/src/latex/startupCompile.ts`, `packages/extension/src/shell/startup.ts`
+- What differs or looks wrong: The plugin compiles at project open when the root document has no PDF, whatever the PDF sync mode, and a missing LaTeX engine ends in a failure notification on every open.
+- What was done: The compile starts only when the PDF sync mode is not `off` and a LaTeX engine is installed; otherwise the reason goes to the `Acadus` log. A project without a LaTeX manuscript still does nothing.
+- Workstream: E1
+
+### Manifest and graph problems in the Problems panel
+
+- Kind: difference
+- Area: PRV-35, XC-04
+- Kotlin: `engine/ProvenanceGraphService.kt` (`publishProblems`)
+- TypeScript: `packages/extension/src/problems/`
+- What differs or looks wrong: The plugin shows problems in a notification and the Issues tab only. A `ManifestProblem` has a message and a file but no position.
+- What was done: After every graph rebuild the problems become diagnostics of the collection `Acadus manifest`. The line comes from the manifest text: the producer or artifact the message names (including the keys of a `values` block and a producer's index in the list), a cycle's first producer, or the line of the YAML syntax error; anything else goes to the first line. Problems in other files go to their first line. The notification stays.
+- Workstream: E1
+
+### Reports of the target and the run logs
+
+- Kind: difference
+- Area: RUN-36, ACT-55
+- Kotlin: `ui/TargetPicker.kt`
+- TypeScript: `packages/extension/src/exp/targetAdapter.ts`, `packages/extension/src/run/handlers.ts`
+- What differs or looks wrong: Regenerate and Propagate asked for a target only through the Kotlin dialog.
+- What was done: Regenerate and Propagate asks with E5's quick pick (with the Check target button) when acadus-exp is the runner and more than one valid target exists, preselects by C5's rules, remembers the choice in workspace state and passes none for the implicit local target. Open Run Logs opens the stderr file, else the stdout file, of a run found in any tracked folder.
+- Workstream: E1
