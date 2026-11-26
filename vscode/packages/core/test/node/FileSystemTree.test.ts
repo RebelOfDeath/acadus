@@ -124,11 +124,12 @@ describe('FileSystemTree on the disk', () => {
     let reads = 0;
     const counting = new NodeFileSystem({
       ops: {
-        async readFile(...args: Parameters<typeof realFs.readFile>) {
+        // Hashing opens the file once and reads it in chunks.
+        async open(...args: Parameters<typeof realFs.open>) {
           reads++;
-          return await realFs.readFile(...args);
+          return await realFs.open(...args);
         },
-      } as never,
+      },
     });
     const tree = new FileSystemTree(counting, p.dir);
     const first = await tree.fileHash('f.txt');
@@ -146,11 +147,12 @@ describe('FileSystemTree on the disk', () => {
     let reads = 0;
     const fs = new NodeFileSystem({
       ops: {
-        async readFile(...args: Parameters<typeof realFs.readFile>) {
+        // Hashing opens the file once and reads it in chunks.
+        async open(...args: Parameters<typeof realFs.open>) {
           reads++;
-          return await realFs.readFile(...args);
+          return await realFs.open(...args);
         },
-      } as never,
+      },
     });
     const tree = new FileSystemTree(fs, p.dir);
     await tree.fileHash('f.txt');

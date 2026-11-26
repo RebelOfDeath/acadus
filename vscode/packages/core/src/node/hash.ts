@@ -9,3 +9,6 @@ export function sha256Hex(data: string | Uint8Array): string {
 export function sha256Hash(data: string | Uint8Array): string {
   return `sha256:${sha256Hex(data)}`;
 }
+
+/** The chunk size of streamed hashing. */
+export const HASH_CHUNK_BYTES = 64 * 1024;

@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { readdir, symlink, writeFile as nodeWriteFile } from 'node:fs/promises';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -40,6 +41,69 @@ describe('NodeFileSystem', () => {
   it('reports ENOENT for a missing file', async () => {
     const p = await dir();
     await expect(fs.readText(p.resolve('nope.txt'))).rejects.toMatchObject({ code: 'ENOENT' });
+  });
+
+  describe('hashFile', () => {
+    const sha = (bytes: Uint8Array): string =>
+      `sha256:${createHash('sha256').update(bytes).digest('hex')}`;
+
+    it('gives the SHA-256 of the bytes for sizes around the chunk size', async () => {
+      const project = await dir(true);
+      for (const size of [0, 1, 65535, 65536, 65537, 131072, 5_000_001]) {
+        const bytes = Buffer.alloc(size);
+        for (let i = 0; i < size; i += 4099) bytes[i] = (i * 31) % 251;
+        const file = path.join(project.dir, `f${size}.bin`);
+        await nodeWriteFile(file, bytes);
+        expect(await fs.hashFile(file), String(size)).toBe(sha(bytes));
+      }
+    });
+
+    it('hashes text with CRLF, a BOM and invalid UTF-8 as bytes', async () => {
+      const project = await dir();
+      const bytes = Buffer.from([0xef, 0xbb, 0xbf, 0x61, 0x0d, 0x0a, 0xff, 0x0d]);
+      const file = path.join(project.dir, 'odd.txt');
+      await nodeWriteFile(file, bytes);
+      expect(await fs.hashFile(file)).toBe(sha(bytes));
+    });
+
+    it('follows a link to a file and rejects a missing file and a folder', async () => {
+      const project = await dir();
+      const file = path.join(project.dir, 'real.txt');
+      await nodeWriteFile(file, 'abc');
+      await symlink(file, path.join(project.dir, 'link.txt'));
+      expect(await fs.hashFile(path.join(project.dir, 'link.txt'))).toBe(sha(Buffer.from('abc')));
+      await expect(fs.hashFile(path.join(project.dir, 'missing'))).rejects.toMatchObject({
+        code: 'ENOENT',
+      });
+      await expect(fs.hashFile(project.dir)).rejects.toMatchObject({ code: 'EISDIR' });
+    });
+
+    it('hashes a large file without one long block: the event loop runs between chunks', async () => {
+      const project = await dir();
+      const file = path.join(project.dir, 'large.bin');
+      const size = 64 * 1024 * 1024;
+      await nodeWriteFile(file, Buffer.alloc(size, 7));
+      let ticks = 0;
+      let longestGap = 0;
+      let last = performance.now();
+      let running = true;
+      const ticker = (async () => {
+        while (running) {
+          await new Promise<void>((resolve) => setImmediate(resolve));
+          const now = performance.now();
+          longestGap = Math.max(longestGap, now - last);
+          last = now;
+          ticks++;
+        }
+      })();
+      const hash = await fs.hashFile(file);
+      running = false;
+      await ticker;
+      expect(hash).toBe(sha(Buffer.alloc(size, 7)));
+      // 1024 chunks of 64 KiB: the loop turned many times, and no turn waited for the whole file.
+      expect(ticks).toBeGreaterThan(200);
+      expect(longestGap).toBeLessThan(150);
+    }, 60_000);
   });
 
   describe('createExclusive', () => {

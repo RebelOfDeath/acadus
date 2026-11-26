@@ -43,6 +43,12 @@ export interface FileSystemError extends Error {
 export interface FileSystem {
   /** The bytes of a file. Rejects with `ENOENT` when it does not exist. */
   readFile(path: string): Promise<Uint8Array>;
+  /**
+   * `sha256:<hex>` of the bytes of the file, read in chunks of 64 KiB so that a large file is hashed without one long
+   * block of the thread (the event loop runs between chunks) and without holding the file in memory. Rejects with
+   * `ENOENT` when it does not exist and `EISDIR` for a folder. Symbolic links are followed.
+   */
+  hashFile(path: string): Promise<string>;
   /** A file as UTF-8 text, unchanged: no BOM stripping, no line-ending conversion. */
   readText(path: string): Promise<string>;
   /**

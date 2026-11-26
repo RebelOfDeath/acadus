@@ -686,9 +686,9 @@ describe('hash cache and the racy window (RUN-20) on disk', () => {
 
   class CountingFileSystem extends NodeFileSystem {
     readonly reads: string[] = [];
-    override readFile(file: string): Promise<Uint8Array> {
+    override hashFile(file: string): Promise<string> {
       this.reads.push(file);
-      return super.readFile(file);
+      return super.hashFile(file);
     }
   }
 
