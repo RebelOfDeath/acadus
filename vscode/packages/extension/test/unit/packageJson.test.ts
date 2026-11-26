@@ -125,6 +125,7 @@ describe('generated parts of package.json', () => {
       'Overleaf Sync',
       'Zotero Library',
       'Literature Knowledge Base',
+      'Agent Tools',
     ]);
   });
 

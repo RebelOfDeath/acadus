@@ -153,7 +153,8 @@ describe('the registry itself', () => {
       const def = SETTINGS[key];
       expect(def.description.length, key).toBeGreaterThan(10);
       expect(def.description, key).not.toMatch(/[–—]| -- /);
-      expect(def.origin.kotlin, key).toMatch(/^Acadus\w+\.\w+/);
+      // `acadus.mcp.braveMode` stands for the MCP Server plugin's switch (AGT-25), which Acadus read by reflection.
+      expect(def.origin.kotlin, key).toMatch(/^(Acadus\w+|McpServerSettings)\.\w+/);
     }
   });
 
