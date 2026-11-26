@@ -139,7 +139,6 @@ own `[[upstreams]]` and mirror, and they share the one stored token.
 Contributing a paper or a concept to a shared knowledge base is the `acadus_kb_contribute` tool,
 which runs `acadus-kb contribute` once the installed acadus-kb has it; until then the tool says the
 command is missing and sends nothing. There is no menu command for it.
-<!-- verify: E7 -->
 
 ## Browsing
 

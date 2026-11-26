@@ -127,7 +127,6 @@ the same way. [Manifest](manifest.md#version-2) describes the fields.
 `acadus_regenerate` and `acadus_regenerate_all_stale` use the project's runner and report which one ran each
 producer. With acadus-exp they take a `target`, and `acadus_regenerate` takes `params`. `acadus_targets` lists
 the targets and `acadus_check_target` runs the checks of one. See [Agents](agents.md).
-<!-- verify: E7 -->
 
 ## Differences from PyCharm
 

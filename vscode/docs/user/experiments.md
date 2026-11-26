@@ -152,7 +152,6 @@ which form was recorded.
 
 `acadus_experiments`, `acadus_experiment_status`, `acadus_experiment_compare`, `acadus_run_experiment`,
 `acadus_cancel_experiment`, and `acadus_record_experiment_result` do the same from an agent. See [Agents](agents.md#experiments).
-<!-- verify: E7 -->
 
 ## Differences from PyCharm
 

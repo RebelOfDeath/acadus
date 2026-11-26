@@ -66,8 +66,6 @@ Regeneration replaces the figure file on disk. Vector figures (PDF, PGF, EPS)
 work like any other. Agents bind figures with `acadus_bind_figure` and values
 by writing the macro.
 
-<!-- verify: E7 -->
-
 ## AI rewrites and LaTeX
 
 When a rewrite is proposed, math, commands, citations, and references are
@@ -144,8 +142,6 @@ document's `.tex` files and the generated values file with the one recorded in
 `.acadus/latex-state.json` after the last successful compile. Agents compile
 with `acadus_compile_manuscript`, which returns errors and warnings with file
 and line.
-
-<!-- verify: E7 -->
 
 ## SyncTeX
 

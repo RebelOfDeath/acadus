@@ -23,7 +23,6 @@ and the formatting keys apply to files whose language id is `latex`.
 
 Agents use the `acadus_*` tools through an MCP server that the extension runs
 itself; see [Agents](agents.md).
-<!-- verify: E7 -->
 
 Acadus runs in the workspace extension host. With remote development, every
 program it starts (Python, `latexmk`, `git`, `claude`, `acadus-exp`) runs on the

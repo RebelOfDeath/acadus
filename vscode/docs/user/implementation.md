@@ -95,7 +95,6 @@ The CodeLens above a draft plan has **Approve plan**, **Acadus: Approve Plan…*
 
 The Acadus tools reach the agent as an HTTP MCP server named `acadus-ide`, the extension's own server, with its token in the job's environment and never in a command line or a config file. When the extension's MCP server is not running the entry is left out without an error. See [Agents](agents.md#connecting-an-agent).
 <!-- verify: E6 -->
-<!-- verify: E7 -->
 
 When the job ends, a notification gives the outcome: "Implementation <id> is done: all checks passed on branch <branch>.", a warning that names each failed check, or "Implementation <id> was cancelled and marked abandoned. The worktree is at <path>." It offers **Review the diff** unless the implementation was abandoned.
 <!-- verify: E6 -->
@@ -147,13 +146,11 @@ You can edit or drop each one: a checkbox, and editable title, statement, and re
 <!-- verify: E6 -->
 
 An agent calls `acadus_implementation_feedback`. Without `confirm: true` it returns the drafts and files nothing. With it, Acadus still asks you first, in a modal, unless brave mode is on.
-<!-- verify: E7 -->
 
 ## Review and merge
 
 **Acadus: Review Implementation…** (or the **Review the diff** button on the result notification or the CodeLens) opens the branch against `base_commit` as one diff per changed file, with the base on the left. The record file itself is left out. `acadus_review_implementation` returns the commits and changed files. Merge the branch with git or a pull request; Acadus never merges.
 <!-- verify: E6 -->
-<!-- verify: E7 -->
 
 When the branch is merged into the current branch, Acadus offers **Mark plan implemented** in a notification, which sets the plan's status to `implemented`. Acadus notices the merge by watching the repository. The command **Acadus: Mark Plan Implemented…** and the plan's CodeLens do the same, and ask for confirmation when the branch is not merged. `acadus_mark_plan_implemented` refuses until a merge is detected unless `force` is set.
 <!-- verify: E6 -->
@@ -165,7 +162,6 @@ See [Settings](settings.md#implementation): the worktree folder, the time and co
 ## Agent tools
 
 `acadus_plan_idea`, `acadus_plans`, `acadus_approve_plan`, `acadus_implement_plan`, `acadus_implementation_feedback`, `acadus_review_implementation`, and `acadus_mark_plan_implemented`. See [Agents](agents.md#plans-and-implementations).
-<!-- verify: E7 -->
 
 ## When something goes wrong
 

@@ -66,7 +66,6 @@ producers:
 | `target` | The target a run uses when none is chosen. Only acadus-exp has targets |
 
 An agent sees the parameter names through `acadus_list_producers`.
-<!-- verify: E7 -->
 
 Version 1 files with these keys get a problem for each, since they need version 2. Writes by Acadus
 (declaring an artifact, registering a producer) keep every key of the file, version 2 ones included, and

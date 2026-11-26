@@ -77,7 +77,7 @@ Where the plugin used a dialog or a tab:
 | Alt+Enter intentions (Declare as artifact, Regenerate and Propagate, Update to the latest result) | Quick fixes and CodeLens (`Cmd+.` or `Ctrl+.`) |
 | Gutter markers, inspections and hover through TeXiFy | Part of Acadus; no other extension is needed |
 | The IDE's PDF preview split | Acadus's own PDF viewer with SyncTeX |
-| The IDE's MCP server | The extension's own MCP server on `127.0.0.1` with a bearer token, one per window. **Acadus: Connect Agents** registers it for Claude Code <!-- verify: E7 --> |
+| The IDE's MCP server | The extension's own MCP server on `127.0.0.1` with a bearer token, one per window. **Acadus: Connect Agents** registers it for Claude Code |
 | F1 opens the page for the current tab | F1 is the Command Palette. Each Acadus view has a help button in its title bar |
 | Compile from the banner and notifications only | **Acadus: Compile Manuscript** is also a command, and LaTeX errors with a line go to the Problems panel |
 | The Welcome wizard at first run | The **Get Started** walkthrough (**Acadus: Get Started**), and welcome content in the Acadus view when a folder has no project |

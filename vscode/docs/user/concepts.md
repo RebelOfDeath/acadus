@@ -143,7 +143,6 @@ Zotero, the AI backends, ARS, acadus-kb), and the logic of the agent tools; it n
 `vscode`. `packages/extension` is the VS Code integration (views, commands, editor features,
 forms), and `packages/webview-ui` holds the webview forms and views. The agent tools are served by
 an MCP server inside the extension host.
-<!-- verify: E7 -->
 `README.md` and `CONTRIBUTING.md` in the repository describe the layout.
 
 ## Differences from PyCharm
@@ -159,4 +158,3 @@ an MCP server inside the extension host.
 - The runner is a VS Code setting per folder (`acadus.runner.kind`) with a user-level default
   (`acadus.runner.default`); the PyCharm runner choice is not read, and the import command carries it over.
 - The agent tools run on Acadus's own MCP server, since VS Code has no IDE-bundled one.
-  <!-- verify: E7 -->

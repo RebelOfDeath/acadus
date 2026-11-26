@@ -41,7 +41,7 @@ offers **Regenerate**, which records a version 2 fingerprint; see [Coming from P
 | Acadus starts no programs and ignores executable paths | The workspace is not trusted. Run **Workspaces: Manage Workspace Trust** |
 | acadus-exp is not found | Run **Acadus: Detect acadus-exp** to see where Acadus looked, then **Acadus: Install acadus-exp**, or set `acadus.runner.acadusExpExecutable`. **Use the built-in runner** in the notification switches this project to the local runner |
 | Every rewrite falls back to substitution | With `claude-cli`, check that `claude` is on `PATH` and logged in; **Acadus: Check Agent Engine…** runs a real headless prompt. With `http`, run **Acadus: Test AI Rewrite Connection**. The notification says which it is |
-| An agent does not see the `acadus_*` tools | Run **Acadus: Connect Agents**, then restart the agent session. `claude` started outside a VS Code terminal needs `ACADUS_MCP_TOKEN`; see [Agents](agents.md) <!-- verify: E7 --> |
+| An agent does not see the `acadus_*` tools | Run **Acadus: Connect Agents**, then restart the agent session. Codex reads the token from `ACADUS_MCP_TOKEN`, so start it in a VS Code terminal of the window or set the variable yourself; see [Agents](agents.md) |
 | Long agent calls time out | Regenerating, compiling, migrating, and syncing can take minutes; raise the client's tool timeout (Claude Code reads `MCP_TOOL_TIMEOUT`, in milliseconds) |
 | Pull or push to Overleaf asks for a token again | Overleaf tokens are VS Code secrets and are not shared with PyCharm. Run **Acadus: Connect to Overleaf…** once |
 | A knowledge base problem | See [Knowledge base](knowledge-base.md#troubleshooting) |

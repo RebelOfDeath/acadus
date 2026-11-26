@@ -128,8 +128,6 @@ Zotero; `acadus_bib_add_references`, `acadus_bib_remove_reference`,
 `acadus_bib_status`, and `acadus_bib_resolve_conflicts` manage the `.bib`
 file; `acadus_check_citations` runs ARS. See [Agents](agents.md).
 
-<!-- verify: E7 -->
-
 ## Differences from PyCharm
 
 - The Zotero settings are VS Code settings with workspace folder scope. A PyCharm

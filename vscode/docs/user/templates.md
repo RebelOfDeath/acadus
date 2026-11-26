@@ -81,8 +81,6 @@ Agents run the migration as `acadus_prepare_template_migration`, then
 `acadus_apply_template_migration` (all content changes, or a chosen subset) or
 `acadus_discard_template_migration`; see [Agents](agents.md).
 
-<!-- verify: E7 -->
-
 ## The review editor
 
 The review editor is an Acadus tab with the changed files in a list on the

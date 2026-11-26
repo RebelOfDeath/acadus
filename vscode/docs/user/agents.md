@@ -5,14 +5,12 @@ Acadus runs an MCP server of its own inside the VS Code window, so an AI agent c
 sidebar views and settings: inspect provenance, declare artifacts, regenerate stale results, review
 prose rewrites, compile the manuscript, sync with Overleaf, manage references, and change settings.
 VS Code has no MCP server of its own to extend, which is why Acadus brings one.
-<!-- verify: E7 -->
 
 The tools all start with `acadus_` and act on the project open in the window. The server is
 part of the extension, so there is nothing to install or start. It listens on `127.0.0.1` only,
 speaks stateless Streamable HTTP at `/mcp`, and requires a bearer token on every request. Each
 VS Code window has its own server. In a remote window (SSH, a dev container, Codespaces) the
 extension runs on the remote machine, and so do the server and the agents that use it.
-<!-- verify: E7 -->
 
 Initializing a project also gives agents the conventions: an `acadus` skill in
 `.claude/skills/acadus/` and a section in `CLAUDE.md`, plus a style skill per venue
@@ -21,39 +19,38 @@ template ([Templates](templates.md)) and, with a knowledge base, the `acadus-kb`
 ## Connecting an agent
 
 1. Run **Acadus: Connect Agents** from the Command Palette, or use the **Connect agents** link of the
-   **AI agents** block in the Overview. It registers the server with Claude Code at **local**
-   scope, with `claude mcp add --transport http`, in the project folder. Local scope is private to
-   you and to this project directory, and nothing is written to a committed `.mcp.json`. The
-   command also sets `ACADUS_MCP_URL` and `ACADUS_MCP_TOKEN` in the integrated terminals of the
-   window.
+   **AI agents** block in the Overview. Then choose the agents. For Claude Code, Acadus writes
+   the server into the local scope of this project in Claude Code's own configuration file
+   (`~/.claude.json`, or `.claude.json` in `CLAUDE_CONFIG_DIR`), so the token is on no command line and
+   nothing is written to a committed `.mcp.json`. The server sets `ACADUS_MCP_URL` and
+   `ACADUS_MCP_TOKEN` in the integrated terminals of the window when it starts.
 2. In the agent, list its MCP tools: the `acadus_*` tools should be among them. In Claude Code,
    `/mcp` shows the connected servers.
 3. GitHub Copilot and the other agents of VS Code need no step: Acadus registers its server with
    VS Code, which lists it under **MCP: List Servers** (the Overview's **Show MCP servers** link
    opens that list). VS Code may ask once whether to trust the server.
-4. For Codex, run `codex mcp add acadus --url "$ACADUS_MCP_URL" --bearer-token-env-var ACADUS_MCP_TOKEN`
-   in an integrated terminal of the window.
-<!-- verify: E7 -->
+4. For Codex, tick Codex in the Connect Agents picker. Acadus runs `codex mcp remove acadus` and then
+   `codex mcp add acadus --url <url> --bearer-token-env-var ACADUS_MCP_TOKEN` for you, and Codex keeps
+   the entry for all projects. Codex reads the token from `ACADUS_MCP_TOKEN`, so start it in an
+   integrated terminal of the window or set the variable where you start it.
 
 The port is kept for the workspace across window reloads, and the token is kept in VS Code's secret
 storage, so a connected agent keeps working after a reload. Claude Code's local-scope entry holds the
 token itself, since a `${VARIABLE}` reference fails when Claude Code starts outside a VS Code
-terminal. `claude mcp get` prints that value in clear text, so treat the entry like a password.
+terminal, so treat the entry like a password.
 **Acadus: Rotate MCP Token** creates a new token; the old one answers 401 from then on, so run
 **Acadus: Connect Agents** again afterwards to write the new one. The server needs VS Code 1.101 or later.
-<!-- verify: E7 -->
 
 Long operations (running producers, compiling, template migration, citation checks) wait until
 they finish, which can take minutes. A cancellable progress notification titled "Acadus: ..." shows
 what the agent started, and cancelling the call stops the work. If your client gives up on long tool
 calls, raise its tool timeout (Claude Code reads the `MCP_TOOL_TIMEOUT` environment variable, in
 milliseconds).
-<!-- verify: E7 -->
 
-In a workspace with several Acadus folders, each tool takes an optional `projectPath` (a workspace
-folder or any path inside it). With one folder it is not needed; with several and none given, the call
-fails with an error that lists them.
-<!-- verify: E7 -->
+In a workspace with several Acadus folders, each tool takes an optional `projectPath`, an absolute path of a workspace
+folder or of any path inside it. With one folder it is not needed. With several and none given, the call
+uses the folder that contains the file open in the active editor, and fails with an error that lists the
+folders when there is none.
 
 ## What the agent can do
 
@@ -73,15 +70,13 @@ fails with an error that lists them.
 | Experiments | `acadus_experiments`, `acadus_experiment_status`, `acadus_experiment_compare`, `acadus_run_experiment`, `acadus_cancel_experiment`, `acadus_record_experiment_result` |
 | Plans and implementations | `acadus_plan_idea`, `acadus_plans`, `acadus_approve_plan`, `acadus_implement_plan`, `acadus_implementation_feedback`, `acadus_review_implementation`, `acadus_mark_plan_implemented` |
 | Project setup | `acadus_list_templates`, `acadus_initialize_project`, `acadus_prepare_template_migration`, `acadus_apply_template_migration`, `acadus_discard_template_migration`, `acadus_list_skills`, `acadus_install_skill` |
-<!-- verify: E7 -->
 
 `acadus_status` is the entry point: it reports whether the project is initialized, what is
 stale, what is broken, and suggests the next tool to call.
 
 `acadus_update_setting` takes the plugin's key names (`latexEngine`, `agentEngine.rewrite`) and maps them to
 the `acadus.*` settings. Keys that the plugin calls IDE-wide change user settings; project keys change the
-workspace settings. A key that has no VS Code counterpart is read-only.
-<!-- verify: E7 -->
+workspace settings. A key the tools do not change is read-only: the paper template, the Overleaf remote and last synced commit, and the knowledge base budget, external path, connection and server address.
 
 ## Agent jobs and engines
 
@@ -98,7 +93,6 @@ tools show what ran and what could run:
   can do, the default engine, and the engine and model each role runs on now. With `check` set it also runs each
   engine's own check and reports whether it is usable; `engine` limits the list and the check to one engine. The
   `claude-cli` check makes a real headless call, so leave `check` off when you only need the list.
-<!-- verify: E7 -->
 
 Neither tool changes a setting or an engine. Use `acadus_update_setting` for that, which asks the user first when the
 setting chooses a program to run.
@@ -181,7 +175,6 @@ When the project's knowledge base has the `ideation` extension ([Ideas and resul
   with a knowledge base in a local folder. For a command or server connection, or an acadus-kb
   without `ideation`, `supported` is `false` and the message says why. The agent should ask you for
   the outcome and the statement, and never changes an idea's status: acadus-kb only proposes it.
-<!-- verify: E7 -->
 
 ## Experiments
 
@@ -227,7 +220,6 @@ waits for it. When acadus-exp is the runner and missing, the report says so; no 
 and the default. `acadus_check_target` runs acadus-exp's checks of one target and returns each as `ok`,
 `warning`, or `failed`; it may connect to the target's host, so Acadus asks first. `acadus_list_producers`
 shows each producer's `runKind`, default `target`, and parameter names.
-<!-- verify: E7 -->
 
 ## Plans and implementations
 
@@ -242,7 +234,6 @@ shows each producer's `runKind`, default `target`, and parameter names.
 - `acadus_mark_plan_implemented(planId, force)` sets a plan to `implemented` once its branch is merged.
 
 An agent that runs inside the implement job gets the extension's Acadus tools only when the setting `acadus.implementation.mcp.ide` allows it and the server is running. Do not call `acadus_implement_plan` from inside an implement job.
-<!-- verify: E7 -->
 
 ## Reviews become separate calls
 
@@ -251,8 +242,8 @@ you, through the agent) makes the decision explicitly:
 
 - **Prose rewrites.** Regenerating returns proposed rewrites with ids. Nothing is written until
   `acadus_apply_rewrite` (optionally with the agent's own edited text) or `acadus_discard_rewrite`.
-  A rewrite whose passage changed in the meantime is skipped, with the reason. A rewrite you approve in the
-  review editor leaves the pending list too.
+  A rewrite whose passage changed in the meantime is skipped, with the reason. Rewrites proposed through the tools
+  stay in the tool session and do not appear in the review editor.
 - **Overleaf conflicts.** Pull and push report conflicting files.
   `acadus_overleaf_show_conflict` shows both sides; `acadus_overleaf_resolve_conflicts` keeps the
   local file, takes Overleaf's, deletes it, or writes merged content. A push with unresolved
@@ -265,7 +256,6 @@ you, through the agent) makes the decision explicitly:
 
 Pending rewrites, conflicts and migrations live in memory and are lost when the window reloads
 (the extension host restarts). Regenerating, pulling or preparing again recreates them.
-<!-- verify: E7 -->
 
 ## Safety
 
@@ -273,17 +263,19 @@ Pending rewrites, conflicts and migrations live in memory and are lost when the 
   `Origin` header (a web page cannot reach it) or a `Host` other than the machine's own. The token is a random value kept in VS Code's
   secret storage. Jobs that Acadus starts itself, such as an implement job, get the token through the child process's environment, never
   in a command line.
-- **Confirmation.** Tools that run code or publish outside the project ask you in a modal first: regenerating
-  producers, pushing to Overleaf, running an experiment, preparing a template migration (it runs Claude
-  Code), and changing the settings that choose which program Acadus runs (the Claude CLI paths
-  and the ARS checkout). Declining fails the call with "The user declined: ...". If the client gives up while the modal is
+- **Confirmation.** Tools that run code, spend money, write into the knowledge base or publish outside the project
+  ask you in a modal first: regenerating producers, checking a target, pushing to Overleaf, running an experiment,
+  preparing a template migration (it runs Claude Code), approving or implementing a plan, filing proposals,
+  recording a result, starting or sending an ideation session, and creating, linking, connecting, pulling,
+  contributing, syncing or adding in the knowledge base. `acadus_update_setting` asks when the setting chooses a
+  program to run: the paths of the Claude CLI, Codex, the citation check, the ARS checkout and acadus-kb, the
+  default engine, and the engine of each role. Declining fails the call with "The user declined: ...". If the client gives up while the modal is
   open, a later Allow does not run the action. The prompt is skipped when brave mode is on. Brave mode is the setting `acadus.mcp.braveMode`, which is off by
   default and counts only in your user settings (a value in `.vscode/settings.json` is ignored, so a repository cannot switch it on).
 - **Secrets.** `acadus_set_secret` stores the AI API key and Overleaf tokens in VS Code's secret
   storage. No tool returns them; `acadus_get_settings` only says whether each one is set.
-- **Paths.** File arguments are resolved inside the project, and Overleaf conflict resolutions
-  inside the sync root; anything that would escape them is refused.
-<!-- verify: E7 -->
+- **Paths.** File arguments are resolved inside the project, except the folder that `acadus_kb_link` points at,
+  and Overleaf conflict resolutions inside the sync root; anything else that would escape the project is refused.
 
 ## Not exposed
 

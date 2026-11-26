@@ -142,7 +142,6 @@ status proposal.
 An agent can do the same with `acadus_record_result(runId, outcome, statement, tests)`. The tool
 exports the run, runs the command above against the project's knowledge base, and returns the result
 id and acadus-kb's own answer, which includes the status proposal.
-<!-- verify: E7 -->
 
 The tool exports `acadus-run/2`. An acadus-kb from before it reads `/2` answers that it does not
 know the format, and the tool then exports `acadus-run/1` and tries again, once. It tries instead of
@@ -155,7 +154,6 @@ each value as `--flag=value`, so a statement that starts with `-` reaches acadus
 folder with the ideation extension enabled. For a command or a server connection, and for an
 acadus-kb without `ideation`, the result has `supported: false` and a message that says why, and
 nothing is written. Run the command where the knowledge base lives instead.
-<!-- verify: E7 -->
 
 Agents should ask you for the outcome and the statement. They are findings, and a person owns them.
 
@@ -228,7 +226,6 @@ which calls a model and files suggestions. Acadus asks first in a modal, says th
 The agent tool `acadus_discuss_result(resultId, send, session)` starts the session after one confirmation and returns the
 seed. With `send` it also sends the seed after a second confirmation that names the estimate, or into the `session` an earlier
 call returned.
-<!-- verify: E7 -->
 
 ## Differences from PyCharm
 

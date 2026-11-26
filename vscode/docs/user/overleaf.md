@@ -86,8 +86,6 @@ do the same; `acadus_overleaf_show_conflict` shows both sides of a conflict
 and `acadus_overleaf_resolve_conflicts` settles it. A push asks you first.
 See [Agents](agents.md).
 
-<!-- verify: E7 -->
-
 ## Differences from PyCharm
 
 - The token is a VS Code secret and the PyCharm password safe cannot be read, so

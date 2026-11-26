@@ -184,7 +184,7 @@ template and version, status, timings, token use and cost when the engine report
 no prompt text, reply or key. AI agents read the records with `acadus_agent_jobs`, the engines with
 `acadus_agent_engines`, and change the settings with `acadus_get_settings` and `acadus_update_setting`
 (`agentDefaultEngine`, `agentEngine.<role>`, `agentModel.<role>`, `claudeCliExecutablePath`,
-`codexExecutablePath`). <!-- verify: E7 -->
+`codexExecutablePath`).
 
 ## LaTeX
 

@@ -19,7 +19,6 @@ elsewhere) when the caret is inside such a call.
 
 An agent can do the same with `acadus_detect_artifacts`, `acadus_declare_artifact`, and
 `acadus_register_producer`; see [Agents](agents.md).
-<!-- verify: E7 -->
 
 The Register as Producer form is titled **Register Script as Producer**: a producer id (the file name
 by default) and one row per detected call with a checkbox, id, kind (`figure` or `value`), path,
