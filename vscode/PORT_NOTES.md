@@ -1931,6 +1931,7 @@ Use `kind: difference` when VS Code forces a change. Use `kotlin-looks-wrong` wh
 - What differs or looks wrong: The plugin's texts send people to "Settings > Tools > Acadus" and its "Literature Knowledge Base" page, which VS Code does not have.
 - What was done: The not-installed text names the `acadus.knowledgeBase.executablePath` setting. The not-signed-in texts name the command "Acadus: Sign In to Knowledge Base Server", and the no-subscriptions text names "Acadus: Update Knowledge Base Subscriptions". The rest of each text is as in Kotlin.
 - Workstream: C6
+
 ### The MCP server runs in folders without a manifest, and the tools name VS Code's settings
 
 - Kind: difference
