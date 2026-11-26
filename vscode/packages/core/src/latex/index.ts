@@ -15,6 +15,7 @@ export * from './LaTeXPdfViewStateService';
 export * from './LaTeXProjectService';
 export * from './LaTeXRewriteProtector';
 export * from './LaTeXToolchainCheck';
+export * from './LatexManuscript';
 export * from './LaTeXValuePropagator';
 export * from './paths';
 export * from './register';

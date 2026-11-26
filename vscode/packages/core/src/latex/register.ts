@@ -1,7 +1,9 @@
 import { LatexRewriteProtectorKey, type ServiceRegistration } from '../contracts';
+import { ManuscriptLatexKey } from '../references/ManuscriptLatex';
 import { LaTeXBindingParser } from './LaTeXBindingParser';
 import { LaTeXBindingParserKey } from './BindingParser';
 import { LaTeXCompilationService, LaTeXCompilationServiceKey } from './LaTeXCompilationService';
+import { LatexManuscript } from './LatexManuscript';
 import { LaTeXPdfSyncService, LaTeXPdfSyncServiceKey } from './LaTeXPdfSyncService';
 import { LaTeXPdfViewStateService, LaTeXPdfViewStateServiceKey } from './LaTeXPdfViewStateService';
 import { LaTeXProjectService, LaTeXProjectServiceKey } from './LaTeXProjectService';
@@ -20,6 +22,7 @@ export const registerLatexServices: ServiceRegistration = (registry) => {
   );
   registry.register(LaTeXPdfSyncServiceKey, (workspace) => new LaTeXPdfSyncService(workspace));
   registry.register(LaTeXPdfViewStateServiceKey, () => new LaTeXPdfViewStateService());
+  registry.register(ManuscriptLatexKey, (workspace) => new LatexManuscript(workspace));
   registry.register(LatexRewriteProtectorKey, () => LaTeXRewriteProtector);
   registry.register(SyncTeXServiceKey, (workspace) => new SyncTeXService(workspace));
 };
