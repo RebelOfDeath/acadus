@@ -26,6 +26,7 @@ import {
   supportsFingerprintVersion,
 } from '../staleness/fingerprintCapabilities';
 import { bindingSnippet, staleReasonWireName } from '../staleness/messages';
+import { ProjectScaffolderKey } from '../scaffold/ProjectScaffolder';
 import { type McpSession, McpSessionKey } from './McpSession';
 import { lineOf, relativize, requireAcadusProject, tail, toolError } from './support';
 
@@ -207,6 +208,17 @@ export class ProvenanceOps {
     return this.workspace.get(StalenessDetectorKey);
   }
 
+  /**
+   * The template of the manuscript: the recorded one, or the one detected in the manuscript folder when none was
+   * recorded (a project made in PyCharm has no VS Code state yet). Kotlin: `AcadusProjectSettings.paperTemplate()`.
+   */
+  private async currentTemplate(): Promise<string> {
+    const scaffolder = this.workspace.tryGet(ProjectScaffolderKey);
+    return scaffolder
+      ? await scaffolder.currentTemplateId()
+      : this.workspace.platform.state.get('acadus.paperTemplate');
+  }
+
   async status(reindex: boolean): Promise<AcadusStatus> {
     const ws = this.workspace;
     const { fs, settings, state } = ws.platform;
@@ -286,7 +298,7 @@ export class ProvenanceOps {
       manifestPath: '.acadus/manifest.yaml',
       manuscriptRoot: root.trim() === '' ? 'paper/' : root,
       rootDocument: rootDoc,
-      paperTemplate: state.get('acadus.paperTemplate'),
+      paperTemplate: await this.currentTemplate(),
       producerCount: graph.producers.length,
       artifactCount: graph.producers.reduce((sum, p) => sum + p.artifacts.length, 0),
       bindingCount: graph.bindings.length,

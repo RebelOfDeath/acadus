@@ -389,7 +389,7 @@ export class SettingsOps {
       this.string(
         'agentDefaultEngine',
         'ide',
-        'Agent engine that every role without its own engine uses (see Settings > Tools > Acadus > Agents).',
+        'Agent engine that every role without its own engine uses (see the VS Code settings under Acadus > Agents).',
         'acadus.agents.defaultEngine',
         {
           choosesExecutable: true,
@@ -483,7 +483,7 @@ export class SettingsOps {
         'knowledgeBaseBudgetUsd',
         'ide',
         'number',
-        'Most a knowledge base sync or add may spend on model calls, in USD. Only the user can change it, in Settings > Tools > Acadus.',
+        'Most a knowledge base sync or add may spend on model calls, in USD. Only the user can change it, in the VS Code settings under Acadus.',
         kbBudget,
       ),
       this.readOnly(
@@ -497,14 +497,14 @@ export class SettingsOps {
         'knowledgeBaseConnection',
         'project',
         'string',
-        'How the knowledge base is reached: folder, command, or server. Only the user can change it, in Settings > Tools > Acadus.',
+        'How the knowledge base is reached: folder, command, or server. Only the user can change it, in the VS Code settings under Acadus.',
         () => this.raw('acadus.knowledgeBase.connection'),
       ),
       this.readOnly(
         'knowledgeBaseServerUrl',
         'project',
         'string',
-        "Address of the acadus-kb org server the project signs in to; the access token is in the IDE's password safe and never shown. Only the user can change it, in Settings > Tools > Acadus.",
+        "Address of the acadus-kb org server the project signs in to; the access token is in the IDE's password safe and never shown. Only the user can change it, in the VS Code settings under Acadus.",
         () => this.raw('acadus.knowledgeBase.serverUrl'),
       ),
     ];

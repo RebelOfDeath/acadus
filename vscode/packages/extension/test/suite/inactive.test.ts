@@ -1,6 +1,8 @@
 import * as assert from 'node:assert/strict';
 import { mkdir, writeFile } from 'node:fs/promises';
 import * as vscode from 'vscode';
+import { Client } from '@modelcontextprotocol/sdk/client/index.js';
+import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
 import pkg from '../../package.json';
 import { collect, getExtension, sleep, waitFor } from './util';
 
@@ -42,6 +44,49 @@ describe('in a folder without .acadus/manifest.yaml', () => {
     assert.equal(folder.tracked, false, 'no file listener runs');
     assert.equal(shell.contextKeys.get('acadus.hasManifest'), false);
     assert.equal(api.statusBar().visible, false);
+  });
+
+  it('serves the MCP tools before setup: Initialize works and the others say the project is not set up (decision L21)', async function () {
+    this.timeout(30_000);
+    const { shell } = getExtension().exports;
+    await waitFor(() => shell.platform.mcp.current() !== undefined, 15_000);
+    const endpoint = shell.platform.mcp.current();
+    assert.ok(endpoint);
+    const client = new Client({ name: 'inactive-suite', version: '1' });
+    await client.connect(
+      new StreamableHTTPClientTransport(new URL(endpoint.url), {
+        requestInit: { headers: { Authorization: `Bearer ${endpoint.token}` } },
+      }),
+    );
+    try {
+      const call = async (name: string, args: Record<string, unknown> = {}) => {
+        const result = await client.callTool({ name, arguments: args });
+        const text = (result.content as { text: string }[])[0]?.text ?? '';
+        return { isError: result.isError === true, text };
+      };
+      assert.equal((await client.listTools()).tools.length, 76);
+      const status = JSON.parse((await call('acadus_status')).text) as {
+        acadusEnabled: boolean;
+        nextSteps: string[];
+      };
+      assert.equal(status.acadusEnabled, false);
+      assert.match(status.nextSteps.join('\n'), /acadus_initialize_project/);
+      for (const tool of ['acadus_list_producers', 'acadus_list_artifacts', 'acadus_list_runs']) {
+        const refused = await call(tool);
+        assert.equal(refused.isError, true, tool);
+        assert.match(refused.text, /not an Acadus project yet/, tool);
+      }
+      const dry = await call('acadus_initialize_project', { dryRun: true });
+      assert.equal(dry.isError, false, dry.text);
+      assert.ok(
+        (JSON.parse(dry.text) as { created: string[] }).created.some((p) =>
+          p.includes('manifest.yaml'),
+        ),
+      );
+      assert.equal(shell.workspaces.list().length, 0, 'a dry run creates nothing');
+    } finally {
+      await client.close();
+    }
   });
 
   it('builds a container on demand for Initialize, which watches nothing and reports no events', async () => {

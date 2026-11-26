@@ -1931,3 +1931,12 @@ Use `kind: difference` when VS Code forces a change. Use `kotlin-looks-wrong` wh
 - What differs or looks wrong: The plugin's texts send people to "Settings > Tools > Acadus" and its "Literature Knowledge Base" page, which VS Code does not have.
 - What was done: The not-installed text names the `acadus.knowledgeBase.executablePath` setting. The not-signed-in texts name the command "Acadus: Sign In to Knowledge Base Server", and the no-subscriptions text names "Acadus: Update Knowledge Base Subscriptions". The rest of each text is as in Kotlin.
 - Workstream: C6
+### The MCP server runs in folders without a manifest, and the tools name VS Code's settings
+
+- Kind: difference
+- Area: AGT-21, AGT-34, AGT-48, AGT-40, decision L21
+- Kotlin: `mcp/McpBridge.kt`, `mcp/ProvenanceToolset.kt`, `ui/OverviewPanel.kt`
+- TypeScript: `packages/extension/src/mcp/index.ts`, `packages/extension/src/mcp/vscodeMcp.ts` (`mcpResolver`), `packages/core/src/ops/ProvenanceOps.ts`, `packages/extension/src/views/overview/state.ts`
+- What differs or looks wrong: The IDE's server served every open project, set up or not. The first port started the server only for a folder with a manifest, so `acadus_initialize_project` could not be called in a new folder.
+- What was done: The server starts as soon as the extension is active. Tool calls resolve over every folder of the window (a folder without a manifest included); without `projectPath` the folders with a manifest are preferred. Tools that need a project answer with the plugin's "not an Acadus project yet" text. `acadus_status` takes `paperTemplate` from the scaffolder's template detection, so a project made in PyCharm reports its real template. Agent-visible texts that said "Settings > Tools > Acadus" name the VS Code settings (`acadus.runner.kind`, the Acadus settings sections); the tool descriptions in `mcp-tools.json` are catalog text and keep the Kotlin wording. The Overview's agents block shows the server's port and the agents that connected recently (the names they sent in `initialize`; the server is stateless, so "connected" means seen in the last 15 minutes). Start and Stop actions are not offered.
+- Workstream: E7

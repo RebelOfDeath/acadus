@@ -3,9 +3,10 @@ import type { AcadusShell } from '../shell/AcadusShell';
 import { setMcpService } from './runtime';
 
 /**
- * Starts the MCP server of the window once a folder with Acadus is tracked (decision L16), registers it for
+ * Starts the MCP server of the window as soon as the extension is active (decisions L16 and L21), also when no
+ * folder has a manifest, so an agent can run `acadus_initialize_project`. It registers the server for
  * VS Code's agents and publishes it for agent jobs. Nothing here runs during activation: the server and the
- * MCP SDK load after the first tracked folder, and the server stops with the extension host.
+ * MCP SDK load after activation, and the server stops with the extension host.
  */
 export function activateMcp(shell: AcadusShell): vscode.Disposable {
   let disposed = false;
@@ -14,7 +15,7 @@ export function activateMcp(shell: AcadusShell): vscode.Disposable {
   const subscriptions: vscode.Disposable[] = [];
 
   const startWhenTracked = (): void => {
-    if (disposed || starting || stop || shell.workspaces.list().length === 0) return;
+    if (disposed || starting || stop) return;
     starting = true;
     void import('./vscodeMcp')
       .then(async ({ createMcpService, registerDefinitionProvider }) => {
@@ -39,7 +40,6 @@ export function activateMcp(shell: AcadusShell): vscode.Disposable {
       });
   };
 
-  subscriptions.push(shell.workspaces.onDidChange(startWhenTracked));
   // A macrotask, so loading the server is never part of the time activate() measures.
   const first = setTimeout(startWhenTracked, 0);
   return {

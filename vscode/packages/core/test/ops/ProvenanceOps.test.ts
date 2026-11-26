@@ -1,6 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-return -- tool results are poked as JSON */
 import { describe, expect, it } from 'vitest';
-import { ToolError } from '../../src';
+import { ToolError, type ServiceRegistration } from '../../src';
+import { registerScaffoldServices } from '../../src/scaffold';
 import { ProvenanceOps } from '../../src/ops/ProvenanceOps';
 import { RunRecordStoreKey } from '../../src/records';
 import { FingerprintServiceKey, ProvenanceGraphServiceKey } from '../../src/contracts';
@@ -35,16 +36,19 @@ Also \\acadusvalue{ghost}.
 \\end{document}
 `;
 
-function project(extra: Record<string, string> = {}) {
-  return opsProject({
-    '.acadus/manifest.yaml': MANIFEST,
-    'scripts/train.py': 'print("x")\n',
-    'data/iris.csv': 'a,b\n1,2\n',
-    'results/metrics.json': '{"accuracy": 0.9733}',
-    'out/fig.png': 'png',
-    'paper/main.tex': MAIN,
-    ...extra,
-  });
+function project(extra: Record<string, string> = {}, services: ServiceRegistration[] = []) {
+  return opsProject(
+    {
+      '.acadus/manifest.yaml': MANIFEST,
+      'scripts/train.py': 'print("x")\n',
+      'data/iris.csv': 'a,b\n1,2\n',
+      'results/metrics.json': '{"accuracy": 0.9733}',
+      'out/fig.png': 'png',
+      'paper/main.tex': MAIN,
+      ...extra,
+    },
+    { extra: services },
+  );
 }
 
 async function toolFailure(run: () => Promise<unknown>): Promise<ToolError> {
@@ -98,6 +102,26 @@ describe('AcadusMcpOpsTest (provenance)', () => {
       inputs: ['data/iris.csv'],
     });
     expect(producers.get('prep')).toMatchObject({ runKind: 'command', script: 'make data' });
+  });
+});
+
+describe('acadus_status paperTemplate (audit AGT-40)', () => {
+  it('reports the template detected in the manuscript folder when none was recorded (a PyCharm project)', async () => {
+    const p = project({ 'paper/acmart.cls': '% class' }, [registerScaffoldServices]);
+    const status = (await p.call('acadus_status')).json as Record<string, any>;
+    expect(status.paperTemplate).toBe('acm');
+  });
+
+  it('keeps the recorded template, and plain when nothing says otherwise', async () => {
+    const plain = project({}, [registerScaffoldServices]);
+    expect(((await plain.call('acadus_status')).json as Record<string, any>).paperTemplate).toBe(
+      'plain',
+    );
+    const recorded = project({}, [registerScaffoldServices]);
+    await recorded.platform.state.update('acadus.paperTemplate', 'neurips');
+    expect(((await recorded.call('acadus_status')).json as Record<string, any>).paperTemplate).toBe(
+      'neurips',
+    );
   });
 });
 

@@ -59,7 +59,7 @@ export class RunnerOps {
         targets: [],
         defaultTarget: null,
         problems: [],
-        note: 'The built-in runner runs on this machine only and has no targets. Select acadus-exp in Settings > Tools > Acadus for targets.',
+        note: 'The built-in runner runs on this machine only and has no targets. Select acadus-exp in the VS Code setting acadus.runner.kind for targets.',
       };
     }
     const list = await this.workspace.get(TargetCatalogKey).list();
@@ -89,7 +89,7 @@ export class RunnerOps {
     await requireAcadusProject(this.workspace);
     if (this.runner() !== 'acadus-exp') {
       toolError(
-        'Targets need the acadus-exp runner, and this project uses the built-in runner (Settings > Tools > Acadus).',
+        'Targets need the acadus-exp runner, and this project uses the built-in runner (VS Code setting acadus.runner.kind).',
       );
     }
     if ((await this.workspace.get(AcadusExpKey).resolve()) === undefined) {

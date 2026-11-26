@@ -20,12 +20,28 @@ export interface OverviewInputs {
     readonly autoPullMinutes: number;
   };
   readonly mcpRunning: boolean;
+  /** The port of the running server. */
+  readonly mcpPort?: number | undefined;
+  /** Agents that connected to the server recently (the names they gave), newest first. Empty when none did or none is known. */
+  readonly mcpAgents?: readonly string[] | undefined;
   readonly onboarding: {
     readonly dismissed: boolean;
     readonly propagated: boolean;
     readonly approved: boolean;
     readonly compiled: boolean;
   };
+}
+
+/** The state of the MCP server: its port and the agents seen on it, when they are known. */
+function mcpStatusText(input: OverviewInputs): string {
+  const running =
+    input.mcpPort === undefined
+      ? 'The server is running.'
+      : `The server is running on port ${input.mcpPort}.`;
+  const agents = input.mcpAgents ?? [];
+  return agents.length === 0
+    ? `${running} No agent has connected in this window yet.`
+    : `${running} Connected recently: ${agents.join(', ')}.`;
 }
 
 function plural(n: number, noun: string): string {
@@ -211,7 +227,7 @@ function features(input: OverviewInputs): OverviewFeature[] {
       icon: 'sparkle',
       title: 'AI agents',
       description: input.mcpRunning
-        ? "Agents connected to Acadus's MCP server can use every Acadus action as acadus_* tools. VS Code has no built-in server, so Acadus runs its own."
+        ? `Agents connected to Acadus's MCP server can use every Acadus action as acadus_* tools. VS Code has no built-in server, so Acadus runs its own. ${mcpStatusText(input)}`
         : 'Connect agents to give them every Acadus action as acadus_* tools. Acadus runs its own MCP server, since VS Code has no built-in one.',
       links: [
         link('Connect agents', 'acadus.mcp.connectAgents'),

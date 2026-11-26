@@ -6,6 +6,8 @@ import {
   Toolbox,
   ACADUS_MCP_TOKEN_ENV,
   ACADUS_MCP_URL_ENV,
+  resolveWorkspace,
+  type WorkspaceResolver,
 } from '@acadus/core';
 import type { AcadusShell } from '../shell/AcadusShell';
 import { readBraveMode } from './braveMode';
@@ -56,13 +58,35 @@ export function braveModeOn(shell: AcadusShell): boolean {
   return readBraveMode(shell.workspaces.list()[0]?.platform.settings);
 }
 
+/**
+ * The folders a tool call can act on (decision L21): every folder of the window, since the tools that work
+ * before setup (`acadus_initialize_project`) act on a folder without a manifest. Without `projectPath` the
+ * folders that have a manifest are preferred, so a window with one set-up folder and a plain one still needs
+ * no argument; a window with none lets its only folder be chosen.
+ */
+export function mcpResolver(shell: AcadusShell): WorkspaceResolver {
+  const activeFile = (): string | undefined => {
+    const editor = vscode.window.activeTextEditor;
+    return editor?.document.uri.scheme === 'file' ? editor.document.uri.fsPath : undefined;
+  };
+  return {
+    list: () => shell.workspaces.listAll(),
+    resolve(projectPath) {
+      const all = shell.workspaces.listAll();
+      const tracked = shell.workspaces.list();
+      const candidates = projectPath !== undefined || tracked.length === 0 ? all : tracked;
+      return resolveWorkspace(candidates, { projectPath, activeFilePath: activeFile() });
+    },
+  };
+}
+
 /** The service for this window: the 76 tools over the folders of the shell, published for agent jobs and terminals. */
 export function createMcpService(shell: AcadusShell): McpService {
   const version = String((shell.context.extension.packageJSON as { version: string }).version);
   const toolbox = new Toolbox({
     specs: TOOL_SPECS,
     handlers: TOOL_HANDLERS,
-    resolver: shell.resolver,
+    resolver: mcpResolver(shell),
     braveMode: () => braveModeOn(shell),
     log: shell.platform.log,
   });

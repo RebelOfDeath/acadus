@@ -160,7 +160,7 @@ export class KnowledgeBaseOps {
     if (problem !== undefined) nextSteps.push(problem);
     if (!status.present && status.connection.kind !== 'folder') {
       nextSteps.push(
-        `The ${status.connection.kind} connection is not complete: the user fills it in under Settings > Tools > Acadus > Literature Knowledge Base.`,
+        `The ${status.connection.kind} connection is not complete: the user fills it in in the VS Code settings under Acadus > Literature Knowledge Base.`,
       );
     } else if (!status.present) {
       nextSteps.push(
@@ -190,7 +190,7 @@ export class KnowledgeBaseOps {
     }
     if (server?.tokenRejected === true) {
       nextSteps.push(
-        "The server rejected the stored access token (expired or revoked). The user creates a new one on the server's My tokens page and enters it in Settings > Tools > Acadus > Literature Knowledge Base.",
+        "The server rejected the stored access token (expired or revoked). The user creates a new one on the server's My tokens page and enters it in the VS Code settings under Acadus > Literature Knowledge Base.",
       );
     } else if (upstreams.some((u) => u.hosted) && server?.signedIn === false) {
       nextSteps.push(

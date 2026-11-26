@@ -144,7 +144,7 @@ export class RegenerationOps {
     }
     if (this.workspace.get(ExecutionServiceKey).runnerKind() !== 'acadus-exp') {
       toolError(
-        'A target or parameters need the acadus-exp runner, and this project uses the built-in runner (Settings > Tools > Acadus).',
+        'A target or parameters need the acadus-exp runner, and this project uses the built-in runner (VS Code setting acadus.runner.kind).',
       );
     }
   }
