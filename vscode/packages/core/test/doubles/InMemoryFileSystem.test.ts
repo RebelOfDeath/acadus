@@ -2,6 +2,19 @@ import { describe, expect, it } from 'vitest';
 import { InMemoryDocuments, InMemoryFileSystem } from '../../src/testing';
 
 describe('InMemoryFileSystem', () => {
+  it('createExclusive creates once, makes parents, and fails with EEXIST afterwards', async () => {
+    const fs = new InMemoryFileSystem();
+    await fs.createExclusive('/p/a/claim.json', '');
+    expect(await fs.readText('/p/a/claim.json')).toBe('');
+    await expect(fs.createExclusive('/p/a/claim.json', 'x')).rejects.toMatchObject({
+      code: 'EEXIST',
+    });
+    await expect(fs.createExclusive('/p/a', 'x')).rejects.toMatchObject({ code: 'EEXIST' });
+    fs.failNext('writeFile');
+    await expect(fs.createExclusive('/p/other', 'x')).rejects.toThrow('EIO');
+    expect(await fs.stat('/p/other')).toBeUndefined();
+  });
+
   it('reads what it was given, with CRLF and unicode intact', async () => {
     const fs = new InMemoryFileSystem({ '/p/a.txt': 'ü\r\n项目' });
     expect(await fs.readText('/p/a.txt')).toBe('ü\r\n项目');
