@@ -1,0 +1,179 @@
+import { describe, expect, it } from 'vitest';
+import {
+  type ArtifactDecl,
+  FingerprintServiceKey,
+  type FingerprintService,
+  type Fingerprint,
+  type Producer,
+  type ProvenanceGraph,
+  ProvenanceGraphServiceKey,
+  type ProvenanceGraphService,
+  type StaleStatus,
+  StalenessDetectorKey,
+  type StalenessDetector,
+} from '@acadus/core';
+import { createTestWorkspace } from '@acadus/core/testing';
+import { EditorModel, REFRESH_DEBOUNCE_MS } from '../../../src/editor/EditorModel';
+
+function producer(id: string, artifacts: ArtifactDecl[]): Producer {
+  return {
+    id,
+    script: `scripts/${id}.py`,
+    interpreter: 'project',
+    inputs: ['data/in.csv'],
+    artifacts,
+    args: [],
+    env: {},
+    tests: [],
+  };
+}
+
+const ACC: ArtifactDecl = {
+  id: 'acc',
+  kind: 'value',
+  path: 'results/m.json',
+  selector: '$.acc',
+  format: '.2f',
+};
+const FIG: ArtifactDecl = { id: 'fig', kind: 'figure', path: 'figures/f.pdf' };
+
+function fixture(options: { stale?: StaleStatus[]; extract?: (a: ArtifactDecl) => string | undefined } = {}) {
+  const fingerprint: Fingerprint = {
+    producerId: 'train',
+    inputsHash: 'h',
+    outputsHash: {},
+    producedAtCommit: 'abc',
+    producedAtIso: '2026-11-20T10:00:00Z',
+    producedDirty: false,
+    fingerprintVersion: 2,
+  };
+  const graph: ProvenanceGraph = {
+    producers: [producer('train', [ACC, FIG])],
+    bindings: [],
+    fingerprints: { train: fingerprint },
+  };
+  const state = { stale: options.stale ?? [], extracts: 0 };
+  const graphService = { graph: () => graph } as unknown as ProvenanceGraphService;
+  const detector = { lastKnownStale: () => state.stale } as unknown as StalenessDetector;
+  const fingerprints = {
+    extractFormattedValue: (artifact: ArtifactDecl) => {
+      state.extracts += 1;
+      return Promise.resolve(options.extract ? options.extract(artifact) : '0.92');
+    },
+  } as unknown as FingerprintService;
+  const created = createTestWorkspace({
+    files: { '/project/results/m.json': '{"acc": 0.92}', '/project/figures/f.pdf': 'pdf' },
+    registrations: [
+      (registry) => {
+        registry.register(ProvenanceGraphServiceKey, () => graphService);
+        registry.register(StalenessDetectorKey, () => detector);
+        registry.register(FingerprintServiceKey, () => fingerprints);
+      },
+    ],
+  });
+  return { ...created, state, model: new EditorModel(created.workspace) };
+}
+
+describe('EditorModel', () => {
+  it('builds the view of every artifact: producer, inputs, freshness, value and fingerprint', async () => {
+    const { model } = fixture({ stale: [{ artifactId: 'fig', reason: 'OUTPUT_MISSING' }] });
+    await model.refresh();
+    const { artifacts } = model.snapshot();
+    expect(artifacts.get('acc')).toMatchObject({
+      kind: 'value',
+      producerId: 'train',
+      producerSummary: 'scripts/train.py',
+      inputs: ['data/in.csv'],
+      reason: 'NONE',
+      value: '0.92',
+      fingerprint: { commit: 'abc', producedAt: '2026-11-20T10:00:00Z' },
+    });
+    expect(artifacts.get('fig')).toMatchObject({ kind: 'figure', reason: 'OUTPUT_MISSING', value: undefined });
+  });
+
+  it('leaves the value out when the output file is missing or the lookup fails', async () => {
+    const missing = fixture();
+    await missing.platform.fs.remove('/project/results/m.json', { force: true });
+    await missing.model.refresh();
+    expect(missing.model.snapshot().artifacts.get('acc')?.value).toBeUndefined();
+
+    const failing = fixture({
+      extract: () => {
+        throw new Error('bad selector');
+      },
+    });
+    await failing.model.refresh();
+    expect(failing.model.snapshot().artifacts.get('acc')?.value).toBeUndefined();
+  });
+
+  it('caches a value until its output file changes', async () => {
+    const { model, state, platform } = fixture();
+    await model.refresh();
+    await model.refresh();
+    expect(state.extracts).toBe(1);
+    platform.fs.setFile('/project/results/m.json', '{"acc": 0.5, "other": 1}');
+    await model.refresh();
+    expect(state.extracts).toBe(2);
+  });
+
+  it('recomputes once after a burst of events, after the debounce', async () => {
+    const { model, platform, state } = fixture();
+    let heard = 0;
+    model.onDidChange(() => (heard += 1));
+    for (let i = 0; i < 5; i += 1) platform.events.emit('stalenessUpdated', { statuses: [] });
+    expect(heard).toBe(0);
+    platform.clock.advance(REFRESH_DEBOUNCE_MS - 1);
+    await Promise.resolve();
+    expect(heard).toBe(0);
+    platform.clock.advance(1);
+    await model.refresh();
+    expect(heard).toBeGreaterThanOrEqual(1);
+    expect(state.extracts).toBe(1);
+  });
+
+  it('reacts to graph, staleness, propagation, run and experiment events and to an output file change', async () => {
+    const { model, platform } = fixture();
+    await model.refresh();
+    const versions: number[] = [];
+    model.onDidChange((s) => versions.push(s.version));
+    for (const emit of [
+      () => platform.events.emit('graphRebuilt'),
+      () => platform.events.emit('propagationCompleted'),
+      () => platform.events.emit('runsChanged'),
+      () => platform.events.emit('experimentsChanged', {}),
+      () => platform.events.emit('filesChanged', { paths: ['results/m.json'] }),
+      () => platform.events.emit('filesChanged', { paths: ['.acadus/experiments/e/aggregate.json'] }),
+    ]) {
+      const before = versions.length;
+      emit();
+      platform.clock.advance(REFRESH_DEBOUNCE_MS);
+      await model.refresh();
+      expect(versions.length).toBeGreaterThan(before);
+    }
+  });
+
+  it('ignores a change of a file that holds no output', async () => {
+    const { model, platform } = fixture();
+    await model.refresh();
+    let heard = 0;
+    model.onDidChange(() => (heard += 1));
+    platform.events.emit('filesChanged', { paths: ['paper/main.tex', 'notes.md'] });
+    platform.clock.advance(REFRESH_DEBOUNCE_MS * 2);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(heard).toBe(0);
+    platform.events.emit('filesChanged', { paths: ['figures/f.pdf'] });
+    platform.clock.advance(REFRESH_DEBOUNCE_MS);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(heard).toBe(1);
+  });
+
+  it('gives an empty snapshot without a graph service and stops after dispose', async () => {
+    const { workspace } = createTestWorkspace();
+    const empty = new EditorModel(workspace);
+    await empty.refresh();
+    expect(empty.snapshot().artifacts.size).toBe(0);
+    empty.dispose();
+    await empty.refresh();
+    expect(empty.snapshot().version).toBe(1);
+  });
+});
