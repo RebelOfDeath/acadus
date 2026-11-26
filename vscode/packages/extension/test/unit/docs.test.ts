@@ -110,8 +110,17 @@ describe('the user documentation', () => {
     expect(broken).toEqual([]);
   });
 
-  it('names only settings that exist, apart from keys of the HOCON file', () => {
-    const known = new Set<string>(SETTING_KEYS);
+  it('names only settings that exist, apart from keys of the HOCON file', async () => {
+    // The settings of the registry and the ones a contribution fragment declares (editor, PDF viewer).
+    const manifest = JSON.parse(
+      await readFile(path.join(repoRoot, 'packages', 'extension', 'package.json'), 'utf8'),
+    ) as {
+      contributes: { configuration: { properties: Record<string, unknown> }[] };
+    };
+    const known = new Set<string>([
+      ...SETTING_KEYS,
+      ...manifest.contributes.configuration.flatMap((section) => Object.keys(section.properties)),
+    ]);
     const unknown: string[] = [];
     for (const [file, text] of all) {
       for (const [, key] of text.matchAll(/`(acadus\.[A-Za-z]+(?:\.[A-Za-z]+)+)`/g)) {

@@ -278,8 +278,8 @@ Pending rewrites, conflicts and migrations live in memory and are lost when the 
   producers, pushing to Overleaf, running an experiment, preparing a template migration (it runs Claude
   Code), and changing the settings that choose which program Acadus runs (the Claude CLI paths
   and the ARS checkout). Declining fails the call with "The user declined: ...". If the client gives up while the modal is
-  open, a later Allow does not run the action. The prompt is skipped when the brave-mode setting is on, which is a user setting (a workspace
-  value is ignored, so a repository cannot switch it on) and is off by default.
+  open, a later Allow does not run the action. The prompt is skipped when brave mode is on. Brave mode is the setting `acadus.mcp.braveMode`, which is off by
+  default and counts only in your user settings (a value in `.vscode/settings.json` is ignored, so a repository cannot switch it on).
 - **Secrets.** `acadus_set_secret` stores the AI API key and Overleaf tokens in VS Code's secret
   storage. No tool returns them; `acadus_get_settings` only says whether each one is set.
 - **Paths.** File arguments are resolved inside the project, and Overleaf conflict resolutions
@@ -299,7 +299,7 @@ Pending rewrites, conflicts and migrations live in memory and are lost when the 
 - Acadus runs its own MCP server in the extension host (stateless Streamable HTTP on `127.0.0.1`, bearer token, one per window). PyCharm adds the tools to the IDE's built-in server, which has its own settings page and **brave mode** switch. There is no MCP Server plugin to enable.
 - **Acadus: Connect Agents** registers the server with Claude Code and **Acadus: Rotate MCP Token** replaces the token. Copilot and the other agents of VS Code find the server through VS Code, with no step. PyCharm writes client configuration from the IDE's own settings page.
 - The tool names, inputs, and descriptions are the same 76 as in PyCharm.
-- Brave mode is an Acadus user setting. The prompts are Acadus's own modals.
+- Brave mode is the Acadus user setting `acadus.mcp.braveMode`. The prompts are Acadus's own modals.
 - Calls that take a project use an optional `projectPath` when several Acadus folders are open. PyCharm takes the project from the client.
 - `acadus_set_secret` answers "Stored <name> in VS Code's secret storage."
 - The `acadus-ide` server given to an implement job is the extension's own, with its token in the job's environment.

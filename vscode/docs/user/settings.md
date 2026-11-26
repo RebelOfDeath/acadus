@@ -2,7 +2,7 @@
 
 Acadus keeps its settings in VS Code. Open the Settings editor (**Preferences: Open Settings (UI)**) and
 search for `acadus`, or run **Acadus: Open Acadus Settings…**, which opens the editor filtered to
-`@ext:JetBrains-Research.acadus`. The settings appear in eleven groups in the order of this page. Every
+`@ext:JetBrains-Research.acadus`. The settings appear in groups in the order of this page. Every
 change is saved at once; there is no Apply button.
 
 Each setting has a scope, which decides where VS Code lets you set it:
@@ -245,6 +245,28 @@ secret storage under `acadus.kb.pat:<server address>`. **Acadus: Update Knowledg
 offers the knowledge bases the token can read as a multi-select; the checked ones are written as
 `[[upstreams]]` in the personal knowledge base's `acadus-kb.toml` (a local folder connection and acadus-kb
 2.0.0 or later). <!-- verify: E6 -->
+
+## Agent Tools
+
+| Setting | Description |
+|---------|-------------|
+| `acadus.mcp.braveMode` | Run Acadus agent tools that execute code or publish without asking first (brave mode). Off by default. Only your user settings count: a value in `.vscode/settings.json` or a folder is ignored, so a repository cannot switch it on |
+
+With brave mode off, the tools that run code or publish ask you in a modal first. The setting is read at every
+confirmation, so a change applies to the next tool call. See [Agents](agents.md#safety).
+
+## Editor
+
+| Setting | Description |
+|---------|-------------|
+| `acadus.editor.codeLens` | Which bindings in `.tex` files get a CodeLens with Regenerate, Explain Freshness and Go to Producer: `attention` (default) for a stale or superseded binding and every figure comment, `all` for every binding the manifest declares, `off` for none |
+
+## PDF Viewer
+
+| Setting | Description |
+|---------|-------------|
+| `acadus.pdf.followCaret` | Scroll the PDF preview to the caret line of the `.tex` editor (forward SyncTeX) after the caret rests for 200 ms. On by default |
+| `acadus.pdf.openPreviewAutomatically` | Open the PDF preview beside the first `.tex` editor of a session. Off by default |
 
 ## Differences from PyCharm
 
