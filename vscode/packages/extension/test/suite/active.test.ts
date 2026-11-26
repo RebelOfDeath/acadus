@@ -241,11 +241,11 @@ describe('in a folder with .acadus/manifest.yaml', () => {
           'yes',
         );
         assert.equal(state.get('acadus.onboarding.compiled'), false);
-        await state.update('acadus.setupWalkthroughShown', true);
-        assert.equal(state.get('acadus.setupWalkthroughShown'), true);
+        await state.update('acadus.kb.servers', []);
+        assert.deepEqual(state.get('acadus.kb.servers'), []);
       } finally {
         await state.update('acadus.paperTemplate', undefined);
-        await state.update('acadus.setupWalkthroughShown', undefined);
+        await state.update('acadus.kb.servers', undefined);
         await shell().context.workspaceState.update(
           `acadus.onboarding.compiled@${folder.uri.toString()}`,
           undefined,

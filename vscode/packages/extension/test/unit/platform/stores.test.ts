@@ -63,12 +63,15 @@ describe('MementoStateStore', () => {
     const a = new MementoStateStore(workspaceState, globalState, 'file:///a');
     const b = new MementoStateStore(workspaceState, globalState, 'file:///b');
     await a.update('acadus.onboarding.compiled', true);
-    await a.update('acadus.setupWalkthroughShown', true);
+    const servers = [
+      { url: 'https://kb.example.org', email: 'a@b.c', rejected: false, checkedAt: '' },
+    ];
+    await a.update('acadus.kb.servers', servers);
     expect(a.get('acadus.onboarding.compiled')).toBe(true);
     expect(b.get('acadus.onboarding.compiled')).toBe(false);
-    expect(b.get('acadus.setupWalkthroughShown')).toBe(true);
+    expect(b.get('acadus.kb.servers')).toEqual(servers);
     expect([...workspaceState.data.keys()]).toEqual(['acadus.onboarding.compiled@file:///a']);
-    expect([...globalState.data.keys()]).toEqual(['acadus.setupWalkthroughShown']);
+    expect([...globalState.data.keys()]).toEqual(['acadus.kb.servers']);
   });
 
   it('reads a stored value of the wrong shape as the default and refuses to write one', async () => {

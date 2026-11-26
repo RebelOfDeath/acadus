@@ -104,12 +104,6 @@ export const STATE = {
     description: 'The acadus-kb org servers the user signed in to.',
     kotlin: 'AcadusSettings.knowledgeBaseServers',
   }),
-  'acadus.setupWalkthroughShown': state<boolean>({
-    scope: 'global',
-    default: false,
-    description: 'The Get Started walkthrough was opened once.',
-    kotlin: 'AcadusSettings.setupWizardShown',
-  }),
 } as const;
 
 export type StateKey = keyof typeof STATE;
