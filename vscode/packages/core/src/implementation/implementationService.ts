@@ -158,7 +158,8 @@ export class ImplementationServiceImpl implements ImplementationService {
 
   async worktreeRoot(): Promise<string> {
     const configured = this.platform.settings.get('acadus.implementation.worktreeRoot').trim();
-    if (configured.length > 0) return configured;
+    // A relative setting is read from the project folder (Kotlin used the IDE process's working directory).
+    if (configured.length > 0) return path.resolve(this.base, configured);
     const dir = await canonicalPath(this.platform.fs, this.base);
     const parent = path.dirname(dir);
     return path.join(parent === dir ? dir : parent, '.acadus-worktrees', path.basename(dir));

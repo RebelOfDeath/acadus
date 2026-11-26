@@ -149,3 +149,13 @@ Use `kind: difference` when VS Code forces a change. Use `kotlin-looks-wrong` wh
 - What differs or looks wrong: `docs/implementation.md` says every changed assumption becomes an `ideation-suggest` of type `assumption`. The code does that only when the agent gave no revised statement; with one, the assumptions go into the edit's rationale. The page also says leftover work is committed "in a commit named after the implementation", and the code names it "Commit the remaining changes of implementation <id>".
 - What was done: Ported the code, which the Kotlin tests pin. The plugin's documentation needs the fix.
 - Workstream: C8
+
+### A relative worktree folder is read from the project folder
+
+- Kind: difference
+- Area: IMP-08, SET-08
+- Kotlin: `implementation/ImplementationService.kt` (`worktreeRoot`)
+- TypeScript: `packages/core/src/implementation/implementationService.ts` (`worktreeRoot`)
+- What differs or looks wrong: The plugin uses a configured folder with `File(configured)`, so a relative path means the working directory of the IDE process, which nobody controls.
+- What was done: A relative `acadus.implementation.worktreeRoot` is resolved against the project folder. `wt` therefore lies inside the project and is refused with the "inside the project" text, and `../worktrees` lies beside it.
+- Workstream: C8

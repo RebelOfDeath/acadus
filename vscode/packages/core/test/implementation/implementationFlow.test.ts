@@ -794,6 +794,16 @@ describe('the implement flow', () => {
       expect(e.message).toContain('acadus.implementation.worktreeRoot');
     });
 
+    it('a relative worktree folder is read from the project folder, so it is inside it', async () => {
+      const h = await createHarness(temp);
+      await setting(h, 'acadus.implementation.worktreeRoot', 'wt');
+      expect(await h.impl.worktreeRoot()).toBe(path.join(h.base, 'wt'));
+      const e = await refused(async () => h.impl.prepare((await h.approvedPlan()).id));
+      expect(e.message).toContain('inside the project');
+      await setting(h, 'acadus.implementation.worktreeRoot', '../outside');
+      expect(await h.impl.worktreeRoot()).toBe(path.join(h.scratch, 'outside'));
+    });
+
     it('the project folder itself is no worktree folder', async () => {
       const h = await createHarness(temp);
       await setting(h, 'acadus.implementation.worktreeRoot', h.base);
