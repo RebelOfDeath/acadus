@@ -1,11 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { fixturePath } from '@acadus/test-fixtures';
-import {
-  type ConfigDocument,
-  HoconConfigReader,
-  buildLayeredConfig,
-} from '../../src/config';
+import { type ConfigDocument, HoconConfigReader, buildLayeredConfig } from '../../src/config';
 import { InMemoryFileSystem } from '../../src/testing';
 
 /**
@@ -37,11 +33,14 @@ const snapshot = JSON.parse(
 
 /** Cases where `@o3co/ts.hocon` differs from Typesafe, with the reason. */
 const KNOWN_DIVERGENCES: Record<string, string> = {
-  'unquoted-url-with-slashes': 'Typesafe rejects `https://...` unquoted; the library reads "https:"',
-  'missing-value': '`a =` then a new line: Typesafe rejects it; the library reads the next line as the value',
+  'unquoted-url-with-slashes':
+    'Typesafe rejects `https://...` unquoted; the library reads "https:"',
+  'missing-value':
+    '`a =` then a new line: Typesafe rejects it; the library reads the next line as the value',
   'optional-env-override-idiom-unset':
     'a nested key followed by `= ${?UNSET}` takes the fallback layer value instead of keeping the earlier one',
-  'numbers-as-text': 'an integer beyond 64 bits is a number in the library and a string in Typesafe',
+  'numbers-as-text':
+    'an integer beyond 64 bits is a number in the library and a string in Typesafe',
   durations: 'a duration of 1us is 0.001 ms in the library; Typesafe truncates to 0',
   'typed-accessors-on-numbers': 'getInt on 2.5 is an error in the library; Typesafe truncates to 2',
 };
@@ -100,7 +99,11 @@ async function run(testCase: Case) {
     name in testCase.files ? { text: testCase.files[name] ?? '', baseDir: DIR } : null;
   const built = await buildLayeredConfig(
     new HoconConfigReader(),
-    { reference: layer('reference.conf'), user: layer('user.conf'), project: layer('project.conf') },
+    {
+      reference: layer('reference.conf'),
+      user: layer('user.conf'),
+      project: layer('project.conf'),
+    },
     { readFile: (file) => fs.readText(file), env: ENV },
   );
   const errors: string[] = [...built.failedLayers];
