@@ -2,6 +2,7 @@
 // test runner and suites into out/test/. Run with --production to minify, --watch to rebuild.
 import { build, context } from 'esbuild';
 import { cpSync, existsSync, mkdirSync, readdirSync, rmSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import path from 'node:path';
 
 const production = process.argv.includes('--production');
@@ -11,8 +12,8 @@ const onlyExtension = process.argv.includes('--extension-only');
 
 /**
  * Copies the resources that core reads at run time (templates, prompts, `.sty` files, skills) to
- * dist/resources, which the extension sets as the root of the Resources seam at activation. The README of
- * the source folder stays behind.
+ * dist/resources, which the extension sets as the root of the Resources seam at activation. The README
+ * files of the source folders stay behind.
  */
 function copyResources() {
   const from = path.resolve('..', 'core', 'resources');
@@ -22,13 +23,24 @@ function copyResources() {
   if (!existsSync(from)) return;
   cpSync(from, to, {
     recursive: true,
-    filter: (source) => path.basename(source) !== 'README.md' || path.dirname(source) !== from,
+    // Notes for maintainers stay behind.
+    filter: (source) => path.basename(source) !== 'README.md',
   });
 }
 copyResources();
 
+/**
+ * esbuild picks the `import` condition of web-tree-sitter, whose ESM entry reads `import.meta.url`. That is
+ * empty in a CommonJS bundle and `Parser.init` then throws, so the package is aliased to its CommonJS build
+ * (docs/spikes/python-parse.md).
+ */
+const require = createRequire(import.meta.url);
+// `require` resolves the package with the `require` condition, which is the CommonJS build.
+const webTreeSitter = require.resolve('web-tree-sitter');
+
 /** @type {import('esbuild').BuildOptions} */
 const common = {
+  alias: { 'web-tree-sitter': webTreeSitter },
   bundle: true,
   platform: 'node',
   format: 'cjs',
