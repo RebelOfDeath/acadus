@@ -1,7 +1,7 @@
 import { chmod, mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import type { AgentResult, ImplementationRecord } from '../../src';
+import { type AgentResult, type ImplementationRecord, isValidImplementationId } from '../../src';
 import {
   GitWork,
   ImplementationError,
@@ -618,6 +618,81 @@ describe('the implement flow', () => {
     const o = await h.impl.implement((await h.approvedPlan()).id);
     expect(o.record.state).toBe('failed');
     expect(o.agent.error).toContain('not available');
+  });
+
+  it('the implementation id is impl-<plan words>-<6 characters> and the start commit touches only the record', async () => {
+    const h = await createHarness(temp);
+    const plan = await h.approvedPlan();
+    const prepared = await h.impl.prepare(plan.id);
+    expect(prepared.record.id).toMatch(/^impl-trust-probe-[a-z0-9]{6}$/);
+    expect(isValidImplementationId(prepared.record.id)).toBe(true);
+    const subject = await h.git(prepared.worktree).run('log', '-1', '--format=%s');
+    expect(subject.out.trim()).toBe(`Start implementation ${prepared.record.id}`);
+    const files = await h.git(prepared.worktree).run('show', '--name-only', '--format=', 'HEAD');
+    expect(files.out.trim()).toBe(`.acadus/implementations/${prepared.record.id}.json`);
+    await assertValidRecord(recordFile(prepared.worktree, prepared.record.id));
+    await h.plans.write({ ...plan, id: 'plan-x-abcdef' });
+    await h.git().commitFiles('Add short plan', '.acadus/plans/plan-x-abcdef.md');
+    expect((await h.impl.prepare('plan-x-abcdef')).record.id).toMatch(/^impl-x-[a-z0-9]{6}$/);
+  });
+
+  it('limits come from the settings, and an invalid value reads as the default', async () => {
+    const h = await createHarness(temp);
+    const plan = await h.approvedPlan();
+    (h.platform.settings as unknown as { setRaw(k: string, v: unknown, t: string): void }).setRaw?.(
+      'acadus.implementation.maxCostUsd',
+      0,
+      'user',
+    );
+    (h.platform.settings as unknown as { setRaw(k: string, v: unknown, t: string): void }).setRaw?.(
+      'acadus.implementation.timeoutMinutes',
+      0,
+      'user',
+    );
+    const prepared = await h.impl.prepare(plan.id);
+    expect(prepared.job.limits).toEqual({ timeoutMs: 60 * 60_000, maxCostUsd: 10 });
+  });
+
+  it('two starts at once for the same plan: one wins and the other is refused', async () => {
+    const h = await createHarness(temp);
+    const plan = await h.approvedPlan();
+    const results = await Promise.allSettled([h.impl.prepare(plan.id), h.impl.prepare(plan.id)]);
+    const won = results.filter((r) => r.status === 'fulfilled');
+    const lost = results.filter((r) => r.status === 'rejected');
+    expect(won).toHaveLength(1);
+    expect(lost).toHaveLength(1);
+    expect((lost[0] as PromiseRejectedResult).reason).toBeInstanceOf(ImplementationError);
+    // The winner's worktree and branch are intact.
+    const wt = (won[0] as PromiseFulfilledResult<{ worktree: string }>).value.worktree;
+    expect((await h.platform.fs.stat(wt))?.type).toBe('directory');
+    expect(await h.git().branchExists(`acadus/${plan.id}`)).toBe(true);
+  });
+
+  it('a summary file written by the Kotlin plugin is read, so feedback can be drafted for an implementation finished in PyCharm', async () => {
+    const h = await createHarness(temp);
+    const plan = await h.approvedPlan();
+    const o = await h.impl.implement(plan.id);
+    const file = path.join(
+      h.base,
+      '.acadus',
+      'agent-jobs',
+      `${o.record.agent.job_id}.summary.json`,
+    );
+    await writeFile(
+      file,
+      '{"summary":"Done in PyCharm","deviations":[],"assumptions_changed":["A"],"hard":[],"revised_statement":"New statement"}',
+    );
+    expect(await h.impl.loadSummary(plan.id)).toEqual({
+      summary: 'Done in PyCharm',
+      deviations: [],
+      assumptionsChanged: ['A'],
+      hard: [],
+      revisedStatement: 'New statement',
+    });
+    await writeFile(file, 'not json');
+    expect(await h.impl.loadSummary(plan.id)).toBeUndefined();
+    await writeFile(file, '[1]');
+    expect(await h.impl.loadSummary(plan.id)).toBeUndefined();
   });
 
   describe('starting', () => {

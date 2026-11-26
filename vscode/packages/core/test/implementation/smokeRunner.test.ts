@@ -398,7 +398,7 @@ describe('the default smoke runner with the built-in runner', () => {
         process: new NodeProcessRunner(env),
         env,
         clock: new SystemClock(),
-      } as never,
+      },
       registrations: [
         (registry) =>
           registry.register(SmokeBackendsKey, () => ({
@@ -475,7 +475,7 @@ describe('the default smoke runner with the built-in runner', () => {
         process: new NodeProcessRunner(env),
         env,
         clock: new SystemClock(),
-      } as never,
+      },
       registrations: [
         (registry) =>
           registry.register(SmokeBackendsKey, () => ({

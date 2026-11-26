@@ -299,7 +299,7 @@ export async function createHarness(
       env,
       clock: new SystemClock(),
       resources: sourceResources(),
-    } as never,
+    },
     registrations: [
       registerImplementationServices,
       (registry) => {

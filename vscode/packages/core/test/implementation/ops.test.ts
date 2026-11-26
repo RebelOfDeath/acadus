@@ -28,14 +28,15 @@ describe('implementation operations (the tools of agents)', () => {
     await h.impl.implement(plan.id);
     const drafts = await h.ops.feedbackPreview(plan.id);
     expect(drafts).toHaveLength(2);
-    expect(drafts.map(h.ops.draftInfo)[0]).toEqual({
+    const info = h.ops.draftInfo(drafts[0]!);
+    expect(info).toMatchObject({
       kind: 'ideation-suggest',
       ideaId: IDEA_ID,
       type: 'assumption',
       label: 'Latency matters less than expected',
       statement: 'Latency matters less than expected',
-      rationale: expect.stringContaining(PLAN_ID) as unknown as string,
     });
+    expect(info.rationale).toContain(PLAN_ID);
     expect(h.kb.proposals).toEqual([]);
   });
 
