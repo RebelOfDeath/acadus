@@ -12,3 +12,5 @@ LICENSE
 packages/test-fixtures/fixtures
 docs
 spikes
+packages/core/resources/templates
+packages/core/resources/skills
