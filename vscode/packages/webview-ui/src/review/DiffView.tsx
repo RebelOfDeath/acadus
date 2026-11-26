@@ -1,5 +1,6 @@
-import type { ComponentChildren } from 'preact';
-import { Codicon } from '../shared/Codicon';
+import { Banner } from '../kit/components/Banner';
+import { EmptyState } from '../kit/components/EmptyState';
+import { Icon } from '../kit/components/Icon';
 import { changedSpans, pairLines, type Span } from './intraline';
 import type { Cursor } from './model';
 import type { DiffBlock, FileState, LineView, ReviewFileView, ReviewLayout } from './protocol';
@@ -29,15 +30,15 @@ export function DiffView({ file, state, layout, readOnly, cursor, handlers }: Di
   switch (file.kind) {
     case 'binary':
       return (
-        <Notice icon="file-binary" title="Binary file">
+        <EmptyState icon="file-binary" title="Binary file">
           This file is not reviewable here. It keeps its current state.
-        </Notice>
+        </EmptyState>
       );
     case 'identical':
       return (
-        <Notice icon="check" title="No differences">
+        <EmptyState icon="check" title="No differences">
           The current and the incoming content are the same.
-        </Notice>
+        </EmptyState>
       );
     case 'added':
     case 'removed':
@@ -54,11 +55,10 @@ export function DiffView({ file, state, layout, readOnly, cursor, handlers }: Di
       return (
         <div class={`diff ${layout}`} data-testid="diff">
           {file.coarse && (
-            <div class="note" role="note">
-              <Codicon name="info" />
-              <span>
+            <div class="diff-banner">
+              <Banner>
                 This change is too large to split into small hunks. It is offered as one hunk.
-              </span>
+              </Banner>
             </div>
           )}
           {file.blocks.map((block, i) => (
@@ -80,24 +80,6 @@ export function DiffView({ file, state, layout, readOnly, cursor, handlers }: Di
   }
 }
 
-function Notice({
-  icon,
-  title,
-  children,
-}: {
-  icon: string;
-  title: string;
-  children: ComponentChildren;
-}) {
-  return (
-    <div class="notice">
-      <Codicon name={icon} />
-      <div class="notice-title">{title}</div>
-      <div class="notice-text">{children}</div>
-    </div>
-  );
-}
-
 interface BlockProps {
   block: DiffBlock;
   file: ReviewFileView;
@@ -113,7 +95,7 @@ function BlockView({ block, file, layout, readOnly, accepted, focused, handlers 
     return (
       <div class="hidden-run">
         <button type="button" onClick={() => handlers.onExpand(file, block)}>
-          <Codicon name="unfold" />
+          <Icon name="unfold" />
           <span>
             {block.count} unchanged {block.count === 1 ? 'line' : 'lines'}
           </span>
@@ -218,7 +200,7 @@ function ChangeView({ block, file, layout, readOnly, accepted, focused, handlers
               title="Keep the current text (R)"
               onClick={() => handlers.onSetHunk(file.id, block.hunk, false)}
             >
-              <Codicon name="close" />
+              <Icon name="close" />
               Reject
             </button>
             <button
@@ -228,7 +210,7 @@ function ChangeView({ block, file, layout, readOnly, accepted, focused, handlers
               title="Take the incoming text (A)"
               onClick={() => handlers.onSetHunk(file.id, block.hunk, true)}
             >
-              <Codicon name="check" />
+              <Icon name="check" />
               Accept
             </button>
           </div>
@@ -286,7 +268,7 @@ function ChangeView({ block, file, layout, readOnly, accepted, focused, handlers
         {(block.moreCurrent > 0 || block.moreIncoming > 0) && (
           <div class="more-lines">
             <button type="button" onClick={() => handlers.onExpandChange(file, block.hunk)}>
-              <Codicon name="unfold" />
+              <Icon name="unfold" />
               Show {block.moreCurrent + block.moreIncoming} more lines of this change
             </button>
           </div>
@@ -446,7 +428,7 @@ function WholeFileView({
         {whole.more > 0 && (
           <div class="more-lines">
             <button type="button" onClick={() => handlers.onExpandWhole(file)}>
-              <Codicon name="unfold" />
+              <Icon name="unfold" />
               Show {whole.more} more lines
             </button>
           </div>

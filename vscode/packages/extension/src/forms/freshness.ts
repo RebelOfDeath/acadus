@@ -1,5 +1,5 @@
 import type { FreshnessReport } from '@acadus/core';
-import type { ExplainFreshnessData } from '@acadus/webview-ui/src/forms/types';
+import type { ExplainFreshnessData } from '@acadus/webview-ui/forms';
 
 /**
  * The view of Explain Freshness (PRV-33) for the report that C2's `explainFreshness` builds: the plugin's

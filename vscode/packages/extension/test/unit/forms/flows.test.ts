@@ -10,7 +10,7 @@ import type {
   ArtifactCandidateData,
   DeclareArtifactValues,
   RegisterProducerValues,
-} from '@acadus/webview-ui/src/forms/types';
+} from '@acadus/webview-ui/forms';
 import {
   artifactAnchor,
   declareArtifactFlow,

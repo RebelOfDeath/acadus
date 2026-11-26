@@ -2,7 +2,7 @@ import type {
   InitializePreview,
   InitializePreviewReply,
   TemplateInfo,
-} from '@acadus/webview-ui/src/forms/types';
+} from '@acadus/webview-ui/forms';
 import type { InitializePreviewSource } from './ports';
 import { effectiveManuscriptRoot, parseInitializeValues } from './values';
 

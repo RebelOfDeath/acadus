@@ -1,6 +1,7 @@
 import * as vscode from 'vscode';
 import type { ReviewRequest, ReviewResult } from '@acadus/core';
-import type { ReviewCommand, ReviewLayout } from '@acadus/webview-ui/src/review/protocol';
+import type { ReviewCommand, ReviewLayout } from '@acadus/webview-ui/review';
+import type { PanelLog } from './panelEnvironment';
 import { ReviewPanel, REVIEW_VIEW_TYPE } from './ReviewPanel';
 
 /** The part of the extension context that the review editor uses. */
@@ -9,6 +10,8 @@ export interface ReviewContext {
   subscriptions: { dispose(): unknown }[];
   /** Remembers the layout (side by side or inline) across sessions. Optional. */
   globalState?: vscode.Memento;
+  /** Where the panels log. The shell passes its `Acadus` channel. */
+  log?: PanelLog;
 }
 
 export interface ReviewOptions {
@@ -68,6 +71,7 @@ export function registerReview(context: ReviewContext): ReviewService {
         extensionUri: context.extensionUri,
         readOnly: options.readOnly === true,
         layout: storedLayout(),
+        ...(context.log ? { log: context.log } : {}),
         onLayout: (layout) => {
           void context.globalState?.update(LAYOUT_KEY, layout);
         },

@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import type { FormHostMessage } from '@acadus/webview-ui/src/forms/protocol';
-import type { FormInit } from '@acadus/webview-ui/src/forms/types';
-import { FormController } from '../../../src/forms/FormController';
+import type { FormInit } from '@acadus/webview-ui/forms';
+import { FormController, type FormHandlers } from '../../../src/forms/FormController';
 import { initializePreviewReply } from '../../../src/forms/preview';
 import { DEFAULT_TEMPLATES } from '../../../src/forms/templates';
+import { fakeWebview, quietEnvironment } from '../fakeWebview';
 
 const init: FormInit = {
   kind: 'recordResult',
@@ -11,73 +11,84 @@ const init: FormInit = {
   data: { experimentId: 'e', idea: '', finished: 1, planned: 2, outcomes: ['a'] },
 };
 
-function setup(handlers?: Record<string, (args: unknown) => unknown>) {
-  const posted: FormHostMessage[] = [];
+function setup(handlers?: FormHandlers) {
+  const page = fakeWebview();
   const finished: unknown[] = [];
-  const controller = new FormController(init, {
+  const controller = new FormController(page.webview, quietEnvironment, init, {
     ...(handlers ? { handlers } : {}),
-    post: (m) => posted.push(m),
     onFinish: (v) => finished.push(v),
-  });
-  return { controller, posted, finished };
+  }).start();
+  return { controller, page, finished };
 }
 
 describe('FormController', () => {
-  it('sends the form on ready', () => {
-    const { controller, posted } = setup();
-    controller.handle({ type: 'ready' });
-    expect(posted).toEqual([{ type: 'init', init }]);
+  it('sends the form on ready', async () => {
+    const { page } = setup();
+    page.notify('ready');
+    await page.flush();
+    expect(page.events('init')).toEqual([{ type: 'event', name: 'init', payload: init }]);
   });
 
   it('finishes once with the submitted values, or undefined on cancel', () => {
     const a = setup();
-    a.controller.handle({ type: 'submit', values: { x: 1 } });
-    a.controller.handle({ type: 'cancel' });
+    a.page.notify('submit', { values: { x: 1 } });
+    a.page.notify('cancel');
     expect(a.finished).toEqual([{ x: 1 }]);
     const b = setup();
-    b.controller.handle({ type: 'cancel' });
+    b.page.notify('cancel');
     expect(b.finished).toEqual([undefined]);
   });
 
-  it('answers requests by id, with results and with errors', async () => {
-    const { controller, posted } = setup({
-      double: (n) => (n as number) * 2,
-      later: async () => 'done',
-      boom: () => {
+  it('answers the requests a form is given handlers for, with results and with errors', async () => {
+    const { page } = setup({
+      preview: (values) => ({ create: [JSON.stringify(values)], extend: [], keep: [] }),
+      listSkills: async () => [],
+      installSkill: async () => {
         throw new Error('exploded');
       },
     });
-    controller.handle({ type: 'request', id: 1, name: 'double', args: 4 });
-    controller.handle({ type: 'request', id: 2, name: 'later' });
-    controller.handle({ type: 'request', id: 3, name: 'boom' });
-    controller.handle({ type: 'request', id: 4, name: 'missing' });
-    await new Promise((r) => setTimeout(r, 10));
-    const byId = Object.fromEntries(posted.map((m) => [(m as { id: number }).id, m]));
-    expect(byId[1]).toEqual({ type: 'response', id: 1, result: 8 });
-    expect(byId[2]).toEqual({ type: 'response', id: 2, result: 'done' });
-    expect(byId[3]).toEqual({ type: 'response', id: 3, error: 'exploded' });
-    expect(byId[4]).toMatchObject({ id: 4, error: 'Unknown request: missing' });
-  });
-
-  it('does not answer after the form finished', async () => {
-    const { controller, posted } = setup({
-      slow: async () => {
-        await new Promise((r) => setTimeout(r, 5));
-        return 1;
-      },
+    expect(await page.request('preview', { a: 1 })).toMatchObject({
+      ok: true,
+      result: { create: ['{"a":1}'] },
     });
-    controller.handle({ type: 'request', id: 1, name: 'slow' });
-    controller.cancel();
-    await new Promise((r) => setTimeout(r, 20));
-    expect(posted).toEqual([]);
+    expect(await page.request('listSkills')).toMatchObject({ ok: true, result: [] });
+    expect(await page.request('installSkill', { id: 'x' })).toMatchObject({
+      ok: false,
+      error: { message: 'exploded' },
+    });
   });
 
-  it('sends a refresh event until it finished', () => {
-    const { controller, posted } = setup();
-    controller.refresh();
+  it('refuses a request the form was not given a handler for, and a skill request without an id', async () => {
+    const { page } = setup({ installSkill: async () => [] });
+    expect(await page.request('refresh')).toMatchObject({
+      ok: false,
+      error: { code: 'unsupported' },
+    });
+    expect(await page.request('installSkill', {})).toMatchObject({
+      ok: false,
+      error: { code: 'bad-request' },
+    });
+    expect(await page.request('nonsense')).toMatchObject({
+      ok: false,
+      error: { code: 'unknown-method' },
+    });
+  });
+
+  it('refuses commands that are not Acadus commands', async () => {
+    const { page } = setup();
+    expect(await page.request('command', { id: 'workbench.action.quit' })).toMatchObject({
+      ok: false,
+      error: { code: 'command-refused' },
+    });
+  });
+
+  it('pushes a refresh event until it finished', async () => {
+    const { page, controller } = setup();
+    controller.refreshView();
     controller.cancel();
-    controller.refresh();
-    expect(posted).toEqual([{ type: 'event', name: 'refresh' }]);
+    controller.refreshView();
+    await page.flush();
+    expect(page.events('refresh')).toHaveLength(1);
   });
 });
 

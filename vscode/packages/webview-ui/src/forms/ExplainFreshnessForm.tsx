@@ -1,15 +1,17 @@
 import { useState } from 'preact/hooks';
-import type { FormRpc } from './rpc';
+import { useClient } from '../kit/host';
+import { Button } from '../kit/components/Button';
+import type { FormsProtocol } from './protocol';
 import type { ExplainFreshnessData } from './types';
 import { FormShell } from './widgets';
 
 interface Props {
   data: ExplainFreshnessData;
-  rpc: FormRpc;
   onCancel: () => void;
 }
 
-export function ExplainFreshnessForm({ data: initial, rpc, onCancel }: Props) {
+export function ExplainFreshnessForm({ data: initial, onCancel }: Props) {
+  const client = useClient<FormsProtocol>();
   const [data, setData] = useState(initial);
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string | undefined>();
@@ -17,8 +19,8 @@ export function ExplainFreshnessForm({ data: initial, rpc, onCancel }: Props) {
   const refresh = (): void => {
     setBusy(true);
     setFailure(undefined);
-    rpc
-      .request<ExplainFreshnessData>('refresh')
+    client
+      .request('refresh')
       .then((next) => setData(next))
       .catch((error: unknown) => setFailure(error instanceof Error ? error.message : String(error)))
       .finally(() => setBusy(false));
@@ -32,12 +34,12 @@ export function ExplainFreshnessForm({ data: initial, rpc, onCancel }: Props) {
       actions={
         <>
           {data.offerRegenerate && (
-            <vscode-button
+            <Button
               secondary
               disabled={busy}
               onClick={() => {
                 setBusy(true);
-                rpc
+                client
                   .request('regenerate')
                   .then(() => refresh())
                   .catch((error: unknown) => {
@@ -47,12 +49,12 @@ export function ExplainFreshnessForm({ data: initial, rpc, onCancel }: Props) {
               }}
             >
               Regenerate
-            </vscode-button>
+            </Button>
           )}
-          <vscode-button secondary disabled={busy} onClick={refresh}>
+          <Button secondary disabled={busy} onClick={refresh}>
             Refresh
-          </vscode-button>
-          <vscode-button onClick={onCancel}>Close</vscode-button>
+          </Button>
+          <Button onClick={onCancel}>Close</Button>
         </>
       }
     >

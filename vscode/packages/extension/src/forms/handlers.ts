@@ -25,7 +25,7 @@ import {
   type ManifestWriteService,
   type ZoteroItem,
 } from '@acadus/core';
-import type { SkillView, TemplateInfo } from '@acadus/webview-ui/src/forms/types';
+import type { SkillView, TemplateInfo } from '@acadus/webview-ui/forms';
 import type { CommandHandler } from '../commands/CommandRegistry';
 import { targetFolder, targetWorkspace } from '../commands/targets';
 import type { AcadusShell } from '../shell/AcadusShell';
@@ -47,7 +47,11 @@ const formsByShell = new WeakMap<AcadusShell, FormsService>();
 function formsOf(shell: AcadusShell): FormsService {
   let forms = formsByShell.get(shell);
   if (!forms) {
-    forms = registerForms(shell.context);
+    forms = registerForms({
+      extensionUri: shell.context.extensionUri,
+      subscriptions: shell.context.subscriptions,
+      log: shell.log,
+    });
     formsByShell.set(shell, forms);
   }
   return forms;

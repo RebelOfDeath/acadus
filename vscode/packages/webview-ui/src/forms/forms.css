@@ -1,16 +1,9 @@
-@import '../shared/base.css';
-
-.form-loading {
-  display: grid;
-  place-items: center;
-  height: 100%;
-  color: var(--vscode-descriptionForeground);
-}
-
 .form-shell {
   display: flex;
   flex-direction: column;
-  height: 100%;
+  flex: 1;
+  min-height: 0;
+  background: var(--vscode-editor-background);
   --rule: var(--vscode-panel-border, rgba(128, 128, 128, 0.3));
   --column: 680px;
 }

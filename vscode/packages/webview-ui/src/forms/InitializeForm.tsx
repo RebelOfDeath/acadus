@@ -1,6 +1,8 @@
+import { Button } from '../kit/components/Button';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
-import { Codicon } from '../shared/Codicon';
-import type { FormRpc } from './rpc';
+import { Icon } from '../kit/components/Icon';
+import { useClient } from '../kit/host';
+import type { FormsProtocol } from './protocol';
 import type { InitializeData, InitializePreviewReply, InitializeValues } from './types';
 import { CheckboxField, FormShell, Section, SelectField, TextField } from './widgets';
 
@@ -16,7 +18,6 @@ export const INITIALIZE_DEFAULTS: InitializeValues = {
 
 interface Props {
   data: InitializeData;
-  rpc: FormRpc;
   onSubmit: (values: InitializeValues) => void;
   onCancel: () => void;
 }
@@ -27,7 +28,8 @@ const GROUPS: { key: 'create' | 'extend' | 'keep'; title: string; mark: string; 
   { key: 'keep', title: 'Already there, left as it is', mark: '=', icon: 'check' },
 ];
 
-export function InitializeForm({ data, rpc, onSubmit, onCancel }: Props) {
+export function InitializeForm({ data, onSubmit, onCancel }: Props) {
+  const client = useClient<FormsProtocol>();
   const [values, setValues] = useState<InitializeValues>({
     ...INITIALIZE_DEFAULTS,
     ...data.initial,
@@ -62,8 +64,8 @@ export function InitializeForm({ data, rpc, onSubmit, onCancel }: Props) {
   useEffect(() => {
     const ticket = ++latest.current;
     const timer = setTimeout(() => {
-      rpc
-        .request<InitializePreviewReply>('preview', values)
+      client
+        .request('preview', values)
         .then((reply) => {
           if (ticket === latest.current) setPreview(reply);
         })
@@ -73,7 +75,7 @@ export function InitializeForm({ data, rpc, onSubmit, onCancel }: Props) {
     }, 120);
     return () => clearTimeout(timer);
     // `values` is read through the key above, which lists exactly what the preview depends on.
-  }, [previewKey, rpc]);
+  }, [previewKey, client]);
 
   const submit = (): void => onSubmit(values);
 
@@ -92,10 +94,10 @@ export function InitializeForm({ data, rpc, onSubmit, onCancel }: Props) {
       }
       actions={
         <>
-          <vscode-button secondary onClick={onCancel}>
+          <Button secondary onClick={onCancel}>
             Cancel
-          </vscode-button>
-          <vscode-button onClick={submit}>Initialize</vscode-button>
+          </Button>
+          <Button onClick={submit}>Initialize</Button>
         </>
       }
     >
@@ -181,7 +183,7 @@ export function InitializeForm({ data, rpc, onSubmit, onCancel }: Props) {
               preview[key].length === 0 ? null : (
                 <div class={`preview-group ${key}`} key={key}>
                   <h3>
-                    <Codicon name={icon} />
+                    <Icon name={icon} />
                     {title}
                   </h3>
                   <ul>

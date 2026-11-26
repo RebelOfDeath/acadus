@@ -1,7 +1,8 @@
+import { randomBytes } from 'node:crypto';
 import * as vscode from 'vscode';
-import type { FormWebviewMessage } from '@acadus/webview-ui/src/forms/protocol';
-import type { FormInit } from '@acadus/webview-ui/src/forms/types';
-import { createNonce, renderWebviewHtml } from '../review/webviewHtml';
+import type { FormInit } from '@acadus/webview-ui/forms';
+import { panelEnvironment, type PanelLog } from '../review/panelEnvironment';
+import { makeNonce, pageHtml } from '../views/html';
 import { FormController, type FormHandlers } from './FormController';
 
 export const FORM_VIEW_TYPE = 'acadus.form';
@@ -10,6 +11,7 @@ export interface FormPanelOptions {
   extensionUri: vscode.Uri;
   handlers?: FormHandlers;
   viewColumn?: vscode.ViewColumn;
+  log?: PanelLog;
 }
 
 /** One open form: a webview panel that resolves `result` with the submitted values, or `undefined` when cancelled. */
@@ -32,32 +34,38 @@ export class FormPanel implements vscode.Disposable {
     this.result = new Promise((resolve) => {
       settle = resolve;
     });
-    this.controller = new FormController(init, {
-      ...(options.handlers ? { handlers: options.handlers } : {}),
-      post: (message) => {
-        if (!this.disposed) void this.panel.webview.postMessage(message);
-      },
-      onFinish: (values) => {
-        settle(values);
-        this.dispose();
-      },
-    });
     const webview = this.panel.webview;
-    webview.html = renderWebviewHtml({
-      title: init.title,
+    this.controller = new FormController(
+      webview,
+      panelEnvironment(vscode.commands, options.log),
+      init,
+      {
+        ...(options.handlers ? { handlers: options.handlers } : {}),
+        onFinish: (values) => {
+          settle(values);
+          this.dispose();
+        },
+      },
+    ).start();
+    webview.html = pageHtml({
       cspSource: webview.cspSource,
-      nonce: createNonce(),
-      scriptUri: webview.asWebviewUri(vscode.Uri.joinPath(mediaRoot, 'forms.js')).toString(),
-      styleUri: webview.asWebviewUri(vscode.Uri.joinPath(mediaRoot, 'forms.css')).toString(),
+      nonce: makeNonce((n) => randomBytes(n)),
+      scriptUri: webview
+        .asWebviewUri(vscode.Uri.joinPath(mediaRoot, 'forms/forms.entry.js'))
+        .toString(),
+      styleUri: webview
+        .asWebviewUri(vscode.Uri.joinPath(mediaRoot, 'forms/forms.entry.css'))
+        .toString(),
+      title: init.title,
     });
     this.disposables.push(
-      webview.onDidReceiveMessage((message: FormWebviewMessage) => this.controller.handle(message)),
       this.panel.onDidChangeViewState((event) => {
-        if (event.webviewPanel.visible) this.controller.refresh();
+        if (event.webviewPanel.visible) this.controller.refreshView();
       }),
       this.panel.onDidDispose(() => {
         this.disposed = true;
         this.controller.cancel();
+        this.controller.dispose();
         settle(undefined);
         for (const d of this.disposables) d.dispose();
       }),

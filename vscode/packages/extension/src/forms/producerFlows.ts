@@ -6,7 +6,7 @@ import type {
   ArtifactCandidateData,
   DeclareArtifactValues,
   RegisterProducerValues,
-} from '@acadus/webview-ui/src/forms/types';
+} from '@acadus/webview-ui/forms';
 
 type Notifier = Pick<Prompts, 'notify'>;
 

@@ -8,7 +8,7 @@ import type {
   InitializeValues,
   RecordResultValues,
   RegisterProducerValues,
-} from '@acadus/webview-ui/src/forms/types';
+} from '@acadus/webview-ui/forms';
 
 type Loose = Record<string, unknown>;
 

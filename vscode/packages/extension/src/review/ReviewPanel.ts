@@ -1,8 +1,10 @@
+import { randomBytes } from 'node:crypto';
 import * as vscode from 'vscode';
 import type { ReviewRequest, ReviewResult } from '@acadus/core';
-import type { ReviewLayout, ReviewWebviewMessage } from '@acadus/webview-ui/src/review/protocol';
+import type { ReviewLayout } from '@acadus/webview-ui/review';
+import { makeNonce, pageHtml } from '../views/html';
+import { panelEnvironment, type PanelLog } from './panelEnvironment';
 import { ReviewController } from './ReviewController';
-import { createNonce, renderWebviewHtml } from './webviewHtml';
 
 export const REVIEW_VIEW_TYPE = 'acadus.review';
 
@@ -12,6 +14,7 @@ export interface ReviewPanelOptions {
   layout: ReviewLayout;
   onLayout?: (layout: ReviewLayout) => void;
   viewColumn?: vscode.ViewColumn;
+  log?: PanelLog;
 }
 
 /** One open review editor: a webview panel and the controller behind it. */
@@ -42,35 +45,39 @@ export class ReviewPanel implements vscode.Disposable {
       settle = resolve;
     });
 
-    this.controller = new ReviewController(request, {
-      readOnly: options.readOnly,
-      layout: options.layout,
-      ...(options.onLayout ? { onLayout: options.onLayout } : {}),
-      post: (message) => {
-        if (!this.disposed) void this.panel.webview.postMessage(message);
-      },
-      onFinish: (result) => {
-        settle(result);
-        this.dispose();
-      },
-    });
-
     const webview = this.panel.webview;
-    webview.html = renderWebviewHtml({
-      title: request.title,
+    this.controller = new ReviewController(
+      webview,
+      panelEnvironment(vscode.commands, options.log),
+      request,
+      {
+        readOnly: options.readOnly,
+        layout: options.layout,
+        ...(options.onLayout ? { onLayout: options.onLayout } : {}),
+        onFinish: (result) => {
+          settle(result);
+          this.dispose();
+        },
+      },
+    ).start();
+
+    webview.html = pageHtml({
       cspSource: webview.cspSource,
-      nonce: createNonce(),
-      scriptUri: webview.asWebviewUri(vscode.Uri.joinPath(mediaRoot, 'review.js')).toString(),
-      styleUri: webview.asWebviewUri(vscode.Uri.joinPath(mediaRoot, 'review.css')).toString(),
+      nonce: makeNonce((n) => randomBytes(n)),
+      scriptUri: webview
+        .asWebviewUri(vscode.Uri.joinPath(mediaRoot, 'review/review.entry.js'))
+        .toString(),
+      styleUri: webview
+        .asWebviewUri(vscode.Uri.joinPath(mediaRoot, 'review/review.entry.css'))
+        .toString(),
+      title: request.title,
     });
     this.disposables.push(
-      webview.onDidReceiveMessage((message: ReviewWebviewMessage) =>
-        this.controller.handle(message),
-      ),
       // Closing the tab is a discard, as closing the plugin's dialog is.
       this.panel.onDidDispose(() => {
         this.disposed = true;
         this.controller.discard();
+        this.controller.dispose();
         settle(undefined);
         for (const d of this.disposables) d.dispose();
       }),

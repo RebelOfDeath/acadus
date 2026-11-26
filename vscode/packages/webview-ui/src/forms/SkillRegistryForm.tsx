@@ -1,8 +1,11 @@
-import { useCallback, useEffect, useMemo, useState } from 'preact/hooks';
-import { Codicon } from '../shared/Codicon';
-import type { FormRpc } from './rpc';
+import { useMemo, useState } from 'preact/hooks';
+import { Button } from '../kit/components/Button';
+import { Icon } from '../kit/components/Icon';
+import { TextField } from '../kit/components/TextField';
+import { useClient, useHostListener } from '../kit/host';
+import type { FormsProtocol } from './protocol';
 import type { SkillRegistryData, SkillView } from './types';
-import { FormShell, valueOf } from './widgets';
+import { FormShell } from './widgets';
 
 /** Skills whose name or summary contains the query, ignoring case (SkillRegistryPanel.reload). */
 export function filterSkills(skills: readonly SkillView[], query: string): SkillView[] {
@@ -17,31 +20,27 @@ export function filterSkills(skills: readonly SkillView[], query: string): Skill
 
 interface Props {
   data: SkillRegistryData;
-  rpc: FormRpc;
-  /** Raised when the panel becomes visible again, to read the install state from disk anew. */
-  refreshSignal: number;
   onClose: () => void;
 }
 
-export function SkillRegistryForm({ data, rpc, refreshSignal, onClose }: Props) {
+export function SkillRegistryForm({ data, onClose }: Props) {
+  const client = useClient<FormsProtocol>();
   const [skills, setSkills] = useState<SkillView[] | undefined>(data.skills);
   const [query, setQuery] = useState('');
   const [selected, setSelected] = useState<string | undefined>(data.skills?.[0]?.id);
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string | undefined>();
 
-  const reload = useCallback((): void => {
-    rpc
-      .request<SkillView[] | undefined>('list')
-      .then((next) => setSkills(next))
-      .catch((error: unknown) =>
-        setFailure(error instanceof Error ? error.message : String(error)),
-      );
-  }, [rpc]);
+  const fail = (error: unknown): void =>
+    setFailure(error instanceof Error ? error.message : String(error));
 
-  useEffect(() => {
-    if (refreshSignal > 0) reload();
-  }, [refreshSignal, reload]);
+  // The panel became visible again: read the install state from disk anew (SUP-30).
+  useHostListener<FormsProtocol, 'refresh'>('refresh', () => {
+    client
+      .request('listSkills')
+      .then((next) => setSkills(next))
+      .catch(fail);
+  });
 
   const visible = useMemo(() => filterSkills(skills ?? [], query), [skills, query]);
   // The previous selection stays across reloads; with none left the first entry is selected.
@@ -50,19 +49,16 @@ export function SkillRegistryForm({ data, rpc, refreshSignal, onClose }: Props) 
   const toggle = (skill: SkillView): void => {
     setBusy(true);
     setFailure(undefined);
-    rpc
-      .request<SkillView[] | undefined>(skill.installed ? 'uninstall' : 'install', skill.id)
+    client
+      .request(skill.installed ? 'uninstallSkill' : 'installSkill', { id: skill.id })
       .then((next) => setSkills(next))
-      .catch((error: unknown) => setFailure(error instanceof Error ? error.message : String(error)))
+      .catch(fail)
       .finally(() => setBusy(false));
   };
 
   if (skills === undefined) {
     return (
-      <FormShell
-        title="Skill Registry"
-        actions={<vscode-button onClick={onClose}>Close</vscode-button>}
-      >
+      <FormShell title="Skill Registry" actions={<Button onClick={onClose}>Close</Button>}>
         <p class="muted">Open a project to browse the Skill Registry.</p>
       </FormShell>
     );
@@ -73,7 +69,7 @@ export function SkillRegistryForm({ data, rpc, refreshSignal, onClose }: Props) 
       title="Skill Registry"
       subtitle="Curated skills for Claude Code. Adding one copies it into .claude/skills of this project."
       width="wide"
-      actions={<vscode-button onClick={onClose}>Close</vscode-button>}
+      actions={<Button onClick={onClose}>Close</Button>}
     >
       {failure && (
         <p class="field-error" role="alert">
@@ -82,17 +78,7 @@ export function SkillRegistryForm({ data, rpc, refreshSignal, onClose }: Props) 
       )}
       <div class="registry">
         <div class="registry-list">
-          <vscode-textfield
-            class="registry-search"
-            aria-label="Search skills"
-            placeholder="Search"
-            value={query}
-            onInput={(event: Event) => setQuery(valueOf(event))}
-          >
-            <span slot="content-before" class="search-icon">
-              <Codicon name="search" />
-            </span>
-          </vscode-textfield>
+          <TextField label="Search skills" placeholder="Search" value={query} onInput={setQuery} />
           <ul role="listbox" aria-label="Skills">
             {visible.map((skill) => (
               <li key={skill.id} role="option" aria-selected={skill.id === current?.id}>
@@ -104,7 +90,7 @@ export function SkillRegistryForm({ data, rpc, refreshSignal, onClose }: Props) 
                   <span class="skill-name">{skill.displayName}</span>
                   {skill.installed && (
                     <span class="skill-installed">
-                      <Codicon name="check" /> installed
+                      <Icon name="check" /> installed
                     </span>
                   )}
                 </button>
@@ -126,7 +112,7 @@ export function SkillRegistryForm({ data, rpc, refreshSignal, onClose }: Props) 
                       href={current.sourceUrl}
                       onClick={(e) => {
                         e.preventDefault();
-                        void rpc.request('openSource', current.id);
+                        void client.request('openSkillSource', { id: current.id });
                       }}
                     >
                       {current.sourceName}
@@ -147,25 +133,25 @@ export function SkillRegistryForm({ data, rpc, refreshSignal, onClose }: Props) 
                 )}
               </p>
               <div class="detail-actions">
-                <vscode-button disabled={busy} onClick={() => toggle(current)}>
+                <Button disabled={busy} onClick={() => toggle(current)}>
                   {current.installed ? 'Remove from Project' : 'Add to Project'}
-                </vscode-button>
-                <vscode-button
+                </Button>
+                <Button
                   secondary
                   disabled={current.sourceUrl === null}
-                  onClick={() => void rpc.request('openSource', current.id)}
+                  onClick={() => void client.request('openSkillSource', { id: current.id })}
                 >
                   View Source
-                </vscode-button>
+                </Button>
               </div>
             </>
           ) : (
             <>
               <div class="detail-actions">
-                <vscode-button disabled>Add to Project</vscode-button>
-                <vscode-button secondary disabled>
+                <Button disabled>Add to Project</Button>
+                <Button secondary disabled>
                   View Source
-                </vscode-button>
+                </Button>
               </div>
             </>
           )}

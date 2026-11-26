@@ -1,14 +1,9 @@
+import { useEffect, useRef } from 'preact/hooks';
 import type { ComponentChildren } from 'preact';
-
-/** Value of the element that raised an event (the web components expose `value` and `checked` as properties). */
-export function valueOf(event: Event): string {
-  const value = (event.currentTarget as unknown as { value?: unknown }).value;
-  return typeof value === 'string' ? value : '';
-}
-
-export function checkedOf(event: Event): boolean {
-  return (event.currentTarget as unknown as { checked?: unknown }).checked === true;
-}
+import '@vscode-elements/elements/dist/vscode-textarea/index.js';
+import { Checkbox } from '../kit/components/Checkbox';
+import { Select } from '../kit/components/Select';
+import { TextField as KitTextField } from '../kit/components/TextField';
 
 interface FieldFrameProps {
   id: string;
@@ -21,7 +16,7 @@ interface FieldFrameProps {
 function FieldFrame({ id, label, helper, error, children }: FieldFrameProps) {
   return (
     <div class="field">
-      <label class="field-label" for={id}>
+      <label class="field-label" id={`${id}-label`}>
         {label}
       </label>
       {children}
@@ -48,8 +43,6 @@ export interface TextFieldProps {
   helper?: ComponentChildren;
   error?: string | undefined;
   placeholder?: string;
-  type?: 'text' | 'password';
-  autofocus?: boolean;
 }
 
 export function TextField({
@@ -60,20 +53,15 @@ export function TextField({
   helper,
   error,
   placeholder,
-  type,
-  autofocus,
 }: TextFieldProps) {
   return (
     <FieldFrame id={id} label={label} helper={helper} error={error}>
-      <vscode-textfield
+      <KitTextField
         id={id}
+        label={label}
         value={value}
-        placeholder={placeholder}
-        type={type ?? 'text'}
-        autofocus={autofocus}
-        aria-label={label}
-        invalid={error ? true : undefined}
-        onInput={(event: Event) => onValue(valueOf(event))}
+        onInput={onValue}
+        {...(placeholder !== undefined ? { placeholder } : {})}
       />
     </FieldFrame>
   );
@@ -89,6 +77,8 @@ export interface TextAreaFieldProps {
   error?: string | undefined;
 }
 
+type AreaElement = HTMLElement & { value: string };
+
 export function TextAreaField({
   id,
   label,
@@ -98,16 +88,22 @@ export function TextAreaField({
   helper,
   error,
 }: TextAreaFieldProps) {
+  const ref = useRef<AreaElement>(null);
+  useEffect(() => {
+    const element = ref.current;
+    if (element && element.value !== value) element.value = value;
+  }, [value]);
   return (
     <FieldFrame id={id} label={label} helper={helper} error={error}>
       <vscode-textarea
+        ref={ref}
         id={id}
         value={value}
         rows={rows ?? 4}
         resize="vertical"
         aria-label={label}
         invalid={error ? true : undefined}
-        onInput={(event: Event) => onValue(valueOf(event))}
+        onInput={(event: Event) => onValue((event.currentTarget as AreaElement).value)}
       />
     </FieldFrame>
   );
@@ -125,22 +121,9 @@ export interface SelectFieldProps {
 export function SelectField({ id, label, value, options, onValue, helper }: SelectFieldProps) {
   return (
     <FieldFrame id={id} label={label} helper={helper}>
-      <vscode-single-select
-        id={id}
-        value={value}
-        aria-label={label}
-        onChange={(event: Event) => onValue(valueOf(event))}
-      >
-        {options.map((option) => (
-          <vscode-option
-            key={option.value}
-            value={option.value}
-            selected={option.value === value ? true : undefined}
-          >
-            {option.label}
-          </vscode-option>
-        ))}
-      </vscode-single-select>
+      <div id={id}>
+        <Select label={label} value={value} options={options} onChange={onValue} />
+      </div>
     </FieldFrame>
   );
 }
@@ -155,13 +138,8 @@ export interface CheckboxFieldProps {
 
 export function CheckboxField({ id, label, checked, onChecked, helper }: CheckboxFieldProps) {
   return (
-    <div class="field checkbox-field">
-      <vscode-checkbox
-        id={id}
-        label={label}
-        checked={checked}
-        onChange={(event: Event) => onChecked(checkedOf(event))}
-      />
+    <div class="field checkbox-field" id={id}>
+      <Checkbox label={label} checked={checked} onChange={onChecked} />
       {helper && (
         <p class="field-helper" id={`${id}-help`}>
           {helper}
@@ -169,6 +147,27 @@ export function CheckboxField({ id, label, checked, onChecked, helper }: Checkbo
       )}
     </div>
   );
+}
+
+/** A checkbox without a visible label, for a table cell. `label` is its accessible name. */
+export function CompactCheckbox({
+  label,
+  checked,
+  onChange,
+}: {
+  label: string;
+  checked: boolean;
+  onChange: (checked: boolean) => void;
+}) {
+  const ref = useRef<HTMLElement & { checked: boolean }>(null);
+  useEffect(() => {
+    const element = ref.current;
+    if (!element) return;
+    const handler = (): void => onChange(element.checked);
+    element.addEventListener('vsc-change', handler);
+    return () => element.removeEventListener('vsc-change', handler);
+  });
+  return <vscode-checkbox ref={ref} aria-label={label} checked={checked} />;
 }
 
 export interface FormShellProps {

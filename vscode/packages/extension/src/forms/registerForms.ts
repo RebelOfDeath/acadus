@@ -15,8 +15,9 @@ import type {
   RegisterProducerValues,
   SkillView,
   TemplateInfo,
-} from '@acadus/webview-ui/src/forms/types';
+} from '@acadus/webview-ui/forms';
 import type { FormHandlers } from './FormController';
+import type { PanelLog } from '../review/panelEnvironment';
 import { FormPanel } from './FormPanel';
 import type { InitializePreviewSource, OpenExternal, SkillRegistryPort } from './ports';
 import { initializePreviewReply } from './preview';
@@ -33,6 +34,8 @@ import {
 export interface FormsContext {
   extensionUri: vscode.Uri;
   subscriptions: { dispose(): unknown }[];
+  /** Where the panels log. The shell passes its `Acadus` channel. */
+  log?: PanelLog;
 }
 
 /** The webview forms. Each opens a panel and resolves with the values, or `undefined` when cancelled or closed. */
@@ -74,6 +77,7 @@ export function registerForms(context: FormsContext): FormsService {
   const open = async (init: FormInit, handlers?: FormHandlers): Promise<unknown> => {
     const panel = new FormPanel(init, {
       extensionUri: context.extensionUri,
+      ...(context.log ? { log: context.log } : {}),
       ...(handlers ? { handlers } : {}),
     });
     panels.push(panel);
@@ -137,7 +141,7 @@ export function registerForms(context: FormsContext): FormsService {
         { kind: 'explainFreshness', title: `Freshness for '${content.producerId}'`, data: content },
         {
           ...(refresh ? { refresh: () => refresh() } : {}),
-          ...(regenerate ? { regenerate: async () => void (await regenerate()) } : {}),
+          ...(regenerate ? { regenerate: () => Promise.resolve(regenerate()) } : {}),
         },
       );
     },
@@ -148,22 +152,19 @@ export function registerForms(context: FormsContext): FormsService {
       let skills: readonly SkillView[] = registry ? await registry.list() : [];
       const handlers: FormHandlers = registry
         ? {
-            list: async () => (skills = await registry.list()),
-            install: async (id) => {
-              if (typeof id === 'string' && skills.some((s) => s.id === id))
-                await registry.install(id);
-              return (skills = await registry.list());
+            listSkills: async () => [...(skills = await registry.list())],
+            installSkill: async (id) => {
+              if (skills.some((s) => s.id === id)) await registry.install(id);
+              return [...(skills = await registry.list())];
             },
-            uninstall: async (id) => {
-              if (typeof id === 'string' && skills.some((s) => s.id === id))
-                await registry.uninstall(id);
-              return (skills = await registry.list());
+            uninstallSkill: async (id) => {
+              if (skills.some((s) => s.id === id)) await registry.uninstall(id);
+              return [...(skills = await registry.list())];
             },
-            openSource: async (id) => {
+            openSkillSource: async (id) => {
               // The address comes from the registry's own list, never from the webview.
               const url = skills.find((s) => s.id === id)?.sourceUrl;
               if (url && /^https?:\/\//i.test(url)) await external(url);
-              return undefined;
             },
           }
         : {};

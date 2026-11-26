@@ -7,7 +7,12 @@ import { registerReview } from './registerReview';
  * rewrites keep the whole approve or reject review of `Prompts.approveDiff` (decision L11).
  */
 export function activateReview(shell: AcadusShell): { dispose(): void } {
-  const service = registerReview(shell.context);
+  const service = registerReview({
+    extensionUri: shell.context.extensionUri,
+    subscriptions: shell.context.subscriptions,
+    globalState: shell.context.globalState,
+    log: shell.log,
+  });
   shell.platform.prompts.setReviewer((request) => service.review(request));
   return {
     dispose: () => {

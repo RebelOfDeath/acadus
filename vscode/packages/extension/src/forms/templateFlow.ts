@@ -1,7 +1,7 @@
 // Change Paper Template, the part before the migration runs (SUP-22): the uncommitted-changes warning and the
 // choice of the target template.
 import type { Prompts } from '@acadus/core';
-import type { TemplateInfo } from '@acadus/webview-ui/src/forms/types';
+import type { TemplateInfo } from '@acadus/webview-ui/forms';
 
 export interface TemplateChoiceDeps {
   prompts: Pick<Prompts, 'confirm' | 'pick'>;

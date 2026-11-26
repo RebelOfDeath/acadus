@@ -1,5 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'preact/hooks';
-import { Codicon } from '../shared/Codicon';
+import { Button } from '../kit/components/Button';
+import { EmptyState } from '../kit/components/EmptyState';
+import { Icon } from '../kit/components/Icon';
+import { useClient, useHostListener } from '../kit/host';
 import { DiffView, type DiffHandlers } from './DiffView';
 import {
   expandChangeBlock,
@@ -18,18 +21,10 @@ import {
 import type {
   FileState,
   ReviewFileView,
-  ReviewHostMessage,
   ReviewInit,
   ReviewLayout,
-  ReviewWebviewMessage,
+  ReviewProtocol,
 } from './protocol';
-
-export interface ReviewAppProps {
-  /** Send a message to the extension. */
-  post: (message: ReviewWebviewMessage) => void;
-  /** Receive messages from the extension. Returns a function that stops the subscription. */
-  listen: (listener: (message: ReviewHostMessage) => void) => () => void;
-}
 
 const STATUS_ICON: Record<string, { icon: string; label: string }> = {
   added: { icon: 'diff-added', label: 'Added' },
@@ -39,7 +34,8 @@ const STATUS_ICON: Record<string, { icon: string; label: string }> = {
   binary: { icon: 'file-binary', label: 'Binary' },
 };
 
-export function ReviewApp({ post, listen }: ReviewAppProps) {
+export function ReviewApp() {
+  const client = useClient<ReviewProtocol>();
   const [init, setInit] = useState<ReviewInit | undefined>();
   const [files, setFiles] = useState<ReviewFileView[]>([]);
   const [state, setState] = useState<FileState[]>([]);
@@ -51,6 +47,7 @@ export function ReviewApp({ post, listen }: ReviewAppProps) {
   const mainRef = useRef<HTMLElement>(null);
   const cursorRef = useRef<Cursor | undefined>(cursor);
   const selectedRef = useRef(selected);
+  const layoutRef = useRef<ReviewLayout>('side-by-side');
 
   filesRef.current = files;
   cursorRef.current = cursor;
@@ -60,39 +57,36 @@ export function ReviewApp({ post, listen }: ReviewAppProps) {
     (next: FileState[]) => {
       stateRef.current = next;
       setState(next);
-      post({ type: 'state', state: next });
+      client.notify('state', { state: next });
     },
-    [post],
+    [client],
   );
 
   const choose = useCallback(
     (file: number) => {
       setSelected(file);
       setCursor(firstCursorOf(filesRef.current, file));
-      post({ type: 'select', file });
+      client.notify('select', { file });
     },
-    [post],
+    [client],
   );
 
   const goTo = useCallback(
     (stop: Cursor | undefined) => {
       if (!stop) return;
       setCursor(stop);
-      setSelected((current) => {
-        if (current !== stop.file) post({ type: 'select', file: stop.file });
-        return stop.file;
-      });
+      if (selectedRef.current !== stop.file) client.notify('select', { file: stop.file });
+      setSelected(stop.file);
     },
-    [post],
+    [client],
   );
 
   const toggleLayout = useCallback(() => {
-    setLayout((current) => {
-      const next: ReviewLayout = current === 'inline' ? 'side-by-side' : 'inline';
-      post({ type: 'layout', layout: next });
-      return next;
-    });
-  }, [post]);
+    const next: ReviewLayout = layoutRef.current === 'inline' ? 'side-by-side' : 'inline';
+    setLayout(next);
+    layoutRef.current = next;
+    client.notify('layout', { layout: next });
+  }, [client]);
 
   const setStop = useCallback(
     (stop: Cursor | undefined, accepted: boolean) => {
@@ -102,77 +96,38 @@ export function ReviewApp({ post, listen }: ReviewAppProps) {
     [commit],
   );
 
-  useEffect(
-    () =>
-      listen((message) => {
-        switch (message.type) {
-          case 'init': {
-            const data = message.init;
-            setInit(data);
-            setFiles(data.files);
-            setState(data.state);
-            stateRef.current = data.state;
-            setLayout(data.layout);
-            const first = Math.min(data.selectedFile, Math.max(0, data.files.length - 1));
-            setSelected(first);
-            setCursor(firstCursorOf(data.files, first) ?? firstCursorOf(data.files, 0));
-            break;
-          }
-          case 'expanded':
-            setFiles((current) =>
-              current.map((file) =>
-                file.id === message.file
-                  ? expandHidden(file, message.currentStart, message.lines, message.remaining)
-                  : file,
-              ),
-            );
-            break;
-          case 'expandedChange':
-            setFiles((current) =>
-              current.map((file) =>
-                file.id === message.file
-                  ? expandChangeBlock(file, message.hunk, message.current, message.incoming)
-                  : file,
-              ),
-            );
-            break;
-          case 'expandedWhole':
-            setFiles((current) =>
-              current.map((file) =>
-                file.id === message.file && file.whole
-                  ? { ...file, whole: { ...file.whole, lines: message.lines, more: message.more } }
-                  : file,
-              ),
-            );
-            break;
-          case 'command':
-            switch (message.command) {
-              case 'nextHunk':
-                goTo(moveCursor(filesRef.current, cursorRef.current, 1));
-                break;
-              case 'previousHunk':
-                goTo(moveCursor(filesRef.current, cursorRef.current, -1));
-                break;
-              case 'toggleLayout':
-                toggleLayout();
-                break;
-              case 'acceptHunk':
-                setStop(cursorRef.current, true);
-                break;
-              case 'rejectHunk':
-                setStop(cursorRef.current, false);
-                break;
-            }
-            break;
-        }
-      }),
-    // The listener reads refs and stable callbacks only.
-    [listen],
-  );
+  // The host answers `ready` (sent by the page's bootstrap) with the files and the choices so far.
+  useHostListener<ReviewProtocol, 'init'>('init', (data) => {
+    setInit(data);
+    setFiles(data.files);
+    setState(data.state);
+    stateRef.current = data.state;
+    setLayout(data.layout);
+    layoutRef.current = data.layout;
+    const first = Math.min(data.selectedFile, Math.max(0, data.files.length - 1));
+    setSelected(first);
+    setCursor(firstCursorOf(data.files, first) ?? firstCursorOf(data.files, 0));
+  });
 
-  useEffect(() => {
-    post({ type: 'ready' });
-  }, [post]);
+  useHostListener<ReviewProtocol, 'command'>('command', ({ command }) => {
+    switch (command) {
+      case 'nextHunk':
+        goTo(moveCursor(filesRef.current, cursorRef.current, 1));
+        break;
+      case 'previousHunk':
+        goTo(moveCursor(filesRef.current, cursorRef.current, -1));
+        break;
+      case 'toggleLayout':
+        toggleLayout();
+        break;
+      case 'acceptHunk':
+        setStop(cursorRef.current, true);
+        break;
+      case 'rejectHunk':
+        setStop(cursorRef.current, false);
+        break;
+    }
+  });
 
   // Keep the focused hunk in view.
   useEffect(() => {
@@ -192,7 +147,7 @@ export function ReviewApp({ post, listen }: ReviewAppProps) {
       if ((event.metaKey || event.ctrlKey) && event.key === 'Enter') {
         if (!readOnly) {
           event.preventDefault();
-          post({ type: 'apply', state: stateRef.current });
+          client.notify('apply', { state: stateRef.current });
         }
         return;
       }
@@ -252,7 +207,7 @@ export function ReviewApp({ post, listen }: ReviewAppProps) {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [choose, commit, goTo, post, readOnly, setStop, toggleLayout]);
+  }, [choose, client, commit, goTo, readOnly, setStop, toggleLayout]);
 
   const handlers: DiffHandlers = useMemo(
     () => ({
@@ -265,24 +220,57 @@ export function ReviewApp({ post, listen }: ReviewAppProps) {
         commit(withFile(filesRef.current, stateRef.current, file, accepted));
       },
       onFocusStop: (stop) => setCursor(stop),
-      onExpand: (file, block) =>
-        post({
-          type: 'expand',
-          file: file.id,
-          currentStart: block.currentStart,
-          incomingStart: block.incomingStart,
-          count: block.count,
-        }),
-      onExpandChange: (file, hunk) => post({ type: 'expandChange', file: file.id, hunk }),
-      onExpandWhole: (file) => post({ type: 'expandWhole', file: file.id }),
+      onExpand: (file, block) => {
+        void client
+          .request('expand', {
+            file: file.id,
+            currentStart: block.currentStart,
+            incomingStart: block.incomingStart,
+            count: block.count,
+          })
+          .then((answer) => {
+            if (!answer) return;
+            setFiles((current) =>
+              current.map((entry) =>
+                entry.id === file.id
+                  ? expandHidden(entry, block.currentStart, answer.lines, answer.remaining)
+                  : entry,
+              ),
+            );
+          });
+      },
+      onExpandChange: (file, hunk) => {
+        void client.request('expandChange', { file: file.id, hunk }).then((answer) => {
+          if (!answer) return;
+          setFiles((current) =>
+            current.map((entry) =>
+              entry.id === file.id
+                ? expandChangeBlock(entry, hunk, answer.current, answer.incoming)
+                : entry,
+            ),
+          );
+        });
+      },
+      onExpandWhole: (file) => {
+        void client.request('expandWhole', { file: file.id }).then((answer) => {
+          if (!answer) return;
+          setFiles((current) =>
+            current.map((entry) =>
+              entry.id === file.id && entry.whole
+                ? { ...entry, whole: { ...entry.whole, lines: answer.lines, more: answer.more } }
+                : entry,
+            ),
+          );
+        });
+      },
     }),
-    [commit, post],
+    [client, commit],
   );
 
   if (!init) {
     return (
-      <div class="review loading" role="status">
-        Loading the changes
+      <div class="review">
+        <EmptyState title="Loading the changes" />
       </div>
     );
   }
@@ -320,7 +308,7 @@ export function ReviewApp({ post, listen }: ReviewAppProps) {
               title="Show current and incoming side by side (I)"
               onClick={() => layout !== 'side-by-side' && toggleLayout()}
             >
-              <Codicon name="split-horizontal" />
+              <Icon name="split-horizontal" />
               Side by side
             </button>
             <button
@@ -330,44 +318,43 @@ export function ReviewApp({ post, listen }: ReviewAppProps) {
               title="Show changes in one column (I)"
               onClick={() => layout !== 'inline' && toggleLayout()}
             >
-              <Codicon name="list-flat" />
+              <Icon name="list-flat" />
               Inline
             </button>
           </div>
           {!readOnly && (
             <>
-              <vscode-button
+              <Button
                 secondary
                 disabled={totals.total === 0 || allAccepted}
                 onClick={() => commit(withAll(files, stateRef.current, true))}
               >
                 Accept All
-              </vscode-button>
-              <vscode-button
+              </Button>
+              <Button
                 secondary
                 disabled={totals.accepted === 0}
                 onClick={() => commit(withAll(files, stateRef.current, false))}
               >
                 Reject All
-              </vscode-button>
+              </Button>
             </>
           )}
-          <vscode-button secondary onClick={() => post({ type: 'discard' })}>
+          <Button secondary onClick={() => client.notify('discard')}>
             {readOnly ? 'Close' : init.discardLabel}
-          </vscode-button>
+          </Button>
           {!readOnly && (
-            <vscode-button onClick={() => post({ type: 'apply', state: stateRef.current })}>
+            <Button onClick={() => client.notify('apply', { state: stateRef.current })}>
               {init.applyLabel}
-            </vscode-button>
+            </Button>
           )}
         </div>
       </header>
 
       {files.length === 0 ? (
-        <div class="notice empty">
-          <Codicon name="check" />
-          <div class="notice-title">Nothing to review</div>
-        </div>
+        <EmptyState icon="check" title="Nothing to review">
+          The offer has no files.
+        </EmptyState>
       ) : (
         <div class="body">
           <nav class="files" aria-label="Changed files">
@@ -386,7 +373,7 @@ export function ReviewApp({ post, listen }: ReviewAppProps) {
                       onClick={() => choose(entry.id)}
                     >
                       <span class={`status ${entry.kind}`}>
-                        <Codicon name={status.icon} />
+                        <Icon name={status.icon} />
                       </span>
                       <span class="file-name">
                         <span class="base">{name}</span>
@@ -395,7 +382,7 @@ export function ReviewApp({ post, listen }: ReviewAppProps) {
                       {c.total > 0 && !readOnly && (
                         <span class={`count${c.accepted === c.total ? ' done' : ''}`}>
                           {c.accepted === c.total ? (
-                            <Codicon name="check" />
+                            <Icon name="check" />
                           ) : (
                             `${c.accepted}/${c.total}`
                           )}
@@ -413,7 +400,7 @@ export function ReviewApp({ post, listen }: ReviewAppProps) {
                 <div class="file-header">
                   <div class="file-title">
                     <span class={`status ${file.kind}`}>
-                      <Codicon name={STATUS_ICON[file.kind]?.icon ?? 'diff-modified'} />
+                      <Icon name={STATUS_ICON[file.kind]?.icon ?? 'diff-modified'} />
                     </span>
                     <span class="file-path" title={file.path}>
                       {file.path}
@@ -433,7 +420,7 @@ export function ReviewApp({ post, listen }: ReviewAppProps) {
                         disabled={counts.accepted === counts.total}
                         onClick={() => commit(withFile(files, stateRef.current, file.id, true))}
                       >
-                        <Codicon name="check-all" />
+                        <Icon name="check-all" />
                         Accept all in file
                       </button>
                       <button
@@ -442,7 +429,7 @@ export function ReviewApp({ post, listen }: ReviewAppProps) {
                         disabled={counts.accepted === 0}
                         onClick={() => commit(withFile(files, stateRef.current, file.id, false))}
                       >
-                        <Codicon name="discard" />
+                        <Icon name="discard" />
                         Reject all in file
                       </button>
                     </div>

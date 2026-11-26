@@ -1,3 +1,4 @@
+import { Button } from '../kit/components/Button';
 import { useState } from 'preact/hooks';
 import type { RecordResultData, RecordResultValues } from './types';
 import { FormShell, SelectField, TextAreaField, TextField } from './widgets';
@@ -34,10 +35,10 @@ export function RecordResultForm({ data, onSubmit, onCancel }: Props) {
       }.`}
       actions={
         <>
-          <vscode-button secondary onClick={onCancel}>
+          <Button secondary onClick={onCancel}>
             Cancel
-          </vscode-button>
-          <vscode-button onClick={submit}>Record result</vscode-button>
+          </Button>
+          <Button onClick={submit}>Record result</Button>
         </>
       }
     >

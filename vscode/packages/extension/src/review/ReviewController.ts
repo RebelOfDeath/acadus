@@ -1,11 +1,17 @@
 import type { ReviewRequest, ReviewResult } from '@acadus/core';
 import type {
   ReviewCommand,
-  ReviewHostMessage,
   ReviewInit,
   ReviewLayout,
-  ReviewWebviewMessage,
-} from '@acadus/webview-ui/src/review/protocol';
+  ReviewProtocol,
+} from '@acadus/webview-ui/review';
+import type {
+  NotificationHandlers,
+  RequestHandlers,
+  WithCommon,
+} from '@acadus/webview-ui/protocol';
+import type { WebviewLike } from '../views/messaging';
+import { ViewController, type ControllerEnvironment } from '../views/ViewController';
 import { ReviewSession } from './session';
 
 export interface ReviewControllerOptions {
@@ -15,24 +21,25 @@ export interface ReviewControllerOptions {
   onLayout?: (layout: ReviewLayout) => void;
   /** Called once with the outcome: the result, or `undefined` for a discard. */
   onFinish: (result: ReviewResult | undefined) => void;
-  /** Send a message to the webview. */
-  post: (message: ReviewHostMessage) => void;
 }
 
 /**
- * The host side of one review: answers the webview's messages from a {@link ReviewSession} and finishes the
- * review once. No editor API, so tests drive it with plain messages.
+ * The host side of one review: answers the page over the shared protocol from a {@link ReviewSession} and
+ * finishes the review once. It does not import the editor API, so tests drive it with a fake webview.
  */
-export class ReviewController {
+export class ReviewController extends ViewController<ReviewProtocol> {
   readonly session: ReviewSession;
   private selectedFile = 0;
   private layout: ReviewLayout;
   private finished = false;
 
   constructor(
+    webview: WebviewLike,
+    env: ControllerEnvironment,
     readonly request: ReviewRequest,
     private readonly options: ReviewControllerOptions,
   ) {
+    super(webview, env);
     this.session = new ReviewSession(request);
     this.layout = options.layout;
   }
@@ -41,72 +48,49 @@ export class ReviewController {
     return this.finished;
   }
 
-  handle(message: ReviewWebviewMessage): void {
-    if (this.finished) return;
-    switch (message.type) {
-      case 'ready':
-        this.options.post({ type: 'init', init: this.init() });
-        break;
-      case 'state':
-        this.session.adopt(message.state);
-        break;
-      case 'select':
+  protected requests(): Omit<RequestHandlers<WithCommon<ReviewProtocol>>, 'command'> {
+    return {
+      expand: (p) => this.session.expand(p.file, p.currentStart, p.count),
+      expandChange: (p) => this.session.expandChange(p.file, p.hunk),
+      expandWhole: (p) => this.session.expandWhole(p.file),
+    };
+  }
+
+  protected override notifications(): NotificationHandlers<WithCommon<ReviewProtocol>> {
+    return {
+      state: (payload) => {
+        if (!this.finished) this.session.adopt(payload?.state);
+      },
+      select: (payload) => {
+        const file = payload?.file;
         if (
-          Number.isInteger(message.file) &&
-          message.file >= 0 &&
-          message.file < this.session.fileCount
+          typeof file === 'number' &&
+          Number.isInteger(file) &&
+          file >= 0 &&
+          file < this.session.fileCount
         ) {
-          this.selectedFile = message.file;
+          this.selectedFile = file;
         }
-        break;
-      case 'layout':
-        if (message.layout === 'inline' || message.layout === 'side-by-side') {
-          this.layout = message.layout;
-          this.options.onLayout?.(message.layout);
+      },
+      layout: (payload) => {
+        const layout = payload?.layout;
+        if (layout === 'inline' || layout === 'side-by-side') {
+          this.layout = layout;
+          this.options.onLayout?.(layout);
         }
-        break;
-      case 'expand': {
-        const expanded = this.session.expand(message.file, message.currentStart, message.count);
-        if (expanded) {
-          this.options.post({
-            type: 'expanded',
-            file: message.file,
-            currentStart: message.currentStart,
-            lines: expanded.lines,
-            remaining: expanded.remaining,
-          });
-        }
-        break;
-      }
-      case 'expandChange': {
-        const expanded = this.session.expandChange(message.file, message.hunk);
-        if (expanded) {
-          this.options.post({
-            type: 'expandedChange',
-            file: message.file,
-            hunk: message.hunk,
-            ...expanded,
-          });
-        }
-        break;
-      }
-      case 'expandWhole': {
-        const expanded = this.session.expandWhole(message.file);
-        if (expanded) this.options.post({ type: 'expandedWhole', file: message.file, ...expanded });
-        break;
-      }
-      case 'apply':
-        this.apply(message.state);
-        break;
-      case 'discard':
-        this.discard();
-        break;
-    }
+      },
+      apply: (payload) => this.apply(payload?.state),
+      discard: () => this.discard(),
+    };
+  }
+
+  protected async push(): Promise<void> {
+    await this.endpoint.emit('init', this.init());
   }
 
   /** A command from the editor's title bar or keybindings. */
   command(command: ReviewCommand): void {
-    if (!this.finished) this.options.post({ type: 'command', command });
+    if (!this.finished && this.endpoint) void this.endpoint.emit('command', { command });
   }
 
   /** Finish with the choices made so far. A read-only review has nothing to apply and discards. */

@@ -1,3 +1,4 @@
+import { Button } from '../kit/components/Button';
 import { useState } from 'preact/hooks';
 import { defaultProducerId } from './RegisterProducerForm';
 import type { ArtifactKindName, DeclareArtifactData, DeclareArtifactValues } from './types';
@@ -38,10 +39,10 @@ export function DeclareArtifactForm({ data, onSubmit, onCancel }: Props) {
       }
       actions={
         <>
-          <vscode-button secondary onClick={onCancel}>
+          <Button secondary onClick={onCancel}>
             Cancel
-          </vscode-button>
-          <vscode-button
+          </Button>
+          <Button
             onClick={() =>
               onSubmit({
                 producerId: producerId.trim(),
@@ -57,7 +58,7 @@ export function DeclareArtifactForm({ data, onSubmit, onCancel }: Props) {
             }
           >
             Declare Artifact
-          </vscode-button>
+          </Button>
         </>
       }
     >

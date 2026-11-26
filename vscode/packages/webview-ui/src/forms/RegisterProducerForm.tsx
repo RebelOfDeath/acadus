@@ -1,5 +1,8 @@
 import { useState } from 'preact/hooks';
-import { valueOf, checkedOf, FormShell, TextField } from './widgets';
+import { Button } from '../kit/components/Button';
+import { Select } from '../kit/components/Select';
+import { TextField as KitTextField } from '../kit/components/TextField';
+import { CompactCheckbox, FormShell, TextField } from './widgets';
 import type {
   ArtifactKindName,
   DeclaredArtifactValues,
@@ -72,16 +75,16 @@ export function RegisterProducerForm({ data, onSubmit, onCancel }: Props) {
           <span class="footer-note">
             {checked} of {rows.length} selected
           </span>
-          <vscode-button secondary onClick={onCancel}>
+          <Button secondary onClick={onCancel}>
             Cancel
-          </vscode-button>
-          <vscode-button
+          </Button>
+          <Button
             onClick={() =>
               onSubmit({ producerId: producerId.trim(), artifacts: selectedArtifacts(rows) })
             }
           >
             Register Producer
-          </vscode-button>
+          </Button>
         </>
       }
     >
@@ -106,59 +109,53 @@ export function RegisterProducerForm({ data, onSubmit, onCancel }: Props) {
             {rows.map((row, index) => (
               <tr key={index} class={row.selected ? '' : 'off'}>
                 <td class="col-include">
-                  <vscode-checkbox
-                    aria-label={`Include ${row.id}`}
+                  <CompactCheckbox
+                    label={`Include ${row.id}`}
                     checked={row.selected}
-                    onChange={(event: Event) => update(index, { selected: checkedOf(event) })}
+                    onChange={(selected) => update(index, { selected })}
                   />
                 </td>
                 <td>
-                  <vscode-textfield
-                    aria-label={`Artifact id of row ${index + 1}`}
+                  <KitTextField
+                    label={`Artifact id of row ${index + 1}`}
                     value={row.id}
-                    onInput={(event: Event) => update(index, { id: valueOf(event) })}
+                    onInput={(id) => update(index, { id })}
                   />
                 </td>
                 <td class="col-kind">
-                  <vscode-single-select
-                    aria-label={`Kind of row ${index + 1}`}
+                  <Select
+                    label={`Kind of row ${index + 1}`}
                     value={row.kind}
-                    onChange={(event: Event) =>
-                      update(index, { kind: valueOf(event) === 'figure' ? 'figure' : 'value' })
+                    options={[
+                      { value: 'figure', label: 'figure' },
+                      { value: 'value', label: 'value' },
+                    ]}
+                    onChange={(kind) =>
+                      update(index, { kind: kind === 'figure' ? 'figure' : 'value' })
                     }
-                  >
-                    <vscode-option
-                      value="figure"
-                      selected={row.kind === 'figure' ? true : undefined}
-                    >
-                      figure
-                    </vscode-option>
-                    <vscode-option value="value" selected={row.kind === 'value' ? true : undefined}>
-                      value
-                    </vscode-option>
-                  </vscode-single-select>
-                </td>
-                <td>
-                  <vscode-textfield
-                    aria-label={`Path of row ${index + 1}`}
-                    value={row.path}
-                    onInput={(event: Event) => update(index, { path: valueOf(event) })}
                   />
                 </td>
                 <td>
-                  <vscode-textfield
-                    aria-label={`Selector of row ${index + 1}`}
+                  <KitTextField
+                    label={`Path of row ${index + 1}`}
+                    value={row.path}
+                    onInput={(path) => update(index, { path })}
+                  />
+                </td>
+                <td>
+                  <KitTextField
+                    label={`Selector of row ${index + 1}`}
                     value={row.selector}
                     placeholder="$.accuracy"
-                    onInput={(event: Event) => update(index, { selector: valueOf(event) })}
+                    onInput={(selector) => update(index, { selector })}
                   />
                 </td>
                 <td>
-                  <vscode-textfield
-                    aria-label={`Format of row ${index + 1}`}
+                  <KitTextField
+                    label={`Format of row ${index + 1}`}
                     value={row.format}
                     placeholder=".2%"
-                    onInput={(event: Event) => update(index, { format: valueOf(event) })}
+                    onInput={(format) => update(index, { format })}
                   />
                 </td>
               </tr>

@@ -1,6 +1,6 @@
-// Messages between the extension host and the review editor webview, and the data they carry.
-// Types only: the extension imports this file for its own type checks, so it may not use DOM types.
-// E4's shared protocol (src/protocol/) replaces the envelope when it lands; the payloads stay.
+// Messages between the extension host and the review editor webview, and the data they carry, on the shared
+// protocol of `../protocol`. Types only: the extension imports this file, so it may not use DOM types.
+import type { WithCommon } from '../protocol';
 
 /** What the offer does to a file. */
 export type ReviewFileKind =
@@ -89,28 +89,39 @@ export interface ReviewInit {
 export type ReviewCommand =
   'nextHunk' | 'previousHunk' | 'toggleLayout' | 'acceptHunk' | 'rejectHunk';
 
-/** Host to webview. */
-export type ReviewHostMessage =
-  | { type: 'init'; init: ReviewInit }
-  | { type: 'command'; command: ReviewCommand }
-  | { type: 'expanded'; file: number; currentStart: number; lines: LineView[]; remaining: number }
-  | {
-      type: 'expandedChange';
-      file: number;
-      hunk: number;
-      current: LineView[];
-      incoming: LineView[];
-    }
-  | { type: 'expandedWhole'; file: number; lines: LineView[]; more: number };
-
-/** Webview to host. */
-export type ReviewWebviewMessage =
-  | { type: 'ready' }
-  | { type: 'state'; state: FileState[] }
-  | { type: 'select'; file: number }
-  | { type: 'layout'; layout: ReviewLayout }
-  | { type: 'expand'; file: number; currentStart: number; incomingStart: number; count: number }
-  | { type: 'expandChange'; file: number; hunk: number }
-  | { type: 'expandWhole'; file: number }
-  | { type: 'apply'; state: FileState[] }
-  | { type: 'discard' };
+/**
+ * The messages of the review editor, in the shape of the shared protocol (`../protocol`). The page sends
+ * `ready` (common to all views) and the host answers with the `init` event. The choices travel to the host
+ * as `state` notifications, so a title bar command can apply them without asking the page.
+ */
+export type ReviewProtocol = WithCommon<{
+  requests: {
+    /** The lines of an unchanged run that the host left out. `undefined` for a range that does not exist. */
+    expand: {
+      params: { file: number; currentStart: number; incomingStart: number; count: number };
+      result: { lines: LineView[]; remaining: number } | undefined;
+    };
+    /** Both sides of a hunk that was sent in part. */
+    expandChange: {
+      params: { file: number; hunk: number };
+      result: { current: LineView[]; incoming: LineView[] } | undefined;
+    };
+    /** More lines of an added or removed file. */
+    expandWhole: {
+      params: { file: number };
+      result: { lines: LineView[]; more: number } | undefined;
+    };
+  };
+  events: {
+    init: ReviewInit;
+    /** A command from the editor's title bar or keybindings. */
+    command: { command: ReviewCommand };
+  };
+  notifications: {
+    state: { state: FileState[] };
+    select: { file: number };
+    layout: { layout: ReviewLayout };
+    apply: { state: FileState[] };
+    discard: void;
+  };
+}>;

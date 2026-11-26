@@ -1,4 +1,4 @@
-import type { TemplateInfo } from '@acadus/webview-ui/src/forms/types';
+import type { TemplateInfo } from '@acadus/webview-ui/forms';
 
 /**
  * The paper templates, as the plugin's `PaperTemplate` enum lists them (names and manuscript files), with a

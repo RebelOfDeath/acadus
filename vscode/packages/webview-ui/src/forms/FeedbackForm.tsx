@@ -1,3 +1,4 @@
+import { Button } from '../kit/components/Button';
 import { useState } from 'preact/hooks';
 import type { FeedbackData, FeedbackValues } from './types';
 import { CheckboxField, FormShell, TextAreaField, TextField } from './widgets';
@@ -52,12 +53,10 @@ export function FeedbackForm({ data, onSubmit, onCancel }: Props) {
       actions={
         <>
           <span class="footer-note">{confirmed} selected</span>
-          <vscode-button secondary onClick={onCancel}>
+          <Button secondary onClick={onCancel}>
             Cancel
-          </vscode-button>
-          <vscode-button onClick={() => onSubmit({ drafts: confirmedDrafts(rows) })}>
-            File selected
-          </vscode-button>
+          </Button>
+          <Button onClick={() => onSubmit({ drafts: confirmedDrafts(rows) })}>File selected</Button>
         </>
       }
     >

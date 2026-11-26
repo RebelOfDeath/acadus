@@ -12,7 +12,7 @@ import type {
   LineView,
   ReviewFileKind,
   ReviewFileView,
-} from '@acadus/webview-ui/src/review/protocol';
+} from '@acadus/webview-ui/review';
 import {
   applyAll,
   applyHunks,

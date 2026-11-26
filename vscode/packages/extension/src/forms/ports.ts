@@ -2,7 +2,7 @@
 // the skill registry). The forms and flows in this folder code against these small interfaces, so none of them
 // waits for a merge. Each interface is the part of the Kotlin service that the form's action calls. The shell
 // adapts the real service to it. See the report of E5 for the list.
-import type { SkillView } from '@acadus/webview-ui/src/forms/types';
+import type { SkillView } from '@acadus/webview-ui/forms';
 
 /** What the Initialize form needs from the scaffolder: a dry run against the real folder (SUP-02). */
 export interface InitializePreviewSource {
