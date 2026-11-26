@@ -1,11 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { LatexRewriteProtectorKey } from '../../src/ai/LatexRewriteProtector';
+import { AiRewriteServiceKey, LatexRewriteProtectorKey } from '../../src/contracts';
+import { registerAiServices } from '../../src/ai';
 import { LaTeXRewriteProtector } from '../../src/latex';
+import { createAgentTestWorkspace } from '../../src/testing';
+import { registerLatexServices } from '../../src/latex';
 import { latexWorkspace } from './helpers';
 
 const values = (spans: ReadonlyMap<string, string>) => [...spans.values()];
 
-describe('LaTeXRewriteProtectorTest (ported; the two AiRewriteService cases belong to C4)', () => {
+describe('LaTeXRewriteProtectorTest (ported)', () => {
   it('testInlineMathProtected', () => {
     const result = LaTeXRewriteProtector.protect(
       'The loss converges to $\\epsilon = 0.05$ after 20 epochs with accuracy 92.40%.',
@@ -186,5 +189,44 @@ describe('the LatexRewriteProtector port', () => {
     const result = protector.protect('See \\ref{a} and $x$.');
     expect(result.masked).toBe('See «P2» and «P1».');
     expect(protector.restore(result.masked, result.spans)).toBe('See \\ref{a} and $x$.');
+  });
+});
+
+describe('LaTeXRewriteProtectorTest with the real AI rewrite service (ported)', () => {
+  // This test exercises LaTeX masking around a rewrite, not backend selection: pin `none` so that no
+  // agent runs.
+  async function service() {
+    const env = createAgentTestWorkspace({
+      registrations: [registerLatexServices, registerAiServices],
+    });
+    await env.platform.settings.update('acadus.ai.backend', 'none', 'user');
+    return env.workspace.get(AiRewriteServiceKey);
+  }
+
+  it('testAiRewriteWithLaTeXProtection', async () => {
+    const result = await (
+      await service()
+    ).proposeRewrite({
+      sentence: 'As \\cite{smith2024} reports, accuracy is 92.40%.',
+      oldValue: '92.40%',
+      newValue: '93.85%',
+      isLaTeX: true,
+    });
+    expect(result).toContain('93.85%');
+    expect(result).toContain('\\cite{smith2024}');
+    expect(result).not.toContain('92.40%');
+  });
+
+  it('testAiRewriteSkipsFullMathSentence', async () => {
+    expect(
+      await (
+        await service()
+      ).proposeRewrite({
+        sentence: '$x = 92.40$',
+        oldValue: '92.40',
+        newValue: '93.85',
+        isLaTeX: true,
+      }),
+    ).toBe('$x = 93.85$');
   });
 });

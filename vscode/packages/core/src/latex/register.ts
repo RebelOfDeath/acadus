@@ -1,5 +1,4 @@
-import { LatexRewriteProtectorKey } from '../ai/LatexRewriteProtector';
-import type { ServiceRegistration } from '../contracts';
+import { LatexRewriteProtectorKey, type ServiceRegistration } from '../contracts';
 import { LaTeXBindingParser } from './LaTeXBindingParser';
 import { LaTeXBindingParserKey } from './BindingParser';
 import { LaTeXCompilationService, LaTeXCompilationServiceKey } from './LaTeXCompilationService';

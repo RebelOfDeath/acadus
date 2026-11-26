@@ -1,4 +1,4 @@
-import type { LatexRewriteProtector, ProtectedSentence } from '../ai/LatexRewriteProtector';
+import type { LatexRewriteProtector, ProtectedSentence } from '../contracts';
 
 /**
  * Masks the parts of a LaTeX passage that a rewrite must not change (math, citations, references,

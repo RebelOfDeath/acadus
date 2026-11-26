@@ -404,7 +404,6 @@ export class PropagationServiceImpl implements PropagationService {
         // The producer already ran: stop asking the model once the caller cancelled, and finish the rest.
         if (operation.token.isCancellationRequested) return { attempted, rewrites };
         attempted++;
-        // `valueContext` goes beyond the port's request type; see the C3 report.
         const request = {
           sentence: paragraph.text,
           oldValue,
