@@ -1,4 +1,4 @@
-import { readFile, readdir } from 'node:fs/promises';
+import { readFile, readdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
@@ -181,14 +181,28 @@ describe('which feature submits which job (AGT-16, plan and implement)', () => {
     const h = await createHarness(temp);
     const plan = await h.approvedPlan();
     const source = new CancellationTokenSource();
+    // The job says when it has started and written its file, so the test cancels at that moment however slow the
+    // machine is. A fixed wait here let the test fail while the flow was still preparing, and the folder was then
+    // removed under the flow that was still running.
+    let started!: () => void;
+    const hasStarted = new Promise<void>((resolve) => (started = resolve));
     h.agents.behavior = async (job) => {
-      const { writeFile } = await import('node:fs/promises');
       await writeFile(path.join(job.workspace!, 'partial.txt'), 'half done\n');
+      started();
       return new Promise(() => undefined);
     };
     const pending = h.impl.implement(plan.id, false, operation({ token: source.token }));
-    for (let i = 0; i < 200 && h.agents.submitted.length === 0; i++) {
-      await new Promise((resolve) => setTimeout(resolve, 25));
+    try {
+      await Promise.race([
+        hasStarted,
+        pending.then(() => {
+          throw new Error('the implementation ended before the job started');
+        }),
+      ]);
+    } catch (error) {
+      source.cancel();
+      await pending.catch(() => undefined);
+      throw error;
     }
     expect(h.agents.submitted).toHaveLength(1);
     source.cancel();
