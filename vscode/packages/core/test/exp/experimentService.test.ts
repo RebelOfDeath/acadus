@@ -400,11 +400,18 @@ describe('following a running experiment (IDX-10)', () => {
     await h.fake.experiment('sweep', fixtures.slurm());
     const source = new CancellationTokenSource();
     const operation: Operation = { ...NO_OPERATION, token: source.token };
-    setTimeout(() => {
-      h.workspace.dispose();
-      source.cancel();
-    }, 150);
+    // Close the window once the first status was asked, so there is a state to return.
+    const timer = setInterval(() => {
+      void h.fake.callsTo('experiment').then((calls) => {
+        if (calls.some((c) => c.includes('status'))) {
+          clearInterval(timer);
+          h.workspace.dispose();
+          source.cancel();
+        }
+      });
+    }, 10);
     const last = await service().followToEnd('sweep', operation);
+    clearInterval(timer);
     expect(last?.state).toBe('running');
     expect((await h.fake.callsTo('experiment')).filter((c) => c.includes('cancel'))).toHaveLength(
       0,
