@@ -81,4 +81,34 @@ describe('acadus-exp runs and targets', () => {
     assert.equal(last[last.indexOf('--target') + 1], 'box');
     assert.deepEqual(workspace.platform.state.get('acadus.lastTargets'), { summary: 'box' });
   });
+
+  it('regenerates the producer a command argument names, with no caret binding (the Regenerate button of Explain Freshness)', async function () {
+    this.timeout(120_000);
+    await vscode.commands.executeCommand('workbench.action.closeAllEditors');
+    assert.equal(
+      vscode.window.activeTextEditor,
+      undefined,
+      'no editor, so no binding on a caret line',
+    );
+    const before = (await calls()).filter(
+      (c) => c.includes('run') && c.includes('--detach'),
+    ).length;
+    const running = Promise.resolve(
+      vscode.commands.executeCommand('acadus.regenerateElement', 'summary'),
+    );
+    const runCount = async (): Promise<number> =>
+      (await calls()).filter((c) => c.includes('run') && c.includes('--detach')).length;
+    // Accept the preselected target (the one remembered for the producer). Accepting before the quick pick
+    // is open does nothing, so repeat until the run has started.
+    for (let i = 0; i < 80 && (await runCount()) === before; i += 1) {
+      await sleep(500);
+      await vscode.commands.executeCommand('workbench.action.acceptSelectedQuickOpenItem');
+    }
+    await running;
+    const runs = (await calls()).filter((c) => c.includes('run') && c.includes('--detach'));
+    assert.equal(runs.length, before + 1, 'one more run was started');
+    const last = runs.at(-1) ?? [];
+    assert.ok(last.includes('summary'), JSON.stringify(last));
+    assert.ok(last.includes('--target'), JSON.stringify(last));
+  });
 });

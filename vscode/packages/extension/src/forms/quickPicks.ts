@@ -3,15 +3,15 @@
 import * as vscode from 'vscode';
 import type { ZoteroItem, ZoteroSearchResult } from '@acadus/core';
 import {
-  formatTargetCheck,
   invalidTargetsLine,
+  targetCheckLines,
   targetCheckStatus,
   targetLabel,
   type TargetCheckResult,
   type TargetInfo,
   type TargetList,
 } from './targets';
-import { zoteroRows, type ZoteroPickItem } from './zoteroSearch';
+import { zoteroPickItem, zoteroRows, type ZoteroPickItem } from './zoteroSearch';
 
 export interface TargetPickOptions {
   producerId: string;
@@ -23,7 +23,8 @@ export interface TargetPickOptions {
 }
 
 interface TargetItem extends vscode.QuickPickItem {
-  target: TargetInfo;
+  /** Absent for the lines of a check result, which cannot be chosen. */
+  target?: TargetInfo;
 }
 
 /** Pick the target of a run. `undefined` when the user cancels, which cancels the run. */
@@ -37,7 +38,9 @@ export function pickTarget(options: TargetPickOptions): Promise<TargetInfo | und
       .filter((t) => t.valid)
       .map((target) => ({ label: targetLabel(target), description: target.summary, target }));
     quickPick.items = items;
-    const initial = items.find((item) => item.target === options.initial);
+    const initial = items.find(
+      (item) => item.target !== undefined && item.target === options.initial,
+    );
     if (initial) quickPick.activeItems = [initial];
     quickPick.buttons = [{ iconPath: new vscode.ThemeIcon('checklist'), tooltip: 'Check target' }];
 
@@ -48,9 +51,11 @@ export function pickTarget(options: TargetPickOptions): Promise<TargetInfo | und
       quickPick.dispose();
       resolve(value);
     };
-    quickPick.onDidAccept(() =>
-      finish(quickPick.selectedItems[0]?.target ?? quickPick.activeItems[0]?.target),
-    );
+    quickPick.onDidAccept(() => {
+      // A line of a check result is not a target: accepting it leaves the pick open.
+      const chosen = quickPick.activeItems[0] ?? quickPick.selectedItems[0];
+      if (chosen?.target) finish(chosen.target);
+    });
     quickPick.onDidHide(() => finish(undefined));
     quickPick.onDidTriggerButton(() => {
       const target = quickPick.activeItems[0]?.target;
@@ -59,11 +64,23 @@ export function pickTarget(options: TargetPickOptions): Promise<TargetInfo | und
       void options.check(target?.name).then(
         (result) => {
           quickPick.busy = false;
-          quickPick.placeholder = targetCheckStatus(result);
-          void vscode.window.showInformationMessage(
-            `Target ${result.target || target?.name || ''}: ${targetCheckStatus(result)}`,
-            { detail: formatTargetCheck(result), modal: false },
-          );
+          const status = targetCheckStatus(result);
+          quickPick.placeholder = status;
+          // The lines go into the pick, under the targets: a non-modal message would drop them, and a modal one
+          // would close the pick and cancel the run.
+          const active = quickPick.activeItems[0];
+          quickPick.items = [
+            ...items,
+            {
+              label: `Check of ${result.target || target?.name || 'the default target'}: ${status}`,
+              kind: vscode.QuickPickItemKind.Separator,
+            },
+            ...targetCheckLines(result).map((line) => ({
+              label: `$(${line.icon}) ${line.text}`,
+              alwaysShow: true,
+            })),
+          ];
+          if (active) quickPick.activeItems = [active];
         },
         (error: unknown) => {
           quickPick.busy = false;
@@ -83,6 +100,13 @@ export interface ZoteroSearchOptions {
   search(query: string): Promise<ZoteroSearchResult>;
   /** Wait this long after a keystroke before searching. Default 300 ms. */
   debounceMs?: number;
+  /**
+   * The items of a collection, shown at once and filtered by the editor as you type (a collection is searched in
+   * the editor, not on the server). When given, `search` is not used.
+   */
+  items?: readonly ZoteroItem[];
+  /** A line under the title, for example the library and collection searched. */
+  title?: string;
 }
 
 interface ZoteroQuickItem extends vscode.QuickPickItem {
@@ -93,7 +117,7 @@ interface ZoteroQuickItem extends vscode.QuickPickItem {
 export function searchZotero(options: ZoteroSearchOptions): Promise<ZoteroItem[] | undefined> {
   return new Promise((resolve) => {
     const quickPick = vscode.window.createQuickPick<ZoteroQuickItem>();
-    quickPick.title = 'Zotero Library';
+    quickPick.title = options.title ?? 'Zotero Library';
     quickPick.placeholder = 'Search by title, author or year';
     quickPick.canSelectMany = true;
     quickPick.matchOnDescription = true;
@@ -145,10 +169,19 @@ export function searchZotero(options: ZoteroSearchOptions): Promise<ZoteroItem[]
       );
     };
 
-    quickPick.onDidChangeValue((value) => {
-      if (timer) clearTimeout(timer);
-      timer = setTimeout(() => run(value), options.debounceMs ?? 300);
-    });
+    if (options.items) {
+      // A collection: every item is listed and the editor filters by what is typed.
+      quickPick.placeholder = 'Filter by title, author or year';
+      quickPick.items = options.items.map((item) => {
+        const entry = zoteroPickItem(item);
+        return { label: entry.label, description: entry.description, detail: entry.detail, entry };
+      });
+    } else {
+      quickPick.onDidChangeValue((value) => {
+        if (timer) clearTimeout(timer);
+        timer = setTimeout(() => run(value), options.debounceMs ?? 300);
+      });
+    }
     quickPick.onDidAccept(() => finish(quickPick.selectedItems.map((item) => item.entry.item)));
     quickPick.onDidHide(() => finish(undefined));
     quickPick.show();

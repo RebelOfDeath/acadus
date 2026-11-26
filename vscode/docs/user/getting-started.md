@@ -112,7 +112,7 @@ your-project/
 
 Right-click your Python script in the Explorer and choose **Register as Producer**,
 or run **Acadus: Register as Producer** from the Command Palette with
-the script active. The form lists the output-writing calls it found (`savefig`,
+the script active (with no Python file active, a file picker asks for the script). The form lists the output-writing calls it found (`savefig`,
 `to_csv`, `json.dump`, and similar). Check the ones to declare and adjust each
 id, kind, and path. A value artifact also needs a selector into its output file,
 such as `$.accuracy`, or it renders nothing. [Artifacts](artifacts.md) covers the
