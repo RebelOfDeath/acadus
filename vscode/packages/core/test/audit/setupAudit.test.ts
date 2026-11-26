@@ -29,6 +29,8 @@ describe('audit A: the kit listens for the events its elements send', () => {
     const events = dispatched('vscode-checkbox/vscode-checkbox.js');
     expect(events.length).toBeGreaterThan(0);
     for (const name of listened('kit/components/Checkbox.tsx')) expect(events).toContain(name);
+    // The table checkbox of the Register Producer form (E5) is its own component.
+    for (const name of listened('forms/widgets.tsx')) expect(events).toContain(name);
   });
 
   it('SUP-01: Select listens to an event that vscode-single-select dispatches', () => {

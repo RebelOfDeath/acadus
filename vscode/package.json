@@ -18,6 +18,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:tools": "vitest run --config vitest.tools.config.mjs",
+    "test:forms": "npm run build && node packages/extension/test/screenshots/forms-e2e.mjs",
     "test:integration": "npm run build && npm run test:integration -w packages/extension",
     "build": "npm run build --workspaces --if-present",
     "build:prod": "npm run build:prod --workspaces --if-present",
