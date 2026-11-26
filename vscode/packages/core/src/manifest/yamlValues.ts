@@ -222,11 +222,8 @@ export function yamlToPlain(doc: Document.Parsed, text: string): YamlValue {
       const out: YamlMap = new Map();
       for (const pair of node.items) {
         const keyNode = pair.key as Node | null;
-        if (
-          isScalar(keyNode) &&
-          keyNode.value === '<<' &&
-          (!keyNode.type || keyNode.type === Scalar.PLAIN)
-        ) {
+        // In the 1.1 schema the plain key `<<` resolves to the merge marker, a symbol.
+        if (isScalar(keyNode) && typeof keyNode.value === 'symbol') {
           const sources = isSeq(pair.value) ? pair.value.items : [pair.value];
           for (const source of sources) {
             const resolved = isAlias(source) ? source.resolve(doc) : source;
