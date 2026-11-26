@@ -135,28 +135,32 @@ describe('the user documentation', () => {
     expect(unknown).toEqual([]);
   });
 
-  it('names only commands that exist when it writes "Acadus: <title>" in bold or code', () => {
-    const strip = (title: string) =>
-      title
-        .replace(/\s+/g, ' ')
-        .replace(/(…|\.\.\.)$/, '')
-        .trim()
-        .toLowerCase();
-    const titles = COMMANDS.map((c) => strip(`Acadus: ${c.title}`));
+  it('names only commands that exist when it writes "Acadus: <title>" in bold or code, with the title as contributed', async () => {
+    // Case and the trailing ellipsis count: the title is what the Command Palette shows.
+    const normal = (title: string) => title.replace(/\s+/g, ' ').trim();
+    const manifest = JSON.parse(
+      await readFile(path.join(repoRoot, 'packages', 'extension', 'package.json'), 'utf8'),
+    ) as { contributes: { commands: { title: string }[] } };
+    const titles = [
+      ...COMMANDS.map((c) => c.title),
+      ...manifest.contributes.commands.map((c) => c.title),
+    ].map((title) => normal(`Acadus: ${title}`));
     // Text that Acadus shows and that is not a command: status bar texts and a diagnostic prefix.
     const notCommands = [
-      /^acadus: n (stale|runs?)$/,
-      /^acadus: value from a superseded/,
-      /^acadus:$/,
+      /^Acadus: N (stale|runs?)$/,
+      /^Acadus: value from a superseded/,
+      /^Acadus:$/,
+      /^Acadus: …$/,
     ];
     const unknown: string[] = [];
     for (const [file, text] of all) {
       for (const [, raw] of text.matchAll(/(?:\*\*|`)(Acadus:[^*`]*?)(?:\*\*|`)/g)) {
         if (!raw) continue;
-        const title = strip(raw);
+        const title = normal(raw);
         if (notCommands.some((pattern) => pattern.test(title))) continue;
         // `Acadus: Experiments: ...` names a family of commands.
-        if (/(…|\.\.\.)$/.test(raw.trim()) && titles.some((t) => t.startsWith(title))) continue;
+        if (/\.\.\.$/.test(title) && titles.some((t) => t.startsWith(title.slice(0, -3).trim())))
+          continue;
         if (!titles.includes(title)) unknown.push(`${file}: ${raw.replace(/\s+/g, ' ')}`);
       }
     }

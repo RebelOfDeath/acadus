@@ -28,8 +28,8 @@ offers **Regenerate**, which records a version 2 fingerprint; see [Coming from P
 
 | Problem | Fix |
 |---|---|
-| Nothing happens when a command runs, or it says it is not available in this build yet | The command is declared but its handler has not shipped in this version. The message names the command |
-| The Acadus view says nothing about the project | The folder has no `.acadus/manifest.yaml`. Run **Acadus: Initialize Research Project**, or open the folder that holds the manifest. A bare `.acadus` folder does not count as a project |
+| Nothing happens when a command runs | Open **Acadus: Show Log** and look for the command's name. Commands that need a project say so when the window has no folder with `.acadus/manifest.yaml`; run **Acadus: Initialize Research Project…** first. A command that threw shows its error in a notification |
+| The Acadus view says nothing about the project | The folder has no `.acadus/manifest.yaml`. Run **Acadus: Initialize Research Project…**, or open the folder that holds the manifest. A bare `.acadus` folder does not count as a project |
 | Stale status does not update after regenerating | Run **Acadus: Reindex Provenance Graph**; it rebuilds the graph from the manifest, run records, and `.tex` files |
 | The manifest shows a problem in the Problems panel | The entry sits on the line of the producer or artifact it names. Fix the line and save; the entry disappears at the next rebuild |
 | The PDF preview is blank | Compile first (**Acadus: Compile Manuscript**). Check that `latexmk` or your engine is on `PATH`; **Acadus: Validate LaTeX Toolchain** checks it |

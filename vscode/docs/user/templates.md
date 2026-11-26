@@ -103,7 +103,7 @@ Changes** and **Discard** are also in the editor title bar.
   afterwards.
 - A file with binary content is listed but never changed by the review.
 - The recorded template lives in the workspace state of VS Code, which PyCharm
-  does not read. **Acadus: Import Settings from PyCharm** copies it once.
+  does not read. **Acadus: Import Settings from PyCharm…** copies it once.
 - The uncommitted-changes modal puts **Cancel** first, so pressing Enter does
   not proceed.
 - Style skills and `CLAUDE.md` are shared with PyCharm unchanged, so a project

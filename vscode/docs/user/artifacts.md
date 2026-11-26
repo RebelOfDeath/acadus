@@ -14,7 +14,7 @@ and what to do with results that were produced outside the editor.
 | The manifest | Edit `.acadus/manifest.yaml` directly; see [Manifest](manifest.md) |
 | The Python helper | Declare artifacts in the script itself (below) |
 
-The quick fix **Acadus: Declare as artifact** appears under the lightbulb (Cmd+. on macOS, Ctrl+.
+The quick fix **Acadus: Declare as Artifact** appears under the lightbulb (Cmd+. on macOS, Ctrl+.
 elsewhere) when the caret is inside such a call.
 
 An agent can do the same with `acadus_detect_artifacts`, `acadus_declare_artifact`, and

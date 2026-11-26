@@ -89,7 +89,7 @@ See [Agents](agents.md).
 ## Differences from PyCharm
 
 - The token is a VS Code secret and the PyCharm password safe cannot be read, so
-  enter the token again when you connect. **Acadus: Import Settings from PyCharm**
+  enter the token again when you connect. **Acadus: Import Settings from PyCharm…**
   never imports it.
 - Project state is split by VS Code's scopes: the URL and interval are workspace
   settings and the last synced commit is workspace state. When VS Code has no

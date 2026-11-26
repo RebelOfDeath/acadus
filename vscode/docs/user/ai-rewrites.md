@@ -141,7 +141,7 @@ A local model needs some non-empty API key all the same, for example
   per project. A project overrides them in `.acadus/acadus.conf`, as before.
 - The API key goes to VS Code's secret storage. The PyCharm password safe cannot
   be read from VS Code, so enter the key again; **Acadus: Import Settings from
-  PyCharm** never imports keys.
+  PyCharm…** never imports keys.
 - A rewrite is approved whole in a diff editor and a modal. The plugin shows a
   dialog with two panes.
 - A model reply that fails validation (empty, missing the new value, or dropping a

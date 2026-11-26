@@ -107,7 +107,8 @@ to the endpoint) and shows the result without changing a setting.
 
 The `vscode-lm` engine runs completion jobs on the language models VS Code offers, such as GitHub Copilot's. It
 is registered while VS Code offers at least one model, and it is never the default engine. Choose it for a role in
-`acadus.agents.roles`:
+`acadus.agents.roles`. The setting has user scope only, so put it in your user settings; a copy in
+`.vscode/settings.json` is ignored.
 
 ```json
 "acadus.agents.roles": {
@@ -120,8 +121,9 @@ is registered while VS Code offers at least one model, and it is never the defau
 consent prompt for the model. The engine answers completions and structured output only: it runs no agent loop, edits no
 files and calls no tools. A job that needs more (the `implement`, `template-migration` and `citation-check` roles) is refused with
 a message that names the engine and the role, so keep those roles on `claude-cli` or `codex-cli`. A JSON Schema reaches the model as an
-instruction to answer in JSON, and Acadus validates the reply. Without a signed-in model the job fails with an "engine unavailable"
-message and nothing falls back to another engine. The job record says `engine: vscode-lm`.
+instruction to answer in JSON, and Acadus validates the reply. While VS Code offers no language model, a job that names the engine fails with "The agent engine "vscode-lm" is
+not available: no language model is available (sign in to GitHub Copilot or install an extension that provides one)",
+and nothing falls back to another engine. The job record says `engine: vscode-lm`.
 
 ## The literature knowledge base
 
@@ -135,7 +137,6 @@ calls, so they ask you first unless brave mode is on, run under the budget from 
 (`acadus.knowledgeBase.budgetUsd`),
 and an agent can lower that budget for a run but never raise it. Call `acadus_kb_plan_sync` or
 `acadus_kb_plan_add` first for the estimate.
-<!-- verify: E7 -->
 
 When the project's personal knowledge base subscribes to shared ones on an org server
 ([Knowledge base](knowledge-base.md#subscribing-to-shared-knowledge-bases)):
@@ -153,7 +154,6 @@ When the project's personal knowledge base subscribes to shared ones on an org s
   for a paper.
 - `acadus_kb_open` takes a `subscription` name to show a subscribed knowledge base's hosted page
   in its own tab.
-<!-- verify: E7 -->
 
 Agents never see the access token, and the tools cannot set the connection or the server: those
 are yours, in the settings and in **Acadus: Sign In to Knowledge Base Server…**.
@@ -203,7 +203,6 @@ With the acadus-exp runner ([Experiments](experiments.md)):
   It only reads.
 - `acadus_discuss_result(resultId, send, session)` starts an ideation session about a result and opens it. Starting costs
   nothing. Sending the result as the first turn calls a model, so it asks you again, with the estimate, and only sends on a yes.
-<!-- verify: E7 -->
 
 ## Runners and targets
 

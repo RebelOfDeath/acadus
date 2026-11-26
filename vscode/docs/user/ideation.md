@@ -171,7 +171,6 @@ idea on screen, else the list), from the CodeLens line above a plan or an implem
 Explorer or editor tab context menu on those files, from the context menu of an experiment in the Experiments view, or with the
 agent tool `acadus_idea_trajectory`. It opens as an editor tab (a webview), one per idea: opening the same idea again replaces its tab.
 <!-- verify: E6 -->
-<!-- verify: E7 -->
 
 | Kind | From | Dated at |
 |---|---|---|
@@ -206,10 +205,11 @@ page.
 
 `acadus_idea_trajectory(ideaId, kinds, version, limit, open)` returns the same events with `seenIn` and `targets`, `notes`, and
 the number of events before the filters. It reads only. With `open` it also opens the tab.
-<!-- verify: E7 -->
 
 ## Discussing a result
 
+**Acadus: Discuss Result…** (in the Command Palette while the project has a knowledge base that is not a server connection)
+asks for the id of a result, for example `result-triage-cut-latency-q7m2xa`, and runs the flow below on it.
 After a result is recorded, from the Experiments view or by an agent (`acadus_record_result`,
 `acadus_record_experiment_result`), Acadus offers **Discuss this result** in a notification. It starts an ideation session in the knowledge base
 (`acadus-kb ideation session new`, which calls no model and costs nothing, and which every reader of the knowledge base can

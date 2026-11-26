@@ -48,7 +48,9 @@ There is no setup wizard. The **Acadus** icon in the Activity Bar is always
 there; in a folder without an Acadus project, its Provenance view offers
 **Initialize Research Project**, an import of PyCharm settings, the **Get
 Started** walkthrough, and a link to these pages. Run **Acadus: Get Started** to
-open the walkthrough, which covers the steps below. Choose the AI backend, the
+open the walkthrough, which covers the steps below and has steps for the AI backend and its key, the LaTeX toolchain, the
+Overleaf token and a knowledge base. The Overleaf and knowledge base steps are marked done when the connection or the
+knowledge base exists. The walkthrough opens only when you ask for it. Choose the AI backend, the
 LaTeX engine, and the runner in the Settings editor (search `acadus`, or
 `@ext:JetBrains-Research.acadus`); [Settings](settings.md) lists every key. To
 store an API key for the HTTP rewrite backend, run **Acadus: Set AI Rewrite API

@@ -236,7 +236,6 @@ Agents connected to the extension's MCP server also get `acadus_kb_*` tools for 
 to you in the editor tab, the paid runs, pulling subscriptions, and contributing; see
 [Agents](agents.md). `acadus_kb_status` reports the connection kind, the subscriptions with their
 last pull, and the server (never the token).
-<!-- verify: E7 -->
 
 ## Troubleshooting
 
