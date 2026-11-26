@@ -1,0 +1,127 @@
+%% Acadus starter manuscript for NeurIPS (neurips_2026 style).
+%% Adapted from NeurIPS's own neurips_2026.tex shell (official zip,
+%% https://media.neurips.cc/Conferences/NeurIPS2026/Formatting_Instructions_For_NeurIPS_2026.zip),
+%% stripped of its explanatory prose but keeping its real formatting
+%% conventions as commented examples below. Before editing, read
+%% guidelines.md and, in the scaffolded project,
+%% .claude/skills/style-neurips/SKILL.md.
+%%
+%% Never edit neurips_2026.sty. Never remove checklist.tex -- it is
+%% mandatory and does not count toward the page limit.
+\documentclass{article}
+
+% Track options (pick exactly one; default/omitted = "main", double-blind
+% review). Re-check which tracks exist for the year you submit to.
+\usepackage{neurips_2026}
+% \usepackage[position]{neurips_2026}          % Position Paper Track
+% \usepackage[eandd]{neurips_2026}             % Evaluations & Datasets Track
+% \usepackage[creativeai]{neurips_2026}        % Creative AI Track
+% \usepackage[sglblindworkshop]{neurips_2026}  % Workshop, single-blind
+% \usepackage[dblblindworkshop]{neurips_2026}  % Workshop, double-blind
+% \usepackage[education]{neurips_2026}         % Education Track
+% \usepackage[preprint]{neurips_2026}          % arXiv/preprint posting only
+%
+% After acceptance, add `final` ALONGSIDE the track name (not by itself --
+% `\usepackage[final]{neurips_2026}` with no track name breaks the class
+% with an "Undefined control sequence \@trackname" error), e.g.:
+% \usepackage[main,final]{neurips_2026}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{hyperref}
+\usepackage{url}
+\usepackage{booktabs}
+\usepackage{amsfonts}
+\usepackage{nicefrac}
+\usepackage{microtype}
+\usepackage{xcolor}
+\usepackage{graphicx}
+
+%% Acadus provenance macros (\acadusvalue{}, \acadusfigure{}) -- see the
+%% acadus skill (.claude/skills/acadus/SKILL.md) for binding syntax.
+\usepackage{acadus}
+
+\title{Your Paper Title}
+
+% At submission time, omit real author information -- the default (no
+% `final`/`preprint` option) anonymizes the paper and adds review line
+% numbers automatically. Fill this in for the camera-ready version.
+\author{%
+  John Doe \\
+  Example University \\
+  Example City, Country \\
+  \texttt{john.doe@example.edu}
+}
+
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+Write your one-paragraph abstract here.
+\end{abstract}
+
+\section{Introduction}
+
+Write your introduction here.
+
+\section{Related Work}
+
+Prior work has addressed related problems~\citep{example2026}.
+
+\section{Tables and Figures}
+
+%% NeurIPS convention: table number/title go BEFORE the table; captions are
+%% lower case except for the first word and proper nouns; publication-quality
+%% tables never use vertical rules -- use booktabs (\toprule/\midrule/\bottomrule).
+\begin{table}
+  \caption{Example table caption, explaining what the table shows.}
+  \label{tab:example}
+  \centering
+  \begin{tabular}{ll}
+    \toprule
+    Column A & Column B \\
+    \midrule
+    Value 1  & Value 2  \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+%% NeurIPS convention: the figure number/caption always appear AFTER the
+%% figure, lower case except for the first word and proper nouns. Always
+%% specify figure width as a multiple of \linewidth, never a fixed unit.
+\begin{figure}
+  \centering
+  \includegraphics[width=0.5\linewidth]{figures/example}
+  \caption{example figure caption, explaining what the figure shows.}
+  \label{fig:example}
+\end{figure}
+
+\section{Conclusion}
+
+Write your conclusion here.
+
+%% The `ack` environment (from neurips_2026.sty) automatically hides its
+%% content in the anonymized submission and only shows it in the final
+%% version. Funding and competing-interest disclosure is required here for
+%% the camera-ready paper -- see
+%% https://neurips.cc/Conferences/2026/PaperInformation/FundingDisclosure
+\begin{ack}
+Acknowledgments, funding sources, and competing-interest disclosures go here.
+\end{ack}
+
+\bibliographystyle{plain}
+\bibliography{references}
+
+\appendix
+
+\section{Technical appendices}
+
+Optional. No page limit, but the main paper must stand on its own without it.
+
+%% Mandatory -- do not remove or edit the checklist's questions. It does not
+%% count toward the page limit.
+\newpage
+\input{checklist.tex}
+
+\end{document}

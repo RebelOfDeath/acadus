@@ -1,0 +1,105 @@
+%% Acadus starter manuscript for ICLR (iclr2026_conference style).
+%% Adapted from ICLR's own iclr2026_conference.tex shell (official Master
+%% Template repo, https://github.com/ICLR/Master-Template), stripped of its
+%% explanatory prose but keeping its real formatting conventions as
+%% commented examples below. Before editing, read guidelines.md and, in the
+%% scaffolded project, .claude/skills/style-iclr/SKILL.md.
+%%
+%% Never edit iclr2026_conference.sty.
+\documentclass{article}
+\usepackage{iclr2026_conference,times}
+
+\usepackage{hyperref}
+\usepackage{url}
+\usepackage{graphicx}
+
+%% Acadus provenance macros (\acadusvalue{}, \acadusfigure{}) -- see the
+%% acadus skill (.claude/skills/acadus/SKILL.md) for binding syntax.
+\usepackage{acadus}
+
+\title{Your Paper Title}
+
+%% It's fine to keep real author info here even for an anonymized
+%% submission: like NeurIPS/ICML, iclr2026_conference.sty automatically
+%% replaces this block with "Anonymous authors / Paper under double-blind
+%% review" in \maketitle whenever \iclrfinalcopy (below) is NOT set --
+%% verified by compiling this file both ways. Don't hand-blank this block;
+%% let the class do it.
+\author{John Doe \\
+Example University \\
+Example City, Country \\
+\texttt{john.doe@example.edu}}
+
+%% Uncomment ONLY for the camera-ready version -- this both reveals the
+%% real \author{} block above and switches the header from "Under review"
+%% to "Published as a conference paper at ICLR 2026".
+% \iclrfinalcopy
+
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+Write your abstract here, one paragraph.
+\end{abstract}
+
+\section{Introduction}
+
+Write your introduction here.
+
+\section{Related Work}
+
+Prior work has addressed related problems \citep{example2026}.
+
+\section{Tables and Figures}
+
+%% ICLR convention: the table number/title go BEFORE the table, lower case
+%% except for the first word and proper nouns.
+\begin{table}[t]
+\caption{example table title}
+\label{tab:example}
+\begin{center}
+\begin{tabular}{ll}
+\multicolumn{1}{c}{\bf Column A}  &\multicolumn{1}{c}{\bf Column B}
+\\ \hline \\
+Value 1         &Value 2 \\
+\end{tabular}
+\end{center}
+\end{table}
+
+%% ICLR convention: the figure number/caption always appear AFTER the
+%% figure, lower case except for the first word and proper nouns. Specify
+%% figure width as a multiple of \linewidth, never a fixed unit.
+\begin{figure}[h]
+\begin{center}
+\includegraphics[width=0.5\linewidth]{figures/example}
+\end{center}
+\caption{example figure caption.}
+\label{fig:example}
+\end{figure}
+
+\section{Conclusion}
+
+Write your conclusion here.
+
+\subsubsection*{Author Contributions}
+
+Optional, at the authors' discretion.
+
+\subsubsection*{Acknowledgments}
+
+%% Unlike the \author{} block above, this plain \subsubsection* is NOT
+%% auto-hidden by the class in review mode -- if it names funders/collaborators
+%% that could deanonymize you, remove it yourself for the submission and
+%% restore it for camera-ready. Check the current call for the exact policy.
+Acknowledgments, including funding agencies, go here.
+
+\bibliography{references}
+\bibliographystyle{iclr2026_conference}
+
+\appendix
+\section{Appendix}
+
+Optional additional material.
+
+\end{document}

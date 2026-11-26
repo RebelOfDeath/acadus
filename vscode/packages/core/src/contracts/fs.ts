@@ -51,6 +51,12 @@ export interface FileSystem {
    */
   writeFile(path: string, data: string | Uint8Array, options?: WriteOptions): Promise<void>;
   /**
+   * Create `path` with `data` only when nothing exists there; the check and the creation are one atomic step, so of
+   * several callers (even in other processes) exactly one succeeds. Rejects with `EEXIST` when the path exists
+   * (a file, a folder, or a link). Missing parent folders are created. Used to claim a run id with an empty file.
+   */
+  createExclusive(path: string, data: string | Uint8Array): Promise<void>;
+  /**
    * Write to a temporary file in the same folder and rename it over `path`, so a reader sees the old
    * content or the new one and a failure leaves no partial file and no temporary file. The temporary
    * file is named `.<name>.<random>.tmp`; file watchers should ignore names of that form.

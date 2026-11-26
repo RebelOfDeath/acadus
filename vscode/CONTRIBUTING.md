@@ -12,21 +12,22 @@ Node 22 or newer. npm workspaces are used; pnpm is not.
 
 ## Commands
 
-| Command                    | What it does                                                                                                |
-| -------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| `npm run build`            | Bundles the extension, the integration test files, and the webview app                                      |
-| `npm run build:prod`       | Same, minified, without the test files                                                                      |
-| `npm run watch`            | Rebuilds the extension and the webview app on change                                                        |
-| `npm run typecheck`        | `tsc` in every package, strict mode                                                                         |
-| `npm run lint`             | ESLint (flat config, type-aware)                                                                            |
-| `npm run format`           | Prettier, writes changes                                                                                    |
-| `npm run format:check`     | Prettier, fails on differences                                                                              |
-| `npm test`                 | vitest in `core`, `extension` (manifest checks) and `webview-ui`                                            |
-| `npm run test:watch`       | vitest in watch mode                                                                                        |
-| `npm run test:tools`       | Opt-in tests that need real external tools, named `*.integration.test.ts`; they skip when a tool is missing |
-| `npm run test:integration` | Builds, then runs the extension tests in a real VS Code (see `README.md` for xvfb and version overrides)    |
-| `npm run package`          | Production build and `artifacts/acadus-<version>.vsix`; checks the file list and the size                   |
-| `npm run check`            | typecheck, lint, format check, unit tests, build                                                            |
+| Command                                  | What it does                                                                                                |
+| ---------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `npm run build`                          | Bundles the extension, the integration test files, and the webview app                                      |
+| `npm run build:prod`                     | Same, minified, without the test files                                                                      |
+| `npm run watch`                          | Rebuilds the extension and the webview app on change                                                        |
+| `npm run typecheck`                      | `tsc` in every package, strict mode                                                                         |
+| `npm run lint`                           | ESLint (flat config, type-aware)                                                                            |
+| `npm run format`                         | Prettier, writes changes                                                                                    |
+| `npm run format:check`                   | Prettier, fails on differences                                                                              |
+| `npm test`                               | vitest in `core`, `extension` (manifest checks) and `webview-ui`                                            |
+| `npm run test:watch`                     | vitest in watch mode                                                                                        |
+| `npm run test:tools`                     | Opt-in tests that need real external tools, named `*.integration.test.ts`; they skip when a tool is missing |
+| `npm run test:integration`               | Builds, then runs the extension tests in a real VS Code (see `README.md` for xvfb and version overrides)    |
+| `npm run generate -w packages/extension` | Rewrites the generated parts of the extension's `package.json` (see "The extension shell")                  |
+| `npm run package`                        | Production build and `artifacts/acadus-<version>.vsix`; checks the file list and the size                   |
+| `npm run check`                          | typecheck, lint, format check, unit tests, build                                                            |
 
 Run one test file: `npx vitest run packages/core/test/testing/tempProject.test.ts`.
 
@@ -44,13 +45,32 @@ These fail the build when broken.
 
 - `packages/core` never imports `vscode`. ESLint (`no-restricted-imports`) and `packages/core/test/guards/noVscodeImport.test.ts` both check it. Reach the editor through the interfaces in `packages/core/src/contracts/`.
 - Only `packages/core/src/agents/claudecli/` builds a `claude` command line (`packages/core/test/guards/claudeCliGuard.test.ts`, the counterpart of the plugin's `ClaudeCliGuardTest`). Everything else submits an agent job.
-- The extension's activation events are exactly `workspaceContains:.acadus/manifest.yaml`; its commands activate it through their contribution (`packages/extension/test/unit/manifest.test.ts`).
-- No synchronous file system or process calls in `packages/extension/src` (ESLint).
+- The extension's activation events are exactly `workspaceContains:.acadus/manifest.yaml`; its commands activate it through their contribution (`packages/extension/test/unit/packageJson.test.ts`).
+- No synchronous file system or process calls in `packages/extension/src` (ESLint and `packages/extension/test/unit/guards.test.ts`).
+- Nothing outside `packages/extension/src/import/` mentions `.idea`, and nothing writes the runner setting except the Use the Built-in Runner command (`guards.test.ts`).
+- `packages/extension/package.json` is current: `contributes` and the untrusted workspace capability are generated, and `packageJson.test.ts` fails when the file differs from the generator's output.
+- `activate()` takes under 50 ms on the tiny fixture (the `active` integration suite).
 - `npm run package` fails when the VSIX contains a file that is not on its allow list, or grows past 2 MB.
+
+## The extension shell
+
+`packages/extension/src` is built so that each workstream plugs in at one named place and edits no shared file beyond one line.
+
+| You add                                               | Where                                                                                                                                                                                                                                                                                                               |
+| ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The `ServiceRegistration` of a core area              | One entry in `src/shell/registrations.ts` (`CORE_REGISTRATIONS`). Every folder with Acadus gets it; factories run on first `get`.                                                                                                                                                                                   |
+| A handler for a command                               | A table `{ [commandId]: (shell, ...args) => unknown }` in your folder and one `lazyHandlers([...ids], () => import(...))` entry in `src/commands/handlers/index.ts`. `package.json` already declares every command of `docs/parity/actions.md`; a command without a handler tells the user it is not available yet. |
+| A feature (providers, code lenses, webview panels)    | One activator in `src/shell/features.ts`, called after the shell is up with the `AcadusShell` (`shell.workspaces`, `shell.platform`, `shell.notifications`, `shell.contextKeys`, `shell.commands`).                                                                                                                 |
+| A sidebar view                                        | `shell.claimView('acadus.<view>')` and your own provider. Unclaimed views get a placeholder.                                                                                                                                                                                                                        |
+| A step that starts work when a folder gets a manifest | One entry in `STARTUP_TASKS` (`src/shell/startup.ts`). Never start work in a service constructor.                                                                                                                                                                                                                   |
+| Menus, `when` clauses, keybindings, settings, editors | A fragment `packages/extension/contributions/<area>.json` (see its README), then `npm run generate -w packages/extension`.                                                                                                                                                                                          |
+| A context key                                         | `shell.contextKeys.set(key, value)`. Keys used in `when` clauses are listed in `packageJson.test.ts`; add yours there.                                                                                                                                                                                              |
+
+The folder scan is the only awaited work in `activate()`; everything else is created on demand. Folders without `.acadus/manifest.yaml` get no watcher beyond two that notice the manifest appearing. The seams the services see (`prompts`, `settings`, `state`, `secrets`, `documents`, `resources`, `env`, `mcp`) are implemented in `src/platform/` over small ports, so their logic runs under vitest; the glue to `vscode` is a thin file next to each.
 
 ## Bundling and the VSIX
 
-The extension is bundled to `packages/extension/dist/extension.js` with `vscode` external. All other code is inlined, so the extension has no runtime `dependencies` and the VSIX holds no `node_modules`. `packages/extension/.vscodeignore` is an allow list. vsce applies `!` lines after the ignore lines, so new asset types under `media/` must be added to that list by extension.
+The extension is bundled to `packages/extension/dist/extension.js` with `vscode` external. All other code is inlined, so the extension has no runtime `dependencies` and the VSIX holds no `node_modules`. `packages/extension/.vscodeignore` is an allow list. vsce applies `!` lines after the ignore lines, so new asset types under `media/` must be added to that list by extension. The build copies `packages/core/resources/` to `dist/resources`, which the extension sets as the root of the `Resources` seam.
 
 ## Commits
 
