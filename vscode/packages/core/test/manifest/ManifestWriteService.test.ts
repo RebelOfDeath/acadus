@@ -287,7 +287,7 @@ describe('declareArtifact (PRV-10)', () => {
     expect((await writer.declareArtifact(base)).artifactId).toBe('acc_3');
   });
 
-  it('makes the id unique across the whole manifest, not only the producer', async () => {
+  it('makes the id unique across all producers of the manifest', async () => {
     const { writer } = await diskProject(
       'version: 1\nproducers:\n  - {id: a, script: a.py, artifacts: [{id: x, kind: figure, path: x.png}]}\n',
     );

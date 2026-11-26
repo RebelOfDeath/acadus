@@ -609,3 +609,123 @@ Use `kind: difference` when VS Code forces a change. Use `kotlin-looks-wrong` wh
 - What differs or looks wrong: Kotlin catches every throwable and returns it in a `Result`, and the action shows "Acadus: Template Migration Failed".
 - What was done: `prepareMigration` rejects with the error (including a cancellation), and the caller shows the same dialog. A compile that fails to run counts as a failed compile, as in Kotlin. The review of content changes is built by `reviewRequest` for `Prompts.review` (decision L11) instead of a dialog.
 - Workstream: C7
+
+### Manifest writes keep comments, key order, layout and quoting
+
+- Kind: difference
+- Area: PRV-14, PRV-10, DSK-02
+- Kotlin: `engine/ManifestWriteService.kt:221` (`save`)
+- TypeScript: `packages/core/src/manifest/ManifestWriteServiceImpl.ts`
+- What differs or looks wrong: The Kotlin writer loads the manifest into maps and dumps the whole document again with SnakeYAML, which drops every comment, the blank lines, the flow style (`inputs: [a, b]`) and the original quoting.
+- What was done: The writer edits the document with the `yaml` package's Document API, so everything it did not touch stays as it was, byte for byte (a test appends an artifact to the iris example and compares with the original text plus the new entry). It also keeps the file's line endings (CRLF), a byte order mark, the indentation step, and whether lists sit at their key's indentation (`producers:` then `- id:`, as SnakeYAML writes them). A new entry is written in block style with plain scalars where YAML allows them, so `selector: $.acc` and `format: .2%` are not quoted, while `"%d"`, `"yes"` and `"1e3"` are. A flow list that holds maps (or nothing) becomes a block list when an entry is appended to it, so the new entry is laid out like the others; a flow list of strings is left alone. A manifest of only comments (the scaffold's skeleton has `producers:` with example comments below it) keeps its comments. The result reads the same by the parser of the plugin and by acadus-exp 0.2.0 (an opt-in test runs `acadus-exp manifest check` on the output).
+- Workstream: C2
+
+### Manifest write: the graph is rebuilt before the call returns
+
+- Kind: difference
+- Area: PRV-10, PRV-11, PRV-12, AGT-41
+- Kotlin: `engine/ManifestWriteService.kt:253` (`triggerRebuild`)
+- TypeScript: `packages/core/src/manifest/ManifestWriteServiceImpl.ts`
+- What differs or looks wrong: The Kotlin service starts the rebuild on a pooled thread and publishes `graphRebuilt` itself; only the MCP tools rebuild synchronously afterwards.
+- What was done: Every write awaits `rebuild()` (which raises `graphRebuilt`), so the next call, from a tool or from the editor, sees the write. A rebuild that fails is logged and does not undo the write. Writes run one at a time, so two calls in a row do not lose an update.
+- Workstream: C2
+
+### ManifestWriteService quirks ported as they are
+
+- Kind: kotlin-looks-wrong
+- Area: PRV-10, PRV-11, PRV-12
+- Kotlin: `engine/ManifestWriteService.kt:65` (`collectArtifactIds`), `:86` (`registerProducer`), `:136` (`declareExperimentValue`), `:162` (`repointArtifact`)
+- TypeScript: `packages/core/src/manifest/ManifestWriteServiceImpl.ts`
+- What differs or looks wrong: (1) The collision check for a new artifact id looks only at `artifacts` entries with an explicit `id`; the artifacts a `kind: values` shorthand or a producer-level `values` block expand to are not seen, so a declared id can repeat one of them and the graph then reports a duplicate. (2) `registerProducer` for a new producer makes the ids unique against the manifest before the producer is added, so two artifacts with the same id in one call both keep it. (3) For a new producer it writes only `id`, `script`, `interpreter` (when not `project`), `inputs` and `artifacts`; `args`, `env`, `cwd`, `tests` and `run` of the given producer are dropped. (4) `declareExperimentValue` reuses an artifact whose `path` and `selector` match, and an artifact without a selector counts as matching a null one. (5) `repointArtifact` returns true for every artifact it found, also when the path did not change, and then writes and rebuilds.
+- What was done: ported as they are, with tests. A write that would produce the same text as the file holds is skipped (no new modification time), which Kotlin does not do.
+- Workstream: C2
+
+### Manifest reading uses the `yaml` package in YAML 1.1 mode
+
+- Kind: difference
+- Area: PRV-01, PRV-02, PRV-05, PRV-07
+- Kotlin: `engine/ArtifactManifestParser.kt:51` (`parseYamlContent`, `Yaml().load`)
+- TypeScript: `packages/core/src/manifest/yamlValues.ts`, `packages/core/src/manifest/ManifestParser.ts`
+- What differs or looks wrong: SnakeYAML builds `String`, `Int`, `Long`, `Double`, `Boolean`, `List` and `Map`; the problem texts and the `env` values use their `toString()`. The `yaml` package builds JavaScript values.
+- What was done: The loader keeps an integer and a float apart (`2` and `2.0` read differently, and `env: {A: 2.0}` gives `"2.0"` as in Kotlin), keeps maps in insertion order with the first position and the last value of a repeated key, expands aliases and `<<` merge keys, and turns `yes`, `no`, `on`, `off` and `true`/`false` in their three spellings into booleans but not a bare `y` or `n` (SnakeYAML and PyYAML do not either; the `yaml` package's 1.1 schema does). Known differences: a YAML syntax error message is the `yaml` package's, not SnakeYAML's; a manifest that is not a mapping gives "Failed to read manifest: the manifest must be a YAML mapping" where Kotlin gives a class cast message; `1e3` (no dot) reads as a number here and may read as a string in older SnakeYAML; an integer beyond 2^53 loses digits in the kept `run` and `params` JSON.
+- Workstream: C2
+
+### graph.json is written like kotlinx writes it, with two small differences
+
+- Kind: difference
+- Area: PRV-24, DSK-07
+- Kotlin: `engine/ProvenanceGraphService.kt:362` (`saveCache`)
+- TypeScript: `packages/core/src/graph/graphJson.ts`, `packages/core/src/graph/ProvenanceGraphServiceImpl.ts`
+- What differs or looks wrong: The Kotlin save writes `graph.json.tmp` and renames it, and writes the file on every rebuild. A YAML float with an integral value in a producer's `run` or `params` is written as `2.0` by Kotlin (`Double`).
+- What was done: The bytes follow kotlinx (four-space indent, `[]` and `{}`, no trailing newline, default-valued properties left out; a test reproduces a file the plugin wrote, and a hand-written expectation covers every optional property). The save goes through `FileSystem.writeFileAtomic` (temporary name `.graph.json.<random>.tmp`, as every shared file does), and a rebuild whose text is the same as the last write leaves the file alone. A float with an integral value is written as `2`, since the kept JSON has JavaScript numbers; the producers of `graph.json` are never read back, so only the text differs.
+- Workstream: C2
+
+### The graph announces problems through its own service; paths are native
+
+- Kind: difference
+- Area: XC-05, PRV-09, XC-36
+- Kotlin: `engine/ProvenanceGraphService.kt:104` (`publishProblems`)
+- TypeScript: `packages/core/src/graph/ProvenanceGraphServiceImpl.ts`
+- What differs or looks wrong: Kotlin notifies from the service through `AcadusNotifications`. `AcadusEventMap` has no `problemsChanged` event yet.
+- What was done: `GraphProblemAnnouncementsKey` (the same instance as the graph) has `onDidAnnounceProblems`, which fires with `{ added, all }` when a rebuild finds a problem that was not in the previous set, and not otherwise. The `path` of a problem is the native absolute path of the file, not the IDE's `/` path. A rebuild that is overtaken by a newer call stops and gives the newer result, and raises one `graphRebuilt` (XC-36). The bindings come from a `BindingSource` that workstream C3 registers (`graph/bindingSource.ts`); without one the graph has none.
+- Workstream: C2
+
+### Staleness snapshot rules differ in two details
+
+- Kind: difference
+- Area: PRV-32, XC-31
+- Kotlin: `engine/StalenessDetector.kt:59` (`recomputeAfterChange`), `:96` (`computeAndSnapshot`)
+- TypeScript: `packages/core/src/staleness/StalenessDetectorImpl.ts`
+- What differs or looks wrong: Kotlin merges whatever a pass computed into the snapshot when it ends, so a slow pass that started before a newer one can overwrite the newer result, or put back an entry that a fingerprint write just dropped. The listener raises `stalenessChanged` with the statuses it recomputed; `StalenessDetector` itself raises nothing.
+- What was done: A pass that started before a newer one never overwrites it, and an entry dropped by `invalidateSnapshotForProducer` is not put back by a pass that started before the drop. `recomputeAfterChange` raises `stalenessUpdated` itself, with every artifact that is not fresh (the contract's wording); `recomputeAll` and `allStale` raise nothing, as in Kotlin. The inputs hash of a producer is checked once per pass however many artifacts it has, and `outputHash` is computed only for an artifact with a recorded hash, which gives the same status with less work.
+- Workstream: C2
+
+### Explain Freshness texts
+
+- Kind: difference
+- Area: PRV-33, RUN-19, decision L2
+- Kotlin: `ui/ExplainFreshnessDialog.kt:50`
+- TypeScript: `packages/core/src/staleness/explainFreshness.ts`
+- What differs or looks wrong: (1) A row of a missing input shows `missing…` in Kotlin (the code appends the ellipsis to every cell); the checklist says `missing`. (2) For a producer that never ran, the dialog says `Inputs hash CHANGED (fingerprint version 2)` with `Recorded: N/A…`. (3) The dialog has no text for a version 1 fingerprint recorded elsewhere.
+- What was done: (1) `missing` without the ellipsis, as the checklist says. (2) Ported as it is. (3) A version 1 fingerprint that does not match, where `FingerprintServiceDetails.check` says `recordedByAnotherEnvironment`, gets the text `VERSION_1_ENVIRONMENT_NOTE` after the hash lines and `offerRegenerate: true` (also set for a version this build cannot check). The report is data plus the text of the dialog; the extension renders it.
+- Workstream: C2
+
+### Manifest completion: the list-item rule and the walk
+
+- Kind: kotlin-looks-wrong
+- Area: PRV-15
+- Kotlin: `completion/ManifestCompletionContributor.kt:41`, `engine/latex/TexFiles.kt:76` (`shouldEnter`)
+- TypeScript: `packages/core/src/manifest/completion.ts`
+- What differs or looks wrong: Any line that starts with `- ` (after the indentation) offers file paths, also `- id:` and `- kind:`, where an id or a kind is expected. The walk skips every name that starts with `.` (files too) except the `.acadus` folder at the root.
+- What was done: ported as it is. The IDE's excluded folders become a callback (`isExcluded`) that the extension fills from `files.exclude` and `search.exclude`.
+- Workstream: C2
+
+### PythonArtifactHeuristics reports what it finds without checking that a file is written
+
+- Kind: kotlin-looks-wrong
+- Area: PRV-19, PRV-17, PRV-18, AGT-41
+- Kotlin: `engine/PythonArtifactHeuristics.kt:54` (`fromCall`)
+- TypeScript: `packages/core/src/python/rules.ts`
+- What differs or looks wrong: (1) A read is reported as an artifact: `pd.read_csv("data/in.csv")` and `open("data/raw.txt")` give value candidates, since the extension fallback has no write check. (2) Any call whose first string literal ends in a known extension matches, including `print("Saved to out.png")`, which gives a figure with the path `Saved to out.png`. (3) Paths built in code are missed (`Path("results") / "m.json"`, `os.path.join("results", "a.png")`, a variable); two accidental hits follow from (2): `Path("results/m.json").write_text(s)` through the `Path(...)` call and `os.path.join(OUT, "a.png")` through the inner `join`. (4) Keyword arguments never match (`df.to_csv(path_or_buf="a.csv")`), and `np.save("a.npy", x)` and every path without `png`, `svg`, `pdf`, `jpg`, `jpeg`, `json`, `csv`, `tsv` or `txt` finds nothing. (5) A Windows path in a raw string keeps its backslashes in the id (only `/` splits the name).
+- What was done: ported as they are; the cases are in `packages/core/test/python/cases.ts` (68, from the spike).
+- Workstream: C2
+
+### PythonArtifactHeuristics: PSI assumptions and the parser
+
+- Kind: difference
+- Area: PRV-19, decision L17
+- Kotlin: `engine/PythonArtifactHeuristics.kt`
+- TypeScript: `packages/core/src/python/TreeSitterDetector.ts`, `packages/core/src/python/literal.ts`
+- What differs or looks wrong: The plugin reads PyCharm's PSI. Two of its behaviours were read from the platform's code and not run (the spike lists them): `PyStringLiteralExpression.stringValue` of an f-string keeps the replacement field text, and a decorator is a `PyCallExpression`.
+- What was done: The port parses with web-tree-sitter and tree-sitter-python (WebAssembly, loaded on first use), behind the `PythonArtifactDetector` interface. It keeps both assumptions: `plt.savefig(f"figures/{name}.png")` is a figure with the path `figures/{name}.png` and the id `fig_{name}`, and `@register("results/x.json")` is found. If a Kotlin test shows otherwise, only `literal.ts` and the case table change. A source above 2 MiB is not scanned. `candidateAt` takes the nearest enclosing call of a position and does not climb to an outer call when that one is no candidate.
+- Workstream: C2
+
+### The staleness benchmark always runs
+
+- Kind: difference
+- Area: XC-31, PRV-31, RUN-20
+- Kotlin: `StalenessBenchmarkTest.kt` (`ACADUS_BENCH=1`)
+- TypeScript: `packages/core/test/staleness/StalenessBenchmark.test.ts`
+- What differs or looks wrong: The Kotlin benchmark runs only with `ACADUS_BENCH=1` and has no assertion about time.
+- What was done: The port always runs (about a second) and fails when a warm pass takes more than 500 ms, a cold one more than 3 seconds, or when one pass lists a folder more than once (one walk per pass). With `ACADUS_BENCH=1` it prints the timings. On the Kotlin shape (10 producers, 20 artifacts, 20 CSV inputs matched by one glob, 5,000 files in `.venv`, version 1 fingerprints) a pass took about 28 ms warm and 32 ms cold, with 109 folders listed per pass (one walk), on the development machine (macOS, Node 24). The Kotlin figure was not measured: the plugin's test needs the IDE.
+- Workstream: C2

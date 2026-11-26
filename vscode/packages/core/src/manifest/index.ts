@@ -1,6 +1,7 @@
 export * from './AcadusProjectDetector';
 export * from './ArtifactManifestParser';
 export * from './ManifestParser';
+export * from './ManifestReaderImpl';
 export * from './ManifestWriteServiceImpl';
 export * from './register';
 export * from './completion';
