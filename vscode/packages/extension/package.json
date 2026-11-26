@@ -503,9 +503,9 @@
         }
       },
       {
-        "id": "acadus.mcp",
-        "title": "Agent tools",
-        "order": 20,
+        "id": "acadus.agent-tools",
+        "title": "Agent Tools",
+        "order": 12,
         "properties": {
           "acadus.mcp.braveMode": {
             "type": "boolean",

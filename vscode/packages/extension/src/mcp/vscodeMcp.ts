@@ -8,7 +8,7 @@ import {
   ACADUS_MCP_URL_ENV,
 } from '@acadus/core';
 import type { AcadusShell } from '../shell/AcadusShell';
-import { BRAVE_MODE_SETTING, readBraveMode } from './braveMode';
+import { readBraveMode } from './braveMode';
 import { McpService, type McpStorage, type TerminalEnvironment } from './McpService';
 
 /** Id of the provider in `contributes.mcpServerDefinitionProviders`. */
@@ -52,10 +52,8 @@ function terminalsFor(context: vscode.ExtensionContext): TerminalEnvironment {
 }
 
 /** Whether brave mode is on, read from the user's settings at every confirmation. */
-export function braveModeOn(): boolean {
-  return readBraveMode(() =>
-    vscode.workspace.getConfiguration().inspect<boolean>(BRAVE_MODE_SETTING),
-  );
+export function braveModeOn(shell: AcadusShell): boolean {
+  return readBraveMode(shell.workspaces.list()[0]?.platform.settings);
 }
 
 /** The service for this window: the 76 tools over the folders of the shell, published for agent jobs and terminals. */
@@ -65,7 +63,7 @@ export function createMcpService(shell: AcadusShell): McpService {
     specs: TOOL_SPECS,
     handlers: TOOL_HANDLERS,
     resolver: shell.resolver,
-    braveMode: braveModeOn,
+    braveMode: () => braveModeOn(shell),
     log: shell.platform.log,
   });
   return new McpService({

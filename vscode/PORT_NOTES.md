@@ -1537,9 +1537,9 @@ Use `kind: difference` when VS Code forces a change. Use `kotlin-looks-wrong` wh
 - Kind: difference
 - Area: AGT-25
 - Kotlin: `mcp/McpBridge.kt` (`McpBraveMode`)
-- TypeScript: `packages/extension/src/mcp/braveMode.ts`, `packages/extension/contributions/mcp.json`
+- TypeScript: `packages/core/src/contracts/settingsRegistry.ts`, `packages/extension/src/mcp/braveMode.ts`
 - What differs or looks wrong: Kotlin reads the MCP Server plugin's switch by reflection. VS Code has no such switch.
-- What was done: A machine-scope boolean setting, default false, declared in `contributions/mcp.json` (it is not in the settings registry of `contracts/`, which belongs to the lead: see the report). Only the user's own settings count; a value in the workspace or a folder is ignored, so a repository cannot switch it on, and a value that is not `true` or a read error counts as off. It is read at every confirmation, so a change applies to the next call.
+- What was done: A machine-scope boolean setting, default false, in the settings registry. Only the user's own settings count (the user value is read through `Settings.inspect`); a value in the workspace or a folder is ignored, so a repository cannot switch it on, and a value that is not `true` or a read error counts as off. It is read at every confirmation, so a change applies to the next call.
 - Workstream: E7
 
 ### Connect Agents writes the Claude Code entry into its configuration file, and gives Codex a variable name

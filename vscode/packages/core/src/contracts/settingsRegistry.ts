@@ -565,6 +565,16 @@ export const SETTINGS = defineSettings({
       "Server connection: the knowledge base's slug, the last part of `<server>/kb/<slug>`.",
     origin: { kotlin: 'AcadusProjectSettings.knowledgeBaseServerSlug' },
   }),
+  'acadus.mcp.braveMode': flag({
+    default: false,
+    scope: 'machine',
+    description:
+      'Run Acadus agent tools that execute code or publish without asking first. Only your user settings count: a value in `.vscode/settings.json` is ignored.',
+    origin: {
+      kotlin:
+        'McpServerSettings.enableBraveMode (the MCP Server plugin of the IDE; parity item AGT-25)',
+    },
+  }),
 });
 
 /** A setting key such as `acadus.latex.engine`. */
