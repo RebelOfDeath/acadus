@@ -114,14 +114,16 @@ describe('TrajectoryApp (IDX-30, ACT-76, ACT-77, ACT-78)', () => {
     await show();
     const [version] = checkboxes();
     await act(() => {
-      if (version) version.checked = false;
-      version?.dispatchEvent(new CustomEvent('vsc-change'));
+      version?.dispatchEvent(
+        new KeyboardEvent('keydown', { key: ' ', bubbles: true, cancelable: true }),
+      );
     });
     expect(rows().map((r) => r.textContent?.includes('Version 1'))).not.toContain(true);
     expect(rows()).toHaveLength(3);
     await act(() => {
-      if (version) version.checked = true;
-      version?.dispatchEvent(new CustomEvent('vsc-change'));
+      version?.dispatchEvent(
+        new KeyboardEvent('keydown', { key: ' ', bubbles: true, cancelable: true }),
+      );
     });
     expect(rows()).toHaveLength(4);
   });
@@ -145,8 +147,9 @@ describe('TrajectoryApp (IDX-30, ACT-76, ACT-77, ACT-78)', () => {
     await show(state({ events: [row(0, { kind: 'version' })] }));
     const [only] = checkboxes();
     await act(() => {
-      if (only) only.checked = false;
-      only?.dispatchEvent(new CustomEvent('vsc-change'));
+      only?.dispatchEvent(
+        new KeyboardEvent('keydown', { key: ' ', bubbles: true, cancelable: true }),
+      );
     });
     expect(text()).toContain('No events match the filters');
   });

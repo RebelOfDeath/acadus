@@ -22,8 +22,8 @@ export function Select(props: {
     const element = ref.current;
     if (!element) return;
     const handler = () => props.onChange(element.value);
-    element.addEventListener('vsc-change', handler);
-    return () => element.removeEventListener('vsc-change', handler);
+    element.addEventListener('change', handler);
+    return () => element.removeEventListener('change', handler);
   });
   return (
     <vscode-single-select

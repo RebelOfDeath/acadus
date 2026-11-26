@@ -84,18 +84,50 @@ describe('form controls', () => {
     expect(onCancel).toHaveBeenCalledOnce();
   });
 
-  it('Checkbox reports changes through the component event', async () => {
+  // The two tests below drive the real web components and let the library dispatch its own events. A test that
+  // dispatched the event the code listens for would pass whatever that event is called.
+  it('Checkbox reports the change the library dispatches when the box is toggled by the keyboard', async () => {
     const onChange = vi.fn();
     view = await mount(<Checkbox label="Hide" checked={false} onChange={onChange} />);
-    const box = document.querySelector('vscode-checkbox') as HTMLElement & { checked: boolean };
-    box.checked = true;
-    await act(() => {
-      box.dispatchEvent(new CustomEvent('vsc-change', { bubbles: true }));
+    const box = document.querySelector('vscode-checkbox') as HTMLElement & {
+      checked: boolean;
+      updateComplete: Promise<boolean>;
+    };
+    await act(async () => {
+      await box.updateComplete;
     });
+    await act(() => {
+      box.dispatchEvent(
+        new KeyboardEvent('keydown', { key: ' ', bubbles: true, cancelable: true }),
+      );
+    });
+    expect(box.checked).toBe(true);
+    expect(onChange).toHaveBeenLastCalledWith(true);
+    await act(() => {
+      box.dispatchEvent(
+        new KeyboardEvent('keydown', { key: ' ', bubbles: true, cancelable: true }),
+      );
+    });
+    expect(onChange).toHaveBeenLastCalledWith(false);
+    expect(onChange).toHaveBeenCalledTimes(2);
+  });
+
+  it('Checkbox reports the change of a click on its label, in the shadow tree', async () => {
+    const onChange = vi.fn();
+    view = await mount(<Checkbox label="Hide" checked={false} onChange={onChange} />);
+    const box = document.querySelector('vscode-checkbox') as HTMLElement & {
+      updateComplete: Promise<boolean>;
+    };
+    await act(async () => {
+      await box.updateComplete;
+    });
+    const label = box.shadowRoot?.querySelector('label');
+    expect(label).toBeTruthy();
+    await act(() => label?.click());
     expect(onChange).toHaveBeenCalledWith(true);
   });
 
-  it('Select lists its options and reports the chosen value', async () => {
+  it('Select lists its options and reports the value when the library dispatches its change', async () => {
     const onChange = vi.fn();
     view = await mount(
       <Select
@@ -109,12 +141,25 @@ describe('form controls', () => {
       />,
     );
     expect(document.querySelectorAll('vscode-option')).toHaveLength(2);
-    const select = document.querySelector('vscode-single-select') as HTMLElement;
-    // The test DOM does not fire the slot events the control needs to learn its options, so the value is stubbed.
-    Object.defineProperty(select, 'value', { configurable: true, value: '7' });
-    await act(() => {
-      select.dispatchEvent(new CustomEvent('vsc-change', { bubbles: true }));
+    const select = document.querySelector('vscode-single-select') as unknown as HTMLElement & {
+      value: string;
+      updateComplete: Promise<boolean>;
+      _dispatchChangeEvent(): void;
+    };
+    await act(async () => {
+      await select.updateComplete;
     });
+    // The test DOM fires no slotchange, so the control is told its options the way the browser would.
+    await act(() => {
+      select.shadowRoot?.querySelector('slot')?.dispatchEvent(new Event('slotchange'));
+    });
+    await act(async () => {
+      await select.updateComplete;
+    });
+    select.value = '7';
+    expect(select.value).toBe('7');
+    // The library's own routine for a change the person made: it dispatches `change` and `input`.
+    await act(() => select._dispatchChangeEvent());
     expect(onChange).toHaveBeenCalledWith('7');
   });
 
