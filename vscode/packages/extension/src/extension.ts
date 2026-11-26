@@ -1,8 +1,10 @@
 import * as vscode from 'vscode';
-import { MANIFEST_PATH } from '@acadus/core';
+import { disposeSharedKbWebServers, MANIFEST_PATH } from '@acadus/core';
 import { CommandRegistry } from './commands/CommandRegistry';
 import { HANDLER_SOURCES } from './commands/handlers';
 import { COMMANDS, commandTitle } from './contributes/commands';
+import { compileHub } from './latex/CompileHub';
+import { CompileReporter } from './latex/CompileReporter';
 import { Notifications } from './notifications';
 import { createSharedPlatform } from './platform/createPlatform';
 import type { AcadusShell } from './shell/AcadusShell';
@@ -110,6 +112,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<Acadus
   context.subscriptions.push(...registerPlaceholderViews(claimed));
   const statusBar = new StatusBar(workspaces);
   context.subscriptions.push(statusBar);
+  context.subscriptions.push(new CompileReporter(compileHub, workspaces, shell.notifications));
   const startup = new StartupRunner(shell);
   context.subscriptions.push(startup);
   startup.start();
@@ -132,6 +135,8 @@ export async function activate(context: vscode.ExtensionContext): Promise<Acadus
   };
 }
 
-export function deactivate(): void {
-  // Everything registered in activate is disposed through context.subscriptions.
+export async function deactivate(): Promise<void> {
+  // Everything registered in activate is disposed through context.subscriptions. The knowledge base web
+  // servers are child processes shared by the folders, and none may outlive the extension host.
+  await disposeSharedKbWebServers();
 }

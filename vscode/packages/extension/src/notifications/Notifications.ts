@@ -1,5 +1,11 @@
 import * as path from 'node:path';
-import type { Logger, Prompts, PropagationResult, StateStore } from '@acadus/core';
+import type {
+  CompilationResult,
+  Logger,
+  Prompts,
+  PropagationResult,
+  StateStore,
+} from '@acadus/core';
 import { ProblemAnnouncer } from './ProblemAnnouncer';
 import * as texts from './texts';
 import type { NotificationActionId, Notice, ProjectProblem, ResumedRun, RunCounts } from './texts';
@@ -23,6 +29,7 @@ type ActionTable = Partial<Record<NotificationActionId, () => PromiseLike<unknow
  * that fails is logged and does not reject.
  */
 export class Notifications {
+  private compileNoticeOpen = false;
   private readonly announcers = new Map<string, ProblemAnnouncer>();
   private readonly degradedReasons = new Map<string, Set<string>>();
 
@@ -140,6 +147,30 @@ export class Notifications {
       'use-built-in-runner': this.command('acadus.useBuiltInRunner'),
       'open-settings': this.openSettings,
     });
+  }
+
+  /**
+   * MAN-47: the result of a compile. At most one compile notification is open at a time: while the previous
+   * one is unanswered the new result is written to the log only, since an editor message cannot be expired.
+   */
+  async compileResult(
+    result: CompilationResult,
+    options: { pdfPath: string | null; logPath: string | null },
+  ): Promise<void> {
+    const notice = texts.compileResult(result, options.pdfPath !== null);
+    this.deps.log.info(`${notice.message}${notice.detail ? `: ${notice.detail}` : ''}`);
+    if (this.compileNoticeOpen) return;
+    this.compileNoticeOpen = true;
+    try {
+      await this.show(notice, {
+        'open-pdf': this.command('acadus.openPdfPreview', options.pdfPath ?? undefined),
+        'show-log': options.logPath
+          ? () => this.deps.openFile(options.logPath as string)
+          : undefined,
+      });
+    } finally {
+      this.compileNoticeOpen = false;
+    }
   }
 
   /** XC-10. */

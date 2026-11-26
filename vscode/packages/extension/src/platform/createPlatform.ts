@@ -18,6 +18,7 @@ import { EditorDocuments } from './EditorDocuments';
 import { EditorPrompts } from './EditorPrompts';
 import { MementoStateStore } from './MementoStateStore';
 import { SecretStorageStore } from './SecretStorageStore';
+import { SwitchableWindowPort } from './SwitchableWindowPort';
 import { TrustedProcessRunner } from './TrustedProcessRunner';
 import { VsCodeEditorHost } from './VsCodeEditorHost';
 
@@ -40,7 +41,7 @@ export interface SharedPlatform {
   readonly clock: SystemClock;
   readonly mcp: McpEndpointImpl;
   readonly diffs: DiffContentProvider;
-  readonly window: VsCodeWindowPort;
+  readonly window: SwitchableWindowPort;
   readonly prompts: EditorPrompts;
   readonly secrets: SecretStorageStore;
   readonly documents: EditorDocuments;
@@ -58,7 +59,7 @@ export function createSharedPlatform(context: vscode.ExtensionContext): {
   const diffs = new DiffContentProvider();
   const environment = createEnvironment();
   const fs = new NodeFileSystem();
-  const window = new VsCodeWindowPort(diffs, log);
+  const window = new SwitchableWindowPort(new VsCodeWindowPort(diffs, log));
   const platform: SharedPlatform = {
     log,
     environment,

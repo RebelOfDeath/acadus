@@ -345,7 +345,7 @@ describe('conflicts (OVL-11)', () => {
     const message = overleafPushBlockedMessage(pushed.conflicts);
     expect(message).toBe(
       'Nothing was pushed: 1 file changed both here and on Overleaf (main.tex). ' +
-        'Run "Acadus: Sync Overleaf Now" to review and resolve the conflict, then push again. ' +
+        'Run "Acadus: Pull from Overleaf" to review and resolve the conflict, then push again. ' +
         'Agents resolve them with acadus_overleaf_resolve_conflicts.',
     );
     expect(t.platform.log.entries.some((e) => e.message === message)).toBe(true);
