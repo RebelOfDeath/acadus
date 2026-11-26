@@ -416,7 +416,6 @@ a:hover,
   display: flex;
   align-items: center;
   width: 100%;
-  min-width: max-content;
   height: var(--acadus-row-height);
   cursor: default;
 }

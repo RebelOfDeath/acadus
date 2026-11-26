@@ -551,11 +551,11 @@ const trackedColumns: Column<ZTracked>[] = [
           <span class="zot-item__text">
             <span class="zot-item__title">{t.citeKey}</span>
             <span class="zot-item__detail acadus-muted">
+              {TRACKED_MARK[t.status] ? (
+                <span class="zot-mark">{TRACKED_MARK[t.status]} · </span>
+              ) : null}
               {t.title}
               {t.libraryName ? ` · ${t.libraryName}` : ''}
-              {TRACKED_MARK[t.status] ? (
-                <span class="zot-mark"> {TRACKED_MARK[t.status]}</span>
-              ) : null}
             </span>
           </span>
         </span>
