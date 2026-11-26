@@ -1126,7 +1126,7 @@ Use `kind: difference` when VS Code forces a change. Use `kotlin-looks-wrong` wh
 
 - Kind: difference
 - Area: AGT-27, AGT-40
-- Kotlin: `mcp/ProvenanceToolset.kt:225` (`ProvenanceOps.readRunLog`)
+- Kotlin: `mcp/ProvenanceToolset.kt:369` (`ProvenanceOps.readRunLog`)
 - TypeScript: `packages/core/src/ops/ProvenanceOps.ts`
 - What differs or looks wrong: The run id is checked for `/`, `\` and `..`, but the log file name inside the record (`stdout_file`, `stderr_file`) is joined to the runs folder as it is. A record that names `../../secret` makes the tool read that file, and a run record is a file a repository can ship.
 - What was done: The log is read through `RunRecordStore.readLog`, which refuses names with a separator or `..` and answers an empty text, the same as a missing log. Names of files in `.acadus/runs/` written by the plugin and acadus-exp are plain file names, so nothing legitimate changes.
@@ -1136,7 +1136,7 @@ Use `kind: difference` when VS Code forces a change. Use `kotlin-looks-wrong` wh
 
 - Kind: difference
 - Area: AGT-40
-- Kotlin: `mcp/ProvenanceToolset.kt:158` (`ProvenanceOps.explainFreshness`)
+- Kotlin: `mcp/ProvenanceToolset.kt:287` (`ProvenanceOps.explainFreshness`)
 - TypeScript: `packages/core/src/ops/ProvenanceOps.ts`
 - What differs or looks wrong: The Kotlin report always has a current inputs hash, computed under the rules of the recorded version. A fingerprint written by a newer Acadus has a version that this build has no rules for, so no hash exists.
 - What was done: `currentInputsHash` is the empty string and `inputsHashMatches` is false for such a producer. The per-artifact status still says `fingerprint_version`, so the agent sees why.
@@ -1146,7 +1146,7 @@ Use `kind: difference` when VS Code forces a change. Use `kotlin-looks-wrong` wh
 
 - Kind: difference
 - Area: AGT-44
-- Kotlin: `mcp/ManuscriptToolset.kt:30` (`CompileReport`)
+- Kotlin: `mcp/ManuscriptToolset.kt:25` (`CompileReport`)
 - TypeScript: `packages/core/src/ops/tools/manuscript.ts`
 - What differs or looks wrong: The LaTeX area's `compileManuscript` reports `timedOut` and `cancelled` besides the nine fields of the Kotlin `CompileReport`. The tool catalog (`docs/parity/mcp-tools.json`) has exactly the nine.
 - What was done: The tool maps the report to the nine fields. A timeout or a cancel shows as `success: false` with the `outputTail` rule of Kotlin, as before.
@@ -1156,8 +1156,38 @@ Use `kind: difference` when VS Code forces a change. Use `kotlin-looks-wrong` wh
 
 - Kind: wrong (ported as it is)
 - Area: AGT-42, AGT-24
-- Kotlin: `mcp/RegenerationToolset.kt:183` (`regenerateAllStale`)
+- Kotlin: `mcp/RegenerationToolset.kt:213` (`regenerateAllStale`)
 - TypeScript: `packages/core/src/ops/tools/regeneration.ts`
 - What differs or looks wrong: The tool shows the Allow or Deny question first and fails with "not an Acadus project yet" only inside the task, so a folder without `.acadus/` gets a question and then an error. The other regeneration tools check the project before they ask. Nothing is lost.
+- What was done: Ported in the Kotlin order. A test pins it.
+- Workstream: E7
+
+### A running implement agent cannot call acadus_implement_plan
+
+- Kind: difference
+- Area: AGT-53, AGT-31, C8 open point
+- Kotlin: `mcp/ImplementationToolset.kt` (`implementPlan`); no guard exists there
+- TypeScript: `packages/core/src/ops/implementationGuard.ts`, `packages/core/src/ops/tools/implementation.ts`
+- What differs or looks wrong: An implement job gets the IDE's MCP server (`acadus-ide`), so the agent could call `acadus_implement_plan` and start an implementation inside an implementation. The Kotlin plugin has no check, and its server gave the agent no credentials, so the agent was never meant to be a caller.
+- What was done: Before it asks anything, the tool refuses with "An implement agent is already running for this project ..." while a worktree under the worktree folder holds an implementation record in state `running`. A record does not count when the job's own record `.acadus/agent-jobs/<job id>.json` exists (the job ended) or when it is older than the implement time limit plus ten minutes (the job died with its window). The check covers the whole project, so a person's own agent in a terminal is refused too while an implement job runs. Tests: `ImplementationToolsTest`.
+- Workstream: E7
+
+### Showing a knowledge base page or a trajectory goes through a seam
+
+- Kind: difference
+- Area: AGT-49, AGT-54
+- Kotlin: `mcp/KnowledgeBaseToolset.kt` (`open`), `mcp/TrajectoryToolset.kt` (`ideaTrajectory`, `discussResult`), which call `KnowledgeBaseTab.open` and `TrajectoryTab.open` on the UI thread
+- TypeScript: `packages/core/src/ops/seams.ts` (`KbTabOpenerKey`), `packages/core/src/ops/KnowledgeBaseOps.ts`, `packages/core/src/ops/tools/trajectory.ts`
+- What differs or looks wrong: The editor tabs belong to the extension, and core must not import them.
+- What was done: The tools call an optional `KbTabOpener` service of the workspace (`openKnowledgeBase(route, hosted?)`, `openTrajectory(ideaId)`). The extension registers it; without one the tools still validate, return the route and skip the showing.
+- Workstream: E7
+
+### acadus_discuss_result asks before it checks the result id
+
+- Kind: wrong (ported as it is)
+- Area: AGT-54, AGT-24
+- Kotlin: `mcp/TrajectoryToolset.kt:140` (`discussResult`), `TrajectoryOps.cleanResult`
+- TypeScript: `packages/core/src/ops/tools/trajectory.ts`
+- What differs or looks wrong: A `resultId` that is not a result id is refused only when the session starts, which is after the first Allow or Deny question. The user is asked about something that cannot run. Nothing is lost.
 - What was done: Ported in the Kotlin order. A test pins it.
 - Workstream: E7
