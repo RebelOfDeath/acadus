@@ -1,4 +1,4 @@
-import { mkdir } from 'node:fs/promises';
+import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
@@ -11,7 +11,7 @@ import {
   isCancellation,
   operation,
 } from '../../src';
-import { KbWebServerRegistry, newWebToken, webServerKey } from '../../src/kb';
+import { KbWebServerRegistry, freeLoopbackPort, newWebToken, webServerKey } from '../../src/kb';
 import { FakeAcadusKb, writeFakeCli } from '../../src/testing';
 import { tempDir } from './support';
 
@@ -100,7 +100,7 @@ describe('KbWebServerRegistry', () => {
     expect(a.loginUrl()).toBe(`${a.origin}/?token=${a.token}`);
   });
 
-  it('passes the port and token on the command line of the server', async () => {
+  it('gives the server its port on the command line and its token only in the environment', async () => {
     const fake = await FakeAcadusKb.create(await tempDir('kb-tool-'));
     const r = registry();
     const root = await kbFolder('literature');
@@ -120,9 +120,68 @@ describe('KbWebServerRegistry', () => {
       'web',
       '--port',
       String(server.port),
-      `--token=${server.token}`,
     ]);
+    expect(JSON.stringify(call)).not.toContain(server.token);
+    expect((await fake.environments()).at(-1)).toEqual({ ACADUS_WEB_TOKEN: server.token });
   });
+
+  it.skipIf(process.platform === 'win32')(
+    'ends the server when the process that started it is killed',
+    async () => {
+      const dir = await tempDir('kb-tool-');
+      const fake = await FakeAcadusKb.create(dir);
+      const root = await kbFolder('literature');
+      const key = await webServerKey(fs, root);
+      // A parent that starts the server the way the registry does (its own process group, the watch script
+      // around the command) and reports the port, then waits to be killed.
+      const parent = path.join(dir, 'parent.cjs');
+      await writeFile(
+        parent,
+        `const { spawn } = require('node:child_process');
+const [script, ...argv] = process.argv.slice(2);
+const port = argv[argv.indexOf('--port') + 1];
+spawn('/bin/sh', ['-c', script, 'acadus-kb-watch', String(process.pid), ...argv], { detached: true, stdio: 'ignore', env: { ...process.env, ACADUS_WEB_TOKEN: 't' } }).unref();
+console.log('started ' + port);
+setInterval(() => {}, 1000);
+`,
+      );
+      const { spawn } = await import('node:child_process');
+      const { PARENT_WATCH_SCRIPT } = await import('../../src/kb');
+      const port = await freeLoopbackPort();
+      const child = spawn(
+        process.execPath,
+        [
+          parent,
+          PARENT_WATCH_SCRIPT,
+          fake.executable,
+          '--kb',
+          key,
+          '-q',
+          'serve',
+          'web',
+          '--port',
+          String(port),
+        ],
+        { stdio: ['ignore', 'pipe', 'inherit'] },
+      );
+      await new Promise<void>((resolve) => child.stdout.once('data', () => resolve()));
+      await waitFor(() => healthy(`http://127.0.0.1:${port}`));
+      const serverPid = await fake.serverPid();
+      expect(serverPid).toBeGreaterThan(0);
+
+      child.kill('SIGKILL');
+
+      await waitFor(async () => !(await healthy(`http://127.0.0.1:${port}`)), 30_000);
+      await waitFor(() => {
+        try {
+          process.kill(serverPid as number, 0);
+          return false;
+        } catch {
+          return true;
+        }
+      }, 30_000);
+    },
+  );
 
   it('stops the server with the last release', async () => {
     const fake = await FakeAcadusKb.create(await tempDir('kb-tool-'));
@@ -187,7 +246,7 @@ describe('KbWebServerRegistry', () => {
       root,
       environment: { ACADUS_PAT_KB_EXAMPLE_ORG: 'secret-token' },
     });
-    expect((await fake.environments()).at(-1)).toEqual({
+    expect((await fake.environments()).at(-1)).toMatchObject({
       ACADUS_PAT_KB_EXAMPLE_ORG: 'secret-token',
     });
     expect(JSON.stringify(await fake.calls())).not.toContain('secret-token');

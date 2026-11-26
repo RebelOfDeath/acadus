@@ -1382,16 +1382,6 @@ Use `kind: difference` when VS Code forces a change. Use `kotlin-looks-wrong` wh
 - What was done: Ported as it is, with a test that pins the behaviour. A caller that wants the answer at once calls `tool()` first.
 - Workstream: C6
 
-### The web server's token is on its command line
-
-- Kind: kotlin-looks-wrong
-- Area: KB-23
-- Kotlin: `adapters/kb/KbWebServerRegistry.kt:107`
-- TypeScript: `packages/core/src/kb/KbWebServerRegistry.ts`
-- What differs or looks wrong: `acadus-kb serve web --port <p> --token <t>` shows the per-session token in the process list. acadus-kb also reads `ACADUS_WEB_TOKEN`, but a knowledge base's `.env` may set that variable too, and which one wins is not documented.
-- What was done: Ported as it is. The token is random (24 bytes), lives for one server process, is valid for a loopback server only, and is never the access token of an org server (those travel in the environment only, KB-14).
-- Workstream: C6
-
 ### Server and connection texts that name Java
 
 - Kind: difference
@@ -1990,3 +1980,12 @@ Use `kind: difference` when VS Code forces a change. Use `kotlin-looks-wrong` wh
 - What differs or looks wrong: acadus-kb's web UI knows three theme values, `light`, `dark` and `auto` (`localStorage['acadus-theme']`, `assets/web/app.js`), and has no high-contrast theme or contrast flag, so the tab in a high-contrast theme looks like the dark or light page. The page also prints its own footer, which includes the full path of the knowledge base folder and the `claude -p` command line; that is acadus-kb's page and is left as it is.
 - What was done: A high-contrast theme maps to the page theme of the same brightness (`dark` for Default High Contrast, `light` for High Contrast Light), as in the plugin. The toolbar and the failure screens of the tab are Acadus's own pages and follow the high-contrast theme with outlines. A compact embedded mode with a contrast flag is a request to acadus-kb.
 - Workstream: E6
+### The web server ends with its parent, and its token is in the environment
+
+- Kind: difference
+- Area: KB-23, DSK-53
+- Kotlin: `adapters/kb/KbWebServerRegistry.kt:107`
+- TypeScript: `packages/core/src/kb/KbWebServerRegistry.ts`
+- What differs or looks wrong: The plugin passes the per-session token as `--token` and relies on an orderly stop; a killed IDE leaves `acadus-kb serve web` running. acadus-kb has no parent watch (no stdin check, no flag), but it reads the token from `ACADUS_WEB_TOKEN` when `--token` is absent.
+- What was done: The token goes in `ACADUS_WEB_TOKEN`, so the process list no longer shows it. On POSIX the server runs under a small `sh` script (`PARENT_WATCH_SCRIPT`) that checks the extension host's pid once a second and ends the server's process group when the parent is gone, however it died (`kill -9` included); a test kills a parent process and waits for the server to end. On Windows there is no such watch: only an orderly stop ends the server.
+- Workstream: C6

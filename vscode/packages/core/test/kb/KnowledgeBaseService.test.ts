@@ -145,16 +145,12 @@ describe('KnowledgeBaseService', () => {
   });
 
   it('counts a git repository above the project folder too', async () => {
-    const t = await kbWorkspace();
-    const parent = path.dirname(t.root);
-    await mkdir(path.join(parent, '.git'), { recursive: true });
-    try {
-      await t.kb.create();
-      expect((await t.fake.calls()).find((c) => c.includes('init'))).toContain('--no-git');
-    } finally {
-      const { rm } = await import('node:fs/promises');
-      await rm(path.join(parent, '.git'), { recursive: true, force: true });
-    }
+    // The repository is in a folder of its own, so no other test sees it.
+    const outer = await tempDir('acadus-kb-outer-');
+    await mkdir(path.join(outer, '.git'));
+    const t = await kbWorkspace({ root: path.join(outer, 'sub', 'project') });
+    await t.kb.create();
+    expect((await t.fake.calls()).find((c) => c.includes('init'))).toContain('--no-git');
   });
 
   it('clears an external path before it creates, and says when a knowledge base exists already', async () => {
