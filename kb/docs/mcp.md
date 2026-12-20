@@ -136,7 +136,7 @@ generic reply for every failure.
 | `mark` | `paper_id`, `status`, `layer` | Setting a reading status. In a shared knowledge base it sets the status of the user the server was started for (`serve mcp --user EMAIL`) and fails without one |
 | `propose` | `kind`, `patch`, `rationale`, `evidence` | Filing a proposal for the user to review; nothing is applied |
 
-The skill's [tool reference](../skills/acadus-kb/references/tools.md) lists
+The skill's [tool reference](../../claude/acadus-kb/skills/acadus-kb/references/tools.md) lists
 every result shape and every proposal patch.
 
 ### The `layer` argument

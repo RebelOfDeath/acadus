@@ -2,7 +2,7 @@
 
 The MCP server gives an agent the tools; the `acadus-kb` skill tells it
 when to reach for them and how to answer with them. The skill lives in
-[skills/acadus-kb/](../skills/acadus-kb/) in the
+[claude/acadus-kb/skills/acadus-kb/](../../claude/acadus-kb/skills/acadus-kb/) in the
 [Agent Skills](https://agentskills.io) format, which Claude Code and Codex
 both read:
 

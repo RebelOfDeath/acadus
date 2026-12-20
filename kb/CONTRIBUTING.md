@@ -48,8 +48,8 @@ A test that takes more than 10 seconds gets `@pytest.mark.slow`. The marker only
 | `src/acadus_kb/` | The package: one module per stage (`intake`, `acquire`, `card`, `resolve`, `complete`, `link`, `delta`, `synth`, `index`), the `Store` and lock (`kb.py`), the validator, the CLI, the MCP server, the web server |
 | `src/acadus_kb/assets/prompts/`, `schema/` | The model instructions and output schemas, copied into each knowledge base by `init` |
 | `src/acadus_kb/assets/web/` | The web UI: plain HTML, CSS, and JavaScript, no build step |
-| `skills/acadus-kb/` | The agent skill, packaged into the wheel and installed by `acadus-kb agent install` |
-| `.claude-plugin/` | The Claude Code plugin and marketplace manifests |
+| `hatch_build.py` | The build hook that packages the agent skill into the wheel |
+| `../claude/acadus-kb/` | The Claude Code plugin: the manifest and the agent skill, which the wheel carries and `acadus-kb agent install` installs |
 | `docs/` | The documentation; `site/` renders it as the documentation site |
 | `docker/` | The container image |
 
@@ -69,5 +69,5 @@ A test that takes more than 10 seconds gets `@pytest.mark.slow`. The marker only
 ## Releases
 
 Bump `version` in `pyproject.toml`, `src/acadus_kb/__init__.py`, and
-`.claude-plugin/plugin.json`, add a section to `CHANGELOG.md`, and tag the
+`../claude/acadus-kb/.claude-plugin/plugin.json`, add a section to `CHANGELOG.md`, and tag the
 commit `v<version>`.

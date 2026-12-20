@@ -227,7 +227,7 @@ def test_agent_install_copies_the_skill(kb, monkeypatch, tmp_path):
 
 
 def test_skill_sql_reference_matches_the_docs():
-    assert (ROOT / "skills/acadus-kb/references/sql.md").read_text() == (ROOT / "docs/queries.md").read_text()
+    assert (ROOT.parent / "claude/acadus-kb/skills/acadus-kb/references/sql.md").read_text() == (ROOT / "docs/queries.md").read_text()
 
 
 def test_web_pending_source_and_heal_endpoints(kb, run):
