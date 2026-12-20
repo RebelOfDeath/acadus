@@ -92,7 +92,9 @@ describe('KbServers', () => {
   });
 
   it('splits hosted addresses into server and slug', () => {
-    expect(KbServers.kbUrl('https://kb.example.org/', 'hall')).toBe('https://kb.example.org/kb/hall');
+    expect(KbServers.kbUrl('https://kb.example.org/', 'hall')).toBe(
+      'https://kb.example.org/kb/hall',
+    );
     expect(KbServers.split('https://kb.example.org/kb/hall')).toEqual({
       server: 'https://kb.example.org',
       slug: 'hall',

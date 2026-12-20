@@ -48,7 +48,9 @@ const themes = {
 };
 const selected = args.theme ? [args.theme] : Object.keys(themes);
 const scenarioName = args.scenario ?? 'screens';
-const outDir = path.resolve(args.out ?? path.join(here, '..', '..', '..', '..', '..', 'docs', 'images', 'vscode', 'pdf'));
+const outDir = path.resolve(
+  args.out ?? path.join(here, '..', '..', '..', '..', '..', 'docs', 'images', 'vscode', 'pdf'),
+);
 mkdirSync(outDir, { recursive: true });
 
 /** The PDF files that the scenarios open and the project does not have. */

@@ -28,7 +28,9 @@ const args = Object.fromEntries(
       [],
     ),
 );
-const outDir = path.resolve(args.out ?? path.join(repoRoot, '..', 'docs', 'images', 'vscode', 'editor'));
+const outDir = path.resolve(
+  args.out ?? path.join(repoRoot, '..', 'docs', 'images', 'vscode', 'editor'),
+);
 const themes = (args.themes ?? 'light,dark,hc').split(',');
 const names = {
   light: 'Default Light Modern',

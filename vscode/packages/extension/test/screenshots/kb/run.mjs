@@ -48,7 +48,9 @@ const themes = {
 };
 const selected = arg('theme', 'all') === 'all' ? Object.keys(themes) : [arg('theme', 'all')];
 const only = arg('only', '');
-const outDir = path.resolve(arg('out', path.join(repoRoot, '..', 'docs', 'images', 'vscode', 'kb')));
+const outDir = path.resolve(
+  arg('out', path.join(repoRoot, '..', 'docs', 'images', 'vscode', 'kb')),
+);
 const bin = process.env.VSCODE_BIN ?? '/Applications/Visual Studio Code.app/Contents/MacOS/Code';
 const kbBin = process.env.ACADUS_KB_BIN ?? 'acadus-kb';
 mkdirSync(outDir, { recursive: true });

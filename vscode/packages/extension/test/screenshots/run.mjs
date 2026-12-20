@@ -40,7 +40,9 @@ const themes = {
 };
 const selected = arg('theme', 'all') === 'all' ? Object.keys(themes) : [arg('theme', 'all')];
 const only = arg('only', '');
-const outDir = path.resolve(arg('out', path.join(repoRoot, '..', 'docs', 'images', 'vscode', 'review')));
+const outDir = path.resolve(
+  arg('out', path.join(repoRoot, '..', 'docs', 'images', 'vscode', 'review')),
+);
 const bin = process.env.VSCODE_BIN ?? '/Applications/Visual Studio Code.app/Contents/MacOS/Code';
 mkdirSync(outDir, { recursive: true });
 

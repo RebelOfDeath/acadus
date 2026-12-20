@@ -243,9 +243,9 @@ describe('KnowledgeBaseService subscriptions and tokens', () => {
     await useConnection(t, 'command');
     await t.settings.update('acadus.knowledgeBase.command', await t.fake.via(), 'workspace');
     // A command connection has no folder to edit.
-    expect((await failure(t.kb.subscribe('https://kb.example.org', kbs('hall')))).message).toContain(
-      'no local folder',
-    );
+    expect(
+      (await failure(t.kb.subscribe('https://kb.example.org', kbs('hall')))).message,
+    ).toContain('no local folder');
   });
 
   it('keeps comments and unrelated tables when it edits the file', async () => {
