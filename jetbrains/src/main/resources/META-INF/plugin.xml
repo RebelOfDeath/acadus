@@ -164,6 +164,9 @@
                     class="io.acadus.actions.BindFigureAction"
                     text="Acadus: Bind as Figure"/>
             <separator text="Literature"/>
+            <action id="Acadus.CheckCitations"
+                    class="io.acadus.actions.CheckCitationsAction"
+                    text="Check Citations"/>
             <action id="Acadus.SearchZoteroLibrary"
                     class="io.acadus.actions.SearchZoteroLibraryAction"
                     text="Zotero Library…"/>
@@ -303,6 +306,7 @@
             <reference ref="Acadus.PushToOverleaf"/>
             <separator/>
             <reference ref="Acadus.RegenerateAllStale"/>
+            <reference ref="Acadus.CheckCitations"/>
             <add-to-group group-id="ProjectViewPopupMenu" anchor="last"/>
         </group>
     </actions>
