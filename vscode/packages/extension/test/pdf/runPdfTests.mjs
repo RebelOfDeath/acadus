@@ -12,7 +12,7 @@
 //   ACADUS_VSCODE_PATH     use this VS Code executable instead of downloading one
 //   ACADUS_VSCODE_VERSION  version to download (default: the minimum from package.json)
 //   ACADUS_PDF_GREP        run only the tests whose name matches this text
-//   ACADUS_IRIS_PROJECT    the example project to copy (default: acadus-plugin/examples/iris-classification)
+//   ACADUS_IRIS_PROJECT    the example project to copy (default: examples/iris-classification)
 import { runTests } from '@vscode/test-electron';
 import { execFile } from 'node:child_process';
 import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
@@ -63,7 +63,7 @@ export async function assembleHost(outDir = path.join(extensionDir, 'out', 'pdf-
 export async function makeProject() {
   const source =
     process.env.ACADUS_IRIS_PROJECT ??
-    path.resolve(repoRoot, '..', '..', '..', 'acadus-plugin', 'examples', 'iris-classification');
+    path.resolve(repoRoot, '..', 'examples', 'iris-classification');
   const base = await mkdtemp(path.join('/tmp', 'acadus pdf é '));
   await cp(source, base, { recursive: true });
   await rm(path.join(base, 'paper', 'main.pdf'), { force: true });
@@ -94,7 +94,7 @@ async function main() {
       extensionTestsEnv: {
         ACADUS_PDF_PROJECT: project,
         ACADUS_PDF_GREP: process.env.ACADUS_PDF_GREP ?? '',
-        // No window may reach a real model (docs/agent-brief.md, "Never reach a real model")
+        // No window may reach a real model (DEVELOPMENT.md, "Never reach a real model")
         ACADUS_FORBID_REAL_ENGINES: '1',
       },
       launchArgs: [

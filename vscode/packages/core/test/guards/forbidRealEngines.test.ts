@@ -17,7 +17,7 @@ async function vitestConfigs(): Promise<string[]> {
   const found: string[] = [];
   const isConfig = (file: string) => /\/vitest[^/]*\.config\.[cm]?[jt]s$/.test(file);
   for (const file of await filesUnder('.', isConfig)) found.push(file);
-  return found.filter((file) => !file.includes('/spikes/'));
+  return found;
 }
 
 /** Files that start VS Code: the test-electron runner, or a spawn of the VS Code binary. */

@@ -105,7 +105,7 @@ function defineSettings<const R extends Record<`acadus.${string}`, SettingDef<un
  * the extension's `contributes.configuration` (see {@link toConfigurationProperties}), of the typed
  * `Settings` interface, and of the MCP settings tools' key map.
  *
- * Built from the Kotlin `State` classes and `docs/parity/settings.md`. Deviations from that file:
+ * Built from the Kotlin `State` classes and `tools/parity/settings.md`. Deviations from that file:
  *
  * - Executable paths of `claude`, `codex`, `acadus-kb` and the citation check use scope
  *   `machine-overridable` (decision L7), where the draft table in settings.md says `machine`.

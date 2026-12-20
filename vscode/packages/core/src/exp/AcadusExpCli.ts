@@ -17,8 +17,8 @@ import { getString, lastJsonLine } from './jsonAccess';
  */
 
 export const ACADUS_EXP_EXECUTABLE = 'acadus-exp';
-export const ACADUS_EXP_INSTALL_URL = 'git+https://github.com/JetBrains-Research/acadus-exp.git';
-export const ACADUS_EXP_INSTALL_COMMAND = `uv tool install ${ACADUS_EXP_INSTALL_URL}`;
+export const ACADUS_EXP_PACKAGE = 'acadus-exp';
+export const ACADUS_EXP_INSTALL_COMMAND = `uv tool install ${ACADUS_EXP_PACKAGE}`;
 
 /** How an executable was found: `configured`, `PATH`, `uv tool`, or `project venv`. */
 export type ExpSource = 'configured' | 'PATH' | 'uv tool' | 'project venv';

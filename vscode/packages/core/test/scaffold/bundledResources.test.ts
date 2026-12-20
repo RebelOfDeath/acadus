@@ -15,7 +15,7 @@ import { sourceResourcesRoot } from '../../src/testing';
 import hashes from './kotlinHashes.json';
 
 // SUP-31, DSK-42: the bundled templates and skills are the git-tracked files of the plugin, unchanged. The
-// hashes were computed from `git ls-files` of acadus-plugin (see kotlinHashes.json); the texts that the Kotlin
+// hashes were computed from `git ls-files` of the PyCharm plugin's resources (see kotlinHashes.json); the texts that the Kotlin
 // scaffolder carries in its source were extracted from ProjectScaffolder.kt the same way.
 
 async function walk(dir: string, base = dir): Promise<string[]> {

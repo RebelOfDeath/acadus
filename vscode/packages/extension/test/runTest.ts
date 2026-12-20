@@ -78,7 +78,7 @@ async function runSuite(definition: SuiteDefinition): Promise<void> {
         ACADUS_SUITE_FILE: `${definition.testFile}.js`,
         ...definition.env,
         ...(definition.harness ? { ACADUS_HARNESS_PROJECT: opened.target } : {}),
-        // No window may reach a real model (docs/agent-brief.md, "Never reach a real model")
+        // No window may reach a real model (DEVELOPMENT.md, "Never reach a real model")
         ACADUS_FORBID_REAL_ENGINES: '1',
       },
       launchArgs: [

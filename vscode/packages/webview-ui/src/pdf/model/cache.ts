@@ -1,6 +1,6 @@
 /** The page canvas cache: a byte budget, and which pages to release when it is exceeded. */
 
-/** 96 MB of canvases per viewer (docs/spikes/pdf-viewer.md; decision L18). */
+/** 96 MB of canvases per viewer (measured in the PDF viewer spike). */
 export const DEFAULT_CACHE_BYTES = 96 * 1024 * 1024;
 /** Largest canvas in device pixels before the output scale is reduced (pdf.js uses 2^24 on most platforms). */
 export const MAX_CANVAS_PIXELS = 16_777_216;

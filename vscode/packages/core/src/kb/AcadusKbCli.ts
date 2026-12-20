@@ -27,8 +27,7 @@ export const KB_MIN_VERSION_SERVER = '2.0.0';
 /** What the CLI is called inside a container or on a remote host reached by a command prefix. */
 export const KB_REMOTE_EXECUTABLE = 'acadus-kb';
 
-export const KB_INSTALL_COMMAND =
-  'uv tool install git+ssh://git@github.com/JetBrains-Research/acadus-kb.git';
+export const KB_INSTALL_COMMAND = 'uv tool install acadus-kb';
 
 /** Timeouts of the Kotlin service, in milliseconds. */
 export const KB_SETUP_TIMEOUT_MS = 120_000;

@@ -21,12 +21,12 @@ import { chromium } from 'playwright-core';
 import { prepareViewsHarness } from './prepare-views-harness.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-/** The folder that holds `acadus-plugin`, found by walking up (the repository can be a worktree). */
+/** The repository root (the folder that holds `examples/`), found by walking up (the repository can be a worktree). */
 function findAcadus() {
   for (let dir = root; dir !== path.dirname(dir); dir = path.dirname(dir)) {
-    if (existsSync(path.join(dir, 'acadus-plugin', 'examples'))) return dir;
+    if (existsSync(path.join(dir, 'examples', 'iris-classification'))) return dir;
   }
-  throw new Error('acadus-plugin was not found above ' + root);
+  throw new Error('examples/iris-classification was not found above ' + root);
 }
 const acadus = process.env.ACADUS_HOME ?? findAcadus();
 const argv = process.argv.slice(2);
@@ -57,7 +57,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 /** The iris example with the run records of its leftovers, in a temporary folder. */
 function prepareProject(tmp) {
   const project = path.join(tmp, 'iris-classification');
-  cpSync(path.join(acadus, 'acadus-plugin', 'examples', 'iris-classification'), project, {
+  cpSync(path.join(acadus, 'examples', 'iris-classification'), project, {
     recursive: true,
     filter: (source) => !source.endsWith('.DS_Store'),
   });

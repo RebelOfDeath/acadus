@@ -32,8 +32,7 @@ copyResources();
 
 /**
  * esbuild picks the `import` condition of web-tree-sitter, whose ESM entry reads `import.meta.url`. That is
- * empty in a CommonJS bundle and `Parser.init` then throws, so the package is aliased to its CommonJS build
- * (docs/spikes/python-parse.md).
+ * empty in a CommonJS bundle and `Parser.init` then throws, so the package is aliased to its CommonJS build.
  */
 const require = createRequire(import.meta.url);
 // `require` resolves the package with the `require` condition, which is the CommonJS build.

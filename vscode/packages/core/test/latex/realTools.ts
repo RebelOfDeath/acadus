@@ -73,13 +73,13 @@ export async function pdfText(pdf: string): Promise<string> {
 
 /**
  * The example project of the plugin, which the tests copy into a temporary folder. Found from the
- * `ACADUS_PLUGIN_DIR` variable, else by walking up from this file to a folder that has `acadus-plugin`
- * next to it (the layout of the Acadus working folder, in the main checkout and in a worktree).
+ * `ACADUS_REPO_ROOT` variable (the repository root), else by walking up from this file to a folder that has
+ * `examples/iris-classification` (the repository root, in the main checkout and in a worktree).
  */
 function findIrisExample(): string {
-  const relative = path.join('acadus-plugin', 'examples', 'iris-classification');
-  const fromEnv = process.env['ACADUS_PLUGIN_DIR'];
-  if (fromEnv) return path.join(fromEnv, 'examples', 'iris-classification');
+  const relative = path.join('examples', 'iris-classification');
+  const fromEnv = process.env['ACADUS_REPO_ROOT'];
+  if (fromEnv) return path.join(fromEnv, relative);
   let dir = import.meta.dirname;
   for (;;) {
     const candidate = path.join(dir, relative);

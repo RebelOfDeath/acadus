@@ -338,12 +338,8 @@ describe('ProjectScaffolder', () => {
     it('testRequirementsGetTheAcadusExpLine', async () => {
       const p = await projects.create();
       await scaffold(p.dir);
-      expect(await read(p.dir, 'requirements.txt')).toBe(
-        'acadus-exp @ git+ssh://git@github.com/JetBrains-Research/acadus-exp.git\n',
-      );
-      expect(ACADUS_EXP_REQUIREMENT).toBe(
-        'acadus-exp @ git+ssh://git@github.com/JetBrains-Research/acadus-exp.git',
-      );
+      expect(await read(p.dir, 'requirements.txt')).toBe('acadus-exp\n');
+      expect(ACADUS_EXP_REQUIREMENT).toBe('acadus-exp');
       expect(await read(p.dir, 'requirements.txt')).not.toContain('acadus-provenance');
     });
 

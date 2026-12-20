@@ -101,7 +101,7 @@ function wireName(value: string): string {
 /**
  * One table of every user-facing setting, so get and update cannot drift apart. The keys, scopes, enum
  * spellings and messages are the Kotlin ones (`SettingsOps`); a key maps to the `acadus.*` setting named in
- * the registry (`docs/parity/settings.md`, SET-27). `ide` keys write to user settings, `project` keys to the
+ * the registry (`tools/parity/settings.md`, SET-27). `ide` keys write to user settings, `project` keys to the
  * folder's settings (decision D1). Seed-only copies, dead flags and UI bookkeeping are left out on purpose,
  * as in Kotlin.
  */

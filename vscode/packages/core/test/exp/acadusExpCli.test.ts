@@ -252,9 +252,7 @@ describe('acadus-exp executable detection (RUN-22, DSK-46)', () => {
   });
 
   it('knows the documented install command', () => {
-    expect(ACADUS_EXP_INSTALL_COMMAND).toBe(
-      'uv tool install git+https://github.com/JetBrains-Research/acadus-exp.git',
-    );
+    expect(ACADUS_EXP_INSTALL_COMMAND).toBe('uv tool install acadus-exp');
   });
 });
 

@@ -39,7 +39,7 @@ export const NO_FIGURES_MESSAGE =
 /**
  * Bind as Figure (MAN-28): pick a declared figure and put `% acadus:figure id=<id>` above the
  * `\includegraphics` line, with the line's indentation, in one undoable edit, then save. A line that a comment
- * binds already is left alone, as in the agent tool (PORT_NOTES).
+ * binds already is left alone, as in the agent tool.
  */
 async function bindFigureCommand(
   shell: AcadusShell,

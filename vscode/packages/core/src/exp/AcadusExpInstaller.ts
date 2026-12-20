@@ -6,7 +6,7 @@ import { serviceKey } from '../contracts/workspace';
 import { kotlinLines } from '../runformat/kotlinText';
 import {
   ACADUS_EXP_INSTALL_COMMAND,
-  ACADUS_EXP_INSTALL_URL,
+  ACADUS_EXP_PACKAGE,
   AcadusExpKey,
   type FoundExecutable,
 } from './AcadusExpCli';
@@ -99,7 +99,7 @@ export class AcadusExpInstallerImpl implements AcadusExpInstaller {
       onLine(trimmed);
     };
     const result = await this.platform.process.run({
-      argv: [uv, 'tool', 'install', ACADUS_EXP_INSTALL_URL],
+      argv: [uv, 'tool', 'install', ACADUS_EXP_PACKAGE],
       timeoutMs: INSTALL_TIMEOUT_MS,
       token: operation.token,
       onStdoutLine: collect,

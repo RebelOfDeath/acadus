@@ -16,35 +16,56 @@ describe('help topics (XC-27)', () => {
       home: 'index.html',
       overview: 'concepts.html',
       concepts: 'concepts.html',
-      installation: 'getting-started.html',
-      quickstart: 'getting-started.html',
-      'declaring-artifacts': 'artifacts.html',
-      'external-runs': 'artifacts.html',
-      'manifest-reference': 'manifest.html',
+      installation: 'install.html',
+      quickstart: 'quickstart.html',
+      'declaring-artifacts': 'concepts.html',
+      'external-runs': 'experiments.html',
+      'manifest-reference': 'concepts.html',
       'binding-manuscript': 'manuscript.html',
       'latex-guide': 'manuscript.html',
-      'ai-configuration': 'ai-rewrites.html',
-      citations: 'references.html',
-      'zotero-integration': 'references.html',
+      'ai-configuration': 'manuscript.html',
+      citations: 'manuscript.html',
+      'zotero-integration': 'manuscript.html',
       'settings-reference': 'settings.html',
       troubleshooting: 'troubleshooting.html',
       faq: 'troubleshooting.html',
       'overleaf-sync': 'overleaf.html',
-      'knowledge-base': 'knowledge-base.html',
-      agents: 'agents.html',
-      ideation: 'ideation.html',
+      'knowledge-base': 'literature.html',
+      agents: 'ai-agents.html',
+      ideation: 'ideas.html',
       experiments: 'experiments.html',
-      templates: 'templates.html',
+      templates: 'quickstart.html',
     };
     for (const [topic, page] of Object.entries(expected)) {
       expect(urlFor(topic), topic).toBe(`${DOCS_BASE_URL}/${page}`);
     }
   });
 
-  it('adds the running and implementation pages that the plugin never linked', () => {
-    expect(urlFor('running')).toBe(`${DOCS_BASE_URL}/running.html`);
-    expect(urlFor('implementation')).toBe(`${DOCS_BASE_URL}/implementation.html`);
+  it('opens the guide slugs for the running and implementation topics', () => {
+    expect(urlFor('running')).toBe(`${DOCS_BASE_URL}/experiments.html`);
+    expect(urlFor('implementation')).toBe(`${DOCS_BASE_URL}/ideas.html`);
     expect(Object.keys(HELP_TOPICS)).toContain('running');
+  });
+
+  it('only opens pages of the guide at acadus.io', () => {
+    const slugs = new Set([
+      'index',
+      'install',
+      'quickstart',
+      'concepts',
+      'manuscript',
+      'experiments',
+      'literature',
+      'ideas',
+      'ai-agents',
+      'overleaf',
+      'settings',
+      'troubleshooting',
+    ]);
+    expect(DOCS_BASE_URL).toBe('https://acadus.io/docs');
+    for (const page of Object.values(HELP_TOPICS)) {
+      expect(slugs.has(page.replace(/\.html$/, '')), page).toBe(true);
+    }
   });
 
   it('opens the home page for an unknown or missing topic', () => {
@@ -60,11 +81,11 @@ describe('help per view (XC-28)', () => {
     expect(urlForView('acadus.overview')).toBe(`${DOCS_BASE_URL}/index.html`);
     expect(urlForView('acadus.provenance')).toBe(`${DOCS_BASE_URL}/concepts.html`);
     expect(urlForView('acadus.issues')).toBe(`${DOCS_BASE_URL}/troubleshooting.html`);
-    expect(urlForView('acadus.runs')).toBe(`${DOCS_BASE_URL}/running.html`);
+    expect(urlForView('acadus.runs')).toBe(`${DOCS_BASE_URL}/experiments.html`);
     expect(urlForView('acadus.experiments')).toBe(`${DOCS_BASE_URL}/experiments.html`);
-    expect(urlForView('acadus.zotero')).toBe(`${DOCS_BASE_URL}/references.html`);
-    expect(urlForView('acadus.trajectory')).toBe(`${DOCS_BASE_URL}/ideation.html`);
-    expect(urlForView('acadus.knowledgeBase')).toBe(`${DOCS_BASE_URL}/knowledge-base.html`);
+    expect(urlForView('acadus.zotero')).toBe(`${DOCS_BASE_URL}/manuscript.html`);
+    expect(urlForView('acadus.trajectory')).toBe(`${DOCS_BASE_URL}/ideas.html`);
+    expect(urlForView('acadus.knowledgeBase')).toBe(`${DOCS_BASE_URL}/literature.html`);
   });
 
   it('has a topic for every view of the container, and falls back to home for others', () => {
@@ -89,14 +110,12 @@ describe('aboutText (XC-30)', () => {
     expect(text.detail).toContain(
       'provenance, staleness, regeneration, and reviewable prose rewrites',
     );
-    expect(text.detail).toContain('not an officially supported product');
+    expect(text.detail).toContain('Apache-2.0');
     expect(text.detail).toContain(`Documentation: ${DOCS_BASE_URL}`);
     expect(text.detail).toContain(
-      'Issues and requests: https://github.com/JetBrains-Research/acadus-vscode/issues',
+      'Issues and requests: https://github.com/RebelOfDeath/acadus/issues',
     );
-    expect(text.detail).toContain(
-      'Contributing: https://github.com/JetBrains-Research/acadus-vscode',
-    );
+    expect(text.detail).toContain('Contributing: https://github.com/RebelOfDeath/acadus');
   });
 
   it('has no dashes in the user-facing text', () => {

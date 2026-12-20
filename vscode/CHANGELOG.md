@@ -6,13 +6,22 @@ All notable changes to the extension are listed here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- The extension moved to the Acadus monorepo (`github.com/RebelOfDeath/acadus`, folder `vscode/`). The publisher is now `acadus`, so the extension id is `acadus.acadus`, and the license is Apache-2.0 with the copyright of the Acadus contributors.
+- Help commands and the About dialog open the guide at `https://acadus.io/docs/`.
+- acadus-exp and acadus-kb are installed from PyPI (`uv tool install acadus-exp`, `uv tool install acadus-kb`), and a new project's `requirements.txt` gets the plain `acadus-exp` line.
+- Releases are cut by pushing a tag `vscode-v<version>`. The workflow attaches the VSIX to the GitHub release and publishes to the VS Code Marketplace and Open VSX when `VSCE_PAT` and `OVSX_PAT` are set.
+
 ### Removed
+
+- The internal records of the port (audits, spikes, the port plan, the parity checklists and the port notes) are no longer in the tree. The tables that tests and code generation read are in `tools/parity/`.
 
 - The ARS (academic-research-skills) citation check, so that Acadus has no component under a noncommercial license. This removes the command **Acadus: Check Citations (ARS)**, the `acadus_check_citations` tool, the `citation-check` agent role, the `acadus.citations.*` settings and the `acadus.arsConfigured` context key. Initializing a project no longer writes `.claude/settings.json`.
 
 ## [0.1.0] - 2026-11-27
 
-First release of the VS Code port of the Acadus PyCharm plugin. Every feature of the plugin is ported; the parity audits are in docs/audit/. Open issues and follow-up work are listed in docs/known-issues.md. Overleaf sync has known data-loss risks with binary files and Overleaf-only root files (OVL-10, OVL-05, OVL-04): keep a copy of the Overleaf project until they are fixed.
+First release of the VS Code port of the Acadus PyCharm plugin. Every feature of the plugin is ported; Open issues and follow-up work are listed in KNOWN_ISSUES.md. Overleaf sync has known data-loss risks with binary files and Overleaf-only root files (OVL-10, OVL-05, OVL-04): keep a copy of the Overleaf project until they are fixed.
 
 ### Added
 

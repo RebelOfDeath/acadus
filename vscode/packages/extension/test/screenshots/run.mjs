@@ -2,7 +2,7 @@
 // Takes the screenshots of the review editor and the forms in VS Code with the light, dark and high
 // contrast themes. It bundles the dev extension in this folder (extension.ts), starts VS Code with it,
 // attaches over the DevTools protocol, and photographs the window each time the extension writes a
-// `shot:<name>` marker. Based on the approach in docs/spikes/pdf-viewer.md.
+// `shot:<name>` marker.
 //
 //   npm run build                                   (the webviews must be built)
 //   node packages/extension/test/screenshots/run.mjs [--theme light|dark|hc|all] [--only a,b] [--out docs/screenshots/review]

@@ -1,4 +1,4 @@
-package com.jetbrains.acadus.crosside
+package io.acadus.crosside
 
 import com.intellij.openapi.application.WriteAction
 import com.intellij.openapi.components.service
@@ -13,20 +13,20 @@ import com.intellij.util.xmlb.XmlSerializer
 import org.jdom.Element
 import com.intellij.testFramework.HeavyPlatformTestCase
 import com.intellij.testFramework.replaceService
-import com.jetbrains.acadus.adapters.AiRewriteService
-import com.jetbrains.acadus.adapters.ExecutionService
-import com.jetbrains.acadus.adapters.OverleafSyncAdapter
-import com.jetbrains.acadus.adapters.VcsProvenanceService
-import com.jetbrains.acadus.engine.FingerprintService
-import com.jetbrains.acadus.engine.PropagationService
-import com.jetbrains.acadus.engine.ProvenanceGraphService
-import com.jetbrains.acadus.engine.StalenessDetector
-import com.jetbrains.acadus.model.ArtifactKind
-import com.jetbrains.acadus.model.RunRecords
-import com.jetbrains.acadus.model.StaleReason
-import com.jetbrains.acadus.settings.AcadusProjectSettings
-import com.jetbrains.acadus.settings.AcadusRunnerSettings
-import com.jetbrains.acadus.settings.RunnerKind
+import io.acadus.adapters.AiRewriteService
+import io.acadus.adapters.ExecutionService
+import io.acadus.adapters.OverleafSyncAdapter
+import io.acadus.adapters.VcsProvenanceService
+import io.acadus.engine.FingerprintService
+import io.acadus.engine.PropagationService
+import io.acadus.engine.ProvenanceGraphService
+import io.acadus.engine.StalenessDetector
+import io.acadus.model.ArtifactKind
+import io.acadus.model.RunRecords
+import io.acadus.model.StaleReason
+import io.acadus.settings.AcadusProjectSettings
+import io.acadus.settings.AcadusRunnerSettings
+import io.acadus.settings.RunnerKind
 import com.intellij.openapi.projectRoots.impl.UnknownSdkType
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -42,7 +42,7 @@ import java.nio.file.StandardCopyOption
 
 /**
  * Cross-IDE check for acadus-vscode (workstream I2). Scratch test: it lives in scripts/crosside/ of the
- * acadus-vscode repository and is copied into a clone of acadus-plugin, never into acadus-plugin itself.
+ * vscode package and is copied into a scratch copy of the jetbrains package, never into jetbrains itself.
  *
  * Two modes, chosen by ACADUS_CROSSIDE_MODE (the test does nothing when the variable is unset):
  *
