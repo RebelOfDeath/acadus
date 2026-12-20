@@ -145,7 +145,7 @@ Run only what your change touches, then the package's full test run before you f
 
 - The marketplace is named `acadus`. Its plugins are `acadus`, `acadus-kb`, `acadus-exp` and `overleaf`.
   Skills and commands are Markdown with front matter. The MCP servers are the ones the packages ship
-  (`acadus mcp`, `acadus-kb mcp`, `acadus-exp mcp`) and Overleaf's own server.
+  (`acadus mcp`, `acadus-kb serve mcp`, `acadus-exp serve mcp`) and Overleaf's own server.
 
 ### docs/ and site/
 
