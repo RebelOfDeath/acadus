@@ -25,7 +25,7 @@ def select_tab(ide: IDE, index: int) -> None:
 
 
 def open_kb(ide: IDE, route: str = "") -> None:
-    tab = ide.acadus_class("com.jetbrains.acadus.ui.kb.KnowledgeBaseTab")
+    tab = ide.acadus_class("io.acadus.ui.kb.KnowledgeBaseTab")
     ide.later(f"""var t = {tab}
         t.getField("INSTANCE").get(null).getClass().getMethod("open", com.intellij.openapi.project.Project, java.lang.String)
          .invoke(t.getField("INSTANCE").get(null), {ide.PROJECT}, "{route}")""")
@@ -57,7 +57,7 @@ def main() -> None:
     OUT.mkdir(parents=True, exist_ok=True)
 
     # Compile inside the IDE first, so its record of the PDF matches the manuscript.
-    sync = ide.acadus_class("com.jetbrains.acadus.engine.latex.LaTeXPdfSyncService")
+    sync = ide.acadus_class("io.acadus.engine.latex.LaTeXPdfSyncService")
     ide.later(f"{ide.PROJECT}.getService({sync}).compileNow()")
     time.sleep(20)
 

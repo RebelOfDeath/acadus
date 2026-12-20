@@ -8,7 +8,7 @@ first rewrites these files from the reference implementation, the second is an e
 parts that `RunFormatFixturesTest` now covers in full.
 
 Do not edit these files here. To update them, regenerate in acadus-exp, copy the folders again, and put the
-new commit above. `RunFormatFixturesTest` (src/test/kotlin/com/jetbrains/acadus/engine) runs every case.
+new commit above. `RunFormatFixturesTest` (src/test/kotlin/io/acadus/engine) runs every case.
 
 | Folder or file | Case format |
 |---|---|

@@ -3,32 +3,32 @@
 
     <extensions defaultExtensionNs="com.intellij">
         <codeInsight.lineMarkerProvider language="Latex"
-                         implementationClass="com.jetbrains.acadus.ui.LaTeXProvenanceLineMarkerProvider"/>
+                         implementationClass="io.acadus.ui.LaTeXProvenanceLineMarkerProvider"/>
 
         <!-- Hover tooltip: shows current value when mouse hovers over \acadusvalue{id} -->
         <annotator language="Latex"
-                   implementationClass="com.jetbrains.acadus.ui.LaTeXValueAnnotator"/>
+                   implementationClass="io.acadus.ui.LaTeXValueAnnotator"/>
 
         <!-- Documentation popup (hover / Ctrl+Q) for \acadusvalue{id} with TeXiFy PSI -->
         <lang.documentationProvider language="Latex"
-            implementationClass="com.jetbrains.acadus.ui.LaTeXValueDocumentationProvider"/>
+            implementationClass="io.acadus.ui.LaTeXValueDocumentationProvider"/>
 
         <codeInsight.inlayProvider language="Latex"
-                         implementationClass="com.jetbrains.acadus.ui.LaTeXValueInlayHintsProvider"/>
+                         implementationClass="io.acadus.ui.LaTeXValueInlayHintsProvider"/>
 
         <localInspection language="Latex"
-                         implementationClass="com.jetbrains.acadus.inspection.LaTeXStaleArtifactInspection"
+                         implementationClass="io.acadus.inspection.LaTeXStaleArtifactInspection"
                          displayName="Acadus: stale or mismatched LaTeX managed element"
                          groupName="Acadus" enabledByDefault="true" level="WARNING"/>
 
         <localInspection language="Latex"
-                         implementationClass="com.jetbrains.acadus.inspection.LaTeXSupersededResultInspection"
+                         implementationClass="io.acadus.inspection.LaTeXSupersededResultInspection"
                          displayName="Acadus: value from a superseded experiment result"
                          groupName="Acadus" enabledByDefault="true" level="WARNING"/>
 
         <intentionAction>
             <language>Latex</language>
-            <className>com.jetbrains.acadus.intention.RegenerateIntention</className>
+            <className>io.acadus.intention.RegenerateIntention</className>
             <category>Acadus</category>
         </intentionAction>
     </extensions>
