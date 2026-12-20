@@ -234,7 +234,7 @@ class Linker:
             return target
         if kind == "broken":
             problems.append(f"{src}: broken link {value}")
-            return target
+            return "#"
         if kind == "repo":
             return value
         return relative_href(from_out, value)
