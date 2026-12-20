@@ -1,0 +1,76 @@
+[build-system]
+requires = ["hatchling>=1.24"]
+build-backend = "hatchling.build"
+
+[project]
+name = "acadus-exp"
+version = "0.2.0"
+description = "Run a research project's experiments locally or on remote machines and record every run as provenance."
+readme = "README.md"
+requires-python = ">=3.12"
+license = { text = "MIT" }
+authors = [{ name = "Roham Koohestani" }]
+keywords = ["research", "experiments", "provenance", "slurm", "reproducibility"]
+
+dependencies = [
+  "PyYAML>=6.0",
+  "jsonschema>=4.21",
+]
+
+[project.urls]
+Repository = "https://github.com/JetBrains-Research/acadus-exp"
+Documentation = "https://github.com/JetBrains-Research/acadus-exp/tree/main/docs"
+
+[project.optional-dependencies]
+mcp = ["mcp>=2.2,<3"]
+mlflow = ["mlflow-skinny>=2.15"]
+dev = ["pytest>=8", "pytest-xdist>=3.5", "ruff>=0.6", "markdown>=3.5"]
+
+[project.scripts]
+acadus-exp = "acadus_exp.cli:main"
+
+# Extension points. Each group is read by acadus_exp.registry; third-party packages register
+# their implementations under the same group names. See docs/architecture.md.
+[project.entry-points."acadus_exp.runners"]       # producer to command
+python = "acadus_exp.runners:PythonRunner"
+command = "acadus_exp.runners:CommandRunner"
+
+[project.entry-points."acadus_exp.hosts"]         # where commands run and files go
+local = "acadus_exp.hosts.local:LocalHost"
+ssh = "acadus_exp.hosts.ssh:SshHost"
+
+[project.entry-points."acadus_exp.schedulers"]    # how a job starts and is tracked
+direct = "acadus_exp.schedulers.direct:DirectScheduler"
+
+[project.entry-points."acadus_exp.environments"]  # what the command runs inside
+bare = "acadus_exp.environments.bare:BareEnvironment"
+venv = "acadus_exp.environments.venv:VenvEnvironment"
+uv = "acadus_exp.environments.uv:UvEnvironment"
+conda = "acadus_exp.environments.conda:CondaEnvironment"
+docker = "acadus_exp.environments.docker:DockerEnvironment"
+podman = "acadus_exp.environments.podman:PodmanEnvironment"
+
+[project.entry-points."acadus_exp.trackers"]        # optional mirrors to experiment trackers
+mlflow = "acadus_exp.trackers.mlflow:MlflowTracker"
+
+[tool.hatch.build.targets.wheel]
+# `acadus` is the deprecated import name of acadus-provenance, kept as a shim for one release.
+packages = ["src/acadus_exp", "src/acadus"]
+
+[tool.hatch.build.targets.sdist]
+include = ["src", "tests", "fixtures", "docs", "README.md", "LICENSE", "CHANGELOG.md"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+filterwarnings = ["ignore:codecs.open\\(\\) is deprecated:DeprecationWarning"]
+markers = [
+  "slow: takes more than 10 seconds",
+  "docker: runs a producer in Docker; skipped without a docker daemon",
+  "podman: runs a producer in Podman; skipped without a working podman",
+  "conda: runs a producer in a conda environment; skipped without conda, mamba, or micromamba",
+  "kb: records an experiment export in a scratch acadus-kb; skipped without acadus-kb",
+  "ssh: needs an sshd to talk to (ACADUS_EXP_SSH_ALIAS), started by the CI job or by hand; skipped otherwise",
+  "mlflow: mirrors runs to a local MLflow file store; skipped without the mlflow extra",
+  "live: runs against a real host named by ACADUS_EXP_LIVE_HOST; skipped otherwise, never in CI",
+]
