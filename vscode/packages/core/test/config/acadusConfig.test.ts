@@ -123,13 +123,13 @@ describe('AgentRoleConfigFileTest', () => {
     const { config, platform } = setup();
     platform.fs.setFile(
       PROJECT_CONF,
-      'acadus.agents {\n  default-engine = "claude-cli"\n  roles {\n    rewrite { engine = "codex-cli", model = "m1" }\n    citation-check.engine = "fake"\n  }\n}',
+      'acadus.agents {\n  default-engine = "claude-cli"\n  roles {\n    rewrite { engine = "codex-cli", model = "m1" }\n    plan.engine = "fake"\n  }\n}',
     );
     expect(await config.agentDefaultEngineOverride()).toBe('claude-cli');
     expect(await config.agentRoleOverride('rewrite', 'engine')).toBe('codex-cli');
     expect(await config.agentRoleOverride('rewrite', 'model')).toBe('m1');
-    expect(await config.agentRoleOverride('citation-check', 'engine')).toBe('fake');
-    expect(await config.agentRoleOverride('citation-check', 'model')).toBeNull();
+    expect(await config.agentRoleOverride('plan', 'engine')).toBe('fake');
+    expect(await config.agentRoleOverride('plan', 'model')).toBeNull();
   });
 
   it('testBlankFileValueIsIgnored', async () => {

@@ -107,7 +107,6 @@ describe('ProjectScaffolder', () => {
     expect(second.skipped).toContain('paper/main.tex');
     expect(second.skipped).toContain('CLAUDE.md');
     expect(second.skipped).toContain('.gitignore');
-    expect(second.skipped).toContain('.claude/settings.json');
     expect(second.skipped).toContain('requirements.txt');
   });
 
@@ -143,7 +142,6 @@ describe('ProjectScaffolder', () => {
       'paper/',
       '.acadus/manifest.yaml',
       '.acadus/acadus.conf',
-      '.claude/settings.json',
       '.claude/skills/acadus/SKILL.md',
       'CLAUDE.md',
       'paper/main.tex',
@@ -235,99 +233,19 @@ describe('ProjectScaffolder', () => {
     void bundledResources;
   });
 
-  describe('.claude/settings.json (ARS plugin)', () => {
-    const fresh =
-      '{\n' +
-      '    "extraKnownMarketplaces": {\n' +
-      '        "academic-research-skills": {\n' +
-      '            "source": {\n' +
-      '                "source": "github",\n' +
-      '                "repo": "Imbad0202/academic-research-skills"\n' +
-      '            }\n' +
-      '        }\n' +
-      '    },\n' +
-      '    "enabledPlugins": {\n' +
-      '        "academic-research-skills@academic-research-skills": true\n' +
-      '    }\n' +
-      '}';
-
-    it('writes the new file the way the plugin does (4-space indent, marketplaces then plugins)', async () => {
+  describe('.claude/settings.json', () => {
+    it('is not created, and an existing file is left byte-unchanged', async () => {
       const p = await projects.create();
-      await scaffold(p.dir);
-      expect(await read(p.dir, '.claude/settings.json')).toBe(fresh);
-    });
-
-    it('keeps the other keys of an existing file and reports the merge', async () => {
-      const p = await projects.create(undefined, {
-        files: {
-          '.claude/settings.json':
-            '{"permissions": {"allow": ["Bash(ls)"]}, "enabledPlugins": {"other@m": true}, "extraKnownMarketplaces": {"m": {"x": 1}}}',
-        },
-      });
       const result = await scaffold(p.dir);
-      const merged = JSON.parse(await read(p.dir, '.claude/settings.json')) as Record<
-        string,
-        unknown
-      >;
-      expect(Object.keys(merged)).toEqual([
-        'permissions',
-        'enabledPlugins',
-        'extraKnownMarketplaces',
-      ]);
-      expect(merged.permissions).toEqual({ allow: ['Bash(ls)'] });
-      expect(merged.enabledPlugins).toEqual({
-        'other@m': true,
-        'academic-research-skills@academic-research-skills': true,
-      });
-      expect(Object.keys(merged.extraKnownMarketplaces as object)).toEqual([
-        'm',
-        'academic-research-skills',
-      ]);
-      expect(result.created).toContain('.claude/settings.json (merged ARS plugin config)');
-    });
+      expect(await exists(p.dir, '.claude/settings.json')).toBe(false);
+      expect(result.created.join('\n')).not.toContain('settings.json');
+      expect(result.skipped.join('\n')).not.toContain('settings.json');
+      expect(await readdir(path.join(p.dir, '.claude'))).toEqual(['skills']);
 
-    it('leaves a file that already has the marketplace byte-unchanged and a second run skips it', async () => {
-      const p = await projects.create();
-      await scaffold(p.dir);
-      const second = await scaffold(p.dir);
-      expect(second.skipped).toContain('.claude/settings.json');
-      expect(await read(p.dir, '.claude/settings.json')).toBe(fresh);
-      const own = '{"extraKnownMarketplaces":{"academic-research-skills":{"mine":true}}}';
+      const own = '{"permissions": {"allow": ["Bash(ls)"]}}';
       const q = await projects.create(undefined, { files: { '.claude/settings.json': own } });
       await scaffold(q.dir);
       expect(await read(q.dir, '.claude/settings.json')).toBe(own);
-    });
-
-    it('FIXED: a file that is not a JSON object is left alone instead of being replaced', async () => {
-      for (const text of ['{ not json', '[1, 2]', '"text"', '// a comment\n{}', '']) {
-        const p = await projects.create(undefined, { files: { '.claude/settings.json': text } });
-        const result = await scaffold(p.dir);
-        expect(await read(p.dir, '.claude/settings.json'), JSON.stringify(text)).toBe(text);
-        expect(result.skipped).toContain('.claude/settings.json');
-      }
-    });
-
-    it('replaces an enabledPlugins that is not an object', async () => {
-      const p = await projects.create(undefined, {
-        files: { '.claude/settings.json': '{"enabledPlugins": [1]}' },
-      });
-      await scaffold(p.dir);
-      const merged = JSON.parse(await read(p.dir, '.claude/settings.json')) as Record<
-        string,
-        unknown
-      >;
-      expect(merged.enabledPlugins).toEqual({
-        'academic-research-skills@academic-research-skills': true,
-      });
-    });
-
-    it('leaves no temporary file', async () => {
-      const p = await projects.create();
-      await scaffold(p.dir);
-      expect((await readdir(path.join(p.dir, '.claude'))).sort()).toEqual([
-        'settings.json',
-        'skills',
-      ]);
     });
   });
 

@@ -41,7 +41,7 @@ an input changes ─▶ stale ─▶ regenerate ─▶ propagate ─▶ rewrite 
   new wording for the sentence, shown as a diff to approve or reject. The number itself is always updated
   exactly.
 - **Around the manuscript.** Venue templates (ACM, IEEE, NeurIPS, ICML, ICLR, AAAI) with migration between
-  them, Overleaf sync, Zotero references, citation checking, a PDF viewer with SyncTeX, LaTeX errors in the
+  them, Overleaf sync, Zotero references, a PDF viewer with SyncTeX, LaTeX errors in the
   Problems panel, and an optional [knowledge base](docs/user/knowledge-base.md) of the papers behind the
   project.
 
@@ -61,7 +61,7 @@ To build the package yourself, see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 For running producers on other machines and for experiments, install
 [acadus-exp](https://github.com/JetBrains-Research/acadus-exp); **Acadus: Install acadus-exp** does it when
-`uv` is available. The Claude Code CLI (`claude`, logged in) powers prose rewrites, citation checks, and
+`uv` is available. The Claude Code CLI (`claude`, logged in) powers prose rewrites and
 template migration; a TeX distribution with `latexmk` compiles the PDF. With remote development (SSH, WSL,
 containers) the extension runs on the remote machine, so these programs must be installed there.
 [Getting started](docs/user/getting-started.md) lists everything.
@@ -124,7 +124,7 @@ differs.
 | [Manuscript](docs/user/manuscript.md)                   | Bindings, `acadus.sty`, root documents, compiling, the PDF viewer, SyncTeX                                                                                           |
 | [Templates](docs/user/templates.md)                     | The bundled venue templates and migrating between them                                                                                                               |
 | [Overleaf](docs/user/overleaf.md)                       | Git-based sync with an Overleaf project, and conflict review                                                                                                         |
-| [References](docs/user/references.md)                   | Zotero libraries, the tracked `.bib` file, and citation checking                                                                                                     |
+| [References](docs/user/references.md)                   | Zotero libraries, and the tracked `.bib` file                                                                                                                        |
 | [Knowledge base](docs/user/knowledge-base.md)           | A project's acadus-kb knowledge base, shared knowledge bases on an org server, in the editor and for agents                                                          |
 | [Ideas and results](docs/user/ideation.md)              | Linking a run to an idea version in acadus-kb: `tests` in the manifest, run exports, recording a result                                                              |
 | [Implementation](docs/user/implementation.md)           | From an idea to a plan, an agent on its own branch and worktree, the definition of done, feedback to the idea, and review                                            |

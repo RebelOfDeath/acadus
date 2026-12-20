@@ -41,7 +41,7 @@ terminal, so treat the entry like a password.
 **Acadus: Rotate MCP Token** creates a new token; the old one answers 401 from then on, so run
 **Acadus: Connect Agents** again afterwards to write the new one. The server needs VS Code 1.101 or later.
 
-Long operations (running producers, compiling, template migration, citation checks) wait until
+Long operations (running producers, compiling, template migration) wait until
 they finish, which can take minutes. A cancellable progress notification titled "Acadus: ..." shows
 what the agent started, and cancelling the call stops the work. If your client gives up on long tool
 calls, raise its tool timeout (Claude Code reads the `MCP_TOOL_TIMEOUT` environment variable, in
@@ -64,7 +64,7 @@ folders when there is none.
 | Settings | `acadus_get_settings`, `acadus_update_setting`, `acadus_set_secret`, `acadus_check_environment` |
 | Agent jobs | `acadus_agent_jobs`, `acadus_agent_engines` |
 | Overleaf | `acadus_overleaf_connect`, `acadus_overleaf_pull`, `acadus_overleaf_push`, `acadus_overleaf_show_conflict`, `acadus_overleaf_resolve_conflicts` |
-| References | `acadus_zotero_list_libraries`, `acadus_zotero_search`, `acadus_zotero_list_collections`, `acadus_zotero_collection_items`, `acadus_bib_add_references`, `acadus_bib_remove_reference`, `acadus_bib_status`, `acadus_bib_resolve_conflicts`, `acadus_check_citations` |
+| References | `acadus_zotero_list_libraries`, `acadus_zotero_search`, `acadus_zotero_list_collections`, `acadus_zotero_collection_items`, `acadus_bib_add_references`, `acadus_bib_remove_reference`, `acadus_bib_status`, `acadus_bib_resolve_conflicts` |
 | Knowledge base | `acadus_kb_status`, `acadus_kb_create`, `acadus_kb_link`, `acadus_kb_connect_agents`, `acadus_kb_open`, `acadus_kb_plan_sync`, `acadus_kb_sync`, `acadus_kb_plan_add`, `acadus_kb_add`, `acadus_kb_pull`, `acadus_kb_contribute` |
 | Ideas and results | `acadus_export_run`, `acadus_record_result`, `acadus_idea_trajectory`, `acadus_discuss_result` |
 | Experiments | `acadus_experiments`, `acadus_experiment_status`, `acadus_experiment_compare`, `acadus_run_experiment`, `acadus_cancel_experiment`, `acadus_record_experiment_result` |
@@ -119,7 +119,7 @@ is registered while VS Code offers at least one model, and it is never the defau
 
 `model` is a model id or family; blank uses the first model VS Code lists. The first request shows VS Code's own
 consent prompt for the model. The engine answers completions and structured output only: it runs no agent loop, edits no
-files and calls no tools. A job that needs more (the `implement`, `template-migration` and `citation-check` roles) is refused with
+files and calls no tools. A job that needs more (the `implement` and `template-migration` roles) is refused with
 a message that names the engine and the role, so keep those roles on `claude-cli` or `codex-cli`. A JSON Schema reaches the model as an
 instruction to answer in JSON, and Acadus validates the reply. While VS Code offers no language model, a job that names the engine fails with "The agent engine "vscode-lm" is
 not available: no language model is available (sign in to GitHub Copilot or install an extension that provides one)",
@@ -267,7 +267,7 @@ Pending rewrites, conflicts and migrations live in memory and are lost when the 
   preparing a template migration (it runs Claude Code), approving or implementing a plan, filing proposals,
   recording a result, starting or sending an ideation session, and creating, linking, connecting, pulling,
   contributing, syncing or adding in the knowledge base. `acadus_update_setting` asks when the setting chooses a
-  program to run: the paths of the Claude CLI, Codex, the citation check, the ARS checkout and acadus-kb, the
+  program to run: the paths of the Claude CLI, Codex and acadus-kb, the
   default engine, and the engine of each role. Declining fails the call with "The user declined: ...". If the client gives up while the modal is
   open, a later Allow does not run the action. The prompt is skipped when brave mode is on. Brave mode is the setting `acadus.mcp.braveMode`, which is off by
   default and counts only in your user settings (a value in `.vscode/settings.json` is ignored, so a repository cannot switch it on).

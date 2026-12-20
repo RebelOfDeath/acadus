@@ -120,7 +120,7 @@ The **Acadus** view container, in the Activity Bar, holds six views:
 The Overview's title bar has **Regenerate All Stale Artifacts** and a help button that opens
 the documentation page for the view; every view has a help button.
 The `...` menu of the Overview holds the **Acadus** submenu with the project, results, manuscript,
-literature, ideas, Overleaf, and agent commands, including **Check Citations (ARS)**; the Provenance
+literature, ideas, Overleaf, and agent commands; the Provenance
 view's `...` menu has **Reindex Provenance Graph**. With no Acadus project in the folder, the
 Provenance view shows a welcome with **Initialize Research Project** instead.
 
@@ -139,7 +139,7 @@ they name.
 
 The extension has three layers. `packages/core` holds the engine of plain services (graph, manifest,
 bindings, staleness, propagation), the adapters to the outside (the interpreter, git, Overleaf,
-Zotero, the AI backends, ARS, acadus-kb), and the logic of the agent tools; it never imports
+Zotero, the AI backends, acadus-kb), and the logic of the agent tools; it never imports
 `vscode`. `packages/extension` is the VS Code integration (views, commands, editor features,
 forms), and `packages/webview-ui` holds the webview forms and views. The agent tools are served by
 an MCP server inside the extension host.

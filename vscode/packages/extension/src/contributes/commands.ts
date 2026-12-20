@@ -169,12 +169,6 @@ export const COMMANDS: readonly CommandSpec[] = [
     palette: 'editorLangId == latex',
     act: 'ACT-83',
   },
-  {
-    id: 'acadus.checkCitations',
-    title: 'Check Citations (ARS)',
-    palette: `${HAS_MANIFEST} && acadus.arsConfigured`,
-    act: 'ACT-09',
-  },
   // Literature
   {
     id: 'acadus.searchZoteroLibrary',

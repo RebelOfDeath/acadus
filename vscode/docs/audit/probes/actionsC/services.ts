@@ -7,7 +7,7 @@ export async function run(): Promise<void> {
   const keys = [
     'PropagationServiceKey', 'ProvenanceGraphServiceKey', 'ExperimentPromotionKey', 'RunMonitorKey', 'RunExportServiceKey',
     'ZoteroAdapterKey', 'BibSyncServiceKey', 'TargetCatalogKey', 'ExperimentServiceKey', 'AcadusExpInstallerKey', 'AcadusExpKey',
-    'ArsAdapterKey', 'RunRecordStoreKey', 'LaTeXPdfSyncServiceKey', 'KnowledgeBaseServiceKey', 'SkillRegistryServiceKey',
+    'RunRecordStoreKey', 'LaTeXPdfSyncServiceKey', 'KnowledgeBaseServiceKey', 'SkillRegistryServiceKey',
     'ProjectScaffolderKey', 'TemplateMigrationServiceKey', 'AgentEngineRegistryKey', 'FeedbackServiceKey', 'ImplementationServiceKey', 'PlanServiceKey',
   ] as const;
   const missing: string[] = [];

@@ -116,9 +116,9 @@ describe('The MCP server of the extension on the iris-classification example', (
     assert.equal(collection.persistent, false);
   });
 
-  it('lists the 76 acadus_* tools', async () => {
+  it('lists the 75 acadus_* tools', async () => {
     const { tools } = await (await connect()).listTools();
-    assert.equal(tools.length, 76);
+    assert.equal(tools.length, 75);
     assert.ok(tools.every((t) => t.name.startsWith('acadus_')));
   });
 
@@ -291,7 +291,7 @@ describe('The MCP server of the extension on the iris-classification example', (
     await waitFor(() => endpoint().token !== old, 10_000);
     await assert.rejects(connect(old));
     const client = await connect();
-    assert.equal((await client.listTools()).tools.length, 76);
+    assert.equal((await client.listTools()).tools.length, 75);
     const collection = api().shell.context.environmentVariableCollection;
     assert.equal(collection.get(ACADUS_MCP_TOKEN_ENV)?.value, endpoint().token);
   });

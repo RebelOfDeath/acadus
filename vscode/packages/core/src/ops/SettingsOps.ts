@@ -17,7 +17,6 @@ import { javaDoubleToString } from '../manifest/javaDouble';
 import { OverleafCredentialsKey } from '../overleaf/OverleafCredentials';
 import { OverleafSyncServiceKey } from '../overleaf/OverleafSyncService';
 import { effectiveOverleafUrl } from '../overleaf/OverleafUrlNormalizer';
-import { ArsAdapterKey } from '../references/ArsAdapter';
 import { ZoteroAdapterKey } from '../references/ZoteroAdapter';
 import { ProjectScaffolderKey } from '../scaffold/ProjectScaffolder';
 import { toolError } from './support';
@@ -76,7 +75,6 @@ export interface EnvironmentReport {
   aiBackend: string;
   rewriteBackendAvailable: boolean;
   claudeCli: CheckResult | null;
-  citationCheckConfigured: boolean;
   overleafConnected: boolean;
   zotero: CheckResult | null;
 }
@@ -335,27 +333,6 @@ export class SettingsOps {
         'Codex CLI that the codex-cli agent engine runs.',
         'acadus.agents.codex.executablePath',
         { choosesExecutable: true, transform: (value) => (value.trim() === '' ? 'codex' : value) },
-      ),
-      this.enumeration(
-        'arsMode',
-        'ide',
-        "How citations are checked: through the Claude CLI ARS plugin, a local ARS checkout's scripts, or off.",
-        ['OFF', 'CLAUDE_CLI', 'LOCAL_SCRIPTS'],
-        'acadus.citations.mode',
-      ),
-      this.string(
-        'arsExecutablePath',
-        'ide',
-        'Claude CLI used by the citation check in CLAUDE_CLI mode.',
-        'acadus.citations.claudeExecutablePath',
-        { choosesExecutable: true },
-      ),
-      this.string(
-        'arsCheckoutPath',
-        'ide',
-        'ARS repository checkout whose scripts LOCAL_SCRIPTS mode runs.',
-        'acadus.citations.arsCheckoutPath',
-        { choosesExecutable: true },
       ),
       this.enumeration(
         'latexEngine',
@@ -664,7 +641,6 @@ export class SettingsOps {
       aiBackend: wireName(this.raw('acadus.ai.backend')),
       rewriteBackendAvailable: await this.workspace.get(AiRewriteServiceKey).isAvailable(),
       claudeCli,
-      citationCheckConfigured: this.workspace.get(ArsAdapterKey).isConfigured(),
       overleafConnected: this.workspace.get(OverleafSyncServiceKey).isConfigured(),
       zotero,
     };

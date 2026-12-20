@@ -63,7 +63,6 @@ const MINIMUM_VSCODE = '1.101.0';
 const CONTEXT_KEYS = new Set([
   'acadus.hasManifest',
   'acadus.hasAcadusDir',
-  'acadus.arsConfigured',
   'acadus.overleafConnected',
   'acadus.kbPresent',
   'acadus.kbIsServer',
@@ -122,7 +121,6 @@ describe('generated parts of package.json', () => {
       'AI Rewrite',
       'Agents',
       'LaTeX',
-      'Citation Checking',
       'Overleaf Sync',
       'Zotero Library',
       'Literature Knowledge Base',
@@ -186,7 +184,7 @@ describe('extension package.json', () => {
       for (const command of COMMANDS) expect(command.title.trim()).not.toBe('');
     });
 
-    it('include the 35 commands of ACT-01 to ACT-35 and every command id of the checklist', async () => {
+    it('include the 34 commands of ACT-01 to ACT-35 (ACT-09 was removed) and every command id of the checklist', async () => {
       const text = await readFile(path.join(repoRoot, 'docs', 'parity', 'actions.md'), 'utf8');
       const submenus = new Set(SUBMENUS.map((s) => s.id));
       const rows = text
@@ -202,7 +200,7 @@ describe('extension package.json', () => {
         wanted.add(command);
         if (Number(id.slice(4)) <= 35) numbered += 1;
       }
-      expect(numbered).toBe(35);
+      expect(numbered).toBe(34);
       expect([...wanted].filter((command) => !COMMAND_IDS.has(command))).toEqual([]);
     });
 

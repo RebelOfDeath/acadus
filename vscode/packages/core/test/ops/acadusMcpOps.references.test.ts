@@ -2,8 +2,6 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
-  ArsAdapter,
-  ArsAdapterKey,
   BibSyncService,
   BibSyncServiceKey,
   TOOL_SPECS,
@@ -84,7 +82,6 @@ async function setup(options: { requests?: string[]; manuscript?: string } = {})
           (ws) => new ZoteroAdapter(ws, zoteroHttp(options.requests)),
         );
         registry.register(BibSyncServiceKey, (ws) => new BibSyncService(ws));
-        registry.register(ArsAdapterKey, (ws) => new ArsAdapter(ws));
       },
     ],
   });
@@ -372,60 +369,6 @@ describe('AcadusMcpOpsTest (references): the tracked .bib file', () => {
   });
 });
 
-describe('AcadusMcpOpsTest (references): the citation check', () => {
-  it('refuses when the check is not configured, with the Kotlin text', async () => {
-    const t = await setup();
-    await t.platform.settings.update('acadus.citations.mode', 'off', 'user');
-    expect((await toolFailure(() => t.ops.checkCitations())).message).toBe(
-      'The citation check is not configured: set arsMode (and its path) with acadus_update_setting.',
-    );
-  });
-
-  it('reports a check that could not run as completed false with the reason', async () => {
-    const t = await setup();
-    await t.ops.addReferences([SMITH_KEY], '0');
-    const report = await t.ops.checkCitations();
-    expect(report.completed).toBe(false);
-    expect(report.summary).toContain('The citation check did not complete.');
-    expectResultShape('acadus_check_citations', report);
-  });
-
-  it('reports unresolved citations with reasons, or the keys alone when the report has no details', async () => {
-    const t = await setup();
-    await t.ops.addReferences([SMITH_KEY], '0');
-    const ars = t.workspace.get(ArsAdapterKey);
-    const original = ars.checkProjectCitations.bind(ars);
-    ars.checkProjectCitations = async () => ({
-      checked: 3,
-      unresolved: ['a', 'b'],
-      unresolvedDetails: [{ key: 'a', reason: 'no DOI' }],
-      warnings: ['w1'],
-      raw: '',
-    });
-    let report = await t.ops.checkCitations();
-    expect(report).toMatchObject({
-      completed: true,
-      checked: 3,
-      unresolved: [{ key: 'a', reason: 'no DOI' }],
-      warnings: ['w1'],
-    });
-    expect(report.summary).toContain('Checked 3 citations.');
-    ars.checkProjectCitations = async () => ({
-      checked: 2,
-      unresolved: ['x', 'y'],
-      unresolvedDetails: [],
-      warnings: [],
-      raw: '',
-    });
-    report = await t.ops.checkCitations();
-    expect(report.unresolved).toEqual([
-      { key: 'x', reason: '' },
-      { key: 'y', reason: '' },
-    ]);
-    ars.checkProjectCitations = original;
-  });
-});
-
 describe('Toolbox: references tools', () => {
   async function boxed() {
     const t = await setup();
@@ -450,16 +393,6 @@ describe('Toolbox: references tools', () => {
     expect(added.isError).toBe(false);
     const status = await t.toolbox.call('acadus_bib_status', {});
     expectResultShape('acadus_bib_status', JSON.parse(status.text));
-    expect(t.platform.prompts.calls.filter((c) => c.method === 'confirm')).toEqual([]);
-  });
-
-  it('runs the citation check under a progress display and without a confirmation', async () => {
-    const t = await boxed();
-    await t.platform.settings.update('acadus.citations.mode', 'off', 'user');
-    const outcome = await t.toolbox.call('acadus_check_citations', {});
-    expect(outcome.isError).toBe(true);
-    expect(outcome.text).toContain('The citation check is not configured');
-    expect(t.platform.prompts.progress[0]?.options.title).toBe('Acadus: checking citations');
     expect(t.platform.prompts.calls.filter((c) => c.method === 'confirm')).toEqual([]);
   });
 

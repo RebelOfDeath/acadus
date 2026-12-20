@@ -36,9 +36,6 @@ export const ACADUS_EXP_REQUIREMENT =
 const PLAIN_MAIN_TEX =
   '\\documentclass{article}\n\\usepackage{acadus}\n\\begin{document}\n\\title{My Paper}\n\\maketitle\n\\end{document}\n';
 
-const ARS_MARKETPLACE_KEY = 'academic-research-skills';
-const ARS_PLUGIN_KEY = 'academic-research-skills@academic-research-skills';
-
 export interface ScaffoldOptions {
   createExampleProducer?: boolean;
   initGitIfAbsent?: boolean;
@@ -79,10 +76,6 @@ function trimEndChar(text: string, ch: string): string {
   return text.slice(0, end);
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
 function splitLines(text: string): string[] {
   return text.split(/\r\n|\n|\r/);
 }
@@ -99,7 +92,7 @@ export interface ScaffoldPlatform {
  * command and the dry run use it. Kotlin: `ProjectScaffolder.scaffold`.
  *
  * Order of work and result strings are the Kotlin ones: the folders, `.acadus/manifest.yaml`,
- * `.acadus/acadus.conf`, `.claude/settings.json` (ARS plugin), the `acadus` skill and its `CLAUDE.md`
+ * `.acadus/acadus.conf`, the `acadus` skill and its `CLAUDE.md`
  * section, the manuscript (plain skeleton or venue files, style skill and snippet), `acadus.sty`, the example
  * producer, `.gitignore`, `requirements.txt`, `git init`.
  */
@@ -164,49 +157,6 @@ export async function scaffoldProject(
     }
   };
 
-  // Registers the bundled ARS (academic-research-skills) plugin so citation checking works out of the box,
-  // without clobbering the marketplaces and plugins the user already configured.
-  const mergeArsClaudeSettings = async (): Promise<void> => {
-    const rel = '.claude/settings.json';
-    let existing: Record<string, unknown> | undefined;
-    if (await exists(rel)) {
-      let parsed: unknown;
-      try {
-        parsed = JSON.parse(await fs.readText(abs(rel)));
-      } catch {
-        parsed = undefined;
-      }
-      if (!isRecord(parsed)) {
-        // The Kotlin code treats a file that is not a JSON object as absent and replaces it, which loses
-        // whatever the user wrote there (decision L1). The file is left as it is.
-        skipped.push(rel);
-        return;
-      }
-      existing = parsed;
-    }
-
-    const marketplaces = isRecord(existing?.extraKnownMarketplaces)
-      ? existing.extraKnownMarketplaces
-      : {};
-    if (ARS_MARKETPLACE_KEY in marketplaces) {
-      skipped.push(rel);
-      return;
-    }
-    const plugins = isRecord(existing?.enabledPlugins) ? existing.enabledPlugins : {};
-    const merged = {
-      ...existing,
-      extraKnownMarketplaces: {
-        ...marketplaces,
-        [ARS_MARKETPLACE_KEY]: {
-          source: { source: 'github', repo: 'Imbad0202/academic-research-skills' },
-        },
-      },
-      enabledPlugins: { ...plugins, [ARS_PLUGIN_KEY]: true },
-    };
-    await fs.writeFileAtomic(abs(rel), JSON.stringify(merged, null, 4));
-    created.push(existing === undefined ? rel : `${rel} (merged ARS plugin config)`);
-  };
-
   await createDir('data');
   await createDir('scripts');
   await createDir('results');
@@ -215,9 +165,6 @@ export async function scaffoldProject(
 
   await createFile('.acadus/manifest.yaml', MANIFEST_SKELETON);
   await createFile('.acadus/acadus.conf', ACADUS_CONF_TEMPLATE);
-
-  // Registers the bundled ARS plugin (CC-BY-NC-4.0, internal use only).
-  await mergeArsClaudeSettings();
 
   // Teaches coding agents the annotation syntax so their edits keep provenance tracking coherent;
   // CLAUDE.md points them at it.

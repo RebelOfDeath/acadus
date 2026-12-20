@@ -80,11 +80,11 @@ describe('ClaudeCliArgvTest', () => {
     expect(args).not.toContain('--permission-mode');
   });
 
-  it('testCitationCheckCallerArgv', () => {
+  it('testReadOnlyAgenticSkillsCallerArgv', () => {
     const job: AgentJob = {
-      role: 'citation-check',
+      role: 'plan',
       kind: 'agentic',
-      prompt: 'ARS PROMPT',
+      prompt: 'PROMPT',
       workspace: '/work/project',
       permissions: permissions('read-only'),
       needs: ['claude_code_skills'],
@@ -94,7 +94,7 @@ describe('ClaudeCliArgvTest', () => {
     expect(command.argv).toEqual([
       '/opt/bin/claude',
       '-p',
-      'ARS PROMPT',
+      'PROMPT',
       '--output-format',
       'json',
       '--strict-mcp-config',

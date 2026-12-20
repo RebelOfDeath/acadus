@@ -16,7 +16,6 @@ Kotlin source paths are relative to `src/main/kotlin/com/jetbrains/acadus/`. Tes
 | ACT-06 | Propagate from Current Outputs | `Acadus.PropagateFromOutputs` | acadus.propagateFromOutputs | none | E1 |
 | ACT-07 | Register as Producer | `Acadus.RegisterProducer` | acadus.registerProducer | none | E1 |
 | ACT-08 | Acadus: Bind as Figure | `Acadus.BindFigure` | acadus.bindFigure | none | E2 |
-| ACT-09 | Check Citations (ARS) | `Acadus.CheckCitations` | acadus.checkCitations | none | E1 |
 | ACT-10 | Zotero Library… | `Acadus.SearchZoteroLibrary` | acadus.searchZoteroLibrary | none | E1 |
 | ACT-11 | Open Knowledge Base | `Acadus.KnowledgeBase.Open` | acadus.knowledgeBase.open | none | E1 |
 | ACT-12 | Set Up Literature Knowledge Base… | `Acadus.KnowledgeBase.SetUp` | acadus.knowledgeBase.setUp | none | E1 |
@@ -137,7 +136,6 @@ Context keys used in `when` clauses. All are set by the extension (E1) and must 
 |---|---|---|
 | `acadus.hasAcadusDir` | the workspace folder has a `.acadus` directory | `engine/AcadusProjectDetector.kt` `isEnabled` |
 | `acadus.hasManifest` | the workspace folder has `.acadus/manifest.yaml` (also the activation event) | `AcadusProjectDetector.hasManifest` |
-| `acadus.arsConfigured` | citation checking can run (mode not Off and its path set) | `adapters/ArsAdapter.kt` `isConfigured` |
 | `acadus.overleafConnected` | the project has an Overleaf git URL | `adapters/OverleafSyncAdapter.kt` `isConfigured` |
 | `acadus.kbPresent` | the project has a knowledge base (an `acadus-kb.toml` in its folder, or a server connection) | `engine/kb/KnowledgeBaseService.kt` `isPresent` |
 | `acadus.kbIsServer` | the knowledge base connection kind is Server | `KbConnectionKind.SERVER` |
@@ -279,21 +277,6 @@ Reconciliation of "all 35 commands" in the plan: `plugin.xml` registers exactly 
 - **Owner:** E2
 - **Plan status:** Not in plan
 - **Behaviour items:** <!--items:Acadus.BindFigure-->MAN-28<!--/items-->
-
-### ACT-09 Check Citations (ARS)
-- **Kotlin id:** `Acadus.CheckCitations`
-- **Feature:** Runs citation checking over the manuscript's bibliography in a cancellable background task and shows the result in a dialog: failure or zero checked gives a warning (`The citation check did not complete.` or `ARS finished without checking any citations. ...`), success `All N citations resolved successfully.`, otherwise `Checked N citations.` with `Unresolved (K):` lines `  - key: reason`. Warnings are appended as `  ! text`. If not configured it shows the ARS licence notice.
-- **Kotlin:** `actions/CheckCitationsAction.kt` (`summarize`), `adapters/ArsAdapter.kt`, `settings/AcadusSettings.kt` (`arsMode`)
-- **Tests:** `actions/CheckCitationsActionTest`, `adapters/ArsAdapterTest`, `engine/latex/LaTeXBibliographyCheckTest`
-- **Strings:** `action.checkCitations`, `settings.arsLicenseNotice`
-- **Menus:** Tools > Acadus (Manuscript section); manuscript root folder submenu (ACT-41); tool window gear menu; Overview link `Check citations`.
-- **Shortcuts:** none
-- **Enabled when:** shown always; enabled only when a project is open and ARS is configured (mode Claude Code CLI with a non-blank executable path, or Local scripts with a non-blank checkout path; mode Off disables it).
-- **VS Code:** `acadus.checkCitations`, title `Check Citations (ARS)`; palette `when: acadus.hasManifest && acadus.arsConfigured`; result in a modal message or the output channel.
-- **Acceptance:** With a fake ARS runner returning two unresolved keys, run the command and compare the dialog text to `summarize` in `CheckCitationsActionTest`. With ARS mode Off the command is not offered.
-- **Owner:** E1
-- **Plan status:** Same
-- **Behaviour items:** <!--items:Acadus.CheckCitations-->REF-33, OVL-18, XC-58<!--/items-->
 
 ### ACT-10 Zotero Library…
 - **Kotlin id:** `Acadus.SearchZoteroLibrary`

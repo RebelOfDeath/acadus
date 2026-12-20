@@ -8,9 +8,6 @@ export interface FolderFacts {
   readonly hasAcadusDir: boolean;
   /** The folder has `.acadus/manifest.yaml`. */
   readonly hasManifest: boolean;
-  readonly citationsMode: 'claude-cli' | 'local-scripts' | 'off';
-  readonly citationsClaudeExecutable: string;
-  readonly citationsCheckoutPath: string;
   readonly overleafRemoteUrl: string;
   /** The runner that applies to the folder (`acadus.runner.kind` over `acadus.runner.default`). */
   readonly runner: 'acadus-exp' | 'built-in';
@@ -22,22 +19,9 @@ export interface FolderFacts {
 export interface ProjectContextKeys {
   'acadus.hasManifest': boolean;
   'acadus.hasAcadusDir': boolean;
-  'acadus.arsConfigured': boolean;
   'acadus.overleafConnected': boolean;
   'acadus.runnerIsExp': boolean;
   'acadus.manuscriptRootPaths': string[];
-}
-
-/** Citation checking can run: the mode is not `off` and the program or checkout it needs is set (adapters/ArsAdapter.kt). */
-export function arsConfigured(facts: FolderFacts): boolean {
-  switch (facts.citationsMode) {
-    case 'off':
-      return false;
-    case 'claude-cli':
-      return facts.citationsClaudeExecutable.trim().length > 0;
-    case 'local-scripts':
-      return facts.citationsCheckoutPath.trim().length > 0;
-  }
 }
 
 /** The absolute path of the manuscript root folder, without a trailing separator. */
@@ -56,7 +40,6 @@ export function computeContextKeys(folders: readonly FolderFacts[]): ProjectCont
   return {
     'acadus.hasManifest': tracked.length > 0,
     'acadus.hasAcadusDir': folders.some((folder) => folder.hasAcadusDir),
-    'acadus.arsConfigured': tracked.some(arsConfigured),
     'acadus.overleafConnected': tracked.some(
       (folder) => folder.overleafRemoteUrl.trim().length > 0,
     ),

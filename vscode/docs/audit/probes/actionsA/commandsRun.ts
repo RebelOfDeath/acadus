@@ -37,7 +37,7 @@ export async function run(): Promise<void> {
 
   await sleep(1500);
   await step('keys', async () => {
-    for (const k of ['kbPresent', 'kbIsServer', 'kbHasHosted', 'kbHasUpstreams', 'runnerIsExp', 'arsConfigured'])
+    for (const k of ['kbPresent', 'kbIsServer', 'kbHasHosted', 'kbHasUpstreams', 'runnerIsExp'])
       out('keys', `${k}=${JSON.stringify(keys.get('acadus.' + k))}`);
   });
 
@@ -76,19 +76,5 @@ export async function run(): Promise<void> {
     await vscode.commands.executeCommand('workbench.action.closeAllEditors');
   });
 
-  await step('ACT-09', async () => {
-    await ws.platform.settings.update('acadus.citations.mode', 'claude-cli', 'user');
-    await sleep(800);
-    out('ACT-09', `claude-cli arsConfigured=${keys.get('acadus.arsConfigured')}`);
-    engine.submitted.length = 0;
-    engine.reply(JSON.stringify({ version: 1, checked: 12, unresolved: [{ key: 'a2020', reason: 'no match' }, { key: 'b2021', reason: 'no DOI' }], warnings: ['one warning'] }));
-    void vscode.commands.executeCommand('acadus.checkCitations');
-    await waitFor(() => engine.submitted.length > 0, 20_000).catch(() => undefined);
-    const job = engine.lastJob;
-    out('ACT-09', `job role=${job?.role} profile=${job?.permissions.profile} promptStart=${JSON.stringify(job?.prompt.slice(0, 40))}`);
-    await ws.platform.settings.update('acadus.citations.mode', 'off', 'user');
-    await sleep(800);
-    out('ACT-09', `mode off arsConfigured=${keys.get('acadus.arsConfigured')}`);
-  });
   out('done', 'probe finished');
 }

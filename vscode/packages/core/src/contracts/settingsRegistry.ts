@@ -384,45 +384,6 @@ export const SETTINGS = defineSettings({
       mcpWritable: true,
     },
   }),
-  'acadus.citations.mode': oneOf({
-    values: ['claude-cli', 'local-scripts', 'off'],
-    default: 'claude-cli',
-    scope: 'application',
-    description:
-      'How citations are checked. ARS (academic-research-skills) is licensed CC-BY-NC-4.0, for internal noncommercial use only.',
-    origin: {
-      kotlin: 'AcadusSettings.arsMode',
-      mcpKey: 'arsMode',
-      mcpScope: 'ide',
-      mcpWritable: true,
-    },
-  }),
-  'acadus.citations.claudeExecutablePath': text({
-    default: 'claude',
-    scope: 'machine-overridable',
-    restricted: true,
-    description: 'The `claude` program the citation check uses in `claude-cli` mode.',
-    origin: {
-      kotlin: 'AcadusSettings.arsExecutablePath',
-      mcpKey: 'arsExecutablePath',
-      mcpScope: 'ide',
-      mcpWritable: true,
-      choosesExecutable: true,
-    },
-  }),
-  'acadus.citations.arsCheckoutPath': text({
-    default: '',
-    scope: 'machine-overridable',
-    restricted: true,
-    description: 'ARS checkout whose scripts `local-scripts` mode runs.',
-    origin: {
-      kotlin: 'AcadusSettings.arsCheckoutPath',
-      mcpKey: 'arsCheckoutPath',
-      mcpScope: 'ide',
-      mcpWritable: true,
-      choosesExecutable: true,
-    },
-  }),
   'acadus.overleaf.remoteUrl': text({
     default: '',
     scope: 'resource',

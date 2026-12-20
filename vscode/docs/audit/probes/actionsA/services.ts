@@ -8,7 +8,7 @@ export async function run(): Promise<void> {
   const shell = ext.exports.shell;
   await shell.workspaces.ready;
   const ws = shell.workspaces.list()[0]!;
-  const names = ['ProvenanceGraphServiceKey', 'PropagationServiceKey', 'StalenessDetectorKey', 'LaTeXPdfSyncServiceKey', 'RunRecordStoreKey', 'RunMonitorKey', 'TargetCatalogKey', 'OverleafSyncServiceKey', 'ExperimentPromotionKey', 'BibSyncServiceKey', 'ZoteroAdapterKey', 'RunExportServiceKey', 'PythonArtifactHeuristicsKey', 'LaTeXCompilationServiceKey', 'KnowledgeBaseServiceKey', 'KbTabOpenerKey', 'ExperimentServiceKey', 'ArsAdapterKey', 'AcadusExpKey', 'AcadusExpInstallerKey', 'ProjectScaffolderKey', 'TemplateMigrationServiceKey', 'SkillRegistryServiceKey', 'ManifestWriteServiceKey', 'ManuscriptLatexKey'];
+  const names = ['ProvenanceGraphServiceKey', 'PropagationServiceKey', 'StalenessDetectorKey', 'LaTeXPdfSyncServiceKey', 'RunRecordStoreKey', 'RunMonitorKey', 'TargetCatalogKey', 'OverleafSyncServiceKey', 'ExperimentPromotionKey', 'BibSyncServiceKey', 'ZoteroAdapterKey', 'RunExportServiceKey', 'PythonArtifactHeuristicsKey', 'LaTeXCompilationServiceKey', 'KnowledgeBaseServiceKey', 'KbTabOpenerKey', 'ExperimentServiceKey', 'AcadusExpKey', 'AcadusExpInstallerKey', 'ProjectScaffolderKey', 'TemplateMigrationServiceKey', 'SkillRegistryServiceKey', 'ManifestWriteServiceKey', 'ManuscriptLatexKey'];
   const missing: string[] = [];
   for (const n of names) {
     const key = (core as unknown as Record<string, core.ServiceKey<unknown>>)[n];

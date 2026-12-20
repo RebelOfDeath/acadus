@@ -1,9 +1,8 @@
 # References
 
 Zotero stays the library; Acadus reads it through the desktop client's local
-API, adds the references you pick to the manuscript's `.bib` file, notices
-when those entries change outside Acadus, and checks that the manuscript's
-citations resolve. For a knowledge graph of what the papers say, see
+API, adds the references you pick to the manuscript's `.bib` file, and notices
+when those entries change outside Acadus. For a knowledge graph of what the papers say, see
 [Knowledge base](knowledge-base.md).
 
 ## Connecting Zotero
@@ -89,33 +88,6 @@ unaccepted stops tracking it. Nothing is written until **Apply Selected
 Changes**, and then a notification says how many conflicts were resolved.
 **Discard** changes nothing.
 
-## Checking citations
-
-Acadus checks citations with
-[academic-research-skills](https://github.com/Imbad0202/academic-research-skills)
-(ARS), a Claude Code plugin. **Acadus: Check Citations (ARS)** is in the
-Command Palette, in the Acadus menu, on the Overview's **References** line,
-and in the **Acadus** submenu of the manuscript root folder in the Explorer.
-It runs under a progress notification with a Cancel button. ARS checks each
-cite key against the first `.bib` file the root document declares (falling
-back to the Zotero `.bib` file) and lists the references it could not
-resolve, with the reason (key not found, DOI unreachable), in a modal. When no
-bibliography is found, or ARS fails or cannot be reached, the check says so
-instead of reporting a result.
-
-It works out of the box: citation checking defaults to the Claude
-Code CLI, and initializing a project registers the ARS plugin in
-`.claude/settings.json`, so all it needs is `claude` on PATH.
-
-| Setting | Meaning |
-|---|---|
-| `acadus.citations.mode` | `claude-cli` (default), `local-scripts`, or `off`. With `off` the command is not offered |
-| `acadus.citations.claudeExecutablePath` | The `claude` program for `claude-cli` mode |
-| `acadus.citations.arsCheckoutPath` | An ARS repository whose scripts `local-scripts` mode runs |
-
-ARS is licensed CC-BY-NC-4.0, for noncommercial use. It is bundled because
-Acadus is an internal tool that is not distributed commercially.
-
 ## Not there yet
 
 Cite-key completion inside `\cite{}`, duplicate detection, deep links to PDF
@@ -129,13 +101,13 @@ read-only.
 `acadus_zotero_list_collections`, and `acadus_zotero_collection_items` browse
 Zotero; `acadus_bib_add_references`, `acadus_bib_remove_reference`,
 `acadus_bib_status`, and `acadus_bib_resolve_conflicts` manage the `.bib`
-file; `acadus_check_citations` runs ARS. See [Agents](agents.md).
+file. See [Agents](agents.md).
 
 ## Differences from PyCharm
 
 - The Zotero settings are VS Code settings with workspace folder scope. A PyCharm
   project keeps its values in `.idea/acadus.xml`, which **Acadus: Import Settings
-  from PyCharm…** reads once. The citation mode is a user setting.
+  from PyCharm…** reads once.
 - Zotero needs no key, so nothing secret is involved. Zotero's local API is
   reached from the machine the extension runs on, so with remote development
   (SSH, WSL, containers) forward the port or point
@@ -148,7 +120,5 @@ file; `acadus_check_citations` runs ARS. See [Agents](agents.md).
   fields are written back unchanged. The plugin read such a file as empty and the
   next add overwrote it.
 - Each Zotero request has a 10 second limit.
-- `acadus.citations.claudeExecutablePath` and `acadus.citations.arsCheckoutPath`
-  are ignored in an untrusted workspace, where Acadus starts no programs.
 - The Zotero view, Overview line, and Explorer submenu replace the plugin's tool
   window tab, Tools menu, and Project view menu.

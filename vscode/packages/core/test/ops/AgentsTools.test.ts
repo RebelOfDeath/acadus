@@ -80,7 +80,7 @@ describe('AgentsToolset wrappers (AGT-52)', () => {
     const plain = await t.call('acadus_agent_engines');
     expectResultShape('acadus_agent_engines', plain.json);
     expect(plain.json.engines).toMatchObject([{ id: 'fake', available: null, detail: null }]);
-    expect(plain.json.roles).toHaveLength(6);
+    expect(plain.json.roles).toHaveLength(5);
     expect(t.platform.prompts.progress).toHaveLength(0);
 
     const checked = await t.call('acadus_agent_engines', { check: true, engine: 'fake' });

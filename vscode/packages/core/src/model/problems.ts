@@ -32,35 +32,3 @@ export interface GroundingProblem {
   expected: string;
   actual: string;
 }
-
-/** A citation key that did not resolve, with the reason. Kotlin: `UnresolvedCitation`. */
-export interface UnresolvedCitation {
-  key: string;
-  reason: string;
-}
-
-/**
- * The result of a citation check. Kotlin: `CitationReport`.
- * `failure` is set when the check itself did not run to completion, so `checked` and `unresolved` mean nothing.
- */
-export interface CitationReport {
-  checked: number;
-  /** Keys only, for backwards-compatible display. */
-  unresolved: string[];
-  unresolvedDetails: UnresolvedCitation[];
-  warnings: string[];
-  raw: string;
-  failure?: string | null;
-}
-
-/** A report for a check that failed to run. Kotlin: `CitationReport.failed`. */
-export function failedCitationReport(reason: string): CitationReport {
-  return {
-    checked: 0,
-    unresolved: [],
-    unresolvedDetails: [],
-    warnings: [],
-    raw: reason,
-    failure: reason,
-  };
-}

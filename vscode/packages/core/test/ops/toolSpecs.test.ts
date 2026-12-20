@@ -17,7 +17,7 @@ describe('AcadusMcpToolRegistrationTest: the generated tool table', () => {
 
   it('testToolNamesAreUnique and every name starts with acadus_', () => {
     const names = TOOL_SPECS.map((s) => s.name);
-    expect(names).toHaveLength(76);
+    expect(names).toHaveLength(75);
     expect(new Set(names).size).toBe(names.length);
     for (const name of names) expect(name.startsWith('acadus_')).toBe(true);
   });
@@ -42,7 +42,7 @@ describe('AcadusMcpToolRegistrationTest: the generated tool table', () => {
     }
   });
 
-  it('has exactly one handler for every one of the 76 tools (declared names equal handled names)', () => {
+  it('has exactly one handler for every one of the 75 tools (declared names equal handled names)', () => {
     const declared = TOOL_SPECS.map((s) => s.name).sort();
     expect(Object.keys(TOOL_HANDLERS).sort()).toEqual(declared);
   });
@@ -58,7 +58,7 @@ describe('AcadusMcpToolRegistrationTest: the generated tool table', () => {
       Manuscript: 2,
       Settings: 4,
       Overleaf: 5,
-      References: 9,
+      References: 8,
       ProjectSetup: 7,
       KnowledgeBase: 11,
       Ideation: 2,

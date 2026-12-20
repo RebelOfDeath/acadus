@@ -6,15 +6,14 @@ import type { JsonValue } from './json';
  */
 export const AgentRole = {
   REWRITE: 'rewrite',
-  CITATION_CHECK: 'citation-check',
   TEMPLATE_MIGRATION: 'template-migration',
   PLAN: 'plan',
   IMPLEMENT: 'implement',
   HEALTH_CHECK: 'health-check',
-  ALL: ['rewrite', 'citation-check', 'template-migration', 'plan', 'implement', 'health-check'],
+  ALL: ['rewrite', 'template-migration', 'plan', 'implement', 'health-check'],
 } as const;
 
-/** One of the six built-in roles. A job's `role` is a plain string in Kotlin; this is the known set. */
+/** One of the five built-in roles. A job's `role` is a plain string in Kotlin; this is the known set. */
 export type AgentRoleName = (typeof AgentRole.ALL)[number];
 
 /**

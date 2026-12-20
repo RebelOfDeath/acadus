@@ -34,10 +34,9 @@ if (!projectReal.startsWith(tempReal + path.sep)) {
 const NO_PROGRAMS = {
   'acadus.agents.claudeCli.executablePath': '/nonexistent/claude',
   'acadus.agents.codex.executablePath': '/nonexistent/codex',
-  'acadus.citations.claudeExecutablePath': '/nonexistent/claude',
 };
 const FAKE_ROLES = Object.fromEntries(
-  ['rewrite', 'citation-check', 'template-migration', 'plan', 'implement', 'health-check'].map((r) => [r, { engine: 'fake' }]),
+  ['rewrite', 'template-migration', 'plan', 'implement', 'health-check'].map((r) => [r, { engine: 'fake' }]),
 );
 const SAFE_USER = {
   ...NO_PROGRAMS,

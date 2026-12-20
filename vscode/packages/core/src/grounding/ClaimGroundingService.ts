@@ -8,7 +8,6 @@ import type { GroundingProblem } from '../model/problems';
 
 /**
  * Checks that what the manuscript shows matches what the artifacts hold. Kotlin: `ClaimGroundingService`.
- * The citation check (`checkCitations`, which delegates to ARS) belongs to the references workstream.
  */
 export class ClaimGroundingService {
   constructor(private readonly workspace: AcadusWorkspace) {}

@@ -39,7 +39,7 @@ export async function run() {
   await t('acadus_update_setting', { key: 'latexEngine', value: 'latexmk' }, 'no confirm expected');
   log('modals for non executable', modals().length);
   await s.setBrave(true); s.window.messages.length = 0; s.setAnswer('Deny');
-  await t('acadus_update_setting', { key: 'arsExecutablePath', value: '/nonexistent/ars' }, 'brave');
+  await t('acadus_update_setting', { key: 'codexExecutablePath', value: '/nonexistent/codex' }, 'brave');
   log('modals brave', modals().length);
   await s.setBrave(undefined);
   await t('acadus_set_secret', { name: 'bogus', value: 'hunter2' });

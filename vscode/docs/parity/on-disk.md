@@ -507,21 +507,6 @@ Rules that apply to the whole file:
 - **Owner:** C6
 - **Plan status:** Same
 
-### DSK-34 `.claude/settings.json` (ARS plugin registration)
-- **Feature:** Scaffolding merges `extraKnownMarketplaces.academic-research-skills = {source: {source: "github", repo: "Imbad0202/academic-research-skills"}}` and `enabledPlugins["academic-research-skills@academic-research-skills"] = true` into the file, keeping other keys. If the marketplace key already exists nothing is written. An unreadable existing file is treated as absent and replaced (note: the merge then drops it). Written through `settings.json.tmp` and `renameTo`.
-- **Kotlin:** `engine/ProjectScaffolder.kt` (`mergeArsClaudeSettings`)
-- **Tests:** `ProjectScaffolderTest`
-- **Strings:** none
-- **Path:** `<project>/.claude/settings.json`
-- **Format and owner:** JSON, pretty printed with four-space indents; Claude Code owns the schema
-- **Written by:** plugin
-- **Read by:** Claude Code
-- **Shared between IDEs:** yes
-- **VS Code:** same merge
-- **Acceptance:** an existing `.claude/settings.json` with other keys keeps them; a second Initialize reports it skipped
-- **Owner:** C7
-- **Plan status:** Same
-
 ### DSK-35 `CLAUDE.md` Acadus sections
 - **Feature:** Initialize appends the "## Acadus" section (about the `acadus` skill) and, for a venue template, that template's `claude-md-snippet.md` (starts with "## <Venue> manuscript style ..."). A section is appended only when the file does not already contain the snippet text (after trim); the gap before it is one blank line. Change Paper Template removes the other templates' snippets only on an exact byte match and appends the new one; a hand-edited snippet stays and the new one is added next to it. `CLAUDE.md` is created when missing.
 - **Kotlin:** `engine/ProjectScaffolder.kt`, `engine/TemplateMigrationService.kt`

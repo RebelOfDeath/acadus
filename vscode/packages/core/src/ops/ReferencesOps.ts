@@ -1,7 +1,4 @@
-import { NO_OPERATION, type Operation } from '../contracts/progress';
 import type { AcadusWorkspace } from '../contracts/workspace';
-import { summarizeCitationReport } from '../references/citationReport';
-import { ArsAdapterKey } from '../references/ArsAdapter';
 import { BibSyncServiceKey } from '../references/BibSyncService';
 import { ZoteroAdapterKey } from '../references/ZoteroAdapter';
 import { PERSONAL_ZOTERO_LIBRARY, type ZoteroItem, type ZoteroLibrary } from '../model/zotero';
@@ -96,22 +93,7 @@ export interface BibResolution {
   content?: string | null;
 }
 
-/** Kotlin: `UnresolvedCitationInfo`. */
-export interface UnresolvedCitationInfo {
-  key: string;
-  reason: string;
-}
-
-/** Kotlin: `CitationCheckReport`. */
-export interface CitationCheckReport {
-  completed: boolean;
-  checked: number;
-  unresolved: UnresolvedCitationInfo[];
-  warnings: string[];
-  summary: string;
-}
-
-/** Zotero browsing, the tracked `.bib` file, and the ARS citation check, as in the Zotero tab. Kotlin: `ReferencesOps`. */
+/** Zotero browsing, and the tracked `.bib` file, as in the Zotero tab. Kotlin: `ReferencesOps`. */
 export class ReferencesOps {
   constructor(private readonly workspace: AcadusWorkspace) {}
 
@@ -247,27 +229,6 @@ export class ReferencesOps {
     }
     await this.bib.applyConflictResolutions(results);
     return await this.bibliography();
-  }
-
-  async checkCitations(operation: Operation = NO_OPERATION): Promise<CitationCheckReport> {
-    const ars = this.workspace.get(ArsAdapterKey);
-    if (!ars.isConfigured()) {
-      toolError(
-        'The citation check is not configured: set arsMode (and its path) with acadus_update_setting.',
-      );
-    }
-    const report = await ars.checkProjectCitations(operation);
-    const details: UnresolvedCitationInfo[] =
-      report.unresolvedDetails.length > 0
-        ? report.unresolvedDetails.map((d) => ({ key: d.key, reason: d.reason }))
-        : report.unresolved.map((key) => ({ key, reason: '' }));
-    return {
-      completed: report.failure === undefined || report.failure === null,
-      checked: report.checked,
-      unresolved: details,
-      warnings: report.warnings,
-      summary: summarizeCitationReport(report),
-    };
   }
 
   private async library(libraryId: string): Promise<ZoteroLibrary> {

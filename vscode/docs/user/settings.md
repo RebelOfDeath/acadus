@@ -19,8 +19,7 @@ workspace cannot set (user scope) are ignored in `.vscode/settings.json`.
 
 In a workspace you have not trusted, Acadus starts no programs and ignores the settings that choose
 which program to run: `acadus.runner.acadusExpExecutable`, `acadus.agents.claudeCli.executablePath`,
-`acadus.agents.codex.executablePath`, `acadus.citations.claudeExecutablePath`,
-`acadus.citations.arsCheckoutPath`, `acadus.knowledgeBase.executablePath`,
+`acadus.agents.codex.executablePath`, `acadus.knowledgeBase.executablePath`,
 `acadus.knowledgeBase.command` and `acadus.implementation.worktreeRoot`. Trust the workspace
 (**Workspaces: Manage Workspace Trust**) to use them.
 
@@ -137,12 +136,11 @@ The check changes nothing.
 | Role | Used by |
 |------|---------|
 | `rewrite` | Prose rewrites when a bound value changes ([AI rewrites](ai-rewrites.md)). Any engine that does completions |
-| `citation-check` | **Acadus: Check Citations (ARS)** in `claude-cli` mode. Needs an engine that runs Claude Code skills, so `claude-cli` |
 | `template-migration` | **Acadus: Change Paper Template…**, which edits a copy of the manuscript. Needs an agentic engine (`claude-cli` or `codex-cli`) |
 | `plan`, `implement` | The implementation flow |
 | `health-check` | Reserved |
 
-A job that an engine cannot satisfy (an agentic job on `openai-compatible`, a skills job on `codex-cli`)
+A job that an engine cannot satisfy (an agentic job on `openai-compatible`)
 fails before it starts, with a message that names the engine and what it lacks. If the configured engine
 is not installed or cannot start, the job fails with a message that names the engine and points here, and
 the feature reports it (rewrites fall back to plain substitution).
@@ -165,8 +163,7 @@ Every job has a profile, and each engine turns it into its own limits.
 `codex exec` never asks for approval, so the sandbox is its whole limit. A job may allow a tool by name
 (`Bash(git status)` for `claude-cli`) to lift the rule of the same name; `codex-cli` ignores allowed tools and
 fails a job that has denied tools under any profile above read only, since it cannot enforce them. Completion
-jobs run with no tools. The ARS citation check needs `Read`, `Grep`, `Glob` and the web tools, so it runs
-read only without an allow list.
+jobs run with no tools.
 
 ### The OpenAI-compatible engine
 
@@ -198,14 +195,6 @@ no prompt text, reply or key. AI agents read the records with `acadus_agent_jobs
 **Acadus: Validate LaTeX Toolchain** runs `<engine> --version` and shows what it found; when the engine is
 missing, its notification offers **Install LaTeX…**, which opens the page for your system (MacTeX on macOS,
 MiKTeX on Windows, TeX Live elsewhere).
-
-## Citation Checking
-
-| Setting | Description |
-|---------|-------------|
-| `acadus.citations.mode` | `claude-cli` (default), `local-scripts` or `off`. See [References](references.md#checking-citations). User scope |
-| `acadus.citations.claudeExecutablePath` | The `claude` program the citation check uses in `claude-cli` mode, default `claude`. Machine-overridable |
-| `acadus.citations.arsCheckoutPath` | The ARS repository whose scripts `local-scripts` mode runs. Machine-overridable |
 
 ## Overleaf Sync
 

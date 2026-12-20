@@ -55,16 +55,6 @@ Kotlin paths are relative to `acadus-plugin/src/main/kotlin/com/jetbrains/acadus
 - **Owner:** C7
 - **Plan status:** Same
 
-### SUP-06 ARS plugin registration in `.claude/settings.json`
-- **Feature:** Merges, without overwriting other content, an `extraKnownMarketplaces.academic-research-skills` entry (`{"source": {"source": "github", "repo": "Imbad0202/academic-research-skills"}}`) and `enabledPlugins["academic-research-skills@academic-research-skills"] = true` into `.claude/settings.json`. If the file exists and already has the marketplace key it is skipped untouched. If the file exists but is not parseable JSON it is treated as absent and overwritten (the temp file `.json.tmp` is renamed over it). Written pretty-printed (kotlinx `prettyPrint`, 4-space indent). The result string is `.claude/settings.json` when new and `.claude/settings.json (merged ARS plugin config)` when merged.
-- **Kotlin:** `engine/ProjectScaffolder.kt`
-- **Tests:** none
-- **Strings:** n/a
-- **VS Code:** Same merge in core. Byte compatibility with PyCharm output matters only for the new-file case (key order marketplaces then plugins, 4-space indent).
-- **Acceptance:** With an existing `.claude/settings.json` holding `{"permissions": {"allow": ["Bash(ls)"]}}`, initialization keeps `permissions` and adds the two ARS keys. With a file that already has `extraKnownMarketplaces.academic-research-skills`, the file is byte-unchanged.
-- **Owner:** C7
-- **Plan status:** Same
-
 ### SUP-07 The `acadus` agent skill
 - **Feature:** `.claude/skills/acadus/SKILL.md` is created when missing (not updated when present) from a fixed text (`ACADUS_SKILL_MD`) that teaches agents the model, the files never to hand-edit (`acadus-values.tex`, `.acadus/graph.json`, `latex-state.json`, `runs`, `exports`, `agent-jobs`), manifest syntax, selectors, `\acadusvalue{id}`, `% acadus:figure id=` and `acadus=` bindings, the MCP tool names, staleness reasons and "LaTeX only".
 - **Kotlin:** `engine/ProjectScaffolder.kt`

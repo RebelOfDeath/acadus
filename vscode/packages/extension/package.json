@@ -31,8 +31,6 @@
         "acadus.agents.claudeCli.executablePath",
         "acadus.agents.codex.executablePath",
         "acadus.implementation.worktreeRoot",
-        "acadus.citations.claudeExecutablePath",
-        "acadus.citations.arsCheckoutPath",
         "acadus.knowledgeBase.executablePath",
         "acadus.knowledgeBase.command"
       ]
@@ -240,18 +238,6 @@
                 },
                 "additionalProperties": false
               },
-              "citation-check": {
-                "type": "object",
-                "properties": {
-                  "engine": {
-                    "type": "string"
-                  },
-                  "model": {
-                    "type": "string"
-                  }
-                },
-                "additionalProperties": false
-              },
               "template-migration": {
                 "type": "object",
                 "properties": {
@@ -362,36 +348,6 @@
             ],
             "scope": "resource",
             "markdownDescription": "What happens to the PDF when propagated values change."
-          }
-        }
-      },
-      {
-        "id": "acadus.citation-checking",
-        "title": "Citation Checking",
-        "order": 8,
-        "properties": {
-          "acadus.citations.mode": {
-            "type": "string",
-            "default": "claude-cli",
-            "enum": [
-              "claude-cli",
-              "local-scripts",
-              "off"
-            ],
-            "scope": "application",
-            "markdownDescription": "How citations are checked. ARS (academic-research-skills) is licensed CC-BY-NC-4.0, for internal noncommercial use only."
-          },
-          "acadus.citations.claudeExecutablePath": {
-            "type": "string",
-            "default": "claude",
-            "scope": "machine-overridable",
-            "markdownDescription": "The `claude` program the citation check uses in `claude-cli` mode."
-          },
-          "acadus.citations.arsCheckoutPath": {
-            "type": "string",
-            "default": "",
-            "scope": "machine-overridable",
-            "markdownDescription": "ARS checkout whose scripts `local-scripts` mode runs."
           }
         }
       },
@@ -687,11 +643,6 @@
       {
         "command": "acadus.syncTexForward",
         "title": "SyncTeX Forward Search",
-        "category": "Acadus"
-      },
-      {
-        "command": "acadus.checkCitations",
-        "title": "Check Citations (ARS)",
         "category": "Acadus"
       },
       {
@@ -1306,10 +1257,6 @@
           "when": "editorLangId == latex"
         },
         {
-          "command": "acadus.checkCitations",
-          "when": "acadus.hasManifest && acadus.arsConfigured"
-        },
-        {
           "command": "acadus.searchZoteroLibrary",
           "when": "acadus.hasManifest"
         },
@@ -1875,11 +1822,6 @@
           "group": "3_manuscript@2"
         },
         {
-          "command": "acadus.checkCitations",
-          "when": "acadus.hasManifest && acadus.arsConfigured",
-          "group": "3_manuscript@3"
-        },
-        {
           "command": "acadus.searchZoteroLibrary",
           "when": "acadus.hasManifest",
           "group": "4_literature@1"
@@ -2031,11 +1973,6 @@
         {
           "command": "acadus.regenerateAllStale",
           "group": "2_results@1"
-        },
-        {
-          "command": "acadus.checkCitations",
-          "when": "acadus.arsConfigured",
-          "group": "2_results@2"
         }
       ],
       "webview/context": [

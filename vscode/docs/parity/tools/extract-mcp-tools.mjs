@@ -20,7 +20,7 @@
 import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 
-const EXPECTED_TOOLS = 76;
+const EXPECTED_TOOLS = 75;
 const EXPECTED_TOOLSETS = 15;
 const KOTLIN_ROOT = 'src/main/kotlin/com/jetbrains/acadus';
 
@@ -68,7 +68,7 @@ const ANNOTATIONS = {
   acadus_bind_figure: { mutates: true, notes: 'Inserts a "% acadus:figure id=X" comment line into the .tex file.' },
 
   acadus_get_settings: { mutates: false },
-  acadus_update_setting: { mutates: true, notes: 'Confirmation only for settings that choose a program to run (choosesExecutable: claudeCliExecutablePath, codexExecutablePath, arsExecutablePath, arsCheckoutPath, agentDefaultEngine, agentEngine.<role>, acadusKbExecutablePath). The check uses the key before validation.' },
+  acadus_update_setting: { mutates: true, notes: 'Confirmation only for settings that choose a program to run (choosesExecutable: claudeCliExecutablePath, codexExecutablePath, agentDefaultEngine, agentEngine.<role>, acadusKbExecutablePath). The check uses the key before validation.' },
   acadus_set_secret: { mutates: true, notes: 'Writes the IDE password safe. Values are never returned. No confirmation.' },
   acadus_check_environment: { mutates: false, callsModel: true, notes: 'includeClaudeCli makes a real headless Claude call (up to a minute). No confirmation.' },
 
@@ -86,7 +86,6 @@ const ANNOTATIONS = {
   acadus_bib_remove_reference: { mutates: true },
   acadus_bib_status: { mutates: false, propose: pair('inspect', ['acadus_bib_resolve_conflicts'], 'tracked-state') },
   acadus_bib_resolve_conflicts: { mutates: true, propose: pair('apply', ['acadus_bib_status'], 'tracked-state'), notes: 'Conflicts are recomputed from the .bib file and the tracked entries, not parked in the session.' },
-  acadus_check_citations: { mutates: false, callsModel: true, notes: 'Runs the ARS check (a model call in claude-cli mode). No confirmation.' },
 
   acadus_list_templates: { mutates: false },
   acadus_initialize_project: { mutates: true, notes: 'Creates only what is missing. With dryRun true it changes nothing. No confirmation.' },

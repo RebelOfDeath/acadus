@@ -29,10 +29,4 @@ export const referencesTools: ToolHandlers = {
 
   acadus_bib_resolve_conflicts: (context, args) =>
     ops(context).resolveConflicts(objList<BibResolution>(args, 'resolutions')),
-
-  // No confirmation, as in Kotlin: the check can start a model call without asking (agents.md, Unclear behaviour).
-  acadus_check_citations: (context) =>
-    context.task('Acadus: checking citations', (operation) =>
-      ops(context).checkCitations(operation),
-    ),
 };

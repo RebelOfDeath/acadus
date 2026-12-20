@@ -4,6 +4,4 @@ export * from './ZoteroParsers';
 export * from './ZoteroAdapter';
 export * from './ManuscriptLatex';
 export * from './BibSyncService';
-export * from './citationReport';
-export * from './ArsAdapter';
 export * from './register';

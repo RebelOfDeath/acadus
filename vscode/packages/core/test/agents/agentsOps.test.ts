@@ -63,10 +63,10 @@ describe('AgentsOpsTest (AGT-52): acadus_agent_jobs', () => {
     const { ops, record } = setup();
     record('a', { finished: '2026-10-31T10:00:02Z' });
     record('b', {
-      role: 'citation-check',
+      role: 'template-migration',
       status: 'failed',
       finished: '2026-10-31T10:00:09Z',
-      error: 'ARS did not answer',
+      error: 'The engine did not answer',
     });
     record('c', { finished: '2026-10-31T10:00:05Z' });
 
@@ -77,7 +77,7 @@ describe('AgentsOpsTest (AGT-52): acadus_agent_jobs', () => {
     expect(report.unreadable).toBe(0);
     expect(report.jobs[0]).toEqual({
       id: 'b',
-      role: 'citation-check',
+      role: 'template-migration',
       kind: 'completion',
       engine: 'claude-cli',
       model: 'm',
@@ -90,7 +90,7 @@ describe('AgentsOpsTest (AGT-52): acadus_agent_jobs', () => {
       inputTokens: 10,
       outputTokens: 20,
       changedFiles: null,
-      error: 'ARS did not answer',
+      error: 'The engine did not answer',
     });
   });
 

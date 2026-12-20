@@ -360,16 +360,6 @@ Use `kind: difference` when VS Code forces a change. Use `kotlin-looks-wrong` wh
 - What was done: the same two logical keys (`acadus.overleaf.token:<url>` and `acadus.overleaf.token:default`) in the `SecretStore`, so the first use asks for the token again. Zotero's local API needs no key, so there is no Zotero secret.
 - Workstream: C7
 
-### ARS local scripts: a cancelled first run does not stop the second
-
-- Kind: kotlin-looks-wrong
-- Area: REF-19
-- Kotlin: `adapters/ArsAdapter.kt:143` (the `--json` run, whose cancellation is not checked)
-- TypeScript: `packages/core/src/references/ArsAdapter.ts`
-- What differs or looks wrong: If the first (`--json`) run is cancelled, the second run starts anyway, and only its own cancellation is reported.
-- What was done: ported as it is. With the same cancelled token the second run ends at once and the result is "The citation check was cancelled."
-- Workstream: C7
-
 ### Conflict reviews use Prompts.review
 
 - Kind: difference
@@ -708,16 +698,6 @@ Use `kind: difference` when VS Code forces a change. Use `kotlin-looks-wrong` wh
 - TypeScript: `packages/core/src/scaffold/ProjectScaffolder.ts` (`initializeNotificationText`, `initializeSummaryText`)
 - What differs or looks wrong: Initialize reuses the balloon of a regeneration, so a scaffold reads "Regenerated 0 producers, N artifacts updated", which describes something that did not happen.
 - What was done (decision L1): a neutral text, "Initialized the Acadus project: N items created." (singular for 1). The "Acadus: Project Initialized" dialog text ("Created N item(s). Skipped M existing item(s)." or "Nothing to create.") is unchanged. The extension shows these texts; the helpers are in core.
-- Workstream: C7
-
-### FIXED: an unreadable .claude/settings.json was replaced by the ARS configuration
-
-- Kind: kotlin-looks-wrong
-- Area: SUP-06, DSK-34
-- Kotlin: `engine/ProjectScaffolder.kt:313` (`runCatching { Json.parseToJsonElement(...).jsonObject }.getOrNull()`, then `tmp.renameTo(f)`)
-- TypeScript: `packages/core/src/scaffold/ProjectScaffolder.ts` (`mergeArsClaudeSettings`)
-- What differs or looks wrong: When `.claude/settings.json` exists but is not a JSON object (a syntax error, a comment, an array), the Kotlin code treats it as absent and writes a new file over it, so whatever the user wrote there is lost.
-- What was done (decision L1, the rule for code that overwrites user data): such a file is left as it is and reported as skipped. The ARS plugin is then not registered until the file is fixed. A file that parses is merged as in Kotlin (other keys kept, `extraKnownMarketplaces` then `enabledPlugins` added at the end, nothing written when the marketplace key is already there). The merged file is pretty printed with 4 spaces from parsed JSON, so a number written as `1.0` comes back as `1`.
 - Workstream: C7
 
 ### Scaffolder texts that the Kotlin plugin keeps in source are TypeScript constants

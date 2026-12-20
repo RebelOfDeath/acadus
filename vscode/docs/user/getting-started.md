@@ -11,7 +11,7 @@ compiled PDF, in about ten minutes.
 | A Python interpreter for the project; the Python extension (`ms-python.python`) is optional and lets you pick it per folder | Running producers |
 | Git | Recording the commit behind each result |
 | A TeX distribution (TeX Live 2022 or later, MacTeX, or MiKTeX) with `latexmk` and `synctex` | Compiling, the PDF preview, SyncTeX |
-| The Claude Code CLI (`claude`), logged in | Prose rewrites, citation checks, template migration |
+| The Claude Code CLI (`claude`), logged in | Prose rewrites, template migration |
 | [acadus-exp](https://github.com/JetBrains-Research/acadus-exp) (optional) | Running producers on a remote target, runs that outlive the editor, and experiments; see [Running producers](running.md) |
 | [acadus-kb](https://github.com/JetBrains-Research/acadus-kb) 1.1.0 or later, 2.0.0 for servers and subscriptions (optional) | A knowledge base of the project's papers, and shared ones on an org server; see [Knowledge base](knowledge-base.md) |
 
@@ -82,8 +82,7 @@ line in `requirements.txt`, and Overleaf. It creates, where missing:
 - the manuscript folder with `acadus.sty` and either a plain `main.tex` or a
   venue template ([Templates](templates.md));
 - a `CLAUDE.md` section and `.claude/skills/acadus/SKILL.md`, which teach AI
-  agents the binding conventions and the `acadus_*` tools, and
-  `.claude/settings.json` registering the ARS citation-check plugin;
+  agents the binding conventions and the `acadus_*` tools;
 - `.gitignore` entries and, if you choose, the acadus-exp line in
   `requirements.txt`, an example producer, and `git init`.
 

@@ -56,11 +56,6 @@ const ACADUS_MENU: MenuItem[] = [
   { command: 'acadus.registerProducer', group: '2_results@4', when: HAS_DIR },
   { command: 'acadus.compile', group: '3_manuscript@1', when: 'acadus.hasManifest' },
   { command: 'acadus.bindFigure', group: '3_manuscript@2', when: 'acadus.caretOnIncludegraphics' },
-  {
-    command: 'acadus.checkCitations',
-    group: '3_manuscript@3',
-    when: 'acadus.hasManifest && acadus.arsConfigured',
-  },
   { command: 'acadus.searchZoteroLibrary', group: '4_literature@1', when: 'acadus.hasManifest' },
   { submenu: 'acadus.knowledgeBaseMenu', group: '4_literature@2' },
   { command: 'acadus.trajectory.show', group: '5_ideas@1', when: HAS_DIR },
@@ -100,7 +95,6 @@ const MANUSCRIPT_FOLDER_MENU: MenuItem[] = [
   { command: 'acadus.pullFromOverleaf', group: '1_overleaf@2', when: 'acadus.overleafConnected' },
   { command: 'acadus.pushToOverleaf', group: '1_overleaf@3', when: 'acadus.overleafConnected' },
   { command: 'acadus.regenerateAllStale', group: '2_results@1' },
-  { command: 'acadus.checkCitations', group: '2_results@2', when: 'acadus.arsConfigured' },
 ];
 
 function viewTitle(): MenuItem[] {

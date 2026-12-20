@@ -26,8 +26,8 @@ vi.setConfig({ testTimeout: 180_000, hookTimeout: 180_000 });
 
 const ROLES = {
   rewrite: 'codex-cli',
+  plan: 'codex-cli',
   implement: 'codex-cli',
-  'citation-check': 'codex-cli',
 } as const;
 const SETTINGS_HINT = 'acadus.agents.roles';
 
@@ -468,7 +468,7 @@ setTimeout(() => {
   it('testASkillsJobIsRefusedByTheLayerNamingTheMissingCapability', async () => {
     const { agents } = await setup();
     const result = await agents.run({
-      role: 'citation-check',
+      role: 'plan',
       kind: 'agentic',
       prompt: 'do it',
       needs: ['claude_code_skills'],

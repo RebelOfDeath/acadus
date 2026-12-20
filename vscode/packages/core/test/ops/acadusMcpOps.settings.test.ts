@@ -1,7 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import {
-  ArsAdapter,
-  ArsAdapterKey,
   BibSyncService,
   BibSyncServiceKey,
   ToolError,
@@ -41,7 +39,6 @@ function setup() {
           (ws) => new ZoteroAdapter(ws, () => Promise.reject(new Error('connect ECONNREFUSED'))),
         );
         registry.register(BibSyncServiceKey, (ws) => new BibSyncService(ws));
-        registry.register(ArsAdapterKey, (ws) => new ArsAdapter(ws));
       },
       registerScaffoldServices,
     ],
@@ -69,8 +66,6 @@ describe('AcadusMcpOpsTest (settings)', () => {
       'one of LATEXMK',
     );
     expect((await t.ops.update('aiBackend', 'Claude_Cli')).value).toBe('CLAUDE_CLI');
-    expect((await t.ops.update('arsMode', 'local_scripts')).value).toBe('LOCAL_SCRIPTS');
-    expect(t.platform.settings.get('acadus.citations.mode')).toBe('local-scripts');
     expect((await toolFailure(() => t.ops.update('aiBackend', 'JETBRAINS_AI'))).message).toBe(
       "Setting 'aiBackend' takes one of CLAUDE_CLI, HTTP, NONE, not 'JETBRAINS_AI'.",
     );
@@ -169,11 +164,9 @@ describe('AcadusMcpOpsTest (settings)', () => {
   it('testExecutableSettingsAreFlaggedForConfirmation', () => {
     const t = setup();
     expect(t.ops.setting('claudeCliExecutablePath').choosesExecutable).toBe(true);
-    expect(t.ops.setting('arsCheckoutPath').choosesExecutable).toBe(true);
     expect(t.ops.setting('latexEngine').choosesExecutable).toBe(false);
     for (const key of [
       'codexExecutablePath',
-      'arsExecutablePath',
       'agentDefaultEngine',
       'acadusKbExecutablePath',
       'agentEngine.rewrite',
@@ -224,7 +217,7 @@ describe('AcadusMcpOpsTest (settings)', () => {
     const report = await t.ops.report();
     const keys = report.settings.map((s) => s.key);
     expect(new Set(keys).size).toBe(keys.length);
-    expect(keys).toHaveLength(42);
+    expect(keys).toHaveLength(37);
     const scope = (key: string) => report.settings.find((s) => s.key === key)?.scope;
     expect(scope('latexEngine')).toBe('ide');
     expect(scope('manuscriptRoot')).toBe('project');

@@ -1,7 +1,7 @@
 {
   "generatedBy": "docs/parity/tools/extract-mcp-tools.mjs",
   "source": "acadus-plugin src/main/kotlin/com/jetbrains/acadus/mcp/*Toolset.kt",
-  "toolCount": 76,
+  "toolCount": 75,
   "toolsetCount": 15,
   "serverAddedParameters": [
     {
@@ -18,7 +18,7 @@
       "toolset": "AcadusAgentsToolset",
       "sourceFile": "src/main/kotlin/com/jetbrains/acadus/mcp/AgentsToolset.kt",
       "kotlinFunction": "agentJobs",
-      "description": "Lists the recent agent jobs of this project, newest first, from the records in .acadus/agent-jobs/. Every call Acadus makes to a model or an agent is a job (a prose rewrite, a citation check, a template migration). Each entry has the role, engine, model, status (succeeded, failed, timed_out, cancelled or invalid_output), start and end times, duration, permission profile, token use and cost when the engine reported them, the files it changed when known, and the error text of a job that did not succeed. A record holds no prompt, no reply and no key. Read-only.",
+      "description": "Lists the recent agent jobs of this project, newest first, from the records in .acadus/agent-jobs/. Every call Acadus makes to a model or an agent is a job (a prose rewrite, a template migration). Each entry has the role, engine, model, status (succeeded, failed, timed_out, cancelled or invalid_output), start and end times, duration, permission profile, token use and cost when the engine reported them, the files it changed when known, and the error text of a job that did not succeed. A record holds no prompt, no reply and no key. Read-only.",
       "parameters": [
         {
           "name": "role",
@@ -30,7 +30,7 @@
           "nullable": true,
           "optional": true,
           "default": null,
-          "description": "Only jobs of this role, for example rewrite, citation-check or template-migration."
+          "description": "Only jobs of this role, for example rewrite or template-migration."
         },
         {
           "name": "status",
@@ -6769,90 +6769,6 @@
       "notes": "Conflicts are recomputed from the .bib file and the tracked entries, not parked in the session."
     },
     {
-      "name": "acadus_check_citations",
-      "toolset": "AcadusReferencesToolset",
-      "sourceFile": "src/main/kotlin/com/jetbrains/acadus/mcp/ReferencesToolset.kt",
-      "kotlinFunction": "checkCitations",
-      "description": "Runs the ARS citation check over the manuscript's bibliography and lists citations it could not verify, with reasons. Can take a couple of minutes.",
-      "parameters": [],
-      "resultType": "CitationCheckReport",
-      "resultSchema": {
-        "type": "object",
-        "$ref": "#/types/CitationCheckReport"
-      },
-      "resultFields": [
-        {
-          "name": "completed",
-          "kotlinType": "Boolean",
-          "jsonSchemaType": "boolean",
-          "schema": {
-            "type": "boolean"
-          },
-          "nullable": false,
-          "optional": false,
-          "default": null
-        },
-        {
-          "name": "checked",
-          "kotlinType": "Int",
-          "jsonSchemaType": "integer",
-          "schema": {
-            "type": "integer"
-          },
-          "nullable": false,
-          "optional": false,
-          "default": null
-        },
-        {
-          "name": "unresolved",
-          "kotlinType": "List<UnresolvedCitationInfo>",
-          "jsonSchemaType": "array",
-          "schema": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "$ref": "#/types/UnresolvedCitationInfo"
-            }
-          },
-          "nullable": false,
-          "optional": false,
-          "default": null
-        },
-        {
-          "name": "warnings",
-          "kotlinType": "List<String>",
-          "jsonSchemaType": "array",
-          "schema": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          },
-          "nullable": false,
-          "optional": false,
-          "default": null
-        },
-        {
-          "name": "summary",
-          "kotlinType": "String",
-          "jsonSchemaType": "string",
-          "schema": {
-            "type": "string"
-          },
-          "nullable": false,
-          "optional": false,
-          "default": null
-        }
-      ],
-      "requiresConfirmation": false,
-      "confirmation": null,
-      "respectsBraveMode": false,
-      "proposeApply": null,
-      "mutatesProject": false,
-      "callsModel": true,
-      "notes": "Runs the ARS check (a model call in claude-cli mode). No confirmation."
-    },
-    {
       "name": "acadus_regenerate",
       "toolset": "AcadusRegenerationToolset",
       "sourceFile": "src/main/kotlin/com/jetbrains/acadus/mcp/RegenerationToolset.kt",
@@ -7628,7 +7544,7 @@
       "toolset": "AcadusSettingsToolset",
       "sourceFile": "src/main/kotlin/com/jetbrains/acadus/mcp/SettingsToolset.kt",
       "kotlinFunction": "updateSetting",
-      "description": "Changes one Acadus setting by key (see acadus_get_settings), validating the value. Settings that choose a program Acadus runs (the Claude CLI paths, the ARS checkout) need the user's confirmation unless MCP brave mode is on.",
+      "description": "Changes one Acadus setting by key (see acadus_get_settings), validating the value. Settings that choose a program Acadus runs (the Claude CLI and Codex paths, the acadus-kb program) need the user's confirmation unless MCP brave mode is on.",
       "parameters": [
         {
           "name": "key",
@@ -7753,7 +7669,7 @@
       "proposeApply": null,
       "mutatesProject": true,
       "callsModel": false,
-      "notes": "Confirmation only for settings that choose a program to run (choosesExecutable: claudeCliExecutablePath, codexExecutablePath, arsExecutablePath, arsCheckoutPath, agentDefaultEngine, agentEngine.<role>, acadusKbExecutablePath). The check uses the key before validation."
+      "notes": "Confirmation only for settings that choose a program to run (choosesExecutable: claudeCliExecutablePath, codexExecutablePath, agentDefaultEngine, agentEngine.<role>, acadusKbExecutablePath). The check uses the key before validation."
     },
     {
       "name": "acadus_set_secret",
@@ -7805,7 +7721,7 @@
       "toolset": "AcadusSettingsToolset",
       "sourceFile": "src/main/kotlin/com/jetbrains/acadus/mcp/SettingsToolset.kt",
       "kotlinFunction": "checkEnvironment",
-      "description": "Checks the tools Acadus depends on: the configured LaTeX engine on PATH (with an installer link if missing), the bibliography backends biber and bibtex, the AI rewrite backend, citation check configuration and Overleaf connection. Optionally makes a real headless Claude CLI call (up to a minute) and tests the Zotero connection.",
+      "description": "Checks the tools Acadus depends on: the configured LaTeX engine on PATH (with an installer link if missing), the bibliography backends biber and bibtex, the AI rewrite backend and Overleaf connection. Optionally makes a real headless Claude CLI call (up to a minute) and tests the Zotero connection.",
       "parameters": [
         {
           "name": "includeClaudeCli",
@@ -7927,17 +7843,6 @@
             "$ref": "#/types/CheckResult"
           },
           "nullable": true,
-          "optional": false,
-          "default": null
-        },
-        {
-          "name": "citationCheckConfigured",
-          "kotlinType": "Boolean",
-          "jsonSchemaType": "boolean",
-          "schema": {
-            "type": "boolean"
-          },
-          "nullable": false,
           "optional": false,
           "default": null
         },
@@ -9413,73 +9318,6 @@
         }
       ]
     },
-    "CitationCheckReport": {
-      "sourceFile": "src/main/kotlin/com/jetbrains/acadus/mcp/ReferencesToolset.kt",
-      "fields": [
-        {
-          "name": "completed",
-          "kotlinType": "Boolean",
-          "jsonSchemaType": "boolean",
-          "schema": {
-            "type": "boolean"
-          },
-          "nullable": false,
-          "optional": false,
-          "default": null
-        },
-        {
-          "name": "checked",
-          "kotlinType": "Int",
-          "jsonSchemaType": "integer",
-          "schema": {
-            "type": "integer"
-          },
-          "nullable": false,
-          "optional": false,
-          "default": null
-        },
-        {
-          "name": "unresolved",
-          "kotlinType": "List<UnresolvedCitationInfo>",
-          "jsonSchemaType": "array",
-          "schema": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "$ref": "#/types/UnresolvedCitationInfo"
-            }
-          },
-          "nullable": false,
-          "optional": false,
-          "default": null
-        },
-        {
-          "name": "warnings",
-          "kotlinType": "List<String>",
-          "jsonSchemaType": "array",
-          "schema": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          },
-          "nullable": false,
-          "optional": false,
-          "default": null
-        },
-        {
-          "name": "summary",
-          "kotlinType": "String",
-          "jsonSchemaType": "string",
-          "schema": {
-            "type": "string"
-          },
-          "nullable": false,
-          "optional": false,
-          "default": null
-        }
-      ]
-    },
     "CompileReport": {
       "sourceFile": "src/main/kotlin/com/jetbrains/acadus/mcp/ManuscriptToolset.kt",
       "fields": [
@@ -10065,17 +9903,6 @@
             "$ref": "#/types/CheckResult"
           },
           "nullable": true,
-          "optional": false,
-          "default": null
-        },
-        {
-          "name": "citationCheckConfigured",
-          "kotlinType": "Boolean",
-          "jsonSchemaType": "boolean",
-          "schema": {
-            "type": "boolean"
-          },
-          "nullable": false,
           "optional": false,
           "default": null
         },
@@ -15211,33 +15038,6 @@
         },
         {
           "name": "path",
-          "kotlinType": "String",
-          "jsonSchemaType": "string",
-          "schema": {
-            "type": "string"
-          },
-          "nullable": false,
-          "optional": false,
-          "default": null
-        }
-      ]
-    },
-    "UnresolvedCitationInfo": {
-      "sourceFile": "src/main/kotlin/com/jetbrains/acadus/mcp/ReferencesToolset.kt",
-      "fields": [
-        {
-          "name": "key",
-          "kotlinType": "String",
-          "jsonSchemaType": "string",
-          "schema": {
-            "type": "string"
-          },
-          "nullable": false,
-          "optional": false,
-          "default": null
-        },
-        {
-          "name": "reason",
           "kotlinType": "String",
           "jsonSchemaType": "string",
           "schema": {

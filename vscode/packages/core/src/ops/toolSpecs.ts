@@ -6,14 +6,13 @@ export const TOOL_SPECS: readonly ToolSpec[] = [
     name: 'acadus_agent_jobs',
     toolset: 'Agents',
     description:
-      'Lists the recent agent jobs of this project, newest first, from the records in .acadus/agent-jobs/. Every call Acadus makes to a model or an agent is a job (a prose rewrite, a citation check, a template migration). Each entry has the role, engine, model, status (succeeded, failed, timed_out, cancelled or invalid_output), start and end times, duration, permission profile, token use and cost when the engine reported them, the files it changed when known, and the error text of a job that did not succeed. A record holds no prompt, no reply and no key. Read-only.',
+      'Lists the recent agent jobs of this project, newest first, from the records in .acadus/agent-jobs/. Every call Acadus makes to a model or an agent is a job (a prose rewrite, a template migration). Each entry has the role, engine, model, status (succeeded, failed, timed_out, cancelled or invalid_output), start and end times, duration, permission profile, token use and cost when the engine reported them, the files it changed when known, and the error text of a job that did not succeed. A record holds no prompt, no reply and no key. Read-only.',
     inputSchema: {
       type: 'object',
       properties: {
         role: {
           type: 'string',
-          description:
-            'Only jobs of this role, for example rewrite, citation-check or template-migration.',
+          description: 'Only jobs of this role, for example rewrite or template-migration.',
         },
         status: {
           type: 'string',
@@ -2222,24 +2221,6 @@ export const TOOL_SPECS: readonly ToolSpec[] = [
     ],
   },
   {
-    name: 'acadus_check_citations',
-    toolset: 'References',
-    description:
-      "Runs the ARS citation check over the manuscript's bibliography and lists citations it could not verify, with reasons. Can take a couple of minutes.",
-    inputSchema: {
-      type: 'object',
-      properties: {
-        projectPath: {
-          type: 'string',
-          description:
-            'Absolute path of the project folder this call acts on (any path inside it works). Needed only when several Acadus projects are open.',
-        },
-      },
-      required: [],
-    },
-    params: [],
-  },
-  {
     name: 'acadus_regenerate',
     toolset: 'Regeneration',
     description:
@@ -2517,7 +2498,7 @@ export const TOOL_SPECS: readonly ToolSpec[] = [
     name: 'acadus_update_setting',
     toolset: 'Settings',
     description:
-      "Changes one Acadus setting by key (see acadus_get_settings), validating the value. Settings that choose a program Acadus runs (the Claude CLI paths, the ARS checkout) need the user's confirmation unless MCP brave mode is on.",
+      "Changes one Acadus setting by key (see acadus_get_settings), validating the value. Settings that choose a program Acadus runs (the Claude CLI and Codex paths, the acadus-kb program) need the user's confirmation unless MCP brave mode is on.",
     inputSchema: {
       type: 'object',
       properties: {
@@ -2595,7 +2576,7 @@ export const TOOL_SPECS: readonly ToolSpec[] = [
     name: 'acadus_check_environment',
     toolset: 'Settings',
     description:
-      'Checks the tools Acadus depends on: the configured LaTeX engine on PATH (with an installer link if missing), the bibliography backends biber and bibtex, the AI rewrite backend, citation check configuration and Overleaf connection. Optionally makes a real headless Claude CLI call (up to a minute) and tests the Zotero connection.',
+      'Checks the tools Acadus depends on: the configured LaTeX engine on PATH (with an installer link if missing), the bibliography backends biber and bibtex, the AI rewrite backend and Overleaf connection. Optionally makes a real headless Claude CLI call (up to a minute) and tests the Zotero connection.',
     inputSchema: {
       type: 'object',
       properties: {

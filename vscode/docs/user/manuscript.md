@@ -80,8 +80,7 @@ The PDF a `.tex` file belongs to is found in this order:
 3. the root whose `\include{}` and `\input{}` closure contains the file;
 4. the file itself, if it has a `\documentclass`.
 
-The manuscript's own root document, which Acadus compiles, checks citations
-against, and uses to find the `.bib` file, is found project-wide: the
+The manuscript's own root document, which Acadus compiles and uses to find the `.bib` file, is found project-wide: the
 `acadus.latex.rootDocument` setting when that file exists, then the first
 `% !TEX root` comment in the project, then the first `.tex` file with a
 `\documentclass`. The setting is a project-relative path, and an empty value

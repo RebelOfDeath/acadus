@@ -1,7 +1,6 @@
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
-  arsConfigured,
   computeContextKeys,
   type FolderFacts,
   manuscriptRootPath,
@@ -11,25 +10,10 @@ const base: FolderFacts = {
   root: path.resolve('/work/project'),
   hasAcadusDir: true,
   hasManifest: true,
-  citationsMode: 'claude-cli',
-  citationsClaudeExecutable: 'claude',
-  citationsCheckoutPath: '',
   overleafRemoteUrl: '',
   runner: 'acadus-exp',
   manuscriptRoot: 'paper/',
 };
-
-describe('arsConfigured', () => {
-  it('needs a program in claude-cli mode and a checkout in local-scripts mode, and is off for off', () => {
-    expect(arsConfigured(base)).toBe(true);
-    expect(arsConfigured({ ...base, citationsClaudeExecutable: '  ' })).toBe(false);
-    expect(arsConfigured({ ...base, citationsMode: 'local-scripts' })).toBe(false);
-    expect(
-      arsConfigured({ ...base, citationsMode: 'local-scripts', citationsCheckoutPath: '/ars' }),
-    ).toBe(true);
-    expect(arsConfigured({ ...base, citationsMode: 'off' })).toBe(false);
-  });
-});
 
 describe('manuscriptRootPath', () => {
   it('resolves the folder under the project, trimming slashes in both styles', () => {
@@ -53,7 +37,6 @@ describe('computeContextKeys', () => {
     expect(computeContextKeys([])).toEqual({
       'acadus.hasManifest': false,
       'acadus.hasAcadusDir': false,
-      'acadus.arsConfigured': false,
       'acadus.overleafConnected': false,
       'acadus.runnerIsExp': false,
       'acadus.manuscriptRootPaths': [],
@@ -66,7 +49,6 @@ describe('computeContextKeys', () => {
     ).toEqual({
       'acadus.hasManifest': true,
       'acadus.hasAcadusDir': true,
-      'acadus.arsConfigured': true,
       'acadus.overleafConnected': true,
       'acadus.runnerIsExp': true,
       'acadus.manuscriptRootPaths': [path.join(base.root, 'paper')],

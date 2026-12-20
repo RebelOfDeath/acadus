@@ -60,8 +60,6 @@ const SCOPE_NAME: Record<string, string> = {
 const L7_EXECUTABLES = new Set([
   'acadus.agents.claudeCli.executablePath',
   'acadus.agents.codex.executablePath',
-  'acadus.citations.claudeExecutablePath',
-  'acadus.citations.arsCheckoutPath',
   'acadus.knowledgeBase.executablePath',
 ]);
 
@@ -69,8 +67,8 @@ describe('the settings registry against docs/parity/settings.md', () => {
   const rows = parseDraftTable();
   const properties = parseDraftJson();
 
-  it('reads the 42 rows of the draft table', () => {
-    expect(rows).toHaveLength(42);
+  it('reads the 39 rows of the draft table', () => {
+    expect(rows).toHaveLength(39);
   });
 
   it('has exactly the keys of the draft, in its order', () => {
@@ -136,8 +134,6 @@ describe('the settings registry against docs/parity/settings.md', () => {
       'acadus.runner.acadusExpExecutable',
       'acadus.agents.claudeCli.executablePath',
       'acadus.agents.codex.executablePath',
-      'acadus.citations.claudeExecutablePath',
-      'acadus.citations.arsCheckoutPath',
       'acadus.knowledgeBase.executablePath',
       'acadus.knowledgeBase.command',
       'acadus.implementation.worktreeRoot',
@@ -172,9 +168,6 @@ describe('the registry itself', () => {
       claudeCliExecutablePath: 'acadus.agents.claudeCli.executablePath',
       claudeCliModel: 'acadus.ai.claudeCli.model',
       codexExecutablePath: 'acadus.agents.codex.executablePath',
-      arsMode: 'acadus.citations.mode',
-      arsExecutablePath: 'acadus.citations.claudeExecutablePath',
-      arsCheckoutPath: 'acadus.citations.arsCheckoutPath',
       latexEngine: 'acadus.latex.engine',
       executionTimeoutSeconds: 'acadus.execution.timeoutSeconds',
       autoRegenOnSave: 'acadus.autoRegen.onSave',
@@ -201,8 +194,6 @@ describe('the registry itself', () => {
         'acadus.agents.codex.executablePath',
         'acadus.agents.defaultEngine',
         'acadus.agents.roles',
-        'acadus.citations.arsCheckoutPath',
-        'acadus.citations.claudeExecutablePath',
         'acadus.knowledgeBase.executablePath',
         'acadus.runner.acadusExpExecutable',
       ].sort(),

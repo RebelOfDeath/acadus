@@ -42,10 +42,6 @@ export const area: Area = {
       async () => (await import('../latex/handlers')).latexHandlers,
     ),
     lazyHandlers<AcadusShell>(
-      ['acadus.checkCitations'],
-      async () => (await import('../references/handlers')).referencesHandlers,
-    ),
-    lazyHandlers<AcadusShell>(
       ['acadus.connectOverleaf', 'acadus.pullFromOverleaf', 'acadus.pushToOverleaf'],
       async () => (await import('../overleaf/handlers')).overleafHandlers,
     ),

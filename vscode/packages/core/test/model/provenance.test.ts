@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
   executionSucceeded,
-  failedCitationReport,
   ideaRefShort,
   isValidImplementationId,
   isValidPlanId,
@@ -89,17 +88,6 @@ describe('other model helpers', () => {
     expect(executionSucceeded({ ...base, exitCode: 1 })).toBe(false);
     expect(executionSucceeded({ ...base, timedOut: true })).toBe(false);
     expect(executionSucceeded({ ...base, cancelled: true })).toBe(false);
-  });
-
-  it('failedCitationReport sets the failure and the raw text', () => {
-    expect(failedCitationReport('boom')).toEqual({
-      checked: 0,
-      unresolved: [],
-      unresolvedDetails: [],
-      warnings: [],
-      raw: 'boom',
-      failure: 'boom',
-    });
   });
 
   it('id helpers follow the Kotlin regexes', () => {

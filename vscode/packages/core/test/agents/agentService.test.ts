@@ -199,10 +199,10 @@ describe('AgentService refusals', () => {
     const env = setup();
     const noSkills = new FakeAgentEngine('plain', new Set(['completion', 'agentic']));
     env.registry.register(noSkills);
-    await env.setRows({ 'citation-check': { engine: 'plain' } });
+    await env.setRows({ plan: { engine: 'plain' } });
 
     const result = await env.agents.run(
-      env.agentic('do it', AgentRole.CITATION_CHECK, { needs: ['claude_code_skills'] }),
+      env.agentic('do it', AgentRole.PLAN, { needs: ['claude_code_skills'] }),
     );
 
     expect(result.status).toBe('failed');
