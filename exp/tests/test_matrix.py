@@ -6,8 +6,8 @@ project, the environment identity has the right kind, and `acadus-exp export` ac
 and a cancelled run follow once per scheduler.
 
 The local cases (`bare`, `venv`, `uv`) run everywhere `uv` exists; `docker` needs a daemon. The rest are marked `live`
-and need `ACADUS_EXP_LIVE_HOST` (the testbed's `werver-test`, with Slurm, Apptainer, podman, and Lmod) and, for
-Docker, `ACADUS_EXP_LIVE_DOCKER_HOST` (`werver`); see CONTRIBUTING.md. `docs/agents/exp/support.md` lists the results.
+and need `ACADUS_EXP_LIVE_HOST` (a testbed host with Slurm, Apptainer, podman, and Lmod) and, for
+Docker, `ACADUS_EXP_LIVE_DOCKER_HOST` (a host with Docker); see CONTRIBUTING.md. `docs/agents/exp/support.md` lists the results.
 """
 import json
 import os
@@ -161,7 +161,7 @@ def test_local_direct_failing_and_cancelled(exp, capsys):
     failing_and_cancelled(exp, capsys, "lt")
 
 
-# werver-test, direct -------------------------------------------------------------------------
+# testbed, direct -------------------------------------------------------------------------
 
 @pytest.fixture
 def remote(exp, monkeypatch):
@@ -226,46 +226,46 @@ def run_matrix_case(exp, remote, capsys, name: str, *, scheduler: str | None = N
 @live
 @needs_host
 @pytest.mark.parametrize("name", ["bare", "venv", "uv", "conda", "modules", "podman", "apptainer"])
-def test_werver_test_direct(exp, remote, capsys, name):
+def test_testbed_direct(exp, remote, capsys, name):
     run_matrix_case(exp, remote, capsys, name)
 
 
 @live
 @needs_host
-def test_werver_test_direct_failing_and_cancelled(exp, remote, capsys):
+def test_testbed_direct_failing_and_cancelled(exp, remote, capsys):
     write_project(exp)
     remote.set_target("", "bare")
     failing_and_cancelled(exp, capsys, remote.target)
 
 
-# werver-test, slurm --------------------------------------------------------------------------
+# testbed, slurm --------------------------------------------------------------------------
 
 @live
 @needs_host
 @pytest.mark.parametrize("name", ["bare", "uv", "conda", "modules", "apptainer"])
-def test_werver_test_slurm(exp, slurm_remote, capsys, name):
+def test_testbed_slurm(exp, slurm_remote, capsys, name):
     run_matrix_case(exp, slurm_remote, capsys, name, scheduler_state="COMPLETED")
 
 
 @live
 @needs_host
-def test_werver_test_slurm_failing_and_cancelled(exp, slurm_remote, capsys):
+def test_testbed_slurm_failing_and_cancelled(exp, slurm_remote, capsys):
     write_project(exp)
     slurm_remote.set_target("", "bare")
     failing_and_cancelled(exp, capsys, slurm_remote.target, scheduler_state_cancelled="CANCELLED")
 
 
-# werver, docker ------------------------------------------------------------------------------
+# testbed-docker, docker ------------------------------------------------------------------------------
 
 @live
 @needs_docker_host
-def test_werver_direct_docker(exp, docker_remote, capsys):
+def test_testbed_direct_docker(exp, docker_remote, capsys):
     run_matrix_case(exp, docker_remote, capsys, "docker")
 
 
 @live
 @needs_docker_host
-def test_werver_direct_docker_with_gpus_all(exp, docker_remote, capsys):
+def test_testbed_direct_docker_with_gpus_all(exp, docker_remote, capsys):
     write_project(exp)
     exp.manifest(MANIFEST + "  - id: gpu\n    run: {kind: command, argv: [nvidia-smi, -L]}\n    artifacts: []\n")
     exp.commit_all()
@@ -279,7 +279,7 @@ def test_werver_direct_docker_with_gpus_all(exp, docker_remote, capsys):
 
 @live
 @needs_docker_host
-def test_werver_direct_docker_failing_and_cancelled(exp, docker_remote, capsys):
+def test_testbed_direct_docker_failing_and_cancelled(exp, docker_remote, capsys):
     write_project(exp)
     docker_remote.set_target("", f"{{kind: docker, image: '{PYTHON_IMAGE}'}}")
     failing_and_cancelled(exp, capsys, docker_remote.target)

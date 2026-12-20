@@ -82,7 +82,7 @@ class Upstream:
         return self.url.rstrip("/") + "/api/snapshot"
 
     def hosted_slug(self) -> str | None:
-        """`hax` for `https://host/kb/hax`: what a server that hosts the
+        """`hall` for `https://host/kb/hall`: what a server that hosts the
         upstream itself looks up."""
         if not self.url:
             return None

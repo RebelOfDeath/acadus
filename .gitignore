@@ -10,6 +10,18 @@ build/
 .testmondata*
 .env
 
+# Node
+node_modules/
+out/
+coverage/
+.vscode-test/
+*.vsix
+
+# Gradle and IntelliJ Platform
+.gradle/
+.kotlin/
+.intellijPlatform/
+
 # Tools and editors
 .claude/settings.local.json
 .idea/
@@ -19,3 +31,4 @@ build/
 site/_build/
 **/site/_build/
 .acadus-kb/
+docs/images/vscode/current/

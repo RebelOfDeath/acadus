@@ -518,10 +518,10 @@ describe('KnowledgeBaseService', () => {
     await mkdir(path.join(root, '.acadus-kb', 'upstreams'), { recursive: true });
     await writeFile(
       path.join(root, 'acadus-kb.toml'),
-      '[kb]\nname = "p"\n\n[[upstreams]]\nname = "hax"\nurl = "https://kb.example.org/kb/hax"\n\n[[upstreams]]\nname = "lab"\npath = "../lab"\n\n[[upstreams]]\nname = "new"\npath = "../new"\n',
+      '[kb]\nname = "p"\n\n[[upstreams]]\nname = "hall"\nurl = "https://kb.example.org/kb/hall"\n\n[[upstreams]]\nname = "lab"\npath = "../lab"\n\n[[upstreams]]\nname = "new"\npath = "../new"\n',
     );
     await writeFile(
-      path.join(root, '.acadus-kb', 'upstreams', 'hax.json'),
+      path.join(root, '.acadus-kb', 'upstreams', 'hall.json'),
       '{"pulled_at": "2026-10-01T10:00:00Z", "stale": {"reason": "answered 401"}, "papers": 3, "concepts": 10}',
     );
     await writeFile(
@@ -542,7 +542,7 @@ describe('KnowledgeBaseService', () => {
         s.concepts,
       ]),
     ).toEqual([
-      ['hax', true, 'answered 401', '2026-10-01T10:00:00Z', 3, 10],
+      ['hall', true, 'answered 401', '2026-10-01T10:00:00Z', 3, 10],
       ['lab', false, undefined, '2026-10-02T10:00:00Z', undefined, undefined],
       ['new', false, undefined, undefined, undefined, undefined],
     ]);

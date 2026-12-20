@@ -27,7 +27,7 @@ With a different path set, add `\input{<path>}` to the preamble yourself, since 
 
 Acadus also keeps `acadus-values.sty` next to `acadus.sty` when it compiles. It is a shim that requires `acadus`, so a manuscript from an earlier version that used the old package name keeps working. Both files are refreshed when the version line in the file differs from the bundled copy (the compile checks the `\ProvidesPackage` or version line within the first 10 lines). The compile also writes the values file first when it is missing, so a fresh clone compiles before any regeneration.
 
-A backslash in a value is written as `\textbackslash ` by the VS Code extension. A values file written by the PyCharm plugin, which wrote `\textbackslash\{\}`, stays readable.
+A backslash in a value is written as `\textbackslash ` by both IDEs. A values file written by an earlier plugin version, which wrote `\textbackslash\{\}`, stays readable.
 
 ## Root documents
 

@@ -1,4 +1,4 @@
-# The org server for the hax namespace. It composes the base with the choices
+# The org server for the hall namespace. It composes the base with the choices
 # the platform team makes:
 #
 #   exposure   components/ingress (internal-nginx) or components/gateway
@@ -12,7 +12,7 @@
 # docs/agents/kb/deployment.md has the whole procedure.
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
-namespace: hax
+namespace: hall
 resources:
   - ../../base
 components:
@@ -29,7 +29,7 @@ configMapGenerator:
 
 images:
   - name: acadus-kb-server
-    newName: registry.example.org/hax/acadus-kb
+    newName: registry.example.org/hall/acadus-kb
     newTag: "1.1.0"
 
 # A patch whose target matches nothing is skipped, so the ones for the component
@@ -43,13 +43,13 @@ patches:
     patch: |-
       - op: replace
         path: /spec/rules/0/host
-        value: acadus-kb.hax.example.org
+        value: acadus-kb.hall.example.org
       - op: replace
         path: /spec/tls/0/hosts/0
-        value: acadus-kb.hax.example.org
+        value: acadus-kb.hall.example.org
       - op: replace
         path: /spec/tls/0/secretName
-        value: acadus-kb-hax-example-org-tls
+        value: acadus-kb-hall-example-org-tls
   - target:
       kind: NetworkPolicy
       name: acadus-kb
@@ -64,7 +64,7 @@ patches:
     patch: |-
       - op: replace
         path: /spec/hostnames/0
-        value: acadus-kb.hax.example.org
+        value: acadus-kb.hall.example.org
   # Storage: uncomment to pick a storage class.
   # - target:
   #     kind: PersistentVolumeClaim

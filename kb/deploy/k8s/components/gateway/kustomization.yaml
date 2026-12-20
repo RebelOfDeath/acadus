@@ -1,9 +1,9 @@
-# A component: overlays/gateway renders it on top of the base, and overlays/hax
+# A component: overlays/gateway renders it on top of the base, and overlays/hall
 # can combine it with the others.
 # Exposes the server through a Gateway API HTTPRoute attached to an existing
 # Gateway (for example an Istio gateway). The Gateway, its listener, and its
 # certificate belong to the platform team; set parentRefs and the hostname for
-# the one that serves the hax namespace. As with the Ingress overlay, no
+# the one that serves the hall namespace. As with the Ingress overlay, no
 # authentication happens at the gateway: the server does its own sign-in.
 apiVersion: kustomize.config.k8s.io/v1alpha1
 kind: Component

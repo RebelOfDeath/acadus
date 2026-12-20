@@ -42,11 +42,11 @@ def populate(conf, capsys):
     would suggest, by moving it), a KB, grants, a token, overlay rows, an Ask."""
     c = ["--config", conf]
     for argv in (("user", "add", "alice@example.org"), ("user", "add", "bob@example.org"),
-                 ("group", "add", "research"), ("group", "add", "hax"), ("group", "parent", "research", "hax"),
-                 ("group", "add-member", "hax", "bob@example.org"),
-                 ("kb", "create", "hax", "--name", "HAX", "--owner", "alice@example.org"),
-                 ("grant", "add", "hax", "reader", "--group", "research"),
-                 ("grant", "add", "hax", "reader", "--org")):
+                 ("group", "add", "research"), ("group", "add", "hall"), ("group", "parent", "research", "hall"),
+                 ("group", "add-member", "hall", "bob@example.org"),
+                 ("kb", "create", "hall", "--name", "HALL", "--owner", "alice@example.org"),
+                 ("grant", "add", "hall", "reader", "--group", "research"),
+                 ("grant", "add", "hall", "reader", "--org")):
         assert run(capsys, "server", *argv, *c)["status"] == "success", argv
     tok = run(capsys, "server", "token", "create", "bob@example.org", "--name", "laptop", *c)
     assert tok["status"] == "success"
@@ -74,7 +74,7 @@ def populate(conf, capsys):
                           text, sha256_text(text), "card-1", {"claims": []}, "claude-sonnet-5-5", "high", "x", 0.31)
     assert store.publish(rec, "bob@example.org")
     store.get("card-1", rec["text_hash"])
-    kb = {"id": kid, "slug": "hax"}
+    kb = {"id": kid, "slug": "hall"}
     store.record_event("bob@example.org", "paid", kb, cost_usd=0.31, model="claude-sonnet-5-5", paper_id="p1")
     store.record_event("bob@example.org", "reused", kb, saving_usd=0.31)
     # Contributions (M8): one filed and decided, one still queued with its checked payload.
@@ -119,7 +119,7 @@ def test_native_backup_of_the_default_database(conf, capsys, tmp_path, db_url):
             raw.write_bytes(tar.extractfile("control.sqlite").read())
     assert manifest["schema_version"] == len(D.MIGRATIONS) and manifest["row_counts"]["users"] == 2
     kbs = {k["slug"]: k for k in manifest["kbs"]}
-    assert kbs["hax"]["present"] and len(kbs["hax"]["head"]) == 40
+    assert kbs["hall"]["present"] and len(kbs["hall"]["head"]) == 40
     if db_url.startswith("sqlite"):
         con = sqlite3.connect(raw)
         assert con.execute("select count(*) from users").fetchone()[0] == 2
@@ -182,7 +182,7 @@ def test_json_backup_restores_into_an_empty_database(conf, capsys, tmp_path, db_
         for name in DUMPED:
             if name != "audit":
                 assert after[name] == before[name], name
-        assert {k["slug"]: k["state"] for k in r["kbs"]} == {"hax": "same"}
+        assert {k["slug"]: k["state"] for k in r["kbs"]} == {"hall": "same"}
         # The cache and the ledger came across, with their index rows and counters.
         for name in ("cache_entries", "cache_index", "cache_daily", "ledger"):
             assert name in DUMPED and before[name] and after[name] == before[name], name
@@ -291,8 +291,8 @@ def test_restore_reports_a_missing_or_moved_kb_folder(conf, capsys, tmp_path):
     out = tmp_path / "b.tar.gz"
     run(capsys, "server", "backup", "--format", "json", "--out", str(out), "--config", conf)
     manifest, _ = B.read_archive(out)
-    assert {k["slug"]: k["state"] for k in B.check_kbs(cfg, manifest)} == {"hax": "same"}
-    folder = cfg.kbs_dir / "hax"
+    assert {k["slug"]: k["state"] for k in B.check_kbs(cfg, manifest)} == {"hall": "same"}
+    folder = cfg.kbs_dir / "hall"
     os.system(f"git -C {folder} -c user.name=t -c user.email=t@t commit -q --allow-empty -m later")
     assert B.check_kbs(cfg, manifest)[0]["state"] == "differs"
     shutil.rmtree(folder)

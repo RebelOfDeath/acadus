@@ -194,7 +194,7 @@ bearer_token_env_var = "ACADUS_PAT"</pre></div>
       <h1 class="title">Groups</h1>
       <section class="section">${sectionHead("New group", "")}
         <div class="form-grid">
-          <label class="field"><span class="label">Name</span><input id="g-name" placeholder="hax-copilot-study" autocomplete="off"></label>
+          <label class="field"><span class="label">Name</span><input id="g-name" placeholder="hall-copilot-study" autocomplete="off"></label>
           <label class="field"><span class="label">Inside</span><select id="g-parent">${options([["", "top level"], ...groups.map((g) => [g.name, g.name])], "")}</select></label>
           <label class="field"><span class="label">Description</span><input id="g-desc" autocomplete="off"></label>
           <button class="btn primary" data-action="group-add">Create</button>
@@ -211,8 +211,8 @@ bearer_token_env_var = "ACADUS_PAT"</pre></div>
       <h1 class="title">Knowledge bases</h1>
       <section class="section">${sectionHead("New knowledge base", "imports run from the CLI: acadus-kb server kb create --from-folder")}
         <div class="form-grid">
-          <label class="field"><span class="label">Slug</span><input id="k-slug" placeholder="hax" autocomplete="off"></label>
-          <label class="field"><span class="label">Name</span><input id="k-name" placeholder="HAX" autocomplete="off"></label>
+          <label class="field"><span class="label">Slug</span><input id="k-slug" placeholder="hall" autocomplete="off"></label>
+          <label class="field"><span class="label">Name</span><input id="k-name" placeholder="HALL" autocomplete="off"></label>
           <label class="field"><span class="label">Kind</span><select id="k-kind">${options([["shared", "shared"], ["personal", "personal"]], "shared")}</select></label>
           <label class="field"><span class="label">Owner</span><input id="k-owner" placeholder="name@example.org" autocomplete="off"></label>
           <button class="btn primary" data-action="kb-add">Create</button>
@@ -240,7 +240,7 @@ bearer_token_env_var = "ACADUS_PAT"</pre></div>
         <div class="form-grid">
           <label class="field"><span class="label">Knowledge base</span><select id="gr-kb">${options(kbs.map((k) => [k.slug, k.slug]), kb || kbs[0]?.slug)}</select></label>
           <label class="field"><span class="label">To</span><select id="gr-type">${options([["group", "a group"], ["user", "a person"], ["org", "everyone (org)"]], "group")}</select></label>
-          <label class="field"><span class="label">Group or email</span><input id="gr-who" list="gr-groups" placeholder="hax" autocomplete="off">
+          <label class="field"><span class="label">Group or email</span><input id="gr-who" list="gr-groups" placeholder="hall" autocomplete="off">
             <datalist id="gr-groups">${groups.map((g) => `<option value="${esc(g.name)}">`).join("")}</datalist></label>
           <label class="field"><span class="label">Role</span><select id="gr-role">${options(ROLES.map((r) => [r, r]), "reader")}</select></label>
           <button class="btn primary" data-action="grant-add">Grant</button>
@@ -269,7 +269,7 @@ bearer_token_env_var = "ACADUS_PAT"</pre></div>
       <div class="form-grid">
         <label class="field"><span class="label">Actor</span><input id="a-actor" value="${esc(f.actor)}" placeholder="alice@example.org"></label>
         <label class="field"><span class="label">Action</span><input id="a-action" value="${esc(f.action)}" placeholder="grant.set"></label>
-        <label class="field"><span class="label">Target</span><input id="a-target" value="${esc(f.target)}" placeholder="hax"></label>
+        <label class="field"><span class="label">Target</span><input id="a-target" value="${esc(f.target)}" placeholder="hall"></label>
         <button class="btn primary" data-action="audit-filter">Filter</button>
       </div>
       <section class="section">${sectionHead("Entries", `${plural(audit.length, "entry", "entries")}${f.before ? ", older page" : ""}`)}

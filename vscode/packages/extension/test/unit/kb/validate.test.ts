@@ -52,7 +52,7 @@ describe('the knowledge base settings are checked when they change (KB-37)', () 
         settings({
           'acadus.knowledgeBase.connection': 'server',
           'acadus.knowledgeBase.serverUrl': 'https://kb.example.org',
-          'acadus.knowledgeBase.serverSlug': 'hax',
+          'acadus.knowledgeBase.serverSlug': 'hall',
         }),
       ),
     ).toEqual([]);

@@ -1,11 +1,11 @@
-"""Two knowledge bases for the contribution tests: `hax`, a shared knowledge
+"""Two knowledge bases for the contribution tests: `hall`, a shared knowledge
 base with one paper of its own (a throughput study), and `mine`, a personal
 one that subscribes to it by folder path. `mine` holds:
 
 - the trust calibration paper (arXiv 2401.00001), carded, with personal notes
   and a reading block whose dates and priority appear nowhere else;
 - a paper with a non-ASCII title and quotes;
-- the concept `Calibrated trust` under `Human-AI interaction` (which hax has
+- the concept `Calibrated trust` under `Human-AI interaction` (which hall has
   too) and the challenge `Reliance on suggestions` about it.
 
 `mine` is a git repository with its own identity, so a contribution to the
@@ -44,7 +44,7 @@ MINE_SPECS = {
         "claims": [{"text": "Vertrauen in 41 Prozent der Sitzungen (Müller).", "needle": "Die Entwickler vertrauten", "words": 12}],
     },
 }
-HAX_SPECS = {"Throughput": {"concepts": [{"label": "Developer productivity", "needle": "Participants were twelve",
+HALL_SPECS = {"Throughput": {"concepts": [{"label": "Developer productivity", "needle": "Participants were twelve",
                                           "relation": "evaluates", "definition": "How much useful work developers finish.",
                                           "parents": ["Human-AI interaction"]}]}}
 
@@ -60,13 +60,13 @@ def identity(root: Path, email: str) -> None:
     git(root, "config", "user.name", email.split("@")[0])
 
 
-def build_hax(tmp_path: Path) -> KB:
-    kb = one_paper_promotes(make_kb(tmp_path, "hax", None))
+def build_hall(tmp_path: Path) -> KB:
+    kb = one_paper_promotes(make_kb(tmp_path, "hall", None))
     identity(kb.root, MAINT)
     paper_pdf(kb.root / "inbox", "b", title="Throughput of Teams Under Time Pressure", authors=["Grace Hopper"], arxiv=None,
-              doi="10.1000/hax.2")
-    run_sync(kb, provider(HAX_SPECS))
-    commit_all(kb, "hax")
+              doi="10.1000/hall.2")
+    run_sync(kb, provider(HALL_SPECS))
+    commit_all(kb, "hall")
     assert main(["-q", "--kb", str(kb.root), "kind", "set", "shared", "--owner", MAINT]) == 0
     return KB(kb.root)
 
@@ -95,12 +95,12 @@ def build_mine(tmp_path: Path) -> KB:
 
 
 def scenario(tmp_path: Path) -> tuple[KB, KB]:
-    hax = build_hax(tmp_path)
-    mine = subscribe(build_mine(tmp_path), {"name": "hax", "path": str(hax.root)})
+    hall = build_hall(tmp_path)
+    mine = subscribe(build_mine(tmp_path), {"name": "hall", "path": str(hall.root)})
     commit_all(mine, "subscribe")
     res = upstreams.pull(mine)
     assert res["status"] == "success", res
-    return hax, mine
+    return hall, mine
 
 
 def proposals_of(kb: KB, folder: str = "open") -> list[dict]:

@@ -23,7 +23,7 @@ def good(**kw):
             "author_id": "a@example.org", "mapping_date": "2026-10-16", "subject_type": "concept", **kw}
 
 
-def gate(mine, rows, upstream="hax"):
+def gate(mine, rows, upstream="hall"):
     store = Store(mine)
     store.write(mappings.rel_path(upstream), json.dumps(rows))
     return store.commit(Validator(mine))
@@ -34,7 +34,7 @@ def gate(mine, rows, upstream="hax"):
 def test_a_row_with_every_field_passes_the_gate_and_is_written_in_file_order(world):
     mine = world["mine"]
     assert gate(mine, [good(comment="Checked by hand.")])["status"] == "success"
-    text = (mine.root / "registry" / "mappings" / "hax.json").read_text()
+    text = (mine.root / "registry" / "mappings" / "hall.json").read_text()
     assert list(json.loads(text)[0]) == ["subject_id", "predicate_id", "object_id", "object_label", "confidence",
                                          "mapping_justification", "author_id", "mapping_date", "subject_type", "comment"]
     assert Validator(mine).run(Store(mine)) == []
@@ -67,7 +67,7 @@ def test_the_validator_checks_the_subject_the_pair_and_the_json(world):
     assert any("more than once" in e for e in gate(mine, [good(), good(predicate_id="skos:relatedMatch")])["errors"])
     assert any("not in this knowledge base's registry" in e for e in gate(mine, [good(subject_type="challenge")])["errors"])
     store = Store(mine)
-    store.write(mappings.rel_path("hax"), "{not json")
+    store.write(mappings.rel_path("hall"), "{not json")
     assert any("not valid JSON" in e for e in store.commit(Validator(mine))["errors"])
 
 
@@ -81,20 +81,20 @@ def test_two_exactMatches_from_one_subject_to_different_targets_are_refused_but_
 
 def test_a_target_the_upstream_does_not_have_is_refused_when_the_mapping_is_written(world):
     res = gate(world["mine"], [good(object_id="nothing-like-it")])
-    assert any("is not in the registry of upstream 'hax'" in e for e in res["errors"])
+    assert any("is not in the registry of upstream 'hall'" in e for e in res["errors"])
 
 
 def test_an_unpulled_mirror_cannot_check_targets_and_does_not_fail_the_run(world):
     import shutil
     mine = world["mine"]
-    shutil.rmtree(mine.state / "upstreams" / "hax")
+    shutil.rmtree(mine.state / "upstreams" / "hall")
     assert gate(mine, [good(object_id="nothing-like-it")])["status"] == "success"
 
 
 def test_a_stale_row_does_not_fail_an_unrelated_write_but_a_full_validate_names_it(world):
     mine = world["mine"]
     (mine.root / "registry" / "mappings").mkdir(parents=True, exist_ok=True)
-    (mine.root / "registry" / "mappings" / "hax.json").write_text(json.dumps([good(object_id="gone-upstream")]))
+    (mine.root / "registry" / "mappings" / "hall.json").write_text(json.dumps([good(object_id="gone-upstream")]))
     add_entries(mine, "concept", [{"slug": "unrelated", "label": "Unrelated", "definition": "Something else."}])
     errors = Validator(mine).run(Store(mine))
     assert len(errors) == 1 and "'gone-upstream'" in errors[0]
@@ -136,22 +136,22 @@ def test_export_writes_sssom_tsv_with_a_yaml_header(world, tmp_path):
     del rows[1]["author_id"]
     assert gate(mine, rows)["status"] == "success"
     out = tmp_path / "out.tsv"
-    res = mappings.export(mine, "hax", out=str(out))
-    assert res["files"] == [{"upstream": "hax", "path": str(out), "mappings": 2}]
+    res = mappings.export(mine, "hall", out=str(out))
+    assert res["files"] == [{"upstream": "hall", "path": str(out), "mappings": 2}]
     header, table = parse_sssom(out.read_text())
-    assert header["mapping_set_id"] == "urn:acadus-kb:mine:mappings:hax"
+    assert header["mapping_set_id"] == "urn:acadus-kb:mine:mappings:hall"
     assert header["license"] == "https://w3id.org/sssom/license/unspecified"
     curies = header["curie_map"]
     assert curies["skos"] == "http://www.w3.org/2004/02/skos/core#" and curies["semapv"] == "https://w3id.org/semapv/vocab/"
     assert curies["mine"] == "urn:acadus-kb:mine:concept:" and curies["mine-challenge"] == "urn:acadus-kb:mine:challenge:"
-    assert curies["hax"].endswith("concept:") and curies["mailto"] == "mailto:"
+    assert curies["hall"].endswith("concept:") and curies["mailto"] == "mailto:"
     assert list(table[0]) == ["subject_id", "subject_label", "predicate_id", "object_id", "object_label",
                               "mapping_justification", "confidence", "author_id", "mapping_date", "comment"]
     second, first = table                  # challenges sort before concepts
-    assert first["subject_id"] == "mine:calibrated-trust" and first["object_id"] == "hax:trust-calibration"
+    assert first["subject_id"] == "mine:calibrated-trust" and first["object_id"] == "hall:trust-calibration"
     assert first["subject_label"] == "Calibrated trust" and first["author_id"] == "mailto:a@example.org"
     assert first["confidence"] == "0.8" and first["mapping_date"] == "2026-10-16"
-    assert second["subject_id"] == "mine-challenge:reliance-on-suggestions" and second["object_id"] == "hax-challenge:over-reliance-on-assistants"
+    assert second["subject_id"] == "mine-challenge:reliance-on-suggestions" and second["object_id"] == "hall-challenge:over-reliance-on-assistants"
     assert second["author_id"] == "" and second["comment"] == "a b c"
     # Every prefix an identifier uses is declared.
     used = {v.split(":")[0] for r in table for k, v in r.items() if k in ("subject_id", "object_id", "predicate_id", "mapping_justification", "author_id") and v}
@@ -165,7 +165,7 @@ def test_export_uses_the_configured_license_and_prefix_and_a_default_path(world)
     mine = KB(mine.root)
     assert gate(mine, [good()])["status"] == "success"
     [f] = mappings.export(mine)["files"]
-    assert f["path"].endswith("exports/lab-to-hax.sssom.tsv")
+    assert f["path"].endswith("exports/lab-to-hall.sssom.tsv")
     header, table = parse_sssom(open(f["path"]).read())
     assert header["license"].endswith("by/4.0/") and table[0]["subject_id"] == "lab:calibrated-trust"
 
@@ -174,32 +174,32 @@ def test_export_without_mappings_or_with_two_upstreams_and_one_out_is_an_error(w
     mine = world["mine"]
     with pytest.raises(Exception, match="no mappings"):
         mappings.export(mine)
-    with pytest.raises(Exception, match="there are no mappings to 'hax'"):
-        mappings.sssom(mine, "hax")
+    with pytest.raises(Exception, match="there are no mappings to 'hall'"):
+        mappings.sssom(mine, "hall")
 
 
 def test_a_local_prefix_never_collides_with_an_upstream_name(world):
     mine = world["mine"]
     cfg = mine.root / "acadus-kb.toml"
-    cfg.write_text(cfg.read_text() + '\n[mappings]\nprefix = "hax"\n')
-    assert mappings.local_prefix(KB(mine.root)) == "hax-local"
+    cfg.write_text(cfg.read_text() + '\n[mappings]\nprefix = "hall"\n')
+    assert mappings.local_prefix(KB(mine.root)) == "hall-local"
 
 
 # CLI --------------------------------------------------------------------------------------
 
 def test_the_cli_suggests_lists_and_exports(world, capsys):
     mine = world["mine"]
-    plan = cli(capsys, mine, "mappings", "suggest", "hax", "--plan")
+    plan = cli(capsys, mine, "mappings", "suggest", "hall", "--plan")
     assert plan["status"] == "success" and plan["plan"]["upstreams"][0]["lexical_matches"] >= 1
     listed = cli(capsys, mine, "mappings", "list")
     assert listed["mappings"] == []
     # `suggest` would call the configured provider (claude, not installed here), so write a mapping the way approval does.
-    mappings.suggest(mine, "hax", provider=map_provider())
-    listed = cli(capsys, mine, "mappings", "list", "hax")
+    mappings.suggest(mine, "hall", provider=map_provider())
+    listed = cli(capsys, mine, "mappings", "list", "hall")
     assert [m["subject_id"] for m in listed["mappings"]] == ["human-ai-interaction"]
     assert listed["mappings"][0]["words"] == "same as"
     assert cli(capsys, mine, "mappings", "list", "--subject", "nobody")["mappings"] == []
-    exported = cli(capsys, mine, "mappings", "export", "hax", "--sssom")
+    exported = cli(capsys, mine, "mappings", "export", "hall", "--sssom")
     assert exported["status"] == "success" and exported["files"][0]["mappings"] == 1
     assert cli(capsys, mine, "mappings", "export", "nope")["status"] == "failure"
     assert cli(capsys, mine, "mappings", "list", "../../x")["status"] == "failure"
@@ -208,18 +208,18 @@ def test_the_cli_suggests_lists_and_exports(world, capsys):
 
 def test_the_cli_suggest_without_a_working_provider_reports_and_leaves_the_kb_alone(world, capsys):
     mine = world["mine"]
-    res = cli(capsys, mine, "mappings", "suggest", "hax")
+    res = cli(capsys, mine, "mappings", "suggest", "hall")
     assert res["status"] == "success"
     assert res["upstreams"][0]["failed"]                      # claude is not installed in the tests
     assert [r["subject_id"] for r in mapping_rows(mine)] == ["human-ai-interaction"]    # the lexical match was still written
 
 
 def test_a_remap_with_no_suggestion_is_dropped_by_approving_it(world):
-    mine, hax = world["mine"], world["hax"]
+    mine, hall = world["mine"], world["hall"]
     gate_rows = [good(subject_id="code-review-bots", object_id="developer-productivity", object_label="Developer productivity")]
     assert gate(mine, gate_rows)["status"] == "success"
-    reg = [e for e in Store(hax).registry("concept") if e["slug"] != "developer-productivity"]
-    store = Store(hax)
+    reg = [e for e in Store(hall).registry("concept") if e["slug"] != "developer-productivity"]
+    store = Store(hall)
     store.save_registry("concept", reg)
     store.delete("concepts/developer-productivity.md")
     from acadus_kb.records import refresh_vocabulary, update_paper
@@ -228,8 +228,8 @@ def test_a_remap_with_no_suggestion_is_dropped_by_approving_it(world):
         update_paper(store, fm["paper_id"], lambda f: f.update(concepts=[c for c in f.get("concepts") or [] if c["slug"] != "developer-productivity"]),
                      Labels.from_store(store))
     refresh_vocabulary(store)
-    assert store.commit(Validator(hax))["status"] == "success"
-    commit_all(hax, "delete")
+    assert store.commit(Validator(hall))["status"] == "success"
+    commit_all(hall, "delete")
     upstreams.pull(mine)
     mappings.reconcile(mine)
     [p] = [p for p in open_proposals(Store(mine)) if p["kind"] == "remap"]
@@ -241,23 +241,23 @@ def test_a_remap_with_no_suggestion_is_dropped_by_approving_it(world):
 # After a pull ---------------------------------------------------------------------------------
 
 def test_after_a_pull_that_fetched_something_suggestions_run_within_the_auto_budget(world):
-    mine, hax = world["mine"], world["hax"]
-    add_entries(hax, "concept", [{"slug": "trust-in-ai", "label": "Trust in AI", "definition": "Trust placed in AI."}],
+    mine, hall = world["mine"], world["hall"]
+    add_entries(hall, "concept", [{"slug": "trust-in-ai", "label": "Trust in AI", "definition": "Trust placed in AI."}],
                 message="more")
     pulled = upstreams.pull(mine)
     p = map_provider({"calibrated-trust": [("trust-calibration", "skos:closeMatch", 0.9)]})
     out = mappings.after_pull(mine, pulled, provider=p)
-    assert out["suggest"][0]["upstream"] == "hax" and out["suggest"][0]["lexical"]
+    assert out["suggest"][0]["upstream"] == "hall" and out["suggest"][0]["lexical"]
     assert [c["stage"] for c in p.calls].count("map") >= 1
     assert any(r["subject_id"] == "human-ai-interaction" for r in mapping_rows(mine))
 
 
 def test_auto_can_be_turned_off_and_an_unchanged_pull_does_nothing(world):
-    mine, hax = world["mine"], world["hax"]
+    mine, hall = world["mine"], world["hall"]
     cfg = mine.root / "acadus-kb.toml"
     cfg.write_text(cfg.read_text() + "\n[mappings]\nauto = false\n")
     mine = KB(mine.root)
-    add_entries(hax, "concept", [{"slug": "trust-in-ai", "label": "Trust in AI", "definition": "Trust placed in AI."}], message="more")
+    add_entries(hall, "concept", [{"slug": "trust-in-ai", "label": "Trust in AI", "definition": "Trust placed in AI."}], message="more")
     pulled = upstreams.pull(mine)
     p = map_provider()
     assert mappings.after_pull(mine, pulled, provider=p) == {} and p.calls == []
@@ -266,15 +266,15 @@ def test_auto_can_be_turned_off_and_an_unchanged_pull_does_nothing(world):
 
 
 def test_offline_pull_makes_no_model_call(world):
-    mine, hax = world["mine"], world["hax"]
-    add_entries(hax, "concept", [{"slug": "trust-in-ai", "label": "Trust in AI", "definition": "Trust placed in AI."}], message="more")
+    mine, hall = world["mine"], world["hall"]
+    add_entries(hall, "concept", [{"slug": "trust-in-ai", "label": "Trust in AI", "definition": "Trust placed in AI."}], message="more")
     p = map_provider()
     assert mappings.after_pull(mine, upstreams.pull(mine), offline=True, provider=p) == {} and p.calls == []
 
 
 def test_the_pull_command_survives_a_provider_that_cannot_run(world, capsys):
-    mine, hax = world["mine"], world["hax"]
-    add_entries(hax, "concept", [{"slug": "trust-in-ai", "label": "Trust in AI", "definition": "Trust placed in AI."}], message="more")
+    mine, hall = world["mine"], world["hall"]
+    add_entries(hall, "concept", [{"slug": "trust-in-ai", "label": "Trust in AI", "definition": "Trust placed in AI."}], message="more")
     res = cli(capsys, mine, "pull")
     assert res["status"] == "success" and res["upstreams"][0]["status"] == "pulled"
     assert res["mappings"]["suggest"][0]["lexical"]             # the lexical match needs no model

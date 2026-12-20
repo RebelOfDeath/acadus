@@ -1,4 +1,4 @@
-# A component: overlays/postgres renders it on top of the base, and overlays/hax
+# A component: overlays/postgres renders it on top of the base, and overlays/hall
 # can combine it with the others.
 # A single-instance Postgres in the namespace, for when no managed Postgres is
 # available. It is a StatefulSet with its own volume and no replication or

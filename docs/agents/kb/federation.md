@@ -22,9 +22,9 @@ Add an upstream to `acadus-kb.toml`:
 
 ```toml
 [[upstreams]]
-name = "hax"
-url = "https://kb.example.org/kb/hax"
-token_env = "ACADUS_HAX_TOKEN"
+name = "hall"
+url = "https://kb.example.org/kb/hall"
+token_env = "ACADUS_HALL_TOKEN"
 
 [[upstreams]]
 name = "lab"
@@ -34,13 +34,13 @@ path = "../lab-kb"
 Put an access token in the environment variable `token_env` names, then pull:
 
 ```sh
-export ACADUS_HAX_TOKEN=acadus_pat_...
-acadus-kb pull                   # every upstream; or: acadus-kb pull hax
+export ACADUS_HALL_TOKEN=acadus_pat_...
+acadus-kb pull                   # every upstream; or: acadus-kb pull hall
 acadus-kb upstreams              # when each was pulled, and from what
-acadus-kb search "trust calibration"          # reads local, hax, and lab
-acadus-kb search "trust calibration" --layer hax
-acadus-kb mark <paper id from hax> read       # your own state, kept in overlay/
-acadus-kb copy hax:<paper id>                 # import a paper into this knowledge base
+acadus-kb search "trust calibration"          # reads local, hall, and lab
+acadus-kb search "trust calibration" --layer hall
+acadus-kb mark <paper id from hall> read       # your own state, kept in overlay/
+acadus-kb copy hall:<paper id>                 # import a paper into this knowledge base
 ```
 
 A knowledge base with no `[[upstreams]]` behaves exactly as it did before:
@@ -51,7 +51,7 @@ same files, same output, same MCP tools, no network.
 | Key | Default | Meaning |
 |---|---|---|
 | `upstreams[].name` | required | Lower-case letters, digits, hyphens, and underscores, at most 40, starting with a letter or digit. It names the layer, the mirror folder, and the SQL schema (`up_<name>`, with hyphens turned into underscores). `local` and `all` are reserved, and two names may not give the same schema name |
-| `upstreams[].url` | | A hosted knowledge base, for example `https://kb.example.org/kb/hax`. The snapshot is fetched from `<url>/api/snapshot`. The URL may not carry credentials, a query, or a fragment, and plain `http` is accepted only for a loopback address, because the token travels in a header |
+| `upstreams[].url` | | A hosted knowledge base, for example `https://kb.example.org/kb/hall`. The snapshot is fetched from `<url>/api/snapshot`. The URL may not carry credentials, a query, or a fragment, and plain `http` is accepted only for a loopback address, because the token travels in a header |
 | `upstreams[].path` | | A local folder that holds a knowledge base, relative to this one or absolute. A git repository is read at `HEAD`; a plain folder is read from its record files |
 | `upstreams[].token_env` | none | The name of an environment variable that holds the access token. The token is never read from the config file, never written to disk, and never printed. An upstream that needs none can leave it out |
 | `upstreams[].max_mb` | `federation.upstreams_max_mb` | Size cap for this upstream's snapshot, as downloaded and as unpacked |
@@ -147,7 +147,7 @@ upstream's name. The read tools and commands take a layer selection:
 |---|---|
 | `local` | This knowledge base only |
 | an upstream's name | That upstream's mirror only |
-| `hax,lab` | A comma list of layers |
+| `hall,lab` | A comma list of layers |
 | `all` | This knowledge base and every pulled upstream |
 
 With no selection, a knowledge base that has upstreams reads `all` and one
@@ -188,7 +188,7 @@ upstreams as configured), and name the others in `also_in`:
 
 ```json
 {"layer": "local", "id": "eliasson2025readingbetween-zrq227",
- "also_in": [{"layer": "hax", "id": "eliasson2025readingbetween-4bd4si"}]}
+ "also_in": [{"layer": "hall", "id": "eliasson2025readingbetween-4bd4si"}]}
 ```
 
 A concept or challenge that has the same slug in two layers is two rows, told
@@ -201,7 +201,7 @@ Marking works on any layer's paper, from the CLI, MCP, and the web UI:
 
 ```sh
 acadus-kb mark <paper id> read            # local paper if you have it, else the upstream that does
-acadus-kb mark <paper id> read --layer hax
+acadus-kb mark <paper id> read --layer hall
 ```
 
 The state lives in your own overlay and never in the mirror or the upstream.
@@ -223,7 +223,7 @@ changes a few lines:
 
 ```json
 {
-  "hax/okafor2024doexplanations-v3ugb2": {
+  "hall/okafor2024doexplanations-v3ugb2": {
     "added_at": "2026-09-09",
     "priority": null,
     "read_at": null,
@@ -250,9 +250,9 @@ rows of other people stay in the SQLite file, which is then ignored by name in
 ## Copy into my KB
 
 ```sh
-acadus-kb copy hax:<paper id> --plan     # what would happen, and what a fresh card would cost
-acadus-kb copy hax:<paper id>
-acadus-kb copy hax:<paper id> --pdf ~/papers/explanations.pdf
+acadus-kb copy hall:<paper id> --plan     # what would happen, and what a fresh card would cost
+acadus-kb copy hall:<paper id>
+acadus-kb copy hall:<paper id> --pdf ~/papers/explanations.pdf
 ```
 
 `copy` imports an upstream's paper into this knowledge base. It adds the paper
@@ -315,8 +315,8 @@ A server that hosts the upstream itself does not need a mirror. It sets
 `kb.upstream_resolver`, a function from the upstream's config to the hosted
 KB's folder, applied with the acting user's role, and `layer_kb` asks it
 instead of looking for a mirror. The same `[[upstreams]]` entry works in both
-places: `url = "https://kb.example.org/kb/hax"` is pulled over HTTP on a laptop
-and resolved by slug (`hax`) on the server. A user who cannot read the KB gets
+places: `url = "https://kb.example.org/kb/hall"` is pulled over HTTP on a laptop
+and resolved by slug (`hall`) on the server. A user who cannot read the KB gets
 the same "not available" a missing mirror gives. `pull` reports `hosted` and
 does nothing for such an upstream.
 
@@ -324,8 +324,8 @@ does nothing for such an upstream.
 
 | Symptom | Cause and fix |
 |---|---|
-| `upstream 'hax' has not been pulled yet` | Run `acadus-kb pull hax` |
-| `the environment variable ACADUS_HAX_TOKEN is not set` | Export the token where the command runs. The web UI's Pull button runs a subprocess of the server, which needs the variable too |
+| `upstream 'hall' has not been pulled yet` | Run `acadus-kb pull hall` |
+| `the environment variable ACADUS_HALL_TOKEN is not set` | Export the token where the command runs. The web UI's Pull button runs a subprocess of the server, which needs the variable too |
 | `stale: access was lost` in a result | The server answered 401, 403, or 404. Check the token with the KB's maintainer; the mirror stays readable until a pull succeeds |
 | `a token must not travel over plain http` | Use an `https` URL. `http` is accepted for `localhost` and `127.0.0.1` only |
 | The snapshot is refused as too large | Raise `federation.upstreams_max_mb` or the upstream's `max_mb` |

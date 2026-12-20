@@ -1262,7 +1262,7 @@ def test_a_claim_link_opens_its_paper_with_the_claim_highlighted_and_core_links_
     assert res.returncode == 0, res.stderr
     out = json.loads(res.stdout)
     assert out["claimHref"] == "#/paper/pap-claim?claim=c3"
-    assert out["claimHrefLayer"] == "#/paper/pap-claim?claim=c3&layer=hax"
+    assert out["claimHrefLayer"] == "#/paper/pap-claim?claim=c3&layer=hall"
     assert out["hrefDiffs"] == []
     assert 'id="claim-c3"' in out["claimPage"]
     assert out["claimEl"] == {"classes": ["hl"], "scrolled": True}

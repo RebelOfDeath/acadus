@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+### Changed
+
+- The package is licensed under Apache-2.0, with the copyright of Roham Koohestani and the Acadus contributors. Package metadata and the wheel say `Apache-2.0`.
+- The project moved into the Acadus monorepo (`github.com/RebelOfDeath/acadus`, folder `exp/`). The author, project URLs and documentation links point to the repository and to https://acadus.io, and the reference pages are in `docs/agents/exp/`.
+- The `description` of `run-record-2.schema.json` links to https://acadus.io/docs/agents/exp/run-format.html. The schema itself is unchanged.
+- The live tests name the remote test hosts `testbed` and `testbed-docker`.
+
+### Fixed
+
 - The host helper's `--detach` prints `{"helper_pid": N}` only after the daemon has recorded the state `running` in `status.json` and installed its signal handlers. Before, the pid could be printed while the daemon had not yet written `status.json`, so a reader that acted at once (or a `SIGTERM` that arrived before the handlers) saw a missing file or an unrecorded kill. A daemon that ends before it is ready makes the starter print `could not detach` and exit 1.
 - Tests: the detach tests check the first status without polling, and the timing windows in the helper and other tests wait on conditions with long deadlines.
 

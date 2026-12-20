@@ -42,41 +42,41 @@ def close():
 # 1. Export remotes ---------------------------------------------------------------------------
 
 def test_1_only_admins_set_the_export_remote(org):
-    org.kb("hax", owner=ALICE)
-    r = org.as_user(ALICE).put("/kb/hax/api/export", json={"remote": "https://github.com/org/hax.git"})
+    org.kb("hall", owner=ALICE)
+    r = org.as_user(ALICE).put("/kb/hall/api/export", json={"remote": "https://github.com/org/hall.git"})
     assert r.status_code == 403
-    assert org.root().put("/kb/hax/api/export", json={"remote": "https://github.com/org/hax.git"}).status_code == 200
+    assert org.root().put("/kb/hall/api/export", json={"remote": "https://github.com/org/hall.git"}).status_code == 200
 
 
 def test_1_remotes_outside_the_allowed_prefixes_are_refused(tmp_path, db_url, server_env, close):
     o = org_with(tmp_path, db_url, export={"allowed_remote_prefixes": ["https://github.com/RebelOfDeath/"]})
     close(o)
-    o.kb("hax")
+    o.kb("hall")
     for bad in ("https://evil.example.net/x.git", "https://github.com/RebelOfDeath-evil/x.git",
                 "https://github.com/RebelOfDeath/../evil/x.git", "https://github.com/RebelOfDeath/%2e%2e/evil/x.git",
                 "https://github.com.evil.net/RebelOfDeath/x.git", "git@github.com:RebelOfDeath/x.git"):
-        r = o.root().put("/kb/hax/api/export", json={"remote": bad})
+        r = o.root().put("/kb/hall/api/export", json={"remote": bad})
         assert r.status_code == 400, (bad, r.text)
-    assert o.root().put("/kb/hax/api/export", json={"remote": "https://github.com/RebelOfDeath/hax-kb.git"}).status_code == 200
+    assert o.root().put("/kb/hall/api/export", json={"remote": "https://github.com/RebelOfDeath/hall-kb.git"}).status_code == 200
 
 
 def test_1_a_saved_remote_is_checked_again_at_push_time(org, monkeypatch):
     """A remote saved before the allowlist narrowed never receives the token."""
-    org.kb("hax")
+    org.kb("hall")
     monkeypatch.setenv("ACADUS_EXPORT_TOKEN", "export-token-secret")
     with org.db.tx() as con:
-        con.execute(D.kbs.update().where(D.kbs.c.slug == "hax").values(export_remote="https://evil.example.net/x.git"))
+        con.execute(D.kbs.update().where(D.kbs.c.slug == "hall").values(export_remote="https://evil.example.net/x.git"))
     called = []
     monkeypatch.setattr(export.subprocess, "run", lambda *a, **k: called.append(a))
-    res = export.push(org.cfg, org.folder("hax"), "https://evil.example.net/x.git", None)
+    res = export.push(org.cfg, org.folder("hall"), "https://evil.example.net/x.git", None)
     assert res["status"] == "failed" and "refused" in res["error"] and called == []
 
 
 def test_1_no_prefixes_means_no_export(tmp_path, db_url, server_env, close):
     o = org_with(tmp_path, db_url, export={"allowed_remote_prefixes": []})
     close(o)
-    o.kb("hax")
-    r = o.root().put("/kb/hax/api/export", json={"remote": "https://github.com/org/hax.git"})
+    o.kb("hall")
+    r = o.root().put("/kb/hall/api/export", json={"remote": "https://github.com/org/hall.git"})
     assert r.status_code == 400 and "allowed_remote_prefixes" in r.json()["error"]
 
 
@@ -117,8 +117,8 @@ def test_2_an_import_whose_commit_holds_a_symlink_is_refused(org, golden_kb):  #
     git(golden_kb.root, "commit", "-qm", "a link")
     link.unlink()                      # gone from the working tree, still in the commit
     with pytest.raises(KBError, match="symbolic links"):
-        org.admin.create_kb("test", None, "hax", "HAX", "shared", ALICE, str(golden_kb.root))
-    assert not org.folder("hax").exists() and org.admin.list_kbs() == []
+        org.admin.create_kb("test", None, "hall", "HALL", "shared", ALICE, str(golden_kb.root))
+    assert not org.folder("hall").exists() and org.admin.list_kbs() == []
 
 
 # 3. History ----------------------------------------------------------------------------------
@@ -134,8 +134,8 @@ def personal_with_history(golden):
 def test_3_an_import_starts_a_fresh_history(org, golden_kb):  # noqa: F811
     src = personal_with_history(golden_kb)
     old = git(src.root, "rev-parse", "HEAD~1:papers/" + f"{IDS['target']}.md").strip()
-    info = org.admin.create_kb("test", None, "hax", "HAX", "shared", ALICE, str(src.root))["import"]
-    dest = org.folder("hax")
+    info = org.admin.create_kb("test", None, "hall", "HALL", "shared", ALICE, str(src.root))["import"]
+    dest = org.folder("hall")
     assert info["history"] == "fresh"
     assert git(dest, "rev-list", "--all", "--count").strip() == "1"
     assert subprocess.run(["git", "-C", str(dest), "cat-file", "-e", old], capture_output=True).returncode != 0, \
@@ -147,10 +147,10 @@ def test_3_an_import_starts_a_fresh_history(org, golden_kb):  # noqa: F811
 def test_3_keep_history_is_refused_when_it_holds_personal_state(org, golden_kb):  # noqa: F811
     src = personal_with_history(golden_kb)
     with pytest.raises(KBError, match="reading block"):
-        org.admin.create_kb("test", None, "hax", "HAX", "shared", ALICE, str(src.root), keep_history=True)
-    assert org.admin.list_kbs() == [] and not org.folder("hax").exists()
+        org.admin.create_kb("test", None, "hall", "HALL", "shared", ALICE, str(src.root), keep_history=True)
+    assert org.admin.list_kbs() == [] and not org.folder("hall").exists()
     with pytest.raises(OpError, match="keep-history"):
-        org.admin.create_kb("test", None, "hax", "HAX", "shared", ALICE, str(src.root), api=True, keep_history=True)
+        org.admin.create_kb("test", None, "hall", "HALL", "shared", ALICE, str(src.root), api=True, keep_history=True)
 
 
 def test_3_keep_history_is_refused_after_a_committed_env_file(org, tmp_path):
@@ -241,14 +241,14 @@ def test_7_jobs_get_an_allowlisted_environment(tmp_path, db_url, server_env, clo
     o = org_with(tmp_path, db_url, worker_command=[sys.executable, str(script)], jobs={"pass_env": ["HTTPS_PROXY"]},
                  server={"job_database_url": restricted})
     close(o)
-    o.kb("hax", owner=ALICE)
-    job = o.as_user(ALICE).post("/kb/hax/api/jobs", json={"kind": "validate"}).json()
+    o.kb("hall", owner=ALICE)
+    job = o.as_user(ALICE).post("/kb/hall/api/jobs", json={"kind": "validate"}).json()
     assert o.worker.wait_idle(30)
     log = o.worker.log(o.worker.get(job["id"]))
     env = set(json.loads(log.strip().splitlines()[-1])["env"])
     assert "SOME_UNRELATED_SECRET" not in env and "ACADUS_SESSION_SECRET" not in env and "ACADUS_MODEL_KEY" not in env
     assert {"PATH", "HTTPS_PROXY", "ANTHROPIC_API_KEY", "ACADUS_SERVER_DB_URL", "ACADUS_SERVER_PROVIDER"} <= env
-    kb = o.admin.get_kb("hax")
+    kb = o.admin.get_kb("hall")
     run_env, _ = o.worker._env(hosting.open_kb(o.cfg, o.db, kb), kb)
     assert run_env["ACADUS_SERVER_DB_URL"] == restricted and set(run_env) <= {
         "PATH", "HOME", "LANG", "TZ", "HTTPS_PROXY", "ANTHROPIC_API_KEY", "ACADUS_PROGRESS", "ACADUS_SERVER_KB_ID",
@@ -273,7 +273,7 @@ def test_8_two_creators_of_one_slug_leave_the_winners_folder(org, monkeypatch):
 
     def go():
         try:
-            results.append(org.admin.create_kb("test", None, "hax", "HAX"))
+            results.append(org.admin.create_kb("test", None, "hall", "HALL"))
         except OpError as e:
             results.append(e.status)
     threads = [threading.Thread(target=go) for _ in range(2)]
@@ -282,47 +282,47 @@ def test_8_two_creators_of_one_slug_leave_the_winners_folder(org, monkeypatch):
     for t in threads:
         t.join()
     assert sorted(type(r).__name__ for r in results) == ["dict", "int"] and 409 in results
-    assert (org.folder("hax") / "acadus-kb.toml").is_file(), "the loser must not remove the winner's folder"
-    assert [k["slug"] for k in org.admin.list_kbs()] == ["hax"]
+    assert (org.folder("hall") / "acadus-kb.toml").is_file(), "the loser must not remove the winner's folder"
+    assert [k["slug"] for k in org.admin.list_kbs()] == ["hall"]
 
 
 # 9. Admin reads ------------------------------------------------------------------------------
 
 def test_9_admin_reads_without_a_grant_are_audited(org):
-    org.kb("hax", owner=ALICE)
+    org.kb("hall", owner=ALICE)
     root = org.root()
     for _ in range(3):
-        assert root.get("/kb/hax/api/papers").status_code == 200
+        assert root.get("/kb/hall/api/papers").status_code == 200
     rows = [a for a in org.admin.list_audit() if a["action"] == "admin.read"]
-    assert len(rows) == 1 and rows[0]["target"] == "hax" and rows[0]["detail"]["route"] == "/kb/{slug}/api/papers"
-    root.get("/kb/hax/api/info")
+    assert len(rows) == 1 and rows[0]["target"] == "hall" and rows[0]["detail"]["route"] == "/kb/{slug}/api/papers"
+    root.get("/kb/hall/api/info")
     assert len([a for a in org.admin.list_audit() if a["action"] == "admin.read"]) == 2
-    org.admin.add_grant("test", "hax", "user", "admin@localhost", "reader")
-    root.get("/kb/hax/api/concepts")
+    org.admin.add_grant("test", "hall", "user", "admin@localhost", "reader")
+    root.get("/kb/hall/api/concepts")
     assert len([a for a in org.admin.list_audit() if a["action"] == "admin.read"]) == 2, "no row with an own grant"
-    org.as_user(ALICE).get("/kb/hax/api/papers")
+    org.as_user(ALICE).get("/kb/hall/api/papers")
     assert len([a for a in org.admin.list_audit() if a["action"] == "admin.read"]) == 2
 
 
 # 10. Limits ----------------------------------------------------------------------------------
 
 def test_10_the_snapshot_is_built_once_per_commit(org, monkeypatch):
-    org.kb("hax", owner=ALICE)
+    org.kb("hall", owner=ALICE)
     calls = []
     real = hosting.snapshot
     monkeypatch.setattr(hosting, "snapshot", lambda *a, **k: calls.append(1) or real(*a, **k))
-    a = org.as_user(ALICE).get("/kb/hax/api/snapshot")
-    b = org.as_user(ALICE).get("/kb/hax/api/snapshot")
+    a = org.as_user(ALICE).get("/kb/hall/api/snapshot")
+    b = org.as_user(ALICE).get("/kb/hall/api/snapshot")
     assert a.status_code == b.status_code == 200 and a.content == b.content and len(calls) == 1
-    sha = git(org.folder("hax"), "rev-parse", "HEAD").strip()
-    assert [p.name for p in (org.cfg.snapshots_dir / "hax").iterdir()] == [f"{sha}.tar.gz"]
-    (org.folder("hax") / "briefs" / "b.md").write_text("# B\n")
-    git(org.folder("hax"), "add", "-A")
-    git(org.folder("hax"), "commit", "-qm", "b")
-    org.as_user(ALICE).get("/kb/hax/api/snapshot")
-    assert len(calls) == 2 and len(list((org.cfg.snapshots_dir / "hax").iterdir())) == 1, "older snapshots are removed"
-    org.admin.delete_kb("test", "hax")
-    assert not (org.cfg.snapshots_dir / "hax").exists()
+    sha = git(org.folder("hall"), "rev-parse", "HEAD").strip()
+    assert [p.name for p in (org.cfg.snapshots_dir / "hall").iterdir()] == [f"{sha}.tar.gz"]
+    (org.folder("hall") / "briefs" / "b.md").write_text("# B\n")
+    git(org.folder("hall"), "add", "-A")
+    git(org.folder("hall"), "commit", "-qm", "b")
+    org.as_user(ALICE).get("/kb/hall/api/snapshot")
+    assert len(calls) == 2 and len(list((org.cfg.snapshots_dir / "hall").iterdir())) == 1, "older snapshots are removed"
+    org.admin.delete_kb("test", "hall")
+    assert not (org.cfg.snapshots_dir / "hall").exists()
 
 
 def test_10_sign_in_is_rate_limited_per_address(tmp_path, db_url, server_env, close):
@@ -370,9 +370,9 @@ def test_10_a_job_past_its_timeout_is_killed(tmp_path, db_url, server_env, close
     script.write_text(SLEEPY)
     o = org_with(tmp_path, db_url, worker_command=[sys.executable, str(script)], jobs={"timeout_s": 1})
     close(o)
-    o.kb("hax", owner=ALICE)
+    o.kb("hall", owner=ALICE)
     t0 = time.time()
-    job = o.as_user(ALICE).post("/kb/hax/api/jobs", json={"kind": "validate"}).json()
+    job = o.as_user(ALICE).post("/kb/hall/api/jobs", json={"kind": "validate"}).json()
     assert o.worker.wait_idle(55) and time.time() - t0 < 50      # the script sleeps 60 s: only the kill ends it sooner
     row = o.worker.get(job["id"])
     assert row["status"] == "timed-out" and "timeout_s" in o.worker.log(row)

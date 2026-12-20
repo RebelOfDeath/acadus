@@ -39,13 +39,13 @@ const SESSION = { id: "session-20261019-aaaaaa", title: "S <b>x</b>", frontmatte
   suggestions: [{ proposal: "pp1", status: "open", turns: [1], patch: { type: "idea", title: "T1", statement: "S",
     grounding: [{ target: HOSTILE, relation: "supports", evidence: "a quote of enough words here", layer: "local" }] } }],
   turn_records: { 1: { dropped: [{ what: "grounding", label: "T1", target: "nowhere", reason: "the quote is not text the claim holds" }] } } };
-const UPSTREAM_IDEA = { id: "idea-up-aaaaaa", layer: "hax", frontmatter: { title: "Up", status: "draft", updated_at: "2026-01-01T00:00:00Z",
+const UPSTREAM_IDEA = { id: "idea-up-aaaaaa", layer: "hall", frontmatter: { title: "Up", status: "draft", updated_at: "2026-01-01T00:00:00Z",
     sources: [{ session: "session-20261001-zzzzzz", turns: [1] }], contributed_by: "a@x" },
   current: { version: 1, type: "idea", statement: "S", at: "2026-01-01T00:00:00Z", by: "a@x" }, versions: [], sections: { Notes: "" },
-  grounding: [{ target: "t-local", layer: "hax", relation: "supports", state: "accepted", evidence: "a quote of four words or more", kind: "concept", label: "Local one" },
-    { target: "t-third", layer: "hax/lab", relation: "supports", state: "accepted", evidence: "a quote of four words or more", kind: "concept", label: "Third one" }],
+  grounding: [{ target: "t-local", layer: "hall", relation: "supports", state: "accepted", evidence: "a quote of four words or more", kind: "concept", label: "Local one" },
+    { target: "t-third", layer: "hall/lab", relation: "supports", state: "accepted", evidence: "a quote of four words or more", kind: "concept", label: "Third one" }],
   suggested_grounding: [], source_sessions: {}, results: [], can: {},
-  links: [{ idea: "idea-base-bbbbbb", relation: "derived-from", layer: "hax", title: "Base", status: "draft", exists: true, missing: false }] };
+  links: [{ idea: "idea-base-bbbbbb", relation: "derived-from", layer: "hall", title: "Base", status: "draft", exists: true, missing: false }] };
 const CLAIM_PAPER = { id: "pap-claim", layer: null, frontmatter: { title: "P", authors: [], challenges: [], concepts: [], cites: [], related_work: [], delta: [], year: 2024, claims: [{ id: "pap-claim#c3", text: "claim three", kind: "finding", strength: "strong", evidence: "a quote", location: "p1" }],
     extraction: { status: "full", stages: { card: true } } }, sections: {}, also_in: [] };
 const BAD = '<img src=x onerror=alert(1)>';
@@ -111,7 +111,7 @@ async function visit(hash) {
   out.front = await visit("#/x/good");
   out.review = await visit("#/review");
   out.session = await visit("#/x/ideation/session/session-20261019-aaaaaa?turn=1");
-  out.upstreamIdea = await visit("#/x/ideation/idea/idea-up-aaaaaa?layer=hax");
+  out.upstreamIdea = await visit("#/x/ideation/idea/idea-up-aaaaaa?layer=hall");
   out.trajectory = await visit("#/x/ideation/idea/idea-t-aaaaaa/trajectory");
   out.resultPage = await visit("#/x/ideation/result/result-r-cccccc");
   out.lost = await new Promise((resolve) => {
@@ -123,7 +123,7 @@ async function visit(hash) {
   // a claim link opens its paper with that claim highlighted, and every core id links where main's href did
   const ui = ctx.AcadusExt.ui;
   out.claimHref = ui.href("pap-claim#c3", "claim");
-  out.claimHrefLayer = ui.href("pap-claim#c3", "claim", "hax");
+  out.claimHrefLayer = ui.href("pap-claim#c3", "claim", "hall");
   out.claimHrefHostile = ui.href(HOSTILE, "claim");
   const mainHref = (id, kind, layer) => {
     const lq = layer && layer !== "local" ? `layer=${encodeURIComponent(layer)}` : "";
@@ -135,7 +135,7 @@ async function visit(hash) {
   out.hrefDiffs = [];
   for (const [id, kind] of [["lovelace2024trust-5nqmw5", "paper"], ["trust-calibration", "concept"], ["over-reliance", "challenge"], ["lovelace2024trust-5nqmw5#c1", "claim"],
       ["smith2020x-abc123#c12", "claim"], ["a.b_c-d#c7", "claim"]]) {
-    for (const layer of [undefined, "local", "hax", "hax/lab"]) {
+    for (const layer of [undefined, "local", "hall", "hall/lab"]) {
       const want = mainHref(id, kind, layer === undefined ? "" : layer), got = ui.href(id, kind, layer === undefined ? "" : layer);
       if (want !== got) out.hrefDiffs.push([id, kind, layer, want, got]);
     }

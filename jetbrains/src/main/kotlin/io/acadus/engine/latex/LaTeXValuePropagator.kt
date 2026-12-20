@@ -82,33 +82,45 @@ class LaTeXValuePropagator(private val project: Project) {
     }
 
     companion object {
+        private val ESCAPES = mapOf(
+            '\\' to "\\textbackslash ",
+            '%' to "\\%",
+            '$' to "\\$",
+            '#' to "\\#",
+            '&' to "\\&",
+            '_' to "\\_",
+            '{' to "\\{",
+            '}' to "\\}",
+            '~' to "\\textasciitilde{}",
+            '^' to "\\textasciicircum{}",
+        )
+
+        /**
+         * Alternatives are tried left to right at each position. `\textbackslash\{\}` is what earlier versions
+         * wrote for a backslash (LaTeX prints it as `\{}`); reading it keeps those files readable.
+         */
+        private val UNESCAPE =
+            Regex("""\\textbackslash\\\{\\\}|\\textbackslash\{\}|\\textasciitilde\{\}|\\textasciicircum\{\}|\\textbackslash |\\[%$#&_{}]""")
+
+        /**
+         * A value as LaTeX text. A backslash is written as `\textbackslash ` (the space ends the control word and
+         * TeX skips it). One pass over the characters keeps the other replacements from touching it.
+         */
         fun escapeForLaTeX(value: String): String {
-            return value
-                .replace("\\", "\\textbackslash{}")
-                .replace("%", "\\%")
-                .replace("$", "\\$")
-                .replace("#", "\\#")
-                .replace("&", "\\&")
-                .replace("_", "\\_")
-                .replace("{", "\\{")
-                .replace("}", "\\}")
-                .replace("~", "\\textasciitilde{}")
-                .replace("^", "\\textasciicircum{}")
-                .replace("\\textbackslash{}", "\\textbackslash ")
+            val out = StringBuilder(value.length + 8)
+            for (c in value) out.append(ESCAPES[c] ?: c)
+            return out.toString()
         }
 
-        fun unescapeFromLaTeX(value: String): String {
-            return value
-                .replace("\\%", "%")
-                .replace("\\$", "$")
-                .replace("\\#", "#")
-                .replace("\\&", "&")
-                .replace("\\_", "_")
-                .replace("\\{", "{")
-                .replace("\\}", "}")
-                .replace("\\textasciitilde{}", "~")
-                .replace("\\textasciicircum{}", "^")
-                .replace("\\textbackslash ", "\\")
-        }
+        /** Reverses [escapeForLaTeX] in one pass. */
+        fun unescapeFromLaTeX(value: String): String =
+            UNESCAPE.replace(value) { m ->
+                when (m.value) {
+                    "\\textbackslash\\{\\}", "\\textbackslash{}", "\\textbackslash " -> "\\"
+                    "\\textasciitilde{}" -> "~"
+                    "\\textasciicircum{}" -> "^"
+                    else -> m.value.substring(1)
+                }
+            }
     }
 }

@@ -6,7 +6,7 @@ metadata:
     app.kubernetes.io/name: acadus-kb
 spec:
   parentRefs:
-    # The Gateway to attach to; its namespace must allow routes from hax.
+    # The Gateway to attach to; its namespace must allow routes from hall.
     - name: gateway
       namespace: istio-system
       sectionName: https

@@ -49,7 +49,7 @@ near_hit_jaccard = 0.80             # text similarity that makes a paper a near 
 |---|---|---|
 | `cache.backend` | `none` | `folder` keeps records as files in a directory; `server` uses the org server's cache over HTTP ([below](#the-server-backend)). A value this version does not know produces a warning and the sync carries on without the cache. Knowledge bases hosted on the org server use the server's cache without this key ([below](#hosted-knowledge-bases)) |
 | `cache.path` | `""` | The folder backend's directory. `~` is expanded; a relative path is relative to the knowledge base |
-| `cache.url` | `""` | The server backend's address: the org server's base URL (an address such as `https://kb.example.org/kb/hax` is cut back to the host). `https://` only, except for a loopback address |
+| `cache.url` | `""` | The server backend's address: the org server's base URL (an address such as `https://kb.example.org/kb/hall` is cut back to the host). `https://` only, except for a loopback address |
 | `cache.token_env` | `""` | The server backend: the name of the environment variable that holds a personal access token (`ACADUS_TOKEN` when empty). The token is never read from the config file |
 | `cache.publish` | `true` | Publish every card this knowledge base pays for. Applies only when a backend is set. Set it to `false` for a read-only cache |
 | `cache.near_hit` | `ask` | The policy for near hits: `ask`, `verify`, or `off` (see [Near hits](#near-hits)). A paper's own card follows `card.on_text_change` |

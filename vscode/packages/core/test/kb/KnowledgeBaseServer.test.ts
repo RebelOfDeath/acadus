@@ -89,7 +89,7 @@ describe('KnowledgeBaseService without a server', () => {
 
     await writeFile(
       path.join(root, 'acadus-kb.toml'),
-      '[kb]\nname = "x"\n\n[[upstreams]]\nname = "hax"\nurl = "https://kb.example.org/kb/hax"\n',
+      '[kb]\nname = "x"\n\n[[upstreams]]\nname = "hall"\nurl = "https://kb.example.org/kb/hall"\n',
     );
 
     expect(await t.kb.needsServerFeatures()).toBe(true);
@@ -114,13 +114,13 @@ describe('KnowledgeBaseService subscriptions and tokens', () => {
     const t = await signedIn(server);
     const root = await t.kb.create();
 
-    const added = await t.kb.subscribe(server.url, kbs('hax', 'research-commons'));
+    const added = await t.kb.subscribe(server.url, kbs('hall', 'research-commons'));
 
     const envName = KbServers.tokenEnv(server.url);
-    expect(added.map((u) => u.name)).toEqual(['hax', 'research-commons']);
+    expect(added.map((u) => u.name)).toEqual(['hall', 'research-commons']);
     const text = await toml(t);
     expect(text).toContain(
-      `[[upstreams]]\nname = "hax"\nurl = "${server.url}/kb/hax"\ntoken_env = "${envName}"`,
+      `[[upstreams]]\nname = "hall"\nurl = "${server.url}/kb/hall"\ntoken_env = "${envName}"`,
     );
     expect((await t.fake.calls()).some((c) => c.includes('upstreams'))).toBe(true);
 
@@ -128,12 +128,12 @@ describe('KnowledgeBaseService subscriptions and tokens', () => {
 
     expect(result.ok).toBe(true);
     expect(pulls.map((p) => [p.name, p.status])).toEqual([
-      ['hax', 'pulled'],
+      ['hall', 'pulled'],
       ['research-commons', 'pulled'],
     ]);
     expect((await t.fake.environments()).at(-1)).toEqual({ [envName]: FAKE_KB_TOKEN });
     expect((await t.kb.status()).upstreams.map((s) => s.upstream.name)).toEqual([
-      'hax',
+      'hall',
       'research-commons',
     ]);
 
@@ -151,7 +151,7 @@ describe('KnowledgeBaseService subscriptions and tokens', () => {
     const server = await fakeServer();
     const t = await signedIn(server);
     await t.kb.create();
-    await t.kb.subscribe(server.url, kbs('hax'));
+    await t.kb.subscribe(server.url, kbs('hall'));
 
     await t.kb.planSync();
     await t.kb.probe();
@@ -167,10 +167,10 @@ describe('KnowledgeBaseService subscriptions and tokens', () => {
     const server = await fakeServer();
     const t = await signedIn(server);
     await t.kb.create();
-    await t.kb.subscribe(server.url, kbs('hax', 'research-commons'));
+    await t.kb.subscribe(server.url, kbs('hall', 'research-commons'));
 
-    expect(await t.kb.subscribe(server.url, kbs('hax'))).toEqual([]);
-    await t.kb.unsubscribe(['hax']);
+    expect(await t.kb.subscribe(server.url, kbs('hall'))).toEqual([]);
+    await t.kb.unsubscribe(['hall']);
 
     expect(KbUpstreams.parse(await toml(t)).map((u) => u.name)).toEqual(['research-commons']);
     expect((await t.kb.subscriptionsOn(server.url)).map((u) => u.name)).toEqual([
@@ -187,10 +187,10 @@ describe('KnowledgeBaseService subscriptions and tokens', () => {
     const server = await fakeServer();
     const t = await signedIn(server);
     await t.kb.create();
-    await t.kb.subscribe(server.url, kbs('hax'));
+    await t.kb.subscribe(server.url, kbs('hall'));
     await writeFile(
       path.join(t.root, 'literature', 'acadus-kb.toml'),
-      (await toml(t)) + '\n[[upstreams]]\nname = "other"\nurl = "https://kb.example.org/kb/hax"\n',
+      (await toml(t)) + '\n[[upstreams]]\nname = "other"\nurl = "https://kb.example.org/kb/hall"\n',
     );
     const more = await t.kb.subscribe(server.url, kbs('research-commons'));
     expect(more.map((u) => u.name)).toEqual(['research-commons']);
@@ -202,7 +202,7 @@ describe('KnowledgeBaseService subscriptions and tokens', () => {
     await t.kb.create();
     const before = await toml(t);
 
-    const error = await failure(t.kb.subscribe(server.url, kbs('hax', 'reject-me')));
+    const error = await failure(t.kb.subscribe(server.url, kbs('hall', 'reject-me')));
 
     expect(error.message).toContain('was undone');
     expect(error.message).toContain('reject-me');
@@ -213,21 +213,21 @@ describe('KnowledgeBaseService subscriptions and tokens', () => {
     const server = await fakeServer();
     const t = await signedIn(server);
     await t.kb.create();
-    await t.kb.subscribe(server.url, kbs('hax'));
-    // reject-me stays in the file, so the check after the removal of hax fails.
+    await t.kb.subscribe(server.url, kbs('hall'));
+    // reject-me stays in the file, so the check after the removal of hall fails.
     await writeFile(
       path.join(t.root, 'literature', 'acadus-kb.toml'),
       (await toml(t)) + '\n[[upstreams]]\nname = "reject-me"\npath = "../x"\n',
     );
     const before = await toml(t);
-    expect((await failure(t.kb.unsubscribe(['hax']))).message).toContain('was undone');
+    expect((await failure(t.kb.unsubscribe(['hall']))).message).toContain('was undone');
     expect(await toml(t)).toBe(before);
   });
 
   it('refuses a subscription to a plain http remote server', async () => {
     const t = await kbWorkspace({ fake: { version: '2.0.0' } });
     await t.kb.create();
-    const error = await failure(t.kb.subscribe('http://kb.example.org', kbs('hax')));
+    const error = await failure(t.kb.subscribe('http://kb.example.org', kbs('hall')));
     expect(error.message).toContain('plain http');
     expect(await toml(t)).not.toContain('upstreams');
   });
@@ -236,14 +236,14 @@ describe('KnowledgeBaseService subscriptions and tokens', () => {
     const old = await kbWorkspace({ fake: { version: '1.1.0' } });
     await old.kb.create();
     expect(
-      (await failure(old.kb.subscribe('https://kb.example.org', kbs('hax')))).message,
+      (await failure(old.kb.subscribe('https://kb.example.org', kbs('hall')))).message,
     ).toContain('2.0.0');
 
     const t = await kbWorkspace({ fake: { version: '2.0.0' } });
     await useConnection(t, 'command');
     await t.settings.update('acadus.knowledgeBase.command', await t.fake.via(), 'workspace');
     // A command connection has no folder to edit.
-    expect((await failure(t.kb.subscribe('https://kb.example.org', kbs('hax')))).message).toContain(
+    expect((await failure(t.kb.subscribe('https://kb.example.org', kbs('hall')))).message).toContain(
       'no local folder',
     );
   });
@@ -257,14 +257,14 @@ describe('KnowledgeBaseService subscriptions and tokens', () => {
       path.join(root, 'acadus-kb.toml'),
       '# mine\r\n[kb]\r\nname = "x"  # n\r\n\r\n[federation]\r\nupstreams_max_mb = 200\r\n',
     );
-    await t.kb.subscribe(server.url, kbs('hax'));
+    await t.kb.subscribe(server.url, kbs('hall'));
     const text = await toml(t);
     expect(
       text.startsWith(
         '# mine\r\n[kb]\r\nname = "x"  # n\r\n\r\n[federation]\r\nupstreams_max_mb = 200\r\n',
       ),
     ).toBe(true);
-    await t.kb.unsubscribe(['hax']);
+    await t.kb.unsubscribe(['hall']);
     expect(await toml(t)).toBe(
       '# mine\r\n[kb]\r\nname = "x"  # n\r\n\r\n[federation]\r\nupstreams_max_mb = 200\r\n',
     );
@@ -275,13 +275,13 @@ describe('KnowledgeBaseService subscriptions and tokens', () => {
     await t.kb.create();
     await writeFile(
       path.join(t.root, 'literature', 'acadus-kb.toml'),
-      '[kb]\nname = "x"\n\n[[upstreams]]\nname = "hax"\nurl = "https://kb.example.org/kb/hax"\ntoken_env = "ACADUS_PAT_KB_EXAMPLE_ORG"\n',
+      '[kb]\nname = "x"\n\n[[upstreams]]\nname = "hall"\nurl = "https://kb.example.org/kb/hall"\ntoken_env = "ACADUS_PAT_KB_EXAMPLE_ORG"\n',
     );
 
     const error = await failure(t.kb.pull());
 
     expect(error.message).toContain(
-      "not signed in to https://kb.example.org, which 'hax' comes from",
+      "not signed in to https://kb.example.org, which 'hall' comes from",
     );
     expect((await t.fake.calls()).some((c) => c.includes('pull'))).toBe(false);
   });
@@ -293,9 +293,9 @@ describe('KnowledgeBaseService subscriptions and tokens', () => {
     expect((await failure(t.kb.pull())).message).toBe(
       'This knowledge base has no subscriptions. Subscribe to shared knowledge bases with the command "Acadus: Update Knowledge Base Subscriptions".',
     );
-    await t.kb.subscribe(server.url, kbs('hax', 'research-commons'));
+    await t.kb.subscribe(server.url, kbs('hall', 'research-commons'));
     expect((await failure(t.kb.pull('nope'))).message).toBe(
-      "No subscription named 'nope'. Subscribed: hax, research-commons.",
+      "No subscription named 'nope'. Subscribed: hall, research-commons.",
     );
   });
 
@@ -303,10 +303,10 @@ describe('KnowledgeBaseService subscriptions and tokens', () => {
     const server = await fakeServer();
     const t = await signedIn(server);
     await t.kb.create();
-    await t.kb.subscribe(server.url, kbs('hax', 'research-commons'));
-    const { pulls } = await t.kb.pull('hax');
-    expect(pulls.map((p) => p.name)).toEqual(['hax']);
-    expect((await t.fake.calls()).at(-1)?.slice(-2)).toEqual(['pull', 'hax']);
+    await t.kb.subscribe(server.url, kbs('hall', 'research-commons'));
+    const { pulls } = await t.kb.pull('hall');
+    expect(pulls.map((p) => p.name)).toEqual(['hall']);
+    expect((await t.fake.calls()).at(-1)?.slice(-2)).toEqual(['pull', 'hall']);
   });
 
   it('only passes a token for a server the user signed in to', async () => {
@@ -316,10 +316,10 @@ describe('KnowledgeBaseService subscriptions and tokens', () => {
     await writeFile(
       path.join(t.root, 'literature', 'acadus-kb.toml'),
       '[kb]\nname = "x"\n' +
-        `\n[[upstreams]]\nname = "mine"\nurl = "${server.url}/kb/hax"\ntoken_env = "MINE"\n` +
-        '\n[[upstreams]]\nname = "theirs"\nurl = "https://evil.example.org/kb/hax"\ntoken_env = "THEIRS"\n' +
+        `\n[[upstreams]]\nname = "mine"\nurl = "${server.url}/kb/hall"\ntoken_env = "MINE"\n` +
+        '\n[[upstreams]]\nname = "theirs"\nurl = "https://evil.example.org/kb/hall"\ntoken_env = "THEIRS"\n' +
         '\n[[upstreams]]\nname = "folder"\npath = "../x"\ntoken_env = "FOLDER"\n' +
-        '\n[[upstreams]]\nname = "plain"\nurl = "http://kb.example.org/kb/hax"\ntoken_env = "PLAIN"\n',
+        '\n[[upstreams]]\nname = "plain"\nurl = "http://kb.example.org/kb/hall"\ntoken_env = "PLAIN"\n',
     );
     await accounts(t).signedIn('http://kb.example.org', 'a@b.test');
     await accounts(t).storePat('http://kb.example.org', 'plain-token');
@@ -331,14 +331,14 @@ describe('KnowledgeBaseService subscriptions and tokens', () => {
     const server = await fakeServer();
     const t = await signedIn(server);
     await t.kb.create();
-    await t.kb.subscribe(server.url, kbs('hax'));
+    await t.kb.subscribe(server.url, kbs('hall'));
     const envFirst = await t.kb.tokenEnvironment();
     // A second personal knowledge base in the same project (another folder, linked).
     const second = await tempDir('second-kb-');
     await writeFile(path.join(second, 'acadus-kb.toml'), '[kb]\nname = "Second"\n');
     await t.kb.link(second);
     expect(await t.kb.upstreams()).toEqual([]);
-    await t.kb.subscribe(server.url, kbs('hax', 'research-commons'));
+    await t.kb.subscribe(server.url, kbs('hall', 'research-commons'));
     const envSecond = await t.kb.tokenEnvironment();
     await t.kb.pull();
 
@@ -353,7 +353,7 @@ describe('KnowledgeBaseService subscriptions and tokens', () => {
       KbUpstreams.parse(await readFile(path.join(second, 'acadus-kb.toml'), 'utf8')).map(
         (u) => u.name,
       ),
-    ).toEqual(['hax', 'research-commons']);
+    ).toEqual(['hall', 'research-commons']);
   });
 });
 
@@ -455,7 +455,7 @@ describe('pull outcomes', () => {
     const server = await fakeServer();
     const t = await signedIn(server);
     await t.kb.create();
-    await t.kb.subscribe(server.url, kbs('hax'));
+    await t.kb.subscribe(server.url, kbs('hall'));
 
     await t.fake.pullMode('stale401');
     const refused = await t.kb.pull();
@@ -465,7 +465,7 @@ describe('pull outcomes', () => {
     expect(await accounts(t).resolvePat(server.url)).toBe(FAKE_KB_TOKEN);
 
     await t.fake.pullMode('ok');
-    expect((await t.kb.pull('hax')).result.ok).toBe(true);
+    expect((await t.kb.pull('hall')).result.ok).toBe(true);
     expect(accounts(t).isRejected(server.url)).toBe(false);
   });
 
@@ -473,7 +473,7 @@ describe('pull outcomes', () => {
     const server = await fakeServer();
     const t = await signedIn(server);
     await t.kb.create();
-    await t.kb.subscribe(server.url, kbs('hax'));
+    await t.kb.subscribe(server.url, kbs('hall'));
 
     await t.fake.pullMode('offline');
     const { result, pulls } = await t.kb.pull();
@@ -487,7 +487,7 @@ describe('pull outcomes', () => {
     const server = await fakeServer();
     const t = await signedIn(server);
     await t.kb.create();
-    await t.kb.subscribe(server.url, kbs('hax'));
+    await t.kb.subscribe(server.url, kbs('hall'));
     await accounts(t).markRejected(server.url);
     await t.fake.pullMode('offline');
     await t.kb.pull();
@@ -571,7 +571,7 @@ describe('server connection', () => {
   ): Promise<KbTestWorkspace> {
     const t = await signedIn(server, {}, token);
     await useConnection(t, 'server');
-    await t.settings.update('acadus.knowledgeBase.serverSlug', 'hax', 'workspace');
+    await t.settings.update('acadus.knowledgeBase.serverSlug', 'hall', 'workspace');
     return t;
   }
 
@@ -583,11 +583,11 @@ describe('server connection', () => {
     const hosted = t.kb.defaultHosted() as HostedKb;
 
     expect(status.present).toBe(true);
-    expect(status.name).toBe('hax');
-    expect(status.location).toBe(`${server.url}/kb/hax`);
+    expect(status.name).toBe('hall');
+    expect(status.location).toBe(`${server.url}/kb/hall`);
     expect(status.connection.kind).toBe('server');
     expect(await t.kb.hostedKbs()).toEqual([hosted]);
-    expect(hostedKbUrl(hosted)).toBe(`${server.url}/kb/hax`);
+    expect(hostedKbUrl(hosted)).toBe(`${server.url}/kb/hall`);
     expect(await t.kb.hostedAccess(hosted)).toBe(FAKE_KB_TOKEN);
     expect((await failure(t.kb.sync())).message).toContain('hosted on a server');
     expect((await failure(t.kb.link(t.root))).message).toContain('server connection');
@@ -608,7 +608,7 @@ describe('server connection', () => {
     const server = await fakeServer([]);
     const t = await signedIn(server, {}, 'acadus_pat_0000000000aa_expired');
     const error = await failure(
-      t.kb.hostedAccess({ server: server.url, slug: 'hax', name: 'hax' }),
+      t.kb.hostedAccess({ server: server.url, slug: 'hall', name: 'hall' }),
     );
     expect(error.message).toContain('rejected the access token');
     expect(accounts(t).isRejected(server.url)).toBe(true);
@@ -617,11 +617,11 @@ describe('server connection', () => {
   it('needs a sign-in and an address that may carry a token', async () => {
     const t = await kbWorkspace({ fake: { version: '2.0.0' } });
     const error = await failure(
-      t.kb.hostedAccess({ server: 'https://kb.example.org', slug: 'hax', name: 'hax' }),
+      t.kb.hostedAccess({ server: 'https://kb.example.org', slug: 'hall', name: 'hall' }),
     );
     expect(error.message).toContain('You are not signed in to https://kb.example.org');
     const plain = await failure(
-      t.kb.hostedAccess({ server: 'http://kb.example.org', slug: 'hax', name: 'hax' }),
+      t.kb.hostedAccess({ server: 'http://kb.example.org', slug: 'hall', name: 'hall' }),
     );
     expect(plain.message).toContain('plain http');
   });
@@ -630,13 +630,13 @@ describe('server connection', () => {
     const server = await fakeServer();
     const t = await signedIn(server);
     await t.kb.create();
-    await t.kb.subscribe(server.url, kbs('hax'));
-    expect(await t.kb.hostedKbs()).toEqual([{ server: server.url, slug: 'hax', name: 'hax' }]);
+    await t.kb.subscribe(server.url, kbs('hall'));
+    expect(await t.kb.hostedKbs()).toEqual([{ server: server.url, slug: 'hall', name: 'hall' }]);
 
     await writeFile(
       path.join(t.root, 'literature', 'acadus-kb.toml'),
       (await toml(t)) +
-        `\n[[upstreams]]\nname = "again"\nurl = "${server.url}/kb/hax/"\n\n[[upstreams]]\nname = "lab"\npath = "../lab"\n`,
+        `\n[[upstreams]]\nname = "again"\nurl = "${server.url}/kb/hall/"\n\n[[upstreams]]\nname = "lab"\npath = "../lab"\n`,
     );
     expect(await t.kb.hostedKbs()).toHaveLength(1);
   });
@@ -647,9 +647,9 @@ describe('server connection', () => {
     await t.kb.create();
     await t.kb.subscribe(server.url, kbs('research-commons'));
     await useConnection(t, 'server');
-    await t.settings.update('acadus.knowledgeBase.serverSlug', 'hax', 'workspace');
+    await t.settings.update('acadus.knowledgeBase.serverSlug', 'hall', 'workspace');
     // A server connection reads no upstreams of a folder, so only its own knowledge base is listed.
-    expect((await t.kb.hostedKbs()).map((k) => k.slug)).toEqual(['hax']);
+    expect((await t.kb.hostedKbs()).map((k) => k.slug)).toEqual(['hall']);
   });
 
   it('registers hosted agents with a variable name and not the token', async () => {
@@ -672,7 +672,7 @@ describe('server connection', () => {
         '--transport',
         'http',
         'acadus-kb',
-        `${server.url}/kb/hax/mcp`,
+        `${server.url}/kb/hall/mcp`,
         '--header',
         `Authorization: Bearer \${${env}}`,
       ],
@@ -681,7 +681,7 @@ describe('server connection', () => {
     expect(JSON.stringify(calls)).not.toContain(FAKE_KB_TOKEN);
     expect(steps.join('\n')).not.toContain(FAKE_KB_TOKEN);
     expect(steps).toEqual([
-      `claude mcp add --scope local --transport http acadus-kb ${server.url}/kb/hax/mcp (the header names \${${env}}, not the token)`,
+      `claude mcp add --scope local --transport http acadus-kb ${server.url}/kb/hall/mcp (the header names \${${env}}, not the token)`,
       `Set ${env} to your access token in the environment Claude Code starts in; Claude Code reads it when it connects.`,
     ]);
     expect(t.platform.state.get('acadus.kb.agentsConnected')).toEqual({
@@ -703,7 +703,7 @@ describe('server connection', () => {
     const error = await failure(t.kb.connectAgents());
     const env = KbServers.tokenEnv(server.url);
     expect(error.message).toBe(
-      `Claude Code was not reachable, so the server was not registered. Once \`claude\` is on PATH, run: claude mcp add --scope local --transport http acadus-kb ${server.url}/kb/hax/mcp --header 'Authorization: Bearer $${env}'`,
+      `Claude Code was not reachable, so the server was not registered. Once \`claude\` is on PATH, run: claude mcp add --scope local --transport http acadus-kb ${server.url}/kb/hall/mcp --header 'Authorization: Bearer $${env}'`,
     );
     expect(t.platform.state.get('acadus.kb.agentsConnected').path).toBe('');
 
@@ -724,7 +724,7 @@ describe('server connection', () => {
       "Set the server address and the knowledge base's slug in Settings first.",
     );
     await t.settings.update('acadus.knowledgeBase.serverUrl', 'http://kb.example.org', 'workspace');
-    await t.settings.update('acadus.knowledgeBase.serverSlug', 'hax', 'workspace');
+    await t.settings.update('acadus.knowledgeBase.serverSlug', 'hall', 'workspace');
     expect((await failure(t.kb.connectAgents())).message).toContain('plain http');
   });
 
@@ -745,7 +745,7 @@ describe('contribute', () => {
     await t.kb.create();
 
     expect(await t.kb.contributeSupported()).toBe(false);
-    const error = await failure(t.kb.contribute('paper', 'x2024y-abc', 'hax', false));
+    const error = await failure(t.kb.contribute('paper', 'x2024y-abc', 'hall', false));
 
     expect(error.message).toContain('does not have the `contribute` command');
     expect(error.message).toContain('2.0.0');
@@ -758,10 +758,10 @@ describe('contribute', () => {
     const server = await fakeServer();
     const t = await signedIn(server, { fake: { version: '2.0.0', contribute: true } });
     await t.kb.create();
-    await t.kb.subscribe(server.url, kbs('hax'));
+    await t.kb.subscribe(server.url, kbs('hall'));
 
     expect(await t.kb.contributeSupported()).toBe(true);
-    const res = await t.kb.contribute('paper', 'x2024y-abc', 'hax', true);
+    const res = await t.kb.contribute('paper', 'x2024y-abc', 'hall', true);
 
     expect(res.ok).toBe(true);
     const call = (await t.fake.calls()).at(-1);
@@ -770,7 +770,7 @@ describe('contribute', () => {
       'paper',
       'x2024y-abc',
       '--to',
-      'hax',
+      'hall',
       '--team-notes',
     ]);
     expect((await t.fake.environments()).at(-1)).toEqual({
@@ -779,7 +779,7 @@ describe('contribute', () => {
     expect(JSON.stringify(await t.fake.calls())).not.toContain(FAKE_KB_TOKEN);
 
     // Team notes are for papers only.
-    await t.kb.contribute('concept', 'trust', 'hax', true);
+    await t.kb.contribute('concept', 'trust', 'hall', true);
     expect((await t.fake.calls()).at(-1)).not.toContain('--team-notes');
   });
 
@@ -787,24 +787,24 @@ describe('contribute', () => {
     const server = await fakeServer();
     const t = await signedIn(server, { fake: { version: '2.0.0', contribute: true } });
     await t.kb.create();
-    await t.kb.subscribe(server.url, kbs('hax'));
+    await t.kb.subscribe(server.url, kbs('hall'));
 
-    expect((await failure(t.kb.contribute('mapping', 'x', 'hax', false))).message).toBe(
+    expect((await failure(t.kb.contribute('mapping', 'x', 'hall', false))).message).toBe(
       "Contribute a 'paper' or a 'concept', not 'mapping'.",
     );
-    expect((await failure(t.kb.contribute('paper', '  ', 'hax', false))).message).toBe(
+    expect((await failure(t.kb.contribute('paper', '  ', 'hall', false))).message).toBe(
       'Pass the id of the paper to contribute.',
     );
     expect((await failure(t.kb.contribute('paper', 'x', 'other', false))).message).toBe(
-      "This knowledge base does not subscribe to 'other'. Subscribed: hax.",
+      "This knowledge base does not subscribe to 'other'. Subscribed: hall.",
     );
   });
 
   it('says "none" when nothing is subscribed', async () => {
     const t = await kbWorkspace({ fake: { version: '2.0.0', contribute: true } });
     await t.kb.create();
-    expect((await failure(t.kb.contribute('paper', 'x', 'hax', false))).message).toBe(
-      "This knowledge base does not subscribe to 'hax'. Subscribed: none.",
+    expect((await failure(t.kb.contribute('paper', 'x', 'hall', false))).message).toBe(
+      "This knowledge base does not subscribe to 'hall'. Subscribed: none.",
     );
   });
 
@@ -812,14 +812,14 @@ describe('contribute', () => {
     const server = await fakeServer();
     const t = await signedIn(server, { fake: { version: '2.0.0', contribute: true } });
     await t.kb.create();
-    await t.kb.subscribe(server.url, kbs('hax'));
+    await t.kb.subscribe(server.url, kbs('hall'));
     const refusing = await writeFakeCli(path.join(t.toolDir, 'r'), 'acadus-kb', {
       body: `if (args[0] === '--version') { process.stdout.write('acadus-kb 2.0.0\\n'); process.exit(0); } if (args[1] === '--help') process.exit(0);`,
       stdout: '{"status": "failure", "reason": "server answered 401"}\n',
       exitCode: 1,
     });
     t.settings.setRaw('acadus.knowledgeBase.executablePath', refusing.path, 'user');
-    const res = await t.kb.contribute('paper', 'x', 'hax', false);
+    const res = await t.kb.contribute('paper', 'x', 'hall', false);
     expect(res.ok).toBe(false);
     expect(accounts(t).isRejected(server.url)).toBe(true);
   });

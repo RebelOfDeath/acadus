@@ -51,15 +51,15 @@ access was lost carries a "access lost" tag with the date, and one whose last
 pull failed says so. A Layer filter next to the reading and text filters
 limits the list to `local` or one upstream (the default is all of them), and
 its counts follow the papers shown from each layer. Each row has a badge for
-its layer, and a paper that another layer holds as well says "also in hax" with
+its layer, and a paper that another layer holds as well says "also in hall" with
 a link to that copy.
 
 ![The Papers view with subscriptions, a layer filter, badges, and "also in"](../../images/kb/federation-papers.png)
 
 Search (`/`) badges each hit the same way. An upstream's paper opens at
-`#/paper/<id>?layer=hax`, and every link inside that page (concepts,
+`#/paper/<id>?layer=hall`, and every link inside that page (concepts,
 challenges, related papers, claims) stays in the layer. The reading buttons mark
-the paper in your own overlay, "Your notes" shows `overlay/notes/hax/<id>.md`,
+the paper in your own overlay, "Your notes" shows `overlay/notes/hall/<id>.md`,
 and the team's own notes from the upstream are shown separately. "Copy into my
 KB" first shows what the copy will do, whether the card can come from the
 upstream and what a card made here would cost, then runs `acadus-kb copy`, and

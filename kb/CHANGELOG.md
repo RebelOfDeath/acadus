@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+### Citation check
+
+- `acadus-kb cite-check FILE.bib` checks each entry of a BibTeX file against Crossref, OpenAlex and arXiv, by DOI, arXiv id or a close title match, and reports `verified`, `mismatch`, `not_found` or `skipped` with the fields that differ. When the folder belongs to a knowledge base, it also says whether the paper is in it. Options: `--json`, `-q`, `--offline`, `--timeout`, `--only KEY`. The exit code is 1 when an entry is a `mismatch` or `not_found`.
+- The read-only MCP tool `cite_check` runs the same check for an agent, on a path to a `.bib` file or on BibTeX text.
+- Answers are cached on disk, requests are paced per host, and `ACADUS_KB_MAILTO` or `sources.email` sets the contact address that Crossref and OpenAlex ask for.
+- It replaces the ARS check, which was under a license that does not allow commercial use.
+
+### Changed
+
+- The package is licensed under Apache-2.0. The copyright holder is Roham Koohestani and the Acadus contributors, and `NOTICE` at the repository root records that Acadus was first developed at JetBrains Research.
+- The project moved into the Acadus monorepo (`github.com/RebelOfDeath/acadus`, folder `kb/`). Documentation links point to https://acadus.io.
+- The Claude Code plugin and the `acadus-kb` skill moved from `kb/.claude-plugin` and `kb/skills` to `claude/acadus-kb`, and are published through the `acadus` Claude Code marketplace (`/plugin install acadus-kb@acadus`).
+- The sample knowledge base in the Kubernetes overlay, tests and reference pages is called `hall`, and the overlay folder is `deploy/k8s/overlays/hall`.
+
 ### Clearer errors when `--kb` names no knowledge base
 
 - The error names the path as it was given (for example a symlink in an MCP config) and, when it differs, the directory it resolves to.

@@ -132,7 +132,7 @@ describe('signing out of a knowledge base server (ACT-108)', () => {
     await accounts(t).signedIn(server.url, 'alice@example.org');
     await writeFile(
       path.join(t.root, 'literature', 'acadus-kb.toml'),
-      `[kb]\nname = "t"\n\n[[upstreams]]\nname = "hax"\nurl = "${server.url}/kb/hax"\n`,
+      `[kb]\nname = "t"\n\n[[upstreams]]\nname = "hall"\nurl = "${server.url}/kb/hall"\n`,
     );
     t.prompts.willConfirm(true);
 
@@ -140,7 +140,7 @@ describe('signing out of a knowledge base server (ACT-108)', () => {
 
     expect(await accounts(t).resolvePat(server.url)).toBeUndefined();
     expect(accounts(t).all()).toEqual([]);
-    expect(await toml(t)).toContain('name = "hax"');
+    expect(await toml(t)).toContain('name = "hall"');
     expect(t.prompts.callsOf('confirm')[0]?.args).toMatchObject({ level: 'danger' });
   });
 
@@ -172,7 +172,7 @@ describe('the subscriptions of a knowledge base (ACT-108)', () => {
     expect(await manageSubscriptions(t.workspace)).toBe(true);
 
     const text = await toml(t);
-    expect(text).toContain(`url = "${server.url}/kb/hax"`);
+    expect(text).toContain(`url = "${server.url}/kb/hall"`);
     expect(text).toContain(`url = "${server.url}/kb/research-commons"`);
     expect(lastMessage(t)).toBe(
       'Literature Knowledge Base: Subscribed to 2 knowledge base(s), unsubscribed from 0.',
@@ -186,7 +186,7 @@ describe('the subscriptions of a knowledge base (ACT-108)', () => {
     t.prompts.willPickMany((items) => items.map((item) => item.value));
     await manageSubscriptions(t.workspace);
     t.prompts.willPickMany<KbServerKb>((items) =>
-      items.filter((item) => item.value.slug === 'hax').map((i) => i.value),
+      items.filter((item) => item.value.slug === 'hall').map((i) => i.value),
     );
 
     await manageSubscriptions(t.workspace);
@@ -194,7 +194,7 @@ describe('the subscriptions of a knowledge base (ACT-108)', () => {
     const second = t.prompts.callsOf('pickMany')[1]?.args as { picked: boolean }[];
     expect(second.map((p) => p.picked)).toEqual([true, true]);
     const text = await toml(t);
-    expect(text).toContain(`${server.url}/kb/hax`);
+    expect(text).toContain(`${server.url}/kb/hall`);
     expect(text).not.toContain('research-commons');
     expect(lastMessage(t)).toBe(
       'Literature Knowledge Base: Subscribed to 0 knowledge base(s), unsubscribed from 1.',
@@ -322,7 +322,7 @@ describe('Test Connection and Refresh List (KB-38)', () => {
 
     expect(await refreshServerList(t.workspace, server.url)).toBe(true);
     expect(lastMessage(t)).toBe(
-      `Literature Knowledge Base: 2 knowledge base(s) readable on ${server.url}: hax (reader, subscribed), research-commons (contributor).`,
+      `Literature Knowledge Base: 2 knowledge base(s) readable on ${server.url}: hall (reader, subscribed), research-commons (contributor).`,
     );
   });
 

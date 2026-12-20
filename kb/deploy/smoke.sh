@@ -72,32 +72,32 @@ ok "server and Postgres are healthy"
 
 [ "$(curl -s "$BASE/healthz")" = "ok" ] || fail "/healthz did not answer ok"
 ok "GET /healthz answers ok (the database is reachable)"
-expect_code 401 "an unauthenticated request to a KB is refused" "$BASE/kb/hax/api/info"
+expect_code 401 "an unauthenticated request to a KB is refused" "$BASE/kb/hall/api/info"
 
 acadus user add alice@example.org --name Alice >/dev/null
 acadus group add research >/dev/null
 acadus group add-member research alice@example.org >/dev/null
-acadus kb create hax --name "HAX" --owner alice@example.org >/dev/null
-acadus grant add hax reader --group research >/dev/null
-PAT="$(acadus token create alice@example.org --name smoke --kb hax --expires-days 1 | json_field token)"
+acadus kb create hall --name "HALL" --owner alice@example.org >/dev/null
+acadus grant add hall reader --group research >/dev/null
+PAT="$(acadus token create alice@example.org --name smoke --kb hall --expires-days 1 | json_field token)"
 case "$PAT" in acadus_pat_*) ok "created a user, a group, a KB, a grant, and a token with the admin CLI" ;; *) fail "no token was printed" ;; esac
 
 AUTH=(-H "Authorization: Bearer $PAT")
 [ "$(curl -s "${AUTH[@]}" "$BASE/api/me" | json_field email)" = "alice@example.org" ] || fail "/api/me did not name alice"
 ok "the token signs in as alice@example.org"
-[ "$(curl -s "${AUTH[@]}" "$BASE/kb/hax/api/info" | json_field role)" = "owner" ] || fail "alice is not owner of hax"
-ok "GET /kb/hax/api/info: alice is owner of hax"
-curl -s -o "$WORK/page.html" -w '%{http_code}' "${AUTH[@]}" "$BASE/kb/hax/" | grep -q '^200$' || fail "the KB page did not load"
+[ "$(curl -s "${AUTH[@]}" "$BASE/kb/hall/api/info" | json_field role)" = "owner" ] || fail "alice is not owner of hall"
+ok "GET /kb/hall/api/info: alice is owner of hall"
+curl -s -o "$WORK/page.html" -w '%{http_code}' "${AUTH[@]}" "$BASE/kb/hall/" | grep -q '^200$' || fail "the KB page did not load"
 grep -qi '<html\|<!doctype' "$WORK/page.html" || fail "the KB page is not HTML"
-ok "GET /kb/hax/ serves the web UI"
-expect_code 200 "GET /kb/hax/api/overview" "${AUTH[@]}" "$BASE/kb/hax/api/overview"
+ok "GET /kb/hall/ serves the web UI"
+expect_code 200 "GET /kb/hall/api/overview" "${AUTH[@]}" "$BASE/kb/hall/api/overview"
 
-curl -s -D "$WORK/snap.headers" -o "$WORK/snap.tar.gz" "${AUTH[@]}" "$BASE/kb/hax/api/snapshot"
+curl -s -D "$WORK/snap.headers" -o "$WORK/snap.tar.gz" "${AUTH[@]}" "$BASE/kb/hall/api/snapshot"
 tar -tzf "$WORK/snap.tar.gz" | grep -q 'acadus-kb.toml' || fail "the snapshot has no acadus-kb.toml"
 ETAG="$(tr -d '\r' < "$WORK/snap.headers" | sed -n 's/^[Ee][Tt]ag: *//p')"
 [ -n "$ETAG" ] || fail "the snapshot has no ETag"
-ok "GET /kb/hax/api/snapshot returns a tarball with the KB's files (ETag $ETAG)"
-expect_code 304 "the snapshot answers 304 for an unchanged ETag" "${AUTH[@]}" -H "If-None-Match: $ETAG" "$BASE/kb/hax/api/snapshot"
+ok "GET /kb/hall/api/snapshot returns a tarball with the KB's files (ETag $ETAG)"
+expect_code 304 "the snapshot answers 304 for an unchanged ETag" "${AUTH[@]}" -H "If-None-Match: $ETAG" "$BASE/kb/hall/api/snapshot"
 expect_code 404 "a KB that does not exist answers 404" "${AUTH[@]}" "$BASE/kb/nope/api/info"
 
 acadus backup --format json --out /tmp/smoke-backup.tar.gz >/dev/null
@@ -107,7 +107,7 @@ ok 'acadus-kb server backup wrote an archive with a manifest'
 # The server restarts onto the same Postgres and volume with its data intact.
 dc restart server >/dev/null 2>&1
 for _ in $(seq 1 60); do [ "$(curl -s "$BASE/healthz" 2>/dev/null)" = "ok" ] && break; sleep 1; done
-[ "$(curl -s "${AUTH[@]}" "$BASE/kb/hax/api/info" | json_field role)" = "owner" ] || fail "the KB was lost across a restart"
+[ "$(curl -s "${AUTH[@]}" "$BASE/kb/hall/api/info" | json_field role)" = "owner" ] || fail "the KB was lost across a restart"
 ok "the KB, the grant, and the token survive a server restart"
 
 if [ "$HEADER" = 1 ]; then

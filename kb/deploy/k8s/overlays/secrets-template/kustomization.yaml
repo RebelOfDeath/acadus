@@ -5,6 +5,6 @@
 # docs/agents/kb/deployment.md creates the same Secrets with `kubectl create secret`.
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
-namespace: hax
+namespace: hall
 resources:
   - secrets.yaml

@@ -210,7 +210,7 @@ def hx(org, golden_kb, run, monkeypatch):
     return hosted_org(org, golden_kb)
 
 
-B = "/kb/hax"
+B = "/kb/hall"
 
 
 def test_roles_on_the_server_reader_reads_contributor_writes(hx):
@@ -233,7 +233,7 @@ def test_roles_on_the_server_reader_reads_contributor_writes(hx):
     assert hx.as_user(CAROL, read_only=True).post(f"{B}{PREFIX}/ideas", json={}).status_code == 403
     # the change was committed by the server, as every in-process write is
     from server_support import git
-    assert "ideas/" in git(hx.folder("hax"), "show", "--stat", "HEAD")
+    assert "ideas/" in git(hx.folder("hall"), "show", "--stat", "HEAD")
     audit = [a for a in hx.admin.list_audit() if a["action"] == "ext.write"]
     assert audit and audit[0]["actor"] == CAROL and "statement" not in json.dumps(audit)
 
@@ -296,7 +296,7 @@ def test_a_turn_on_the_server_streams_to_its_owner_only(tmp_path, db_url, server
 
 def frontmatter_of(o, sid):
     from acadus_kb.markdown import split_doc
-    return split_doc((o.folder("hax") / "sessions" / f"{sid}.md").read_text(encoding="utf-8"))[0]
+    return split_doc((o.folder("hall") / "sessions" / f"{sid}.md").read_text(encoding="utf-8"))[0]
 
 
 def test_a_turn_on_the_server_needs_the_model_key(hx, monkeypatch):

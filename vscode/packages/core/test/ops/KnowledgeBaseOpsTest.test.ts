@@ -63,7 +63,7 @@ async function toolFailure(run: () => Promise<unknown>): Promise<ToolError> {
   throw new Error('expected a tool error');
 }
 
-/** A fake acadus-kb 2.0.0 and a signed-in fake server; the personal knowledge base is created and subscribed to "hax". */
+/** A fake acadus-kb 2.0.0 and a signed-in fake server; the personal knowledge base is created and subscribed to "hall". */
 async function subscribed(
   server: FakeKbServer,
   options: { contribute?: boolean; version?: string } = {},
@@ -77,7 +77,7 @@ async function subscribed(
   await accounts.signedIn(server.url, 'alice@example.org');
   await s.t.kb.create();
   await s.t.kb.subscribe(server.url, [
-    { slug: 'hax', name: 'HAX', kind: 'shared', role: 'reader' },
+    { slug: 'hall', name: 'HALL', kind: 'shared', role: 'reader' },
   ]);
   return s;
 }
@@ -215,8 +215,8 @@ describe('KnowledgeBaseOpsTest', () => {
   it('open shows a subscribed hosted knowledge base by its name', async () => {
     const server = await fakeServer();
     const { ops, opened } = await subscribed(server);
-    await ops.open('view', 'papers', 'hax');
-    expect(opened.map((o) => o.hosted)).toEqual(['hax']);
+    await ops.open('view', 'papers', 'hall');
+    expect(opened.map((o) => o.hosted)).toEqual(['hall']);
   });
 
   // --- Servers, subscriptions, pull, contribute ---
@@ -244,8 +244,8 @@ describe('KnowledgeBaseOpsTest', () => {
     expect(status.connection).toBe('folder');
     expect(status.upstreams).toHaveLength(1);
     const upstream = status.upstreams[0];
-    expect(upstream?.name).toBe('hax');
-    expect(upstream?.source).toBe(`${server.url}/kb/hax`);
+    expect(upstream?.name).toBe('hall');
+    expect(upstream?.source).toBe(`${server.url}/kb/hall`);
     expect(upstream?.hosted).toBe(true);
     expect(upstream?.pulledAt).toBeNull();
     expect(status.server?.url).toBe(server.url);
@@ -297,16 +297,16 @@ describe('KnowledgeBaseOpsTest', () => {
 
     expectResultShape('acadus_kb_pull', ok);
     expect(ok.success).toBe(true);
-    expect(ok.upstreams.map((u) => u.name)).toEqual(['hax']);
+    expect(ok.upstreams.map((u) => u.name)).toEqual(['hall']);
     expect(ok.upstreams[0]?.status).toBe('pulled');
     expect((await t.fake.environments()).at(-1)).toEqual({
       [KbServers.tokenEnv(server.url)]: FAKE_KB_TOKEN,
     });
 
     await t.fake.pullMode('stale401');
-    const refused = await ops.pull('hax');
+    const refused = await ops.pull('hall');
     expect(refused.success).toBe(false);
-    expect(refused.message).toContain('hax: stale');
+    expect(refused.message).toContain('hall: stale');
   });
 
   it('testPullWithoutSubscriptionsExplainsHowToSubscribe', async () => {
@@ -319,7 +319,7 @@ describe('KnowledgeBaseOpsTest', () => {
     const server = await fakeServer();
     const { t, ops } = await subscribed(server, { contribute: false });
 
-    const res = await ops.contribute('paper', 'x2024y-abc', 'hax', false);
+    const res = await ops.contribute('paper', 'x2024y-abc', 'hall', false);
 
     expectResultShape('acadus_kb_contribute', res);
     expect(res.success).toBe(false);
@@ -335,7 +335,7 @@ describe('KnowledgeBaseOpsTest', () => {
     const server = await fakeServer();
     const { t, ops } = await subscribed(server, { contribute: true });
 
-    const res = await ops.contribute('Paper', ' x2024y-abc ', ' hax ', false);
+    const res = await ops.contribute('Paper', ' x2024y-abc ', ' hall ', false);
 
     expect(res.success).toBe(true);
     expect(res.supported).toBe(true);
@@ -344,7 +344,7 @@ describe('KnowledgeBaseOpsTest', () => {
       'paper',
       'x2024y-abc',
       '--to',
-      'hax',
+      'hall',
     ]);
     expect((await ops.status()).canContribute).toBe(true);
   });
@@ -487,7 +487,7 @@ describe('Knowledge base tools through the toolbox', () => {
       ['acadus_kb_connect_agents', {}, 'connect agents to the knowledge base'],
       [
         'acadus_kb_contribute',
-        { kind: 'paper', id: 'p', upstream: 'hax' },
+        { kind: 'paper', id: 'p', upstream: 'hall' },
         'contribute to a shared knowledge base',
       ],
       ['acadus_kb_link', { path: 'x' }, 'link a knowledge base'],

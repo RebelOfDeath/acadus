@@ -42,22 +42,22 @@ describe('KbServers', () => {
 
   it('sends the token to the server origin and nowhere else', () => {
     const server = 'https://kb.example.org';
-    expect(KbServers.shouldSendToken(server, 'https://kb.example.org/kb/hax/')).toBe(true);
-    expect(KbServers.shouldSendToken(server, 'https://KB.Example.org/kb/hax/api/papers?x=1')).toBe(
+    expect(KbServers.shouldSendToken(server, 'https://kb.example.org/kb/hall/')).toBe(true);
+    expect(KbServers.shouldSendToken(server, 'https://KB.Example.org/kb/hall/api/papers?x=1')).toBe(
       true,
     );
-    expect(KbServers.shouldSendToken(server, 'https://kb.example.org:443/kb/hax/')).toBe(true);
+    expect(KbServers.shouldSendToken(server, 'https://kb.example.org:443/kb/hall/')).toBe(true);
     expect(KbServers.shouldSendToken(server, 'https://kb.example.org')).toBe(true);
 
     // A prefix test would accept these.
-    expect(KbServers.shouldSendToken(server, 'https://kb.example.org.evil.test/kb/hax/')).toBe(
+    expect(KbServers.shouldSendToken(server, 'https://kb.example.org.evil.test/kb/hall/')).toBe(
       false,
     );
-    expect(KbServers.shouldSendToken(server, 'https://kb.example.org@evil.test/kb/hax/')).toBe(
+    expect(KbServers.shouldSendToken(server, 'https://kb.example.org@evil.test/kb/hall/')).toBe(
       false,
     );
-    expect(KbServers.shouldSendToken(server, 'https://kb.example.org:8443/kb/hax/')).toBe(false);
-    expect(KbServers.shouldSendToken(server, 'http://kb.example.org/kb/hax/')).toBe(false);
+    expect(KbServers.shouldSendToken(server, 'https://kb.example.org:8443/kb/hall/')).toBe(false);
+    expect(KbServers.shouldSendToken(server, 'http://kb.example.org/kb/hall/')).toBe(false);
     expect(KbServers.shouldSendToken(server, 'https://other.example.org/')).toBe(false);
     expect(KbServers.shouldSendToken(server, 'https://cdn.example.org/script.js')).toBe(false);
     expect(KbServers.shouldSendToken(server, 'data:text/html,hi')).toBe(false);
@@ -68,13 +68,13 @@ describe('KbServers', () => {
 
   it('never lets a token travel over plain http to a remote host', () => {
     expect(
-      KbServers.shouldSendToken('http://kb.example.org', 'http://kb.example.org/kb/hax/'),
+      KbServers.shouldSendToken('http://kb.example.org', 'http://kb.example.org/kb/hall/'),
     ).toBe(false);
     expect(
-      KbServers.shouldSendToken('http://127.0.0.1:8480', 'http://127.0.0.1:8480/kb/hax/'),
+      KbServers.shouldSendToken('http://127.0.0.1:8480', 'http://127.0.0.1:8480/kb/hall/'),
     ).toBe(true);
     expect(
-      KbServers.shouldSendToken('http://127.0.0.1:8480', 'http://127.0.0.1:8481/kb/hax/'),
+      KbServers.shouldSendToken('http://127.0.0.1:8480', 'http://127.0.0.1:8481/kb/hall/'),
     ).toBe(false);
   });
 
@@ -92,23 +92,23 @@ describe('KbServers', () => {
   });
 
   it('splits hosted addresses into server and slug', () => {
-    expect(KbServers.kbUrl('https://kb.example.org/', 'hax')).toBe('https://kb.example.org/kb/hax');
-    expect(KbServers.split('https://kb.example.org/kb/hax')).toEqual({
+    expect(KbServers.kbUrl('https://kb.example.org/', 'hall')).toBe('https://kb.example.org/kb/hall');
+    expect(KbServers.split('https://kb.example.org/kb/hall')).toEqual({
       server: 'https://kb.example.org',
-      slug: 'hax',
+      slug: 'hall',
     });
-    expect(KbServers.split('https://kb.example.org/kb/hax/')).toEqual({
+    expect(KbServers.split('https://kb.example.org/kb/hall/')).toEqual({
       server: 'https://kb.example.org',
-      slug: 'hax',
+      slug: 'hall',
     });
     expect(KbServers.split('https://example.org/acadus/kb/u-alice')).toEqual({
       server: 'https://example.org/acadus',
       slug: 'u-alice',
     });
-    expect(KbServers.split('https://kb.example.org/hax')).toBeUndefined();
+    expect(KbServers.split('https://kb.example.org/hall')).toBeUndefined();
     expect(KbServers.split('https://kb.example.org/kb/Bad Slug')).toBeUndefined();
     expect(KbServers.split('https://kb.example.org/kb/-x')).toBeUndefined();
-    expect(KbServers.split('ftp://kb.example.org/kb/hax')).toBeUndefined();
+    expect(KbServers.split('ftp://kb.example.org/kb/hall')).toBeUndefined();
   });
 
   it('keeps origins apart by scheme, host and effective port', () => {

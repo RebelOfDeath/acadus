@@ -30,31 +30,31 @@ def paper(kb, title):
 
 
 def pdf_of(world, name):
-    return str(world["hax"].root.parent / "pdfs" / f"{name}.pdf")
+    return str(world["hall"].root.parent / "pdfs" / f"{name}.pdf")
 
 
 def copy(world, title, **kw):
-    ref = f"hax:{ids_of(world['hax'])[title]}"
+    ref = f"hall:{ids_of(world['hall'])[title]}"
     p = provider(SPECS)
     return copy_paper(world["mine"], ref, offline=True, provider=p, **kw), p
 
 
 def test_the_card_comes_from_the_mirror_without_a_model_call(world):
     mine = world["mine"]
-    up_fm = paper(world["hax"], CAL)
+    up_fm = paper(world["hall"], CAL)
     # The text comes from the person's own copy of the PDF, as it would from arXiv or the publisher.
     res, p = copy(world, CAL, pdf=pdf_of(world, "b"))
-    assert res["status"] == "success" and res["card_from_upstream"] is True and res["upstream"] == "hax"
+    assert res["status"] == "success" and res["card_from_upstream"] is True and res["upstream"] == "hall"
     assert card_calls(p) == 0 and res["card"]["written"] == 1 and res["cost_usd"] == 0
     fm = paper(mine, CAL)
     st = fm["extraction"]["stages"]["card"]
-    assert st["reused"]["from"] == "upstream hax" and st["reused"]["kind"] == "exact"
+    assert st["reused"]["from"] == "upstream hall" and st["reused"]["kind"] == "exact"
     assert [c["text"] for c in fm["claims"]] == [c["text"] for c in up_fm["claims"]]
     assert fm["extraction"]["text_hash"] == up_fm["extraction"]["text_hash"]
     # Concepts resolve against this KB's registry, not the upstream's records.
     assert [c["slug"] for c in fm["concepts"]] == ["trust-calibration"]
     assert fm["reading"]["status"] == "unread"
-    assert "zotero" not in (fm["source_ids"] or {}) and fm["source_ids"].get("doi") == "10.1000/hax.3"
+    assert "zotero" not in (fm["source_ids"] or {}) and fm["source_ids"].get("doi") == "10.1000/hall.3"
     assert Validator(mine).run(Store(mine)) == []
 
 
@@ -62,7 +62,7 @@ def test_the_copy_is_this_kbs_own_record_with_none_of_the_upstreams_state(world)
     mine = world["mine"]
     copy(world, CAL, pdf=pdf_of(world, "b"))
     fm = paper(mine, CAL)
-    up_fm = paper(world["hax"], CAL)
+    up_fm = paper(world["hall"], CAL)
     assert fm["paper_id"] == up_fm["paper_id"] or fm["paper_id"] not in json.dumps(up_fm)
     assert fm["claim_links"] == [] and fm["related_work"] == [] and fm["cites"] == []
     assert fm["reading"] != up_fm["reading"] or fm["reading"]["status"] == "unread"
@@ -100,17 +100,17 @@ def test_offline_without_a_pdf_the_paper_is_added_with_no_text_and_nothing_is_ca
 
 def test_another_version_of_the_text_reuses_the_card_when_its_quotes_survive(world, tmp_path):
     from cachehelpers import EXTRA, paper_pdf
-    paper_pdf(tmp_path / "v2", "b", title=CAL, authors=["Grace Hopper"], arxiv=None, doi="10.1000/hax.3", extra=EXTRA)
+    paper_pdf(tmp_path / "v2", "b", title=CAL, authors=["Grace Hopper"], arxiv=None, doi="10.1000/hall.3", extra=EXTRA)
     res, p = copy(world, CAL, pdf=str(tmp_path / "v2" / "b.pdf"))
     assert card_calls(p) == 0
     fm = paper(world["mine"], CAL)
-    assert fm["extraction"]["text_hash"] != paper(world["hax"], CAL)["extraction"]["text_hash"]
+    assert fm["extraction"]["text_hash"] != paper(world["hall"], CAL)["extraction"]["text_hash"]
     assert fm["extraction"]["stages"]["card"]["reused"]["kind"] == "near" and fm["claims"]
 
 
 def test_a_text_whose_quotes_are_gone_waits_for_a_decision_and_costs_nothing(world, tmp_path):
     from cachehelpers import RESULTS_V2, paper_pdf
-    paper_pdf(tmp_path / "other", "b", title=CAL, authors=["Grace Hopper"], arxiv=None, doi="10.1000/hax.3", results=RESULTS_V2)
+    paper_pdf(tmp_path / "other", "b", title=CAL, authors=["Grace Hopper"], arxiv=None, doi="10.1000/hall.3", results=RESULTS_V2)
     res, p = copy(world, CAL, pdf=str(tmp_path / "other" / "b.pdf"))
     assert card_calls(p) == 0 and len(res["card"]["cache"]["deferred"]) == 1
     [prop] = proposals(world["mine"])
@@ -123,18 +123,18 @@ def test_a_missing_pdf_is_an_error(world):
 
 
 def test_the_mirror_backend_is_read_only_and_keyed_by_the_upstreams_text(world):
-    hax = world["hax"]
-    backend = MirrorCards(world["mine"], "hax", ids_of(hax)[ANNUAL])
+    hall = world["hall"]
+    backend = MirrorCards(world["mine"], "hall", ids_of(hall)[ANNUAL])
     assert backend.usable and backend.lookup_exact("sha256:nothing", backend.version) is None
-    rec = backend.lookup_exact(paper(hax, ANNUAL)["extraction"]["text_hash"], backend.version)
-    assert rec["producer"] == "upstream hax" and rec["card"]["claims"] and backend.publish(rec) is False
+    rec = backend.lookup_exact(paper(hall, ANNUAL)["extraction"]["text_hash"], backend.version)
+    assert rec["producer"] == "upstream hall" and rec["card"]["claims"] and backend.publish(rec) is False
 
 
 def test_the_rebuilt_card_has_the_shape_the_model_answers_in(world):
     import jsonschema
-    hax = world["hax"]
-    store = Store(hax)
-    fm, body = store.doc(store.paper_rel(ids_of(hax)[CAL]))
+    hall = world["hall"]
+    store = Store(hall)
+    fm, body = store.doc(store.paper_rel(ids_of(hall)[CAL]))
     card = card_from_record(fm, body, store)
     jsonschema.validate(card, world["mine"].load_schema("card"))
     assert card["claims"][0]["evidence"] == fm["claims"][0]["evidence"]
@@ -145,16 +145,16 @@ def test_the_rebuilt_card_has_the_shape_the_model_answers_in(world):
 
 
 def test_a_reference_names_the_upstream_or_infers_it(world):
-    mine, hax, lab = world["mine"], world["hax"], world["lab"]
-    pid, target = ids_of(hax)[ANNUAL], ids_of(lab)["Target Study of Review Latency"]
-    assert parse_ref(mine, f"hax:{pid}") == ("hax", pid) and parse_ref(mine, pid) == ("hax", pid)
+    mine, hall, lab = world["mine"], world["hall"], world["lab"]
+    pid, target = ids_of(hall)[ANNUAL], ids_of(lab)["Target Study of Review Latency"]
+    assert parse_ref(mine, f"hall:{pid}") == ("hall", pid) and parse_ref(mine, pid) == ("hall", pid)
     assert parse_ref(mine, target) == ("lab", target)
     with pytest.raises(KBError, match="no upstream holds"):
         parse_ref(mine, "nobody2000nothing-aaaaaa")
     with pytest.raises(KBError, match="no upstream named"):
         parse_ref(mine, "nope:x")
     with pytest.raises(KBError, match="no paper"):
-        copy_paper(mine, "hax:nobody2000nothing-aaaaaa")
+        copy_paper(mine, "hall:nobody2000nothing-aaaaaa")
 
 
 def test_copying_needs_an_upstream(tmp_path):
@@ -165,7 +165,7 @@ def test_copying_needs_an_upstream(tmp_path):
 
 def test_the_cli_copies_with_a_plan_first(world, capsys):
     mine = world["mine"]
-    ref = f"hax:{ids_of(world['hax'])[CAL]}"
+    ref = f"hall:{ids_of(world['hall'])[CAL]}"
     assert main(["-q", "--kb", str(mine.root), "copy", ref, "--plan", "--offline"]) == 0
     plan = json.loads(capsys.readouterr().out.strip().splitlines()[-1])
     assert plan["card_from_upstream"] is True and CAL not in ids_of(mine)

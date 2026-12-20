@@ -24,22 +24,22 @@ def call(c, method, path, body=None):
 
 @pytest.fixture
 def jbr(org):
-    """research > se-research > hax > hax-copilot-study, research > ml-research > ml4se."""
+    """research > se-research > hall > hall-copilot-study, research > ml-research > ml4se."""
     A = org.admin
-    for name, parent in (("research", None), ("se-research", "research"), ("hax", "se-research"),
-                         ("hax-copilot-study", "hax"), ("ml-research", "research"), ("ml4se", "ml-research")):
+    for name, parent in (("research", None), ("se-research", "research"), ("hall", "se-research"),
+                         ("hall-copilot-study", "hall"), ("ml-research", "research"), ("ml4se", "ml-research")):
         A.add_group("test", name, parent)
-    for g, e in (("hax", ALICE), ("hax-copilot-study", BOB), ("ml4se", CAROL), ("research", DAVE)):
+    for g, e in (("hall", ALICE), ("hall-copilot-study", BOB), ("ml4se", CAROL), ("research", DAVE)):
         A.add_member("test", g, e)
-    for slug in ("research-commons", "hax", "ml4se", "hax-copilot-study"):
+    for slug in ("research-commons", "hall", "ml4se", "hall-copilot-study"):
         org.kb(slug)
     A.add_grant("test", "research-commons", "org", None, "reader")
     A.add_grant("test", "research-commons", "user", ALICE, "maintainer")
-    A.add_grant("test", "hax", "group", "hax", "contributor")
-    A.add_grant("test", "hax", "user", ALICE, "maintainer")
+    A.add_grant("test", "hall", "group", "hall", "contributor")
+    A.add_grant("test", "hall", "user", ALICE, "maintainer")
     A.add_grant("test", "ml4se", "group", "ml4se", "maintainer")
-    A.add_grant("test", "hax-copilot-study", "group", "hax-copilot-study", "contributor")
-    A.add_grant("test", "hax-copilot-study", "group", "se-research", "reader")
+    A.add_grant("test", "hall-copilot-study", "group", "hall-copilot-study", "contributor")
+    A.add_grant("test", "hall-copilot-study", "group", "se-research", "reader")
     A.add_user("test", ERIN)
     return org
 
@@ -53,13 +53,13 @@ def role(org, email, slug):
 
 def test_roles_follow_groups_downward_only(jbr):
     expect = {
-        (ALICE, "research-commons"): "maintainer", (ALICE, "hax"): "maintainer", (ALICE, "ml4se"): None,
-        (ALICE, "hax-copilot-study"): "reader",       # se-research's grant reaches hax's members (hax is below se-research)
-        (BOB, "hax"): "contributor",                   # a grant to hax reaches its child group's members
-        (BOB, "hax-copilot-study"): "contributor", (BOB, "research-commons"): "reader", (BOB, "ml4se"): None,
-        (CAROL, "ml4se"): "maintainer", (CAROL, "hax"): None, (CAROL, "hax-copilot-study"): None,
-        (DAVE, "hax"): None, (DAVE, "hax-copilot-study"): None,   # a member of research is not a member of its children
-        (DAVE, "research-commons"): "reader", (ERIN, "research-commons"): "reader", (ERIN, "hax"): None,
+        (ALICE, "research-commons"): "maintainer", (ALICE, "hall"): "maintainer", (ALICE, "ml4se"): None,
+        (ALICE, "hall-copilot-study"): "reader",       # se-research's grant reaches hall's members (hall is below se-research)
+        (BOB, "hall"): "contributor",                   # a grant to hall reaches its child group's members
+        (BOB, "hall-copilot-study"): "contributor", (BOB, "research-commons"): "reader", (BOB, "ml4se"): None,
+        (CAROL, "ml4se"): "maintainer", (CAROL, "hall"): None, (CAROL, "hall-copilot-study"): None,
+        (DAVE, "hall"): None, (DAVE, "hall-copilot-study"): None,   # a member of research is not a member of its children
+        (DAVE, "research-commons"): "reader", (ERIN, "research-commons"): "reader", (ERIN, "hall"): None,
     }
     for (email, slug), want in expect.items():
         assert role(jbr, email, slug) == want, (email, slug)
@@ -69,29 +69,29 @@ def test_roles_follow_groups_downward_only(jbr):
 
 def test_the_landing_page_and_kbs_list_show_readable_kbs_only(jbr):
     kbs = {k["slug"]: k["role"] for k in jbr.as_user(BOB).get("/api/kbs").json()["kbs"]}
-    assert kbs == {"research-commons": "reader", "hax": "contributor", "hax-copilot-study": "contributor"}
+    assert kbs == {"research-commons": "reader", "hall": "contributor", "hall-copilot-study": "contributor"}
     page = jbr.as_user(BOB).get("/").text
-    assert "hax-copilot-study" in page and "ml4se" not in page
+    assert "hall-copilot-study" in page and "ml4se" not in page
     assert {k["slug"] for k in jbr.as_user(ERIN).get("/api/me").json()["kbs"]} == {"research-commons"}
 
 
 def test_membership_and_grant_changes_apply_on_the_next_request(jbr):
     bob = jbr.as_user(BOB)
-    assert bob.get("/kb/hax/api/info").json()["role"] == "contributor"
-    jbr.admin.remove_member("test", "hax-copilot-study", BOB)
-    assert bob.get("/kb/hax/api/info").status_code == 404
+    assert bob.get("/kb/hall/api/info").json()["role"] == "contributor"
+    jbr.admin.remove_member("test", "hall-copilot-study", BOB)
+    assert bob.get("/kb/hall/api/info").status_code == 404
     assert bob.get("/kb/research-commons/api/info").status_code == 200, "the org grant remains"
-    jbr.admin.add_member("test", "hax", BOB)
-    assert bob.get("/kb/hax/api/info").status_code == 200
-    gid = jbr.admin.find_grant("hax", "group", "hax")
-    jbr.admin.remove_grant("test", "hax", gid)
-    assert bob.get("/kb/hax/api/info").status_code == 404
-    jbr.admin.set_parent("test", "hax", None)
-    assert role(jbr, ALICE, "hax-copilot-study") is None, "moving hax out of se-research ends the se-research grant for its members"
+    jbr.admin.add_member("test", "hall", BOB)
+    assert bob.get("/kb/hall/api/info").status_code == 200
+    gid = jbr.admin.find_grant("hall", "group", "hall")
+    jbr.admin.remove_grant("test", "hall", gid)
+    assert bob.get("/kb/hall/api/info").status_code == 404
+    jbr.admin.set_parent("test", "hall", None)
+    assert role(jbr, ALICE, "hall-copilot-study") is None, "moving hall out of se-research ends the se-research grant for its members"
 
 
 def test_highest_role_wins(jbr):
-    jbr.admin.add_grant("test", "research-commons", "group", "hax", "contributor")
+    jbr.admin.add_grant("test", "research-commons", "group", "hall", "contributor")
     assert role(jbr, BOB, "research-commons") == "contributor"
     assert role(jbr, ALICE, "research-commons") == "maintainer"
 
@@ -99,25 +99,25 @@ def test_highest_role_wins(jbr):
 def test_unreadable_and_missing_kbs_are_the_same_404_on_every_route(jbr):
     dave = jbr.as_user(DAVE)
     for method, path, body in KB_ROUTES:
-        hidden = call(dave, method, path.format(s="hax"), body)
+        hidden = call(dave, method, path.format(s="hall"), body)
         missing = call(dave, method, path.format(s="no-such-kb"), body)
         assert hidden.status_code == missing.status_code == 404, (method, path, hidden.text)
         assert hidden.json() == missing.json() == {"error": "not found"}
-    assert (jbr.folder("hax") / "acadus-kb.toml").exists(), "nothing was deleted"
+    assert (jbr.folder("hall") / "acadus-kb.toml").exists(), "nothing was deleted"
 
 
 def test_low_roles_cannot_use_higher_routes(jbr):
     erin, bob, alice, carol = (jbr.as_user(e) for e in (ERIN, BOB, ALICE, CAROL))
-    # erin reads research-commons; bob contributes to hax; alice maintains hax; carol maintains ml4se.
-    for c, slug in ((erin, "research-commons"), (bob, "hax")):
+    # erin reads research-commons; bob contributes to hall; alice maintains hall; carol maintains ml4se.
+    for c, slug in ((erin, "research-commons"), (bob, "hall")):
         assert c.post(f"/kb/{slug}/api/jobs", json={"kind": "validate"}).status_code == 403
         assert c.get(f"/kb/{slug}/api/jobs").status_code == 200
-    for c, slug in ((erin, "research-commons"), (bob, "hax"), (alice, "hax"), (carol, "ml4se")):
+    for c, slug in ((erin, "research-commons"), (bob, "hall"), (alice, "hall"), (carol, "ml4se")):
         assert c.get(f"/kb/{slug}/api/grants").status_code == 403
         assert c.post(f"/kb/{slug}/api/grants", json={"principal_type": "org", "role": "owner"}).status_code == 403
         assert c.put(f"/kb/{slug}/api/export", json={"remote": "https://example.org/x.git"}).status_code == 403
         assert c.delete(f"/kb/{slug}/api/kb").status_code == 403
-    assert alice.post("/kb/hax/api/jobs", json={"kind": "validate"}).status_code == 202
+    assert alice.post("/kb/hall/api/jobs", json={"kind": "validate"}).status_code == 202
     for path in ("/api/admin/users", "/api/admin/groups", "/api/admin/kbs", "/api/admin/grants", "/api/admin/audit",
                  "/api/admin/tokens", "/api/admin/jobs"):
         assert alice.get(path).status_code == 403, path
@@ -135,7 +135,7 @@ def test_owners_manage_their_kb_but_keep_one_owner(jbr):
     assert jbr.as_user(DAVE).get("/kb/ml4se/api/info").status_code == 200
     r = carol.delete(f"/kb/ml4se/api/grants/{mine['id']}")
     assert r.status_code == 400 and "last owner" in r.json()["error"]
-    other = carol.get("/kb/hax/api/grants")
+    other = carol.get("/kb/hall/api/grants")
     assert other.status_code == 404, "an owner of one KB manages that KB only"
     # The export token goes to the export remote, so only an admin sets one (M4b, review finding 1).
     r = carol.put("/kb/ml4se/api/export", json={"remote": "https://github.com/org/ml4se.git"})
@@ -148,24 +148,24 @@ def test_owners_manage_their_kb_but_keep_one_owner(jbr):
 
 
 def test_kb_scoped_and_read_only_tokens(jbr):
-    scoped = jbr.as_user(ALICE, kb="hax")
-    assert scoped.get("/kb/hax/api/info").status_code == 200
+    scoped = jbr.as_user(ALICE, kb="hall")
+    assert scoped.get("/kb/hall/api/info").status_code == 200
     assert scoped.get("/kb/research-commons/api/info").status_code == 404, "a scoped token sees one KB"
     assert scoped.get("/kb/research-commons/api/snapshot").status_code == 404
-    assert [k["slug"] for k in scoped.get("/api/kbs").json()["kbs"]] == ["hax"]
+    assert [k["slug"] for k in scoped.get("/api/kbs").json()["kbs"]] == ["hall"]
     assert scoped.get("/api/tokens").status_code == 403
     jbr.admin.add_user("test", ADMIN)
-    root_scoped = jbr.as_user(ADMIN, kb="hax")
+    root_scoped = jbr.as_user(ADMIN, kb="hall")
     assert root_scoped.get("/api/admin/users").status_code == 403, "an admin's scoped token is not an admin key"
     assert root_scoped.get("/kb/ml4se/api/info").status_code == 404
     ro = jbr.as_user(ALICE, read_only=True)
-    assert ro.get("/kb/hax/api/jobs").status_code == 200 and ro.get("/kb/hax/api/snapshot").status_code == 200
+    assert ro.get("/kb/hall/api/jobs").status_code == 200 and ro.get("/kb/hall/api/snapshot").status_code == 200
     for method, path, body in KB_ROUTES:
         if method != "GET":
-            assert call(ro, method, path.format(s="hax"), body).status_code == 403, (method, path)
+            assert call(ro, method, path.format(s="hall"), body).status_code == 403, (method, path)
     assert jbr.as_user(ADMIN, read_only=True).post("/api/admin/users", json={"email": "x@example.org"}).status_code == 403
     with pytest.raises(KBError, match="no KB"):
-        jbr.admin.create_token("test", CAROL, "x", kb="hax")
+        jbr.admin.create_token("test", CAROL, "x", kb="hall")
 
 
 # Groups ----------------------------------------------------------------------------------------
@@ -301,7 +301,7 @@ def test_every_admin_change_is_audited(org):
 
 # Slugs and paths --------------------------------------------------------------------------------
 
-@pytest.mark.parametrize("slug", ["..", ".", "kb/../x", "../x", "a/b", "HAX", "-x", "x-", "a_b", "a.b", "", " x",
+@pytest.mark.parametrize("slug", ["..", ".", "kb/../x", "../x", "a/b", "HALL", "-x", "x-", "a_b", "a.b", "", " x",
                                   "a" * 65, "x\x00", "%2e%2e", "~root", "ü"])
 def test_bad_slugs(org, slug):
     with pytest.raises(KBError):
@@ -313,13 +313,13 @@ def test_bad_slugs(org, slug):
 
 
 def test_good_slugs_stay_inside_the_kbs_folder(org):
-    for slug in ("a", "hax", "u-alice", "research-commons", "a" * 64, "2026"):
+    for slug in ("a", "hall", "u-alice", "research-commons", "a" * 64, "2026"):
         assert hosting.kb_folder(org.cfg, slug).parent == org.cfg.kbs_dir.resolve()
 
 
-@pytest.mark.parametrize("path", ["/kb/../api/info", "/kb/%2e%2e/api/info", "/kb/kb%2F..%2Fx/api/info", "/kb/HAX/api/info",
-                                  "/kb/hax%2F../api/info", "/kb/.%2e/api/snapshot", "/kb//api/info", "/kb/hax/../hax/api/info"])
+@pytest.mark.parametrize("path", ["/kb/../api/info", "/kb/%2e%2e/api/info", "/kb/kb%2F..%2Fx/api/info", "/kb/HALL/api/info",
+                                  "/kb/hall%2F../api/info", "/kb/.%2e/api/snapshot", "/kb//api/info", "/kb/hall/../hall/api/info"])
 def test_path_traversal_in_urls(jbr, path):
     alice = jbr.as_user(ALICE)
     r = alice.get(path)
-    assert r.status_code == 404 or (r.status_code == 200 and r.json().get("slug") == "hax"), (path, r.status_code)
+    assert r.status_code == 404 or (r.status_code == 200 and r.json().get("slug") == "hall"), (path, r.status_code)

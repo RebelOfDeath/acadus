@@ -168,7 +168,7 @@ Behavior that was fixed in the VS Code port and so differs from the plugin:
 - Initialize reports what it created. The plugin's completion balloon says "Regenerated 0 producers" after Initialize.
 - A cancelled compile stops `latexmk` and its children, and a time limit is reported as its own result. In the plugin the process runs on until the timeout.
 - A comment `% acadus:figure id=...` binds the next `\includegraphics` whether or not it has options. The plugin lost the binding when an `\includegraphics` without options came later in the file.
-- A backslash in a generated value is written as `\textbackslash `. The plugin wrote `\textbackslash\{\}`, which printed as `\{}`. Values files from the plugin stay readable.
+- A backslash in a generated value is written as `\textbackslash ` by both IDEs. Earlier versions of the plugin wrote `\textbackslash\{\}`, which printed as `\{}`; both IDEs still read values files with that form.
 - Paragraph boundaries for rewrites accept CRLF line breaks and blank lines that hold spaces.
 - Propagate from Current Outputs asks for the producer when no binding is on the caret line. The plugin did nothing without an editor.
 - Git runs with terminal prompts off for Overleaf, so a missing or wrong token fails at once with an error that does not contain the token. Folders reached through symbolic links are not entered.

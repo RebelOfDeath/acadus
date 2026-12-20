@@ -79,8 +79,8 @@ Subscribing adds one `[[upstreams]]` table per knowledge base to the personal `a
 
 ```toml
 [[upstreams]]
-name = "hax"
-url = "https://kb.example.org/kb/hax"
+name = "hall"
+url = "https://kb.example.org/kb/hall"
 token_env = "ACADUS_PAT_KB_EXAMPLE_ORG"
 ```
 

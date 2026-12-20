@@ -33,7 +33,7 @@ def ikb(golden_kb, run, monkeypatch):
 
 @pytest.fixture
 def hx(org, golden_kb, run, monkeypatch):
-    """The org server's `hax` KB (shared; carol contributor, dave maintainer, bob reader) with ideation enabled."""
+    """The org server's `hall` KB (shared; carol contributor, dave maintainer, bob reader) with ideation enabled."""
     monkeypatch.setenv("ACADUS_USER", ME)
     assert run("extensions", "enable", "ideation")["status"] == "success"
     monkeypatch.delenv("ACADUS_USER")
@@ -348,7 +348,7 @@ def test_a_personal_kb_through_the_web_is_unchanged(ikb, run):
 
 
 def test_on_the_server_a_contributor_edits_their_own_idea_and_proposes_to_others(hx):
-    hx.admin.add_grant("test", "hax", "user", ERIN, "contributor")
+    hx.admin.add_grant("test", "hall", "user", ERIN, "contributor")
     carol, erin, dave, bob = (hx.as_user(u) for u in (CAROL, ERIN, DAVE, BOB))
     iid = make_idea(carol, B)
     # the author edits directly, the reason says nothing
@@ -366,7 +366,7 @@ def test_on_the_server_a_contributor_edits_their_own_idea_and_proposes_to_others
     friend = make_idea(carol, B, title="Friend idea")
     r = erin.post(f"{B}{PREFIX}/ideas/{iid}/link", json={"target": friend, "relation": "refines"})
     assert r.json()["status"] == "filed"
-    assert frontmatter(KB(hx.folder("hax")), iid)["statement"] == "Visible uncertainty improves trust calibration."
+    assert frontmatter(KB(hx.folder("hall")), iid)["statement"] == "Visible uncertainty improves trust calibration."
     # what she may not even propose is refused with the reason
     for method, path, body in (("post", f"/ideas/{iid}/ground", {"target": "x", "relation": "supports", "evidence": "y" * 30}),
                                ("post", f"/ideas/{iid}/unground", {"target": "x"}), ("put", f"/ideas/{iid}/notes", {"text": "n"})):
@@ -390,13 +390,13 @@ def test_on_the_server_a_contributor_edits_their_own_idea_and_proposes_to_others
     assert carol.post(f"{B}{PREFIX}/suggestions/{withdraw}/drop", json={}).status_code == 200      # an author drops it
     withdraw = erin.put(f"{B}{PREFIX}/ideas/{iid}", json={"title": "Withdraw me too"}).json()["proposal"]
     assert erin.post(f"{B}{PREFIX}/suggestions/{withdraw}/drop", json={}).status_code == 200       # the filer takes it back
-    notes = [p["decision"]["note"] for p in resolved_proposals(Store(KB(hx.folder("hax")))) if p["id"] == withdraw]
+    notes = [p["decision"]["note"] for p in resolved_proposals(Store(KB(hx.folder("hall")))) if p["id"] == withdraw]
     assert notes == [f"withdrawn by {ERIN}"]
     assert bob.post(f"{B}{PREFIX}/suggestions/{filed}/accept", json={}).status_code == 403
     assert filed in [s["id"] for s in bob.get(f"{B}{PREFIX}/suggestions").json()["suggestions"]]
     done = carol.post(f"{B}{PREFIX}/suggestions/{filed}/accept", json={})
     assert done.status_code == 200 and done.json()["applied"]["proposer"] == ERIN
-    fm = frontmatter(KB(hx.folder("hax")), iid)
+    fm = frontmatter(KB(hx.folder("hall")), iid)
     assert fm["version"] == 2 and fm["statement"] == "Uncertainty as a bar helps." and fm["version_by"] == ERIN
     assert [(a["id"], a["how"]) for a in fm["authors"]] == [(CAROL, "created"), (ERIN, "edited")]
     # now Erin is an author, so her next edit is direct
@@ -404,12 +404,12 @@ def test_on_the_server_a_contributor_edits_their_own_idea_and_proposes_to_others
     # the status proposal she filed is still open, and a maintainer decides it
     status_id = next(s["id"] for s in dave.get(f"{B}{PREFIX}/suggestions").json()["suggestions"] if s["patch"].get("changes", {}).get("status"))
     assert dave.post(f"{B}{PREFIX}/suggestions/{status_id}/accept", json={}).status_code == 200
-    assert frontmatter(KB(hx.folder("hax")), iid)["status"] == "active"
-    assert "proposals/" in git(hx.folder("hax"), "show", "--stat", "HEAD~1") or "ideas/" in git(hx.folder("hax"), "show", "--stat", "HEAD")
+    assert frontmatter(KB(hx.folder("hall")), iid)["status"] == "active"
+    assert "proposals/" in git(hx.folder("hall"), "show", "--stat", "HEAD~1") or "ideas/" in git(hx.folder("hall"), "show", "--stat", "HEAD")
 
 
 def test_on_the_server_a_stale_edit_is_obsolete_and_a_maintainer_edits_directly(hx):
-    hx.admin.add_grant("test", "hax", "user", ERIN, "contributor")
+    hx.admin.add_grant("test", "hall", "user", ERIN, "contributor")
     carol, erin, dave = (hx.as_user(u) for u in (CAROL, ERIN, DAVE))
     iid = make_idea(carol, B)
     filed = erin.put(f"{B}{PREFIX}/ideas/{iid}", json={"statement": "Erin's wording."}).json()["proposal"]
@@ -418,17 +418,17 @@ def test_on_the_server_a_stale_edit_is_obsolete_and_a_maintainer_edits_directly(
     assert page["proposed_changes"][0]["stale"] is True
     res = carol.post(f"{B}{PREFIX}/suggestions/{filed}/accept", json={}).json()
     assert res["status"] == "obsolete"
-    assert frontmatter(KB(hx.folder("hax")), iid)["statement"] == "Carol's new wording."
+    assert frontmatter(KB(hx.folder("hall")), iid)["statement"] == "Carol's new wording."
     # a maintainer edits an idea they do not author directly, and becomes an author by it
     r = dave.put(f"{B}{PREFIX}/ideas/{iid}", json={"statement": "Dave's wording."})
     assert r.status_code == 200 and r.json()["version_moved"] is True
-    assert [(a["id"], a["how"]) for a in frontmatter(KB(hx.folder("hax")), iid)["authors"]][-1] == (DAVE, "edited")
+    assert [(a["id"], a["how"]) for a in frontmatter(KB(hx.folder("hall")), iid)["authors"]][-1] == (DAVE, "edited")
 
 
 def test_on_the_server_who_decides_a_session_suggestion(hx):
-    hx.admin.add_grant("test", "hax", "user", ERIN, "contributor")
+    hx.admin.add_grant("test", "hall", "user", ERIN, "contributor")
     carol, erin, dave = (hx.as_user(u) for u in (CAROL, ERIN, DAVE))
-    kb = KB(hx.folder("hax"))
+    kb = KB(hx.folder("hall"))
     sid = session_with(kb, [(CAROL, "What if we showed uncertainty?"), ("assistant", "A bar."), (DAVE, "Yes.")], who=CAROL)
     pid = file_suggest(kb, session=sid, turns=[1])
     loose = file_suggest(kb, label="Loose idea")
@@ -451,8 +451,8 @@ def test_on_the_server_who_decides_a_session_suggestion(hx):
 
 
 def test_the_core_review_routes_stay_maintainer_only(hx):
-    hx.admin.add_grant("test", "hax", "user", ERIN, "contributor")
-    kb = KB(hx.folder("hax"))
+    hx.admin.add_grant("test", "hall", "user", ERIN, "contributor")
+    kb = KB(hx.folder("hall"))
     iid = make_idea(hx.as_user(CAROL), B)
     pid = sharing.file_edit(kb, ERIN, iid, {"title": "Changed"})["proposal"]
     for who, code in ((BOB, 403), (CAROL, 403), (ERIN, 403)):
@@ -462,20 +462,20 @@ def test_the_core_review_routes_stay_maintainer_only(hx):
 
 
 def test_over_hosted_mcp_a_contributors_edit_is_a_proposal_and_a_reader_has_no_tool(hx):
-    hx.admin.add_grant("test", "hax", "user", ERIN, "contributor")
+    hx.admin.add_grant("test", "hall", "user", ERIN, "contributor")
     iid = make_idea(hx.as_user(CAROL), B)
     url = f"{B}/mcp"
     out = mcp_tool(hx, ERIN, url, "idea_edit", {"idea_id": iid, "rationale": "Better.", "label": "Erin's title"})
     assert out["filed"] is True
-    p = open_one(KB(hx.folder("hax")), out["proposal"])
+    p = open_one(KB(hx.folder("hall")), out["proposal"])
     assert p["created_by"] == ERIN and p["kind"] == "ideation-edit"
-    assert frontmatter(KB(hx.folder("hax")), iid)["title"] == "Trust calibration probe"
+    assert frontmatter(KB(hx.folder("hall")), iid)["title"] == "Trust calibration probe"
     assert mcp_call(hx, BOB, url, "idea_edit", {"idea_id": iid, "rationale": "r", "label": "x"}).get("isError")
     assert mcp_call(hx, BOB, url, "session_new", {"label": "x"}).get("isError")
     # an agent never applies: even the author's `idea_edit` only files
     mine = mcp_tool(hx, CAROL, url, "idea_edit", {"idea_id": iid, "rationale": "Mine.", "label": "Carol's agent title"})
-    assert mine["filed"] is True and frontmatter(KB(hx.folder("hax")), iid)["title"] == "Trust calibration probe"
-    assert len(open_proposals(Store(KB(hx.folder("hax"))))) == 2
+    assert mine["filed"] is True and frontmatter(KB(hx.folder("hall")), iid)["title"] == "Trust calibration probe"
+    assert len(open_proposals(Store(KB(hx.folder("hall"))))) == 2
 
 
 # Review fixes ----------------------------------------------------------------------------------------------------
@@ -633,9 +633,9 @@ def test_authors_map_rewrites_every_place_a_person_is_recorded(skb, run):
 
 
 def test_on_the_server_session_notes_belong_to_the_speakers_and_maintainers(hx):
-    hx.admin.add_grant("test", "hax", "user", ERIN, "contributor")
+    hx.admin.add_grant("test", "hall", "user", ERIN, "contributor")
     carol, erin, dave = (hx.as_user(u) for u in (CAROL, ERIN, DAVE))
-    sid = session_with(KB(hx.folder("hax")), [(CAROL, "Thinking aloud.")], who=CAROL)
+    sid = session_with(KB(hx.folder("hall")), [(CAROL, "Thinking aloud.")], who=CAROL)
     url = f"{B}{PREFIX}/sessions/{sid}/notes"
     assert carol.put(url, json={"text": "ours"}).status_code == 200
     r = erin.put(url, json={"text": "mine"})

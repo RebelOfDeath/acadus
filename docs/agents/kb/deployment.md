@@ -135,10 +135,10 @@ acadus() { docker compose -f docker-compose.server.yml exec -T server acadus-kb 
 acadus server user add alice@example.org --name Alice
 acadus server group add research
 acadus server group add-member research alice@example.org
-acadus server kb create hax --name "HAX" --owner alice@example.org
-acadus server grant add hax reader --group research
-acadus server token create alice@example.org --name laptop --kb hax --expires-days 30
-curl -H "Authorization: Bearer acadus_pat_..." http://127.0.0.1:8480/kb/hax/api/info
+acadus server kb create hall --name "HALL" --owner alice@example.org
+acadus server grant add hall reader --group research
+acadus server token create alice@example.org --name laptop --kb hall --expires-days 30
+curl -H "Authorization: Bearer acadus_pat_..." http://127.0.0.1:8480/kb/hall/api/info
 ```
 
 Open `http://127.0.0.1:8480/auth/login` in a browser and paste the bootstrap
@@ -187,8 +187,8 @@ compose project.
 
 ## Org server on Kubernetes
 
-`deploy/k8s/` holds kustomize manifests for the org server in the `hax`
-namespace of a cluster (`hax` is the name the shipped overlay uses; rename it to suit). They render with
+`deploy/k8s/` holds kustomize manifests for the org server in the `hall`
+namespace of a cluster (`hall` is the name the shipped overlay uses; rename it to suit). They render with
 `kubectl kustomize` and apply with `kubectl apply -k`.
 
 | Path | What it is |
@@ -198,12 +198,12 @@ namespace of a cluster (`hax` is the name the shipped overlay uses; rename it to
 | `deploy/k8s/components/gateway/` | A Gateway API `HTTPRoute` |
 | `deploy/k8s/components/postgres/` | A single-instance Postgres StatefulSet with its own volume, a Service, and a NetworkPolicy |
 | `deploy/k8s/overlays/ingress/`, `gateway/`, `postgres/` | The base with one component each, each renderable on its own |
-| `deploy/k8s/overlays/hax/` | The base with the ingress and postgres components, a placeholder host, and its own `server.toml`: the starting point for the hax namespace |
+| `deploy/k8s/overlays/hall/` | The base with the ingress and postgres components, a placeholder host, and its own `server.toml`: the starting point for the hall namespace |
 | `deploy/k8s/overlays/secrets-template/` | Two Secrets with placeholder values, for tools that start from a manifest. No other overlay includes it |
 | `deploy/k8s/check.py` | What CI runs: renders every kustomization, parses the YAML, checks the Deployment's hardening, and loads each `server.toml` with the server's own loader |
 
 ```sh
-kubectl kustomize deploy/k8s/overlays/hax        # render
+kubectl kustomize deploy/k8s/overlays/hall        # render
 python deploy/k8s/check.py                       # render everything and check it
 ```
 
@@ -241,7 +241,7 @@ python deploy/k8s/check.py                       # render everything and check i
 
 ### Prerequisites
 
-- The `hax` namespace (or the namespace you renamed it to), and `kubectl` access to
+- The `hall` namespace (or the namespace you renamed it to), and `kubectl` access to
   it. The manifests never create the namespace.
 - A container registry the cluster can pull from, and an image built from this
   repository (below).
@@ -280,23 +280,23 @@ one applies to your cluster (ask your platform team if you have one):
   through `parentRefs` (the file names `gateway` in `istio-system` as a
   placeholder), with a 30 minute request timeout. The Gateway, its listener, and
   its certificate belong to the platform team, and its `allowedRoutes` must admit
-  routes from `hax`.
+  routes from `hall`.
 
 In both cases the NetworkPolicy needs the namespace the controller runs in
-(`ingress-nginx` and `istio-system` are the placeholders). The `hax` overlay
+(`ingress-nginx` and `istio-system` are the placeholders). The `hall` overlay
 includes the ingress component; to use the gateway, swap the commented line in
-`deploy/k8s/overlays/hax/kustomization.yaml`. Its patches for the other
+`deploy/k8s/overlays/hall/kustomization.yaml`. Its patches for the other
 component match nothing and are skipped.
 
 ### Step 1: Build and push the image
 
 ```sh
-docker build -f docker/Dockerfile --target server -t <registry>/hax/acadus-kb:2.1.0 .
-docker push <registry>/hax/acadus-kb:2.1.0
+docker build -f docker/Dockerfile --target server -t <registry>/hall/acadus-kb:2.1.0 .
+docker push <registry>/hall/acadus-kb:2.1.0
 ```
 
-Set `<registry>/hax/acadus-kb` and the tag in the `images:` entry of
-`deploy/k8s/overlays/hax/kustomization.yaml`. The image has no Claude CLI and no
+Set `<registry>/hall/acadus-kb` and the tag in the `images:` entry of
+`deploy/k8s/overlays/hall/kustomization.yaml`. The image has no Claude CLI and no
 Node.js.
 
 ### Step 2: The one manual step, a Google OAuth client
@@ -314,12 +314,12 @@ console:
    host you chose. The path is `auth.oidc.redirect_path`, and the server builds
    the redirect URI from `server.public_base_url`, so the two must agree.
 5. Copy the client ID into `auth.oidc.client_id` in
-   `deploy/k8s/overlays/hax/server.toml`, and keep the client secret for the next
+   `deploy/k8s/overlays/hall/server.toml`, and keep the client secret for the next
    step.
 
-### Step 3: Edit the hax overlay
+### Step 3: Edit the hall overlay
 
-In `deploy/k8s/overlays/hax/`:
+In `deploy/k8s/overlays/hall/`:
 
 - `server.toml`: `public_base_url` (the real host), `auth.oidc.client_id`, and
   `server.admins` (the first admin's email).
@@ -327,7 +327,7 @@ In `deploy/k8s/overlays/hax/`:
   if you use the gateway), the TLS secret name that follows from it, the
   controller namespace, and the image.
 
-Replace the `acadus-kb.hax.example.org` placeholder in both files; a search for
+Replace the `acadus-kb.hall.example.org` placeholder in both files; a search for
 `example.org` finds every spot. Set the PVC's size and storage class in
 `deploy/k8s/base/pvc.yaml` or with the commented patch.
 
@@ -338,7 +338,7 @@ The Deployment reads six environment variables from the Secret
 for you to replace.
 
 ```sh
-kubectl -n hax create secret generic acadus-kb-secrets \
+kubectl -n hall create secret generic acadus-kb-secrets \
   --from-literal=ACADUS_OIDC_CLIENT_SECRET='<oauth client secret>' \
   --from-literal=ACADUS_SESSION_SECRET="$(python3 -c 'import secrets; print(secrets.token_urlsafe(32))')" \
   --from-literal=ACADUS_MODEL_KEY='<model api key>' \
@@ -346,7 +346,7 @@ kubectl -n hax create secret generic acadus-kb-secrets \
   --from-literal=ACADUS_EXPORT_TOKEN='<github token>' \
   --from-literal=ACADUS_DATABASE_URL='postgresql://acadus:<password>@acadus-kb-postgres:5432/acadus'
 # only with the postgres component, the same password:
-kubectl -n hax create secret generic acadus-kb-postgres --from-literal=password='<password>'
+kubectl -n hall create secret generic acadus-kb-postgres --from-literal=password='<password>'
 ```
 
 | Variable | What it holds |
@@ -367,16 +367,16 @@ values out of version control.
 ### Step 5: Apply
 
 ```sh
-kubectl kustomize deploy/k8s/overlays/hax | less      # read what will be applied
-kubectl apply -k deploy/k8s/overlays/hax
-kubectl -n hax rollout status deploy/acadus-kb
-kubectl -n hax logs deploy/acadus-kb
+kubectl kustomize deploy/k8s/overlays/hall | less      # read what will be applied
+kubectl apply -k deploy/k8s/overlays/hall
+kubectl -n hall rollout status deploy/acadus-kb
+kubectl -n hall logs deploy/acadus-kb
 ```
 
 The first start creates the schema (migrations run at every start). The log
 shows `acadus-kb server (oidc mode) on http://0.0.0.0:8480, public URL ...`.
 A pod stuck unready usually means a missing secret key or a database the pod
-cannot reach: `kubectl -n hax describe pod` and the log say which.
+cannot reach: `kubectl -n hall describe pod` and the log say which.
 
 ### Postgres options
 
@@ -403,12 +403,12 @@ the browser (Users, Groups, Hosted KBs, Grants, My tokens). The same work runs
 through `kubectl exec`, which needs no sign-in:
 
 ```sh
-alias acadus='kubectl -n hax exec deploy/acadus-kb -- acadus-kb'
+alias acadus='kubectl -n hall exec deploy/acadus-kb -- acadus-kb'
 acadus server user list
 acadus server group add research
-acadus server kb create hax --name "HAX" --owner first.admin@example.org
-acadus server grant add hax reader --org
-acadus server token create first.admin@example.org --name laptop --kb hax --expires-days 30
+acadus server kb create hall --name "HALL" --owner first.admin@example.org
+acadus server grant add hall reader --org
+acadus server token create first.admin@example.org --name laptop --kb hall --expires-days 30
 ```
 
 `kubectl exec` runs inside the pod with its environment, so `ACADUS_SERVER_CONFIG`
@@ -420,11 +420,11 @@ account appears at first sign-in, and the `example.org` domain check and the
 
 ```sh
 git pull
-docker build -f docker/Dockerfile --target server -t <registry>/hax/acadus-kb:<new tag> .
-docker push <registry>/hax/acadus-kb:<new tag>
-# set the new tag in deploy/k8s/overlays/hax/kustomization.yaml, then
-kubectl apply -k deploy/k8s/overlays/hax
-kubectl -n hax rollout status deploy/acadus-kb
+docker build -f docker/Dockerfile --target server -t <registry>/hall/acadus-kb:<new tag> .
+docker push <registry>/hall/acadus-kb:<new tag>
+# set the new tag in deploy/k8s/overlays/hall/kustomization.yaml, then
+kubectl apply -k deploy/k8s/overlays/hall
+kubectl -n hall rollout status deploy/acadus-kb
 ```
 
 Take a [backup](#backup-and-restore) first. A `server.toml` change produces a new
@@ -448,7 +448,7 @@ Three copies cover different failures:
    kind: VolumeSnapshot
    metadata:
      name: acadus-kb-data-2026-10-16
-     namespace: hax
+     namespace: hall
    spec:
      volumeSnapshotClassName: <class>
      source:
@@ -465,8 +465,8 @@ Three copies cover different failures:
 ```sh
 # `acadus` is the alias from "First admin"
 acadus server backup --out /tmp/backup.tar.gz
-POD=$(kubectl -n hax get pod -l app.kubernetes.io/name=acadus-kb,app.kubernetes.io/component=server -o jsonpath='{.items[0].metadata.name}')
-kubectl -n hax cp "$POD:/tmp/backup.tar.gz" ./acadus-backup-$(date +%F).tar.gz
+POD=$(kubectl -n hall get pod -l app.kubernetes.io/name=acadus-kb,app.kubernetes.io/component=server -o jsonpath='{.items[0].metadata.name}')
+kubectl -n hall cp "$POD:/tmp/backup.tar.gz" ./acadus-backup-$(date +%F).tar.gz
 ```
 
 The archive holds `manifest.json` and one database dump:
@@ -496,7 +496,7 @@ To restore after losing the database:
 3. Copy the archive into the pod and load it:
 
    ```sh
-   kubectl -n hax cp ./acadus-backup.tar.gz "$POD:/tmp/restore.tar.gz"
+   kubectl -n hall cp ./acadus-backup.tar.gz "$POD:/tmp/restore.tar.gz"
    acadus server restore /tmp/restore.tar.gz
    ```
 
@@ -510,8 +510,8 @@ To restore after losing the database:
 ### Logs and what to watch
 
 ```sh
-kubectl -n hax logs deploy/acadus-kb --tail 100 -f
-kubectl -n hax get pods,pvc,ingress          # or: get httproute
+kubectl -n hall logs deploy/acadus-kb --tail 100 -f
+kubectl -n hall get pods,pvc,ingress          # or: get httproute
 ```
 
 The server writes startup lines and warnings to stdout, which the cluster's log

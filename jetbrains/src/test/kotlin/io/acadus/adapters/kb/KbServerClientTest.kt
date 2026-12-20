@@ -14,7 +14,7 @@ class KbServerClientTest : TestCase() {
 
             val me = (res as KbServerResult.Ok).value
             assertEquals("alice@example.org", me.email)
-            assertEquals(listOf("hax", "research-commons"), me.kbs.map { it.slug })
+            assertEquals(listOf("hall", "research-commons"), me.kbs.map { it.slug })
             assertEquals("contributor", me.kbs[1].role)
             assertEquals("Bearer ${FakeKbServer.GOOD_TOKEN}", server.requests.single().substringAfter("/api/me "))
         }

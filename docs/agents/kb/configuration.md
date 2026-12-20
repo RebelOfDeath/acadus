@@ -269,9 +269,9 @@ upstream's papers.
 
 ```toml
 [[upstreams]]
-name = "hax"
-url = "https://kb.example.org/kb/hax"
-token_env = "ACADUS_HAX_TOKEN"
+name = "hall"
+url = "https://kb.example.org/kb/hall"
+token_env = "ACADUS_HALL_TOKEN"
 
 [[upstreams]]
 name = "lab"

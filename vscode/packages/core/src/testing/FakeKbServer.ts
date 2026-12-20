@@ -34,7 +34,7 @@ export class FakeKbServer {
       new Set(options.tokens ?? [FAKE_KB_TOKEN]),
       options.email ?? 'alice@example.org',
       options.kbs ?? [
-        ['hax', 'HAX', 'reader'],
+        ['hall', 'HALL', 'reader'],
         ['research-commons', 'Research commons', 'contributor'],
       ],
     );

@@ -7,7 +7,7 @@ data_dir = "/data"
 database_url_env = "ACADUS_DATABASE_URL"
 # The address people open. The OIDC redirect URI is built from it, so register
 # <public_base_url>/auth/callback with the OAuth client.
-public_base_url = "https://acadus-kb.hax.example.org"
+public_base_url = "https://acadus-kb.hall.example.org"
 # Emails that are admins whatever the database says. Replace with the first admin.
 admins = ["first.admin@example.org"]
 allowed_domains = ["example.org"]

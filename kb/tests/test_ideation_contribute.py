@@ -62,14 +62,14 @@ def evidence_of(kb: KB, field: str, key: str, value: str) -> str:
     raise AssertionError(f"no {field} item with {key}={value}")
 
 
-def build_idea(mine: KB, hax: KB) -> str:
-    """The idea the tests send: three versions, accepted grounding on a record of mine (local), of hax, and of a lab
+def build_idea(mine: KB, hall: KB) -> str:
+    """The idea the tests send: three versions, accepted grounding on a record of mine (local), of hall, and of a lab
     upstream that was never pulled, a suggested entry, a session it came from, and notes."""
     store = Store(mine)
     pid = pid_by_title(mine, "Trust Calibration")
     claim = f"{pid}#c1"
     claim_quote = evidence_of(mine, "claims", "id", claim)
-    concept_quote = evidence_of(hax, "concepts", "slug", CONCEPT)
+    concept_quote = evidence_of(hall, "concepts", "slug", CONCEPT)
     grounder = Grounder(mine, store)
     now = model.stamp()
 
@@ -80,9 +80,9 @@ def build_idea(mine: KB, hax: KB) -> str:
     write(mine, "t", lambda s: ops.edit(s, iid, who=ALICE, statement=S2))
     write(mine, "t", lambda s: ops.edit(s, iid, who="bob@example.org", type="idea"))
     for entry in (entry_of(claim, "supports", claim_quote, "local", by=ALICE, at=now),
-                  entry_of(CONCEPT, "supports", concept_quote, "hax", by=ALICE, at=now),
+                  entry_of(CONCEPT, "supports", concept_quote, "hall", by=ALICE, at=now),
                   entry_of("lab-record", "about", "A quote about the lab record that is long enough", "lab", by=ALICE, at=now),
-                  entry_of(CONCEPT, "contests", SUGGESTED, "hax", state="suggested")):
+                  entry_of(CONCEPT, "contests", SUGGESTED, "hall", state="suggested")):
         write(mine, "t", lambda s, e=entry: ops.ground(s, Grounder(mine, s), iid, e, allow_unverified=True) and {})
     sid = write(mine, "t", lambda s: {"session": sessions.create(s, title=SESSION_TITLE, who=ALICE)})["session"]["session_id"]
     write(mine, "t", lambda s: sessions.append_turn(s, sid, ALICE, TURN) and {})
@@ -99,26 +99,26 @@ def build_idea(mine: KB, hax: KB) -> str:
 
 @pytest.fixture(scope="session")
 def template(tmp_path_factory):
-    """Built once per worker: `hax` (shared, ideation on, an idea of its own), `plain` (hax without ideation), and `mine`
-    (personal, ideation on, subscribed to hax and to an unpulled `lab`, with the idea above). Tests copy it."""
+    """Built once per worker: `hall` (shared, ideation on, an idea of its own), `plain` (hall without ideation), and `mine`
+    (personal, ideation on, subscribed to hall and to an unpulled `lab`, with the idea above). Tests copy it."""
     mp = pytest.MonkeyPatch()
     mp.delenv("ACADUS_USER", raising=False)
     base = tmp_path_factory.mktemp("ideacontrib")
     try:
-        hax, mine = scenario(base)
-        shutil.copytree(hax.root, base / "hax-plain", symlinks=True)
-        hax = enable(hax)
-        write(hax, "t", lambda s: {"idea": ops.create(s, type="question", title="What slows reviews down",
+        hall, mine = scenario(base)
+        shutil.copytree(hall.root, base / "hall-plain", symlinks=True)
+        hall = enable(hall)
+        write(hall, "t", lambda s: {"idea": ops.create(s, type="question", title="What slows reviews down",
                                                       statement="Which part of a review costs the most time?", who=MAINT)})
-        commit_all(hax, "ideation")
+        commit_all(hall, "ideation")
         mine = enable(subscribe(mine, {"name": "lab", "path": str(base / "lab")}))
         commit_all(mine, "lab")
-        assert upstreams.pull(mine, "hax")["status"] == "success"
-        iid = build_idea(mine, hax)
+        assert upstreams.pull(mine, "hall")["status"] == "success"
+        iid = build_idea(mine, hall)
         commit_all(mine, "an idea")
         mp.undo()
         before = tree_state(base)
-        yield hax, mine, iid, KB(base / "hax-plain")
+        yield hall, mine, iid, KB(base / "hall-plain")
     finally:
         mp.undo()
     assert_unchanged(base, before)
@@ -127,22 +127,22 @@ def template(tmp_path_factory):
 @pytest.fixture
 def world(template, tmp_path, monkeypatch):
     monkeypatch.delenv("ACADUS_USER", raising=False)
-    hax, mine, iid, plain = template
-    for name, kb in (("hax", hax), ("mine", mine), ("plain", plain)):
+    hall, mine, iid, plain = template
+    for name, kb in (("hall", hall), ("mine", mine), ("plain", plain)):
         shutil.copytree(kb.root, tmp_path / name, symlinks=True)
     cfg = tmp_path / "mine" / "acadus-kb.toml"
-    cfg.write_text(cfg.read_text().replace(str(hax.root), str(tmp_path / "hax")).replace(str(hax.root.parent / "lab"), str(tmp_path / "lab")))
-    return {"hax": KB(tmp_path / "hax"), "mine": KB(tmp_path / "mine"), "plain": KB(tmp_path / "plain"), "iid": iid,
+    cfg.write_text(cfg.read_text().replace(str(hall.root), str(tmp_path / "hall")).replace(str(hall.root.parent / "lab"), str(tmp_path / "lab")))
+    return {"hall": KB(tmp_path / "hall"), "mine": KB(tmp_path / "mine"), "plain": KB(tmp_path / "plain"), "iid": iid,
             "tmp": tmp_path}
 
 
 def sent(w, **kw):
-    return contribute_extension(w["mine"], "ideation", "idea", w["iid"], "hax", **kw)
+    return contribute_extension(w["mine"], "ideation", "idea", w["iid"], "hall", **kw)
 
 
-def only_contribution(hax):
-    got = [p for p in proposals_of(hax) if p["kind"] == "ideation-contribute"]
-    assert len(got) == 1, [p["kind"] for p in proposals_of(hax)]
+def only_contribution(hall):
+    got = [p for p in proposals_of(hall) if p["kind"] == "ideation-contribute"]
+    assert len(got) == 1, [p["kind"] for p in proposals_of(hall)]
     return got[0]
 
 
@@ -155,7 +155,7 @@ def approve(kb, pid, **kw):
 # The plan --------------------------------------------------------------------------------------------------
 
 def test_the_plan_shows_what_is_sent_and_what_is_left_out_and_sends_nothing(world):
-    mine, hax = world["mine"], world["hax"]
+    mine, hall = world["mine"], world["hall"]
     res = sent(world, plan=True)
     plan = res["plan"]
     assert res["status"] == "success" and res["transport"] == "path" and plan["contributor"] == ALICE
@@ -171,14 +171,14 @@ def test_the_plan_shows_what_is_sent_and_what_is_left_out_and_sends_nothing(worl
     assert "layer" not in body["grounding"][0]
     assert body["origin"] == {"kb": index_id(mine), "idea": world["iid"], "version": 3} and body["conversation"] is True
     reasons = {(e["target"], e["layer"]): e["reason"] for e in plan["left_out"]}
-    assert set(reasons) == {(f"{pid_by_title(mine, 'Trust Calibration')}#c1", "local"), ("lab-record", "lab"), (CONCEPT, "hax")}
+    assert set(reasons) == {(f"{pid_by_title(mine, 'Trust Calibration')}#c1", "local"), ("lab-record", "lab"), (CONCEPT, "hall")}
     assert "does not have" in reasons[(f"{pid_by_title(mine, 'Trust Calibration')}#c1", "local")]
-    assert "not of hax" in reasons[("lab-record", "lab")] and "no one accepted" in reasons[(CONCEPT, "hax")]
+    assert "not of hall" in reasons[("lab-record", "lab")] and "no one accepted" in reasons[(CONCEPT, "hall")]
     assert plan["conversation_note"] == "drawn from a conversation in the contributor's knowledge base"
     assert leaked(json.dumps(res, ensure_ascii=False)) == [], "no session, turn text, note, or suggested quote is in the plan"
-    assert "sources" not in json.dumps(body) and proposals_of(hax) == [] and read_log(mine) == [], "a plan sends nothing"
+    assert "sources" not in json.dumps(body) and proposals_of(hall) == [] and read_log(mine) == [], "a plan sends nothing"
     sent(world)
-    assert only_contribution(hax)["patch"]["body"] == body, "what is filed is what the plan showed"
+    assert only_contribution(hall)["patch"]["body"] == body, "what is filed is what the plan showed"
 
 
 def index_id(kb):
@@ -189,22 +189,22 @@ def index_id(kb):
 def test_the_tool_and_the_cli_plan_the_same_payload(world, run):
     mine = world["mine"]
     ctx = Ctx(role="contributor", user=ALICE)
-    out = tools.call(mine, ctx, "idea_contribute", {"idea_id": world["iid"], "to": "hax", "plan": True})
+    out = tools.call(mine, ctx, "idea_contribute", {"idea_id": world["iid"], "to": "hall", "plan": True})
     assert out["plan"]["payload"] == sent(world, plan=True)["plan"]["payload"]
-    cli = run("--kb", str(mine.root), "ideation", "contribute", world["iid"], "--to", "hax", "--plan")
+    cli = run("--kb", str(mine.root), "ideation", "contribute", world["iid"], "--to", "hall", "--plan")
     assert cli["status"] == "success" and cli["plan"]["payload"] == out["plan"]["payload"]
-    assert proposals_of(world["hax"]) == []
+    assert proposals_of(world["hall"]) == []
     with pytest.raises(tools.ToolError, match="role"):
-        tools.call(mine, Ctx(role="reader", user=ALICE), "idea_contribute", {"idea_id": world["iid"], "to": "hax", "plan": True})
+        tools.call(mine, Ctx(role="reader", user=ALICE), "idea_contribute", {"idea_id": world["iid"], "to": "hall", "plan": True})
 
 
 # A folder upstream, end to end ---------------------------------------------------------------------------
 
 def test_a_contributed_idea_is_approved_into_a_new_idea_and_the_sender_is_linked_after_the_next_pull(world):
-    mine, hax, iid = world["mine"], world["hax"], world["iid"]
+    mine, hall, iid = world["mine"], world["hall"], world["iid"]
     res = sent(world)
     assert res["status"] == "success" and res["state"] == "open" and res["proposal"]
-    p = only_contribution(hax)
+    p = only_contribution(hall)
     assert p["kind"] == "ideation-contribute" and p["created_by"] == ALICE and p["patch"]["contributor"] == ALICE
     assert p["id"] == res["proposal"] and "Approving creates a new idea" in p["rationale"]
     [row] = contributions(mine)["contributions"]
@@ -213,16 +213,16 @@ def test_a_contributed_idea_is_approved_into_a_new_idea_and_the_sender_is_linked
     assert again["status"] == "no-op" and again["state"] == "open", "an open contribution of the same idea is not filed twice"
     # The maintainer adds an entry that cannot hold here (a hand edit of the proposal file).
     rel = f"proposals/open/{p['id']}.json"
-    data = json.loads((hax.root / rel).read_text())
+    data = json.loads((hall.root / rel).read_text())
     data["patch"]["body"]["grounding"].append({"target": CONCEPT, "relation": "contests",
                                                "evidence": "this sentence is certainly not in the concept's record"})
-    (hax.root / rel).write_text(json.dumps(data, indent=2))
-    done = approve(hax, p["id"])
+    (hall.root / rel).write_text(json.dumps(data, indent=2))
+    done = approve(hall, p["id"])
     applied = done["applied"]
     new = applied["idea"]
     assert new != iid and applied["version"] == 3 and applied["grounding_accepted"] == 1
     assert [d["target"] for d in applied["grounding_dropped"]] == [CONCEPT] and "not text" in applied["grounding_dropped"][0]["reason"]
-    fm, notes = ops.load(Store(hax), new)
+    fm, notes = ops.load(Store(hall), new)
     mine_fm, _ = ops.load(Store(mine), iid)
     assert (fm["version"], fm["versions"], fm["statement"], fm["type"]) == (3, mine_fm["versions"], S2, "idea")
     assert (fm["version_at"], fm["version_by"]) == (mine_fm["version_at"], mine_fm["version_by"])
@@ -231,7 +231,7 @@ def test_a_contributed_idea_is_approved_into_a_new_idea_and_the_sender_is_linked
     assert [a["id"] for a in fm["authors"]] == [ALICE, "bob@example.org"] and fm["sources"] == []
     assert [(g["target"], g["layer"], g["relation"], g["accepted_by"]) for g in fm["grounding"]] == [(CONCEPT, "local", "supports", MAINT)]
     assert "drawn from a conversation in the contributor's knowledge base" in notes and MARKS["note"] not in notes
-    assert Validator(hax).run(Store(hax)) == [] and view.idea_view(hax, new)["grounded"] is True
+    assert Validator(hall).run(Store(hall)) == [] and view.idea_view(hall, new)["grounded"] is True
     # The sender sees the decision, and the follow-up waits for a pull.
     [row] = contributions(mine)["contributions"]
     assert row["status"] == "approved" and row["result"]["idea"] == new
@@ -239,16 +239,16 @@ def test_a_contributed_idea_is_approved_into_a_new_idea_and_the_sender_is_linked
     waiting = after_pull(mine, upstreams.pull(mine))
     assert waiting["link_waiting"][0]["object_id"] == new and "pull again later" in waiting["link_waiting"][0]["reason"], \
         "the maintainer has not committed the approval, so the snapshot does not hold the idea yet"
-    commit_all(hax, "approved")
+    commit_all(hall, "approved")
     got = after_pull(mine, upstreams.pull(mine))
-    assert got["linked"][0]["object_id"] == new and got["linked"][0]["layer"] == "hax", got
-    link = {"idea": new, "relation": "contributed-as", "layer": "hax", "version": 3}
+    assert got["linked"][0]["object_id"] == new and got["linked"][0]["layer"] == "hall", got
+    link = {"idea": new, "relation": "contributed-as", "layer": "hall", "version": 3}
     after, _ = ops.load(Store(mine), iid)
     assert after["links"] == [link] and Validator(mine).run(Store(mine)) == []
-    assert f"`hax:{new}`" in (mine.root / "ideas" / f"{iid}.md").read_text(), "a link to an upstream's idea is not a wikilink"
+    assert f"`hall:{new}`" in (mine.root / "ideas" / f"{iid}.md").read_text(), "a link to an upstream's idea is not a wikilink"
     assert after_pull(mine, upstreams.pull(mine)) == {}, "once linked, nothing more happens on the next pull"
     shown = view.idea_view(mine, iid)
-    assert shown["links"][0]["layer"] == "hax" and shown["links"][0]["exists"] is True and shown["links"][0]["title"] == fm["title"]
+    assert shown["links"][0]["layer"] == "hall" and shown["links"][0]["exists"] is True and shown["links"][0]["title"] == fm["title"]
     # The same version again is a no-op; a newer version is a new contribution.
     assert sent(world)["status"] == "no-op"
     write(mine, "t", lambda s: ops.edit(s, iid, who=ALICE, statement=S2 + " Even when the model is wrong.") and {})
@@ -256,10 +256,10 @@ def test_a_contributed_idea_is_approved_into_a_new_idea_and_the_sender_is_linked
 
 
 def test_a_rejected_contribution_is_not_filed_again_unchanged(world):
-    hax = world["hax"]
+    hall = world["hall"]
     sent(world)
-    p = only_contribution(hax)
-    assert apply.reject(hax, p["id"], note="not now")["outcome"] == "rejected"
+    p = only_contribution(hall)
+    assert apply.reject(hall, p["id"], note="not now")["outcome"] == "rejected"
     [row] = contributions(world["mine"])["contributions"]
     assert row["status"] == "rejected" and row["note"] == "not now"
     again = sent(world)
@@ -267,10 +267,10 @@ def test_a_rejected_contribution_is_not_filed_again_unchanged(world):
 
 
 def test_the_cli_pull_says_what_it_linked(world, run, capsys):
-    mine, hax = world["mine"], world["hax"]
-    run("--kb", str(mine.root), "ideation", "contribute", world["iid"], "--to", "hax")
-    approve(hax, only_contribution(hax)["id"])
-    commit_all(hax, "approved")
+    mine, hall = world["mine"], world["hall"]
+    run("--kb", str(mine.root), "ideation", "contribute", world["iid"], "--to", "hall")
+    approve(hall, only_contribution(hall)["id"])
+    commit_all(hall, "approved")
     out = run("--kb", str(mine.root), "pull")
     assert out["contributions"]["linked"][0]["subject_type"] == "idea"
     listed = run("--kb", str(mine.root), "contributions")
@@ -284,29 +284,29 @@ def body_of(world) -> dict:
 
 
 def test_the_cores_privacy_refusal_applies_before_the_extensions_own_check(world):
-    hax = world["hax"]
+    hall = world["hall"]
     payload = body_of(world)
     heading = json.loads(json.dumps(payload))
     heading["body"]["statement"] = "A statement that goes on.\n\n## Notes\n\nthe contributor's private thoughts"
     with pytest.raises(ContributionError, match="personal state"):
-        receive(hax, heading, ALICE)
+        receive(hall, heading, ALICE)
     keyed = json.loads(json.dumps(payload))
     keyed["body"]["notes"] = "my notes"
     with pytest.raises(ContributionError, match="personal state"):
-        receive(hax, keyed, ALICE)
+        receive(hall, keyed, ALICE)
     big = json.loads(json.dumps(payload))
     big["body"]["statement"] = "x " * 15_000
     with pytest.raises(ContributionError, match="longer than"):
-        receive(hax, big, ALICE)
+        receive(hall, big, ALICE)
     other = json.loads(json.dumps(payload))
     other["body"]["statement"] = "A statement.\n## Not a notes heading but a heading all the same"
     with pytest.raises(ContributionError, match="'## '"):
-        receive(hax, other, ALICE)
-    assert proposals_of(hax) == []
+        receive(hall, other, ALICE)
+    assert proposals_of(hall) == []
 
 
 def test_the_extensions_own_check_refuses_a_body_that_is_not_an_idea(world):
-    hax = world["hax"]
+    hall = world["hall"]
     payload = body_of(world)
     for mutate, message in ((lambda b: b.update(version=7), "earlier versions"),
                             (lambda b: b.update(type="rumour"), "not an idea"),
@@ -316,12 +316,12 @@ def test_the_extensions_own_check_refuses_a_body_that_is_not_an_idea(world):
         bad = json.loads(json.dumps(payload))
         mutate(bad["body"])
         with pytest.raises(ContributionError, match=message):
-            receive(hax, bad, ALICE)
+            receive(hall, bad, ALICE)
     unknown = json.loads(json.dumps(payload))
     unknown["kind"] = "paper"
     with pytest.raises(ContributionError, match="core kind"):
-        receive(hax, unknown, ALICE)
-    assert proposals_of(hax) == []
+        receive(hall, unknown, ALICE)
+    assert proposals_of(hall) == []
 
 
 def test_a_kb_without_the_extension_refuses_the_kind(world):
@@ -353,69 +353,69 @@ def test_contribution_kinds_are_checked_when_an_extension_is_declared():
 
 
 def test_nothing_of_a_conversation_reaches_the_receiving_kb_or_its_history(world):
-    hax = world["hax"]
+    hall = world["hall"]
     sent(world)
-    approve(hax, only_contribution(hax)["id"])
-    assert leaked(everything_under(hax.root)) == [] and leaked(git_everything(hax.root)) == []
-    assert not (hax.root / "sessions").exists() or leaked(everything_under(hax.root / "sessions")) == []
+    approve(hall, only_contribution(hall)["id"])
+    assert leaked(everything_under(hall.root)) == [] and leaked(git_everything(hall.root)) == []
+    assert not (hall.root / "sessions").exists() or leaked(everything_under(hall.root / "sessions")) == []
 
 
 # The web route --------------------------------------------------------------------------------------------
 
 def test_the_web_route_plans_and_sends_through_the_same_path(world):
     from starlette.testclient import TestClient
-    mine, hax = world["mine"], world["hax"]
+    mine, hall = world["mine"], world["hall"]
     c = TestClient(web.build_app(mine, "tok"), base_url="http://127.0.0.1", headers={"x-acadus-token": "tok"})
     url = f"/api/x/ideation/ideas/{world['iid']}/contribute"
-    r = c.post(url, json={"to": "hax", "plan": True})
+    r = c.post(url, json={"to": "hall", "plan": True})
     assert r.status_code == 200, r.text
     assert r.json()["plan"]["payload"] == sent(world, plan=True)["plan"]["payload"] and leaked(r.text) == []
     assert c.post(url, json={"plan": True}).status_code == 400, "an upstream is required"
     assert c.post(url, json={"to": "nowhere"}).status_code == 400
-    r = c.post(url, json={"to": "hax"})
+    r = c.post(url, json={"to": "hall"})
     assert r.status_code == 200 and r.json()["state"] == "open", r.text
-    assert only_contribution(hax)["id"] == r.json()["proposal"]
+    assert only_contribution(hall)["id"] == r.json()["proposal"]
 
 
 # What a mirror keeps and how the layers read --------------------------------------------------------------
 
 def test_a_mirror_keeps_the_ideas_of_an_installed_extension_and_indexes_them(world):
-    mine, hax = world["mine"], world["hax"]
-    hax_ideas = ops.ids(Store(hax))
-    assert len(hax_ideas) == 1
-    mirror = upstreams.mirror_kb(mine, "hax")
-    assert ops.ids(Store(mirror)) == hax_ideas, "the snapshot's ideas/ are in the mirror"
+    mine, hall = world["mine"], world["hall"]
+    hall_ideas = ops.ids(Store(hall))
+    assert len(hall_ideas) == 1
+    mirror = upstreams.mirror_kb(mine, "hall")
+    assert ops.ids(Store(mirror)) == hall_ideas, "the snapshot's ideas/ are in the mirror"
     con = sqlite3.connect(mirror.index_path)
     try:
-        assert [r[0] for r in con.execute("SELECT id FROM ideation_ideas")] == hax_ideas
-        assert con.execute("SELECT kind FROM nodes WHERE id = ?", (hax_ideas[0],)).fetchone()[0] == "idea"
+        assert [r[0] for r in con.execute("SELECT id FROM ideation_ideas")] == hall_ideas
+        assert con.execute("SELECT kind FROM nodes WHERE id = ?", (hall_ideas[0],)).fetchone()[0] == "idea"
     finally:
         con.close()
 
 
 def test_a_kb_that_does_not_enable_ideation_keeps_none_of_the_mirrors_ideas_and_never_refetches(world, tmp_path):
-    hax = world["hax"]
+    hall = world["hall"]
     reader = init(tmp_path / "reader", name="Reader")
-    kb = subscribe(KB(reader["root"]), {"name": "hax", "path": str(hax.root)})
+    kb = subscribe(KB(reader["root"]), {"name": "hall", "path": str(hall.root)})
     assert upstreams.pull(kb)["status"] == "success"
-    mirror_root = upstreams.mirror_root(kb, "hax")
+    mirror_root = upstreams.mirror_root(kb, "hall")
     assert not (mirror_root / "ideas").exists() and not (mirror_root / "sessions").exists()
-    assert "keep" not in upstreams.read_meta(kb, "hax") and upstreams.keep_signature(kb) == ""
+    assert "keep" not in upstreams.read_meta(kb, "hall") and upstreams.keep_signature(kb) == ""
     assert upstreams.pull(kb)["upstreams"][0]["status"] == "unchanged", "an upgrade alone never refetches"
     assert not (kb.root / "ideas").exists()
     # enabling the extension later changes the signature, so the next pull fetches again and keeps the ideas
     enable(kb)
     kb = KB(kb.root)
     assert upstreams.pull(kb)["upstreams"][0]["status"] == "pulled"
-    assert (upstreams.mirror_root(kb, "hax") / "ideas").is_dir() and upstreams.read_meta(kb, "hax")["keep"]
+    assert (upstreams.mirror_root(kb, "hall") / "ideas").is_dir() and upstreams.read_meta(kb, "hall")["keep"]
 
 
 def test_a_plain_kbs_mirror_index_has_no_extension_tables_or_meta_rows(world, tmp_path):
-    hax = world["hax"]
+    hall = world["hall"]
     reader = init(tmp_path / "reader", name="Reader")
-    kb = subscribe(KB(reader["root"]), {"name": "hax", "path": str(hax.root)})
+    kb = subscribe(KB(reader["root"]), {"name": "hall", "path": str(hall.root)})
     assert upstreams.pull(kb)["status"] == "success"
-    mirror = upstreams.mirror_kb(kb, "hax")
+    mirror = upstreams.mirror_kb(kb, "hall")
     assert "ideation" in (mirror.root / "acadus-kb.toml").read_text(), "the mirror's own toml is kept as written"
     assert not extensions.enabled(mirror)
     con = sqlite3.connect(mirror.index_path)
@@ -427,9 +427,9 @@ def test_a_plain_kbs_mirror_index_has_no_extension_tables_or_meta_rows(world, tm
     assert not [t for t in tables if t.startswith("ideation")] and "extensions" not in keys
     assert not [k for k in keys if k.startswith("ext:")]
     # a KB that enables ideation gets them
-    on = enable(subscribe(KB(init(tmp_path / "reader2", name="Reader2")["root"]), {"name": "hax", "path": str(hax.root)}))
+    on = enable(subscribe(KB(init(tmp_path / "reader2", name="Reader2")["root"]), {"name": "hall", "path": str(hall.root)}))
     assert upstreams.pull(on)["status"] == "success"
-    con = sqlite3.connect(upstreams.mirror_kb(on, "hax").index_path)
+    con = sqlite3.connect(upstreams.mirror_kb(on, "hall").index_path)
     try:
         assert "ideation_ideas" in {r[0] for r in con.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
     finally:
@@ -439,98 +439,98 @@ def test_a_plain_kbs_mirror_index_has_no_extension_tables_or_meta_rows(world, tm
 def test_layered_reads_of_a_kb_that_does_not_enable_ideation_never_return_its_node_kinds(world, tmp_path):
     """A mirror pulled earlier (or a hosted upstream) may hold ideas; the reading KB, which does not enable ideation,
     does not see them in search, get, neighbors, path, or the node list."""
-    hax = world["hax"]
-    [hid] = ops.ids(Store(hax))
+    hall = world["hall"]
+    [hid] = ops.ids(Store(hall))
     reader = init(tmp_path / "reader", name="Reader")
-    enabling = enable(subscribe(KB(reader["root"]), {"name": "hax", "path": str(hax.root)}))
+    enabling = enable(subscribe(KB(reader["root"]), {"name": "hall", "path": str(hall.root)}))
     assert upstreams.pull(enabling)["status"] == "success"
     # the same mirror, read by a KB that enables nothing
     plain = init(tmp_path / "plain", name="Plain")
-    kb = subscribe(KB(plain["root"]), {"name": "hax", "path": str(hax.root)})
+    kb = subscribe(KB(plain["root"]), {"name": "hall", "path": str(hall.root)})
     shutil.copytree(upstreams.upstreams_dir(enabling), upstreams.upstreams_dir(kb), dirs_exist_ok=True)
-    assert (upstreams.mirror_root(kb, "hax") / "ideas").is_dir()
-    found = layered.search(kb, "slows reviews", kind="idea", layer="hax")
+    assert (upstreams.mirror_root(kb, "hall") / "ideas").is_dir()
+    found = layered.search(kb, "slows reviews", kind="idea", layer="hall")
     assert found["results"] == []
-    assert hid not in {r["id"] for r in layered.search(kb, "slows reviews", layer="hax")["results"]}
+    assert hid not in {r["id"] for r in layered.search(kb, "slows reviews", layer="hall")["results"]}
     with pytest.raises(KBError):
-        layered.get(kb, hid, layer="hax")
+        layered.get(kb, hid, layer="hall")
     with pytest.raises(KBError):
-        layered.neighbors(kb, hid, layer="hax")
-    near = layered.neighbors(kb, CONCEPT, layer="hax")
+        layered.neighbors(kb, hid, layer="hall")
+    near = layered.neighbors(kb, CONCEPT, layer="hall")
     assert hid not in {n["id"] for n in near["nodes"]} and all(hid not in (e["src"], e["dst"]) for e in near["edges"])
     try:
-        assert not layered.path(kb, hid, CONCEPT, layer="hax")["found"]
+        assert not layered.path(kb, hid, CONCEPT, layer="hall")["found"]
     except KBError:
         pass                                    # the node is not there for this KB at all
     from acadus_kb import web
     from starlette.testclient import TestClient
     c = TestClient(web.build_app(kb, "tok"), base_url="http://127.0.0.1", headers={"x-acadus-token": "tok"})
-    assert hid not in {n["id"] for n in c.get("/api/nodes?layer=hax").json()}
-    assert hid in {r["id"] for r in layered.search(enabling, "slows reviews", layer="hax")["results"]}, "an enabling KB still sees it"
+    assert hid not in {n["id"] for n in c.get("/api/nodes?layer=hall").json()}
+    assert hid in {r["id"] for r in layered.search(enabling, "slows reviews", layer="hall")["results"]}, "an enabling KB still sees it"
 
 
 def test_a_kb_without_a_git_folder_snapshot_keeps_them_too_when_it_enables_ideation(world, tmp_path):
-    shutil.rmtree(world["hax"].root / ".git")
+    shutil.rmtree(world["hall"].root / ".git")
     reader = init(tmp_path / "reader", name="Reader")
-    kb = enable(subscribe(KB(reader["root"]), {"name": "hax", "path": str(world["hax"].root)}))
+    kb = enable(subscribe(KB(reader["root"]), {"name": "hall", "path": str(world["hall"].root)}))
     assert upstreams.pull(kb)["status"] == "success"
-    assert len(ops.ids(Store(upstreams.mirror_kb(kb, "hax")))) == 1
+    assert len(ops.ids(Store(upstreams.mirror_kb(kb, "hall")))) == 1
 
 
 def test_a_paperless_ideation_kb_lists_the_groups_ideas_and_reads_one_by_id(world, tmp_path, run):
-    hax = world["hax"]
+    hall = world["hall"]
     reader = init(tmp_path / "reader", name="Reader")
-    kb = enable(subscribe(KB(reader["root"]), {"name": "hax", "path": str(hax.root)}))
+    kb = enable(subscribe(KB(reader["root"]), {"name": "hall", "path": str(hall.root)}))
     assert upstreams.pull(kb)["status"] == "success"
-    [hid] = ops.ids(Store(hax))
+    [hid] = ops.ids(Store(hall))
     write(kb, "t", lambda s: {"idea": ops.create(s, type="idea", title="A thought of my own", statement="Reviews need slack.", who=ALICE)})
     listing = view.list_ideas(kb)
-    assert {(r["id"], r["layer"]) for r in listing["ideas"]} == {(hid, "hax"), (ops.ids(Store(kb))[0], "local")}
-    assert listing["layers"] == [{"layer": "local"}, {"layer": "hax", "pulled_at": listing["layers"][1]["pulled_at"], "stale": False}]
-    assert [r["id"] for r in view.list_ideas(kb, layer="hax")["ideas"]] == [hid]
+    assert {(r["id"], r["layer"]) for r in listing["ideas"]} == {(hid, "hall"), (ops.ids(Store(kb))[0], "local")}
+    assert listing["layers"] == [{"layer": "local"}, {"layer": "hall", "pulled_at": listing["layers"][1]["pulled_at"], "stale": False}]
+    assert [r["id"] for r in view.list_ideas(kb, layer="hall")["ideas"]] == [hid]
     assert [r["layer"] for r in view.list_ideas(kb, layer="local")["ideas"]] == ["local"]
-    assert [r["id"] for r in tools.call(kb, Ctx(), "ideas", {"layer": "hax"})["ideas"]] == [hid]
+    assert [r["id"] for r in tools.call(kb, Ctx(), "ideas", {"layer": "hall"})["ideas"]] == [hid]
     got = layered.get(kb, hid)
-    assert got["kind"] == "idea" and got["layer"] == "hax" and got["current"]["version"] == 1
-    assert tools.call(kb, Ctx(), "get", {"id": hid, "layer": "hax"})["layer"] == "hax"
+    assert got["kind"] == "idea" and got["layer"] == "hall" and got["current"]["version"] == 1
+    assert tools.call(kb, Ctx(), "get", {"id": hid, "layer": "hall"})["layer"] == "hall"
     cli = run("--kb", str(kb.root), "ideation", "list")
-    assert {i["layer"] for i in cli["ideas"]} == {"local", "hax"}
-    assert run("--kb", str(kb.root), "ideation", "show", hid, "--layer", "hax")["layer"] == "hax"
-    found = tools.call(kb, Ctx(), "search", {"query": "slows reviews", "layer": "hax"})
+    assert {i["layer"] for i in cli["ideas"]} == {"local", "hall"}
+    assert run("--kb", str(kb.root), "ideation", "show", hid, "--layer", "hall")["layer"] == "hall"
+    found = tools.call(kb, Ctx(), "search", {"query": "slows reviews", "layer": "hall"})
     assert hid in {r["id"] for r in found["results"]}, "search reaches an upstream's idea through the mirror's index"
 
 
 def test_an_upstream_ideas_grounding_on_its_own_records_shows_that_upstream_as_the_layer(world):
-    mine, hax = world["mine"], world["hax"]
+    mine, hall = world["mine"], world["hall"]
     sent(world)
-    approve(hax, only_contribution(hax)["id"])
-    commit_all(hax, "approved")
+    approve(hall, only_contribution(hall)["id"])
+    commit_all(hall, "approved")
     upstreams.pull(mine)
-    new = [i for i in ops.ids(Store(hax)) if ops.load(Store(hax), i)[0].get("contributed_by")][0]
-    got = layered.get(mine, new, layer="hax")
-    assert got["layer"] == "hax" and [(g["target"], g["layer"], g["stale"]) for g in got["grounding"]] == [(CONCEPT, "hax", False)]
-    inside = view.idea_view(hax, new)
+    new = [i for i in ops.ids(Store(hall)) if ops.load(Store(hall), i)[0].get("contributed_by")][0]
+    got = layered.get(mine, new, layer="hall")
+    assert got["layer"] == "hall" and [(g["target"], g["layer"], g["stale"]) for g in got["grounding"]] == [(CONCEPT, "hall", False)]
+    inside = view.idea_view(hall, new)
     assert inside["grounding"][0]["layer"] == "local", "read in its own KB the entry is local"
-    via = view.idea_view(mine, new, layer="hax")
-    assert via["layer"] == "hax" and via["grounding"][0]["layer"] == "hax" and via["frontmatter"]["contributed_by"] == ALICE
+    via = view.idea_view(mine, new, layer="hall")
+    assert via["layer"] == "hall" and via["grounding"][0]["layer"] == "hall" and via["frontmatter"]["contributed_by"] == ALICE
     rows = {r["id"]: r for r in view.list_ideas(mine)["ideas"]}
-    assert rows[new]["layer"] == "hax" and rows[world["iid"]]["layer"] == "local"
+    assert rows[new]["layer"] == "hall" and rows[world["iid"]]["layer"] == "local"
 
 
 def test_the_web_list_and_page_take_a_layer(world):
     from starlette.testclient import TestClient
-    mine, hax = world["mine"], world["hax"]
+    mine, hall = world["mine"], world["hall"]
     sent(world)
-    approve(hax, only_contribution(hax)["id"])
-    commit_all(hax, "approved")
+    approve(hall, only_contribution(hall)["id"])
+    commit_all(hall, "approved")
     upstreams.pull(mine)
     c = TestClient(web.build_app(mine, "tok"), base_url="http://127.0.0.1", headers={"x-acadus-token": "tok"})
     everything = c.get("/api/x/ideation/ideas").json()["ideas"]
-    assert {r["layer"] for r in everything} == {"local", "hax"}
-    assert {r["layer"] for r in c.get("/api/x/ideation/ideas?layer=hax").json()["ideas"]} == {"hax"}
-    hid = next(r["id"] for r in everything if r["layer"] == "hax")
-    page = c.get(f"/api/x/ideation/ideas/{hid}?layer=hax").json()
-    assert page["layer"] == "hax" and page["source_sessions"] == {}
+    assert {r["layer"] for r in everything} == {"local", "hall"}
+    assert {r["layer"] for r in c.get("/api/x/ideation/ideas?layer=hall").json()["ideas"]} == {"hall"}
+    hid = next(r["id"] for r in everything if r["layer"] == "hall")
+    page = c.get(f"/api/x/ideation/ideas/{hid}?layer=hall").json()
+    assert page["layer"] == "hall" and page["source_sessions"] == {}
     assert c.get(f"/api/x/ideation/ideas/{hid}").status_code == 400, "an upstream's idea is not a local one"
 
 
@@ -580,18 +580,18 @@ BOB, CAROL = "bob@example.org", "carol@example.org"
 
 @pytest.fixture
 def org(world, db_url, server_env, monkeypatch):
-    """`hax` (ideation on) and `plain` (without it) on the org: maint maintains both, alice contributes to both, bob reads."""
+    """`hall` (ideation on) and `plain` (without it) on the org: maint maintains both, alice contributes to both, bob reads."""
     tmp = world["tmp"]
     script = tmp / "fake.py"
     script.write_text(FAKE)
     monkeypatch.setenv("FAKE_GATE", str(tmp / "gate"))
     o = build_org(make_cfg(tmp, db_url, jobs={"pass_env": ["FAKE_GATE"]}, server={"public_base_url": BASE}),
                   worker_command=[sys.executable, str(script)])
-    o.admin.create_kb("test", None, "hax", "HAX", "shared", MAINT, str(world["hax"].root))
+    o.admin.create_kb("test", None, "hall", "HALL", "shared", MAINT, str(world["hall"].root))
     o.admin.create_kb("test", None, "plain", "Plain", "shared", MAINT, str(world["plain"].root))
     for email, role in ((ALICE, "contributor"), (BOB, "reader")):
         o.admin.add_user("test", email)
-        for slug in ("hax", "plain"):
+        for slug in ("hall", "plain"):
             o.admin.add_grant("test", slug, "user", email, role)
     o.mine, o.iid, o.tmp = world["mine"], world["iid"], tmp
     o.gate = tmp / "gate"
@@ -602,7 +602,7 @@ def org(world, db_url, server_env, monkeypatch):
 
 
 def payload(o):
-    return contribute_extension(o.mine, "ideation", "idea", o.iid, "hax", plan=True)["plan"]["payload"]
+    return contribute_extension(o.mine, "ideation", "idea", o.iid, "hall", plan=True)["plan"]["payload"]
 
 
 def rows(o):
@@ -619,28 +619,28 @@ def audit(o):
 def test_an_idea_is_contributed_to_the_server_filed_listed_and_approved(org):
     o = org
     body = payload(o)
-    assert o.as_user(BOB).post("/kb/hax/api/contributions", json=body).status_code == 403, "a reader cannot contribute"
-    r = o.as_user(ALICE).post("/kb/hax/api/contributions", json=body)
+    assert o.as_user(BOB).post("/kb/hall/api/contributions", json=body).status_code == 403, "a reader cannot contribute"
+    r = o.as_user(ALICE).post("/kb/hall/api/contributions", json=body)
     assert r.status_code == 201 and r.json()["state"] == "open", r.text
     pid = r.json()["proposal"]
     [row] = rows(o)
     assert (row["kind"], row["item"], row["status"], row["title"], row["payload"]) == (
         "idea", o.iid, "open", "Visible uncertainty and trust", None), "once filed, the payload leaves the row"
-    props = o.as_user(MAINT).get("/kb/hax/api/proposals").json()["open"]
+    props = o.as_user(MAINT).get("/kb/hall/api/proposals").json()["open"]
     assert [p["kind"] for p in props] == ["ideation-contribute"] and props[0]["patch"]["body"] == body["body"]
-    assert o.as_user(ALICE).post(f"/kb/hax/api/proposals/{pid}/approve", json={}).status_code == 403
-    again = o.as_user(ALICE).post("/kb/hax/api/contributions", json=body)
+    assert o.as_user(ALICE).post(f"/kb/hall/api/proposals/{pid}/approve", json={}).status_code == 403
+    again = o.as_user(ALICE).post("/kb/hall/api/contributions", json=body)
     assert again.json()["status"] == "no-op" and again.json()["state"] == "open"
-    r = o.as_user(MAINT).post(f"/kb/hax/api/proposals/{pid}/approve", json={})
+    r = o.as_user(MAINT).post(f"/kb/hall/api/proposals/{pid}/approve", json={})
     assert r.status_code == 200 and r.json()["applied"]["version"] == 3, r.text
     new = r.json()["applied"]["idea"]
-    mine = o.as_user(ALICE).get("/kb/hax/api/contributions").json()["contributions"]
+    mine = o.as_user(ALICE).get("/kb/hall/api/contributions").json()["contributions"]
     assert [(c["kind"], c["status"], c["result"]) for c in mine] == [("idea", "approved", {"idea": new, "version": 3})]
-    everyone = o.as_user(MAINT).get("/kb/hax/api/contributions", params={"all": 1}).json()["contributions"]
+    everyone = o.as_user(MAINT).get("/kb/hall/api/contributions", params={"all": 1}).json()["contributions"]
     assert everyone[0]["contributor"] == ALICE
     assert [a["action"] for a in audit(o)][::-1] == ["contribution.received", "contribution.filed", "contribution.approved"]
     assert all(MARKS["turn"] not in json.dumps(a, default=str) for a in audit(o))
-    page = o.as_user(BOB).get(f"/kb/hax/api/x/ideation/ideas/{new}").json()
+    page = o.as_user(BOB).get(f"/kb/hall/api/x/ideation/ideas/{new}").json()
     assert page["frontmatter"]["contributed_by"] == ALICE and page["grounded"] is True
 
 
@@ -649,11 +649,11 @@ def test_the_server_refuses_what_the_core_refuses_and_a_kb_without_the_extension
     body = payload(o)
     heading = json.loads(json.dumps(body))
     heading["body"]["statement"] = "A statement.\n\n## Notes\n\nprivate thoughts"
-    r = o.as_user(ALICE).post("/kb/hax/api/contributions", json=heading)
+    r = o.as_user(ALICE).post("/kb/hall/api/contributions", json=heading)
     assert r.status_code == 400 and "personal state" in r.json()["error"]
     keyed = json.loads(json.dumps(body))
     keyed["body"]["notes"] = "mine"
-    assert o.as_user(ALICE).post("/kb/hax/api/contributions", json=keyed).status_code == 400
+    assert o.as_user(ALICE).post("/kb/hall/api/contributions", json=keyed).status_code == 400
     r = o.as_user(ALICE).post("/kb/plain/api/contributions", json=body)
     assert r.status_code == 400 and "does not take idea contributions" in r.json()["error"], r.text
     assert rows(o) == []
@@ -661,7 +661,7 @@ def test_the_server_refuses_what_the_core_refuses_and_a_kb_without_the_extension
     assert len(refused) == 3 and {a["detail"].get("kind") if isinstance(a["detail"], dict) else None for a in refused} <= {"idea", None}
     nobody = json.loads(json.dumps(body))
     nobody["extension"] = "nosuch"
-    r = o.as_user(ALICE).post("/kb/hax/api/contributions", json=nobody)
+    r = o.as_user(ALICE).post("/kb/hall/api/contributions", json=nobody)
     assert r.status_code == 400 and "nosuch" in r.json()["error"]
     assert all("nosuch" not in json.dumps(a, default=str) for a in audit(o)), "an unknown kind is not echoed into the audit log"
 
@@ -673,32 +673,32 @@ def hosted(org, tmp_path):
     shutil.copytree(o.mine.root, src, symlinks=True)
     cfg = src / "acadus-kb.toml"
     text = cfg.read_text()
-    for name in ("hax", "lab"):
+    for name in ("hall", "lab"):
         text = text.replace(f'name = "{name}"\npath = "{o.tmp / name}"', f'name = "{name}"\nurl = "{BASE}/kb/{name}"')
     cfg.write_text(text)
-    git(src, "commit", "-qam", "subscribe to hax by url")
+    git(src, "commit", "-qam", "subscribe to hall by url")
     o.admin.create_kb("test", None, "u-alice", "Alice", "personal", ALICE, str(src))
     return o
 
 
 def test_a_hosted_personal_kb_contributes_an_idea_to_a_shared_kb(hosted):
     o = hosted
-    plan = o.as_user(ALICE).post("/kb/u-alice/api/contribute", json={"kind": "idea", "id": o.iid, "to": "hax", "plan": True})
+    plan = o.as_user(ALICE).post("/kb/u-alice/api/contribute", json={"kind": "idea", "id": o.iid, "to": "hall", "plan": True})
     assert plan.status_code == 200, plan.text
     assert leaked(plan.text) == [] and plan.json()["plan"]["payload"]["body"]["grounding"][0]["target"] == CONCEPT
     assert plan.json()["plan"]["left_out"], "the plan says what it leaves out"
-    r = o.as_user(ALICE).post("/kb/u-alice/api/contribute", json={"kind": "idea", "id": o.iid, "to": "hax"})
+    r = o.as_user(ALICE).post("/kb/u-alice/api/contribute", json={"kind": "idea", "id": o.iid, "to": "hall"})
     assert r.status_code == 200 and r.json()["state"] == "open", r.text
     assert rows(o)[0]["source_kb_id"] == o.admin.get_kb("u-alice")["id"] and rows(o)[0]["kind"] == "idea"
-    assert o.as_user(BOB).post("/kb/u-alice/api/contribute", json={"kind": "idea", "id": o.iid, "to": "hax"}).status_code == 404
-    bad = o.as_user(ALICE).post("/kb/u-alice/api/contribute", json={"kind": "theory", "id": o.iid, "to": "hax"})
+    assert o.as_user(BOB).post("/kb/u-alice/api/contribute", json={"kind": "idea", "id": o.iid, "to": "hall"}).status_code == 404
+    bad = o.as_user(ALICE).post("/kb/u-alice/api/contribute", json={"kind": "theory", "id": o.iid, "to": "hall"})
     assert bad.status_code == 400
-    page = o.as_user(ALICE).post(f"/kb/u-alice/api/x/ideation/ideas/{o.iid}/contribute", json={"to": "hax", "plan": True})
+    page = o.as_user(ALICE).post(f"/kb/u-alice/api/x/ideation/ideas/{o.iid}/contribute", json={"to": "hall", "plan": True})
     assert page.status_code == 200 and page.json()["plan"]["payload"] == plan.json()["plan"]["payload"]
     # The hosted KB reads the group's ideas through its upstream, with the layer.
-    o.as_user(MAINT).post(f"/kb/hax/api/proposals/{r.json()['proposal']}/approve", json={})
+    o.as_user(MAINT).post(f"/kb/hall/api/proposals/{r.json()['proposal']}/approve", json={})
     listing = o.as_user(ALICE).get("/kb/u-alice/api/x/ideation/ideas").json()
-    assert {x["layer"] for x in listing["ideas"]} == {"local", "hax"}, listing
+    assert {x["layer"] for x in listing["ideas"]} == {"local", "hall"}, listing
 
 
 def test_the_core_contribute_routes_ask_the_extensions_own_permission(hosted, monkeypatch):
@@ -715,23 +715,23 @@ def test_the_core_contribute_routes_ask_the_extensions_own_permission(hosted, mo
     monkeypatch.setitem(ext.contribution_kinds, "idea", dataclasses.replace(ext.contribution_kinds["idea"], may=deny))
     o = hosted
     url = "/kb/u-alice/api/contribute"
-    r = o.as_user(ALICE).post(url, json={"kind": "idea", "id": o.iid, "to": "hax"})
+    r = o.as_user(ALICE).post(url, json={"kind": "idea", "id": o.iid, "to": "hall"})
     assert r.status_code == 403 and f"{ALICE} may not send {o.iid}" in r.json()["error"], r.text
     assert asked == [(ALICE, "owner", o.iid)]
-    assert o.as_user(ALICE).post(url, json={"kind": "idea", "id": o.iid, "to": "hax", "plan": True}).status_code == 200
+    assert o.as_user(ALICE).post(url, json={"kind": "idea", "id": o.iid, "to": "hall", "plan": True}).status_code == 200
     assert len(asked) == 1, "a plan is not asked"
     with pytest.raises(KBError, match="may not send"):
-        core.contribute_extension(o.mine, "ideation", "idea", o.iid, "hax", user=ALICE)
+        core.contribute_extension(o.mine, "ideation", "idea", o.iid, "hall", user=ALICE)
     assert rows(o) == [], "nothing was filed"
 
 
 def test_ideations_may_lets_authors_and_maintainers_send_and_not_other_contributors(world, tmp_path, monkeypatch):
     from acadus_kb.ideation import contribute as icon
-    hax = world["hax"]
-    kb = KB(hax.root)
+    hall = world["hall"]
+    kb = KB(hall.root)
     monkeypatch.setattr(type(kb), "kind", property(lambda self: "shared"))
-    [iid] = ops.ids(Store(hax))
-    fm, _ = ops.load(Store(hax), iid)
+    [iid] = ops.ids(Store(hall))
+    fm, _ = ops.load(Store(hall), iid)
     author = fm["authors"][0]["id"]
     assert icon.may(kb, author, "contributor", iid)[0] is True
     ok, why = icon.may(kb, "other@example.org", "contributor", iid)
@@ -752,37 +752,37 @@ def test_nothing_of_a_conversation_reaches_the_server_anywhere(org, tmp_path):
     server, port = serve(o)
     try:
         toml = mine.root / "acadus-kb.toml"
-        toml.write_text(toml.read_text().replace(f'path = "{o.tmp / "hax"}"', f'url = "http://127.0.0.1:{port}/kb/hax"\ntoken_env = "HAX_PAT"'))
-        env = {"HAX_PAT": o.pat(ALICE)}
-        plan = run_cli("--kb", str(mine.root), "ideation", "contribute", o.iid, "--to", "hax", "--plan", env=env)
+        toml.write_text(toml.read_text().replace(f'path = "{o.tmp / "hall"}"', f'url = "http://127.0.0.1:{port}/kb/hall"\ntoken_env = "HALL_PAT"'))
+        env = {"HALL_PAT": o.pat(ALICE)}
+        plan = run_cli("--kb", str(mine.root), "ideation", "contribute", o.iid, "--to", "hall", "--plan", env=env)
         assert plan["status"] == "success" and leaked(json.dumps(plan)) == [] and plan["transport"] == "url"
-        done = run_cli("--kb", str(mine.root), "ideation", "contribute", o.iid, "--to", "hax", env=env)
+        done = run_cli("--kb", str(mine.root), "ideation", "contribute", o.iid, "--to", "hall", env=env)
         assert done["status"] == "success" and done["state"] == "open", done
-        listed = run_cli("--kb", str(mine.root), "contributions", "--to", "hax", env=env)
+        listed = run_cli("--kb", str(mine.root), "contributions", "--to", "hall", env=env)
         assert listed["contributions"][0]["kind"] == "idea" and listed["contributions"][0]["status"] == "open"
-        bad = run_cli("--kb", str(mine.root), "ideation", "contribute", o.iid, "--to", "hax", env={"HAX_PAT": "acadus_pat_wrong"})
+        bad = run_cli("--kb", str(mine.root), "ideation", "contribute", o.iid, "--to", "hall", env={"HALL_PAT": "acadus_pat_wrong"})
         assert bad["status"] == "failure" and "did not accept the token" in bad["reason"]
-        r = o.as_user(MAINT).post(f"/kb/hax/api/proposals/{done['proposal']}/approve", json={})
+        r = o.as_user(MAINT).post(f"/kb/hall/api/proposals/{done['proposal']}/approve", json={})
         assert r.status_code == 200, r.text
         new = r.json()["applied"]["idea"]
         o.worker.command = [sys.executable, "-m", "acadus_kb.server.jobrun"]
         for kind in ("reindex", "validate"):
-            assert o.as_user(MAINT).post("/kb/hax/api/jobs", json={"kind": kind}).status_code == 202
+            assert o.as_user(MAINT).post("/kb/hall/api/jobs", json={"kind": kind}).status_code == 202
         assert o.worker.wait_idle(60)
         pulled = run_cli("--kb", str(mine.root), "pull", env=env)
         assert pulled["upstreams"][0]["status"] == "pulled", pulled
         assert pulled["contributions"]["linked"][0]["object_id"] == new, pulled
-        mirror = upstreams.mirror_kb(KB(mine.root), "hax")
+        mirror = upstreams.mirror_kb(KB(mine.root), "hall")
         assert (mirror.root / "ideas" / f"{new}.md").is_file(), "the server's snapshot carries ideas/"
-        snap = o.as_user(BOB).get("/kb/hax/api/snapshot")
+        snap = o.as_user(BOB).get("/kb/hall/api/snapshot")
         import io
         import tarfile
         with tarfile.open(fileobj=io.BytesIO(snap.content), mode="r:gz") as tar:
             names = [m.name for m in tar if m.isfile()]
             snapshot = "\n".join(tar.extractfile(m).read().decode("utf-8", "replace") for m in tar if m.isfile())
         assert f"ideas/{new}.md" in names
-        places = {"database": everything_in_db(o), "shared folder": everything_in(o.folder("hax")),
-                  "git history": git_everything(o.folder("hax")), "snapshot": snapshot,
+        places = {"database": everything_in_db(o), "shared folder": everything_in(o.folder("hall")),
+                  "git history": git_everything(o.folder("hall")), "snapshot": snapshot,
                   "audit log": o.root().get("/api/admin/audit", params={"limit": 1000}).text,
                   "job logs": everything_in(o.cfg.jobs_dir), "data dir": everything_in(o.cfg.data_dir),
                   "mirror": everything_under(mirror.root)}
@@ -793,7 +793,7 @@ def test_nothing_of_a_conversation_reaches_the_server_anywhere(org, tmp_path):
     for where, text in places.items():
         assert leaked(text) == [], (where, leaked(text))
     mine_fm = ops.load(Store(KB(mine.root)), o.iid)[0]
-    assert mine_fm["links"][-1] == {"idea": new, "relation": "contributed-as", "layer": "hax", "version": 3}
+    assert mine_fm["links"][-1] == {"idea": new, "relation": "contributed-as", "layer": "hall", "version": 3}
     assert Validator(KB(mine.root)).run(Store(KB(mine.root))) == []
 
 
@@ -801,8 +801,8 @@ def test_nothing_of_a_conversation_reaches_the_server_anywhere(org, tmp_path):
 
 def approved_and_committed(w):
     sent(w)
-    done = approve(w["hax"], only_contribution(w["hax"])["id"])
-    commit_all(w["hax"], "approved")
+    done = approve(w["hall"], only_contribution(w["hall"])["id"])
+    commit_all(w["hall"], "approved")
     return done["applied"]["idea"]
 
 
@@ -847,11 +847,11 @@ def test_a_mirror_of_a_personal_kb_drops_results_notes_ideas_sources_and_convers
 
 def test_a_shared_upstreams_ideas_are_kept_as_written(world, tmp_path):
     reader = init(tmp_path / "reader", name="Reader")
-    kb = enable(subscribe(KB(reader["root"]), {"name": "hax", "path": str(world["hax"].root)}))
+    kb = enable(subscribe(KB(reader["root"]), {"name": "hall", "path": str(world["hall"].root)}))
     upstreams.pull(kb)
-    [hid] = ops.ids(Store(world["hax"]))
-    assert (upstreams.mirror_root(kb, "hax") / "ideas" / f"{hid}.md").read_text() == \
-        (world["hax"].root / "ideas" / f"{hid}.md").read_text()
+    [hid] = ops.ids(Store(world["hall"]))
+    assert (upstreams.mirror_root(kb, "hall") / "ideas" / f"{hid}.md").read_text() == \
+        (world["hall"].root / "ideas" / f"{hid}.md").read_text()
 
 
 def test_a_hook_that_cannot_read_a_file_removes_it(tmp_path):
@@ -868,24 +868,24 @@ def test_a_hook_that_cannot_read_a_file_removes_it(tmp_path):
 
 
 def test_the_follow_up_counts_an_existing_link_and_adds_its_version(world):
-    mine, hax, iid = world["mine"], world["hax"], world["iid"]
+    mine, hall, iid = world["mine"], world["hall"], world["iid"]
     new = approved_and_committed(world)
-    write(mine, "t", lambda s: ops.add_link(s, iid, new, "contributed-as", None, layer="hax") and {})
+    write(mine, "t", lambda s: ops.add_link(s, iid, new, "contributed-as", None, layer="hall") and {})
     got = after_pull(mine, upstreams.pull(mine))
     assert got["linked"][0]["object_id"] == new, got
     links = ops.load(Store(mine), iid)[0]["links"]
-    assert links == [{"idea": new, "relation": "contributed-as", "layer": "hax", "version": 3}]
+    assert links == [{"idea": new, "relation": "contributed-as", "layer": "hall", "version": 3}]
     assert Validator(mine).run(Store(mine)) == []
-    assert hax and ops.link_contributed(Store(mine), iid, new, "hax", 3)["changed"] is False
+    assert hall and ops.link_contributed(Store(mine), iid, new, "hall", 3)["changed"] is False
 
 
 def test_only_a_contributed_as_link_names_a_layer(world):
     mine, iid = world["mine"], world["iid"]
     store = Store(mine)
     with pytest.raises(KBError, match="only a contributed-as link names a layer"):
-        ops.add_link(store, iid, "idea-other-aaaaaa", "refines", layer="hax")
+        ops.add_link(store, iid, "idea-other-aaaaaa", "refines", layer="hall")
     fm, notes = ops.load(store, iid)
-    ops.put(store, {**fm, "links": [{"idea": "idea-other-aaaaaa", "relation": "refines", "layer": "hax"}]}, notes)
+    ops.put(store, {**fm, "links": [{"idea": "idea-other-aaaaaa", "relation": "refines", "layer": "hall"}]}, notes)
     errors = Validator(mine).run(store)
     assert any("only a contributed-as link names a layer" in e for e in errors), errors
     store.discard()
@@ -896,18 +896,18 @@ def test_an_id_longer_than_the_servers_column_is_refused_before_anything_is_stor
     bad = body_of(world)
     bad["body"]["origin"]["idea"] = long_id
     with pytest.raises(ContributionError, match="longer than 200"):
-        receive(world["hax"], bad, ALICE)
+        receive(world["hall"], bad, ALICE)
     huge = body_of(world)
     huge["body"]["origin"]["idea"] = "idea-" + "a" * 400 + "-abcdef"
     with pytest.raises(ContributionError, match="not an idea"):
-        receive(world["hax"], huge, ALICE)
-    assert proposals_of(world["hax"]) == []
+        receive(world["hall"], huge, ALICE)
+    assert proposals_of(world["hall"]) == []
 
 
 def test_the_server_refuses_an_id_longer_than_its_column(org):
     bad = payload(org)
     bad["body"]["origin"]["idea"] = "idea-" + "a" * 240 + "-abcdef"
-    r = org.as_user(ALICE).post("/kb/hax/api/contributions", json=bad)
+    r = org.as_user(ALICE).post("/kb/hall/api/contributions", json=bad)
     assert r.status_code == 400 and "longer than 200" in r.json()["error"], r.text
     assert rows(org) == []
 
@@ -918,26 +918,26 @@ def test_the_local_pull_button_links_the_contributors_idea(world):
     mine, iid = world["mine"], world["iid"]
     new = approved_and_committed(world)
     c = TestClient(web.build_app(mine, "tok"), base_url="http://127.0.0.1", headers={"x-acadus-token": "tok"})
-    job = c.post("/api/pull", json={"name": "hax"})
+    job = c.post("/api/pull", json={"name": "hall"})
     assert job.status_code == 200, job.text
     events = events_of(c, job.json()["id"])
     assert events[-1]["type"] == "done" or events[-1].get("run"), events[-1]
-    assert ops.load(Store(KB(mine.root)), iid)[0]["links"] == [{"idea": new, "relation": "contributed-as", "layer": "hax", "version": 3}]
+    assert ops.load(Store(KB(mine.root)), iid)[0]["links"] == [{"idea": new, "relation": "contributed-as", "layer": "hall", "version": 3}]
 
 
 def test_a_hosted_kbs_pull_links_its_idea(hosted):
     from test_server_web import stream
     o = hosted
-    r = o.as_user(ALICE).post("/kb/u-alice/api/contribute", json={"kind": "idea", "id": o.iid, "to": "hax"})
+    r = o.as_user(ALICE).post("/kb/u-alice/api/contribute", json={"kind": "idea", "id": o.iid, "to": "hall"})
     assert r.status_code == 200, r.text
-    done = o.as_user(MAINT).post(f"/kb/hax/api/proposals/{r.json()['proposal']}/approve", json={})
+    done = o.as_user(MAINT).post(f"/kb/hall/api/proposals/{r.json()['proposal']}/approve", json={})
     new = done.json()["applied"]["idea"]
     pull = o.as_user(ALICE).post("/kb/u-alice/api/pull", json={})
     events = stream(o.as_user(ALICE), f"/kb/u-alice/api/stream/{pull.json()['id']}")
     linked = [m for m in events[-1]["run"]["summary"]["contributions"] if m["status"] == "linked"]
     assert linked[0]["object_id"] == new and linked[0]["subject_type"] == "idea", events[-1]["run"]["summary"]
     fm = ops.load(Store(KB(o.folder("u-alice"))), o.iid)[0]
-    assert fm["links"][-1] == {"idea": new, "relation": "contributed-as", "layer": "hax", "version": 3}
+    assert fm["links"][-1] == {"idea": new, "relation": "contributed-as", "layer": "hall", "version": 3}
     assert git(o.folder("u-alice"), "status", "--porcelain").strip() == ""
     again = o.as_user(ALICE).post("/kb/u-alice/api/pull", json={})
     events = stream(o.as_user(ALICE), f"/kb/u-alice/api/stream/{again.json()['id']}")
@@ -953,22 +953,22 @@ def test_the_page_of_an_upstream_idea_names_no_session_and_links_no_third_layer(
                           str(web._web_dir())], capture_output=True, text=True)
     assert res.returncode == 0, res.stderr
     html = json.loads(res.stdout)["upstreamIdea"]
-    assert "a conversation in hax" in html and "/session/" not in html and "session-20261001-zzzzzz" not in html
-    assert 'href="#/x/ideation/idea/idea-base-bbbbbb?layer=hax"' in html and 'title="upstream hax">hax</span><a href="#/x/ideation/idea/idea-base' in html
-    assert "Third one" in html and 'href="#/concept/t-third' not in html and "hax/lab" in html
-    assert 'href="#/concept/t-local?layer=hax"' in html
+    assert "a conversation in hall" in html and "/session/" not in html and "session-20261001-zzzzzz" not in html
+    assert 'href="#/x/ideation/idea/idea-base-bbbbbb?layer=hall"' in html and 'title="upstream hall">hall</span><a href="#/x/ideation/idea/idea-base' in html
+    assert "Third one" in html and 'href="#/concept/t-third' not in html and "hall/lab" in html
+    assert 'href="#/concept/t-local?layer=hall"' in html
 
 
 def test_contributing_an_idea_asks_sharing_may_like_every_other_write(world):
     from acadus_kb.ideation import sharing
-    hax = world["hax"]
-    [hid] = ops.ids(Store(hax))
-    assert [a["id"] for a in ops.load(Store(hax), hid)[0]["authors"]] == [MAINT]
-    assert sharing.may(hax, MAINT, "contributor", "contribute", idea=hid) == (True, "")
-    ok, why = sharing.may(hax, ALICE, "contributor", "contribute", idea=hid)
+    hall = world["hall"]
+    [hid] = ops.ids(Store(hall))
+    assert [a["id"] for a in ops.load(Store(hall), hid)[0]["authors"]] == [MAINT]
+    assert sharing.may(hall, MAINT, "contributor", "contribute", idea=hid) == (True, "")
+    ok, why = sharing.may(hall, ALICE, "contributor", "contribute", idea=hid)
     assert ok is False and "only the authors" in why and "another knowledge base" in why
-    assert sharing.may(hax, ALICE, "maintainer", "contribute", idea=hid)[0] is True
-    assert sharing.may(hax, ALICE, "reader", "contribute", idea=hid)[0] is False
-    assert sharing.may(hax, ALICE, None, "contribute", idea=hid)[0] is True, "a folder or the local app has no role"
+    assert sharing.may(hall, ALICE, "maintainer", "contribute", idea=hid)[0] is True
+    assert sharing.may(hall, ALICE, "reader", "contribute", idea=hid)[0] is False
+    assert sharing.may(hall, ALICE, None, "contribute", idea=hid)[0] is True, "a folder or the local app has no role"
     with pytest.raises(KBError, match="only the authors"):
-        tools.call(hax, Ctx(role="contributor", user=ALICE), "idea_contribute", {"idea_id": hid, "to": "x"})
+        tools.call(hall, Ctx(role="contributor", user=ALICE), "idea_contribute", {"idea_id": hid, "to": "x"})

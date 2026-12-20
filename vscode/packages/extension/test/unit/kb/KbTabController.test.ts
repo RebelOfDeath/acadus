@@ -321,7 +321,7 @@ describe('the knowledge base tab of a hosted knowledge base', () => {
     servers.push(server);
     const t = await kbWorkspace({ fake: { version: '2.0.0' } });
     if (token !== undefined) await t.workspace.get(KbServerAccountsKey).storePat(server.url, token);
-    const hosted = { server: server.url, slug: 'hax', name: 'HAX' };
+    const hosted = { server: server.url, slug: 'hall', name: 'HALL' };
     return { server, t, hosted };
   }
 
@@ -332,11 +332,11 @@ describe('the knowledge base tab of a hosted knowledge base', () => {
     const state = await ready(r);
 
     expect(state.hosted).toBe(true);
-    expect(r.titles.at(-1)).toBe('Knowledge Base: HAX');
+    expect(r.titles.at(-1)).toBe('Knowledge Base: HALL');
     await fetch(`${state.src.split('?')[0]}api/ping`);
-    expect(server.requests.at(-1)).toBe(`/kb/hax/api/ping Bearer ${FAKE_KB_TOKEN}`);
+    expect(server.requests.at(-1)).toBe(`/kb/hall/api/ping Bearer ${FAKE_KB_TOKEN}`);
     // The tab never started a local web server for it.
-    expect(r.controller.browserUrl()).toBe(`${server.url}/kb/hax/`);
+    expect(r.controller.browserUrl()).toBe(`${server.url}/kb/hall/`);
   });
 
   it('shows the sign-in screen when the server rejects the token, and starts after signing in', async () => {

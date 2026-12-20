@@ -338,8 +338,8 @@ Two names cross systems:
 A group's ideas live in a shared knowledge base with ideation enabled. Your own ideas start in your personal knowledge base, which subscribes to the group's as an upstream ([federation.md](federation.md)). To put one of them into the group's knowledge base:
 
 ```sh
-acadus-kb ideation contribute IDEA_ID --to hax --plan    # prints exactly what would be sent, sends nothing
-acadus-kb ideation contribute IDEA_ID --to hax
+acadus-kb ideation contribute IDEA_ID --to hall --plan    # prints exactly what would be sent, sends nothing
+acadus-kb ideation contribute IDEA_ID --to hall
 acadus-kb contributions                                   # what you sent and what became of it
 ```
 
@@ -364,7 +364,7 @@ At the other end it is an `ideation-contribute` proposal, filed only by the cont
 
 Sending the same idea version again after it was approved is a no-op that names the idea it became; a newer version is a new contribution and a new idea.
 
-After the approval and your next `acadus-kb pull`, your idea gets a link `{idea: <the new idea's id>, relation: contributed-as, layer: hax, version: <n>}`, once the mirror holds the new idea. The pull that does it is `acadus-kb pull`, the Pull button of the local web app (it runs the same command), or, on a hosted knowledge base, the Pull button, which links your idea from the upstream on the same server directly. An existing `contributed-as` link to that idea counts as the link (it gets the version when it has none), so the pull can run again safely. `acadus-kb ideation show` and the idea page show it with the upstream as its layer. Only a `contributed-as` link may name a layer (an upstream of your knowledge base); a link without one is local, as before, and any other relation with a layer is refused. `ideation link --layer UPSTREAM` writes one by hand, the validator checks that the layer is one of your upstreams, and an idea of an upstream is not checked for existence (the mirror may not hold it yet). Such a link is not an edge in the index, since the edge table has no layer.
+After the approval and your next `acadus-kb pull`, your idea gets a link `{idea: <the new idea's id>, relation: contributed-as, layer: hall, version: <n>}`, once the mirror holds the new idea. The pull that does it is `acadus-kb pull`, the Pull button of the local web app (it runs the same command), or, on a hosted knowledge base, the Pull button, which links your idea from the upstream on the same server directly. An existing `contributed-as` link to that idea counts as the link (it gets the version when it has none), so the pull can run again safely. `acadus-kb ideation show` and the idea page show it with the upstream as its layer. Only a `contributed-as` link may name a layer (an upstream of your knowledge base); a link without one is local, as before, and any other relation with a layer is refused. `ideation link --layer UPSTREAM` writes one by hand, the validator checks that the layer is one of your upstreams, and an idea of an upstream is not checked for existence (the mirror may not hold it yet). Such a link is not an edge in the index, since the edge table has no layer.
 
 
 ## Reading a group's ideas
@@ -374,8 +374,8 @@ A snapshot carries the public record folders of every extension (`ideas/`, `sess
 With upstreams, the ideas tool, `acadus-kb ideation list`, and the ideas list in the web UI read every layer unless told otherwise:
 
 ```sh
-acadus-kb ideation list --layer hax        # only the group's ideas
-acadus-kb ideation show IDEA_ID --layer hax
+acadus-kb ideation list --layer hall        # only the group's ideas
+acadus-kb ideation show IDEA_ID --layer hall
 ```
 
 Each row carries its `layer`, the result says which `layers` it drew on, and the web list shows a layer badge and a layer filter. `get` on an upstream idea's id returns it with its `layer`, and `search`, `neighbors`, and `path` reach its node through the mirror's index. In an upstream idea, grounding on that upstream's own records shows that upstream as the layer (it is `local` inside the upstream). An idea of an upstream is read-only here. A personal knowledge base that holds no papers and enables only ideation lists the group's ideas this way, and its own next to them.

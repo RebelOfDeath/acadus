@@ -178,14 +178,14 @@ describe.skipIf(!usable)(`the real acadus-kb ${VERSION ?? '(not installed)'}`, (
     const server = 'https://kb.example.org';
 
     const added = await t.kb.subscribe(server, [
-      { slug: 'hax', name: 'HAX', kind: 'shared', role: 'reader' },
+      { slug: 'hall', name: 'HALL', kind: 'shared', role: 'reader' },
       { slug: 'all', name: 'All', kind: 'shared', role: 'reader' },
     ]);
 
-    expect(added.map((u) => u.name)).toEqual(['hax', 'kb-all']);
+    expect(added.map((u) => u.name)).toEqual(['hall', 'kb-all']);
     const toml = await readFile(path.join(root, 'acadus-kb.toml'), 'utf8');
     expect(toml).toContain(
-      `[[upstreams]]\nname = "hax"\nurl = "${server}/kb/hax"\ntoken_env = "${KbServers.tokenEnv(server)}"`,
+      `[[upstreams]]\nname = "hall"\nurl = "${server}/kb/hall"\ntoken_env = "${KbServers.tokenEnv(server)}"`,
     );
     // What the CLI itself reads back.
     const listed = await runKb(t.platform.process, {
@@ -197,13 +197,13 @@ describe.skipIf(!usable)(`the real acadus-kb ${VERSION ?? '(not installed)'}`, (
     });
     expect(listed.ok).toBe(true);
     expect((listed.json?.['upstreams'] as { name: string }[]).map((u) => u.name)).toEqual([
-      'hax',
+      'hall',
       'kb-all',
     ]);
-    expect((await t.kb.status()).upstreams.map((u) => u.upstream.name)).toEqual(['hax', 'kb-all']);
+    expect((await t.kb.status()).upstreams.map((u) => u.upstream.name)).toEqual(['hall', 'kb-all']);
     expect(await t.kb.needsServerFeatures()).toBe(true);
 
-    await t.kb.unsubscribe(['hax', 'kb-all']);
+    await t.kb.unsubscribe(['hall', 'kb-all']);
     expect(KbUpstreams.parse(await readFile(path.join(root, 'acadus-kb.toml'), 'utf8'))).toEqual(
       [],
     );
@@ -225,7 +225,7 @@ describe.skipIf(!usable)(`the real acadus-kb ${VERSION ?? '(not installed)'}`, (
 
     await expect(
       t.kb.subscribe('https://kb.example.org', [
-        { slug: 'hax', name: 'HAX', kind: 'shared', role: 'reader' },
+        { slug: 'hall', name: 'HALL', kind: 'shared', role: 'reader' },
       ]),
     ).rejects.toThrow('was undone');
     expect(await readFile(file, 'utf8')).toBe(before);
