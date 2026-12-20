@@ -129,8 +129,10 @@ is still under `workdir`.
 
 ## The lock
 
-A sync takes the lock directory `<workdir>/<project>/.acadus-sync.lock`, created with `mkdir`, which is atomic, so two
-runs on one host never choose a link source and copy at the same moment (this includes runs from two machines
+A sync takes the lock directory `<workdir>/<project>/.acadus-sync.lock`. It creates the directory with `mkdir` and then
+claims it by creating the file `owner` inside with the shell's `noclobber` option (an exclusive create). The claim decides
+who holds the lock, since some `mkdir` implementations (uutils coreutils, the default on Ubuntu 26.04) report success to
+both sides of a race. Two runs on one host never choose a link source and copy at the same moment (this includes runs from two machines
 that use the same `workdir`). The run waits for the lock for up to 300 seconds and says whom it waits for; it fails with
 `sync-lock-held` after that. A lock older than 15 minutes is stale, and the next run takes it over with a warning. Remove the
 directory by hand when a copy was killed and you do not want to wait. The lock covers the copy and the patch only, not the run.

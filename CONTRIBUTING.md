@@ -15,7 +15,6 @@ form coding agents need, plus the conventions in more detail. Please read the
 | `vscode/` | The VS Code extension, its webviews, the shared TypeScript core and the `acadus` CLI | TypeScript, npm workspaces |
 | `jetbrains/` | The PyCharm plugin | Kotlin, IntelliJ Platform, Gradle |
 | `claude/` | The Claude Code plugins and the marketplace | Markdown, JSON |
-| `spec/` | On-disk contracts, schemas and fixtures that more than one package reads | |
 | `examples/` | Demo projects | |
 | `docs/guide/`, `docs/agents/` | The human guide and the agent reference | Markdown |
 | `site/` | acadus.io: the landing page and the generator for `docs/` | Python, static |

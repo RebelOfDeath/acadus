@@ -77,7 +77,6 @@ Both are built from `docs/` by `site/build.py`.
 ```
 kb/  exp/  vscode/  jetbrains/   the four packages, each buildable on its own
 claude/                          Claude Code plugins and the marketplace
-spec/                            shared on-disk contracts, schemas and fixtures
 examples/                        demo projects
 docs/guide/  docs/agents/        the two documentation sets
 site/                            acadus.io: landing page and docs generator

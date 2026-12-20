@@ -17,7 +17,6 @@ exp/         acadus-exp: experiment runner (Python 3.12+, uv). CLI, MCP server, 
 vscode/      VS Code extension (TypeScript, npm workspaces): packages/core, extension, webview-ui, cli, test-fixtures
 jetbrains/   PyCharm plugin (Kotlin, IntelliJ Platform, Gradle)
 claude/      Claude Code plugins and the marketplace (marketplace name `acadus`)
-spec/        on-disk contracts, schemas, fixtures shared by several packages
 examples/    demo projects (iris)
 docs/        guide/ (human, short), agents/ (detailed), images/<package>/
 site/        acadus.io landing page and build.py, the only docs generator
@@ -69,7 +68,8 @@ Run only what your change touches, then the package's full test run before you f
 - **Compatibility.** Several packages read and write the same files: `.acadus/`, `acadus.conf`, the
   manifest, run records, the `acadus-run/2` export and `acadus-kb.toml`. Never rename a file, key or id in
   these formats. A change to one needs a version bump, an update in every reader, and the shared
-  fixtures regenerated (`spec/`, and `exp/fixtures/run-format/generate.py` for the run format).
+  fixtures regenerated (`exp/fixtures/run-format/generate.py` for the run format; the on-disk contract is
+  described in `vscode/CONTRACTS.md` and `docs/agents/project/`).
 - **Tests.** Write a test for every change. Tests never call a real model, `claude`, `codex`, a cluster
   or the network. Fake the tool (the TypeScript core has `writeFakeCli`, the Kotlin tests have
   `FakeAgentEngine` and a fake `acadus-exp`, the Python tests have scripted providers and fake hosts).
@@ -115,7 +115,8 @@ Run only what your change touches, then the package's full test run before you f
 - `npm run package` fails when the VSIX has a file that is not on its allow list or grows past 6 MB.
 - Tests that need a project on disk use `useTempProjects()` from `@acadus/core/testing/vitest`. Fixtures
   in `packages/test-fixtures` that came from acadus-exp or acadus-kb are never edited by hand.
-- The Kotlin plugin is the reference for behavior. Record a deliberate difference in `PORT_NOTES.md`.
+- The Kotlin plugin is the reference for behavior. Record a deliberate difference in
+  `docs/agents/ide/pycharm-and-vscode.md`.
 
 ### jetbrains/ (Kotlin)
 
