@@ -114,7 +114,6 @@ class AcadusToolWindowFactory : ToolWindowFactory, DumbAware {
             DocsForSelectedTabAction(toolWindow)
         ))
         toolWindow.setAdditionalGearActions(DefaultActionGroup().apply {
-            am.getAction("Acadus.CheckCitations")?.let { add(it) }
             am.getAction("Acadus.ReindexProject")?.let { add(it) }
             addSeparator()
             am.getAction("Acadus.OpenSettings")?.let { add(it) }

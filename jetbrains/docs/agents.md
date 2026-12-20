@@ -21,7 +21,7 @@ template ([Templates](templates.md)) and, with a knowledge base, the `acadus-kb`
 3. In the agent, list its MCP tools: the `acadus_*` tools should be among them. In Claude Code,
    `/mcp` shows the connected servers.
 
-Long operations (running producers, compiling, template migration, citation checks) wait until
+Long operations (running producers, compiling, template migration) wait until
 they finish, which can take minutes. If your client gives up on long tool calls, raise its tool
 timeout (Claude Code reads the `MCP_TOOL_TIMEOUT` environment variable, in milliseconds).
 
@@ -37,7 +37,7 @@ timeout (Claude Code reads the `MCP_TOOL_TIMEOUT` environment variable, in milli
 | Settings | `acadus_get_settings`, `acadus_update_setting`, `acadus_set_secret`, `acadus_check_environment` |
 | Agent jobs | `acadus_agent_jobs`, `acadus_agent_engines` |
 | Overleaf | `acadus_overleaf_connect`, `acadus_overleaf_pull`, `acadus_overleaf_push`, `acadus_overleaf_show_conflict`, `acadus_overleaf_resolve_conflicts` |
-| References | `acadus_zotero_list_libraries`, `acadus_zotero_search`, `acadus_zotero_list_collections`, `acadus_zotero_collection_items`, `acadus_bib_add_references`, `acadus_bib_remove_reference`, `acadus_bib_status`, `acadus_bib_resolve_conflicts`, `acadus_check_citations` |
+| References | `acadus_zotero_list_libraries`, `acadus_zotero_search`, `acadus_zotero_list_collections`, `acadus_zotero_collection_items`, `acadus_bib_add_references`, `acadus_bib_remove_reference`, `acadus_bib_status`, `acadus_bib_resolve_conflicts` |
 | Knowledge base | `acadus_kb_status`, `acadus_kb_create`, `acadus_kb_link`, `acadus_kb_connect_agents`, `acadus_kb_open`, `acadus_kb_plan_sync`, `acadus_kb_sync`, `acadus_kb_plan_add`, `acadus_kb_add`, `acadus_kb_pull`, `acadus_kb_contribute` |
 | Ideas and results | `acadus_export_run`, `acadus_record_result` |
 | Project setup | `acadus_list_templates`, `acadus_initialize_project`, `acadus_prepare_template_migration`, `acadus_apply_template_migration`, `acadus_discard_template_migration`, `acadus_list_skills`, `acadus_install_skill` |
@@ -200,8 +200,7 @@ Regenerating, pulling or preparing again recreates them.
 
 - **Confirmation.** Tools that run code or publish outside the project ask you in the IDE first:
   regenerating producers, pushing to Overleaf, preparing a template migration (it runs Claude
-  Code), and changing the settings that choose which program Acadus runs (the Claude CLI paths
-  and the ARS checkout). This is the MCP Server plugin's own prompt, so its **brave mode** setting
+  Code), and changing the settings that choose which program Acadus runs (the Claude CLI and Codex CLI paths). This is the MCP Server plugin's own prompt, so its **brave mode** setting
   skips it, as it does for the IDE's terminal tool.
 - **Secrets.** `acadus_set_secret` stores the AI API key and Overleaf tokens in the IDE password
   safe. No tool returns them; `acadus_get_settings` only says whether each one is set.

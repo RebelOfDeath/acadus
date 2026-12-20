@@ -1,9 +1,8 @@
 # References
 
 Zotero stays the library; Acadus reads it through the desktop client's local
-API, adds the references you pick to the manuscript's `.bib` file, notices
-when those entries change outside Acadus, and checks that the manuscript's
-citations resolve. For a knowledge graph of what the papers say, see
+API, adds the references you pick to the manuscript's `.bib` file, and notices
+when those entries change outside Acadus. For a knowledge graph of what the papers say, see
 [Knowledge base](knowledge-base.md).
 
 ## Connecting Zotero
@@ -76,32 +75,6 @@ keep the local edit, take Acadus's version, or merge by hand. For a deleted
 entry, checking it restores it; leaving it unchecked stops tracking it.
 Nothing is written until **Apply Selected Changes**.
 
-## Checking citations
-
-Acadus checks citations with
-[academic-research-skills](https://github.com/Imbad0202/academic-research-skills)
-(ARS), a Claude Code plugin. **Check Citations (ARS)** is on the Overview's
-**References** line, in the tool window's gear menu, under **Tools > Acadus**,
-and on the manuscript root folder's **Acadus** submenu. ARS checks
-each cite key against the first `.bib` file the root document declares
-(falling back to the Zotero `.bib` file) and lists the references it could not
-resolve, with the reason (key not found, DOI unreachable). When no
-bibliography is found, or ARS fails or cannot be reached, the check says so
-instead of reporting a result.
-
-It works out of the box: **Citation checking (ARS)** defaults to the Claude
-Code CLI, and initializing a project registers the ARS plugin in
-`.claude/settings.json`, so all it needs is `claude` on PATH.
-
-| Setting | Meaning |
-|---|---|
-| Mode | `CLAUDE_CLI` (default), `LOCAL_SCRIPTS`, or `OFF` |
-| Claude Code executable path | The `claude` binary for `CLAUDE_CLI` mode |
-| ARS checkout path | An ARS repository whose scripts `LOCAL_SCRIPTS` mode runs |
-
-ARS is licensed CC-BY-NC-4.0, for noncommercial use. It is bundled because
-Acadus is an internal tool that is not distributed commercially.
-
 ## Not there yet
 
 Cite-key completion inside `\cite{}`, duplicate detection, deep links to PDF
@@ -115,4 +88,4 @@ read-only.
 `acadus_zotero_list_collections`, and `acadus_zotero_collection_items` browse
 Zotero; `acadus_bib_add_references`, `acadus_bib_remove_reference`,
 `acadus_bib_status`, and `acadus_bib_resolve_conflicts` manage the `.bib`
-file; `acadus_check_citations` runs ARS. See [Agents](agents.md).
+file. See [Agents](agents.md).

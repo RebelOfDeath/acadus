@@ -50,7 +50,7 @@ class AgentsOpsTest : AgentTestCase() {
 
     fun testListsNewestFirstWithAllTheFields() {
         record("a", finished = "2026-10-31T10:00:02Z")
-        record("b", role = "citation-check", status = "failed", finished = "2026-10-31T10:00:09Z", error = "ARS did not answer")
+        record("b", role = "template-migration", status = "failed", finished = "2026-10-31T10:00:09Z", error = "The agent did not answer")
         record("c", finished = "2026-10-31T10:00:05Z")
 
         val report = ops().jobs(null, null, 20)
@@ -59,13 +59,13 @@ class AgentsOpsTest : AgentTestCase() {
         assertEquals(3, report.matching)
         assertEquals(0, report.unreadable)
         val first = report.jobs.first()
-        assertEquals("citation-check", first.role)
+        assertEquals("template-migration", first.role)
         assertEquals("claude-cli", first.engine)
         assertEquals("m", first.model)
         assertEquals("failed", first.status)
         assertEquals(1_500L, first.durationMs)
         assertEquals(0.25, first.costUsd)
-        assertEquals("ARS did not answer", first.error)
+        assertEquals("The agent did not answer", first.error)
         assertEquals("read-only", first.permissionProfile)
     }
 

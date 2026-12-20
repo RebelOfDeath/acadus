@@ -92,7 +92,7 @@ class AcadusMcpOpsTest : BasePlatformTestCase() {
     fun testExecutableSettingsAreFlaggedForConfirmation() {
         val ops = SettingsOps(project)
         assertTrue(ops.setting("claudeCliExecutablePath").choosesExecutable)
-        assertTrue(ops.setting("arsCheckoutPath").choosesExecutable)
+        assertTrue(ops.setting("codexExecutablePath").choosesExecutable)
         assertFalse(ops.setting("latexEngine").choosesExecutable)
     }
 

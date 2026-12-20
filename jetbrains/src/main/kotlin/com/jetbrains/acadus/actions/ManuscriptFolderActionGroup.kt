@@ -11,7 +11,7 @@ import com.jetbrains.acadus.settings.AcadusProjectSettings
 /**
  * Project View right-click: shows the "Acadus" submenu only when the selected node is the
  * manuscript root folder itself (e.g. "paper/"), so the list of manuscript-level actions
- * (Overleaf sync, regenerate, citation checking) doesn't clutter every folder's context menu.
+ * (Overleaf sync, regenerate) doesn't clutter every folder's context menu.
  */
 class ManuscriptFolderActionGroup : DefaultActionGroup() {
 

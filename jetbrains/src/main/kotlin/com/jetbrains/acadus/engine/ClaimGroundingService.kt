@@ -2,9 +2,7 @@ package com.jetbrains.acadus.engine
 
 import com.intellij.openapi.components.Service
 import com.intellij.openapi.components.service
-import com.intellij.openapi.progress.ProgressIndicator
 import com.intellij.openapi.project.Project
-import com.jetbrains.acadus.adapters.ArsAdapter
 import com.jetbrains.acadus.model.*
 
 @Service(Service.Level.PROJECT)
@@ -33,7 +31,4 @@ class ClaimGroundingService(private val project: Project) {
 
         return problems
     }
-
-    fun checkCitations(indicator: ProgressIndicator): CitationReport =
-        project.service<ArsAdapter>().checkProjectCitations(indicator)
 }

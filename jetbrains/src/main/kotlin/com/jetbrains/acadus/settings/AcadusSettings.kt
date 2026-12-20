@@ -8,7 +8,6 @@ import com.intellij.openapi.components.Storage
 
 /** Kept for serialization compatibility; JETBRAINS_AI is hidden from the settings UI. */
 enum class AiBackend { NONE, JETBRAINS_AI, HTTP, CLAUDE_CLI }
-enum class ArsMode { OFF, CLAUDE_CLI, LOCAL_SCRIPTS }
 enum class LaTeXEngine { LATEXMK, PDFLATEX, XELATEX, LUALATEX }
 
 /**
@@ -38,10 +37,6 @@ class AcadusSettings : PersistentStateComponent<AcadusSettings.State> {
         var claudeCliModel: String = "claude-sonnet-5",
         // The program the codex-cli agent engine runs; a bare name is looked up on PATH.
         var codexExecutablePath: String = "codex",
-        // Bundled out of the box now that Acadus is internal-tool-only; relies on `claude` being on PATH.
-        var arsMode: ArsMode = ArsMode.CLAUDE_CLI,
-        var arsExecutablePath: String = "claude",
-        var arsCheckoutPath: String = "",
         var latexEngine: LaTeXEngine = LaTeXEngine.LATEXMK,
         var compileAfterPropagate: Boolean = false,
         var latexRootDocument: String = "",

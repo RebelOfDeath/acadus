@@ -58,23 +58,6 @@ class ClaudeCliArgvTest : TestCase() {
         assertFalse("--permission-mode" in args)
     }
 
-    fun testCitationCheckCallerArgv() {
-        val job = AgentJob(
-            role = AgentRole.CITATION_CHECK, kind = AgentKind.AGENTIC, prompt = "ARS PROMPT",
-            workspace = File("/work/project"), permissions = AgentPermissions(PermissionProfile.READ_ONLY),
-            needs = setOf(AgentCapability.CLAUDE_CODE_SKILLS), executable = "/opt/bin/claude"
-        )
-        val cmd = engine.commandFor(job, null)
-        assertEquals(
-            listOf(
-                "/opt/bin/claude", "-p", "ARS PROMPT", "--output-format", "json", "--strict-mcp-config",
-                "--no-session-persistence", "--disallowedTools", "Edit,Write,NotebookEdit,Bash"
-            ),
-            argv(cmd)
-        )
-        assertEquals("/work/project", cmd.workDirectory?.path)
-    }
-
     fun testTemplateMigrationCallerArgv() {
         val job = AgentJob(
             role = AgentRole.TEMPLATE_MIGRATION, kind = AgentKind.AGENTIC, prompt = "MIGRATE",

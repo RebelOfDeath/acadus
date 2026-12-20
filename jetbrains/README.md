@@ -58,7 +58,7 @@ an input changes ─▶ stale ─▶ regenerate ─▶ propagate ─▶ rewrite 
   diff to approve or reject. The number itself is always updated exactly.
 - **Around the manuscript.** Venue templates (ACM, IEEE, NeurIPS, ICML,
   ICLR, AAAI) with migration between them, Overleaf sync, Zotero references,
-  citation checking, a PDF preview with SyncTeX, and an optional
+  a PDF preview with SyncTeX, and an optional
   [knowledge base](docs/knowledge-base.md) of the papers behind the project.
 
 [Concepts](docs/concepts.md) covers the model in full.
@@ -137,7 +137,7 @@ ones, and open a hosted knowledge base in the tab; see
 | [Manuscript](docs/manuscript.md) | Bindings, `acadus.sty`, root documents, the PDF preview, SyncTeX |
 | [Templates](docs/templates.md) | The bundled venue templates and migrating between them |
 | [Overleaf](docs/overleaf.md) | Git-based sync with an Overleaf project, and conflict review |
-| [References](docs/references.md) | Zotero libraries, the tracked `.bib` file, and citation checking |
+| [References](docs/references.md) | Zotero libraries, and the tracked `.bib` file |
 | [Knowledge base](docs/knowledge-base.md) | A project's acadus-kb knowledge base, shared knowledge bases on an org server, in the IDE and for agents |
 | [Ideas and results](docs/ideation.md) | Linking a run to an idea version in acadus-kb: `tests` in the manifest, run exports, recording a result |
 | [Implementation](docs/implementation.md) | From an idea to a plan, an agent on its own branch and worktree, the definition of done, feedback to the idea, and review |

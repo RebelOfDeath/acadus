@@ -4,10 +4,7 @@ import com.intellij.mcpserver.McpToolset
 import com.intellij.mcpserver.annotations.McpDescription
 import com.intellij.mcpserver.annotations.McpTool
 import com.intellij.openapi.components.service
-import com.intellij.openapi.progress.ProgressIndicator
 import com.intellij.openapi.project.Project
-import com.jetbrains.acadus.actions.CheckCitationsAction
-import com.jetbrains.acadus.adapters.ArsAdapter
 import com.jetbrains.acadus.adapters.BibSyncService
 import com.jetbrains.acadus.adapters.ZoteroAdapter
 import com.jetbrains.acadus.model.BibConflictKind
@@ -70,19 +67,7 @@ data class BibResolution(
     val content: String? = null
 )
 
-@Serializable
-data class UnresolvedCitationInfo(val key: String, val reason: String)
-
-@Serializable
-data class CitationCheckReport(
-    val completed: Boolean,
-    val checked: Int,
-    val unresolved: List<UnresolvedCitationInfo>,
-    val warnings: List<String>,
-    val summary: String
-)
-
-/** Zotero browsing, the tracked `.bib` file, and the ARS citation check, as in the Zotero tab. */
+/** Zotero browsing and the tracked `.bib` file, as in the Zotero tab. */
 internal class ReferencesOps(private val project: Project) {
 
     private val zotero get() = project.service<ZoteroAdapter>()
@@ -154,20 +139,6 @@ internal class ReferencesOps(private val project: Project) {
         }
         bib.applyConflictResolutions(results)
         return bibliography()
-    }
-
-    fun checkCitations(indicator: ProgressIndicator): CitationCheckReport {
-        val ars = project.service<ArsAdapter>()
-        if (!ars.isConfigured()) toolError("The citation check is not configured: set arsMode (and its path) with acadus_update_setting.")
-        val report = ars.checkProjectCitations(indicator)
-        return CitationCheckReport(
-            completed = report.failure == null,
-            checked = report.checked,
-            unresolved = report.unresolvedDetails.map { UnresolvedCitationInfo(it.key, it.reason) }
-                .ifEmpty { report.unresolved.map { UnresolvedCitationInfo(it, "") } },
-            warnings = report.warnings,
-            summary = CheckCitationsAction.summarize(report)
-        )
     }
 
     private fun library(libraryId: String): ZoteroLibrary {
@@ -245,12 +216,4 @@ class AcadusReferencesToolset : McpToolset {
     suspend fun resolveBibConflicts(
         @McpDescription("One resolution per conflicting cite key.") resolutions: List<BibResolution>
     ): BibliographyReport = acadusCall { ReferencesOps(it).resolveConflicts(resolutions) }
-
-    @McpTool(name = "acadus_check_citations")
-    @McpDescription(
-        "Runs the ARS citation check over the manuscript's bibliography and lists citations it could not " +
-        "verify, with reasons. Can take a couple of minutes."
-    )
-    suspend fun checkCitations(): CitationCheckReport =
-        acadusTask("Acadus: checking citations") { project, indicator -> ReferencesOps(project).checkCitations(indicator) }
 }

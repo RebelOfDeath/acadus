@@ -11,7 +11,7 @@ compiled PDF, in about ten minutes.
 | A Python interpreter configured for the project | Running producers |
 | Git | Recording the commit behind each result |
 | A TeX distribution (TeX Live 2022 or later, MacTeX, or MiKTeX) with `latexmk` and `synctex` | Compiling, the PDF preview, SyncTeX |
-| The Claude Code CLI (`claude`), logged in | Prose rewrites, citation checks, template migration |
+| The Claude Code CLI (`claude`), logged in | Prose rewrites, template migration |
 | [TeXiFy IDEA](https://plugins.jetbrains.com/plugin/9473-texify-idea) (optional) | Gutter markers, inspections, hover values, and the Regenerate intention in `.tex` files |
 | The bundled MCP Server plugin, enabled (optional) | The `acadus_*` tools for agents; see [Agents](agents.md) |
 | [acadus-exp](https://github.com/JetBrains-Research/acadus-exp) (optional) | Running producers on a remote target, runs that outlive the IDE, and experiments; see [Running producers](running.md) |
@@ -47,8 +47,7 @@ from the **New Project** wizard). It creates, where missing:
 - the manuscript folder with `acadus.sty` and either a plain `main.tex` or a
   venue template ([Templates](templates.md));
 - a `CLAUDE.md` section and `.claude/skills/acadus/SKILL.md`, which teach AI
-  agents the binding conventions and the `acadus_*` tools, and
-  `.claude/settings.json` registering the ARS citation-check plugin;
+  agents the binding conventions and the `acadus_*` tools;
 - `.gitignore` entries and, if you choose, the acadus-exp line in
   `requirements.txt`, an example producer, and `git init`.
 

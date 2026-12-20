@@ -76,9 +76,9 @@ class AgentServiceTest : AgentTestCase() {
     fun testMissingNeedIsRefusedWithTheReason() {
         val noSkills = FakeAgentEngine("plain", setOf(AgentCapability.COMPLETION, AgentCapability.AGENTIC))
         AgentEngine.EP_NAME.point.registerExtension(noSkills, testRootDisposable)
-        setRow(AgentRole.CITATION_CHECK, engine = "plain")
+        setRow(AgentRole.REWRITE, engine = "plain")
 
-        val result = agents.run(agentic(role = AgentRole.CITATION_CHECK) { it.copy(needs = setOf(AgentCapability.CLAUDE_CODE_SKILLS)) })
+        val result = agents.run(agentic(role = AgentRole.REWRITE) { it.copy(needs = setOf(AgentCapability.CLAUDE_CODE_SKILLS)) })
 
         assertEquals(AgentStatus.FAILED, result.status)
         assertTrue(result.error!!, result.error!!.contains("claude code skills"))

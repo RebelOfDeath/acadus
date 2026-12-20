@@ -36,7 +36,7 @@ cluster, container sandboxing for agent jobs, and the `acadus-agent` engine. aca
 - Runs are local Python only (`ExecutionService`), tied to the IDE, one at a time.
 - Nothing records how an idea became code. The only link is a producer's `tests` line.
 - Run records and fingerprints are defined by the Kotlin code alone. `acadus-provenance` (`python/acadus/`) writes partial run records from inside scripts.
-- Four places call Claude Code directly through `ClaudeCli.buildCommand`, each with its own timeout, parsing, and error text: `ClaudeCliCheck` (availability), `ClaudeCliBackend` (value rewrites, a single completion), `ArsAdapter` (citation check through a Claude Code skill), and `TemplateMigrationService` (an agentic edit in a shadow copy, with `bypassPermissions`). `RewriteBackend` already abstracts rewrites over Claude CLI and an OpenAI-compatible HTTP backend; nothing else is abstracted.
+- Three places call Claude Code directly through `ClaudeCli.buildCommand`, each with its own timeout, parsing, and error text: `ClaudeCliCheck` (availability), `ClaudeCliBackend` (value rewrites, a single completion), and `TemplateMigrationService` (an agentic edit in a shadow copy, with `bypassPermissions`). `RewriteBackend` already abstracts rewrites over Claude CLI and an OpenAI-compatible HTTP backend; nothing else is abstracted.
 - acadus-kb already has a model provider interface (`claude-cli`, `codex-cli`, `anthropic-sdk`, `openai-compatible`, `scripted`) and its own tool-calling harness for Ask (`agent.py`), with per-role model and effort keys.
 
 ## Decisions
@@ -129,7 +129,7 @@ Each is versioned, has an entry point group, and is checked by `doctor`.
 One interface for every model and agent call, replacing the direct `ClaudeCli` calls.
 
 - **`AgentJob`**: what a caller submits.
-  - `role`: which feature asks (`rewrite`, `citation-check`, `template-migration`, `plan`, `implement`, `health-check`). The role picks the engine and model from settings.
+  - `role`: which feature asks (`rewrite`, `template-migration`, `plan`, `implement`, `health-check`). The role picks the engine and model from settings.
   - `kind`: `completion` (one answer, no tools) or `agentic` (a tool loop in a workspace).
   - `prompt` and `systemPrompt`, from versioned prompt templates in the plugin's resources (one per role), so every engine gets the same instructions.
   - `workspace`: a directory (the project, a shadow copy, a worktree) or none.
@@ -146,7 +146,7 @@ One interface for every model and agent call, replacing the direct `ClaudeCli` c
   1. `claude-cli`: today's `ClaudeCli` behind the interface. Permission profiles map to `--tools`, `--allowedTools`, `--disallowedTools`, and `--permission-mode`; MCP to `--mcp-config` with `--strict-mcp-config`.
   2. `codex-cli` and `openai-compatible` (the second absorbs `OpenAiHttpBackend`; completion only until it has a tool loop).
   3. `acadus-agent`, our own: one tool loop with a model provider underneath, so a person picks any model and keeps the same tools, prompts, and permission profiles. Engine and provider names follow acadus-kb's (`claude-cli`, `codex-cli`, `anthropic-sdk`, `openai-compatible`), and its harness design (`agent.py`, `provider.chat`) is the starting point.
-- **Callers move onto it**: `ClaudeCliBackend` and `OpenAiHttpBackend` become `rewrite` completion jobs (`RewriteBackend` and its validation stay); `ArsAdapter` becomes a `citation-check` job that needs the Claude Code skills capability; `TemplateMigrationService` becomes a `template-migration` agentic job on its shadow copy with `edit-workspace`; `ClaudeCliCheck` becomes `check()`.
+- **Callers move onto it**: `ClaudeCliBackend` and `OpenAiHttpBackend` become `rewrite` completion jobs (`RewriteBackend` and its validation stay); `TemplateMigrationService` becomes a `template-migration` agentic job on its shadow copy with `edit-workspace`; `ClaudeCliCheck` becomes `check()`.
 - **Settings**: one table of role to engine and model, with a default engine. The person is in charge of it; nothing changes engine on its own.
 
 ## Data model (project files)

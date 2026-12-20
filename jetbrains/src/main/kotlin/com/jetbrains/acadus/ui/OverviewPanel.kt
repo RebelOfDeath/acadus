@@ -217,11 +217,10 @@ internal class OverviewPanel(private val project: Project, parent: com.intellij.
             }
             feature(
                 AllIcons.Nodes.PpLib, "References",
-                "Add references from your Zotero libraries to the .bib file, and check that every citation resolves.",
+                "Add references from your Zotero libraries to the .bib file.",
                 AcadusWebHelpProvider.TOPIC_ZOTERO
             ) {
                 link("Zotero library…") { runAction("Acadus.SearchZoteroLibrary") }
-                link("Check citations") { runAction("Acadus.CheckCitations") }
             }
             feature(
                 AllIcons.Nodes.Related, "Knowledge base",

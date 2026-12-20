@@ -40,14 +40,14 @@ class AgentRoleConfigFileTest : AgentTestCase() {
     }
 
     fun testFileEngineAndModelWinOverTheRoleRow() {
-        setRow(AgentRole.CITATION_CHECK, engine = "from-row", model = "row-model")
+        setRow(AgentRole.PLAN, engine = "from-row", model = "row-model")
         writeConf(
             """
-            acadus.agents.roles.citation-check.engine = "fake"
-            acadus.agents.roles.citation-check.model = "file-model"
+            acadus.agents.roles.plan.engine = "fake"
+            acadus.agents.roles.plan.model = "file-model"
             """
         )
-        val resolved = agents.resolve(AgentRole.CITATION_CHECK)
+        val resolved = agents.resolve(AgentRole.PLAN)
         assertEquals("fake", resolved.engineId)
         assertEquals("file-model", resolved.model)
     }

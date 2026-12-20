@@ -104,7 +104,6 @@ class AcadusSetupWizardDialog(private val project: Project) : DialogWrapper(proj
             "Staleness detection: flags figures and numbers whose inputs changed since the last run.",
             "Regenerate and Propagate: one click to rerun producers and update the manuscript.",
             "AI assisted rewrite: proposes reviewable prose edits when numbers change.",
-            "Citation checking (ARS): verifies citations against the literature.",
             "Overleaf sync: keeps a connected Overleaf project's git remote up to date."
         )
 

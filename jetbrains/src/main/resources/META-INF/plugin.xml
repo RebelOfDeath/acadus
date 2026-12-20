@@ -62,7 +62,6 @@
         <projectService serviceImplementation="com.jetbrains.acadus.implementation.FeedbackService"/>
         <projectService serviceImplementation="com.jetbrains.acadus.adapters.AiRewriteService"/>
         <projectService serviceImplementation="com.jetbrains.acadus.engine.ClaimGroundingService"/>
-        <projectService serviceImplementation="com.jetbrains.acadus.adapters.ArsAdapter"/>
         <projectService serviceImplementation="com.jetbrains.acadus.adapters.OverleafSyncAdapter"/>
         <projectService serviceImplementation="com.jetbrains.acadus.adapters.ZoteroAdapter"/>
         <projectService serviceImplementation="com.jetbrains.acadus.adapters.BibSyncService"/>
@@ -167,9 +166,6 @@
             <action id="Acadus.BindFigure"
                     class="com.jetbrains.acadus.actions.BindFigureAction"
                     text="Acadus: Bind as Figure"/>
-            <action id="Acadus.CheckCitations"
-                    class="com.jetbrains.acadus.actions.CheckCitationsAction"
-                    text="Check Citations (ARS)"/>
             <separator text="Literature"/>
             <action id="Acadus.SearchZoteroLibrary"
                     class="com.jetbrains.acadus.actions.SearchZoteroLibraryAction"
@@ -310,7 +306,6 @@
             <reference ref="Acadus.PushToOverleaf"/>
             <separator/>
             <reference ref="Acadus.RegenerateAllStale"/>
-            <reference ref="Acadus.CheckCitations"/>
             <add-to-group group-id="ProjectViewPopupMenu" anchor="last"/>
         </group>
     </actions>

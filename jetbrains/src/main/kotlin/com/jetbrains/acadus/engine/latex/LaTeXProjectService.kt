@@ -17,7 +17,7 @@ class LaTeXProjectService(private val project: Project) {
     }
 
     /**
-     * The manuscript's root document, which compiles, citation checks and the .bib lookup use.
+     * The manuscript's root document, which compiles and the .bib lookup use.
      * An explicit **LaTeX root document** setting wins, since it exists precisely for projects
      * where detection picks the wrong file; then a `% !TEX root` magic comment anywhere, then
      * the first file with `\documentclass`.

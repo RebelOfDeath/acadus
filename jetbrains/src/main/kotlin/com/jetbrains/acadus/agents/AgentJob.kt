@@ -11,13 +11,12 @@ import java.util.UUID
 /** The features that submit jobs. A role picks the engine and the model from settings. */
 object AgentRole {
     const val REWRITE = "rewrite"
-    const val CITATION_CHECK = "citation-check"
     const val TEMPLATE_MIGRATION = "template-migration"
     const val PLAN = "plan"
     const val IMPLEMENT = "implement"
     const val HEALTH_CHECK = "health-check"
 
-    val ALL: List<String> = listOf(REWRITE, CITATION_CHECK, TEMPLATE_MIGRATION, PLAN, IMPLEMENT, HEALTH_CHECK)
+    val ALL: List<String> = listOf(REWRITE, TEMPLATE_MIGRATION, PLAN, IMPLEMENT, HEALTH_CHECK)
 }
 
 /** What an engine can do. A job's [AgentJob.needs] and its kind are checked against these. */
@@ -28,7 +27,7 @@ enum class AgentCapability {
     /** The engine itself constrains its reply to a JSON Schema. The layer validates the reply whatever this says. */
     STRUCTURED_OUTPUT,
     STREAMING,
-    /** Slash commands that Claude Code resolves from `.claude/skills/`, such as `/ars-citation-check`. */
+    /** Slash commands that Claude Code resolves from `.claude/skills/`, such as `/my-skill`. */
     CLAUDE_CODE_SKILLS
 }
 

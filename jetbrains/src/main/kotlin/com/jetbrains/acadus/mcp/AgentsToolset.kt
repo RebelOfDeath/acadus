@@ -152,15 +152,14 @@ class AcadusAgentsToolset : McpToolset {
     @McpTool(name = "acadus_agent_jobs")
     @McpDescription(
         "Lists the recent agent jobs of this project, newest first, from the records in " +
-        ".acadus/agent-jobs/. Every call Acadus makes to a model or an agent is a job (a prose rewrite, " +
-        "a citation check, a template migration). Each entry has the role, engine, model, status " +
+        ".acadus/agent-jobs/. Every call Acadus makes to a model or an agent is a job (a prose rewrite or a template migration). Each entry has the role, engine, model, status " +
         "(succeeded, failed, timed_out, cancelled or invalid_output), start and end times, duration, " +
         "permission profile, token use and cost when the engine reported them, the files it changed when " +
         "known, and the error text of a job that did not succeed. A record holds no prompt, no reply and " +
         "no key. Read-only."
     )
     suspend fun agentJobs(
-        @McpDescription("Only jobs of this role, for example rewrite, citation-check or template-migration.") role: String? = null,
+        @McpDescription("Only jobs of this role, for example rewrite or template-migration.") role: String? = null,
         @McpDescription("Only jobs with this status: succeeded, failed, timed_out, cancelled or invalid_output.") status: String? = null,
         @McpDescription("Most jobs to return, 1 to 200 (default 20).") limit: Int = 20
     ): AgentJobsReport = acadusCall { AgentsOps(it).jobs(role, status, limit) }

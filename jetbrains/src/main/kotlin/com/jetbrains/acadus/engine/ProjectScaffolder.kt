@@ -1,12 +1,6 @@
 package com.jetbrains.acadus.engine
 
 import com.intellij.openapi.vfs.LocalFileSystem
-import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.putJsonObject
 import java.io.File
 
 /**
@@ -52,8 +46,6 @@ enum class PaperTemplate(val id: String, val displayName: String, val manuscript
 }
 
 object ProjectScaffolder {
-
-    private val PRETTY_JSON = Json { prettyPrint = true }
 
     // Teaches AI coding agents (Claude Code) the annotation syntax and manifest schema so
     // agent-driven edits keep provenance tracking coherent instead of silently breaking it.
@@ -301,45 +293,6 @@ follow the `acadus` skill (`.claude/skills/acadus/SKILL.md`) when creating or ed
             }
         }
 
-        // Registers the bundled ARS (academic-research-skills) plugin so citation checking works
-        // out of the box, without clobbering any marketplaces/plugins the user already configured.
-        fun mergeArsClaudeSettings() {
-            val rel = ".claude/settings.json"
-            val marketplaceKey = "academic-research-skills"
-            val pluginKey = "academic-research-skills@academic-research-skills"
-
-            val f = File(baseDir, rel)
-            val existing = if (f.exists()) {
-                runCatching { Json.parseToJsonElement(f.readText()).jsonObject }.getOrNull()
-            } else null
-
-            val marketplaces = (existing?.get("extraKnownMarketplaces") as? JsonObject) ?: JsonObject(emptyMap())
-            if (marketplaces.containsKey(marketplaceKey)) { skipped.add(rel); return }
-
-            val marketplaceEntry = buildJsonObject {
-                putJsonObject("source") {
-                    put("source", JsonPrimitive("github"))
-                    put("repo", JsonPrimitive("Imbad0202/academic-research-skills"))
-                }
-            }
-            val plugins = (existing?.get("enabledPlugins") as? JsonObject) ?: JsonObject(emptyMap())
-
-            val merged = JsonObject(
-                (existing ?: JsonObject(emptyMap())) +
-                    mapOf(
-                        "extraKnownMarketplaces" to JsonObject(marketplaces + (marketplaceKey to marketplaceEntry)),
-                        "enabledPlugins" to JsonObject(plugins + (pluginKey to JsonPrimitive(true)))
-                    )
-            )
-
-            f.parentFile.mkdirs()
-            val tmp = File(f.parentFile, "${f.name}.tmp")
-            tmp.writeText(PRETTY_JSON.encodeToString(JsonObject.serializer(), merged))
-            tmp.renameTo(f)
-
-            created.add(if (existing == null) rel else "$rel (merged ARS plugin config)")
-        }
-
         createDir("data")
         createDir("scripts")
         createDir("results")
@@ -380,9 +333,6 @@ acadus {
   }
 }
 """.trimIndent())
-
-        // .claude/settings.json — registers the bundled ARS plugin (CC-BY-NC-4.0, internal use only)
-        mergeArsClaudeSettings()
 
         // .claude/skills/acadus/SKILL.md — teaches coding agents the annotation syntax so their
         // edits keep provenance tracking coherent; CLAUDE.md points them at it.

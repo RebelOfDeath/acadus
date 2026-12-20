@@ -112,7 +112,7 @@ The **Acadus** tool window, on the right of the IDE:
 
 The header has **Regenerate All Stale Artifacts** and a help button that opens
 the documentation page for the open tab; F1 does the same. The gear menu has
-**Check Citations**, **Reindex**, the settings, the documentation, and **About
+**Reindex**, the settings, the documentation, and **About
 Acadus**. Every action is also under **Tools > Acadus**, and
 **Help > Acadus Documentation** opens these pages. With TeXiFy installed, `.tex` files also get gutter markers, hover
 documentation and inlay hints for each bound value, and a staleness
@@ -123,5 +123,5 @@ inspection.
 The plugin has four layers: IDE integration (tool window, gutter markers,
 inspections, actions), an engine of plain services (graph, manifest,
 bindings, staleness, propagation), adapters to the outside (the interpreter,
-git, Overleaf, Zotero, the AI backends, ARS, acadus-kb), and the agent tools
+git, Overleaf, Zotero, the AI backends, acadus-kb), and the agent tools
 on the IDE's MCP server. `CLAUDE.md` in the repository describes them.

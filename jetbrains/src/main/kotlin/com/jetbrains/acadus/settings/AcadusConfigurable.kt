@@ -56,9 +56,6 @@ class AcadusConfigurable(openedFor: Project) : Configurable {
     private var agentDefaultEngine = "claude-cli"
     private val agentRoleEngines = mutableMapOf<String, String>()
     private val agentRoleModels = mutableMapOf<String, String>()
-    private var arsMode = ArsMode.OFF
-    private var arsExecutablePath = ""
-    private var arsCheckoutPath = ""
     private var latexEngine = LaTeXEngine.LATEXMK
     private var latexRootDocument = ""
     private var generatedValuesPath = "acadus-values.tex"
@@ -190,21 +187,6 @@ class AcadusConfigurable(openedFor: Project) : Configurable {
                 row("PDF sync") {
                     comboBox(LatexPdfSync.entries).bindItem(::latexPdfSync.toNullableProperty())
                         .comment("OFF: never, NOTIFY: show balloon, AUTO: compile automatically")
-                }
-            }
-
-            collapsibleGroup("Citation Checking (ARS)") {
-                row(AcadusBundle.message("settings.arsMode")) {
-                    comboBox(ArsMode.entries).bindItem(::arsMode.toNullableProperty())
-                }
-                row(AcadusBundle.message("settings.arsExecutablePath")) {
-                    textField().bindText(::arsExecutablePath)
-                }
-                row(AcadusBundle.message("settings.arsCheckoutPath")) {
-                    textField().bindText(::arsCheckoutPath)
-                }
-                row {
-                    comment(AcadusBundle.message("settings.arsLicenseNotice"))
                 }
             }
 
@@ -479,9 +461,6 @@ class AcadusConfigurable(openedFor: Project) : Configurable {
             claudeCliExecutablePath = claudeCliExecutablePath,
             claudeCliModel = claudeCliModel,
             codexExecutablePath = codexExecutablePath.trim().ifBlank { "codex" },
-            arsMode = arsMode,
-            arsExecutablePath = arsExecutablePath,
-            arsCheckoutPath = arsCheckoutPath,
             latexEngine = latexEngine,
             latexRootDocument = latexRootDocument,
             generatedValuesPath = generatedValuesPath,
@@ -594,9 +573,6 @@ class AcadusConfigurable(openedFor: Project) : Configurable {
             agentRoleEngines[role] = row.first
             agentRoleModels[role] = row.second
         }
-        arsMode = s.arsMode
-        arsExecutablePath = s.arsExecutablePath
-        arsCheckoutPath = s.arsCheckoutPath
         latexEngine = s.latexEngine
         autoRegenOnSave = s.autoRegenOnSave
         autoRegenMaxSeconds = s.autoRegenMaxSeconds

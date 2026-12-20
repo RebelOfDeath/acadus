@@ -169,9 +169,6 @@ class ClaudeAgentIntegrationTest : BasePlatformTestCase() {
 
         // --- Phase 1-2: scaffold the project + seed the real dataset ------------------------
         ProjectScaffolder.scaffold(projectDir, "paper", ProjectScaffolder.ScaffoldOptions())
-        // Irrelevant to this scenario and would add a network dependency (marketplace fetch)
-        // to a headless session that has nothing to do with citation checking.
-        File(projectDir, ".claude/settings.json").delete()
         File(projectDir, "data").mkdirs()
         File("src/test/testData/agent/iris.csv").copyTo(File(projectDir, "data/iris.csv"), overwrite = true)
         refreshProjectTree()

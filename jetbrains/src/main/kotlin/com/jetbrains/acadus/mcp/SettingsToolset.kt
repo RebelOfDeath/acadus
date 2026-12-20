@@ -6,7 +6,6 @@ import com.intellij.mcpserver.annotations.McpTool
 import com.intellij.openapi.components.service
 import com.intellij.openapi.project.Project
 import com.jetbrains.acadus.adapters.AiRewriteService
-import com.jetbrains.acadus.adapters.ArsAdapter
 import com.jetbrains.acadus.adapters.OverleafSyncAdapter
 import com.jetbrains.acadus.adapters.ZoteroAdapter
 import com.jetbrains.acadus.agents.AgentEngines
@@ -18,7 +17,6 @@ import com.jetbrains.acadus.settings.AcadusConfig
 import com.jetbrains.acadus.settings.AcadusProjectSettings
 import com.jetbrains.acadus.settings.AcadusSettings
 import com.jetbrains.acadus.settings.AiBackend
-import com.jetbrains.acadus.settings.ArsMode
 import com.jetbrains.acadus.settings.LaTeXEngine
 import com.jetbrains.acadus.settings.LatexPdfSync
 import com.jetbrains.acadus.settings.OverleafCredentials
@@ -70,7 +68,6 @@ data class EnvironmentReport(
     val aiBackend: String,
     val rewriteBackendAvailable: Boolean,
     val claudeCli: CheckResult?,
-    val citationCheckConfigured: Boolean,
     val overleafConnected: Boolean,
     val zotero: CheckResult?
 )
@@ -105,10 +102,6 @@ internal class SettingsOps(private val project: Project) {
         stringSetting("claudeCliExecutablePath", "ide", "Claude Code CLI that the claude-cli agent engine runs (rewrites, template migration).", { app.claudeCliExecutablePath }, { app.claudeCliExecutablePath = it }, choosesExecutable = true),
         stringSetting("claudeCliModel", "ide", "Model the Claude CLI rewrite backend uses.", { app.claudeCliModel }, { app.claudeCliModel = it }),
         stringSetting("codexExecutablePath", "ide", "Codex CLI that the codex-cli agent engine runs.", { app.codexExecutablePath }, { app.codexExecutablePath = it.ifBlank { "codex" } }, choosesExecutable = true),
-        enumSetting("arsMode", "ide", "How citations are checked: through the Claude CLI ARS plugin, a local ARS checkout's scripts, or off.",
-            ArsMode.entries, { app.arsMode }, { app.arsMode = it }),
-        stringSetting("arsExecutablePath", "ide", "Claude CLI used by the citation check in CLAUDE_CLI mode.", { app.arsExecutablePath }, { app.arsExecutablePath = it }, choosesExecutable = true),
-        stringSetting("arsCheckoutPath", "ide", "ARS repository checkout whose scripts LOCAL_SCRIPTS mode runs.", { app.arsCheckoutPath }, { app.arsCheckoutPath = it }, choosesExecutable = true),
         enumSetting("latexEngine", "ide", "LaTeX engine for compiling the manuscript.", LaTeXEngine.entries, { app.latexEngine }, { app.latexEngine = it }),
         intSetting("executionTimeoutSeconds", "ide", "Timeout for producer runs and LaTeX compiles.", 1..3_600, { app.executionTimeoutSeconds }, { app.executionTimeoutSeconds = it }),
         boolSetting("autoRegenOnSave", "ide", "Regenerate stale producers automatically when a file is saved, if their last run was fast.", { app.autoRegenOnSave }, { app.autoRegenOnSave = it }),
@@ -211,7 +204,6 @@ internal class SettingsOps(private val project: Project) {
                 val path = project.service<AcadusConfig>().resolveClaudeCliPath(app.claudeCliExecutablePath)
                 AgentEngines.check(ClaudeCliEngine.ID, path).let { CheckResult(it.available, it.detail) }
             } else null,
-            citationCheckConfigured = project.service<ArsAdapter>().isConfigured(),
             overleafConnected = project.service<OverleafSyncAdapter>().isConfigured(),
             zotero = if (includeZotero) project.service<ZoteroAdapter>().testConnection().let { CheckResult(it.connected, it.detail) } else null
         )
@@ -253,7 +245,7 @@ class AcadusSettingsToolset : McpToolset {
     @McpTool(name = "acadus_update_setting")
     @McpDescription(
         "Changes one Acadus setting by key (see acadus_get_settings), validating the value. Settings " +
-        "that choose a program Acadus runs (the Claude CLI paths, the ARS checkout) need the user's " +
+        "that choose a program Acadus runs (the Claude CLI and Codex CLI paths) need the user's " +
         "confirmation unless MCP brave mode is on."
     )
     suspend fun updateSetting(
@@ -282,7 +274,7 @@ class AcadusSettingsToolset : McpToolset {
     @McpTool(name = "acadus_check_environment")
     @McpDescription(
         "Checks the tools Acadus depends on: the configured LaTeX engine on PATH (with an installer link " +
-        "if missing), the bibliography backends biber and bibtex, the AI rewrite backend, citation check configuration and Overleaf connection. " +
+        "if missing), the bibliography backends biber and bibtex, the AI rewrite backend and Overleaf connection. " +
         "Optionally makes a real headless Claude CLI call (up to a minute) and tests the Zotero connection."
     )
     suspend fun checkEnvironment(

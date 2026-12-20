@@ -30,9 +30,6 @@ These apply to all projects (stored in the IDE's own `acadus.xml`, not per-proje
 | **Model** | Model name passed to the HTTP API (HTTP only) |
 | **API Key** | Stored in the IDE password safe; never written to disk (HTTP only) |
 | **LaTeX engine** | `LATEXMK` (default), `PDFLATEX`, `XELATEX`, or `LUALATEX`, with **Validate** (checks the engine is on PATH) and **Download / Install** (opens the official TeX distribution page) buttons |
-| **Citation checking (ARS)** | `CLAUDE_CLI` (default), `LOCAL_SCRIPTS`, or `OFF`. See [References](references.md#checking-citations) |
-| **Claude Code executable path** | The `claude` binary the citation check uses in `CLAUDE_CLI` mode (default `claude`) |
-| **ARS checkout path** | ARS repository whose scripts `LOCAL_SCRIPTS` mode runs |
 | **acadus-kb executable** (Knowledge base) | The acadus-kb CLI; a bare name (default `acadus-kb`) is looked up on PATH and in `~/.local/bin` |
 | **Budget per sync or add (USD)** (Knowledge base) | The most one knowledge base sync or add may spend on model calls (default 5). Agents can lower it for a run, never raise it |
 
@@ -73,12 +70,11 @@ endpoint and key as typed.
 | Role | Used by |
 |------|---------|
 | `rewrite` | Prose rewrites when a bound value changes ([AI rewrites](ai-rewrites.md)). Any engine that does completions |
-| `citation-check` | **Check Citations (ARS)** in `CLAUDE_CLI` mode. Needs an engine that runs Claude Code skills, so `claude-cli` |
 | `template-migration` | **Change Paper Template…**, which edits a copy of the manuscript. Needs an agentic engine (`claude-cli` or `codex-cli`) |
 | `plan`, `implement` | Reserved for the implementation flow |
 | `health-check` | Reserved |
 
-A job that an engine cannot satisfy (an agentic job on `openai-compatible`, a skills job on `codex-cli`) fails
+A job that an engine cannot satisfy (an agentic job on `openai-compatible`, for example) fails
 before it starts, with a message that names the engine and what it lacks. If the configured engine is not
 installed or cannot start, the job fails with a message that names the engine and points here, and the
 feature reports it (rewrites fall back to plain substitution, as before).
@@ -102,8 +98,7 @@ Every job has a profile, and each engine turns it into its own limits.
 (`Bash(git status)` for `claude-cli`) to lift the rule of the same name; `codex-cli` ignores allowed tools and
 fails a job that has denied tools under any profile above read only, since it cannot enforce them. Completion jobs
 run with no tools: `--tools ""` on `claude-cli`, and the read-only sandbox with the shell tool and web search off on
-`codex-cli`. The `openai-compatible` engine has no tools to limit. The ARS citation check needs `Read`, `Grep`,
-`Glob` and the web tools, so it runs read only without an allow list.
+`codex-cli`. The `openai-compatible` engine has no tools to limit.
 
 #### The OpenAI-compatible engine
 

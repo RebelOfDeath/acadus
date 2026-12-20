@@ -134,11 +134,11 @@ New code, following existing layering (`adapters/` for processes, `engine/` for 
 - The Zotero tab: "Add to knowledge base" and "Open in knowledge base" per item, since Acadus's Zotero item keys are acadus-kb's `source_ids.zotero`.
 - The KB section in `CLAUDE.md` tells writing agents to check claims against the KB and cite claim ids.
 
-**Phase 3, later.** A literature support check: for each sentence with `\cite{k}`, ask whether `k`'s KB claims support it, extending today's ARS check (existence only, `ClaimGroundingService.checkCitations`) to support. The IDE passthrough if needed. The KB becomes the literature source for acadus-ideation. (Remote and container connections moved to section 10.)
+**Phase 3, later.** A literature support check: for each sentence with `\cite{k}`, ask whether `k`'s KB claims support it, which Acadus does not do today. The IDE passthrough if needed. The KB becomes the literature source for acadus-ideation. (Remote and container connections moved to section 10.)
 
 ## 8. Effect on the product backlog
 
-acadus-kb already delivers much of the literature track in `product-backlog.md`: evidence with source spans (P1.4: every link carries a quote and location), a claim store with stable ids (part of P1.5), a reading queue with reasons (part of P1.3), and the indexed store of architecture enabler 6. Those items become "integrate acadus-kb" in place of new builds, in line with the backlog's own "integrate before rebuilding" principle. Zotero stays the library authority (P1.1), and the inventory line "Literature: None beyond citation checking" is now out of date.
+acadus-kb already delivers much of the literature track in `product-backlog.md`: evidence with source spans (P1.4: every link carries a quote and location), a claim store with stable ids (part of P1.5), a reading queue with reasons (part of P1.3), and the indexed store of architecture enabler 6. Those items become "integrate acadus-kb" in place of new builds, in line with the backlog's own "integrate before rebuilding" principle. Zotero stays the library authority (P1.1), and the inventory line that said there was no literature support is now out of date.
 
 ## 9. Decisions
 

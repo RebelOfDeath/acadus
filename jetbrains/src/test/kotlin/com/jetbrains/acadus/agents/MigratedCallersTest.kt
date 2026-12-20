@@ -4,7 +4,6 @@ import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.components.service
 import com.intellij.openapi.progress.EmptyProgressIndicator
 import com.jetbrains.acadus.adapters.AiRewriteService
-import com.jetbrains.acadus.adapters.ArsAdapter
 import com.jetbrains.acadus.adapters.ai.AgentJobRewriteBackend
 import com.jetbrains.acadus.adapters.ai.RewriteOutcome
 import com.jetbrains.acadus.engine.PaperTemplate
@@ -12,29 +11,22 @@ import com.jetbrains.acadus.engine.ProjectScaffolder
 import com.jetbrains.acadus.engine.TemplateMigrationService
 import com.jetbrains.acadus.settings.AcadusSettings
 import com.jetbrains.acadus.settings.AiBackend
-import com.jetbrains.acadus.settings.ArsMode
 import java.io.File
 
-/** The three callers that moved onto the agent job layer, each driven through a fake engine. */
+/** The callers that moved onto the agent job layer, each driven through a fake engine. */
 class MigratedCallersTest : AgentTestCase() {
 
-    private var savedArsMode = ArsMode.CLAUDE_CLI
-    private var savedArsPath = ""
     private var savedCliPath = ""
 
     override fun setUp() {
         super.setUp()
         val state = AcadusSettings.getInstance().state
-        savedArsMode = state.arsMode
-        savedArsPath = state.arsExecutablePath
         savedCliPath = state.claudeCliExecutablePath
     }
 
     override fun tearDown() {
         try {
             val state = AcadusSettings.getInstance().state
-            state.arsMode = savedArsMode
-            state.arsExecutablePath = savedArsPath
             state.claudeCliExecutablePath = savedCliPath
         } finally {
             super.tearDown()
@@ -122,77 +114,6 @@ class MigratedCallersTest : AgentTestCase() {
         val result = offEdt { project.service<AiRewriteService>().proposeRewrite("We reached 92% accuracy.", "92%", "95%") }
         assertEquals("We reached 95% accuracy.", result)
         assertTrue(fake.submitted.isEmpty())
-    }
-
-    // --- citation check -------------------------------------------------------------------------
-
-    private fun citationCheck(): com.jetbrains.acadus.model.CitationReport {
-        val state = AcadusSettings.getInstance().state
-        state.arsMode = ArsMode.CLAUDE_CLI
-        state.arsExecutablePath = "/fake/ars-claude"
-        return project.service<ArsAdapter>().checkCitations("references.bib", EmptyProgressIndicator())
-    }
-
-    fun testCitationCheckSubmitsASkillsJobWithAStructuredOutputSchema() {
-        fake.reply("""{"version":1,"checked":4,"unresolved":[{"key":"smith2020","reason":"no DOI"}],"warnings":["w"]}""")
-
-        val report = citationCheck()
-
-        assertNull(report.failure)
-        assertEquals(4, report.checked)
-        assertEquals(listOf("smith2020"), report.unresolved)
-        assertEquals("no DOI", report.unresolvedDetails.single().reason)
-        val job = fake.submitted.single().first
-        assertEquals(AgentRole.CITATION_CHECK, job.role)
-        assertEquals(AgentKind.AGENTIC, job.kind)
-        assertEquals(setOf(AgentCapability.CLAUDE_CODE_SKILLS), job.needs)
-        assertEquals(PermissionProfile.READ_ONLY, job.permissions.profile)
-        assertEquals(File(project.basePath!!), job.workspace)
-        assertEquals("/fake/ars-claude", job.executable)
-        assertEquals(120_000L, job.limits.timeoutMs)
-        assertTrue(job.prompt.startsWith("/ars-citation-check\n\nCheck citations against the bibliography at references.bib. "))
-        assertTrue(job.output is AgentOutput.JsonSchema)
-    }
-
-    fun testCitationCheckAcceptsAFencedReply() {
-        fake.reply("Here:\n```json\n{\"checked\":1,\"unresolved\":[]}\n```")
-        val report = citationCheck()
-        assertNull(report.failure)
-        assertEquals(1, report.checked)
-    }
-
-    fun testCitationCheckReplyWithoutTheReportShapeIsAFailure() {
-        fake.reply("All citations look fine to me.")
-        val report = citationCheck()
-        assertTrue(report.failure!!, report.failure!!.startsWith("ARS replied without the expected JSON report:"))
-        assertEquals(0, report.checked)
-    }
-
-    fun testCitationCheckReplyThatMissesRequiredFieldsIsAFailure() {
-        fake.reply("""{"version":1}""")
-        assertTrue(citationCheck().failure!!.startsWith("ARS replied without the expected JSON report:"))
-    }
-
-    fun testCitationCheckOnAnEngineWithoutSkillsIsRefusedWithTheReason() {
-        val plain = FakeAgentEngine("plain", setOf(AgentCapability.COMPLETION, AgentCapability.AGENTIC))
-        AgentEngine.EP_NAME.point.registerExtension(plain, testRootDisposable)
-        setRow(AgentRole.CITATION_CHECK, engine = "plain")
-
-        val report = citationCheck()
-
-        assertTrue(report.failure!!, report.failure!!.startsWith("ARS check failed:") && report.failure!!.contains("claude code skills"))
-        assertTrue(plain.submitted.isEmpty())
-    }
-
-    fun testCitationCheckTimeoutAndFailureMessages() {
-        fake.behavior = { _, handle -> handle.complete(AgentResult(AgentStatus.TIMED_OUT)) }
-        assertEquals("ARS did not answer within 120 seconds.", citationCheck().failure)
-
-        fake.behavior = { _, handle -> handle.complete(AgentResult(AgentStatus.FAILED, error = "exploded")) }
-        assertEquals("ARS check failed: exploded", citationCheck().failure)
-
-        fake.behavior = { _, handle -> handle.complete(AgentResult(AgentStatus.CANCELLED)) }
-        assertEquals("The citation check was cancelled.", citationCheck().failure)
     }
 
     // --- template migration ---------------------------------------------------------------------

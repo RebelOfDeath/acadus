@@ -16,7 +16,6 @@ class CodexCliEngineTest : AgentTestCase() {
         super.setUp()
         setRow(AgentRole.REWRITE, engine = CodexCliEngine.ID)
         setRow(AgentRole.IMPLEMENT, engine = CodexCliEngine.ID)
-        setRow(AgentRole.CITATION_CHECK, engine = CodexCliEngine.ID)
     }
 
     override fun tearDown() {
@@ -248,7 +247,7 @@ echo '{"type":"turn.completed","usage":{}}'""")
     }
 
     fun testASkillsJobIsRefusedByTheLayerNamingTheMissingCapability() {
-        val job = agentic(role = AgentRole.CITATION_CHECK) { it.copy(needs = setOf(AgentCapability.CLAUDE_CODE_SKILLS)) }
+        val job = agentic(role = AgentRole.REWRITE) { it.copy(needs = setOf(AgentCapability.CLAUDE_CODE_SKILLS)) }
         val result = agents.run(job)
         assertEquals(AgentStatus.FAILED, result.status)
         assertTrue(result.error!!, result.error!!.contains("codex-cli") && result.error!!.contains("claude code skills"))

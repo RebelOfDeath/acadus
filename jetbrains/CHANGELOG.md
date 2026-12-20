@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Removed
+
+- The ARS (academic-research-skills) citation check, so the project can be released under a permissive license: the **Check Citations** action, the `acadus_check_citations` MCP tool, the `citation-check` agent role, the citation settings, and the ARS entry that project setup wrote to `.claude/settings.json`. Settings saved by earlier versions still load.
+
 ### Fixed
 
 - The IDE froze for seconds at a time in projects with many files. The tool window computed
@@ -58,13 +62,12 @@
   checks a structured reply against its JSON Schema (a small subset: `type`, `required`, `properties`,
   `enum`, `items`), and writes `.acadus/agent-jobs/<job id>.json` for each job, without prompts or
   keys. Nothing switches engine on its own: an engine that is missing or cannot start fails the job
-  with a message that names it. Rewrites, the ARS citation check, and template migration run as
-  `rewrite`, `citation-check` and `template-migration` jobs with the same Claude Code flags as before,
+  with a message that names it. Rewrites and template migration run as
+  `rewrite` and `template-migration` jobs with the same Claude Code flags as before,
   and the settings from before roles existed still decide the `rewrite` role. Prompts that ship with
   the plugin are versioned templates (`prompts/<id>/v<version>.txt`); the rewrite system prompt and the
   template migration prompt moved there unchanged. The Claude CLI **Validate** button and
-  `acadus_check_environment` call the engine's `check()`. The citation check now requires the reply to
-  have `checked` and `unresolved`, where a reply without them used to count as zero unresolved citations.
+  `acadus_check_environment` call the engine's `check()`.
 - Two more agent engines, enforced permission profiles, and agent tools. The `openai-compatible` engine
   (completion jobs on any OpenAI chat-completions endpoint) replaces the HTTP rewrite backend: HTTP rewrites
   are now `rewrite` jobs, with the same endpoint, model, key and timeout settings, retries on 429 and 5xx,
@@ -248,7 +251,7 @@
   collapsible; the knowledge base tab's toolbar buttons are labeled.
 - The documentation follows the acadus-kb docs: `README.md` is the overview and 13 pages in
   `docs/` replace the 20 earlier ones (installation and quickstart became Getting started; the
-  LaTeX guide joined Manuscript; Zotero and ARS citations became References; the FAQ joined
+  LaTeX guide joined Manuscript; Zotero references became References; the FAQ joined
   Troubleshooting). `site/build.py` renders them into a site in acadus-kb's typography, which
   `.github/workflows/docs.yml` publishes to `gh-pages`, and both sites link to each other.
   In-IDE help topics point at the new pages.
@@ -330,8 +333,8 @@
   sync and Overleaf sync, and from a hardcoded `acadus-values.tex` by the binding parser, so a
   custom path broke value rendering and stale detection. All of them now use the project
   setting, and nested paths create their missing folders.
-- The **LaTeX root document** setting was ignored when choosing what to compile, citation-check
-  and resolve the `.bib` file against (`LaTeXProjectService.findRootDocument`). It now wins over
+- The **LaTeX root document** setting was ignored when choosing what to compile and
+  resolve the `.bib` file against (`LaTeXProjectService.findRootDocument`). It now wins over
   detection whenever the file exists.
 - A printf-style value format such as `%.4f` rendered with 2 decimals; it now goes straight to
   `String.format`.
@@ -394,12 +397,6 @@
   same second. The Python helper now writes its record under the project's `.acadus/runs/` when
   the script runs from a subdirectory, stores the script path relative to the project root, and
   no longer puts colons (invalid on Windows) in record file names.
-- Check Citations no longer reports "All 0 citations resolved successfully" when ARS failed,
-  timed out, was cancelled, or wasn't configured; it shows what went wrong. It also passed ARS an
-  empty bibliography path, and now checks the first `.bib` file the root document declares
-  (falling back to the Zotero bibliography file). A Claude CLI reply without the JSON report is a
-  failure, where it used to be line-counted into a fake result, and a local ARS script that exits
-  with an error is reported as one. Check Citations is now also in the tool window toolbar.
 - The Get Started checklist links (Initialize, Register, Regenerate) now run their actions. They
   passed an empty data context, so every action returned before doing anything. Register now
   asks which Python script to register, since the action needs one selected.
@@ -410,7 +407,7 @@
   from Current Outputs.
 - User docs no longer describe features that don't exist: a Bind as Value action, regeneration
   from the gutter icon, a Citations tab, an Acadus main menu, a PDF Go to Source menu, and
-  `\acadusvalue` completion. They now give the ARS default (`CLAUDE_CLI`), the supported IDE range
+  `\acadusvalue` completion. They now give the supported IDE range
   (2025.3 through 2026.2), and installation from a GitHub release in place of Marketplace.
 
 ## [0.0.1-alpha.4] - 2026-08-27
@@ -538,8 +535,8 @@
   showing a raw `! [rejected] ... (non-fast-forward)` git stderr dump
 - Added `ClaudeCliCheck`, a preflight check for the `claude` CLI (mirroring the existing
   `LaTeXToolchainCheck`) wired to a new **Validate** button next to "Claude CLI path" in both the
-  first-run setup wizard and Settings > Tools > Acadus. Since AI rewrite and ARS citation checking
-  both default to the Claude CLI backend, and a missing/unauthenticated CLI previously only
+  first-run setup wizard and Settings > Tools > Acadus. Since AI rewrite
+  defaults to the Claude CLI backend, and a missing/unauthenticated CLI previously only
   surfaced as a silently-degraded rewrite the first time a researcher tried the feature, the check
   now does a real headless round trip (not just `--version`) to confirm the CLI is both installed
   and actually able to respond
@@ -697,12 +694,10 @@
 - `ProjectScaffolder` appends an "Acadus" section to the project's `CLAUDE.md` pointing agents at that skill
 - Added `AcadusProjectDetector`, a single source of truth for whether a directory is an "Acadus-enabled" project (presence of `.acadus/`); `AcadusStartupActivity`'s init-prompt notification now uses it instead of its own inline check
 
-### Added — ARS bundled out of the box, Claude CLI AI backend
+### Added — Claude CLI AI backend
 
-- Bundled [academic-research-skills](https://github.com/Imbad0202/academic-research-skills) (ARS) out of the box now that Acadus is used as an internal tool only: `ProjectScaffolder` registers the plugin's marketplace in `.claude/settings.json`, and `Citation checking (ARS)` now defaults to **Claude Code CLI** (CC-BY-NC-4.0, noncommercial use only)
-- Fixed `ArsAdapter`'s citation-check invocation to run the `claude` CLI headlessly (`-p`/`--print`); it previously omitted this flag and would have launched an interactive session
 - Added `ClaudeCliBackend`, a `RewriteBackend` that shells out to the `claude` CLI (`--output-format json`, `--tools ""`) as an alternative to the OpenAI-compatible HTTP backend for AI rewrite proposals; configurable via `acadus.ai.claude-cli.*` in `.acadus/acadus.conf` or Settings > Tools > Acadus
-- Extracted `ClaudeCli` (shared CLI invocation/parsing) and `RewriteReplyValidator` (shared sentinel-preservation/value-inclusion validation) so both AI rewrite backends and the ARS adapter follow the same contract
+- Extracted `ClaudeCli` (shared CLI invocation/parsing) and `RewriteReplyValidator` (shared sentinel-preservation/value-inclusion validation) so both AI rewrite backends follow the same contract
 
 ### Changed — Docs migration off Writerside
 
@@ -728,7 +723,7 @@
 - Standalone `.pdf` file editor (skips registration when the PDF Viewer plugin is installed)
 - Get Started checklist panel (6 steps, live checkmarks, dismissible) and "Got It" onboarding tooltips at first stale-list, first failed run, and first LaTeX preview
 - Writerside documentation site (14 topics) with CI/CD publish to GitHub Pages, and in-IDE help wired to it from every dialog and the settings page
-- Reinspection fixes: producer-aware script execution, include-closure-based compile hash, "Open PDF" opens as binary, module-SDK interpreter resolution, hardened `OpenAiHttpBackend` (5xx retry, code-fence stripping, paragraph context), ARS `--json` output protocol
+- Reinspection fixes: producer-aware script execution, include-closure-based compile hash, "Open PDF" opens as binary, module-SDK interpreter resolution, hardened `OpenAiHttpBackend` (5xx retry, code-fence stripping, paragraph context)
 
 ### Fixed
 
@@ -840,7 +835,6 @@
 - AI rewrite service with three pluggable backends (no-op, HTTP, JetBrains AI)
 - Rewrite approval dialog: two-column diff with Approve/Reject (prose rewrite never auto-applied)
 - Claim grounding: deterministic verification that inline numbers match source artifacts
-- Optional ARS citation checking (user-installed external tool, not bundled)
 - Settings configurable under Tools > Acadus
 - Python helper package (`acadus-provenance`) for inline artifact declarations
 - Example project (`acadus-demo`) for development and pitch demos
