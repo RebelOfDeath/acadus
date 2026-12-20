@@ -8,7 +8,8 @@ version = "0.2.0"
 description = "Run a research project's experiments locally or on remote machines and record every run as provenance."
 readme = "README.md"
 requires-python = ">=3.12"
-license = { text = "MIT" }
+license = "Apache-2.0"
+license-files = ["LICENSE"]
 authors = [{ name = "Roham Koohestani" }]
 keywords = ["research", "experiments", "provenance", "slurm", "reproducibility"]
 
@@ -18,13 +19,14 @@ dependencies = [
 ]
 
 [project.urls]
-Repository = "https://github.com/JetBrains-Research/acadus-exp"
-Documentation = "https://github.com/JetBrains-Research/acadus-exp/tree/main/docs"
+Homepage = "https://acadus.io"
+Documentation = "https://acadus.io/docs/"
+Repository = "https://github.com/RebelOfDeath/acadus"
+Issues = "https://github.com/RebelOfDeath/acadus/issues"
 
 [project.optional-dependencies]
 mcp = ["mcp>=2.2,<3"]
 mlflow = ["mlflow-skinny>=2.15"]
-dev = ["pytest>=8", "pytest-xdist>=3.5", "ruff>=0.6", "markdown>=3.5"]
 
 [project.scripts]
 acadus-exp = "acadus_exp.cli:main"

@@ -212,7 +212,7 @@ def test_every_place_that_records_the_version_agrees():
     from acadus_kb import __version__
     project = tomllib.loads(read(ROOT / "pyproject.toml"))["project"]["version"]
     plugin = json.loads(read(ROOT / ".claude-plugin" / "plugin.json"))["version"]
-    lock = tomllib.loads(read(ROOT / "uv.lock"))
+    lock = tomllib.loads(read(ROOT.parent / "uv.lock"))
     locked = next(p["version"] for p in lock["package"] if p["name"] == "acadus-kb")
     assert __version__ == project == plugin == locked
     assert f"## {project} (" in read(ROOT / "CHANGELOG.md"), "CHANGELOG has no section for this version"
