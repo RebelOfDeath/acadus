@@ -1,0 +1,17 @@
+{
+  "name": "acadus",
+  "displayName": "Acadus",
+  "version": "0.1.0",
+  "description": "Keeps a LaTeX manuscript in step with the code that produced its results: the Acadus MCP server, a skill for the regenerate and review loop, and the commands /acadus:init, /acadus:status and /acadus:regenerate.",
+  "author": { "name": "Roham Koohestani", "url": "https://acadus.io" },
+  "homepage": "https://acadus.io",
+  "repository": "https://github.com/RebelOfDeath/acadus",
+  "license": "Apache-2.0",
+  "keywords": ["research", "latex", "reproducibility", "provenance", "manuscript"],
+  "mcpServers": {
+    "acadus": {
+      "command": "npx",
+      "args": ["-y", "@acadus/cli", "mcp", "--project", "${CLAUDE_PROJECT_DIR}"]
+    }
+  }
+}

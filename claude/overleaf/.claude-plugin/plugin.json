@@ -1,0 +1,17 @@
+{
+  "name": "overleaf",
+  "displayName": "Overleaf for Acadus",
+  "version": "0.1.0",
+  "description": "Overleaf's official MCP server and a skill that pushes Acadus values and prose rewrites to an Overleaf project. Needs an individual Overleaf premium plan. Group subscriptions and Overleaf Commons are not supported by Overleaf's server.",
+  "author": { "name": "Roham Koohestani", "url": "https://acadus.io" },
+  "homepage": "https://acadus.io",
+  "repository": "https://github.com/RebelOfDeath/acadus",
+  "license": "Apache-2.0",
+  "keywords": ["overleaf", "latex", "mcp"],
+  "mcpServers": {
+    "overleaf": {
+      "type": "http",
+      "url": "https://mcp.overleaf.com/mcp"
+    }
+  }
+}
