@@ -43,7 +43,7 @@ class TrajectoryExpIntegrationTest : AgentTestCase() {
     private fun which(name: String): String? = System.getenv("PATH").orEmpty().split(File.pathSeparator).map { File(it, name) }.firstOrNull { it.canExecute() }?.path
 
     private fun expBin(): String? = System.getenv("ACADUS_EXP_EXECUTABLE")?.takeIf { File(it).canExecute() }
-        ?: File(System.getProperty("user.home"), "Desktop/JetBrains/acadus/acadus-exp/.venv/bin/acadus-exp").takeIf { it.canExecute() }?.path
+        ?: File(System.getProperty("user.dir"), "../exp/.venv/bin/acadus-exp").takeIf { it.canExecute() }?.path
         ?: AcadusExpCli.detect(null).firstOrNull()?.path
 
     private fun kbBin(): String? = System.getenv("ACADUS_KB_BIN")?.takeIf { File(it).canExecute() } ?: which("acadus-kb")

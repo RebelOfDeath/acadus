@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+### Changed
+
+- Acadus is now an open-source project by Roham Koohestani under the Apache License 2.0. The plugin id and Kotlin package are `io.acadus` (were `com.jetbrains.acadus`), the vendor and links point to https://acadus.io and https://github.com/RebelOfDeath/acadus, and the in-IDE help opens the guide at https://acadus.io/docs/. Settings and project files are unchanged; the project settings in `acadus.xml` keep working, but a plugin installed under the old id has to be uninstalled first.
+- The install hints for acadus-exp and acadus-kb name the PyPI packages (`uv tool install acadus-exp`), and project setup writes `acadus-exp` to `requirements.txt`.
+
 ### Removed
 
 - The ARS (academic-research-skills) citation check, so the project can be released under a permissive license: the **Check Citations** action, the `acadus_check_citations` MCP tool, the `citation-check` agent role, the citation settings, and the ARS entry that project setup wrote to `.claude/settings.json`. Settings saved by earlier versions still load.

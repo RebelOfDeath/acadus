@@ -74,7 +74,7 @@ class ProjectScaffolderTest : BasePlatformTestCase() {
         scaffold(dir)
 
         assertEquals(
-            "acadus-exp @ git+ssh://git@github.com/JetBrains-Research/acadus-exp.git\n",
+            "acadus-exp\n",
             File(dir, "requirements.txt").readText()
         )
         assertEquals(ProjectScaffolder.ACADUS_EXP_REQUIREMENT, File(dir, "requirements.txt").readLines().single())

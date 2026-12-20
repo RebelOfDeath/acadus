@@ -33,7 +33,7 @@ class ExperimentsExpIntegrationTest : BasePlatformTestCase() {
 
     private fun findExecutable(): String? {
         System.getenv("ACADUS_EXP_EXECUTABLE")?.takeIf { File(it).canExecute() }?.let { return it }
-        File(System.getProperty("user.home"), "Desktop/JetBrains/acadus/acadus-exp/.venv/bin/acadus-exp").takeIf { it.canExecute() }?.let { return it.path }
+        File(System.getProperty("user.dir"), "../exp/.venv/bin/acadus-exp").takeIf { it.canExecute() }?.let { return it.path }
         return AcadusExpCli.detect(null).firstOrNull()?.path
     }
 

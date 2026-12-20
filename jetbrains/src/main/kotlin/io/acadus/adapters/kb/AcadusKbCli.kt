@@ -33,7 +33,7 @@ object AcadusKbCli {
     /** What the CLI is called inside a container or on a remote host reached by a command prefix. */
     const val REMOTE_EXECUTABLE = "acadus-kb"
 
-    const val INSTALL_COMMAND = "uv tool install git+ssh://git@github.com/JetBrains-Research/acadus-kb.git"
+    const val INSTALL_COMMAND = "uv tool install acadus-kb"
 
     /** The outcome of one command: its exit code and the final JSON line, when it printed one. */
     data class Result(val exitCode: Int, val json: JsonObject?, val stdout: String, val stderr: String, val timedOut: Boolean = false) {

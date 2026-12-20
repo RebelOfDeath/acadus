@@ -1,4 +1,4 @@
-"""Captures the documentation screenshots into docs/images/ from the example project.
+"""Captures the documentation screenshots into the repository's docs/images/ from the example project.
 
     ./gradlew screenshotIde                 # in one shell; open examples/iris-classification
     python3 src/screenshotUiTest/driver/shoot_docs.py
@@ -13,9 +13,9 @@ from pathlib import Path
 
 from ide import IDE, close_dialogs
 
-ROOT = Path(__file__).resolve().parents[3]
-OUT = ROOT / "docs" / "images"
-EXAMPLE = ROOT / "examples" / "iris-classification"
+REPO = Path(__file__).resolve().parents[4]
+OUT = REPO / "docs" / "images"
+EXAMPLE = REPO / "examples" / "iris-classification"
 
 
 def select_tab(ide: IDE, index: int) -> None:

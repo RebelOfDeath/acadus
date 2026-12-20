@@ -1,3 +1,4 @@
+import org.jetbrains.changelog.Changelog
 import org.jetbrains.intellij.platform.gradle.IntelliJPlatformType
 import org.jetbrains.intellij.platform.gradle.TestFrameworkType
 import org.jetbrains.kotlin.gradle.tasks.KotlinCompile
@@ -22,8 +23,23 @@ tasks.withType<KotlinCompile>().configureEach {
     }
 }
 
+changelog {
+    groups.empty()
+    repositoryUrl = providers.gradleProperty("pluginRepositoryUrl")
+}
+
 intellijPlatform {
     pluginConfiguration {
+        // The "What's New" text on the Marketplace page: this version's CHANGELOG.md section, or the
+        // Unreleased one before the version is cut.
+        changeNotes = provider {
+            with(changelog) {
+                renderItem(
+                    (getOrNull(project.version.toString()) ?: getUnreleased()).withHeader(false).withEmptySections(false),
+                    Changelog.OutputType.HTML
+                )
+            }
+        }
         // No upper bound here left verifyPlugin's default IDE selection free to reach into
         // future EAP builds that this plugin was never built or tested against — the Python
         // plugin's classpath doesn't resolve cleanly for the verifier there, failing CI's
@@ -32,6 +48,11 @@ intellijPlatform {
             sinceBuild = "253"
             untilBuild = "263.*"
         }
+    }
+
+    publishing {
+        // Set only by the release workflow, and only when the repository has the secret.
+        token = providers.environmentVariable("PUBLISH_TOKEN")
     }
 
     pluginVerification {
@@ -131,7 +152,7 @@ tasks.register("expIntegrationTest") {
     group = "verification"
     description = "Runs the plugin against the real acadus-exp on a tiny project: a run, its record, and the " +
         "fingerprint the plugin computes for the same inputs. Not part of check/build. Looks for " +
-        "ACADUS_EXP_EXECUTABLE, then ~/Desktop/JetBrains/acadus/acadus-exp/.venv/bin/acadus-exp, then PATH and " +
+        "ACADUS_EXP_EXECUTABLE, then ../exp/.venv/bin/acadus-exp, then PATH and " +
         "~/.local/bin; skips without one."
     dependsOn(tasks.test)
 }

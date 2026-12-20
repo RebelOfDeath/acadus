@@ -139,7 +139,7 @@ class RunnerSettingsTest : FakeExpTestCase() {
         val outcome = AcadusExpInstaller.runInstall(uv.path, null) { lines += it }
 
         assertTrue(outcome.output, outcome.ok)
-        assertTrue(outcome.output.contains("uv tool install git+https://github.com/JetBrains-Research/acadus-exp.git"))
+        assertTrue(outcome.output.contains("uv tool install acadus-exp"))
         assertTrue(lines.toString(), lines.any { it.contains("Installed 1 executable") })
         // Installing never touches the runner setting.
         assertEquals(RunnerKind.ACADUS_EXP, AcadusRunnerSettings.getInstance(project).runner())
@@ -160,6 +160,6 @@ class RunnerSettingsTest : FakeExpTestCase() {
     }
 
     fun testInstallCommandIsTheDocumentedOne() {
-        assertEquals("uv tool install git+https://github.com/JetBrains-Research/acadus-exp.git", AcadusExpCli.INSTALL_COMMAND)
+        assertEquals("uv tool install acadus-exp", AcadusExpCli.INSTALL_COMMAND)
     }
 }

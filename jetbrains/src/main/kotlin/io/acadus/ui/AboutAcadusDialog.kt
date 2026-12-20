@@ -10,8 +10,7 @@ import javax.swing.JComponent
 
 /**
  * "About Acadus": what the plugin does, where its documentation is, and where to send bug
- * reports, requests, or contributions, since Acadus is an unofficial JetBrains Research side
- * project with no dedicated support team.
+ * reports, requests, or contributions.
  */
 class AboutAcadusDialog(project: Project) : DialogWrapper(project, false) {
 
@@ -37,15 +36,15 @@ class AboutAcadusDialog(project: Project) : DialogWrapper(project, false) {
             separator()
             row {
                 text(
-                    "An internal JetBrains Research project, maintained on the side. It is not an officially " +
-                        "supported product, and there is no dedicated support team behind it.", maxLineLength = 60
+                    "An open-source project by Roham Koohestani, released under the Apache License 2.0.",
+                    maxLineLength = 60
                 ).applyToComponent { foreground = JBUI.CurrentTheme.ContextHelp.FOREGROUND }
             }
             row("Issues and requests:") {
-                browserLink("#acadus-plugin-support", "https://jetbrains.enterprise.slack.com/archives/C0BL62HUXB6")
+                browserLink("github.com/RebelOfDeath/acadus/issues", "https://github.com/RebelOfDeath/acadus/issues")
             }
             row("Contributing:") {
-                browserLink("github.com/JetBrains-Research/acadus", "https://github.com/JetBrains-Research/acadus")
+                browserLink("github.com/RebelOfDeath/acadus", "https://github.com/RebelOfDeath/acadus")
             }
         }
     }

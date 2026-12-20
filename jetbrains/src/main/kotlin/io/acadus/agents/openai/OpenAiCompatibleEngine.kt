@@ -301,7 +301,7 @@ class OpenAiCompatibleEngine : AgentEngine {
                 .header("Authorization", "Bearer ${connection.apiKey}")
                 .timeout(Duration.ofMillis(connection.timeoutMs))
             if (connection.baseUrl.contains("openrouter.ai")) {
-                builder.header("HTTP-Referer", "https://github.io/acadus")
+                builder.header("HTTP-Referer", "https://github.com/RebelOfDeath/acadus")
                 builder.header("X-Title", "Acadus")
             }
             val request = builder.build()

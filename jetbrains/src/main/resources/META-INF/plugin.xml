@@ -1,19 +1,16 @@
 <idea-plugin>
     <id>io.acadus</id>
     <name>Acadus</name>
-    <vendor email="acadus@jetbrains.com" url="https://www.jetbrains.com">JetBrains</vendor>
+    <vendor url="https://acadus.io">Roham Koohestani</vendor>
 
     <description><![CDATA[
-        <p><b>Acadus</b> is a provenance-tracked code-to-paper artifact propagation plugin for research projects.
-        It detects when producing code or data changes, marks dependent figures and numbers as stale,
-        regenerates artifacts, propagates them into the manuscript, and proposes reviewable prose rewrites.</p>
-        <p>This is an internal passion project for JetBrains Research, maintained on the side. It is not an
-        officially supported product, and there is no dedicated support team behind it.</p>
-        <p>Found an issue, or have a request? Post it in
-        <a href="https://jetbrains.enterprise.slack.com/archives/C0BL62HUXB6">#acadus-plugin-support</a>
-        on JetBrains Slack.</p>
-        <p>Everyone is welcome to contribute: open an issue or a pull request at
-        <a href="https://github.com/JetBrains-Research/acadus">github.com/JetBrains-Research/acadus</a>.</p>
+        <p><b>Acadus</b> keeps a research manuscript in sync with the code and data behind it.
+        It tracks which scripts produce which figures and numbers, marks them stale when the code or data
+        changes, regenerates them, writes them into the LaTeX source, and proposes prose rewrites for you
+        to review.</p>
+        <p>Documentation: <a href="https://acadus.io/docs/">acadus.io/docs</a>.
+        Source code and issues: <a href="https://github.com/RebelOfDeath/acadus">github.com/RebelOfDeath/acadus</a>.
+        Released under the Apache License 2.0.</p>
     ]]></description>
 
     <depends>com.intellij.modules.platform</depends>

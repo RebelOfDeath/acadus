@@ -232,10 +232,9 @@ follow the `acadus` skill (`.claude/skills/acadus/SKILL.md`) when creating or ed
     /**
      * The line `requirements.txt` gets: acadus-exp, whose `acadus_exp.artifact` module declares a
      * script's figures and values and writes its run record (it replaces the old `acadus-provenance`
-     * package). The form is the one acadus-exp's README documents for installing from the
-     * JetBrains Research organization, which is reached over SSH.
+     * package). It names the package on PyPI.
      */
-    const val ACADUS_EXP_REQUIREMENT = "acadus-exp @ git+ssh://git@github.com/JetBrains-Research/acadus-exp.git"
+    const val ACADUS_EXP_REQUIREMENT = "acadus-exp"
 
     /** The package a `requirements.txt` line names: what stands before a version specifier, `@`, extras, or a marker. */
     internal fun requirementName(line: String): String? {

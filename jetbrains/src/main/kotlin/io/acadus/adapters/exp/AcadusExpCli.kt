@@ -26,7 +26,7 @@ import java.io.File
 object AcadusExpCli {
 
     const val EXECUTABLE = "acadus-exp"
-    const val INSTALL_URL = "git+https://github.com/JetBrains-Research/acadus-exp.git"
+    const val INSTALL_URL = "acadus-exp"
     const val INSTALL_COMMAND = "uv tool install $INSTALL_URL"
 
     /** An executable and how it was found: `configured`, `PATH`, `uv tool`, or `project venv`. */
