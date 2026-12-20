@@ -5,7 +5,7 @@ description: How Acadus reads a Zotero library through the local API, adds refer
 section: Manuscript
 ---
 
-Zotero stays the library. Acadus reads it through the desktop client's local API, adds the references you pick to the manuscript's `.bib` file, and notices when those entries change outside Acadus. For a knowledge graph of what the papers say, see [Knowledge base](../ide/knowledge-base.md). acadus-kb has a citation check: `acadus-kb cite-check <file.bib>` (see ../kb/citation-check.md).
+Zotero stays the library. Acadus reads it through the desktop client's local API, adds the references you pick to the manuscript's `.bib` file, and notices when those entries change outside Acadus. For a knowledge graph of what the papers say, see [Knowledge base](../ide/knowledge-base.md). Both IDEs can also check that every entry of the `.bib` file is a real paper ([Check Citations](#check-citations)).
 
 ## Connecting Zotero
 
@@ -117,6 +117,33 @@ Acadus records the exact text of each entry it writes. When the file changes out
 
 In PyCharm the current text is an editable side of the diff and the text Acadus expects is the reference, so you can keep your edit, take Acadus's version or merge by hand. The VS Code review has no editable side, so edit the `.bib` file afterwards to merge by hand.
 
+## Check Citations
+
+**Check Citations** tests whether the entries of the manuscript's `.bib` file are real papers with the title, year, authors and venue the entry says. It runs `acadus-kb cite-check`, which looks each entry up in Crossref, OpenAlex and arXiv ([Citation check](../kb/citation-check.md) describes the statuses, the lookup order and the cache). It needs no model and, unlike the rest of this page, no Zotero.
+
+| | PyCharm | VS Code |
+|---|---|---|
+| Start | **Tools > Acadus > Check Citations**, the gear menu of the Acadus tool window, the manuscript folder's **Acadus** submenu in the Project view, or **Check citations** on the References line of the Overview | **Acadus: Check Citations** (`acadus.checkCitations`, listed once a project has a manifest), the Overview's **Acadus** menu, the manuscript folder's **Acadus** context menu, or **Check citations** on the References line of the Overview |
+| Action id | `Acadus.CheckCitations` | `acadus.checkCitations` |
+| Progress | A background task with a **Cancel** button | A progress notification with a **Cancel** button |
+| Result | A notification with the counts. With problems, a **Show Problems** action and a popup list | A notification with the counts. With problems, a **Show Problems** action and a quick pick list, and one warning per entry in the Problems panel |
+| Choosing an entry | Opens the `.bib` file on the line where the entry starts | The same |
+
+**Which file is checked.** The first `.bib` file that the manuscript's root document declares with `\bibliography{}` or `\addbibresource{}`. When the root document declares none, the Zotero bibliography file of the project is used. When neither exists, the check stops with `No bibliography found. Declare the .bib file with \bibliography{} or \addbibresource{} in the root document.` A file that does not exist gives `No such file: <path>`. The commands check one file. The MCP tool takes another one as `bibPath`.
+
+**Which acadus-kb runs.** The local `acadus-kb` program, found through the setting **acadus-kb executable** (PyCharm, **Settings > Tools > Acadus**) or `acadus.knowledgeBase.executablePath` (VS Code), by default on `PATH` and in `~/.local/bin`. It must be version 2.1.0 or later and must have the `cite-check` command. This holds for every knowledge base connection, because the check does not go through a command prefix or a server. The IDE adds `--kb <folder>` only when the project's knowledge base is a local folder that holds a knowledge base (`acadus-kb.toml`). Entries then also say whether the paper is in it. With a command or server connection the check runs without a knowledge base, and the working folder is the project.
+
+**Messages.** The summary reads like `42 entries checked: 38 verified, 2 with differences, 1 not found, 1 skipped. 30 in the knowledge base.` A clean run says `All 42 entries checked: 42 verified, no problems.` When lookups failed it adds `N lookups failed; those entries show as not found.` A mismatch is listed as `<key>: year is 2022 in the bibliography, 2023 in the record`, and a not found entry as `<key>: <reason> Closest match: <title> (<year>).` The notification is a warning when an entry has a problem and an information message otherwise. The Problems panel entries of VS Code have the source `Acadus` and the code `citation-mismatch` or `citation-not-found`, and each check replaces the entries of the earlier one.
+
+| Message | Cause |
+|---|---|
+| acadus-kb is not installed. Install it with `uv tool install acadus-kb`, or set its path in the setting. | No executable was found. The notification has **Copy Install Command** |
+| acadus-kb at <path> does not run (`acadus-kb --version` failed). | The configured program exists but fails |
+| acadus-kb <version> cannot check citations; Acadus needs 2.1.0 or later. Upgrade with `uv tool upgrade acadus-kb`. | The version is older, or the program has the version number but no `cite-check` command |
+| `Check Citations failed: <reason>` | acadus-kb printed no report, for example after a usage error |
+
+Cancelling stops the acadus-kb process and shows nothing. A check has a time limit of 30 minutes.
+
 ## Not implemented
 
 Cite-key completion inside `\cite{}` (neither IDE completes cite keys; only manifest completion exists), duplicate detection, deep links to PDF pages and notes, importing annotations as evidence, and the Zotero Web API for libraries that are not open locally.
@@ -133,5 +160,6 @@ Cite-key completion inside `\cite{}` (neither IDE completes cite keys; only mani
 | `acadus_bib_remove_reference` | Removes a tracked entry |
 | `acadus_bib_status` | Shows tracked references and conflicts |
 | `acadus_bib_resolve_conflicts` | Settles the conflicts |
+| `acadus_check_citations` | Runs the check above and returns the acadus-kb report (`bibPath`, `offline`, `only`) |
 
 See [MCP tools](../ide/mcp-tools.md) and [Agents](../ide/agents.md).

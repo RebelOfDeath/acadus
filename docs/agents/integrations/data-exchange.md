@@ -35,7 +35,7 @@ A project names its knowledge base in `acadus.knowledge-base.path` (default `lit
 
 ## Bibliography
 
-References live in the manuscript's `.bib` file. The IDEs fill it from Zotero ([References and Zotero](../manuscript/references-and-zotero.md)). `acadus-kb cite-check` checks it against Crossref, arXiv and OpenAlex and against the knowledge base ([Citation check](../kb/citation-check.md)).
+References live in the manuscript's `.bib` file. The IDEs fill it from Zotero ([References and Zotero](../manuscript/references-and-zotero.md)). `acadus-kb cite-check` checks it against Crossref, arXiv and OpenAlex and against the knowledge base ([Citation check](../kb/citation-check.md)). The IDEs and the tool `acadus_check_citations` run that command for the manuscript ([Check Citations](../manuscript/references-and-zotero.md#check-citations)).
 
 ## Agents
 

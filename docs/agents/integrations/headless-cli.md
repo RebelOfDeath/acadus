@@ -62,7 +62,7 @@ Other variables: `ACADUS_PROJECT_DIR`, `ACADUS_LOG_LEVEL` (`trace` to `error`, d
 
 ## MCP defaults
 
-`acadus mcp` serves 63 tools. They are the tools of the IDE MCP servers under the same names, with the same arguments and results ([IDE MCP tools](../ide/mcp-tools.md)). Twelve are left out, and the list is `EXCLUDED_TOOLS` in `vscode/packages/cli/src/mcp/tools.ts`.
+`acadus mcp` serves 64 tools. They are the 76 tools of the IDE MCP servers under the same names, with the same arguments and results ([IDE MCP tools](../ide/mcp-tools.md)). Twelve are left out, and the list is `EXCLUDED_TOOLS` in `vscode/packages/cli/src/mcp/tools.ts`.
 
 | Left out | Reason |
 |---|---|
@@ -73,6 +73,8 @@ Other variables: `ACADUS_PROJECT_DIR`, `ACADUS_LOG_LEVEL` (`trace` to `error`, d
 | `acadus_set_secret` | Writes to the IDE key store. Set tokens in the environment or in `~/.acadus/secrets.json`. |
 
 `acadus_get_settings` lists every setting key with its current value.
+
+The tool `acadus_check_citations` is served. It runs `acadus-kb cite-check` on the manuscript's `.bib` file (or on `bibPath`), so the `acadus-kb` program must be installed, version 2.1.0 or later ([Check Citations](../manuscript/references-and-zotero.md#check-citations)). The CLI looks for it on `PATH` and in `~/.local/bin`. To use another path, set `ACADUS_KNOWLEDGE_BASE_EXECUTABLE_PATH` or put `acadus.knowledgeBase.executablePath` in `~/.acadus/settings.json`; the project's own settings file is not read for it. The CLI has no command for it, so a terminal user runs `acadus-kb cite-check` directly.
 
 Two defaults differ from the IDEs. Brave mode is on, so tools that run code do not ask a second time. Prose rewrites are plain value substitutions, so the calling agent writes the prose. Set `ACADUS_MCP_BRAVE_MODE=false` to have the server ask through MCP elicitation, and `ACADUS_AI_BACKEND=claude-cli` to let Acadus call a model for rewrites. Changing a setting that chooses which program runs always needs the person to answer a question or to edit the settings file.
 

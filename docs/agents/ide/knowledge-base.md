@@ -15,7 +15,7 @@ The knowledge base is optional. A project without one runs no acadus-kb code. A 
 
 ## What the IDE does and does not do
 
-The IDE hosts acadus-kb's own web UI in an editor tab: Today, papers, concepts, challenges, contradictions, traversal, Ask and the Review page for proposals. It has no search box, paper view or citation insertion of its own. Search, reading state and review happen in the tab, and agents query the knowledge base through its MCP server ([acadus-kb MCP](../kb/mcp.md)). Citation checks of a `.bib` file are a command of acadus-kb: `acadus-kb cite-check <file.bib>` (see [Citation check](../kb/citation-check.md)).
+The IDE hosts acadus-kb's own web UI in an editor tab: Today, papers, concepts, challenges, contradictions, traversal, Ask and the Review page for proposals. It has no search box, paper view or citation insertion of its own. Search, reading state and review happen in the tab, and agents query the knowledge base through its MCP server ([acadus-kb MCP](../kb/mcp.md)). Citation checks of a `.bib` file are a command of acadus-kb, `acadus-kb cite-check <file.bib>`, which both IDEs run as **Check Citations** ([References and Zotero](../manuscript/references-and-zotero.md#check-citations), [Citation check](../kb/citation-check.md)).
 
 Acadus adds these actions around the tab:
 

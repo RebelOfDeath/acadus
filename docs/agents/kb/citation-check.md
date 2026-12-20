@@ -87,6 +87,19 @@ JSON form (`--json`):
 
 The result is the report above. A wrong path, an unknown key or an empty file returns `{"status": "failure", "reason": "..."}`. A server hosted for several users accepts BibTeX text only, because it cannot read the caller's files.
 
+## Use from the IDEs
+
+Both IDEs run this check on the manuscript's bibliography, so a person does not need a terminal.
+
+| | PyCharm | VS Code |
+|---|---|---|
+| Command | **Tools > Acadus > Check Citations** (action `Acadus.CheckCitations`) | **Acadus: Check Citations** (`acadus.checkCitations`) |
+| Also in | The Acadus tool window's gear menu, the manuscript folder's **Acadus** submenu in the Project view, and the **Check citations** link of the Overview | The Overview's **Acadus** menu, the manuscript folder's **Acadus** context menu, and the **Check citations** link of the Overview |
+| Result | A notification with the counts, and a list of the entries with problems. Choosing one opens the `.bib` file at that entry | The same, and the problems also appear in the Problems panel as warnings on the entry's line |
+| MCP tool | `acadus_check_citations` | `acadus_check_citations` |
+
+The IDE runs `acadus-kb cite-check FILE --json` with the local `acadus-kb` (PyCharm: **acadus-kb executable**; VS Code: `acadus.knowledgeBase.executablePath`), which must be version 2.1.0 or later. It checks the first `.bib` file the root document declares with `\bibliography{}` or `\addbibresource{}`, else the Zotero bibliography file. When the project's knowledge base is a local folder that holds a knowledge base, the IDE adds `--kb <folder>`, so entries also say whether the paper is in it. With a command or server connection the check runs without it. Details are in [Check Citations](../manuscript/references-and-zotero.md#check-citations) and the tool is described in [IDE MCP tools](../ide/mcp-tools.md#acadus_check_citations).
+
 ## Use from Claude Code
 
-The `citations` skill of the `acadus` plugin runs this check before a submission or after references are added. See [the Claude Code plugin](../integrations/claude-code-plugin.md).
+The `citations` skill of the `acadus` plugin runs this check before a submission or after references are added. It uses the `acadus_check_citations` tool of the `acadus` server, the `cite_check` tool or the command. See [the Claude Code plugin](../integrations/claude-code-plugin.md).

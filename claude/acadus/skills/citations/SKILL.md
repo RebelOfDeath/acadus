@@ -9,15 +9,26 @@ Language models invent references. A title that sounds right, a plausible author
 somewhere else are common. This skill checks every entry of a `.bib` file against Crossref, OpenAlex and arXiv
 and reports what does not match.
 
-The check comes from acadus-kb, so the `acadus-kb` program must be installed (`uv tool install acadus-kb`). Two
-routes give the same result.
+The check comes from acadus-kb, so the `acadus-kb` program must be installed, version 2.1.0 or later
+(`uv tool install acadus-kb`). Three routes give the same report.
 
+- The MCP tool `acadus_check_citations` of the `acadus` server, when the project has a manuscript. It is read-only
+  and starts no model. With no input it checks the first `.bib` file the manuscript's root document declares.
+  Optional inputs are `bibPath` (the `.bib` file, relative to the project), `only` (a list of citation keys) and
+  `offline`. It returns the acadus-kb JSON report, with the same fields as below, and it can take a minute for a
+  long bibliography. Its errors are plain text: acadus-kb is not installed or too old, or no bibliography is
+  declared. Pass `bibPath` in the second case.
 - The MCP tool `cite_check` of the `acadus-kb` plugin. It is read-only. Its input is `bib` (a path to the file, or
   the BibTeX text), and optionally `only` (a list of citation keys), `offline` and `timeout`. It returns JSON.
 - The command `acadus-kb cite-check path/to/references.bib`, with `--json` for one JSON line, `-q` to print only
   that line, `--only KEY ...` to check some keys (put the file first), `--offline` and `--timeout S`. The exit
   code is 0 when every entry is verified or skipped, 1 when one is a mismatch or not found, and 2 for a usage
   error.
+
+Prefer `acadus_check_citations` when the tool is available, because it finds the `.bib` file and the project's
+knowledge base for you. Use `cite_check` or the command for a `.bib` file outside a manuscript project, or when the
+BibTeX is only text. The person can also run the same check in the editor with **Check Citations** (VS Code and
+PyCharm), which lists the problem entries.
 
 The lookups go over the network, so they need a connection and take a few seconds per entry. Results are cached,
 so a second run is quick. `offline` uses only the knowledge base and the cache, which gives a fast pass over

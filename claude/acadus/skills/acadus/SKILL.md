@@ -91,7 +91,7 @@ Ask once, with the concrete choice, and carry on with the rest of the work meanw
 | Add a result | `acadus_detect_artifacts`, `acadus_register_producer`, `acadus_declare_artifact`, `acadus_bind_figure` |
 | Build the PDF | `acadus_compile_manuscript` |
 | Past runs | `acadus_list_runs`, `acadus_read_run_log` |
-| References | `acadus_bib_status`, `acadus_bib_add_references`, `acadus_zotero_search` |
+| References | `acadus_bib_status`, `acadus_bib_add_references`, `acadus_zotero_search`, `acadus_check_citations` (see the `citations` skill) |
 | Set up | `acadus_initialize_project`, `acadus_list_templates`, `acadus_get_settings`, `acadus_check_environment` |
 
 Pass `projectPath` only when the session works with several Acadus projects.
