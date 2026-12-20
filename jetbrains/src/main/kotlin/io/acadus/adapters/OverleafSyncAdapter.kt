@@ -18,6 +18,9 @@ import io.acadus.model.OverleafSyncResult
 import io.acadus.settings.AcadusProjectSettings
 import io.acadus.settings.OverleafCredentials
 import java.io.File
+import java.nio.ByteBuffer
+import java.nio.charset.CharacterCodingException
+import java.nio.charset.CodingErrorAction
 import java.security.MessageDigest
 
 private class OverleafSyncException(message: String) : Exception(message)
@@ -51,7 +54,7 @@ open class OverleafSyncAdapter(private val project: Project) {
         return try {
             indicator.text = "Pulling from Overleaf..."
             val entries = localSyncEntries(manuscriptDir, extras)
-            val merge = mergeRemoteIntoLocal(shadowDir, syncRoot, entries, ps, indicator)
+            val merge = mergeRemoteIntoLocal(shadowDir, baseDir, manuscriptDir, syncRoot, entries, ps, indicator)
             LocalFileSystem.getInstance().refreshIoFiles(listOf(syncRoot))
             OverleafSyncResult(success = true, changedFiles = merge.changedFiles, conflicts = merge.conflicts)
         } catch (e: Exception) {
@@ -77,7 +80,9 @@ open class OverleafSyncAdapter(private val project: Project) {
                 indicator.text = if (attempt == 0) "Pushing to Overleaf..." else "Retrying push (a collaborator pushed first)..."
                 // Bring in any pure remote-side changes first: pushing blind could otherwise silently
                 // clobber a collaborator's Overleaf-only edit that was never pulled locally.
-                val merge = mergeRemoteIntoLocal(shadowDir, syncRoot, localSyncEntries(manuscriptDir, extras), ps, indicator)
+                val merge = mergeRemoteIntoLocal(
+                    shadowDir, baseDir, manuscriptDir, syncRoot, localSyncEntries(manuscriptDir, extras), ps, indicator
+                )
                 LocalFileSystem.getInstance().refreshIoFiles(listOf(syncRoot))
                 if (merge.conflicts.isNotEmpty()) {
                     return OverleafSyncResult(success = true, changedFiles = merge.changedFiles, conflicts = merge.conflicts)
@@ -86,7 +91,9 @@ open class OverleafSyncAdapter(private val project: Project) {
                 // Re-scan: the merge above may have just written remote-only changes onto disk
                 // (new/updated files under syncRoot), so mirror the post-merge state, not the
                 // pre-merge one.
-                copyEntriesToShadow(syncRoot, localSyncEntries(manuscriptDir, extraDependencyFiles(baseDir, ps)), shadowDir)
+                val scanned = localSyncEntries(manuscriptDir, extraDependencyFiles(baseDir, ps))
+                val pulled = existingRemoteEntries(syncRoot, manuscriptDir, snapshotOfDir(shadowDir).keys)
+                copyEntriesToShadow(syncRoot, (scanned + pulled).distinct(), shadowDir)
                 runGit(shadowDir, indicator, "add", "-A")
                 val status = runGit(shadowDir, indicator, "status", "--porcelain").stdout
                 if (status.isBlank()) {
@@ -95,7 +102,7 @@ open class OverleafSyncAdapter(private val project: Project) {
                 val changedByPush = status.lines().filter { it.isNotBlank() }.map { it.trim().substringAfter(' ').trim() }
                 runGit(shadowDir, indicator, "-c", "user.email=acadus@local", "-c", "user.name=Acadus", "commit", "-m", "Acadus sync")
                 runGit(shadowDir, indicator, "push", ps.overleafRemoteUrl, "HEAD:main", token = token)
-                ps.overleafLastSyncedCommit = runGit(shadowDir, indicator, "rev-parse", "HEAD").stdout.trim()
+                recordBase(shadowDir, baseDir, syncRoot, ps, runGit(shadowDir, indicator, "rev-parse", "HEAD").stdout.trim())
                 return OverleafSyncResult(success = true, changedFiles = (merge.changedFiles + changedByPush).distinct())
             } catch (e: OverleafSyncException) {
                 // Someone else's push landed between our fetch/merge and our own push, so our
@@ -159,6 +166,7 @@ open class OverleafSyncAdapter(private val project: Project) {
         val syncRoot = syncRootDir() ?: return results.keys.toList()
         val rootPath = syncRoot.canonicalFile.toPath()
         val rejected = mutableListOf<String>()
+        val applied = mutableListOf<String>()
         for ((path, content) in results) {
             val target = File(syncRoot, path)
             if (!target.canonicalFile.toPath().startsWith(rootPath)) {
@@ -170,7 +178,60 @@ open class OverleafSyncAdapter(private val project: Project) {
                 target.parentFile?.mkdirs()
                 target.writeText(content)
             }
+            applied += path
         }
+        closeBinaryHolds(syncRoot, applied)
+        VfsUtil.markDirtyAndRefresh(false, true, true, syncRoot)
+        return rejected
+    }
+
+    /** A path written or deleted by a resolution is no longer an open binary conflict. */
+    private fun closeBinaryHolds(syncRoot: File, paths: List<String>) {
+        val baseDir = projectBaseDir() ?: return
+        val shadowDir = shadowCloneDir(baseDir)
+        if (!File(shadowDir, ".git").exists()) return
+        val held = readBinaryHolds(shadowDir)
+        for (path in paths) {
+            if (path !in held) continue
+            held[path]?.let { File(syncRoot, it).delete() }
+            held.remove(path)
+        }
+        writeBinaryHolds(shadowDir, held)
+    }
+
+    /**
+     * Resolves binary conflicts as a whole file: `true` replaces the local file with the Overleaf bytes
+     * saved at the conflict ([OverleafSyncConflict.remoteCopy]), `false` keeps the local file. Either way
+     * the saved copy is removed and the conflict is closed, so the next push may send the file. A path
+     * that is not an open binary conflict, or that leaves the sync root, is refused and returned.
+     */
+    fun resolveBinaryConflicts(takeOverleaf: Map<String, Boolean>): List<String> {
+        val baseDir = projectBaseDir()
+        val syncRoot = syncRootDir()
+        if (baseDir == null || syncRoot == null) return takeOverleaf.keys.toList()
+        val shadowDir = shadowCloneDir(baseDir)
+        val held = readBinaryHolds(shadowDir)
+        val rootPath = syncRoot.canonicalFile.toPath()
+        val rejected = mutableListOf<String>()
+        for ((path, take) in takeOverleaf) {
+            val target = File(syncRoot, path)
+            if (path !in held || !target.canonicalFile.toPath().startsWith(rootPath)) {
+                rejected += path
+                continue
+            }
+            val copy = held[path]?.let { File(syncRoot, it) }
+            if (take) {
+                if (copy != null && copy.isFile) {
+                    target.parentFile?.mkdirs()
+                    copy.copyTo(target, overwrite = true)
+                } else {
+                    target.delete()
+                }
+            }
+            copy?.delete()
+            held.remove(path)
+        }
+        writeBinaryHolds(shadowDir, held)
         VfsUtil.markDirtyAndRefresh(false, true, true, syncRoot)
         return rejected
     }
@@ -191,6 +252,8 @@ open class OverleafSyncAdapter(private val project: Project) {
     /** Fetches the Overleaf remote and applies non-conflicting remote-side changes onto [syncRoot]. */
     private fun mergeRemoteIntoLocal(
         shadowDir: File,
+        baseDir: File,
+        manuscriptDir: File,
         syncRoot: File,
         localEntries: List<File>,
         ps: AcadusProjectSettings.State,
@@ -202,15 +265,26 @@ open class OverleafSyncAdapter(private val project: Project) {
             token = remoteToken(ps.overleafRemoteUrl)
         )
 
-        val lastSynced = ps.overleafLastSyncedCommit.ifBlank { null }
-        val baseSnapshot = lastSynced
-            ?.let { runCatching { snapshotAtCommit(shadowDir, it, indicator) }.getOrDefault(emptyMap()) }
+        // The base lists paths relative to the sync root it was made with. When the root moved (it widens
+        // when a values file or a figure appears outside the manuscript folder) those paths mean other
+        // files, and a file that was never written under the new root would look deleted locally and be
+        // deleted on Overleaf by the next push. With no base nothing is ever deleted: a difference is
+        // a conflict or a plain copy.
+        val rootMoved = syncRootMoved(shadowDir, baseDir, syncRoot)
+        val lastSynced = ps.overleafLastSyncedCommit.ifBlank { null }?.takeUnless { rootMoved }
+        val baseBlobs = lastSynced
+            ?.let { runCatching { blobsAtCommit(shadowDir, it, indicator) }.getOrDefault(emptyMap()) }
             ?: emptyMap()
 
         runGit(shadowDir, indicator, "checkout", "-B", "main", "origin/main")
 
         val remoteSnapshot = snapshotOfDir(shadowDir)
-        val localSnapshot = snapshotOfEntries(syncRoot, localEntries)
+        // A file of the Overleaf project outside the manuscript folder (the sync root is wider) belongs to
+        // the sync set once it exists locally; otherwise a pulled README.txt looks deleted.
+        val entries = (localEntries + existingRemoteEntries(syncRoot, manuscriptDir, remoteSnapshot.keys)).distinct()
+        val localSnapshot = snapshotOfEntries(syncRoot, entries)
+        val baseSnapshot = baseSnapshot(shadowDir, syncRoot, baseBlobs, remoteSnapshot, localSnapshot)
+        val held = readBinaryHolds(shadowDir)
 
         val changedFiles = mutableListOf<String>()
         val conflicts = mutableListOf<OverleafSyncConflict>()
@@ -225,13 +299,27 @@ open class OverleafSyncAdapter(private val project: Project) {
             val remoteChanged = remoteHash != baseHash
 
             when {
-                localChanged && remoteChanged -> conflicts.add(
-                    OverleafSyncConflict(
-                        path = rel,
-                        localContent = readTextOrNull(File(syncRoot, rel)),
-                        remoteContent = readTextOrNull(File(shadowDir, rel))
-                    )
-                )
+                localChanged && remoteChanged -> {
+                    val localFile = File(syncRoot, rel)
+                    val remoteFile = File(shadowDir, rel)
+                    val localBytes = if (localFile.isFile) localFile.readBytes() else null
+                    val remoteBytes = if (remoteFile.isFile) remoteFile.readBytes() else null
+                    if ((localBytes != null && looksBinary(rel, localBytes)) || (remoteBytes != null && looksBinary(rel, remoteBytes))) {
+                        // Never decode a binary file as text. Keep the local bytes and save the Overleaf bytes beside
+                        // them; the conflict stays open (and blocks a push) until the user decides.
+                        val copy = remoteBytes?.let { saveRemoteCopy(syncRoot, rel, it, remoteSnapshot.keys) }
+                        held[rel] = copy
+                        conflicts.add(binaryConflict(rel, localBytes?.size?.toLong(), remoteBytes?.size?.toLong(), copy))
+                    } else {
+                        conflicts.add(
+                            OverleafSyncConflict(
+                                path = rel,
+                                localContent = readTextOrNull(localFile),
+                                remoteContent = readTextOrNull(remoteFile)
+                            )
+                        )
+                    }
+                }
                 remoteChanged -> {
                     applyRemoteFile(syncRoot, shadowDir, rel)
                     changedFiles.add(rel)
@@ -246,15 +334,142 @@ open class OverleafSyncAdapter(private val project: Project) {
         // round's diff seeing that file as a plain local-only change against the new base rather
         // than re-flagging the same conflict forever. Leaving this gated on `conflicts.isEmpty()`
         // was the bug — one lingering conflict pinned the base and reproduced itself indefinitely.
-        ps.overleafLastSyncedCommit = runGit(shadowDir, indicator, "rev-parse", "HEAD").stdout.trim()
+        recordBase(shadowDir, baseDir, syncRoot, ps, runGit(shadowDir, indicator, "rev-parse", "HEAD").stdout.trim())
+
+        // A binary conflict that is still open is reported again until the user decides, and a file that
+        // is in sync by now needs no decision.
+        for ((rel, copy) in held.toMap()) {
+            if (conflicts.any { it.path == rel }) continue
+            if (remoteSnapshot[rel] == localSnapshot[rel]) {
+                copy?.let { File(syncRoot, it).delete() }
+                held.remove(rel)
+                continue
+            }
+            val remoteSize = copy?.let { File(syncRoot, it) }?.takeIf { it.isFile }?.length()
+            conflicts.add(binaryConflict(rel, File(syncRoot, rel).takeIf { it.isFile }?.length(), remoteSize, copy))
+        }
+        writeBinaryHolds(shadowDir, held)
 
         return MergeOutcome(changedFiles, conflicts)
     }
 
     private fun ensureShadowRepo(shadowDir: File, indicator: ProgressIndicator) {
-        if (File(shadowDir, ".git").exists()) return
+        if (File(shadowDir, ".git").exists()) {
+            recoverShadow(shadowDir, indicator)
+            return
+        }
         shadowDir.mkdirs()
         runGit(shadowDir, indicator, "init")
+    }
+
+    /**
+     * Brings the shadow clone back to a clean state before a sync uses it. A push interrupted between
+     * staging and commit, a killed git (stale `index.lock`) or a merge left open make every later
+     * `checkout` fail. The clone only holds copies of synced files, so resetting it to its last commit and
+     * deleting everything else loses nothing, and the user's own files are never touched. If git cannot do
+     * it, the clone is deleted and created again; the next sync then has no base, which never deletes
+     * anything and reports differences as conflicts.
+     */
+    private fun recoverShadow(shadowDir: File, indicator: ProgressIndicator) {
+        val gitDir = File(shadowDir, ".git")
+        try {
+            File(gitDir, "index.lock").delete()
+            val open = listOf(
+                "MERGE_HEAD" to listOf("merge", "--abort"),
+                "rebase-merge" to listOf("rebase", "--abort"),
+                "rebase-apply" to listOf("rebase", "--abort"),
+                "CHERRY_PICK_HEAD" to listOf("cherry-pick", "--abort"),
+                "REVERT_HEAD" to listOf("revert", "--abort")
+            )
+            for ((state, args) in open) {
+                val marker = File(gitDir, state)
+                if (!marker.exists()) continue
+                runCatching { runGit(shadowDir, indicator, *args.toTypedArray()) }
+                marker.deleteRecursively()
+            }
+            val hasCommit = runCatching { runGit(shadowDir, indicator, "rev-parse", "--verify", "-q", "HEAD") }.isSuccess
+            if (hasCommit) runGit(shadowDir, indicator, "reset", "--hard", "-q", "HEAD")
+            else runGit(shadowDir, indicator, "read-tree", "--empty")
+            runGit(shadowDir, indicator, "clean", "-f", "-d", "-x", "-q")
+        } catch (e: OverleafSyncException) {
+            thisLogger().warn("The Overleaf shadow clone could not be reset (${e.message}). Creating it again.")
+            shadowDir.deleteRecursively()
+            shadowDir.mkdirs()
+            runGit(shadowDir, indicator, "init")
+        }
+    }
+
+    /** The base commit is recorded together with the sync root it was made for. */
+    private fun recordBase(shadowDir: File, baseDir: File, syncRoot: File, ps: AcadusProjectSettings.State, commit: String) {
+        ps.overleafLastSyncedCommit = commit
+        rootMarker(shadowDir).writeText(syncRootText(baseDir, syncRoot))
+    }
+
+    private fun rootMarker(shadowDir: File) = File(shadowDir, ".git/acadus-sync-root")
+
+    private fun syncRootText(baseDir: File, syncRoot: File): String =
+        runCatching { syncRoot.relativeTo(baseDir).path }.getOrDefault(syncRoot.path)
+            .replace(File.separatorChar, '/').ifEmpty { "." }
+
+    /** Whether the sync root differs from the one the base was made for. A base without a record counts as unchanged. */
+    private fun syncRootMoved(shadowDir: File, baseDir: File, syncRoot: File): Boolean {
+        val marker = rootMarker(shadowDir)
+        if (!marker.isFile) return false
+        return marker.readText().trim() != syncRootText(baseDir, syncRoot)
+    }
+
+    /** Files of the Overleaf project ([remoteRels]) that lie outside [manuscriptDir] and exist under [syncRoot]. */
+    private fun existingRemoteEntries(syncRoot: File, manuscriptDir: File, remoteRels: Collection<String>): List<File> =
+        remoteRels.map { File(syncRoot, it) }
+            .filter { it.isFile && !isAncestorOrSelf(manuscriptDir, it) }
+
+    // ---- binary conflicts (open ones are listed in the shadow clone's .git folder) ----
+
+    private fun holdsFile(shadowDir: File) = File(shadowDir, ".git/acadus-binary-conflicts")
+
+    /** Open binary conflicts: path to the saved Overleaf copy (null when Overleaf has no such file). */
+    private fun readBinaryHolds(shadowDir: File): MutableMap<String, String?> {
+        val file = holdsFile(shadowDir)
+        val result = LinkedHashMap<String, String?>()
+        if (!file.isFile) return result
+        for (line in file.readLines().filter { it.isNotBlank() }) {
+            result[line.substringBefore('\t')] = line.substringAfter('\t', "").ifEmpty { null }
+        }
+        return result
+    }
+
+    private fun writeBinaryHolds(shadowDir: File, holds: Map<String, String?>) {
+        val file = holdsFile(shadowDir)
+        if (holds.isEmpty()) file.delete()
+        else file.writeText(holds.entries.joinToString("\n", postfix = "\n") { "${it.key}\t${it.value.orEmpty()}" })
+    }
+
+    private fun binaryConflict(rel: String, localSize: Long?, remoteSize: Long?, copy: String?) = OverleafSyncConflict(
+        path = rel, localContent = null, remoteContent = null, binary = true,
+        localSize = localSize, remoteSize = remoteSize, remoteCopy = copy
+    )
+
+    /** Saves [bytes] as `<name>.overleaf.<ext>` next to [rel] and returns its path relative to [syncRoot]. */
+    private fun saveRemoteCopy(syncRoot: File, rel: String, bytes: ByteArray, remoteRels: Set<String>): String {
+        var attempt = 0
+        var name = overleafCopyName(rel, attempt)
+        while (name in remoteRels) name = overleafCopyName(rel, ++attempt)
+        File(syncRoot, name).apply {
+            parentFile?.mkdirs()
+            writeBytes(bytes)
+        }
+        return name
+    }
+
+    private fun overleafCopyName(rel: String, attempt: Int): String {
+        val dir = rel.substringBeforeLast('/', "")
+        val file = rel.substringAfterLast('/')
+        val dot = file.lastIndexOf('.')
+        val base = if (dot > 0) file.substring(0, dot) else file
+        val ext = if (dot > 0) file.substring(dot) else ""
+        val tag = if (attempt == 0) "overleaf" else "overleaf-${attempt + 1}"
+        val name = "$base.$tag$ext"
+        return if (dir.isEmpty()) name else "$dir/$name"
     }
 
     private fun applyRemoteFile(syncRoot: File, shadowDir: File, rel: String) {
@@ -368,17 +583,72 @@ open class OverleafSyncAdapter(private val project: Project) {
         return false
     }
 
-    // git show's text decoding may not round-trip binary bytes exactly; acceptable since Acadus
-    // manuscript sync only targets LaTeX source (see CLAUDE.md: "Format support: LaTeX only").
-    // A hash mismatch here at worst produces a spurious apply/conflict, never data loss: the
-    // actual file transfer always copies real bytes from the shadow clone's working tree.
-    private fun snapshotAtCommit(shadowDir: File, commit: String, indicator: ProgressIndicator): Map<String, String> {
-        val paths = runGit(shadowDir, indicator, "ls-tree", "-r", "--name-only", commit).stdout
-            .lines().filter { it.isNotBlank() }
-        return paths.associateWith { path ->
-            sha256(runGit(shadowDir, indicator, "show", "$commit:$path").stdout.toByteArray())
+    /** The files of [commit] with their git blob ids, read without decoding any file (binary files included). */
+    private fun blobsAtCommit(shadowDir: File, commit: String, indicator: ProgressIndicator): Map<String, String> {
+        val listing = runGit(shadowDir, indicator, "ls-tree", "-r", "-z", commit).stdout
+        val blobs = LinkedHashMap<String, String>()
+        val entry = Regex("^\\d+ blob ([0-9a-f]+)\\t(.*)$", RegexOption.DOT_MATCHES_ALL)
+        for (line in listing.split('\u0000')) {
+            val match = entry.matchEntire(line) ?: continue
+            blobs[match.groupValues[2]] = match.groupValues[1]
+        }
+        return blobs
+    }
+
+    /**
+     * The base as hashes comparable with the two sides: a base file equal to the remote or the local file
+     * gets that file's hash, any other gets a hash of its own. Comparing git blob ids of the bytes is exact
+     * for binary files, which a text decoding of `git show` is not.
+     */
+    private fun baseSnapshot(
+        shadowDir: File,
+        syncRoot: File,
+        blobs: Map<String, String>,
+        remote: Map<String, String>,
+        local: Map<String, String>
+    ): Map<String, String> = blobs.mapValues { (rel, blob) ->
+        val remoteFile = File(shadowDir, rel)
+        val localFile = File(syncRoot, rel)
+        when {
+            remote[rel] != null && remoteFile.isFile && gitBlobId(remoteFile.readBytes()) == blob -> remote.getValue(rel)
+            local[rel] != null && localFile.isFile && gitBlobId(localFile.readBytes()) == blob -> local.getValue(rel)
+            else -> "blob:$blob"
         }
     }
+
+    private fun gitBlobId(bytes: ByteArray): String {
+        val digest = MessageDigest.getInstance("SHA-1")
+        digest.update("blob ${bytes.size}\u0000".toByteArray())
+        return digest.digest(bytes).joinToString("") { "%02x".format(it) }
+    }
+
+    /**
+     * Whether a file must not be read as text: a known binary extension, a NUL byte, or bytes that are
+     * not valid UTF-8. A text round trip changes such bytes.
+     */
+    internal fun looksBinary(rel: String, bytes: ByteArray): Boolean {
+        val dot = rel.lastIndexOf('.')
+        if (dot >= 0 && rel.substring(dot).lowercase() in binaryExtensions) return true
+        if (bytes.any { it == 0.toByte() }) return true
+        return try {
+            Charsets.UTF_8.newDecoder()
+                .onMalformedInput(CodingErrorAction.REPORT)
+                .onUnmappableCharacter(CodingErrorAction.REPORT)
+                .decode(ByteBuffer.wrap(bytes))
+            false
+        } catch (e: CharacterCodingException) {
+            true
+        }
+    }
+
+    private val binaryExtensions = setOf(
+        ".png", ".jpg", ".jpeg", ".gif", ".bmp", ".tif", ".tiff", ".webp", ".ico", ".heic",
+        ".pdf", ".zip", ".gz", ".tgz", ".bz2", ".xz", ".7z", ".rar", ".tar",
+        ".doc", ".docx", ".xls", ".xlsx", ".ppt", ".pptx", ".odt", ".ods",
+        ".ttf", ".otf", ".woff", ".woff2", ".mp3", ".mp4", ".mov", ".avi", ".wav", ".mkv",
+        ".npy", ".npz", ".pkl", ".pickle", ".h5", ".hdf5", ".parquet", ".feather", ".pt", ".pth", ".bin",
+        ".so", ".dll", ".dylib", ".exe", ".class", ".jar", ".sqlite", ".db"
+    )
 
     private fun readTextOrNull(file: File): String? = if (file.exists()) file.readText() else null
 

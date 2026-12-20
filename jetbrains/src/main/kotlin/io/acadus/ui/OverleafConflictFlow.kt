@@ -24,14 +24,42 @@ object OverleafConflictFlow {
         showSummary(project, result)
     }
 
-    /** Shows the batched partial-accept review for [conflicts] (must be called on the EDT). */
+    /**
+     * Resolves [conflicts] (must be called on the EDT). A binary file is never shown as text: the user keeps the
+     * local file or takes the Overleaf one as a whole, and a file left undecided stays a conflict, with both
+     * versions on disk, until a later pull. Text files go to the batched partial-accept review.
+     */
     fun resolveConflicts(project: Project, conflicts: List<OverleafSyncConflict>) {
         if (conflicts.isEmpty()) return
-        val candidates = conflicts.map { DiffCandidate(it.path, it.localContent, it.remoteContent) }
+        val adapter = project.service<OverleafSyncAdapter>()
+        val choices = LinkedHashMap<String, Boolean>()
+        for (conflict in conflicts.filter { it.binary }) {
+            val choice = Messages.showDialog(
+                project,
+                "${conflict.path} is a binary file that changed here and on Overleaf.\n" +
+                    "Local: ${describeSize(conflict.localSize)}. Overleaf: ${describeSize(conflict.remoteSize)}.\n" +
+                    (conflict.remoteCopy?.let { "The Overleaf file is also saved as $it until you decide." } ?: ""),
+                "Acadus: Overleaf Conflict in a Binary File",
+                arrayOf("Keep My Version", "Take the Overleaf Version", "Decide Later"),
+                0,
+                Messages.getQuestionIcon()
+            )
+            when (choice) {
+                0 -> choices[conflict.path] = false
+                1 -> choices[conflict.path] = true
+                else -> break
+            }
+        }
+        if (choices.isNotEmpty()) adapter.resolveBinaryConflicts(choices)
+        val text = conflicts.filter { !it.binary }
+        if (text.isEmpty()) return
+        val candidates = text.map { DiffCandidate(it.path, it.localContent, it.remoteContent) }
         val dialog = PartialAcceptDiffDialog(project, candidates)
         if (!dialog.showAndGet()) return // Discard = keep everything local; it'll go out on the next push.
-        project.service<OverleafSyncAdapter>().applyConflictResolutions(dialog.results())
+        adapter.applyConflictResolutions(dialog.results())
     }
+
+    private fun describeSize(size: Long?): String = if (size == null) "no file" else "$size bytes"
 
     fun showError(project: Project, result: OverleafSyncResult) {
         Messages.showErrorDialog(project, result.error ?: "Unknown error", "Acadus: Overleaf Sync Failed")
