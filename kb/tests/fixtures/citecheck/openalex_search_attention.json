@@ -1,0 +1,154 @@
+{
+ "results": [
+  {
+   "id": "https://openalex.org/W2626778328",
+   "doi": "https://doi.org/10.48550/arxiv.1706.03762",
+   "display_name": "Attention Is All You Need",
+   "publication_year": 2017,
+   "authorships": [
+    {
+     "author": {
+      "display_name": "Ashish Vaswani"
+     }
+    },
+    {
+     "author": {
+      "display_name": "Noam Shazeer"
+     }
+    },
+    {
+     "author": {
+      "display_name": "Niki Jitendra Parmar"
+     }
+    },
+    {
+     "author": {
+      "display_name": "Jakob Uszkoreit"
+     }
+    },
+    {
+     "author": {
+      "display_name": "Llion Jones"
+     }
+    },
+    {
+     "author": {
+      "display_name": "Aidan N. Gomez"
+     }
+    },
+    {
+     "author": {
+      "display_name": "Łukasz Kaiser"
+     }
+    },
+    {
+     "author": {
+      "display_name": "Illia Polosukhin"
+     }
+    }
+   ],
+   "primary_location": {
+    "landing_page_url": "https://proceedings.neurips.cc/paper_files/paper/2017/hash/3f5ee243547dee91fbd053c1c4a845aa-Abstract.html",
+    "source": {
+     "display_name": "neural information processing systems"
+    }
+   },
+   "ids": {
+    "openalex": "https://openalex.org/W2626778328",
+    "doi": "https://doi.org/10.48550/arxiv.1706.03762",
+    "mag": "2626778328",
+    "arxiv": "https://arxiv.org/abs/1706.03762"
+   }
+  },
+  {
+   "id": "https://openalex.org/W3163652268",
+   "doi": "https://doi.org/10.1109/icassp39728.2021.9413901",
+   "display_name": "Attention Is All You Need In Speech Separation",
+   "publication_year": 2021,
+   "authorships": [
+    {
+     "author": {
+      "display_name": "Cem Subakan"
+     }
+    },
+    {
+     "author": {
+      "display_name": "Mirco Ravanelli"
+     }
+    },
+    {
+     "author": {
+      "display_name": "Samuele Cornell"
+     }
+    },
+    {
+     "author": {
+      "display_name": "Mirko Bronzi"
+     }
+    },
+    {
+     "author": {
+      "display_name": "Jianyuan Zhong"
+     }
+    }
+   ],
+   "primary_location": {
+    "landing_page_url": "https://doi.org/10.1109/icassp39728.2021.9413901",
+    "source": {
+     "display_name": "IEEE International Conference on Acoustics Speech and Signal Processing"
+    }
+   },
+   "ids": {
+    "openalex": "https://openalex.org/W3163652268",
+    "doi": "https://doi.org/10.1109/icassp39728.2021.9413901",
+    "mag": "3163652268",
+    "arxiv": "https://arxiv.org/abs/2010.13154"
+   }
+  },
+  {
+   "id": "https://openalex.org/W2997150500",
+   "doi": "https://doi.org/10.1609/aaai.v34i07.6693",
+   "display_name": "Channel Attention Is All You Need for Video Frame Interpolation",
+   "publication_year": 2020,
+   "authorships": [
+    {
+     "author": {
+      "display_name": "Myungsub Choi"
+     }
+    },
+    {
+     "author": {
+      "display_name": "Heewon Kim"
+     }
+    },
+    {
+     "author": {
+      "display_name": "Bohyung Han"
+     }
+    },
+    {
+     "author": {
+      "display_name": "Ning Xu"
+     }
+    },
+    {
+     "author": {
+      "display_name": "Kyoung Mu Lee"
+     }
+    }
+   ],
+   "primary_location": {
+    "landing_page_url": "https://doi.org/10.1609/aaai.v34i07.6693",
+    "source": {
+     "display_name": "Proceedings of the AAAI Conference on Artificial Intelligence"
+    }
+   },
+   "ids": {
+    "openalex": "https://openalex.org/W2997150500",
+    "doi": "https://doi.org/10.1609/aaai.v34i07.6693",
+    "mag": "2997150500"
+   }
+  }
+ ],
+ "group_by": []
+}

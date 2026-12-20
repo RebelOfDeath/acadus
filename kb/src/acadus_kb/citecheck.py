@@ -93,7 +93,7 @@ class BibEntry:
 def tex(value: str | None) -> str:
     """Plain text from a BibTeX field: accents and braces resolved, inline
     math reduced to its content, leftover commands dropped."""
-    v = re.sub(r"\$([^$]*)\$", r"\1", value or "")
+    v = re.sub(r"\$([^$]*)\$", lambda m: re.sub(r"\\([A-Za-z]+)", r"\1", m.group(1)), value or "")
     v = re.sub(r"\\(?:url|href|texttt|path)\s*\{([^{}]*)\}", r"\1", v)
     v = detex(v)
     v = re.sub(r"\\[A-Za-z]+\s*", "", v).replace("\\", "")
@@ -247,17 +247,17 @@ def norm_title(title: str | None) -> str:
     return normalize_label(tex(title))
 
 
-def title_similarity(a: str | None, b: str | None) -> float:
-    """0 to 1 on titles with case, accents, punctuation, and LaTeX removed. A
-    title that is the other's leading words (a missing subtitle) counts as 0.97."""
+def title_similarity(a: str | None, b: str | None, subtitle: bool = True) -> float:
+    """0 to 1 on titles with case, accents, punctuation, and LaTeX removed. With
+    `subtitle`, a title that is the other's leading words followed by a colon or
+    dash (a missing subtitle) counts as 0.97."""
     na, nb = norm_title(a), norm_title(b)
     if not na or not nb:
         return 0.0
     if na == nb:
         return 1.0
-    short, long_ = sorted((na, nb), key=len)
-    if len(short.split()) >= 3 and long_.startswith(short + " "):
-        return 0.97
+    if not subtitle:
+        return difflib.SequenceMatcher(None, na, nb).ratio()
     ra, rb = tex(a).lower(), tex(b).lower()           # Crossref keeps a subtitle apart: "Optuna" and "A Next-generation ..."
     rshort, rlong = sorted((ra, rb), key=len)
     rshort = rshort.rstrip(" :.-")
@@ -320,8 +320,9 @@ def venue_conflict(bib: str | None, found: str | None) -> bool:
         return False
     if _token_overlap(ta, tb) >= 0.5:
         return False
-    if len(ta) == 1 or len(tb) == 1:      # an abbreviation (ICSE, NeurIPS): judged only against an acronym in parentheses
-        short, long_raw = (bib, found) if len(ta) == 1 else (found, bib)
+    abbreviated = [v for v in (bib, found) if len(v.split()) == 1 and len(v) <= 12 and sum(c.isupper() for c in v) >= 2]
+    if abbreviated:            # an abbreviation (ICSE, NeurIPS): judged only against an acronym in parentheses
+        short, long_raw = (bib, found) if abbreviated[0] == bib else (found, bib)
         acro = re.findall(r"\(([A-Za-z][A-Za-z\-&]{1,11})\)", long_raw)
         if not acro:
             return False
@@ -558,9 +559,9 @@ class Checker:
         return [(tidy(metadata.crossref_record(m)), "crossref") for m in (data.get("message") or {}).get("items") or []]
 
     @staticmethod
-    def _grade(e: BibEntry, rec: dict) -> tuple[float, bool, bool]:
+    def _grade(e: BibEntry, rec: dict, subtitle: bool = True) -> tuple[float, bool, bool]:
         """(title similarity, year within one, an author in common)."""
-        sim = title_similarity(e.title, rec.get("title"))
+        sim = title_similarity(e.title, rec.get("title"), subtitle)
         year_ok = not (e.year and rec.get("year")) or abs(int(e.year) - int(rec["year"])) <= 1
         remote = [remote_surname(a) for a in rec.get("authors") or []]
         authors_ok = bool(remote) and any(surname_match(s, r) for s in e.surnames for r in remote)
@@ -595,7 +596,7 @@ class Checker:
         if match:
             _, rec, src = max(match, key=rank)
             return "match", rec, src, closest
-        near = [g for g in graded if g[0][0] >= TITLE_NEAR_EXACT]
+        near = [g for g in graded if title_similarity(e.title, g[1].get("title"), subtitle=False) >= TITLE_NEAR_EXACT]
         if near:
             _, rec, src = max(near, key=rank)
             return "near", rec, src, closest

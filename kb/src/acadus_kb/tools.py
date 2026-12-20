@@ -348,14 +348,17 @@ def cite_check(kb, ctx, bib: Annotated[str, Field(description="Path to a .bib fi
                only: Annotated[list[str] | None, Field(description="Check only the entries with these citation keys")] = None,
                timeout: float = 20.0) -> dict:
     from . import citecheck
-    if citecheck.looks_like_bibtex(bib):
-        text, source = bib, None
-    elif ctx.role is not None:
-        raise KBError("this server checks BibTeX text; send the text of the file, not a path")
-    else:
-        path = citecheck.locate_bib(kb, bib)
-        text, source = citecheck.read_bib(path), str(path)
-    return citecheck.run(text, kb, source=source, offline=offline, timeout=timeout, only=only)
+    try:
+        if citecheck.looks_like_bibtex(bib):
+            text, source = bib, None
+        elif ctx.role is not None:
+            raise KBError("this server checks BibTeX text; send the text of the file, not a path")
+        else:
+            path = citecheck.locate_bib(kb, bib)
+            text, source = citecheck.read_bib(path), str(path)
+        return citecheck.run(text, kb, source=source, offline=offline, timeout=timeout, only=only)
+    except KBError as e:       # the caller can act on these (a wrong path, an unknown key), so they come back as the answer
+        return {"status": "failure", "reason": str(e)}
 
 
 @tool("Set a paper's reading status (unread, skimmed, reading, read). The one write tool; "
