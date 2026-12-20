@@ -3,8 +3,16 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Acadus</title>
-<meta name="description" content="Acadus helps a researcher get from a thought to a published result, inside one IDE, with every step traceable.">
+<title>Acadus: from a thought to a published result</title>
+<meta name="description" content="Acadus keeps the research loop in one place, in your IDE or in Claude Code: papers, ideas, code, runs and the manuscript, with every step traceable. Open source, Apache-2.0.">
+<link rel="canonical" href="https://acadus.io/">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<meta property="og:title" content="Acadus">
+<meta property="og:description" content="From a thought to a published result, with every step traceable. Claude Code, VS Code and PyCharm.">
+<meta property="og:url" content="https://acadus.io/">
+<meta property="og:site_name" content="Acadus">
+<meta name="twitter:card" content="summary">
+<link rel="alternate" type="text/plain" href="llms.txt" title="llms.txt">
 <link rel="stylesheet" href="fonts/fonts.css">
 <link rel="stylesheet" href="site.css">
 <script defer src="site.js"></script>
@@ -13,11 +21,14 @@
 
 <header class="bar">
   <a class="mark" href="#top">Acadus<span>.</span></a>
-  <nav>
-    <a href="#loop">The loop</a>
-    <a href="#stages">Stages</a>
-    <a href="#pieces">Pieces</a>
-    <a href="#approve">Approvals</a>
+  <nav aria-label="Site">
+    <a class="sec" href="#loop">The loop</a>
+    <a class="sec" href="#stages">Stages</a>
+    <a class="sec" href="#pieces">Pieces</a>
+    <a class="sec" href="#install">Install</a>
+    <a href="docs/">Docs</a>
+    <a href="docs/agents/">For agents</a>
+    <a href="https://github.com/RebelOfDeath/acadus">GitHub</a>
   </nav>
 </header>
 
@@ -30,7 +41,8 @@
       <span class="line" style="--i:2">result<em>.</em></span>
     </h1>
     <div class="hero-foot">
-      <p class="lede">Acadus keeps the entire research loop in one IDE: the papers you read, the ideas they shape, the code and runs that test them, and the paper that reports them. Every step stays linked to the one before it, so any number in the paper can be traced back to where it came from.</p>
+      <p class="lede">Acadus keeps the entire research loop in one place, in your IDE or in Claude Code: the papers you read, the ideas they shape, the code and runs that test them, and the paper that reports them. Every step stays linked to the one before it, so any number in the paper can be traced back to where it came from.</p>
+      <p class="hero-links"><a href="#install">Install</a><a href="docs/">Read the guide</a><a href="docs/agents/">For agents</a><a href="https://github.com/RebelOfDeath/acadus">GitHub</a></p>
     </div>
   </section>
 
@@ -143,8 +155,8 @@
       <article class="step" data-name="Implementation">
         <p class="step-n"><span class="num">3</span>Implementation</p>
         <h2>An agent writes the code, you review it</h2>
-        <p class="today">From an idea, the plugin drafts a plan for you to edit and approve. An agent builds it in a separate worktree, on Claude Code or Codex, and the plugin checks the result against the plan's definition of done. What turned out hard goes back to the idea as a suggestion.</p>
-        <p class="built">Built in the Acadus plugin</p>
+        <p class="today">From an idea, Acadus drafts a plan for you to edit and approve. An agent builds it in a separate worktree, on Claude Code or Codex, and Acadus checks the result against the plan's definition of done. What turned out hard goes back to the idea as a suggestion.</p>
+        <p class="built">Built in Acadus</p>
       </article>
       <article class="step" data-name="Experiments">
         <p class="step-n"><span class="num">4</span>Experimentation</p>
@@ -162,7 +174,7 @@
         <p class="step-n"><span class="num">6</span>Writing</p>
         <h2>Numbers in the paper stay current</h2>
         <p class="today">Values and figures are bound into the LaTeX, so a changed input marks them stale and a regeneration brings them back in line. A value from a result that a newer run has replaced is flagged where it appears. Overleaf stays in sync.</p>
-        <p class="built">Built in the Acadus plugin</p>
+        <p class="built">Built in Acadus</p>
       </article>
       <article class="step" data-name="New questions">
         <p class="step-n"><span class="num">7</span>New questions</p>
@@ -177,10 +189,23 @@
     <h2 class="section-title">The pieces</h2>
     <p class="section-lede">Each piece is useful alone, and each one stores plain files in git, so a person can read, edit, and review everything the tools write.</p>
     <dl class="rows">
-      <div class="row"><dt>Acadus</dt><dd class="role">The IDE plugin</dd><dd>Provenance from code to paper, the plan and implementation flow, the Experiments and Runs views, the idea trajectory, and agent tools over MCP.</dd></div>
+      <div class="row"><dt>Acadus</dt><dd class="role">PyCharm, VS Code, and a command line</dd><dd>Provenance from code to paper, the plan and implementation flow, the Experiments and Runs views, the idea trajectory, and agent tools over MCP. The command line and the Claude Code plugin share their engine with the VS Code extension.</dd></div>
       <div class="row"><dt>acadus-kb</dt><dd class="role">The knowledge base</dd><dd>Papers, concepts, claims, and challenges, with ideation, sessions, and results. A command line, a web UI, an MCP server, and an org server for shared knowledge bases.</dd></div>
       <div class="row"><dt>acadus-exp</dt><dd class="role">The experiment runner</dd><dd>Runs and sweeps on any combination of host, scheduler, and environment, with the run format that the other two read.</dd></div>
+      <div class="row"><dt>Claude Code</dt><dd class="role">A plugin marketplace</dd><dd>Skills, commands, and MCP servers for Acadus, acadus-kb, acadus-exp, and Overleaf, so Claude Code works from the same files you do.</dd></div>
     </dl>
+  </section>
+
+  <section class="install" id="install" aria-label="Install">
+    <h2 class="section-title">Install</h2>
+    <p class="section-lede">Pick the tool you work in. All three read the same project folder, so you can switch later.</p>
+    <dl class="rows">
+      <div class="row"><dt>Claude Code</dt><dd class="role">A plugin marketplace</dd><dd><pre><code>/plugin marketplace add RebelOfDeath/acadus
+/plugin install acadus@acadus</code></pre></dd></div>
+      <div class="row"><dt>VS Code</dt><dd class="role">An extension</dd><dd><pre><code>code --install-extension acadus.acadus</code></pre><p class="more">Or search for Acadus in the Extensions view.</p></dd></div>
+      <div class="row"><dt>PyCharm</dt><dd class="role">A plugin</dd><dd><p class="more">Open Settings, then Plugins, then Marketplace, and search for Acadus.</p></dd></div>
+    </dl>
+    <p class="after">The literature and experiment tools install with <code>pipx install acadus-kb acadus-exp</code>, and the command line with <code>npm install -g @acadus/cli</code>. The <a href="docs/install.html">install guide</a> has the details, and <a href="docs/quickstart.html">the quickstart</a> walks through a first project.</p>
   </section>
 
   <section class="approve" id="approve" aria-label="What you approve">
@@ -199,8 +224,11 @@
 
 <footer class="foot">
   <span class="mark small">Acadus<span>.</span></span>
-  <span>A JetBrains Research project</span>
-  <span>Plugin, acadus-kb, acadus-exp</span>
+  <span>Open source, Apache-2.0</span>
+  <a href="docs/">Docs</a>
+  <a href="docs/agents/">For agents</a>
+  <a href="llms.txt">llms.txt</a>
+  <a href="https://github.com/RebelOfDeath/acadus">GitHub</a>
 </footer>
 </body>
 </html>
