@@ -47,8 +47,8 @@ The Claude Code plugin in this repository does this for you and adds skills and 
 
 ### Tools served by `acadus mcp`
 
-`acadus mcp` serves the tools of the IDE's MCP server under the same names, with the same arguments and the
-same results, except these 12, which need an editor or belong to the IDE's own agent runner:
+`acadus mcp` serves 64 tools. They are the 76 tools of the IDE's MCP server under the same names, with the same
+arguments and the same results, except these 12, which need an editor or belong to the IDE's own agent runner:
 
 - `acadus_agent_jobs`, `acadus_agent_engines`: the job runner of the IDE. The agent that calls the tools is the agent.
 - `acadus_plan_idea`, `acadus_plans`, `acadus_approve_plan`, `acadus_implement_plan`,
@@ -57,6 +57,9 @@ same results, except these 12, which need an editor or belong to the IDE's own a
 - `acadus_kb_open`: opens a knowledge base page in an editor tab.
 - `acadus_kb_connect_agents`: writes the knowledge base MCP server into the Claude Code configuration. The `acadus-kb` plugin does that.
 - `acadus_set_secret`: writes to the IDE key store. Set tokens in the environment or in `~/.acadus/secrets.json`.
+
+`acadus_check_citations` is one of the served tools. It checks the manuscript's `.bib` file with
+`acadus-kb cite-check`, so `acadus-kb` 2.1.0 or later must be installed.
 
 Two defaults differ from the IDE because the client is an agent with its own approval step. Brave mode is on, so
 tools that run code do not ask a second time. Prose rewrites are plain value substitutions, so the agent writes
