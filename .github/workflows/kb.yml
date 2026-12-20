@@ -1,22 +1,31 @@
-name: ci
-# Changes that touch only documentation skip the tests. `docs/queries.md` is a test input (a test
-# runs its recipes and another checks that the agent skill's copy is identical), so it stays in.
+name: kb
+# Runs when acadus-kb, the shared Python configuration, or this workflow changes. Changes that touch only
+# kb documentation skip the tests, except `kb/docs/queries.md`, which a test runs and another compares
+# with the agent skill's copy.
 on:
   push:
     branches: [main]
     paths:
-      - "**"
-      - "!docs/**"
-      - "!site/**"
-      - "!**.md"
-      - "docs/queries.md"
+      - "kb/**"
+      - "!kb/docs/**"
+      - "!kb/site/**"
+      - "!kb/**.md"
+      - "kb/docs/queries.md"
+      - "spec/**"
+      - "pyproject.toml"
+      - "uv.lock"
+      - ".github/workflows/kb.yml"
   pull_request:
     paths:
-      - "**"
-      - "!docs/**"
-      - "!site/**"
-      - "!**.md"
-      - "docs/queries.md"
+      - "kb/**"
+      - "!kb/docs/**"
+      - "!kb/site/**"
+      - "!kb/**.md"
+      - "kb/docs/queries.md"
+      - "spec/**"
+      - "pyproject.toml"
+      - "uv.lock"
+      - ".github/workflows/kb.yml"
 jobs:
   test:
     runs-on: ubuntu-latest
@@ -33,7 +42,7 @@ jobs:
           python-version: ${{ matrix.python }}
           enable-cache: true
           cache-dependency-glob: uv.lock
-      - run: uv pip install -e ".[dev,server]"   # setup-uv has created and activated .venv
+      - run: uv sync --all-packages --all-extras --frozen
       - name: Start Postgres
         if: matrix.python == '3.13'
         run: |
@@ -41,12 +50,13 @@ jobs:
             -e POSTGRES_USER=acadus -e POSTGRES_PASSWORD=acadus -e POSTGRES_DB=acadus postgres:17
           for i in $(seq 30); do docker exec pg pg_isready -U acadus && break; sleep 2; done
           echo "ACADUS_TEST_PG_URL=postgresql://acadus:acadus@127.0.0.1:5432/acadus" >> "$GITHUB_ENV"
-      - run: .venv/bin/ruff check --select F,E9 src tests
+      - run: uv run --no-sync ruff check kb
       # Every test builds its own folders and, on Postgres, its own schema, so workers never share state.
-      - run: .venv/bin/pytest -n auto
-  # The Kubernetes manifests: every kustomization renders, the YAML parses, and
-  # the rendered server.toml loads through the server's config loader. kubectl
-  # is on the runner image; nothing here talks to a cluster.
+      - run: uv run --no-sync pytest -n auto
+        working-directory: kb
+  # The Kubernetes manifests: every kustomization renders, the YAML parses, and the rendered
+  # server.toml loads through the server's config loader. kubectl is on the runner image; nothing
+  # here talks to a cluster.
   deploy:
     runs-on: ubuntu-latest
     steps:
@@ -56,7 +66,9 @@ jobs:
           python-version: "3.12"
           enable-cache: true
           cache-dependency-glob: uv.lock
-      - run: uv pip install -e ".[server]" pyyaml   # setup-uv has created and activated .venv
+      - run: uv sync --package acadus-kb --extra server --frozen
       - run: kubectl version --client
-      - run: .venv/bin/python deploy/k8s/check.py
+      - run: uv run --no-sync python deploy/k8s/check.py
+        working-directory: kb
       - run: docker compose -f docker-compose.server.yml --profile header config --quiet
+        working-directory: kb

@@ -1,0 +1,55 @@
+name: release-python
+# Publishes one Python package to PyPI when a tag `kb-v<version>` or `exp-v<version>` is pushed. The tag
+# must match the version in the package's pyproject.toml. PyPI trusted publishing needs no token: on
+# PyPI, add this repository, the workflow file `release-python.yml`, and the environment `pypi` as a
+# trusted publisher for each project.
+on:
+  push:
+    tags:
+      - "kb-v*"
+      - "exp-v*"
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    outputs:
+      package: ${{ steps.which.outputs.package }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.12"
+      - name: Match the tag to the package
+        id: which
+        run: |
+          tag="${GITHUB_REF_NAME}"
+          dir="${tag%%-v*}"
+          version="${tag#*-v}"
+          case "$dir" in
+            kb|exp) ;;
+            *) echo "unknown package in tag $tag" >&2; exit 1 ;;
+          esac
+          declared=$(python3 -c "import tomllib; print(tomllib.load(open('$dir/pyproject.toml','rb'))['project']['version'])")
+          if [ "$declared" != "$version" ]; then
+            echo "tag $tag does not match $dir/pyproject.toml, which declares $declared" >&2
+            exit 1
+          fi
+          echo "package=acadus-$dir" >> "$GITHUB_OUTPUT"
+      - run: uv build --package ${{ steps.which.outputs.package }} --out-dir dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist
+          path: dist/
+          if-no-files-found: error
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    environment: pypi
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: dist
+          path: dist/
+      - uses: astral-sh/setup-uv@v5
+      - run: uv publish --trusted-publishing always dist/*
