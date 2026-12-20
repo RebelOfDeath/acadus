@@ -50,11 +50,10 @@ def merge(base: dict, extra: dict | None) -> dict:
     return out
 
 
-def crossref(net: Net, doi: str) -> dict | None:
-    data = net.get_json(f"https://api.crossref.org/works/{doi}")
-    if not data or "message" not in data:
-        return None
-    m = data["message"]
+def crossref_record(m: dict, doi: str | None = None) -> dict:
+    """The normalized record for one Crossref work (the `message` of a
+    `works/<doi>` answer, or an item of a `works?query` answer)."""
+    doi = doi or m.get("DOI")
     authors = []
     for a in m.get("author", []):
         name = " ".join(p for p in (a.get("given"), a.get("family")) if p) or a.get("name")
@@ -72,10 +71,17 @@ def crossref(net: Net, doi: str) -> dict | None:
         "authors": authors, "year": year,
         "venue": (m.get("container-title") or [None])[0] or None,
         "abstract": _strip_tags(m.get("abstract")),
-        "url": f"https://doi.org/{doi}",
-        "source_ids": {"doi": normalize_doi(doi)},
+        "url": f"https://doi.org/{doi}" if doi else None,
+        "source_ids": {"doi": normalize_doi(doi)} if normalize_doi(doi) else {},
     })
     return out
+
+
+def crossref(net: Net, doi: str) -> dict | None:
+    data = net.get_json(f"https://api.crossref.org/works/{doi}")
+    if not data or "message" not in data:
+        return None
+    return crossref_record(data["message"], doi)
 
 
 def _openalex_work(w: dict) -> dict:
