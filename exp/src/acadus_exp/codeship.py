@@ -17,9 +17,12 @@ does can change it.
    copy runs. Its file times are the commit's time, so rsync's quick check works between runs.
    A project outside git, or in a repository without a commit, is copied from the working tree (the files
    git would not ignore when there is a repository), and the run records that it is not reproducible.
-2. A lock directory `<workdir>/<project>/.acadus-sync.lock` is created with `mkdir`, which is atomic, so
-   two runs never choose a link source and copy at the same time. A lock older than 15 minutes is stale
-   and is taken over.
+2. A lock directory `<workdir>/<project>/.acadus-sync.lock` is created with `mkdir`, and the run then claims it
+   by creating the file `owner` inside with the shell's `noclobber` option, which opens with `O_EXCL`. The claim
+   decides the winner: `mkdir` alone is not enough, because some implementations (uutils coreutils, the default
+   on Ubuntu 26.04) test for the directory and then create it, so two runs that race both get exit status 0.
+   Two runs therefore never choose a link source and copy at the same time. A lock older than 15 minutes is
+   stale and is taken over.
 3. rsync copies the folder into the run's `code/`, with `--link-dest` to the `code/` of the most recent
    earlier run whose copy is complete, so unchanged files are hard links and cost no space or transfer.
    Files are compared by checksum.
@@ -178,9 +181,16 @@ def _fail(what: str, res) -> ExpError:
     return ExpError(f"{what}: {tail[-1] if tail else 'exit ' + str(res.returncode)}", code="sync-failed")
 
 
+# Claims a lock directory by creating its `owner` file. `set -C` (noclobber) makes the shell open the file with
+# O_EXCL, so of all the runs that believe they created the directory exactly one writes the file.
+_CLAIM = 'set -C; printf "%s\\n" "$2" > "$1/owner"'
+
+
 def acquire_lock(host, parent: str, owner: str, *, wait: float = LOCK_WAIT, sleep: Callable[[float], None] = time.sleep,
                  progress: Callable[[str], None] = lambda m: None, warnings: list[str] | None = None) -> str:
-    """Creates `<parent>/.acadus-sync.lock` (a directory, so `mkdir` is the atomic test) and returns its path."""
+    """Creates `<parent>/.acadus-sync.lock` (a directory) and returns its path. The run that creates the `owner` file
+    inside it with O_EXCL holds the lock. `mkdir` is not trusted to say who won: uutils `mkdir` reports success
+    to a run that lost the race (it checks that the directory is absent, then treats "already exists" as done)."""
     lock = posixpath.join(parent, LOCK_NAME)
     res = host.run(["mkdir", "-p", parent])
     if res.returncode != 0:
@@ -189,8 +199,11 @@ def acquire_lock(host, parent: str, owner: str, *, wait: float = LOCK_WAIT, slee
     while True:
         res = host.run(["mkdir", lock])
         if res.returncode == 0:
-            host.run(["sh", "-c", 'printf "%s\\n" "$2" > "$1/owner"', "sh", lock, owner])
-            return lock
+            res = host.run(["sh", "-c", _CLAIM, "sh", lock, owner])
+            if res.returncode == 0:
+                return lock
+            # `mkdir` said yes, but the owner file exists (another run won the race) or the directory is gone
+            # again (its holder just finished). Either way this run does not hold the lock; look at it below.
         probe = host.run(["sh", "-c", '[ -d "$1" ] || exit 9; cat "$1/owner" 2>/dev/null | head -n 1; echo "--"; find "$1" -maxdepth 0 -mmin +"$2"', "sh", lock, str(STALE_MINUTES)])
         if probe.returncode == 9:  # the holder finished between our two commands; try again
             # Losing this race to another waiter is normal under contention, so only an unbroken streak of

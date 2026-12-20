@@ -11,6 +11,7 @@
 
 ### Fixed
 
+- The sync lock no longer lets two runs hold it at once on hosts whose `mkdir` reports success to the run that loses a race. uutils coreutils (the default on Ubuntu 26.04) checks that the directory is absent and then creates it, treating "already exists" as done, so two runs that collided both got exit status 0 and both copied code. A run now holds the lock only after it creates the `owner` file inside the lock directory with the shell's `noclobber` option (an `O_EXCL` open), and a run that loses that claim waits like any other. The lock stays a directory made by plain POSIX shell commands.
 - The host helper's `--detach` prints `{"helper_pid": N}` only after the daemon has recorded the state `running` in `status.json` and installed its signal handlers. Before, the pid could be printed while the daemon had not yet written `status.json`, so a reader that acted at once (or a `SIGTERM` that arrived before the handlers) saw a missing file or an unrecorded kill. A daemon that ends before it is ready makes the starter print `could not detach` and exit 1.
 - Tests: the detach tests check the first status without polling, and the timing windows in the helper and other tests wait on conditions with long deadlines.
 

@@ -174,16 +174,58 @@ def test_a_stale_lock_is_taken_over(host, tmp_path):
     assert warnings and "dead run" in warnings[0] and (lock / "owner").read_text().strip() == "new run"
 
 
-def test_threads_never_hold_the_lock_together(host, tmp_path):
-    """Eight threads take the lock in turn. Nothing here depends on how long a step takes: a holder yields the
-    processor a fixed number of times, and a waiter yields instead of sleeping."""
+class LossyMkdir:
+    """Wraps a host so that `mkdir <dir>` answers 0 when the directory already exists, the way uutils coreutils'
+    `mkdir` (the default on Ubuntu 26.04) does for a run that loses the race: it finds the directory absent, the
+    other run creates it, its own `mkdirat` fails with EEXIST, and it reports success. Here the answer is lossy
+    every time, which is the worst case of that race."""
+
+    def __init__(self, host):
+        self.host = host
+
+    def __getattr__(self, name):
+        return getattr(self.host, name)
+
+    def run(self, argv, **kw):
+        res = self.host.run(argv, **kw)
+        if argv[:1] == ["mkdir"] and len(argv) == 2 and res.returncode != 0 and Path(argv[1]).is_dir():
+            return RunResult(0, "", "")
+        return res
+
+
+def test_a_mkdir_that_reports_success_for_an_existing_lock_does_not_give_the_lock_away(host, tmp_path):
+    parent = str(tmp_path / "w" / "proj")
+    lock = Path(codeship.acquire_lock(host, parent, "holder"))
+    with pytest.raises(ExpError) as e:
+        codeship.acquire_lock(LossyMkdir(host), parent, "latecomer", wait=2, sleep=lambda s: None)
+    assert e.value.extra["code"] == "sync-lock-held" and "holder" in str(e.value)
+    assert (lock / "owner").read_text().strip() == "holder"
+    codeship.release_lock(host, str(lock), "holder")
+    assert not lock.exists()
+
+
+@pytest.fixture(params=["mkdir", "lossy mkdir"])
+def contended_host(request, host):
+    return host if request.param == "mkdir" else LossyMkdir(host)
+
+
+def test_threads_never_hold_the_lock_together(contended_host, tmp_path):
+    """Eight threads take the lock in turn. The first holder keeps it until some other thread has been turned away,
+    so the threads really do collide, and no step depends on how long a command takes. The second variant runs the
+    same race on a host whose `mkdir` also says yes to the runs that lose it."""
+    host = contended_host
     parent = str(tmp_path / "w" / "proj")
     guard = threading.Lock()
+    turned_away = threading.Event()
     inside, overlap, errors, entered = set(), [], [], []
+
+    def waiter_sleeps(_):
+        turned_away.set()
+        time.sleep(0)
 
     def worker(name):
         try:
-            lock = codeship.acquire_lock(host, parent, name, sleep=lambda s: time.sleep(0), wait=1e9)
+            lock = codeship.acquire_lock(host, parent, name, sleep=waiter_sleeps, wait=1e9)
         except Exception as e:  # noqa: BLE001
             errors.append(repr(e))
             return
@@ -192,6 +234,7 @@ def test_threads_never_hold_the_lock_together(host, tmp_path):
                 overlap.append((name, set(inside)))
             inside.add(name)
             entered.append(name)
+        turned_away.wait(timeout=10)  # a holder that nobody contests would prove nothing
         for _ in range(200):
             time.sleep(0)
         with guard:
