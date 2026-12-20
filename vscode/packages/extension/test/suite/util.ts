@@ -12,7 +12,7 @@ import type {
 } from '../../src/platform/WindowPort';
 import type { AcadusApi } from '../../src/extension';
 
-export const EXTENSION_ID = 'JetBrains-Research.acadus';
+export const EXTENSION_ID = 'acadus.acadus';
 
 export function getExtension(): vscode.Extension<AcadusApi> {
   const extension = vscode.extensions.getExtension<AcadusApi>(EXTENSION_ID);

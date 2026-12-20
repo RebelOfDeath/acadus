@@ -24,7 +24,7 @@ function catalogData(): Catalog {
   loaded ??= JSON.parse(
     readFileSync(
       process.env['ACADUS_MCP_TOOLS_JSON'] ??
-        join(__dirname, '..', '..', '..', '..', 'docs', 'parity', 'mcp-tools.json'),
+        join(__dirname, '..', '..', '..', '..', 'tools', 'parity', 'mcp-tools.json'),
       'utf8',
     ),
   ) as Catalog;
@@ -96,7 +96,7 @@ function check(schema: Schema, value: unknown, path: string, problems: string[])
   }
 }
 
-/** The problems with `value` as the result of `tool`: wrong or extra fields, missing required fields, wrong types. Empty when it matches `docs/parity/mcp-tools.json`. */
+/** The problems with `value` as the result of `tool`: wrong or extra fields, missing required fields, wrong types. Empty when it matches `tools/parity/mcp-tools.json`. */
 export function resultShapeProblems(tool: string, value: unknown): string[] {
   const entry = catalogData().tools.find((t) => t.name === tool);
   if (!entry) return [`${tool}: not in the catalog`];

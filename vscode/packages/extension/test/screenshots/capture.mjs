@@ -6,8 +6,8 @@
 // For each theme it copies the iris-classification example (with stand-in producers) to a temporary folder, starts
 // VS Code with the extension and `scenario.ts` as its test module, attaches Playwright over the DevTools protocol,
 // and takes a full resolution screenshot whenever the scenario writes `marker-<name>`.
-// Needs: the VS Code binary (VSCODE_BIN, default the macOS location), `playwright-core`, and the plugin checkout
-// next to this repository (ACADUS_PLUGIN_PATH overrides).
+// Needs: the VS Code binary (VSCODE_BIN, default the macOS location), `playwright-core`, and the repository root
+// (the parent of the vscode folder; ACADUS_REPO_ROOT overrides).
 import { spawn } from 'node:child_process';
 import { cpSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
@@ -37,16 +37,13 @@ const names = {
 };
 const bin = process.env.VSCODE_BIN ?? '/Applications/Visual Studio Code.app/Contents/MacOS/Code';
 
-const plugin = [
-  process.env.ACADUS_PLUGIN_PATH,
-  path.resolve(repoRoot, '..', 'acadus-plugin'),
-  path.resolve(repoRoot, '..', '..', '..', 'acadus-plugin'),
-].find(
+const plugin = [process.env.ACADUS_REPO_ROOT, path.resolve(repoRoot, '..')].find(
   (candidate) =>
     candidate &&
     existsSync(path.join(candidate, 'examples', 'iris-classification', '.acadus', 'manifest.yaml')),
 );
-if (!plugin) throw new Error('acadus-plugin checkout not found; set ACADUS_PLUGIN_PATH');
+if (!plugin)
+  throw new Error('The repository root with examples/ was not found; set ACADUS_REPO_ROOT');
 
 const FAKE_EDA = `import json, os
 os.makedirs("results", exist_ok=True)

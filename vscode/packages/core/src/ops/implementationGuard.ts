@@ -13,7 +13,7 @@ const GRACE_MS = 10 * 60 * 1000;
  * final record. The agent layer writes the job's own record (`.acadus/agent-jobs/<job id>.json`) when the job
  * ends, so a `running` record whose job record exists is not live. A record that is older than the time limit
  * of implement jobs plus ten minutes comes from a job that died with its window, and does not count either.
- * New in the port (no Kotlin counterpart): see the PORT_NOTES entry on the implement guard.
+ * New in the port (no Kotlin counterpart).
  */
 export async function findRunningImplementation(
   workspace: AcadusWorkspace,

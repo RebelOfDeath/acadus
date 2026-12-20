@@ -2,7 +2,7 @@
  * Decode the source text of one Python string literal (prefix, quotes, body) into its value, the way
  * `PyStringLiteralExpression.stringValue` does for the cases that matter here: raw strings keep backslashes,
  * other strings decode the common escapes, and the replacement fields of an f-string stay as written (an
- * assumption about PyCharm's PSI that the spike could not run; see `docs/spikes/python-parse.md`).
+ * assumption about PyCharm's PSI that the spike could not run).
  */
 export function decodeLiteral(text: string): string {
   const match = /^([A-Za-z]{0,2})("""|'''|"|')/.exec(text);

@@ -13,7 +13,7 @@ import {
 } from '../../src/python';
 import { CASES } from './cases';
 
-/** Ported from the table of the spike (`spikes/python-parse/test/cases.ts`); there is no Kotlin test (PRV-19). */
+/** Ported from the cases in `cases.ts`; there is no Kotlin test (PRV-19). */
 
 const resources = sourceResources();
 const wasm = {

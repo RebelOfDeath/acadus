@@ -1,6 +1,6 @@
 # Run format fixtures
 
-Copied from acadus-exp's `fixtures/run-format/` (JetBrains-Research/acadus-exp) at commit
+Copied from acadus-exp's `fixtures/run-format/` (now `exp/` in this repository) at commit
 `830f17cfa62580180d6bee45c10b84dc3f06c960`, the `main` HEAD when copied, which is also the last commit that changed them.
 The specification is acadus-exp's `docs/run-format.md`, and the case formats are described in its
 `fixtures/run-format/README.md`, quoted below. `generate.py` and `kotlin-check/` stay in acadus-exp: the

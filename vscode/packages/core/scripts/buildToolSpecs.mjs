@@ -1,6 +1,6 @@
 /**
  * Builds the table of the 76 tool specifications (name, description, input schema, defaults) from
- * `docs/parity/mcp-tools.json`. Used by `generate-tool-specs.mjs`, which writes
+ * `tools/parity/mcp-tools.json`. Used by `generate-tool-specs.mjs`, which writes
  * `src/ops/toolSpecs.ts`, and by the test that checks that file is current.
  */
 

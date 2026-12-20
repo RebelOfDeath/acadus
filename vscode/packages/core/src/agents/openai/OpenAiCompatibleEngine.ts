@@ -577,7 +577,7 @@ class Call {
       Authorization: `Bearer ${connection.apiKey}`,
     };
     if (connection.baseUrl.includes('openrouter.ai')) {
-      headers['HTTP-Referer'] = 'https://github.com/jetbrains/acadus';
+      headers['HTTP-Referer'] = 'https://acadus.io';
       headers['X-Title'] = 'Acadus';
     }
     const payload = JSON.stringify(body);

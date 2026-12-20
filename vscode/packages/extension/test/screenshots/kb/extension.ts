@@ -54,7 +54,7 @@ export async function activate(): Promise<void> {
     shell: {
       workspaces: { ready: Promise<void>; list(): { root: string }[] };
     };
-  }>('JetBrains-Research.acadus');
+  }>('acadus.acadus');
   if (!acadus) {
     emit({ kind: 'error', name: 'setup', message: 'The Acadus extension is not loaded.' });
     emit({ kind: 'done' });

@@ -4,7 +4,7 @@ import { defineConfig } from 'vitest/config';
 // They are named *.integration.test.ts, are not part of `npm test`, and skip when a tool is missing.
 export default defineConfig({
   test: {
-    // No test may reach a real model: the agent service refuses every real engine (docs/agent-brief.md).
+    // No test may reach a real model: the agent service refuses every real engine (DEVELOPMENT.md).
     env: { ACADUS_FORBID_REAL_ENGINES: '1' },
     include: ['packages/*/test/**/*.integration.test.ts'],
     passWithNoTests: true,

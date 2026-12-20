@@ -1,5 +1,5 @@
 import { execFile } from 'node:child_process';
-import { mkdir, mkdtemp, writeFile } from 'node:fs/promises';
+import { chmod, copyFile, mkdir, mkdtemp, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
@@ -25,10 +25,21 @@ export const suite = defineSuite({
     const scratch = await mkdtemp(path.join(os.tmpdir(), 'acadus-vscode-kb-'));
     const toolDir = path.join(scratch, 'tool');
     const fake = await FakeAcadusKb.create(toolDir, { version: '2.0.0' });
+    // The scripted acadus-exp of the fixtures lists the experiment `sweep`, so the Experiments view can reveal it.
+    // Without it the reveal depends on an acadus-exp installed on the machine, which a CI runner does not have.
+    const fakeExp = path.join(scratch, 'acadus-exp');
+    await copyFile(path.join(fixturesRoot, 'fake-acadus-exp', 'acadus-exp'), fakeExp);
+    await chmod(fakeExp, 0o755);
+    await writeFile(
+      path.join(scratch, 'experiment-sweep.json'),
+      JSON.stringify({ producer: 'existing', statuses: [{ state: 'not-started', counts: {} }] }),
+    );
     await mkdir(project.resolve('.vscode'), { recursive: true });
     await writeFile(
       project.resolve('.vscode', 'settings.json'),
       JSON.stringify({
+        'acadus.runner.kind': 'acadus-exp',
+        'acadus.runner.acadusExpExecutable': fakeExp,
         'acadus.knowledgeBase.executablePath': fake.executable,
         'acadus.implementation.worktreeRoot': path.join(scratch, 'worktrees'),
         'acadus.latex.pdfSync': 'off',

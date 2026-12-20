@@ -5,12 +5,11 @@ everything fresh and the same values, and the reverse.
 
 ## What runs
 
-1. `prepare-clone.sh` clones `acadus-plugin` into a scratch folder (`/tmp/acadus-plugin-clone`) and patches the
-   clone's `build.gradle.kts` (`clone-build.patch`) so that it builds against a locally installed PyCharm. The
-   plugin checkout itself is never touched. The clone is at commit d4e8d2c; the two uncommitted files of the
-   checkout concern the PDF preview and compile notifications and do not affect this check.
+1. `prepare-clone.sh` copies the `jetbrains/` package into a scratch folder (`/tmp/acadus-plugin-clone`) and patches
+   the copy's `build.gradle.kts` (`clone-build.patch`) so that it builds against a locally installed PyCharm. The
+   package itself is never touched.
 2. `run-kotlin.sh prepare <out>` copies `CrossIdeProjectTest.kt` into the clone and runs it in prepare mode. The
-   test copies `acadus-plugin/examples/iris-classification` into a test project, makes it a git repository,
+   test copies `examples/iris-classification` (at the repository root) into a test project, makes it a git repository,
    gives it a project SDK, and regenerates every producer with the plugin's own services (`ExecutionService`
    with the built-in runner, `PropagationService`, `ProvenanceGraphService`, `FingerprintService`,
    `StalenessDetector`). It then pushes to a local bare repository through `OverleafSyncAdapter`, which leaves

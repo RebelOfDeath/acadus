@@ -57,7 +57,7 @@ export function maxSecondsOf(workspace: AcadusWorkspace): number {
 /**
  * Auto-regenerate on save, off by default (setting `acadus.autoRegen.onSave`). It runs after the save, so the
  * file is on disk when staleness is computed (the Kotlin listener runs before the save and sees the previous
- * content; PORT_NOTES). Saves in a burst are handled together, one run at a time, and a producer with a
+ * content). Saves in a burst are handled together, one run at a time, and a producer with a
  * stale output and a proven fast last run is regenerated without a cancel button, each result going to the
  * rewrite review.
  */

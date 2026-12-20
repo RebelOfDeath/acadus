@@ -67,9 +67,7 @@ describe('uv tool install (RUN-29)', () => {
     const lines: string[] = [];
     const outcome = await installer().runInstall(uv, NO_OPERATION, (line) => void lines.push(line));
     expect(outcome.ok).toBe(true);
-    expect(outcome.output).toContain(
-      'uv tool install git+https://github.com/JetBrains-Research/acadus-exp.git',
-    );
+    expect(outcome.output).toContain('uv tool install acadus-exp');
     expect(lines.some((l) => l.includes('Installed 1 executable'))).toBe(true);
     // Installing never touches the runner setting.
     expect(h.platform.settings.updates).toEqual([]);
@@ -88,9 +86,7 @@ describe('uv tool install (RUN-29)', () => {
   });
 
   it('testInstallCommandIsTheDocumentedOne', () => {
-    expect(ACADUS_EXP_INSTALL_COMMAND).toBe(
-      'uv tool install git+https://github.com/JetBrains-Research/acadus-exp.git',
-    );
+    expect(ACADUS_EXP_INSTALL_COMMAND).toBe('uv tool install acadus-exp');
   });
 
   it('merges standard output and standard error and drops blank lines', async () => {
@@ -106,7 +102,7 @@ describe('uv tool install (RUN-29)', () => {
     expect((await readFile(log, 'utf8')).trim().split('\n')).toEqual([
       'tool',
       'install',
-      'git+https://github.com/JetBrains-Research/acadus-exp.git',
+      'acadus-exp',
     ]);
   });
 

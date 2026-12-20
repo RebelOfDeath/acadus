@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { locateProblems } from '../../../src/problems/manifestLocator';
 
-/** Audit A, provenance area. Each `it.fails` documents a gap found against docs/parity/provenance.md. */
+/** Audit A, provenance area. Each `it.fails` documents a gap found when the provenance area was audited. */
 const MANIFEST = [
   'version: 1',
   'producers:',

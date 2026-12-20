@@ -92,7 +92,7 @@ type Shell = {
 };
 
 async function getShell(): Promise<Shell> {
-  const extension = vscode.extensions.getExtension<{ shell: Shell }>('JetBrains-Research.acadus');
+  const extension = vscode.extensions.getExtension<{ shell: Shell }>('acadus.acadus');
   if (!extension) throw new Error('The Acadus extension is not loaded');
   await extension.activate();
   await extension.exports.shell.workspaces.ready;
@@ -260,7 +260,7 @@ async function iris(): Promise<void> {
     {
       name: 'settings',
       async run() {
-        await cmd('workbench.action.openSettings', '@ext:JetBrains-Research.acadus');
+        await cmd('workbench.action.openSettings', '@ext:acadus.acadus');
         await shot('settings-acadus', 2500);
         await cmd('workbench.action.closeAllEditors');
       },
@@ -620,10 +620,7 @@ async function empty(): Promise<void> {
     {
       name: 'walkthrough',
       async run() {
-        await cmd(
-          'workbench.action.openWalkthrough',
-          'JetBrains-Research.acadus#acadus.getStarted',
-        );
+        await cmd('workbench.action.openWalkthrough', 'acadus.acadus#acadus.getStarted');
         await shot('walkthrough', 2500);
         for (let i = 2; i <= 8; i++) {
           await ui('press', { keys: ['ArrowDown'], delay: 200 });
@@ -932,7 +929,7 @@ async function perfActivate(): Promise<void> {
     activationPhases: Record<string, number>;
     scanMs(): number | undefined;
     shell: Shell;
-  }>('JetBrains-Research.acadus');
+  }>('acadus.acadus');
   if (!extension) throw new Error('no extension');
   const wasActive = extension.isActive;
   const spawned = Number(process.env['ACADUS_SPAWNED_AT'] ?? 0);
@@ -976,7 +973,8 @@ function summarize(profile: Profile, label: string): Record<string, unknown> {
   const parent = new Map<number, number>();
   for (const n of profile.nodes) for (const c of n.children ?? []) parent.set(c, n.id);
   const isMine = (n: Node): boolean =>
-    n.callFrame.url.includes('/acadus-vscode/') && n.callFrame.url.includes('/dist/extension.js');
+    n.callFrame.url.includes('/packages/extension/') &&
+    n.callFrame.url.includes('/dist/extension.js');
   const under = new Map<string, number>();
   let underTotal = 0;
   profile.samples.forEach((id, i) => {
@@ -1006,7 +1004,7 @@ function summarize(profile: Profile, label: string): Record<string, unknown> {
     }
     total += dt;
     const url = node.callFrame.url;
-    const mine = url.includes('/acadus-vscode/') && url.includes('/dist/extension.js');
+    const mine = url.includes('/packages/extension/') && url.includes('/dist/extension.js');
     if (mine) acadus += dt;
     const where = mine
       ? 'acadus'
@@ -1164,7 +1162,7 @@ async function perfLatency(): Promise<void> {
   substitution.dispose();
   const statusText = (): string => {
     const extension = vscode.extensions.getExtension<{ statusBar(): { text: string } }>(
-      'JetBrains-Research.acadus',
+      'acadus.acadus',
     );
     return extension?.exports.statusBar().text ?? '';
   };

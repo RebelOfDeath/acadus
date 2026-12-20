@@ -18,7 +18,7 @@ export interface StateDef<T> {
   readonly default: T;
   /** What it records. */
   readonly description: string;
-  /** Kotlin field it replaces, for the PyCharm import (`docs/decisions.md`, L2). */
+  /** Kotlin field it replaces, for the PyCharm import. */
   readonly kotlin?: string;
   readonly __value?: T;
 }
@@ -30,7 +30,7 @@ function state<T>(def: Omit<StateDef<T>, '__value'>): StateDef<T> {
 /**
  * State that is not a preference: flags, dismissals, progress, caches of user choices. Kept in VS Code's
  * `workspaceState` and `globalState`, never in a file of the project. Names and shapes follow
- * `docs/parity/settings.md` (SET-03, SET-16, SET-17, SET-18). Secrets are not state; see `SecretStore`.
+ * `tools/parity/settings.md` (SET-03, SET-16, SET-17, SET-18). Secrets are not state; see `SecretStore`.
  */
 export const STATE = {
   'acadus.paperTemplate': state<string>({
