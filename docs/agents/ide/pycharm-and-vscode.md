@@ -1,0 +1,181 @@
+---
+title: PyCharm and VS Code
+order: 30
+description: What PyCharm and VS Code share, what each IDE keeps to itself, the settings import, and the differences in UI, commands and features between the plugin and the extension.
+section: IDE plugins
+---
+
+Acadus exists as a PyCharm plugin and as a VS Code extension. They share the project format and the Python tools, and differ in how the IDE is used. A project made with one opens in the other and works at once. This page lists what carries over, what does not, how to import PyCharm settings into VS Code, and where the two IDEs differ.
+
+## What is shared
+
+Everything Acadus writes into the project has the same format in both IDEs and can be used by both on the same project:
+
+- `.acadus/manifest.yaml`, `.acadus/graph.json`, `.acadus/latex-state.json`, `.acadus/runs/`, `.acadus/jobs/`, `.acadus/experiments/`, `.acadus/plans/`, `.acadus/implementations/`, `.acadus/agent-jobs/`, `.acadus/zotero-references.json` and `.acadus/overleaf-shadow/`
+- `.acadus/acadus.conf` and `~/.acadus/acadus.conf`
+- The generated values file (`acadus-values.tex` by default), `acadus.sty` and the manuscript
+- `CLAUDE.md`, `.claude/skills/` and the project's acadus-kb knowledge base
+
+Run records and fingerprints follow the format that acadus-exp owns (see [Run format](../exp/run-format.md)). A fingerprint written by one IDE is read by the other, with the exception described under [Fingerprints](#fingerprints).
+
+Both IDEs watch the project files and rebuild the graph when they change, so a run started in one shows up in the other. Do not start the same producer from both at once.
+
+## What is not shared
+
+IDE settings stay in the IDE. The VS Code extension never reads or writes `.idea/`, except for the one import command below, and it cannot read the PyCharm password safe.
+
+| In PyCharm | In VS Code |
+|---|---|
+| Application settings (`options/acadus.xml`, `options/acadus-runner.xml`) | User settings, `acadus.*` |
+| Project settings (`.idea/acadus.xml`, `.idea/acadus-runner.xml`) | Folder settings in `.vscode/settings.json`, and workspace state |
+| Last synced Overleaf commit, onboarding progress, dismissed prompts, last target per producer | Workspace state per folder |
+| API key, Overleaf tokens and acadus-kb token in the password safe | VS Code secret storage. Enter each one again |
+
+See [Settings](settings.md) for every key. Sign in to Overleaf and to a knowledge base server once in each IDE, because the tokens are separate.
+
+## Importing settings from PyCharm
+
+**Acadus: Import Settings from PyCharm...** (`acadus.importPyCharmSettings`) works in a folder with or without a manifest. It reads `.idea/acadus.xml` and `.idea/acadus-runner.xml`, plans the import, shows a confirmation titled **Import Settings from PyCharm** with every value it would write, and writes workspace settings (`.vscode/settings.json`) and workspace state after you confirm with **Import**.
+
+The import follows these rules:
+
+- It adds and never overwrites. A value that VS Code already has, or that the workspace sets differently, is skipped. A second run reports "Nothing to import from PyCharm."
+- It reads only the two project files. The application-level files in the IDE's `options/` folder are not read, and a setting that has user scope in VS Code is skipped with the reason "user-level", so set those (engines, models, LaTeX engine, limits, executable paths of agents) in your user settings.
+- It converts enum values (`NOTIFY` to `notify`), expands `$PROJECT_DIR$` and `$USER_HOME$`, and checks every value against the setting's type, enum and range. An invalid value is skipped with the reason.
+- It flags a path that does not exist on this machine (the worktree folder, the external knowledge base, the acadus-exp executable) and imports it anyway.
+- Besides settings it copies these values into workspace state: the paper template, the dismissed-prompt flags, the onboarding flags, the last synced Overleaf commit, and the project and version agents were last connected to the knowledge base for.
+- It leaves out options that have no counterpart: the seeding flag, the compile-after-propagation option and the TeXiFy suggestion flag.
+- It never writes `.idea` and never imports a secret. The confirmation and the result say so.
+- It marks the one-time offer as shown (`acadus.settingsImportOffered`).
+
+When a folder has either file, the folder sets no project-level Acadus setting yet and the offer was not shown or declined before, a notification offers the import once, with the actions **Review and Import**, **Not now** (nothing stored, the offer returns at the next start) and **Don't Ask Again**. The empty Provenance view and the walkthrough link to the command as well.
+
+For Overleaf the import is not needed for the first sync. With no stored last synced commit, Acadus uses the HEAD of `.acadus/overleaf-shadow/` as the base, which the plugin leaves at the last synced commit.
+
+## Fingerprints
+
+A version 1 fingerprint (recorded by PyCharm) contains the PyCharm interpreter's path and, for the oldest ones, a LaTeX engine setting. VS Code rebuilds that signature from the interpreter it finds, which is the Python extension's selected environment or a `.venv` or `venv` folder, so it usually does not match. Such artifacts show as changed, **Explain Freshness** names the reason (a fingerprint recorded by another environment) and offers **Regenerate**, which records a version 2 fingerprint. Version 2 fingerprints do not depend on the machine. The staleness reasons are listed in [Concepts](../manuscript/concepts.md).
+
+## UI differences
+
+| In PyCharm | In VS Code |
+|---|---|
+| **Tools > Acadus** menu | The Command Palette (`Acadus: ...`) and the **Acadus** submenu in the Overview view's `...` menu |
+| Acadus tool window with tabs (Overview, Provenance, Issues, Runs, Experiments, Zotero) | The Acadus view container in the Activity Bar with the same six views. The knowledge base and the idea trajectory are editor tabs |
+| Dialogs for Initialize, Register Producer, Declare Artifact, Explain Freshness, Skill Registry | Webview forms |
+| Partial-accept diff dialog with an editable current side and transfer arrows | The review editor, a webview with per-change Accept and Reject. It does not let you type into the current text. Edit the file afterwards. Closing the tab counts as Discard |
+| Rewrite approval dialog | A diff in the editor with a modal to approve or reject it as a whole |
+| Alt+Enter intentions (Declare as artifact, Regenerate and Propagate, Update to the latest result) | Quick fixes and CodeLens (`Cmd+.` or `Ctrl+.`) |
+| Gutter markers, inspections and hover through TeXiFy IDEA | Part of the extension. No other extension is needed |
+| The IDE's PDF preview split (source and PDF side by side in one editor) | Acadus's own PDF viewer in a side panel that you open, with SyncTeX |
+| The IDE's built-in MCP server (the bundled MCP Server plugin) | The extension's own MCP server on `127.0.0.1` with a bearer token, one per window. **Acadus: Connect Agents** registers it for Claude Code |
+| F1 opens the page for the current tab | F1 is the Command Palette. Each Acadus view has a help button in its title bar |
+| Compile from the banner and notifications only | **Acadus: Compile Manuscript** is also a command, and LaTeX errors with a line go to the Problems panel |
+| The Welcome wizard at first run, the **New Project** wizard | The **Get Started** walkthrough (**Acadus: Get Started**) and welcome content in the Acadus view when a folder has no project. Initialize runs in the open folder |
+| Settings page **Settings > Tools > Acadus** with Apply | The Settings editor, saved at once. Buttons such as Test connection, Validate, Check and Download / Install are commands |
+| Python interpreter from the IDE's SDK | The Python extension's selection for the folder, or `.venv` or `venv` in the project |
+| Help button opens the documentation | `Acadus: Open Acadus Documentation` and `Acadus: Open Documentation for This View` |
+
+### Formatting keys
+
+The four formatting toggles keep the same keys in both IDEs, in LaTeX editors only:
+
+| Action | Key |
+|---|---|
+| Toggle Bold (`\textbf`) | Ctrl or Cmd+Shift+B |
+| Toggle Italic (`\textit`) | Ctrl or Cmd+I |
+| Toggle Underline (`\underline`) | Ctrl or Cmd+U |
+| Toggle Link (`\href`) | Ctrl or Cmd+Alt+Shift+R |
+
+In VS Code, Ctrl or Cmd+Shift+B is also **Run Build Task**. In a LaTeX editor the bold toggle takes it. Rebind any of them in the Keyboard Shortcuts editor (search `Acadus: Toggle`). Toggle Link asks for the URL in an input box.
+
+### Command names
+
+Every PyCharm action id maps to a VS Code command id (the title is the same unless noted). PyCharm groups the actions under **Tools > Acadus**.
+
+| Title | PyCharm action id | VS Code command id |
+|---|---|---|
+| Initialize Research Project... | `Acadus.InitializeProject` | `acadus.initializeProject` |
+| Change Paper Template... | `Acadus.MigrateTemplate` | `acadus.migrateTemplate` |
+| Reindex Provenance Graph | `Acadus.ReindexProject` | `acadus.reindexProject` |
+| Regenerate All Stale Artifacts | `Acadus.RegenerateAllStale` | `acadus.regenerateAllStale` |
+| Regenerate and Propagate | `Acadus.RegenerateElement` | `acadus.regenerateElement` |
+| Propagate from Current Outputs | `Acadus.PropagateFromOutputs` | `acadus.propagateFromOutputs` |
+| Register as Producer | `Acadus.RegisterProducer` | `acadus.registerProducer` |
+| Bind as Figure | `Acadus.BindFigure` | `acadus.bindFigure` |
+| Toggle Bold, Italic, Underline, Link | `Acadus.ToggleBold`, `Acadus.ToggleItalic`, `Acadus.ToggleUnderline`, `Acadus.ToggleLink` | `acadus.toggleBold`, `acadus.toggleItalic`, `acadus.toggleUnderline`, `acadus.toggleLink` |
+| Zotero Library... | `Acadus.SearchZoteroLibrary` | `acadus.searchZoteroLibrary` |
+| Open Knowledge Base | `Acadus.KnowledgeBase.Open` | `acadus.knowledgeBase.open` |
+| Set Up Literature Knowledge Base... | `Acadus.KnowledgeBase.SetUp` | `acadus.knowledgeBase.setUp` |
+| Open Subscribed Knowledge Base... | `Acadus.KnowledgeBase.OpenHosted` | `acadus.knowledgeBase.openHosted` |
+| Sync Knowledge Base | `Acadus.KnowledgeBase.Sync` | `acadus.knowledgeBase.sync` |
+| Pull Subscribed Knowledge Bases | `Acadus.KnowledgeBase.Pull` | `acadus.knowledgeBase.pull` |
+| Connect Agents to Knowledge Base | `Acadus.KnowledgeBase.ConnectAgents` | `acadus.knowledgeBase.connectAgents` |
+| Add to Knowledge Base | `Acadus.KnowledgeBase.Add` | `acadus.knowledgeBase.add` |
+| Idea Trajectory... | `Acadus.Trajectory.Show` | `acadus.trajectory.show` |
+| Idea Trajectory (for a plan, record or experiment file) | `Acadus.Trajectory.ShowForFile` | `acadus.trajectory.showForFile` |
+| Plan from Idea... | `Acadus.Implementation.PlanFromIdea` | `acadus.implementation.planFromIdea` |
+| Approve Plan... | `Acadus.Implementation.ApprovePlan` | `acadus.implementation.approvePlan` |
+| Implement Plan... | `Acadus.Implementation.ImplementPlan` | `acadus.implementation.implementPlan` |
+| Review Implementation... | `Acadus.Implementation.Review` | `acadus.implementation.review` |
+| Mark Plan Implemented... | `Acadus.Implementation.MarkImplemented` | `acadus.implementation.markImplemented` |
+| Connect to Overleaf... | `Acadus.ConnectOverleaf` | `acadus.connectOverleaf` |
+| Pull from Overleaf | `Acadus.PullFromOverleaf` | `acadus.pullFromOverleaf` |
+| Push to Overleaf | `Acadus.PushToOverleaf` | `acadus.pushToOverleaf` |
+| Open Skill Registry... | `Acadus.OpenSkillRegistry` | `acadus.openSkillRegistry` |
+| Open Acadus Settings... | `Acadus.OpenSettings` | `acadus.openSettings` |
+| Open Acadus Documentation | `Acadus.Docs` (Help menu) | `acadus.openDocs` |
+| About Acadus... | `Acadus.About` | `acadus.about` |
+
+Commands that exist only in VS Code (PyCharm offers the function in a dialog, a tab or an intention):
+
+| Area | Commands |
+|---|---|
+| Provenance and runs | `acadus.declareArtifact`, `acadus.updateToLatestResult`, `acadus.explainFreshness`, `acadus.goToManuscript`, `acadus.goToProducer`, `acadus.regenerateOnTarget`, `acadus.checkTarget`, `acadus.openRunLogs`, `acadus.cancelRun`, `acadus.refreshRun`, `acadus.exportRun`, `acadus.discussResult` |
+| LaTeX and PDF | `acadus.compile` (Compile Manuscript), `acadus.openPdfPreview`, `acadus.syncTexForward`, `acadus.latex.validateToolchain`, `acadus.latex.installToolchain`, `acadus.pdf.open`, `acadus.pdf.find`, `acadus.pdf.zoomIn`, `acadus.pdf.zoomOut`, `acadus.pdf.fitWidth`, `acadus.pdf.toggleFollowCaret`, `acadus.pdf.showCompileLog`, `acadus.pdf.useAsDefaultViewer`, `acadus.pdf.resetDefaultViewer`, `acadus.pdf.sessions` |
+| Zotero | `acadus.zotero.refresh`, `.addToBibliography`, `.addAllInCollection`, `.openInZotero`, `.openDoi`, `.removeFromBibliography`, `.resolveConflicts`, `.testConnection` |
+| Knowledge base | `acadus.knowledgeBase.reload`, `.openInBrowser`, `.signIn`, `.signOut`, `.manageSubscriptions`, `.testConnection`, `.refreshList` |
+| Experiments | `acadus.experiments.refresh`, `.run`, `.cancel`, `.aggregate`, `.openFile`, `.reveal`, `.openLogs`, `.promote`, `.recordResult` |
+| Review editor | `acadus.review.apply`, `.discard`, `.nextHunk`, `.previousHunk`, `.acceptHunk`, `.rejectHunk`, `.toggleLayout` |
+| Runner and agents | `acadus.detectAcadusExp`, `acadus.installAcadusExp`, `acadus.useBuiltInRunner`, `acadus.agents.checkEngine`, `acadus.rewrite.testConnection`, `acadus.setApiKey`, `acadus.mcp.connectAgents`, `acadus.mcp.rotateToken` |
+| Views and support | `acadus.getStarted`, `acadus.overview`, `acadus.provenance`, `acadus.issues`, `acadus.runs`, `acadus.experiments`, `acadus.zotero`, `acadus.showLog`, `acadus.openDocsForView`, `acadus.importPyCharmSettings` |
+
+## Feature differences
+
+Present in PyCharm only:
+
+- The **New Project** wizard entry and the **Welcome to Acadus** wizard.
+- TeXiFy IDEA integration (optional there, since VS Code has the features built in).
+- The **Sync now** button next to the Overleaf auto-pull interval (use **Acadus: Pull from Overleaf** in VS Code).
+- An editable current side in the partial-accept diff, for rewrites, template migration, Overleaf conflicts and `.bib` conflicts.
+- IDE help ids: F1 opens the documentation page of the selected tool window tab.
+
+Present in VS Code only:
+
+- The `vscode-lm` agent engine for completion jobs on VS Code language models.
+- **Acadus: Compile Manuscript**, the Problems panel entries for LaTeX (source `Acadus LaTeX`) and for the manifest (source `Acadus`).
+- **Acadus: Import Settings from PyCharm...**.
+- Remote development (SSH, WSL, containers). The extension runs on the remote machine.
+- Workspace trust: executable settings are ignored and no program starts in an untrusted workspace.
+- The status bar item, CodeLens on bindings (`acadus.editor.codeLens`), PDF viewer commands and settings (`acadus.pdf.*`), and the option to use the Acadus PDF viewer for all PDF files.
+- A separate MCP server per window with `Connect Agents` and `Rotate MCP Token`, instead of the IDE's MCP server.
+
+Behavior that was fixed in the VS Code port and so differs from the plugin:
+
+- A push to Overleaf that finds a file changed on both sides sends nothing and says so. The last synced commit does not advance past unresolved conflicts, so a later push cannot overwrite the Overleaf edit. In the plugin the conflict review runs inside the push and the push repeats up to five rounds.
+- A `zotero-references.json` with extra fields is read and kept. The plugin read such a file as empty and overwrote it on the next add.
+- The last-run lookup of a producer matches the producer's id exactly. The plugin matched file names by prefix and could pick another producer's record.
+- Initialize reports what it created. The plugin's completion balloon says "Regenerated 0 producers" after Initialize.
+- A cancelled compile stops `latexmk` and its children, and a time limit is reported as its own result. In the plugin the process runs on until the timeout.
+- A comment `% acadus:figure id=...` binds the next `\includegraphics` whether or not it has options. The plugin lost the binding when an `\includegraphics` without options came later in the file.
+- A backslash in a generated value is written as `\textbackslash `. The plugin wrote `\textbackslash\{\}`, which printed as `\{}`. Values files from the plugin stay readable.
+- Paragraph boundaries for rewrites accept CRLF line breaks and blank lines that hold spaces.
+- Propagate from Current Outputs asks for the producer when no binding is on the caret line. The plugin did nothing without an editor.
+- Git runs with terminal prompts off for Overleaf, so a missing or wrong token fails at once with an error that does not contain the token. Folders reached through symbolic links are not entered.
+- A binary file is listed but never changed by the review editor.
+- The uncommitted-changes modal of the template migration has **Cancel** as the default button, so pressing Enter does not proceed.
+- The PDF counts as current when the hash of the saved files matches `.acadus/latex-state.json`. An unsaved edit does not mark it out of date until you save.
+
+## Using both IDEs on one project
+
+Both read and write the shared files and keep their own settings. Two cautions apply. Do not start the same producer from both IDEs at once. Enter the tokens in each IDE separately.
