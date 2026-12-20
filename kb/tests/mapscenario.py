@@ -1,13 +1,13 @@
-"""A pair of knowledge bases for the vocabulary mapping tests: `hax`, a shared
+"""A pair of knowledge bases for the vocabulary mapping tests: `hall`, a shared
 vocabulary, and `mine`, a personal KB that subscribes to it by folder path.
 Their vocabularies overlap on purpose:
 
 - `Human-AI interaction` is a root in both, with the same label (a lexical exactMatch).
-- `Trust calibration` (hax) and `Calibrated trust` (mine) are linked to the same
+- `Trust calibration` (hall) and `Calibrated trust` (mine) are linked to the same
   work (a preprint here, another version upstream), which is the shared-paper evidence.
-- `Developer productivity` (hax) and `Productivity of developers` (mine) are
+- `Developer productivity` (hall) and `Productivity of developers` (mine) are
   similar by label and share no paper.
-- `Over-reliance on assistants` (hax) and `Reliance on suggestions` (mine) are
+- `Over-reliance on assistants` (hall) and `Reliance on suggestions` (mine) are
   challenges that share the same work.
 - `Code review bots` (mine) has nothing alike upstream."""
 from __future__ import annotations
@@ -28,7 +28,7 @@ PRODUCTIVITY_DEF = "How much useful work developers finish in a given time."
 PRODUCTIVITY_DEF_MINE = "The amount of useful work that a developer gets done per unit of time."
 BOTS_DEF = "Automated accounts that comment on and triage pull requests."
 
-HAX_SPECS = {
+HALL_SPECS = {
     "Code Assistants": {
         "concepts": [{"label": "Trust calibration", "needle": "Trust calibration describes", "relation": "introduces",
                       "definition": DEF, "parents": ["Human-AI interaction"]}],
@@ -62,18 +62,18 @@ def _one_paper_promotes(kb: KB) -> KB:
     return KB(kb.root)
 
 
-def build_hax(tmp_path: Path) -> KB:
-    kb = _one_paper_promotes(make_kb(tmp_path, "hax", None))
-    paper_pdf(kb.root / "inbox", "a", doi="10.1000/hax.1")
+def build_hall(tmp_path: Path) -> KB:
+    kb = _one_paper_promotes(make_kb(tmp_path, "hall", None))
+    paper_pdf(kb.root / "inbox", "a", doi="10.1000/hall.1")
     paper_pdf(kb.root / "inbox", "b", title="Throughput of Teams Under Time Pressure", authors=["Grace Hopper"], arxiv=None,
-              doi="10.1000/hax.2")
-    run_sync(kb, provider(HAX_SPECS))
+              doi="10.1000/hall.2")
+    run_sync(kb, provider(HALL_SPECS))
     return kb
 
 
 def build_mine(tmp_path: Path) -> KB:
     kb = _one_paper_promotes(make_kb(tmp_path, "mine", None))
-    paper_pdf(kb.root / "inbox", "a", arxiv="2401.00001v2")        # the same work as hax's first paper
+    paper_pdf(kb.root / "inbox", "a", arxiv="2401.00001v2")        # the same work as hall's first paper
     paper_pdf(kb.root / "inbox", "l", title="Drift in Long Sessions", authors=["Edsger Dijkstra"], arxiv=None,
               doi="10.1000/mine.1", extra="Appendix material covers the bots that triage pull requests in detail.")
     run_sync(kb, provider(MINE_SPECS))
@@ -81,19 +81,19 @@ def build_mine(tmp_path: Path) -> KB:
 
 
 def scenario(tmp_path: Path, pull: bool = True) -> tuple[KB, KB]:
-    hax = build_hax(tmp_path)
-    mine = subscribe(build_mine(tmp_path), {"name": "hax", "path": str(hax.root)})
+    hall = build_hall(tmp_path)
+    mine = subscribe(build_mine(tmp_path), {"name": "hall", "path": str(hall.root)})
     if pull:
         res = upstreams.pull(mine)
         assert res["status"] == "success", res
-    return hax, mine
+    return hall, mine
 
 
 def labels(kb: KB, kind: str) -> dict[str, str]:
     return {e["label"]: e["slug"] for e in Store(kb).registry(kind)}
 
 
-def mapping_rows(kb: KB, upstream: str = "hax") -> list[dict]:
+def mapping_rows(kb: KB, upstream: str = "hall") -> list[dict]:
     p = kb.root / "registry" / "mappings" / f"{upstream}.json"
     return json.loads(p.read_text()) if p.exists() else []
 
@@ -115,8 +115,8 @@ def map_provider(answers=None):
     return ScriptedProvider(FakeModel({}, mapper=mapper(answers or {})))
 
 
-def hax_commit(hax: KB, message: str = "change") -> None:
-    commit_all(hax, message)
+def hall_commit(hall: KB, message: str = "change") -> None:
+    commit_all(hall, message)
 
 
 def add_entries(kb: KB, kind: str, entries: list[dict], message: str | None = None) -> None:
@@ -155,12 +155,12 @@ def edit_entry(kb: KB, kind: str, slug: str, message: str | None = None, **field
         commit_all(kb, message)
 
 
-def delete_trust_calibration(mine, hax):
+def delete_trust_calibration(mine, hall):
     """Upstream replaces `trust-calibration` by a concept under another slug and label, which no redirect connects."""
-    add_entries(hax, "concept", [{"slug": "calibration-of-trust", "label": "Calibration of trust",
+    add_entries(hall, "concept", [{"slug": "calibration-of-trust", "label": "Calibration of trust",
                                   "definition": "How well reliance matches reliability."}])
-    reg = [e for e in Store(hax).registry("concept") if e["slug"] != "trust-calibration"]
-    store = Store(hax)
+    reg = [e for e in Store(hall).registry("concept") if e["slug"] != "trust-calibration"]
+    store = Store(hall)
     store.save_registry("concept", reg)
     store.delete("concepts/trust-calibration.md")
     # The challenge and the paper still point at it; remove those links so upstream stays valid.
@@ -175,8 +175,8 @@ def delete_trust_calibration(mine, hax):
     store.save_registry("challenge", creg)
     from acadus_kb.records import refresh_vocabulary
     refresh_vocabulary(store)
-    assert store.commit(Validator(hax))["status"] == "success"
-    commit_all(hax, "delete trust calibration")
+    assert store.commit(Validator(hall))["status"] == "success"
+    commit_all(hall, "delete trust calibration")
     upstreams.pull(mine)
     [r] = mappings.reconcile(mine)["upstreams"]
     assert r["missing"] == [{"subject_id": "calibrated-trust", "subject_type": "concept", "object_id": "trust-calibration"}]

@@ -24,7 +24,7 @@ describe('KbServerClient', () => {
       expect(res.kind).toBe('ok');
       if (res.kind !== 'ok') return;
       expect(res.value.email).toBe('alice@example.org');
-      expect(res.value.kbs.map((k) => k.slug)).toEqual(['hax', 'research-commons']);
+      expect(res.value.kbs.map((k) => k.slug)).toEqual(['hall', 'research-commons']);
       expect(res.value.kbs[1]?.role).toBe('contributor');
       expect(res.value.version).toBe('2.0.0');
       expect(res.value.readOnly).toBe(false);

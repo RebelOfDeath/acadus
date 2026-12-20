@@ -1,13 +1,13 @@
-# The acadus-kb org server for the hax namespace: one pod, one volume, no
+# The acadus-kb org server for the hall namespace: one pod, one volume, no
 # ingress. Add an overlay that exposes it (../overlays/ingress or
-# ../overlays/gateway); overlays/hax composes the components for the hax namespace.
+# ../overlays/gateway); overlays/hall composes the components for the hall namespace.
 #
 # The Namespace itself is not created here (the platform team owns it), and no
 # Secret is applied by this base, so that applying it never overwrites a real
-# one. Create the secrets as docs/deployment.md describes.
+# one. Create the secrets as docs/agents/kb/deployment.md describes.
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
-namespace: hax
+namespace: hall
 resources:
   - serviceaccount.yaml
   - pvc.yaml
@@ -22,5 +22,5 @@ configMapGenerator:
 # the registry and tag.
 images:
   - name: acadus-kb-server
-    newName: registry.example.org/hax/acadus-kb
+    newName: registry.example.org/hall/acadus-kb
     newTag: "1.1.0"

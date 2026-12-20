@@ -6,7 +6,7 @@ const NAME = /^[A-Za-z0-9][A-Za-z0-9._:+-]{0,127}$/;
 
 /**
  * `.acadus/implementations/<id>.json`, `acadus-implementation/1`, owned by acadus-exp
- * (`docs/implementations.md`, `implementation-1.schema.json`). Snake_case. Keys the format does not
+ * (`docs/agents/exp/implementations.md`, `implementation-1.schema.json`). Snake_case. Keys the format does not
  * name are kept. Kotlin's writer includes every key (nulls as `null`, `format` always, `suggestions`
  * even when empty); its reader fills `suggestions` with `[]` and `idea.kb` with null when absent.
  * Looser than Kotlin: `agent.model` and `check.message` may be missing (acadus-exp's JSON Schema

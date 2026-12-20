@@ -7,7 +7,7 @@ from server_support import build_org, git, make_cfg
 from test_golden_personal import IDS, golden_kb  # noqa: F401
 from test_server_web import BOB, CAROL, DAVE, hosted_org, mcp_tool, mcp_tools
 
-URL = "/kb/hax/mcp"
+URL = "/kb/hall/mcp"
 PROPOSAL = {"kind": "add-alias", "rationale": "same thing",
             "patch": {"kind": "concept", "pending_key": "x", "slug": "pull-request-triage", "aliases": ["PR triage"]}}
 
@@ -49,9 +49,9 @@ def test_a_commit_invalidates_the_cached_server(h):
     mcp_tools(h, CAROL, URL)
     mcp_tools(h, CAROL, URL)
     assert cache.builds == 1
-    head = git(h.folder("hax"), "rev-parse", "HEAD").strip()
+    head = git(h.folder("hall"), "rev-parse", "HEAD").strip()
     mcp_tool(h, CAROL, URL, "propose", PROPOSAL)      # files a proposal and commits it
-    assert git(h.folder("hax"), "rev-parse", "HEAD").strip() != head
+    assert git(h.folder("hall"), "rev-parse", "HEAD").strip() != head
     builds = cache.builds
     mcp_tools(h, CAROL, URL)
     assert cache.builds == builds + 1, "HEAD moved, so the server is rebuilt"
@@ -63,7 +63,7 @@ def test_a_commit_invalidates_the_cached_server(h):
 def test_an_index_update_invalidates_the_cached_server(h):
     cache = cache_of(h)
     mcp_tools(h, BOB, URL)
-    index = h.folder("hax") / ".acadus-kb" / "index.sqlite"
+    index = h.folder("hall") / ".acadus-kb" / "index.sqlite"
     index.parent.mkdir(parents=True, exist_ok=True)
     index.touch()
     mcp_tools(h, BOB, URL)
@@ -84,5 +84,5 @@ def test_the_cache_is_bounded(h):
 
 def test_a_role_change_does_not_serve_the_old_servers_tools(h):
     assert "propose" not in mcp_tools(h, BOB, URL)
-    h.admin.add_grant("test", "hax", "user", BOB, "contributor")
+    h.admin.add_grant("test", "hall", "user", BOB, "contributor")
     assert "propose" in mcp_tools(h, BOB, URL)

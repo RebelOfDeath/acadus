@@ -91,7 +91,7 @@ class KnowledgeBaseOpsTest : BasePlatformTestCase() {
 
     // --- Servers, subscriptions, pull, contribute ---------------------------------------------
 
-    /** A fake acadus-kb [version] and a signed-in fake server; the personal knowledge base is created and subscribed to "hax". */
+    /** A fake acadus-kb [version] and a signed-in fake server; the personal knowledge base is created and subscribed to "hall". */
     private fun subscribed(server: FakeKbServer, version: String = "2.0.0", contribute: Boolean = false): FakeAcadusKb {
         val fake = FakeAcadusKb(File(toolDir, "v$version$contribute").also { it.mkdirs() }, version, contribute)
         AcadusSettings.getInstance().state.acadusKbExecutablePath = fake.executable.path
@@ -100,7 +100,7 @@ class KnowledgeBaseOpsTest : BasePlatformTestCase() {
         KbServerSettings.signedIn(server.url, "alice@example.org")
         val kb = KnowledgeBaseService.getInstance(project)
         kb.create(null)
-        kb.subscribe(server.url, listOf(KbServerKb("hax", "HAX", "shared", "reader")))
+        kb.subscribe(server.url, listOf(KbServerKb("hall", "HALL", "shared", "reader")))
         return fake
     }
 
@@ -129,8 +129,8 @@ class KnowledgeBaseOpsTest : BasePlatformTestCase() {
 
                 assertEquals("folder", status.connection)
                 val upstream = status.upstreams.single()
-                assertEquals("hax", upstream.name)
-                assertEquals("${server.url}/kb/hax", upstream.source)
+                assertEquals("hall", upstream.name)
+                assertEquals("${server.url}/kb/hall", upstream.source)
                 assertTrue(upstream.hosted)
                 assertNull(upstream.pulledAt)
                 assertEquals(server.url, status.server!!.url)
@@ -184,14 +184,14 @@ class KnowledgeBaseOpsTest : BasePlatformTestCase() {
                 val ok = KnowledgeBaseOps(project).pull(null, null)
 
                 assertTrue(ok.success)
-                assertEquals(listOf("hax"), ok.upstreams.map { it.name })
+                assertEquals(listOf("hall"), ok.upstreams.map { it.name })
                 assertEquals("pulled", ok.upstreams.single().status)
                 assertTrue(fake.environments().last().contains(FakeKbServer.GOOD_TOKEN))
 
                 fake.pullMode("stale401")
-                val refused = KnowledgeBaseOps(project).pull("hax", null)
+                val refused = KnowledgeBaseOps(project).pull("hall", null)
                 assertFalse(refused.success)
-                assertTrue(refused.message, refused.message.contains("hax: stale"))
+                assertTrue(refused.message, refused.message.contains("hall: stale"))
             } finally {
                 signOut(server)
             }
@@ -210,7 +210,7 @@ class KnowledgeBaseOpsTest : BasePlatformTestCase() {
         FakeKbServer().use { server ->
             val fake = subscribed(server, contribute = false)
             try {
-                val res = KnowledgeBaseOps(project).contribute("paper", "x2024y-abc", "hax", false, null)
+                val res = KnowledgeBaseOps(project).contribute("paper", "x2024y-abc", "hall", false, null)
 
                 assertFalse(res.success)
                 assertFalse(res.supported)
@@ -227,11 +227,11 @@ class KnowledgeBaseOpsTest : BasePlatformTestCase() {
         FakeKbServer().use { server ->
             val fake = subscribed(server, contribute = true)
             try {
-                val res = KnowledgeBaseOps(project).contribute("paper", "x2024y-abc", "hax", false, null)
+                val res = KnowledgeBaseOps(project).contribute("paper", "x2024y-abc", "hall", false, null)
 
                 assertTrue(res.message, res.success)
                 assertTrue(res.supported)
-                assertTrue(fake.calls().last().endsWith("\"contribute\", \"paper\", \"x2024y-abc\", \"--to\", \"hax\"]"))
+                assertTrue(fake.calls().last().endsWith("\"contribute\", \"paper\", \"x2024y-abc\", \"--to\", \"hall\"]"))
                 assertEquals(true, KnowledgeBaseOps(project).status().canContribute)
             } finally {
                 signOut(server)

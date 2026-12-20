@@ -58,7 +58,7 @@ def pair_with_jaccard(j: float, n: int = 400, seed: int = 0) -> tuple[dict, dict
 
 @pytest.fixture
 def o(org):
-    org.kb("hax", owner=ALICE)
+    org.kb("hall", owner=ALICE)
     org.kb("ml4se", owner=CAROL)
     for who in (ALICE, BOB, CAROL, DAVE):
         org.pat(who)
@@ -135,8 +135,8 @@ def test_every_cache_route_needs_sign_in(o):
 def test_a_kb_scoped_token_can_look_up_but_not_publish_or_read_the_ledger(o):
     rec = record()
     assert publish(o.as_user(ALICE), rec).status_code == 201
-    o.admin.add_grant("test", "hax", "user", BOB, "reader")
-    scoped = o.as_user(BOB, kb="hax")      # limited to hax; the cache is the server's, so lookups still work
+    o.admin.add_grant("test", "hall", "user", BOB, "reader")
+    scoped = o.as_user(BOB, kb="hall")      # limited to hall; the cache is the server's, so lookups still work
     assert scoped.get(f"/api/cache/records/{VERSION}/{rec['text_hash']}").status_code == 200
     assert scoped.get(f"/api/cache/records/{VERSION}/{sha256_text('x')}").status_code == 404
     assert scoped.get(f"/api/cache/candidates?card_version={VERSION}&arxiv=2401.00001").json()["entries"]
@@ -283,7 +283,7 @@ def test_lsh_finds_a_pair_at_jaccard_085_and_misses_an_unrelated_one(o):
 
 def test_lsh_false_negative_bound():
     """The probability that two texts of Jaccard j share a band, for 32 bands of 4 rows, and the rate measured
-    over many pairs (docs/paper-cache.md quotes the same numbers)."""
+    over many pairs (docs/agents/kb/paper-cache.md quotes the same numbers)."""
     assert fp.BANDS * fp.ROWS == fp.PERMUTATIONS
     p = fp.lsh_probability
     assert 1 - p(0.8) < 1e-7 and 1 - p(0.7) < 3e-4 and 1 - p(0.6) < 0.02 and 0.86 < p(0.5) < 0.88
@@ -438,14 +438,14 @@ def test_prune_removes_old_records_and_their_index_rows(o):
 
 @pytest.fixture
 def ledgered(o):
-    o.admin.add_grant("test", "hax", "user", ALICE, "maintainer")
-    o.admin.add_grant("test", "hax", "user", BOB, "contributor")
+    o.admin.add_grant("test", "hall", "user", ALICE, "maintainer")
+    o.admin.add_grant("test", "hall", "user", BOB, "contributor")
     o.admin.add_grant("test", "ml4se", "user", CAROL, "maintainer")
-    hax, ml = o.admin.get_kb("hax"), o.admin.get_kb("ml4se")
+    hall, ml = o.admin.get_kb("hall"), o.admin.get_kb("ml4se")
     S = o.srv.cache
-    S.record_event(ALICE, "paid", hax, cost_usd=0.30, model="claude-sonnet-5-5", paper_id="p1")
-    S.record_event(BOB, "paid", hax, cost_usd=0.20, model="claude-sonnet-5-5", paper_id="p2")
-    S.record_event(BOB, "reused", hax, saving_usd=0.30, paper_id="p3")
+    S.record_event(ALICE, "paid", hall, cost_usd=0.30, model="claude-sonnet-5-5", paper_id="p1")
+    S.record_event(BOB, "paid", hall, cost_usd=0.20, model="claude-sonnet-5-5", paper_id="p2")
+    S.record_event(BOB, "reused", hall, saving_usd=0.30, paper_id="p3")
     S.record_event(CAROL, "paid", ml, cost_usd=0.40)
     S.record_event(CAROL, "reused", ml, saving_usd=0.20)
     S.record_event(CAROL, "retained", ml, saving_usd=0.05)
@@ -477,13 +477,13 @@ def test_a_contributor_sees_their_own_rows_in_a_kb_not_everyone_elses(ledgered):
 def test_a_maintainer_sees_their_kbs_and_nothing_of_other_kbs(ledgered):
     d = ledger(ledgered.as_user(ALICE))
     assert d["scope"] == "maintained"
-    assert sorted(r["key"] for r in d["rows"]) == [ALICE, BOB], "hax: Alice's and Bob's rows; Carol's and Dave's stay hidden"
+    assert sorted(r["key"] for r in d["rows"]) == [ALICE, BOB], "hall: Alice's and Bob's rows; Carol's and Dave's stay hidden"
     assert d["total"]["cards_paid"] == 2 and d["total"]["saved_usd"] == 0.3 and d["mine"]["cards_paid"] == 1
     by_kb = ledger(ledgered.as_user(ALICE), by="kb")
-    assert [r["key"] for r in by_kb["rows"]] == ["hax"]
+    assert [r["key"] for r in by_kb["rows"]] == ["hall"]
     carol = ledger(ledgered.as_user(CAROL), by="kb")
     assert [r["key"] for r in carol["rows"]] == ["ml4se"] and carol["total"]["cards_retained"] == 1
-    assert ledger(ledgered.as_user(CAROL), kb="hax")["rows"] == []
+    assert ledger(ledgered.as_user(CAROL), kb="hall")["rows"] == []
 
 
 def test_an_admin_sees_everything_grouped_any_way(ledgered):
@@ -491,7 +491,7 @@ def test_an_admin_sees_everything_grouped_any_way(ledgered):
     d = ledger(root)
     assert d["scope"] == "all" and sorted(r["key"] for r in d["rows"]) == [ALICE, BOB, CAROL, DAVE]
     assert d["total"]["cards_paid"] == 4 and d["total"]["card_usd"] == 1.0 and d["total"]["cards_reused"] == 2
-    assert sorted(r["key"] for r in ledger(root, by="kb")["rows"]) == ["(a laptop)", "hax", "ml4se"]
+    assert sorted(r["key"] for r in ledger(root, by="kb")["rows"]) == ["(a laptop)", "hall", "ml4se"]
     assert [r["key"] for r in ledger(root, by="day")["rows"]] == [now_utc()[:10]]
     assert [r["key"] for r in ledger(root, kb="ml4se")["rows"]] == [CAROL]
     assert ledger(root, days=1)["total"]["cards_paid"] == 4 and ledger(root, days=0)["total"]["cards_paid"] == 4
@@ -504,15 +504,15 @@ def test_ledger_rows_outlive_a_deleted_kb(ledgered):
 
 
 def test_a_hosted_backend_publishes_as_its_actor_and_credits_them(o):
-    kb = o.admin.get_kb("hax")
-    backend = CS.DbCacheBackend(o.srv.cache, BOB, {"id": kb["id"], "slug": "hax"})
+    kb = o.admin.get_kb("hall")
+    backend = CS.DbCacheBackend(o.srv.cache, BOB, {"id": kb["id"], "slug": "hall"})
     rec = record()
     assert backend.publish(rec) is True and backend.publish(rec) is False
     assert backend.lookup_exact(rec["text_hash"], VERSION)["producer"] == BOB
     backend.report("paid", {"paper_id": "p1", "cost_usd": 0.31, "model": "m"})
     backend.report("reused", {"paper_id": "p2", "saving_usd": 0.31})
     d = ledger(o.root(), by="kb")
-    assert d["rows"][0]["key"] == "hax" and d["rows"][0]["cards_paid"] == 1 and d["rows"][0]["saved_usd"] == 0.31
+    assert d["rows"][0]["key"] == "hall" and d["rows"][0]["cards_paid"] == 1 and d["rows"][0]["saved_usd"] == 0.31
     nobody = CS.DbCacheBackend(o.srv.cache, None, None)
     with pytest.raises(pc.CacheError):
         nobody.publish(record(text="somebody else's text. " * 30))

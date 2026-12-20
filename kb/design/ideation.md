@@ -1,7 +1,7 @@
 # acadus-ideation: plan
 
 **Written:** 2026-10-19. A feature plan, not a spec. Details are decided as each part is built.
-**Context:** the Acadus vision (`acadus-plugin/docs/vision.md`, section "Next: ideation on acadus-kb").
+**Context:** the Acadus vision (`docs/agents/project/vision.md`, section "Next: ideation on acadus-kb").
 
 Ideation is a conversation partner that draws questions, ideas, hypotheses, assumptions, and decisions out of a researcher's thinking (or a group's), links them to the knowledge base's concepts, claims, and challenges, and uses the knowledge base to support, contest, or extend them.
 It is built as an optional extension of acadus-kb.

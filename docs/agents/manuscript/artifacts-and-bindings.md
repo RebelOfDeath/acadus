@@ -127,7 +127,7 @@ Characters escaped in values: `\ % $ # & _ { } ~ ^`.
 | `%`, `$`, `#`, `&`, `_`, `{`, `}` | `\%`, `\$`, `\#`, `\&`, `\_`, `\{`, `\}` |
 | `~` | `\textasciitilde{}` |
 | `^` | `\textasciicircum{}` |
-| `\` | VS Code writes `\textbackslash ` (with a trailing space). The PyCharm plugin writes `\textbackslash\{\}`, which prints `\{}` |
+| `\` | `\textbackslash ` (with a trailing space). Earlier plugin versions wrote `\textbackslash\{\}`, which printed `\{}`; both IDEs still read that form |
 
 Reading is lenient in both IDEs, so a file written by either loads in the other. The VS Code reader also accepts the older `\newcommand{\acadusName}{...}` form, and the plugin reader accepts `\def` or `\newcommand` with either `\csname acadus@id` or `\acadusId`.
 

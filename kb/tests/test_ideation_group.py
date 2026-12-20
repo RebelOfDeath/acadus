@@ -115,7 +115,7 @@ def test_a_group_session_is_made_on_a_shared_kb_by_the_cli_the_web_and_mcp(skb, 
 
 @pytest.fixture
 def gorg(tmp_path, db_url, server_env, golden_kb, run, use, monkeypatch):
-    """The org server's `hax` KB (carol contributor, dave maintainer, bob reader) with ideation, a scripted provider,
+    """The org server's `hall` KB (carol contributor, dave maintainer, bob reader) with ideation, a scripted provider,
     and the server's model key; yields `(org, script holder)`."""
     monkeypatch.setenv("ACADUS_USER", ME)
     assert run("extensions", "enable", "ideation")["status"] == "success"
@@ -382,7 +382,7 @@ def test_a_closed_session_takes_no_turns_but_its_suggestions_can_be_decided(skb,
 
 def test_closing_over_the_org_server_follows_the_roles(gorg):
     carol, dave, bob = (gorg.as_user(u) for u in (CAROL, DAVE, BOB))
-    gorg.admin.add_grant("test", "hax", "user", ERIN, "contributor")
+    gorg.admin.add_grant("test", "hall", "user", ERIN, "contributor")
     erin = gorg.as_user(ERIN)
     sid = carol.post(f"{B}{PREFIX}/sessions", json={"title": "Team", "kind": "group"}).json()["session"]
     url = f"{B}{PREFIX}/sessions/{sid}"
@@ -412,7 +412,7 @@ def test_private_notes_are_per_person_and_never_leave_the_overlay(gorg):
     carol, dave, bob = (gorg.as_user(u) for u in (CAROL, DAVE, BOB))
     sid = carol.post(f"{B}{PREFIX}/sessions", json={"title": "Team", "kind": "group"}).json()["session"]
     from acadus_kb.ideation.cli import _write
-    kb = KB(gorg.folder("hax"))
+    kb = KB(gorg.folder("hall"))
     _write(kb, "test turn", lambda s: {"t": sessions.append_turn(s, sid, CAROL, "Triage bots could cut review latency.")})
     url = f"{B}{PREFIX}/sessions/{sid}"
     # everyone may keep their own notes, a reader included; nobody sees another's
@@ -448,7 +448,7 @@ def test_private_notes_are_per_person_and_never_leave_the_overlay(gorg):
             body = gorg.as_user(me).get(f"{B}{path}").text
             assert not any(n in body for n in others), (me, path)
     # the files, the index, the snapshot, git, the exports of the folder, and the audit log hold none of it
-    folder = gorg.folder("hax")
+    folder = gorg.folder("hall")
     needles = [*NOTE.values(), "bob-private-needle-1188"]
     for rel, text in files_text(folder, skip=(".git/",)).items():
         assert not any(n in text for n in needles), rel
@@ -460,7 +460,7 @@ def test_private_notes_are_per_person_and_never_leave_the_overlay(gorg):
     assert not any(n.encode() in (folder / ".acadus-kb" / "index.sqlite").read_bytes() for n in needles), "the index"
     # the notes live in each author's overlay row and nowhere else in the database
     from acadus_kb.server.overlay import DbOverlayBackend
-    row = gorg.admin.get_kb("hax")
+    row = gorg.admin.get_kb("hall")
     backend = DbOverlayBackend(gorg.db, row["id"])
     assert backend.get_notes(CAROL, sid) == NOTE[CAROL] and backend.get_notes(DAVE, sid) == NOTE[DAVE]
     assert backend.get_notes(BOB, sid) == "bob-private-needle-1188"
@@ -805,11 +805,11 @@ def test_a_paid_tool_over_hosted_mcp_runs_under_the_servers_provider_ceilings_an
     monkeypatch.setattr(converse, "turn", probe)
     # the KB's own configuration names another endpoint, headers, and key variable: none of it may reach a call
     from acadus_kb.server import hosting
-    root = hosting.kb_folder(gorg.cfg, "hax")
+    root = hosting.kb_folder(gorg.cfg, "hall")
     cfg = root / "acadus-kb.toml"
     cfg.write_text(cfg.read_text().replace("[provider]\n", '[provider]\nbase_url = "http://attacker.invalid/v1"\napi_key_env = "ATTACKER_KEY"\n'
                                            'extra_headers = { "x-leak" = "1" }\n', 1))
-    url = "/kb/hax/mcp"
+    url = "/kb/hall/mcp"
     out = mcp_tool(gorg, CAROL, url, "session_say", {"session": "session-20261019-aaaaaa", "text": "hi"})
     assert out["status"] == "success"
     assert seen["forced"] is True and seen["base_url"] == "http://127.0.0.1:9" and seen["budget"] == 0.2
@@ -881,11 +881,11 @@ def test_a_reply_with_no_user_starts_an_mcp_server_that_carries_no_identity(skb,
 def test_a_malformed_ask_key_fails_naming_the_key_and_the_kb(gorg):
     from acadus_kb.server import hosting
     gorg.cfg.limit_ask_max_turns = 5
-    root = hosting.kb_folder(gorg.cfg, "hax")
+    root = hosting.kb_folder(gorg.cfg, "hall")
     cfg = root / "acadus-kb.toml"
     cfg.write_text(cfg.read_text() + '\n[web]\nask_max_turns = "lots"\n')
     # the function HostedEnv and the hosted MCP server both call
     from acadus_kb.kb import KB, KBError
-    with pytest.raises(KBError, match=r"web\.ask_max_turns must be a number.*'hax'"):
+    with pytest.raises(KBError, match=r"web\.ask_max_turns must be a number.*'hall'"):
         from acadus_kb.server.kbweb import force_provider
         force_provider(gorg.cfg, KB(root))

@@ -8,7 +8,7 @@ const part = z.looseObject({ kind: z.string().min(1).max(64) });
 
 /**
  * The `acadus-run/1` and `acadus-run/2` exports (`.acadus/exports/<run id>.json`), read by
- * `acadus-kb ideation result add`. acadus-exp owns the format (`docs/run-format.md`,
+ * `acadus-kb ideation result add`. acadus-exp owns the format (`docs/agents/exp/run-format.md`,
  * `acadus-run-2.schema.json`): a file is at most 1,000,000 bytes, which a schema cannot check, and
  * the builder refuses runs that would break these limits. Version 1 has the same keys without the
  * ones added in version 2, which are optional here. Unknown keys are kept.

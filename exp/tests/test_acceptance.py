@@ -2,7 +2,7 @@
 with a uv environment, is compared and aggregated, mirrored to MLflow, exported, and recorded as ONE result in
 acadus-kb that cites all 15 runs.
 
-Marker `live`. It needs `ACADUS_EXP_LIVE_HOST` (a host with Slurm and uv; the owner's `werver-test`) and an acadus-kb
+Marker `live`. It needs `ACADUS_EXP_LIVE_HOST` (a host with Slurm and uv; a testbed) and an acadus-kb
 program (`ACADUS_KB_BIN`, for example `/tmp/acadus-kb-e6/.venv/bin/acadus-kb`, a venv of a throwaway worktree of
 acadus-kb's origin/main; the knowledge base itself is a scratch one under `tmp_path`). The MLflow part needs the
 `mlflow` extra and is skipped without it. The compare table and the stored result are printed, so run with `-s` to see them.

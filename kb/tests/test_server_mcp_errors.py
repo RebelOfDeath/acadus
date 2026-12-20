@@ -11,7 +11,7 @@ from test_server_web import BOB, h, mcp_call  # noqa: F401, F811  (h is a fixtur
 from acadus_kb import tools
 from acadus_kb.kb import KBError, LockBusy
 
-URL = "/kb/hax/mcp"
+URL = "/kb/hall/mcp"
 
 
 def error_text(res) -> str:
@@ -45,7 +45,7 @@ def test_an_unexpected_exception_stays_generic(h, monkeypatch):  # noqa: F811
     res = mcp_call(h, BOB, URL, "search", {"query": "trust"})
     text = error_text(res)
     assert text.strip() == "Error executing tool search"
-    assert secret not in json.dumps(res) and str(h.folder("hax")) not in json.dumps(res) and "Traceback" not in json.dumps(res)
+    assert secret not in json.dumps(res) and str(h.folder("hall")) not in json.dumps(res) and "Traceback" not in json.dumps(res)
 
 
 def test_a_lock_error_does_not_name_the_lock_file_the_pid_or_the_command(h, monkeypatch):  # noqa: F811
@@ -55,7 +55,7 @@ def test_a_lock_error_does_not_name_the_lock_file_the_pid_or_the_command(h, monk
     replace_handler(monkeypatch, "search", busy)
     text = error_text(mcp_call(h, BOB, URL, "search", {"query": "trust"}))
     assert LockBusy.public in text
-    assert "4242" not in text and "alice@example.org" not in text and str(h.folder("hax")) not in text
+    assert "4242" not in text and "alice@example.org" not in text and str(h.folder("hall")) not in text
 
 
 def test_the_knowledge_base_folder_is_scrubbed_from_a_user_facing_error(h, monkeypatch):  # noqa: F811
@@ -65,4 +65,4 @@ def test_the_knowledge_base_folder_is_scrubbed_from_a_user_facing_error(h, monke
     replace_handler(monkeypatch, "search", failing)
     text = error_text(mcp_call(h, BOB, URL, "search", {"query": "trust"}))
     assert "could not read" in text and "registry/concepts.json" in text
-    assert str(h.folder("hax")) not in text
+    assert str(h.folder("hall")) not in text

@@ -1,13 +1,13 @@
 # server.toml for the org server in Kubernetes. It holds no secret: each
 # *_env key names a variable that the Deployment fills from the Secret
-# acadus-kb-secrets. Every key is described in docs/server.md.
+# acadus-kb-secrets. Every key is described in docs/agents/kb/server.md.
 
 [server]
 data_dir = "/data"
 database_url_env = "ACADUS_DATABASE_URL"
 # The address people open. The OIDC redirect URI is built from it, so register
 # <public_base_url>/auth/callback with the OAuth client.
-public_base_url = "https://acadus-kb.hax.example.org"
+public_base_url = "https://acadus-kb.hall.example.org"
 # Emails that are admins whatever the database says. Replace with the first admin.
 admins = ["first.admin@example.org"]
 allowed_domains = ["example.org"]
@@ -22,7 +22,7 @@ pat_max_days = 365
 
 [auth.oidc]
 issuer = "https://accounts.google.com"
-# From the OAuth client in the GCP project (docs/deployment.md, "Org server on Kubernetes").
+# From the OAuth client in the GCP project (docs/agents/kb/deployment.md, "Org server on Kubernetes").
 client_id = "REPLACE_WITH_CLIENT_ID.apps.googleusercontent.com"
 client_secret_env = "ACADUS_OIDC_CLIENT_SECRET"
 scopes = "openid email profile"

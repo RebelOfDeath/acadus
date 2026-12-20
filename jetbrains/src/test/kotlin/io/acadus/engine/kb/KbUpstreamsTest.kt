@@ -18,8 +18,8 @@ path = "../lab-kb"
 
 # the team's knowledge base
 [[upstreams]]
-name = "hax"
-url = "https://kb.example.org/kb/hax"
+name = "hall"
+url = "https://kb.example.org/kb/hall"
 token_env = "ACADUS_PAT_KB_EXAMPLE_ORG"   # exported in ~/.zshrc
 
 [federation]
@@ -29,10 +29,10 @@ upstreams_max_mb = 200
     fun testEntriesAreReadInFileOrder() {
         val ups = KbUpstreams.parse(toml)
 
-        assertEquals(listOf("lab", "hax"), ups.map { it.name })
+        assertEquals(listOf("lab", "hall"), ups.map { it.name })
         assertEquals("../lab-kb", ups[0].path)
         assertNull(ups[0].url)
-        assertEquals("https://kb.example.org/kb/hax", ups[1].url)
+        assertEquals("https://kb.example.org/kb/hall", ups[1].url)
         assertEquals("ACADUS_PAT_KB_EXAMPLE_ORG", ups[1].tokenEnv)
     }
 
@@ -49,14 +49,14 @@ upstreams_max_mb = 200
             "\n[[upstreams]]\nname = \"commons\"\nurl = \"https://kb.example.org/kb/research-commons\"\ntoken_env = \"ACADUS_PAT_KB_EXAMPLE_ORG\"\n",
             updated.removePrefix(toml)
         )
-        assertEquals(listOf("lab", "hax", "commons"), KbUpstreams.parse(updated).map { it.name })
+        assertEquals(listOf("lab", "hall", "commons"), KbUpstreams.parse(updated).map { it.name })
     }
 
     fun testAddingToAFileWithoutATrailingNewlineOrAnyUpstreams() {
-        val updated = KbUpstreams.add("[kb]\nname = \"x\"", KbUpstream("hax", url = "https://kb.example.org/kb/hax"))
+        val updated = KbUpstreams.add("[kb]\nname = \"x\"", KbUpstream("hall", url = "https://kb.example.org/kb/hall"))
 
-        assertEquals("[kb]\nname = \"x\"\n\n[[upstreams]]\nname = \"hax\"\nurl = \"https://kb.example.org/kb/hax\"\n", updated)
-        assertEquals("[[upstreams]]\nname = \"hax\"\n", KbUpstreams.add("", KbUpstream("hax")))
+        assertEquals("[kb]\nname = \"x\"\n\n[[upstreams]]\nname = \"hall\"\nurl = \"https://kb.example.org/kb/hall\"\n", updated)
+        assertEquals("[[upstreams]]\nname = \"hall\"\n", KbUpstreams.add("", KbUpstream("hall")))
     }
 
     fun testRemovingDropsOnlyThatTable() {
@@ -66,34 +66,34 @@ upstreams_max_mb = 200
         assertTrue(updated.contains("# the team's knowledge base"))
         assertTrue(updated.contains("# my notes on this knowledge base"))
         assertTrue(updated.contains("[federation]\nupstreams_max_mb = 200"))
-        assertEquals(listOf("hax"), KbUpstreams.parse(updated).map { it.name })
+        assertEquals(listOf("hall"), KbUpstreams.parse(updated).map { it.name })
         // The tables around the removed one stay one blank line apart.
         assertFalse(updated.contains("\n\n\n"))
     }
 
     fun testRemovingTheLastTableKeepsTheFilesNewline() {
-        val one = KbUpstreams.add("[kb]\nname = \"x\"\n", KbUpstream("hax", url = "https://kb.example.org/kb/hax"))
+        val one = KbUpstreams.add("[kb]\nname = \"x\"\n", KbUpstream("hall", url = "https://kb.example.org/kb/hall"))
 
-        val back = KbUpstreams.remove(one, "hax")
+        val back = KbUpstreams.remove(one, "hall")
 
         assertEquals("[kb]\nname = \"x\"\n", back)
         assertEquals(toml, KbUpstreams.remove(toml, "missing"))
     }
 
     fun testNamesFollowAcadusKbsRule() {
-        assertTrue(KbUpstreams.isValidName("hax"))
+        assertTrue(KbUpstreams.isValidName("hall"))
         assertTrue(KbUpstreams.isValidName("u-alice_2"))
         assertFalse(KbUpstreams.isValidName("local"))
         assertFalse(KbUpstreams.isValidName("all"))
-        assertFalse(KbUpstreams.isValidName("-hax"))
-        assertFalse(KbUpstreams.isValidName("Hax"))
+        assertFalse(KbUpstreams.isValidName("-hall"))
+        assertFalse(KbUpstreams.isValidName("Hall"))
         assertFalse(KbUpstreams.isValidName("a".repeat(41)))
     }
 
     fun testASlugBecomesAFreeValidName() {
-        assertEquals("hax", KbUpstreams.nameFor("hax", emptySet()))
-        assertEquals("hax-2", KbUpstreams.nameFor("hax", setOf("hax")))
-        assertEquals("hax-3", KbUpstreams.nameFor("hax", setOf("hax", "hax-2")))
+        assertEquals("hall", KbUpstreams.nameFor("hall", emptySet()))
+        assertEquals("hall-2", KbUpstreams.nameFor("hall", setOf("hall")))
+        assertEquals("hall-3", KbUpstreams.nameFor("hall", setOf("hall", "hall-2")))
         // Reserved layer names get a prefix.
         assertEquals("kb-all", KbUpstreams.nameFor("all", emptySet()))
         assertEquals("kb-local", KbUpstreams.nameFor("local", emptySet()))

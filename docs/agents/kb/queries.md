@@ -184,7 +184,7 @@ and `PRAGMA`, are refused.
 
 ```sql
 SELECT 'local' AS layer, count(*) AS papers FROM main.nodes WHERE kind = 'paper'
-UNION ALL SELECT 'hax', count(*) FROM up_hax.nodes WHERE kind = 'paper'
+UNION ALL SELECT 'hall', count(*) FROM up_hall.nodes WHERE kind = 'paper'
 UNION ALL SELECT 'research-commons', count(*) FROM up_research_commons.nodes WHERE kind = 'paper'
 ```
 
@@ -195,7 +195,7 @@ differ between a preprint and its journal version.
 
 ```sql
 SELECT h.id, h.label, h.year
-FROM up_hax.nodes h
+FROM up_hall.nodes h
 WHERE h.kind = 'paper'
   AND NOT EXISTS (
     SELECT 1 FROM main.nodes l
@@ -212,7 +212,7 @@ ORDER BY h.year DESC
 ```sql
 SELECT l.id AS mine, h.id AS upstream, l.label
 FROM main.nodes l
-JOIN up_hax.nodes h
+JOIN up_hall.nodes h
   ON json_extract(l.json, '$.source_ids.arxiv') = json_extract(h.json, '$.source_ids.arxiv')
 WHERE l.kind = 'paper' AND h.kind = 'paper'
 ```
@@ -220,8 +220,8 @@ WHERE l.kind = 'paper' AND h.kind = 'paper'
 ### 15. Concepts both knowledge bases have, with their paper counts
 
 ```sql
-SELECT m.id AS slug, json_extract(m.json, '$.paper_count') AS mine, json_extract(u.json, '$.paper_count') AS hax
-FROM main.nodes m JOIN up_hax.nodes u ON u.id = m.id
+SELECT m.id AS slug, json_extract(m.json, '$.paper_count') AS mine, json_extract(u.json, '$.paper_count') AS hall
+FROM main.nodes m JOIN up_hall.nodes u ON u.id = m.id
 WHERE m.kind = 'concept' AND u.kind = 'concept' AND m.status IS NOT 'stub'
 ```
 
@@ -230,14 +230,14 @@ WHERE m.kind = 'concept' AND u.kind = 'concept' AND m.status IS NOT 'stub'
 Name the attached table in `FROM` and use its bare name in `MATCH`:
 
 ```sql
-SELECT id, kind, label FROM up_hax.nodes_fts WHERE nodes_fts MATCH 'rationale' LIMIT 10
+SELECT id, kind, label FROM up_hall.nodes_fts WHERE nodes_fts MATCH 'rationale' LIMIT 10
 ```
 
 ### 17. Claims across every layer that mention a phrase
 
 ```sql
 SELECT 'local' AS layer, id, text FROM main.claims WHERE text LIKE '%acceptance%'
-UNION ALL SELECT 'hax', id, text FROM up_hax.claims WHERE text LIKE '%acceptance%'
+UNION ALL SELECT 'hall', id, text FROM up_hall.claims WHERE text LIKE '%acceptance%'
 ```
 
 For anything SQL does not express comfortably, export the whole graph and

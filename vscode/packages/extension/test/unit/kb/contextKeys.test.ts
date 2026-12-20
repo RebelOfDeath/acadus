@@ -8,7 +8,7 @@ const connection = (kind: 'folder' | 'server') => ({
   commandPrefix: [],
   remoteRoot: '',
   serverUrl: kind === 'server' ? 'https://kb.example.org' : '',
-  serverSlug: kind === 'server' ? 'hax' : '',
+  serverSlug: kind === 'server' ? 'hall' : '',
 });
 
 function folder(options: {

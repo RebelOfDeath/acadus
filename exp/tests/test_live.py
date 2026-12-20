@@ -1,9 +1,9 @@
 """Tests against real hosts (marker `live`). Never run in CI.
 
-Set `ACADUS_EXP_LIVE_HOST` to an ssh alias to run them (the owner's testbed uses `werver-test`: an account without
+Set `ACADUS_EXP_LIVE_HOST` to an ssh alias to run them (an account without
 sudo or docker, a work area at `/scratch/acadus-test`, uv in `~/.local/bin`, Miniforge in `~/miniforge3`, rootless
 podman). `ACADUS_EXP_LIVE_BASE` is the work area (default `/scratch/$USER`). `ACADUS_EXP_LIVE_DOCKER_HOST` names a host with
-Docker for the docker tests (the testbed's `werver`), with `ACADUS_EXP_LIVE_DOCKER_BASE` as its work area
+Docker for the docker tests (a host with Docker), with `ACADUS_EXP_LIVE_DOCKER_BASE` as its work area
 (default `~/work/acadus-exp-tests`). Each test removes the folder it makes on the host.
 """
 import os

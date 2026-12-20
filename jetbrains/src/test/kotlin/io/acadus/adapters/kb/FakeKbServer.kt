@@ -15,7 +15,7 @@ class FakeKbServer(
     private val tokens: Set<String> = setOf(GOOD_TOKEN),
     private val email: String = "alice@example.org",
     var kbs: List<Triple<String, String, String>> = listOf(
-        Triple("hax", "HAX", "reader"), Triple("research-commons", "Research commons", "contributor")
+        Triple("hall", "HALL", "reader"), Triple("research-commons", "Research commons", "contributor")
     )
 ) : AutoCloseable {
 

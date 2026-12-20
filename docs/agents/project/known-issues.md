@@ -17,7 +17,6 @@ This page lists behavior that a user or an agent can run into and that is not fi
 
 | Behavior | PyCharm | VS Code |
 |---|---|---|
-| Backslash in a value written to the values file | Writes `\textbackslash\{\}`, which prints `\{}` | Writes `\textbackslash ` |
 | Inspection message for a stale binding | The message without id and producer | Appends `: <id> (producer <P>)` |
 | Option-less `\includegraphics` after a `% acadus:figure` comment | The comment's binding can be lost | The nearest comment is used |
 | Auto-regeneration on save | Runs before the save, in no fixed order | Runs after the save, in dependency order |

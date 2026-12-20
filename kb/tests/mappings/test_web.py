@@ -17,11 +17,11 @@ def client(kb, user=None):
 
 def test_a_map_concept_proposal_is_listed_and_approved_with_the_web_user_as_author(world):
     mine = world["mine"]
-    trust = labels(world["hax"], "concept")["Trust calibration"]
-    mappings.suggest(mine, "hax", provider=map_provider({"calibrated-trust": [(trust, "skos:exactMatch", 0.9)]}))
+    trust = labels(world["hall"], "concept")["Trust calibration"]
+    mappings.suggest(mine, "hall", provider=map_provider({"calibrated-trust": [(trust, "skos:exactMatch", 0.9)]}))
     c = client(mine, user="Carol@Example.org")
     [p] = [p for p in c.get("/api/proposals").json()["open"] if p["kind"] == "map-concept"]
-    assert p["patch"]["subject_definition"] and p["evidence"][0]["upstream"] == "hax"
+    assert p["patch"]["subject_definition"] and p["evidence"][0]["upstream"] == "hall"
     res = c.post(f"/api/proposals/{p['id']}/approve", json={"note": "yes"}).json()
     assert res["status"] == "success"
     row = next(r for r in mapping_rows(mine) if r["subject_id"] == "calibrated-trust")
@@ -32,8 +32,8 @@ def test_a_map_concept_proposal_is_listed_and_approved_with_the_web_user_as_auth
 
 def test_rejecting_through_the_web_files_nothing(world):
     mine = world["mine"]
-    trust = labels(world["hax"], "concept")["Trust calibration"]
-    mappings.suggest(mine, "hax", provider=map_provider({"calibrated-trust": [(trust, "skos:exactMatch", 0.9)]}))
+    trust = labels(world["hall"], "concept")["Trust calibration"]
+    mappings.suggest(mine, "hall", provider=map_provider({"calibrated-trust": [(trust, "skos:exactMatch", 0.9)]}))
     c = client(mine)
     [p] = [p for p in open_proposals(Store(mine)) if p["kind"] == "map-concept"]
     assert c.post(f"/api/proposals/{p['id']}/reject", json={}).json()["outcome"] == "rejected"
@@ -41,13 +41,13 @@ def test_rejecting_through_the_web_files_nothing(world):
 
 
 def test_a_remap_is_decided_with_a_choice_from_the_page(world):
-    mine, hax = world["mine"], world["hax"]
-    trust = labels(hax, "concept")["Trust calibration"]
-    mappings.suggest(mine, "hax", provider=map_provider({"calibrated-trust": [(trust, "skos:exactMatch", 0.9)]}))
+    mine, hall = world["mine"], world["hall"]
+    trust = labels(hall, "concept")["Trust calibration"]
+    mappings.suggest(mine, "hall", provider=map_provider({"calibrated-trust": [(trust, "skos:exactMatch", 0.9)]}))
     from acadus_kb import apply
     [prop] = [p for p in open_proposals(Store(mine)) if p["kind"] == "map-concept"]
     apply.approve(mine, prop["id"])
-    p = delete_trust_calibration(mine, hax)
+    p = delete_trust_calibration(mine, hall)
     c = client(mine)
     bad = c.post(f"/api/proposals/{p['id']}/approve", json={})
     assert bad.status_code == 400 and "needs a choice" in bad.json()["error"]

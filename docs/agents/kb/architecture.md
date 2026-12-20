@@ -28,9 +28,9 @@ of this existed.
    papers/ concepts/ registry/ ...                     users, groups, grants, tokens, sessions
    registry/mappings/<upstream>.json                   per-person overlays (reading, notes, focus)
    overlay/reading.json, notes/<layer>/                jobs, asks, contributions waiting to be filed
-   .acadus-kb/upstreams/hax/   (mirror)  <-- pull --   paper cache, ledger, audit log
+   .acadus-kb/upstreams/hall/   (mirror)  <-- pull --   paper cache, ledger, audit log
    .acadus-kb/upstreams/lab/   (mirror)              hosted KB folders (each a git repository)
-                                                       kbs/hax/   kbs/research-commons/   kbs/u-alice/
+                                                       kbs/hall/   kbs/research-commons/   kbs/u-alice/
  paper cache (folder)  --- lookup / publish --->        web UI, JSON API, MCP at /kb/<slug>/...
  paper cache (server)  --- lookup / publish --->        job worker: sync, heal, promote, recard
  contribute paper|concept  --- POST ---------->        proposals for maintainers, then git export

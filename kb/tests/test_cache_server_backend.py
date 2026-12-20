@@ -214,9 +214,9 @@ def test_a_missing_token_variable_is_one_warning_naming_the_variable_not_a_value
 
 def test_a_kb_scoped_token_reuses_cards_and_keeps_its_own_when_publishing_is_refused(cs, tmp_path):
     carded(cs, tmp_path)
-    cs.admin.create_kb("test", None, "hax", "Hax", "shared", ALICE)
-    cs.admin.add_grant("test", "hax", "user", BOB, "reader")
-    cs.use(BOB, kb="hax")
+    cs.admin.create_kb("test", None, "hall", "Hall", "shared", ALICE)
+    cs.admin.add_grant("test", "hall", "user", BOB, "reader")
+    cs.use(BOB, kb="hall")
     b = server_kb(tmp_path, "b", cs.live.url)
     paper_pdf(b.root / "inbox", "p")
     res, p = run_sync(b)
@@ -271,8 +271,8 @@ def test_an_unsafe_or_missing_url_is_one_warning(tmp_path, monkeypatch, url, wor
 
 def test_cache_url_may_name_a_hosted_kb_and_a_token_may_not_be_pasted_in_the_config(tmp_path):
     from acadus_kb.cacheclient import server_root
-    assert server_root("https://kb.example.org/kb/hax/") == "https://kb.example.org"
-    assert server_root("https://kb.example.org/base/kb/hax") == "https://kb.example.org/base"
+    assert server_root("https://kb.example.org/kb/hall/") == "https://kb.example.org"
+    assert server_root("https://kb.example.org/base/kb/hall") == "https://kb.example.org/base"
     assert server_root("http://127.0.0.1:8480") == "http://127.0.0.1:8480"
     kb = server_kb(tmp_path, "a", "https://kb.example.org", token_env="acadus_pat_abc.def")
     session = pc.CacheSession(kb)
@@ -327,7 +327,7 @@ def test_ledger_server_reads_the_servers_ledger_for_the_token_holder(cs, tmp_pat
 def test_ledger_server_refuses_what_it_cannot_do_with_a_clear_message(cs, tmp_path, capsys, monkeypatch):
     a = carded(cs, tmp_path)
     assert cli(capsys, "--kb", str(a.root), "ledger", "--server", "--by", "model")["_exit"] != 0
-    assert cli(capsys, "--kb", str(a.root), "ledger", "--hosted", "hax")["_exit"] != 0
+    assert cli(capsys, "--kb", str(a.root), "ledger", "--hosted", "hall")["_exit"] != 0
     monkeypatch.setenv("TEST_CACHE_TOKEN", "acadus_pat_000000000000_" + "z" * 40)
     out = cli(capsys, "--kb", str(a.root), "ledger", "--server")
     assert out["_exit"] != 0 and "refused the token" in json.dumps(out)

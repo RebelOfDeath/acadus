@@ -5,8 +5,8 @@ role on a KB is the highest of:
 
 - grants to them directly;
 - grants to a group they are a direct member of, or to any ancestor of such
-  a group (a grant to `hax` reaches the members of `hax-copilot-study`, its
-  child; a grant to the child never reaches members of `hax`);
+  a group (a grant to `hall` reaches the members of `hall-copilot-study`, its
+  child; a grant to the child never reaches members of `hall`);
 - grants to `org`, which every signed-in person holds;
 - `owner`, for a server admin.
 

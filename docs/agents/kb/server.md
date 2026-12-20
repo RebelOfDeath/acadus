@@ -36,7 +36,7 @@ for `--config` on every command.
 
 To run it on one machine with Postgres and a fake proxy, see [Local org server
 with Docker Compose](deployment.md#local-org-server-with-docker-compose). For
-the hax namespace, see [Org server on
+the hall namespace, see [Org server on
 Kubernetes](deployment.md#org-server-on-kubernetes), which covers the manifests,
 the Google OAuth client, secrets, upgrades, and backups.
 
@@ -58,7 +58,7 @@ The data dir holds:
 - **Group**: a named set of users with an optional parent, so divisions,
   teams, and projects nest. A grant to a group reaches its members and the
   members of every group below it; it never reaches up.
-- **Hosted KB**: a KB folder with a slug (`hax`, `research-commons`,
+- **Hosted KB**: a KB folder with a slug (`hall`, `research-commons`,
   `u-alice`), a kind (`shared` or `personal`), and grants.
 - **Grant**: a role on one KB for a user, a group, or `org` (every
   signed-in person).
@@ -232,7 +232,7 @@ The server runs the OpenID Connect authorization code flow with PKCE
 itself, so no proxy needs to sit in front of it, and personal access tokens
 keep working for the CLI, MCP clients, and the plugin.
 
-1. `GET /auth/login?next=/kb/hax/` redirects to the provider with a random
+1. `GET /auth/login?next=/kb/hall/` redirects to the provider with a random
    `state`, a `nonce`, and a PKCE S256 challenge. Those values, and where to
    go afterwards, travel in a signed cookie that lasts ten minutes and is
    sent only to the callback path.
@@ -542,15 +542,15 @@ executing tool <name>` ([mcp.md](mcp.md#on-the-org-server)).
 
 ```sh
 export ACADUS_PAT=acadus_pat_...      # from My tokens; limit it to the KB, read-only for reading
-claude mcp add --transport http acadus-hax https://kb.example.org/kb/hax/mcp \
+claude mcp add --transport http acadus-hall https://kb.example.org/kb/hall/mcp \
   --header "Authorization: Bearer $ACADUS_PAT"
 ```
 
 For Codex, in `~/.codex/config.toml`:
 
 ```toml
-[mcp_servers.acadus-hax]
-url = "https://kb.example.org/kb/hax/mcp"
+[mcp_servers.acadus-hall]
+url = "https://kb.example.org/kb/hall/mcp"
 bearer_token_env_var = "ACADUS_PAT"
 ```
 
@@ -693,7 +693,7 @@ or 413 on failure). Bodies are JSON objects of at most 1 MB.
 ```sh
 curl -H "Authorization: Bearer $PAT" https://kb.example.org/api/me
 curl -H "Authorization: Bearer $PAT" -X POST -H 'Content-Type: application/json' \
-     -d '{"kind": "sync", "args": {"budget_usd": 5}}' https://kb.example.org/kb/hax/api/jobs
+     -d '{"kind": "sync", "args": {"budget_usd": 5}}' https://kb.example.org/kb/hall/api/jobs
 ```
 
 ## The paper cache

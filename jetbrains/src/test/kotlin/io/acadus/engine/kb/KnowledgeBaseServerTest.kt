@@ -125,7 +125,7 @@ class KnowledgeBaseServerTest : BasePlatformTestCase() {
         val root = service.create(null)
         assertNull(service.toolProblem())
 
-        File(root, "acadus-kb.toml").appendText("\n[[upstreams]]\nname = \"hax\"\nurl = \"https://kb.example.org/kb/hax\"\n")
+        File(root, "acadus-kb.toml").appendText("\n[[upstreams]]\nname = \"hall\"\nurl = \"https://kb.example.org/kb/hall\"\n")
 
         assertTrue(service.needsServerFeatures())
         val problem = service.toolProblem()!!
@@ -146,21 +146,21 @@ class KnowledgeBaseServerTest : BasePlatformTestCase() {
         signIn(server)
         val root = service.create(null)
 
-        val added = service.subscribe(server.url, kbs("hax", "research-commons"))
+        val added = service.subscribe(server.url, kbs("hall", "research-commons"))
 
         val envName = KbServers.tokenEnv(server.url)
-        assertEquals(listOf("hax", "research-commons"), added.map { it.name })
+        assertEquals(listOf("hall", "research-commons"), added.map { it.name })
         val text = tomlOf(root)
-        assertTrue(text, text.contains("[[upstreams]]\nname = \"hax\"\nurl = \"${server.url}/kb/hax\"\ntoken_env = \"$envName\""))
+        assertTrue(text, text.contains("[[upstreams]]\nname = \"hall\"\nurl = \"${server.url}/kb/hall\"\ntoken_env = \"$envName\""))
         assertTrue(fake.calls().any { it.contains("\"upstreams\"") })
 
         val (res, pulls) = service.pull(null, null)
 
         assertTrue(res.ok)
-        assertEquals(listOf("hax" to "pulled", "research-commons" to "pulled"), pulls.map { it.name to it.status })
+        assertEquals(listOf("hall" to "pulled", "research-commons" to "pulled"), pulls.map { it.name to it.status })
         val pullEnv = fake.environments().last()
         assertTrue(pullEnv, pullEnv.contains("\"$envName\": \"$pat\""))
-        assertTrue(service.status().upstreams.map { it.upstream.name } == listOf("hax", "research-commons"))
+        assertTrue(service.status().upstreams.map { it.upstream.name } == listOf("hall", "research-commons"))
         assertSecretStaysOutOfEverythingButTheEnvironment(root)
     }
 
@@ -178,7 +178,7 @@ class KnowledgeBaseServerTest : BasePlatformTestCase() {
         val server = server()
         signIn(server)
         service.create(null)
-        service.subscribe(server.url, kbs("hax"))
+        service.subscribe(server.url, kbs("hall"))
 
         service.planSync(null)
         service.probe()
@@ -191,10 +191,10 @@ class KnowledgeBaseServerTest : BasePlatformTestCase() {
         val server = server()
         signIn(server)
         val root = service.create(null)
-        service.subscribe(server.url, kbs("hax", "research-commons"))
+        service.subscribe(server.url, kbs("hall", "research-commons"))
 
-        assertEquals(emptyList<KbUpstream>(), service.subscribe(server.url, kbs("hax")))
-        service.unsubscribe(listOf("hax"))
+        assertEquals(emptyList<KbUpstream>(), service.subscribe(server.url, kbs("hall")))
+        service.unsubscribe(listOf("hall"))
 
         assertEquals(listOf("research-commons"), KbUpstreams.parse(tomlOf(root)).map { it.name })
         assertEquals(listOf("research-commons"), service.subscriptionsOn(server.url).map { it.name })
@@ -206,7 +206,7 @@ class KnowledgeBaseServerTest : BasePlatformTestCase() {
         val root = service.create(null)
         val before = tomlOf(root)
 
-        val failure = failure { service.subscribe(server.url, kbs("hax", "reject-me")) }
+        val failure = failure { service.subscribe(server.url, kbs("hall", "reject-me")) }
 
         assertTrue(failure.message!!, failure.message!!.contains("was undone"))
         assertEquals(before, tomlOf(root))
@@ -215,14 +215,14 @@ class KnowledgeBaseServerTest : BasePlatformTestCase() {
     fun testASubscriptionToAPlainHttpRemoteServerIsRefused() {
         service.create(null)
 
-        val failure = failure { service.subscribe("http://kb.example.org", kbs("hax")) }
+        val failure = failure { service.subscribe("http://kb.example.org", kbs("hall")) }
 
         assertTrue(failure.message!!, failure.message!!.contains("plain http"))
     }
 
     fun testPullNeedsASignInForTheServerTheSubscriptionComesFrom() {
         service.create(null)
-        File(service.root(), "acadus-kb.toml").appendText("\n[[upstreams]]\nname = \"hax\"\nurl = \"https://kb.example.org/kb/hax\"\ntoken_env = \"ACADUS_PAT_KB_EXAMPLE_ORG\"\n")
+        File(service.root(), "acadus-kb.toml").appendText("\n[[upstreams]]\nname = \"hall\"\nurl = \"https://kb.example.org/kb/hall\"\ntoken_env = \"ACADUS_PAT_KB_EXAMPLE_ORG\"\n")
 
         val failure = failure { service.pull(null, null) }
 
@@ -273,7 +273,7 @@ class KnowledgeBaseServerTest : BasePlatformTestCase() {
         val server = server()
         signIn(server)
         service.create(null)
-        service.subscribe(server.url, kbs("hax"))
+        service.subscribe(server.url, kbs("hall"))
 
         fake.pullMode("stale401")
         val (refused, pulls) = service.pull(null, null)
@@ -283,7 +283,7 @@ class KnowledgeBaseServerTest : BasePlatformTestCase() {
         assertEquals(pat, KbServerCredentials.resolvePat(server.url))
 
         fake.pullMode("ok")
-        assertTrue(service.pull("hax", null).first.ok)
+        assertTrue(service.pull("hall", null).first.ok)
         assertFalse(KbServerSettings.isRejected(server.url))
     }
 
@@ -291,7 +291,7 @@ class KnowledgeBaseServerTest : BasePlatformTestCase() {
         val server = server()
         signIn(server)
         service.create(null)
-        service.subscribe(server.url, kbs("hax"))
+        service.subscribe(server.url, kbs("hall"))
 
         fake.pullMode("offline")
         val (res, pulls) = service.pull(null, null)
@@ -310,18 +310,18 @@ class KnowledgeBaseServerTest : BasePlatformTestCase() {
         val first = service.create(null)
         val second = tempDir("second-kb").also { File(it, "acadus-kb.toml").writeText("[kb]\nname = \"Second\"\n") }
 
-        service.subscribe(server.url, kbs("hax"))
+        service.subscribe(server.url, kbs("hall"))
         val envFirst = service.tokenEnvironment()
         service.link(second)
         assertEquals(emptyList<KbUpstream>(), service.upstreams())
-        service.subscribe(server.url, kbs("hax", "research-commons"))
+        service.subscribe(server.url, kbs("hall", "research-commons"))
         val envSecond = service.tokenEnvironment()
         service.pull(null, null)
         settings.knowledgeBaseExternalPath = ""
         service.pull(null, null)
 
-        assertEquals(listOf("hax"), KbUpstreams.parse(tomlOf(first)).map { it.name })
-        assertEquals(listOf("hax", "research-commons"), KbUpstreams.parse(tomlOf(second)).map { it.name })
+        assertEquals(listOf("hall"), KbUpstreams.parse(tomlOf(first)).map { it.name })
+        assertEquals(listOf("hall", "research-commons"), KbUpstreams.parse(tomlOf(second)).map { it.name })
         assertEquals(mapOf(KbServers.tokenEnv(server.url) to pat), envFirst)
         assertEquals(envFirst, envSecond)
         assertEquals(1, AcadusSettings.getInstance().state.knowledgeBaseServers.size)
@@ -335,8 +335,8 @@ class KnowledgeBaseServerTest : BasePlatformTestCase() {
         signIn(server)
         val root = service.create(null)
         File(root, "acadus-kb.toml").appendText(
-            "\n[[upstreams]]\nname = \"mine\"\nurl = \"${server.url}/kb/hax\"\ntoken_env = \"MINE\"\n" +
-                "\n[[upstreams]]\nname = \"theirs\"\nurl = \"https://evil.example.org/kb/hax\"\ntoken_env = \"THEIRS\"\n" +
+            "\n[[upstreams]]\nname = \"mine\"\nurl = \"${server.url}/kb/hall\"\ntoken_env = \"MINE\"\n" +
+                "\n[[upstreams]]\nname = \"theirs\"\nurl = \"https://evil.example.org/kb/hall\"\ntoken_env = \"THEIRS\"\n" +
                 "\n[[upstreams]]\nname = \"folder\"\npath = \"../x\"\ntoken_env = \"FOLDER\"\n"
         )
 
@@ -395,13 +395,13 @@ class KnowledgeBaseServerTest : BasePlatformTestCase() {
         val server = server()
         signIn(server)
         settings.knowledgeBaseConnection = "server"
-        settings.knowledgeBaseServerSlug = "hax"
+        settings.knowledgeBaseServerSlug = "hall"
 
         val status = service.status()
         val hosted = service.defaultHosted()!!
 
         assertTrue(status.present)
-        assertEquals("${server.url}/kb/hax", status.location)
+        assertEquals("${server.url}/kb/hall", status.location)
         assertEquals(KbConnectionKind.SERVER, status.connection.kind)
         assertEquals(hosted, service.hostedKbs().single())
         assertEquals(pat, service.hostedAccess(hosted))
@@ -422,7 +422,7 @@ class KnowledgeBaseServerTest : BasePlatformTestCase() {
         val server = server(tokens = emptySet())
         signIn(server, "acadus_pat_0000000000aa_expired")
 
-        val failure = failure { service.hostedAccess(HostedKb(server.url, "hax", "hax")) }
+        val failure = failure { service.hostedAccess(HostedKb(server.url, "hall", "hall")) }
 
         assertTrue(failure.message!!, failure.message!!.contains("rejected the access token"))
         assertTrue(KbServerSettings.isRejected(server.url))
@@ -432,12 +432,12 @@ class KnowledgeBaseServerTest : BasePlatformTestCase() {
         val server = server()
         signIn(server)
         val root = service.create(null)
-        service.subscribe(server.url, kbs("hax"))
+        service.subscribe(server.url, kbs("hall"))
 
         val hosted = service.hostedKbs().single()
 
-        assertEquals(HostedKb(server.url, "hax", "hax"), hosted)
-        assertEquals("${server.url}/kb/hax", hosted.url)
+        assertEquals(HostedKb(server.url, "hall", "hall"), hosted)
+        assertEquals("${server.url}/kb/hall", hosted.url)
         assertNotNull(root)
     }
 
@@ -445,7 +445,7 @@ class KnowledgeBaseServerTest : BasePlatformTestCase() {
         val server = server()
         signIn(server)
         settings.knowledgeBaseConnection = "server"
-        settings.knowledgeBaseServerSlug = "hax"
+        settings.knowledgeBaseServerSlug = "hall"
         val claude = File(toolDir, "claude")
         claude.writeText("#!/bin/sh\necho \"\$@\" >> \"${toolDir.path}/claude.log\"\n")
         claude.setExecutable(true)
@@ -455,7 +455,7 @@ class KnowledgeBaseServerTest : BasePlatformTestCase() {
 
         val log = File(toolDir, "claude.log").readText()
         val env = KbServers.tokenEnv(server.url)
-        assertTrue(log, log.contains("mcp add --scope local --transport http acadus-kb ${server.url}/kb/hax/mcp --header Authorization: Bearer \${$env}"))
+        assertTrue(log, log.contains("mcp add --scope local --transport http acadus-kb ${server.url}/kb/hall/mcp --header Authorization: Bearer \${$env}"))
         assertFalse("token on the claude command line", log.contains(pat))
         assertFalse(steps.joinToString().contains(pat))
         assertTrue(service.status().agentsConnected)
@@ -467,7 +467,7 @@ class KnowledgeBaseServerTest : BasePlatformTestCase() {
         service.create(null)
 
         assertFalse(service.contributeSupported())
-        val failure = failure { service.contribute("paper", "x2024y-abc", "hax", false) }
+        val failure = failure { service.contribute("paper", "x2024y-abc", "hall", false) }
 
         assertTrue(failure.message!!, failure.message!!.contains("does not have the `contribute` command"))
         assertTrue(fake.calls().none { it.startsWith("[\"--kb\"") && it.contains("\"contribute\"") })
@@ -478,14 +478,14 @@ class KnowledgeBaseServerTest : BasePlatformTestCase() {
         val server = server()
         signIn(server)
         service.create(null)
-        service.subscribe(server.url, kbs("hax"))
+        service.subscribe(server.url, kbs("hall"))
 
         assertTrue(service.contributeSupported())
-        val res = service.contribute("paper", "x2024y-abc", "hax", teamNotes = true)
+        val res = service.contribute("paper", "x2024y-abc", "hall", teamNotes = true)
 
         assertTrue(res.ok)
         val call = fake.calls().last()
-        assertTrue(call, call.endsWith("\"contribute\", \"paper\", \"x2024y-abc\", \"--to\", \"hax\", \"--team-notes\"]"))
+        assertTrue(call, call.endsWith("\"contribute\", \"paper\", \"x2024y-abc\", \"--to\", \"hall\", \"--team-notes\"]"))
         assertTrue(fake.environments().last().contains(pat))
         assertTrue(fake.calls().none { pat in it })
     }
@@ -495,9 +495,9 @@ class KnowledgeBaseServerTest : BasePlatformTestCase() {
         val server = server()
         signIn(server)
         service.create(null)
-        service.subscribe(server.url, kbs("hax"))
+        service.subscribe(server.url, kbs("hall"))
 
-        assertTrue(failure { service.contribute("mapping", "x", "hax", false) }.message!!.contains("'paper' or a 'concept'"))
+        assertTrue(failure { service.contribute("mapping", "x", "hall", false) }.message!!.contains("'paper' or a 'concept'"))
         assertTrue(failure { service.contribute("paper", "x", "other", false) }.message!!.contains("does not subscribe to 'other'"))
     }
 }

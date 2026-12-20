@@ -221,7 +221,7 @@ Without upstreams and mapping files every output is what it was before.
 ## Export to SSSOM
 
 ```sh
-acadus-kb mappings export hax --sssom [--out FILE]
+acadus-kb mappings export hall --sssom [--out FILE]
 ```
 
 writes SSSOM TSV: a YAML header in `#` lines, then one row per mapping. With no
@@ -235,12 +235,12 @@ upstream named, it writes one file for each upstream that has mappings, under
 #   mailto: "mailto:"
 #   my-field: "urn:acadus-kb:my-field:concept:"
 #   my-field-challenge: "urn:acadus-kb:my-field:challenge:"
-#   hax: "urn:acadus-kb:hax:concept:"
-#   hax-challenge: "urn:acadus-kb:hax:challenge:"
-# mapping_set_id: "urn:acadus-kb:my-field:mappings:hax"
+#   hall: "urn:acadus-kb:hall:concept:"
+#   hall-challenge: "urn:acadus-kb:hall:challenge:"
+# mapping_set_id: "urn:acadus-kb:my-field:mappings:hall"
 # license: "https://w3id.org/sssom/license/unspecified"
 subject_id	subject_label	predicate_id	object_id	object_label	mapping_justification	confidence	author_id	mapping_date	comment
-my-field:calibrated-trust	Calibrated trust	skos:closeMatch	hax:trust-calibration	Trust calibration	semapv:ManualMappingCuration	0.9	mailto:alice@example.org	2026-10-16
+my-field:calibrated-trust	Calibrated trust	skos:closeMatch	hall:trust-calibration	Trust calibration	semapv:ManualMappingCuration	0.9	mailto:alice@example.org	2026-10-16
 ```
 
 What the export decides:

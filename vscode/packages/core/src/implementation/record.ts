@@ -9,7 +9,7 @@ import {
 
 /**
  * Reading and writing `.acadus/implementations/<id>.json`, format `acadus-implementation/1`, which acadus-exp
- * owns (its `docs/implementations.md`). Kotlin: `implementation/ImplementationRecord.kt`.
+ * owns (its `docs/agents/exp/implementations.md`). Kotlin: `implementation/ImplementationRecord.kt`.
  */
 
 export const IMPLEMENTATIONS_DIR = '.acadus/implementations';

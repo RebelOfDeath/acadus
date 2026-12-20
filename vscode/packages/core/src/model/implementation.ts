@@ -50,7 +50,7 @@ export function isValidImplementationId(id: string): boolean {
 
 /**
  * `.acadus/implementations/<id>.json`, format `acadus-implementation/1`, owned by acadus-exp
- * (`docs/implementations.md`). Snake_case on the wire; the writer includes every key, with null for
+ * (`docs/agents/exp/implementations.md`). Snake_case on the wire; the writer includes every key, with null for
  * absent values (`explicitNulls = true`), and `format` is always present. A running record has a
  * null `head_commit` and `ended_at`; a done one has both. Kotlin: `ImplementationRecord`.
  */

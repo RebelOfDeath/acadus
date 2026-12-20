@@ -5,7 +5,7 @@ inside the IDE, so no screen-recording permission is needed.
     from ide import IDE
     ide = IDE()
     ide.action("Acadus.RegenerateAllStale")
-    ide.shot("docs/images/stale.png")
+    ide.shot("docs/images/jetbrains/stale.png")
 
 Scripts run in the IDE's Rhino engine with the IDE's classes; plugin classes are reached
 through the plugin's class loader (see `acadus_class`)."""

@@ -152,8 +152,8 @@ def test_open_redirect_through_login_next(org):
     c = org.client()
     r = c.post("/auth/login", data={"token": TOKEN, "next": "https://evil.example/steal"})
     assert r.headers["location"] == "/"
-    r = c.post("/auth/login", data={"token": TOKEN, "next": "/kb/hax/?tab=papers"})
-    assert r.headers["location"] == "/kb/hax/?tab=papers"
+    r = c.post("/auth/login", data={"token": TOKEN, "next": "/kb/hall/?tab=papers"})
+    assert r.headers["location"] == "/kb/hall/?tab=papers"
     page = c.get("/auth/login?next=//evil.example").text
     assert "evil.example" not in page
 
@@ -269,7 +269,7 @@ def sign_in(o, next_path=None):
 
 
 def test_oidc_sign_in_with_pkce(oidc_org, issuer):
-    c, loc = begin(oidc_org, "/kb/hax/")
+    c, loc = begin(oidc_org, "/kb/hall/")
     q = {k: v[0] for k, v in parse_qs(urlsplit(loc).query).items()}
     assert q["code_challenge_method"] == "S256" and len(q["code_challenge"]) >= 43
     assert q["redirect_uri"] == "http://testserver/auth/callback" and q["scope"] == "openid email profile"
@@ -277,7 +277,7 @@ def test_oidc_sign_in_with_pkce(oidc_org, issuer):
     flow = c.cookies.get("acadus_oidc")
     assert flow and q["state"] not in flow and q["nonce"] not in flow, "the flow cookie is encoded and signed"
     r = c.get(authorize(loc))
-    assert r.status_code == 303 and r.headers["location"] == "/kb/hax/"
+    assert r.status_code == 303 and r.headers["location"] == "/kb/hall/"
     cleared = [h for h in r.headers.get_list("set-cookie") if h.startswith("acadus_oidc=")]
     assert cleared and "Max-Age=0" in cleared[0], "the flow cookie is single use"
     me = c.get("/api/me").json()

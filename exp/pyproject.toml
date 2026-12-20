@@ -39,7 +39,7 @@ mlflow = ["mlflow-skinny>=2.15"]
 acadus-exp = "acadus_exp.cli:main"
 
 # Extension points. Each group is read by acadus_exp.registry; third-party packages register
-# their implementations under the same group names. See docs/architecture.md.
+# their implementations under the same group names. See docs/agents/exp/architecture.md.
 [project.entry-points."acadus_exp.runners"]       # producer to command
 python = "acadus_exp.runners:PythonRunner"
 command = "acadus_exp.runners:CommandRunner"

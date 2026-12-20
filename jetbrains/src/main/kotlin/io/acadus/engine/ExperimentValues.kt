@@ -16,7 +16,7 @@ import kotlinx.serialization.json.jsonObject
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap
 
-/** Where acadus-exp keeps an experiment's files, relative to the project (`docs/experiments.md` of acadus-exp), and the plugin's pinned runs. */
+/** Where acadus-exp keeps an experiment's files, relative to the project (`docs/agents/exp/experiments.md` of acadus-exp), and the plugin's pinned runs. */
 object ExperimentPaths {
     fun experimentFile(id: String) = ".acadus/experiments/$id.yaml"
     fun stateFile(id: String) = ".acadus/experiments/$id.state.json"

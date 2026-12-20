@@ -64,7 +64,7 @@ export interface StalenessDetector {
 }
 export const StalenessDetectorKey = serviceKey<StalenessDetector>('acadus.staleness');
 
-/** C1. Kotlin: `FingerprintService`, the part that other services call. Rules: `docs/run-format.md` of acadus-exp. */
+/** C1. Kotlin: `FingerprintService`, the part that other services call. Rules: `docs/agents/exp/run-format.md` of acadus-exp. */
 export interface FingerprintService {
   /** The inputs hash of `producer` under the current rules (fingerprint version 2). */
   inputsHash(

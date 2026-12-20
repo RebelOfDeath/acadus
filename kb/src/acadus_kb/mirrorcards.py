@@ -145,7 +145,7 @@ def candidate_for(kb, layer: str, paper_id: str):
 
 
 def parse_ref(kb, ref: str) -> tuple[str, str]:
-    """`hax:paper-id` to ('hax', 'paper-id'). The layer may be left out when
+    """`hall:paper-id` to ('hall', 'paper-id'). The layer may be left out when
     exactly one upstream holds the paper."""
     from .upstreams import has_upstreams, upstream_list
     if not has_upstreams(kb):

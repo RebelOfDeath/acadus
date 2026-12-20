@@ -21,17 +21,17 @@ import { COMMANDS } from '../../../src/contributes/commands';
 
 describe('the title and key of a knowledge base tab (KB-34)', () => {
   it('is Knowledge Base: <name>, or Knowledge Base when the name is not known', () => {
-    expect(tabTitle('hax')).toBe('Knowledge Base: hax');
+    expect(tabTitle('hall')).toBe('Knowledge Base: hall');
     expect(tabTitle(undefined)).toBe('Knowledge Base');
     expect(tabTitle('  ')).toBe('Knowledge Base');
   });
 
   it('keys the local tab by folder and a hosted one by address, so a subscription opens once', () => {
-    const hax = { server: 'https://kb.example.org/', slug: 'hax', name: 'hax' };
+    const hall = { server: 'https://kb.example.org/', slug: 'hall', name: 'hall' };
     expect(tabKey('/a', undefined)).toBe('local:/a');
     expect(tabKey('/b', undefined)).toBe('local:/b');
-    expect(tabKey('/a', hax)).toBe(tabKey('/b', { ...hax, server: 'https://kb.example.org' }));
-    expect(tabKey('/a', hax)).toBe('hosted:https://kb.example.org/kb/hax');
+    expect(tabKey('/a', hall)).toBe(tabKey('/b', { ...hall, server: 'https://kb.example.org' }));
+    expect(tabKey('/a', hall)).toBe('hosted:https://kb.example.org/kb/hall');
   });
 });
 
@@ -128,7 +128,7 @@ describe('the failure screens (KB-34)', () => {
       'You are not signed in',
     );
     expect(
-      failureState("Your token cannot read 'hax' on https://x.", { hosted: true }).actions[0]?.id,
+      failureState("Your token cannot read 'hall' on https://x.", { hosted: true }).actions[0]?.id,
     ).toBe('signIn');
     // A local knowledge base never offers a server sign-in.
     expect(

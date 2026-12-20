@@ -18,7 +18,7 @@ import {
  * change here.
  */
 
-/** A run summary as acadus-exp prints it (`docs/cli.md`, "run"): the record's own field names, `target` as the target's name. */
+/** A run summary as acadus-exp prints it (`docs/agents/exp/cli.md`, "run"): the record's own field names, `target` as the target's name. */
 export function parseRunSummary(json: JsonObject): ExpRunSummary {
   return {
     runId: getString(json, 'run_id'),

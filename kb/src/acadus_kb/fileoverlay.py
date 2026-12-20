@@ -41,7 +41,7 @@ ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._#-]{0,199}$")
 
 
 def split_key(key: str) -> tuple[str, str]:
-    """`hax/lovelace2025trust-abc123` to ('hax', 'lovelace2025trust-abc123'),
+    """`hall/lovelace2025trust-abc123` to ('hall', 'lovelace2025trust-abc123'),
     or KBError when either half could name a path outside the overlay."""
     layer, sep, node = key.partition("/")
     if not sep or not LAYER_RE.match(layer) or not ID_RE.match(node) or ".." in node:

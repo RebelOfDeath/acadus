@@ -1,6 +1,6 @@
 /**
  * `FileSystems.getDefault().getPathMatcher("glob:<pattern>")` for `/` separated relative paths, as the
- * inputs hash uses it (`docs/run-format.md` of acadus-exp, "The inputs hash"). Translated from
+ * inputs hash uses it (`docs/agents/exp/run-format.md` of acadus-exp, "The inputs hash"). Translated from
  * `sun.nio.fs.Globs.toUnixRegexPattern`: `*` and `?` stay inside one path segment, `**` crosses `/`,
  * `[abc]`, `[a-c]` and `[!a-c]` are classes that never match `/`, `{a,b}` alternates (no nesting), and `\`
  * escapes. A pattern the JDK refuses throws a {@link GlobSyntaxError}.

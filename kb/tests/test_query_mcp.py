@@ -38,7 +38,7 @@ def test_sql_is_read_only_and_capped(populated, run):
     assert run("sql", "SELECT 1; DROP TABLE nodes")["status"] == "failure"
     bad = run("sql", "WITH x AS (SELECT 1) SELECT * FROM x")
     assert bad["status"] == "success"
-    # A recursive CTE over the concept hierarchy (docs/queries.md example 1).
+    # A recursive CTE over the concept hierarchy (docs/agents/kb/queries.md example 1).
     res = run("sql", "WITH RECURSIVE sub(slug) AS (SELECT 'human-ai-interaction' UNION "
                      "SELECT e.dst FROM edges e JOIN sub ON e.src = sub.slug WHERE e.relation = 'parent-of') "
                      "SELECT slug FROM sub ORDER BY slug")

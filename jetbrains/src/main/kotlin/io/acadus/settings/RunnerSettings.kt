@@ -9,7 +9,7 @@ import com.intellij.openapi.components.service
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.project.Project
 
-/** The two runners a producer can go through (`docs/settings.md`, "Runner"). */
+/** The two runners a producer can go through (`docs/agents/ide/settings.md`, "Runner"). */
 object RunnerKind {
     const val ACADUS_EXP = "acadus-exp"
     const val BUILT_IN = "built-in"

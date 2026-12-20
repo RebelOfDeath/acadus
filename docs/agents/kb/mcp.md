@@ -96,14 +96,14 @@ personal access token from the server's "My tokens" page as the bearer
 token:
 
 ```sh
-claude mcp add --transport http acadus-hax https://kb.example.org/kb/hax/mcp \
+claude mcp add --transport http acadus-hall https://kb.example.org/kb/hall/mcp \
   --header "Authorization: Bearer $ACADUS_PAT"
 ```
 
 ```toml
 # Codex, ~/.codex/config.toml
-[mcp_servers.acadus-hax]
-url = "https://kb.example.org/kb/hax/mcp"
+[mcp_servers.acadus-hall]
+url = "https://kb.example.org/kb/hall/mcp"
 bearer_token_env_var = "ACADUS_PAT"
 ```
 

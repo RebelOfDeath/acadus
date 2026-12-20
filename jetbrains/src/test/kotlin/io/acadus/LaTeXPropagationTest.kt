@@ -177,6 +177,21 @@ class LaTeXPropagationTest : BasePlatformTestCase() {
         assertEquals("a \\& b", LaTeXValuePropagator.escapeForLaTeX("a & b"))
     }
 
+    fun testBackslashIsWrittenAsTextbackslashWithASpace() {
+        assertEquals("a\\textbackslash b", LaTeXValuePropagator.escapeForLaTeX("a\\b"))
+        assertEquals("a\\textbackslash  b", LaTeXValuePropagator.escapeForLaTeX("a\\ b"))
+        assertEquals("end\\textbackslash ", LaTeXValuePropagator.escapeForLaTeX("end\\"))
+        assertEquals("\\textbackslash \\textbackslash ", LaTeXValuePropagator.escapeForLaTeX("\\\\"))
+    }
+
+    fun testEscapingRoundTripsAndReadsTheOldBackslashForm() {
+        val raw = "\\%$#&_{}~^ \\textbackslash{} \\{ 100% of {x_1}^2 ~ $ # &"
+        assertEquals(raw, LaTeXValuePropagator.unescapeFromLaTeX(LaTeXValuePropagator.escapeForLaTeX(raw)))
+        assertEquals("a\\b", LaTeXValuePropagator.unescapeFromLaTeX("a\\textbackslash{}b"))
+        // What earlier versions wrote for a backslash.
+        assertEquals("a\\b", LaTeXValuePropagator.unescapeFromLaTeX("a\\textbackslash\\{\\}b"))
+    }
+
     fun testValueGroundingWithGeneratedFile() {
         setupLaTeXProject()
         myFixture.addFileToProject("acadus-values.tex",

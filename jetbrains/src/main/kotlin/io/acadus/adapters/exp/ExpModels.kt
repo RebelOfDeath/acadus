@@ -6,7 +6,7 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 
 /**
- * A run summary as acadus-exp prints it (`docs/cli.md`, "run"): the record's own field names,
+ * A run summary as acadus-exp prints it (`docs/agents/exp/cli.md`, "run"): the record's own field names,
  * with `target` as the target's name. Fields with no value are absent. [raw] keeps every key, so
  * a field a later acadus-exp adds (a scheduler's state, a pending reason) reaches [extraStatus]
  * without a change here.

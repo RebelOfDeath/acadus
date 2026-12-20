@@ -18,7 +18,7 @@ import kotlinx.serialization.json.longOrNull
 import java.io.File
 
 /**
- * The invocation contract for the acadus-exp CLI (`docs/cli.md` of acadus-exp). Every command is
+ * The invocation contract for the acadus-exp CLI (`docs/agents/exp/cli.md` of acadus-exp). Every command is
  * run as `acadus-exp -q --project ROOT <args>`: `-q` makes the last line of stdout the command's
  * JSON, which [parse] reads, and `--project` names the project explicitly so that the working
  * directory does not matter.

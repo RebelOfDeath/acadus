@@ -12,7 +12,7 @@ from acadus_kb.tools import Ctx, call
 from acadus_kb.validate import Validator
 
 
-def put(mine, *rows, upstream="hax"):
+def put(mine, *rows, upstream="hall"):
     """Writes mapping rows through the Store and the gate, as an approval would."""
     store = Store(mine)
     full = [{"mapping_justification": "semapv:ManualMappingCuration", "mapping_date": "2026-10-16", "subject_type": "concept",
@@ -41,22 +41,22 @@ def pid(kb, title):
 def test_search_finds_upstream_records_through_an_exact_or_close_mapping(world):
     mine = world["mine"]
     with_odd_label(mine)
-    assert layered.search(mine, "zorblax warning", layer="hax")["results"] == []
+    assert layered.search(mine, "zorblax warning", layer="hall")["results"] == []
     put(mine, row("zorblax-warning", "closeMatch", "trust-calibration"))
-    res = layered.search(mine, "zorblax warning", layer="hax")["results"]
-    assert res and {r["layer"] for r in res} == {"hax"}
+    res = layered.search(mine, "zorblax warning", layer="hall")["results"]
+    assert res and {r["layer"] for r in res} == {"hall"}
     concept = next(r for r in res if r["id"] == "trust-calibration")
     assert concept["via_mapping"] == {"subject_id": "zorblax-warning", "predicate_id": "skos:closeMatch",
-                                      "object_id": "trust-calibration", "upstream": "hax"}
+                                      "object_id": "trust-calibration", "upstream": "hall"}
     everything = layered.search(mine, "zorblax warning")["results"]
-    assert {"local", "hax"} <= {r["layer"] for r in everything}
+    assert {"local", "hall"} <= {r["layer"] for r in everything}
     assert all("via_mapping" not in r for r in everything if r["layer"] == "local")
 
 
 def test_rows_an_upstream_search_finds_without_the_mapping_do_not_carry_via_mapping(world):
     mine = world["mine"]
     put(mine, row("calibrated-trust", "exactMatch", "trust-calibration"))
-    res = layered.search(mine, "trust calibration", layer="hax")["results"]
+    res = layered.search(mine, "trust calibration", layer="hall")["results"]
     assert res and all("via_mapping" not in r for r in res)      # the upstream's own words need no mapping
 
 
@@ -65,14 +65,14 @@ def test_search_does_not_expand_across_the_other_predicates(world, predicate):
     mine = world["mine"]
     with_odd_label(mine)
     put(mine, row("zorblax-warning", predicate, "trust-calibration"))
-    assert layered.search(mine, "zorblax warning", layer="hax")["results"] == []
+    assert layered.search(mine, "zorblax warning", layer="hall")["results"] == []
 
 
 def test_search_expands_a_local_alias_too(world):
     mine = world["mine"]
     with_odd_label(mine)
     put(mine, row("zorblax-warning", "exactMatch", "trust-calibration"))
-    assert layered.search(mine, "zorblax alert", layer="hax")["results"]
+    assert layered.search(mine, "zorblax alert", layer="hall")["results"]
 
 
 def test_a_mapping_to_an_upstream_removed_from_the_config_is_ignored(world):
@@ -94,7 +94,7 @@ def test_raw_queries_are_not_expanded(world):
     put(mine, row("calibrated-trust", "exactMatch", "trust-calibration"))
     with_odd_label(mine)
     put(mine, row("zorblax-warning", "exactMatch", "trust-calibration"))
-    assert layered.search(mine, '"zorblax warning"', layer="hax", raw=True)["results"] == []
+    assert layered.search(mine, '"zorblax warning"', layer="hall", raw=True)["results"] == []
 
 
 # Get --------------------------------------------------------------------------------------
@@ -105,16 +105,16 @@ def test_get_lists_a_concepts_mappings_and_an_upstream_concepts_incoming_ones(wo
         row("calibrated-trust", "broadMatch", "human-ai-interaction", object_label="Human-AI interaction"))
     out = layered.get(mine, "calibrated-trust")["mappings"]
     assert [(m["direction"], m["predicate_id"], m["words"], m["other"]["id"], m["upstream"]) for m in out] == [
-        ("out", "skos:exactMatch", "same as", "trust-calibration", "hax"),
-        ("out", "skos:broadMatch", "broader than", "human-ai-interaction", "hax")]
-    assert out[0]["confidence"] == 0.9 and out[0]["author_id"] == "a@example.org" and out[0]["other"]["layer"] == "hax"
-    inc = layered.get(mine, "trust-calibration", layer="hax")["mappings"]
-    assert inc == [{"direction": "in", "upstream": "hax", "predicate_id": "skos:exactMatch", "words": "same as",
+        ("out", "skos:exactMatch", "same as", "trust-calibration", "hall"),
+        ("out", "skos:broadMatch", "broader than", "human-ai-interaction", "hall")]
+    assert out[0]["confidence"] == 0.9 and out[0]["author_id"] == "a@example.org" and out[0]["other"]["layer"] == "hall"
+    inc = layered.get(mine, "trust-calibration", layer="hall")["mappings"]
+    assert inc == [{"direction": "in", "upstream": "hall", "predicate_id": "skos:exactMatch", "words": "same as",
                     "other": {"layer": "local", "id": "calibrated-trust", "label": "Calibrated trust"},
                     "confidence": 0.9, "mapping_justification": "semapv:ManualMappingCuration", "author_id": "a@example.org",
                     "mapping_date": "2026-10-16"}]
     # Seen from the upstream's broader concept, the local one is narrower.
-    [hi] = layered.get(mine, "human-ai-interaction", layer="hax")["mappings"]
+    [hi] = layered.get(mine, "human-ai-interaction", layer="hall")["mappings"]
     assert hi["predicate_id"] == "skos:broadMatch" and hi["words"] == "narrower than"
 
 
@@ -133,14 +133,14 @@ def test_the_mcp_get_tool_and_the_web_api_carry_the_mappings(world):
     from starlette.testclient import TestClient
     from acadus_kb.web import build_app
     c = TestClient(build_app(mine, "t"), base_url="http://127.0.0.1", headers={"x-acadus-token": "t"})
-    assert c.get("/api/get/calibrated-trust").json()["mappings"][0]["upstream"] == "hax"
-    assert c.get("/api/get/trust-calibration?layer=hax").json()["mappings"][0]["direction"] == "in"
+    assert c.get("/api/get/calibrated-trust").json()["mappings"][0]["upstream"] == "hall"
+    assert c.get("/api/get/trust-calibration?layer=hall").json()["mappings"][0]["direction"] == "in"
 
 
 def test_without_mappings_nothing_changes_in_what_a_subscribing_kb_returns(world):
     mine = world["mine"]
     assert "mappings" not in layered.get(mine, "calibrated-trust")
-    assert "mappings" not in layered.get(mine, "trust-calibration", layer="hax")
+    assert "mappings" not in layered.get(mine, "trust-calibration", layer="hall")
     a = pid(mine, "Trust Calibration in Code Assistants")
     before = (layered.neighbors(mine, a, depth=2), layered.search(mine, "calibration"))
     put(mine, row("code-review-bots", "relatedMatch", "developer-productivity"))
@@ -163,13 +163,13 @@ def test_neighbors_cross_into_the_upstream_through_a_mapping(world):
     assert len(cross) == 1
     e = cross[0]
     assert (e["src"], e["dst"], e["src_layer"], e["dst_layer"], e["direction"]) == (
-        "calibrated-trust", "trust-calibration", "local", "hax", "out")
+        "calibrated-trust", "trust-calibration", "local", "hall", "out")
     assert e["mapping_justification"] == "semapv:ManualMappingCuration"
-    assert any(n["id"] == "trust-calibration" and n["layer"] == "hax" and n["depth"] == 1 for n in res["nodes"])
+    assert any(n["id"] == "trust-calibration" and n["layer"] == "hall" and n["depth"] == 1 for n in res["nodes"])
     deeper = layered.neighbors(mine, "calibrated-trust", depth=2)
-    assert any(n["layer"] == "hax" and n["kind"] == "paper" for n in deeper["nodes"])
+    assert any(n["layer"] == "hall" and n["kind"] == "paper" for n in deeper["nodes"])
     # From the upstream concept the way back leads to the local one.
-    back = layered.neighbors(mine, "trust-calibration", layer="local,hax", direction="in")
+    back = layered.neighbors(mine, "trust-calibration", layer="local,hall", direction="in")
     assert any(n["layer"] == "local" and n["id"] == "calibrated-trust" for n in back["nodes"])
 
 
@@ -177,15 +177,15 @@ def test_a_broadMatch_climbs_into_the_upstream_hierarchy(world):
     mine = world["mine"]
     put(mine, row("code-review-bots", "broadMatch", "human-ai-interaction"))
     res = layered.neighbors(mine, "code-review-bots", depth=2)
-    hax_nodes = {n["id"] for n in res["nodes"] if n["layer"] == "hax"}
-    assert {"human-ai-interaction", "trust-calibration", "developer-productivity"} <= hax_nodes
+    hall_nodes = {n["id"] for n in res["nodes"] if n["layer"] == "hall"}
+    assert {"human-ai-interaction", "trust-calibration", "developer-productivity"} <= hall_nodes
     p = layered.path(mine, "code-review-bots", "developer-productivity", max_depth=3)
     assert p["found"] and p["length"] == 2 and p["layer"] == "local"
     first, second = p["hops"]
-    assert first["relation"] == "skos:broadMatch" and (first["from_layer"], first["to_layer"]) == ("local", "hax")
-    assert second["relation"] == "parent-of" and second["layer"] == "hax"
-    assert [(n["layer"], n["id"]) for n in p["nodes"]] == [("local", "code-review-bots"), ("hax", "human-ai-interaction"),
-                                                            ("hax", "developer-productivity")]
+    assert first["relation"] == "skos:broadMatch" and (first["from_layer"], first["to_layer"]) == ("local", "hall")
+    assert second["relation"] == "parent-of" and second["layer"] == "hall"
+    assert [(n["layer"], n["id"]) for n in p["nodes"]] == [("local", "code-review-bots"), ("hall", "human-ai-interaction"),
+                                                            ("hall", "developer-productivity")]
 
 
 def test_neighbors_and_path_filter_mapping_edges_by_relation(world):
@@ -206,7 +206,7 @@ def test_layer_local_keeps_the_graph_inside_this_kb(world):
     assert {n["layer"] for n in res["nodes"]} == {"local"} and not any("dst_layer" in e for e in res["edges"])
     with pytest.raises(KBError, match="no node 'trust-calibration'"):
         layered.path(mine, "calibrated-trust", "trust-calibration", layer="local")
-    assert layered.path(mine, "calibrated-trust", "trust-calibration", layer="local,hax")["found"]
+    assert layered.path(mine, "calibrated-trust", "trust-calibration", layer="local,hall")["found"]
 
 
 def test_a_path_that_needs_no_mapping_is_the_same_with_one_present(world):
@@ -220,11 +220,11 @@ def test_a_path_that_needs_no_mapping_is_the_same_with_one_present(world):
 def test_a_mapping_whose_target_is_gone_from_the_mirror_is_skipped_not_followed(world):
     mine = world["mine"]
     store = Store(mine)
-    mappings.write_rows(store, "hax", [{"subject_id": "calibrated-trust", "predicate_id": "skos:closeMatch", "object_id": "gone",
+    mappings.write_rows(store, "hall", [{"subject_id": "calibrated-trust", "predicate_id": "skos:closeMatch", "object_id": "gone",
                                         "object_label": "Gone", "mapping_justification": "semapv:ManualMappingCuration",
                                         "mapping_date": "2026-10-16", "subject_type": "concept"}])
     # Written behind the gate, as a pull that deleted the target leaves it.
     (mine.root / "registry" / "mappings").mkdir(parents=True, exist_ok=True)
-    (mine.root / "registry" / "mappings" / "hax.json").write_text(json.dumps(mappings.read_rows(store, "hax")))
+    (mine.root / "registry" / "mappings" / "hall.json").write_text(json.dumps(mappings.read_rows(store, "hall")))
     res = layered.neighbors(mine, "calibrated-trust")
     assert not any(e["relation"].startswith("skos:") for e in res["edges"])

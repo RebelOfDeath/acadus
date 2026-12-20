@@ -1,6 +1,6 @@
 # Run format fixtures
 
-Cases for the run format in [`docs/run-format.md`](../../docs/run-format.md). The
+Cases for the run format in [`docs/agents/exp/run-format.md`](../../../docs/agents/exp/run-format.md). The
 acadus-exp tests run every case against the reference implementation
 (`acadus_exp.fingerprint`, `acadus_exp.runformat`) and the host helper. The Acadus
 plugin's tests are meant to run the same files against its Kotlin code. Every

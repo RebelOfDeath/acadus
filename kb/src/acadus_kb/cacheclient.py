@@ -40,7 +40,7 @@ MAX_TITLE = 400
 
 def server_root(url: str) -> str:
     """The server's base URL from `cache.url`. A hosted KB's address
-    (`https://host/kb/hax`) is accepted and cut back to the host, since the
+    (`https://host/kb/hall`) is accepted and cut back to the host, since the
     cache is the server's, not one KB's."""
     parts = urlsplit(url or "")
     if parts.scheme not in ("http", "https") or not parts.hostname:

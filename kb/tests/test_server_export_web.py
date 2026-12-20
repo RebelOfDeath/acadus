@@ -32,12 +32,12 @@ def hosted(tmp_path, db_url, golden_kb, debounce, remote):  # noqa: F811
     # Importing the KB notifies the exporter; let that timer fire (with no remote yet, so it pushes
     # nothing) before the remote is set, or a loaded machine fires it afterwards and pushes an extra time.
     assert o.srv.exporter.wait_idle(10)
-    o.admin.update_kb("test", "hax", export_remote=f"file://{remote}")
+    o.admin.update_kb("test", "hall", export_remote=f"file://{remote}")
     return o
 
 
 def team_note(o, text):
-    r = o.as_user(DAVE).put(f"/kb/hax/api/team-notes/{IDS['target']}", json={"text": text})
+    r = o.as_user(DAVE).put(f"/kb/hall/api/team-notes/{IDS['target']}", json={"text": text})
     assert r.status_code == 200, r.text
 
 
@@ -93,14 +93,14 @@ def test_a_team_notes_edit_reaches_the_remote_and_changes_inside_the_window_wait
         team_note(o, "first")
         assert timers.fire() <= 1.0, "the first change is pushed without waiting out more than one window"
         assert len(pushes) == 1
-        assert remote_head(remote) == git(o.folder("hax"), "rev-parse", "HEAD").strip()
+        assert remote_head(remote) == git(o.folder("hall"), "rev-parse", "HEAD").strip()
         for text in ("second", "third", "fourth"):
             team_note(o, text)
         assert len(pushes) == 1, "changes inside export.debounce_s do not push at once"
         assert len([t for t in timers.armed if t.live]) == 1, "the three edits share one timer"
         assert timers.fire() == 1.0, "that timer waits out the window"
         assert len(pushes) == 2, "one push covers the three edits"
-        local = git(o.folder("hax"), "rev-parse", "HEAD").strip()
+        local = git(o.folder("hall"), "rev-parse", "HEAD").strip()
         assert remote_head(remote) == local, "the last change is on the remote"
         assert "fourth" in subprocess.run(["git", "--git-dir", str(remote), "log", "-p", "-1", "main"],
                                           capture_output=True, text=True).stdout
@@ -113,17 +113,17 @@ def test_an_mcp_proposal_and_a_decision_export_too(tmp_path, db_url, server_env,
     remote = bare(tmp_path)
     o = hosted(tmp_path, db_url, golden_kb, 0.2, remote)
     try:
-        res = mcp_tool(o, CAROL, "/kb/hax/mcp", "propose", {
+        res = mcp_tool(o, CAROL, "/kb/hall/mcp", "propose", {
             "kind": "add-alias", "rationale": "same thing",
             "patch": {"kind": "concept", "pending_key": "x", "slug": "pull-request-triage", "aliases": ["PR triage"]}})
         assert o.srv.exporter.wait_idle(10)
-        assert remote_head(remote) == git(o.folder("hax"), "rev-parse", "HEAD").strip()
-        r = o.as_user(DAVE).post(f"/kb/hax/api/proposals/{res['proposal']}/reject", json={"note": "no"})
+        assert remote_head(remote) == git(o.folder("hall"), "rev-parse", "HEAD").strip()
+        r = o.as_user(DAVE).post(f"/kb/hall/api/proposals/{res['proposal']}/reject", json={"note": "no"})
         assert r.status_code == 200, r.text
         assert o.srv.exporter.wait_idle(10)
-        local = git(o.folder("hax"), "rev-parse", "HEAD").strip()
+        local = git(o.folder("hall"), "rev-parse", "HEAD").strip()
         assert remote_head(remote) == local
-        assert "reject" in git(o.folder("hax"), "log", "-1", "--format=%s")
+        assert "reject" in git(o.folder("hall"), "log", "-1", "--format=%s")
     finally:
         o.worker.shutdown(timeout=5)
         o.db.dispose()
@@ -144,9 +144,9 @@ def test_a_failed_push_is_audited_and_never_fails_the_request(tmp_path, db_url, 
     try:
         team_note(o, "will not push")
         assert o.srv.exporter.wait_idle(10)
-        assert o.srv.exporter.last["hax"]["status"] == "failed"
+        assert o.srv.exporter.last["hall"]["status"] == "failed"
         failed = [a for a in o.admin.list_audit() if a["action"] == "export.failed"]
-        assert failed and failed[0]["target"] == "hax"
+        assert failed and failed[0]["target"] == "hall"
     finally:
         o.worker.shutdown(timeout=5)
         o.db.dispose()
@@ -159,9 +159,9 @@ def test_shutdown_pushes_a_change_still_waiting_out_the_window(tmp_path, db_url,
         team_note(o, "one")
         assert o.srv.exporter.wait_idle(10) and len(pushes) == 1
         team_note(o, "two")
-        assert len(pushes) == 1 and remote_head(remote) != git(o.folder("hax"), "rev-parse", "HEAD").strip()
+        assert len(pushes) == 1 and remote_head(remote) != git(o.folder("hall"), "rev-parse", "HEAD").strip()
         o.srv.exporter.flush()
-        assert remote_head(remote) == git(o.folder("hax"), "rev-parse", "HEAD").strip()
+        assert remote_head(remote) == git(o.folder("hall"), "rev-parse", "HEAD").strip()
     finally:
         o.worker.shutdown(timeout=5)
         o.db.dispose()

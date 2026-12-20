@@ -1,7 +1,7 @@
 import type { JsonObject } from './json';
 import type { ArtifactDecl, ProducerTest } from './provenance';
 
-/** The lifecycle states of a run (`docs/run-format.md`, "Lifecycle"). Kotlin: `RunState`. */
+/** The lifecycle states of a run (`docs/agents/exp/run-format.md`, "Lifecycle"). Kotlin: `RunState`. */
 export const RunState = {
   QUEUED: 'queued',
   RUNNING: 'running',
@@ -85,7 +85,7 @@ export interface EnvironmentIdentity {
 }
 
 /**
- * A run record, version 2 of the format in acadus-exp's `docs/run-format.md`, with the wire names
+ * A run record, version 2 of the format in acadus-exp's `docs/agents/exp/run-format.md`, with the wire names
  * of the file (so `JSON.parse` output is this type and `JSON.stringify` writes it back). Keys that
  * a writer leaves out are optional; the key `timestamp` is always written, as `null` when unknown.
  * Readers and writers must keep keys this type does not name (the schema keeps them). A version 1

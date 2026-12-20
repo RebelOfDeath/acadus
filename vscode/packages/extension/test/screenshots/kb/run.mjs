@@ -8,7 +8,7 @@
 // the one of test/screenshots/run.mjs.
 //
 //   npm run build                                   (extension and webviews)
-//   node packages/extension/test/screenshots/kb/run.mjs [--theme light|dark|hc|all] [--only a,b] [--out docs/screenshots/kb]
+//   node packages/extension/test/screenshots/kb/run.mjs [--theme light|dark|hc|all] [--only a,b] [--out ../docs/images/vscode/kb]
 //
 // Needs the `code` binary (VSCODE_BIN overrides the macOS default), playwright-core, the acadus-kb CLI on the PATH
 // (or ACADUS_KB_BIN), and the repository root (ACADUS_REPO_ROOT, default the parent of the vscode folder).
@@ -48,7 +48,9 @@ const themes = {
 };
 const selected = arg('theme', 'all') === 'all' ? Object.keys(themes) : [arg('theme', 'all')];
 const only = arg('only', '');
-const outDir = path.resolve(arg('out', path.join(repoRoot, 'docs', 'screenshots', 'kb')));
+const outDir = path.resolve(
+  arg('out', path.join(repoRoot, '..', 'docs', 'images', 'vscode', 'kb')),
+);
 const bin = process.env.VSCODE_BIN ?? '/Applications/Visual Studio Code.app/Contents/MacOS/Code';
 const kbBin = process.env.ACADUS_KB_BIN ?? 'acadus-kb';
 mkdirSync(outDir, { recursive: true });

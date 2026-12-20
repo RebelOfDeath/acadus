@@ -20,7 +20,7 @@ import java.nio.file.Files
 
 /**
  * Opt-in (`./gradlew expIntegrationTest --tests '*TrajectoryExpIntegrationTest'`; the class name ends in
- * `ExpIntegrationTest`, so `check` skips it): the worked example of `docs/vision.md` on a scratch project, with the
+ * `ExpIntegrationTest`, so `check` skips it): the worked example of `docs/agents/project/vision.md` on a scratch project, with the
  * real acadus-exp and the real acadus-kb and a FAKE agent engine, so nothing calls a model and nothing costs money.
  *
  * An idea in a scratch knowledge base (grounded in a paper when the knowledge base has one), a plan, an

@@ -192,7 +192,7 @@ class FingerprintServiceTest : BasePlatformTestCase() {
     }
 
     fun testJsonSelectorExtractAcceptsJsonPrefix() {
-        // "json:" is the prefix used by docs/artifacts.md, docs/manifest.md,
+        // "json:" is the prefix used by docs/agents/manuscript/artifacts.md, docs/agents/manuscript/manifest.md,
         // and the project scaffolder's generated manifest — must resolve the same as "$.".
         assertEquals("0.924", JsonSelector.extract("""{"accuracy": 0.924}""", "json:.accuracy"))
         assertEquals("hello", JsonSelector.extract("""{"a": {"b": "hello"}}""", "json:.a.b"))

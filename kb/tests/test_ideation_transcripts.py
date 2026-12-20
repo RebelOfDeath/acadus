@@ -433,7 +433,7 @@ def test_a_git_tracked_file_in_transcripts_fails_validate_and_importing_never_st
 def test_an_import_of_a_folder_without_git_copies_no_private_folder_and_writes_the_ignore_line(hx, tmp_path):       # noqa: F811
     import shutil
     src = tmp_path / "nogit"
-    shutil.copytree(hx.folder("hax"), src, ignore=shutil.ignore_patterns(".git", ".acadus-kb"))
+    shutil.copytree(hx.folder("hall"), src, ignore=shutil.ignore_patterns(".git", ".acadus-kb"))
     (src / "transcripts" / "t1").mkdir(parents=True)
     (src / "transcripts" / "t1" / "raw.vtt").write_text("WEBVTT RAW-SECRET\n")
     gi = src / ".gitignore"
@@ -499,15 +499,15 @@ def test_no_core_route_serves_the_raw_text(ikb, run, tmp_path):
 
 
 def test_a_snapshot_never_holds_the_folder_even_when_it_is_committed(hx, tmp_path):                  # noqa: F811
-    hx.admin.add_grant("test", "hax", "user", ERIN, "contributor")
-    folder = hx.folder("hax")
+    hx.admin.add_grant("test", "hall", "user", ERIN, "contributor")
+    folder = hx.folder("hall")
     (folder / "transcripts" / "t1").mkdir(parents=True)
     (folder / "transcripts" / "t1" / "review.json").write_text('{"secret": "' + SECRET + '"}')
     (folder / "memos").mkdir(exist_ok=True)
     git(folder, "add", "-f", "-A")
     git(folder, "commit", "-qm", "forced")
     assert "transcripts/t1/review.json" in git(folder, "ls-files")
-    r = hx.as_user(BOB).get("/kb/hax/api/snapshot")
+    r = hx.as_user(BOB).get("/kb/hall/api/snapshot")
     assert r.status_code == 200
     names = tarfile.open(fileobj=io.BytesIO(r.content)).getnames()
     assert not any(n.startswith("transcripts") for n in names) and any(n.startswith("papers") for n in names)
@@ -532,12 +532,12 @@ def test_the_web_model_pass_streams_its_run_like_a_turn_and_a_plan_answers_at_on
 
 def test_the_hosted_model_pass_takes_a_run_slot_and_needs_the_servers_model_key(hx):                      # noqa: F811
     from acadus_kb.server import hosting
-    root = hosting.kb_folder(hx.cfg, "hax")
+    root = hosting.kb_folder(hx.cfg, "hall")
     cfg = root / "acadus-kb.toml"
     cfg.write_text(cfg.read_text() + "\n[ideation]\ntranscript_redact_model = true\n")
     carol = hx.as_user(CAROL)
     tid = upload(carol).json()["transcript"]
-    url = f"/kb/hax{PREFIX}/transcripts/{tid}/suggest"
+    url = f"/kb/hall{PREFIX}/transcripts/{tid}/suggest"
     assert carol.post(url, json={"plan": True}).status_code == 200, "a plan needs neither"
     r = carol.post(url, json={})
     assert r.status_code == 400 and "model key" in r.json()["error"], r.text
@@ -559,13 +559,13 @@ def test_the_hosted_model_pass_takes_a_run_slot_and_needs_the_servers_model_key(
 # Who may review ----------------------------------------------------------------------------------------------
 
 def upload(client, text=VTT, **form):
-    return client.post(f"/kb/hax{PREFIX}/transcripts", files={"file": ("m.vtt", text.encode(), "text/vtt")}, data=form)
+    return client.post(f"/kb/hall{PREFIX}/transcripts", files={"file": ("m.vtt", text.encode(), "text/vtt")}, data=form)
 
 
 def test_on_the_server_only_the_importer_and_a_maintainer_review_publish_or_discard(hx):                # noqa: F811
-    hx.admin.add_grant("test", "hax", "user", ERIN, "contributor")
+    hx.admin.add_grant("test", "hall", "user", ERIN, "contributor")
     carol, erin, dave, bob = (hx.as_user(u) for u in (CAROL, ERIN, DAVE, BOB))
-    base = f"/kb/hax{PREFIX}/transcripts"
+    base = f"/kb/hall{PREFIX}/transcripts"
     r = upload(carol, title="Carol's meeting")
     assert r.status_code == 200, r.text
     tid = r.json()["transcript"]
@@ -596,17 +596,17 @@ def test_on_the_server_only_the_importer_and_a_maintainer_review_publish_or_disc
     r = carol.post(f"{base}/{tid}/publish", json={"participants_agreed": True})
     assert r.status_code == 200, r.text
     sid = r.json()["session"]
-    kb = KB(hx.folder("hax"))
+    kb = KB(hx.folder("hall"))
     fm = front(kb, sid)
     assert fm["consent"]["by"] == CAROL and fm["source"]["imported_by"] == CAROL and fm["turns"][1]["speaker"] == "external-1"
-    assert not (hx.folder("hax") / "transcripts" / tid).exists()
-    assert f"sessions/{sid}.md" in git(hx.folder("hax"), "show", "--stat", "--format=", "HEAD") or sid in git(hx.folder("hax"), "log", "-3", "--stat")
-    assert SECRET not in git(hx.folder("hax"), "log", "-p", "--all")
+    assert not (hx.folder("hall") / "transcripts" / tid).exists()
+    assert f"sessions/{sid}.md" in git(hx.folder("hall"), "show", "--stat", "--format=", "HEAD") or sid in git(hx.folder("hall"), "log", "-3", "--stat")
+    assert SECRET not in git(hx.folder("hall"), "log", "-p", "--all")
     # a maintainer discards someone else's transcript
     other = upload(carol).json()["transcript"]
     assert erin.post(f"{base}/{other}/discard", json={}).status_code == 400
     assert dave.post(f"{base}/{other}/discard", json={}).status_code == 200
-    assert not (hx.folder("hax") / "transcripts" / other).exists()
+    assert not (hx.folder("hall") / "transcripts" / other).exists()
 
 
 def test_sharing_may_names_the_transcript_actions(ikb, run, tmp_path):
@@ -902,10 +902,10 @@ def test_the_transcripts_tool_lists_status_and_never_text_and_extraction_is_a_co
 
 
 def test_over_hosted_mcp_a_reader_has_no_extraction_and_listing_is_per_person(hx):                    # noqa: F811
-    hx.admin.add_grant("test", "hax", "user", ERIN, "contributor")
+    hx.admin.add_grant("test", "hall", "user", ERIN, "contributor")
     carol = hx.as_user(CAROL)
     tid = upload(carol).json()["transcript"]
-    url = "/kb/hax/mcp"
+    url = "/kb/hall/mcp"
     mine = mcp_tool(hx, CAROL, url, "transcripts", {})
     assert [r["id"] for r in mine["transcripts"]] == [tid] and SECRET not in json.dumps(mine)
     assert mcp_tool(hx, ERIN, url, "transcripts", {})["transcripts"] == []
@@ -1136,17 +1136,17 @@ def test_a_hosted_kb_that_enables_nothing_keeps_its_own_transcripts_folder_in_it
 
 
 def test_a_stale_cached_snapshot_is_replaced_when_its_tag_no_longer_matches(hx):                       # noqa: F811
-    folder = hx.folder("hax")
-    first = hx.as_user(BOB).get("/kb/hax/api/snapshot")
+    folder = hx.folder("hall")
+    first = hx.as_user(BOB).get("/kb/hall/api/snapshot")
     assert first.status_code == 200 and first.headers["etag"].count("-") == 0
     (folder / "transcripts" / "t1").mkdir(parents=True)
     (folder / "transcripts" / "t1" / "review.json").write_text('{"secret": "x"}')
     git(folder, "add", "-f", "-A")
     git(folder, "commit", "-qm", "oops")
-    second = hx.as_user(BOB).get("/kb/hax/api/snapshot")
+    second = hx.as_user(BOB).get("/kb/hall/api/snapshot")
     assert second.headers["etag"].count("-") == 1 and second.headers["etag"] != first.headers["etag"]
     assert not any(n.startswith("transcripts") for n in tarfile.open(fileobj=io.BytesIO(second.content)).getnames())
-    names = [p.name for p in (hx.cfg.snapshots_dir / "hax").iterdir()]
+    names = [p.name for p in (hx.cfg.snapshots_dir / "hall").iterdir()]
     assert len(names) == 1 and names[0].count("-") == 1
 
 
@@ -1280,7 +1280,7 @@ def test_contributing_an_idea_drawn_from_a_transcript_sends_a_note_and_no_transc
     sid = meeting(run, tmp_path, n=4)
     (filed,) = run("ideation", "transcript", "extract", sid)["suggested"]
     iid = run("ideation", "accept", filed["proposal"])["applied"]["idea"]
-    body, info = contribute.build(ikb, iid, SimpleNamespace(name="hax"))
+    body, info = contribute.build(ikb, iid, SimpleNamespace(name="hall"))
     blob = json.dumps({"body": body, "info": info}, ensure_ascii=False)
     assert body["conversation"] is True and info["conversation_note"]
     assert "Remark number" not in blob and sid not in blob and "external-1" not in blob and BOTS not in blob

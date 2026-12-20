@@ -352,7 +352,7 @@ describe('The knowledge base, the trajectory and the implementation flow', () =>
       const toml = await readFile(rel('literature', 'acadus-kb.toml'), 'utf8');
       assert.match(
         toml,
-        new RegExp(`url = "${server.url.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&')}/kb/hax"`),
+        new RegExp(`url = "${server.url.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&')}/kb/hall"`),
       );
       assert.ok(mentions('Subscribed to 1 knowledge base(s), unsubscribed from 0.'));
       const keys = getExtension().exports.shell.contextKeys;
@@ -365,7 +365,7 @@ describe('The knowledge base, the trajectory and the implementation flow', () =>
       window.messages.length = 0;
       await vscode.commands.executeCommand('acadus.knowledgeBase.pull');
       assert.ok(
-        mentions('Literature Knowledge Base: Pull finished.\nhax: pulled'),
+        mentions('Literature Knowledge Base: Pull finished.\nhall: pulled'),
         texts().join('\n'),
       );
     });
@@ -373,23 +373,23 @@ describe('The knowledge base, the trajectory and the implementation flow', () =>
     it('Open Subscribed Knowledge Base opens its own tab with the token on the server requests only', async function () {
       this.timeout(60_000);
       await vscode.commands.executeCommand('acadus.knowledgeBase.openHosted');
-      await waitFor(() => labels().includes('Knowledge Base: hax'), 20_000);
+      await waitFor(() => labels().includes('Knowledge Base: hall'), 20_000);
       const hosted = {
         server: server.url,
-        slug: 'hax',
-        name: 'hax',
+        slug: 'hall',
+        name: 'hall',
       };
       const tab = runtime().tabs.controllerFor(workspace, hosted);
       assert.ok(tab);
       await waitFor(() => tab.tabState.phase === 'ready', 30_000);
       assert.equal(tab.isHosted, true);
-      assert.equal(tab.browserUrl(), `${server.url}/kb/hax/`);
+      assert.equal(tab.browserUrl(), `${server.url}/kb/hall/`);
       const url = new URL(tab.tabState.src ?? '');
       await fetch(`${url.origin}${url.pathname}api/ping`);
-      assert.equal(server.requests.at(-1), `/kb/hax/api/ping Bearer ${FAKE_KB_TOKEN}`);
+      assert.equal(server.requests.at(-1), `/kb/hall/api/ping Bearer ${FAKE_KB_TOKEN}`);
       // Opening the same one again does not add a tab.
       await vscode.commands.executeCommand('acadus.knowledgeBase.openHosted');
-      assert.equal(labels().filter((label) => label === 'Knowledge Base: hax').length, 1);
+      assert.equal(labels().filter((label) => label === 'Knowledge Base: hall').length, 1);
     });
 
     it('Sign Out removes the token, and opening the knowledge base again says the person is signed out', async function () {
@@ -410,8 +410,8 @@ describe('The knowledge base, the trajectory and the implementation flow', () =>
       await vscode.commands.executeCommand('acadus.knowledgeBase.openHosted');
       const tab = runtime().tabs.controllerFor(workspace, {
         server: server.url,
-        slug: 'hax',
-        name: 'hax',
+        slug: 'hall',
+        name: 'hall',
       });
       assert.ok(tab);
       await waitFor(() => tab.tabState.phase === 'failed', 20_000);

@@ -111,7 +111,7 @@ describe('Open Knowledge Base (KB-27)', () => {
         commandPrefix: [],
         remoteRoot: '',
         serverUrl: 'https://kb.example.org',
-        serverSlug: 'hax',
+        serverSlug: 'hall',
       }),
       tool: () => Promise.reject(new Error('must not be asked')),
     });
@@ -434,7 +434,7 @@ describe('Add to Knowledge Base (KB-31)', () => {
 
 describe('Pull Subscribed Knowledge Bases (KB-29)', () => {
   const pulls: UpstreamPull[] = [
-    { name: 'hax', status: 'pulled', reason: undefined, papers: 3, concepts: 10 },
+    { name: 'hall', status: 'pulled', reason: undefined, papers: 3, concepts: 10 },
     {
       name: 'lab',
       status: 'stale',
@@ -456,7 +456,7 @@ describe('Pull Subscribed Knowledge Bases (KB-29)', () => {
     await pullKnowledgeBases(recordedEnvironment(workspace));
     expect(prompts.callsOf('notify')[0]?.args).toMatchObject({
       level: 'info',
-      message: `${TITLE}Pull finished.\nhax: pulled`,
+      message: `${TITLE}Pull finished.\nhall: pulled`,
     });
   });
 
@@ -468,7 +468,7 @@ describe('Pull Subscribed Knowledge Bases (KB-29)', () => {
     await pullKnowledgeBases(recordedEnvironment(workspace));
     expect(prompts.callsOf('notify')[0]?.args).toMatchObject({
       level: 'warning',
-      message: `${TITLE}Pull did not finish for every subscription.\nhax: pulled\nlab: stale (server answered 401)`,
+      message: `${TITLE}Pull did not finish for every subscription.\nhall: pulled\nlab: stale (server answered 401)`,
     });
   });
 
@@ -488,11 +488,11 @@ describe('Pull Subscribed Knowledge Bases (KB-29)', () => {
     await t.kb.create();
     await writeFile(
       path.join(t.root, 'literature', 'acadus-kb.toml'),
-      '[kb]\nname = "t"\n\n[[upstreams]]\nname = "hax"\npath = "/x"\n',
+      '[kb]\nname = "t"\n\n[[upstreams]]\nname = "hall"\npath = "/x"\n',
     );
     await pullKnowledgeBases(recordedEnvironment(t.workspace));
     expect(messages(t.prompts)[0]).toMatch(
-      /^Literature Knowledge Base: Pull finished\.\nhax: pulled/,
+      /^Literature Knowledge Base: Pull finished\.\nhall: pulled/,
     );
   });
 });
@@ -511,7 +511,7 @@ describe('Connect Agents to Knowledge Base (KB-32)', () => {
 
 describe('Open Subscribed Knowledge Base (KB-28)', () => {
   const hosted = [
-    { server: 'https://kb.example.org', slug: 'hax', name: 'hax' },
+    { server: 'https://kb.example.org', slug: 'hall', name: 'hall' },
     { server: 'https://kb.example.org', slug: 'lab', name: 'lab' },
   ];
 
@@ -537,7 +537,7 @@ describe('Open Subscribed Knowledge Base (KB-28)', () => {
     await openHostedKnowledgeBase(env);
     const items = prompts.callsOf('pick')[0]?.args as { label: string }[];
     expect(items.map((i) => i.label)).toEqual([
-      'hax (https://kb.example.org/kb/hax)',
+      'hall (https://kb.example.org/kb/hall)',
       'lab (https://kb.example.org/kb/lab)',
     ]);
     expect(env.tabs).toEqual([{ route: '', hosted: hosted[1] }]);

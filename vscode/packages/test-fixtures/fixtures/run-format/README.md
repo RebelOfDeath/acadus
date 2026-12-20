@@ -6,7 +6,7 @@ commit that changed them. The Kotlin plugin carries the same copy in `src/test/t
 (acadus-plugin at commit `d4e8d2c554e97595ad9cffeceaa1f28d2b5257ac`); the two copies were compared and are
 identical. acadus-exp has no further cases: its `generate.py` and `kotlin-check/` are tools that stay there.
 
-The specification is acadus-exp's `docs/run-format.md`. Do not edit these files. To update them, regenerate in
+The specification is acadus-exp's `docs/agents/exp/run-format.md`. Do not edit these files. To update them, regenerate in
 acadus-exp, copy the folders again, and put the new commit above.
 
 | Folder or file | Case format |

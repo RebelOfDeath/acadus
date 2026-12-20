@@ -24,7 +24,7 @@ import java.io.File
 enum class ExportVersion(val format: String) {
     /** The first format: what acadus-kb before its `/2` support reads. */
     V1("acadus-run/1"),
-    /** A superset of [V1]: the run's runner, state, environment, and params, and the fingerprint's version and patch hash (`docs/run-format.md` in acadus-exp). */
+    /** A superset of [V1]: the run's runner, state, environment, and params, and the fingerprint's version and patch hash (`docs/agents/exp/run-format.md` in acadus-exp). */
     V2("acadus-run/2");
 
     companion object {
@@ -33,8 +33,8 @@ enum class ExportVersion(val format: String) {
 }
 
 /**
- * The `acadus-run` file: what acadus-kb reads to record a result (see docs/ideation.md in
- * acadus-kb and `docs/run-format.md` in acadus-exp). An `/1` export leaves out the keys that
+ * The `acadus-run` file: what acadus-kb reads to record a result (see docs/agents/kb/ideation.md in
+ * acadus-kb and `docs/agents/exp/run-format.md` in acadus-exp). An `/1` export leaves out the keys that
  * only `/2` has, which are null here.
  */
 @Serializable
@@ -108,7 +108,7 @@ data class ExportFingerprint(
 /** A run that cannot be exported; the message says why and what to do, [code] is the stable reason (see [ExportRefusal]). */
 class RunExportException(message: String, val code: String = ExportRefusal.UNKNOWN) : Exception(message)
 
-/** The stable codes of a refused export, as `docs/run-format.md` lists them, plus the two for a run id that names nothing. */
+/** The stable codes of a refused export, as `docs/agents/exp/run-format.md` lists them, plus the two for a run id that names nothing. */
 object ExportRefusal {
     const val INVALID_NAME = "invalid-name"
     const val NOT_FINISHED = "not-finished"
@@ -234,7 +234,7 @@ class RunExportService(private val project: Project) {
 
         /**
          * Builds the export of [record] in [version], whose file is `<[fileId]>.json`. The checks run
-         * in the order of `docs/run-format.md`, and the first to fail throws a [RunExportException]
+         * in the order of `docs/agents/exp/run-format.md`, and the first to fail throws a [RunExportException]
          * with that refusal's code: an id outside the name rule, a run that has not finished, a record
          * without the fingerprint (written before runs recorded it), a path that is absolute or
          * leaves the project, too many artifacts, inputs, or tests, no script, and a commit that is

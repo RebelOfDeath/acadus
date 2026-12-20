@@ -357,8 +357,8 @@ Compose](deployment.md#local-org-server-with-docker-compose)). Without
 Docker, `pip install 'acadus-kb[server]'`, `acadus-kb server init`, and
 `acadus-kb serve server` run it against SQLite ([The org server](server.md#install-and-start)).
 
-For a cluster, `deploy/k8s/` holds kustomize manifests for the `hax` namespace:
-`kubectl kustomize deploy/k8s/overlays/hax` renders them, and [Org server on
+For a cluster, `deploy/k8s/` holds kustomize manifests for the `hall` namespace:
+`kubectl kustomize deploy/k8s/overlays/hall` renders them, and [Org server on
 Kubernetes](deployment.md#org-server-on-kubernetes) covers the Google OAuth
 client, the secrets, the exposure choice, upgrades, and backups.
 

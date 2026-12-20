@@ -7,7 +7,7 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 
 /**
- * A run record, version 2 of the format specified in acadus-exp's `docs/run-format.md`. A file
+ * A run record, version 2 of the format specified in acadus-exp's `docs/agents/exp/run-format.md`. A file
  * without `schema_version` is version 1; every field it has keeps its name, and the fields added
  * since read with the defaults below, so the same class decodes both. [RunRecords] reads a file
  * (which also fills what needs the file name) and writes it back atomically.
@@ -113,7 +113,7 @@ data class EnvironmentIdentity(
     val details: JsonObject? = null
 )
 
-/** The lifecycle states of a run (`docs/run-format.md`, "Lifecycle"). */
+/** The lifecycle states of a run (`docs/agents/exp/run-format.md`, "Lifecycle"). */
 object RunState {
     const val QUEUED = "queued"
     const val RUNNING = "running"

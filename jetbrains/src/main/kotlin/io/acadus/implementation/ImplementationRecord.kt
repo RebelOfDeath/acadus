@@ -20,7 +20,7 @@ data class RecordCheck(val check: String, val status: String, val message: Strin
 
 /**
  * `.acadus/implementations/<id>.json`, format `acadus-implementation/1`, which acadus-exp owns
- * (its `docs/implementations.md`). The file name is `<id>.json`. A running record has a null
+ * (its `docs/agents/exp/implementations.md`). The file name is `<id>.json`. A running record has a null
  * [headCommit] and a null [endedAt]; a done one has both.
  */
 @OptIn(ExperimentalSerializationApi::class)

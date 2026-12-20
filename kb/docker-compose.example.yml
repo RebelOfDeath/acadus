@@ -1,6 +1,6 @@
 # One knowledge base, running continuously: the web UI on 127.0.0.1:8421 and
 # the MCP server through `docker exec`. Copy this file into the knowledge
-# base folder, create .env next to it (see docs/deployment.md), then run
+# base folder, create .env next to it (see docs/agents/kb/deployment.md), then run
 #   docker compose up -d --build
 # and open http://127.0.0.1:8421/?token=<ACADUS_WEB_TOKEN> once per browser.
 name: my-kb

@@ -22,7 +22,7 @@ export function formattedValueOf(artifact: ArtifactDecl, bytes: Uint8Array): str
 }
 
 /**
- * The output hash of one artifact (`docs/run-format.md`, "Outputs hash"): the hash of the file's bytes for a figure
+ * The output hash of one artifact (`docs/agents/exp/run-format.md`, "Outputs hash"): the hash of the file's bytes for a figure
  * or a value without a selector, the hash of the UTF-8 bytes of the formatted value for a value with one. `null` when
  * the file does not exist (`bytes` is `null`), the selector finds nothing, or the format is outside the fixed set.
  * Kotlin: `OutputHash.of`.

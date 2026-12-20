@@ -20,7 +20,7 @@ groups, knowledge bases, and roles fit together, with an example.
   contains projects. Membership is direct: being in a project group does not
   make you a member of the team above it.
 - A **knowledge base** on the server has a short name (its slug, such as
-  `hax`), a kind, and a list of grants.
+  `hall`), a kind, and a list of grants.
 - A **grant** gives a role on one knowledge base to a person, to a group, or
   to the whole organization (`org`).
 - A grant to a group reaches everyone in that group **and everyone in the
@@ -76,8 +76,8 @@ groups mirror the organization chart:
 ```
 research                      the whole research division
 ├── se-research               software engineering research
-│   └── hax                   the HAX team
-│       └── hax-copilot-study a project inside HAX
+│   └── hall                   the HALL team
+│       └── hall-copilot-study a project inside HALL
 └── ml-research               machine learning research
     └── ml4se                 the ML4SE team
 ```
@@ -86,8 +86,8 @@ The people:
 
 | Person | Direct member of |
 |---|---|
-| alice | `hax` (she also maintains the HAX knowledge base) |
-| bob | `hax-copilot-study` |
+| alice | `hall` (she also maintains the HALL knowledge base) |
+| bob | `hall-copilot-study` |
 | carol | `ml4se` |
 | dave | `research` |
 | erin | nothing (an email outside the allowed domain cannot sign in at all) |
@@ -97,14 +97,14 @@ The knowledge bases and their grants:
 | Knowledge base | Kind | Grants |
 |---|---|---|
 | `research-commons` | shared | `org`: reader; alice: maintainer |
-| `hax` | shared | group `hax`: contributor; alice: maintainer |
-| `hax-copilot-study` | shared | group `hax-copilot-study`: contributor; group `se-research`: reader |
+| `hall` | shared | group `hall`: contributor; alice: maintainer |
+| `hall-copilot-study` | shared | group `hall-copilot-study`: contributor; group `se-research`: reader |
 | `ml4se` | shared | group `ml4se`: maintainer |
 | `u-alice` | personal | alice: owner |
 
 What each person gets:
 
-| | research-commons | hax | hax-copilot-study | ml4se | u-alice |
+| | research-commons | hall | hall-copilot-study | ml4se | u-alice |
 |---|---|---|---|---|---|
 | alice | maintainer | maintainer | reader | none | owner |
 | bob | reader | contributor | contributor | none | none |
@@ -114,13 +114,13 @@ What each person gets:
 Why:
 
 - Everyone who can sign in reads `research-commons` through the `org` grant.
-- bob is in `hax-copilot-study`, which sits below `hax`, so the grant to the
-  `hax` group reaches him: he contributes to `hax`.
-- alice is in `hax`, which sits below `se-research`, so the `se-research`
-  grant on `hax-copilot-study` makes her a reader there. The project's
+- bob is in `hall-copilot-study`, which sits below `hall`, so the grant to the
+  `hall` group reaches him: he contributes to `hall`.
+- alice is in `hall`, which sits below `se-research`, so the `se-research`
+  grant on `hall-copilot-study` makes her a reader there. The project's
   contributor grant is for the project group, and it does not reach up to
   her.
-- dave is a member of `research` itself. Grants to groups below it (`hax`,
+- dave is a member of `research` itself. Grants to groups below it (`hall`,
   `ml4se`) do not reach him, because grants only flow downward.
 - A KB someone cannot read does not exist for them: its address answers
   "not found", exactly like a KB that was never created.
@@ -130,13 +130,13 @@ Setting this up with the admin CLI:
 ```sh
 acadus-kb server group add research
 acadus-kb server group add se-research --parent research
-acadus-kb server group add hax --parent se-research
-acadus-kb server group add hax-copilot-study --parent hax
+acadus-kb server group add hall --parent se-research
+acadus-kb server group add hall-copilot-study --parent hall
 acadus-kb server group add ml-research --parent research
 acadus-kb server group add ml4se --parent ml-research
 
-acadus-kb server group add-member hax alice@example.org
-acadus-kb server group add-member hax-copilot-study bob@example.org
+acadus-kb server group add-member hall alice@example.org
+acadus-kb server group add-member hall-copilot-study bob@example.org
 acadus-kb server group add-member ml4se carol@example.org
 acadus-kb server group add-member research dave@example.org
 
@@ -144,13 +144,13 @@ acadus-kb server kb create research-commons --name "Research commons"
 acadus-kb server grant add research-commons reader --org
 acadus-kb server grant add research-commons maintainer --user alice@example.org
 
-acadus-kb server kb create hax --name HAX --owner roham@example.org
-acadus-kb server grant add hax contributor --group hax
-acadus-kb server grant add hax maintainer --user alice@example.org
+acadus-kb server kb create hall --name HALL --owner roham@example.org
+acadus-kb server grant add hall contributor --group hall
+acadus-kb server grant add hall maintainer --user alice@example.org
 
-acadus-kb server kb create hax-copilot-study --name "HAX Copilot study"
-acadus-kb server grant add hax-copilot-study contributor --group hax-copilot-study
-acadus-kb server grant add hax-copilot-study reader --group se-research
+acadus-kb server kb create hall-copilot-study --name "HALL Copilot study"
+acadus-kb server grant add hall-copilot-study contributor --group hall-copilot-study
+acadus-kb server grant add hall-copilot-study reader --group se-research
 
 acadus-kb server kb create ml4se --name ML4SE
 acadus-kb server grant add ml4se maintainer --group ml4se
@@ -159,8 +159,8 @@ acadus-kb server kb create u-alice --kind personal --owner alice@example.org
 ```
 
 Changes apply on the next request: when bob leaves the project
-(`server group remove-member hax-copilot-study bob@example.org`), his next
-request to `hax` and `hax-copilot-study` answers "not found"; he still reads
+(`server group remove-member hall-copilot-study bob@example.org`), his next
+request to `hall` and `hall-copilot-study` answers "not found"; he still reads
 `research-commons`.
 
 ## Bringing an existing knowledge base
@@ -169,7 +169,7 @@ A person who has built a knowledge base on their laptop can have an admin
 import it as the team's:
 
 ```sh
-acadus-kb server kb create hax --from-folder /imports/alice-kb --owner alice@example.org
+acadus-kb server kb create hall --from-folder /imports/alice-kb --owner alice@example.org
 ```
 
 The server clones the folder, converts it to a shared knowledge base, and
@@ -231,7 +231,7 @@ A card costs a model call, and the first person to card a paper pays. The
 server keeps every card in one cache, so a paper that any team carded is not
 paid for again by another. Take two teams with different vocabularies:
 
-- alice, who maintains `hax`, adds a paper. The server-run job cards it, and
+- alice, who maintains `hall`, adds a paper. The server-run job cards it, and
   publishes the card with alice as the producer.
 - carol, who maintains `ml4se`, adds the same paper. The job finds the card in
   the cache, checks its quotes against the text carol's knowledge base fetched,
@@ -239,7 +239,7 @@ paid for again by another. Take two teams with different vocabularies:
 
 Each knowledge base resolves the card against its own registry. `ml4se` has a
 concept "Reliance calibration" that the card's "Trust calibration" resolves
-to; `hax` has no such concept, so there the candidate waits in pending. The two
+to; `hall` has no such concept, so there the candidate waits in pending. The two
 knowledge bases share nothing but the card. The ledger records that alice paid
 and that carol saved the same amount.
 
@@ -299,13 +299,13 @@ address and the variable that holds your personal access token, or with the
 path of a shared folder. Then:
 
 ```sh
-acadus-kb contribute paper pan2024losttranslation-crf7kd --to hax --plan   # prints what would be sent, sends nothing
-acadus-kb contribute paper pan2024losttranslation-crf7kd --to hax
-acadus-kb contribute paper pan2024losttranslation-crf7kd --to hax --team-notes --pdf ~/papers/pan2024.pdf
-acadus-kb contribute concept calibrated-trust --to hax
-acadus-kb contribute challenge over-reliance-on-assistants --to hax
-acadus-kb contributions                     # what you sent and what became of it; --to hax for one upstream
-acadus-kb ideation contribute IDEA_ID --to hax --plan   # an idea, when the extension is enabled in both knowledge bases
+acadus-kb contribute paper pan2024losttranslation-crf7kd --to hall --plan   # prints what would be sent, sends nothing
+acadus-kb contribute paper pan2024losttranslation-crf7kd --to hall
+acadus-kb contribute paper pan2024losttranslation-crf7kd --to hall --team-notes --pdf ~/papers/pan2024.pdf
+acadus-kb contribute concept calibrated-trust --to hall
+acadus-kb contribute challenge over-reliance-on-assistants --to hall
+acadus-kb contributions                     # what you sent and what became of it; --to hall for one upstream
+acadus-kb ideation contribute IDEA_ID --to hall --plan   # an idea, when the extension is enabled in both knowledge bases
 ```
 
 To a server (`url` upstream) the contribution goes to
@@ -447,46 +447,46 @@ local port. The org differs from the example above in a few grants:
 
 | Knowledge base | Grants in the test |
 |---|---|
-| `research-commons` | `org`: reader; group `research`: contributor; alice and carol: maintainer. It reads `hax` in place as an upstream |
-| `hax` | group `hax`: contributor; alice: maintainer |
+| `research-commons` | `org`: reader; group `research`: contributor; alice and carol: maintainer. It reads `hall` in place as an upstream |
+| `hall` | group `hall`: contributor; alice: maintainer |
 | `ml4se` | group `ml4se`: maintainer |
-| `hax-copilot-study` | group `hax-copilot-study`: contributor; group `se-research`: reader |
+| `hall-copilot-study` | group `hall-copilot-study`: contributor; group `se-research`: reader |
 | `u-alice` | personal, alice: owner |
 
-bob is a member of both `hax` and `hax-copilot-study`, and he also keeps a
-knowledge base on his laptop (a folder) that subscribes to `hax` and
+bob is a member of both `hall` and `hall-copilot-study`, and he also keeps a
+knowledge base on his laptop (a folder) that subscribes to `hall` and
 `research-commons` with his token.
 
 What the test checks, in order:
 
 1. alice, bob, carol, and dave sign in and see the roles the nesting gives
    them; erin (another domain) is refused and gets no account. Removing carol
-   from `ml4se` and bob from `hax-copilot-study` changes their access on the
+   from `ml4se` and bob from `hall-copilot-study` changes their access on the
    next request.
-2. alice drops three PDFs on `hax`; the sync job cards them on the server's key,
+2. alice drops three PDFs on `hall`; the sync job cards them on the server's key,
    pushes to the export remote, and publishes the cards with alice as producer.
 3. carol adds one of them to `ml4se`: an exact cache hit, no card call, and
    the ledger credits the saving to carol and the card to alice.
-4. dave adds the arXiv v2 of a `hax` paper to `research-commons` (`verify`): an
+4. dave adds the arXiv v2 of a `hall` paper to `research-commons` (`verify`): an
    `arxiv-version` near hit whose quotes all survive, reused with no model call.
    A journal version with a DOI is a `preprint-published` near hit that waits as
    a `reuse-card` proposal, which carol approves. The same v2 in
-   `hax-copilot-study` (`ask`) waits for a decision.
+   `hall-copilot-study` (`ask`) waits for a decision.
 5. On his laptop, bob cards two papers, pulls, marks upstream papers read,
    writes notes on an upstream and a local paper, runs `mappings suggest`,
    approves a `map-concept`, finds an upstream concept through the mapping,
    copies a paper with its card from the mirror, and asks a question that reads
    both layers.
-6. bob contributes a paper (without `--team-notes`) and a concept to `hax`; he
+6. bob contributes a paper (without `--team-notes`) and a concept to `hall`; he
    cannot approve them, alice does, and his next pull writes the `exactMatch`.
-7. alice and bob mark the same `hax` paper differently and write notes, and ask
+7. alice and bob mark the same `hall` paper differently and write notes, and ask
    a question each. Every GET route of the hosted API, the MCP tools `get`,
    `queue`, `mark`, `sql`, and `search`, search, Ask history, and the snapshot
    show each person only their own state.
-8. A grant to dave works at once and its removal makes `hax` "not found" for him
-   on the page, the API, MCP, and the snapshot. A token limited to `hax` does
+8. A grant to dave works at once and its removal makes `hall` "not found" for him
+   on the page, the API, MCP, and the snapshot. A token limited to `hall` does
    not reach `ml4se`, a read-only token cannot mark, revoked tokens fail on the
-   next request, and `research-commons` shows its `hax` layer to alice and not
+   next request, and `research-commons` shows its `hall` layer to alice and not
    to dave.
 9. The server is stopped (SIGTERM) while a sync waits on the model: the job reads
    `interrupted`, a contribution sent meanwhile is filed after the restart,

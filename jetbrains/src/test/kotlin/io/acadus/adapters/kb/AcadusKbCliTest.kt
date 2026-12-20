@@ -61,11 +61,11 @@ class AcadusKbCliTest : TestCase() {
 
     fun testACommandPrefixRunsTheCliSomewhereElseAndTokensGoInTheEnvironmentOnly() {
         val cmd = AcadusKbCli.commandLine(
-            "acadus-kb", "/kb", listOf("pull", "hax"),
+            "acadus-kb", "/kb", listOf("pull", "hall"),
             prefix = listOf("docker", "exec", "-i", "roham-kb"), environment = mapOf("ACADUS_PAT_KB_EXAMPLE_ORG" to "acadus_pat_secret")
         )
 
-        assertEquals(listOf("docker", "exec", "-i", "roham-kb", "acadus-kb", "--kb", "/kb", "-q", "pull", "hax"), cmd.getCommandLineList(null))
+        assertEquals(listOf("docker", "exec", "-i", "roham-kb", "acadus-kb", "--kb", "/kb", "-q", "pull", "hall"), cmd.getCommandLineList(null))
         assertFalse(cmd.commandLineString.contains("acadus_pat_secret"))
         assertEquals("acadus_pat_secret", cmd.environment["ACADUS_PAT_KB_EXAMPLE_ORG"])
     }

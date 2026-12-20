@@ -77,9 +77,9 @@ describe('KbTabApp (KB-34, KB-35, KB-36)', () => {
     expect(
       [...document.querySelectorAll('.acadus-toolbar button')].map((b) => b.textContent?.trim()),
     ).toEqual(['Sync', 'Plan from idea', 'Trajectory', 'Reload', 'Open in Browser', 'Help']);
-    await event('state', { ...ready, hosted: true, name: 'hax' });
+    await event('state', { ...ready, hosted: true, name: 'hall' });
     expect(button('Sync')).toBeUndefined();
-    expect(document.body.textContent).toContain('hax');
+    expect(document.body.textContent).toContain('hall');
   });
 
   it('runs the commands of the buttons through the host', async () => {

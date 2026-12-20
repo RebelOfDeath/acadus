@@ -354,7 +354,7 @@ describe('KbReverseProxy forwarding', () => {
 
   it('collapses dot segments before it looks for the token, so a path cannot climb out of the knowledge base', async () => {
     const u = await upstream();
-    const p = await proxyTo(hostedTargetFor(u, 'hax'));
+    const p = await proxyTo(hostedTargetFor(u, 'hall'));
     // The token segment is climbed over: no token, no request.
     expect((await raw(p.port, 'GET', `/${p.sessionToken}/../../admin/users`)).status).toBe(403);
     expect((await raw(p.port, 'GET', `/${p.sessionToken}/%2e%2e/%2e%2e/admin`)).status).toBe(403);
@@ -363,7 +363,7 @@ describe('KbReverseProxy forwarding', () => {
     expect(
       (await raw(p.port, 'GET', `/${p.sessionToken}/a/../../${p.sessionToken}/b`)).status,
     ).toBe(200);
-    expect(u.seen.map((s) => s.url)).toEqual(['/kb/hax/api/ok', '/kb/hax/b']);
+    expect(u.seen.map((s) => s.url)).toEqual(['/kb/hall/api/ok', '/kb/hall/b']);
   });
 
   it('serves the bridge script itself and does not forward that request', async () => {
@@ -393,31 +393,31 @@ function hostedTargetFor(u: Upstream, slug: string, pat = 'acadus_pat_x'): KbPro
 describe('KbReverseProxy hosted targets', () => {
   it('adds the bearer token and maps the page to the knowledge base on the server', async () => {
     const u = await upstream();
-    const p = await proxyTo(hostedTargetFor(u, 'hax', 'acadus_pat_secret'));
+    const p = await proxyTo(hostedTargetFor(u, 'hall', 'acadus_pat_secret'));
     await fetch(`${p.origin}/${p.sessionToken}/api/overview`, {
       headers: { authorization: 'Bearer webview' },
     });
     await fetch(`${p.origin}/${p.sessionToken}/`);
-    expect(u.seen.map((s) => s.url)).toEqual(['/kb/hax/api/overview', '/kb/hax/']);
+    expect(u.seen.map((s) => s.url)).toEqual(['/kb/hall/api/overview', '/kb/hall/']);
     expect(u.seen[0]?.headers['authorization']).toBe('Bearer acadus_pat_secret');
     expect(u.seen[0]?.headers['x-acadus-token']).toBeUndefined();
   });
 
   it('refuses a token for a remote host over plain http', () => {
     expect(() =>
-      hostedKbProxyTarget({ server: 'http://kb.example.org', slug: 'hax' }, 'tok'),
+      hostedKbProxyTarget({ server: 'http://kb.example.org', slug: 'hall' }, 'tok'),
     ).toThrow('A token must not travel over plain http');
-    expect(() => hostedKbProxyTarget({ server: 'nonsense', slug: 'hax' }, 'tok')).toThrow();
+    expect(() => hostedKbProxyTarget({ server: 'nonsense', slug: 'hall' }, 'tok')).toThrow();
     expect(() =>
       hostedKbProxyTarget({ server: 'https://kb.example.org', slug: 'Bad Slug' }, 'tok'),
     ).toThrow('not a knowledge base slug');
     const target = hostedKbProxyTarget(
-      { server: 'https://kb.example.org:8443/acadus/', slug: 'hax' },
+      { server: 'https://kb.example.org:8443/acadus/', slug: 'hall' },
       'tok',
     );
     expect(target).toEqual({
       origin: 'https://kb.example.org:8443',
-      basePath: '/acadus/kb/hax',
+      basePath: '/acadus/kb/hall',
       headers: { Authorization: 'Bearer tok' },
     });
   });
@@ -444,7 +444,7 @@ describe('KbReverseProxy hosted targets', () => {
       res.setHeader('location', `${elsewhere.origin}/steal`);
       res.end();
     };
-    const p = await proxyTo(hostedTargetFor(u, 'hax', 'acadus_pat_secret'));
+    const p = await proxyTo(hostedTargetFor(u, 'hall', 'acadus_pat_secret'));
     const res = await raw(p.port, 'GET', `/${p.sessionToken}/start`);
     expect(res.status).toBe(302);
     // An address outside the target is handed back as it is, for the webview to deal with.
@@ -455,19 +455,19 @@ describe('KbReverseProxy hosted targets', () => {
   it('rewrites redirects into the knowledge base to the proxy address', async () => {
     const u = await upstream();
     const location: Record<string, string> = {
-      '/a': `${u.origin}/kb/hax/api/next?x=1#frag`,
-      '/b': '/kb/hax/other',
+      '/a': `${u.origin}/kb/hall/api/next?x=1#frag`,
+      '/b': '/kb/hall/other',
       '/c': 'relative/path',
-      '/d': `${u.origin}/kb/hax`,
+      '/d': `${u.origin}/kb/hall`,
       '/e': '/kb/other-kb/',
-      '/f': `${u.origin}/kb/hax-evil/x`,
+      '/f': `${u.origin}/kb/hall-evil/x`,
     };
     u.handler = (req, res) => {
       res.statusCode = 303;
-      res.setHeader('location', location[(req.url ?? '').replace('/kb/hax', '')] ?? '/');
+      res.setHeader('location', location[(req.url ?? '').replace('/kb/hall', '')] ?? '/');
       res.end();
     };
-    const p = await proxyTo(hostedTargetFor(u, 'hax'));
+    const p = await proxyTo(hostedTargetFor(u, 'hall'));
     const get = async (path: string) =>
       (await raw(p.port, 'GET', `/${p.sessionToken}${path}`)).headers.location;
     expect(await get('/a')).toBe(`/${p.sessionToken}/api/next?x=1#frag`);
@@ -476,7 +476,7 @@ describe('KbReverseProxy hosted targets', () => {
     expect(await get('/d')).toBe(`/${p.sessionToken}/`);
     // Another knowledge base of the same server is reachable only through the cookie route.
     expect(await get('/e')).toBe('/kb/other-kb/');
-    expect(await get('/f')).toBe('/kb/hax-evil/x');
+    expect(await get('/f')).toBe('/kb/hall-evil/x');
   });
 
   it('maps redirects of a local server under the prefix', async () => {
@@ -497,7 +497,7 @@ describe('KbReverseProxy hosted targets', () => {
       res.setHeader('content-type', 'text/html');
       res.end('<html><head></head></html>');
     };
-    const p = await proxyTo(hostedTargetFor(u, 'hax'));
+    const p = await proxyTo(hostedTargetFor(u, 'hall'));
     const page = await raw(p.port, 'GET', `/${p.sessionToken}/`);
     const cookie = String(page.headers['set-cookie']).split(';')[0] ?? '';
     await raw(p.port, 'GET', '/kb/other/api/me', { cookie });

@@ -11,7 +11,7 @@
 //   mem:<label>            records the memory of the processes of the window
 //
 //   npm run build
-//   node packages/extension/test/pdf/screenshots.mjs --out docs/screenshots/pdf            (all themes)
+//   node packages/extension/test/pdf/screenshots.mjs --out ../docs/images/vscode/pdf            (all themes)
 //   node packages/extension/test/pdf/screenshots.mjs --theme dark --scenario memory --out /tmp/mem
 //
 // Environment: ACADUS_VSCODE_PATH (default: the macOS install).
@@ -48,7 +48,9 @@ const themes = {
 };
 const selected = args.theme ? [args.theme] : Object.keys(themes);
 const scenarioName = args.scenario ?? 'screens';
-const outDir = path.resolve(args.out ?? 'docs/screenshots/pdf');
+const outDir = path.resolve(
+  args.out ?? path.join(here, '..', '..', '..', '..', '..', 'docs', 'images', 'vscode', 'pdf'),
+);
 mkdirSync(outDir, { recursive: true });
 
 /** The PDF files that the scenarios open and the project does not have. */

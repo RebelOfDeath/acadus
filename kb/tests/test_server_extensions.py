@@ -38,7 +38,7 @@ def fresh_extensions():
     extensions._reset_for_tests()
 
 
-def enable(o, slug="hax", names=("testext",)):
+def enable(o, slug="hall", names=("testext",)):
     cfg = o.folder(slug) / "acadus-kb.toml"
     text = "\n".join(line for line in cfg.read_text().splitlines() if not line.startswith("enabled =") and line != "[extensions]")
     cfg.write_text(text + f'\n[extensions]\nenabled = {json.dumps(list(names))}\n' if names else text + "\n")
@@ -46,7 +46,7 @@ def enable(o, slug="hax", names=("testext",)):
 
 @pytest.fixture
 def x(org, golden_kb):  # noqa: F811
-    """The org server with the test extension installed; `hax` enables it and `other` does not."""
+    """The org server with the test extension installed; `hall` enables it and `other` does not."""
     with extensions.registered(EXT):
         o = build_org_with(org, golden_kb)
         yield o
@@ -78,7 +78,7 @@ def test_every_extension_route_has_a_role_and_none_is_left_unguarded(x):
 
 
 def test_roles_decide_who_may_read_and_who_may_write(x):
-    url = "/kb/hax/api/x/testext/memos"
+    url = "/kb/hall/api/x/testext/memos"
     assert x.as_user(BOB).get(url).json() == {"memos": []}                  # reader
     assert x.as_user(BOB).post(url, json=MEMO).status_code == 403
     assert x.as_user(CAROL).post(url, json=MEMO).json() == {"status": "success", "id": "memo-s"}   # contributor
@@ -90,8 +90,8 @@ def test_roles_decide_who_may_read_and_who_may_write(x):
 
 def test_a_read_only_token_cannot_write_through_an_extension_route(x):
     c = x.as_user(CAROL, read_only=True)
-    assert c.post("/kb/hax/api/x/testext/memos", json=MEMO).status_code == 403
-    assert c.get("/kb/hax/api/x/testext/memos").status_code == 200
+    assert c.post("/kb/hall/api/x/testext/memos", json=MEMO).status_code == 403
+    assert c.get("/kb/hall/api/x/testext/memos").status_code == 200
 
 
 def test_a_kb_that_does_not_enable_the_extension_answers_404_like_an_unknown_route(x):
@@ -110,7 +110,7 @@ def test_a_route_declared_without_a_role_fails_closed(tmp_path, db_url, server_e
         o = hosted_org(build_org(make_cfg(tmp_path, db_url)), golden_kb)
         try:
             enable(o)
-            r = o.as_user(ALICE).get("/kb/hax/api/x/testext/memos")
+            r = o.as_user(ALICE).get("/kb/hall/api/x/testext/memos")
             assert r.status_code == 403 and "no role" in r.json()["error"]
             levels = [getattr(r.endpoint, "acadus_level", "MISSING") for r in o.app.routes if r.path.endswith("/api/x/testext/memos")]
             assert levels == [None]
@@ -123,17 +123,17 @@ def test_a_route_declared_without_a_role_fails_closed(tmp_path, db_url, server_e
 
 def test_assets_are_public_and_only_of_installed_extensions(x):
     c = x.client()
-    r = c.get("/kb/hax/x/testext/testext.js")
+    r = c.get("/kb/hall/x/testext/testext.js")
     assert r.status_code == 200 and "AcadusExt.register" in r.text
     assert c.get("/kb/other/x/testext/testext.js").status_code == 200       # not tied to a KB: see kbweb.ext_static
-    for bad in ("/kb/hax/x/testext/__init__.py", "/kb/hax/x/gone/testext.js", "/kb/hax/x/testext/nope.js", "/kb/Bad_Slug/x/testext/testext.js"):
+    for bad in ("/kb/hall/x/testext/__init__.py", "/kb/hall/x/gone/testext.js", "/kb/hall/x/testext/nope.js", "/kb/Bad_Slug/x/testext/testext.js"):
         assert c.get(bad).status_code == 404, bad
 
 
 def test_the_page_loads_the_script_only_for_a_kb_that_enables_the_extension(x):
-    on = x.as_user(BOB).get("/kb/hax/")
+    on = x.as_user(BOB).get("/kb/hall/")
     assert on.status_code == 200
-    assert '<meta name="acadus-kb-server" content="hax">' in on.text
+    assert '<meta name="acadus-kb-server" content="hall">' in on.text
     order = [on.text.index(s) for s in ('src="api.js"', 'src="x/testext/testext.js"', 'src="app.js"')]
     assert order == sorted(order)
     csp = on.headers["content-security-policy"]
@@ -142,7 +142,7 @@ def test_the_page_loads_the_script_only_for_a_kb_that_enables_the_extension(x):
 
 
 def test_overview_names_the_extension_only_where_it_is_enabled(x):
-    on = x.as_user(BOB).get("/kb/hax/api/overview").json()
+    on = x.as_user(BOB).get("/kb/hall/api/overview").json()
     assert on["extensions"][0]["name"] == "testext" and on["extensions"][0]["nav"] == [{"path": "memos", "label": "Memos"}]
     assert "extensions" not in x.as_user(BOB).get("/kb/other/api/overview").json()
 
@@ -165,9 +165,9 @@ def test_a_kb_that_does_not_enable_the_extension_answers_as_it_does_without_it(t
             try:
                 c = o.as_user(BOB)
                 out = {}
-                for path in ("/kb/hax/", "/kb/hax/api/overview", "/kb/hax/api/papers", "/kb/hax/api/nodes", "/kb/hax/api/concepts",
-                             "/kb/hax/api/challenges", "/kb/hax/api/proposals", "/kb/hax/api/queue", "/kb/hax/api/jobs",
-                             "/kb/hax/app.js", "/kb/hax/api/x/testext/memos", "/kb/hax/x/testext/testext.js", "/kb/hax/nothing"):
+                for path in ("/kb/hall/", "/kb/hall/api/overview", "/kb/hall/api/papers", "/kb/hall/api/nodes", "/kb/hall/api/concepts",
+                             "/kb/hall/api/challenges", "/kb/hall/api/proposals", "/kb/hall/api/queue", "/kb/hall/api/jobs",
+                             "/kb/hall/app.js", "/kb/hall/api/x/testext/memos", "/kb/hall/x/testext/testext.js", "/kb/hall/nothing"):
                     r = c.get(path)
                     out[path] = (r.status_code, r.headers.get("content-type"), r.headers.get("content-security-policy"), r.text)
                 return out
@@ -176,21 +176,21 @@ def test_a_kb_that_does_not_enable_the_extension_answers_as_it_does_without_it(t
                 o.db.dispose()
     plain, shadowed = answers("plain", False), answers("shadowed", True)
     # The extension's own addresses exist only where it is installed: the script is public, the route 404s for this KB.
-    for path in ("/kb/hax/x/testext/testext.js",):
+    for path in ("/kb/hall/x/testext/testext.js",):
         assert plain.pop(path)[0] == 404 and shadowed.pop(path)[0] == 200
-    assert plain["/kb/hax/api/x/testext/memos"][0] == shadowed["/kb/hax/api/x/testext/memos"][0] == 404
+    assert plain["/kb/hall/api/x/testext/memos"][0] == shadowed["/kb/hall/api/x/testext/memos"][0] == 404
     assert plain == shadowed
 
 
 # Hosted MCP -----------------------------------------------------------------------------------
 
 def test_hosted_mcp_offers_extension_tools_by_role_and_by_kb(x):
-    hax, other = "/kb/hax/mcp", "/kb/other/mcp"
-    assert {"memo_list"} <= mcp_tools(x, BOB, hax) and "memo_add" not in mcp_tools(x, BOB, hax)
-    assert {"memo_list", "memo_add"} <= mcp_tools(x, CAROL, hax)
+    hall, other = "/kb/hall/mcp", "/kb/other/mcp"
+    assert {"memo_list"} <= mcp_tools(x, BOB, hall) and "memo_add" not in mcp_tools(x, BOB, hall)
+    assert {"memo_list", "memo_add"} <= mcp_tools(x, CAROL, hall)
     assert not ({"memo_list", "memo_add"} & mcp_tools(x, CAROL, other))
-    assert "memo_add" not in mcp_tools(x, CAROL, hax, read_only=True)
-    res = mcp_call(x, CAROL, hax, "memo_add", {"id": "memo-m", "label": "Via MCP", "concept": CONCEPT})
+    assert "memo_add" not in mcp_tools(x, CAROL, hall, read_only=True)
+    res = mcp_call(x, CAROL, hall, "memo_add", {"id": "memo-m", "label": "Via MCP", "concept": CONCEPT})
     assert not res.get("isError"), res
 
 
@@ -332,18 +332,18 @@ def test_a_failing_extension_migration_does_not_stop_the_server_or_the_other_ext
     with extensions.registered(broken), extensions.registered(second):
         o = hosted_org(build_org(make_cfg(tmp_path, db_url)), golden_kb)      # the server comes up
         try:
-            enable(o, "hax", ("testext", "second"))
+            enable(o, "hall", ("testext", "second"))
             assert "x_second_t" in tables_of(o.db) and ("second", 1) in o.db.extension_migrations
-            kb = KB(o.folder("hax"))
+            kb = KB(o.folder("hall"))
             assert [m["name"] for m in extensions.missing(kb)] == ["testext"] and "no way" in extensions.missing(kb)[0]["reason"]
             assert [e.name for e in extensions.enabled(kb)] == ["second"]
             assert any(p["name"] == "testext" and "no way" in p["reason"] for p in extensions.problems())
             # Its routes answer 404 like a disabled extension, its jobs are refused, its page script is not loaded.
-            assert o.as_user(BOB).get("/kb/hax/api/x/testext/memos").status_code == 404
-            r = o.as_user(DAVE).post("/kb/hax/api/jobs", json={"kind": "testext.list"})
+            assert o.as_user(BOB).get("/kb/hall/api/x/testext/memos").status_code == 404
+            r = o.as_user(DAVE).post("/kb/hall/api/jobs", json={"kind": "testext.list"})
             assert r.status_code == 400 and "a job is one of" in r.json()["error"]
-            assert "x/testext" not in o.as_user(BOB).get("/kb/hax/").text
-            assert o.as_user(BOB).get("/kb/hax/api/papers").status_code == 200
+            assert "x/testext" not in o.as_user(BOB).get("/kb/hall/").text
+            assert o.as_user(BOB).get("/kb/hall/api/papers").status_code == 200
         finally:
             o.worker.shutdown(timeout=5)
             o.db.dispose()
@@ -473,14 +473,14 @@ def test_job_kinds_of_an_extension_run_only_where_it_is_enabled(tmp_path, db_url
         o = hosted_org(build_org(make_cfg(tmp_path, db_url), worker_command=[sys.executable, str(script)]), golden_kb)
         try:
             enable(o)
-            ok = o.as_user(CAROL).post("/kb/hax/api/jobs", json={"kind": "testext.list"})
+            ok = o.as_user(CAROL).post("/kb/hall/api/jobs", json={"kind": "testext.list"})
             assert ok.status_code == 202 and ok.json()["kind"] == "testext.list" and ok.json()["argv"] == ["testext", "list"]
             assert o.worker.wait_idle(60)
-            assert o.as_user(BOB).post("/kb/hax/api/jobs", json={"kind": "testext.list"}).status_code == 403    # reader
+            assert o.as_user(BOB).post("/kb/hall/api/jobs", json={"kind": "testext.list"}).status_code == 403    # reader
             # `check` needs a maintainer, takes `status`, and refuses any other argument.
-            assert o.as_user(CAROL).post("/kb/hax/api/jobs", json={"kind": "testext.check"}).status_code == 403
-            assert o.as_user(DAVE).post("/kb/hax/api/jobs", json={"kind": "testext.check", "args": {"status": "open"}}).status_code == 202
-            bad = o.as_user(DAVE).post("/kb/hax/api/jobs", json={"kind": "testext.check", "args": {"other": 1}})
+            assert o.as_user(CAROL).post("/kb/hall/api/jobs", json={"kind": "testext.check"}).status_code == 403
+            assert o.as_user(DAVE).post("/kb/hall/api/jobs", json={"kind": "testext.check", "args": {"status": "open"}}).status_code == 202
+            bad = o.as_user(DAVE).post("/kb/hall/api/jobs", json={"kind": "testext.check", "args": {"other": 1}})
             assert bad.status_code == 400 and "takes no other" in bad.json()["error"]
             # A KB that does not enable it refuses as it refuses any unknown kind.
             o.admin.add_grant("test", "other", "user", DAVE, "maintainer")
@@ -518,20 +518,20 @@ def test_a_snapshot_leaves_out_an_installed_extensions_private_folders(tmp_path,
         o = hosted_org(build_org(make_cfg(tmp_path, db_url)), golden_kb)
         try:
             enable(o)
-            (o.folder("hax") / "vault").mkdir()
-            (o.folder("hax") / "vault" / "t1.md").write_text("secret transcript\n")
-            (o.folder("hax") / "memos").mkdir(exist_ok=True)
-            (o.folder("hax") / "memos" / "memo-z.md").write_text("a memo\n")
-            git(o.folder("hax"), "add", "-A")
-            git(o.folder("hax"), "commit", "-qm", "records")
-            r = o.as_user(BOB).get("/kb/hax/api/snapshot")
+            (o.folder("hall") / "vault").mkdir()
+            (o.folder("hall") / "vault" / "t1.md").write_text("secret transcript\n")
+            (o.folder("hall") / "memos").mkdir(exist_ok=True)
+            (o.folder("hall") / "memos" / "memo-z.md").write_text("a memo\n")
+            git(o.folder("hall"), "add", "-A")
+            git(o.folder("hall"), "commit", "-qm", "records")
+            r = o.as_user(BOB).get("/kb/hall/api/snapshot")
             assert r.status_code == 200
             import io
             names = tarfile.open(fileobj=io.BytesIO(r.content)).getnames()
             assert "memos/memo-z.md" in names and not any(n.startswith("vault") for n in names)
             # Over MCP the same folder is not a resource either.
-            c, _ = mcp_session(o, BOB, "/kb/hax/mcp")
-            bad = mcp_post(c, "/kb/hax/mcp", "resources/read", {"uri": "kb://vault/t1.md"}).json()
+            c, _ = mcp_session(o, BOB, "/kb/hall/mcp")
+            bad = mcp_post(c, "/kb/hall/mcp", "resources/read", {"uri": "kb://vault/t1.md"}).json()
             assert "secret transcript" not in json.dumps(bad) and ("error" in bad or bad["result"].get("isError"))
         finally:
             o.worker.shutdown(timeout=5)
@@ -541,8 +541,8 @@ def test_a_snapshot_leaves_out_an_installed_extensions_private_folders(tmp_path,
 def test_a_snapshot_with_no_private_folders_is_named_as_it_was(tmp_path, db_url, server_env, golden_kb):  # noqa: F811
     o = hosted_org(build_org(make_cfg(tmp_path, db_url)), golden_kb)
     try:
-        assert o.as_user(BOB).get("/kb/hax/api/snapshot").status_code == 200
-        files = [p.name for p in (o.cfg.snapshots_dir / "hax").iterdir()]
+        assert o.as_user(BOB).get("/kb/hall/api/snapshot").status_code == 200
+        files = [p.name for p in (o.cfg.snapshots_dir / "hall").iterdir()]
         assert len(files) == 1 and files[0].count("-") == 0 and files[0].endswith(".tar.gz")
     finally:
         o.worker.shutdown(timeout=5)
@@ -575,25 +575,25 @@ def test_the_snapshot_etag_follows_the_private_folders(tmp_path, db_url, server_
     o = hosted_org(build_org(make_cfg(tmp_path, db_url)), golden_kb)
     try:
         # The name follows the private folders that the commit holds: with none, a later extension changes nothing.
-        unchanged = o.as_user(BOB).get("/kb/hax/api/snapshot")
+        unchanged = o.as_user(BOB).get("/kb/hall/api/snapshot")
         with extensions.registered(replace(EXT, record_dirs=("memos", "vault"), private_dirs=("vault",))):
-            assert o.as_user(BOB).get("/kb/hax/api/snapshot", headers={"if-none-match": unchanged.headers["etag"]}).status_code == 304
-        (o.folder("hax") / "vault").mkdir()
-        (o.folder("hax") / "vault" / "t1.md").write_text("committed by mistake\n")
-        git(o.folder("hax"), "add", "-A")
-        git(o.folder("hax"), "commit", "-qm", "vault")
-        plain = o.as_user(BOB).get("/kb/hax/api/snapshot")
+            assert o.as_user(BOB).get("/kb/hall/api/snapshot", headers={"if-none-match": unchanged.headers["etag"]}).status_code == 304
+        (o.folder("hall") / "vault").mkdir()
+        (o.folder("hall") / "vault" / "t1.md").write_text("committed by mistake\n")
+        git(o.folder("hall"), "add", "-A")
+        git(o.folder("hall"), "commit", "-qm", "vault")
+        plain = o.as_user(BOB).get("/kb/hall/api/snapshot")
         assert plain.headers["etag"].count("-") == 0
         with extensions.registered(replace(EXT, record_dirs=("memos", "vault"), private_dirs=("vault",))):
             # a KB that does not enable the extension keeps the folder in its snapshot, and the name does not move
-            still = o.as_user(BOB).get("/kb/hax/api/snapshot", headers={"if-none-match": plain.headers["etag"]})
+            still = o.as_user(BOB).get("/kb/hall/api/snapshot", headers={"if-none-match": plain.headers["etag"]})
             assert still.status_code == 304
-            cfg = o.folder("hax") / "acadus-kb.toml"
+            cfg = o.folder("hall") / "acadus-kb.toml"
             cfg.write_text(cfg.read_text() + '\n[extensions]\nenabled = ["testext"]\n')
-            git(o.folder("hax"), "commit", "-qam", "enable testext")
-            tagged = o.as_user(BOB).get("/kb/hax/api/snapshot", headers={"if-none-match": plain.headers["etag"]})
+            git(o.folder("hall"), "commit", "-qam", "enable testext")
+            tagged = o.as_user(BOB).get("/kb/hall/api/snapshot", headers={"if-none-match": plain.headers["etag"]})
             assert tagged.status_code == 200 and tagged.headers["etag"] != plain.headers["etag"]       # a mirror refetches
-            again = o.as_user(BOB).get("/kb/hax/api/snapshot", headers={"if-none-match": tagged.headers["etag"]})
+            again = o.as_user(BOB).get("/kb/hall/api/snapshot", headers={"if-none-match": tagged.headers["etag"]})
             assert again.status_code == 304
     finally:
         o.worker.shutdown(timeout=5)
@@ -603,7 +603,7 @@ def test_the_snapshot_etag_follows_the_private_folders(tmp_path, db_url, server_
 def test_a_hosted_job_asks_the_kb_for_an_extension_kinds_role(x):
     from acadus_kb.server.kbweb import HostedEnv
     with x.db.read() as con:
-        row = D.row_dict(con.execute(sa.select(D.kbs).where(D.kbs.c.slug == "hax")).first())
+        row = D.row_dict(con.execute(sa.select(D.kbs).where(D.kbs.c.slug == "hall")).first())
     ctx = SimpleNamespace(ident=SimpleNamespace(email=CAROL, kb_scope=None), role="contributor")
     env = HostedEnv(x.srv, row, ctx)
     assert env.job("testext.list", {})["job"]["kind"] == "testext.list"         # `list` needs a contributor, which she is

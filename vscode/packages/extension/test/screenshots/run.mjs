@@ -5,7 +5,7 @@
 // `shot:<name>` marker.
 //
 //   npm run build                                   (the webviews must be built)
-//   node packages/extension/test/screenshots/run.mjs [--theme light|dark|hc|all] [--only a,b] [--out docs/screenshots/review]
+//   node packages/extension/test/screenshots/run.mjs [--theme light|dark|hc|all] [--only a,b] [--out ../docs/images/vscode/review]
 //
 // Needs the `code` binary (VSCODE_BIN overrides the macOS default) and playwright-core.
 import { spawn } from 'node:child_process';
@@ -40,7 +40,9 @@ const themes = {
 };
 const selected = arg('theme', 'all') === 'all' ? Object.keys(themes) : [arg('theme', 'all')];
 const only = arg('only', '');
-const outDir = path.resolve(arg('out', path.join(repoRoot, 'docs', 'screenshots', 'review')));
+const outDir = path.resolve(
+  arg('out', path.join(repoRoot, '..', 'docs', 'images', 'vscode', 'review')),
+);
 const bin = process.env.VSCODE_BIN ?? '/Applications/Visual Studio Code.app/Contents/MacOS/Code';
 mkdirSync(outDir, { recursive: true });
 

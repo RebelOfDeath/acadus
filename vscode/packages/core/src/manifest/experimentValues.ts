@@ -10,7 +10,7 @@ import { isFinishedRecord } from '../model/runRecord';
 import { parseRunRecord } from '../records/RunRecords';
 
 /**
- * Where acadus-exp keeps an experiment's files, relative to the project (`docs/experiments.md` of acadus-exp),
+ * Where acadus-exp keeps an experiment's files, relative to the project (`docs/agents/exp/experiments.md` of acadus-exp),
  * and the plugin's pinned runs. Kotlin: `ExperimentPaths` in `engine/ExperimentValues.kt`.
  */
 export const ExperimentPaths = {

@@ -14,11 +14,11 @@ def template(tmp_path_factory):
     mp.delenv("ACADUS_USER", raising=False)
     base = tmp_path_factory.mktemp("contrib")
     try:
-        hax, mine = scenario(base)
+        hall, mine = scenario(base)
     finally:
         mp.undo()
     before = tree_state(base)
-    yield hax, mine
+    yield hall, mine
     assert_unchanged(base, before)
 
 
@@ -26,9 +26,9 @@ def template(tmp_path_factory):
 def world(template, tmp_path, monkeypatch):
     """Each test gets its own copy of both knowledge bases, mirrors and all."""
     monkeypatch.delenv("ACADUS_USER", raising=False)
-    hax, mine = template
-    shutil.copytree(hax.root, tmp_path / "hax", symlinks=True)
+    hall, mine = template
+    shutil.copytree(hall.root, tmp_path / "hall", symlinks=True)
     shutil.copytree(mine.root, tmp_path / "mine", symlinks=True)
     cfg = tmp_path / "mine" / "acadus-kb.toml"
-    cfg.write_text(cfg.read_text().replace(str(hax.root), str(tmp_path / "hax")))
-    return {"hax": KB(tmp_path / "hax"), "mine": KB(tmp_path / "mine")}
+    cfg.write_text(cfg.read_text().replace(str(hall.root), str(tmp_path / "hall")))
+    return {"hall": KB(tmp_path / "hall"), "mine": KB(tmp_path / "mine")}

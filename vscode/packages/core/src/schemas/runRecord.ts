@@ -3,7 +3,7 @@ import { RunState } from '../model/runRecord';
 import { dropNullKeys, jsonObjectSchema } from './common';
 
 /**
- * Run records: `.acadus/runs/<run id>.json`, versions 1 and 2 of acadus-exp's `docs/run-format.md`
+ * Run records: `.acadus/runs/<run id>.json`, versions 1 and 2 of acadus-exp's `docs/agents/exp/run-format.md`
  * (acadus-exp owns the format). Kotlin: `model/RunRecord.kt` and `RunRecords.parse`.
  *
  * Reading rules the schema applies: a JSON `null` is the same as an absent key (the one exception is

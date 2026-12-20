@@ -34,7 +34,7 @@ describe('KbConnection', () => {
     ).toBe(false);
     expect(
       isConnectionConfigured(
-        connection({ kind: 'server', serverUrl: 'https://kb.example.org', serverSlug: 'hax' }),
+        connection({ kind: 'server', serverUrl: 'https://kb.example.org', serverSlug: 'hall' }),
       ),
     ).toBe(true);
   });
@@ -54,9 +54,9 @@ describe('KbConnection', () => {
     expect(describeConnection(connection({ kind: 'server' }))).toBe('server (not set up)');
     expect(
       describeConnection(
-        connection({ kind: 'server', serverUrl: 'https://kb.example.org', serverSlug: 'hax' }),
+        connection({ kind: 'server', serverUrl: 'https://kb.example.org', serverSlug: 'hall' }),
       ),
-    ).toBe('https://kb.example.org/kb/hax');
+    ).toBe('https://kb.example.org/kb/hall');
     expect(
       hostedUrlOf(connection({ kind: 'command', serverUrl: 'https://x.test', serverSlug: 'a' })),
     ).toBeUndefined();

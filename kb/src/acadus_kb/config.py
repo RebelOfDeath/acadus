@@ -194,9 +194,9 @@ fulltext = true
 # near_hit = "ask"                 # ask | verify | off
 
 # [[upstreams]]                    # shared knowledge bases to read next to this one; see docs/agents/kb/federation.md
-# name = "hax"
-# url = "https://kb.example.org/kb/hax"
-# token_env = "ACADUS_HAX_TOKEN"   # the name of an environment variable; the token itself never goes in this file
+# name = "hall"
+# url = "https://kb.example.org/kb/hall"
+# token_env = "ACADUS_HALL_TOKEN"   # the name of an environment variable; the token itself never goes in this file
 
 # [mappings]                       # vocabulary mappings to upstreams; see docs/agents/kb/vocabulary.md
 # auto = true                      # run `acadus-kb mappings suggest` after a pull that fetched something

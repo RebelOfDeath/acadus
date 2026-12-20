@@ -54,7 +54,7 @@ def test_the_servers_headers_replace_the_kbs_and_the_kb_cannot_add_its_own(tmp_p
                    limits={"ask_max_turns": 1})
     o = hosted_org(build_org(cfg), golden_kb)
     try:
-        toml = o.folder("hax") / "acadus-kb.toml"
+        toml = o.folder("hall") / "acadus-kb.toml"
         toml.write_text(toml.read_text().replace('kind = "claude-cli"', 'kind = "openai-compatible"', 1)
                         + '\n[provider.extra_headers]\nx-kb-route = "elsewhere"\nx-server-route = "overridden"\n'
                           '\n[web]\nask_max_turns = 40\n')
@@ -62,9 +62,9 @@ def test_the_servers_headers_replace_the_kbs_and_the_kb_cannot_add_its_own(tmp_p
                            {"tool_calls": [{"name": "get", "arguments": {"id": IDS["target"]}}]},
                            {"text": "Never reached."}]
         bob = o.as_user(BOB)
-        r = bob.post("/kb/hax/api/ask", json={"question": "What is the target about?"})
+        r = bob.post("/kb/hall/api/ask", json={"question": "What is the target about?"})
         assert r.status_code == 200, r.text
-        events = stream(bob, f"/kb/hax/api/stream/{r.json()['id']}")
+        events = stream(bob, f"/kb/hall/api/stream/{r.json()['id']}")
         headers = good.requests[0]["headers"]
         assert headers["x-server-route"] == "research" and "x-kb-route" not in headers
         # The KB asked for 40 turns; the server's ceiling of 1 stopped the question.
