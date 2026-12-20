@@ -10,7 +10,7 @@ import type { ToolSource } from './McpHttpServer';
 
 /**
  * A protocol server for one request: `tools/list` answers with the table of tools as it is (names,
- * descriptions and input schemas of `docs/parity/mcp-tools.json`), `tools/call` runs the tool and passes
+ * descriptions and input schemas of `tools/parity/mcp-tools.json`), `tools/call` runs the tool and passes
  * the abort of the client and its progress through. Failures a person or agent should read come back as
  * results with `isError`; a bad name or bad arguments are protocol errors.
  */

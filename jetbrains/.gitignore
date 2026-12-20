@@ -5,3 +5,12 @@
 .kotlin
 build
 .entire
+
+# LaTeX build output next to the bundled templates
+src/main/resources/templates/**/*.aux
+src/main/resources/templates/**/*.fdb_latexmk
+src/main/resources/templates/**/*.fls
+src/main/resources/templates/**/*.log
+src/main/resources/templates/**/*.out
+src/main/resources/templates/**/*.synctex.gz
+src/main/resources/templates/**/main.pdf

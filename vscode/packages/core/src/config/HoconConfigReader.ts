@@ -127,7 +127,7 @@ class HoconDocument implements ConfigDocument {
 
 /**
  * The {@link ConfigReader} on `@o3co/ts.hocon` (pinned to the version the spike tested, decision L15).
- * `docs/spikes/hocon.md` lists where it differs from Typesafe Config.
+ * It differs from Typesafe Config in a few places that `test/config/typesafeSnapshot.test.ts` lists.
  */
 export class HoconConfigReader implements ConfigReader {
   async parseLayer(text: string, options: ConfigParseOptions = {}): Promise<ConfigDocument> {

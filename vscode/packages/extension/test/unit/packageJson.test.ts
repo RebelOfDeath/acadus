@@ -140,7 +140,7 @@ describe('generated parts of package.json', () => {
 
 describe('extension package.json', () => {
   it('has the identity the marketplace listing needs', () => {
-    expect(manifest.publisher).toBe('JetBrains-Research');
+    expect(manifest.publisher).toBe('acadus');
     expect(manifest.name).toBe('acadus');
     expect(manifest.displayName).toBe('Acadus');
     expect(manifest.main).toBe('./dist/extension.js');
@@ -185,7 +185,7 @@ describe('extension package.json', () => {
     });
 
     it('include the 34 commands of ACT-01 to ACT-35 (ACT-09 was removed) and every command id of the checklist', async () => {
-      const text = await readFile(path.join(repoRoot, 'docs', 'parity', 'actions.md'), 'utf8');
+      const text = await readFile(path.join(repoRoot, 'tools', 'parity', 'actions.md'), 'utf8');
       const submenus = new Set(SUBMENUS.map((s) => s.id));
       const rows = text
         .split('\n')

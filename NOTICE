@@ -1,0 +1,21 @@
+Acadus
+Copyright 2026 Roham Koohestani and the Acadus contributors
+
+Licensed under the Apache License, Version 2.0 (see LICENSE).
+
+Acadus was first developed at JetBrains Research and released there under the
+Apache License, Version 2.0. This repository continues that work, and the
+history of the original repositories (the PyCharm plugin, acadus-vscode,
+acadus-kb and acadus-exp) is kept in it.
+
+Third-party material
+
+- The fonts in site/fonts (Archivo, Source Serif 4 and JetBrains Mono) are
+  licensed under the SIL Open Font License 1.1. The license and the copyright
+  holders are in site/fonts/OFL.txt.
+- The PyCharm plugin bundles paper templates from publishers and conferences.
+  Each template keeps its original license, which is stated in the files of
+  that template under jetbrains/src/main/resources/templates.
+- Dependencies of each package are listed in that package's build files
+  (kb/pyproject.toml, exp/pyproject.toml, vscode/package-lock.json and
+  jetbrains/gradle/libs.versions.toml) and keep their own licenses.

@@ -7,7 +7,7 @@ import {
   parseViewOutput,
 } from '../../../src/pdf/synctex';
 
-// Captured from synctex 1.5 on the compiled iris-classification paper (acadus-plugin/examples).
+// Captured from synctex 1.5 on the compiled iris-classification paper (the iris example).
 const VIEW = `This is SyncTeX command line utility, version 1.5
 SyncTeX result begin
 Output:main.pdf

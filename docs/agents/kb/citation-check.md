@@ -5,8 +5,6 @@ description: Checking the entries of a BibTeX file against Crossref, arXiv and O
 section: Literature
 ---
 
-This section describes a feature added in the monorepo; check `claude/`, `vscode/packages/cli/` or `acadus-kb cite-check --help` for the exact interface.
-
 `acadus-kb cite-check` tests whether the entries of a `.bib` file are real papers whose title, year, authors and venue match what the entry says. Language models and copy-and-paste both produce references that look right and are not. The check needs no model and no knowledge base. Inside a knowledge base it also reports which entries are papers the knowledge base already holds.
 
 ## Command

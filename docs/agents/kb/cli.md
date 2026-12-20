@@ -44,6 +44,7 @@ exit code is 0 on success and 1 otherwise.
 | Command | What it does |
 |---|---|
 | `search QUERY [--kind K] [--limit N] [--raw] [--layer LAYER]` | FTS5 over records and full text, with registry aliases expanded. `--raw` passes the query to FTS5 unchanged. With upstreams, `--layer` is `local`, an upstream's name, a comma list, or `all` (the default), each row has a `layer`, and a paper in several layers appears once with `also_in` |
+| `cite-check FILE [--json] [-q\|--quiet] [--offline] [--timeout S] [--only KEY...]` | Checks the entries of a `.bib` file against Crossref, arXiv, and OpenAlex and reports `verified`, `mismatch`, `not_found`, or `skipped` for each; inside a knowledge base it also says which papers it holds. Exit code 0 when every entry is verified or skipped, 1 for a mismatch or `not_found`, 2 for a usage error. See [Citation check](citation-check.md) |
 | `get ID [--format json\|md] [--layer LAYER] [--user EMAIL]` | A paper, concept, challenge, or claim. In a shared knowledge base `--user` adds that person's `reading` block to a paper's frontmatter and their notes as `personal_notes`; `sections.Notes` is the team's |
 | `graph ID [--relation R] [--direction in\|out\|both] [--depth N] [--format table\|json\|graphml] [--out FILE] [--layer LAYER]` | Typed traversal with the evidence on each hop. `graph export` writes the whole graph |
 | `challenges [--status S] [--about SLUG] [--layer LAYER]` | Challenges with their counts and the paper that last moved each |

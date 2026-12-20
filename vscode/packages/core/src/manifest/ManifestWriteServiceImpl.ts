@@ -102,7 +102,7 @@ function openFlowSeq(seq: YAMLSeq): void {
  * Safe, merging writes to `.acadus/manifest.yaml`. Kotlin: `engine/ManifestWriteService.kt`.
  *
  * - Unknown keys, key order, comments and quoting of what the file already says are kept. (The Kotlin
- *   writer dumps the whole document again and loses comments; see `PORT_NOTES.md`.)
+ *   writer dumps the whole document again and loses comments.)
  * - A new artifact id that collides gets a suffix (`_2`, `_3`) and the collision is reported.
  * - The file is replaced atomically.
  * - A manifest that cannot be read as a mapping is never overwritten ({@link ManifestUnreadableError}).

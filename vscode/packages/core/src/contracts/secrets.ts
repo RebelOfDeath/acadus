@@ -15,7 +15,7 @@ export interface SecretStore {
 
 /**
  * The secret keys, the same strings the Kotlin plugin used with its password safe (see
- * `docs/parity/settings.md`, SET-19).
+ * `tools/parity/settings.md`, SET-19).
  */
 export const SecretKeys = {
   /** The HTTP AI engine's API key. */

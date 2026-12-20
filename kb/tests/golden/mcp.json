@@ -392,6 +392,51 @@
    "output": null
   },
   {
+   "description": "Check a BibTeX bibliography against Crossref, arXiv, and OpenAlex. `bib` is a .bib file (an absolute path, or relative to the project or the knowledge base folder) or the BibTeX text itself. Each entry comes back as verified, mismatch (with the differing fields and both values), not_found, or skipped (with the reason), and says whether its paper is in this knowledge base and under which paper id. Reads only; the lookups go over the network unless `offline` is set, which uses the knowledge base and the cache of earlier lookups.",
+   "input": {
+    "properties": {
+     "bib": {
+      "description": "Path to a .bib file, or the BibTeX text",
+      "title": "Bib",
+      "type": "string"
+     },
+     "offline": {
+      "default": false,
+      "title": "Offline",
+      "type": "boolean"
+     },
+     "only": {
+      "anyOf": [
+       {
+        "items": {
+         "type": "string"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "description": "Check only the entries with these citation keys",
+      "title": "Only"
+     },
+     "timeout": {
+      "default": 20.0,
+      "title": "Timeout",
+      "type": "number"
+     }
+    },
+    "required": [
+     "bib"
+    ],
+    "title": "cite_checkArguments",
+    "type": "object"
+   },
+   "name": "cite_check",
+   "output": null
+  },
+  {
    "description": "Claim pairs joined by contradicts edges, with both claims' texts and quotes; filter by a concept slug and its sub-concepts.",
    "input": {
     "properties": {

@@ -1,17 +1,17 @@
 #!/usr/bin/env node
 // Takes the screenshots of the knowledge base tab, the trajectory panel and the plan and record banners in VS Code
-// with the light, dark and high contrast themes, on a temporary copy of acadus-plugin/examples/iris-classification
+// with the light, dark and high contrast themes, on a temporary copy of examples/iris-classification
 // (which has a literature/ knowledge base). The copy gets an idea in the knowledge base (through the acadus-kb CLI,
 // which calls no model), and a plan, an implementation record and an experiment in .acadus/. It loads the real
 // extension (packages/extension) and a dev extension that drives it (extension.ts here), attaches over the
 // DevTools protocol, and photographs the window each time the dev extension writes a shot marker. The approach is
-// the one of docs/spikes/pdf-viewer.md and test/screenshots/run.mjs.
+// the one of test/screenshots/run.mjs.
 //
 //   npm run build                                   (extension and webviews)
 //   node packages/extension/test/screenshots/kb/run.mjs [--theme light|dark|hc|all] [--only a,b] [--out docs/screenshots/kb]
 //
 // Needs the `code` binary (VSCODE_BIN overrides the macOS default), playwright-core, the acadus-kb CLI on the PATH
-// (or ACADUS_KB_BIN), and the plugin checkout (ACADUS_PLUGIN_PATH, default ../acadus-plugin next to the repository).
+// (or ACADUS_KB_BIN), and the repository root (ACADUS_REPO_ROOT, default the parent of the vscode folder).
 // Never touches a knowledge base outside the temporary copy.
 import { execFile, spawn } from 'node:child_process';
 import { createServer } from 'node:net';
@@ -53,14 +53,11 @@ const bin = process.env.VSCODE_BIN ?? '/Applications/Visual Studio Code.app/Cont
 const kbBin = process.env.ACADUS_KB_BIN ?? 'acadus-kb';
 mkdirSync(outDir, { recursive: true });
 
-const pluginRoot = [
-  process.env.ACADUS_PLUGIN_PATH,
-  path.resolve(repoRoot, '..', 'acadus-plugin'),
-  path.resolve(repoRoot, '..', '..', '..', 'acadus-plugin'),
-].find(
+const pluginRoot = [process.env.ACADUS_REPO_ROOT, path.resolve(repoRoot, '..')].find(
   (candidate) => candidate && existsSync(path.join(candidate, 'examples', 'iris-classification')),
 );
-if (!pluginRoot) throw new Error('The plugin checkout is not found. Set ACADUS_PLUGIN_PATH.');
+if (!pluginRoot)
+  throw new Error('The repository root with examples/ is not found. Set ACADUS_REPO_ROOT.');
 
 // Short paths: the IPC socket in the user data directory is limited to about 100 characters.
 const scratch = mkdtempSync(path.join(tmpdir(), 'acs-'));
@@ -314,7 +311,7 @@ async function runTheme(theme) {
         ACADUS_SHOT_IDS: JSON.stringify(ids),
         // The copy has no git user, which the ideation pages of acadus-kb ask for.
         ACADUS_USER: 'tester@example.org',
-        // No window may reach a real model (docs/agent-brief.md, "Never reach a real model")
+        // No window may reach a real model (DEVELOPMENT.md, "Never reach a real model")
         ACADUS_FORBID_REAL_ENGINES: '1',
       },
       stdio: 'ignore',

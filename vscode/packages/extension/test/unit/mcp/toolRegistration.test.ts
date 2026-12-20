@@ -25,7 +25,7 @@ interface CatalogTool {
 }
 const catalog = JSON.parse(
   readFileSync(
-    join(__dirname, '..', '..', '..', '..', '..', 'docs', 'parity', 'mcp-tools.json'),
+    join(__dirname, '..', '..', '..', '..', '..', 'tools', 'parity', 'mcp-tools.json'),
     'utf8',
   ),
 ) as { tools: CatalogTool[]; types: Record<string, { fields: (Param & { optional: boolean })[] }> };
@@ -60,7 +60,7 @@ afterEach(async () => {
   f = undefined;
 });
 
-describe('AcadusMcpToolRegistrationTest: tools/list against docs/parity/mcp-tools.json', () => {
+describe('AcadusMcpToolRegistrationTest: tools/list against tools/parity/mcp-tools.json', () => {
   it('lists exactly the 75 tools of the catalog with the same names, descriptions and input schemas', async () => {
     f = await startHostFixture({});
     const { tools } = await (await f.client()).listTools();

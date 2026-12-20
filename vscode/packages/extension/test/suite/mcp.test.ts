@@ -144,13 +144,13 @@ describe('The MCP server of the extension on the iris-classification example', (
     );
   });
 
-  it('returns the fields of docs/parity/mcp-tools.json from the read-only tools', async function () {
+  it('returns the fields of tools/parity/mcp-tools.json from the read-only tools', async function () {
     this.timeout(120_000);
     process.env['ACADUS_MCP_TOOLS_JSON'] = path.join(
       getExtension().extensionPath,
       '..',
       '..',
-      'docs',
+      'tools',
       'parity',
       'mcp-tools.json',
     );

@@ -39,7 +39,7 @@ export interface FileRedirectResult {
  * Starts the built-in runner's command with its output redirected to files. The `ProcessRunner` seam captures output as
  * text (bounded, with invalid bytes replaced), which cannot give the exact bytes that a run record hashes, so the runner
  * has its own launcher. The default writes through file descriptors, as Java's `ProcessBuilder.redirectOutput` does. It is a
- * seam so that a test or another host can replace it. Needs a contract change to fold into `ProcessSpec`; see PORT_NOTES.
+ * seam so that a test or another host can replace it. Needs a contract change to fold into `ProcessSpec`.
  */
 export interface ProcessLauncher {
   run(spec: FileRedirectSpec): Promise<FileRedirectResult>;

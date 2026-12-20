@@ -15,8 +15,8 @@ import {
 import { AgentRole } from '../../src/model';
 import { repoRoot } from '../guards/scan';
 
-const settingsMd = await readFile(path.join(repoRoot, 'docs', 'parity', 'settings.md'), 'utf8');
-const draft = settingsMd.slice(settingsMd.indexOf('## VS Code settings contribution draft'));
+const settingsMd = await readFile(path.join(repoRoot, 'tools', 'parity', 'settings.md'), 'utf8');
+const draft = settingsMd;
 
 interface DraftRow {
   key: string;
@@ -63,7 +63,7 @@ const L7_EXECUTABLES = new Set([
   'acadus.knowledgeBase.executablePath',
 ]);
 
-describe('the settings registry against docs/parity/settings.md', () => {
+describe('the settings registry against tools/parity/settings.md', () => {
   const rows = parseDraftTable();
   const properties = parseDraftJson();
 

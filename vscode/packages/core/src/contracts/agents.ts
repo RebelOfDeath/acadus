@@ -56,7 +56,7 @@ export interface AgentEngine {
   ): AgentHandle;
 }
 
-/** The installed engines. Replaces the `com.jetbrains.acadus.agentEngine` extension point. Kotlin: `AgentEngines`. */
+/** The installed engines. Replaces the `io.acadus.agentEngine` extension point. Kotlin: `AgentEngines`. */
 export interface AgentEngineRegistry {
   all(): readonly AgentEngine[];
   find(id: string): AgentEngine | undefined;

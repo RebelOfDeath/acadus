@@ -12,7 +12,7 @@
 // a UI action (palette, click, view selection) by writing an event line and waiting for the ack file.
 //
 // Needs: the VS Code app (VSCODE_BIN), playwright-core, latexmk and synctex (pdf session), acadus-kb (kb session),
-// and the plugin checkout (ACADUS_HOME is the folder that holds acadus-plugin).
+// and the iris example (ACADUS_HOME is the repository root, the folder that holds examples/).
 import { execFile, spawn } from 'node:child_process';
 import {
   appendFileSync,
@@ -58,12 +58,12 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 function findAcadus() {
   for (let dir = root; dir !== path.dirname(dir); dir = path.dirname(dir)) {
-    if (existsSync(path.join(dir, 'acadus-plugin', 'examples'))) return dir;
+    if (existsSync(path.join(dir, 'examples', 'iris-classification'))) return dir;
   }
-  throw new Error('acadus-plugin was not found above ' + root);
+  throw new Error('examples/iris-classification was not found above ' + root);
 }
 const acadus = process.env.ACADUS_HOME ?? findAcadus();
-const iris = path.join(acadus, 'acadus-plugin', 'examples', 'iris-classification');
+const iris = path.join(acadus, 'examples', 'iris-classification');
 
 mkdirSync(outDir, { recursive: true });
 // Short paths: the IPC socket in the user data directory is limited to about 100 characters.

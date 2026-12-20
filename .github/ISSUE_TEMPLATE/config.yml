@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Documentation
+    url: https://acadus.io/docs/
+    about: The guide covers installation, a first project and troubleshooting.
+  - name: Security vulnerability
+    url: https://github.com/RebelOfDeath/acadus/security/advisories/new
+    about: Report a vulnerability privately. Please do not open a public issue for it.

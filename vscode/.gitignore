@@ -14,5 +14,3 @@ packages/extension/CHANGELOG.md
 
 # Generated screenshot sets (regenerate with scripts/capture-current/run.mjs)
 docs/screenshots/current/
-# Built by site/build.py.
-build/

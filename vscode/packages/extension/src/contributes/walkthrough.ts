@@ -28,7 +28,7 @@ export const WALKTHROUGH_STEPS: readonly WalkthroughStep[] = [
     id: 'acadus.step.settings',
     title: 'Review your settings',
     description:
-      'Check the LaTeX engine, the AI rewrite backend and the runner. Coming from PyCharm? Import the settings you had there.\n[Open Acadus Settings](command:acadus.openSettings)\n[Import Settings from PyCharm](command:acadus.importPyCharmSettings)',
+      'Check the LaTeX engine, the AI rewrite backend and the runner. Used the Acadus plugin for PyCharm? Import the settings you had there.\n[Open Acadus Settings](command:acadus.openSettings)\n[Import Settings from PyCharm](command:acadus.importPyCharmSettings)',
     markdown: 'media/walkthrough/settings.md',
     completionEvents: ['onCommand:acadus.openSettings', 'onCommand:acadus.importPyCharmSettings'],
   },

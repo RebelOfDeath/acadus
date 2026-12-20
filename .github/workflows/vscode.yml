@@ -1,0 +1,106 @@
+name: vscode
+# Runs when the VS Code package, the shared specs or this workflow change. Documentation-only changes
+# under vscode/ skip the checks. The extension tests in a real VS Code are started by hand
+# (workflow_dispatch) and run again before every release.
+on:
+  push:
+    branches: [main]
+    paths:
+      - "vscode/**"
+      - "!vscode/docs/**"
+      - "!vscode/**.md"
+      - "spec/**"
+      - ".github/workflows/vscode.yml"
+  pull_request:
+    paths:
+      - "vscode/**"
+      - "!vscode/docs/**"
+      - "!vscode/**.md"
+      - "spec/**"
+      - ".github/workflows/vscode.yml"
+  workflow_dispatch:
+    inputs:
+      integration:
+        description: Also run the extension tests in a real VS Code
+        type: boolean
+        default: false
+
+# A newer push to the same branch or pull request replaces the run in progress.
+concurrency:
+  group: vscode-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    working-directory: vscode
+
+jobs:
+  verify:
+    name: Verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: vscode/package-lock.json
+
+      - name: Install
+        run: npm ci --no-audit --no-fund
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Format check
+        run: npm run format:check
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Build
+        run: npm run build
+
+      - name: Unit tests
+        run: npm test
+
+      - name: Tests that use external tools
+        run: npm run test:tools
+
+      - name: Generated files are current
+        run: npm run generate:check
+
+      - name: Trial package
+        run: npm run package
+
+  integration:
+    name: Extension tests
+    needs: verify
+    if: github.event_name == 'workflow_dispatch' && inputs.integration
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: vscode/package-lock.json
+
+      - name: Cache the VS Code download
+        uses: actions/cache@v4
+        with:
+          path: vscode/.vscode-test
+          key: vscode-test-${{ runner.os }}-${{ hashFiles('vscode/packages/extension/package.json') }}
+
+      - name: Install
+        run: npm ci --no-audit --no-fund
+
+      - name: Extension tests
+        run: xvfb-run -a npm run test:integration

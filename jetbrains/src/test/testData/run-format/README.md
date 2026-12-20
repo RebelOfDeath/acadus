@@ -1,6 +1,6 @@
 # Run format fixtures
 
-Copied from acadus-exp's `fixtures/run-format/` (JetBrains-Research/acadus-exp) at commit
+Copied from acadus-exp's `fixtures/run-format/` (the `exp/` folder of this repository) at commit
 `830f17cfa62580180d6bee45c10b84dc3f06c960`, the `main` HEAD when copied, which is also the last commit that changed them.
 The specification is acadus-exp's `docs/run-format.md`, and the case formats are described in its
 `fixtures/run-format/README.md`, quoted below. `generate.py` and `kotlin-check/` stay in acadus-exp: the
@@ -8,7 +8,7 @@ first rewrites these files from the reference implementation, the second is an e
 parts that `RunFormatFixturesTest` now covers in full.
 
 Do not edit these files here. To update them, regenerate in acadus-exp, copy the folders again, and put the
-new commit above. `RunFormatFixturesTest` (src/test/kotlin/com/jetbrains/acadus/engine) runs every case.
+new commit above. `RunFormatFixturesTest` (src/test/kotlin/io/acadus/engine) runs every case.
 
 | Folder or file | Case format |
 |---|---|

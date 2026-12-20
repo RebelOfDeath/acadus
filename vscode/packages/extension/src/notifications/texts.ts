@@ -197,7 +197,7 @@ export function runSuccess(counts: RunCounts): Notice {
 
 /**
  * The result of Initialize Research Project (parity items ACT-01, XC-24): what was created and what already
- * existed. Replaces the Kotlin plugin's "Regenerated 0 producers" message (decision L1, PORT_NOTES).
+ * existed. Replaces the Kotlin plugin's "Regenerated 0 producers" message (decision L1).
  */
 export function projectInitialized(created: number, skipped: number): Notice {
   if (created === 0) {

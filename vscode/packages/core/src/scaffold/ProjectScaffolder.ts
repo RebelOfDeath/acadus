@@ -27,11 +27,9 @@ import {
 
 /**
  * The line `requirements.txt` gets: acadus-exp, whose `acadus_exp.artifact` module declares a script's
- * figures and values and writes its run record. The form is the one acadus-exp's README documents for
- * installing from the JetBrains Research organization, which is reached over SSH.
+ * figures and values and writes its run record. It is installed from PyPI.
  */
-export const ACADUS_EXP_REQUIREMENT =
-  'acadus-exp @ git+ssh://git@github.com/JetBrains-Research/acadus-exp.git';
+export const ACADUS_EXP_REQUIREMENT = 'acadus-exp';
 
 const PLAIN_MAIN_TEX =
   '\\documentclass{article}\n\\usepackage{acadus}\n\\begin{document}\n\\title{My Paper}\n\\maketitle\n\\end{document}\n';

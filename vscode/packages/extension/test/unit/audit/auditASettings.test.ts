@@ -3,7 +3,7 @@ import { openKnowledgeBase } from '../../../src/kb/flows';
 import { kbWorkspace, recordedEnvironment } from '../kb/support';
 
 /**
- * Findings of audit A for the settings area (docs/audit/audit-a.md). Each test is marked `it.fails` and
+ * Findings of audit A for the settings area. Each test is marked `it.fails` and
  * names the parity item; when the gap is closed the test starts passing and vitest reports it, so the marker
  * is then replaced by `it`.
  */

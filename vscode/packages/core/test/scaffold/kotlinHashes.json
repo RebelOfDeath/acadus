@@ -1,5 +1,5 @@
 {
-  "source": "acadus-plugin d4e8d2c, src/main/resources (git ls-files) and src/main/kotlin/com/jetbrains/acadus/engine/ProjectScaffolder.kt",
+  "source": "the PyCharm plugin at d4e8d2c, src/main/resources (git ls-files) and engine/ProjectScaffolder.kt",
   "texts": {
     "skill": "90fcc923e5a9bacb2cde30076b745f05aba50c194282c59f846bc5ae70f603fb",
     "snippet": "e73f7bbf4598c0660c826fb0416270f838f29310cd06b23ddef1559449018fe8",

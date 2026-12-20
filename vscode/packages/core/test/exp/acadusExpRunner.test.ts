@@ -281,9 +281,7 @@ describe('acadus-exp runner: failures before and during a run', () => {
     expect(result.failureCode).toBe('acadus-exp-missing');
     expect(result.exitCode).toBe(1);
     expect(result.runner).toBe('acadus-exp');
-    expect(result.stderr).toContain(
-      'uv tool install git+https://github.com/JetBrains-Research/acadus-exp.git',
-    );
+    expect(result.stderr).toContain('uv tool install acadus-exp');
     expect(result.stderr).toContain('acadus.runner.kind');
     expect(await h.fake.calls()).toHaveLength(0);
   });

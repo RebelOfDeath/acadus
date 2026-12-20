@@ -3,7 +3,7 @@
  * and the shell registers one handler per id that routes to the command registry. A workstream that adds a
  * handler never edits this list or `package.json`; it adds a handler source in `commands/handlers/`.
  *
- * `act` names the checklist item in `docs/parity/actions.md`. Titles keep the Kotlin text, including the
+ * `act` names the checklist item in `tools/parity/actions.md`. Titles keep the Kotlin text, including the
  * trailing ellipsis. The category is always `Acadus`, so the palette shows `Acadus: <title>`.
  */
 export interface CommandSpec {

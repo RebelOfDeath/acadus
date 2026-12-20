@@ -1,43 +1,36 @@
 /**
  * Help topics and the documentation pages they open (parity items XC-27, XC-28, XC-29). The pages are the
- * files of `docs/user/` (and `README.md` as `index`), rendered one `.html` page each.
- *
- * The base address is one constant. `site/build.py` renders the pages and `.github/workflows/docs.yml` publishes them
- * to the `gh-pages` branch on pushes to `main` that touch the documentation (CONTRIBUTING.md, "Documentation").
- * GitHub Pages is not enabled for the repository yet, and a private repository's site has a generated
- * `*.pages.github.io` address. Until the first publish shows the real address, this is the address of a public
- * Pages site for the organization's repository, which answers 404.
+ * human guide at https://acadus.io/docs/, one `.html` page per slug.
  */
-export const DOCS_BASE_URL = 'https://jetbrains-research.github.io/acadus-vscode';
+export const DOCS_BASE_URL = 'https://acadus.io/docs';
 
-/** Topic id (the part after `com.jetbrains.acadus.` in the plugin) to page. */
+/** Topic id to page of the guide. */
 export const HELP_TOPICS: Readonly<Record<string, string>> = {
   home: 'index.html',
   overview: 'concepts.html',
   concepts: 'concepts.html',
-  installation: 'getting-started.html',
-  quickstart: 'getting-started.html',
-  'declaring-artifacts': 'artifacts.html',
-  'external-runs': 'artifacts.html',
-  'manifest-reference': 'manifest.html',
+  installation: 'install.html',
+  quickstart: 'quickstart.html',
+  'declaring-artifacts': 'concepts.html',
+  'external-runs': 'experiments.html',
+  'manifest-reference': 'concepts.html',
   'binding-manuscript': 'manuscript.html',
   'latex-guide': 'manuscript.html',
-  'ai-configuration': 'ai-rewrites.html',
-  citations: 'references.html',
-  'zotero-integration': 'references.html',
+  'ai-configuration': 'manuscript.html',
+  citations: 'manuscript.html',
+  'zotero-integration': 'manuscript.html',
   'settings-reference': 'settings.html',
   troubleshooting: 'troubleshooting.html',
   faq: 'troubleshooting.html',
   'overleaf-sync': 'overleaf.html',
-  'knowledge-base': 'knowledge-base.html',
-  agents: 'agents.html',
-  ideation: 'ideation.html',
+  'knowledge-base': 'literature.html',
+  agents: 'ai-agents.html',
+  ideation: 'ideas.html',
   experiments: 'experiments.html',
-  templates: 'templates.html',
-  // Added in the port: both pages exist but no topic of the plugin maps to them (parity item XC-27).
-  running: 'running.html',
-  implementation: 'implementation.html',
-  pycharm: 'coming-from-pycharm.html',
+  templates: 'quickstart.html',
+  running: 'experiments.html',
+  implementation: 'ideas.html',
+  pycharm: 'install.html',
 };
 
 /** The documentation address for a topic. An unknown or missing topic opens the home page. */
@@ -47,7 +40,7 @@ export function urlFor(topic: string | undefined): string {
   return `${DOCS_BASE_URL}/${page ?? HELP_TOPICS['home']}`;
 }
 
-/** The help topic of each view (parity item XC-28). The Runs view uses `running` where the plugin used `declaring-artifacts`. */
+/** The help topic of each view (parity item XC-28). */
 export const VIEW_HELP_TOPICS: Readonly<Record<string, string>> = {
   'acadus.overview': 'home',
   'acadus.provenance': 'concepts',
@@ -76,14 +69,14 @@ export function latexInstallUrl(platform: NodeJS.Platform): string {
   }
 }
 
-/** The texts of the About dialog (parity item XC-30), with the VS Code extension's own repository. */
+/** The texts of the About dialog (parity item XC-30), with the project repository. */
 export const ABOUT = {
   summary:
     'Keeps a manuscript in sync with the code and data that produced it: provenance, staleness, regeneration, and reviewable prose rewrites.',
   notice:
-    'An internal JetBrains Research project, maintained on the side. It is not an officially supported product, and there is no dedicated support team behind it.',
-  issuesUrl: 'https://github.com/JetBrains-Research/acadus-vscode/issues',
-  repositoryUrl: 'https://github.com/JetBrains-Research/acadus-vscode',
+    'An open-source project under the Apache-2.0 license, maintained by Roham Koohestani and contributors.',
+  issuesUrl: 'https://github.com/RebelOfDeath/acadus/issues',
+  repositoryUrl: 'https://github.com/RebelOfDeath/acadus',
 } as const;
 
 /** The three lines of the About message for a version. */

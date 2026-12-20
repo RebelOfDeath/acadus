@@ -14,7 +14,7 @@
 
     <!--
     <extensions defaultExtensionNs="training">
-        <ift.learning.course implementation="com.jetbrains.acadus.ift.AcadusLearningCourse"/>
+        <ift.learning.course implementation="io.acadus.ift.AcadusLearningCourse"/>
     </extensions>
     -->
 </idea-plugin>

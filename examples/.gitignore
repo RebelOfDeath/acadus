@@ -1,0 +1,9 @@
+# LaTeX build output. The compiled PDF of an example paper is kept so the preview works without TeX.
+*.aux
+*.bbl
+*.blg
+*.fdb_latexmk
+*.fls
+*.log
+*.out
+*.synctex.gz

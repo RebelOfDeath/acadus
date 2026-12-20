@@ -154,7 +154,7 @@ describe('RewriteReplyValidatorTest', () => {
   });
 });
 
-describe('a reply that fails validation falls back to substitution (FIXED, PORT_NOTES)', () => {
+describe('a reply that fails validation falls back to substitution (fixed)', () => {
   const masked = 'Accuracy is «P1» at 92% on ⟦A0⟧.';
 
   it('a dropped sentinel keeps the substituted value in the masked text', () => {

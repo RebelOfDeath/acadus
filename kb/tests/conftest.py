@@ -22,6 +22,10 @@ except ImportError:
     pass
 
 
+def pytest_configure(config):
+    config.addinivalue_line("markers", "live: asks the real Crossref, OpenAlex, or arXiv; skipped unless ACADUS_KB_LIVE=1, never in CI")
+
+
 # Under `pytest -n auto --dist loadgroup` the tests that share one expensive scenario run on one worker,
 # so the scenario is built once for the run instead of once per worker. Everything else is spread freely.
 SCENARIO_GROUPS = (("federation", "federation"), ("mappings", "mappings"), ("contributions", "contributions"),
