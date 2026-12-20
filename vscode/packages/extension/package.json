@@ -1,6 +1,7 @@
 {
   "name": "acadus",
   "displayName": "Acadus",
+  "icon": "media/icon.png",
   "description": "Keeps a LaTeX research manuscript in step with the Python code that produced its results.",
   "version": "0.1.0",
   "publisher": "acadus",
