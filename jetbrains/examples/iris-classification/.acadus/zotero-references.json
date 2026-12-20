@@ -1,0 +1,37 @@
+[
+    {
+        "zoteroKey": "NHW3ZR5T",
+        "citeKey": "fisher_use_1936",
+        "lastSyncedEntryText": "@article{fisher_use_1936,\n\ttitle = {The {Use} of {Multiple} {Measurements} in {Taxonomic} {Problems}},\n\tvolume = {7},\n\tdoi = {10.1111/j.1469-1809.1936.tb02137.x},\n\tnumber = {2},\n\tjournal = {Annals of Eugenics},\n\tauthor = {Fisher, Ronald A.},\n\tyear = {1936},\n\tpages = {179--188},\n}"
+    },
+    {
+        "zoteroKey": "4G3FYRHB",
+        "citeKey": "kingma_adam_2015",
+        "lastSyncedEntryText": "@inproceedings{kingma_adam_2015,\n\ttitle = {Adam: {A} {Method} for {Stochastic} {Optimization}},\n\tbooktitle = {International {Conference} on {Learning} {Representations}},\n\tauthor = {Kingma, Diederik P. and Ba, Jimmy},\n\tyear = {2015},\n}"
+    },
+    {
+        "zoteroKey": "P3YG7TLL",
+        "citeKey": "loshchilov_decoupled_2019",
+        "lastSyncedEntryText": "@inproceedings{loshchilov_decoupled_2019,\n\ttitle = {Decoupled {Weight} {Decay} {Regularization}},\n\tbooktitle = {International {Conference} on {Learning} {Representations}},\n\tauthor = {Loshchilov, Ilya and Hutter, Frank},\n\tyear = {2019},\n}"
+    },
+    {
+        "zoteroKey": "ZI6U69AI",
+        "citeKey": "snoek_practical_2012",
+        "lastSyncedEntryText": "@inproceedings{snoek_practical_2012,\n\ttitle = {Practical {Bayesian} {Optimization} of {Machine} {Learning} {Algorithms}},\n\tbooktitle = {Advances in {Neural} {Information} {Processing} {Systems}},\n\tauthor = {Snoek, Jasper and Larochelle, Hugo and Adams, Ryan P.},\n\tyear = {2012},\n}"
+    },
+    {
+        "zoteroKey": "T98A8TWX",
+        "citeKey": "li_hyperband_2018",
+        "lastSyncedEntryText": "@article{li_hyperband_2018,\n\ttitle = {Hyperband: {A} {Novel} {Bandit}-{Based} {Approach} to {Hyperparameter} {Optimization}},\n\tvolume = {18},\n\tnumber = {185},\n\tjournal = {Journal of Machine Learning Research},\n\tauthor = {Li, Lisha and Jamieson, Kevin and DeSalvo, Giulia and Rostamizadeh, Afshin and Talwalkar, Ameet},\n\tyear = {2018},\n\tpages = {1--52},\n}"
+    },
+    {
+        "zoteroKey": "EHJJIUVF",
+        "citeKey": "ioffe_batch_2015",
+        "lastSyncedEntryText": "@inproceedings{ioffe_batch_2015,\n\ttitle = {Batch {Normalization}: {Accelerating} {Deep} {Network} {Training} by {Reducing} {Internal} {Covariate} {Shift}},\n\tbooktitle = {International {Conference} on {Machine} {Learning}},\n\tauthor = {Ioffe, Sergey and Szegedy, Christian},\n\tyear = {2015},\n}"
+    },
+    {
+        "zoteroKey": "E9J8GS2Y",
+        "citeKey": "smith_cyclical_2017",
+        "lastSyncedEntryText": "@inproceedings{smith_cyclical_2017,\n\ttitle = {Cyclical {Learning} {Rates} for {Training} {Neural} {Networks}},\n\tbooktitle = {{IEEE} {Winter} {Conference} on {Applications} of {Computer} {Vision}},\n\tauthor = {Smith, Leslie N.},\n\tyear = {2017},\n}"
+    }
+]

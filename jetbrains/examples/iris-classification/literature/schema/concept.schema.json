@@ -1,0 +1,33 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "concept.schema.json",
+  "title": "Concept record frontmatter (schema_version 2)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "slug", "label", "human_reviewed"],
+  "properties": {
+    "schema_version": { "const": 2 },
+    "slug": { "type": "string", "pattern": "^[a-z0-9-]+$" },
+    "label": { "type": "string", "minLength": 1 },
+    "aliases": { "type": "array", "items": { "type": "string" } },
+    "parents": { "type": "array", "items": { "type": "string" } },
+    "related": { "type": "array", "items": { "type": "string" } },
+    "root": { "type": "boolean" },
+    "paper_count": { "type": "integer", "minimum": 0 },
+    "first_seen": { "type": ["string", "null"] },
+    "last_touched": { "type": ["string", "null"] },
+    "synthesis": {
+      "type": ["object", "null"],
+      "properties": {
+        "version": { "type": "string" },
+        "at": { "type": "string" },
+        "input_hash": { "type": "string" },
+        "paper_count": { "type": "integer" }
+      }
+    },
+    "human_reviewed": { "type": "boolean" },
+    "stub": { "type": "boolean" },
+    "redirect_to": { "type": ["string", "null"] },
+    "unlisted": { "type": "boolean" }
+  }
+}

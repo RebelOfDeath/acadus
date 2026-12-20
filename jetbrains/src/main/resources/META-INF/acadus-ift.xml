@@ -1,0 +1,20 @@
+<!-- ONB3: IDE Features Trainer course (optional — loads only when the training plugin is installed).
+     To activate:
+       1. Add bundledPlugin("training") in build.gradle.kts intellijPlatform block.
+       2. Uncomment the extension below and implement AcadusLearningCourse.
+       3. Verify class names against ide-features-trainer sources for the pinned platform version.
+          Key classes (PyCharm 2025.x):
+            - training.learn.course.IftModule       (base class for courses)
+            - training.learn.lesson.KLesson         (base class for lessons)
+            - training.dsl.task (task DSL functions: text, stateCheck, trigger)
+       4. Ship the "Acadus Sample Project" via ProjectScaffolder as the lesson fixture.
+-->
+<idea-plugin>
+    <depends>training</depends>
+
+    <!--
+    <extensions defaultExtensionNs="training">
+        <ift.learning.course implementation="com.jetbrains.acadus.ift.AcadusLearningCourse"/>
+    </extensions>
+    -->
+</idea-plugin>

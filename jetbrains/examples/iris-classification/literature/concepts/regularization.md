@@ -1,0 +1,36 @@
+---
+schema_version: 2
+slug: regularization
+label: Regularization
+aliases: []
+parents: []
+related: []
+root: true
+paper_count: 0
+first_seen: 2026-10-04
+last_touched: null
+synthesis: null
+human_reviewed: false
+---
+
+## What it is
+_Root concept, created as the parent of [[concepts/dropout]]. No definition has been extracted yet._
+
+## State of the concept
+<!-- BEGIN GENERATED: synthesis -->
+_No synthesis yet. Run `acadus-kb synth concept regularization`._
+<!-- END GENERATED: synthesis -->
+
+## Challenges scoped to this concept
+<!-- BEGIN GENERATED: challenges -->
+| Challenge | Status | Raised by | Addressed by |
+|---|---|---|---|
+<!-- END GENERATED: challenges -->
+
+## Papers
+<!-- BEGIN GENERATED: evidence -->
+| Paper | Year | Relation | Evidence |
+|---|---|---|---|
+<!-- END GENERATED: evidence -->
+
+## Discussion

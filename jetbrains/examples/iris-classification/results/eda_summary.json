@@ -1,0 +1,17 @@
+{
+  "n_samples": 150,
+  "n_features": 4,
+  "n_classes": 3,
+  "count_setosa": 50,
+  "count_versicolor": 50,
+  "count_virginica": 50,
+  "sepal_length_mean": 5.8433,
+  "sepal_length_std": 0.8253,
+  "sepal_width_mean": 3.054,
+  "sepal_width_std": 0.4321,
+  "petal_length_mean": 3.7587,
+  "petal_length_std": 1.7585,
+  "petal_width_mean": 1.1987,
+  "petal_width_std": 0.7606,
+  "petal_corr": 0.9628
+}

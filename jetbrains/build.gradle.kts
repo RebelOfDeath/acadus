@@ -1,0 +1,175 @@
+import org.jetbrains.intellij.platform.gradle.IntelliJPlatformType
+import org.jetbrains.intellij.platform.gradle.TestFrameworkType
+import org.jetbrains.kotlin.gradle.tasks.KotlinCompile
+
+plugins {
+    id("org.jetbrains.kotlin.jvm")
+    id("org.jetbrains.kotlin.plugin.serialization")
+    id("org.jetbrains.intellij.platform")
+    id("org.jetbrains.changelog")
+}
+
+// TeXiFy IDEA (pre-installed in sandbox) is compiled with Kotlin 2.3.x while this
+// project targets 2.1.x. We never import TeXiFy classes directly, so skipping the
+// metadata version check is safe — it only affects type-checking TeXiFy symbols.
+tasks.withType<KotlinCompile>().configureEach {
+    compilerOptions {
+        freeCompilerArgs.add("-Xskip-metadata-version-check")
+        // Interface defaults as JVM default methods, as the platform and kotlinx-serialization
+        // 1.8 are compiled. Without it every @Serializable class calls the deprecated
+        // GeneratedSerializer.DefaultImpls bridge, which the Plugin Verifier flags by the dozen.
+        freeCompilerArgs.add("-Xjvm-default=all")
+    }
+}
+
+intellijPlatform {
+    pluginConfiguration {
+        // No upper bound here left verifyPlugin's default IDE selection free to reach into
+        // future EAP builds that this plugin was never built or tested against — the Python
+        // plugin's classpath doesn't resolve cleanly for the verifier there, failing CI's
+        // "Verify plugin" job. Cap to the 2025.3.x to 2026.3.x branches we actually target.
+        ideaVersion {
+            sinceBuild = "253"
+            untilBuild = "263.*"
+        }
+    }
+
+    pluginVerification {
+        // The Plugin Verifier's downloaded PyCharm Professional artifact doesn't fully bundle
+        // the Python plugin's PSI/SDK implementation classes, so it reports com.jetbrains.python
+        // as unresolved even for the exact version we build against. Confirmed harmless: this
+        // code compiles, runs, and is exercised end-to-end (ExecutionService.resolveInterpreter,
+        // PythonArtifactHeuristics) by the real agentIntegrationTest against a live IDE.
+        externalPrefixes = listOf("com.jetbrains.python")
+    }
+}
+
+dependencies {
+    implementation(libs.snakeyaml)
+    // compileOnly: the IDE already ships kotlinx-serialization, and the MCP Server plugin's API
+    // (JsonObject, KSerializer lookups for @Serializable tool results) is typed against that copy.
+    // Bundling a second copy would load duplicate classes in our plugin classloader and break
+    // every type that crosses the boundary with ClassCastException/LinkageError.
+    compileOnly(libs.kotlinxSerializationJson)
+    implementation(libs.typesafeConfig)
+    implementation(libs.pdfbox)
+
+    testImplementation(libs.junit)
+    testImplementation(libs.opentest4j)
+
+    intellijPlatform {
+        pycharmProfessional("2025.3.6")
+
+        bundledPlugin("Pythonid")
+        bundledPlugin("Git4Idea")
+        bundledPlugin("com.intellij.modules.json")
+        // Optional at runtime (acadus-mcp.xml): Acadus registers its MCP toolsets with the IDE's
+        // built-in MCP server so agents connected to the IDE can drive Acadus directly.
+        bundledPlugin("com.intellij.mcpServer")
+
+        // Pre-install TeXiFy IDEA in the sandbox so \acadusvalue hover, gutter markers,
+        // and inspections work in runIde without a manual install-restart cycle.
+        // 0.11.8 is the last release compatible with build 253 (2025.3).
+        // 1.0.0 requires build 262+ (2026.2) and would fail to load at runtime.
+        plugin("nl.rubensten.texifyidea", "0.11.8")
+
+        testFramework(TestFrameworkType.Platform)
+    }
+}
+
+// Tests in this codebase are plain BasePlatformTestCase (JUnit3-style TestCase) classes with no
+// @Test/@RunWith annotations, so JUnit4 @Category filtering wouldn't reliably apply to them.
+// Filtering by compiled classname pattern instead works regardless of the underlying runner.
+val agentIntegrationTestPattern = "**/*AgentIntegrationTest.class"
+
+// A separate Test task can't just borrow testClassesDirs/classpath from the source set: the
+// IntelliJ Platform Gradle Plugin also wires JVM args (e.g. required --add-opens flags) onto
+// the `test` task specifically, which a fresh task wouldn't inherit ("Required --add-opens
+// options are missing... Make sure Plugin DevKit is installed and enabled" at runtime).
+// Reusing the *same* `test` task object and just swapping its include/exclude filter avoids
+// re-deriving all of that.
+val runningAgentIntegrationTest = gradle.startParameter.taskNames.any {
+    it == "agentIntegrationTest" || it.endsWith(":agentIntegrationTest")
+}
+
+// Opt-in: runs the real acadus-exp on a tiny project (see the task description for where it looks).
+val expIntegrationTestPattern = "**/*ExpIntegrationTest.class"
+val runningExpIntegrationTest = gradle.startParameter.taskNames.any {
+    it == "expIntegrationTest" || it.endsWith(":expIntegrationTest")
+}
+
+tasks.test {
+    // Fixtures that tests read from disk (acadus-exp's run-format cases among them) count as inputs,
+    // so editing one reruns the tests instead of restoring their earlier result.
+    inputs.dir("src/test/testData").withPropertyName("testData")
+    if (runningAgentIntegrationTest) {
+        setIncludes(listOf(agentIntegrationTestPattern))
+        setExcludes(emptyList())
+        outputs.upToDateWhen { false } // depends on live external state; never cache
+    } else if (runningExpIntegrationTest) {
+        setIncludes(listOf(expIntegrationTestPattern))
+        setExcludes(emptyList())
+        outputs.upToDateWhen { false } // depends on the installed acadus-exp; never cache
+    } else {
+        exclude(expIntegrationTestPattern)
+        // Agent-integration tests shell out to a real `claude` CLI, Python, and LaTeX
+        // toolchain — they must never run as part of the regular test suite.
+        exclude(agentIntegrationTestPattern)
+    }
+}
+
+tasks.register("agentIntegrationTest") {
+    group = "verification"
+    description = "Runs the end-to-end Claude Code agent integration test. Not part of " +
+        "check/build: it shells out to a real `claude` CLI (real Anthropic usage), and needs " +
+        "python3+numpy and a LaTeX toolchain (latexmk) on PATH. Skips gracefully if any of " +
+        "those are unavailable. Can take several minutes."
+    dependsOn(tasks.test)
+}
+
+tasks.register("expIntegrationTest") {
+    group = "verification"
+    description = "Runs the plugin against the real acadus-exp on a tiny project: a run, its record, and the " +
+        "fingerprint the plugin computes for the same inputs. Not part of check/build. Looks for " +
+        "ACADUS_EXP_EXECUTABLE, then ~/Desktop/JetBrains/acadus/acadus-exp/.venv/bin/acadus-exp, then PATH and " +
+        "~/.local/bin; skips without one."
+    dependsOn(tasks.test)
+}
+
+// A sandbox IDE for the documentation screenshots, in the look the docs show: Material Theme
+// UI's GitHub Dark with Atom Material Icons. Both only support 2026.2, so this sandbox runs
+// PyCharm 2026.2 with TeXiFy 1.x, plus the Robot Server plugin that the screenshot driver
+// (src/screenshotUiTest/driver/) talks to on port 8082. Not part of build or check:
+//   ./gradlew screenshotIde
+intellijPlatformTesting {
+    runIde {
+        register("screenshotIde") {
+            type = IntelliJPlatformType.PyCharmProfessional
+            version = "2026.2.3"
+            task {
+                jvmArgumentProviders += CommandLineArgumentProvider {
+                    listOf(
+                        "-Drobot-server.port=8082",
+                        "-Didea.trust.all.projects=true",
+                        "-Djb.consents.confirmation.enabled=false",
+                        "-Djb.privacy.policy.text=<!--999.999-->",
+                        "-Dide.show.tips.on.startup.default.value=false",
+                        "-Dide.mac.message.dialogs.as.sheets=false"
+                    )
+                }
+                // The theme, accent, and editor scheme, so the sandbox opens already styled.
+                val ideConfig = layout.projectDirectory.dir("src/screenshotUiTest/ide-config")
+                val configDir = sandboxConfigDirectory
+                doFirst {
+                    ideConfig.asFile.copyRecursively(configDir.get().asFile, overwrite = true)
+                }
+            }
+            plugins {
+                robotServerPlugin()
+                plugin("com.chrisrm.idea.MaterialThemeUI", "13.1.0")
+                plugin("com.mallowigi", "210.0.2")
+                plugin("nl.rubensten.texifyidea", "1.1.1")
+            }
+        }
+    }
+}

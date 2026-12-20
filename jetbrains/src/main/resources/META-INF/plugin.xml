@@ -1,0 +1,312 @@
+<idea-plugin>
+    <id>com.jetbrains.acadus</id>
+    <name>Acadus</name>
+    <vendor email="acadus@jetbrains.com" url="https://www.jetbrains.com">JetBrains</vendor>
+
+    <description><![CDATA[
+        <p><b>Acadus</b> is a provenance-tracked code-to-paper artifact propagation plugin for research projects.
+        It detects when producing code or data changes, marks dependent figures and numbers as stale,
+        regenerates artifacts, propagates them into the manuscript, and proposes reviewable prose rewrites.</p>
+        <p>This is an internal passion project for JetBrains Research, maintained on the side. It is not an
+        officially supported product, and there is no dedicated support team behind it.</p>
+        <p>Found an issue, or have a request? Post it in
+        <a href="https://jetbrains.enterprise.slack.com/archives/C0BL62HUXB6">#acadus-plugin-support</a>
+        on JetBrains Slack.</p>
+        <p>Everyone is welcome to contribute: open an issue or a pull request at
+        <a href="https://github.com/JetBrains-Research/acadus">github.com/JetBrains-Research/acadus</a>.</p>
+    ]]></description>
+
+    <depends>com.intellij.modules.platform</depends>
+    <depends>com.intellij.modules.python</depends>
+    <depends>Git4Idea</depends>
+    <depends>com.intellij.modules.json</depends>
+    <depends optional="true" config-file="acadus-texify.xml">nl.rubensten.texifyidea</depends>
+    <!-- Acadus tools on the IDE's built-in MCP server, for AI agents connected to the IDE -->
+    <depends optional="true" config-file="acadus-mcp.xml">com.intellij.mcpServer</depends>
+    <!-- ONB3: IDE Features Trainer course; EP registration is commented-out until training plugin dep is wired -->
+    <depends optional="true" config-file="acadus-ift.xml">training</depends>
+
+    <resource-bundle>messages.AcadusBundle</resource-bundle>
+
+    <extensionPoints>
+        <!-- Runs agent jobs (completions or tool loops). Callers submit jobs to AgentService, never to an engine. -->
+        <extensionPoint name="agentEngine" interface="com.jetbrains.acadus.agents.AgentEngine" dynamic="true"/>
+    </extensionPoints>
+
+    <extensions defaultExtensionNs="com.jetbrains.acadus">
+        <agentEngine implementation="com.jetbrains.acadus.agents.claudecli.ClaudeCliEngine"/>
+        <agentEngine implementation="com.jetbrains.acadus.agents.openai.OpenAiCompatibleEngine"/>
+        <agentEngine implementation="com.jetbrains.acadus.agents.codexcli.CodexCliEngine"/>
+    </extensions>
+
+    <extensions defaultExtensionNs="com.intellij">
+        <notificationGroup id="Acadus" displayType="BALLOON" isLogByDefault="true"/>
+        <toolWindow id="Acadus"
+                    anchor="right"
+                    factoryClass="com.jetbrains.acadus.ui.AcadusToolWindowFactory"
+                    icon="/icons/acadusToolWindow.svg"/>
+
+        <projectService serviceImplementation="com.jetbrains.acadus.engine.ProvenanceGraphService"/>
+        <projectService serviceImplementation="com.jetbrains.acadus.engine.PropagationService"/>
+        <projectService serviceImplementation="com.jetbrains.acadus.engine.StalenessDetector"/>
+        <projectService serviceImplementation="com.jetbrains.acadus.adapters.ExecutionService"/>
+        <projectService serviceImplementation="com.jetbrains.acadus.adapters.VcsProvenanceService"/>
+        <projectService serviceImplementation="com.jetbrains.acadus.adapters.exp.RunMonitorService"/>
+        <projectService serviceImplementation="com.jetbrains.acadus.adapters.exp.ExperimentService"/>
+        <projectService serviceImplementation="com.jetbrains.acadus.settings.AcadusRunnerSettings"/>
+        <projectService serviceImplementation="com.jetbrains.acadus.settings.AcadusWorkspaceSettings"/>
+        <applicationService serviceImplementation="com.jetbrains.acadus.settings.AcadusRunnerDefaults"/>
+        <projectService serviceImplementation="com.jetbrains.acadus.agents.AgentService"/>
+        <projectService serviceImplementation="com.jetbrains.acadus.implementation.PlanService"/>
+        <projectService serviceImplementation="com.jetbrains.acadus.implementation.ImplementationService"/>
+        <projectService serviceImplementation="com.jetbrains.acadus.implementation.FeedbackService"/>
+        <projectService serviceImplementation="com.jetbrains.acadus.adapters.AiRewriteService"/>
+        <projectService serviceImplementation="com.jetbrains.acadus.engine.ClaimGroundingService"/>
+        <projectService serviceImplementation="com.jetbrains.acadus.adapters.OverleafSyncAdapter"/>
+        <projectService serviceImplementation="com.jetbrains.acadus.adapters.ZoteroAdapter"/>
+        <projectService serviceImplementation="com.jetbrains.acadus.adapters.BibSyncService"/>
+        <projectService serviceImplementation="com.jetbrains.acadus.engine.latex.LaTeXProjectService"/>
+        <projectService serviceImplementation="com.jetbrains.acadus.engine.latex.LaTeXCompilationService"/>
+        <projectService serviceImplementation="com.jetbrains.acadus.engine.latex.LaTeXPdfSyncService"/>
+        <projectService serviceImplementation="com.jetbrains.acadus.engine.latex.SyncTeXService"/>
+
+        <!-- V2: native split editor for .tex files — works without TeXiFy -->
+        <fileEditorProvider implementation="com.jetbrains.acadus.ui.latex.LaTeXPreviewFileEditorProvider"/>
+        <!-- V6: standalone PDF viewer; yields to marketplace PDF Viewer plugin when installed -->
+        <fileEditorProvider implementation="com.jetbrains.acadus.ui.latex.AcadusPdfFileEditorProvider"/>
+        <!-- The acadus-kb web UI of the project's knowledge base, in an editor tab -->
+        <fileEditorProvider implementation="com.jetbrains.acadus.ui.kb.KnowledgeBaseFileEditorProvider"/>
+        <projectService serviceImplementation="com.jetbrains.acadus.settings.AcadusConfig"/>
+        <projectService serviceImplementation="com.jetbrains.acadus.settings.AcadusProjectSettings"/>
+        <projectService serviceImplementation="com.jetbrains.acadus.engine.ManifestWriteService"/>
+
+        <!-- DOC3: in-IDE help mapped to docs/ vault pages, rendered on GitHub -->
+        <webHelpProvider implementation="com.jetbrains.acadus.settings.AcadusWebHelpProvider"/>
+
+        <projectConfigurable parentId="tools"
+                         instance="com.jetbrains.acadus.settings.AcadusConfigurable"
+                         id="com.jetbrains.acadus.settings.AcadusConfigurable"
+                         displayName="Acadus"/>
+        <projectConfigurable parentId="com.jetbrains.acadus.settings.AcadusConfigurable"
+                         instance="com.jetbrains.acadus.settings.AcadusSkillRegistryConfigurable"
+                         id="com.jetbrains.acadus.settings.AcadusSkillRegistryConfigurable"
+                         displayName="Skill Registry"/>
+        <applicationService serviceImplementation="com.jetbrains.acadus.settings.AcadusSettings"/>
+        <projectService serviceImplementation="com.jetbrains.acadus.engine.SkillRegistryService"/>
+
+        <postStartupActivity implementation="com.jetbrains.acadus.startup.AcadusStartupActivity"/>
+        <postStartupActivity implementation="com.jetbrains.acadus.ui.implementation.ImplementationStartup"/>
+        <editorNotificationProvider implementation="com.jetbrains.acadus.ui.implementation.PlanEditorNotification"/>
+        <editorNotificationProvider implementation="com.jetbrains.acadus.ui.implementation.ImplementationRecordNotification"/>
+
+        <directoryProjectGenerator
+            implementation="com.jetbrains.acadus.newproject.AcadusProjectGenerator"/>
+
+        <!-- Hover documentation for \acadusvalue{id} in .tex files (no TeXiFy fallback) -->
+        <lang.documentationProvider language="PLAIN_TEXT"
+            implementationClass="com.jetbrains.acadus.ui.LaTeXValueDocumentationProvider"/>
+    </extensions>
+
+    <!-- A5: JSON Schema for manifest.yaml. EP namespace verified against PyCharm 2024.2. -->
+    <extensions defaultExtensionNs="JavaScript.JsonSchema">
+        <ProviderFactory implementation="com.jetbrains.acadus.settings.AcadusManifestSchemaProviderFactory"/>
+    </extensions>
+
+    <extensions defaultExtensionNs="com.intellij">
+
+        <completion.contributor language="yaml"
+            implementationClass="com.jetbrains.acadus.completion.ManifestCompletionContributor"/>
+    </extensions>
+
+    <applicationListeners>
+        <listener class="com.jetbrains.acadus.startup.AcadusActivationListener"
+                  topic="com.intellij.openapi.application.ApplicationActivationListener"/>
+        <listener class="com.jetbrains.acadus.startup.AutoRegenOnSaveListener"
+                  topic="com.intellij.openapi.fileEditor.FileDocumentManagerListener"/>
+    </applicationListeners>
+
+    <extensions defaultExtensionNs="com.intellij">
+
+        <intentionAction>
+            <language>Python</language>
+            <className>com.jetbrains.acadus.intention.DeclareArtifactIntention</className>
+            <category>Acadus</category>
+        </intentionAction>
+    </extensions>
+
+    <actions>
+        <!-- Tools > Acadus: every Acadus action in one place, by area. Actions that need a
+             context (a Python file, a .tex binding) stay disabled until they have one. -->
+        <group id="Acadus.Actions" text="Acadus" popup="true">
+            <add-to-group group-id="ToolsMenu" anchor="last"/>
+            <separator text="Project"/>
+            <action id="Acadus.InitializeProject"
+                    class="com.jetbrains.acadus.actions.InitializeAcadusProjectAction"
+                    text="Initialize Research Project…"/>
+            <action id="Acadus.MigrateTemplate"
+                    class="com.jetbrains.acadus.actions.MigrateTemplateAction"
+                    text="Change Paper Template…"/>
+            <action id="Acadus.ReindexProject"
+                    class="com.jetbrains.acadus.actions.ReindexAction"
+                    text="Reindex Provenance Graph"/>
+            <separator text="Results"/>
+            <action id="Acadus.RegenerateAllStale"
+                    class="com.jetbrains.acadus.actions.RegenerateAllStaleAction"
+                    text="Regenerate All Stale Artifacts"/>
+            <action id="Acadus.RegenerateElement"
+                    class="com.jetbrains.acadus.actions.RegenerateElementAction"
+                    text="Regenerate and Propagate"/>
+            <action id="Acadus.PropagateFromOutputs"
+                    class="com.jetbrains.acadus.actions.PropagateFromOutputsAction"
+                    text="Propagate from Current Outputs"/>
+            <action id="Acadus.RegisterProducer"
+                    class="com.jetbrains.acadus.actions.RegisterProducerAction"
+                    text="Register as Producer"/>
+            <separator text="Manuscript"/>
+            <action id="Acadus.BindFigure"
+                    class="com.jetbrains.acadus.actions.BindFigureAction"
+                    text="Acadus: Bind as Figure"/>
+            <separator text="Literature"/>
+            <action id="Acadus.SearchZoteroLibrary"
+                    class="com.jetbrains.acadus.actions.SearchZoteroLibraryAction"
+                    text="Zotero Library…"/>
+            <group id="Acadus.KnowledgeBaseGroup" text="Literature Knowledge Base" popup="true">
+                <action id="Acadus.KnowledgeBase.Open"
+                        class="com.jetbrains.acadus.actions.kb.OpenKnowledgeBaseAction"/>
+                <action id="Acadus.KnowledgeBase.SetUp"
+                        class="com.jetbrains.acadus.actions.kb.SetUpKnowledgeBaseAction"/>
+                <action id="Acadus.KnowledgeBase.OpenHosted"
+                        class="com.jetbrains.acadus.actions.kb.OpenHostedKnowledgeBaseAction"/>
+                <action id="Acadus.KnowledgeBase.Sync"
+                        class="com.jetbrains.acadus.actions.kb.SyncKnowledgeBaseAction"/>
+                <action id="Acadus.KnowledgeBase.Pull"
+                        class="com.jetbrains.acadus.actions.kb.PullKnowledgeBaseAction"/>
+                <action id="Acadus.KnowledgeBase.ConnectAgents"
+                        class="com.jetbrains.acadus.actions.kb.ConnectAgentsToKnowledgeBaseAction"/>
+            </group>
+            <separator text="Overleaf"/>
+            <action id="Acadus.Trajectory.Show" text="Idea Trajectory..."
+                    description="Show one timeline for an idea: the knowledge base's literature, versions, sessions, and results with the project's plans, implementations, experiments, and runs"
+                    class="com.jetbrains.acadus.actions.trajectory.ShowIdeaTrajectoryAction"/>
+            <group id="Acadus.ImplementationGroup" text="Implementation" popup="true">
+                <action id="Acadus.Implementation.PlanFromIdea" text="Plan from Idea..."
+                        description="Draft an implementation plan for an idea in the knowledge base"
+                        class="com.jetbrains.acadus.actions.implementation.PlanFromIdeaAction"/>
+                <action id="Acadus.Implementation.ApprovePlan" text="Approve Plan..."
+                        description="Approve a draft plan so an agent can implement it"
+                        class="com.jetbrains.acadus.actions.implementation.ApprovePlanAction"/>
+                <action id="Acadus.Implementation.ImplementPlan" text="Implement Plan..."
+                        description="Start an agent on an approved plan, on its own branch and worktree"
+                        class="com.jetbrains.acadus.actions.implementation.ImplementPlanAction"/>
+                <action id="Acadus.Implementation.Review" text="Review Implementation..."
+                        description="Open the branch diff against the commit it started from"
+                        class="com.jetbrains.acadus.actions.implementation.ReviewImplementationAction"/>
+                <action id="Acadus.Implementation.MarkImplemented" text="Mark Plan Implemented..."
+                        description="Mark an approved plan implemented after its branch is merged"
+                        class="com.jetbrains.acadus.actions.implementation.MarkPlanImplementedAction"/>
+            </group>
+
+            <action id="Acadus.ConnectOverleaf"
+                    class="com.jetbrains.acadus.actions.ConnectOverleafAction"
+                    text="Connect to Overleaf…"/>
+            <action id="Acadus.PullFromOverleaf"
+                    class="com.jetbrains.acadus.actions.PullFromOverleafAction"
+                    text="Pull from Overleaf"/>
+            <action id="Acadus.PushToOverleaf"
+                    class="com.jetbrains.acadus.actions.PushToOverleafAction"
+                    text="Push to Overleaf"/>
+            <separator text="Agents"/>
+            <action id="Acadus.OpenSkillRegistry"
+                    class="com.jetbrains.acadus.actions.OpenSkillRegistryAction"
+                    text="Open Skill Registry…"/>
+            <separator/>
+            <action id="Acadus.OpenSettings"
+                    class="com.jetbrains.acadus.actions.OpenAcadusSettingsAction"
+                    text="Open Acadus Settings…"/>
+            <action id="Acadus.Docs"
+                    class="com.jetbrains.acadus.actions.OpenAcadusDocsAction">
+                <add-to-group group-id="HelpMenu" anchor="after" relative-to-action="HelpTopics"/>
+            </action>
+            <action id="Acadus.About"
+                    class="com.jetbrains.acadus.actions.AboutAcadusAction"
+                    text="About Acadus…"/>
+        </group>
+        <action id="Acadus.ToggleBold"
+                class="com.jetbrains.acadus.actions.BoldToggleAction"
+                text="Acadus: Toggle Bold">
+            <!--
+                Plain control/meta B collides with the built-in Go to Declaration action
+                (GotoDeclaration), which — unlike GotoSuperMethod/ImplementMethods (underline
+                and italic's collisions, which cleanly disable themselves outside resolvable
+                code) — stays enabled unconditionally in any editor so it can show a "cannot
+                find declaration" fallback, so it always wins the shortcut. Shift avoids that
+                collision; control/meta+shift+B only collides with GotoTypeDeclaration, which
+                behaves like the other two and disables itself outside real type context.
+            -->
+            <keyboard-shortcut keymap="$default" first-keystroke="control shift B"/>
+            <keyboard-shortcut keymap="Mac OS X" first-keystroke="meta shift B"/>
+            <keyboard-shortcut keymap="Mac OS X 10.5+" first-keystroke="meta shift B"/>
+        </action>
+        <action id="Acadus.ToggleItalic"
+                class="com.jetbrains.acadus.actions.ItalicToggleAction"
+                text="Acadus: Toggle Italic">
+            <keyboard-shortcut keymap="$default" first-keystroke="control I"/>
+            <keyboard-shortcut keymap="Mac OS X" first-keystroke="meta I"/>
+            <keyboard-shortcut keymap="Mac OS X 10.5+" first-keystroke="meta I"/>
+        </action>
+        <action id="Acadus.ToggleUnderline"
+                class="com.jetbrains.acadus.actions.UnderlineToggleAction"
+                text="Acadus: Toggle Underline">
+            <keyboard-shortcut keymap="$default" first-keystroke="control U"/>
+            <keyboard-shortcut keymap="Mac OS X" first-keystroke="meta U"/>
+            <keyboard-shortcut keymap="Mac OS X 10.5+" first-keystroke="meta U"/>
+        </action>
+        <action id="Acadus.ToggleLink"
+                class="com.jetbrains.acadus.actions.LinkToggleAction"
+                text="Acadus: Toggle Link">
+            <!--
+                Every control/meta modifier combination on K is already claimed by an
+                always-enabled built-in (CheckinProject on plain K, Vcs.Push and
+                ToggleBookmark on shift+K, Git.Commit.And.Push.Executor on alt+K,
+                ToggleBookmarkWithMnemonic on alt+shift+K) — confirmed by scanning every
+                bundled plugin's action registrations, not just the core keymap. None of
+                those disable themselves outside VCS/bookmark context, so no K combination
+                can ever win here. control/meta+alt+shift+R came back completely unclaimed
+                across the same scan ("R" for Reference/Link).
+            -->
+            <keyboard-shortcut keymap="$default" first-keystroke="control alt shift R"/>
+            <keyboard-shortcut keymap="Mac OS X" first-keystroke="meta alt shift R"/>
+            <keyboard-shortcut keymap="Mac OS X 10.5+" first-keystroke="meta alt shift R"/>
+        </action>
+        <group id="Acadus.EditorPopupGroup" popup="false">
+            <reference ref="Acadus.BindFigure"/>
+            <separator/>
+            <reference ref="Acadus.ToggleBold"/>
+            <reference ref="Acadus.ToggleItalic"/>
+            <reference ref="Acadus.ToggleUnderline"/>
+            <reference ref="Acadus.ToggleLink"/>
+            <add-to-group group-id="EditorPopupMenu" anchor="last"/>
+        </group>
+        <action id="Acadus.KnowledgeBase.Add"
+                class="com.jetbrains.acadus.actions.kb.AddToKnowledgeBaseAction"/>
+        <group id="Acadus.ProjectViewGroup" popup="false">
+            <reference ref="Acadus.RegisterProducer"/>
+            <reference ref="Acadus.KnowledgeBase.Add"/>
+            <action id="Acadus.Trajectory.ShowForFile" text="Idea Trajectory"
+                    description="Show the trajectory of the idea this plan, implementation record, or experiment is about"
+                    class="com.jetbrains.acadus.actions.trajectory.ShowFileIdeaTrajectoryAction"/>
+            <add-to-group group-id="ProjectViewPopupMenu" anchor="last"/>
+        </group>
+        <group id="Acadus.ManuscriptFolderGroup"
+               class="com.jetbrains.acadus.actions.ManuscriptFolderActionGroup"
+               text="Acadus"
+               popup="true">
+            <reference ref="Acadus.ConnectOverleaf"/>
+            <reference ref="Acadus.PullFromOverleaf"/>
+            <reference ref="Acadus.PushToOverleaf"/>
+            <separator/>
+            <reference ref="Acadus.RegenerateAllStale"/>
+            <add-to-group group-id="ProjectViewPopupMenu" anchor="last"/>
+        </group>
+    </actions>
+</idea-plugin>

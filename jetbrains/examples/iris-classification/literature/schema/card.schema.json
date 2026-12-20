@@ -1,0 +1,271 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "card.schema.json",
+  "title": "PaperCard",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "affiliations",
+    "summary",
+    "method",
+    "contributions",
+    "limitations",
+    "conclusions",
+    "metadata",
+    "claims",
+    "concept_candidates",
+    "challenge_candidates",
+    "related_work_mentions"
+  ],
+  "properties": {
+    "affiliations": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "summary": {
+      "type": "string"
+    },
+    "method": {
+      "type": "string"
+    },
+    "contributions": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "limitations": {
+      "type": "string"
+    },
+    "conclusions": {
+      "type": "string"
+    },
+    "metadata": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "title",
+        "authors",
+        "year",
+        "venue"
+      ],
+      "properties": {
+        "title": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "authors": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "year": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "venue": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
+    "claims": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "kind",
+          "text",
+          "strength",
+          "evidence",
+          "location"
+        ],
+        "properties": {
+          "kind": {
+            "enum": [
+              "finding",
+              "recommendation",
+              "definition",
+              "hypothesis"
+            ]
+          },
+          "text": {
+            "type": "string"
+          },
+          "strength": {
+            "enum": [
+              "reported-statistic",
+              "qualitative",
+              "argued"
+            ]
+          },
+          "evidence": {
+            "type": "string"
+          },
+          "location": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "concept_candidates": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "label",
+          "relation",
+          "evidence",
+          "location",
+          "definition",
+          "parents"
+        ],
+        "properties": {
+          "label": {
+            "type": "string"
+          },
+          "relation": {
+            "enum": [
+              "introduces",
+              "evaluates",
+              "applies",
+              "critiques",
+              "assumes",
+              "surveys"
+            ]
+          },
+          "evidence": {
+            "type": "string"
+          },
+          "location": {
+            "type": "string"
+          },
+          "definition": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "parents": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    },
+    "challenge_candidates": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "label",
+          "stance",
+          "evidence",
+          "location",
+          "statement",
+          "about"
+        ],
+        "properties": {
+          "label": {
+            "type": "string"
+          },
+          "stance": {
+            "enum": [
+              "raises",
+              "addresses",
+              "partially-addresses",
+              "reframes",
+              "evidences"
+            ]
+          },
+          "evidence": {
+            "type": "string"
+          },
+          "location": {
+            "type": "string"
+          },
+          "statement": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "about": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    },
+    "related_work_mentions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "citation_text",
+          "doi",
+          "arxiv",
+          "title",
+          "relation",
+          "evidence",
+          "location"
+        ],
+        "properties": {
+          "citation_text": {
+            "type": "string"
+          },
+          "doi": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "arxiv": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "title": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "relation": {
+            "enum": [
+              "builds-on",
+              "contradicts",
+              "replicates",
+              "extends",
+              "compares-against"
+            ]
+          },
+          "evidence": {
+            "type": "string"
+          },
+          "location": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  }
+}

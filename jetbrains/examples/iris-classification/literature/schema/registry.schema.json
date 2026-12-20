@@ -1,0 +1,22 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "registry.schema.json",
+  "title": "registry/concepts.json and registry/challenges.json",
+  "type": "array",
+  "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["slug", "label", "aliases"],
+    "properties": {
+      "slug": { "type": "string", "pattern": "^[a-z0-9-]+$" },
+      "label": { "type": "string", "minLength": 1 },
+      "aliases": { "type": "array", "items": { "type": "string" } },
+      "definition": { "type": "string" },
+      "parents": { "type": "array", "items": { "type": "string" } },
+      "related": { "type": "array", "items": { "type": "string" } },
+      "about": { "type": "array", "items": { "type": "string" } },
+      "root": { "type": "boolean" },
+      "first_seen": { "type": ["string", "null"] }
+    }
+  }
+}

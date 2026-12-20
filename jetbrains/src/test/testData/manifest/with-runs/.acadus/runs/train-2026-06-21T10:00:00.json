@@ -1,0 +1,16 @@
+{
+  "producer_id": "train",
+  "script": "scripts/train.py",
+  "inputs": ["data/raw.csv", "scripts/train.py"],
+  "artifacts": [
+    {"id": "fig_loss", "kind": "figure", "path": "figures/loss.png"},
+    {"id": "acc", "kind": "value", "path": "results/metrics.json", "selector": "$.accuracy", "format": ".2%"}
+  ],
+  "exit_code": 0,
+  "env_signature": {
+    "python_version": "3.11.5",
+    "interpreter_path": "/usr/bin/python3",
+    "deps_hash": "sha256:abc123"
+  },
+  "timestamp": "2026-06-21T10:00:00"
+}

@@ -1,0 +1,19 @@
+This LaTeX manuscript is being migrated to the {{template}} template.
+main.tex (in the current directory) is the root document. It may \input or \include
+other .tex files in this directory or its subdirectories (e.g. one file per section) —
+check for those and reconcile them too wherever the new venue's conventions apply to
+their content, not just main.tex.
+The venue's class/style files in this directory have already been swapped in.
+Reconcile the manuscript against the venue's conventions below, making the MINIMUM
+changes necessary for compliance. Preserve all real author-written content exactly:
+title, author names/affiliations if present, abstract, section text, tables, figures,
+and citations. Only adjust what the new venue actually requires: preamble/class
+options, caption placement, class-specific author/affiliation macros, the
+anonymization mechanism, and bibliography style commands. Reply with a short
+plain-text summary of what you changed and why.
+
+=== New venue's style-adherence rules ===
+{{skill}}
+
+=== New venue's reference main.tex skeleton (for structure only, not content) ===
+{{referenceMainTex}}

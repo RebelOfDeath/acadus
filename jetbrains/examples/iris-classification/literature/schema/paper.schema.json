@@ -1,0 +1,532 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "paper.schema.json",
+  "title": "Paper record frontmatter (schema_version 2)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "paper_id",
+    "source_ids",
+    "title",
+    "authors",
+    "reading",
+    "extraction",
+    "human_reviewed"
+  ],
+  "definitions": {
+    "evidence": {
+      "type": "string",
+      "minLength": 1
+    },
+    "location": {
+      "type": "string"
+    },
+    "delta_point": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "text",
+        "papers",
+        "claims"
+      ],
+      "properties": {
+        "text": {
+          "type": "string",
+          "minLength": 1
+        },
+        "papers": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "claims": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "relation": {
+          "enum": [
+            "agrees",
+            "disagrees",
+            "extends",
+            "first"
+          ]
+        }
+      }
+    }
+  },
+  "properties": {
+    "schema_version": {
+      "const": 2
+    },
+    "paper_id": {
+      "type": "string",
+      "pattern": "^[a-z0-9]+-[a-z0-9]{6}$"
+    },
+    "source_ids": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "doi": {
+          "type": "string"
+        },
+        "arxiv": {
+          "type": "string"
+        },
+        "zotero": {
+          "type": "string"
+        },
+        "openalex": {
+          "type": "string"
+        },
+        "s2": {
+          "type": "string"
+        },
+        "url": {
+          "type": "string"
+        },
+        "file_sha256": {
+          "type": "string"
+        }
+      }
+    },
+    "title": {
+      "type": "string",
+      "minLength": 1
+    },
+    "authors": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "affiliations": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "year": {
+      "type": [
+        "integer",
+        "null"
+      ]
+    },
+    "venue": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "url": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "abstract": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "tags": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "reading": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "status",
+        "added_at"
+      ],
+      "properties": {
+        "status": {
+          "enum": [
+            "unread",
+            "skimmed",
+            "reading",
+            "read"
+          ]
+        },
+        "added_at": {
+          "type": "string"
+        },
+        "read_at": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "priority": {
+          "type": [
+            "integer",
+            "number",
+            "null"
+          ]
+        }
+      }
+    },
+    "concepts": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "slug",
+          "relation"
+        ],
+        "properties": {
+          "slug": {
+            "type": "string",
+            "pattern": "^[a-z0-9-]+$"
+          },
+          "relation": {
+            "enum": [
+              "introduces",
+              "evaluates",
+              "applies",
+              "critiques",
+              "assumes",
+              "surveys"
+            ]
+          },
+          "evidence": {
+            "$ref": "#/definitions/evidence"
+          },
+          "location": {
+            "$ref": "#/definitions/location"
+          }
+        }
+      }
+    },
+    "challenges": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "slug",
+          "stance",
+          "evidence"
+        ],
+        "properties": {
+          "slug": {
+            "type": "string",
+            "pattern": "^[a-z0-9-]+$"
+          },
+          "stance": {
+            "enum": [
+              "raises",
+              "addresses",
+              "partially-addresses",
+              "reframes",
+              "evidences"
+            ]
+          },
+          "evidence": {
+            "$ref": "#/definitions/evidence"
+          },
+          "location": {
+            "$ref": "#/definitions/location"
+          }
+        }
+      }
+    },
+    "claims": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "kind",
+          "text",
+          "strength",
+          "evidence"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z0-9]+-[a-z0-9]{6}#c[0-9]+$"
+          },
+          "kind": {
+            "enum": [
+              "finding",
+              "recommendation",
+              "definition",
+              "hypothesis"
+            ]
+          },
+          "text": {
+            "type": "string",
+            "minLength": 1
+          },
+          "strength": {
+            "enum": [
+              "reported-statistic",
+              "qualitative",
+              "argued"
+            ]
+          },
+          "evidence": {
+            "$ref": "#/definitions/evidence"
+          },
+          "location": {
+            "$ref": "#/definitions/location"
+          },
+          "superseded": {
+            "type": "boolean"
+          }
+        }
+      }
+    },
+    "related_work": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "paper_id",
+          "relation",
+          "evidence"
+        ],
+        "properties": {
+          "paper_id": {
+            "type": "string"
+          },
+          "relation": {
+            "enum": [
+              "builds-on",
+              "contradicts",
+              "replicates",
+              "extends",
+              "compares-against"
+            ]
+          },
+          "evidence": {
+            "$ref": "#/definitions/evidence"
+          },
+          "location": {
+            "$ref": "#/definitions/location"
+          }
+        }
+      }
+    },
+    "mentions": {
+      "description": "Every typed related-work mention from the card. The ones that resolve to a paper in this knowledge base are also listed, as edges, in related_work.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "citation_text",
+          "relation",
+          "evidence"
+        ],
+        "properties": {
+          "citation_text": {
+            "type": "string"
+          },
+          "doi": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "arxiv": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "title": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "relation": {
+            "enum": [
+              "builds-on",
+              "contradicts",
+              "replicates",
+              "extends",
+              "compares-against"
+            ]
+          },
+          "evidence": {
+            "$ref": "#/definitions/evidence"
+          },
+          "location": {
+            "$ref": "#/definitions/location"
+          }
+        }
+      }
+    },
+    "claim_links": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "src",
+          "dst",
+          "relation"
+        ],
+        "properties": {
+          "src": {
+            "type": "string",
+            "pattern": "#c[0-9]+$"
+          },
+          "dst": {
+            "type": "string",
+            "pattern": "#c[0-9]+$"
+          },
+          "relation": {
+            "enum": [
+              "supports",
+              "contradicts",
+              "refines"
+            ]
+          },
+          "rationale": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "cites": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "cited_by_count_external": {
+      "type": [
+        "integer",
+        "null"
+      ]
+    },
+    "delta": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "headline",
+        "method",
+        "results",
+        "takeaways",
+        "already_known",
+        "compared",
+        "version",
+        "at"
+      ],
+      "properties": {
+        "headline": {
+          "type": "string"
+        },
+        "method": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/delta_point"
+          }
+        },
+        "results": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/delta_point"
+          }
+        },
+        "takeaways": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/delta_point"
+          }
+        },
+        "already_known": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/delta_point"
+          }
+        },
+        "compared": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "version": {
+          "type": "string"
+        },
+        "at": {
+          "type": "string"
+        }
+      }
+    },
+    "extraction": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "status"
+      ],
+      "properties": {
+        "status": {
+          "enum": [
+            "pending",
+            "full",
+            "abstract-only",
+            "failed"
+          ]
+        },
+        "text_source": {
+          "enum": [
+            "local-pdf",
+            "arxiv",
+            "unpaywall",
+            "publisher",
+            "abstract-only",
+            "zotero-fulltext",
+            "pasted",
+            "url",
+            "none",
+            null
+          ]
+        },
+        "text_hash": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "stages": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "properties": {
+              "version": {
+                "type": "string"
+              },
+              "at": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "version",
+              "at"
+            ]
+          }
+        }
+      }
+    },
+    "human_reviewed": {
+      "type": "boolean"
+    }
+  }
+}

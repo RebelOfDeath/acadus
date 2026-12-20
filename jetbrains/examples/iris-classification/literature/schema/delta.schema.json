@@ -1,0 +1,145 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "delta.schema.json",
+  "title": "What a new paper changes relative to the knowledge base",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "headline",
+    "method",
+    "results",
+    "takeaways",
+    "already_known"
+  ],
+  "properties": {
+    "headline": {
+      "type": "string"
+    },
+    "method": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "text",
+          "papers",
+          "claims"
+        ],
+        "properties": {
+          "text": {
+            "type": "string"
+          },
+          "papers": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "claims": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    },
+    "results": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "text",
+          "relation",
+          "papers",
+          "claims"
+        ],
+        "properties": {
+          "text": {
+            "type": "string"
+          },
+          "relation": {
+            "type": "string",
+            "enum": [
+              "agrees",
+              "disagrees",
+              "extends",
+              "first"
+            ]
+          },
+          "papers": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "claims": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    },
+    "takeaways": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "text",
+          "papers",
+          "claims"
+        ],
+        "properties": {
+          "text": {
+            "type": "string"
+          },
+          "papers": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "claims": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    },
+    "already_known": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "text",
+          "papers",
+          "claims"
+        ],
+        "properties": {
+          "text": {
+            "type": "string"
+          },
+          "papers": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "claims": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    }
+  }
+}
