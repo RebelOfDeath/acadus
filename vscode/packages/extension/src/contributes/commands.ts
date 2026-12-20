@@ -171,6 +171,12 @@ export const COMMANDS: readonly CommandSpec[] = [
   },
   // Literature
   {
+    id: 'acadus.checkCitations',
+    title: 'Check Citations',
+    palette: HAS_MANIFEST,
+    act: 'ACT-09',
+  },
+  {
     id: 'acadus.searchZoteroLibrary',
     title: 'Zotero Library…',
     palette: HAS_MANIFEST,

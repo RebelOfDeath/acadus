@@ -11,6 +11,7 @@ import type { KbServerKb } from './KbServerClient';
 import { KbServers } from './KbServers';
 import type { KbUpstream } from './KbUpstreams';
 import type { KbWebServer } from './KbWebServerRegistry';
+import type { CiteCheckReport } from './CiteCheckReport';
 import type { JsonObject } from './jsonAccess';
 
 /** One subscription and the state of its mirror, read from the files acadus-kb leaves in `.acadus-kb/upstreams/`. */
@@ -166,6 +167,24 @@ export interface KnowledgeBaseService {
   toolProblem(): Promise<string | undefined>;
   /** The executable, after checking its version against what this project needs. */
   requireTool(serverFeatures?: boolean): Promise<string>;
+
+  // --- Citation check ---
+  /** The acadus-kb on this machine, whatever the connection: `cite-check` reads a file of this project, which a command prefix would not see. */
+  localTool(): Promise<KnowledgeBaseTool>;
+  /** Why Check Citations cannot run here (acadus-kb missing, not running, or without `cite-check`), or `undefined`. */
+  citeCheckProblem(): Promise<string | undefined>;
+  /**
+   * Runs `acadus-kb cite-check` on `bib`, with the project's knowledge base (`--kb`) when it is a local folder
+   * that exists, so entries also say whether the paper is in it. `only` limits the check to those citation keys
+   * and `offline` switches the network off. Exit code 1 (problems found) is a report like any other; a usage
+   * error, a missing acadus-kb, or output that is no report rejects with a `KnowledgeBaseError`. Cancelling
+   * the operation stops the process and rejects with a `CancelledError`. Kotlin: `KnowledgeBaseService.checkCitations`.
+   */
+  checkCitations(
+    bib: string,
+    options?: { offline?: boolean; only?: readonly string[] },
+    operation?: Operation,
+  ): Promise<CiteCheckReport>;
 
   // --- Subscriptions and tokens ---
   /** The `[[upstreams]]` of this project's personal knowledge base folder; empty for any other connection. */

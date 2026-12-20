@@ -6,6 +6,11 @@ All notable changes to the extension are listed here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **Acadus: Check Citations** is back, backed by `acadus-kb cite-check` (acadus-kb 2.1.0 or later). It looks up every entry of the manuscript's `.bib` file in Crossref, OpenAlex and arXiv, and a notification says how many are verified, differ from the record found, or were not found. Entries with problems are listed with the fields that differ (or the closest match for an entry that was not found), and choosing one opens the `.bib` file at that entry. The same entries show in the Problems panel on their lines in the `.bib` file until the next check. It runs as a cancellable notification. When the project has a local knowledge base, the check also says which papers are in it. The command is in the Command Palette, in the Acadus menu of the overview, in the Acadus menu of the manuscript folder, and as a link in the Overview. Without acadus-kb, the message gives the install command `uv tool install acadus-kb`.
+- The MCP tool `acadus_check_citations` returns acadus-kb's report as JSON. Its optional inputs are `bibPath` (default: the first `.bib` file the root document declares), `offline` and `only` (a list of citation keys). The server now has 76 tools.
+
 ### Changed
 
 - The extension moved to the Acadus monorepo (`github.com/RebelOfDeath/acadus`, folder `vscode/`). The publisher is now `acadus`, so the extension id is `acadus.acadus`, and the license is Apache-2.0 with the copyright of the Acadus contributors.

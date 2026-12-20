@@ -1,4 +1,4 @@
-import { bool, int, objList, str, strList } from '../args';
+import { bool, int, objList, optStr, str, strList } from '../args';
 import { type BibResolution, ReferencesOps } from '../ReferencesOps';
 import type { ToolContext, ToolHandlers } from '../ToolContext';
 
@@ -29,4 +29,15 @@ export const referencesTools: ToolHandlers = {
 
   acadus_bib_resolve_conflicts: (context, args) =>
     ops(context).resolveConflicts(objList<BibResolution>(args, 'resolutions')),
+
+  // No confirmation: the check reads the .bib file and queries public services; it starts no model.
+  acadus_check_citations: (context, args) =>
+    context.task('Acadus: checking citations', (operation) =>
+      ops(context).checkCitations(
+        optStr(args, 'bibPath'),
+        bool(args, 'offline'),
+        strList(args, 'only'),
+        operation,
+      ),
+    ),
 };

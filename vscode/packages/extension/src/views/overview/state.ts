@@ -202,8 +202,12 @@ function features(input: OverviewInputs): OverviewFeature[] {
       id: 'references',
       icon: 'library',
       title: 'References',
-      description: 'Add references from your Zotero libraries to the .bib file.',
-      links: [link('Zotero library…', 'acadus.searchZoteroLibrary')],
+      description:
+        'Add references from your Zotero libraries to the .bib file, and check that every entry is a real paper.',
+      links: [
+        link('Zotero library…', 'acadus.searchZoteroLibrary'),
+        link('Check citations', 'acadus.checkCitations'),
+      ],
       topic: 'zotero-integration',
     },
     {

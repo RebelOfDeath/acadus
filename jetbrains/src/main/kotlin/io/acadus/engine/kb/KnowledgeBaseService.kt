@@ -14,6 +14,7 @@ import com.intellij.openapi.roots.ProjectFileIndex
 import com.intellij.openapi.vfs.LocalFileSystem
 import com.intellij.openapi.vfs.VfsUtil
 import io.acadus.adapters.kb.AcadusKbCli
+import io.acadus.adapters.kb.CiteCheckReport
 import io.acadus.adapters.kb.KbServerKb
 import io.acadus.adapters.kb.KbServers
 import io.acadus.adapters.kb.KbWebServer
@@ -664,6 +665,52 @@ class KnowledgeBaseService(private val project: Project) : Disposable {
         return readOnlyMcp.getOrPut(toolKey(tool.prefix, exe)) { AcadusKbCli.helpMentions(exe, listOf("serve"), "--read-only", tool.prefix) }
     }
 
+    // --- Citation check ------------------------------------------------------------------
+
+    /**
+     * The acadus-kb installed on this machine, whatever the knowledge base connection is. `cite-check` reads a `.bib`
+     * file of this project, which a command prefix (Docker, SSH) would not see, so it never goes through [tool]'s prefix.
+     */
+    fun localTool(): KnowledgeBaseTool {
+        val exe = AcadusKbCli.resolveExecutable(AcadusSettings.getInstance().state.acadusKbExecutablePath)
+            ?: return KnowledgeBaseTool(null, null)
+        return versions.getOrPut(toolKey(emptyList(), exe)) { KnowledgeBaseTool(exe, AcadusKbCli.version(exe)) }
+    }
+
+    /** Why Check Citations cannot run here (acadus-kb missing, not running, or without `cite-check`), or null. */
+    fun citeCheckProblem(): String? {
+        val tool = localTool()
+        val exe = tool.executable
+            ?: return "acadus-kb is not installed. Install it with `${AcadusKbCli.INSTALL_COMMAND}`, or set its path in Settings > Tools > Acadus."
+        val version = tool.version ?: return "acadus-kb at $exe does not run (`acadus-kb --version` failed)."
+        val old = "acadus-kb $version cannot check citations; Acadus needs ${AcadusKbCli.MIN_VERSION_CITE_CHECK} or later. Upgrade with `uv tool upgrade acadus-kb`."
+        if (!AcadusKbCli.isAtLeast(version, AcadusKbCli.MIN_VERSION_CITE_CHECK)) return old
+        // Read from `cite-check --help`, once per executable: a build can carry the version number before it has the command.
+        val has = citeCheck.getOrPut(toolKey(emptyList(), exe)) { AcadusKbCli.hasCommand(exe, "cite-check") }
+        return if (has) null else old
+    }
+
+    /**
+     * Runs `acadus-kb cite-check` on [bib], with the project's knowledge base (`--kb`) when it is a local folder that
+     * exists, so entries also say whether the paper is in it. [only] limits the check to those citation keys and
+     * [offline] switches the network off. Exit code 1 (problems found) is a report like any other; a usage error,
+     * a missing acadus-kb, or output that is no report throws [KnowledgeBaseException]. Cancelling [indicator] stops the process.
+     */
+    fun checkCitations(bib: File, offline: Boolean = false, only: List<String> = emptyList(), indicator: ProgressIndicator? = null): CiteCheckReport {
+        citeCheckProblem()?.let { throw KnowledgeBaseException(it) }
+        val exe = localTool().executable!!
+        val kbRoot = if (isFolder() && File(root(), CONFIG_FILE).isFile) root().path else null
+        val args = buildList {
+            add("cite-check"); add(bib.path); add("--json")
+            if (offline) add("--offline")
+            if (only.isNotEmpty()) { add("--only"); addAll(only) }
+        }
+        val res = AcadusKbCli.run(AcadusKbCli.commandLine(exe, kbRoot, args, baseDir()), CITE_TIMEOUT_MS, indicator)
+        indicator?.checkCanceled()
+        CiteCheckReport.parse(res.json)?.let { return it }
+        throw KnowledgeBaseException("Check Citations failed: ${res.failureMessage()}")
+    }
+
     // --- Sessions and trajectories -------------------------------------------------------
 
     /** What `acadus-kb ideation trajectory ID` answered, whole. Throws when the idea is not in this knowledge base. */
@@ -1009,12 +1056,14 @@ class KnowledgeBaseService(private val project: Project) : Disposable {
         private const val PULL_TIMEOUT_MS = 10 * 60 * 1000
         private const val PLAN_TIMEOUT_MS = 300_000
         private const val LONG_TIMEOUT_MS = 6 * 60 * 60 * 1000
+        private const val CITE_TIMEOUT_MS = 30 * 60 * 1000
 
         private val versions = ConcurrentHashMap<String, KnowledgeBaseTool>()
         private val contribute = ConcurrentHashMap<String, Boolean>()
         private val ideation = ConcurrentHashMap<String, Boolean>()
         private val seeding = ConcurrentHashMap<String, Boolean>()
         private val readOnlyMcp = ConcurrentHashMap<String, Boolean>()
+        private val citeCheck = ConcurrentHashMap<String, Boolean>()
 
         private fun toolKey(prefix: List<String>, executable: String) = (prefix + executable).joinToString("\u0000")
 
