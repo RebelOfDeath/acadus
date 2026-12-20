@@ -845,14 +845,14 @@
 - Example project (`acadus-demo`) for development and pitch demos
 - 49 functional tests including golden path integration test
 
-[Unreleased]: https://github.com/JetBrains-Research/acadus/compare/0.2.0...HEAD
-[0.4.0-prototype]: https://github.com/JetBrains-Research/acadus/compare/0.3.0-prototype...0.4.0-prototype
-[0.3.0-prototype]: https://github.com/JetBrains-Research/acadus/compare/0.2.0-prototype...0.3.0-prototype
-[0.2.0]: https://github.com/JetBrains-Research/acadus/compare/0.1.0...0.2.0
-[0.2.0-prototype]: https://github.com/JetBrains-Research/acadus/compare/0.1.0-prototype...0.2.0-prototype
-[0.1.0]: https://github.com/JetBrains-Research/acadus/compare/0.0.1-alpha.4...0.1.0
-[0.1.0-prototype]: https://github.com/JetBrains-Research/acadus/commits/0.1.0-prototype
-[0.0.1-alpha.4]: https://github.com/JetBrains-Research/acadus/compare/0.0.1-alpha.3...0.0.1-alpha.4
-[0.0.1-alpha.3]: https://github.com/JetBrains-Research/acadus/compare/0.0.1-alpha.2...0.0.1-alpha.3
-[0.0.1-alpha.2]: https://github.com/JetBrains-Research/acadus/compare/0.0.1-alpha.1...0.0.1-alpha.2
-[0.0.1-alpha.1]: https://github.com/JetBrains-Research/acadus/compare/0.4.0-prototype...0.0.1-alpha.1
+[Unreleased]: https://github.com/RebelOfDeath/acadus/compare/jetbrains-v0.2.0...HEAD
+[0.4.0-prototype]: https://github.com/RebelOfDeath/acadus/compare/jetbrains-v0.3.0-prototype...jetbrains-v0.4.0-prototype
+[0.3.0-prototype]: https://github.com/RebelOfDeath/acadus/compare/jetbrains-v0.2.0-prototype...jetbrains-v0.3.0-prototype
+[0.2.0]: https://github.com/RebelOfDeath/acadus/compare/jetbrains-v0.1.0...jetbrains-v0.2.0
+[0.2.0-prototype]: https://github.com/RebelOfDeath/acadus/compare/jetbrains-v0.1.0-prototype...jetbrains-v0.2.0-prototype
+[0.1.0]: https://github.com/RebelOfDeath/acadus/compare/jetbrains-v0.0.1-alpha.4...jetbrains-v0.1.0
+[0.1.0-prototype]: https://github.com/RebelOfDeath/acadus/commits/jetbrains-v0.1.0-prototype
+[0.0.1-alpha.4]: https://github.com/RebelOfDeath/acadus/compare/jetbrains-v0.0.1-alpha.3...jetbrains-v0.0.1-alpha.4
+[0.0.1-alpha.3]: https://github.com/RebelOfDeath/acadus/compare/jetbrains-v0.0.1-alpha.2...jetbrains-v0.0.1-alpha.3
+[0.0.1-alpha.2]: https://github.com/RebelOfDeath/acadus/compare/jetbrains-v0.0.1-alpha.1...jetbrains-v0.0.1-alpha.2
+[0.0.1-alpha.1]: https://github.com/RebelOfDeath/acadus/compare/jetbrains-v0.4.0-prototype...jetbrains-v0.0.1-alpha.1

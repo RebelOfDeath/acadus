@@ -1,4 +1,3 @@
-import org.jetbrains.changelog.Changelog
 import org.jetbrains.intellij.platform.gradle.IntelliJPlatformType
 import org.jetbrains.intellij.platform.gradle.TestFrameworkType
 import org.jetbrains.kotlin.gradle.tasks.KotlinCompile
@@ -26,20 +25,14 @@ tasks.withType<KotlinCompile>().configureEach {
 changelog {
     groups.empty()
     repositoryUrl = providers.gradleProperty("pluginRepositoryUrl")
+    versionPrefix = "jetbrains-v"
 }
 
 intellijPlatform {
     pluginConfiguration {
-        // The "What's New" text on the Marketplace page: this version's CHANGELOG.md section, or the
-        // Unreleased one before the version is cut.
-        changeNotes = provider {
-            with(changelog) {
-                renderItem(
-                    (getOrNull(project.version.toString()) ?: getUnreleased()).withHeader(false).withEmptySections(false),
-                    Changelog.OutputType.HTML
-                )
-            }
-        }
+        // The "What's New" text on the Marketplace page. A link, because CHANGELOG.md sections run long
+        // and use links relative to the repository.
+        changeNotes = "See the <a href=\"https://github.com/RebelOfDeath/acadus/blob/main/jetbrains/CHANGELOG.md\">changelog</a>."
         // No upper bound here left verifyPlugin's default IDE selection free to reach into
         // future EAP builds that this plugin was never built or tested against — the Python
         // plugin's classpath doesn't resolve cleanly for the verifier there, failing CI's
