@@ -4,7 +4,7 @@
 //
 //   npm run build
 //   node scripts/screenshot-views.mjs [--themes light,dark,hc] [--views overview,provenance,issues,runs,experiments,zotero]
-//                                     [--mode real|demo] [--out docs/screenshots/views] [--keep]
+//                                     [--mode real|demo] [--out ../docs/images/vscode/views] [--keep]
 //
 // `real` runs the built extension on a temporary copy of the iris-classification example (with the run records
 // of its leftovers) and shows what the services find. `demo` runs the views harness (test/views-harness), which
@@ -36,7 +36,7 @@ const option = (name, fallback) => {
 };
 const themes = option('themes', 'light,dark,hc').split(',');
 const mode = option('mode', 'real');
-const outDir = path.resolve(root, option('out', 'docs/screenshots/views'));
+const outDir = path.resolve(root, option('out', '../docs/images/vscode/views'));
 const VIEWS = {
   overview: { name: 'Overview', command: 'Acadus: Show Overview' },
   provenance: { name: 'Provenance', command: 'Acadus: Show Provenance' },

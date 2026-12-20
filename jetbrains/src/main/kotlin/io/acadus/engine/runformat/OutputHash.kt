@@ -7,7 +7,7 @@ import io.acadus.model.ArtifactDecl
 import io.acadus.model.ArtifactKind
 
 /**
- * The output hash of one artifact (`docs/run-format.md`, "Outputs hash"): the hash of the file's
+ * The output hash of one artifact (`docs/agents/exp/run-format.md`, "Outputs hash"): the hash of the file's
  * bytes for a figure or a value without a selector, the hash of the UTF-8 bytes of the formatted
  * value for a value with one. Null when the file does not exist, when the selector finds nothing,
  * and when the format is outside the set the run format fixes.

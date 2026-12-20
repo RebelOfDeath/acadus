@@ -2,7 +2,7 @@
 """A scripted stand-in for the acadus-exp CLI, for the plugin's tests.
 
 It answers the commands the plugin uses (`--version`, `run --detach`, `status`, `logs`, `cancel`,
-`targets list`, `targets check`) with the JSON lines documented in acadus-exp's docs/cli.md, and
+`targets list`, `targets check`) with the JSON lines documented in acadus-exp's docs/agents/exp/cli.md, and
 keeps run state in files next to itself. What it does is set by files in its own folder:
 
   scenario-<producer>.json  {"states": [...], "exit_code": N, "stdout": "...", "stderr": "...",

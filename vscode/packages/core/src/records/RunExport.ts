@@ -15,7 +15,7 @@ export const EXPORT_FORMAT: ExportVersion = 'acadus-run/2';
 /** The size acadus-kb accepts (its `MAX_EXPORT_BYTES`): 1,000,000 bytes, not 2^20. */
 export const MAX_EXPORT_BYTES = 1_000_000;
 
-/** The stable codes of a refused export, as `docs/run-format.md` lists them, plus the ones for a run id that names nothing. */
+/** The stable codes of a refused export, as `docs/agents/exp/run-format.md` lists them, plus the ones for a run id that names nothing. */
 export const ExportRefusal = {
   INVALID_NAME: 'invalid-name',
   NOT_FINISHED: 'not-finished',
@@ -189,7 +189,7 @@ function cleanArtifact(a: ArtifactDecl, path: string): ArtifactDecl {
 
 /**
  * Builds the export of `record` in `version`, whose file is `<fileId>.json`. The checks run in the order of
- * `docs/run-format.md`, and the first to fail throws a {@link RunExportError} with that refusal's code: an id outside
+ * `docs/agents/exp/run-format.md`, and the first to fail throws a {@link RunExportError} with that refusal's code: an id outside
  * the name rule, a run that has not finished, a record without the fingerprint (written before runs recorded it), a
  * path that is absolute or leaves the project, too many artifacts, inputs, or tests, no script, and a commit that is
  * missing from a clean tree or is not a full object id. Kotlin: `RunExportService.build`.

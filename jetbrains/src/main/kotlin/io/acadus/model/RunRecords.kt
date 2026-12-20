@@ -25,7 +25,7 @@ import java.time.temporal.ChronoUnit
 class RunRecordException(message: String) : Exception(message)
 
 /**
- * Reads and writes run records of the format in acadus-exp's `docs/run-format.md`: version 1 and
+ * Reads and writes run records of the format in acadus-exp's `docs/agents/exp/run-format.md`: version 1 and
  * 2 in, version 2 out. A reader treats a JSON `null` like an absent key, keeps keys it does not
  * know, and gives a version 1 record the documented defaults. A writer replaces the file atomically.
  */

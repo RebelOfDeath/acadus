@@ -9,7 +9,7 @@
 # Before applying, replace the placeholder host acadus-kb.example.org (below and
 # in server.toml), the TLS secret name that goes with it, the image registry, and
 # the controller namespace, and fill in server.toml's client_id and admins.
-# docs/deployment.md has the whole procedure.
+# docs/agents/kb/deployment.md has the whole procedure.
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 namespace: hax

@@ -168,7 +168,7 @@ The extension raises the file events from its watchers and coalesces bursts; cor
 
 ## HOCON configuration
 
-`acadus.conf` is read through a `ConfigReader` interface in core, so that the parser can be swapped later. The reader uses `@o3co/ts.hocon`, pinned to an exact version, behind that interface (`parseLayer`, `withFallback`, `resolve`, typed reads; see `docs/spikes/hocon.md`). If a divergence from Typesafe Config shows up in real files, an own subset parser replaces it behind the same interface. The interface and the `AcadusConfig` port are C4's to write; they are not in `contracts/` yet, and nothing outside C4 should import the HOCON library directly. Layering is a project concern: `.acadus/acadus.conf` over `~/.acadus/acadus.conf` over the bundled `reference.conf`, with the API key never read from the project layer.
+`acadus.conf` is read through a `ConfigReader` interface in core, so that the parser can be swapped later. The reader uses `@o3co/ts.hocon`, pinned to an exact version, behind that interface (`parseLayer`, `withFallback`, `resolve`, typed reads). If a divergence from Typesafe Config shows up in real files, an own subset parser replaces it behind the same interface. The interface and the `AcadusConfig` port are C4's to write; they are not in `contracts/` yet, and nothing outside C4 should import the HOCON library directly. Layering is a project concern: `.acadus/acadus.conf` over `~/.acadus/acadus.conf` over the bundled `reference.conf`, with the API key never read from the project layer.
 
 ## Model and schemas
 

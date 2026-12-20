@@ -245,7 +245,7 @@ class ArtifactManifestParser(private val project: Project) {
     }
 
     /**
-     * Parses the documented `values` shorthand (docs/manifest.md), a producer-level
+     * Parses the documented `values` shorthand (docs/agents/manuscript/manifest.md), a producer-level
      * sibling of `artifacts` for producers that write a single values file:
      * ```yaml
      * values:
@@ -288,7 +288,7 @@ class ArtifactManifestParser(private val project: Project) {
     }
 
     /**
-     * Parses a producer's optional `tests` list (docs/manifest.md): the idea versions its runs
+     * Parses a producer's optional `tests` list (docs/agents/manuscript/manifest.md): the idea versions its runs
      * test. A malformed entry is reported and skipped, so one typo does not hide the producer.
      * ```yaml
      * tests:
@@ -362,7 +362,7 @@ class ArtifactManifestParser(private val project: Project) {
     }
 
     /**
-     * Version 2's `run:` block (acadus-exp's `docs/manifest.md`). A python block gives the script,
+     * Version 2's `run:` block (acadus-exp's `docs/agents/exp/manifest.md`). A python block gives the script,
      * interpreter, and args the built-in runner reads; any other kind is kept as written, and only
      * acadus-exp runs it. A block and a producer-level `script` together are reported, and the
      * block wins.

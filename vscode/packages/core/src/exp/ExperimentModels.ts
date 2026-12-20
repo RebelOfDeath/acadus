@@ -24,7 +24,7 @@ import {
 } from './jsonAccess';
 
 /**
- * The shapes of acadus-exp's `experiment` commands (`docs/cli.md#experiment` and `docs/experiments.md` of acadus-exp),
+ * The shapes of acadus-exp's `experiment` commands (`docs/agents/exp/cli.md#experiment` and `docs/agents/exp/experiments.md` of acadus-exp),
  * read with the same leniency as the run summary: a field that is absent is `null`, and an unknown field is ignored.
  * The types are in `model/experiments.ts`. Kotlin: `adapters/exp/ExperimentModels.kt`.
  */

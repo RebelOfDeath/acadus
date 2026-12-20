@@ -4,7 +4,7 @@
 #
 # The Namespace itself is not created here (the platform team owns it), and no
 # Secret is applied by this base, so that applying it never overwrites a real
-# one. Create the secrets as docs/deployment.md describes.
+# one. Create the secrets as docs/agents/kb/deployment.md describes.
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 namespace: hax

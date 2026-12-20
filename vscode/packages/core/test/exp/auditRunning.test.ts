@@ -7,7 +7,7 @@ import { createExpHarness, type ExpHarness } from './support/harness';
 import { expRegistrations } from './support/setup';
 
 // Audit A, area running. `targets list` of acadus-exp 0.2.0 on a project with no compute configuration (output
-// captured from the installed tool; docs/cli.md of acadus-exp: the list ends with the implicit `local` target,
+// captured from the installed tool; docs/agents/exp/cli.md of acadus-exp: the list ends with the implicit `local` target,
 // marked "implicit": true). The Kotlin plugin assumed the list is empty in that case.
 const TARGETS_LIST_0_2_0: JsonObject = {
   status: 'success',

@@ -4,7 +4,7 @@ import * as vscode from 'vscode';
 import { RecordingWindow, getExtension, sleep, waitFor } from '../suite/util';
 
 /**
- * The scenario behind `docs/screenshots/editor/`. It runs inside the VS Code that `capture.mjs` starts, sets the
+ * The scenario behind `../docs/images/vscode/editor/`. It runs inside the VS Code that `capture.mjs` starts, sets the
  * iris example up (everything produced, then the EDA script edited so its results are stale), puts the
  * manuscript on screen and asks the driver for a screenshot at each step: it writes
  * `marker-<name>` into `ACADUS_SHOT_DIR` and waits for `ack-<name>`, which the driver writes after the

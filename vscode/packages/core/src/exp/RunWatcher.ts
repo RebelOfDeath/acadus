@@ -57,7 +57,7 @@ export interface Watched {
   readonly lostContact?: string | undefined;
 }
 
-/** The codes of a command that could not reach the host of a remote target (`docs/remote.md`); the job is untouched. */
+/** The codes of a command that could not reach the host of a remote target (`docs/agents/exp/remote.md`); the job is untouched. */
 export const CONNECTION_CODES: ReadonlySet<string> = new Set([
   'host-unreachable',
   'auth-failed',

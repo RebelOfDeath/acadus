@@ -11,8 +11,8 @@ import java.math.BigDecimal
 import java.math.MathContext
 
 /**
- * The shapes of acadus-exp's `experiment` commands (`docs/cli.md#experiment` and
- * `docs/experiments.md` of acadus-exp), read with the same leniency as [ExpRunSummary]: a field
+ * The shapes of acadus-exp's `experiment` commands (`docs/agents/exp/cli.md#experiment` and
+ * `docs/agents/exp/experiments.md` of acadus-exp), read with the same leniency as [ExpRunSummary]: a field
  * that is absent is null, and an unknown field is ignored.
  */
 data class ExpCounts(

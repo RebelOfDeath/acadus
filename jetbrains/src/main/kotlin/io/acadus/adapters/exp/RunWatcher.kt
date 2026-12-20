@@ -48,7 +48,7 @@ class RunWatcher(
         const val LOG_CHUNK = 65_536
         private const val COMMAND_TIMEOUT_MS = 120_000
 
-        /** The codes of a command that could not reach the host of a remote target (`docs/remote.md`); the job is untouched. */
+        /** The codes of a command that could not reach the host of a remote target (`docs/agents/exp/remote.md`); the job is untouched. */
         val CONNECTION_CODES = setOf("host-unreachable", "auth-failed", "host-key")
 
         /** Replaces the policy of watches that start afterwards; for tests, which cannot wait seconds between polls. */

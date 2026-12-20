@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// Takes the screenshots of the editor features (docs/screenshots/editor/) in light, dark and high contrast.
+// Takes the screenshots of the editor features (../docs/images/vscode/editor/) in light, dark and high contrast.
 //
-//   npm run build && node packages/extension/test/screenshots/capture.mjs [--out docs/screenshots/editor] [--themes light,dark,hc]
+//   npm run build && node packages/extension/test/screenshots/capture.mjs [--out ../docs/images/vscode/editor] [--themes light,dark,hc]
 //
 // For each theme it copies the iris-classification example (with stand-in producers) to a temporary folder, starts
 // VS Code with the extension and `scenario.ts` as its test module, attaches Playwright over the DevTools protocol,
@@ -28,7 +28,7 @@ const args = Object.fromEntries(
       [],
     ),
 );
-const outDir = path.resolve(args.out ?? path.join(repoRoot, 'docs', 'screenshots', 'editor'));
+const outDir = path.resolve(args.out ?? path.join(repoRoot, '..', 'docs', 'images', 'vscode', 'editor'));
 const themes = (args.themes ?? 'light,dark,hc').split(',');
 const names = {
   light: 'Default Light Modern',

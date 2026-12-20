@@ -96,7 +96,7 @@ data class Fingerprint(
     val producedAtIso: String?,
     val producedDirty: Boolean = false,  // P6: true if working tree was dirty at production time
     /**
-     * Which fingerprint rules produced [inputsHash] (`docs/run-format.md`): 1 for a fingerprint
+     * Which fingerprint rules produced [inputsHash] (`docs/agents/exp/run-format.md`): 1 for a fingerprint
      * written before the field existed (absent in `graph.json`), 2 for the current rules.
      */
     val fingerprintVersion: Int = 1

@@ -191,7 +191,7 @@ def test_shutdown_interrupts_a_running_job(jo, fake, monkeypatch):
     jo.worker.shutdown(timeout=60)
     assert not jo.worker.running, "the job's process was stopped, not waited for"
     assert jo.worker.get(job["id"])["status"] == "interrupted"
-    # A graceful stop is audited like a crash found at the next start (docs/server.md, The audit log).
+    # A graceful stop is audited like a crash found at the next start (docs/agents/kb/server.md, The audit log).
     rows = [a for a in jo.admin.list_audit() if a["action"] == "job.interrupted"]
     assert [(a["target"], a["detail"].get("job")) for a in rows] == [("hax", job["id"])]
     with pytest.raises(KBError, match="shutting down"):

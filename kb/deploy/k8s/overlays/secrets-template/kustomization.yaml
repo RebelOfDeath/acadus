@@ -2,7 +2,7 @@
 # manage secrets through a tool that starts from a manifest (sealed secrets,
 # external secrets, or a reviewed copy of this file with real values kept out of
 # git). No overlay includes it, so nothing applies a placeholder by accident.
-# docs/deployment.md creates the same Secrets with `kubectl create secret`.
+# docs/agents/kb/deployment.md creates the same Secrets with `kubectl create secret`.
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 namespace: hax

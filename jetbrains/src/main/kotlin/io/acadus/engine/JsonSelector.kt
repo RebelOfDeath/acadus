@@ -44,7 +44,7 @@ object JsonSelector {
     }
 
     /**
-     * Turns the extracted text into the value a binding shows (`docs/run-format.md`, "Formats").
+     * Turns the extracted text into the value a binding shows (`docs/agents/exp/run-format.md`, "Formats").
      * Text that is not a number, or no format, leaves the text as it is; wherever
      * `String.format` throws, the text stays too. Formatting is done under `Locale.ROOT`, so a
      * machine set to a locale with a `,` decimal separator writes the same value as any other.

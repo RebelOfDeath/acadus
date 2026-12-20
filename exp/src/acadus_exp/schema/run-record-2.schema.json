@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "run-record-2.schema.json",
   "title": "Run record, version 2",
-  "description": "One JSON file per run in .acadus/runs/, written by acadus-exp and by the Acadus plugin's built-in runner. Keys the format does not name are allowed and ignored. A record without schema_version is version 1; see docs/run-format.md for how it is read.",
+  "description": "One JSON file per run in .acadus/runs/, written by acadus-exp and by the Acadus plugin's built-in runner. Keys the format does not name are allowed and ignored. A record without schema_version is version 1; see https://acadus.io/docs/agents/exp/run-format.html for how it is read.",
   "type": "object",
   "required": ["schema_version", "run_id", "producer_id", "runner", "state", "state_history", "timestamp"],
   "properties": {

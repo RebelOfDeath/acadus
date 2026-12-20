@@ -23,7 +23,7 @@ import kotlinx.serialization.json.JsonPrimitive
 import java.io.File
 
 /**
- * Fingerprints under the rules of `docs/run-format.md` (acadus-exp). [inputsHash] is fingerprint
+ * Fingerprints under the rules of `docs/agents/exp/run-format.md` (acadus-exp). [inputsHash] is fingerprint
  * version 2: the environment identity in place of the interpreter's path, the fixed glob ignore
  * list, `/` separators. A fingerprint recorded before version 2 (`graph.json` without
  * `fingerprintVersion`) is still checked under its own rules, see [inputsHashMatches].

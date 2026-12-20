@@ -7,7 +7,7 @@ and a cancelled run follow once per scheduler.
 
 The local cases (`bare`, `venv`, `uv`) run everywhere `uv` exists; `docker` needs a daemon. The rest are marked `live`
 and need `ACADUS_EXP_LIVE_HOST` (the testbed's `werver-test`, with Slurm, Apptainer, podman, and Lmod) and, for
-Docker, `ACADUS_EXP_LIVE_DOCKER_HOST` (`werver`); see CONTRIBUTING.md. `docs/support.md` lists the results.
+Docker, `ACADUS_EXP_LIVE_DOCKER_HOST` (`werver`); see CONTRIBUTING.md. `docs/agents/exp/support.md` lists the results.
 """
 import json
 import os

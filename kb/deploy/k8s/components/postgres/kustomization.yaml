@@ -3,7 +3,7 @@
 # A single-instance Postgres in the namespace, for when no managed Postgres is
 # available. It is a StatefulSet with its own volume and no replication or
 # backups of its own: back it up with `acadus-kb server backup` and volume
-# snapshots (docs/deployment.md). The password comes from the Secret
+# snapshots (docs/agents/kb/deployment.md). The password comes from the Secret
 # acadus-kb-postgres (key: password); acadus-kb-secrets carries the same
 # password inside ACADUS_DATABASE_URL:
 #   postgresql://acadus:<password>@acadus-kb-postgres:5432/acadus

@@ -7,7 +7,7 @@ import java.nio.file.FileSystems
 import java.security.MessageDigest
 
 /**
- * The inputs hash of `docs/run-format.md`, "The inputs hash". The input files, the args, and
+ * The inputs hash of `docs/agents/exp/run-format.md`, "The inputs hash". The input files, the args, and
  * the env map are sections 1 to 3 and are the same in both fingerprint versions; version 2 ends
  * with the environment identity, the params, and the seed ([v2]), version 1 with an
  * interpreter signature string ([v1]).

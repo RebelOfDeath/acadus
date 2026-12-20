@@ -401,7 +401,7 @@ def test_cli_search_prints_a_layer_column_only_with_upstreams(world, capsys, tmp
     assert "layer" not in capsys.readouterr().out
 
 
-# The recipes in docs/queries.md --------------------------------------------------------------
+# The recipes in docs/agents/kb/queries.md --------------------------------------------------------------
 
 def recipe_blocks():
     import re

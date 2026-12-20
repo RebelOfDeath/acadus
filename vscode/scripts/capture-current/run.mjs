@@ -1,10 +1,10 @@
 #!/usr/bin/env node
 /* global document, window, setTimeout */
-// One consistent set of screenshots of every surface of the extension (docs/screenshots/current/).
+// One consistent set of screenshots of every surface of the extension (../docs/images/vscode/current/).
 //
 //   npm run build
 //   node scripts/capture-current/run.mjs [--themes light,dark,hc] [--sessions iris,pdf,kb,empty,demo] [--only a,b]
-//                                        [--out docs/screenshots/current] [--size 1440x900] [--keep]
+//                                        [--out ../docs/images/vscode/current] [--size 1440x900] [--keep]
 //
 // Every session starts VS Code with the real extension (and, for `demo`, the views harness) plus the dev extension
 // `driver.ts`, which performs a scenario in the extension host. The window gets the same size in every session
@@ -51,7 +51,7 @@ const THEMES = {
 const themes = option('themes', 'light,dark,hc').split(',');
 const sessions = option('sessions', 'iris,pdf,kb,empty,demo').split(',');
 const only = option('only', '');
-const outDir = path.resolve(root, option('out', 'docs/screenshots/current'));
+const outDir = path.resolve(root, option('out', '../docs/images/vscode/current'));
 const [WIDTH, HEIGHT] = option('size', '1440x860').split('x').map(Number);
 const bin = process.env.VSCODE_BIN ?? '/Applications/Visual Studio Code.app/Contents/MacOS/Code';
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));

@@ -283,7 +283,7 @@ def test_lsh_finds_a_pair_at_jaccard_085_and_misses_an_unrelated_one(o):
 
 def test_lsh_false_negative_bound():
     """The probability that two texts of Jaccard j share a band, for 32 bands of 4 rows, and the rate measured
-    over many pairs (docs/paper-cache.md quotes the same numbers)."""
+    over many pairs (docs/agents/kb/paper-cache.md quotes the same numbers)."""
     assert fp.BANDS * fp.ROWS == fp.PERMUTATIONS
     p = fp.lsh_probability
     assert 1 - p(0.8) < 1e-7 and 1 - p(0.7) < 3e-4 and 1 - p(0.6) < 0.02 and 0.86 < p(0.5) < 0.88
