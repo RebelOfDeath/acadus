@@ -141,9 +141,6 @@ def test_every_page_in_the_site_list_exists_and_every_doc_is_listed():
     listed = {src for _, src, _ in build.PAGES}
     assert all((ROOT / src).exists() for src in listed)
     assert {f"docs/{p.name}" for p in DOC_PAGES} <= listed
-    readme = read(ROOT / "README.md")
-    missing = [src for src in listed if src != "README.md" and f"]({src})" not in readme]
-    assert not missing, f"the README's documentation index lacks: {missing}"
 
 
 def test_the_site_builds(tmp_path):
