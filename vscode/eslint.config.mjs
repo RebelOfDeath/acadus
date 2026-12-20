@@ -18,7 +18,6 @@ export default defineConfig(
       'docs/**',
       // Runs inside VS Code next to the extension; typed against the test suite's helpers, not part of the build.
       'scripts/capture-current/driver.ts',
-      'spikes/**',
     ],
   },
   js.configs.recommended,
