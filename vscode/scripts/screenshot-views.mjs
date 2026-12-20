@@ -61,17 +61,6 @@ function prepareProject(tmp) {
     recursive: true,
     filter: (source) => !source.endsWith('.DS_Store'),
   });
-  const leftovers = path.join(
-    acadus,
-    'acadus-plugin',
-    'python',
-    'examples',
-    'iris-classification',
-    '.acadus',
-    'runs',
-  );
-  if (existsSync(leftovers))
-    cpSync(leftovers, path.join(project, '.acadus', 'runs'), { recursive: true });
   return project;
 }
 
