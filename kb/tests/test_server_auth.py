@@ -486,7 +486,7 @@ def test_narrowing_allowed_domains_locks_out_existing_tokens_and_sessions(org):
         value, _ = AU.create_session(con, org.cfg, org.srv.signer, AU.find_user(con, "carol@example.org"))
     browser.cookies.set("acadus_session", value)
     assert c.get("/api/me").status_code == 200 and browser.get("/api/me").status_code == 200
-    org.cfg.allowed_domains = ["jetbrains.com"]
+    org.cfg.allowed_domains = ["other.example"]
     assert c.get("/api/me").status_code == 403 and browser.get("/api/me").status_code == 403
     org.cfg.allowed_domains = ["example.org"]
     assert c.get("/api/me").status_code == 200 and browser.get("/api/me").status_code == 200

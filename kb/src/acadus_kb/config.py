@@ -87,7 +87,7 @@ DEFAULTS: dict = {
         "publisher_headers": {},
         "timeout_s": 60,
     },
-    "network": {"offline": False, "user_agent": "acadus-kb/1.0 (+https://github.com/JetBrains-Research/acadus-kb)"},
+    "network": {"offline": False, "user_agent": "acadus-kb/1.0 (+https://github.com/RebelOfDeath/acadus)"},
     "team": {"mode": "solo", "auto_commit": True, "remote": "origin", "base_branch": "main"},
     "validate": {"max_attempts": 5},
     # Ask. `ask_engine`: auto (the CLI of a claude-cli or codex-cli provider, else the harness) | claude-cli | codex-cli | harness.

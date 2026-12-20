@@ -1,6 +1,6 @@
 """The `openai-compatible` provider: any endpoint that speaks the OpenAI
 chat-completions wire, such as OpenAI itself, a LiteLLM proxy, vLLM, or the
-JetBrains Central gateway. It is built on `requests`.
+company gateway. It is built on `requests`.
 
 Structured output goes down a ladder, from the strongest guarantee to the
 weakest, and the first rung an (endpoint, model) pair accepts is remembered in

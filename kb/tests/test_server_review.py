@@ -49,15 +49,15 @@ def test_1_only_admins_set_the_export_remote(org):
 
 
 def test_1_remotes_outside_the_allowed_prefixes_are_refused(tmp_path, db_url, server_env, close):
-    o = org_with(tmp_path, db_url, export={"allowed_remote_prefixes": ["https://github.com/JetBrains-Research/"]})
+    o = org_with(tmp_path, db_url, export={"allowed_remote_prefixes": ["https://github.com/RebelOfDeath/"]})
     close(o)
     o.kb("hax")
-    for bad in ("https://evil.example.net/x.git", "https://github.com/JetBrains-Research-evil/x.git",
-                "https://github.com/JetBrains-Research/../evil/x.git", "https://github.com/JetBrains-Research/%2e%2e/evil/x.git",
-                "https://github.com.evil.net/JetBrains-Research/x.git", "git@github.com:JetBrains-Research/x.git"):
+    for bad in ("https://evil.example.net/x.git", "https://github.com/RebelOfDeath-evil/x.git",
+                "https://github.com/RebelOfDeath/../evil/x.git", "https://github.com/RebelOfDeath/%2e%2e/evil/x.git",
+                "https://github.com.evil.net/RebelOfDeath/x.git", "git@github.com:RebelOfDeath/x.git"):
         r = o.root().put("/kb/hax/api/export", json={"remote": bad})
         assert r.status_code == 400, (bad, r.text)
-    assert o.root().put("/kb/hax/api/export", json={"remote": "https://github.com/JetBrains-Research/hax-kb.git"}).status_code == 200
+    assert o.root().put("/kb/hax/api/export", json={"remote": "https://github.com/RebelOfDeath/hax-kb.git"}).status_code == 200
 
 
 def test_1_a_saved_remote_is_checked_again_at_push_time(org, monkeypatch):
@@ -81,7 +81,7 @@ def test_1_no_prefixes_means_no_export(tmp_path, db_url, server_env, close):
 
 
 def test_1_prefixes_must_end_in_a_slash(tmp_path, db_url):
-    for bad in ("https://github.com", "https://github.com/JetBrains-Research", "ftp://x/", "https:///x/"):
+    for bad in ("https://github.com", "https://github.com/RebelOfDeath", "ftp://x/", "https:///x/"):
         with pytest.raises(KBError):
             make_cfg(tmp_path, db_url, export={"allowed_remote_prefixes": [bad]})
 

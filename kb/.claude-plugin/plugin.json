@@ -3,9 +3,9 @@
   "displayName": "acadus-kb",
   "version": "2.1.0",
   "description": "Answer from your research paper knowledge base: the acadus-kb MCP server and the skill that teaches Claude to use it.",
-  "author": { "name": "JetBrains Research" },
-  "repository": "https://github.com/JetBrains-Research/acadus-kb",
-  "license": "MIT",
+  "author": { "name": "Roham Koohestani" },
+  "repository": "https://github.com/RebelOfDeath/acadus",
+  "license": "Apache-2.0",
   "keywords": ["research", "papers", "knowledge-graph", "mcp"],
   "userConfig": {
     "kb_path": {

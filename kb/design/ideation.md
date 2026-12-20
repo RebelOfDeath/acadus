@@ -69,7 +69,7 @@ This table describes `main` before this work. Unit 1 says what changed.
 | Providers | A fixed if/else on `provider.kind` | `providers/__init__.py` |
 | Sharing | Whole-KB grants, nested groups, four roles, per-person overlay, subscriptions, contributions as proposals | `server/authz.py`, `server/overlay.py`, `contributions.py` |
 
-The plugin's provenance side is `Producer`, `ArtifactDecl`, `Fingerprint`, and `RunRecord` in `acadus-plugin/src/main/kotlin/com/jetbrains/acadus/model/`. `RunRecord` has no run id and no commit; `Fingerprint` has the commit. (Superseded: see Unit 9, the plugin's run record now has a run id and the fingerprint as it was after the run.)
+The plugin's provenance side is `Producer`, `ArtifactDecl`, `Fingerprint`, and `RunRecord` in `jetbrains/src/main/kotlin/io/acadus/model/`. `RunRecord` has no run id and no commit; `Fingerprint` has the commit. (Superseded: see Unit 9, the plugin's run record now has a run id and the fingerprint as it was after the run.)
 
 ## Features
 

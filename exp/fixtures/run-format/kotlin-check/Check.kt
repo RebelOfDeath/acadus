@@ -2,8 +2,8 @@
 // the v1 inputs hash, the output hashes, and the formatted values. JsonSelector.kt and CsvSelector.kt are
 // compiled unchanged from the plugin. The rest below is FingerprintService.inputsHash and outputHash with
 // the IntelliJ virtual file system replaced by java.io (same logic, line for line).
-import com.jetbrains.acadus.engine.CsvSelector
-import com.jetbrains.acadus.engine.JsonSelector
+import io.acadus.engine.CsvSelector
+import io.acadus.engine.JsonSelector
 import kotlinx.serialization.json.*
 import java.io.File
 import java.nio.file.FileSystems

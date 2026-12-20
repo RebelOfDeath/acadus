@@ -164,7 +164,7 @@ def paper_pdf(folder: Path, key: str, version: int = 1, doi: str | None = None, 
     page; `arxiv=False` leaves the stamp off (a journal version), and `doi`
     prints a DOI line."""
     p = PAPERS[key]
-    affiliation = "JetBrains Research, Amsterdam, Netherlands"
+    affiliation = "Example Research Lab, Amsterdam, Netherlands"
     if arxiv and p.get("arxiv"):
         affiliation += f"  arXiv:{p['arxiv']}v{version} [cs.SE]"
     return make_pdf(folder / f"{name or key}.pdf", p["title"], p["authors"],

@@ -23,7 +23,7 @@ Where the API is reached. By default the SDK reads its own environment
 (`ANTHROPIC_API_KEY` or `ANTHROPIC_AUTH_TOKEN`, `ANTHROPIC_BASE_URL`).
 `provider.base_url` (or `provider.base_url_env`, which names a variable that
 holds the URL) and `provider.api_key_env` override that, for a gateway such
-as JetBrains Central's Anthropic wire. A gateway URL can carry a secret path
+as a company gateway's Anthropic wire. A gateway URL can carry a secret path
 segment, so nothing this module raises or records shows more than the URL's
 scheme, host, and port.
 

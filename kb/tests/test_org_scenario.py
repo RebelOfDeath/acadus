@@ -2,7 +2,7 @@
 
 The test starts `acadus-kb serve server` as a subprocess in OIDC mode against
 a local fake issuer, on a SQLite file and on Postgres, and builds an
-organization shaped like JetBrains Research:
+organization shaped like a research group:
 
     research
     ├── se-research

@@ -100,7 +100,7 @@ ssh_key_file = ""                      # SSH remotes: a deploy key file (a mount
 known_hosts_file = ""                  # SSH remotes: pinned host keys (needed unless ssh_accept_new = true)
 ssh_accept_new = false                 # SSH remotes without known_hosts_file: accept a host key on first use
 allow_local = false                    # allow file:// remotes (tests and single-machine setups)
-allowed_remote_prefixes = []           # export remotes must start with one of these, e.g. ["https://github.com/JetBrains-Research/"]
+allowed_remote_prefixes = []           # export remotes must start with one of these, e.g. ["https://github.com/example-org/"]
 """
 
 
@@ -301,7 +301,7 @@ def check_remote_prefix(prefix: str) -> None:
     ok = re.fullmatch(r"(https|ssh|file)://[^/\s]*/([^\s]*/)?|[A-Za-z0-9._-]+@[A-Za-z0-9.-]+:([^\s]*/)?", prefix or "")
     if not ok or "/../" in prefix or "/./" in prefix:
         raise KBError(f"export.allowed_remote_prefixes: {prefix!r} must be a scheme, a host, and a path ending in /, "
-                      "for example https://github.com/JetBrains-Research/")
+                      "for example https://github.com/example-org/")
     if prefix.startswith("https://") and not re.match(r"https://[A-Za-z0-9.-]+(:\d+)?/", prefix):
         raise KBError(f"export.allowed_remote_prefixes: {prefix!r} must name a host after https://")
 

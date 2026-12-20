@@ -378,5 +378,5 @@
     }
   },
   "additionalProperties": false,
-  "$id": "https://github.com/JetBrains-Research/acadus-exp/schema/manifest-2.schema.json"
+  "$id": "https://github.com/RebelOfDeath/acadus/exp/schema/manifest-2.schema.json"
 }
