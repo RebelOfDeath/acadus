@@ -2,14 +2,6 @@
 
 State at the 0.1.0 release (2026-11-27). The audits of the port and the cross-IDE check (scripts/crosside/README.md) found the items below; what was fixed before the release is not listed. Each item names the item ID where there is one and the place in the code. Audit tests marked `it.fails` with a parity ID document open gaps; remove `.fails` when a gap is fixed.
 
-## Fix first: Overleaf sync can lose data
-
-Until these are fixed, use Overleaf sync only on projects without binary files that change on both sides, and keep a copy of the Overleaf project.
-
-- OVL-10 (core overleaf): a binary file changed on both sides is read as UTF-8 for the conflict review; the local bytes are overwritten and the corrupted copy is pushed.
-- OVL-05 (core overleaf): when the sync root widens to the project root, a pull writes Overleaf-only root files (for example README.txt) and the next push deletes them from Overleaf.
-- OVL-04 (core overleaf): a push interrupted between staging and commit leaves the shadow clone dirty, and pulls and pushes fail until `.acadus/overleaf-shadow/` is deleted.
-
 ## Functional gaps
 
 - XC-38 (extension shell): the focus refresh reads only the project root and `.acadus/` (`WorkspaceManager.addFocusFolders` has no caller), so an input added elsewhere while the window was unfocused is not seen until the next event.

@@ -13,8 +13,8 @@ import {
   ToolError,
 } from '../contracts';
 import { snapshotDir } from '../migration/DirDiff';
-import type { OverleafSyncConflict, OverleafSyncResult } from '../model/overleaf';
-import { sha256Hex } from '../node/hash';
+import type { ConflictChoice, OverleafSyncConflict, OverleafSyncResult } from '../model/overleaf';
+import { gitBlobId, sha256Hex } from '../node/hash';
 import { ensureGitignoreEntry } from '../scaffold/gitignore';
 import { OverleafCredentialsKey } from './OverleafCredentials';
 import {
@@ -90,6 +90,9 @@ interface MergeOutcome {
   conflicts: OverleafSyncConflict[];
 }
 
+/** What a conflicting path can be resolved to: new text, `null` (delete), or a whole-side choice for a binary file. */
+export type ConflictDecision = string | null | ConflictChoice;
+
 /** Conflicts of the last merge that the user has not resolved yet. */
 interface PendingConflicts {
   /** The remote tip the conflicts were found against. It becomes the base once all are resolved. */
@@ -97,6 +100,8 @@ interface PendingConflicts {
   paths: Set<string>;
   /** The remote file's hash per path at the time (`null` when the remote has no such file). */
   remoteHashes: Map<string, string | null>;
+  /** Binary conflicts: the Overleaf bytes saved next to the local file, per conflict path. */
+  copies: Map<string, string>;
 }
 
 // LaTeX compiler byproducts. Overleaf recompiles the manuscript itself, so shipping these only bloats
@@ -120,6 +125,94 @@ const BUILD_ARTIFACT_SUFFIXES = [
   '.vrb',
   '.synctex.gz',
 ];
+
+// Extensions that are binary whatever the bytes look like (a tiny PNG of ASCII bytes is still a PNG).
+const BINARY_EXTENSIONS = new Set([
+  '.png',
+  '.jpg',
+  '.jpeg',
+  '.gif',
+  '.bmp',
+  '.tif',
+  '.tiff',
+  '.webp',
+  '.ico',
+  '.heic',
+  '.pdf',
+  '.zip',
+  '.gz',
+  '.tgz',
+  '.bz2',
+  '.xz',
+  '.7z',
+  '.rar',
+  '.tar',
+  '.doc',
+  '.docx',
+  '.xls',
+  '.xlsx',
+  '.ppt',
+  '.pptx',
+  '.odt',
+  '.ods',
+  '.ttf',
+  '.otf',
+  '.woff',
+  '.woff2',
+  '.mp3',
+  '.mp4',
+  '.mov',
+  '.avi',
+  '.wav',
+  '.mkv',
+  '.npy',
+  '.npz',
+  '.pkl',
+  '.pickle',
+  '.h5',
+  '.hdf5',
+  '.parquet',
+  '.feather',
+  '.pt',
+  '.pth',
+  '.bin',
+  '.so',
+  '.dll',
+  '.dylib',
+  '.exe',
+  '.class',
+  '.jar',
+  '.sqlite',
+  '.db',
+]);
+
+const STRICT_UTF8 = new TextDecoder('utf-8', { fatal: true });
+
+/**
+ * Whether a file must not be read as text (OVL-10): a known binary extension, a NUL byte, or bytes that
+ * are not valid UTF-8. A text round trip changes such bytes, so a conflict on one is never shown as a text
+ * diff and never written back from a decoded string.
+ */
+export function looksBinary(relativePath: string, bytes: Uint8Array): boolean {
+  if (BINARY_EXTENSIONS.has(path.extname(relativePath).toLowerCase())) return true;
+  if (bytes.includes(0)) return true;
+  try {
+    STRICT_UTF8.decode(bytes);
+    return false;
+  } catch {
+    return true;
+  }
+}
+
+/** `figs/plot.png` becomes `figs/plot.overleaf.png`; a name without an extension gets `.overleaf`. */
+function overleafCopyName(rel: string, attempt: number): string {
+  const dir = path.posix.dirname(rel);
+  const ext = path.posix.extname(rel);
+  const base = path.posix.basename(rel, ext);
+  const tag = attempt === 0 ? 'overleaf' : `overleaf-${attempt + 1}`;
+  const name = `${base}.${tag}${ext}`;
+  return dir === '.' ? name : `${dir}/${name}`;
+}
 
 function toPosix(relative: string): string {
   return relative.split(path.sep).join('/');
@@ -373,9 +466,10 @@ export class OverleafSyncService {
           // Re-scan: the merge may have written remote-only changes to disk, so mirror the state after it.
           const cfg = this.config();
           const extras = await this.extraDependencyFiles(ctx.manuscriptDir, cfg.valuesPath);
+          const scanned = await this.localSyncEntries(ctx.manuscriptDir, extras);
           await this.copyEntriesToShadow(
             ctx.syncRoot,
-            await this.localSyncEntries(ctx.manuscriptDir, extras),
+            [...new Set([...scanned, ...(await this.pulledRemoteEntries(ctx, operation))])],
             ctx.shadowDir,
           );
           await this.git(ctx.shadowDir, ['add', '-A'], operation);
@@ -451,12 +545,12 @@ export class OverleafSyncService {
    * `applyConflictResolutions`.
    */
   applyConflictResolutions(
-    results: ReadonlyMap<string, string | null> | Readonly<Record<string, string | null>>,
+    results: ReadonlyMap<string, ConflictDecision> | Readonly<Record<string, ConflictDecision>>,
   ): Promise<string[]> {
-    const entries: [string, string | null][] =
+    const entries: [string, ConflictDecision][] =
       results instanceof Map
-        ? Array.from((results as ReadonlyMap<string, string | null>).entries())
-        : Object.entries(results as Record<string, string | null>);
+        ? Array.from((results as ReadonlyMap<string, ConflictDecision>).entries())
+        : Object.entries(results as Record<string, ConflictDecision>);
     return this.exclusive(async () => {
       const fs = this.platform.fs;
       const syncRoot = await this.syncRootDir();
@@ -471,7 +565,13 @@ export class OverleafSyncService {
           rejected.push(relative);
           continue;
         }
-        if (content === null) {
+        if (content !== null && typeof content === 'object') {
+          // A binary conflict: keep the local file, or copy the Overleaf bytes over it. Never through text.
+          if (content.choose === 'remote' && !(await this.takeRemoteBytes(syncRoot, relative))) {
+            rejected.push(relative);
+            continue;
+          }
+        } else if (content === null) {
           try {
             await fs.remove(target, { force: true });
           } catch {
@@ -492,6 +592,7 @@ export class OverleafSyncService {
    * Kotlin: `OverleafConflictFlow.resolveConflicts` builds `DiffCandidate`s the same way.
    */
   static conflictReview(conflicts: readonly OverleafSyncConflict[]): ReviewRequest {
+    conflicts = conflicts.filter((c) => c.binary !== true);
     return {
       title: 'Overleaf conflicts',
       summary:
@@ -514,13 +615,77 @@ export class OverleafSyncService {
    */
   async reviewConflicts(conflicts: readonly OverleafSyncConflict[]): Promise<string[] | undefined> {
     if (conflicts.length === 0) return [];
-    const result = await this.platform.prompts.review(
-      OverleafSyncService.conflictReview(conflicts),
-    );
-    if (result === undefined) return undefined;
-    return await this.applyConflictResolutions(
-      new Map(result.files.map((file) => [file.path, file.content])),
-    );
+    const { prompts } = this.platform;
+    const decisions = new Map<string, ConflictDecision>();
+    let open = false;
+    // Binary files are never shown as text. Each one gets a keep-local or take-Overleaf question; when the
+    // user does not answer, both versions stay on disk and the conflict stays open.
+    for (const conflict of conflicts.filter((c) => c.binary === true)) {
+      const choice = await prompts.pick<'local' | 'remote'>(
+        [
+          {
+            value: 'local',
+            label: 'Keep my version',
+            description: describeSide(conflict.localSize),
+            picked: true,
+          },
+          {
+            value: 'remote',
+            label: 'Take the Overleaf version',
+            description: describeSide(conflict.remoteSize),
+            detail:
+              conflict.remoteCopy === undefined
+                ? undefined
+                : `The Overleaf file is also saved as ${conflict.remoteCopy} until you decide.`,
+          },
+        ],
+        {
+          title: `Overleaf conflict in binary file ${conflict.path}`,
+          placeholder: 'This file changed here and on Overleaf. Pick the version to keep.',
+        },
+      );
+      if (choice === undefined) {
+        open = true;
+        break;
+      }
+      decisions.set(conflict.path, { choose: choice });
+    }
+    const textConflicts = conflicts.filter((c) => c.binary !== true);
+    if (textConflicts.length > 0) {
+      const result = await prompts.review(OverleafSyncService.conflictReview(textConflicts));
+      if (result === undefined) open = true;
+      else for (const file of result.files) decisions.set(file.path, file.content);
+    }
+    const refused = decisions.size > 0 ? await this.applyConflictResolutions(decisions) : [];
+    return open ? undefined : refused;
+  }
+
+  /**
+   * Replace the local file with the Overleaf bytes of an open binary conflict, byte for byte. Refuses (returns
+   * false) when there is no such open conflict or the shadow clone no longer holds the version it was found
+   * against, so a stale choice can never write other bytes.
+   */
+  private async takeRemoteBytes(syncRoot: string, rel: string): Promise<boolean> {
+    const fs = this.platform.fs;
+    const pending = this.pending;
+    if (!pending?.paths.has(rel) || !pending.remoteHashes.has(rel)) return false;
+    const expected = pending.remoteHashes.get(rel) ?? null;
+    const target = path.join(syncRoot, ...rel.split('/'));
+    if (expected === null) {
+      await fs.remove(target, { force: true });
+      return true;
+    }
+    const source = path.join(this.workspace.resolve(SHADOW_DIR), ...rel.split('/'));
+    let bytes: Uint8Array;
+    try {
+      bytes = await fs.readFile(source);
+    } catch {
+      return false;
+    }
+    if (sha256Hex(bytes) !== expected) return false;
+    await fs.mkdir(path.dirname(target));
+    await fs.writeFile(target, bytes);
+    return true;
   }
 
   private async noteResolved(applied: readonly string[]): Promise<void> {
@@ -529,6 +694,13 @@ export class OverleafSyncService {
     for (const rel of applied) {
       if (pending.paths.delete(rel))
         this.acknowledged.set(rel, pending.remoteHashes.get(rel) ?? null);
+      const copy = pending.copies.get(rel);
+      if (copy !== undefined) {
+        pending.copies.delete(rel);
+        await this.platform.fs.remove(path.join(await this.syncRootDir(), ...copy.split('/')), {
+          force: true,
+        });
+      }
     }
     if (pending.paths.size === 0) await this.advanceBase(pending.commit);
   }
@@ -551,24 +723,44 @@ export class OverleafSyncService {
     );
 
     const lastSynced = await this.baseCommit(ctx.shadowDir, operation);
-    let baseSnapshot = new Map<string, string>();
-    if (lastSynced !== undefined) {
+    let baseBlobs = new Map<string, string>();
+    // The base lists paths relative to the sync root it was made with. When the root moved (it widens when a
+    // values file or a figure appears outside the manuscript folder), those paths mean other files now, and a
+    // file that was never written under the new root would look deleted locally. No base is the safe state: it
+    // never deletes anything and reports a difference as a conflict (OVL-05).
+    const rootMoved = await this.syncRootMoved(ctx);
+    if (rootMoved) {
+      this.platform.log.info(
+        'The Overleaf sync root changed since the last sync. Comparing without a base, so nothing is deleted on Overleaf.',
+      );
+    }
+    if (lastSynced !== undefined && !rootMoved) {
       try {
-        baseSnapshot = await this.snapshotAtCommit(ctx.shadowDir, lastSynced, operation);
+        baseBlobs = await this.blobsAtCommit(ctx.shadowDir, lastSynced, operation);
       } catch (error) {
         if (isCancellation(error)) throw error;
-        baseSnapshot = new Map();
+        baseBlobs = new Map();
       }
     }
 
     await this.git(ctx.shadowDir, ['checkout', '-B', 'main', 'origin/main'], operation);
 
     const remoteSnapshot = await snapshotDir(fs, ctx.shadowDir);
-    const localSnapshot = await this.snapshotOfEntries(ctx.syncRoot, localEntries);
+    // A file of the Overleaf project that lies outside the manuscript folder (the sync root is wider) belongs
+    // to the sync set as soon as it exists locally. Without it a pulled README.txt looks deleted (OVL-05).
+    const entries = [
+      ...new Set([
+        ...localEntries,
+        ...(await this.existingRemoteEntries(ctx, [...remoteSnapshot.keys()])),
+      ]),
+    ];
+    const localSnapshot = await this.snapshotOfEntries(ctx.syncRoot, entries);
+    const baseSnapshot = await this.baseSnapshot(ctx, baseBlobs, remoteSnapshot, localSnapshot);
 
     const changedFiles: string[] = [];
     const conflicts: OverleafSyncConflict[] = [];
     const remoteHashes = new Map<string, string | null>();
+    const copies = new Map<string, string>();
 
     for (const rel of new Set([...remoteSnapshot.keys(), ...localSnapshot.keys()])) {
       const baseHash = baseSnapshot.get(rel);
@@ -583,11 +775,34 @@ export class OverleafSyncService {
       const remoteChanged = remoteHash !== baseHash && !acknowledged;
 
       if (localChanged && remoteChanged) {
-        conflicts.push({
-          path: rel,
-          localContent: await readTextOrNull(fs, path.join(ctx.syncRoot, ...rel.split('/'))),
-          remoteContent: await readTextOrNull(fs, path.join(ctx.shadowDir, ...rel.split('/'))),
-        });
+        const localBytes = await readBytesOrNull(fs, path.join(ctx.syncRoot, ...rel.split('/')));
+        const remoteBytes = await readBytesOrNull(fs, path.join(ctx.shadowDir, ...rel.split('/')));
+        if (
+          (localBytes !== null && looksBinary(rel, localBytes)) ||
+          (remoteBytes !== null && looksBinary(rel, remoteBytes))
+        ) {
+          // OVL-10: never decode a binary file. Keep the local bytes, save the Overleaf bytes beside them.
+          const copy =
+            remoteBytes === null
+              ? undefined
+              : await this.saveRemoteCopy(ctx.syncRoot, rel, remoteBytes, remoteSnapshot);
+          if (copy !== undefined) copies.set(rel, copy);
+          conflicts.push({
+            path: rel,
+            localContent: null,
+            remoteContent: null,
+            binary: true,
+            localSize: localBytes?.length ?? null,
+            remoteSize: remoteBytes?.length ?? null,
+            ...(copy === undefined ? {} : { remoteCopy: copy }),
+          });
+        } else {
+          conflicts.push({
+            path: rel,
+            localContent: await readTextOrNull(fs, path.join(ctx.syncRoot, ...rel.split('/'))),
+            remoteContent: await readTextOrNull(fs, path.join(ctx.shadowDir, ...rel.split('/'))),
+          });
+        }
         remoteHashes.set(rel, remoteHash ?? null);
       } else if (remoteChanged) {
         await this.applyRemoteFile(ctx.syncRoot, ctx.shadowDir, rel);
@@ -603,7 +818,12 @@ export class OverleafSyncService {
     } else {
       // The Kotlin adapter advanced the base here, so a later push saw the conflicting file as a local-only
       // change and overwrote the Overleaf edit (OVL-11). The base stays until the conflicts are resolved.
-      this.pending = { commit: head, paths: new Set(conflicts.map((c) => c.path)), remoteHashes };
+      this.pending = {
+        commit: head,
+        paths: new Set(conflicts.map((c) => c.path)),
+        remoteHashes,
+        copies,
+      };
       // The checkout above moved the shadow clone's HEAD to a remote tip nobody reviewed. Mark that, so the
       // HEAD is never taken for a synced base (decision L2) while these conflicts are open, not even after a
       // restart. Without the mark the next push would see the Overleaf edit as the base and overwrite it.
@@ -638,9 +858,77 @@ export class OverleafSyncService {
     this.pending = undefined;
     this.acknowledged.clear();
     await this.platform.state.update('acadus.overleaf.lastSyncedCommit', commit);
-    await this.platform.fs.remove(this.conflictMarker(this.workspace.resolve(SHADOW_DIR)), {
-      force: true,
-    });
+    const shadowDir = this.workspace.resolve(SHADOW_DIR);
+    await this.platform.fs.remove(this.conflictMarker(shadowDir), { force: true });
+    await this.platform.fs.writeFile(this.rootMarker(shadowDir), await this.syncRootText());
+  }
+
+  /** The sync root relative to the project with `/`; `.` for the project itself. */
+  private async syncRootText(): Promise<string> {
+    return toPosix(path.relative(this.workspace.root, await this.syncRootDir())) || '.';
+  }
+
+  /** A file inside the shadow clone's `.git` folder with the sync root the base commit was made for. */
+  private rootMarker(shadowDir: string): string {
+    return path.join(shadowDir, '.git', 'acadus-sync-root');
+  }
+
+  /** Whether the sync root differs from the one recorded at the last base. A base without a record counts as unchanged. */
+  private async syncRootMoved(ctx: SyncContext): Promise<boolean> {
+    let recorded: string;
+    try {
+      recorded = await this.platform.fs.readText(this.rootMarker(ctx.shadowDir));
+    } catch {
+      return false;
+    }
+    return recorded.trim() !== (toPosix(path.relative(this.workspace.root, ctx.syncRoot)) || '.');
+  }
+
+  /**
+   * The files of the Overleaf project (`remotePaths`, relative to the sync root) that lie outside the manuscript
+   * folder and exist locally, as absolute paths. The manuscript folder's own files are scanned directly.
+   */
+  private async existingRemoteEntries(ctx: SyncContext, remotePaths: string[]): Promise<string[]> {
+    const found: string[] = [];
+    for (const rel of remotePaths) {
+      const absolute = path.join(ctx.syncRoot, ...rel.split('/'));
+      if (isAncestorOrSelf(ctx.manuscriptDir, absolute)) continue;
+      if ((await this.platform.fs.stat(absolute))?.type === 'file') found.push(absolute);
+    }
+    return found;
+  }
+
+  /** {@link existingRemoteEntries} for the files of the remote tip the shadow clone has checked out. */
+  private async pulledRemoteEntries(ctx: SyncContext, operation: Operation): Promise<string[]> {
+    const listing = (
+      await this.git(ctx.shadowDir, ['ls-tree', '-r', '-z', '--name-only', 'HEAD'], operation)
+    ).stdout;
+    return await this.existingRemoteEntries(
+      ctx,
+      listing.split('\0').filter((entry) => entry !== ''),
+    );
+  }
+
+  /**
+   * Save the Overleaf bytes of a binary conflict as `<name>.overleaf.<ext>` beside the local file and return
+   * its path relative to the sync root. A name that is a file of the Overleaf project is not reused.
+   */
+  private async saveRemoteCopy(
+    syncRoot: string,
+    rel: string,
+    bytes: Uint8Array,
+    remoteSnapshot: ReadonlyMap<string, string>,
+  ): Promise<string> {
+    let attempt = 0;
+    let name = overleafCopyName(rel, attempt);
+    while (remoteSnapshot.has(name)) {
+      attempt += 1;
+      name = overleafCopyName(rel, attempt);
+    }
+    const target = path.join(syncRoot, ...name.split('/'));
+    await this.platform.fs.mkdir(path.dirname(target));
+    await this.platform.fs.writeFile(target, bytes);
+    return name;
   }
 
   /** A file inside the shadow clone's `.git` folder that says conflicts are open. */
@@ -650,9 +938,65 @@ export class OverleafSyncService {
 
   private async ensureShadowRepo(shadowDir: string, operation: Operation): Promise<void> {
     const fs = this.platform.fs;
-    if ((await fs.lstat(path.join(shadowDir, '.git'))) !== undefined) return;
+    if ((await fs.lstat(path.join(shadowDir, '.git'))) !== undefined) {
+      await this.recoverShadow(shadowDir, operation);
+      return;
+    }
     await fs.mkdir(shadowDir);
     await this.git(shadowDir, ['init'], operation);
+  }
+
+  /**
+   * Bring the shadow clone back to a clean state before a sync works with it (OVL-04). A push that was
+   * interrupted between staging and commit, a killed git (stale `index.lock`) or a merge left open make every
+   * later `checkout` fail. The clone only holds copies of synced files, so resetting it to its last commit and
+   * deleting everything else loses nothing; the user's own files are never touched. When git cannot do it,
+   * the clone is deleted and created again (the next sync then has no base and reports differences as
+   * conflicts, which never deletes anything).
+   */
+  private async recoverShadow(shadowDir: string, operation: Operation): Promise<void> {
+    const fs = this.platform.fs;
+    const gitDir = path.join(shadowDir, '.git');
+    try {
+      await fs.remove(path.join(gitDir, 'index.lock'), { force: true });
+      const open: [string, string[]][] = [
+        ['MERGE_HEAD', ['merge', '--abort']],
+        ['rebase-merge', ['rebase', '--abort']],
+        ['rebase-apply', ['rebase', '--abort']],
+        ['CHERRY_PICK_HEAD', ['cherry-pick', '--abort']],
+        ['REVERT_HEAD', ['revert', '--abort']],
+      ];
+      for (const [state, args] of open) {
+        if ((await fs.lstat(path.join(gitDir, state))) === undefined) continue;
+        try {
+          await this.git(shadowDir, args, operation);
+        } catch (error) {
+          if (isCancellation(error)) throw error;
+        }
+        await fs.remove(path.join(gitDir, state), { recursive: true, force: true });
+      }
+      let hasCommit = true;
+      try {
+        await this.git(shadowDir, ['rev-parse', '--verify', '-q', 'HEAD'], operation);
+      } catch (error) {
+        if (isCancellation(error)) throw error;
+        hasCommit = false;
+      }
+      await this.git(
+        shadowDir,
+        hasCommit ? ['reset', '--hard', '-q', 'HEAD'] : ['read-tree', '--empty'],
+        operation,
+      );
+      await this.git(shadowDir, ['clean', '-f', '-d', '-x', '-q'], operation);
+    } catch (error) {
+      if (isCancellation(error)) throw error;
+      this.platform.log.warn(
+        `The Overleaf shadow clone could not be reset (${error instanceof Error ? error.message : String(error)}). Creating it again.`,
+      );
+      await fs.remove(shadowDir, { recursive: true, force: true });
+      await fs.mkdir(shadowDir);
+      await this.git(shadowDir, ['init'], operation);
+    }
   }
 
   private async applyRemoteFile(syncRoot: string, shadowDir: string, rel: string): Promise<void> {
@@ -697,22 +1041,54 @@ export class OverleafSyncService {
     }
   }
 
-  /**
-   * The files of `commit` with the SHA-256 of their text as `git show` prints it. Decoding as text may
-   * not round-trip binary bytes, which at worst gives a spurious update or conflict for a binary file, never
-   * data loss: file transfer always copies the real bytes (OVL-07).
-   */
-  private async snapshotAtCommit(
+  /** The files of `commit` with their git blob ids, read without decoding any file (binary files included). */
+  private async blobsAtCommit(
     shadowDir: string,
     commit: string,
     operation: Operation,
   ): Promise<Map<string, string>> {
-    const listing = (await this.git(shadowDir, ['ls-tree', '-r', '--name-only', commit], operation))
-      .stdout;
+    const listing = (await this.git(shadowDir, ['ls-tree', '-r', '-z', commit], operation)).stdout;
+    const blobs = new Map<string, string>();
+    for (const entry of listing.split('\0')) {
+      // `<mode> blob <id>\t<path>`
+      const match = /^\d+ blob ([0-9a-f]+)\t([\s\S]*)$/.exec(entry);
+      if (match) blobs.set(match[2]!, match[1]!);
+    }
+    return blobs;
+  }
+
+  /**
+   * The base as hashes comparable with the two sides. A base file equal to the remote or the local file
+   * gets that file's hash; any other gets a hash of its own, so it equals neither. Comparing git blob ids of
+   * the bytes keeps this exact for binary files, which a text decoding of `git show` does not (OVL-07).
+   */
+  private async baseSnapshot(
+    ctx: SyncContext,
+    blobs: ReadonlyMap<string, string>,
+    remote: ReadonlyMap<string, string>,
+    local: ReadonlyMap<string, string>,
+  ): Promise<Map<string, string>> {
+    const fs = this.platform.fs;
     const snapshot = new Map<string, string>();
-    for (const file of listing.split(/\r\n|\n|\r/).filter((line) => line.trim() !== '')) {
-      const shown = (await this.git(shadowDir, ['show', `${commit}:${file}`], operation)).stdout;
-      snapshot.set(file, sha256Hex(shown));
+    for (const [rel, blob] of blobs) {
+      const segments = rel.split('/');
+      const remoteHash = remote.get(rel);
+      if (remoteHash !== undefined) {
+        const bytes = await readBytesOrNull(fs, path.join(ctx.shadowDir, ...segments));
+        if (bytes !== null && gitBlobId(bytes) === blob) {
+          snapshot.set(rel, remoteHash);
+          continue;
+        }
+      }
+      const localHash = local.get(rel);
+      if (localHash !== undefined) {
+        const bytes = await readBytesOrNull(fs, path.join(ctx.syncRoot, ...segments));
+        if (bytes !== null && gitBlobId(bytes) === blob) {
+          snapshot.set(rel, localHash);
+          continue;
+        }
+      }
+      snapshot.set(rel, `blob:${blob}`);
     }
     return snapshot;
   }
@@ -790,6 +1166,21 @@ function isRejectedNonFastForwardPush(error: OverleafSyncError): boolean {
     message.includes('[rejected]') ||
     message.includes('failed to push some refs')
   );
+}
+
+function describeSide(size: number | null | undefined): string {
+  return size === undefined || size === null ? 'no file' : `${size} bytes`;
+}
+
+async function readBytesOrNull(
+  fs: AcadusWorkspace['platform']['fs'],
+  file: string,
+): Promise<Uint8Array | null> {
+  try {
+    return await fs.readFile(file);
+  } catch {
+    return null;
+  }
 }
 
 async function readTextOrNull(

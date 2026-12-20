@@ -8,6 +8,7 @@ import com.intellij.openapi.progress.EmptyProgressIndicator
 import com.intellij.openapi.progress.ProgressIndicator
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
 import io.acadus.engine.ProvenanceGraphService
+import io.acadus.model.OverleafSyncResult
 import io.acadus.settings.AcadusProjectSettings
 import io.acadus.settings.OverleafCredentials
 import java.io.File
@@ -273,6 +274,240 @@ class OverleafSyncAdapterTest : BasePlatformTestCase() {
         assertEquals("fake figure bytes", readFileFromRemote("figures/diagram.pdf"))
     }
 
+    // --- binary conflicts ---
+
+    private val localBytes = byteArrayOf(0x89.toByte(), 0x50, 0x4e, 0x47, 0, 0xff.toByte(), 0xfe.toByte(), 0xc3.toByte(), 0x28, 0, 1)
+    private val remoteBytes = byteArrayOf(0x89.toByte(), 0x50, 0x4e, 0x47, 0, 0xfe.toByte(), 0xff.toByte(), 0xc3.toByte(), 0x28, 0, 2)
+
+    private fun binaryConflict(adapter: OverleafSyncAdapter): OverleafSyncResult {
+        commitBytesToRemote("figs/plot.png", byteArrayOf(0, 1, 2, 3))
+        adapter.pull(EmptyProgressIndicator())
+        commitBytesToRemote("figs/plot.png", remoteBytes)
+        manuscriptFile("figs/plot.png").writeBytes(localBytes)
+        return adapter.pull(EmptyProgressIndicator())
+    }
+
+    fun testBinaryConflictIsNotDecodedAndKeepsLocalBytesAndSavesTheOverleafCopy() {
+        val adapter = newAdapter()
+        val result = binaryConflict(adapter)
+
+        assertTrue(result.success)
+        val conflict = result.conflicts.single()
+        assertEquals("figs/plot.png", conflict.path)
+        assertTrue(conflict.binary)
+        assertNull(conflict.localContent)
+        assertNull(conflict.remoteContent)
+        assertEquals("figs/plot.overleaf.png", conflict.remoteCopy)
+        assertTrue(manuscriptFile("figs/plot.png").readBytes().contentEquals(localBytes))
+        assertTrue(manuscriptFile("figs/plot.overleaf.png").readBytes().contentEquals(remoteBytes))
+    }
+
+    fun testBinaryContentIsDetectedByItsBytesWhenTheExtensionIsUnknown() {
+        val adapter = newAdapter()
+        commitDirectlyToRemote("data.xyz", "a")
+        adapter.pull(EmptyProgressIndicator())
+        commitBytesToRemote("data.xyz", byteArrayOf(0xc3.toByte(), 0x28, 0xa0.toByte(), 0xa1.toByte()))
+        manuscriptFile("data.xyz").writeText("b")
+
+        assertEquals(listOf(true), adapter.pull(EmptyProgressIndicator()).conflicts.map { it.binary })
+    }
+
+    fun testPushSendsNothingWhileABinaryConflictIsOpen() {
+        val adapter = newAdapter()
+        binaryConflict(adapter)
+
+        val pushed = adapter.push(EmptyProgressIndicator())
+
+        assertTrue(pushed.success)
+        assertEquals(listOf("figs/plot.png"), pushed.conflicts.map { it.path })
+        assertTrue(readBytesFromRemote("figs/plot.png").contentEquals(remoteBytes))
+        assertFalse(remoteHasFile("figs/plot.overleaf.png"))
+        // Still open on the next pull, with both copies intact.
+        assertEquals(listOf("figs/plot.png"), adapter.pull(EmptyProgressIndicator()).conflicts.map { it.path })
+        assertTrue(manuscriptFile("figs/plot.png").readBytes().contentEquals(localBytes))
+        assertTrue(manuscriptFile("figs/plot.overleaf.png").readBytes().contentEquals(remoteBytes))
+    }
+
+    fun testKeepingTheLocalBinaryFileSendsExactlyItsBytes() {
+        val adapter = newAdapter()
+        binaryConflict(adapter)
+
+        assertTrue(adapter.resolveBinaryConflicts(mapOf("figs/plot.png" to false)).isEmpty())
+        assertFalse(manuscriptFile("figs/plot.overleaf.png").exists())
+        val pushed = adapter.push(EmptyProgressIndicator())
+
+        assertTrue(pushed.success)
+        assertTrue(pushed.conflicts.isEmpty())
+        assertTrue(readBytesFromRemote("figs/plot.png").contentEquals(localBytes))
+        assertFalse(remoteHasFile("figs/plot.overleaf.png"))
+    }
+
+    fun testTakingTheOverleafBinaryFileWritesItsBytesExactly() {
+        val adapter = newAdapter()
+        binaryConflict(adapter)
+
+        assertTrue(adapter.resolveBinaryConflicts(mapOf("figs/plot.png" to true)).isEmpty())
+
+        assertTrue(manuscriptFile("figs/plot.png").readBytes().contentEquals(remoteBytes))
+        assertFalse(manuscriptFile("figs/plot.overleaf.png").exists())
+        assertTrue(adapter.push(EmptyProgressIndicator()).conflicts.isEmpty())
+        assertTrue(readBytesFromRemote("figs/plot.png").contentEquals(remoteBytes))
+    }
+
+    fun testABinaryFileEditedOnlyLocallyIsNotAConflict() {
+        val adapter = newAdapter()
+        commitBytesToRemote("figs/plot.png", remoteBytes)
+        adapter.pull(EmptyProgressIndicator())
+        manuscriptFile("figs/plot.png").writeBytes(localBytes)
+
+        assertTrue(adapter.pull(EmptyProgressIndicator()).conflicts.isEmpty())
+        assertTrue(adapter.push(EmptyProgressIndicator()).conflicts.isEmpty())
+        assertTrue(readBytesFromRemote("figs/plot.png").contentEquals(localBytes))
+    }
+
+    fun testResolveBinaryConflictsRefusesAPathThatIsNotAnOpenConflict() {
+        val adapter = newAdapter()
+        binaryConflict(adapter)
+
+        assertEquals(listOf("main.tex", "../escape.png"), adapter.resolveBinaryConflicts(mapOf("main.tex" to true, "../escape.png" to true)))
+        assertEquals("seed", manuscriptFile("main.tex").readText())
+    }
+
+    // --- files that exist on Overleaf are not deleted by a push (sync root wider than the manuscript) ---
+
+    private fun widenSyncRoot() {
+        File(realBaseDir, "acadus-values.tex").writeText("\\newcommand{\\acc}{99}")
+    }
+
+    fun testPushKeepsAnOverleafOnlyRootFileThatAPullWroteOutsideTheManuscriptFolder() {
+        widenSyncRoot()
+        commitDirectlyToRemote("README.txt", "about this project")
+        val adapter = newAdapter()
+
+        assertTrue(adapter.pull(EmptyProgressIndicator()).success)
+        assertEquals("about this project", File(realBaseDir, "README.txt").readText())
+        assertTrue(adapter.push(EmptyProgressIndicator()).success)
+        assertEquals("about this project", readFileFromRemote("README.txt"))
+        assertEquals("\\newcommand{\\acc}{99}", readFileFromRemote("acadus-values.tex"))
+        adapter.pull(EmptyProgressIndicator())
+        adapter.push(EmptyProgressIndicator())
+        assertEquals("about this project", readFileFromRemote("README.txt"))
+    }
+
+    fun testPushStillRemovesAPulledRootFileThatTheUserDeletedLocally() {
+        widenSyncRoot()
+        commitDirectlyToRemote("README.txt", "about this project")
+        val adapter = newAdapter()
+        adapter.pull(EmptyProgressIndicator())
+        adapter.push(EmptyProgressIndicator())
+
+        File(realBaseDir, "README.txt").delete()
+        adapter.push(EmptyProgressIndicator())
+
+        assertRemoteFileMissing("README.txt")
+    }
+
+    fun testFirstWidePullDoesNotOverwriteADifferentLocalFileOfTheSameName() {
+        widenSyncRoot()
+        File(realBaseDir, "README.txt").writeText("the project readme")
+        commitDirectlyToRemote("README.txt", "overleaf readme")
+
+        val result = newAdapter().pull(EmptyProgressIndicator())
+
+        assertEquals(listOf("README.txt"), result.conflicts.map { it.path })
+        assertEquals("the project readme", File(realBaseDir, "README.txt").readText())
+    }
+
+    fun testNothingIsDeletedOnOverleafWhenTheSyncRootWidensAfterFilesWereSynced() {
+        commitDirectlyToRemote("README.txt", "about this project")
+        commitDirectlyToRemote("sections/a.tex", "a")
+        val adapter = newAdapter()
+        adapter.pull(EmptyProgressIndicator())
+        adapter.push(EmptyProgressIndicator())
+
+        widenSyncRoot() // the values file appears outside the manuscript folder: the sync root becomes the project root
+        adapter.pull(EmptyProgressIndicator())
+        val pushed = adapter.push(EmptyProgressIndicator())
+
+        assertTrue(pushed.success)
+        assertEquals("about this project", readFileFromRemote("README.txt"))
+        assertEquals("a", readFileFromRemote("sections/a.tex"))
+        assertEquals("seed", readFileFromRemote("main.tex"))
+    }
+
+    // --- an interrupted sync does not wedge the shadow clone ---
+
+    private fun shadowDir() = File(realBaseDir, ".acadus/overleaf-shadow")
+
+    private fun shadowStatus(): String {
+        val out = CapturingProcessHandler(GeneralCommandLine("git", "status", "--porcelain").withWorkDirectory(shadowDir())).runProcess(30_000)
+        return out.stdout.trim()
+    }
+
+    /** A push that fails at `git commit`, as one killed between staging and commit; returns the adapter that did it. */
+    private fun interruptedPush(): OverleafSyncAdapter {
+        newAdapter().pull(EmptyProgressIndicator())
+        manuscriptFile("main.tex").writeText("local edit")
+        manuscriptFile("notes.tex").writeText("new local file")
+        val interrupting = object : OverleafSyncAdapter(project) {
+            override fun projectBaseDir(): File = realBaseDir
+            override fun runGit(workDir: File, indicator: ProgressIndicator, vararg args: String, token: String?): ProcessOutput {
+                if (args.contains("commit")) throw RuntimeException("interrupted")
+                return super.runGit(workDir, indicator, *args, token = token)
+            }
+        }
+        assertFalse(interrupting.push(EmptyProgressIndicator()).success)
+        assertTrue("the staged copies must still be in the shadow clone", shadowStatus().isNotEmpty())
+        return interrupting
+    }
+
+    fun testAPullRecoversTheShadowCloneWhenTheRemoteChangedTheSameFile() {
+        interruptedPush()
+        commitDirectlyToRemote("main.tex", "remote edit")
+
+        val result = newAdapter().pull(EmptyProgressIndicator())
+
+        assertTrue(result.success)
+        assertEquals(listOf("main.tex"), result.conflicts.map { it.path })
+        assertEquals("local edit", manuscriptFile("main.tex").readText())
+        assertEquals("new local file", manuscriptFile("notes.tex").readText())
+    }
+
+    fun testThePushAfterAnInterruptedPushSendsTheLocalEdits() {
+        interruptedPush()
+
+        val result = newAdapter().push(EmptyProgressIndicator())
+
+        assertTrue(result.success)
+        assertEquals("local edit", readFileFromRemote("main.tex"))
+        assertEquals("new local file", readFileFromRemote("notes.tex"))
+        assertEquals("", shadowStatus())
+    }
+
+    fun testAStaleIndexLockLeftByAKilledGitIsRemoved() {
+        val adapter = newAdapter()
+        adapter.pull(EmptyProgressIndicator())
+        File(shadowDir(), ".git/index.lock").writeText("")
+        manuscriptFile("main.tex").writeText("local edit")
+
+        assertTrue(adapter.push(EmptyProgressIndicator()).success)
+        assertEquals("local edit", readFileFromRemote("main.tex"))
+    }
+
+    fun testAMergeLeftOpenInTheShadowCloneIsAbandoned() {
+        val adapter = newAdapter()
+        adapter.pull(EmptyProgressIndicator())
+        val head = CapturingProcessHandler(GeneralCommandLine("git", "rev-parse", "HEAD").withWorkDirectory(shadowDir())).runProcess(30_000).stdout.trim()
+        File(shadowDir(), ".git/MERGE_HEAD").writeText("$head\n")
+        File(shadowDir(), "main.tex").writeText("<<<<<<< conflict marker")
+        commitDirectlyToRemote("other.tex", "x")
+
+        assertTrue(adapter.pull(EmptyProgressIndicator()).success)
+        assertEquals("x", manuscriptFile("other.tex").readText())
+        assertEquals("seed", manuscriptFile("main.tex").readText())
+        assertFalse(File(shadowDir(), ".git/MERGE_HEAD").exists())
+    }
+
     fun testOverleafCredentialsRoundTripThroughPasswordSafe() {
         val url = "https://git.overleaf.com/some-project-id"
         OverleafCredentials.storeToken(url, "secret-token-123")
@@ -364,6 +599,45 @@ class OverleafSyncAdapterTest : BasePlatformTestCase() {
             runGit(edit, "push", "origin", "HEAD:main")
         } finally {
             edit.deleteRecursively()
+        }
+    }
+
+    private fun commitBytesToRemote(rel: String, bytes: ByteArray) {
+        val edit = Files.createTempDirectory("acadus-overleaf-edit").toFile()
+        try {
+            runGit(edit, "clone", bareRepo.absolutePath, ".")
+            checkoutMain(edit, fromOrigin = true)
+            File(edit, rel).apply {
+                parentFile.mkdirs()
+                writeBytes(bytes)
+            }
+            runGit(edit, "add", "-A")
+            runGit(edit, "-c", "user.email=remote@test.com", "-c", "user.name=Remote", "commit", "-m", "remote change")
+            runGit(edit, "push", "origin", "HEAD:main")
+        } finally {
+            edit.deleteRecursively()
+        }
+    }
+
+    private fun readBytesFromRemote(rel: String): ByteArray {
+        val verify = Files.createTempDirectory("acadus-overleaf-verify").toFile()
+        try {
+            runGit(verify, "clone", bareRepo.absolutePath, ".")
+            checkoutMain(verify, fromOrigin = true)
+            return File(verify, rel).readBytes()
+        } finally {
+            verify.deleteRecursively()
+        }
+    }
+
+    private fun remoteHasFile(rel: String): Boolean {
+        val verify = Files.createTempDirectory("acadus-overleaf-verify").toFile()
+        try {
+            runGit(verify, "clone", bareRepo.absolutePath, ".")
+            checkoutMain(verify, fromOrigin = true)
+            return File(verify, rel).exists()
+        } finally {
+            verify.deleteRecursively()
         }
     }
 

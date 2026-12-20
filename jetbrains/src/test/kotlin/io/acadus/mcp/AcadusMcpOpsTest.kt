@@ -192,6 +192,24 @@ class AcadusMcpOpsTest : BasePlatformTestCase() {
         root.deleteRecursively()
     }
 
+    fun testOverleafBinaryConflictsAreReportedWithoutContentAndRefuseCustom() {
+        val root = overleafWithSyncRoot()
+        AcadusMcpSession.getInstance(project).setOverleafConflicts(listOf(
+            OverleafSyncConflict("a.png", null, null, binary = true, localSize = 5, remoteSize = 6, remoteCopy = "a.overleaf.png")
+        ))
+        val ops = OverleafOps(project)
+
+        val shown = ops.showConflict("a.png")
+        assertEquals(true, shown.binary)
+        assertNull(shown.localContent)
+        assertNull(shown.overleafContent)
+        assertEquals(5L, shown.localSize)
+        assertEquals(6L, shown.overleafSize)
+        assertEquals("a.overleaf.png", shown.overleafCopy)
+        assertToolError("binary file") { ops.resolve(listOf(ConflictResolution("a.png", "custom", "x"))) }
+        root.deleteRecursively()
+    }
+
     fun testOverleafResolutionRefusesUnknownPathsAndEscapes() {
         val root = overleafWithSyncRoot()
         AcadusMcpSession.getInstance(project).setOverleafConflicts(listOf(OverleafSyncConflict("../escape.tex", "a", "b")))

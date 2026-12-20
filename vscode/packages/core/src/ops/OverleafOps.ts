@@ -3,6 +3,7 @@ import { NO_OPERATION, type Operation } from '../contracts/progress';
 import type { AcadusWorkspace } from '../contracts/workspace';
 import type { OverleafSyncResult } from '../model/overleaf';
 import {
+  type ConflictDecision,
   OverleafSyncServiceKey,
   overleafPushBlockedMessage,
 } from '../overleaf/OverleafSyncService';
@@ -18,6 +19,10 @@ export interface OverleafConflictInfo {
   path: string;
   existsLocally: boolean;
   existsOnOverleaf: boolean;
+  /** Present (true) only for a binary file. Resolve it with keep_local or take_overleaf; there is no text to merge. */
+  binary?: boolean;
+  /** Binary files only: where the Overleaf bytes were saved next to the local file. */
+  overleafCopy?: string;
 }
 
 /** Kotlin: `OverleafSyncReport`. */
@@ -35,6 +40,11 @@ export interface OverleafConflictContent {
   path: string;
   localContent: string | null;
   overleafContent: string | null;
+  /** Present (true) only for a binary file: both contents are then null and only the sizes are known. */
+  binary?: boolean;
+  localSize?: number | null;
+  overleafSize?: number | null;
+  overleafCopy?: string;
 }
 
 /** Kotlin: `ConflictResolution`. */
@@ -111,8 +121,11 @@ export class OverleafOps {
       changedFiles: result.changedFiles,
       conflicts: result.conflicts.map((c) => ({
         path: c.path,
-        existsLocally: c.localContent !== null,
-        existsOnOverleaf: c.remoteContent !== null,
+        existsLocally: c.binary === true ? (c.localSize ?? null) !== null : c.localContent !== null,
+        existsOnOverleaf:
+          c.binary === true ? (c.remoteSize ?? null) !== null : c.remoteContent !== null,
+        ...(c.binary === true ? { binary: true } : {}),
+        ...(c.remoteCopy === undefined ? {} : { overleafCopy: c.remoteCopy }),
       })),
       syncRoot: await this.syncRootText(),
       note,
@@ -122,26 +135,47 @@ export class OverleafOps {
   showConflict(path: string): OverleafConflictContent {
     const conflict =
       this.session.overleafConflicts().get(path) ?? toolError(UNKNOWN_CONFLICT(path));
+    if (conflict.binary === true) {
+      return {
+        path,
+        localContent: null,
+        overleafContent: null,
+        binary: true,
+        localSize: conflict.localSize ?? null,
+        overleafSize: conflict.remoteSize ?? null,
+        ...(conflict.remoteCopy === undefined ? {} : { overleafCopy: conflict.remoteCopy }),
+      };
+    }
     return { path, localContent: conflict.localContent, overleafContent: conflict.remoteContent };
   }
 
   async resolve(resolutions: readonly ConflictResolution[]): Promise<ResolutionReport> {
     const conflicts = this.session.overleafConflicts();
-    const results = new Map<string, string | null>();
+    const results = new Map<string, ConflictDecision>();
     for (const resolution of resolutions) {
       const conflict =
         conflicts.get(resolution.path) ?? toolError(UNKNOWN_CONFLICT(resolution.path));
       switch (resolution.action.toLowerCase()) {
         case 'keep_local':
-          results.set(resolution.path, conflict.localContent);
+          results.set(
+            resolution.path,
+            conflict.binary === true ? { choose: 'local' } : conflict.localContent,
+          );
           break;
         case 'take_overleaf':
-          results.set(resolution.path, conflict.remoteContent);
+          results.set(
+            resolution.path,
+            conflict.binary === true ? { choose: 'remote' } : conflict.remoteContent,
+          );
           break;
         case 'delete':
           results.set(resolution.path, null);
           break;
         case 'custom':
+          if (conflict.binary === true)
+            toolError(
+              `'${resolution.path}' is a binary file. Use keep_local or take_overleaf, not custom.`,
+            );
           results.set(
             resolution.path,
             resolution.content ??

@@ -18,6 +18,11 @@
 
 ### Fixed
 
+- Overleaf sync no longer loses data in three cases.
+  - A binary file that changed on both sides is not read as text any more. The conflict dialog asks to keep the local file or take the Overleaf one as a whole, the Overleaf bytes are saved next to the local file as `<name>.overleaf.<ext>` until you decide, and a push sends nothing while the choice is open. The MCP tools report such a conflict as `binary` and resolve it with `keep_local` or `take_overleaf`.
+  - A push no longer deletes files that exist on Overleaf and were pulled, when the sync root is wider than the manuscript folder. A change of the sync root makes the next sync compare without a base, so nothing is deleted by a root change.
+  - Every sync starts by resetting the shadow clone, so a push interrupted between staging and commit, a stale `index.lock` or an open merge no longer makes pulls and pushes fail.
+- A binary file that is unchanged on Overleaf and edited only locally is no longer reported as a conflict.
 - The IDE froze for seconds at a time in projects with many files. The tool window computed
   staleness on the UI thread three times per refresh, and each check of a glob input walked the
   whole project again for every artifact. Staleness is now computed once per burst of events in

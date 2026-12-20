@@ -17,7 +17,15 @@ import kotlinx.serialization.Serializable
 data class OverleafConnection(val remoteUrl: String, val tokenStored: Boolean, val syncRoot: String?)
 
 @Serializable
-data class OverleafConflictInfo(val path: String, val existsLocally: Boolean, val existsOnOverleaf: Boolean)
+data class OverleafConflictInfo(
+    val path: String,
+    val existsLocally: Boolean,
+    val existsOnOverleaf: Boolean,
+    /** Set only for a binary file: resolve it with keep_local or take_overleaf, there is no text to merge. */
+    val binary: Boolean? = null,
+    /** Binary files only: where the Overleaf bytes were saved next to the local file. */
+    val overleafCopy: String? = null
+)
 
 @Serializable
 data class OverleafSyncReport(
@@ -30,7 +38,16 @@ data class OverleafSyncReport(
 )
 
 @Serializable
-data class OverleafConflictContent(val path: String, val localContent: String?, val overleafContent: String?)
+data class OverleafConflictContent(
+    val path: String,
+    val localContent: String?,
+    val overleafContent: String?,
+    /** Set only for a binary file: both contents are then null and only the sizes are known. */
+    val binary: Boolean? = null,
+    val localSize: Long? = null,
+    val overleafSize: Long? = null,
+    val overleafCopy: String? = null
+)
 
 @Serializable
 data class ConflictResolution(
@@ -89,7 +106,13 @@ internal class OverleafOps(private val project: Project) {
             success = result.success,
             error = result.error,
             changedFiles = result.changedFiles,
-            conflicts = result.conflicts.map { OverleafConflictInfo(it.path, it.localContent != null, it.remoteContent != null) },
+            conflicts = result.conflicts.map {
+                if (it.binary) {
+                    OverleafConflictInfo(it.path, it.localSize != null, it.remoteSize != null, binary = true, overleafCopy = it.remoteCopy)
+                } else {
+                    OverleafConflictInfo(it.path, it.localContent != null, it.remoteContent != null)
+                }
+            },
             syncRoot = adapter.syncRootDir()?.let { project.relativize(it) },
             note = note
         )
@@ -97,15 +120,34 @@ internal class OverleafOps(private val project: Project) {
 
     fun showConflict(path: String): OverleafConflictContent {
         val conflict = session.overleafConflicts()[path] ?: toolError(unknownConflict(path))
+        if (conflict.binary) {
+            return OverleafConflictContent(
+                path, null, null, binary = true,
+                localSize = conflict.localSize, overleafSize = conflict.remoteSize, overleafCopy = conflict.remoteCopy
+            )
+        }
         return OverleafConflictContent(path, conflict.localContent, conflict.remoteContent)
     }
 
     fun resolve(resolutions: List<ConflictResolution>): ResolutionReport {
         val conflicts = session.overleafConflicts()
         val results = LinkedHashMap<String, String?>()
+        // A binary file is never written from text: it is resolved as a whole by keeping one side.
+        val binaryChoices = LinkedHashMap<String, Boolean>()
         for (resolution in resolutions) {
             val conflict = conflicts[resolution.path] ?: toolError(unknownConflict(resolution.path))
-            results[resolution.path] = when (resolution.action.lowercase()) {
+            val action = resolution.action.lowercase()
+            if (conflict.binary) {
+                when (action) {
+                    "keep_local" -> binaryChoices[resolution.path] = false
+                    "take_overleaf" -> binaryChoices[resolution.path] = true
+                    "delete" -> results[resolution.path] = null
+                    "custom" -> toolError("'${resolution.path}' is a binary file. Use keep_local or take_overleaf, not custom.")
+                    else -> toolError("Unknown action '${resolution.action}'. Use keep_local, take_overleaf, delete or custom.")
+                }
+                continue
+            }
+            results[resolution.path] = when (action) {
                 "keep_local" -> conflict.localContent
                 "take_overleaf" -> conflict.remoteContent
                 "delete" -> null
@@ -113,12 +155,12 @@ internal class OverleafOps(private val project: Project) {
                 else -> toolError("Unknown action '${resolution.action}'. Use keep_local, take_overleaf, delete or custom.")
             }
         }
-        val rejected = adapter.applyConflictResolutions(results)
+        val rejected = adapter.applyConflictResolutions(results) + adapter.resolveBinaryConflicts(binaryChoices)
         if (rejected.isNotEmpty()) toolError("Refused paths outside the sync root: ${rejected.joinToString()}")
-        results.keys.forEach { session.removeOverleafConflict(it) }
+        (results.keys + binaryChoices.keys).forEach { session.removeOverleafConflict(it) }
         project.rebuildGraph()
         return ResolutionReport(
-            applied = results.keys.toList(),
+            applied = (results.keys + binaryChoices.keys).toList(),
             remainingConflicts = session.overleafConflicts().keys.toList(),
             note = "Resolved files are written locally; acadus_overleaf_push sends them to Overleaf."
         )

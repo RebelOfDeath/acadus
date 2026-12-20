@@ -1113,3 +1113,338 @@ describe('shadow clone', () => {
     expect(t.platform.state.get('acadus.overleaf.lastSyncedCommit')).toBe(await t.remote.head());
   });
 });
+
+describe('binary conflicts (OVL-10)', () => {
+  // Not valid UTF-8 and holds NUL bytes, so a text round trip would change it.
+  const localBytes = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0, 0xff, 0xfe, 0xc3, 0x28, 0, 1]);
+  const remoteBytes = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0, 0xfe, 0xff, 0xc3, 0x28, 0, 2]);
+
+  async function binaryConflict(name = 'figs/plot.png') {
+    const t = await setup();
+    await t.remote.commit({ [name]: Buffer.from([0, 1, 2, 3]) });
+    await t.sync.pull();
+    await t.remote.commit({ [name]: remoteBytes });
+    await t.write(name, localBytes);
+    return { t, name };
+  }
+
+  it('reports a binary conflict without decoding either side, and keeps the local bytes', async () => {
+    const { t, name } = await binaryConflict();
+    const result = await t.sync.pull();
+    expect(result.success).toBe(true);
+    expect(result.conflicts).toHaveLength(1);
+    const conflict = result.conflicts[0]!;
+    expect(conflict.path).toBe(name);
+    expect(conflict.binary).toBe(true);
+    expect(conflict.localContent).toBeNull();
+    expect(conflict.remoteContent).toBeNull();
+    expect((await readFile(t.paper(name))).equals(localBytes)).toBe(true);
+  });
+
+  it('saves the Overleaf bytes next to the local file as <name>.overleaf.<ext>', async () => {
+    const { t, name } = await binaryConflict();
+    const result = await t.sync.pull();
+    expect(result.conflicts[0]!.remoteCopy).toBe('figs/plot.overleaf.png');
+    expect((await readFile(t.paper('figs/plot.overleaf.png'))).equals(remoteBytes)).toBe(true);
+    expect((await readFile(t.paper(name))).equals(localBytes)).toBe(true);
+  });
+
+  it('detects binary content by its bytes when the extension is unknown', async () => {
+    const t = await setup();
+    await t.remote.commit({ 'data.xyz': 'a' });
+    await t.sync.pull();
+    await t.remote.commit({ 'data.xyz': Buffer.from([0xc3, 0x28, 0xa0, 0xa1]) });
+    await t.write('data.xyz', 'b');
+    const result = await t.sync.pull();
+    expect(result.conflicts.map((c) => [c.path, c.binary])).toEqual([['data.xyz', true]]);
+  });
+
+  it('does not push anything while a binary conflict is open', async () => {
+    const { t, name } = await binaryConflict();
+    await t.sync.pull();
+    const pushed = await t.sync.push();
+    expect(pushed.success).toBe(true);
+    expect(pushed.conflicts.map((c) => c.path)).toEqual([name]);
+    expect((await t.remote.readBytes(name))!.equals(remoteBytes)).toBe(true);
+    expect(await t.remote.files()).not.toContain('figs/plot.overleaf.png');
+  });
+
+  it('keep local: the local bytes stay and the next push sends exactly them', async () => {
+    const { t, name } = await binaryConflict();
+    const pulled = await t.sync.pull();
+    t.platform.prompts.willPick('local');
+    expect(await t.sync.reviewConflicts(pulled.conflicts)).toEqual([]);
+    expect((await readFile(t.paper(name))).equals(localBytes)).toBe(true);
+    await expect(stat(t.paper('figs/plot.overleaf.png'))).rejects.toThrow();
+    const pushed = await t.sync.push();
+    expect(pushed.success).toBe(true);
+    expect(pushed.conflicts).toEqual([]);
+    expect((await t.remote.readBytes(name))!.equals(localBytes)).toBe(true);
+    expect(await t.remote.files()).not.toContain('figs/plot.overleaf.png');
+  });
+
+  it('take Overleaf: the local file gets the Overleaf bytes exactly and a push changes nothing', async () => {
+    const { t, name } = await binaryConflict();
+    const pulled = await t.sync.pull();
+    t.platform.prompts.willPick('remote');
+    expect(await t.sync.reviewConflicts(pulled.conflicts)).toEqual([]);
+    expect((await readFile(t.paper(name))).equals(remoteBytes)).toBe(true);
+    await expect(stat(t.paper('figs/plot.overleaf.png'))).rejects.toThrow();
+    const before = await t.remote.head();
+    const pushed = await t.sync.push();
+    expect(pushed.success).toBe(true);
+    expect(await t.remote.head()).toBe(before);
+  });
+
+  it('leaves both copies when the user does not decide, and the conflict stays open', async () => {
+    const { t, name } = await binaryConflict();
+    const pulled = await t.sync.pull();
+    t.platform.prompts.willPick(undefined);
+    expect(await t.sync.reviewConflicts(pulled.conflicts)).toBeUndefined();
+    expect((await readFile(t.paper(name))).equals(localBytes)).toBe(true);
+    expect((await readFile(t.paper('figs/plot.overleaf.png'))).equals(remoteBytes)).toBe(true);
+    expect((await t.sync.push()).conflicts.map((c) => c.path)).toEqual([name]);
+    expect((await t.remote.readBytes(name))!.equals(remoteBytes)).toBe(true);
+  });
+
+  it('applies a binary choice given to applyConflictResolutions and refuses a path outside the root', async () => {
+    const { t, name } = await binaryConflict();
+    await t.sync.pull();
+    const rejected = await t.sync.applyConflictResolutions({
+      [name]: { choose: 'remote' },
+      '../escape.png': { choose: 'remote' },
+    });
+    expect(rejected).toEqual(['../escape.png']);
+    expect((await readFile(t.paper(name))).equals(remoteBytes)).toBe(true);
+  });
+
+  it('a binary file edited only locally is a plain local change, not a conflict', async () => {
+    const t = await setup();
+    await t.remote.commit({ 'figs/plot.png': remoteBytes });
+    await t.sync.pull();
+    await t.write('figs/plot.png', localBytes);
+    const pulled = await t.sync.pull();
+    expect(pulled.conflicts).toEqual([]);
+    const pushed = await t.sync.push();
+    expect(pushed.success).toBe(true);
+    expect(pushed.conflicts).toEqual([]);
+    expect((await t.remote.readBytes('figs/plot.png'))!.equals(localBytes)).toBe(true);
+  });
+
+  it('a text conflict next to a binary one still goes to the text review', async () => {
+    const { t, name } = await binaryConflict();
+    await t.remote.commit({ 'main.tex': 'remote text' });
+    await t.write('main.tex', 'local text');
+    const pulled = await t.sync.pull();
+    expect(pulled.conflicts.map((c) => [c.path, c.binary ?? false]).sort()).toEqual([
+      ['figs/plot.png', true],
+      ['main.tex', false],
+    ]);
+    t.platform.prompts.willPick('local');
+    t.platform.prompts.willReview((request) => {
+      expect(request.files.map((f) => f.path)).toEqual(['main.tex']);
+      return {
+        files: [{ path: 'main.tex', content: 'merged', hunks: [], accepted: true }],
+      };
+    });
+    expect(await t.sync.reviewConflicts(pulled.conflicts)).toEqual([]);
+    expect(await t.read('main.tex')).toBe('merged');
+    expect((await readFile(t.paper(name))).equals(localBytes)).toBe(true);
+  });
+});
+
+describe('files that exist on Overleaf are not deleted by a push (OVL-05)', () => {
+  const widen = async (t: Awaited<ReturnType<typeof setup>>) => {
+    await writeFile(path.join(t.project.dir, 'acadus-values.tex'), '\\newcommand{\\acc}{99}');
+  };
+  const wideSetup = () => setup({ registrations: [graphWith([])] });
+
+  it('keeps an Overleaf-only root file that a pull wrote outside the manuscript folder', async () => {
+    const t = await wideSetup();
+    await widen(t);
+    await t.remote.commit({ 'README.txt': 'about this project', 'refs/extra.bib': '@misc{a}' });
+    expect(await t.sync.syncRootDir()).toBe(t.project.dir);
+    const pulled = await t.sync.pull();
+    expect(pulled.success).toBe(true);
+    expect(await readFile(path.join(t.project.dir, 'README.txt'), 'utf8')).toBe(
+      'about this project',
+    );
+    const pushed = await t.sync.push();
+    expect(pushed.success).toBe(true);
+    expect(await t.remote.read('README.txt')).toBe('about this project');
+    expect(await t.remote.read('refs/extra.bib')).toBe('@misc{a}');
+    expect(await t.remote.read('acadus-values.tex')).toBe('\\newcommand{\\acc}{99}');
+    // And again, so a second sync cannot remove it either.
+    await t.sync.pull();
+    await t.sync.push();
+    expect(await t.remote.read('README.txt')).toBe('about this project');
+  });
+
+  it('still removes the file on Overleaf when the user deleted it locally after the sync', async () => {
+    const t = await wideSetup();
+    await widen(t);
+    await t.remote.commit({ 'README.txt': 'about this project' });
+    await t.sync.pull();
+    await t.sync.push();
+    await rm(path.join(t.project.dir, 'README.txt'));
+    await t.sync.push();
+    expect(await t.remote.read('README.txt')).toBeUndefined();
+  });
+
+  it('pushes a local edit of a pulled root file', async () => {
+    const t = await wideSetup();
+    await widen(t);
+    await t.remote.commit({ 'README.txt': 'v1' });
+    await t.sync.pull();
+    await writeFile(path.join(t.project.dir, 'README.txt'), 'v2');
+    await t.sync.push();
+    expect(await t.remote.read('README.txt')).toBe('v2');
+  });
+
+  it('does not overwrite a different local file of the same name on the first wide pull', async () => {
+    const t = await wideSetup();
+    await widen(t);
+    await writeFile(path.join(t.project.dir, 'README.txt'), 'the project readme');
+    await t.remote.commit({ 'README.txt': 'overleaf readme' });
+    const pulled = await t.sync.pull();
+    expect(pulled.conflicts.map((c) => c.path)).toEqual(['README.txt']);
+    expect(await readFile(path.join(t.project.dir, 'README.txt'), 'utf8')).toBe(
+      'the project readme',
+    );
+  });
+
+  it('deletes nothing on Overleaf when the sync root widens after files were synced', async () => {
+    const t = await wideSetup();
+    await t.remote.commit({ 'README.txt': 'about this project', 'sections/a.tex': 'a' });
+    await t.sync.pull();
+    await t.sync.push();
+    // The values file appears outside the manuscript folder: the sync root becomes the project root.
+    await widen(t);
+    expect(await t.sync.syncRootDir()).toBe(t.project.dir);
+    await t.sync.pull();
+    const pushed = await t.sync.push();
+    expect(pushed.success).toBe(true);
+    expect(await t.remote.read('README.txt')).toBe('about this project');
+    expect(await t.remote.read('sections/a.tex')).toBe('a');
+    expect(await t.remote.read('main.tex')).toBe('seed');
+  });
+});
+
+describe('an interrupted sync does not wedge the shadow clone (OVL-04)', () => {
+  /** Fails the first `git commit` of the shadow clone, as a push interrupted between staging and commit. */
+  class InterruptingRunner implements ProcessRunner {
+    interrupted = false;
+    armed = true;
+    constructor(private readonly real: ProcessRunner) {}
+    async run(spec: ProcessSpec): Promise<ProcessResult> {
+      if (this.armed && spec.argv.includes('commit')) {
+        this.armed = false;
+        this.interrupted = true;
+        return {
+          exitCode: 130,
+          stdout: '',
+          stderr: 'interrupted',
+          timedOut: false,
+          cancelled: false,
+        } as ProcessResult;
+      }
+      return await this.real.run(spec);
+    }
+    spawn(spec: ProcessSpec): RunningProcess {
+      return this.real.spawn(spec);
+    }
+    findExecutable(name: string, options?: Parameters<ProcessRunner['findExecutable']>[1]) {
+      return this.real.findExecutable(name, options);
+    }
+  }
+
+  const shadowOf = (t: { project: { dir: string } }) =>
+    path.join(t.project.dir, '.acadus/overleaf-shadow');
+
+  async function interruptedPush() {
+    let runner: InterruptingRunner | undefined;
+    const t = await setup({
+      process: (real) => {
+        runner = new InterruptingRunner(real);
+        return runner;
+      },
+    });
+    await t.sync.pull();
+    await t.write('main.tex', 'local edit');
+    await t.write('notes.tex', 'new local file');
+    const failed = await t.sync.push();
+    expect(failed.success).toBe(false);
+    expect(runner!.interrupted).toBe(true);
+    // The staged copy of the local files is still in the shadow clone.
+    expect((await git(shadowOf(t), 'status', '--porcelain')).trim()).not.toBe('');
+    return t;
+  }
+
+  it('the next push recovers the shadow clone and sends the local edits', async () => {
+    const t = await interruptedPush();
+    const result = await t.sync.push();
+    expect(result.success).toBe(true);
+    expect(result.conflicts).toEqual([]);
+    expect(await t.remote.read('main.tex')).toBe('local edit');
+    expect(await t.remote.read('notes.tex')).toBe('new local file');
+    expect((await git(shadowOf(t), 'status', '--porcelain')).trim()).toBe('');
+  });
+
+  it('a pull recovers the shadow clone when the remote changed the same file', async () => {
+    const t = await interruptedPush();
+    await t.remote.commit({ 'main.tex': 'remote edit' });
+    const result = await t.sync.pull();
+    expect(result.success).toBe(true);
+    expect(result.conflicts.map((c) => c.path)).toEqual(['main.tex']);
+    // The real files are untouched.
+    expect(await t.read('main.tex')).toBe('local edit');
+    expect(await t.read('notes.tex')).toBe('new local file');
+  });
+
+  it('a pull after an interrupted push still imports remote-only changes', async () => {
+    const t = await interruptedPush();
+    await t.remote.commit({ 'other.tex': 'from overleaf' });
+    const result = await t.sync.pull();
+    expect(result.success).toBe(true);
+    expect(await t.read('other.tex')).toBe('from overleaf');
+    expect(await t.read('main.tex')).toBe('local edit');
+  });
+
+  it('removes a stale index.lock left by a killed git', async () => {
+    const t = await setup();
+    await t.sync.pull();
+    await writeFile(path.join(shadowOf(t), '.git', 'index.lock'), '');
+    await t.write('main.tex', 'local edit');
+    const result = await t.sync.push();
+    expect(result.success).toBe(true);
+    expect(await t.remote.read('main.tex')).toBe('local edit');
+  });
+
+  it('abandons a merge that was left open in the shadow clone', async () => {
+    const t = await setup();
+    await t.sync.pull();
+    const shadow = shadowOf(t);
+    const head = (await git(shadow, 'rev-parse', 'HEAD')).trim();
+    await writeFile(path.join(shadow, '.git', 'MERGE_HEAD'), `${head}\n`);
+    await writeFile(path.join(shadow, 'main.tex'), '<<<<<<< conflict marker');
+    await t.remote.commit({ 'other.tex': 'x' });
+    const result = await t.sync.pull();
+    expect(result.success).toBe(true);
+    expect(await t.read('other.tex')).toBe('x');
+    expect(await t.read('main.tex')).toBe('seed');
+    await expect(stat(path.join(shadow, '.git', 'MERGE_HEAD'))).rejects.toThrow();
+  });
+
+  it('recovers a shadow clone with staged files and no commit yet', async () => {
+    const t = await setup();
+    const shadow = shadowOf(t);
+    await mkdir(shadow, { recursive: true });
+    await git(shadow, 'init');
+    await writeFile(path.join(shadow, 'stray.tex'), 'half written');
+    await git(shadow, 'add', '-A');
+    const result = await t.sync.pull();
+    expect(result.success).toBe(true);
+    expect(await t.read('main.tex')).toBe('seed');
+    await expect(stat(t.paper('stray.tex'))).rejects.toThrow();
+  });
+});
