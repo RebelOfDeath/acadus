@@ -6,7 +6,7 @@ by the human-owned `## Notes`. This module is the data: ids, the render, the map
 to a run entry, the reproducibility note, and the writer that records a result and files the status proposal it
 earns. Nothing here calls a model.
 
-The run export is `acadus-run/1` or `acadus-run/2` (docs/ideation.md, "The run export format"; acadus-exp owns the
+The run export is `acadus-run/1` or `acadus-run/2` (docs/agents/kb/ideation.md, "The run export format"; acadus-exp owns the
 second). The one function that maps the export's camelCase fingerprint to the result's snake_case is `run_from_export`.
 A result may also carry an `experiment` block (the id and the aggregate of an `acadus-experiment-bundle/1` manifest,
 `experiment_block`), and a run entry may carry the `implementation` that stood behind its producer."""

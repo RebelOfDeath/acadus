@@ -36,7 +36,7 @@ DEADLINE) becomes `failed`; a command killed for memory gets `scheduler_state` O
 its exit code 137. `scheduler_state` is the final Slurm state in the record.
 
 Job arrays. `submit_array` starts several runs with one `sbatch --array=0-N-1%CONCURRENCY` (see its docstring and
-`docs/remote.md`); a task's handle holds `array_job`, its job id is `ARRAY_TASK`, and `status` reads every task of an
+`docs/agents/exp/remote.md`); a task's handle holds `array_job`, its job id is `ARRAY_TASK`, and `status` reads every task of an
 array from one `squeue` and one `sacct` call. `cancel_array` cancels the whole array.
 
 `cancel` writes `cancel.requested` into the run directory (so a later `status` can tell a requested

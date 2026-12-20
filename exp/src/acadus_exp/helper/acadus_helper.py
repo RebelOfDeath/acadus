@@ -3,7 +3,7 @@
 
 A single file that uses only the standard library and runs on Python 3.8 or later.
 acadus-exp copies it to a remote host (or into a container) and starts it there; it
-never needs acadus-exp installed. See docs/run-format.md, "The host helper".
+never needs acadus-exp installed. See docs/agents/exp/run-format.md, "The host helper".
 
 Run a command::
 

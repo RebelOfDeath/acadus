@@ -1,0 +1,70 @@
+---
+title: Claude Code plugin
+order: 10
+description: The Acadus plugin marketplace for Claude Code, covering its four plugins, their MCP servers, skills and commands, and requirements.
+section: Integrations
+---
+
+This section describes a feature added in the monorepo; check `claude/`, `vscode/packages/cli/` or `acadus-kb cite-check --help` for the exact interface.
+
+The repository is a Claude Code plugin marketplace named `acadus`. It has four plugins. Each plugin bundles an MCP server declaration, one or more skills, and sometimes slash commands. The marketplace manifest is `.claude-plugin/marketplace.json` at the repository root, and the plugins live in `claude/`.
+
+## Install
+
+```
+/plugin marketplace add RebelOfDeath/acadus
+/plugin install acadus@acadus
+/plugin install acadus-kb@acadus
+/plugin install acadus-exp@acadus
+/plugin install overleaf@acadus
+```
+
+Install only the plugins you need. Run `/reload-plugins` or restart Claude Code after installing.
+
+## The plugins
+
+| Plugin | Folder | MCP server | Skills | Commands | Needs |
+|---|---|---|---|---|---|
+| `acadus` | `claude/acadus` | `acadus`, started as `npx -y @acadus/cli mcp --project ${CLAUDE_PROJECT_DIR}` | `acadus`, `citations` | `/acadus:init`, `/acadus:status`, `/acadus:regenerate` | Node 20 or later. For `citations`, the `acadus-kb` program. |
+| `acadus-kb` | `claude/acadus-kb` | `acadus-kb`, started as `acadus-kb serve mcp` with `ACADUS_KB_ROOT` set to the knowledge base folder | `acadus-kb` | none | `acadus-kb` installed and on `PATH` (`uv tool install acadus-kb`). Claude Code asks for the knowledge base folder when the plugin is enabled (`kb_path`). |
+| `acadus-exp` | `claude/acadus-exp` | `acadus-exp`, started as `acadus-exp --project ${CLAUDE_PROJECT_DIR} serve mcp` | `acadus-exp` | none | `acadus-exp` installed with its `mcp` extra (`uv tool install 'acadus-exp[mcp]'`). |
+| `overleaf` | `claude/overleaf` | `overleaf`, Overleaf's own server at `https://mcp.overleaf.com/mcp` (HTTP) | `overleaf` | none | An individual Overleaf premium plan. See [Overleaf MCP](overleaf-mcp.md). |
+
+## The acadus plugin
+
+The `acadus` MCP server is the headless CLI in MCP mode (see [Headless CLI](headless-cli.md)). It serves the IDE-independent `acadus_*` tools, the same tools and arguments as the IDE servers ([IDE MCP tools](../ide/mcp-tools.md)) minus those that need an editor.
+
+Skill `acadus` teaches the loop for a project with a `.acadus/` folder: look (`acadus_status`), explain (`acadus_explain_freshness`), tell the person what will run, regenerate (`acadus_regenerate`, `acadus_regenerate_all_stale`, `acadus_propagate_from_outputs`), review rewrites (`acadus_list_pending_rewrites`, `acadus_apply_rewrite`, `acadus_discard_rewrite`), check (`acadus_verify_values`, `acadus_compile_manuscript`), and report. It also covers binding a new value or figure, when to ask first (slow, costly or remote runs; rewrites that change what a sentence claims; settings that choose a program; pushing to Overleaf), and what to do when a tool fails.
+
+Skill `citations` runs `acadus-kb cite-check` on a `.bib` file and explains the result ([Citation check](../kb/citation-check.md)).
+
+Commands:
+
+| Command | What it does |
+|---|---|
+| `/acadus:init [template]` | Lists templates, shows a dry run of `acadus_initialize_project`, creates the project after confirmation, detects artifacts in the project's scripts, and registers the confirmed ones. |
+| `/acadus:status` | Calls `acadus_status`, `acadus_list_bindings` and `acadus_verify_values`, then reports stale results with reasons, mismatching values, unused results, manifest problems and the PDF state. Regenerates nothing. |
+| `/acadus:regenerate [ids]` | Runs the named producers or artifacts, or everything stale, tells the person what will run first, then goes through the proposed rewrites, verifies values and compiles. |
+
+Two defaults of the MCP mode differ from the IDEs because the client is an agent with its own approval step: brave mode is on (tools that run code do not ask again), and prose rewrites are plain value substitutions that the agent then rewrites. See [Headless CLI](headless-cli.md#mcp-defaults).
+
+## The acadus-kb plugin
+
+Skill `acadus-kb` answers questions from the knowledge base with citations in the form `[[<paper_id>#cN]]`, and covers marking papers read and filing vocabulary proposals. It is the same skill that `acadus-kb agent install claude` copies into `~/.claude/skills/` ([Agents](../kb/agents.md)). The tool reference is in `claude/acadus-kb/skills/acadus-kb/references/tools.md`, and a SQL reference that mirrors [Querying the index](../kb/queries.md) is in `references/sql.md`. Use the plugin for a knowledge base you choose at install time, and `acadus-kb agent install` for a knowledge base you work inside.
+
+## The acadus-exp plugin
+
+Skill `acadus-exp` covers starting a producer as a recorded run, following a run (a run survives the end of the session), reading logs, running and comparing experiments, targets, and exporting a run for the knowledge base. The server is `acadus-exp serve mcp` ([MCP server](../exp/mcp.md)).
+
+## Without the plugin
+
+Everything the plugins wire up can be done by hand:
+
+```sh
+claude mcp add acadus -- npx -y @acadus/cli mcp
+claude mcp add acadus-kb -e ACADUS_KB_ROOT=/path/to/kb -- acadus-kb serve mcp
+claude mcp add acadus-exp -- acadus-exp --project . serve mcp
+claude mcp add --transport http overleaf https://mcp.overleaf.com/mcp
+```
+
+The IDEs can also write these registrations: see `acadus_kb_connect_agents` in [IDE MCP tools](../ide/mcp-tools.md).

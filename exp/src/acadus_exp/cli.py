@@ -578,7 +578,7 @@ def cmd_track_status(args) -> dict:
         say(f"{t['kind']:<8} {'enabled' if t['enabled'] else 'disabled':<9} {t['tracking_uri'] or 'no tracking_uri'}  mirrored {t['mirrored_runs']}, with errors {t['runs_with_errors']}"
             + (f", last {'ok' if last['ok'] else 'failed'} ({last['run_id']})" if last else ""))
     if not res["trackers"]:
-        say("no tracker is configured (see docs/trackers.md)")
+        say("no tracker is configured (see https://acadus.io/docs/agents/exp/trackers.html)")
     return res
 
 

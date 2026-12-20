@@ -315,7 +315,7 @@ def test_a_run_export_maps_to_the_results_names_in_one_place(tmp_path):
 
 def test_the_example_in_the_docs_is_a_valid_run_export():
     from pathlib import Path
-    text = (Path(__file__).parent.parent / "docs" / "ideation.md").read_text(encoding="utf-8")
+    text = (Path(__file__).parents[2] / "docs" / "agents" / "kb" / "ideation.md").read_text(encoding="utf-8")
     block = re.search(r'### The run export format.*?```json\n(.*?)\n```', text, re.S).group(1)
     entry, named = results.run_from_export(json.loads(block))
     assert entry["ref"] == "acadus:trust-study/calibration/calibration-2026-10-19T09-14-22-481"

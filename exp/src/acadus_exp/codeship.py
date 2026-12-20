@@ -2,7 +2,7 @@
 
 `ship_code` is called once per run by the run pipeline, for a target with `code: sync` or `code: clone`.
 It works through the `Host` interface only (`run`, `put`), so it runs unchanged over `ssh` and, in tests,
-over `local`. See `docs/remote.md`.
+over `local`. See `docs/agents/exp/remote.md`.
 
 Layout. Each run gets its own copy: `<workdir>/<project>/<run id>/code/`. The run's directory also holds
 `code.json` (what was shipped, and the marker that the copy is complete), `dirty.patch`, and the job's
@@ -27,7 +27,7 @@ does can change it.
 5. The dirty state is applied (see below), checked against the local files' hashes, and `code.json` is
    written.
 
-The dirty state is what the run used that no commit holds, as in `docs/run-format.md`: changes to tracked
+The dirty state is what the run used that no commit holds, as in `docs/agents/exp/run-format.md`: changes to tracked
 files, and the producer's own untracked or ignored files (script, inputs, arguments naming files). The
 changes to tracked files are sent as `git diff --binary HEAD` and applied with `git apply` when the host
 has git. Without git on the host, or when `git apply` fails, the changed files themselves are copied. Files

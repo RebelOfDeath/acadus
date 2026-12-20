@@ -5,7 +5,7 @@ conversations (sessions) that draw them out as suggestions.
 An extension of acadus-kb (`acadus_kb.extensions`), registered through the entry point group
 `acadus_kb.extensions`. Machines suggest and a person decides: the tools file proposals, and a person accepts them
 in the CLI. This package imports from the core only what an external package could import.
-See design/ideation.md and docs/ideation.md."""
+See design/ideation.md and docs/agents/kb/ideation.md."""
 from acadus_kb.extensions import Extension, Stage
 
 from . import cli, converting, recheck, tools, transcript_web, webapi

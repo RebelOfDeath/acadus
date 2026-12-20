@@ -2,7 +2,7 @@
 
 The Acadus plugin writes a record for each implement job and commits it; acadus-exp only reads them.
 `find_for_run` answers the one question an export asks: which implementation is behind this run's
-producer. See `docs/implementations.md`.
+producer. See `docs/agents/exp/implementations.md`.
 """
 from __future__ import annotations
 

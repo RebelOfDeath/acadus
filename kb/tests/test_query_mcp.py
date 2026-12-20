@@ -114,7 +114,7 @@ def test_mcp_over_stdio(populated):
 def test_documented_queries_run(populated, run):
     import re
     from pathlib import Path
-    doc = (Path(__file__).parent.parent / "docs" / "queries.md").read_text()
+    doc = (Path(__file__).parents[2] / "docs" / "agents" / "kb" / "queries.md").read_text()
     # The recipes for upstreams need a mirror to attach; tests/federation runs them.
     doc = doc.split("## Querying upstreams")[0]
     blocks = re.findall(r"```sql\n(.*?)```", doc, re.S)

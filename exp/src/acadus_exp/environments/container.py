@@ -23,7 +23,7 @@ Identity: `image_digest` (the image's content digest: the first repository diges
 id; the digest of a tag is looked up every run, so a moved tag changes the identity),
 `interpreter_version` (the version of `python3` or `python` inside the image, from one short
 container run that is cached per digest in the user's cache folder), and informational `image`,
-`tool_version`. The run record's identity is `image=<digest>` (see `docs/run-format.md`); the Python
+`tool_version`. The run record's identity is `image=<digest>` (see `docs/agents/exp/run-format.md`); the Python
 version goes into the record's details and its `env_signature`.
 
 Pull policy (`pull`): `missing` pulls only when the image is not present, `always` pulls on every

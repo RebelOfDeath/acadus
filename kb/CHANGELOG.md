@@ -107,7 +107,7 @@ reached without the Claude CLI. A knowledge base that uses none of the sharing
 features gives the same output as in 1.1 on `get`, `queue`, `mark`, the papers
 list, the overview, and the MCP tools, and existing knowledge bases open
 without a migration. A few defaults changed; [Upgrading from
-1.x](docs/getting-started.md#upgrading-from-1x) lists them: the new model
+1.x](../docs/agents/kb/getting-started.md#upgrading-from-1x) lists them: the new model
 defaults, the staleness rule, `card.on_text_change`, `mappings.auto`, and the
 `anthropic-sdk` request shape.
 

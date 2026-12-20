@@ -5,7 +5,7 @@ the runs that an earlier invocation finished at the same commit. `execute` is th
 through `runs.start_run` within the concurrency and budget limits and follows them until the plan is
 done or a limit stops it. The state lives in `.acadus/experiments/<id>.state.json` (git-ignored) and is
 the picture that `status`, `compare`, `aggregate`, and `export` read, from any process. See
-`docs/experiments.md`.
+`docs/agents/exp/experiments.md`.
 """
 from __future__ import annotations
 

@@ -68,7 +68,7 @@
     ? `<span class="also">also in ${row.also_in.map((a) => `<a href="${href(a.id, "paper", a.layer)}">${esc(a.layer)}</a>`).join(", ")}</span>` : "";
   const statusTag = (s) => `<span class="tag st-${esc(s)}">${esc(s)}</span>`;
   const rd = (s) => `<span class="rd ${esc(s)}" title="${esc(s)}"></span>`;
-  // Vocabulary mappings (docs/vocabulary.md). The words say how the other knowledge base's entry relates to this one.
+  // Vocabulary mappings (docs/agents/kb/vocabulary.md). The words say how the other knowledge base's entry relates to this one.
   const MAP_WORDS = { "skos:exactMatch": "same as", "skos:closeMatch": "close to", "skos:broadMatch": "broader than",
     "skos:narrowMatch": "narrower than", "skos:relatedMatch": "related to" };
   const MAP_HOW = { "semapv:LexicalMatching": "matched by label", "semapv:ManualMappingCuration": "curated by a person",
@@ -104,7 +104,7 @@
       ${entryCard("local", labelOf(q.subject_id), q.subject_definition)}</div>`;
   }
   const quote = (ev, loc) => ev ? `<span class="quote">${esc(ev)}</span>${loc ? ` <span class="loc">${esc(loc)}</span>` : ""}` : "";
-  // Contributions (docs/teams.md#contributing): who sent it, what it holds, and what approving does about the card.
+  // Contributions (docs/agents/kb/teams.md#contributing): who sent it, what it holds, and what approving does about the card.
   const CONTRIB = ["contribute-paper", "contribute-concept"];
   const attribution = (fm) => fm.contributed_by
     ? `<div class="loc attribution">contributed by ${esc(fm.contributed_by)}${fm.contributed_at ? ` on ${fmtDate(fm.contributed_at)}` : ""}</div>` : "";

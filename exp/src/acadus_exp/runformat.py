@@ -1,6 +1,6 @@
 """Run record v2 and the `acadus-run/2` export: the reference implementation.
 
-`docs/run-format.md` is the specification. This module reads version 1 and 2
+`docs/agents/exp/run-format.md` is the specification. This module reads version 1 and 2
 records, writes version 2 atomically, validates lifecycle transitions, and builds
 exports with the refusals of the plugin's `RunExportService`.
 """
@@ -274,7 +274,7 @@ def _identity_from_signature(sig: dict | None) -> dict | None:
 
 def record_from_dict(d: dict, file_id: str | None = None) -> RunRecord:
     """Reads a version 1 or version 2 record. A record with no `schema_version` is version 1 and
-    gets the defaults of `docs/run-format.md`, "Reading a version 1 record". Raises `RecordError`."""
+    gets the defaults of `docs/agents/exp/run-format.md`, "Reading a version 1 record". Raises `RecordError`."""
     if not isinstance(d, dict):
         raise RecordError("a run record is a JSON object")
     version = d.get("schema_version", 1)

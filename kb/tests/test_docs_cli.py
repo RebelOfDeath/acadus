@@ -1,4 +1,4 @@
-"""docs/cli.md and docs/server.md name every command and long option the parser defines.
+"""docs/agents/kb/cli.md and docs/agents/kb/server.md name every command and long option the parser defines.
 
 The parser in `acadus_kb.cli.build_parser` is the source of truth. A command
 or option added there without a line in the docs fails here."""
@@ -10,7 +10,7 @@ from pathlib import Path
 
 from acadus_kb.cli import build_parser
 
-DOCS = Path(__file__).resolve().parents[1] / "docs"
+DOCS = Path(__file__).resolve().parents[2] / "docs" / "agents" / "kb"
 GLOBAL_OPTIONS = ("--kb", "-q", "--version")
 
 

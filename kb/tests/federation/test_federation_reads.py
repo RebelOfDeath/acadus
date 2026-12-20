@@ -406,7 +406,7 @@ def test_cli_search_prints_a_layer_column_only_with_upstreams(world, capsys, tmp
 def recipe_blocks():
     import re
     from pathlib import Path
-    text = (Path(__file__).parents[2] / "docs" / "queries.md").read_text()
+    text = (Path(__file__).parents[3] / "docs" / "agents" / "kb" / "queries.md").read_text()
     section = text[text.index("## Querying upstreams"):]
     section = section[:section.index("For anything SQL does not express")]
     return re.findall(r"```sql\n(.*?)```", section, flags=re.S)

@@ -33,7 +33,7 @@ Not built:
 - Roles per record folder for anything else the core serves (Unit 1).
 - A browser test of the transcript page (Unit 6).
 
-The user documentation is `docs/ideation.md` (concepts, tools, routes, the run export format), `docs/cli.md`, `docs/configuration.md`, `docs/server.md`, `docs/web-ui.md`, `docs/federation.md`, `docs/teams.md`, and `docs/architecture.md`.
+The user documentation is `docs/agents/kb/ideation.md` (concepts, tools, routes, the run export format), `docs/agents/kb/cli.md`, `docs/agents/kb/configuration.md`, `docs/agents/kb/server.md`, `docs/agents/kb/web-ui.md`, `docs/agents/kb/federation.md`, `docs/agents/kb/teams.md`, and `docs/agents/kb/architecture.md`.
 The build log below keeps each decision with its reason, in unit order.
 Where a later decision replaced an earlier one, the earlier text stays and is followed by "(Superseded: ...)".
 
@@ -242,7 +242,7 @@ Decisions are recorded here as they are made, each with its reason.
 
 **Tools (MCP and Ask).**
 
-- Read: `ideas` (list and filter by type, status, author, concept), `idea` (one idea, every version, its links, results) through `get` as well. (Superseded: see Unit 2, "Decided while building 2": there is no `idea` tool, `get` returns one idea. The tools added later are in `docs/ideation.md`.)
+- Read: `ideas` (list and filter by type, status, author, concept), `idea` (one idea, every version, its links, results) through `get` as well. (Superseded: see Unit 2, "Decided while building 2": there is no `idea` tool, `get` returns one idea. The tools added later are in `docs/agents/kb/ideation.md`.)
 - Write: `idea_suggest` (contributor) files a suggestion, never an idea; `idea_ground` (contributor) files a grounding suggestion. Accepting is a person's action in the CLI or the UI. Reason: agents are first-class users, but machine output stays a suggestion.
 
 **Suggestions are proposals.**
@@ -251,7 +251,7 @@ Decisions are recorded here as they are made, each with its reason.
 
 **CLI.**
 
-- `acadus-kb ideation new|list|show|edit|status|link|ground|fork|accept|drop`. (Superseded: see Units 3 to 8, the command now has `new`, `list`, `show`, `edit`, `status`, `link`, `ground`, `unground`, `fork`, `contribute`, `suggestions`, `accept`, `drop`, `session`, `say`, `result`, `trajectory`, `check`, `authors`, and `transcript`. `docs/cli.md` lists the options of each.)
+- `acadus-kb ideation new|list|show|edit|status|link|ground|fork|accept|drop`. (Superseded: see Units 3 to 8, the command now has `new`, `list`, `show`, `edit`, `status`, `link`, `ground`, `unground`, `fork`, `contribute`, `suggestions`, `accept`, `drop`, `session`, `say`, `result`, `trajectory`, `check`, `authors`, and `transcript`. `docs/agents/kb/cli.md` lists the options of each.)
 
 **Decided while building 2.**
 
@@ -303,7 +303,7 @@ Decisions are recorded here as they are made, each with its reason.
 - Session nodes put the turn text in `nodes_fts.summary` and the human Notes in `notes`, so `search` finds a session by what was said. The edge `from-session` goes from the idea to the session and exists only when the session is indexed, like every other edge. Reason: one search path, no second index for conversations.
 - The reply's model is `[ideation] model` and `effort` when set, else exactly what Ask uses on the engine in use (`model_synth` for `claude -p`, `model_ask` for the harness and `codex exec`). Reason: the stage declaration falls back to `model_ask`, but `claude -p` has always run Ask on `model_synth`, and a conversation should cost what an Ask costs until a person says otherwise.
 - `ask.prepare` and `ask.run` carry the overrides (`system`, `tools`, `model`, `effort`, `budget_usd`) on the `Plan` and as arguments; `ask_args` and `codex_ask_args` take the same as keyword arguments. With none given every argument list is what it was. Reason: the three engines already share the plan, so one place threads an extension's prompt and tool list through all of them. The reply's budget is the turn budget where an engine can enforce one: the harness checks after each model turn (a final turn can overshoot), `claude -p` gets `--max-budget-usd`, and `codex exec` has no budget flag (`codex_ask_args` takes no budget; the run is limited by `web.ask_max_turns` and `web.ask_timeout_s`), so a codex reply can cost more than the cap and the extraction is then skipped.
-- The re-check uses the extraction's keys (`model_extract`, `effort_extract`), not keys of its own. Reason: it is the same kind of call (short, structured, light model), and the key list stays at the eight the plan names. (Superseded: see Unit 7, the `[ideation]` table has 20 keys after units 3, 6, and 7. `docs/configuration.md` lists them.)
+- The re-check uses the extraction's keys (`model_extract`, `effort_extract`), not keys of its own. Reason: it is the same kind of call (short, structured, light model), and the key list stays at the eight the plan names. (Superseded: see Unit 7, the `[ideation]` table has 20 keys after units 3, 6, and 7. `docs/agents/kb/configuration.md` lists them.)
 - The reply's tools are `ask_tools_for(kb)`: the core read tools and the enabled extensions' Ask tools, `ideas` and `sessions` for ideation. `sessions` is a read tool, so Ask may read what is already visible to every reader; `session_say` and `session_new` write and are never offered. Reason: Ask is read-only by contract (1a enforces it).
 - The fact pack's search is an OR over the person's most frequent significant words (at most 8, stopwords out), run raw over all layers. Reason: the core search ANDs every word, so a whole spoken turn matches nothing. Results of other kinds (ideas, sessions) are left out, since they are not grounding targets.
 - The extraction also sees the suggestions of this session that are still open (`pending_suggestions`), beyond the ideas the spec lists. Reason: a person who has not yet accepted anything would otherwise get the same item suggested again on every turn that touches it; an identical patch is deduplicated, a reworded one is not.
@@ -565,7 +565,7 @@ Review fixes to 5a:
 
 **What the plugin needs to do (for unit 9).**
 
-The plugin writes the export and keeps the ids that tie a run to an idea version. acadus-kb reads `acadus-run/1` as documented in `docs/ideation.md` ("The run export format") and as `run-export.schema.json` says.
+The plugin writes the export and keeps the ids that tie a run to an idea version. acadus-kb reads `acadus-run/1` as documented in `docs/agents/kb/ideation.md` ("The run export format") and as `run-export.schema.json` says.
 
 Which names go where. The export file is JSON with three kinds of naming:
 - `producer` uses the manifest's names (`id`, `script`, `inputs`, `artifacts[]` with `id`, `kind`, `path`, optional `selector` and `format`), copied from `Producer`.
@@ -580,7 +580,7 @@ Which names go where. The export file is JSON with three kinds of naming:
 5. **The project name.** `project` is the name the plugin's project declares (the manifest's, or the folder name), 1 to 128 characters of letters, digits, and `. _ : + -`, starting with a letter or digit.
 6. **Paths.** `producer.script`, `producer.inputs`, and each artifact `path` are relative to the project root, with forward slashes, no leading `/`, no drive letter, and no `..`. Every key of `outputsHash` is a declared artifact id.
 7. **The producer's `tests` declaration in its manifest.** Add an optional `tests` list to `Producer`: `[{"kb": "<kb id>", "idea": "<idea id>", "version": <n>}]` (`kb` is the knowledge base's id from `acadus-kb id`, and may be null). The plugin copies it into the export's `tests`. A producer with no declaration exports an empty `tests`, and the person gives `--tests` when recording.
-8. **The export file.** An action on a finished run (and a command the plugin's agent tools can call) writes one JSON file, at most 1 MB, to `.acadus/exports/<run id>.json`. The full example is in `docs/ideation.md`.
+8. **The export file.** An action on a finished run (and a command the plugin's agent tools can call) writes one JSON file, at most 1 MB, to `.acadus/exports/<run id>.json`. The full example is in `docs/agents/kb/ideation.md`.
 9. **Recording.** The person (or the plugin's agent through the MCP tool `result_record`) runs `acadus-kb ideation result add --run <export file> --outcome ... --statement ...`. The plugin never writes into the knowledge base and acadus-kb never reads the project: each side holds the other's id.
 10. **Out of scope on the plugin side:** the outcome and the statement (a person writes them), the status of an idea (acadus-kb proposes, a person decides), and any copy of the idea's text.
 
@@ -611,7 +611,7 @@ The governing promise is that a KB that enables no extension behaves, renders, a
 
 ### Run export format 2
 
-acadus-exp now owns the run format (its `docs/run-format.md`), and its `acadus-run/2` export is accepted next to `acadus-run/1`. Decisions:
+acadus-exp now owns the run format (its `docs/agents/kb/run-format.md`), and its `acadus-run/2` export is accepted next to `acadus-run/1`. Decisions:
 
 - The schema is chosen by `format`: `run-export-2.schema.json` is acadus-exp's `acadus-run-2.schema.json` copied unchanged, with a `$comment` naming the source file and commit, and it is listed in the extension's `schemas`. It is draft 2020-12, so it is read with that validator; the v1 schema keeps draft 7. Reason: a copy that is edited stops being the format, and a new acadus-exp version replaces the file.
 - A run entry keeps its v1 names and gains the v2 fields only when the export has them, so a v1 result is unchanged byte for byte (a golden file made by the earlier code is rendered again in a test). `fingerprint_version` and `patch_hash` live in the entry's `fingerprint` because they describe how the hashes were made. `target` is reduced again to its name and three kinds when mapped, so no setting can reach a result even from a hand-written export. `params` are capped at 20,000 characters as JSON (acadus-exp sets no cap beyond the 1 MB file), because they are copied into the frontmatter.
@@ -627,12 +627,12 @@ Phase 6 of the implementation and experimentation plan. Decisions:
 - `run.implementation` is stored as given (five keys) and never checked against git: acadus-kb has no access to the project. acadus-exp decides which implementation stands behind a run (the newest `done` record that lists the producer and whose head commit is the run's commit or an ancestor of it), so the KB holds one rule less and the export stays the only input. The export holds no branch name, so the trajectory's `code` event shows the plan and the commit range, not the branch.
 - The `code` event is dated at the earliest run that names the implementation, because the head commit's time is not in the export. Reason: a date from git would need the project; a date from the runs is always present or falls back to the result's time. One event stands for every result and run that cites the implementation, so a repeated experiment does not repeat the code.
 - The experiment lives in a block of the result, not in new records: its numbers describe the runs the result cites, so the block is refused unless the cited runs are exactly the ones the aggregate covers and all carry the experiment id. Reason: an aggregate over other runs than the cited ones would show numbers a reader cannot check against the run entries.
-- The bundle manifest is acadus-exp's format (`acadus-experiment-bundle/1`), copied like the run export schema, with the limits stated in `docs/ideation.md`. The aggregate's numbers are copied and never recomputed. The aggregate table in the body stops at 40 rows; the frontmatter keeps every row.
+- The bundle manifest is acadus-exp's format (`acadus-experiment-bundle/1`), copied like the run export schema, with the limits stated in `docs/agents/kb/ideation.md`. The aggregate's numbers are copied and never recomputed. The aggregate table in the body stops at 40 rows; the frontmatter keeps every row.
 - Existing knowledge bases keep their copy of `result.schema.json`; the validator merges in the new `implementation` and `experiment` properties additively, as for run format 2.
 
 ### Unit 9: the plugin side
 
-The plugin half of provenance lives on the plugin repository's local branch `ideation-runs` (commits `9a1388d` and `347cf98`, now `a989e38` after an amend; not pushed). Its own `docs/ideation.md` and `CHANGELOG.md` are in that branch. This section summarises them.
+The plugin half of provenance lives on the plugin repository's local branch `ideation-runs` (commits `9a1388d` and `347cf98`, now `a989e38` after an amend; not pushed). Its own `docs/agents/kb/ideation.md` and `CHANGELOG.md` are in that branch. This section summarises them.
 
 What it does, following "What the plugin needs to do" in Unit 8:
 

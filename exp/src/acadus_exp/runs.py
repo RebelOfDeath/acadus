@@ -5,7 +5,7 @@ id, writes the record in `queued`, submits the job through the scheduler, and mo
 `running`. `reconcile` asks the scheduler for the job's state and, when the job has ended, writes
 the final record: state, exit code, log hashes from `status.json`, copied logs, the outputs hash, and
 the inputs hash. `status`, `runs`, and `wait_run` all go through it, so a detached run is finalized by
-whichever command looks at it first. See `docs/running.md`.
+whichever command looks at it first. See `docs/agents/exp/running.md`.
 """
 from __future__ import annotations
 
@@ -384,7 +384,7 @@ def start_run(root: Path, producer_id: str, *, reg, manifest, cfg: ComputeConfig
               tests: list[dict] | None = None, parallel: bool = False, batch: ArrayBatch | None = None) -> Started:
     """Starts a run. `experiment_id` and `tests` (when not None) replace the record's fields of those names.
     `parallel` skips the producer's lock; the caller guarantees that runs do not share a working directory
-    (see `docs/experiments.md`). With `batch`, the run is prepared (code shipped, record `queued`, job file written) and
+    (see `docs/agents/exp/experiments.md`). With `batch`, the run is prepared (code shipped, record `queued`, job file written) and
     not submitted: `submit_batch` submits everything the batch collected as one job array. A batch run skips the lock."""
     root = Path(root)
     if batch is not None:

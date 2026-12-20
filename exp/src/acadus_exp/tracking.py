@@ -284,7 +284,7 @@ def push(root: Path, reg, *, run: str | None = None, experiment: str | None = No
     if not setups:
         if tracker and tracker not in cfg.trackers:
             raise ExpError(f"no tracker '{tracker}' is configured; add it under `trackers:` in .acadus/compute.yaml", code="no-tracker")
-        raise ExpError("no tracker is enabled; add one under `trackers:` in .acadus/compute.yaml (see docs/trackers.md)", code="no-tracker")
+        raise ExpError("no tracker is enabled; add one under `trackers:` in .acadus/compute.yaml (see https://acadus.io/docs/agents/exp/trackers.html)", code="no-tracker")
     records = _select(root, run, experiment, all_)
     todo = [r for r in records if run or force or _needs_push(root, r, setups)]
     warnings: list[str] = []
@@ -349,7 +349,7 @@ def import_runs(root: Path, reg, *, experiment: str, tracker: str | None = None,
     cfg = _load_cfg(root, reg)
     setups = [s for s in configured(cfg) if s.enabled and (tracker is None or s.kind == tracker)]
     if not setups:
-        raise ExpError("no tracker is enabled; add one under `trackers:` in .acadus/compute.yaml (see docs/trackers.md)", code="no-tracker")
+        raise ExpError("no tracker is enabled; add one under `trackers:` in .acadus/compute.yaml (see https://acadus.io/docs/agents/exp/trackers.html)", code="no-tracker")
     setup = setups[0]
     try:
         obj = _build(reg, setup)

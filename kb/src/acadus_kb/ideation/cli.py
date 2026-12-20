@@ -31,7 +31,7 @@ def _user(args) -> str | None:
 
 
 def _may(kb: KB, who: str, action: str, **what) -> None:
-    """The CLI runs on a folder and knows no role, so the person acting counts as a maintainer (docs/ideation.md,
+    """The CLI runs on a folder and knows no role, so the person acting counts as a maintainer (docs/agents/kb/ideation.md,
     "Sharing and roles"); the check is here so every write path asks `sharing.may` the same way."""
     sharing.check(kb, who, None, action, **what)
 

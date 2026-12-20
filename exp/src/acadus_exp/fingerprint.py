@@ -1,7 +1,7 @@
 """Fingerprint rules of run record v2: the inputs hash, the output hashes, the
 environment identity, canonical JSON for params, and the dirty patch hash.
 
-`docs/run-format.md` is the specification; this module is its reference
+`docs/agents/exp/run-format.md` is the specification; this module is its reference
 implementation. The parts that v1 defined (the Acadus plugin's
 `FingerprintService`, `JsonSelector`, `CsvSelector`) keep their behaviour, quirks
 included, so that existing fingerprints keep their meaning. Each such rule names
@@ -342,7 +342,7 @@ def inputs_hash(root: str | os.PathLike, producer: ProducerDecl, environment: di
                 hashes: Mapping[str, str | None] | None = None, extra_paths: Iterable[str] = ()) -> str:
     """The inputs hash. With `legacy_env_signature` it is the v1 algorithm (`fingerprint_version` 1),
     whose last section is that string (`interpreter:<path>;version:<text>`); otherwise it is v2 and
-    `environment` is required. See `docs/run-format.md`, "The inputs hash".
+    `environment` is required. See `docs/agents/exp/run-format.md`, "The inputs hash".
 
     `hashes` (path to hash, or None for a folder or a missing file) replaces reading the files under
     `root`; a remote run passes the hashes the host helper computed. `extra_paths` adds paths to the

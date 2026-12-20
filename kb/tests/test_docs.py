@@ -1,14 +1,12 @@
 """Guards that keep the documentation consistent with the code.
 
 Every configuration key, every server.toml key, every relative link, and the
-prose rules (no em or en dashes) are checked here; the command line is
-checked in test_docs_cli.py."""
+prose rules (no em or en dashes) are checked here against the agent reference in
+`docs/agents/`; the command line is checked in test_docs_cli.py."""
 from __future__ import annotations
 
 import inspect
 import re
-import subprocess
-import sys
 import tomllib
 from pathlib import Path
 
@@ -19,7 +17,13 @@ from acadus_kb.server import config as server_config
 
 ROOT = Path(__file__).resolve().parents[1]
 PACKAGE = ROOT / "src" / "acadus_kb"
-DOC_PAGES = sorted((ROOT / "docs").glob("*.md"))
+DOCS = ROOT.parent / "docs" / "agents"
+KB_DOCS = DOCS / "kb"
+DOC_PAGES = sorted(DOCS.rglob("*.md"))
+
+
+def page_id(path: Path) -> str:
+    return str(path.relative_to(DOCS)) if path.is_relative_to(DOCS) else path.name
 
 
 def read(path: Path) -> str:
@@ -44,7 +48,7 @@ def default_keys(node: dict, prefix: str = "") -> list[str]:
 
 
 def test_every_config_default_is_in_configuration_md():
-    text = read(ROOT / "docs" / "configuration.md")
+    text = read(KB_DOCS / "configuration.md")
     missing = []
     for key in default_keys(kb_config.DEFAULTS):
         if key == "pricing":
@@ -55,7 +59,7 @@ def test_every_config_default_is_in_configuration_md():
             found = f"`{key}`" in text
         if not found:
             missing.append(key)
-    assert not missing, f"keys in config.DEFAULTS that docs/configuration.md does not name: {missing}"
+    assert not missing, f"keys in config.DEFAULTS that docs/agents/kb/configuration.md does not name: {missing}"
 
 
 def server_toml_keys() -> set[str]:
@@ -83,7 +87,7 @@ def server_toml_keys() -> set[str]:
 
 
 def test_every_server_toml_key_is_in_server_md():
-    text = read(ROOT / "docs" / "server.md")
+    text = read(KB_DOCS / "server.md")
     cells = [re.split(r"(?<!\\)\|", line)[1] for line in text.splitlines() if line.startswith("| `")]
     tokens = [re.findall(r"`([^`]+)`", cell) for cell in cells]
     keys = server_toml_keys()
@@ -94,7 +98,7 @@ def test_every_server_toml_key_is_in_server_md():
         # A cell may list several keys of one table: `provider.model_card`, `model_light`.
         if not any(key in row or (name in row and any(t.startswith(table + ".") for t in row)) for row in tokens):
             missing.append(key)
-    assert not missing, f"server.toml keys that docs/server.md does not name: {missing}"
+    assert not missing, f"server.toml keys that docs/agents/kb/server.md does not name: {missing}"
 
 
 # Links and images --------------------------------------------------------------------
@@ -112,7 +116,7 @@ def anchors(text: str) -> set[str]:
     return out
 
 
-@pytest.mark.parametrize("page", [ROOT / "README.md", ROOT / "CHANGELOG.md", *DOC_PAGES], ids=lambda p: p.name)
+@pytest.mark.parametrize("page", [ROOT / "README.md", ROOT / "CHANGELOG.md", *DOC_PAGES], ids=page_id)
 def test_relative_links_and_images_resolve(page):
     text = read(page)
     text = re.sub(r"```.*?```", "", text, flags=re.S)
@@ -132,23 +136,20 @@ def test_relative_links_and_images_resolve(page):
     assert not bad, f"{page.name} links to things that do not exist: {bad}"
 
 
-def test_every_page_in_the_site_list_exists_and_every_doc_is_listed():
-    sys.path.insert(0, str(ROOT / "site"))
-    try:
-        import build  # type: ignore
-    finally:
-        sys.path.pop(0)
-    listed = {src for _, src, _ in build.PAGES}
-    assert all((ROOT / src).exists() for src in listed)
-    assert {f"docs/{p.name}" for p in DOC_PAGES} <= listed
+FRONT_MATTER_KEYS = ["title", "order", "description", "section"]
 
 
-def test_the_site_builds(tmp_path):
-    pytest.importorskip("markdown")
-    done = subprocess.run([sys.executable, str(ROOT / "site" / "build.py"), "--out", str(tmp_path / "site")],
-                          capture_output=True, text=True)
-    assert done.returncode == 0, done.stderr
-    assert (tmp_path / "site" / "index.html").exists()
+@pytest.mark.parametrize("page", DOC_PAGES, ids=page_id)
+def test_every_page_has_front_matter(page):
+    """The site and llms.txt read these four keys from every page."""
+    m = re.match(r"---\n(.*?)\n---\n", read(page), flags=re.S)
+    assert m, f"{page.name} has no front matter"
+    lines = m.group(1).splitlines()
+    assert [line.split(":")[0] for line in lines] == FRONT_MATTER_KEYS
+    values = dict(line.split(": ", 1) for line in lines)
+    assert values["order"].isdigit()
+    assert values["title"].strip() and values["description"].strip() and values["section"].strip()
+    assert ": " not in values["description"], "a colon and space in the description breaks YAML"
 
 
 # Prose -------------------------------------------------------------------------------
@@ -170,16 +171,20 @@ def prose_files() -> list[Path]:
 DASH_EXCEPTIONS: dict[str, str] = {}
 
 
-@pytest.mark.parametrize("path", prose_files(), ids=lambda p: str(p.relative_to(ROOT)))
+def prose_id(path: Path) -> str:
+    return str(path.relative_to(ROOT.parent if path.is_relative_to(DOCS) else ROOT))
+
+
+@pytest.mark.parametrize("path", prose_files(), ids=prose_id)
 def test_no_em_or_en_dashes(path):
-    if str(path.relative_to(ROOT)) in DASH_EXCEPTIONS:
-        pytest.skip(DASH_EXCEPTIONS[str(path.relative_to(ROOT))])
+    if prose_id(path) in DASH_EXCEPTIONS:
+        pytest.skip(DASH_EXCEPTIONS[prose_id(path)])
     hits = [f"{n}: {line.strip()[:90]}" for n, line in enumerate(read(path).splitlines(), 1)
             if any(d in line for d in DASHES)]
     assert not hits, "dashes in " + path.name + ":\n" + "\n".join(hits[:10])
 
 
-@pytest.mark.parametrize("path", [ROOT / "README.md", ROOT / "CHANGELOG.md", *DOC_PAGES], ids=lambda p: p.name)
+@pytest.mark.parametrize("path", [ROOT / "README.md", ROOT / "CHANGELOG.md", *DOC_PAGES], ids=page_id)
 def test_no_double_hyphen_stand_ins_in_prose(path):
     """`--` is fine in a command, an option, or code; it is not a dash in a sentence."""
     text = re.sub(r"```.*?```", "", read(path), flags=re.S)
@@ -194,7 +199,7 @@ BANNED = [r"\brather than\b", r"\bnot only\b", r"\bbut also\b", r"\bless about\b
           r"(^|[.!?]\s+)(Notably|Importantly|Interestingly|Surprisingly|Most importantly),"]
 
 
-@pytest.mark.parametrize("path", [ROOT / "README.md", ROOT / "CHANGELOG.md", *DOC_PAGES], ids=lambda p: p.name)
+@pytest.mark.parametrize("path", [ROOT / "README.md", ROOT / "CHANGELOG.md", *DOC_PAGES], ids=page_id)
 def test_no_banned_constructions(path):
     text = re.sub(r"```.*?```", "", read(path), flags=re.S)
     hits = [m.group(0).strip() for pattern in BANNED for m in re.finditer(pattern, text, flags=re.M)]

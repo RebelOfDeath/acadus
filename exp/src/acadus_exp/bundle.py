@@ -6,7 +6,7 @@ The files go to `.acadus/exports/<experiment id>/`: `<run id>.json` for each fin
 accepts at most 50 runs and 1,000,000 bytes of exports per result, and reads the format name
 `acadus-run/1` or `acadus-run/2`; the files carry `acadus-run/2` by default (`run_format`), and `acadus-run/1` is there for older acadus-kb builds, which ignore the version 2 keys.
 The command also passes the bundle manifest with `--experiment`, so the result keeps the experiment id and its aggregate.
-`bundle.json` has the format `acadus-experiment-bundle/1` (`schema/acadus-experiment-bundle-1.schema.json`). See `docs/experiments.md`.
+`bundle.json` has the format `acadus-experiment-bundle/1` (`schema/acadus-experiment-bundle-1.schema.json`). See `docs/agents/exp/experiments.md`.
 """
 from __future__ import annotations
 

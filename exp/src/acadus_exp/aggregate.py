@@ -4,7 +4,7 @@
 artifact, the mean, the sample standard deviation (null for one value), the minimum, the maximum, and the
 count over the finished runs. `write_aggregate` writes the same numbers to
 `.acadus/experiments/<id>/aggregate.json` and records the file as a run of the pseudo-producer
-`<id>-aggregate`, so it has provenance. See `docs/experiments.md`.
+`<id>-aggregate`, so it has provenance. See `docs/agents/exp/experiments.md`.
 """
 from __future__ import annotations
 

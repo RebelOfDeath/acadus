@@ -4,7 +4,7 @@ An experiment names a producer, the idea version it tests, a parameter grid and 
 target, a concurrency, and a budget. `load_experiment` reads one file and reports every problem
 with the file, the experiment id, and the dotted field (a bad entry never hides the others, as in
 `manifest.py`). `expand` turns the parameter sets into configurations in a fixed order, and
-`planned_runs` multiplies them by the seeds. See `docs/experiments.md`.
+`planned_runs` multiplies them by the seeds. See `docs/agents/exp/experiments.md`.
 """
 from __future__ import annotations
 

@@ -39,13 +39,13 @@ DEFAULTS: dict = {
         "on_text_change": "verify",
         "expected_output_tokens": 3000,
     },
-    # The paper cache (docs/paper-cache.md). `backend = "none"` is today's behaviour.
+    # The paper cache (docs/agents/kb/paper-cache.md). `backend = "none"` is today's behaviour.
     "cache": {"backend": "none", "path": "", "url": "", "token_env": "", "publish": True, "near_hit": "ask", "near_hit_jaccard": 0.80},
     "index": {"fulltext": True, "chunk_chars": 2000},
-    # Subscriptions (docs/federation.md). `[[upstreams]]` entries are tables with name, url or path, and token_env.
+    # Subscriptions (docs/agents/kb/federation.md). `[[upstreams]]` entries are tables with name, url or path, and token_env.
     "upstreams": [],
     "federation": {"upstreams_max_mb": 500},
-    # Vocabulary mappings to upstreams (docs/vocabulary.md). `auto` runs `mappings suggest` after a pull that fetched something.
+    # Vocabulary mappings to upstreams (docs/agents/kb/vocabulary.md). `auto` runs `mappings suggest` after a pull that fetched something.
     "mappings": {"auto": True, "auto_budget_usd": 0.25, "min_confidence": 0.5, "candidates": 8, "batch": 30,
                  "prefix": "", "license": "https://w3id.org/sssom/license/unspecified"},
     "promotion": {"min_papers": 2, "complete": True, "challenge_stances": ["raises", "evidences", "reframes"]},
@@ -186,19 +186,19 @@ isolation = "auto"                 # auto | bare | safe-mode
 [index]
 fulltext = true
 
-# [cache]                          # share cards between knowledge bases; see docs/paper-cache.md
+# [cache]                          # share cards between knowledge bases; see docs/agents/kb/paper-cache.md
 # backend = "folder"               # none | folder | server
 # path = "~/.cache/acadus-kb/papers"   # folder backend
 # url = "https://kb.example.org"       # server backend; the token comes from the variable token_env names
 # token_env = "ACADUS_TOKEN"
 # near_hit = "ask"                 # ask | verify | off
 
-# [[upstreams]]                    # shared knowledge bases to read next to this one; see docs/federation.md
+# [[upstreams]]                    # shared knowledge bases to read next to this one; see docs/agents/kb/federation.md
 # name = "hax"
 # url = "https://kb.example.org/kb/hax"
 # token_env = "ACADUS_HAX_TOKEN"   # the name of an environment variable; the token itself never goes in this file
 
-# [mappings]                       # vocabulary mappings to upstreams; see docs/vocabulary.md
+# [mappings]                       # vocabulary mappings to upstreams; see docs/agents/kb/vocabulary.md
 # auto = true                      # run `acadus-kb mappings suggest` after a pull that fetched something
 # auto_budget_usd = 0.25           # the most that run may spend
 
