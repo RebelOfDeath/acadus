@@ -1,0 +1,58 @@
+---
+title: AI agents
+order: 9
+description: Let Claude Code or another agent use Acadus, and see which jobs agents run for you.
+section: Connect
+---
+
+# AI agents
+
+Anything you can do in Acadus, an AI agent can do too. An agent can check what is stale, regenerate results, compile the paper and answer questions about your papers.
+
+## Claude Code
+
+The simplest route is the plugin marketplace ([Install](install.md)). After `/plugin install acadus@acadus`, Claude Code gets Acadus tools and three commands:
+
+- `/acadus:init` creates a project.
+- `/acadus:status` lists stale results.
+- `/acadus:regenerate` reruns them.
+
+The plugin does not need an editor to be open.
+
+## The tools behind it
+
+Agents talk to Acadus through MCP, a standard way for AI tools to call programs. All Acadus tools start with `acadus_`, for example `acadus_status`.
+
+| Where | How to connect |
+|---|---|
+| Claude Code | Install the plugin, or run `acadus mcp` |
+| VS Code | Run **Acadus: Connect Agents**. It also works with Copilot and Codex |
+| PyCharm | Turn on the bundled MCP Server plugin in **Settings > Tools > MCP Server** |
+
+The tools that run code or publish ask you first, unless you turn on brave mode in your user settings. It is off by default.
+
+Starting a project also writes a `CLAUDE.md` section and an `acadus` skill. They teach agents the rules, such as how to bind a number.
+
+## Agent jobs
+
+Whenever Acadus calls a model itself, it runs a job with a role:
+
+| Role | What it does |
+|---|---|
+| `rewrite` | Rewords a sentence after a number changes |
+| `plan` | Drafts a plan from an idea |
+| `implement` | Writes code on a branch |
+| `template-migration` | Moves your paper to another journal template |
+
+Each role uses an engine: the Claude Code CLI (default), the Codex CLI, or any OpenAI-compatible endpoint, which can plan and rewrite but cannot write code. Acadus never switches engines by itself. Every job is saved in `.acadus/agent-jobs/` with its cost.
+
+## What agents cannot do
+
+Agents never push or merge your code, and they cannot raise a spending limit. Plans, rewrites and status changes wait for you.
+
+## Next
+
+- [Overleaf](overleaf.md)
+- [Settings](settings.md)
+
+Full reference: [agent docs](../agents/index.md)
