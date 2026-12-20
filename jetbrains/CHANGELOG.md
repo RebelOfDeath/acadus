@@ -14,7 +14,7 @@
 
 ### Removed
 
-- The ARS (academic-research-skills) citation check, so the project can be released under a permissive license: the **Check Citations** action, the `acadus_check_citations` MCP tool, the `citation-check` agent role, the citation settings, and the ARS entry that project setup wrote to `.claude/settings.json`. Settings saved by earlier versions still load.
+- The ARS (academic-research-skills) integration, so the project can be released under a permissive license: the `citation-check` agent role, the ARS settings, and the ARS entry that project setup wrote to `.claude/settings.json`. Settings saved by earlier versions still load. **Check Citations** and `acadus_check_citations` now run on acadus-kb (see Added).
 
 ### Fixed
 
@@ -23,6 +23,7 @@
   - A push no longer deletes files that exist on Overleaf and were pulled, when the sync root is wider than the manuscript folder. A change of the sync root makes the next sync compare without a base, so nothing is deleted by a root change.
   - Every sync starts by resetting the shadow clone, so a push interrupted between staging and commit, a stale `index.lock` or an open merge no longer makes pulls and pushes fail.
 - A binary file that is unchanged on Overleaf and edited only locally is no longer reported as a conflict.
+- A backslash in a generated text value is written as `\textbackslash ` and no longer prints as `\{}` in the PDF.
 - The IDE froze for seconds at a time in projects with many files. The tool window computed
   staleness on the UI thread three times per refresh, and each check of a glob input walked the
   whole project again for every artifact. Staleness is now computed once per burst of events in

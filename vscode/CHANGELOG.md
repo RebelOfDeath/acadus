@@ -30,7 +30,7 @@ All notable changes to the extension are listed here. The format follows
 
 - The internal records of the port (audits, spikes, the port plan, the parity checklists and the port notes) are no longer in the tree. The tables that tests and code generation read are in `tools/parity/`.
 
-- The ARS (academic-research-skills) citation check, so that Acadus has no component under a noncommercial license. This removes the command **Acadus: Check Citations (ARS)**, the `acadus_check_citations` tool, the `citation-check` agent role, the `acadus.citations.*` settings and the `acadus.arsConfigured` context key. Initializing a project no longer writes `.claude/settings.json`.
+- The ARS (academic-research-skills) integration, so that Acadus has no component under a noncommercial license: the `citation-check` agent role, the `acadus.citations.*` settings and the `acadus.arsConfigured` context key. Initializing a project no longer writes `.claude/settings.json`. **Acadus: Check Citations** and `acadus_check_citations` now run on acadus-kb (see Added).
 
 ## [0.1.0] - 2026-11-27
 
