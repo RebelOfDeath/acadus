@@ -6,7 +6,6 @@ triggers Acadus staleness detection on all downstream artifacts.
 """
 import json
 import os
-import random
 import itertools
 
 import numpy as np
@@ -225,7 +224,7 @@ def plot_hyperparameter_heatmap(all_results, path):
             i = lr_vals.index(r["learning_rate"])
             j = h_vals.index(r["hidden_size"])
             grid[i, j] = r["accuracy"]
-        im = axes[idx].imshow(grid, cmap="YlOrRd", vmin=0.3, vmax=1.0, aspect="auto")
+        axes[idx].imshow(grid, cmap="YlOrRd", vmin=0.3, vmax=1.0, aspect="auto")
         axes[idx].set_xticks(range(len(h_vals)))
         axes[idx].set_xticklabels(h_vals)
         axes[idx].set_yticks(range(len(lr_vals)))
