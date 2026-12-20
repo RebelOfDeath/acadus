@@ -1,7 +1,8 @@
 name: site
 # Builds acadus.io (the landing page, the guide and the agent reference) and publishes it with GitHub
 # Pages. Pull requests build and check only. In the repository settings, Pages must use "GitHub Actions"
-# as its source, with the custom domain acadus.io.
+# as its source, with the custom domain acadus.io. Deploying waits until the repository is public, since
+# Pages on a private repository needs a paid plan.
 on:
   push:
     branches: [main]
@@ -35,14 +36,14 @@ jobs:
       - name: Build and check the site
         run: python3 site/build.py --check
       - uses: actions/configure-pages@v5
-        if: github.event_name != 'pull_request'
+        if: github.event_name != 'pull_request' && !github.event.repository.private
       - uses: actions/upload-pages-artifact@v3
-        if: github.event_name != 'pull_request'
+        if: github.event_name != 'pull_request' && !github.event.repository.private
         with:
           path: site/_build
 
   deploy:
-    if: github.event_name != 'pull_request'
+    if: github.event_name != 'pull_request' && !github.event.repository.private
     needs: build
     runs-on: ubuntu-latest
     permissions:
