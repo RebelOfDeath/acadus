@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project version="4">
+  <component name="AcadusProjectSettings">
+    <option name="knowledgeBaseAgentsConnectedPath" value="$PROJECT_DIR$" />
+    <option name="knowledgeBaseAgentsConnectedVersion" value="1.1.0" />
+    <option name="latexPdfSync" value="AUTO" />
+    <option name="manuscriptRoot" value="paper/" />
+    <option name="onboardingCompiled" value="true" />
+    <option name="onboardingDismissed" value="true" />
+    <option name="onboardingPropagated" value="true" />
+    <option name="seededFromAppSettings" value="true" />
+  </component>
+</project>

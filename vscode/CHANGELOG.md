@@ -1,0 +1,29 @@
+# Changelog
+
+All notable changes to the extension are listed here. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
+[Semantic Versioning](https://semver.org/).
+
+## [Unreleased]
+
+### Removed
+
+- The ARS (academic-research-skills) citation check, so that Acadus has no component under a noncommercial license. This removes the command **Acadus: Check Citations (ARS)**, the `acadus_check_citations` tool, the `citation-check` agent role, the `acadus.citations.*` settings and the `acadus.arsConfigured` context key. Initializing a project no longer writes `.claude/settings.json`.
+
+## [0.1.0] - 2026-11-27
+
+First release of the VS Code port of the Acadus PyCharm plugin. Every feature of the plugin is ported; the parity audits are in docs/audit/. Open issues and follow-up work are listed in docs/known-issues.md. Overleaf sync has known data-loss risks with binary files and Overleaf-only root files (OVL-10, OVL-05, OVL-04): keep a copy of the Overleaf project until they are fixed.
+
+### Added
+
+- Repository scaffold: npm workspaces (`core`, `extension`, `webview-ui`, `test-fixtures`), TypeScript, esbuild, vitest, ESLint, Prettier.
+- Extension shell: activation on `.acadus/manifest.yaml`, one workspace per folder with a manifest, lazy services, the `Acadus` log channel, and the VS Code implementations of the platform seams (prompts, settings, state, secrets, documents, resources, file events, git changes).
+- All commands of the parity checklist with menus, keybindings for the formatting toggles, the Acadus view container with its welcome content, a Get Started walkthrough, and a status bar item.
+- `Acadus: Import Settings from PyCharm`, offered once for projects that have `.idea/acadus.xml` or `.idea/acadus-runner.xml`.
+- The Acadus MCP server: 76 `acadus_*` tools for agents (provenance, manifest, regeneration, manuscript, settings, Overleaf, references, project setup, knowledge base, ideation, experiments, agents, implementation, trajectory), served over Streamable HTTP on 127.0.0.1 with a bearer token, registered for VS Code's own agents, and given to agent jobs. `Acadus: Connect Agents` registers it with Claude Code (local scope) and Codex; `Acadus: Rotate MCP Token` replaces the token. The setting `acadus.mcp.braveMode` skips the confirmation of tools that run code or publish.
+- A `vscode-lm` agent engine for completion jobs, registered while the editor offers a language model.
+- Limited support for untrusted workspaces: programs do not start and the executable settings are ignored.
+- Guard tests: `packages/core` never imports `vscode`, only `packages/core/src/agents/claudecli/` builds a `claude` command line, and the activation events stay limited.
+- Test helpers in `packages/core`: temporary project from a fixture folder, and a scripted fake CLI.
+- CI on pull requests and `main`, and a release workflow that attaches the VSIX to a GitHub release.
+- PDF viewer on pdf.js: a preview beside `.tex` editors and a custom editor for `.pdf` files (priority option), with lazy rendering, a 96 MB page cache, zoom, page navigation, find, reload without flicker, a banner when the PDF is out of date, forward SyncTeX that follows the caret, inverse SyncTeX on double-click and Cmd or Ctrl and click, and `Acadus: Compile Manuscript` with its result messages and Problems entries.

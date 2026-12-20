@@ -1,0 +1,17 @@
+{
+  "theme": "dark",
+  "scenario": "screens",
+  "done": true,
+  "shots": [
+    "dark-preview.png",
+    "dark-forward.png",
+    "dark-inverse.png",
+    "dark-stale.png",
+    "dark-find.png",
+    "dark-compile-error.png",
+    "dark-missing-fonts.png",
+    "dark-standalone.png"
+  ],
+  "webviewPeakRssMB": 750,
+  "memory": []
+}

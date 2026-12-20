@@ -1,0 +1,18 @@
+node_modules/
+dist/
+out/
+artifacts/
+*.vsix
+.vscode-test/
+coverage/
+.DS_Store
+# Built by packages/webview-ui into the extension.
+packages/extension/media/webview/
+# Copied from the repository root by scripts/package-vsix.mjs.
+packages/extension/LICENSE
+packages/extension/CHANGELOG.md
+
+# Generated screenshot sets (regenerate with scripts/capture-current/run.mjs)
+docs/screenshots/current/
+# Built by site/build.py.
+build/

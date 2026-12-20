@@ -1,0 +1,14 @@
+{
+  "name": "@acadus/test-fixtures",
+  "version": "0.0.1",
+  "private": true,
+  "description": "Fixture projects and fakes shared by the test suites.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json"
+  }
+}

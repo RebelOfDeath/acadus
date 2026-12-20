@@ -1,0 +1,28 @@
+{
+  "name": "@acadus/core",
+  "version": "0.0.1",
+  "private": true,
+  "description": "Acadus engine, adapters, agents and tool logic. Pure Node: never imports vscode.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "test:agent-integration": "vitest run --config vitest.agent-integration.config.mjs"
+  },
+  "devDependencies": {
+    "@acadus/test-fixtures": "*",
+    "tree-sitter-python": "0.25.0"
+  },
+  "dependencies": {
+    "@o3co/ts.hocon": "1.14.3",
+    "web-tree-sitter": "0.27.2",
+    "yaml": "^2.9.1",
+    "zod": "^4.6.7"
+  },
+  "sideEffects": false,
+  "exports": {
+    ".": "./src/index.ts",
+    "./testing": "./src/testing/index.ts",
+    "./testing/vitest": "./src/testing/vitest.ts"
+  }
+}

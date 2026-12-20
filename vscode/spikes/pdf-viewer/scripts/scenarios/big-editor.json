@@ -1,0 +1,10 @@
+{"steps":[
+ {"op":"marker","name":"baseline"},
+ {"op":"open","pdf":"/tmp/f4spike/big/book.pdf","mode":"editor","name":"big-editor"},
+ {"op":"sleep","ms":2000},
+ {"op":"marker","name":"opened"},
+ {"op":"scroll","name":"scroll-fitwidth","options":{"pxPerSec":2400,"maxMs":15000,"zoom":"width","startPage":200}},
+ {"op":"marker","name":"after-scroll-fitwidth"},
+ {"op":"scroll","name":"scroll-fast","options":{"pxPerSec":9000,"maxMs":15000,"zoom":"width","startPage":300}},
+ {"op":"marker","name":"shot:big-dark"}
+]}

@@ -1,0 +1,60 @@
+# Manual run on one operating system and one VS Code version. Not triggered by pushes or pull requests.
+# Use it before a release, or when a change touches paths, processes, or line endings.
+
+name: Manual platform check
+
+on:
+  workflow_dispatch:
+    inputs:
+      os:
+        description: Runner to use
+        type: choice
+        options:
+          - ubuntu-latest
+          - macos-latest
+          - windows-latest
+        default: ubuntu-latest
+      vscode-version:
+        description: VS Code version for the extension tests (a version number, stable, or insiders)
+        type: string
+        default: stable
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: ${{ inputs.os }}, VS Code ${{ inputs.vscode-version }}
+    runs-on: ${{ inputs.os }}
+    timeout-minutes: 25
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+
+      - name: Set up Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: package-lock.json
+
+      - name: Install
+        run: npm ci --no-audit --no-fund
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Unit tests
+        run: npm test
+
+      - name: Extension tests (Linux)
+        if: runner.os == 'Linux'
+        env:
+          ACADUS_VSCODE_VERSION: ${{ inputs.vscode-version }}
+        run: xvfb-run -a npm run test:integration
+
+      - name: Extension tests (macOS and Windows)
+        if: runner.os != 'Linux'
+        env:
+          ACADUS_VSCODE_VERSION: ${{ inputs.vscode-version }}
+        run: npm run test:integration

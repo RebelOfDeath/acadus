@@ -1,0 +1,117 @@
+# Checks for pull requests and for main.
+#
+# - verify: typecheck, lint, format check, unit tests, build, and a trial VSIX package. One ubuntu job.
+# - integration: the extension tests inside a real VS Code under xvfb. Runs on pushes to main only, so a
+#   pull request update costs one job, not two.
+#
+# Pushes and pull requests that change only docs and other non-code files do not start this workflow.
+# Cross-platform runs are manual: see manual.yml.
+
+name: CI
+
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - 'docs/**'
+      - '**/*.md'
+      - 'LICENSE'
+      - '.vscode/**'
+      - '.editorconfig'
+  pull_request:
+    paths-ignore:
+      - 'docs/**'
+      - '**/*.md'
+      - 'LICENSE'
+      - '.vscode/**'
+      - '.editorconfig'
+
+# A newer push to the same pull request or branch replaces the run in progress.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+
+      - name: Set up Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          # The npm cache is keyed on the lockfile.
+          cache: npm
+          cache-dependency-path: package-lock.json
+
+      - name: Install
+        run: npm ci --no-audit --no-fund
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Format check
+        run: npm run format:check
+
+      - name: Unit tests
+        run: npm test
+
+      - name: Build
+        run: npm run build
+
+      - name: Package VSIX
+        run: npm run package
+
+      - name: Upload VSIX
+        if: github.event_name == 'push'
+        uses: actions/upload-artifact@v7
+        with:
+          name: acadus-vsix
+          path: artifacts/*.vsix
+          if-no-files-found: error
+          retention-days: 7
+
+  integration:
+    name: Extension tests
+    needs: verify
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+
+      - name: Set up Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: package-lock.json
+
+      - name: Read the minimum VS Code version
+        id: vscode
+        run: echo "version=$(node -p "require('./packages/extension/package.json').engines.vscode.replace(/^[^0-9]*/, '')")" >> "$GITHUB_OUTPUT"
+
+      - name: Cache the VS Code download
+        uses: actions/cache@v6
+        with:
+          path: .vscode-test
+          key: vscode-test-${{ runner.os }}-${{ steps.vscode.outputs.version }}
+
+      - name: Install
+        run: npm ci --no-audit --no-fund
+
+      - name: Extension tests in VS Code ${{ steps.vscode.outputs.version }}
+        env:
+          ACADUS_VSCODE_VERSION: ${{ steps.vscode.outputs.version }}
+        run: xvfb-run -a npm run test:integration

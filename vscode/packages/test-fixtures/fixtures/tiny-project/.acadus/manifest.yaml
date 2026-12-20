@@ -1,0 +1,11 @@
+version: 1
+producers:
+  - id: summary
+    script: scripts/summary.py
+    inputs: [scripts/summary.py]
+    artifacts:
+      - id: accuracy
+        kind: value
+        path: results/summary.json
+        selector: $.accuracy
+        format: ".2%"
