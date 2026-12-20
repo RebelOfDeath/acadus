@@ -1,0 +1,16 @@
+# Hosted KB folders (git repositories), job logs, snapshot tarballs, and, when
+# the database is SQLite, the database. Set storageClassName in an overlay if
+# the cluster's default class is not the one you want. Size for the KBs, their
+# cached PDFs and texts, and the git history.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: acadus-kb-data
+  labels:
+    app.kubernetes.io/name: acadus-kb
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 20Gi

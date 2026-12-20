@@ -1,0 +1,659 @@
+{
+ "00.search": {
+  "args": {
+   "query": "private reading notes"
+  },
+  "is_error": false,
+  "structured": null,
+  "text": [
+   "{\n  \"query\": \"private reading notes\",\n  \"fts\": \"\\\"private\\\" AND \\\"reading\\\" AND \\\"notes\\\"\",\n  \"results\": [\n    {\n      \"id\": \"hopper2024firstreader-si3ykn\",\n      \"kind\": \"paper\",\n      \"label\": \"First Reader Study\",\n      \"snippet\": \"\\nMy [private] [reading] [notes] on r1.\\n\\nSecond paragraph.\\n\",\n      \"score\": 7.039205,\n      \"section\": null,\n      \"match\": \"record\"\n    }\n  ]\n}"
+  ]
+ },
+ "01.search": {
+  "args": {
+   "kind": "concept",
+   "limit": 3,
+   "query": "triage"
+  },
+  "is_error": false,
+  "structured": null,
+  "text": [
+   "{\n  \"query\": \"triage\",\n  \"fts\": \"\\\"triage\\\"\",\n  \"results\": [\n    {\n      \"id\": \"pull-request-triage\",\n      \"kind\": \"concept\",\n      \"label\": \"Pull request triage\",\n      \"snippet\": \"Pull request [triage]\",\n      \"score\": 2e-6,\n      \"section\": null,\n      \"match\": \"record\"\n    },\n    {\n      \"id\": \"code-review\",\n      \"kind\": \"concept\",\n      \"label\": \"Code review\",\n      \"snippet\": \"_Root concept, created as the parent of [[concepts/pull-request-[triage]]]. No definition has ... \",\n      \"score\": 2e-6,\n      \"section\": null,\n      \"match\": \"record\"\n    }\n  ]\n}"
+  ]
+ },
+ "02.search": {
+  "args": {
+   "query": ""
+  },
+  "is_error": false,
+  "structured": null,
+  "text": [
+   "{\n  \"query\": \"\",\n  \"fts\": \"\",\n  \"results\": []\n}"
+  ]
+ },
+ "03.get": {
+  "args": {
+   "id": "lovelace2025targetreview-c5skct"
+  },
+  "is_error": false,
+  "structured": null,
+  "text": [
+   "{\n  \"kind\": \"paper\",\n  \"id\": \"lovelace2025targetreview-c5skct\",\n  \"path\": \"papers/lovelace2025targetreview-c5skct.md\",\n  \"frontmatter\": {\n    \"schema_version\": 2,\n    \"paper_id\": \"lovelace2025targetreview-c5skct\",\n    \"source_ids\": {\n      \"doi\": \"10.5555/target.1\",\n      \"file_sha256\": \"2056c073cab3577413c91cc7c8f024b8ae29bc86c30cd3f08524c452d2a9070e\"\n    },\n    \"title\": \"Target Study of Review Latency\",\n    \"authors\": [\n      \"Ada Lovelace\"\n    ],\n    \"affiliations\": [\n      \"Delft University of Technology, Netherlands\"\n    ],\n    \"year\": 2025,\n    \"venue\": null,\n    \"url\": \"https://doi.org/10.5555/target.1\",\n    \"abstract\": null,\n    \"tags\": [],\n    \"reading\": {\n      \"status\": \"unread\",\n      \"added_at\": \"2026-01-05\",\n      \"read_at\": null,\n      \"priority\": null\n    },\n    \"concepts\": [\n      {\n        \"slug\": \"pull-request-triage\",\n        \"relation\": \"evaluates\",\n        \"evidence\": \"Review latency dropped by half when bots triaged pull requests in our field deployment.\",\n        \"location\": \"Introduction\"\n      }\n    ],\n    \"challenges\": [],\n    \"claims\": [\n      {\n        \"id\": \"lovelace2025targetreview-c5skct#c1\",\n        \"kind\": \"finding\",\n        \"text\": \"Review latency dropped by half when bots triaged pull requests in our field deployment.\",\n        \"strength\": \"qualitative\",\n        \"evidence\": \"Review latency dropped by half when bots triaged pull requests in our field deployment.\",\n        \"location\": \"Results\"\n      }\n    ],\n    \"related_work\": [],\n    \"mentions\": [],\n    \"claim_links\": [],\n    \"cites\": [],\n    \"cited_by_count_external\": 7,\n    \"extraction\": {\n      \"status\": \"full\",\n      \"text_source\": \"local-pdf\",\n      \"text_hash\": \"sha256:473b791689481ea2a4e2e91673202bd78636b638a9499812c62652e2b3ec9913\",\n      \"stages\": {\n        \"acquire\": {\n          \"version\": \"acquire-2\",\n          \"at\": \"2026-10-16T13:59:21Z\",\n          \"input\": \"a19decb33501\"\n        },\n        \"card\": {\n          \"version\": \"card-dbfe82\",\n          \"at\": \"2026-10-16T13:59:21Z\",\n          \"input\": \"sha256:473b791689481ea2a4e2e91673202bd78636b638a9499812c62652e2b3ec9913\"\n        },\n        \"links\": {\n          \"version\": \"links-1\",\n          \"at\": \"2026-10-16T13:59:21Z\",\n          \"citations\": \"full\"\n        }\n      }\n    },\n    \"human_reviewed\": false\n  },\n  \"sections\": {\n    \"Paper details\": \"- **Authors:** Ada Lovelace\\n- **Affiliations:** Delft University of Technology, Netherlands\\n- **Published:** 2025\\n- **Read the paper:** [doi.org/10.5555/target.1](https://doi.org/10.5555/target.1)\\n- **Text:** full text (local-pdf)\",\n    \"Summary\": \"The paper studies AI assistance for developers.\\n\\n**Contributions**\\n- An empirical study.\",\n    \"Method\": \"A controlled study with professional developers.\",\n    \"Limitations (as stated by the authors)\": \"The sample is small (Section Limitations).\",\n    \"Conclusions\": \"Assistance helps in some tasks.\",\n    \"Claims\": \"- `c1` *finding, qualitative*: Review latency dropped by half when bots triaged pull requests in our field deployment. Evidence: \\\"Review latency dropped by half when bots triaged pull requests in our field deployment.\\\" (Results)\",\n    \"Concepts\": \"- [[concepts/pull-request-triage|Pull request triage]]: *evaluates*. \\\"Review latency dropped by half when bots triaged pull requests in our field deployment.\\\" (Introduction)\",\n    \"Challenges\": \"_No challenges linked yet._\",\n    \"Related work in this knowledge base\": \"_No links to other papers in this knowledge base yet._\",\n    \"Notes\": \"\"\n  }\n}"
+  ]
+ },
+ "04.get": {
+  "args": {
+   "id": "liskov2023secondreader-za5r4b"
+  },
+  "is_error": false,
+  "structured": null,
+  "text": [
+   "{\n  \"kind\": \"paper\",\n  \"id\": \"liskov2023secondreader-za5r4b\",\n  \"path\": \"papers/liskov2023secondreader-za5r4b.md\",\n  \"frontmatter\": {\n    \"schema_version\": 2,\n    \"paper_id\": \"liskov2023secondreader-za5r4b\",\n    \"source_ids\": {\n      \"doi\": \"10.5555/r2\",\n      \"file_sha256\": \"d40dcb954621b97722abd696ae3df0a0c10f7ff19a56ee4b974a82173ca487ce\"\n    },\n    \"title\": \"Second Reader Study\",\n    \"authors\": [\n      \"Barbara Liskov\"\n    ],\n    \"affiliations\": [\n      \"Delft University of Technology, Netherlands\"\n    ],\n    \"year\": 2023,\n    \"venue\": null,\n    \"url\": \"https://doi.org/10.5555/r2\",\n    \"abstract\": null,\n    \"tags\": [],\n    \"reading\": {\n      \"status\": \"read\",\n      \"added_at\": \"2026-01-07\",\n      \"read_at\": \"2026-02-01\",\n      \"priority\": null\n    },\n    \"concepts\": [\n      {\n        \"slug\": \"pull-request-triage\",\n        \"relation\": \"evaluates\",\n        \"evidence\": \"Contrary to Lovelace we found review latency unchanged after bot triage. The study was\",\n        \"location\": \"Introduction\"\n      }\n    ],\n    \"challenges\": [],\n    \"claims\": [\n      {\n        \"id\": \"liskov2023secondreader-za5r4b#c1\",\n        \"kind\": \"finding\",\n        \"text\": \"Contrary to Lovelace we found review latency unchanged after bot triage.\",\n        \"strength\": \"qualitative\",\n        \"evidence\": \"Contrary to Lovelace we found review latency unchanged after bot triage. The study was\",\n        \"location\": \"Results\"\n      }\n    ],\n    \"related_work\": [\n      {\n        \"paper_id\": \"lovelace2025targetreview-c5skct\",\n        \"relation\": \"contradicts\",\n        \"evidence\": \"Contrary to Lovelace we found review latency unchanged after bot triage. The study was\",\n        \"location\": \"Related Work\"\n      }\n    ],\n    \"mentions\": [\n      {\n        \"citation_text\": \"Lovelace (2025)\",\n        \"doi\": null,\n        \"arxiv\": null,\n        \"title\": \"Target Study of Review Latency\",\n        \"relation\": \"contradicts\",\n        \"evidence\": \"Contrary to Lovelace we found review latency unchanged after bot triage. The study was\",\n        \"location\": \"Related Work\"\n      }\n    ],\n    \"claim_links\": [],\n    \"cites\": [\n      \"lovelace2025targetreview-c5skct\"\n    ],\n    \"cited_by_count_external\": 7,\n    \"extraction\": {\n      \"status\": \"full\",\n      \"text_source\": \"local-pdf\",\n      \"text_hash\": \"sha256:780dc629f6e54e28614beb7697e2233815094c9c42d065162a9c27d54f637528\",\n      \"stages\": {\n        \"acquire\": {\n          \"version\": \"acquire-2\",\n          \"at\": \"2026-10-16T13:59:21Z\",\n          \"input\": \"d7917654f7c5\"\n        },\n        \"card\": {\n          \"version\": \"card-dbfe82\",\n          \"at\": \"2026-10-16T13:59:21Z\",\n          \"input\": \"sha256:780dc629f6e54e28614beb7697e2233815094c9c42d065162a9c27d54f637528\"\n        },\n        \"links\": {\n          \"version\": \"links-1\",\n          \"at\": \"2026-10-16T13:59:21Z\",\n          \"citations\": \"full\"\n        },\n        \"claimlinks\": {\n          \"version\": \"claims-575d96\",\n          \"at\": \"2026-10-16T13:59:21Z\",\n          \"pairs\": {\n            \"lovelace2025targetreview-c5skct\": \"c190b8727ffb\"\n          }\n        }\n      }\n    },\n    \"human_reviewed\": false\n  },\n  \"sections\": {\n    \"Paper details\": \"- **Authors:** Barbara Liskov\\n- **Affiliations:** Delft University of Technology, Netherlands\\n- **Published:** 2023\\n- **Read the paper:** [doi.org/10.5555/r2](https://doi.org/10.5555/r2)\\n- **Text:** full text (local-pdf)\",\n    \"Summary\": \"The paper studies AI assistance for developers.\\n\\n**Contributions**\\n- An empirical study.\",\n    \"Method\": \"A controlled study with professional developers.\",\n    \"Limitations (as stated by the authors)\": \"The sample is small (Section Limitations).\",\n    \"Conclusions\": \"Assistance helps in some tasks.\",\n    \"Claims\": \"- `c1` *finding, qualitative*: Contrary to Lovelace we found review latency unchanged after bot triage. Evidence: \\\"Contrary to Lovelace we found review latency unchanged after bot triage. The study was\\\" (Results)\",\n    \"Concepts\": \"- [[concepts/pull-request-triage|Pull request triage]]: *evaluates*. \\\"Contrary to Lovelace we found review latency unchanged after bot triage. The study was\\\" (Introduction)\",\n    \"Challenges\": \"_No challenges linked yet._\",\n    \"Related work in this knowledge base\": \"- *contradicts* [[papers/lovelace2025targetreview-c5skct]]: \\\"Contrary to Lovelace we found review latency unchanged after bot triage. The study was\\\" (Related Work)\\n- Cites: [[papers/lovelace2025targetreview-c5skct]]\",\n    \"Notes\": \"\"\n  }\n}"
+  ]
+ },
+ "05.get": {
+  "args": {
+   "id": "pull-request-triage"
+  },
+  "is_error": false,
+  "structured": null,
+  "text": [
+   "{\n  \"kind\": \"concept\",\n  \"id\": \"pull-request-triage\",\n  \"path\": \"concepts/pull-request-triage.md\",\n  \"frontmatter\": {\n    \"schema_version\": 2,\n    \"slug\": \"pull-request-triage\",\n    \"label\": \"Pull request triage\",\n    \"aliases\": [],\n    \"parents\": [\n      \"code-review\"\n    ],\n    \"related\": [],\n    \"paper_count\": 6,\n    \"first_seen\": \"2026-10-16\",\n    \"last_touched\": \"2026-01-10\",\n    \"synthesis\": {\n      \"version\": \"synth-3bf65a\",\n      \"at\": \"2026-10-16T13:59:21Z\",\n      \"input_hash\": \"sha256:e47f1a54a41f2bfde257663ee4de567c1608a712a0a849ff5f91a88ffa858200\",\n      \"paper_count\": 5,\n      \"contradictions\": 1\n    },\n    \"human_reviewed\": false\n  },\n  \"registry\": {\n    \"slug\": \"pull-request-triage\",\n    \"label\": \"Pull request triage\",\n    \"aliases\": [],\n    \"definition\": \"Sorting pull requests before review.\",\n    \"parents\": [\n      \"code-review\"\n    ],\n    \"related\": [],\n    \"first_seen\": \"2026-10-16\"\n  },\n  \"sections\": {\n    \"What it is\": \"Sorting pull requests before review.\",\n    \"State of the concept\": \"<!-- BEGIN GENERATED: synthesis -->\\n> [!warning] Stale synthesis: written from 5 papers; 6 now linked. Run `acadus-kb synth --stale` to regenerate.\\n\\n### Established\\n- Several papers agree ([[papers/lovelace2025targetreview-c5skct]], [[papers/hopper2024firstreader-si3ykn]]). ([[papers/lovelace2025targetreview-c5skct]], [[papers/hopper2024firstreader-si3ykn]])\\n\\n### Contested\\n_Nothing contested in the linked papers._\\n\\n### Recent shifts\\n_No recent shifts._\\n<!-- END GENERATED: synthesis -->\",\n    \"Challenges scoped to this concept\": \"<!-- BEGIN GENERATED: challenges -->\\n| Challenge | Status | Raised by | Addressed by |\\n|---|---|---|---|\\n<!-- END GENERATED: challenges -->\",\n    \"Papers\": \"<!-- BEGIN GENERATED: evidence -->\\n| Paper | Year | Relation | Evidence |\\n|---|---|---|---|\\n| [[papers/lovelace2025targetreview-c5skct]] | 2025 | evaluates | Review latency dropped by half when bots triaged pull requests in our field deployment. (Introduction) |\\n| [[papers/turing2025sixthfrozen-bxjstk]] | 2025 | evaluates | Bots that triage pull requests also change who reviews the code. The study was (Introduction) |\\n| [[papers/hopper2024firstreader-si3ykn]] | 2024 | evaluates | Building on the triage deployment of Lovelace we add ranking of reviewers. The study (Introduction) |\\n| [[papers/liskov2023secondreader-za5r4b]] | 2023 | evaluates | Contrary to Lovelace we found review latency unchanged after bot triage. The study was (Introduction) |\\n| [[papers/dijkstra2022thirdreader-7m7dee]] | 2022 | evaluates | We compare our reviewer ranking against several triage baselines today. The study was carried (Introduction) |\\n| [[papers/knuth2021unrelatedunread-i43mcm]] | 2021 | evaluates | Typesetting quality improved with our new line breaking rules. The study was carried out (Introduction) |\\n<!-- END GENERATED: evidence -->\",\n    \"Discussion\": \"\"\n  }\n}"
+  ]
+ },
+ "06.get": {
+  "args": {
+   "id": "lovelace2025targetreview-c5skct#c1"
+  },
+  "is_error": false,
+  "structured": null,
+  "text": [
+   "{\n  \"kind\": \"claim\",\n  \"id\": \"lovelace2025targetreview-c5skct#c1\",\n  \"paper_id\": \"lovelace2025targetreview-c5skct\",\n  \"paper_title\": \"Target Study of Review Latency\",\n  \"claim\": {\n    \"id\": \"lovelace2025targetreview-c5skct#c1\",\n    \"kind\": \"finding\",\n    \"text\": \"Review latency dropped by half when bots triaged pull requests in our field deployment.\",\n    \"strength\": \"qualitative\",\n    \"evidence\": \"Review latency dropped by half when bots triaged pull requests in our field deployment.\",\n    \"location\": \"Results\"\n  },\n  \"links\": [],\n  \"path\": \"papers/lovelace2025targetreview-c5skct.md\"\n}"
+  ]
+ },
+ "07.get": {
+  "args": {
+   "id": "no-such-record"
+  },
+  "message": "Error executing tool get",
+  "raised": "UnexpectedToolError"
+ },
+ "08.neighbors": {
+  "args": {
+   "id": "hopper2024firstreader-si3ykn"
+  },
+  "is_error": false,
+  "structured": null,
+  "text": [
+   "{\n  \"root\": \"hopper2024firstreader-si3ykn\",\n  \"nodes\": [\n    {\n      \"id\": \"hopper2024firstreader-si3ykn\",\n      \"kind\": \"paper\",\n      \"label\": \"First Reader Study\",\n      \"status\": \"read\",\n      \"year\": 2024,\n      \"depth\": 0\n    },\n    {\n      \"id\": \"lovelace2025targetreview-c5skct\",\n      \"kind\": \"paper\",\n      \"label\": \"Target Study of Review Latency\",\n      \"status\": \"unread\",\n      \"year\": 2025,\n      \"depth\": 1\n    },\n    {\n      \"id\": \"pull-request-triage\",\n      \"kind\": \"concept\",\n      \"label\": \"Pull request triage\",\n      \"status\": null,\n      \"year\": null,\n      \"depth\": 1\n    }\n  ],\n  \"edges\": [\n    {\n      \"src\": \"hopper2024firstreader-si3ykn\",\n      \"dst\": \"lovelace2025targetreview-c5skct\",\n      \"relation\": \"builds-on\",\n      \"source_paper\": \"hopper2024firstreader-si3ykn\",\n      \"evidence\": \"Building on the triage deployment of Lovelace we add ranking of reviewers. The study\",\n      \"location\": \"Related Work\",\n      \"depth\": 1,\n      \"direction\": \"out\"\n    },\n    {\n      \"src\": \"hopper2024firstreader-si3ykn\",\n      \"dst\": \"lovelace2025targetreview-c5skct\",\n      \"relation\": \"cites\",\n      \"source_paper\": \"hopper2024firstreader-si3ykn\",\n      \"evidence\": null,\n      \"location\": null,\n      \"depth\": 1,\n      \"direction\": \"out\"\n    },\n    {\n      \"src\": \"hopper2024firstreader-si3ykn\",\n      \"dst\": \"pull-request-triage\",\n      \"relation\": \"evaluates\",\n      \"source_paper\": \"hopper2024firstreader-si3ykn\",\n      \"evidence\": \"Building on the triage deployment of Lovelace we add ranking of reviewers. The study\",\n      \"location\": \"Introduction\",\n      \"depth\": 1,\n      \"direction\": \"out\"\n    }\n  ]\n}"
+  ]
+ },
+ "09.neighbors": {
+  "args": {
+   "depth": 2,
+   "direction": "in",
+   "id": "pull-request-triage"
+  },
+  "is_error": false,
+  "structured": null,
+  "text": [
+   "{\n  \"root\": \"pull-request-triage\",\n  \"nodes\": [\n    {\n      \"id\": \"pull-request-triage\",\n      \"kind\": \"concept\",\n      \"label\": \"Pull request triage\",\n      \"status\": null,\n      \"year\": null,\n      \"depth\": 0\n    },\n    {\n      \"id\": \"code-review\",\n      \"kind\": \"concept\",\n      \"label\": \"Code review\",\n      \"status\": null,\n      \"year\": null,\n      \"depth\": 1\n    },\n    {\n      \"id\": \"dijkstra2022thirdreader-7m7dee\",\n      \"kind\": \"paper\",\n      \"label\": \"Third Reader Study\",\n      \"status\": \"skimmed\",\n      \"year\": 2022,\n      \"depth\": 1\n    },\n    {\n      \"id\": \"hopper2024firstreader-si3ykn\",\n      \"kind\": \"paper\",\n      \"label\": \"First Reader Study\",\n      \"status\": \"read\",\n      \"year\": 2024,\n      \"depth\": 1\n    },\n    {\n      \"id\": \"knuth2021unrelatedunread-i43mcm\",\n      \"kind\": \"paper\",\n      \"label\": \"Unrelated Unread Paper\",\n      \"status\": \"reading\",\n      \"year\": 2021,\n      \"depth\": 1\n    },\n    {\n      \"id\": \"liskov2023secondreader-za5r4b\",\n      \"kind\": \"paper\",\n      \"label\": \"Second Reader Study\",\n      \"status\": \"read\",\n      \"year\": 2023,\n      \"depth\": 1\n    },\n    {\n      \"id\": \"lovelace2025targetreview-c5skct\",\n      \"kind\": \"paper\",\n      \"label\": \"Target Study of Review Latency\",\n      \"status\": \"unread\",\n      \"year\": 2025,\n      \"depth\": 1\n    },\n    {\n      \"id\": \"turing2025sixthfrozen-bxjstk\",\n      \"kind\": \"paper\",\n      \"label\": \"Sixth Frozen Study\",\n      \"status\": \"unread\",\n      \"year\": 2025,\n      \"depth\": 1\n    }\n  ],\n  \"edges\": [\n    {\n      \"src\": \"dijkstra2022thirdreader-7m7dee\",\n      \"dst\": \"pull-request-triage\",\n      \"relation\": \"evaluates\",\n      \"source_paper\": \"dijkstra2022thirdreader-7m7dee\",\n      \"evidence\": \"We compare our reviewer ranking against several triage baselines today. The study was carried\",\n      \"location\": \"Introduction\",\n      \"depth\": 1,\n      \"direction\": \"in\"\n    },\n    {\n      \"src\": \"hopper2024firstreader-si3ykn\",\n      \"dst\": \"pull-request-triage\",\n      \"relation\": \"evaluates\",\n      \"source_paper\": \"hopper2024firstreader-si3ykn\",\n      \"evidence\": \"Building on the triage deployment of Lovelace we add ranking of reviewers. The study\",\n      \"location\": \"Introduction\",\n      \"depth\": 1,\n      \"direction\": \"in\"\n    },\n    {\n      \"src\": \"knuth2021unrelatedunread-i43mcm\",\n      \"dst\": \"pull-request-triage\",\n      \"relation\": \"evaluates\",\n      \"source_paper\": \"knuth2021unrelatedunread-i43mcm\",\n      \"evidence\": \"Typesetting quality improved with our new line breaking rules. The study was carried out\",\n      \"location\": \"Introduction\",\n      \"depth\": 1,\n      \"direction\": \"in\"\n    },\n    {\n      \"src\": \"liskov2023secondreader-za5r4b\",\n      \"dst\": \"pull-request-triage\",\n      \"relation\": \"evaluates\",\n      \"source_paper\": \"liskov2023secondreader-za5r4b\",\n      \"evidence\": \"Contrary to Lovelace we found review latency unchanged after bot triage. The study was\",\n      \"location\": \"Introduction\",\n      \"depth\": 1,\n      \"direction\": \"in\"\n    },\n    {\n      \"src\": \"lovelace2025targetreview-c5skct\",\n      \"dst\": \"pull-request-triage\",\n      \"relation\": \"evaluates\",\n      \"source_paper\": \"lovelace2025targetreview-c5skct\",\n      \"evidence\": \"Review latency dropped by half when bots triaged pull requests in our field deployment.\",\n      \"location\": \"Introduction\",\n      \"depth\": 1,\n      \"direction\": \"in\"\n    },\n    {\n      \"src\": \"turing2025sixthfrozen-bxjstk\",\n      \"dst\": \"pull-request-triage\",\n      \"relation\": \"evaluates\",\n      \"source_paper\": \"turing2025sixthfrozen-bxjstk\",\n      \"evidence\": \"Bots that triage pull requests also change who reviews the code. The study was\",\n      \"location\": \"Introduction\",\n      \"depth\": 1,\n      \"direction\": \"in\"\n    },\n    {\n      \"src\": \"code-review\",\n      \"dst\": \"pull-request-triage\",\n      \"relation\": \"parent-of\",\n      \"source_paper\": \"\",\n      \"evidence\": null,\n      \"location\": null,\n      \"depth\": 1,\n      \"direction\": \"in\"\n    },\n    {\n      \"src\": \"dijkstra2022thirdreader-7m7dee\",\n      \"dst\": \"lovelace2025targetreview-c5skct\",\n      \"relation\": \"cites\",\n      \"source_paper\": \"dijkstra2022thirdreader-7m7dee\",\n      \"evidence\": null,\n      \"location\": null,\n      \"depth\": 2,\n      \"direction\": \"in\"\n    },\n    {\n      \"src\": \"hopper2024firstreader-si3ykn\",\n      \"dst\": \"lovelace2025targetreview-c5skct\",\n      \"relation\": \"builds-on\",\n      \"source_paper\": \"hopper2024firstreader-si3ykn\",\n      \"evidence\": \"Building on the triage deployment of Lovelace we add ranking of reviewers. The study\",\n      \"location\": \"Related Work\",\n      \"depth\": 2,\n      \"direction\": \"in\"\n    },\n    {\n      \"src\": \"hopper2024firstreader-si3ykn\",\n      \"dst\": \"lovelace2025targetreview-c5skct\",\n      \"relation\": \"cites\",\n      \"source_paper\": \"hopper2024firstreader-si3ykn\",\n      \"evidence\": null,\n      \"location\": null,\n      \"depth\": 2,\n      \"direction\": \"in\"\n    },\n    {\n      \"src\": \"liskov2023secondreader-za5r4b\",\n      \"dst\": \"lovelace2025targetreview-c5skct\",\n      \"relation\": \"contradicts\",\n      \"source_paper\": \"liskov2023secondreader-za5r4b\",\n      \"evidence\": \"Contrary to Lovelace we found review latency unchanged after bot triage. The study was\",\n      \"location\": \"Related Work\",\n      \"depth\": 2,\n      \"direction\": \"in\"\n    },\n    {\n      \"src\": \"liskov2023secondreader-za5r4b\",\n      \"dst\": \"lovelace2025targetreview-c5skct\",\n      \"relation\": \"cites\",\n      \"source_paper\": \"liskov2023secondreader-za5r4b\",\n      \"evidence\": null,\n      \"location\": null,\n      \"depth\": 2,\n      \"direction\": \"in\"\n    }\n  ]\n}"
+  ]
+ },
+ "10.neighbors": {
+  "args": {
+   "direction": "in",
+   "id": "lovelace2025targetreview-c5skct",
+   "relation": "builds-on"
+  },
+  "is_error": false,
+  "structured": null,
+  "text": [
+   "{\n  \"root\": \"lovelace2025targetreview-c5skct\",\n  \"nodes\": [\n    {\n      \"id\": \"lovelace2025targetreview-c5skct\",\n      \"kind\": \"paper\",\n      \"label\": \"Target Study of Review Latency\",\n      \"status\": \"unread\",\n      \"year\": 2025,\n      \"depth\": 0\n    },\n    {\n      \"id\": \"hopper2024firstreader-si3ykn\",\n      \"kind\": \"paper\",\n      \"label\": \"First Reader Study\",\n      \"status\": \"read\",\n      \"year\": 2024,\n      \"depth\": 1\n    }\n  ],\n  \"edges\": [\n    {\n      \"src\": \"hopper2024firstreader-si3ykn\",\n      \"dst\": \"lovelace2025targetreview-c5skct\",\n      \"relation\": \"builds-on\",\n      \"source_paper\": \"hopper2024firstreader-si3ykn\",\n      \"evidence\": \"Building on the triage deployment of Lovelace we add ranking of reviewers. The study\",\n      \"location\": \"Related Work\",\n      \"depth\": 1,\n      \"direction\": \"in\"\n    }\n  ]\n}"
+  ]
+ },
+ "11.neighbors": {
+  "args": {
+   "id": "no-such-record"
+  },
+  "message": "Error executing tool neighbors",
+  "raised": "UnexpectedToolError"
+ },
+ "12.path": {
+  "args": {
+   "a": "hopper2024firstreader-si3ykn",
+   "b": "lovelace2025targetreview-c5skct"
+  },
+  "is_error": false,
+  "structured": null,
+  "text": [
+   "{\n  \"from\": \"hopper2024firstreader-si3ykn\",\n  \"to\": \"lovelace2025targetreview-c5skct\",\n  \"found\": true,\n  \"length\": 1,\n  \"hops\": [\n    {\n      \"from\": \"hopper2024firstreader-si3ykn\",\n      \"to\": \"lovelace2025targetreview-c5skct\",\n      \"relation\": \"builds-on\",\n      \"direction\": \"out\",\n      \"evidence\": \"Building on the triage deployment of Lovelace we add ranking of reviewers. The study\",\n      \"source_paper\": \"hopper2024firstreader-si3ykn\"\n    }\n  ],\n  \"nodes\": [\n    {\n      \"id\": \"hopper2024firstreader-si3ykn\",\n      \"kind\": \"paper\",\n      \"label\": \"First Reader Study\",\n      \"status\": \"read\",\n      \"year\": 2024\n    },\n    {\n      \"id\": \"lovelace2025targetreview-c5skct\",\n      \"kind\": \"paper\",\n      \"label\": \"Target Study of Review Latency\",\n      \"status\": \"unread\",\n      \"year\": 2025\n    }\n  ]\n}"
+  ]
+ },
+ "13.path": {
+  "args": {
+   "a": "hopper2024firstreader-si3ykn",
+   "b": "knuth2021unrelatedunread-i43mcm",
+   "max_depth": 2
+  },
+  "is_error": false,
+  "structured": null,
+  "text": [
+   "{\n  \"from\": \"hopper2024firstreader-si3ykn\",\n  \"to\": \"knuth2021unrelatedunread-i43mcm\",\n  \"found\": true,\n  \"length\": 2,\n  \"hops\": [\n    {\n      \"from\": \"hopper2024firstreader-si3ykn\",\n      \"to\": \"pull-request-triage\",\n      \"relation\": \"evaluates\",\n      \"direction\": \"out\",\n      \"evidence\": \"Building on the triage deployment of Lovelace we add ranking of reviewers. The study\",\n      \"source_paper\": \"hopper2024firstreader-si3ykn\"\n    },\n    {\n      \"from\": \"pull-request-triage\",\n      \"to\": \"knuth2021unrelatedunread-i43mcm\",\n      \"relation\": \"evaluates\",\n      \"direction\": \"in\",\n      \"evidence\": \"Typesetting quality improved with our new line breaking rules. The study was carried out\",\n      \"source_paper\": \"knuth2021unrelatedunread-i43mcm\"\n    }\n  ],\n  \"nodes\": [\n    {\n      \"id\": \"hopper2024firstreader-si3ykn\",\n      \"kind\": \"paper\",\n      \"label\": \"First Reader Study\",\n      \"status\": \"read\",\n      \"year\": 2024\n    },\n    {\n      \"id\": \"pull-request-triage\",\n      \"kind\": \"concept\",\n      \"label\": \"Pull request triage\",\n      \"status\": null,\n      \"year\": null\n    },\n    {\n      \"id\": \"knuth2021unrelatedunread-i43mcm\",\n      \"kind\": \"paper\",\n      \"label\": \"Unrelated Unread Paper\",\n      \"status\": \"reading\",\n      \"year\": 2021\n    }\n  ]\n}"
+  ]
+ },
+ "14.challenges": {
+  "args": {},
+  "is_error": false,
+  "structured": null,
+  "text": [
+   "{\n  \"challenges\": []\n}"
+  ]
+ },
+ "15.challenges": {
+  "args": {
+   "about": "pull-request-triage",
+   "status": "open"
+  },
+  "is_error": false,
+  "structured": null,
+  "text": [
+   "{\n  \"challenges\": []\n}"
+  ]
+ },
+ "16.contradictions": {
+  "args": {},
+  "is_error": false,
+  "structured": null,
+  "text": [
+   "{\n  \"contradictions\": [\n    {\n      \"src_paper\": \"liskov2023secondreader-za5r4b\",\n      \"dst_paper\": \"lovelace2025targetreview-c5skct\",\n      \"src_claim\": null,\n      \"dst_claim\": null,\n      \"evidence\": \"Contrary to Lovelace we found review latency unchanged after bot triage. The study was\"\n    }\n  ]\n}"
+  ]
+ },
+ "17.contradictions": {
+  "args": {
+   "about": "pull-request-triage"
+  },
+  "is_error": false,
+  "structured": null,
+  "text": [
+   "{\n  \"contradictions\": [\n    {\n      \"src_paper\": \"liskov2023secondreader-za5r4b\",\n      \"dst_paper\": \"lovelace2025targetreview-c5skct\",\n      \"src_claim\": null,\n      \"dst_claim\": null,\n      \"evidence\": \"Contrary to Lovelace we found review latency unchanged after bot triage. The study was\"\n    }\n  ]\n}"
+  ]
+ },
+ "18.timeline": {
+  "args": {
+   "slug": "pull-request-triage"
+  },
+  "is_error": false,
+  "structured": null,
+  "text": [
+   "{\n  \"slug\": \"pull-request-triage\",\n  \"events\": [\n    {\n      \"date\": \"2026-01-05\",\n      \"paper_id\": \"lovelace2025targetreview-c5skct\",\n      \"title\": \"Target Study of Review Latency\",\n      \"year\": 2025,\n      \"relation\": \"evaluates\",\n      \"evidence\": \"Review latency dropped by half when bots triaged pull requests in our field deployment.\",\n      \"location\": \"Introduction\"\n    },\n    {\n      \"date\": \"2026-01-06\",\n      \"paper_id\": \"hopper2024firstreader-si3ykn\",\n      \"title\": \"First Reader Study\",\n      \"year\": 2024,\n      \"relation\": \"evaluates\",\n      \"evidence\": \"Building on the triage deployment of Lovelace we add ranking of reviewers. The study\",\n      \"location\": \"Introduction\"\n    },\n    {\n      \"date\": \"2026-01-07\",\n      \"paper_id\": \"liskov2023secondreader-za5r4b\",\n      \"title\": \"Second Reader Study\",\n      \"year\": 2023,\n      \"relation\": \"evaluates\",\n      \"evidence\": \"Contrary to Lovelace we found review latency unchanged after bot triage. The study was\",\n      \"location\": \"Introduction\"\n    },\n    {\n      \"date\": \"2026-01-08\",\n      \"paper_id\": \"dijkstra2022thirdreader-7m7dee\",\n      \"title\": \"Third Reader Study\",\n      \"year\": 2022,\n      \"relation\": \"evaluates\",\n      \"evidence\": \"We compare our reviewer ranking against several triage baselines today. The study was carried\",\n      \"location\": \"Introduction\"\n    },\n    {\n      \"date\": \"2026-01-09\",\n      \"paper_id\": \"knuth2021unrelatedunread-i43mcm\",\n      \"title\": \"Unrelated Unread Paper\",\n      \"year\": 2021,\n      \"relation\": \"evaluates\",\n      \"evidence\": \"Typesetting quality improved with our new line breaking rules. The study was carried out\",\n      \"location\": \"Introduction\"\n    },\n    {\n      \"date\": \"2026-01-10\",\n      \"paper_id\": \"turing2025sixthfrozen-bxjstk\",\n      \"title\": \"Sixth Frozen Study\",\n      \"year\": 2025,\n      \"relation\": \"evaluates\",\n      \"evidence\": \"Bots that triage pull requests also change who reviews the code. The study was\",\n      \"location\": \"Introduction\"\n    }\n  ]\n}"
+  ]
+ },
+ "19.timeline": {
+  "args": {
+   "slug": "no-such-slug"
+  },
+  "message": "Error executing tool timeline",
+  "raised": "UnexpectedToolError"
+ },
+ "20.queue": {
+  "args": {},
+  "is_error": false,
+  "structured": null,
+  "text": [
+   "{\n  \"queue\": [\n    {\n      \"id\": \"turing2025sixthfrozen-bxjstk\",\n      \"in_kb\": true,\n      \"title\": \"Sixth Frozen Study\",\n      \"year\": 2025,\n      \"priority\": 1.5,\n      \"score\": 0.8,\n      \"breakdown\": {\n        \"cited_by_read\": 0,\n        \"typed_mentions_by_read\": 0,\n        \"focus_overlap\": 0,\n        \"recency\": 0.8\n      },\n      \"cited_by\": [],\n      \"typed_by\": [],\n      \"focus_concepts\": [],\n      \"why\": \"priority 1.5; recency 0.8\"\n    },\n    {\n      \"id\": \"lovelace2025targetreview-c5skct\",\n      \"in_kb\": true,\n      \"title\": \"Target Study of Review Latency\",\n      \"year\": 2025,\n      \"priority\": null,\n      \"score\": 10.8,\n      \"breakdown\": {\n        \"cited_by_read\": 2,\n        \"typed_mentions_by_read\": 2,\n        \"focus_overlap\": 0,\n        \"recency\": 0.8\n      },\n      \"cited_by\": [\n        \"hopper2024firstreader-si3ykn\",\n        \"liskov2023secondreader-za5r4b\"\n      ],\n      \"typed_by\": [\n        \"hopper2024firstreader-si3ykn builds-on\",\n        \"liskov2023secondreader-za5r4b contradicts\"\n      ],\n      \"focus_concepts\": [],\n      \"why\": \"cited by 2 read papers; builds-on, contradicts from 2 read papers; recency 0.8\"\n    }\n  ]\n}"
+  ]
+ },
+ "21.queue": {
+  "args": {
+   "n": 2
+  },
+  "is_error": false,
+  "structured": null,
+  "text": [
+   "{\n  \"queue\": [\n    {\n      \"id\": \"turing2025sixthfrozen-bxjstk\",\n      \"in_kb\": true,\n      \"title\": \"Sixth Frozen Study\",\n      \"year\": 2025,\n      \"priority\": 1.5,\n      \"score\": 0.8,\n      \"breakdown\": {\n        \"cited_by_read\": 0,\n        \"typed_mentions_by_read\": 0,\n        \"focus_overlap\": 0,\n        \"recency\": 0.8\n      },\n      \"cited_by\": [],\n      \"typed_by\": [],\n      \"focus_concepts\": [],\n      \"why\": \"priority 1.5; recency 0.8\"\n    },\n    {\n      \"id\": \"lovelace2025targetreview-c5skct\",\n      \"in_kb\": true,\n      \"title\": \"Target Study of Review Latency\",\n      \"year\": 2025,\n      \"priority\": null,\n      \"score\": 10.8,\n      \"breakdown\": {\n        \"cited_by_read\": 2,\n        \"typed_mentions_by_read\": 2,\n        \"focus_overlap\": 0,\n        \"recency\": 0.8\n      },\n      \"cited_by\": [\n        \"hopper2024firstreader-si3ykn\",\n        \"liskov2023secondreader-za5r4b\"\n      ],\n      \"typed_by\": [\n        \"hopper2024firstreader-si3ykn builds-on\",\n        \"liskov2023secondreader-za5r4b contradicts\"\n      ],\n      \"focus_concepts\": [],\n      \"why\": \"cited by 2 read papers; builds-on, contradicts from 2 read papers; recency 0.8\"\n    }\n  ]\n}"
+  ]
+ },
+ "22.sql": {
+  "args": {
+   "query": "SELECT id, status FROM nodes WHERE kind = 'paper' ORDER BY id"
+  },
+  "is_error": false,
+  "structured": null,
+  "text": [
+   "{\n  \"columns\": [\n    \"id\",\n    \"status\"\n  ],\n  \"rows\": [\n    {\n      \"id\": \"dijkstra2022thirdreader-7m7dee\",\n      \"status\": \"skimmed\"\n    },\n    {\n      \"id\": \"hopper2024firstreader-si3ykn\",\n      \"status\": \"read\"\n    },\n    {\n      \"id\": \"knuth2021unrelatedunread-i43mcm\",\n      \"status\": \"reading\"\n    },\n    {\n      \"id\": \"liskov2023secondreader-za5r4b\",\n      \"status\": \"read\"\n    },\n    {\n      \"id\": \"lovelace2025targetreview-c5skct\",\n      \"status\": \"unread\"\n    },\n    {\n      \"id\": \"turing2025sixthfrozen-bxjstk\",\n      \"status\": \"unread\"\n    }\n  ],\n  \"row_count\": 6,\n  \"truncated\": false\n}"
+  ]
+ },
+ "23.sql": {
+  "args": {
+   "query": "SELECT 1; DROP TABLE nodes"
+  },
+  "message": "Error executing tool sql",
+  "raised": "UnexpectedToolError"
+ },
+ "24.sql": {
+  "args": {
+   "query": "DELETE FROM nodes"
+  },
+  "message": "Error executing tool sql",
+  "raised": "UnexpectedToolError"
+ },
+ "25.propose": {
+  "args": {
+   "kind": "add-alias",
+   "patch": {
+    "aliases": [
+     "cr"
+    ],
+    "kind": "concept",
+    "pending_key": "x",
+    "slug": "code-review"
+   },
+   "rationale": "golden"
+  },
+  "is_error": false,
+  "structured": null,
+  "text": [
+   "{\n  \"status\": \"success\",\n  \"proposal\": \"2026-10-16-add-alias-erunrt\",\n  \"note\": \"Filed for human review; nothing was applied.\"\n}"
+  ]
+ },
+ "26.propose": {
+  "args": {
+   "kind": "reparent",
+   "patch": {
+    "slug": "pull-request-triage"
+   },
+   "rationale": "missing key"
+  },
+  "message": "Error executing tool propose",
+  "raised": "UnexpectedToolError"
+ },
+ "27.propose": {
+  "args": {
+   "kind": "not-a-kind",
+   "patch": {},
+   "rationale": "bad kind"
+  },
+  "message": "Error executing tool propose",
+  "raised": "UnexpectedToolError"
+ },
+ "28.propose": {
+  "args": {
+   "kind": "challenge-status",
+   "patch": {
+    "slug": "x",
+    "status": "open"
+   },
+   "rationale": "bad status"
+  },
+  "message": "Error executing tool propose",
+  "raised": "UnexpectedToolError"
+ },
+ "29.mark": {
+  "args": {
+   "paper_id": "lovelace2025targetreview-c5skct",
+   "status": "read"
+  },
+  "is_error": false,
+  "structured": null,
+  "text": [
+   "{\n  \"status\": \"success\",\n  \"paper_id\": \"lovelace2025targetreview-c5skct\",\n  \"reading\": {\n    \"status\": \"read\",\n    \"added_at\": \"2026-01-05\",\n    \"read_at\": \"2026-10-16\",\n    \"priority\": null\n  }\n}"
+  ]
+ },
+ "30.mark": {
+  "args": {
+   "paper_id": "knuth2021unrelatedunread-i43mcm",
+   "status": "nonsense"
+  },
+  "message": "Error executing tool mark",
+  "raised": "UnexpectedToolError"
+ },
+ "31.mark": {
+  "args": {
+   "paper_id": "nobody2000nothing-aaaaaa",
+   "status": "read"
+  },
+  "message": "Error executing tool mark",
+  "raised": "UnexpectedToolError"
+ },
+ "32.get": {
+  "args": {},
+  "message": "Error executing tool get: 1 validation error for getArguments\nid\n  Field required [type=missing, input_value={}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.14/v/missing",
+  "raised": "ToolError"
+ },
+ "33.search": {
+  "args": {
+   "limit": "many",
+   "query": "x"
+  },
+  "message": "Error executing tool search: 1 validation error for searchArguments\nlimit\n  Input should be a valid integer, unable to parse string as an integer [type=int_parsing, input_value='many', input_type=str]\n    For further information visit https://errors.pydantic.dev/2.14/v/int_parsing",
+  "raised": "ToolError"
+ },
+ "files.after": {
+  "papers/.gitkeep": "",
+  "papers/dijkstra2022thirdreader-7m7dee.md": "---\nschema_version: 2\npaper_id: dijkstra2022thirdreader-7m7dee\nsource_ids:\n  doi: 10.5555/r3\n  file_sha256: c8ef7bdbcf44b7db4b2c85f5aa6a9fc2192b5d8c6f380ff3ca7c9a41850c0891\ntitle: Third Reader Study\nauthors:\n- Edsger Dijkstra\naffiliations:\n- Delft University of Technology, Netherlands\nyear: 2022\nvenue: null\nurl: https://doi.org/10.5555/r3\nabstract: null\ntags: []\nreading:\n  status: skimmed\n  added_at: 2026-01-08\n  read_at: null\n  priority: null\nconcepts:\n- slug: pull-request-triage\n  relation: evaluates\n  evidence: We compare our reviewer ranking against several triage baselines today. The study was carried\n  location: Introduction\nchallenges: []\nclaims:\n- id: dijkstra2022thirdreader-7m7dee#c1\n  kind: finding\n  text: We compare our reviewer ranking against several triage baselines today.\n  strength: qualitative\n  evidence: We compare our reviewer ranking against several triage baselines today. The study was carried\n  location: Results\nrelated_work: []\nmentions: []\nclaim_links: []\ncites:\n- lovelace2025targetreview-c5skct\ncited_by_count_external: 7\nextraction:\n  status: full\n  text_source: local-pdf\n  text_hash: sha256:b15214a97d9530ba9c75b379412eea1bf66298c3c55f51460e2243835eef439d\n  stages:\n    acquire:\n      version: acquire-2\n      at: 2026-10-16T13:59:21Z\n      input: 01bd5d7ca1a6\n    card:\n      version: card-dbfe82\n      at: 2026-10-16T13:59:21Z\n      input: sha256:b15214a97d9530ba9c75b379412eea1bf66298c3c55f51460e2243835eef439d\n    links:\n      version: links-1\n      at: 2026-10-16T13:59:21Z\n      citations: full\nhuman_reviewed: true\n---\n\n## Paper details\n- **Authors:** Edsger Dijkstra\n- **Affiliations:** Delft University of Technology, Netherlands\n- **Published:** 2022\n- **Read the paper:** [doi.org/10.5555/r3](https://doi.org/10.5555/r3)\n- **Text:** full text (local-pdf)\n\n## Summary\nThe paper studies AI assistance for developers.\n\n**Contributions**\n- An empirical study.\n\n## Method\nA controlled study with professional developers.\n\n## Limitations (as stated by the authors)\nThe sample is small (Section Limitations).\n\n## Conclusions\nAssistance helps in some tasks.\n\n## Claims\n- `c1` *finding, qualitative*: We compare our reviewer ranking against several triage baselines today. Evidence: \"We compare our reviewer ranking against several triage baselines today. The study was carried\" (Results)\n\n## Concepts\n- [[concepts/pull-request-triage|Pull request triage]]: *evaluates*. \"We compare our reviewer ranking against several triage baselines today. The study was carried\" (Introduction)\n\n## Challenges\n_No challenges linked yet._\n\n## Related work in this knowledge base\n- Cites: [[papers/lovelace2025targetreview-c5skct]]\n\n## Notes\n",
+  "papers/hopper2024firstreader-si3ykn.md": "---\nschema_version: 2\npaper_id: hopper2024firstreader-si3ykn\nsource_ids:\n  doi: 10.5555/r1\n  file_sha256: b987a07e4708cf6fa68690a231cc6fa31134d778b349f3c23457264c146f50d6\ntitle: First Reader Study\nauthors:\n- Grace Hopper\naffiliations:\n- Delft University of Technology, Netherlands\nyear: 2024\nvenue: null\nurl: https://doi.org/10.5555/r1\nabstract: null\ntags: []\nreading:\n  status: read\n  added_at: 2026-01-06\n  read_at: 2026-02-02\n  priority: null\nconcepts:\n- slug: pull-request-triage\n  relation: evaluates\n  evidence: Building on the triage deployment of Lovelace we add ranking of reviewers. The study\n  location: Introduction\nchallenges: []\nclaims:\n- id: hopper2024firstreader-si3ykn#c1\n  kind: finding\n  text: Building on the triage deployment of Lovelace we add ranking of reviewers.\n  strength: qualitative\n  evidence: Building on the triage deployment of Lovelace we add ranking of reviewers. The study\n  location: Results\nrelated_work:\n- paper_id: lovelace2025targetreview-c5skct\n  relation: builds-on\n  evidence: Building on the triage deployment of Lovelace we add ranking of reviewers. The study\n  location: Related Work\nmentions:\n- citation_text: Lovelace (2025) Target Study\n  doi: 10.5555/target.1\n  arxiv: null\n  title: null\n  relation: builds-on\n  evidence: Building on the triage deployment of Lovelace we add ranking of reviewers. The study\n  location: Related Work\nclaim_links: []\ncites:\n- lovelace2025targetreview-c5skct\ncited_by_count_external: 7\nextraction:\n  status: full\n  text_source: local-pdf\n  text_hash: sha256:c57c99e7cdb83f9dd773647ed59e1e86a7dd870af9e397e70e09791af1ffa70a\n  stages:\n    acquire:\n      version: acquire-2\n      at: 2026-10-16T13:59:21Z\n      input: a8894d0f3bea\n    card:\n      version: card-dbfe82\n      at: 2026-10-16T13:59:21Z\n      input: sha256:c57c99e7cdb83f9dd773647ed59e1e86a7dd870af9e397e70e09791af1ffa70a\n    links:\n      version: links-1\n      at: 2026-10-16T13:59:21Z\n      citations: full\nhuman_reviewed: false\n---\n\n## Paper details\n- **Authors:** Grace Hopper\n- **Affiliations:** Delft University of Technology, Netherlands\n- **Published:** 2024\n- **Read the paper:** [doi.org/10.5555/r1](https://doi.org/10.5555/r1)\n- **Text:** full text (local-pdf)\n\n## Summary\nThe paper studies AI assistance for developers.\n\n**Contributions**\n- An empirical study.\n\n## Method\nA controlled study with professional developers.\n\n## Limitations (as stated by the authors)\nThe sample is small (Section Limitations).\n\n## Conclusions\nAssistance helps in some tasks.\n\n## Claims\n- `c1` *finding, qualitative*: Building on the triage deployment of Lovelace we add ranking of reviewers. Evidence: \"Building on the triage deployment of Lovelace we add ranking of reviewers. The study\" (Results)\n\n## Concepts\n- [[concepts/pull-request-triage|Pull request triage]]: *evaluates*. \"Building on the triage deployment of Lovelace we add ranking of reviewers. The study\" (Introduction)\n\n## Challenges\n_No challenges linked yet._\n\n## Related work in this knowledge base\n- *builds-on* [[papers/lovelace2025targetreview-c5skct]]: \"Building on the triage deployment of Lovelace we add ranking of reviewers. The study\" (Related Work)\n- Cites: [[papers/lovelace2025targetreview-c5skct]]\n\n## Notes\n\nMy private reading notes on r1.\n\nSecond paragraph.\n",
+  "papers/knuth2021unrelatedunread-i43mcm.md": "---\nschema_version: 2\npaper_id: knuth2021unrelatedunread-i43mcm\nsource_ids:\n  file_sha256: 17b27e3877583cb2cb0973fe0cce774fe345ac6f064250828004a6859e120d96\ntitle: Unrelated Unread Paper\nauthors:\n- Donald Knuth\naffiliations:\n- Delft University of Technology, Netherlands\nyear: 2021\nvenue: null\nurl: null\nabstract: null\ntags: []\nreading:\n  status: reading\n  added_at: 2026-01-09\n  read_at: null\n  priority: 3\nconcepts:\n- slug: pull-request-triage\n  relation: evaluates\n  evidence: Typesetting quality improved with our new line breaking rules. The study was carried out\n  location: Introduction\nchallenges: []\nclaims:\n- id: knuth2021unrelatedunread-i43mcm#c1\n  kind: finding\n  text: Typesetting quality improved with our new line breaking rules.\n  strength: qualitative\n  evidence: Typesetting quality improved with our new line breaking rules. The study was carried out\n  location: Results\nrelated_work: []\nmentions: []\nclaim_links: []\ncites: []\ncited_by_count_external: null\nextraction:\n  status: full\n  text_source: local-pdf\n  text_hash: sha256:a173e31af4e219560e89f82c81cf252554642c81bcffa35e789a86ce4d9468e3\n  stages:\n    acquire:\n      version: acquire-2\n      at: 2026-10-16T13:59:21Z\n      input: 1770301204fb\n    card:\n      version: card-dbfe82\n      at: 2026-10-16T13:59:21Z\n      input: sha256:a173e31af4e219560e89f82c81cf252554642c81bcffa35e789a86ce4d9468e3\n    links:\n      version: links-1\n      at: 2026-10-16T13:59:21Z\n      citations: none\nhuman_reviewed: false\n---\n\n## Paper details\n- **Authors:** Donald Knuth\n- **Affiliations:** Delft University of Technology, Netherlands\n- **Published:** 2021\n- **Text:** full text (local-pdf)\n\n## Summary\nThe paper studies AI assistance for developers.\n\n**Contributions**\n- An empirical study.\n\n## Method\nA controlled study with professional developers.\n\n## Limitations (as stated by the authors)\nThe sample is small (Section Limitations).\n\n## Conclusions\nAssistance helps in some tasks.\n\n## Claims\n- `c1` *finding, qualitative*: Typesetting quality improved with our new line breaking rules. Evidence: \"Typesetting quality improved with our new line breaking rules. The study was carried out\" (Results)\n\n## Concepts\n- [[concepts/pull-request-triage|Pull request triage]]: *evaluates*. \"Typesetting quality improved with our new line breaking rules. The study was carried out\" (Introduction)\n\n## Challenges\n_No challenges linked yet._\n\n## Related work in this knowledge base\n_No links to other papers in this knowledge base yet._\n\n## Notes\n\nSkim again before citing.\n",
+  "papers/liskov2023secondreader-za5r4b.md": "---\nschema_version: 2\npaper_id: liskov2023secondreader-za5r4b\nsource_ids:\n  doi: 10.5555/r2\n  file_sha256: d40dcb954621b97722abd696ae3df0a0c10f7ff19a56ee4b974a82173ca487ce\ntitle: Second Reader Study\nauthors:\n- Barbara Liskov\naffiliations:\n- Delft University of Technology, Netherlands\nyear: 2023\nvenue: null\nurl: https://doi.org/10.5555/r2\nabstract: null\ntags: []\nreading:\n  status: read\n  added_at: 2026-01-07\n  read_at: 2026-02-01\n  priority: null\nconcepts:\n- slug: pull-request-triage\n  relation: evaluates\n  evidence: Contrary to Lovelace we found review latency unchanged after bot triage. The study was\n  location: Introduction\nchallenges: []\nclaims:\n- id: liskov2023secondreader-za5r4b#c1\n  kind: finding\n  text: Contrary to Lovelace we found review latency unchanged after bot triage.\n  strength: qualitative\n  evidence: Contrary to Lovelace we found review latency unchanged after bot triage. The study was\n  location: Results\nrelated_work:\n- paper_id: lovelace2025targetreview-c5skct\n  relation: contradicts\n  evidence: Contrary to Lovelace we found review latency unchanged after bot triage. The study was\n  location: Related Work\nmentions:\n- citation_text: Lovelace (2025)\n  doi: null\n  arxiv: null\n  title: Target Study of Review Latency\n  relation: contradicts\n  evidence: Contrary to Lovelace we found review latency unchanged after bot triage. The study was\n  location: Related Work\nclaim_links: []\ncites:\n- lovelace2025targetreview-c5skct\ncited_by_count_external: 7\nextraction:\n  status: full\n  text_source: local-pdf\n  text_hash: sha256:780dc629f6e54e28614beb7697e2233815094c9c42d065162a9c27d54f637528\n  stages:\n    acquire:\n      version: acquire-2\n      at: 2026-10-16T13:59:21Z\n      input: d7917654f7c5\n    card:\n      version: card-dbfe82\n      at: 2026-10-16T13:59:21Z\n      input: sha256:780dc629f6e54e28614beb7697e2233815094c9c42d065162a9c27d54f637528\n    links:\n      version: links-1\n      at: 2026-10-16T13:59:21Z\n      citations: full\n    claimlinks:\n      version: claims-575d96\n      at: 2026-10-16T13:59:21Z\n      pairs:\n        lovelace2025targetreview-c5skct: c190b8727ffb\nhuman_reviewed: false\n---\n\n## Paper details\n- **Authors:** Barbara Liskov\n- **Affiliations:** Delft University of Technology, Netherlands\n- **Published:** 2023\n- **Read the paper:** [doi.org/10.5555/r2](https://doi.org/10.5555/r2)\n- **Text:** full text (local-pdf)\n\n## Summary\nThe paper studies AI assistance for developers.\n\n**Contributions**\n- An empirical study.\n\n## Method\nA controlled study with professional developers.\n\n## Limitations (as stated by the authors)\nThe sample is small (Section Limitations).\n\n## Conclusions\nAssistance helps in some tasks.\n\n## Claims\n- `c1` *finding, qualitative*: Contrary to Lovelace we found review latency unchanged after bot triage. Evidence: \"Contrary to Lovelace we found review latency unchanged after bot triage. The study was\" (Results)\n\n## Concepts\n- [[concepts/pull-request-triage|Pull request triage]]: *evaluates*. \"Contrary to Lovelace we found review latency unchanged after bot triage. The study was\" (Introduction)\n\n## Challenges\n_No challenges linked yet._\n\n## Related work in this knowledge base\n- *contradicts* [[papers/lovelace2025targetreview-c5skct]]: \"Contrary to Lovelace we found review latency unchanged after bot triage. The study was\" (Related Work)\n- Cites: [[papers/lovelace2025targetreview-c5skct]]\n\n## Notes\n",
+  "papers/lovelace2025targetreview-c5skct.md": "---\nschema_version: 2\npaper_id: lovelace2025targetreview-c5skct\nsource_ids:\n  doi: 10.5555/target.1\n  file_sha256: 2056c073cab3577413c91cc7c8f024b8ae29bc86c30cd3f08524c452d2a9070e\ntitle: Target Study of Review Latency\nauthors:\n- Ada Lovelace\naffiliations:\n- Delft University of Technology, Netherlands\nyear: 2025\nvenue: null\nurl: https://doi.org/10.5555/target.1\nabstract: null\ntags: []\nreading:\n  status: read\n  added_at: 2026-01-05\n  read_at: 2026-10-16\n  priority: null\nconcepts:\n- slug: pull-request-triage\n  relation: evaluates\n  evidence: Review latency dropped by half when bots triaged pull requests in our field deployment.\n  location: Introduction\nchallenges: []\nclaims:\n- id: lovelace2025targetreview-c5skct#c1\n  kind: finding\n  text: Review latency dropped by half when bots triaged pull requests in our field deployment.\n  strength: qualitative\n  evidence: Review latency dropped by half when bots triaged pull requests in our field deployment.\n  location: Results\nrelated_work: []\nmentions: []\nclaim_links: []\ncites: []\ncited_by_count_external: 7\nextraction:\n  status: full\n  text_source: local-pdf\n  text_hash: sha256:473b791689481ea2a4e2e91673202bd78636b638a9499812c62652e2b3ec9913\n  stages:\n    acquire:\n      version: acquire-2\n      at: 2026-10-16T13:59:21Z\n      input: a19decb33501\n    card:\n      version: card-dbfe82\n      at: 2026-10-16T13:59:21Z\n      input: sha256:473b791689481ea2a4e2e91673202bd78636b638a9499812c62652e2b3ec9913\n    links:\n      version: links-1\n      at: 2026-10-16T13:59:21Z\n      citations: full\nhuman_reviewed: false\n---\n\n## Paper details\n- **Authors:** Ada Lovelace\n- **Affiliations:** Delft University of Technology, Netherlands\n- **Published:** 2025\n- **Read the paper:** [doi.org/10.5555/target.1](https://doi.org/10.5555/target.1)\n- **Text:** full text (local-pdf)\n\n## Summary\nThe paper studies AI assistance for developers.\n\n**Contributions**\n- An empirical study.\n\n## Method\nA controlled study with professional developers.\n\n## Limitations (as stated by the authors)\nThe sample is small (Section Limitations).\n\n## Conclusions\nAssistance helps in some tasks.\n\n## Claims\n- `c1` *finding, qualitative*: Review latency dropped by half when bots triaged pull requests in our field deployment. Evidence: \"Review latency dropped by half when bots triaged pull requests in our field deployment.\" (Results)\n\n## Concepts\n- [[concepts/pull-request-triage|Pull request triage]]: *evaluates*. \"Review latency dropped by half when bots triaged pull requests in our field deployment.\" (Introduction)\n\n## Challenges\n_No challenges linked yet._\n\n## Related work in this knowledge base\n_No links to other papers in this knowledge base yet._\n\n## Notes\n",
+  "papers/turing2025sixthfrozen-bxjstk.md": "---\nschema_version: 2\npaper_id: turing2025sixthfrozen-bxjstk\nsource_ids:\n  doi: 10.5555/six\n  file_sha256: f123d6c758ee022eef7d14934804edf2c415c45c55115b8706c0577b2a358564\ntitle: Sixth Frozen Study\nauthors:\n- Alan Turing\naffiliations:\n- Delft University of Technology, Netherlands\nyear: 2025\nvenue: null\nurl: https://doi.org/10.5555/six\nabstract: null\ntags: []\nreading:\n  status: unread\n  added_at: 2026-01-10\n  read_at: null\n  priority: 1.5\nconcepts:\n- slug: pull-request-triage\n  relation: evaluates\n  evidence: Bots that triage pull requests also change who reviews the code. The study was\n  location: Introduction\nchallenges: []\nclaims:\n- id: turing2025sixthfrozen-bxjstk#c1\n  kind: finding\n  text: Bots that triage pull requests also change who reviews the code.\n  strength: qualitative\n  evidence: Bots that triage pull requests also change who reviews the code. The study was\n  location: Results\nrelated_work: []\nmentions:\n- citation_text: Elsewhere (2020) Unlisted\n  doi: null\n  arxiv: null\n  title: An Unlisted Study of Bots\n  relation: extends\n  evidence: Bots that triage pull requests also change who reviews the code. The study was\n  location: Related Work\nclaim_links: []\ncites: []\ncited_by_count_external: 7\nextraction:\n  status: full\n  text_source: local-pdf\n  text_hash: sha256:5665308d50bcbecb4c36f0e389aabdc74858b999734a29cc262ea28abbd1990f\n  stages:\n    acquire:\n      version: acquire-2\n      at: 2026-10-16T13:59:21Z\n      input: a2f0eefce8b2\n    card:\n      version: card-dbfe82\n      at: 2026-10-16T13:59:21Z\n      input: sha256:5665308d50bcbecb4c36f0e389aabdc74858b999734a29cc262ea28abbd1990f\n    links:\n      version: links-1\n      at: 2026-10-16T13:59:22Z\n      citations: full\nhuman_reviewed: false\n---\n\n## Paper details\n- **Authors:** Alan Turing\n- **Affiliations:** Delft University of Technology, Netherlands\n- **Published:** 2025\n- **Read the paper:** [doi.org/10.5555/six](https://doi.org/10.5555/six)\n- **Text:** full text (local-pdf)\n\n## Summary\nThe paper studies AI assistance for developers.\n\n**Contributions**\n- An empirical study.\n\n## Method\nA controlled study with professional developers.\n\n## Limitations (as stated by the authors)\nThe sample is small (Section Limitations).\n\n## Conclusions\nAssistance helps in some tasks.\n\n## Claims\n- `c1` *finding, qualitative*: Bots that triage pull requests also change who reviews the code. Evidence: \"Bots that triage pull requests also change who reviews the code. The study was\" (Results)\n\n## Concepts\n- [[concepts/pull-request-triage|Pull request triage]]: *evaluates*. \"Bots that triage pull requests also change who reviews the code. The study was\" (Introduction)\n\n## Challenges\n_No challenges linked yet._\n\n## Related work in this knowledge base\n- *extends* Elsewhere (2020) Unlisted (not in this knowledge base)\n\n## Notes\n",
+  "proposals/open/.gitkeep": "",
+  "proposals/open/2026-10-16-add-alias-erunrt.json": "{\n  \"id\": \"2026-10-16-add-alias-erunrt\",\n  \"kind\": \"add-alias\",\n  \"created_at\": \"T\",\n  \"created_by\": \"mcp\",\n  \"summary\": \"add-alias: {\\\"kind\\\": \\\"concept\\\", \\\"pending_key\\\": \\\"x\\\", \\\"slug\\\": \\\"code-review\\\", \\\"aliases\\\": [\\\"cr\\\"]}\",\n  \"rationale\": \"golden\",\n  \"evidence\": [],\n  \"patch\": {\n    \"kind\": \"concept\",\n    \"pending_key\": \"x\",\n    \"slug\": \"code-review\",\n    \"aliases\": [\n      \"cr\"\n    ]\n  }\n}\n",
+  "proposals/resolved/.gitkeep": ""
+ },
+ "resource.concept": "---\nschema_version: 2\nslug: pull-request-triage\nlabel: Pull request triage\naliases: []\nparents:\n- code-review\nrelated: []\npaper_count: 6\nfirst_seen: 2026-10-16\nlast_touched: 2026-01-10\nsynthesis:\n  version: synth-3bf65a\n  at: 2026-10-16T13:59:21Z\n  input_hash: sha256:e47f1a54a41f2bfde257663ee4de567c1608a712a0a849ff5f91a88ffa858200\n  paper_count: 5\n  contradictions: 1\nhuman_reviewed: false\n---\n\n## What it is\nSorting pull requests before review.\n\n## State of the concept\n<!-- BEGIN GENERATED: synthesis -->\n> [!warning] Stale synthesis: written from 5 papers; 6 now linked. Run `acadus-kb synth --stale` to regenerate.\n\n### Established\n- Several papers agree ([[papers/lovelace2025targetreview-c5skct]], [[papers/hopper2024firstreader-si3ykn]]). ([[papers/lovelace2025targetreview-c5skct]], [[papers/hopper2024firstreader-si3ykn]])\n\n### Contested\n_Nothing contested in the linked papers._\n\n### Recent shifts\n_No recent shifts._\n<!-- END GENERATED: synthesis -->\n\n## Challenges scoped to this concept\n<!-- BEGIN GENERATED: challenges -->\n| Challenge | Status | Raised by | Addressed by |\n|---|---|---|---|\n<!-- END GENERATED: challenges -->\n\n## Papers\n<!-- BEGIN GENERATED: evidence -->\n| Paper | Year | Relation | Evidence |\n|---|---|---|---|\n| [[papers/lovelace2025targetreview-c5skct]] | 2025 | evaluates | Review latency dropped by half when bots triaged pull requests in our field deployment. (Introduction) |\n| [[papers/turing2025sixthfrozen-bxjstk]] | 2025 | evaluates | Bots that triage pull requests also change who reviews the code. The study was (Introduction) |\n| [[papers/hopper2024firstreader-si3ykn]] | 2024 | evaluates | Building on the triage deployment of Lovelace we add ranking of reviewers. The study (Introduction) |\n| [[papers/liskov2023secondreader-za5r4b]] | 2023 | evaluates | Contrary to Lovelace we found review latency unchanged after bot triage. The study was (Introduction) |\n| [[papers/dijkstra2022thirdreader-7m7dee]] | 2022 | evaluates | We compare our reviewer ranking against several triage baselines today. The study was carried (Introduction) |\n| [[papers/knuth2021unrelatedunread-i43mcm]] | 2021 | evaluates | Typesetting quality improved with our new line breaking rules. The study was carried out (Introduction) |\n<!-- END GENERATED: evidence -->\n\n## Discussion\n",
+ "resources": [
+  "kb://concepts/code-review.md",
+  "kb://concepts/pull-request-triage.md",
+  "kb://papers/dijkstra2022thirdreader-7m7dee.md",
+  "kb://papers/hopper2024firstreader-si3ykn.md",
+  "kb://papers/knuth2021unrelatedunread-i43mcm.md",
+  "kb://papers/liskov2023secondreader-za5r4b.md",
+  "kb://papers/lovelace2025targetreview-c5skct.md",
+  "kb://papers/turing2025sixthfrozen-bxjstk.md",
+  "kb://registry/challenges.json",
+  "kb://registry/concepts.json",
+  "kb://registry/pending.json"
+ ],
+ "tools": [
+  {
+   "description": "Challenges with status, raised and addressed counts, last movement, and the paper that last moved each. Filter by status and by a concept slug (includes its sub-concepts).",
+   "input": {
+    "properties": {
+     "about": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "title": "About"
+     },
+     "status": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "title": "Status"
+     }
+    },
+    "title": "challengesArguments",
+    "type": "object"
+   },
+   "name": "challenges",
+   "output": null
+  },
+  {
+   "description": "Claim pairs joined by contradicts edges, with both claims' texts and quotes; filter by a concept slug and its sub-concepts.",
+   "input": {
+    "properties": {
+     "about": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "title": "About"
+     }
+    },
+    "title": "contradictionsArguments",
+    "type": "object"
+   },
+   "name": "contradictions",
+   "output": null
+  },
+  {
+   "description": "The full record for a paper id, concept or challenge slug, or claim id: frontmatter, rendered sections, and the human-owned Notes or Discussion.",
+   "input": {
+    "properties": {
+     "id": {
+      "title": "Id",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id"
+    ],
+    "title": "getArguments",
+    "type": "object"
+   },
+   "name": "get",
+   "output": null
+  },
+  {
+   "description": "Set a paper's reading status (unread, skimmed, reading, read). The one write tool; same path as `acadus-kb mark`.",
+   "input": {
+    "properties": {
+     "paper_id": {
+      "title": "Paper Id",
+      "type": "string"
+     },
+     "status": {
+      "title": "Status",
+      "type": "string"
+     }
+    },
+    "required": [
+     "paper_id",
+     "status"
+    ],
+    "title": "markArguments",
+    "type": "object"
+   },
+   "name": "mark",
+   "output": null
+  },
+  {
+   "description": "Typed traversal from a node with evidence on each hop. direction is out, in, or both; depth is 1 to 6; relation filters to one relation type.",
+   "input": {
+    "properties": {
+     "depth": {
+      "default": 1,
+      "title": "Depth",
+      "type": "integer"
+     },
+     "direction": {
+      "default": "both",
+      "title": "Direction",
+      "type": "string"
+     },
+     "id": {
+      "title": "Id",
+      "type": "string"
+     },
+     "relation": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "title": "Relation"
+     }
+    },
+    "required": [
+     "id"
+    ],
+    "title": "neighborsArguments",
+    "type": "object"
+   },
+   "name": "neighbors",
+   "output": null
+  },
+  {
+   "description": "Shortest path between two nodes (edges treated as undirected), with the relation, direction, and evidence of every hop.",
+   "input": {
+    "properties": {
+     "a": {
+      "title": "A",
+      "type": "string"
+     },
+     "b": {
+      "title": "B",
+      "type": "string"
+     },
+     "max_depth": {
+      "default": 4,
+      "title": "Max Depth",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "a",
+     "b"
+    ],
+    "title": "pathArguments",
+    "type": "object"
+   },
+   "name": "path",
+   "output": null
+  },
+  {
+   "description": "File a proposal (merge-concepts, split-concept, add-alias, reparent, merge-challenges, challenge-status, dedupe-papers, retire-pending, promote-challenge) for a human to review. Never applies it.",
+   "input": {
+    "properties": {
+     "evidence": {
+      "anyOf": [
+       {
+        "items": {
+         "additionalProperties": true,
+         "type": "object"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "title": "Evidence"
+     },
+     "kind": {
+      "title": "Kind",
+      "type": "string"
+     },
+     "patch": {
+      "additionalProperties": true,
+      "title": "Patch",
+      "type": "object"
+     },
+     "rationale": {
+      "title": "Rationale",
+      "type": "string"
+     }
+    },
+    "required": [
+     "kind",
+     "patch",
+     "rationale"
+    ],
+    "title": "proposeArguments",
+    "type": "object"
+   },
+   "name": "propose",
+   "output": null
+  },
+  {
+   "description": "The reading queue: unread papers (and papers read ones cite but the KB lacks), each with its score breakdown and a plain-language why.",
+   "input": {
+    "properties": {
+     "n": {
+      "default": 20,
+      "title": "N",
+      "type": "integer"
+     }
+    },
+    "title": "queueArguments",
+    "type": "object"
+   },
+   "name": "queue",
+   "output": null
+  },
+  {
+   "description": "Lexical FTS5 search with registry alias expansion over papers, concepts, challenges, claims, and full-text chunks. Returns ids, labels, snippets, scores, and the section of a full-text hit.",
+   "input": {
+    "properties": {
+     "kind": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "title": "Kind"
+     },
+     "limit": {
+      "default": 20,
+      "title": "Limit",
+      "type": "integer"
+     },
+     "query": {
+      "title": "Query",
+      "type": "string"
+     }
+    },
+    "required": [
+     "query"
+    ],
+    "title": "searchArguments",
+    "type": "object"
+   },
+   "name": "search",
+   "output": null
+  },
+  {
+   "description": "Read-only SQL (SELECT or WITH) against the index, row-capped at 200. Tables: nodes, edges, claims, authors, paper_authors, venues, external_refs, chunks, nodes_fts, chunks_fts, meta.",
+   "input": {
+    "properties": {
+     "query": {
+      "title": "Query",
+      "type": "string"
+     }
+    },
+    "required": [
+     "query"
+    ],
+    "title": "sqlArguments",
+    "type": "object"
+   },
+   "name": "sql",
+   "output": null
+  },
+  {
+   "description": "Dated events for a concept or challenge: every paper edge into it and every approved proposal that changed it.",
+   "input": {
+    "properties": {
+     "slug": {
+      "title": "Slug",
+      "type": "string"
+     }
+    },
+    "required": [
+     "slug"
+    ],
+    "title": "timelineArguments",
+    "type": "object"
+   },
+   "name": "timeline",
+   "output": null
+  }
+ ]
+}

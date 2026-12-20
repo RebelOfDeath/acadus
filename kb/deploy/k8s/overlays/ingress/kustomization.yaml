@@ -1,0 +1,8 @@
+# The base behind an Ingress (internal-nginx, TLS).
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: hax
+resources:
+  - ../../base
+components:
+  - ../../components/ingress

@@ -1,0 +1,23 @@
+[
+  {
+    "slug": "code-review",
+    "label": "Code review",
+    "aliases": [],
+    "definition": "",
+    "parents": [],
+    "related": [],
+    "first_seen": "2026-10-16",
+    "root": true
+  },
+  {
+    "slug": "pull-request-triage",
+    "label": "Pull request triage",
+    "aliases": [],
+    "definition": "Sorting pull requests before review.",
+    "parents": [
+      "code-review"
+    ],
+    "related": [],
+    "first_seen": "2026-10-16"
+  }
+]

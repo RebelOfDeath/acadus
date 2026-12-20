@@ -1,0 +1,35 @@
+# One knowledge base, running continuously: the web UI on 127.0.0.1:8421 and
+# the MCP server through `docker exec`. Copy this file into the knowledge
+# base folder, create .env next to it (see docs/deployment.md), then run
+#   docker compose up -d --build
+# and open http://127.0.0.1:8421/?token=<ACADUS_WEB_TOKEN> once per browser.
+name: my-kb
+services:
+  kb:
+    build:
+      context: /path/to/acadus-kb        # a checkout of this repository
+      dockerfile: docker/Dockerfile
+    image: acadus-kb:local
+    container_name: my-kb
+    restart: unless-stopped
+    env_file: .env                       # ACADUS_WEB_TOKEN, ANTHROPIC_API_KEY, optionally ANTHROPIC_BASE_URL
+    environment:
+      ACADUS_KB_NAME: "My knowledge base"
+      ACADUS_DISPLAY_ROOT: ~/research/my-kb
+      GIT_AUTHOR_NAME: Your Name
+      GIT_AUTHOR_EMAIL: you@example.com
+      GIT_COMMITTER_NAME: Your Name
+      GIT_COMMITTER_EMAIL: you@example.com
+    volumes:
+      - ./:/kb
+      # Optional: Zotero, read-only, where acadus-kb.toml expects it.
+      - ${HOME}/Zotero:/root/Zotero:ro
+    ports:
+      - "127.0.0.1:8421:8421"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"   # for a model gateway running on the host
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8421/healthz', timeout=5)"]
+      interval: 60s
+      timeout: 10s
+      retries: 3

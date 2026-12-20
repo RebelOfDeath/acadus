@@ -1,0 +1,12 @@
+{
+  "paperId": "acbdbf49f9bc3f151b93d9ca9a06009f4f6eb269",
+  "title": "Evaluating Large Language Models Trained on Code",
+  "authors": [{"name": "Mark Chen"}, {"name": "Jerry Tworek"}, {"name": "Heewoo Jun"}],
+  "year": 2021,
+  "venue": "arXiv.org",
+  "abstract": "We introduce Codex, a GPT language model fine-tuned on publicly available code from GitHub.",
+  "externalIds": {"ArXiv": "2107.03374", "CorpusId": 235755472},
+  "citationCount": 9000,
+  "url": "https://www.semanticscholar.org/paper/acbdbf49f9bc3f151b93d9ca9a06009f4f6eb269",
+  "openAccessPdf": {"url": "https://arxiv.org/pdf/2107.03374"}
+}

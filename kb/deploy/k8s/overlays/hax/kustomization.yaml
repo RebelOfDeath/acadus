@@ -1,0 +1,75 @@
+# The org server for the hax namespace. It composes the base with the choices
+# the platform team makes:
+#
+#   exposure   components/ingress (internal-nginx) or components/gateway
+#              (Gateway API HTTPRoute); keep one, delete the other line
+#   database   components/postgres (Postgres in the namespace) or none, with
+#              ACADUS_DATABASE_URL pointing at a managed instance
+#
+# Before applying, replace the placeholder host acadus-kb.example.org (below and
+# in server.toml), the TLS secret name that goes with it, the image registry, and
+# the controller namespace, and fill in server.toml's client_id and admins.
+# docs/deployment.md has the whole procedure.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: hax
+resources:
+  - ../../base
+components:
+  - ../../components/ingress
+  # - ../../components/gateway
+  - ../../components/postgres
+
+# Replaces the base's server.toml with this directory's.
+configMapGenerator:
+  - name: acadus-kb-config
+    behavior: replace
+    files:
+      - server.toml
+
+images:
+  - name: acadus-kb-server
+    newName: registry.example.org/hax/acadus-kb
+    newTag: "1.1.0"
+
+# A patch whose target matches nothing is skipped, so the ones for the component
+# that is not in use can stay.
+patches:
+  # Ingress: the host, the TLS secret (<app>-<domain with dashes>-tls), and the
+  # namespace of the ingress controller.
+  - target:
+      kind: Ingress
+      name: acadus-kb
+    patch: |-
+      - op: replace
+        path: /spec/rules/0/host
+        value: acadus-kb.hax.example.org
+      - op: replace
+        path: /spec/tls/0/hosts/0
+        value: acadus-kb.hax.example.org
+      - op: replace
+        path: /spec/tls/0/secretName
+        value: acadus-kb-hax-example-org-tls
+  - target:
+      kind: NetworkPolicy
+      name: acadus-kb
+    patch: |-
+      - op: replace
+        path: /spec/ingress/0/from/0/namespaceSelector/matchLabels/kubernetes.io~1metadata.name
+        value: ingress-nginx
+  # Gateway: the host, and the Gateway to attach to.
+  - target:
+      kind: HTTPRoute
+      name: acadus-kb
+    patch: |-
+      - op: replace
+        path: /spec/hostnames/0
+        value: acadus-kb.hax.example.org
+  # Storage: uncomment to pick a storage class.
+  # - target:
+  #     kind: PersistentVolumeClaim
+  #     name: acadus-kb-data
+  #   patch: |-
+  #     - op: add
+  #       path: /spec/storageClassName
+  #       value: standard

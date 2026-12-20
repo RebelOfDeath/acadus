@@ -1,0 +1,978 @@
+{
+  "source": "acadus-exp, fixtures/run-format/exports/<name>.json, key expect.export of each positive case",
+  "acadus_exp_commit": "bcba9de57e4b11017d477c3c472ff0deb496f1f7",
+  "exports": {
+    "project-name-cleaned": {
+      "format": "acadus-run/2",
+      "project": "My-Project-",
+      "producer": {
+        "id": "train",
+        "script": "scripts/train.py",
+        "inputs": [
+          "data/raw.csv"
+        ],
+        "artifacts": [
+          {
+            "id": "fig",
+            "kind": "figure",
+            "path": "out/fig.png"
+          },
+          {
+            "id": "acc",
+            "kind": "value",
+            "path": "res/m.json",
+            "selector": "$.acc",
+            "format": ".1%"
+          }
+        ]
+      },
+      "run": {
+        "run_id": "train-2026-10-31T10-00-00-001",
+        "exit_code": 0,
+        "timestamp": "2026-10-31T10:00:00.001Z",
+        "duration_ms": 8500,
+        "timed_out": false,
+        "cancelled": false,
+        "in_git": true,
+        "runner": "acadus-exp",
+        "state": "finished",
+        "experiment_id": "exp-lr-sweep",
+        "environment_identity": {
+          "kind": "apptainer",
+          "identity": "image=sha256:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+        },
+        "target": {
+          "name": "cluster",
+          "host": {
+            "kind": "ssh"
+          },
+          "scheduler": {
+            "kind": "slurm"
+          },
+          "environment": {
+            "kind": "apptainer"
+          }
+        },
+        "params": {
+          "lr": 0.1
+        },
+        "seed": 7
+      },
+      "fingerprint": {
+        "producerId": "train",
+        "inputsHash": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "outputsHash": {
+          "fig": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "acc": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+        },
+        "producedAtCommit": "0123456789abcdef0123456789abcdef01234567",
+        "producedAtIso": "2026-10-31T10:00:09.700Z",
+        "producedDirty": false,
+        "fingerprintVersion": 2
+      },
+      "tests": [
+        {
+          "kb": null,
+          "idea": "idea-trust-calibration-probe-k3x5q2",
+          "version": 2
+        }
+      ]
+    },
+    "v1-record": {
+      "format": "acadus-run/2",
+      "project": "demo",
+      "producer": {
+        "id": "train",
+        "script": "scripts/train.py",
+        "inputs": [
+          "data/raw.csv"
+        ],
+        "artifacts": [
+          {
+            "id": "fig",
+            "kind": "figure",
+            "path": "out/fig.png"
+          },
+          {
+            "id": "acc",
+            "kind": "value",
+            "path": "res/m.json",
+            "selector": "$.acc",
+            "format": ".1%"
+          }
+        ]
+      },
+      "run": {
+        "run_id": "train-2026-10-30T09-15-00-123",
+        "exit_code": 0,
+        "timestamp": "2026-10-30T09:15:00.123Z",
+        "duration_ms": 4200,
+        "timed_out": false,
+        "cancelled": false,
+        "in_git": true,
+        "runner": "built-in",
+        "state": "finished"
+      },
+      "fingerprint": {
+        "producerId": "train",
+        "inputsHash": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+        "outputsHash": {
+          "fig": "sha256:2222222222222222222222222222222222222222222222222222222222222222",
+          "acc": "sha256:3333333333333333333333333333333333333333333333333333333333333333"
+        },
+        "producedAtCommit": "0123456789abcdef0123456789abcdef01234567",
+        "producedAtIso": "2026-10-30T09:15:04.400Z",
+        "producedDirty": false,
+        "fingerprintVersion": 1
+      },
+      "tests": [
+        {
+          "kb": null,
+          "idea": "idea-trust-calibration-probe-k3x5q2",
+          "version": 2
+        }
+      ]
+    },
+    "v2-backslash-paths": {
+      "format": "acadus-run/2",
+      "project": "demo",
+      "producer": {
+        "id": "train",
+        "script": "scripts/train.py",
+        "inputs": [
+          "data/raw.csv"
+        ],
+        "artifacts": [
+          {
+            "id": "fig",
+            "kind": "figure",
+            "path": "out/fig.png"
+          },
+          {
+            "id": "acc",
+            "kind": "value",
+            "path": "res/m.json",
+            "selector": "$.acc",
+            "format": ".1%"
+          }
+        ]
+      },
+      "run": {
+        "run_id": "train-2026-10-31T10-00-00-001",
+        "exit_code": 0,
+        "timestamp": "2026-10-31T10:00:00.001Z",
+        "duration_ms": 8500,
+        "timed_out": false,
+        "cancelled": false,
+        "in_git": true,
+        "runner": "acadus-exp",
+        "state": "finished",
+        "experiment_id": "exp-lr-sweep",
+        "environment_identity": {
+          "kind": "apptainer",
+          "identity": "image=sha256:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+        },
+        "target": {
+          "name": "cluster",
+          "host": {
+            "kind": "ssh"
+          },
+          "scheduler": {
+            "kind": "slurm"
+          },
+          "environment": {
+            "kind": "apptainer"
+          }
+        },
+        "params": {
+          "lr": 0.1
+        },
+        "seed": 7
+      },
+      "fingerprint": {
+        "producerId": "train",
+        "inputsHash": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "outputsHash": {
+          "fig": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "acc": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+        },
+        "producedAtCommit": "0123456789abcdef0123456789abcdef01234567",
+        "producedAtIso": "2026-10-31T10:00:09.700Z",
+        "producedDirty": false,
+        "fingerprintVersion": 2
+      },
+      "tests": [
+        {
+          "kb": null,
+          "idea": "idea-trust-calibration-probe-k3x5q2",
+          "version": 2
+        }
+      ]
+    },
+    "v2-dirty": {
+      "format": "acadus-run/2",
+      "project": "demo",
+      "producer": {
+        "id": "train",
+        "script": "scripts/train.py",
+        "inputs": [
+          "data/raw.csv"
+        ],
+        "artifacts": [
+          {
+            "id": "fig",
+            "kind": "figure",
+            "path": "out/fig.png"
+          },
+          {
+            "id": "acc",
+            "kind": "value",
+            "path": "res/m.json",
+            "selector": "$.acc",
+            "format": ".1%"
+          }
+        ]
+      },
+      "run": {
+        "run_id": "train-2026-10-31T10-00-00-001",
+        "exit_code": 0,
+        "timestamp": "2026-10-31T10:00:00.001Z",
+        "duration_ms": 8500,
+        "timed_out": false,
+        "cancelled": false,
+        "in_git": true,
+        "runner": "acadus-exp",
+        "state": "finished",
+        "experiment_id": "exp-lr-sweep",
+        "environment_identity": {
+          "kind": "apptainer",
+          "identity": "image=sha256:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+        },
+        "target": {
+          "name": "cluster",
+          "host": {
+            "kind": "ssh"
+          },
+          "scheduler": {
+            "kind": "slurm"
+          },
+          "environment": {
+            "kind": "apptainer"
+          }
+        },
+        "params": {
+          "lr": 0.1
+        },
+        "seed": 7
+      },
+      "fingerprint": {
+        "producerId": "train",
+        "inputsHash": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "outputsHash": {
+          "fig": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "acc": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+        },
+        "producedAtCommit": "0123456789abcdef0123456789abcdef01234567",
+        "producedAtIso": "2026-10-31T10:00:09.700Z",
+        "producedDirty": true,
+        "fingerprintVersion": 2,
+        "patchHash": "sha256:9999999999999999999999999999999999999999999999999999999999999999"
+      },
+      "tests": [
+        {
+          "kb": null,
+          "idea": "idea-trust-calibration-probe-k3x5q2",
+          "version": 2
+        }
+      ]
+    },
+    "v2-env-signature": {
+      "format": "acadus-run/2",
+      "project": "demo",
+      "producer": {
+        "id": "train",
+        "script": "scripts/train.py",
+        "inputs": [
+          "data/raw.csv"
+        ],
+        "artifacts": [
+          {
+            "id": "fig",
+            "kind": "figure",
+            "path": "out/fig.png"
+          },
+          {
+            "id": "acc",
+            "kind": "value",
+            "path": "res/m.json",
+            "selector": "$.acc",
+            "format": ".1%"
+          }
+        ]
+      },
+      "run": {
+        "run_id": "train-2026-10-31T10-00-00-001",
+        "exit_code": 0,
+        "timestamp": "2026-10-31T10:00:00.001Z",
+        "duration_ms": 8500,
+        "env_signature": {
+          "python_version": "3.12.4",
+          "deps_hash": "abc"
+        },
+        "timed_out": false,
+        "cancelled": false,
+        "in_git": true,
+        "runner": "acadus-exp",
+        "state": "finished",
+        "experiment_id": "exp-lr-sweep",
+        "environment_identity": {
+          "kind": "apptainer",
+          "identity": "image=sha256:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+        },
+        "target": {
+          "name": "cluster",
+          "host": {
+            "kind": "ssh"
+          },
+          "scheduler": {
+            "kind": "slurm"
+          },
+          "environment": {
+            "kind": "apptainer"
+          }
+        },
+        "params": {
+          "lr": 0.1
+        },
+        "seed": 7
+      },
+      "fingerprint": {
+        "producerId": "train",
+        "inputsHash": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "outputsHash": {
+          "fig": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "acc": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+        },
+        "producedAtCommit": "0123456789abcdef0123456789abcdef01234567",
+        "producedAtIso": "2026-10-31T10:00:09.700Z",
+        "producedDirty": false,
+        "fingerprintVersion": 2
+      },
+      "tests": [
+        {
+          "kb": null,
+          "idea": "idea-trust-calibration-probe-k3x5q2",
+          "version": 2
+        }
+      ]
+    },
+    "v2-failed": {
+      "format": "acadus-run/2",
+      "project": "demo",
+      "producer": {
+        "id": "train",
+        "script": "scripts/train.py",
+        "inputs": [
+          "data/raw.csv"
+        ],
+        "artifacts": [
+          {
+            "id": "fig",
+            "kind": "figure",
+            "path": "out/fig.png"
+          },
+          {
+            "id": "acc",
+            "kind": "value",
+            "path": "res/m.json",
+            "selector": "$.acc",
+            "format": ".1%"
+          }
+        ]
+      },
+      "run": {
+        "run_id": "train-2026-10-31T10-00-00-001",
+        "exit_code": 1,
+        "timestamp": "2026-10-31T10:00:00.001Z",
+        "duration_ms": 8500,
+        "timed_out": false,
+        "cancelled": false,
+        "in_git": true,
+        "runner": "acadus-exp",
+        "state": "failed",
+        "experiment_id": "exp-lr-sweep",
+        "environment_identity": {
+          "kind": "apptainer",
+          "identity": "image=sha256:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+        },
+        "target": {
+          "name": "cluster",
+          "host": {
+            "kind": "ssh"
+          },
+          "scheduler": {
+            "kind": "slurm"
+          },
+          "environment": {
+            "kind": "apptainer"
+          }
+        },
+        "params": {
+          "lr": 0.1
+        },
+        "seed": 7
+      },
+      "fingerprint": {
+        "producerId": "train",
+        "inputsHash": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "outputsHash": {
+          "fig": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "acc": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+        },
+        "producedAtCommit": "0123456789abcdef0123456789abcdef01234567",
+        "producedAtIso": "2026-10-31T10:00:09.700Z",
+        "producedDirty": false,
+        "fingerprintVersion": 2
+      },
+      "tests": [
+        {
+          "kb": null,
+          "idea": "idea-trust-calibration-probe-k3x5q2",
+          "version": 2
+        }
+      ]
+    },
+    "v2-no-git-dirty-no-commit": {
+      "format": "acadus-run/2",
+      "project": "demo",
+      "producer": {
+        "id": "train",
+        "script": "scripts/train.py",
+        "inputs": [
+          "data/raw.csv"
+        ],
+        "artifacts": [
+          {
+            "id": "fig",
+            "kind": "figure",
+            "path": "out/fig.png"
+          },
+          {
+            "id": "acc",
+            "kind": "value",
+            "path": "res/m.json",
+            "selector": "$.acc",
+            "format": ".1%"
+          }
+        ]
+      },
+      "run": {
+        "run_id": "train-2026-10-31T10-00-00-001",
+        "exit_code": 0,
+        "timestamp": "2026-10-31T10:00:00.001Z",
+        "duration_ms": 8500,
+        "timed_out": false,
+        "cancelled": false,
+        "in_git": true,
+        "runner": "acadus-exp",
+        "state": "finished",
+        "experiment_id": "exp-lr-sweep",
+        "environment_identity": {
+          "kind": "apptainer",
+          "identity": "image=sha256:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+        },
+        "target": {
+          "name": "cluster",
+          "host": {
+            "kind": "ssh"
+          },
+          "scheduler": {
+            "kind": "slurm"
+          },
+          "environment": {
+            "kind": "apptainer"
+          }
+        },
+        "params": {
+          "lr": 0.1
+        },
+        "seed": 7
+      },
+      "fingerprint": {
+        "producerId": "train",
+        "inputsHash": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "outputsHash": {
+          "fig": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "acc": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+        },
+        "producedAtCommit": null,
+        "producedAtIso": "2026-10-31T10:00:09.700Z",
+        "producedDirty": true,
+        "fingerprintVersion": 2
+      },
+      "tests": [
+        {
+          "kb": null,
+          "idea": "idea-trust-calibration-probe-k3x5q2",
+          "version": 2
+        }
+      ]
+    },
+    "v2-not-in-git": {
+      "format": "acadus-run/2",
+      "project": "demo",
+      "producer": {
+        "id": "train",
+        "script": "scripts/train.py",
+        "inputs": [
+          "data/raw.csv"
+        ],
+        "artifacts": [
+          {
+            "id": "fig",
+            "kind": "figure",
+            "path": "out/fig.png"
+          },
+          {
+            "id": "acc",
+            "kind": "value",
+            "path": "res/m.json",
+            "selector": "$.acc",
+            "format": ".1%"
+          }
+        ]
+      },
+      "run": {
+        "run_id": "train-2026-10-31T10-00-00-001",
+        "exit_code": 0,
+        "timestamp": "2026-10-31T10:00:00.001Z",
+        "duration_ms": 8500,
+        "timed_out": false,
+        "cancelled": false,
+        "in_git": false,
+        "runner": "acadus-exp",
+        "state": "finished",
+        "experiment_id": "exp-lr-sweep",
+        "environment_identity": {
+          "kind": "apptainer",
+          "identity": "image=sha256:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+        },
+        "target": {
+          "name": "cluster",
+          "host": {
+            "kind": "ssh"
+          },
+          "scheduler": {
+            "kind": "slurm"
+          },
+          "environment": {
+            "kind": "apptainer"
+          }
+        },
+        "params": {
+          "lr": 0.1
+        },
+        "seed": 7
+      },
+      "fingerprint": {
+        "producerId": "train",
+        "inputsHash": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "outputsHash": {
+          "fig": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "acc": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+        },
+        "producedAtCommit": null,
+        "producedAtIso": "2026-10-31T10:00:09.700Z",
+        "producedDirty": false,
+        "fingerprintVersion": 2
+      },
+      "tests": [
+        {
+          "kb": null,
+          "idea": "idea-trust-calibration-probe-k3x5q2",
+          "version": 2
+        }
+      ]
+    },
+    "v2-remote": {
+      "format": "acadus-run/2",
+      "project": "demo",
+      "producer": {
+        "id": "train",
+        "script": "scripts/train.py",
+        "inputs": [
+          "data/raw.csv"
+        ],
+        "artifacts": [
+          {
+            "id": "fig",
+            "kind": "figure",
+            "path": "out/fig.png"
+          },
+          {
+            "id": "acc",
+            "kind": "value",
+            "path": "res/m.json",
+            "selector": "$.acc",
+            "format": ".1%"
+          }
+        ]
+      },
+      "run": {
+        "run_id": "train-2026-10-31T10-00-00-001",
+        "exit_code": 0,
+        "timestamp": "2026-10-31T10:00:00.001Z",
+        "duration_ms": 8500,
+        "timed_out": false,
+        "cancelled": false,
+        "in_git": true,
+        "runner": "acadus-exp",
+        "state": "finished",
+        "experiment_id": "exp-lr-sweep",
+        "environment_identity": {
+          "kind": "apptainer",
+          "identity": "image=sha256:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+        },
+        "target": {
+          "name": "cluster",
+          "host": {
+            "kind": "ssh"
+          },
+          "scheduler": {
+            "kind": "slurm"
+          },
+          "environment": {
+            "kind": "apptainer"
+          }
+        },
+        "params": {
+          "lr": 0.1
+        },
+        "seed": 7
+      },
+      "fingerprint": {
+        "producerId": "train",
+        "inputsHash": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "outputsHash": {
+          "fig": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "acc": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+        },
+        "producedAtCommit": "0123456789abcdef0123456789abcdef01234567",
+        "producedAtIso": "2026-10-31T10:00:09.700Z",
+        "producedDirty": false,
+        "fingerprintVersion": 2
+      },
+      "tests": [
+        {
+          "kb": null,
+          "idea": "idea-trust-calibration-probe-k3x5q2",
+          "version": 2
+        }
+      ]
+    },
+    "v2-repo-root-escaping": {
+      "format": "acadus-run/2",
+      "project": "demo",
+      "producer": {
+        "id": "train",
+        "script": "scripts/train.py",
+        "inputs": [
+          "data/raw.csv"
+        ],
+        "artifacts": [
+          {
+            "id": "fig",
+            "kind": "figure",
+            "path": "out/fig.png"
+          },
+          {
+            "id": "acc",
+            "kind": "value",
+            "path": "res/m.json",
+            "selector": "$.acc",
+            "format": ".1%"
+          }
+        ]
+      },
+      "run": {
+        "run_id": "train-2026-10-31T10-00-00-001",
+        "exit_code": 0,
+        "timestamp": "2026-10-31T10:00:00.001Z",
+        "duration_ms": 8500,
+        "timed_out": false,
+        "cancelled": false,
+        "in_git": true,
+        "runner": "acadus-exp",
+        "state": "finished",
+        "experiment_id": "exp-lr-sweep",
+        "environment_identity": {
+          "kind": "apptainer",
+          "identity": "image=sha256:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+        },
+        "target": {
+          "name": "cluster",
+          "host": {
+            "kind": "ssh"
+          },
+          "scheduler": {
+            "kind": "slurm"
+          },
+          "environment": {
+            "kind": "apptainer"
+          }
+        },
+        "params": {
+          "lr": 0.1
+        },
+        "seed": 7
+      },
+      "fingerprint": {
+        "producerId": "train",
+        "inputsHash": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "outputsHash": {
+          "fig": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "acc": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+        },
+        "producedAtCommit": "0123456789abcdef0123456789abcdef01234567",
+        "producedAtIso": "2026-10-31T10:00:09.700Z",
+        "producedDirty": false,
+        "fingerprintVersion": 2
+      },
+      "tests": [
+        {
+          "kb": null,
+          "idea": "idea-trust-calibration-probe-k3x5q2",
+          "version": 2
+        }
+      ]
+    },
+    "v2-repo-root": {
+      "format": "acadus-run/2",
+      "project": "demo",
+      "producer": {
+        "id": "train",
+        "script": "scripts/train.py",
+        "inputs": [
+          "data/raw.csv"
+        ],
+        "artifacts": [
+          {
+            "id": "fig",
+            "kind": "figure",
+            "path": "out/fig.png"
+          },
+          {
+            "id": "acc",
+            "kind": "value",
+            "path": "res/m.json",
+            "selector": "$.acc",
+            "format": ".1%"
+          }
+        ]
+      },
+      "run": {
+        "run_id": "train-2026-10-31T10-00-00-001",
+        "exit_code": 0,
+        "timestamp": "2026-10-31T10:00:00.001Z",
+        "duration_ms": 8500,
+        "timed_out": false,
+        "cancelled": false,
+        "in_git": true,
+        "repo": "sub/repo",
+        "runner": "acadus-exp",
+        "state": "finished",
+        "experiment_id": "exp-lr-sweep",
+        "environment_identity": {
+          "kind": "apptainer",
+          "identity": "image=sha256:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+        },
+        "target": {
+          "name": "cluster",
+          "host": {
+            "kind": "ssh"
+          },
+          "scheduler": {
+            "kind": "slurm"
+          },
+          "environment": {
+            "kind": "apptainer"
+          }
+        },
+        "params": {
+          "lr": 0.1
+        },
+        "seed": 7
+      },
+      "fingerprint": {
+        "producerId": "train",
+        "inputsHash": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "outputsHash": {
+          "fig": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "acc": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+        },
+        "producedAtCommit": "0123456789abcdef0123456789abcdef01234567",
+        "producedAtIso": "2026-10-31T10:00:09.700Z",
+        "producedDirty": false,
+        "fingerprintVersion": 2
+      },
+      "tests": [
+        {
+          "kb": null,
+          "idea": "idea-trust-calibration-probe-k3x5q2",
+          "version": 2
+        }
+      ]
+    },
+    "v2-undeclared-output-dropped": {
+      "format": "acadus-run/2",
+      "project": "demo",
+      "producer": {
+        "id": "train",
+        "script": "scripts/train.py",
+        "inputs": [
+          "data/raw.csv"
+        ],
+        "artifacts": [
+          {
+            "id": "fig",
+            "kind": "figure",
+            "path": "out/fig.png"
+          },
+          {
+            "id": "acc",
+            "kind": "value",
+            "path": "res/m.json",
+            "selector": "$.acc",
+            "format": ".1%"
+          }
+        ]
+      },
+      "run": {
+        "run_id": "train-2026-10-31T10-00-00-001",
+        "exit_code": 0,
+        "timestamp": "2026-10-31T10:00:00.001Z",
+        "duration_ms": 8500,
+        "timed_out": false,
+        "cancelled": false,
+        "in_git": true,
+        "runner": "acadus-exp",
+        "state": "finished",
+        "experiment_id": "exp-lr-sweep",
+        "environment_identity": {
+          "kind": "apptainer",
+          "identity": "image=sha256:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+        },
+        "target": {
+          "name": "cluster",
+          "host": {
+            "kind": "ssh"
+          },
+          "scheduler": {
+            "kind": "slurm"
+          },
+          "environment": {
+            "kind": "apptainer"
+          }
+        },
+        "params": {
+          "lr": 0.1
+        },
+        "seed": 7
+      },
+      "fingerprint": {
+        "producerId": "train",
+        "inputsHash": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "outputsHash": {
+          "fig": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+        },
+        "producedAtCommit": "0123456789abcdef0123456789abcdef01234567",
+        "producedAtIso": "2026-10-31T10:00:09.700Z",
+        "producedDirty": false,
+        "fingerprintVersion": 2
+      },
+      "tests": [
+        {
+          "kb": null,
+          "idea": "idea-trust-calibration-probe-k3x5q2",
+          "version": 2
+        }
+      ]
+    },
+    "v2-uppercase-commit": {
+      "format": "acadus-run/2",
+      "project": "demo",
+      "producer": {
+        "id": "train",
+        "script": "scripts/train.py",
+        "inputs": [
+          "data/raw.csv"
+        ],
+        "artifacts": [
+          {
+            "id": "fig",
+            "kind": "figure",
+            "path": "out/fig.png"
+          },
+          {
+            "id": "acc",
+            "kind": "value",
+            "path": "res/m.json",
+            "selector": "$.acc",
+            "format": ".1%"
+          }
+        ]
+      },
+      "run": {
+        "run_id": "train-2026-10-31T10-00-00-001",
+        "exit_code": 0,
+        "timestamp": "2026-10-31T10:00:00.001Z",
+        "duration_ms": 8500,
+        "timed_out": false,
+        "cancelled": false,
+        "in_git": true,
+        "runner": "acadus-exp",
+        "state": "finished",
+        "experiment_id": "exp-lr-sweep",
+        "environment_identity": {
+          "kind": "apptainer",
+          "identity": "image=sha256:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+        },
+        "target": {
+          "name": "cluster",
+          "host": {
+            "kind": "ssh"
+          },
+          "scheduler": {
+            "kind": "slurm"
+          },
+          "environment": {
+            "kind": "apptainer"
+          }
+        },
+        "params": {
+          "lr": 0.1
+        },
+        "seed": 7
+      },
+      "fingerprint": {
+        "producerId": "train",
+        "inputsHash": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "outputsHash": {
+          "fig": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "acc": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+        },
+        "producedAtCommit": "0123456789abcdef0123456789abcdef01234567",
+        "producedAtIso": "2026-10-31T10:00:09.700Z",
+        "producedDirty": false,
+        "fingerprintVersion": 2
+      },
+      "tests": [
+        {
+          "kb": null,
+          "idea": "idea-trust-calibration-probe-k3x5q2",
+          "version": 2
+        }
+      ]
+    }
+  }
+}

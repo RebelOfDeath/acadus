@@ -1,0 +1,25 @@
+{
+  "name": "acadus-kb",
+  "displayName": "acadus-kb",
+  "version": "2.1.0",
+  "description": "Answer from your research paper knowledge base: the acadus-kb MCP server and the skill that teaches Claude to use it.",
+  "author": { "name": "JetBrains Research" },
+  "repository": "https://github.com/JetBrains-Research/acadus-kb",
+  "license": "MIT",
+  "keywords": ["research", "papers", "knowledge-graph", "mcp"],
+  "userConfig": {
+    "kb_path": {
+      "type": "directory",
+      "title": "Knowledge base",
+      "description": "The folder that holds acadus-kb.toml. acadus-kb must be installed and on PATH.",
+      "required": true
+    }
+  },
+  "mcpServers": {
+    "acadus-kb": {
+      "command": "acadus-kb",
+      "args": ["serve", "mcp"],
+      "env": { "ACADUS_KB_ROOT": "${user_config.kb_path}" }
+    }
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "memo.schema.json",
+  "title": "Memo",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["memo_id", "title", "status", "concept"],
+  "properties": {
+    "memo_id": { "type": "string", "pattern": "^memo-[a-z0-9-]+$" },
+    "title": { "type": "string", "minLength": 1 },
+    "status": { "enum": ["open", "retired"] },
+    "concept": { "type": "string" }
+  }
+}

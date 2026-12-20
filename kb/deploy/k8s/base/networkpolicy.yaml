@@ -1,0 +1,56 @@
+# Ingress: only the ingress controller's (or gateway's) namespace reaches the
+# pod, on the server port. Each overlay that exposes the server sets the
+# namespace name below; the placeholder here matches nothing real.
+# Egress: DNS, the database, and HTTPS (Google sign-in, the model endpoint,
+# GitHub for git export). The database rule allows 5432 inside the namespace
+# (the postgres overlay) and to private addresses (a managed instance); narrow
+# the CIDR to the instance's address in your overlay.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: acadus-kb
+  labels:
+    app.kubernetes.io/name: acadus-kb
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: acadus-kb
+      app.kubernetes.io/component: server
+  policyTypes:
+    - Ingress
+    - Egress
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: INGRESS_CONTROLLER_NAMESPACE
+      ports:
+        - protocol: TCP
+          port: 8480
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+        - ipBlock:
+            cidr: 169.254.20.10/32            # NodeLocal DNSCache, where the cluster runs it
+      ports:
+        - protocol: UDP
+          port: 53
+        - protocol: TCP
+          port: 53
+    - to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: acadus-kb-postgres
+        - ipBlock:
+            cidr: 10.0.0.0/8
+      ports:
+        - protocol: TCP
+          port: 5432
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+      ports:
+        - protocol: TCP
+          port: 443

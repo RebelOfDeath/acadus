@@ -1,0 +1,37 @@
+# Do not add a second Ingress on this host with the same name (a second one,
+# for example for oauth2-proxy paths, needs its own metadata.name).
+#
+# The TLS secret is named <app>-<domain with dashes>-tls and is issued by
+# cert-manager through the cluster issuer annotation. An internal-nginx host can
+# only be certified with a dns01 challenge (an Issuer in the namespace, or a CNAME
+# for _acme-challenge into the platform team's zone); ask the platform team which.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: acadus-kb
+  labels:
+    app.kubernetes.io/name: acadus-kb
+  annotations:
+    cert-manager.io/cluster-issuer: letsencrypt-prod
+    # Ask answers and job logs stream for minutes; uploads to the Drop page can reach 80 MB.
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "1800"
+    nginx.ingress.kubernetes.io/proxy-send-timeout: "1800"
+    nginx.ingress.kubernetes.io/proxy-body-size: 80m
+    nginx.ingress.kubernetes.io/proxy-buffering: "off"
+spec:
+  ingressClassName: internal-nginx
+  tls:
+    - secretName: acadus-kb-example-org-tls
+      hosts:
+        - acadus-kb.example.org
+  rules:
+    - host: acadus-kb.example.org
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: acadus-kb
+                port:
+                  number: 80
