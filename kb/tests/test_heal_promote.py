@@ -227,7 +227,9 @@ def test_agent_install_copies_the_skill(kb, monkeypatch, tmp_path):
 
 
 def test_skill_sql_reference_matches_the_docs():
-    assert (ROOT / "skills/acadus-kb/references/sql.md").read_text() == (ROOT / "docs/queries.md").read_text()
+    page = (ROOT.parent / "docs/agents/kb/queries.md").read_text()
+    body = page.split("\n---\n\n", 1)[1]        # the page without its front matter
+    assert (ROOT / "skills/acadus-kb/references/sql.md").read_text() == "# Querying the index\n\n" + body
 
 
 def test_web_pending_source_and_heal_endpoints(kb, run):

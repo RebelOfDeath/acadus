@@ -1,4 +1,4 @@
-"""docs/cli.md matches the command line: every command, flag, JSON key, and failure code the code has is in the page."""
+"""docs/agents/exp/cli.md matches the command line: every command, flag, JSON key, and failure code the code has is in the page."""
 import argparse
 import glob
 import json
@@ -9,7 +9,8 @@ from acadus_exp import cli
 from test_run_commands import run_cli
 
 ROOT = Path(__file__).resolve().parent.parent
-CLI_MD = (ROOT / "docs" / "cli.md").read_text(encoding="utf-8")
+DOCS = ROOT.parent / "docs" / "agents" / "exp"
+CLI_MD = (DOCS / "cli.md").read_text(encoding="utf-8")
 GLOBAL_FLAGS = {"--project", "--quiet", "--version", "--help"}
 
 
@@ -72,7 +73,7 @@ def test_the_global_flags_exist_in_the_parser():
 
 
 def test_every_failure_code_in_the_source_is_documented():
-    docs = "".join(Path(f).read_text(encoding="utf-8") for f in glob.glob(str(ROOT / "docs" / "*.md")))
+    docs = "".join(Path(f).read_text(encoding="utf-8") for f in glob.glob(str(DOCS / "*.md")))
     codes = set()
     for path in glob.glob(str(ROOT / "src" / "acadus_exp" / "**" / "*.py"), recursive=True):
         text = Path(path).read_text(encoding="utf-8")

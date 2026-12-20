@@ -37,7 +37,7 @@ producers:
         kb: kb-01jb3k9x4q8m2r7t5v6w0y1z2a   # optional
 ```
 
-`idea` is the idea's id in the knowledge base. `version` is the version the producer's runs test. `kb` is the knowledge base's id as `acadus-kb id` prints it, and with it acadus-kb refuses to record a run in a different knowledge base by mistake. The declaration is optional. A producer without one exports an empty list, and you name the idea version when you record the result. A malformed entry is reported as a manifest problem and skipped, like other manifest fields. The field rules are in [Manifest](../manuscript/manifest.md#producer-fields).
+`idea` is the idea's id in the knowledge base. `version` is the version the producer's runs test. `kb` is the knowledge base's id as `acadus-kb id` prints it, and with it acadus-kb refuses to record a run in a different knowledge base by mistake. The declaration is optional. A producer without one exports an empty list, and you name the idea version when you record the result. A malformed entry is reported as a manifest problem and skipped, like other manifest fields. The field rules are in [Manifest](../manuscript/manifest.md#producer-keys).
 
 ## Exporting a run
 

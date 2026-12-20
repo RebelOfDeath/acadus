@@ -373,8 +373,8 @@ project's own), by version 1's rule:
   64 hex digits; absent before the first commit.
 - The tree is dirty when `git status --porcelain=v1 --untracked-files=no` shows
   any line, or when one of the producer's own files is untracked, ignored, or
-  changed: `git status --porcelain=v1 --untracked-files=all --ignored -- <own
-  files>` shows a line. The own files are the script, the inputs (globs as
+  changed: `git status --porcelain=v1 --untracked-files=all --ignored -- <own files>`
+  shows a line. The own files are the script, the inputs (globs as
   `:(glob)` pathspecs), and the arguments that name existing files, each as a
   `:(literal)` pathspec relative to the repository root, left out when outside
   it. Every git call uses `--no-optional-locks`.

@@ -374,7 +374,7 @@ acadus-exp agent uninstall claude|codex [--scope ...] [--name NAME] [--dry-run]
 ```
 
 `install` runs `claude mcp add` (scope `user` by default; `project` writes `.mcp.json`, `local` is private to this
-directory) or `codex mcp add` (which always writes `~/.codex/config.toml`) for `python -m acadus_exp --project
-ROOT serve mcp`, after removing a registration of the same name. `--dry-run` prints the commands and runs
+directory) or `codex mcp add` (which always writes `~/.codex/config.toml`) for
+`python -m acadus_exp --project ROOT serve mcp`, after removing a registration of the same name. `--dry-run` prints the commands and runs
 nothing. The result is `{"status": "success" | "partial", "agent", "scope", "server", "command", "steps"}`;
 `partial` means the agent's CLI is missing or failed, and `steps` holds the command to run yourself.

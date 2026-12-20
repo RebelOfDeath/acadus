@@ -310,7 +310,7 @@ acadus-exp experiment export ID [--outcome supports|contradicts|mixed|inconclusi
 
 Writes, in `.acadus/exports/<id>/` (or `--out`):
 
-- `<run id>.json`, the export of each finished run ([Run format](run-format.md#the-export)),
+- `<run id>.json`, the export of each finished run ([Run format](run-format.md#the-acadus-run2-export)),
 - `<aggregate run id>.json`, the export of the aggregate record (listed in the bundle, not cited),
 - `bundle.json`, which lists the runs (file, configuration, seed, params), the runs left out and their
   states, the aggregate (path, run id, export file, and its numbers), the experiment id, `tests`, the
@@ -346,7 +346,7 @@ Limits that acadus-kb sets for one result, checked before anything is written:
 Only finished runs are exported, so no `--allow-failed-runs` is needed. An experiment with unfinished
 planned runs is refused with `code: experiment-incomplete`; `--allow-incomplete` exports the finished
 ones and lists the others under `excluded`. A run that cannot be exported (no fingerprint, no commit on
-a clean tree) is refused with the code of [Run format](run-format.md#the-export).
+a clean tree) is refused with the code of [Run format](run-format.md#the-acadus-run2-export).
 
 Each run export carries `run.implementation` when an [implementation record](implementations.md) is
 behind the producer.

@@ -152,6 +152,12 @@ def test_every_page_has_front_matter(page):
     assert ": " not in values["description"], "a colon and space in the description breaks YAML"
 
 
+def test_the_index_links_every_page():
+    index = read(DOCS / "index.md")
+    missing = [str(p.relative_to(DOCS)) for p in DOC_PAGES if p.name != "index.md" and p.relative_to(DOCS).as_posix() not in index]
+    assert not missing, f"docs/agents/index.md does not link: {missing}"
+
+
 # Prose -------------------------------------------------------------------------------
 
 DASHES = ("—", "–")
