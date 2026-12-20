@@ -663,6 +663,11 @@
         "category": "Acadus"
       },
       {
+        "command": "acadus.checkCitations",
+        "title": "Check Citations",
+        "category": "Acadus"
+      },
+      {
         "command": "acadus.searchZoteroLibrary",
         "title": "Zotero Library…",
         "category": "Acadus"
@@ -1274,6 +1279,10 @@
           "when": "editorLangId == latex"
         },
         {
+          "command": "acadus.checkCitations",
+          "when": "acadus.hasManifest"
+        },
+        {
           "command": "acadus.searchZoteroLibrary",
           "when": "acadus.hasManifest"
         },
@@ -1839,6 +1848,11 @@
           "group": "3_manuscript@2"
         },
         {
+          "command": "acadus.checkCitations",
+          "when": "acadus.hasManifest",
+          "group": "3_manuscript@3"
+        },
+        {
           "command": "acadus.searchZoteroLibrary",
           "when": "acadus.hasManifest",
           "group": "4_literature@1"
@@ -1990,6 +2004,10 @@
         {
           "command": "acadus.regenerateAllStale",
           "group": "2_results@1"
+        },
+        {
+          "command": "acadus.checkCitations",
+          "group": "2_results@2"
         }
       ],
       "webview/context": [
