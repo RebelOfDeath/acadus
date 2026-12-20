@@ -104,6 +104,7 @@ Every PyCharm action id maps to a VS Code command id (the title is the same unle
 | Register as Producer | `Acadus.RegisterProducer` | `acadus.registerProducer` |
 | Bind as Figure | `Acadus.BindFigure` | `acadus.bindFigure` |
 | Toggle Bold, Italic, Underline, Link | `Acadus.ToggleBold`, `Acadus.ToggleItalic`, `Acadus.ToggleUnderline`, `Acadus.ToggleLink` | `acadus.toggleBold`, `acadus.toggleItalic`, `acadus.toggleUnderline`, `acadus.toggleLink` |
+| Check Citations | `Acadus.CheckCitations` | `acadus.checkCitations` |
 | Zotero Library... | `Acadus.SearchZoteroLibrary` | `acadus.searchZoteroLibrary` |
 | Open Knowledge Base | `Acadus.KnowledgeBase.Open` | `acadus.knowledgeBase.open` |
 | Set Up Literature Knowledge Base... | `Acadus.KnowledgeBase.SetUp` | `acadus.knowledgeBase.setUp` |

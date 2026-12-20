@@ -315,7 +315,7 @@ The PyCharm **Test connection** button and **Acadus: Test Zotero Connection** (V
 
 | Setting | PyCharm label (group **Literature Knowledge Base**) | VS Code key | Default | Scope | Meaning |
 |---|---|---|---|---|---|
-| acadus-kb executable | **acadus-kb executable** | `acadus.knowledgeBase.executablePath` | `acadus-kb` | IDE / machine-overridable, restricted | The acadus-kb CLI. A bare name is looked up on `PATH` and in `~/.local/bin` |
+| acadus-kb executable | **acadus-kb executable** | `acadus.knowledgeBase.executablePath` | `acadus-kb` | IDE / machine-overridable, restricted | The acadus-kb CLI. A bare name is looked up on `PATH` and in `~/.local/bin`. Check Citations and the tool `acadus_check_citations` run this program, whatever the connection, and need version 2.1.0 or later ([Check Citations](../manuscript/references-and-zotero.md#check-citations)) |
 | Budget | **Budget per sync or add (USD):** | `acadus.knowledgeBase.budgetUsd` | `5` (above 0) | IDE / user | The most one knowledge base sync or add may spend on model calls. Agents can lower it for a run, never raise it |
 | External knowledge base | **External knowledge base:** | `acadus.knowledgeBase.externalPath` | empty | project / machine-overridable | Absolute path of a knowledge base outside the project, for you only. Empty uses the in-project folder, `acadus.knowledge-base.path` in `acadus.conf` |
 | Connection | **Connection:** `Local folder`, `Command (Docker, SSH)`, `Server` | `acadus.knowledgeBase.connection` (`folder`, `command`, `server`) | `folder` | project / folder | How the project reaches its knowledge base. See [Knowledge base](knowledge-base.md) |
