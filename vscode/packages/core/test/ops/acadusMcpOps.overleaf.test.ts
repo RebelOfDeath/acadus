@@ -210,6 +210,62 @@ describe('AcadusMcpOpsTest (Overleaf)', () => {
     expect(await t.read('a.tex')).toBe('');
   });
 
+  it('binary conflicts are reported without content and resolved by keep_local or take_overleaf (OVL-10)', async () => {
+    const t = await setup();
+    const remoteBytes = Buffer.from([0x89, 0x50, 0, 0xff, 2]);
+    const localBytes = Buffer.from([0x89, 0x50, 0, 0xfe, 1]);
+    await t.remote.commit({ 'a.png': Buffer.from([0, 1]), 'b.png': Buffer.from([0, 2]) });
+    await t.ops.pull();
+    await t.remote.commit({ 'a.png': remoteBytes, 'b.png': remoteBytes });
+    await writeFile(t.paper('a.png'), localBytes);
+    await writeFile(t.paper('b.png'), localBytes);
+    const pulled = await t.ops.pull();
+    expectResultShape('acadus_overleaf_pull', pulled);
+    expect(pulled.conflicts).toEqual([
+      {
+        path: 'a.png',
+        existsLocally: true,
+        existsOnOverleaf: true,
+        binary: true,
+        overleafCopy: 'a.overleaf.png',
+      },
+      {
+        path: 'b.png',
+        existsLocally: true,
+        existsOnOverleaf: true,
+        binary: true,
+        overleafCopy: 'b.overleaf.png',
+      },
+    ]);
+    const shown = t.ops.showConflict('a.png');
+    expectResultShape('acadus_overleaf_show_conflict', shown);
+    expect(shown).toEqual({
+      path: 'a.png',
+      localContent: null,
+      overleafContent: null,
+      binary: true,
+      localSize: 5,
+      overleafSize: 5,
+      overleafCopy: 'a.overleaf.png',
+    });
+    expect(
+      (await toolFailure(() => t.ops.resolve([{ path: 'a.png', action: 'custom', content: 'x' }])))
+        .message,
+    ).toContain('binary file');
+    const report = await t.ops.resolve([
+      { path: 'a.png', action: 'keep_local' },
+      { path: 'b.png', action: 'take_overleaf' },
+    ]);
+    expect(report.remainingConflicts).toEqual([]);
+    expect((await readFile(t.paper('a.png'))).equals(localBytes)).toBe(true);
+    expect((await readFile(t.paper('b.png'))).equals(remoteBytes)).toBe(true);
+    expect(await t.exists(t.paper('a.overleaf.png'))).toBe(false);
+    expect(await t.exists(t.paper('b.overleaf.png'))).toBe(false);
+    expect((await t.ops.push()).conflicts).toEqual([]);
+    expect((await t.remote.readBytes('a.png'))!.equals(localBytes)).toBe(true);
+    expect((await t.remote.readBytes('b.png'))!.equals(remoteBytes)).toBe(true);
+  });
+
   it('show_conflict returns both sides with null for a missing one, and refuses an unknown path', async () => {
     const t = await setup();
     t.session.setOverleafConflicts([

@@ -4742,6 +4742,51 @@
           "nullable": true,
           "optional": false,
           "default": null
+        },
+        {
+          "name": "binary",
+          "kotlinType": "Boolean?",
+          "jsonSchemaType": "boolean",
+          "schema": {
+            "type": "boolean"
+          },
+          "nullable": true,
+          "optional": true,
+          "default": null,
+          "description": "Set only for a binary file: both contents are then null and only the sizes are known."
+        },
+        {
+          "name": "localSize",
+          "kotlinType": "Long?",
+          "jsonSchemaType": "integer",
+          "schema": {
+            "type": "integer"
+          },
+          "nullable": true,
+          "optional": true,
+          "default": null
+        },
+        {
+          "name": "overleafSize",
+          "kotlinType": "Long?",
+          "jsonSchemaType": "integer",
+          "schema": {
+            "type": "integer"
+          },
+          "nullable": true,
+          "optional": true,
+          "default": null
+        },
+        {
+          "name": "overleafCopy",
+          "kotlinType": "String?",
+          "jsonSchemaType": "string",
+          "schema": {
+            "type": "string"
+          },
+          "nullable": true,
+          "optional": true,
+          "default": null
         }
       ],
       "requiresConfirmation": false,
@@ -12358,6 +12403,51 @@
           "nullable": true,
           "optional": false,
           "default": null
+        },
+        {
+          "name": "binary",
+          "kotlinType": "Boolean?",
+          "jsonSchemaType": "boolean",
+          "schema": {
+            "type": "boolean"
+          },
+          "nullable": true,
+          "optional": true,
+          "default": null,
+          "description": "Set only for a binary file: both contents are then null and only the sizes are known."
+        },
+        {
+          "name": "localSize",
+          "kotlinType": "Long?",
+          "jsonSchemaType": "integer",
+          "schema": {
+            "type": "integer"
+          },
+          "nullable": true,
+          "optional": true,
+          "default": null
+        },
+        {
+          "name": "overleafSize",
+          "kotlinType": "Long?",
+          "jsonSchemaType": "integer",
+          "schema": {
+            "type": "integer"
+          },
+          "nullable": true,
+          "optional": true,
+          "default": null
+        },
+        {
+          "name": "overleafCopy",
+          "kotlinType": "String?",
+          "jsonSchemaType": "string",
+          "schema": {
+            "type": "string"
+          },
+          "nullable": true,
+          "optional": true,
+          "default": null
         }
       ]
     },
@@ -12396,6 +12486,30 @@
           "nullable": false,
           "optional": false,
           "default": null
+        },
+        {
+          "name": "binary",
+          "kotlinType": "Boolean?",
+          "jsonSchemaType": "boolean",
+          "schema": {
+            "type": "boolean"
+          },
+          "nullable": true,
+          "optional": true,
+          "default": null,
+          "description": "Set only for a binary file: resolve it with keep_local or take_overleaf, there is no text to merge."
+        },
+        {
+          "name": "overleafCopy",
+          "kotlinType": "String?",
+          "jsonSchemaType": "string",
+          "schema": {
+            "type": "string"
+          },
+          "nullable": true,
+          "optional": true,
+          "default": null,
+          "description": "Binary files only: where the Overleaf bytes were saved next to the local file."
         }
       ]
     },

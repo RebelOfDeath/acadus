@@ -14,9 +14,9 @@ vi.setConfig({ testTimeout: 30_000 });
 const projects = useTempProjects();
 
 // Audit B (rwol), OVL-16: a binary file that changed on both sides is read as text for the review. The review
-// lists it and "never changes" it, but its result is the lossy text, which the write-back stores as the file.
+// lists it and "never changes" it, but its result was the lossy text. A binary conflict is now left out of the text review.
 describe('OVL-16: a conflicting binary file goes through the review unchanged', () => {
-  it.fails('keeps the local bytes of a binary conflict when the user accepts nothing', async () => {
+  it('keeps the local bytes of a binary conflict when the user accepts nothing', async () => {
     const project = await projects.create();
     const remoteDir = await projects.create(undefined, { prefix: 'acadus-remote-' });
     const scratch = await projects.create(undefined, { prefix: 'acadus-scratch-' });

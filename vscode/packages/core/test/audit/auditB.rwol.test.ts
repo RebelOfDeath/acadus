@@ -73,7 +73,7 @@ describe('RWR-06, RWR-09: values that collide with placeholder digits', () => {
 });
 
 describe('OVL-05, OVL-09: remote files outside the manuscript folder when the sync root is widened', () => {
-  it.fails('a remote-only file at the sync root survives a pull and the next push', async () => {
+  it('a remote-only file at the sync root survives a pull and the next push', async () => {
     const project = await projects.create();
     const remoteDir = await projects.create(undefined, { prefix: 'acadus-remote-' });
     const scratch = await projects.create(undefined, { prefix: 'acadus-scratch-' });
@@ -117,7 +117,7 @@ describe('OVL-05, OVL-09: remote files outside the manuscript folder when the sy
     const check = await projects.create(undefined, { prefix: 'acadus-check-' });
     await git(check.dir, 'clone', remoteDir.dir, '.');
     await git(check.dir, 'checkout', '-B', 'main', 'origin/main');
-    // The push mirrors only the manuscript folder and the extras, so the Overleaf copy of README.txt is deleted.
+    // A file that exists on Overleaf and was pulled stays there.
     expect(await readFile(path.join(check.dir, 'README.txt'), 'utf8').catch(() => undefined)).toBe(
       'remote readme',
     );
@@ -125,7 +125,7 @@ describe('OVL-05, OVL-09: remote files outside the manuscript folder when the sy
 });
 
 describe('OVL-04, OVL-09: a push that stopped between staging and commit', () => {
-  it.fails('does not leave every later pull and push failing on a dirty shadow clone', async () => {
+  it('does not leave every later pull and push failing on a dirty shadow clone', async () => {
     const project = await projects.create();
     const remoteDir = await projects.create(undefined, { prefix: 'acadus-remote-' });
     const scratch = await projects.create(undefined, { prefix: 'acadus-scratch-' });
