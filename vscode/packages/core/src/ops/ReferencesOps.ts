@@ -1,8 +1,11 @@
+import type { Operation } from '../contracts/progress';
 import type { AcadusWorkspace } from '../contracts/workspace';
+import { KnowledgeBaseError } from '../kb/errors';
+import { runCitationCheck } from '../kb/CitationCheck';
 import { BibSyncServiceKey } from '../references/BibSyncService';
 import { ZoteroAdapterKey } from '../references/ZoteroAdapter';
 import { PERSONAL_ZOTERO_LIBRARY, type ZoteroItem, type ZoteroLibrary } from '../model/zotero';
-import { relativize, toolError } from './support';
+import { relativize, resolveInProject, toolError } from './support';
 
 /** Kotlin: `ZoteroLibraryInfo`. */
 export interface ZoteroLibraryInfo {
@@ -91,6 +94,20 @@ export interface BibResolution {
   /** keep_current, restore_tracked, remove, or custom (with content). */
   action: string;
   content?: string | null;
+}
+
+/**
+ * What `acadus-kb cite-check --json` printed, unchanged: `status` ("success" or "issues"), the `file` that was
+ * checked, whether the run was `offline`, the `knowledge_base` it also looked in, the `summary` counts, and one
+ * of `entries` per bibliography entry. Kotlin: `CitationCheckResult`.
+ */
+export interface CitationCheckResult {
+  status: string;
+  file: string | null;
+  offline: boolean;
+  knowledge_base: string | null;
+  summary: unknown;
+  entries: unknown;
 }
 
 /** Zotero browsing, and the tracked `.bib` file, as in the Zotero tab. Kotlin: `ReferencesOps`. */
@@ -229,6 +246,43 @@ export class ReferencesOps {
     }
     await this.bib.applyConflictResolutions(results);
     return await this.bibliography();
+  }
+
+  /** The Check Citations command's run, with the report as acadus-kb printed it. Looks in `bibPath` (project-relative) or the manuscript's bibliography. */
+  async checkCitations(
+    bibPath: string | null,
+    offline: boolean,
+    only: readonly string[],
+    operation: Operation,
+  ): Promise<CitationCheckResult> {
+    const bib =
+      bibPath !== null && bibPath.trim() !== ''
+        ? await resolveInProject(this.workspace, bibPath)
+        : undefined;
+    let report;
+    try {
+      ({ report } = await runCitationCheck(
+        this.workspace,
+        {
+          ...(bib !== undefined ? { bib } : {}),
+          offline,
+          only: only.filter((key) => key.trim() !== ''),
+        },
+        operation,
+      ));
+    } catch (error) {
+      if (error instanceof KnowledgeBaseError) toolError(error.message);
+      throw error;
+    }
+    const raw = report.raw;
+    return {
+      status: report.status,
+      file: typeof raw['file'] === 'string' ? raw['file'] : null,
+      offline: report.offline,
+      knowledge_base: typeof raw['knowledge_base'] === 'string' ? raw['knowledge_base'] : null,
+      summary: raw['summary'],
+      entries: raw['entries'],
+    };
   }
 
   private async library(libraryId: string): Promise<ZoteroLibrary> {

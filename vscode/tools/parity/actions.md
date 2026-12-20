@@ -12,6 +12,7 @@ Reference table that `packages/extension/test/unit/packageJson.test.ts` checks t
 | ACT-06 | Propagate from Current Outputs | `Acadus.PropagateFromOutputs` | acadus.propagateFromOutputs | none | E1 |
 | ACT-07 | Register as Producer | `Acadus.RegisterProducer` | acadus.registerProducer | none | E1 |
 | ACT-08 | Acadus: Bind as Figure | `Acadus.BindFigure` | acadus.bindFigure | none | E2 |
+| ACT-09 | Check Citations | `Acadus.CheckCitations` | acadus.checkCitations | none | E1 |
 | ACT-10 | Zotero Library… | `Acadus.SearchZoteroLibrary` | acadus.searchZoteroLibrary | none | E1 |
 | ACT-11 | Open Knowledge Base | `Acadus.KnowledgeBase.Open` | acadus.knowledgeBase.open | none | E1 |
 | ACT-12 | Set Up Literature Knowledge Base… | `Acadus.KnowledgeBase.SetUp` | acadus.knowledgeBase.setUp | none | E1 |

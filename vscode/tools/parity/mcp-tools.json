@@ -1,7 +1,7 @@
 {
   "generatedBy": "tools/parity/extract-mcp-tools.mjs",
   "source": "jetbrains/src/main/kotlin/io/acadus/mcp/*Toolset.kt",
-  "toolCount": 75,
+  "toolCount": 76,
   "toolsetCount": 15,
   "serverAddedParameters": [
     {
@@ -6769,6 +6769,128 @@
       "notes": "Conflicts are recomputed from the .bib file and the tracked entries, not parked in the session."
     },
     {
+      "name": "acadus_check_citations",
+      "toolset": "AcadusReferencesToolset",
+      "sourceFile": "src/main/kotlin/io/acadus/mcp/ReferencesToolset.kt",
+      "kotlinFunction": "checkCitations",
+      "description": "Checks that the entries of the manuscript's .bib file are real papers with the right title, year, authors and venue, with acadus-kb cite-check: each entry is looked up in Crossref, OpenAlex and arXiv and comes back verified, mismatch (with the fields that differ), not_found (with the closest match when there is one) or skipped. Entries also say whether the paper is in the project's knowledge base when one is connected. Returns acadus-kb's JSON report. Needs acadus-kb 2.1.0 or later (uv tool install acadus-kb) and can take a minute for a long bibliography.",
+      "parameters": [
+        {
+          "name": "bibPath",
+          "kotlinType": "String?",
+          "jsonSchemaType": "string",
+          "schema": {
+            "type": "string"
+          },
+          "nullable": true,
+          "optional": true,
+          "default": null,
+          "description": "Project-relative path of the .bib file. Default: the first .bib file the manuscript's root document declares."
+        },
+        {
+          "name": "offline",
+          "kotlinType": "Boolean",
+          "jsonSchemaType": "boolean",
+          "schema": {
+            "type": "boolean"
+          },
+          "nullable": false,
+          "optional": true,
+          "default": false,
+          "description": "Use only the knowledge base and the cache of earlier lookups; no network."
+        },
+        {
+          "name": "only",
+          "kotlinType": "List<String>?",
+          "jsonSchemaType": "array",
+          "schema": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "nullable": true,
+          "optional": true,
+          "default": null,
+          "description": "Check only the entries with these citation keys."
+        }
+      ],
+      "resultType": "CitationCheckResult",
+      "resultSchema": {
+        "type": "object",
+        "$ref": "#/types/CitationCheckResult"
+      },
+      "resultFields": [
+        {
+          "name": "status",
+          "kotlinType": "String",
+          "jsonSchemaType": "string",
+          "schema": {
+            "type": "string"
+          },
+          "nullable": false,
+          "optional": false,
+          "default": null
+        },
+        {
+          "name": "file",
+          "kotlinType": "String?",
+          "jsonSchemaType": "string",
+          "schema": {
+            "type": "string"
+          },
+          "nullable": true,
+          "optional": true,
+          "default": null
+        },
+        {
+          "name": "offline",
+          "kotlinType": "Boolean",
+          "jsonSchemaType": "boolean",
+          "schema": {
+            "type": "boolean"
+          },
+          "nullable": false,
+          "optional": true,
+          "default": false
+        },
+        {
+          "name": "knowledge_base",
+          "kotlinType": "String?",
+          "jsonSchemaType": "string",
+          "schema": {
+            "type": "string"
+          },
+          "nullable": true,
+          "optional": true,
+          "default": null
+        },
+        {
+          "name": "summary",
+          "kotlinType": "JsonElement",
+          "schema": {},
+          "nullable": false,
+          "optional": false,
+          "default": null
+        },
+        {
+          "name": "entries",
+          "kotlinType": "JsonElement",
+          "schema": {},
+          "nullable": false,
+          "optional": false,
+          "default": null
+        }
+      ],
+      "requiresConfirmation": false,
+      "confirmation": null,
+      "respectsBraveMode": false,
+      "proposeApply": null,
+      "mutatesProject": false,
+      "callsModel": false,
+      "notes": "Runs acadus-kb cite-check (2.1.0 or later) and returns its JSON report. Reads the .bib file and looks entries up in Crossref, OpenAlex and arXiv; no model call, no confirmation."
+    },
+    {
       "name": "acadus_regenerate",
       "toolset": "AcadusRegenerationToolset",
       "sourceFile": "src/main/kotlin/io/acadus/mcp/RegenerationToolset.kt",
@@ -9312,6 +9434,71 @@
           "schema": {
             "type": "string"
           },
+          "nullable": false,
+          "optional": false,
+          "default": null
+        }
+      ]
+    },
+    "CitationCheckResult": {
+      "sourceFile": "src/main/kotlin/io/acadus/mcp/ReferencesToolset.kt",
+      "fields": [
+        {
+          "name": "status",
+          "kotlinType": "String",
+          "jsonSchemaType": "string",
+          "schema": {
+            "type": "string"
+          },
+          "nullable": false,
+          "optional": false,
+          "default": null
+        },
+        {
+          "name": "file",
+          "kotlinType": "String?",
+          "jsonSchemaType": "string",
+          "schema": {
+            "type": "string"
+          },
+          "nullable": true,
+          "optional": true,
+          "default": null
+        },
+        {
+          "name": "offline",
+          "kotlinType": "Boolean",
+          "jsonSchemaType": "boolean",
+          "schema": {
+            "type": "boolean"
+          },
+          "nullable": false,
+          "optional": true,
+          "default": false
+        },
+        {
+          "name": "knowledge_base",
+          "kotlinType": "String?",
+          "jsonSchemaType": "string",
+          "schema": {
+            "type": "string"
+          },
+          "nullable": true,
+          "optional": true,
+          "default": null
+        },
+        {
+          "name": "summary",
+          "kotlinType": "JsonElement",
+          "schema": {},
+          "nullable": false,
+          "optional": false,
+          "default": null
+        },
+        {
+          "name": "entries",
+          "kotlinType": "JsonElement",
+          "schema": {},
           "nullable": false,
           "optional": false,
           "default": null

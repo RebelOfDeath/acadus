@@ -24,6 +24,9 @@ export const KB_MIN_VERSION = '1.1.0';
  */
 export const KB_MIN_VERSION_SERVER = '2.0.0';
 
+/** The first version with `cite-check`, which the Check Citations command and the `acadus_check_citations` tool run. */
+export const KB_MIN_VERSION_CITE_CHECK = '2.1.0';
+
 /** What the CLI is called inside a container or on a remote host reached by a command prefix. */
 export const KB_REMOTE_EXECUTABLE = 'acadus-kb';
 
@@ -34,6 +37,7 @@ export const KB_SETUP_TIMEOUT_MS = 120_000;
 export const KB_PULL_TIMEOUT_MS = 10 * 60 * 1000;
 export const KB_PLAN_TIMEOUT_MS = 300_000;
 export const KB_LONG_TIMEOUT_MS = 6 * 60 * 60 * 1000;
+export const KB_CITE_TIMEOUT_MS = 30 * 60 * 1000;
 /** `--version`, `--help` probes. */
 export const KB_PROBE_TIMEOUT_MS = 20_000;
 

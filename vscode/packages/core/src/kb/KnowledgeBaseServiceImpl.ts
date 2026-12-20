@@ -2,13 +2,17 @@ import path from 'node:path';
 import { type AcadusConfig, AcadusConfigKey } from '../config';
 import {
   type AcadusWorkspace,
+  CancelledError,
   NO_OPERATION,
   type Operation,
   type PlatformServices,
   resolveSettings,
 } from '../contracts';
 import {
+  KB_CITE_TIMEOUT_MS,
+  KB_INSTALL_COMMAND,
   KB_LONG_TIMEOUT_MS,
+  KB_MIN_VERSION_CITE_CHECK,
   KB_PLAN_TIMEOUT_MS,
   KB_PULL_TIMEOUT_MS,
   KB_REMOTE_EXECUTABLE,
@@ -17,6 +21,7 @@ import {
   type RunKbOptions,
   kbHasCommand,
   kbHelpMentions,
+  isVersionAtLeast,
   kbVersion,
   resolveKbExecutable,
   runKb,
@@ -29,6 +34,7 @@ import {
   kbConnectionKindOf,
   parseCommandPrefix,
 } from './KbConnection';
+import { type CiteCheckReport, parseCiteReport } from './CiteCheckReport';
 import { KbServerAccounts } from './KbServerAccounts';
 import { KbServerClient, type KbServerKb, serverResultProblem } from './KbServerClient';
 import { KbServerSession } from './KbServerSession';
@@ -350,6 +356,65 @@ export class KnowledgeBaseServiceImpl implements KnowledgeBaseService {
     const problem = tool.problem(wanted);
     if (problem !== undefined) throw new KnowledgeBaseError(problem);
     return tool.executable as string;
+  }
+
+  // --- Citation check --------------------------------------------------------------------------
+
+  async localTool(): Promise<KnowledgeBaseTool> {
+    const executable = await this.resolveExecutable();
+    if (executable === undefined) return new KnowledgeBaseTool(undefined, undefined);
+    return this.probeTool([], executable);
+  }
+
+  async citeCheckProblem(): Promise<string | undefined> {
+    const tool = await this.localTool();
+    const executable = tool.executable;
+    if (executable === undefined) {
+      return `acadus-kb is not installed. Install it with \`${KB_INSTALL_COMMAND}\`, or set its path in the acadus.knowledgeBase.executablePath setting.`;
+    }
+    if (tool.version === undefined) {
+      return `acadus-kb at ${executable} does not run (\`acadus-kb --version\` failed).`;
+    }
+    const old = `acadus-kb ${tool.version} cannot check citations; Acadus needs ${KB_MIN_VERSION_CITE_CHECK} or later. Upgrade with \`uv tool upgrade acadus-kb\`.`;
+    if (!isVersionAtLeast(tool.version, KB_MIN_VERSION_CITE_CHECK)) return old;
+    // Read from `cite-check --help`, once per executable: a build can carry the version number before it has the command.
+    const has = await this.probes.flag(`citeCheck\u0000${toolKey([], executable)}`, () =>
+      kbHasCommand(this.platform.process, executable, 'cite-check'),
+    );
+    return has ? undefined : old;
+  }
+
+  async checkCitations(
+    bib: string,
+    options: { offline?: boolean; only?: readonly string[] } = {},
+    operation: Operation = NO_OPERATION,
+  ): Promise<CiteCheckReport> {
+    const problem = await this.citeCheckProblem();
+    if (problem !== undefined) throw new KnowledgeBaseError(problem);
+    const executable = (await this.localTool()).executable as string;
+    const kbRoot = await this.localKbRoot();
+    const args = ['cite-check', bib, '--json'];
+    if (options.offline === true) args.push('--offline');
+    if (options.only !== undefined && options.only.length > 0) args.push('--only', ...options.only);
+    const result = await runKb(this.platform.process, {
+      executable,
+      kbRoot,
+      args,
+      cwd: this.baseDir(),
+      timeoutMs: KB_CITE_TIMEOUT_MS,
+      token: operation.token,
+    });
+    if (result.cancelled || operation.token.isCancellationRequested) throw new CancelledError();
+    const report = parseCiteReport(result.json);
+    if (report !== undefined) return report;
+    throw new KnowledgeBaseError(`Check Citations failed: ${result.failureMessage()}`);
+  }
+
+  /** The knowledge base folder to pass as `--kb`: only a local folder connection whose folder holds a knowledge base. */
+  private async localKbRoot(): Promise<string | undefined> {
+    if (!this.isFolder()) return undefined;
+    const root = await this.root();
+    return (await this.isFile(path.join(root, KB_CONFIG_FILE))) ? root : undefined;
   }
 
   // --- Subscriptions ---------------------------------------------------------------------------

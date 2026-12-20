@@ -20,7 +20,7 @@
 import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 
-const EXPECTED_TOOLS = 75;
+const EXPECTED_TOOLS = 76;
 const EXPECTED_TOOLSETS = 15;
 const KOTLIN_ROOT = 'src/main/kotlin/io/acadus';
 
@@ -189,6 +189,11 @@ const ANNOTATIONS = {
     propose: pair('apply', ['acadus_bib_status'], 'tracked-state'),
     notes:
       'Conflicts are recomputed from the .bib file and the tracked entries, not parked in the session.',
+  },
+  acadus_check_citations: {
+    mutates: false,
+    notes:
+      'Runs acadus-kb cite-check (2.1.0 or later) and returns its JSON report. Reads the .bib file and looks entries up in Crossref, OpenAlex and arXiv; no model call, no confirmation.',
   },
 
   acadus_list_templates: { mutates: false },
@@ -527,6 +532,8 @@ const PRIMITIVES = {
   Double: { type: 'number' },
   Float: { type: 'number' },
   Boolean: { type: 'boolean' },
+  // Any JSON value, as kotlinx.serialization's JsonElement carries one (acadus_check_citations passes acadus-kb's report on).
+  JsonElement: {},
 };
 
 function parseType(raw) {
