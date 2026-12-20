@@ -9,6 +9,16 @@ section: Start
 
 Pick the editor you use. You can install more than one. They read the same project files.
 
+> **Before the first release.** Nothing is published yet, so the commands below that name a store or a package registry do not work today. Install from a clone of the repository instead:
+>
+> - Python tools: `uv tool install ./kb` and `uv tool install ./exp`
+> - Command line: in `vscode/`, run `npm ci`, `npm run build -w packages/cli` and `npm link -w packages/cli`
+> - VS Code: in `vscode/`, run `npm run package`, then install `vscode/artifacts/acadus-<version>.vsix`
+> - PyCharm: in `jetbrains/`, run `./gradlew buildPlugin`, then install the ZIP from `build/distributions/`
+> - Claude Code: `/plugin marketplace add ./` from the clone. The `acadus` plugin also needs the command line from the step above, because its server comes from npm after the first release
+>
+> The [agent docs](../agents/project/build-from-source.md) have the details and the limits.
+
 ## What you need
 
 - Python 3.12 or later, and git.

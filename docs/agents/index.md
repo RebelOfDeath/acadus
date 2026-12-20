@@ -84,3 +84,4 @@ Machine-readable copies: `https://acadus.io/llms.txt` lists every page with its 
 - [Compatibility guarantees](project/compatibility.md): Which on-disk formats and identifiers are shared between the IDEs, the CLI, acadus-exp and acadus-kb, and the rules that keep them compatible.
 - [Known issues and limits](project/known-issues.md): Open defects and deliberate limits of the IDE plugins, with the cases where the two IDEs behave differently.
 - [The .acadus folder and project files](project/acadus-folder.md): Every file and folder that Acadus reads or writes in a project and in the user's home, with owner, format, and whether it is committed.
+- [Install from source](project/build-from-source.md): How to install every part of Acadus from a clone of the repository before the first release, with the exact commands, the output files and what does not work until the packages are published.

@@ -52,6 +52,17 @@ npm install -g @acadus/cli
 pipx install acadus-kb acadus-exp
 ```
 
+Nothing is published yet: there is no PyPI, npm, VS Code Marketplace, Open VSX or JetBrains Marketplace listing, so the commands above work after the first release. Until then, install from a clone:
+
+```sh
+uv tool install ./kb && uv tool install ./exp                 # acadus-kb and acadus-exp
+cd vscode && npm ci && npm run build -w packages/cli && npm link -w packages/cli   # the acadus command
+npm run package                                                # vscode/artifacts/acadus-<version>.vsix
+cd ../jetbrains && ./gradlew buildPlugin                       # build/distributions/Acadus-<version>.zip
+```
+
+In Claude Code, `/plugin marketplace add ./` adds the clone as the marketplace. [Install from source](https://acadus.io/docs/agents/project/build-from-source.html) lists the steps and the limits.
+
 The [install guide](https://acadus.io/docs/install.html) covers requirements, and the [quickstart](https://acadus.io/docs/quickstart.html) walks through a first project. The [iris example](examples/iris-classification) is a small project to try things on.
 
 ## Documentation
