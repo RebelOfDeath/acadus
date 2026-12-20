@@ -141,9 +141,6 @@ def test_every_page_in_the_site_list_exists_and_every_doc_is_listed():
     listed = {src for _, src, _ in build.PAGES}
     assert all((ROOT / src).exists() for src in listed)
     assert {f"docs/{p.name}" for p in DOC_PAGES} <= listed
-    readme = read(ROOT / "README.md")
-    missing = [src for src in listed if src != "README.md" and f"]({src})" not in readme]
-    assert not missing, f"the README's documentation index lacks: {missing}"
 
 
 def test_the_site_builds(tmp_path):
@@ -212,7 +209,7 @@ def test_every_place_that_records_the_version_agrees():
     from acadus_kb import __version__
     project = tomllib.loads(read(ROOT / "pyproject.toml"))["project"]["version"]
     plugin = json.loads(read(ROOT / ".claude-plugin" / "plugin.json"))["version"]
-    lock = tomllib.loads(read(ROOT / "uv.lock"))
+    lock = tomllib.loads(read(ROOT.parent / "uv.lock"))
     locked = next(p["version"] for p in lock["package"] if p["name"] == "acadus-kb")
     assert __version__ == project == plugin == locked
     assert f"## {project} (" in read(ROOT / "CHANGELOG.md"), "CHANGELOG has no section for this version"

@@ -9,8 +9,8 @@ database_url_env = "ACADUS_DATABASE_URL"
 # <public_base_url>/auth/callback with the OAuth client.
 public_base_url = "https://acadus-kb.hax.example.org"
 # Emails that are admins whatever the database says. Replace with the first admin.
-admins = ["first.admin@jetbrains.com"]
-allowed_domains = ["jetbrains.com"]
+admins = ["first.admin@example.org"]
+allowed_domains = ["example.org"]
 session_secret_env = "ACADUS_SESSION_SECRET"
 session_hours = 168
 import_dirs = []
@@ -53,4 +53,4 @@ model_ask = "claude-opus-5-5"
 branch = "main"
 token_env = "ACADUS_EXPORT_TOKEN"
 token_user = "x-access-token"
-allowed_remote_prefixes = ["https://github.com/JetBrains-Research/"]
+allowed_remote_prefixes = ["https://github.com/example-org/"]

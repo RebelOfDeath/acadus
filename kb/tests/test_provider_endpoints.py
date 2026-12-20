@@ -1,6 +1,6 @@
 """Where the providers reach their API: `base_url`, `base_url_env`, and
 `api_key_env` on anthropic-sdk, `base_url_env` on openai-compatible, and that
-a base URL with a secret path segment (a JetBrains Central gateway URL has
+a base URL with a secret path segment (an internal gateway URL has
 one) never appears in doctor output, errors, run logs, attempt records, or
 the capability cache. Only scheme, host, and port may be shown."""
 import json

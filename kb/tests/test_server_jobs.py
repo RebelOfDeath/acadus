@@ -323,7 +323,7 @@ def test_export_failure_never_fails_the_job(jo, tmp_path, monkeypatch):
 
 def test_export_remotes_are_checked(jo):
     from acadus_kb.server.admin import check_remote
-    for good in ("https://github.com/JetBrains-Research/hax-kb.git", "ssh://git@github.com/org/kb.git",
+    for good in ("https://github.com/RebelOfDeath/hax-kb.git", "ssh://git@github.com/org/kb.git",
                  "git@github.com:org/kb.git"):
         assert check_remote(good, False) == good
     for bad in ("ext::sh -c id", "ext::sh%20-c%20id", "fd::17", "http://example.org/x.git", "file:///tmp/x",

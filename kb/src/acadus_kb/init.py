@@ -24,7 +24,7 @@ inbox/*
 README = """\
 # {name}
 
-A knowledge base maintained by [acadus-kb](https://github.com/JetBrains-Research/acadus-kb).
+A knowledge base maintained by [acadus-kb](https://github.com/RebelOfDeath/acadus).
 
 | Folder | What lives there | Who writes it |
 |---|---|---|

@@ -1,7 +1,7 @@
 {
   "name": "acadus-kb",
   "description": "acadus-kb: a maintained knowledge graph of the papers you read, for Claude Code",
-  "owner": { "name": "JetBrains Research" },
+  "owner": { "name": "Roham Koohestani" },
   "plugins": [
     {
       "name": "acadus-kb",

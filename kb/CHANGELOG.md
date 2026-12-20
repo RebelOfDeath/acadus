@@ -528,7 +528,7 @@ Model access without the Claude CLI, new model defaults, and a staleness rule
 that a model change cannot trigger.
 
 - New `openai-compatible` provider (`provider.kind = "openai-compatible"`) for
-  OpenAI, LiteLLM, vLLM, JetBrains Central, and any other chat-completions
+  OpenAI, LiteLLM, vLLM, company gateways, and any other chat-completions
   endpoint, built on `requests`. Keys: `base_url`, `base_url_env`,
   `api_key_env`, `extra_headers`, `timeout_s`, `structured`, `send_effort`.
   Structured output tries `response_format` json_schema, then one tool with
@@ -545,8 +545,8 @@ that a model change cannot trigger.
   missing from `[pricing]`, where it used to assume Sonnet prices. The `sdk`
   extra now requires `anthropic>=1.15`. It takes `provider.base_url`,
   `provider.base_url_env`, and `provider.api_key_env`, for gateways such as
-  JetBrains Central's Anthropic wire (Central's OpenAI wire serves OpenAI
-  models; Claude models are on the Anthropic wire).
+  a gateway's Anthropic wire (some gateways serve OpenAI models on the
+  OpenAI wire and Claude models on the Anthropic wire).
 - A base URL can hold a secret path segment, so `doctor`, errors, attempt
   records, run logs, and the capability cache show at most a URL's scheme, host,
   and port. The capability cache key now holds the host, the port, and a hash of
@@ -650,9 +650,9 @@ The org server in containers and on Kubernetes. See `docs/deployment.md`.
   Deployment (one replica, `Recreate`, non-root, read-only root filesystem,
   startup and readiness probes on `/healthz`, liveness on `/livez`, a 60 second
   grace period), a Service, a PVC, a ConfigMap with `server.toml` (OIDC mode,
-  Google issuer, `allowed_domains = ["jetbrains.com"]`, `anthropic-sdk` provider
+  Google issuer, `allowed_domains = ["example.org"]`, `anthropic-sdk` provider
   with the base URL and key from the environment, export prefixes for
-  JetBrains-Research), and a NetworkPolicy (ingress from the controller's
+  one GitHub organization), and a NetworkPolicy (ingress from the controller's
   namespace only; egress to DNS, Postgres, and HTTPS). Components add an Ingress
   (`internal-nginx`, TLS), a Gateway API `HTTPRoute`, or a Postgres StatefulSet;
   overlays render each alone, `overlays/hax` composes them with a placeholder
@@ -674,8 +674,8 @@ The org server in containers and on Kubernetes. See `docs/deployment.md`.
 - Docs: "Local org server with Docker Compose" and "Org server on Kubernetes" in
   `docs/deployment.md`, "Backup and restore" in `docs/server.md`, and
   "Upgrading from 1.x" in `docs/getting-started.md`.
-- `tests/test_org_scenario.py` builds an organization shaped like JetBrains
-  Research on a real `acadus-kb serve server` process in OIDC mode, on SQLite
+- `tests/test_org_scenario.py` builds an organization shaped like a research
+  group on a real `acadus-kb serve server` process in OIDC mode, on SQLite
   and on Postgres, and walks it through sign-in, carding, cache reuse across
   teams, arXiv and journal near hits, a laptop KB that pulls, maps, searches,
   asks, and contributes, review, personal state isolation, ACL and token
@@ -773,7 +773,7 @@ the Acadus IDE plugin does with one per project.
 
 ## 1.0.0 (2026-10-02)
 
-The first release for use across JetBrains Research.
+The first release.
 
 - The pipeline: intake from `inbox/`, `add`, and Zotero; the text ladder;
   one evidence-checked card per paper; the concept and challenge vocabulary

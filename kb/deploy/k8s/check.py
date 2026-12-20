@@ -79,8 +79,8 @@ def check_config(target: str, docs: list[dict]) -> None:
             except Exception as e:  # KBError or TOML error: both are problems with the file
                 problem(f"{target}: server.toml does not load: {e}")
                 continue
-            if cfg.mode != "oidc" or cfg.allowed_domains != ["jetbrains.com"]:
-                problem(f"{target}: server.toml should use oidc mode and allow only jetbrains.com")
+            if cfg.mode != "oidc" or cfg.allowed_domains != ["example.org"]:
+                problem(f"{target}: server.toml should use oidc mode and allow only example.org")
 
 
 def main() -> int:
