@@ -71,6 +71,14 @@ class AcadusMcpToolRegistrationTest : BasePlatformTestCase() {
         assertTrue(description, "supported is false" in description)
     }
 
+    fun testCheckCitationsIsRegisteredWithItsArguments() {
+        fun args(name: String) = acadusTools().single { it.descriptor.name == name }.descriptor.inputSchema.propertiesSchema.keys - "projectPath"
+        fun required(name: String) = acadusTools().single { it.descriptor.name == name }.descriptor.inputSchema.requiredProperties.toSet() - "projectPath"
+
+        assertEquals(setOf("bibPath", "offline", "only"), args("acadus_check_citations"))
+        assertEquals(emptySet<String>(), required("acadus_check_citations"))
+    }
+
     fun testTrajectoryToolsAreRegisteredWithTheirArguments() {
         fun args(name: String) = acadusTools().single { it.descriptor.name == name }.descriptor.inputSchema.propertiesSchema.keys - "projectPath"
         fun required(name: String) = acadusTools().single { it.descriptor.name == name }.descriptor.inputSchema.requiredProperties.toSet() - "projectPath"

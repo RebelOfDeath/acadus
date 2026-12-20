@@ -7,10 +7,17 @@ import com.intellij.openapi.components.service
 import com.intellij.openapi.project.Project
 import io.acadus.adapters.BibSyncService
 import io.acadus.adapters.ZoteroAdapter
+import io.acadus.engine.kb.CitationCheck
+import io.acadus.engine.kb.KnowledgeBaseException
 import io.acadus.model.BibConflictKind
 import io.acadus.model.ZoteroItem
 import io.acadus.model.ZoteroLibrary
+import com.intellij.openapi.progress.ProgressIndicator
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
 
 @Serializable
 data class ZoteroLibraryInfo(val id: String, val name: String, val isGroup: Boolean)
@@ -65,6 +72,20 @@ data class BibResolution(
     /** keep_current, restore_tracked, remove, or custom (with content). */
     val action: String,
     val content: String? = null
+)
+
+/**
+ * What `acadus-kb cite-check --json` printed, unchanged: `status` ("success" or "issues"), the `file` that was checked, whether
+ * the run was `offline`, the `knowledge_base` it also looked in, the `summary` counts, and one of `entries` per bibliography entry.
+ */
+@Serializable
+data class CitationCheckResult(
+    val status: String,
+    val file: String? = null,
+    val offline: Boolean = false,
+    @SerialName("knowledge_base") val knowledgeBase: String? = null,
+    val summary: JsonElement,
+    val entries: JsonElement
 )
 
 /** Zotero browsing and the tracked `.bib` file, as in the Zotero tab. */
@@ -139,6 +160,25 @@ internal class ReferencesOps(private val project: Project) {
         }
         bib.applyConflictResolutions(results)
         return bibliography()
+    }
+
+    /** The Check Citations action's run, with the report as acadus-kb printed it. Looks in [bibPath] (project-relative) or the manuscript's bibliography. */
+    fun checkCitations(bibPath: String?, offline: Boolean, only: List<String>, indicator: ProgressIndicator): CitationCheckResult {
+        val bib = bibPath?.takeIf { it.isNotBlank() }?.let { project.resolveInProject(it) }
+        val report = try {
+            CitationCheck.run(project, bib, offline, only.filter { it.isNotBlank() }, indicator).second
+        } catch (e: KnowledgeBaseException) {
+            toolError(e.message ?: "The citation check failed.")
+        }
+        val raw = report.raw
+        return CitationCheckResult(
+            status = report.status,
+            file = (raw["file"] as? JsonPrimitive)?.contentOrNull,
+            offline = report.offline,
+            knowledgeBase = (raw["knowledge_base"] as? JsonPrimitive)?.contentOrNull,
+            summary = raw["summary"]!!,
+            entries = raw["entries"]!!
+        )
     }
 
     private fun library(libraryId: String): ZoteroLibrary {
@@ -216,4 +256,23 @@ class AcadusReferencesToolset : McpToolset {
     suspend fun resolveBibConflicts(
         @McpDescription("One resolution per conflicting cite key.") resolutions: List<BibResolution>
     ): BibliographyReport = acadusCall { ReferencesOps(it).resolveConflicts(resolutions) }
+
+    @McpTool(name = "acadus_check_citations")
+    @McpDescription(
+        "Checks that the entries of the manuscript's .bib file are real papers with the right title, year, authors and venue, " +
+        "with acadus-kb cite-check: each entry is looked up in Crossref, OpenAlex and arXiv and comes back verified, mismatch " +
+        "(with the fields that differ), not_found (with the closest match when there is one) or skipped. Entries also say whether " +
+        "the paper is in the project's knowledge base when one is connected. Returns acadus-kb's JSON report. Needs acadus-kb " +
+        "2.1.0 or later (uv tool install acadus-kb) and can take a minute for a long bibliography."
+    )
+    suspend fun checkCitations(
+        @McpDescription("Project-relative path of the .bib file. Default: the first .bib file the manuscript's root document declares.")
+        bibPath: String? = null,
+        @McpDescription("Use only the knowledge base and the cache of earlier lookups; no network.")
+        offline: Boolean = false,
+        @McpDescription("Check only the entries with these citation keys.")
+        only: List<String>? = null
+    ): CitationCheckResult = acadusTask("Acadus: checking citations") { project, indicator ->
+        ReferencesOps(project).checkCitations(bibPath, offline, only.orEmpty(), indicator)
+    }
 }

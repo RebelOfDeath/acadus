@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+### Added
+
+- **Check Citations** is back, backed by `acadus-kb cite-check` (acadus-kb 2.1.0 or later). It looks up every entry of the manuscript's `.bib` file in Crossref, OpenAlex and arXiv, and a notification says how many are verified, differ from the record found, or were not found. Entries with problems are listed with the fields that differ (or the closest match for an entry that was not found), and choosing one opens the `.bib` file at that entry. It runs in the background and can be cancelled. When the project has a local knowledge base, the check also says which papers are in it. The action is in the Acadus tool window's gear menu, in the Acadus submenu of the manuscript folder, and as a link in the Overview. Without acadus-kb, the message gives the install command `uv tool install acadus-kb`.
+- The MCP tool `acadus_check_citations` returns acadus-kb's report as JSON. Its optional inputs are `bibPath` (default: the first `.bib` file the root document declares), `offline` and `only` (a list of citation keys).
+
 ### Changed
 
 - Acadus is now an open-source project by Roham Koohestani under the Apache License 2.0. The plugin id and Kotlin package are `io.acadus` (were `com.jetbrains.acadus`), the vendor and links point to https://acadus.io and https://github.com/RebelOfDeath/acadus, and the in-IDE help opens the guide at https://acadus.io/docs/. Settings and project files are unchanged; the project settings in `acadus.xml` keep working, but a plugin installed under the old id has to be uninstalled first.
