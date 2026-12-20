@@ -338,6 +338,26 @@ def sql(kb, ctx, query: str, layer: LayerArg = None) -> dict:
     return layered.sql(kb, query, limit=200, layer=layer, ctx_layers=ctx.layers)
 
 
+@tool("Check a BibTeX bibliography against Crossref, arXiv, and OpenAlex. `bib` is a .bib file (an absolute path, or "
+      "relative to the project or the knowledge base folder) or the BibTeX text itself. Each entry comes back as "
+      "verified, mismatch (with the differing fields and both values), not_found, or skipped (with the reason), and "
+      "says whether its paper is in this knowledge base and under which paper id. Reads only; the lookups go over "
+      "the network unless `offline` is set, which uses the knowledge base and the cache of earlier lookups.")
+def cite_check(kb, ctx, bib: Annotated[str, Field(description="Path to a .bib file, or the BibTeX text")],
+               offline: bool = False,
+               only: Annotated[list[str] | None, Field(description="Check only the entries with these citation keys")] = None,
+               timeout: float = 20.0) -> dict:
+    from . import citecheck
+    if citecheck.looks_like_bibtex(bib):
+        text, source = bib, None
+    elif ctx.role is not None:
+        raise KBError("this server checks BibTeX text; send the text of the file, not a path")
+    else:
+        path = citecheck.locate_bib(kb, bib)
+        text, source = citecheck.read_bib(path), str(path)
+    return citecheck.run(text, kb, source=source, offline=offline, timeout=timeout, only=only)
+
+
 @tool("Set a paper's reading status (unread, skimmed, reading, read). The one write tool; "
       "same path as `acadus-kb mark`.", writes=True, min_role="reader")
 def mark(kb, ctx, paper_id: str, status: str, layer: LayerArg = None) -> dict:

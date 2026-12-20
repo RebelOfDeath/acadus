@@ -372,6 +372,40 @@ def cmd_mark(args) -> dict:
     return res
 
 
+def cmd_cite_check(args) -> int:
+    """Prints its own report and returns the exit code: 0 when every entry is
+    verified or skipped, 1 when one is a mismatch or not_found, 2 for a
+    usage error (a missing file, an unknown key, no entries)."""
+    from . import citecheck
+    path = Path(args.file).expanduser()
+
+    def usage(message: str) -> int:
+        print(f"acadus-kb cite-check: {message}", file=sys.stderr)
+        return 2
+
+    if not path.is_file():
+        return usage(f"no such file: {args.file}")
+    try:
+        kb = _kb(args)
+    except KBError as e:
+        if getattr(args, "kb", None):
+            return usage(str(e))
+        try:                       # not under the working folder: try the folder that holds the .bib
+            kb = KB.find(path.resolve().parent) if not os.environ.get("ACADUS_KB_ROOT") else None
+        except KBError:
+            kb = None
+    try:
+        report = citecheck.run(citecheck.read_bib(path), kb, source=str(args.file), offline=args.offline,
+                               timeout=args.timeout, only=args.only)
+    except KBError as e:
+        return usage(str(e))
+    if args.json or QUIET:
+        print(json.dumps(report, ensure_ascii=False, default=str), flush=True)
+    else:
+        print("\n".join(citecheck.render_human(report)), flush=True)
+    return citecheck.exit_code(report)
+
+
 def cmd_validate(args) -> dict:
     from .kb import Store
     from .validate import Validator, reset_attempts
@@ -1151,6 +1185,18 @@ def build_parser(with_extensions: bool = True) -> argparse.ArgumentParser:
     _user_option(s, "shared KB: whose reading status this is")
     s.set_defaults(func=cmd_mark)
 
+    s = sub.add_parser("cite-check", help="check that the entries of a .bib file are real papers with the right title, year, authors, and venue",
+                       description="Looks every entry up in Crossref, arXiv, and OpenAlex and reports verified, mismatch, not_found, or "
+                                   "skipped. Inside a knowledge base it also says which papers are in it. Exit code 0: all entries verified "
+                                   "or skipped; 1: a mismatch or not_found; 2: usage error. Set ACADUS_KB_MAILTO (or sources.email) to "
+                                   "send a contact address to the services.")
+    s.add_argument("file", help="the .bib file")
+    s.add_argument("--json", action="store_true", help="print the full report as one JSON line instead of one line per problem")
+    s.add_argument("--offline", action="store_true", help="use only the knowledge base and the cache of earlier lookups; no network")
+    s.add_argument("--timeout", type=float, default=20.0, metavar="S", help="seconds to wait for each request (default: 20)")
+    s.add_argument("--only", nargs="+", metavar="KEY", help="check only the entries with these citation keys")
+    s.set_defaults(func=cmd_cite_check)
+
     sub.add_parser("validate", help="run the validation gate over every file").set_defaults(func=cmd_validate)
     sub.add_parser("reindex", help="rebuild .acadus-kb/index.sqlite from the files").set_defaults(func=cmd_reindex)
 
@@ -1429,6 +1475,8 @@ def main(argv: list[str] | None = None) -> int:
     try:
         _require_extension(args)
         result = args.func(args)
+        if isinstance(result, int):       # a command that prints its own report and picks its exit code (cite-check)
+            return result
     except KBError as e:
         return emit({"status": "failure", "reason": str(e)}, out)
     except KeyboardInterrupt:
