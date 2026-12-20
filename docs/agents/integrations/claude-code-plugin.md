@@ -5,8 +5,6 @@ description: The Acadus plugin marketplace for Claude Code, covering its four pl
 section: Integrations
 ---
 
-This section describes a feature added in the monorepo; check `claude/`, `vscode/packages/cli/` or `acadus-kb cite-check --help` for the exact interface.
-
 The repository is a Claude Code plugin marketplace named `acadus`. It has four plugins. Each plugin bundles an MCP server declaration, one or more skills, and sometimes slash commands. The marketplace manifest is `.claude-plugin/marketplace.json` at the repository root, and the plugins live in `claude/`.
 
 ## Install
@@ -32,7 +30,7 @@ Install only the plugins you need. Run `/reload-plugins` or restart Claude Code 
 
 ## The acadus plugin
 
-The `acadus` MCP server is the headless CLI in MCP mode (see [Headless CLI](headless-cli.md)). It serves the IDE-independent `acadus_*` tools, the same tools and arguments as the IDE servers ([IDE MCP tools](../ide/mcp-tools.md)) minus those that need an editor.
+The `acadus` MCP server is the headless CLI in MCP mode (see [Headless CLI](headless-cli.md)). It serves 63 IDE-independent `acadus_*` tools, the same tools and arguments as the IDE servers ([IDE MCP tools](../ide/mcp-tools.md)) minus the 12 that need an editor ([the list](headless-cli.md#mcp-defaults)). The server needs no API key.
 
 Skill `acadus` teaches the loop for a project with a `.acadus/` folder: look (`acadus_status`), explain (`acadus_explain_freshness`), tell the person what will run, regenerate (`acadus_regenerate`, `acadus_regenerate_all_stale`, `acadus_propagate_from_outputs`), review rewrites (`acadus_list_pending_rewrites`, `acadus_apply_rewrite`, `acadus_discard_rewrite`), check (`acadus_verify_values`, `acadus_compile_manuscript`), and report. It also covers binding a new value or figure, when to ask first (slow, costly or remote runs; rewrites that change what a sentence claims; settings that choose a program; pushing to Overleaf), and what to do when a tool fails.
 
@@ -55,6 +53,20 @@ Skill `acadus-kb` answers questions from the knowledge base with citations in th
 ## The acadus-exp plugin
 
 Skill `acadus-exp` covers starting a producer as a recorded run, following a run (a run survives the end of the session), reading logs, running and comparing experiments, targets, and exporting a run for the knowledge base. The server is `acadus-exp serve mcp` ([MCP server](../exp/mcp.md)).
+
+## Develop and test plugins
+
+Run these from the repository root.
+
+```
+claude plugin validate .claude-plugin/marketplace.json
+claude plugin validate claude/acadus
+claude plugin validate claude/acadus-kb
+claude plugin validate claude/acadus-exp
+claude plugin validate claude/overleaf
+```
+
+To use a checkout as the marketplace, run `/plugin marketplace add /path/to/acadus` and `/plugin install acadus@acadus`. To load one plugin for a session without installing it, run `claude --plugin-dir claude/acadus`, and `/reload-plugins` after edits. A plugin's `version` in its `plugin.json` is what Claude Code compares to decide whether to update, so raise it with every release. The `acadus-kb` plugin version equals the version in `kb/pyproject.toml`, and `kb/tests/test_docs.py` checks that. The `acadus-kb` skill is also packaged into the acadus-kb wheel, which `acadus-kb agent install` copies from.
 
 ## Without the plugin
 

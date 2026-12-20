@@ -1,0 +1,68 @@
+import {
+  TOOL_HANDLERS,
+  TOOL_SPECS,
+  Toolbox,
+  ToolError,
+  type ToolHandler,
+  type ToolHandlers,
+} from '@acadus/core';
+import { type CliHost, prepareWorkspace } from './host';
+
+/** Raised when a tool reports a failure. The message is the one an agent would read. */
+export class ToolFailure extends ToolError {
+  constructor(
+    readonly tool: string,
+    message: string,
+  ) {
+    super(message);
+    this.name = 'ToolFailure';
+  }
+}
+
+/**
+ * Runs the tools of the IDE's MCP server in this process, so the commands do what the tools do. The person
+ * who typed the command has already said yes, so nothing asks again.
+ */
+export class LocalTools {
+  private readonly toolbox: Toolbox;
+
+  constructor(
+    host: CliHost,
+    private readonly signal?: AbortSignal,
+  ) {
+    this.toolbox = new Toolbox({
+      specs: TOOL_SPECS,
+      handlers: preparingHandlers(TOOL_HANDLERS),
+      resolver: host.resolver,
+      braveMode: () => true,
+      log: host.log,
+    });
+  }
+
+  /** Call a tool and return its JSON result. Throws {@link ToolFailure} when the tool reports an error. */
+  async call<T>(name: string, args: Record<string, unknown> = {}): Promise<T> {
+    const outcome = await this.toolbox.call(name, args, this.signal ? { signal: this.signal } : {});
+    if (outcome.isError) throw new ToolFailure(name, outcome.text);
+    return JSON.parse(outcome.text) as T;
+  }
+}
+
+/** The toolsets that read the provenance graph. */
+const GRAPH_TOOLSETS = new Set(['Provenance', 'Regeneration', 'Manuscript', 'Manifest']);
+
+/**
+ * The handlers with a first step for those that read the graph: bring it up to date with the files on disk,
+ * because nothing watches them here.
+ */
+export function preparingHandlers(handlers: ToolHandlers): ToolHandlers {
+  const wrapped: Record<string, ToolHandler> = { ...handlers };
+  for (const spec of TOOL_SPECS) {
+    const handler = handlers[spec.name];
+    if (!handler || !GRAPH_TOOLSETS.has(spec.toolset)) continue;
+    wrapped[spec.name] = async (context, args) => {
+      await prepareWorkspace(context.workspace);
+      return await handler(context, args);
+    };
+  }
+  return wrapped;
+}

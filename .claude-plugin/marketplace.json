@@ -1,0 +1,29 @@
+{
+  "name": "acadus",
+  "owner": { "name": "Roham Koohestani", "url": "https://acadus.io" },
+  "metadata": {
+    "description": "Acadus keeps a LaTeX manuscript in step with the code that produced its results. These plugins give Claude Code its tools and skills."
+  },
+  "plugins": [
+    {
+      "name": "acadus",
+      "source": "./claude/acadus",
+      "description": "Manuscript provenance for Claude Code: find stale results, regenerate them, review prose rewrites, bind new values and figures."
+    },
+    {
+      "name": "acadus-kb",
+      "source": "./claude/acadus-kb",
+      "description": "Answer questions from your research paper knowledge base with cited claims. Needs acadus-kb installed."
+    },
+    {
+      "name": "acadus-exp",
+      "source": "./claude/acadus-exp",
+      "description": "Run experiments on this machine or a remote one and read the results. Needs acadus-exp installed."
+    },
+    {
+      "name": "overleaf",
+      "source": "./claude/overleaf",
+      "description": "Overleaf's official MCP server plus a skill for pushing Acadus values and rewrites to an Overleaf project. Needs an individual Overleaf premium plan."
+    }
+  ]
+}

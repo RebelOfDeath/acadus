@@ -5,8 +5,6 @@ description: Using Overleaf's official MCP server with Acadus through Claude Cod
 section: Integrations
 ---
 
-This section describes a feature added in the monorepo; check `claude/`, `vscode/packages/cli/` or `acadus-kb cite-check --help` for the exact interface.
-
 Overleaf publishes an MCP server. The `overleaf` plugin of the Acadus marketplace declares it for Claude Code and adds a skill that uses it in the Acadus loop. Overleaf documents the server at `https://docs.overleaf.com/integrations-and-add-ons/overleaf-mcp`.
 
 ## Facts about the server

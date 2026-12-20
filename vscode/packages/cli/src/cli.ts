@@ -1,0 +1,264 @@
+import path from 'node:path';
+import type { Readable, Writable } from 'node:stream';
+import { parseArgs } from 'node:util';
+import { CancellationTokenSource, ToolError } from '@acadus/core';
+import { type CommandIo, UsageError } from './commands/common';
+import { runInit } from './commands/init';
+import { runRegenerate } from './commands/regenerate';
+import { runStatus } from './commands/status';
+import { CliHost, findProjectRoot } from './host';
+import { runMcp } from './mcp/run';
+import { ToolFailure, LocalTools } from './tools';
+
+declare const __ACADUS_CLI_VERSION__: string | undefined;
+
+export const CLI_VERSION =
+  typeof __ACADUS_CLI_VERSION__ === 'string' ? __ACADUS_CLI_VERSION__ : '0.0.0-dev';
+
+/** Everything the CLI takes from its surroundings, so tests can run it without a process of its own. */
+export interface CliEnvironment {
+  argv: readonly string[];
+  cwd: string;
+  env: Readonly<Record<string, string | undefined>>;
+  stdin: Readable;
+  stdout: Writable;
+  stderr: Writable;
+  /** Whether a person is at the terminal (stdin and stderr are TTYs). */
+  interactive: boolean;
+  /** The user's home folder, for `~/.acadus`. Default: the operating system's. */
+  homeDir?: string;
+  /** Stops long work (Ctrl-C). */
+  signal?: AbortSignal;
+}
+
+const HELP = `acadus: keep a LaTeX manuscript in step with the code that produced its results
+
+Usage
+  acadus init [--template <name>] [options]     Set up an Acadus project in this folder
+  acadus status [--json] [--check]              Show stale results and problems
+  acadus regenerate [artifact-id...] [--all-stale]
+                                                Rerun producers and update the manuscript values
+  acadus mcp                                    Serve the Acadus tools over MCP (stdio)
+
+Options for every command
+  -C, --project <dir>     The project folder. Default: ACADUS_PROJECT_DIR, CLAUDE_PROJECT_DIR, or the
+                          nearest folder at or above the current one that has .acadus/.
+  -h, --help              Show this text.
+  -v, --version           Show the version.
+
+acadus init
+  -t, --template <name>   Venue template (plain by default). --list-templates shows the choices.
+      --manuscript-root <dir>   Manuscript folder inside the project (paper by default).
+      --example-producer  Add scripts/example_producer.py.
+      --git               Run git init when the folder is not a repository.
+      --no-requirements   Do not add acadus-exp to requirements.txt.
+      --gitignore-artifacts     Add results/ and figures/ to .gitignore.
+      --dry-run           List what would be created and create nothing.
+      --list-templates    List the templates and exit.
+
+acadus status
+      --json              Print machine-readable JSON.
+      --check             Exit with 1 when something is stale or reported as a problem.
+      --reindex           Rebuild the provenance graph first.
+
+acadus regenerate
+      --all-stale         Rerun every producer with stale artifacts and what depends on them.
+      --target <name>     An acadus-exp target.
+      --param <k=v>       An acadus-exp parameter. Repeatable.
+      --apply-rewrites    Apply each proposed rewrite of the text around a changed value.
+      --no-ai             Do not call a model for rewrites; only substitute the new value.
+      --json              Print machine-readable JSON.
+
+Settings come from environment variables (ACADUS_LATEX_ENGINE, ACADUS_RUNNER_KIND, ...), the project's
+.acadus/settings.json and ~/.acadus/settings.json. Docs: https://acadus.io/docs/settings.html
+`;
+
+function lineWriter(stream: Writable): (line: string) => void {
+  return (line) => void stream.write(`${line}\n`);
+}
+
+function parseParams(values: readonly string[]): Record<string, string> {
+  const params: Record<string, string> = {};
+  for (const item of values) {
+    const at = item.indexOf('=');
+    if (at <= 0) throw new UsageError(`--param needs key=value, not '${item}'.`);
+    params[item.slice(0, at)] = item.slice(at + 1);
+  }
+  return params;
+}
+
+function projectDirFor(command: string, given: string | undefined, env: CliEnvironment): string {
+  const named = given ?? env.env['ACADUS_PROJECT_DIR'] ?? env.env['CLAUDE_PROJECT_DIR'];
+  if (named !== undefined && named.trim() !== '') return path.resolve(env.cwd, named);
+  // `init` works on the folder the person is in; the others look for the project above it.
+  return command === 'init' ? env.cwd : findProjectRoot(env.cwd);
+}
+
+/** Run one command line. Resolves with the exit code. */
+export async function runCli(environment: CliEnvironment): Promise<number> {
+  const out = lineWriter(environment.stdout);
+  const err = lineWriter(environment.stderr);
+  const [command, ...rest] = environment.argv;
+  if (command === undefined || command === '-h' || command === '--help' || command === 'help') {
+    (command === undefined ? err : out)(HELP.trimEnd());
+    return command === undefined ? 2 : 0;
+  }
+  if (command === '-v' || command === '--version' || command === 'version') {
+    out(CLI_VERSION);
+    return 0;
+  }
+
+  const cancel = new CancellationTokenSource();
+  const onAbort = (): void => cancel.cancel();
+  environment.signal?.addEventListener('abort', onAbort, { once: true });
+  let host: CliHost | undefined;
+  try {
+    const io: CommandIo = { out, err, interactive: environment.interactive };
+    switch (command) {
+      case 'init': {
+        const { values } = parseArgs({
+          args: [...rest],
+          options: {
+            ...COMMON,
+            template: { type: 'string', short: 't' },
+            'manuscript-root': { type: 'string' },
+            'example-producer': { type: 'boolean' },
+            git: { type: 'boolean' },
+            'no-requirements': { type: 'boolean' },
+            'gitignore-artifacts': { type: 'boolean' },
+            'dry-run': { type: 'boolean' },
+            'list-templates': { type: 'boolean' },
+          },
+        });
+        if (values.help) return help(out);
+        host = newHost(environment, projectDirFor(command, values.project, environment), cancel);
+        const result = await runInit(host, io, {
+          template: values.template,
+          manuscriptRoot: values['manuscript-root'],
+          exampleProducer: values['example-producer'] === true,
+          git: values.git === true,
+          requirements: values['no-requirements'] !== true,
+          gitignoreArtifacts: values['gitignore-artifacts'] === true,
+          dryRun: values['dry-run'] === true,
+          listTemplates: values['list-templates'] === true,
+        });
+        return result.code;
+      }
+      case 'status': {
+        const { values } = parseArgs({
+          args: [...rest],
+          options: {
+            ...COMMON,
+            json: { type: 'boolean' },
+            check: { type: 'boolean' },
+            reindex: { type: 'boolean' },
+          },
+        });
+        if (values.help) return help(out);
+        host = newHost(environment, projectDirFor(command, values.project, environment), cancel);
+        const result = await runStatus(new LocalTools(host), io, {
+          json: values.json === true,
+          check: values.check === true,
+          reindex: values.reindex === true,
+        });
+        return result.code;
+      }
+      case 'regenerate': {
+        const { values, positionals } = parseArgs({
+          args: [...rest],
+          allowPositionals: true,
+          options: {
+            ...COMMON,
+            'all-stale': { type: 'boolean' },
+            target: { type: 'string' },
+            param: { type: 'string', multiple: true },
+            'apply-rewrites': { type: 'boolean' },
+            'no-ai': { type: 'boolean' },
+            json: { type: 'boolean' },
+          },
+        });
+        if (values.help) return help(out);
+        host = newHost(environment, projectDirFor(command, values.project, environment), cancel, {
+          ...(values['no-ai'] === true ? { 'acadus.ai.backend': 'none' as const } : {}),
+        });
+        const result = await runRegenerate(new LocalTools(host), io, {
+          ids: positionals,
+          allStale: values['all-stale'] === true,
+          target: values.target,
+          params: parseParams(values.param ?? []),
+          applyRewrites: values['apply-rewrites'] === true,
+          json: values.json === true,
+        });
+        return result.code;
+      }
+      case 'mcp': {
+        const { values } = parseArgs({ args: [...rest], options: { ...COMMON } });
+        if (values.help) return help(out);
+        await runMcp({
+          projectDir: projectDirFor(command, values.project, environment),
+          env: environment.env,
+          stdin: environment.stdin,
+          stdout: environment.stdout,
+          stderr: environment.stderr,
+          ...(environment.homeDir === undefined ? {} : { homeDir: environment.homeDir }),
+          ...(environment.signal === undefined ? {} : { signal: environment.signal }),
+          version: CLI_VERSION,
+        });
+        return 0;
+      }
+      default:
+        throw new UsageError(`Unknown command '${command}'. Run \`acadus --help\`.`);
+    }
+  } catch (error) {
+    if (error instanceof UsageError) {
+      err(`acadus: ${error.message}`);
+      return 2;
+    }
+    if (error instanceof ToolFailure || error instanceof ToolError) {
+      err(`acadus: ${error.message}`);
+      return 1;
+    }
+    if (
+      error instanceof Error &&
+      'code' in error &&
+      String(error.code).startsWith('ERR_PARSE_ARGS')
+    ) {
+      err(`acadus: ${error.message}`);
+      return 2;
+    }
+    err(`acadus: ${error instanceof Error ? (error.stack ?? error.message) : String(error)}`);
+    return 1;
+  } finally {
+    environment.signal?.removeEventListener('abort', onAbort);
+    host?.dispose();
+    cancel.dispose();
+  }
+}
+
+const COMMON = {
+  project: { type: 'string', short: 'C' },
+  help: { type: 'boolean', short: 'h' },
+} as const;
+
+function help(out: (line: string) => void): number {
+  out(HELP.trimEnd());
+  return 0;
+}
+
+function newHost(
+  environment: CliEnvironment,
+  projectDir: string,
+  cancel: CancellationTokenSource,
+  modeDefaults: ConstructorParameters<typeof CliHost>[0]['modeDefaults'] = {},
+): CliHost {
+  return new CliHost({
+    projectDir,
+    env: environment.env,
+    output: environment.stderr,
+    interactive: environment.interactive,
+    showProgress: true,
+    prompts: { token: cancel.token },
+    modeDefaults,
+    ...(environment.homeDir === undefined ? {} : { homeDir: environment.homeDir }),
+  });
+}

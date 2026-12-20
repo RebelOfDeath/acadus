@@ -1,0 +1,48 @@
+// Bundles the CLI into one file (dist/acadus.cjs) with the resources that core reads at run time next to
+// it (dist/resources). The package has no runtime dependencies. Run with --production to minify.
+import { build } from 'esbuild';
+import { chmodSync, cpSync, existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import path from 'node:path';
+
+const version = JSON.parse(readFileSync('package.json', 'utf8')).version;
+
+const production = process.argv.includes('--production');
+
+function copyResources() {
+  const from = path.resolve('..', 'core', 'resources');
+  const to = path.resolve('dist', 'resources');
+  rmSync(to, { recursive: true, force: true });
+  mkdirSync(to, { recursive: true });
+  if (!existsSync(from)) return;
+  cpSync(from, to, {
+    recursive: true,
+    filter: (source) => path.basename(source) !== 'README.md',
+  });
+}
+copyResources();
+
+// web-tree-sitter's ESM entry reads import.meta.url, which is empty in a CommonJS bundle. Alias the package
+// to its CommonJS build, as the extension does.
+const require = createRequire(import.meta.url);
+const webTreeSitter = require.resolve('web-tree-sitter');
+
+const outfile = 'dist/acadus.cjs';
+await build({
+  entryPoints: ['src/main.ts'],
+  outfile,
+  bundle: true,
+  platform: 'node',
+  format: 'cjs',
+  target: 'node20',
+  alias: { 'web-tree-sitter': webTreeSitter },
+  define: {
+    'import.meta.dirname': '__dirname',
+    __ACADUS_CLI_VERSION__: JSON.stringify(version),
+  },
+  banner: { js: '#!/usr/bin/env node' },
+  minify: production,
+  sourcemap: !production,
+  logLevel: 'info',
+});
+chmodSync(outfile, 0o755);

@@ -16,6 +16,8 @@ from acadus_kb import config as kb_config
 from acadus_kb.server import config as server_config
 
 ROOT = Path(__file__).resolve().parents[1]
+# The Claude Code plugin of acadus-kb lives in the repository's claude/ folder.
+PLUGIN = ROOT.parent / "claude" / "acadus-kb"
 PACKAGE = ROOT / "src" / "acadus_kb"
 DOCS = ROOT.parent / "docs" / "agents"
 KB_DOCS = DOCS / "kb"
@@ -168,7 +170,7 @@ def prose_files() -> list[Path]:
     files += sorted((PACKAGE / "assets" / "prompts").glob("*.md"))
     files += sorted((PACKAGE / "assets" / "web").glob("*.js")) + sorted((PACKAGE / "assets" / "server").glob("*.js"))
     files += [PACKAGE / "assets" / "web" / "index.html"]
-    files += sorted((ROOT / "skills").rglob("*.md"))
+    files += sorted((PLUGIN / "skills").rglob("*.md"))
     return files
 
 
@@ -177,14 +179,16 @@ def prose_files() -> list[Path]:
 DASH_EXCEPTIONS: dict[str, str] = {}
 
 
-def prose_id(path: Path) -> str:
-    return str(path.relative_to(ROOT.parent if path.is_relative_to(DOCS) else ROOT))
+def label(path: Path) -> str:
+    """The path relative to the package, or to the repository for the plugin's files."""
+    base = ROOT if path.is_relative_to(ROOT) else ROOT.parent
+    return str(path.relative_to(base))
 
 
-@pytest.mark.parametrize("path", prose_files(), ids=prose_id)
+@pytest.mark.parametrize("path", prose_files(), ids=label)
 def test_no_em_or_en_dashes(path):
-    if prose_id(path) in DASH_EXCEPTIONS:
-        pytest.skip(DASH_EXCEPTIONS[prose_id(path)])
+    if label(path) in DASH_EXCEPTIONS:
+        pytest.skip(DASH_EXCEPTIONS[label(path)])
     hits = [f"{n}: {line.strip()[:90]}" for n, line in enumerate(read(path).splitlines(), 1)
             if any(d in line for d in DASHES)]
     assert not hits, "dashes in " + path.name + ":\n" + "\n".join(hits[:10])
@@ -219,7 +223,7 @@ def test_every_place_that_records_the_version_agrees():
 
     from acadus_kb import __version__
     project = tomllib.loads(read(ROOT / "pyproject.toml"))["project"]["version"]
-    plugin = json.loads(read(ROOT / ".claude-plugin" / "plugin.json"))["version"]
+    plugin = json.loads(read(PLUGIN / ".claude-plugin" / "plugin.json"))["version"]
     lock = tomllib.loads(read(ROOT.parent / "uv.lock"))
     locked = next(p["version"] for p in lock["package"] if p["name"] == "acadus-kb")
     assert __version__ == project == plugin == locked

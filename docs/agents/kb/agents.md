@@ -12,7 +12,7 @@ when to reach for them and how to answer with them. The skill lives in
 both read:
 
 ```
-skills/acadus-kb/
+claude/acadus-kb/skills/acadus-kb/
 ├── SKILL.md                 when to use the knowledge base, which tool answers what,
 │                            the citation format, what the agent may and may not write
 ├── references/tools.md      every tool's arguments and result shape, every proposal patch
@@ -92,6 +92,6 @@ An agent on another machine can attach to a knowledge base over HTTP; see
 ## Other agents
 
 Any agent that reads Agent Skills can use the skill folder as is: copy
-`skills/acadus-kb` into its skills directory and register the server
+`claude/acadus-kb/skills/acadus-kb` into its skills directory and register the server
 command from [mcp.md](mcp.md). Agents without skill support get the server's
 own instructions, which summarize the data model and the tools.

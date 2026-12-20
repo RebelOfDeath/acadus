@@ -5,8 +5,6 @@ description: The acadus command line from the @acadus/cli npm package, covering 
 section: Integrations
 ---
 
-This section describes a feature added in the monorepo; check `claude/`, `vscode/packages/cli/` or `acadus-kb cite-check --help` for the exact interface.
-
 `@acadus/cli` is the IDE-free front end of the same engine that the VS Code extension and the PyCharm plugin use. It is built on `vscode/packages/core`, lives in `vscode/packages/cli`, and installs a binary named `acadus`. A project works in the CLI, in both IDEs and in Claude Code without conversion ([Compatibility](../project/compatibility.md)).
 
 ## Install
@@ -64,13 +62,27 @@ Other variables: `ACADUS_PROJECT_DIR`, `ACADUS_LOG_LEVEL` (`trace` to `error`, d
 
 ## MCP defaults
 
-`acadus mcp` serves the tools of the IDE MCP servers under the same names, with the same arguments and results ([IDE MCP tools](../ide/mcp-tools.md)), except these 12, which need an editor or belong to the IDE's agent runner:
+`acadus mcp` serves 63 tools. They are the tools of the IDE MCP servers under the same names, with the same arguments and results ([IDE MCP tools](../ide/mcp-tools.md)). Twelve are left out, and the list is `EXCLUDED_TOOLS` in `vscode/packages/cli/src/mcp/tools.ts`.
 
-- `acadus_agent_jobs`, `acadus_agent_engines`
-- `acadus_plan_idea`, `acadus_plans`, `acadus_approve_plan`, `acadus_implement_plan`, `acadus_implementation_feedback`, `acadus_review_implementation`, `acadus_mark_plan_implemented`
-- `acadus_kb_open`, `acadus_kb_connect_agents`, `acadus_set_secret`
+| Left out | Reason |
+|---|---|
+| `acadus_agent_jobs`, `acadus_agent_engines` | They describe the IDE's agent runner. Here the coding agent that calls the tools is the agent. |
+| `acadus_plan_idea`, `acadus_plans`, `acadus_approve_plan`, `acadus_implement_plan`, `acadus_implementation_feedback`, `acadus_review_implementation`, `acadus_mark_plan_implemented` | The implementation flow runs an agent in a git worktree and is reviewed in the IDE. |
+| `acadus_kb_open` | Opens a knowledge base page in an editor tab. A terminal has none. |
+| `acadus_kb_connect_agents` | Registers the knowledge base server in the Claude Code configuration. The `acadus-kb` plugin does that. |
+| `acadus_set_secret` | Writes to the IDE key store. Set tokens in the environment or in `~/.acadus/secrets.json`. |
+
+`acadus_get_settings` lists every setting key with its current value.
 
 Two defaults differ from the IDEs. Brave mode is on, so tools that run code do not ask a second time. Prose rewrites are plain value substitutions, so the calling agent writes the prose. Set `ACADUS_MCP_BRAVE_MODE=false` to have the server ask through MCP elicitation, and `ACADUS_AI_BACKEND=claude-cli` to let Acadus call a model for rewrites. Changing a setting that chooses which program runs always needs the person to answer a question or to edit the settings file.
+
+## Use with Claude Code
+
+```sh
+claude mcp add acadus -- npx -y @acadus/cli mcp
+```
+
+The `acadus` plugin does this for you ([Claude Code plugin](claude-code-plugin.md)). Do not install the plugin and register the server by hand at the same time, because the tools then appear twice.
 
 ## Build from source
 
@@ -80,4 +92,7 @@ npm ci
 npm run build -w packages/cli      # dist/acadus.cjs
 node packages/cli/dist/acadus.cjs --help
 npm test -- --project cli
+node packages/cli/dist/acadus.cjs mcp          # for `claude mcp add acadus -- node <path> mcp`
 ```
+
+Until the package is published on npm, build it from a checkout like this and run `npm link` in `vscode/packages/cli` to get an `acadus` command on your `PATH`.

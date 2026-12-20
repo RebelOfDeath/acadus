@@ -27,11 +27,11 @@ SKILL = "acadus-kb"
 
 
 def skill_source():
-    """The packaged copy in a wheel; the repository's skills/ in a checkout."""
+    """The packaged copy in a wheel; the plugin's skills folder (claude/acadus-kb/) in a checkout."""
     packaged = resources.files("acadus_kb").joinpath(f"assets/skills/{SKILL}")
     if packaged.joinpath("SKILL.md").is_file():
         return packaged
-    return Path(__file__).resolve().parents[2] / "skills" / SKILL
+    return Path(__file__).resolve().parents[3] / "claude" / "acadus-kb" / "skills" / SKILL
 
 
 def skill_dir(agent: str, scope: str) -> Path:
