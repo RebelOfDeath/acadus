@@ -19,6 +19,8 @@ Every Overleaf project has a git address. Acadus uses it to pull and push your p
 
 If you and a co-author both changed a file, Acadus stops and shows a review. You accept or reject each change. Nothing is pushed until the conflicts are settled.
 
+A figure or other binary file cannot be merged line by line. If one changed on both sides, Acadus keeps your file, saves the Overleaf one next to it as `<name>.overleaf.<ext>`, and asks which to keep. Nothing is lost whichever you pick, and nothing is pushed until you decide.
+
 Sync sends figures along with the text, so it is the way to move regenerated figures.
 
 ## Overleaf's MCP server in Claude Code

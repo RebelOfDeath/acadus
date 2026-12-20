@@ -7,14 +7,6 @@ section: Project
 
 This page lists behavior that a user or an agent can run into and that is not fixed. It is written from the code and the audits of the VS Code extension and the PyCharm plugin. Symptom-oriented fixes for common failures are in [Troubleshooting](../manuscript/troubleshooting.md). Limits of acadus-kb and acadus-exp are in their own pages ([acadus-kb troubleshooting](../kb/troubleshooting.md), [Support matrix](../exp/support.md)).
 
-## Overleaf git sync can lose data in three cases
-
-Until these are fixed, use the git sync on projects without binary files that change on both sides, and keep a copy of the Overleaf project. The [Overleaf MCP](../integrations/overleaf-mcp.md) is not affected, but it cannot carry binary files.
-
-- A binary file changed on both sides is read as UTF-8 for the conflict review. The local bytes are overwritten and the damaged copy is pushed.
-- When the sync root widens to the project root, a pull writes files that exist only on Overleaf (for example `README.txt`) and the next push deletes them from Overleaf.
-- A push interrupted between staging and commit leaves the shadow clone dirty. Pulls and pushes then fail until `.acadus/overleaf-shadow/` is deleted.
-
 ## Rewrites
 
 - `acadus.ai.context` has no effect in regeneration. Both IDEs hand the model the whole paragraph around the binding as the sentence to rewrite.

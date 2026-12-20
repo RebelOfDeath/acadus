@@ -106,9 +106,9 @@ A project last run in PyCharm can show artifacts as changed in VS Code although 
 | `Overleaf is not connected` | No remote URL is set. Run **Connect to Overleaf...** |
 | `Nothing was pushed: N file(s) changed both here and on Overleaf` | A conflict. Run **Pull from Overleaf** and resolve it in the review (see [Overleaf git sync](overleaf-git-sync.md#conflicts)) |
 | `A collaborator pushed to Overleaf while this push was in progress, and retrying didn't resolve it. Please try Push again.` | The remote moved three times during one push. Push again |
-| After a push was interrupted, every pull or push fails | The push stopped between staging and commit and left the shadow clone dirty. Delete the folder `.acadus/overleaf-shadow/` and sync again. It is rebuilt from the remote |
-| A pull wrote Overleaf-only files in the project root, and the next push deleted them from Overleaf | The sync root widened to the project root, because the values file or figures live outside the manuscript folder. Keep the generated values file and figures inside the manuscript root, or copy such files by hand |
-| A binary file changed on both sides was corrupted by the conflict review | The review reads the files as UTF-8, and a binary file changed on both sides can be damaged. Resolve the conflict outside Acadus, with the original copy from Overleaf's history or from git |
+| A file named `<name>.overleaf.<ext>` appeared next to a figure or other binary file | The file changed on both sides. Acadus keeps your file and saves the Overleaf bytes under that name until you choose. Run **Pull from Overleaf** and pick **Keep my version** or **Take the Overleaf version**. The copy is deleted when you decide (see [binary files](overleaf-git-sync.md#binary-files)) |
+| A push sends nothing and the message names a binary file | A binary conflict is still open. Resolve it as above, or with `acadus_overleaf_resolve_conflicts` using `keep_local` or `take_overleaf`, then push again |
+| Pulls and pushes fail after an interrupted sync | Acadus resets the shadow clone at the start of every sync, so the next attempt recovers on its own. If it still fails, read the git error in the message; the cause is then outside the clone (token, network, `git` missing) |
 | Figures do not reach Overleaf | A figure outside the synced folder is not included. See the sync root in [Overleaf git sync](overleaf-git-sync.md). The Overleaf MCP server cannot upload figures either |
 | Nothing syncs in an untrusted workspace (VS Code) | Acadus starts no programs there. Trust the workspace |
 

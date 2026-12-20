@@ -45,7 +45,9 @@ Result messages: `Pulling from Overleaf...`, `Pushing to Overleaf...`, `N file(s
 
 Sync goes through a hidden clone of the Overleaf project in `.acadus/overleaf-shadow/` (remote `https://git.overleaf.com/<id>`, branch `main`). It is git-ignored. Acadus fetches with `main:refs/remotes/origin/main --force` and pushes `HEAD:main`, with the commit message `Acadus sync` and committer `acadus@local` ("Acadus").
 
-For every file Acadus compares three versions: the project, Overleaf's latest, and the base, which is the commit of the last conflict-free sync.
+The clone only holds copies of synced files, so every sync starts by putting it back in a clean state. Acadus removes a stale `index.lock`, aborts a merge, rebase, cherry-pick or revert that was left open, resets the clone to its last commit and deletes untracked files in it. A push that was interrupted between staging and commit therefore no longer breaks the next pull or push, and you never need to delete the folder by hand. Your own files are not touched. If git cannot reset the clone, Acadus deletes it and creates it again. The next sync then has no base, which reports differences as conflicts and never deletes anything.
+
+For every file Acadus compares three versions: the project, Overleaf's latest, and the base, which is the commit of the last conflict-free sync. The comparison uses git blob ids and file bytes, so a binary file that is unchanged on Overleaf and edited only locally counts as a local change, not as a conflict.
 
 | Project vs base | Overleaf vs base | Result |
 |---|---|---|
@@ -61,7 +63,11 @@ A push first fetches and merges Overleaf's changes. If both sides changed a file
 
 ### Which files sync
 
-The sync root is the manuscript root folder. When the generated values file or declared figures live outside it, the synced folder widens to their common ancestor, so those references still resolve in the Overleaf project. A push leaves out LaTeX build files:
+The sync root is the manuscript root folder. When the generated values file or declared figures live outside it, the synced folder widens to their common ancestor, so those references still resolve in the Overleaf project.
+
+When the sync root is wider than the manuscript folder, a file of the Overleaf project outside the manuscript folder (for example `README.txt` in the project root) takes part in the sync as soon as it exists locally. It is preserved and is not deleted on Overleaf by a later push. A file you delete locally after a sync is still removed on Overleaf by the next push.
+
+A change of the sync root makes the paths of the stored base mean other files. Acadus records the root of the base in `.git/acadus-sync-root` inside the shadow clone. When the root differs, the next sync compares without a base, which deletes nothing and reports a difference as a conflict. A push leaves out LaTeX build files:
 
 `.aux`, `.log`, `.fls`, `.fdb_latexmk`, `.synctex.gz`, `.out`, `.toc`, `.lof`, `.lot`, `.bbl`, `.blg`, `.bcf`, `.run.xml`, `.nav`, `.snm`, `.vrb`, and a `.pdf` next to a `.tex` file of the same name.
 
@@ -81,7 +87,7 @@ A background pull shows no review and no summary.
 
 ## Conflicts
 
-When both sides changed a file since the last sync, every conflicting file appears in one review. A file added or removed entirely on one side has an accept control instead (**Add this file** or **Delete this file** in VS Code).
+When both sides changed a file since the last sync, every conflicting text file appears in one review. A file added or removed entirely on one side has an accept control instead (**Add this file** or **Delete this file** in VS Code).
 
 | | PyCharm | VS Code |
 |---|---|---|
@@ -95,6 +101,24 @@ The review editor of VS Code is described in [LaTeX and templates](latex-and-tem
 
 The VS Code behavior on Discard and on push is intentional. The plugin moved its base past unresolved conflicts, so a later push, or an automatic pull followed by a push, could overwrite the Overleaf edit without a prompt.
 
+### Binary files
+
+A binary file that changed on both sides is never decoded as text and never shown in the text review. A file counts as binary when it has a known binary extension (images, PDF, archives, office documents, fonts, audio and video, data files such as `.npy` or `.parquet`, compiled files), contains a NUL byte, or is not valid UTF-8.
+
+For such a conflict Acadus does this:
+
+1. The local file stays exactly as it is.
+2. The Overleaf bytes are saved next to it as `<name>.overleaf.<ext>` (`figs/plot.png` becomes `figs/plot.overleaf.png`; a name without an extension gets `.overleaf`). If that name is already a file of the Overleaf project, a numbered variant such as `plot.overleaf-2.png` is used.
+3. The IDE asks per file, with the size of each side, and the file stays open until you decide.
+
+| Choice | Result |
+|---|---|
+| Keep my version (`keep_local`) | The local file stays, the saved Overleaf copy is deleted, and the next push sends the local file |
+| Take the Overleaf version (`take_overleaf`) | The Overleaf bytes replace the local file byte for byte, and the saved copy is deleted |
+| Decide later (PyCharm), or closing the question (VS Code) | Both files stay on disk, the conflict stays open, and the next pull reports it again |
+
+While a binary conflict is open, a push sends nothing. VS Code refuses a choice when the shadow clone no longer holds the Overleaf version the conflict was found against, so a stale choice never writes other bytes.
+
 ## For agents
 
 | Tool | Does |
@@ -102,8 +126,10 @@ The VS Code behavior on Discard and on push is intentional. The plugin moved its
 | `acadus_overleaf_connect` | Connects a project (the token is set separately with `acadus_set_secret`, names `overleaf_token` or `overleaf_account_token`) |
 | `acadus_overleaf_pull` | Pulls |
 | `acadus_overleaf_push` | Pushes. It asks the user first unless MCP brave mode is on |
-| `acadus_overleaf_show_conflict` | Shows both sides of a conflict |
-| `acadus_overleaf_resolve_conflicts` | Settles the conflicts |
+| `acadus_overleaf_show_conflict` | Shows both sides of a conflict. For a binary file it returns the sizes and the saved copy, no content |
+| `acadus_overleaf_resolve_conflicts` | Settles the conflicts. A binary file takes `keep_local`, `take_overleaf` or `delete`; `custom` is refused |
+
+A binary conflict appears in the pull and push reports as `{path, existsLocally, existsOnOverleaf, binary: true, overleafCopy}`, and `acadus_overleaf_show_conflict` answers with `binary: true`, `localContent` and `overleafContent` both `null`, `localSize`, `overleafSize` (bytes, `null` when that side has no file) and `overleafCopy` (the saved file, relative to the sync root). A text conflict has none of the extra fields. Both tools answer the same in PyCharm and VS Code.
 
 See [MCP tools](../ide/mcp-tools.md) and [Agents](../ide/agents.md). In an untrusted VS Code workspace Acadus starts no programs, so nothing syncs until the workspace is trusted.
 
