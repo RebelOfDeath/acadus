@@ -19,6 +19,7 @@ on:
       - "pyproject.toml"
       - "uv.lock"
       - ".github/workflows/exp.yml"
+  workflow_dispatch:
 jobs:
   test:
     runs-on: ubuntu-latest

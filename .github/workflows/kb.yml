@@ -21,6 +21,7 @@ on:
       - "pyproject.toml"
       - "uv.lock"
       - ".github/workflows/kb.yml"
+  workflow_dispatch:
 jobs:
   test:
     runs-on: ubuntu-latest
