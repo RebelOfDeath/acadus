@@ -1,0 +1,109 @@
+{
+ "status": "ok",
+ "message": {
+  "items": [
+   {
+    "DOI": "10.1145/3292500.3330701",
+    "title": [
+     "Optuna"
+    ],
+    "author": [
+     {
+      "given": "Takuya",
+      "family": "Akiba"
+     },
+     {
+      "given": "Shotaro",
+      "family": "Sano"
+     },
+     {
+      "given": "Toshihiko",
+      "family": "Yanase"
+     },
+     {
+      "given": "Takeru",
+      "family": "Ohta"
+     },
+     {
+      "given": "Masanori",
+      "family": "Koyama"
+     }
+    ],
+    "issued": {
+     "date-parts": [
+      [
+       2019,
+       7,
+       25
+      ]
+     ]
+    },
+    "container-title": [
+     "Proceedings of the 25th ACM SIGKDD International Conference on Knowledge Discovery &amp; Data Mining"
+    ],
+    "type": "proceedings-article"
+   },
+   {
+    "DOI": "10.21203/rs.3.rs-2768795/v1",
+    "title": [
+     "hyOPTGB: An Efficient OPTUNA Hyperparameter Optimization Framework for Hepatitis C Virus (HCV) Disease Prediction in Egypt"
+    ],
+    "author": [
+     {
+      "given": "Ahmed M.",
+      "family": "Elshewey"
+     }
+    ],
+    "issued": {
+     "date-parts": [
+      [
+       2023,
+       4,
+       5
+      ]
+     ]
+    },
+    "type": "posted-content"
+   },
+   {
+    "DOI": "10.2139/ssrn.7596398",
+    "title": [
+     "Adaptive Hyperparameter Optimization Using Optuna for Robust Machine Learning Architectures"
+    ],
+    "author": [
+     {
+      "given": "Anuj",
+      "family": "Kumar"
+     },
+     {
+      "given": "Gesu",
+      "family": "Thakur"
+     }
+    ],
+    "issued": {
+     "date-parts": [
+      [
+       2026
+      ]
+     ]
+    },
+    "type": "posted-content"
+   },
+   {
+    "DOI": "10.7717/peerj.20606/fig-6",
+    "title": [
+     "Figure 6: XGBoost hyperparameter values optimized with Optuna."
+    ],
+    "issued": {
+     "date-parts": [
+      [
+       null
+      ]
+     ]
+    },
+    "type": "component",
+    "author": []
+   }
+  ]
+ }
+}

@@ -22,8 +22,17 @@ tasks.withType<KotlinCompile>().configureEach {
     }
 }
 
+changelog {
+    groups.empty()
+    repositoryUrl = providers.gradleProperty("pluginRepositoryUrl")
+    versionPrefix = "jetbrains-v"
+}
+
 intellijPlatform {
     pluginConfiguration {
+        // The "What's New" text on the Marketplace page. A link, because CHANGELOG.md sections run long
+        // and use links relative to the repository.
+        changeNotes = "See the <a href=\"https://github.com/RebelOfDeath/acadus/blob/main/jetbrains/CHANGELOG.md\">changelog</a>."
         // No upper bound here left verifyPlugin's default IDE selection free to reach into
         // future EAP builds that this plugin was never built or tested against — the Python
         // plugin's classpath doesn't resolve cleanly for the verifier there, failing CI's
@@ -32,6 +41,11 @@ intellijPlatform {
             sinceBuild = "253"
             untilBuild = "263.*"
         }
+    }
+
+    publishing {
+        // Set only by the release workflow, and only when the repository has the secret.
+        token = providers.environmentVariable("PUBLISH_TOKEN")
     }
 
     pluginVerification {
@@ -131,7 +145,7 @@ tasks.register("expIntegrationTest") {
     group = "verification"
     description = "Runs the plugin against the real acadus-exp on a tiny project: a run, its record, and the " +
         "fingerprint the plugin computes for the same inputs. Not part of check/build. Looks for " +
-        "ACADUS_EXP_EXECUTABLE, then ~/Desktop/JetBrains/acadus/acadus-exp/.venv/bin/acadus-exp, then PATH and " +
+        "ACADUS_EXP_EXECUTABLE, then ../exp/.venv/bin/acadus-exp, then PATH and " +
         "~/.local/bin; skips without one."
     dependsOn(tasks.test)
 }

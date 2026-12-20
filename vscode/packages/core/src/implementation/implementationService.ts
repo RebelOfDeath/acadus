@@ -406,7 +406,7 @@ export class ImplementationServiceImpl implements ImplementationService {
       }
     } catch (error) {
       // The record names the head either way, and the checks look at what is committed. The Kotlin plugin keeps
-      // quiet here too (see PORT_NOTES); the log says why the leftovers are not in a commit.
+      // quiet here too; the log says why the leftovers are not in a commit.
       log.warn(
         `Committing the remaining changes of implementation ${p.record.id} failed: ${(error as Error).message}`,
       );

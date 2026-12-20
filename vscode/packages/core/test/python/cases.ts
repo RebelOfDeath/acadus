@@ -9,7 +9,7 @@ export interface ExpectedCandidate {
 }
 
 /**
- * Copied from `spikes/python-parse/test/cases.ts` (68 cases). Cases for the artifact heuristics. `expected` is what PythonArtifactHeuristics.candidatesInFile
+ * 68 cases. Cases for the artifact heuristics. `expected` is what PythonArtifactHeuristics.candidatesInFile
  * returns for the source, worked out by reading the Kotlin (there is no Kotlin test for it).
  * `note` says why a case exists. `psiAssumption` marks expectations that depend on PSI behaviour
  * that was read from the code but not run.

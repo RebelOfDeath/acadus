@@ -68,7 +68,7 @@ export interface WelcomeSpec {
 }
 
 const WALKTHROUGH_LINK = `command:workbench.action.openWalkthrough?${encodeURIComponent(
-  JSON.stringify('JetBrains-Research.acadus#acadus.getStarted'),
+  JSON.stringify('acadus.acadus#acadus.getStarted'),
 )}`;
 
 /**

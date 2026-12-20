@@ -1,0 +1,79 @@
+# Acadus
+
+Acadus keeps the parts of a research project from drifting apart: the papers you read, the ideas they lead to, the code and experiment runs that test those ideas, and the LaTeX manuscript that reports the results. Each number and figure in the paper is bound to the run that produced it. When an input changes, Acadus marks the affected values as stale, regenerates them on request, and proposes a rewrite of the sentence around a changed number for you to accept or reject. It works from Claude Code, VS Code and PyCharm, and everything it writes is plain files in your git repository.
+
+Website and documentation: **[acadus.io](https://acadus.io)**
+
+## The research loop
+
+```mermaid
+flowchart LR
+    L[Literature] --> I[Ideas] --> C[Code] --> E[Experiments] --> A[Analysis] --> W[Manuscript]
+    C -. what was hard to build .-> I
+    E -. what the runs showed .-> I
+    A -. what the analysis revealed .-> I
+    W -. new questions .-> L
+```
+
+Each stage hands its output to the next, and each hand-off is recorded. A finished paper usually leads to a new question, so the loop closes at the start.
+
+## The pieces
+
+Each piece works alone. They share one on-disk format, so a project can be opened from any of them.
+
+| Piece | Folder | What it does | Read more |
+|---|---|---|---|
+| Claude Code plugins | `claude/` | Skills, commands and MCP servers that let Claude Code work on the manuscript, the literature and the experiments | [AI agents](https://acadus.io/docs/ai-agents.html) |
+| VS Code extension | `vscode/` | Manuscript provenance, staleness, regeneration, rewrites, experiments, the PDF viewer | [Manuscript](https://acadus.io/docs/manuscript.html) |
+| PyCharm plugin | `jetbrains/` | The same features inside PyCharm | [Manuscript](https://acadus.io/docs/manuscript.html) |
+| acadus-kb | `kb/` | A knowledge base of the papers you have read: concepts, claims and open challenges with quotes, ideation, a citation check | [Literature](https://acadus.io/docs/literature.html) |
+| acadus-exp | `exp/` | Runs and sweeps on a laptop, over SSH or on Slurm, with a record of every run | [Experiments](https://acadus.io/docs/experiments.html) |
+| `acadus` command line | `vscode/packages/cli/` | `init`, `status`, `regenerate` and an MCP server, without an IDE | [Install](https://acadus.io/docs/install.html) |
+
+## Install
+
+Claude Code:
+
+```
+/plugin marketplace add RebelOfDeath/acadus
+/plugin install acadus@acadus
+```
+
+The literature and experiment plugins are `acadus-kb@acadus` and `acadus-exp@acadus`, and `overleaf@acadus` connects Overleaf's own MCP server.
+
+VS Code: `code --install-extension acadus.acadus`, or search for Acadus in the Extensions view.
+
+PyCharm: Settings, Plugins, Marketplace, then search for Acadus.
+
+Command line and Python tools:
+
+```sh
+npm install -g @acadus/cli
+pipx install acadus-kb acadus-exp
+```
+
+The [install guide](https://acadus.io/docs/install.html) covers requirements, and the [quickstart](https://acadus.io/docs/quickstart.html) walks through a first project. The [iris example](examples/iris-classification) is a small project to try things on.
+
+## Documentation
+
+- [The guide](https://acadus.io/docs/) is short and written for people who use Acadus.
+- [The agent reference](https://acadus.io/docs/agents/) is detailed and written for coding agents and for contributors. It is also available as [llms.txt](https://acadus.io/llms.txt) and as one file, [llms-full.txt](https://acadus.io/llms-full.txt).
+
+Both are built from `docs/` by `site/build.py`.
+
+## Repository layout
+
+```
+kb/  exp/  vscode/  jetbrains/   the four packages, each buildable on its own
+claude/                          Claude Code plugins and the marketplace
+spec/                            shared on-disk contracts, schemas and fixtures
+examples/                        demo projects
+docs/guide/  docs/agents/        the two documentation sets
+site/                            acadus.io: landing page and docs generator
+```
+
+[CONTRIBUTING.md](CONTRIBUTING.md) explains how to build and test each package, and [AGENTS.md](AGENTS.md) is the same for coding agents.
+
+## License
+
+Apache License 2.0, see [LICENSE](LICENSE) and [NOTICE](NOTICE). Bug reports and ideas are welcome as [issues](https://github.com/RebelOfDeath/acadus/issues).

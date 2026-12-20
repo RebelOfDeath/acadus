@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 /**
- * AGT-24: the tools that ask the user are the ones the per-tool flag table of docs/parity/agents.md lists.
+ * AGT-24: the tools that ask the user are the ones the per-tool flag table of the agents toolset lists.
  * Checked on the source of the handler tables, since a handler asks only after its own checks pass.
  */
 const TOOLS_DIR = join(__dirname, '..', '..', 'src', 'ops', 'tools');

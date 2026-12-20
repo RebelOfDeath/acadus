@@ -1,0 +1,44 @@
+{
+ "status": "ok",
+ "message": {
+  "DOI": "10.1145/3292500.3330701",
+  "title": [
+   "Optuna"
+  ],
+  "author": [
+   {
+    "given": "Takuya",
+    "family": "Akiba"
+   },
+   {
+    "given": "Shotaro",
+    "family": "Sano"
+   },
+   {
+    "given": "Toshihiko",
+    "family": "Yanase"
+   },
+   {
+    "given": "Takeru",
+    "family": "Ohta"
+   },
+   {
+    "given": "Masanori",
+    "family": "Koyama"
+   }
+  ],
+  "issued": {
+   "date-parts": [
+    [
+     2019,
+     7,
+     25
+    ]
+   ]
+  },
+  "container-title": [
+   "Proceedings of the 25th ACM SIGKDD International Conference on Knowledge Discovery &amp; Data Mining"
+  ],
+  "type": "proceedings-article"
+ }
+}

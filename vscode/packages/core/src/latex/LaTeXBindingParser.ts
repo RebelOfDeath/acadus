@@ -156,7 +156,7 @@ const PARAGRAPH_BREAK = /\r?\n[ \t]*\r?\n/g;
  * special-case `\begin` and `\end` lines that no blank line separates.
  *
  * Differs from Kotlin, which recognised only an exact `\n\n`: a line holding only spaces or tabs, and a
- * CRLF line break, also end a paragraph (PORT_NOTES, MAN-07). Returns `undefined` for offsets outside the
+ * CRLF line break, also end a paragraph (MAN-07). Returns `undefined` for offsets outside the
  * text and for an empty span.
  */
 export function paragraphAround(

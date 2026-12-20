@@ -4,6 +4,19 @@
   "version": "0.1.0",
   "description": "Acadus for VS Code: keeps a LaTeX manuscript in step with the code that produced its results.",
   "license": "Apache-2.0",
+  "author": {
+    "name": "Roham Koohestani",
+    "url": "https://acadus.io"
+  },
+  "homepage": "https://acadus.io",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/RebelOfDeath/acadus.git",
+    "directory": "vscode"
+  },
+  "bugs": {
+    "url": "https://github.com/RebelOfDeath/acadus/issues"
+  },
   "engines": {
     "node": ">=22"
   },
@@ -24,6 +37,8 @@
     "build:prod": "npm run build:prod --workspaces --if-present",
     "watch": "node scripts/watch.mjs",
     "package": "npm run package -w packages/extension",
+    "generate": "node packages/core/scripts/generate-tool-specs.mjs && prettier --write packages/core/src/ops/toolSpecs.ts && npm run generate -w packages/extension",
+    "generate:check": "npm run generate:check -w packages/extension",
     "dev:project": "node scripts/dev-project.mjs",
     "check": "npm run typecheck && npm run lint && npm run format:check && npm test && npm run build"
   },

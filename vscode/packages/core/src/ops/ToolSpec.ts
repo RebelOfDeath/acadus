@@ -20,7 +20,7 @@ export interface ParamSpec {
 }
 
 /**
- * The public face of one tool: the exact name, description and input schema of `docs/parity/mcp-tools.json`
+ * The public face of one tool: the exact name, description and input schema of `tools/parity/mcp-tools.json`
  * plus the optional `projectPath` every tool takes (parity item AGT-22). Generated into `toolSpecs.ts`.
  */
 export interface ToolSpec {

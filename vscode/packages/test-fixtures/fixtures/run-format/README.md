@@ -1,7 +1,7 @@
 # Run format fixtures
 
 Shared cases for the run format. The files are copied unchanged from acadus-exp's `fixtures/run-format/`
-(JetBrains-Research/acadus-exp) at commit `830f17cfa62580180d6bee45c10b84dc3f06c960`, which is also the last
+(now `exp/` in this repository) at commit `830f17cfa62580180d6bee45c10b84dc3f06c960`, which is also the last
 commit that changed them. The Kotlin plugin carries the same copy in `src/test/testData/run-format/`
 (acadus-plugin at commit `d4e8d2c554e97595ad9cffeceaa1f28d2b5257ac`); the two copies were compared and are
 identical. acadus-exp has no further cases: its `generate.py` and `kotlin-check/` are tools that stay there.

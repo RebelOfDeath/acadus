@@ -73,7 +73,7 @@ class IDE:
     def acadus_class(self, name: str) -> str:
         """A JavaScript expression for an Acadus class, loaded through the plugin's class loader."""
         return ("com.intellij.ide.plugins.PluginManagerCore.getPlugin("
-                "com.intellij.openapi.extensions.PluginId.getId('com.jetbrains.acadus'))"
+                "com.intellij.openapi.extensions.PluginId.getId('io.acadus'))"
                 f".getPluginClassLoader().loadClass('{name}')")
 
     def open_project(self, path: str) -> None:

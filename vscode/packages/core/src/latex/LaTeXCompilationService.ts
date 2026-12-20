@@ -51,7 +51,7 @@ export interface LaTeXCompilationOptions {
 /**
  * Compiles the root document with the configured engine. Kotlin: `LaTeXCompilationService`.
  *
- * Differences from Kotlin (PORT_NOTES, MAN-39): cancelling stops latexmk and its children, and a time
+ * Differences from Kotlin (MAN-39): cancelling stops latexmk and its children, and a time
  * limit is reported as its own condition (`timedOut`).
  */
 export class LaTeXCompilationService {

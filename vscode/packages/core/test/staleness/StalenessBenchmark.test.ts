@@ -15,7 +15,7 @@ import { provenanceProject, recordFingerprint } from '../support/projects';
  *
  * The shape: 10 producers, 20 artifacts, 20 CSV inputs matched by one glob, 5000 files in `.venv`.
  * Recorded: Kotlin (`allStale`, per pass, PyCharm, version 1 fingerprints) took tens of milliseconds once warm;
- * the figure for this port is printed with ACADUS_BENCH=1 and kept in `PORT_NOTES.md`.
+ * the figure for this port is printed with ACADUS_BENCH=1.
  */
 
 const PRODUCERS = 10;

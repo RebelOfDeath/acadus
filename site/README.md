@@ -1,16 +1,44 @@
-# Acadus landing page
+# The Acadus site
 
-A one-page site that explains the Acadus vision and how the plugin, acadus-kb, and acadus-exp build
-it. Plain HTML, CSS, and JavaScript with no build step and no dependencies, in the typography of the
-plugin's documentation site (Archivo, Source Serif 4, JetBrains Mono; fonts under the SIL Open Font
-License, see `fonts/OFL.txt`).
+Source of https://acadus.io: the landing page and the two documentation sets, built by one script
+and published with GitHub Pages.
+
+| Path | What it is |
+|---|---|
+| `index.html`, `site.css`, `site.js` | The landing page. Plain HTML, CSS and JavaScript with no build step. It follows the system's light or dark setting and turns its motion off for `prefers-reduced-motion`. Without JavaScript every section is still readable text. `?at=0.4` jumps to that fraction of the page, which helps with screenshots. |
+| `docs.css` | The style of every documentation page. |
+| `fonts/` | Archivo, Source Serif 4 and JetBrains Mono under the SIL Open Font License (`fonts/OFL.txt`). |
+| `build.py` | The generator. |
+
+## Build
 
 ```sh
-python3 -m http.server 8765    # then open http://127.0.0.1:8765/
+pip install markdown pyyaml
+python3 site/build.py --check      # writes site/_build/ and fails on broken links
+python3 -m http.server 8765 -d site/_build
 ```
 
-`?at=0.4` jumps to that fraction of the page, which helps when taking screenshots. The page follows
-the system's light or dark setting and turns its motion off for `prefers-reduced-motion`. Without
-JavaScript every section is still plain, readable text.
+The build reads `docs/guide/*.md` (the human guide, published at `/docs/<slug>.html`),
+`docs/agents/**/*.md` (the agent reference, at `/docs/agents/<slug>.html`) and `docs/images/`. It also
+writes `llms.txt`, `llms-full.txt`, `404.html`, `robots.txt`, `sitemap.xml` and `CNAME`.
+`--docs DIR` reads the pages from another folder that has `guide/`, `agents/` and `images/`.
 
-This repository is local only and has no remote.
+## Writing a page
+
+Every page starts with front matter.
+
+```yaml
+---
+title: Install               # sidebar and page title
+order: 20                    # a number; pages sort by it
+description: One sentence.   # search results, llms.txt
+section: Getting started     # optional sidebar group
+---
+```
+
+Link to other pages with relative `.md` links (`../agents/mcp.md#tools`); they become `.html` links.
+A link to a file elsewhere in the repository (`../../kb/src/acadus_kb/cli.py`) becomes a GitHub link.
+Put images in `docs/images/<package>/` and reference them relatively.
+
+CI runs `python3 site/build.py --check` on every pull request and deploys on every push to `main`
+that touches `docs/`, `site/` or the workflow.

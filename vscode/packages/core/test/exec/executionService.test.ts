@@ -79,9 +79,7 @@ describe('runner selection and the never-switch rule (RUN-01, RUN-03)', () => {
     expect(executionSucceeded(result)).toBe(false);
     expect(result.failureCode).toBe('acadus-exp-missing');
     expect(result.stderr).toContain('acadus-exp');
-    expect(result.stderr).toContain(
-      'uv tool install git+https://github.com/JetBrains-Research/acadus-exp.git',
-    );
+    expect(result.stderr).toContain('uv tool install acadus-exp');
     // No record, no process, and above all no change of setting.
     expect(await h.fake.calls()).toHaveLength(0);
     expect(h.platform.settings.updates).toHaveLength(updatesBefore);

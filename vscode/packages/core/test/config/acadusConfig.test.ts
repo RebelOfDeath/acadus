@@ -55,7 +55,7 @@ describe('AcadusConfigLayeringTest', () => {
     const { config, platform } = setup();
     platform.fs.setFile(USER_CONF, 'acadus.ai.claude-cli.executable-path = ""');
     expect(await config.resolveClaudeCliPath('/opt/claude')).toBe('/opt/claude');
-    // Kotlin: the blank in the file wins over reference.conf in the full view (PORT_NOTES: RWR-02)
+    // Kotlin: the blank in the file wins over reference.conf in the full view (RWR-02)
     expect(await config.resolveClaudeCliPath('')).toBe('');
   });
 

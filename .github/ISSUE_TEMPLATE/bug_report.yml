@@ -1,0 +1,66 @@
+name: Bug report
+description: Something does not work as documented
+labels: ["bug"]
+body:
+  - type: dropdown
+    id: package
+    attributes:
+      label: Package
+      options:
+        - acadus-kb (kb)
+        - acadus-exp (exp)
+        - VS Code extension (vscode)
+        - PyCharm plugin (jetbrains)
+        - Claude Code plugin (claude)
+        - Documentation or website (docs, site)
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: The package version, or the commit if you built it yourself.
+      placeholder: "0.2.0"
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you expected, and what you saw instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: The smallest set of steps that shows the problem. A link to a small project helps.
+      placeholder: |
+        1. Open a project with ...
+        2. Run ...
+        3. See ...
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Log output
+      description: |
+        Output of the failing command, or the Acadus log (VS Code: Acadus: Show Log; PyCharm: Help, Show Log).
+        Remove API keys and private paths first.
+      render: shell
+  - type: input
+    id: environment
+    attributes:
+      label: Environment
+      description: Operating system, and the IDE, Python, Node or Claude Code version that applies.
+      placeholder: "macOS 15, VS Code 1.101, Python 3.12"
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before submitting
+      options:
+        - label: I searched the existing issues and the troubleshooting page.
+          required: true
+        - label: This is not a security vulnerability (those go through the Security tab).
+          required: true

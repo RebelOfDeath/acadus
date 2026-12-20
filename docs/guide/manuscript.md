@@ -1,0 +1,68 @@
+---
+title: Manuscript
+order: 5
+description: Bind numbers and figures in LaTeX, regenerate them and approve rewrites.
+section: Use
+---
+
+# Manuscript
+
+Acadus works with LaTeX papers. New numbers go into a separate file, `acadus-values.tex`, and new figures replace the old figure files on disk. Your own `.tex` text changes only when you approve a rewrite.
+
+## Start a project
+
+Run **Initialize Research Project** (the Command Palette in VS Code, **Tools > Acadus** in PyCharm), or `acadus init` in a terminal. It creates the `.acadus/` folder, `data/`, `scripts/`, `results/` and `figures/` folders, and a `paper/` folder with a starter `main.tex`. Running it again overwrites nothing.
+
+## Numbers
+
+Load the helper package once, in the preamble:
+
+```latex
+\usepackage{acadus}
+```
+
+Then replace a typed number with a reference to the result:
+
+```latex
+The model reaches an accuracy of \acadusvalue{acc}.
+```
+
+Before the first run, the paper prints `[acadus:acc]`, so it still compiles.
+
+## Figures
+
+Put a comment on the line before the figure:
+
+```latex
+% acadus:figure id=fig_loss
+\includegraphics{figures/loss.pdf}
+```
+
+You can also use the editor action **Bind as Figure** on an `\includegraphics` line.
+
+## See what is stale
+
+![A stale value in the VS Code editor](../images/vscode/editor/hover-stale-light.png)
+
+- **In VS Code,** stale bindings get a warning underline. Hover over one for the cause, a **Regenerate and Propagate** link and **Explain Freshness**. The status bar shows how many results are stale.
+- **In PyCharm,** open the Acadus tool window. The **Issues** tab lists every stale result and why. With the TeXiFy plugin you also get markers and hover text in `.tex` files.
+
+## Regenerate
+
+- Everything stale: **Regenerate All Stale Artifacts**, or `acadus regenerate` in a terminal.
+- One result: put the cursor on the binding and choose **Regenerate and Propagate**.
+
+## Approve rewrites
+
+When a number changes, the sentence around it may need new wording. Acadus asks an AI backend for a rewrite and shows the old and new sentence as a diff. You approve or reject it. Math, citations and references are protected, and only the prose changes. The default backend is the Claude Code CLI with your own login. If no backend works, Acadus replaces the number and leaves the rest alone.
+
+## Compile
+
+After new numbers arrive, Acadus can compile the PDF for you. The **PDF sync** setting picks the behavior: ask, always compile, or never. Both editors show the PDF next to the source. Moving the cursor scrolls the PDF to the matching place, and you can jump from the PDF back to the source.
+
+## Next
+
+- [Experiments](experiments.md)
+- [Overleaf](overleaf.md)
+
+Full reference: [agent docs](../agents/index.md)

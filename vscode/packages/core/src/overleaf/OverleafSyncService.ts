@@ -136,7 +136,7 @@ function toPosix(relative: string): string {
  * sync set): equal sides are skipped, a change on both sides is a conflict, a remote-only change is copied in,
  * a local-only change waits for the next push.
  *
- * Differences from the Kotlin adapter, each recorded in PORT_NOTES.md: the last synced commit does not
+ * Differences from the Kotlin adapter, : the last synced commit does not
  * advance past unresolved conflicts (OVL-11, decision L1), and it is recovered from the shadow clone's
  * HEAD when VS Code has none stored (decision L2). Calls are serialized: a second pull or push waits for the
  * first, and {@link isBusy} lets a timer skip a tick.

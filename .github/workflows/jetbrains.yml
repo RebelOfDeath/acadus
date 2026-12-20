@@ -1,0 +1,98 @@
+name: jetbrains
+# Builds, tests and verifies the PyCharm plugin. Plugin verification downloads several IDEs, so it
+# runs on pushes to main and by hand, not on every pull request.
+on:
+  push:
+    branches: [main]
+    paths:
+      - "jetbrains/**"
+      - "examples/**"
+      - "spec/**"
+      - ".github/workflows/jetbrains.yml"
+  pull_request:
+    paths:
+      - "jetbrains/**"
+      - "examples/**"
+      - "spec/**"
+      - ".github/workflows/jetbrains.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  # Only pull request runs are cancelled. A cancelled push-to-main run can leave a partial Gradle
+  # cache entry that later runs restore.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+defaults:
+  run:
+    working-directory: jetbrains
+
+jobs:
+  build:
+    name: Test and build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Free disk space
+        working-directory: .
+        run: |
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup
+          sudo docker image prune --all --force >/dev/null || true
+          df -h /
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: zulu
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          # The open-source cache provider keeps a corrupted entry clearable through the Actions cache UI.
+          cache-provider: basic
+          cache-read-only: ${{ github.ref != 'refs/heads/main' }}
+          gradle-home-cache-cleanup: true
+          build-root-directory: jetbrains
+      - name: Test the Gradle retry script
+        run: scripts/test-gradle-retry-resolution.sh
+      - name: Run tests and checks
+        run: scripts/gradle-retry-resolution.sh check buildPlugin
+      - name: Upload the plugin
+        uses: actions/upload-artifact@v4
+        with:
+          name: plugin-distribution
+          path: jetbrains/build/distributions/*.zip
+          if-no-files-found: error
+      - name: Upload test reports
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-reports
+          path: jetbrains/build/reports/tests
+
+  verify:
+    name: Verify plugin
+    if: github.event_name != 'pull_request'
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Free disk space
+        working-directory: .
+        run: |
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup
+          sudo docker image prune --all --force >/dev/null || true
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: zulu
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-provider: basic
+          cache-read-only: true
+          build-root-directory: jetbrains
+      - name: Run the IntelliJ Plugin Verifier
+        run: scripts/gradle-retry-resolution.sh verifyPlugin
+      - name: Upload verifier reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: plugin-verifier
+          path: jetbrains/build/reports/pluginVerifier

@@ -4,14 +4,14 @@ import { describe, expect, it } from 'vitest';
 import { buildToolSpecs } from '../../scripts/buildToolSpecs.mjs';
 import { TOOL_HANDLERS, TOOL_SPECS } from '../../src';
 
-const CATALOG = join(__dirname, '..', '..', '..', '..', 'docs', 'parity', 'mcp-tools.json');
+const CATALOG = join(__dirname, '..', '..', '..', '..', 'tools', 'parity', 'mcp-tools.json');
 const catalog = JSON.parse(readFileSync(CATALOG, 'utf8')) as {
   tools: { name: string; description: string }[];
   types: Record<string, unknown>;
 };
 
 describe('AcadusMcpToolRegistrationTest: the generated tool table', () => {
-  it('is current with docs/parity/mcp-tools.json (run generate-tool-specs.mjs when it fails)', () => {
+  it('is current with tools/parity/mcp-tools.json (run generate-tool-specs.mjs when it fails)', () => {
     expect(JSON.parse(JSON.stringify(TOOL_SPECS))).toEqual(buildToolSpecs(catalog));
   });
 

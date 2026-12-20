@@ -8,7 +8,7 @@ export default defineProject({
     alias: { vscode: path.resolve(import.meta.dirname, 'test/unit/vscodeStub.ts') },
   },
   test: {
-    // No test may reach a real model: the agent service refuses every real engine (docs/agent-brief.md).
+    // No test may reach a real model: the agent service refuses every real engine (DEVELOPMENT.md).
     env: { ACADUS_FORBID_REAL_ENGINES: '1' },
     name: 'extension-integration',
     include: ['test/unit/**/*.integration.test.ts'],

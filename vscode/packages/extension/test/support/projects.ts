@@ -29,13 +29,9 @@ export const fixturesRoot = path.join(repoRoot, 'packages', 'test-fixtures', 'fi
 /** The project path has spaces and unicode on purpose. */
 export const hostile = { hostileName: true } as const;
 
-/** The checkout of the Kotlin plugin, which holds the example projects. `ACADUS_PLUGIN_PATH` overrides the search. */
+/** The repository root, which holds the example projects. `ACADUS_REPO_ROOT` overrides the search. */
 export async function pluginCheckout(): Promise<string | undefined> {
-  const candidates = [
-    process.env['ACADUS_PLUGIN_PATH'],
-    path.resolve(repoRoot, '..', 'acadus-plugin'),
-    path.resolve(repoRoot, '..', '..', '..', 'acadus-plugin'),
-  ];
+  const candidates = [process.env['ACADUS_REPO_ROOT'], path.resolve(repoRoot, '..')];
   for (const candidate of candidates) {
     if (!candidate) continue;
     try {
@@ -77,7 +73,7 @@ export async function withPdf(project: TempProject): Promise<TempProject> {
 
 /**
  * The iris example of the plugin with stand-ins for its producers and the built-in runner, or `undefined`
- * when there is no plugin checkout. The suites of the features that need a project with real artifacts
+ * when the repository root has no examples. The suites of the features that need a project with real artifacts
  * (iris, editor, mcp) open it.
  */
 export async function irisProject(): Promise<TempProject | undefined> {

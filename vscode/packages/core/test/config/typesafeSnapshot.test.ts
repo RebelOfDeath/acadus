@@ -8,7 +8,7 @@ import { InMemoryFileSystem } from '../../src/testing';
  * The 115 cases of the HOCON spike, each with the result Typesafe Config 1.4.3 gave. A case passes when
  * the reader gives the same resolved configuration, the same layer failures, the same api-key handling,
  * the same explicit-override view and the same typed reads. The cases in KNOWN_DIVERGENCES differ from
- * Typesafe (docs/spikes/hocon.md); they are expected to fail, and the test says so when one starts to
+ * Typesafe Config; they are expected to fail, and the test says so when one starts to
  * pass, so the list stays true.
  */
 

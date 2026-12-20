@@ -292,7 +292,7 @@ describe('KnowledgeBaseService', () => {
     expect(moved.agentsConnected).toBe(false);
     expect(moved.agentsNeedReconnect).toBe(true);
 
-    // The stored version is compared once something has run `--version` in this session (PORT_NOTES).
+    // The stored version is compared once something has run `--version` in this session.
     await t.platform.state.update('acadus.kb.agentsConnected', { path: t.root, version: '0.9.0' });
     expect((await t.kb.status()).agentsNeedReconnect).toBe(false);
     expect((await t.kb.status()).agentsConnected).toBe(true);
@@ -416,7 +416,7 @@ describe('KnowledgeBaseService', () => {
     const missing = await t.kb.tool();
     expect(missing.executable).toBeUndefined();
     expect(missing.problem()).toBe(
-      'acadus-kb is not installed. Install it with `uv tool install git+ssh://git@github.com/JetBrains-Research/acadus-kb.git`, or set its path in the acadus.knowledgeBase.executablePath setting.',
+      'acadus-kb is not installed. Install it with `uv tool install acadus-kb`, or set its path in the acadus.knowledgeBase.executablePath setting.',
     );
 
     const broken = path.join(t.toolDir, 'broken');
