@@ -52,7 +52,7 @@ npm install -g @acadus/cli
 pipx install acadus-kb acadus-exp
 ```
 
-The [install guide](https://acadus.io/docs/install.html) covers requirements, and the [quickstart](https://acadus.io/docs/quickstart.html) walks through a first project. The [iris example](examples/iris) is a small project to try things on.
+The [install guide](https://acadus.io/docs/install.html) covers requirements, and the [quickstart](https://acadus.io/docs/quickstart.html) walks through a first project. The [iris example](examples/iris-classification) is a small project to try things on.
 
 ## Documentation
 
