@@ -1,16 +1,13 @@
 name: kb
-# Runs when acadus-kb, the shared Python configuration, or this workflow changes. Changes that touch only
-# kb documentation skip the tests, except `kb/docs/queries.md`, which a test runs and another compares
-# with the agent skill's copy.
+# Runs when acadus-kb, its reference docs (which tests check), the shared Python configuration, or this
+# workflow changes.
 on:
   push:
     branches: [main]
     paths:
       - "kb/**"
-      - "!kb/docs/**"
-      - "!kb/site/**"
-      - "!kb/**.md"
-      - "kb/docs/queries.md"
+      - "docs/agents/kb/**"
+      - "claude/acadus-kb/**"
       - "spec/**"
       - "pyproject.toml"
       - "uv.lock"
@@ -18,10 +15,8 @@ on:
   pull_request:
     paths:
       - "kb/**"
-      - "!kb/docs/**"
-      - "!kb/site/**"
-      - "!kb/**.md"
-      - "kb/docs/queries.md"
+      - "docs/agents/kb/**"
+      - "claude/acadus-kb/**"
       - "spec/**"
       - "pyproject.toml"
       - "uv.lock"

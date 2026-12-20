@@ -1,6 +1,6 @@
 ---
 title: acadus-kb troubleshooting
-order: 150
+order: 550
 description: Symptoms, causes, and fixes for model calls, papers, vocabulary, the org server, and the knowledge base.
 section: Literature
 ---

@@ -1,6 +1,6 @@
 ---
 title: Compatibility guarantees
-order: 20
+order: 620
 description: Which on-disk formats and identifiers are shared between the IDEs, the CLI, acadus-exp and acadus-kb, and the rules that keep them compatible.
 section: Project
 ---

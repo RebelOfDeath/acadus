@@ -1,6 +1,6 @@
 ---
 title: References and Zotero
-order: 80
+order: 180
 description: How Acadus reads a Zotero library through the local API, adds references to the .bib file, tracks them in zotero-references.json and handles conflicts.
 section: Manuscript
 ---

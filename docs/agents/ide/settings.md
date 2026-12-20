@@ -1,6 +1,6 @@
 ---
 title: Settings
-order: 20
+order: 220
 description: Every Acadus setting in PyCharm and VS Code with key, default, scope and meaning, the acadus.conf files, secret storage and environment variables.
 section: IDE plugins
 ---

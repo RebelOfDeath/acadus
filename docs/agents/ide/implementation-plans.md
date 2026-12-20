@@ -1,6 +1,6 @@
 ---
 title: Implementation plans
-order: 90
+order: 290
 description: How PyCharm and VS Code turn a knowledge base idea into a plan, run an agent on its own git branch, check a definition of done, and send what the work taught back to the idea.
 section: IDE plugins
 ---

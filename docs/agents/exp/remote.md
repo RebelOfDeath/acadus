@@ -1,6 +1,6 @@
 ---
 title: Remote hosts and schedulers
-order: 60
+order: 360
 description: Running producers over SSH, code shipping, data mappings, Slurm, and reconnecting.
 section: Experiments
 ---

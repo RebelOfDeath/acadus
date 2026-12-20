@@ -1,6 +1,6 @@
 ---
 title: Ideas and results in the IDE
-order: 80
+order: 280
 description: How a run in PyCharm or VS Code reaches an acadus-kb idea version, covering the tests declaration, run export, recording a result, the idea trajectory and discussing a result.
 section: IDE plugins
 ---

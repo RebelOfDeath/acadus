@@ -1,6 +1,6 @@
 ---
 title: Agent jobs
-order: 40
+order: 240
 description: How the PyCharm plugin and the VS Code extension run models and agents as jobs, with roles, engines, permission profiles, job records, prompt templates, and the agent files they write into a project.
 section: IDE plugins
 ---

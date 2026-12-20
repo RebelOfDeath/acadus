@@ -1,6 +1,6 @@
 ---
 title: Overleaf MCP
-order: 30
+order: 530
 description: Using Overleaf's official MCP server with Acadus through Claude Code, covering its tools, limits, and how it relates to the git sync of the IDEs.
 section: Integrations
 ---

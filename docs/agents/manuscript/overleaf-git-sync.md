@@ -1,6 +1,6 @@
 ---
 title: Overleaf git sync
-order: 90
+order: 190
 description: Connecting an Overleaf project through its git bridge, the shadow copy, the three-way compare, conflict review, excluded files, tokens and the differences between the IDEs.
 section: Manuscript
 ---

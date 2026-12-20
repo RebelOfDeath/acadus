@@ -1,6 +1,6 @@
 ---
 title: Citation check
-order: 25
+order: 425
 description: Checking the entries of a BibTeX file against Crossref, arXiv and OpenAlex with acadus-kb cite-check and the cite_check MCP tool.
 section: Literature
 ---

@@ -1,6 +1,6 @@
 ---
 title: acadus-kb commands
-order: 20
+order: 420
 description: Every acadus-kb command, option, and exit behavior.
 section: Literature
 ---

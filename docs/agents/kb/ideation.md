@@ -1,6 +1,6 @@
 ---
 title: Ideation
-order: 60
+order: 460
 description: Ideas, sessions, transcripts, results, and the trajectory in a knowledge base covering records, roles, commands, and web views.
 section: Literature
 ---

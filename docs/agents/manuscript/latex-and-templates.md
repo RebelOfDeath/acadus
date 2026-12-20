@@ -1,6 +1,6 @@
 ---
 title: LaTeX and templates
-order: 70
+order: 170
 description: The acadus.sty package, root documents, compiling, the PDF preview, SyncTeX, latex-state.json, the bundled venue templates and the template migration review.
 section: Manuscript
 ---

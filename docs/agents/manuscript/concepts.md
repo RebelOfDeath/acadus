@@ -1,6 +1,6 @@
 ---
 title: Concepts
-order: 10
+order: 110
 description: The provenance model behind Acadus in exact terms, covering producers, artifacts, values, figures, bindings, fingerprints, staleness and provenance records.
 section: Manuscript
 ---

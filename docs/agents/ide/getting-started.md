@@ -1,6 +1,6 @@
 ---
 title: Getting started with the IDE plugins
-order: 10
+order: 210
 description: Requirements, installation, project initialization, the first regeneration and compile, onboarding and the Acadus views in PyCharm and VS Code.
 section: IDE plugins
 ---

@@ -1,6 +1,6 @@
 ---
 title: Knowledge base in the IDE
-order: 70
+order: 270
 description: How the PyCharm plugin and the VS Code extension set up, connect, browse, sync and share an acadus-kb literature knowledge base, and how they connect agents to it.
 section: IDE plugins
 ---

@@ -1,6 +1,6 @@
 ---
 title: The org server
-order: 100
+order: 500
 description: Hosting knowledge bases for an organization covering server.toml, roles, sign-in, tokens, admin CLI, JSON API, jobs, export, backup, and limits.
 section: Literature
 ---

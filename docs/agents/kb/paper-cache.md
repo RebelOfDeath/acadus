@@ -1,6 +1,6 @@
 ---
 title: The paper cache
-order: 130
+order: 530
 description: Sharing paper cards between knowledge bases covering exact and near hits, backends, plans, the ledger, and privacy.
 section: Literature
 ---

@@ -1,6 +1,6 @@
 ---
 title: Headless CLI
-order: 20
+order: 520
 description: The acadus command line from the @acadus/cli npm package, covering init, status, regenerate, mcp, settings and exit codes.
 section: Integrations
 ---

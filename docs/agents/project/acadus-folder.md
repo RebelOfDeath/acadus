@@ -1,6 +1,6 @@
 ---
 title: The .acadus folder and project files
-order: 40
+order: 640
 description: Every file and folder that Acadus reads or writes in a project and in the user's home, with owner, format, and whether it is committed.
 section: Project
 ---

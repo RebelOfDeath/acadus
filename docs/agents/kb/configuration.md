@@ -1,6 +1,6 @@
 ---
 title: acadus-kb configuration
-order: 30
+order: 430
 description: Every key of acadus-kb.toml with its default and meaning, and the environment variables.
 section: Literature
 ---

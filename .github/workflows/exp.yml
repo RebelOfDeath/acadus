@@ -1,14 +1,12 @@
 name: exp
-# Runs when acadus-exp, the shared Python configuration, or this workflow changes. Changes that touch
-# only exp documentation skip the tests.
+# Runs when acadus-exp, its reference docs (which tests check), the shared Python configuration, or this
+# workflow changes.
 on:
   push:
     branches: [main]
     paths:
       - "exp/**"
-      - "!exp/docs/**"
-      - "!exp/site/**"
-      - "!exp/**.md"
+      - "docs/agents/exp/**"
       - "spec/**"
       - "pyproject.toml"
       - "uv.lock"
@@ -16,9 +14,7 @@ on:
   pull_request:
     paths:
       - "exp/**"
-      - "!exp/docs/**"
-      - "!exp/site/**"
-      - "!exp/**.md"
+      - "docs/agents/exp/**"
       - "spec/**"
       - "pyproject.toml"
       - "uv.lock"

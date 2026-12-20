@@ -1,6 +1,6 @@
 ---
 title: Teams and organizations
-order: 120
+order: 520
 description: How groups, roles, and shared knowledge bases fit together on an org server, with an example organization.
 section: Literature
 ---

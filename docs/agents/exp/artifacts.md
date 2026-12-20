@@ -1,6 +1,6 @@
 ---
 title: Artifacts in scripts
-order: 110
+order: 410
 description: Declaring figures and values from a script with acadus_exp.artifact.
 section: Experiments
 ---

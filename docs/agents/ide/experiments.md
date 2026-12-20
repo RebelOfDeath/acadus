@@ -1,6 +1,6 @@
 ---
 title: Experiments in the IDE
-order: 60
+order: 260
 description: The Experiments tab of PyCharm and the Experiments view of VS Code, which run, follow, compare, promote and record acadus-exp experiments.
 section: IDE plugins
 ---

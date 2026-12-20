@@ -1,6 +1,6 @@
 ---
 title: Artifacts and bindings
-order: 20
+order: 120
 description: How artifacts are declared and how values and figures bind into LaTeX, covering selectors, formats, ids, the generated values file and acadus.sty.
 section: Manuscript
 ---

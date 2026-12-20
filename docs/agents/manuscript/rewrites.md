@@ -1,6 +1,6 @@
 ---
 title: AI rewrites
-order: 60
+order: 160
 description: How Acadus proposes new wording for prose that cites a changed value, covering the backends, configuration layers, API keys, protection of LaTeX, validation, review and agent tools.
 section: Manuscript
 ---

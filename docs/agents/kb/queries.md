@@ -1,6 +1,6 @@
 ---
 title: Querying the index with SQL
-order: 40
+order: 440
 description: The index schema and worked SQL recipes for the sql command and MCP tool.
 section: Literature
 ---

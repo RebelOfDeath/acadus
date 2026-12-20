@@ -1,6 +1,6 @@
 ---
 title: The web UI
-order: 90
+order: 490
 description: The local web interface of acadus-kb covering views, layers, adding papers, healing, promotion, Ask, and the JSON API.
 section: Literature
 ---

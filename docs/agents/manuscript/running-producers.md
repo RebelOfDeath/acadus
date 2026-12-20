@@ -1,6 +1,6 @@
 ---
 title: Running producers
-order: 40
+order: 140
 description: How Acadus runs producer scripts, covering the built-in runner, the acadus-exp runner, targets, fingerprints, run records, the Runs view and auto-regeneration on save.
 section: Manuscript
 ---

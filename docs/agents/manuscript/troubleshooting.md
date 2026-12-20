@@ -1,6 +1,6 @@
 ---
 title: Troubleshooting
-order: 100
+order: 200
 description: Symptoms, causes and fixes for Acadus in PyCharm and VS Code, where the logs are, known limitations and short answers to common questions.
 section: Manuscript
 ---

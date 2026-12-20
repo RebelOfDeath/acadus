@@ -1,6 +1,6 @@
 ---
 title: Agents and the acadus-kb skill
-order: 70
+order: 470
 description: Installing the acadus-kb skill and MCP server for Claude Code, Codex, and other agents.
 section: Literature
 ---

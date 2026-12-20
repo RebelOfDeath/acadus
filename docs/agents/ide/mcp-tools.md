@@ -1,6 +1,6 @@
 ---
 title: MCP tools
-order: 50
+order: 250
 description: The acadus_* MCP tools that the PyCharm plugin and the VS Code extension expose to agents, with arguments, results, confirmations and error cases.
 section: IDE plugins
 ---

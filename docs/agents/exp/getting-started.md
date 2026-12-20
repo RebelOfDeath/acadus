@@ -1,6 +1,6 @@
 ---
 title: Getting started with acadus-exp
-order: 10
+order: 310
 description: Installing acadus-exp, checking the project, and recording a first run.
 section: Experiments
 ---

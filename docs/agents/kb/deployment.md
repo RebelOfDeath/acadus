@@ -1,6 +1,6 @@
 ---
 title: Deployment
-order: 140
+order: 540
 description: Running acadus-kb on a machine, in a container, with Docker Compose, and on Kubernetes.
 section: Literature
 ---

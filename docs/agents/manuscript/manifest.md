@@ -1,6 +1,6 @@
 ---
 title: The manifest
-order: 30
+order: 130
 description: Complete reference for .acadus/manifest.yaml as the PyCharm plugin and the VS Code extension read it, with every key, default and validation message.
 section: Manuscript
 ---

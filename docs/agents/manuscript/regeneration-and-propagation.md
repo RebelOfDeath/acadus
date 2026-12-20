@@ -1,6 +1,6 @@
 ---
 title: Regeneration and propagation
-order: 50
+order: 150
 description: What Regenerate and Propagate do, how staleness is detected and ordered, how the dependency graph works, and the editor features that show and fix stale results.
 section: Manuscript
 ---

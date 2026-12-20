@@ -1,6 +1,6 @@
 ---
 title: The manifest (version 2)
-order: 40
+order: 340
 description: The Python-side reference for .acadus/manifest.yaml version 2.
 section: Experiments
 ---

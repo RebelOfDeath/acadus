@@ -1,6 +1,6 @@
 ---
 title: How the parts exchange data
-order: 40
+order: 540
 description: Which files and commands carry data between the IDE plugins, acadus-exp, acadus-kb, the headless CLI, and agents, with owners and formats.
 section: Integrations
 ---

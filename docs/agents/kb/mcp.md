@@ -1,6 +1,6 @@
 ---
 title: acadus-kb MCP server
-order: 80
+order: 480
 description: The MCP server of acadus-kb covering connecting, read-only mode, HTTP, every tool, resources, and ids.
 section: Literature
 ---

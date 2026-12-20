@@ -1,6 +1,6 @@
 ---
 title: Claude Code plugin
-order: 10
+order: 510
 description: The Acadus plugin marketplace for Claude Code, covering its four plugins, their MCP servers, skills and commands, and requirements.
 section: Integrations
 ---

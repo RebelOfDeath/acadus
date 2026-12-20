@@ -1,6 +1,6 @@
 ---
 title: Known issues and limits
-order: 30
+order: 630
 description: Open defects and deliberate limits of the IDE plugins, with the cases where the two IDEs behave differently.
 section: Project
 ---

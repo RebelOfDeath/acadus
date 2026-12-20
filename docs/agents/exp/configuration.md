@@ -1,6 +1,6 @@
 ---
 title: Compute configuration
-order: 30
+order: 330
 description: Targets, hosts, schedulers, and environments in the layered compute configuration files.
 section: Experiments
 ---

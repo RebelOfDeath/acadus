@@ -1,6 +1,6 @@
 ---
 title: Vocabulary mappings
-order: 50
+order: 450
 description: Mapping concepts and challenges between knowledge bases covering predicates, suggestions, review, and SSSOM export.
 section: Literature
 ---

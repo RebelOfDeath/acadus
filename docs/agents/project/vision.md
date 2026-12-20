@@ -1,6 +1,6 @@
 ---
 title: Vision and scope
-order: 10
+order: 610
 description: What Acadus is for, the research loop it covers from idea to checked manuscript, its design principles, and what it does not try to do.
 section: Project
 ---

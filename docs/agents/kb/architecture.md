@@ -1,6 +1,6 @@
 ---
 title: acadus-kb architecture
-order: 160
+order: 560
 description: The design of acadus-kb covering files on disk, records, the pipeline, proposals, the index, extensions, and costs.
 section: Literature
 ---

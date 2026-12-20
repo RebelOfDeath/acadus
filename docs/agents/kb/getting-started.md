@@ -1,6 +1,6 @@
 ---
 title: Getting started with acadus-kb
-order: 10
+order: 410
 description: Installing acadus-kb, creating a knowledge base, adding papers, syncing, and connecting an agent.
 section: Literature
 ---

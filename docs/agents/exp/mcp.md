@@ -1,6 +1,6 @@
 ---
 title: acadus-exp MCP server
-order: 120
+order: 420
 description: The MCP server of acadus-exp covering tools, arguments, and results.
 section: Experiments
 ---

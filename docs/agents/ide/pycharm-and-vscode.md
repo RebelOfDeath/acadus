@@ -1,6 +1,6 @@
 ---
 title: PyCharm and VS Code
-order: 30
+order: 230
 description: What PyCharm and VS Code share, what each IDE keeps to itself, the settings import, and the differences in UI, commands and features between the plugin and the extension.
 section: IDE plugins
 ---

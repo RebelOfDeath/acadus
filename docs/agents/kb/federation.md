@@ -1,6 +1,6 @@
 ---
 title: Subscriptions and federation
-order: 110
+order: 510
 description: Reading shared knowledge bases as upstreams covering configuration, pulling, layers, copying papers, and contributing back.
 section: Literature
 ---
