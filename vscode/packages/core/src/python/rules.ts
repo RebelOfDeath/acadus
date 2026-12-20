@@ -1,5 +1,5 @@
 /**
- * The decision rules of `PythonArtifactHeuristics.kt` (acadus-plugin, `engine/`), shared by every parser
+ * The decision rules of `PythonArtifactHeuristics.kt` (the PyCharm plugin, `engine/`), shared by every parser
  * backend. A backend only has to find calls and report, for each one, the callee name (`null` when the callee
  * is not a plain or dotted reference), the value of the first argument that is a string literal (adjacent
  * literals joined, f-string text kept as written) and where the call is.
