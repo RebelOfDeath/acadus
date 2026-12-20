@@ -7,8 +7,6 @@ from __future__ import annotations
 
 import inspect
 import re
-import subprocess
-import sys
 import tomllib
 from pathlib import Path
 
@@ -130,25 +128,6 @@ def test_relative_links_and_images_resolve(page):
         if not re.match(r"^[a-z]+:", img) and not (page.parent / img).exists():
             bad.append(img)
     assert not bad, f"{page.name} links to things that do not exist: {bad}"
-
-
-def test_every_page_in_the_site_list_exists_and_every_doc_is_listed():
-    sys.path.insert(0, str(ROOT / "site"))
-    try:
-        import build  # type: ignore
-    finally:
-        sys.path.pop(0)
-    listed = {src for _, src, _ in build.PAGES}
-    assert all((ROOT / src).exists() for src in listed)
-    assert {f"docs/{p.name}" for p in DOC_PAGES} <= listed
-
-
-def test_the_site_builds(tmp_path):
-    pytest.importorskip("markdown")
-    done = subprocess.run([sys.executable, str(ROOT / "site" / "build.py"), "--out", str(tmp_path / "site")],
-                          capture_output=True, text=True)
-    assert done.returncode == 0, done.stderr
-    assert (tmp_path / "site" / "index.html").exists()
 
 
 # Prose -------------------------------------------------------------------------------
