@@ -1,0 +1,113 @@
+# @acadus/cli
+
+Acadus on the command line. It keeps a LaTeX manuscript in step with the Python code that produced its results,
+without an IDE, and it serves the Acadus tools to coding agents such as Claude Code over MCP.
+
+It runs the same engine as the VS Code extension and the PyCharm plugin, so a project works in all of them.
+
+## Install
+
+Node 20 or newer is needed. Nothing else is installed with it.
+
+```sh
+npx @acadus/cli status
+# or
+npm install --global @acadus/cli
+```
+
+## Commands
+
+| Command                              | What it does                                                        |
+| ------------------------------------ | ------------------------------------------------------------------- |
+| `acadus init [--template <name>]`    | Set up an Acadus project in the current folder.                     |
+| `acadus status [--json] [--check]`   | Show stale results with the reason, unbound results and problems.   |
+| `acadus regenerate [artifact-id...]` | Rerun the producers of the named results and update the manuscript. |
+| `acadus regenerate --all-stale`      | Rerun every producer with stale results and what depends on them.   |
+| `acadus mcp`                         | Serve the Acadus tools over MCP on stdin and stdout.                |
+
+Every command takes `-C <dir>` to name the project folder. Without it, the folder is `ACADUS_PROJECT_DIR`,
+then `CLAUDE_PROJECT_DIR`, then the nearest folder at or above the current one that has `.acadus/`
+(`init` uses the current folder). `acadus <command> --help` and `acadus --help` list the options.
+
+`regenerate` uses acadus-exp when it is installed and the built-in local runner otherwise. Set
+`ACADUS_RUNNER_DEFAULT=built-in` or `acadus-exp` to choose. When a changed value sits in a sentence, the
+engine proposes a rewrite of that sentence. Pass `--apply-rewrites` to apply each proposal, or answer the
+question on a terminal. `--no-ai` replaces only the value and calls no model.
+
+Exit code 0 means success, 1 means the work failed or `--check` found something, and 2 means the command line was wrong.
+
+## Use with Claude Code
+
+```sh
+claude mcp add acadus -- npx -y @acadus/cli mcp
+```
+
+The Claude Code plugin in this repository does this for you and adds skills and commands. See
+[claude/README.md](https://github.com/RebelOfDeath/acadus/blob/main/claude/README.md).
+
+### Tools served by `acadus mcp`
+
+`acadus mcp` serves the tools of the IDE's MCP server under the same names, with the same arguments and the
+same results, except these 12, which need an editor or belong to the IDE's own agent runner:
+
+- `acadus_agent_jobs`, `acadus_agent_engines`: the job runner of the IDE. The agent that calls the tools is the agent.
+- `acadus_plan_idea`, `acadus_plans`, `acadus_approve_plan`, `acadus_implement_plan`,
+  `acadus_implementation_feedback`, `acadus_review_implementation`, `acadus_mark_plan_implemented`:
+  the implementation flow, which runs an agent in a git worktree and is reviewed in the IDE.
+- `acadus_kb_open`: opens a knowledge base page in an editor tab.
+- `acadus_kb_connect_agents`: writes the knowledge base MCP server into the Claude Code configuration. The `acadus-kb` plugin does that.
+- `acadus_set_secret`: writes to the IDE key store. Set tokens in the environment or in `~/.acadus/secrets.json`.
+
+Two defaults differ from the IDE because the client is an agent with its own approval step. Brave mode is on, so
+tools that run code do not ask a second time. Prose rewrites are plain value substitutions, so the agent writes
+the prose. Set `ACADUS_MCP_BRAVE_MODE=false` to have the server ask through MCP elicitation instead, and
+`ACADUS_AI_BACKEND=claude-cli` to let Acadus call a model for rewrites. Changing a setting that chooses which
+program runs always needs the person to answer a question or to edit the settings file.
+
+## Settings
+
+The IDEs keep settings in the editor. The CLI reads them from, highest first:
+
+1. Environment variables. The name is `ACADUS_` plus the key without `acadus.`, in capitals with underscores
+   between words: `acadus.latex.rootDocument` is `ACADUS_LATEX_ROOT_DOCUMENT`.
+2. `.acadus/settings.json` in the project, a flat object with the full keys such as `"acadus.manuscript.root": "paper/"`.
+3. `~/.acadus/settings.json`, in the same format.
+4. The defaults of the running mode, then the built-in defaults.
+
+A setting that only the user may set, or that chooses a program to run (the paths of `claude`, `codex`,
+`acadus-kb` and `acadus-exp`), is never read from the project file. The CLI has no workspace trust prompt, so a
+repository cannot pick which program runs.
+
+| Setting                            | Default                       | Meaning                                     |
+| ---------------------------------- | ----------------------------- | ------------------------------------------- |
+| `acadus.manuscript.root`           | `paper/`                      | Manuscript folder, relative to the project. |
+| `acadus.runner.default`            | `acadus-exp`, else `built-in` | Runner when `acadus.runner.kind` is empty.  |
+| `acadus.latex.engine`              | `latexmk`                     | LaTeX engine for compiling.                 |
+| `acadus.latex.generatedValuesPath` | `acadus-values.tex`           | File that receives the propagated values.   |
+| `acadus.ai.backend`                | `claude-cli` (`none` in MCP)  | How sentence rewrites are made.             |
+| `acadus.execution.timeoutSeconds`  | `300`                         | Time a producer may run.                    |
+| `acadus.mcp.braveMode`             | `false` (`true` in MCP)       | Run tools that execute code without asking. |
+
+`acadus_get_settings` lists every key with its current value. Other variables: `ACADUS_PROJECT_DIR`,
+`ACADUS_LOG_LEVEL` (`trace` to `error`, default `warn`, logs go to stderr), `ACADUS_API_KEY` for an HTTP model
+backend.
+
+Remembered choices (the template a project was set up with, the last target of a producer) are kept in
+`~/.acadus/cli-state.json`. Secrets such as an Overleaf token are kept in `~/.acadus/secrets.json` with mode 0600.
+Neither file lives in the project.
+
+## Develop
+
+The package is part of the `vscode/` npm workspace and bundles `@acadus/core` with esbuild.
+
+```sh
+cd vscode
+npm ci
+npm run build -w packages/cli      # dist/acadus.cjs and dist/resources
+node packages/cli/dist/acadus.cjs --help
+npm test -- --project cli
+```
+
+## License
+
+Apache-2.0. See the repository `LICENSE`.

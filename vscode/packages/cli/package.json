@@ -1,0 +1,46 @@
+{
+  "name": "@acadus/cli",
+  "version": "0.1.0",
+  "description": "Acadus on the command line: scaffold a research project, see what is stale, regenerate results, and serve the Acadus MCP tools to coding agents.",
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/RebelOfDeath/acadus.git",
+    "directory": "vscode/packages/cli"
+  },
+  "homepage": "https://acadus.io",
+  "bugs": "https://github.com/RebelOfDeath/acadus/issues",
+  "keywords": [
+    "acadus",
+    "research",
+    "latex",
+    "reproducibility",
+    "provenance",
+    "mcp",
+    "claude-code"
+  ],
+  "type": "module",
+  "bin": {
+    "acadus": "dist/acadus.cjs"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "build": "node esbuild.mjs",
+    "build:prod": "node esbuild.mjs --production",
+    "watch": "node esbuild.mjs --watch",
+    "prepack": "node scripts/prepack.mjs"
+  },
+  "devDependencies": {
+    "@acadus/core": "*",
+    "@acadus/test-fixtures": "*",
+    "@modelcontextprotocol/sdk": "^1.32.2"
+  }
+}
