@@ -13,7 +13,6 @@ import io.acadus.model.BibConflictKind
 import io.acadus.model.ZoteroItem
 import io.acadus.model.ZoteroLibrary
 import com.intellij.openapi.progress.ProgressIndicator
-import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonPrimitive
@@ -83,7 +82,7 @@ data class CitationCheckResult(
     val status: String,
     val file: String? = null,
     val offline: Boolean = false,
-    @SerialName("knowledge_base") val knowledgeBase: String? = null,
+    val knowledge_base: String? = null,
     val summary: JsonElement,
     val entries: JsonElement
 )
@@ -175,7 +174,7 @@ internal class ReferencesOps(private val project: Project) {
             status = report.status,
             file = (raw["file"] as? JsonPrimitive)?.contentOrNull,
             offline = report.offline,
-            knowledgeBase = (raw["knowledge_base"] as? JsonPrimitive)?.contentOrNull,
+            knowledge_base = (raw["knowledge_base"] as? JsonPrimitive)?.contentOrNull,
             summary = raw["summary"]!!,
             entries = raw["entries"]!!
         )

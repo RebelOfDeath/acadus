@@ -61,7 +61,7 @@ class CheckCitationsOpsTest : BasePlatformTestCase() {
         val entries = result.entries as JsonArray
         assertEquals(listOf("verified", "mismatch", "not_found"), entries.map { it.jsonObject["status"]!!.jsonPrimitive.content })
         val encoded = Json.encodeToString(CitationCheckResult.serializer(), result)
-        assertTrue(encoded, encoded.contains("\"knowledge_base\":null") || !encoded.contains("knowledgeBase"))
+        assertFalse(encoded, encoded.contains("knowledgeBase"))
     }
 
     fun testOptionsAreForwardedAndABibPathOutsideTheProjectIsRefused() {
