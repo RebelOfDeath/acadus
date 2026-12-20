@@ -5,9 +5,9 @@ description: The acadus_* MCP tools that the PyCharm plugin and the VS Code exte
 section: IDE plugins
 ---
 
-The PyCharm plugin and the VS Code extension each expose the same 75 `acadus_*` tools to AI agents. An agent connected to the IDE can do what a person does from the Acadus menus, tabs and settings: inspect provenance, declare artifacts, regenerate stale results, review prose rewrites, compile the manuscript, sync with Overleaf, manage references, run experiments, plan and implement ideas, and change settings. This page is the reference for every tool. [Agent jobs](agents.md) covers the jobs Acadus itself starts, and [Settings](settings.md) covers the settings the tools read and write.
+The PyCharm plugin and the VS Code extension each expose the same 76 `acadus_*` tools to AI agents. An agent connected to the IDE can do what a person does from the Acadus menus, tabs and settings: inspect provenance, declare artifacts, regenerate stale results, review prose rewrites, compile the manuscript, sync with Overleaf, manage references, run experiments, plan and implement ideas, and change settings. This page is the reference for every tool. [Agent jobs](agents.md) covers the jobs Acadus itself starts, and [Settings](settings.md) covers the settings the tools read and write.
 
-A third server, the IDE-independent `acadus mcp` of the headless CLI, offers the manuscript tools without an IDE. It is described in [Headless CLI](../integrations/headless-cli.md). The knowledge base and experiment runner have their own servers: [acadus-kb MCP](../kb/mcp.md) and [acadus-exp MCP](../exp/mcp.md).
+A third server, the IDE-independent `acadus mcp` of the headless CLI, offers 64 of these tools without an IDE. It is described in [Headless CLI](../integrations/headless-cli.md). The knowledge base and experiment runner have their own servers: [acadus-kb MCP](../kb/mcp.md) and [acadus-exp MCP](../exp/mcp.md).
 
 ## How the server starts and how an agent connects
 
@@ -56,7 +56,7 @@ In an untrusted workspace Acadus starts no programs, so tools that run programs 
 
 ## Which tools exist where
 
-All 75 tools exist in both IDEs with the same names, arguments and result fields. The argument schemas of the two servers come from one source, `vscode/docs/parity/mcp-tools.json`, which `vscode/docs/parity/tools/extract-mcp-tools.mjs` generates from the Kotlin toolsets. These points differ.
+All 76 tools exist in both IDEs with the same names, arguments and result fields. The argument schemas of the two servers come from one source, `vscode/tools/parity/mcp-tools.json`, which `vscode/tools/parity/extract-mcp-tools.mjs` generates from the Kotlin toolsets. `acadus mcp` serves 64 of the 76 and leaves out 12 that need an IDE ([Headless CLI](../integrations/headless-cli.md#mcp-defaults)). These points differ.
 
 | Aspect | PyCharm | VS Code |
 |---|---|---|
@@ -68,8 +68,6 @@ All 75 tools exist in both IDEs with the same names, arguments and result fields
 | `acadus_set_secret` answer | `Stored <name> in the IDE password safe.` | `Stored <name> in VS Code's secret storage.` |
 | Wording of "change the runner" in errors | `Settings > Tools > Acadus` | `VS Code setting acadus.runner.kind` |
 | Tools given to an `implement` job | The IDE server URL, no credentials | The extension server, token in the job's environment |
-
-The VS Code docs once gave the count as 76. The code has 75 tools in both IDEs.
 
 ## Calling conventions
 
@@ -556,7 +554,7 @@ Errors:
 
 #### `acadus_overleaf_pull`
 
-Pulls the Overleaf project into the manuscript folder. Files changed only on Overleaf are copied in. Files changed on both sides are reported as conflicts and left untouched. Conflicts replace the session's outstanding conflicts. Failures come back in `success: false` and `error`, not as tool errors. No confirmation.
+Pulls the Overleaf project into the manuscript folder. Files changed only on Overleaf are copied in. Files changed on both sides are reported as conflicts and left untouched. A binary file in conflict is never read as text: it is reported with `binary: true`, the local file stays, and the Overleaf bytes are saved next to it as `<name>.overleaf.<ext>` (`overleafCopy`). Conflicts replace the session's outstanding conflicts. Failures come back in `success: false` and `error`, not as tool errors. No confirmation.
 
 Arguments: none.
 
@@ -566,7 +564,7 @@ Behavior: no confirmation; changes the project, settings or an external system.
 
 #### `acadus_overleaf_push`
 
-Pushes the local manuscript to Overleaf after merging Overleaf's changes. If both sides changed a file it pushes nothing and reports the conflicts. It publishes to a shared project, so it asks first.
+Pushes the local manuscript to Overleaf after merging Overleaf's changes. If both sides changed a file, binary files included, it pushes nothing and reports the conflicts. It publishes to a shared project, so it asks first.
 
 Arguments: none.
 
@@ -579,13 +577,13 @@ Errors:
 
 #### `acadus_overleaf_show_conflict`
 
-Shows the local and Overleaf content of one conflicting file (`null` when that side has no file).
+Shows the local and Overleaf content of one conflicting file (`null` when that side has no file). For a binary file both contents are `null`, `binary` is `true`, and the answer carries `localSize` and `overleafSize` in bytes (`null` when that side has no file) and `overleafCopy`, the path of the saved Overleaf bytes relative to the sync root.
 
 | Argument | Type | Required | Default | Meaning |
 |---|---|---|---|---|
 | `path` | string | yes |  | Conflict path, relative to the sync root, as reported by pull or push. |
 
-Result: `OverleafConflictContent` with `path`, `localContent`, `overleafContent`.
+Result: `OverleafConflictContent` with `path`, `localContent`, `overleafContent`, and for a binary file `binary`, `localSize`, `overleafSize`, `overleafCopy`.
 
 Behavior: no confirmation; read only.
 
@@ -594,7 +592,7 @@ Errors:
 
 #### `acadus_overleaf_resolve_conflicts`
 
-Resolves conflicts by writing each file locally. Each resolution is `{path, action, content?}` with `action` one of `keep_local`, `take_overleaf`, `delete`, `custom` (needs `content`). Run `acadus_overleaf_push` afterwards.
+Resolves conflicts by writing each file locally. Each resolution is `{path, action, content?}` with `action` one of `keep_local`, `take_overleaf`, `delete`, `custom` (needs `content`). For a binary file, `keep_local` keeps the local file and `take_overleaf` replaces it with the Overleaf bytes, byte for byte; either one deletes the saved `<name>.overleaf.<ext>` copy and closes the conflict. `custom` is refused for a binary file. Run `acadus_overleaf_push` afterwards, which sends nothing while a binary conflict is open.
 
 | Argument | Type | Required | Default | Meaning |
 |---|---|---|---|---|
@@ -607,8 +605,9 @@ Behavior: no confirmation; changes the project, settings or an external system.
 Errors:
 - No outstanding Overleaf conflict for '<path>'. Conflicts come from the latest acadus_overleaf_pull or acadus_overleaf_push.
 - Resolution 'custom' for '<path>' needs content.
+- '<path>' is a binary file. Use keep_local or take_overleaf, not custom.
 - Unknown action '<a>'. Use keep_local, take_overleaf, delete or custom.
-- Refused paths outside the sync root: <paths>
+- Refused paths outside the sync root: <paths> (also a `take_overleaf` or `keep_local` for a binary file that is no longer an open conflict)
 
 ### References
 
@@ -722,6 +721,29 @@ Errors:
 - '<key>' has no conflict; acadus_bib_status lists the current ones.
 - Resolution 'custom' for '<key>' needs content.
 - Unknown action '<a>'. Use keep_current, restore_tracked, remove or custom.
+
+#### `acadus_check_citations`
+
+Checks that the entries of the manuscript's `.bib` file are real papers with the right title, year, authors and venue, by running `acadus-kb cite-check --json` on it. Each entry is looked up in Crossref, OpenAlex and arXiv and comes back `verified`, `mismatch` (with the fields that differ), `not_found` (with the closest match when there is one) or `skipped`. When the project's knowledge base is a local folder that holds a knowledge base, Acadus passes it as `--kb`, and each entry also says whether the paper is in it. With another kind of connection (command or server) the check runs without `--kb`. The check runs the local `acadus-kb`, found through the setting `acadus.knowledgeBase.executablePath` (VS Code) or **acadus-kb executable** (PyCharm), and needs version 2.1.0 or later. It can take a minute for a long bibliography and runs under a progress task that the client can cancel. The statuses, the report and the lookup order are described in [Citation check](../kb/citation-check.md).
+
+| Argument | Type | Required | Default | Meaning |
+|---|---|---|---|---|
+| `bibPath` | string | no | none | Project-relative path of the `.bib` file. Default: the first `.bib` file the manuscript's root document declares with `\bibliography{}` or `\addbibresource{}`, else the Zotero bibliography file. |
+| `offline` | boolean | no | false | Use only the knowledge base and the cache of earlier lookups; no network. |
+| `only` | string[] | no | none | Check only the entries with these citation keys. |
+
+Result: `CitationCheckResult`, which is the JSON report of acadus-kb: `status` (`success`, or `issues` when an entry is a `mismatch` or `not_found`), `file`, `offline`, `knowledge_base`, `summary` (`total`, `verified`, `mismatch`, `not_found`, `skipped`, `in_kb`, `lookup_errors`, `offline_misses`) and `entries` (one object per entry, see [Citation check](../kb/citation-check.md#output)). The field names are acadus-kb's, in snake case, unlike the camelCase of the other tools. A report with problems is a normal result, not a tool error.
+
+Behavior: no confirmation; read only; starts no model; calls Crossref, OpenAlex and arXiv unless `offline` is true.
+
+Errors:
+- acadus-kb is not installed. Install it with `uv tool install acadus-kb`, or set its path in the acadus.knowledgeBase.executablePath setting. (PyCharm: `... or set its path in Settings > Tools > Acadus.`)
+- acadus-kb at <path> does not run (`acadus-kb --version` failed).
+- acadus-kb <version> cannot check citations; Acadus needs 2.1.0 or later. Upgrade with `uv tool upgrade acadus-kb`.
+- No bibliography found. Declare the .bib file with `\bibliography{}` or `\addbibresource{}` in the root document.
+- Path '<bibPath>' is outside the project directory.
+- No such file: <path>
+- Check Citations failed: <reason> (acadus-kb printed no report, for example a usage error such as an unknown key in `only`)
 
 ### Knowledge base
 
@@ -1393,6 +1415,7 @@ Every tool except `acadus_read_run_log` and `acadus_set_secret` returns one of t
 | `BindingsReport` | `bindings`: BindingInfo[], `unboundArtifacts`: UnboundArtifact[], `unknownIds`: BindingInfo[] |
 | `CheckInfo` | `check`: string, `status`: string, `message`: string? |
 | `CheckResult` | `ok`: boolean, `detail`: string |
+| `CitationCheckResult` | `status`: string, `file`: string?, `offline`: boolean, `knowledge_base`: string?, `summary`: JSON object, `entries`: JSON array |
 | `CompileReport` | `success`: boolean, `exitCode`: integer, `durationMs`: integer, `rootDocument`: string, `pdfPath`: string?, `errors`: LogEntryInfo[], `warnings`: LogEntryInfo[], `warningCount`: integer, `outputTail`: string |
 | `ConflictResolution` | `path`: string, `action`: string, `content`: string? |
 | `DetectedArtifact` | `suggestedId`: string, `kind`: string, `path`: string, `line`: integer? |
@@ -1431,8 +1454,8 @@ Every tool except `acadus_read_run_log` and `acadus_set_secret` returns one of t
 | `MigrationOutcome` | `applied`: boolean, `template`: string, `acceptedFiles`: string[], `keptFiles`: string[] |
 | `MigrationProposal` | `from`: string, `to`: string, `compileSucceeded`: boolean, `compileErrorSummary`: string?, `claudeSummary`: string, `infrastructureChanges`: MigrationFileChange[], `contentChanges`: MigrationFileChange[], `note`: string |
 | `OnboardingStatus` | `initialized`: boolean, `producerRegistered`: boolean, `valueBound`: boolean, `regenerated`: boolean, `rewriteApproved`: boolean, `pdfCompiled`: boolean |
-| `OverleafConflictContent` | `path`: string, `localContent`: string?, `overleafContent`: string? |
-| `OverleafConflictInfo` | `path`: string, `existsLocally`: boolean, `existsOnOverleaf`: boolean |
+| `OverleafConflictContent` | `path`: string, `localContent`: string?, `overleafContent`: string?, `binary`: boolean?, `localSize`: integer?, `overleafSize`: integer?, `overleafCopy`: string? |
+| `OverleafConflictInfo` | `path`: string, `existsLocally`: boolean, `existsOnOverleaf`: boolean, `binary`: boolean?, `overleafCopy`: string? |
 | `OverleafConnection` | `remoteUrl`: string, `tokenStored`: boolean, `syncRoot`: string? |
 | `OverleafSyncReport` | `success`: boolean, `error`: string?, `changedFiles`: string[], `conflicts`: OverleafConflictInfo[], `syncRoot`: string?, `note`: string? |
 | `PendingRewrites` | `rewrites`: RewriteInfo[] |
