@@ -82,7 +82,7 @@ class AcadusSetupWizardDialog(private val project: Project) : DialogWrapper(proj
         cardsHolder.add(verticalScroll(buildWelcomePage()), "welcome")
         configurePanel = buildConfigurePage()
         cardsHolder.add(verticalScroll(configurePanel), "configure")
-        cardsHolder.preferredSize = JBUI.size(640, 520)
+        cardsHolder.preferredSize = JBUI.size(760, 540)
         return cardsHolder
     }
 
