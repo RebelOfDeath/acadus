@@ -12,9 +12,11 @@ name: release
 # the versions check and the builds and keeps the artifacts, and publishes nothing.
 #
 # Secrets and environments:
-#   PyPI                      trusted publishing, no token. On PyPI, add this repository, the workflow
-#                             file `release.yml` and the environment `pypi` as a trusted publisher of
-#                             acadus-kb and of acadus-exp.
+#   PyPI                      trusted publishing, no token. On PyPI, add this repository and the workflow
+#                             file `release.yml` as a trusted publisher of acadus-kb with the environment
+#                             `pypi-kb`, and of acadus-exp with the environment `pypi-exp`. PyPI accepts one
+#                             pending publisher per repository, workflow and environment, so each package
+#                             has an environment of its own.
 #   VSCE_PAT                  VS Code Marketplace
 #   OVSX_PAT                  Open VSX
 #   JETBRAINS_MARKETPLACE_TOKEN   JetBrains Marketplace
@@ -184,13 +186,13 @@ jobs:
           path: jetbrains/build/distributions/*.zip
           if-no-files-found: error
 
-  publish-pypi:
-    name: Publish to PyPI
+  publish-pypi-kb:
+    name: Publish acadus-kb to PyPI
     if: github.event_name == 'push'
     needs: [versions, build-python, build-vscode, build-cli, build-jetbrains]
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    environment: pypi
+    environment: pypi-kb
     permissions:
       id-token: write
     steps:
@@ -199,10 +201,24 @@ jobs:
           name: python-dist
           path: dist/
       - uses: astral-sh/setup-uv@v7
-      - name: Publish acadus-kb
-        run: uv publish --trusted-publishing always dist/acadus_kb-*
-      - name: Publish acadus-exp
-        run: uv publish --trusted-publishing always dist/acadus_exp-*
+      - run: uv publish --trusted-publishing always dist/acadus_kb-*
+
+  publish-pypi-exp:
+    name: Publish acadus-exp to PyPI
+    if: github.event_name == 'push'
+    needs: [versions, build-python, build-vscode, build-cli, build-jetbrains]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: pypi-exp
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: python-dist
+          path: dist/
+      - uses: astral-sh/setup-uv@v7
+      - run: uv publish --trusted-publishing always dist/acadus_exp-*
 
   publish-vscode:
     name: Publish to the VS Code Marketplace

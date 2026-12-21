@@ -144,7 +144,7 @@ is `v` plus the version of every package and then publishes:
 
 | Target | What is published | Needs |
 |---|---|---|
-| PyPI | acadus-kb and acadus-exp | trusted publishing, environment `pypi` |
+| PyPI | acadus-kb and acadus-exp | trusted publishing, environments `pypi-kb` and `pypi-exp` |
 | VS Code Marketplace | the VSIX | secret `VSCE_PAT` |
 | Open VSX | the VSIX | secret `OVSX_PAT` |
 | npm | `@acadus/cli` | secret `NPM_TOKEN` |
