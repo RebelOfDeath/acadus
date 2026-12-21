@@ -468,7 +468,7 @@
     files: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M5 2.5h6l4 4V17a.5.5 0 0 1-.5.5h-9.5a.5.5 0 0 1-.5-.5V3a.5.5 0 0 1 .5-.5z"/><path d="M11 2.5v4h4"/></svg>',
     search: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="8.5" cy="8.5" r="5"/><path d="M12.5 12.5 17 17"/></svg>',
     branch: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="6" cy="4.5" r="2"/><circle cx="6" cy="15.5" r="2"/><circle cx="14" cy="7" r="2"/><path d="M6 6.5v7M14 9c0 3-8 2-8 4.5"/></svg>',
-    acadus: '<svg viewBox="0 0 20 20"><text x="2" y="15.5" font-size="15" font-weight="900" fill="currentColor" font-family="Archivo, sans-serif">A</text><rect x="14" y="12" width="3.6" height="3.6" fill="#f2431b"/></svg>',
+    acadus: '<svg viewBox="0 0 32 32" fill="none" stroke="currentColor"><path d="M5 26 L14 6 L23 26 M9 19 H19" stroke-width="3.4"/><rect x="25" y="21.5" width="4.5" height="4.5" fill="#f2431b" stroke="none"/></svg>',
   };
   const tree = () => {
     const f = (name, d, opts = {}) => `<div class="f${opts.dir ? " dir" : ""}${opts.sel ? " sel" : ""}" style="--d:${d}">${name}${opts.m ? '<span class="m">M</span>' : ""}${opts.dot ? '<span class="dot"></span>' : ""}</div>`;
