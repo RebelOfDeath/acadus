@@ -141,6 +141,38 @@ class AcadusExpRunnerTest : FakeExpTestCase() {
         assertEquals(0, fake.callsTo("status").size)
     }
 
+    // The reasons are the ones acadus-exp 0.2.0 prints for a manifest with the kinds and fields of 0.3.0.
+    private val upgrade = "This needs acadus-exp 0.3.0 or later. Upgrade with uv tool upgrade acadus-exp."
+
+    fun testAManifestProblemOfAnOlderAcadusExpForANewKindSaysWhichVersionIsNeeded() {
+        val reason = "producer 'fit' is declared but unusable: 'run' in producer 'fit' has unknown kind 'r' (expected one of python, command)"
+        fake.runFailure(reason, "invalid-producer")
+
+        val result = runProducer()
+
+        assertFalse(result.succeeded)
+        assertEquals("invalid-producer", result.failureCode)
+        assertEquals("$reason. $upgrade (invalid-producer)", result.stderr)
+    }
+
+    fun testAManifestProblemOfAnOlderAcadusExpForABuildOrToolchainFieldSaysWhichVersionIsNeeded() {
+        for (field in listOf("build", "toolchain")) {
+            val reason = "producer 'cmd' is declared but unusable: 'run' in producer 'cmd' has unknown field '$field' for kind 'command'"
+            fake.runFailure(reason, "invalid-producer")
+
+            val result = runProducer()
+
+            assertEquals("$reason. $upgrade (invalid-producer)", result.stderr)
+        }
+    }
+
+    fun testOtherManifestProblemsGetNoUpgradeSentence() {
+        val reason = "producer 'fit' is declared but unusable: 'run' in producer 'fit' has unknown field 'sript' for kind 'python' (did you mean 'script'?)"
+        fake.runFailure(reason, "invalid-producer")
+
+        assertEquals("$reason (invalid-producer)", runProducer().stderr)
+    }
+
     fun testNonZeroExitWithAFailureLineIsReportedWithItsReason() {
         fake.mode("exit1-with-line")
 

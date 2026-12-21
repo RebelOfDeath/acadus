@@ -28,6 +28,23 @@ object AcadusExpCli {
     const val EXECUTABLE = "acadus-exp"
     const val INSTALL_URL = "acadus-exp"
     const val INSTALL_COMMAND = "uv tool install $INSTALL_URL"
+    const val UPGRADE_COMMAND = "uv tool upgrade $INSTALL_URL"
+
+    /** The first acadus-exp that reads the run kinds `r`, `julia`, `matlab`, `octave` and `stata` and `build` and `toolchain` of `command`. */
+    const val LANGUAGES_MINIMUM = "0.3.0"
+
+    /** The sentence added to a manifest problem that an acadus-exp older than 0.3.0 reports for a newer kind or field. TypeScript: `ACADUS_EXP_UPGRADE_HINT`. */
+    const val UPGRADE_HINT = "This needs acadus-exp $LANGUAGES_MINIMUM or later. Upgrade with $UPGRADE_COMMAND."
+
+    /** What acadus-exp 0.2.0 says about a run kind or a `command` field that 0.3.0 added: `has unknown kind 'r'`, `has unknown field 'build' for kind 'command'`. */
+    private val NEWER_THAN_INSTALLED =
+        Regex("has unknown kind '(?:r|julia|matlab|octave|stata)'|has unknown field '(?:build|toolchain)' for kind 'command'")
+
+    /** [message] with [UPGRADE_HINT] when it names a kind or field only acadus-exp 0.3.0 or later reads. */
+    fun withUpgradeHint(message: String): String {
+        if (!NEWER_THAN_INSTALLED.containsMatchIn(message) || UPGRADE_HINT in message) return message
+        return message.trimEnd('.', ' ', '\n', '\t') + ". " + UPGRADE_HINT
+    }
 
     /** An executable and how it was found: `configured`, `PATH`, `uv tool`, or `project venv`. */
     data class Found(val path: String, val source: String) {
@@ -97,9 +114,11 @@ object AcadusExpCli {
             startError != null -> startError
             timedOut -> "acadus-exp did not answer in time"
             json == null && exitCode == 0 -> "acadus-exp printed no JSON line"
-            else -> string("reason") ?: string("error")
-                ?: stderr.trim().lines().lastOrNull { it.isNotBlank() }
-                ?: "acadus-exp exited with code $exitCode"
+            else -> withUpgradeHint(
+                string("reason") ?: string("error")
+                    ?: stderr.trim().lines().lastOrNull { it.isNotBlank() }
+                    ?: "acadus-exp exited with code $exitCode"
+            )
         }
     }
 

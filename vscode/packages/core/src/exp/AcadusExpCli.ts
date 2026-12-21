@@ -19,6 +19,23 @@ import { getString, lastJsonLine } from './jsonAccess';
 export const ACADUS_EXP_EXECUTABLE = 'acadus-exp';
 export const ACADUS_EXP_PACKAGE = 'acadus-exp';
 export const ACADUS_EXP_INSTALL_COMMAND = `uv tool install ${ACADUS_EXP_PACKAGE}`;
+export const ACADUS_EXP_UPGRADE_COMMAND = `uv tool upgrade ${ACADUS_EXP_PACKAGE}`;
+
+/** The first acadus-exp that reads the run kinds `r`, `julia`, `matlab`, `octave` and `stata` and `build` and `toolchain` of `command`. */
+export const ACADUS_EXP_LANGUAGES_MINIMUM = '0.3.0';
+
+/** The sentence added to a manifest problem that an acadus-exp older than 0.3.0 reports for a newer kind or field. Kotlin: `AcadusExpCli.UPGRADE_HINT`. */
+export const ACADUS_EXP_UPGRADE_HINT = `This needs acadus-exp ${ACADUS_EXP_LANGUAGES_MINIMUM} or later. Upgrade with ${ACADUS_EXP_UPGRADE_COMMAND}.`;
+
+/** What acadus-exp 0.2.0 says about a run kind or a `command` field that 0.3.0 added: `has unknown kind 'r'`, `has unknown field 'build' for kind 'command'`. */
+const NEWER_THAN_INSTALLED =
+  /has unknown kind '(?:r|julia|matlab|octave|stata)'|has unknown field '(?:build|toolchain)' for kind 'command'/;
+
+/** `message` with {@link ACADUS_EXP_UPGRADE_HINT} when it names a kind or field only acadus-exp 0.3.0 or later reads. Kotlin: `AcadusExpCli.withUpgradeHint`. */
+export function withUpgradeHint(message: string): string {
+  if (!NEWER_THAN_INSTALLED.test(message) || message.includes(ACADUS_EXP_UPGRADE_HINT)) return message;
+  return `${message.replace(/[.\s]+$/, '')}. ${ACADUS_EXP_UPGRADE_HINT}`;
+}
 
 /** How an executable was found: `configured`, `PATH`, `uv tool`, or `project venv`. */
 export type ExpSource = 'configured' | 'PATH' | 'uv tool' | 'project venv';
@@ -79,11 +96,11 @@ export class ExpResult {
     if (this.startError !== null) return this.startError;
     if (this.timedOut) return 'acadus-exp did not answer in time';
     if (this.json === null && this.exitCode === 0) return 'acadus-exp printed no JSON line';
-    return (
+    return withUpgradeHint(
       this.string('reason') ??
-      this.string('error') ??
-      lastNonBlankLine(this.stderr) ??
-      `acadus-exp exited with code ${this.exitCode}`
+        this.string('error') ??
+        lastNonBlankLine(this.stderr) ??
+        `acadus-exp exited with code ${this.exitCode}`,
     );
   }
 }

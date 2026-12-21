@@ -247,6 +247,29 @@ describe('acadus-exp runner: failures before and during a run', () => {
     expect(await h.fake.callsTo('status')).toHaveLength(0);
   });
 
+  // The reasons are the ones acadus-exp 0.2.0 prints for a manifest with the kinds and fields of 0.3.0.
+  const UPGRADE = 'This needs acadus-exp 0.3.0 or later. Upgrade with uv tool upgrade acadus-exp.';
+
+  it.each([
+    "producer 'fit' is declared but unusable: 'run' in producer 'fit' has unknown kind 'r' (expected one of python, command)",
+    "producer 'cmd' is declared but unusable: 'run' in producer 'cmd' has unknown field 'build' for kind 'command'",
+    "producer 'cmd' is declared but unusable: 'run' in producer 'cmd' has unknown field 'toolchain' for kind 'command'",
+  ])('a manifest problem of acadus-exp 0.2.0 for a newer kind or field says which version is needed (%#)', async (reason) => {
+    await h.fake.runFailure(reason, 'invalid-producer');
+    const result = await run();
+    expect(executionSucceeded(result)).toBe(false);
+    expect(result.failureCode).toBe('invalid-producer');
+    expect(result.stderr).toBe(`${reason}. ${UPGRADE} (invalid-producer)`);
+  });
+
+  it('leaves other manifest problems without the upgrade sentence', async () => {
+    const reason =
+      "producer 'fit' is declared but unusable: 'run' in producer 'fit' has unknown field 'sript' for kind 'python' (did you mean 'script'?)";
+    await h.fake.runFailure(reason, 'invalid-producer');
+    const result = await run();
+    expect(result.stderr).toBe(`${reason} (invalid-producer)`);
+  });
+
   it('testNonZeroExitWithAFailureLineIsReportedWithItsReason', async () => {
     await h.fake.mode('exit1-with-line');
     const result = await run();
