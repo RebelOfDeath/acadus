@@ -147,7 +147,7 @@ is `v` plus the version of every package and then publishes:
 | PyPI | acadus-kb and acadus-exp | trusted publishing, environments `pypi-kb` and `pypi-exp` |
 | VS Code Marketplace | the VSIX | secret `VSCE_PAT` |
 | Open VSX | the VSIX | secret `OVSX_PAT` |
-| npm | `acadus` (the CLI; the workspace is `@acadus/cli`, renamed by `packages/cli/scripts/pack-npm.mjs`) | secret `NPM_TOKEN` |
+| npm | `acadus` (the CLI; the workspace is `@acadus/cli`, renamed by `packages/cli/scripts/pack-npm.mjs`) | trusted publishing; publish the first version by hand, then add the trusted publisher on npmjs.com |
 | JetBrains Marketplace | the plugin | secret `JETBRAINS_MARKETPLACE_TOKEN` |
 | GitHub release | every artifact, with the changelog sections of the version | none |
 

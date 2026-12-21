@@ -20,7 +20,10 @@ name: release
 #   VSCE_PAT                  VS Code Marketplace
 #   OVSX_PAT                  Open VSX
 #   JETBRAINS_MARKETPLACE_TOKEN   JetBrains Marketplace
-#   NPM_TOKEN                 npm, for the package `acadus` (the CLI)
+#   npm                       trusted publishing, no token. Publish the first version of `acadus` by hand
+#                             (`node vscode/packages/cli/scripts/pack-npm.mjs dist && npm publish dist/acadus-*.tgz`),
+#                             then add this repository and `release.yml` as its trusted publisher on npmjs.com.
+#                             Until the package exists the job skips npm; a version already there is skipped too.
 on:
   push:
     tags:
@@ -44,7 +47,6 @@ jobs:
       vsce: ${{ steps.secrets.outputs.vsce }}
       ovsx: ${{ steps.secrets.outputs.ovsx }}
       jetbrains: ${{ steps.secrets.outputs.jetbrains }}
-      npm: ${{ steps.secrets.outputs.npm }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
@@ -70,13 +72,11 @@ jobs:
           VSCE_PAT: ${{ secrets.VSCE_PAT }}
           OVSX_PAT: ${{ secrets.OVSX_PAT }}
           JETBRAINS_MARKETPLACE_TOKEN: ${{ secrets.JETBRAINS_MARKETPLACE_TOKEN }}
-          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
         run: |
           flag() { if [ -n "$2" ]; then echo "$1=true" >> "$GITHUB_OUTPUT"; else echo "$1=false" >> "$GITHUB_OUTPUT"; fi; }
           flag vsce "$VSCE_PAT"
           flag ovsx "$OVSX_PAT"
           flag jetbrains "$JETBRAINS_MARKETPLACE_TOKEN"
-          flag npm "$NPM_TOKEN"
 
   build-python:
     name: Build acadus-kb and acadus-exp
@@ -260,10 +260,12 @@ jobs:
 
   publish-npm:
     name: Publish the CLI to npm as acadus
-    if: github.event_name == 'push' && needs.versions.outputs.npm == 'true'
+    if: github.event_name == 'push'
     needs: [versions, build-python, build-vscode, build-cli, build-jetbrains]
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    permissions:
+      id-token: write
     steps:
       - uses: actions/download-artifact@v8
         with:
@@ -273,10 +275,21 @@ jobs:
         with:
           node-version: 24
           registry-url: https://registry.npmjs.org
+      # Trusted publishing (OIDC) needs npm 11.5.1 or later.
+      - run: npm install --global npm@11
       - name: Publish
         env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
-        run: npm publish npm-dist/*.tgz --access public
+          VERSION: ${{ needs.versions.outputs.version }}
+        run: |
+          if ! npm view acadus name >/dev/null 2>&1; then
+            echo "::notice::acadus is not on npm yet. Publish its first version by hand and add the trusted publisher (see the top of this file)."
+            exit 0
+          fi
+          if [ "$(npm view "acadus@$VERSION" version 2>/dev/null)" = "$VERSION" ]; then
+            echo "::notice::acadus $VERSION is already on npm."
+            exit 0
+          fi
+          npm publish npm-dist/*.tgz --access public
 
   publish-jetbrains:
     name: Publish to JetBrains Marketplace
