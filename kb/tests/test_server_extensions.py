@@ -326,7 +326,7 @@ def test_a_failing_extension_migration_does_not_stop_the_server_or_the_other_ext
 
     def good(con):
         con.exec_driver_sql("CREATE TABLE x_second_t (id INTEGER PRIMARY KEY)")
-    second = extensions.Extension(name="second", version="0.1.0", requires=">=2.0,<3", migrations=((1, good),),
+    second = extensions.Extension(name="second", version="0.1.0", requires=">=3.0,<4", migrations=((1, good),),
                                   server_tables=lambda md: sa.Table("x_second_t", md, sa.Column("id", sa.Integer, primary_key=True)))
     broken = replace(EXT, migrations=((1, boom),))
     with extensions.registered(broken), extensions.registered(second):

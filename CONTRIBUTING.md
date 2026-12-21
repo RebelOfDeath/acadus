@@ -96,7 +96,8 @@ Every page in `docs/guide/` and `docs/agents/` starts with front matter (`title`
 There is one workflow per package in `.github/workflows/`, and each runs only when that package, the
 shared files it depends on, or the workflow itself changes. Documentation-only changes skip the
 package tests. `site.yml` builds and checks the site on every change under `docs/` or `site/`, and
-deploys it to GitHub Pages from `main`. A pull request should be green in the workflows that apply to
+deploys it to GitHub Pages from `main`. `versions.yml` runs on every push and pull request and checks
+that the packages have one version. A pull request should be green in the workflows that apply to
 the folders it touches.
 
 ## Changes
@@ -112,19 +113,35 @@ the folders it touches.
 
 ## Releases
 
-Each package has its own version and its own tag, `<package>-vX.Y.Z`:
+All packages share one version, and one tag `vX.Y.Z` releases all of them from the same commit.
+The packages are acadus-kb, acadus-exp, the VS Code extension, `@acadus/cli`, the PyCharm plugin and
+the Claude Code plugins. The tag triggers `.github/workflows/release.yml`, which checks that the tag
+is `v` plus the version of every package and then publishes:
 
-| Tag | Publishes |
-|---|---|
-| `kb-vX.Y.Z` | acadus-kb to PyPI (the tag must match `kb/pyproject.toml`) |
-| `exp-vX.Y.Z` | acadus-exp to PyPI (the tag must match `exp/pyproject.toml`) |
-| `vscode-vX.Y.Z` | A GitHub release with the VSIX |
-| `jetbrains-vX.Y.Z` | A GitHub release with the plugin zip |
+| Target | What is published | Needs |
+|---|---|---|
+| PyPI | acadus-kb and acadus-exp | trusted publishing, environment `pypi` |
+| VS Code Marketplace | the VSIX | secret `VSCE_PAT` |
+| Open VSX | the VSIX | secret `OVSX_PAT` |
+| npm | `@acadus/cli` | secret `NPM_TOKEN` |
+| JetBrains Marketplace | the plugin | secret `JETBRAINS_MARKETPLACE_TOKEN` |
+| GitHub release | every artifact, with the changelog sections of the version | none |
 
-To release, bump the version where the package keeps it (`pyproject.toml` and `__init__.py` for the
-Python packages, `package.json` for vscode, `gradle.properties` for jetbrains), move the Unreleased
-notes of the package's `CHANGELOG.md` under the new version, merge, and push the tag. The
-repository-level [CHANGELOG.md](CHANGELOG.md) only points at the package changelogs.
+A publish job is skipped when its secret is missing. Nothing is published unless every package builds.
+Run the workflow by hand (workflow_dispatch) to build everything without publishing.
+
+To release, raise the version in every place that records it (`kb` and `exp`: `pyproject.toml`,
+`__init__.py` and `uv.lock` through `uv lock`; `vscode`: the root, `packages/extension` and
+`packages/cli` `package.json` and `package-lock.json` through `npm install`; `jetbrains/gradle.properties`;
+the `plugin.json` of each plugin in `claude/`), give each `CHANGELOG.md` a section for the new version
+and move the Unreleased notes under it, merge, and push the tag.
+
+`python3 scripts/check-versions.py` reads every one of those places and exits 1 when they differ or a
+changelog has no section for the version. The `versions` workflow runs it on every push and pull
+request, and the release workflow runs it first with the tag (`--tag vX.Y.Z`). Versions before 3.0.0
+were tagged per package (`kb-v*`, `exp-v*`, `vscode-v*`, `jetbrains-v*`); those tags stay in the history.
+The repository-level [CHANGELOG.md](CHANGELOG.md) has an entry for each release and points at the
+package changelogs.
 
 ## License
 

@@ -31,16 +31,16 @@ object AcadusExpCli {
     const val UPGRADE_COMMAND = "uv tool upgrade $INSTALL_URL"
 
     /** The first acadus-exp that reads the run kinds `r`, `julia`, `matlab`, `octave` and `stata` and `build` and `toolchain` of `command`. */
-    const val LANGUAGES_MINIMUM = "0.3.0"
+    const val LANGUAGES_MINIMUM = "3.0.0"
 
-    /** The sentence added to a manifest problem that an acadus-exp older than 0.3.0 reports for a newer kind or field. TypeScript: `ACADUS_EXP_UPGRADE_HINT`. */
+    /** The sentence added to a manifest problem that an acadus-exp older than 3.0.0 reports for a newer kind or field. TypeScript: `ACADUS_EXP_UPGRADE_HINT`. */
     const val UPGRADE_HINT = "This needs acadus-exp $LANGUAGES_MINIMUM or later. Upgrade with $UPGRADE_COMMAND."
 
-    /** What acadus-exp 0.2.0 says about a run kind or a `command` field that 0.3.0 added: `has unknown kind 'r'`, `has unknown field 'build' for kind 'command'`. */
+    /** What acadus-exp 0.2.0 says about a run kind or a `command` field that 3.0.0 added: `has unknown kind 'r'`, `has unknown field 'build' for kind 'command'`. */
     private val NEWER_THAN_INSTALLED =
         Regex("has unknown kind '(?:r|julia|matlab|octave|stata)'|has unknown field '(?:build|toolchain)' for kind 'command'")
 
-    /** [message] with [UPGRADE_HINT] when it names a kind or field only acadus-exp 0.3.0 or later reads. */
+    /** [message] with [UPGRADE_HINT] when it names a kind or field only acadus-exp 3.0.0 or later reads. */
     fun withUpgradeHint(message: String): String {
         if (!NEWER_THAN_INSTALLED.containsMatchIn(message) || UPGRADE_HINT in message) return message
         return message.trimEnd('.', ' ', '\n', '\t') + ". " + UPGRADE_HINT

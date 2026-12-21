@@ -341,7 +341,7 @@ def test_contribution_kinds_are_checked_when_an_extension_is_declared():
         return ContributionKind(build=fn, sanitize=fn, file=fn, kind=proposal, item=fn, title=fn, **kw)
 
     def ext(contribution_kinds, agent=False):
-        return Extension(name="demo", version="1.0", requires=">=2.0,<3", record_dirs=("demos",),
+        return Extension(name="demo", version="1.0", requires=">=3.0,<4", record_dirs=("demos",),
                          proposal_kinds={"demo-take": ProposalKind(("x",), lambda *a: {}, agent_may_file=agent)},
                          contribution_kinds=contribution_kinds)
     assert extensions.invalid(ext({"thing": kind()})) is None
@@ -535,7 +535,7 @@ def test_the_web_list_and_page_take_a_layer(world):
 
 
 def test_private_folders_are_never_kept_and_a_new_extension_makes_the_next_pull_fetch_again(tmp_path):
-    scribe = Extension(name="scribe", version="1.0", requires=">=2.0,<3", record_dirs=("pubrecs", "privrecs"),
+    scribe = Extension(name="scribe", version="1.0", requires=">=3.0,<4", record_dirs=("pubrecs", "privrecs"),
                        private_dirs=("privrecs",))
     up = init(tmp_path / "up", name="Up")
     root = tmp_path / "up"
@@ -857,7 +857,7 @@ def test_a_shared_upstreams_ideas_are_kept_as_written(world, tmp_path):
 def test_a_hook_that_cannot_read_a_file_removes_it(tmp_path):
     def hook(rel, text):
         raise ValueError("cannot read")
-    odd = Extension(name="oddity", version="1.0", requires=">=2.0,<3", record_dirs=("oddities",), strip_personal=hook)
+    odd = Extension(name="oddity", version="1.0", requires=">=3.0,<4", record_dirs=("oddities",), strip_personal=hook)
     root = tmp_path / "up"
     init(root, name="Up")
     (root / "oddities").mkdir()

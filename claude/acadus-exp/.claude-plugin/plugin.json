@@ -1,7 +1,7 @@
 {
   "name": "acadus-exp",
   "displayName": "acadus-exp",
-  "version": "0.1.0",
+  "version": "3.0.0",
   "description": "Run a research project's experiments locally or on remote machines and read the results: the acadus-exp MCP server and a skill for starting, following and comparing runs. Needs acadus-exp installed with its mcp extra.",
   "author": { "name": "Roham Koohestani", "url": "https://acadus.io" },
   "homepage": "https://acadus.io",

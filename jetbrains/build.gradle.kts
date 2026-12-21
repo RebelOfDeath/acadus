@@ -25,7 +25,7 @@ tasks.withType<KotlinCompile>().configureEach {
 changelog {
     groups.empty()
     repositoryUrl = providers.gradleProperty("pluginRepositoryUrl")
-    versionPrefix = "jetbrains-v"
+    versionPrefix = "v"
 }
 
 intellijPlatform {

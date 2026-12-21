@@ -32,7 +32,7 @@ async function citeKb(
   dir: string,
   options: { version?: string; citeCheck?: boolean } = {},
 ): Promise<FakeCli> {
-  const version = options.version ?? '2.2.0';
+  const version = options.version ?? '3.0.0';
   const body = `
 const path = require('node:path');
 const here = path.dirname(process.argv[1]);
@@ -204,12 +204,12 @@ describe('Check Citations: acadus-kb cite-check', () => {
     expect(await checks(fake)).toEqual([]);
   });
 
-  it('says an acadus-kb before 2.2.0, or one without the command, has no cite-check command', async () => {
+  it('says an acadus-kb before 3.0.0, or one without the command, has no cite-check command', async () => {
     const old = await setup({ version: '2.0.0' });
     expect(await old.t.kb.citeCheckProblem()).toContain('has no cite-check command');
     const bare = await setup({ citeCheck: false });
     expect(await bare.t.kb.citeCheckProblem()).toContain('uv tool upgrade acadus-kb');
-    expect(await bare.t.kb.citeCheckProblem()).toContain('needs acadus-kb 2.2.0 or later');
+    expect(await bare.t.kb.citeCheckProblem()).toContain('needs acadus-kb 3.0.0 or later');
     const good = await setup();
     expect(await good.t.kb.citeCheckProblem()).toBeUndefined();
   });

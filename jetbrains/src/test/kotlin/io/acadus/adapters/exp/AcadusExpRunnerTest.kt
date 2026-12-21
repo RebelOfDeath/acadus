@@ -141,8 +141,8 @@ class AcadusExpRunnerTest : FakeExpTestCase() {
         assertEquals(0, fake.callsTo("status").size)
     }
 
-    // The reasons are the ones acadus-exp 0.2.0 prints for a manifest with the kinds and fields of 0.3.0.
-    private val upgrade = "This needs acadus-exp 0.3.0 or later. Upgrade with uv tool upgrade acadus-exp."
+    // The reasons are the ones acadus-exp 0.2.0 prints for a manifest with the kinds and fields of 3.0.0.
+    private val upgrade = "This needs acadus-exp 3.0.0 or later. Upgrade with uv tool upgrade acadus-exp."
 
     fun testAManifestProblemOfAnOlderAcadusExpForANewKindSaysWhichVersionIsNeeded() {
         val reason = "producer 'fit' is declared but unusable: 'run' in producer 'fit' has unknown kind 'r' (expected one of python, command)"

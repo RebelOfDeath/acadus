@@ -1,0 +1,320 @@
+name: release
+# Releases every Acadus package from one commit when a tag vX.Y.Z is pushed (for example v3.0.0). All
+# packages share one version.
+#
+#   versions   checks that the tag is v plus the version of every package, and which secrets exist
+#   build-*    builds acadus-kb and acadus-exp, the VS Code extension (with its checks and extension
+#              tests), @acadus/cli and the JetBrains plugin
+#   publish-*  publish what was built; each one is skipped when its secret is missing
+#   release    a GitHub release with every artifact and the changelog sections of the version
+#
+# Nothing is published unless every build job succeeded. A run started by hand (workflow_dispatch) does
+# the versions check and the builds and keeps the artifacts, and publishes nothing.
+#
+# Secrets and environments:
+#   PyPI                      trusted publishing, no token. On PyPI, add this repository, the workflow
+#                             file `release.yml` and the environment `pypi` as a trusted publisher of
+#                             acadus-kb and of acadus-exp.
+#   VSCE_PAT                  VS Code Marketplace
+#   OVSX_PAT                  Open VSX
+#   JETBRAINS_MARKETPLACE_TOKEN   JetBrains Marketplace
+#   NPM_TOKEN                 npm, for @acadus/cli
+on:
+  push:
+    tags:
+      - "v[0-9]+.[0-9]+.[0-9]+*"
+  workflow_dispatch:
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  versions:
+    name: Check the versions
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.check.outputs.version }}
+      vsce: ${{ steps.secrets.outputs.vsce }}
+      ovsx: ${{ steps.secrets.outputs.ovsx }}
+      jetbrains: ${{ steps.secrets.outputs.jetbrains }}
+      npm: ${{ steps.secrets.outputs.npm }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Check that the tag matches every package version
+        id: check
+        env:
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          if [ "$REF_TYPE" = "tag" ]; then
+            version="$(python3 scripts/check-versions.py --tag "$REF_NAME" --quiet)"
+          else
+            version="$(python3 scripts/check-versions.py --quiet)"
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - name: Test the release scripts
+        run: python3 -m unittest discover -s scripts
+      - name: Find the secrets that exist
+        id: secrets
+        env:
+          VSCE_PAT: ${{ secrets.VSCE_PAT }}
+          OVSX_PAT: ${{ secrets.OVSX_PAT }}
+          JETBRAINS_MARKETPLACE_TOKEN: ${{ secrets.JETBRAINS_MARKETPLACE_TOKEN }}
+          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          flag() { if [ -n "$2" ]; then echo "$1=true" >> "$GITHUB_OUTPUT"; else echo "$1=false" >> "$GITHUB_OUTPUT"; fi; }
+          flag vsce "$VSCE_PAT"
+          flag ovsx "$OVSX_PAT"
+          flag jetbrains "$JETBRAINS_MARKETPLACE_TOKEN"
+          flag npm "$NPM_TOKEN"
+
+  build-python:
+    name: Build acadus-kb and acadus-exp
+    needs: versions
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
+        with:
+          python-version: "3.12"
+      - run: uv build --package acadus-kb --out-dir dist
+      - run: uv build --package acadus-exp --out-dir dist
+      - uses: actions/upload-artifact@v7
+        with:
+          name: python-dist
+          path: dist/
+          if-no-files-found: error
+
+  build-vscode:
+    name: Build the VS Code extension
+    needs: versions
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: vscode
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: vscode/package-lock.json
+      - name: Install
+        run: npm ci --no-audit --no-fund
+      - name: Lint
+        run: npm run lint
+      - name: Typecheck
+        run: npm run typecheck
+      - name: Unit tests
+        run: npm test
+      - name: Package the VSIX
+        run: npm run package
+      - name: Extension tests
+        run: xvfb-run -a npm run test:integration
+      - uses: actions/upload-artifact@v7
+        with:
+          name: vscode-vsix
+          path: vscode/artifacts/*.vsix
+          if-no-files-found: error
+
+  build-cli:
+    name: Build @acadus/cli
+    needs: versions
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: vscode
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: vscode/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - name: Pack the package
+        run: |
+          mkdir -p ../npm-dist
+          npm pack -w packages/cli --pack-destination ../npm-dist
+      - uses: actions/upload-artifact@v7
+        with:
+          name: npm-package
+          path: npm-dist/*.tgz
+          if-no-files-found: error
+
+  build-jetbrains:
+    name: Build the JetBrains plugin
+    needs: versions
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: jetbrains
+    steps:
+      - name: Free disk space
+        working-directory: .
+        run: |
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup
+          sudo docker image prune --all --force >/dev/null || true
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: zulu
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v6
+        with:
+          cache-provider: basic
+          cache-read-only: true
+      - name: Build the plugin
+        run: scripts/gradle-retry-resolution.sh buildPlugin
+      - uses: actions/upload-artifact@v7
+        with:
+          name: jetbrains-plugin
+          path: jetbrains/build/distributions/*.zip
+          if-no-files-found: error
+
+  publish-pypi:
+    name: Publish to PyPI
+    if: github.event_name == 'push'
+    needs: [versions, build-python, build-vscode, build-cli, build-jetbrains]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: pypi
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: python-dist
+          path: dist/
+      - uses: astral-sh/setup-uv@v7
+      - name: Publish acadus-kb
+        run: uv publish --trusted-publishing always dist/acadus_kb-*
+      - name: Publish acadus-exp
+        run: uv publish --trusted-publishing always dist/acadus_exp-*
+
+  publish-vscode:
+    name: Publish to the VS Code Marketplace
+    if: github.event_name == 'push' && needs.versions.outputs.vsce == 'true'
+    needs: [versions, build-python, build-vscode, build-cli, build-jetbrains]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      VERSION: ${{ needs.versions.outputs.version }}
+      VSCE_PAT: ${{ secrets.VSCE_PAT }}
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: vscode-vsix
+          path: artifacts/
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: npx --yes @vscode/vsce@4 publish --packagePath "artifacts/acadus-$VERSION.vsix" --pat "$VSCE_PAT"
+
+  publish-openvsx:
+    name: Publish to Open VSX
+    if: github.event_name == 'push' && needs.versions.outputs.ovsx == 'true'
+    needs: [versions, build-python, build-vscode, build-cli, build-jetbrains]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      VERSION: ${{ needs.versions.outputs.version }}
+      OVSX_PAT: ${{ secrets.OVSX_PAT }}
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: vscode-vsix
+          path: artifacts/
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: npx --yes ovsx publish "artifacts/acadus-$VERSION.vsix" --pat "$OVSX_PAT"
+
+  publish-npm:
+    name: Publish @acadus/cli to npm
+    if: github.event_name == 'push' && needs.versions.outputs.npm == 'true'
+    needs: [versions, build-python, build-vscode, build-cli, build-jetbrains]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: npm-package
+          path: npm-dist/
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+      - name: Publish
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: npm publish npm-dist/*.tgz --access public
+
+  publish-jetbrains:
+    name: Publish to JetBrains Marketplace
+    if: github.event_name == 'push' && needs.versions.outputs.jetbrains == 'true'
+    needs: [versions, build-python, build-vscode, build-cli, build-jetbrains]
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: jetbrains
+    steps:
+      - name: Free disk space
+        working-directory: .
+        run: |
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup
+          sudo docker image prune --all --force >/dev/null || true
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: zulu
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v6
+        with:
+          cache-provider: basic
+          cache-read-only: true
+      - name: Publish the plugin
+        env:
+          PUBLISH_TOKEN: ${{ secrets.JETBRAINS_MARKETPLACE_TOKEN }}
+        run: scripts/gradle-retry-resolution.sh publishPlugin
+
+  release:
+    name: GitHub release
+    if: github.event_name == 'push'
+    needs: [versions, build-python, build-vscode, build-cli, build-jetbrains]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          path: artifacts/
+      - name: Write the release notes
+        env:
+          VERSION: ${{ needs.versions.outputs.version }}
+        run: python3 scripts/release-notes.py "$VERSION" > release-notes.md
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+          VERSION: ${{ needs.versions.outputs.version }}
+        run: |
+          prerelease=""
+          case "$VERSION" in *-*) prerelease="--prerelease" ;; esac
+          gh release create "$TAG" artifacts/*/* \
+            --title "Acadus $VERSION" --notes-file release-notes.md --verify-tag $prerelease

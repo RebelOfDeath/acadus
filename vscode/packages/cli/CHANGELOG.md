@@ -4,7 +4,9 @@ All notable changes to `@acadus/cli` are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
-## [0.1.0] - Unreleased
+## [3.0.0] - Unreleased
+
+All Acadus packages now share one version and are released together, starting with 3.0.0. `@acadus/cli` had no earlier release.
 
 First release. The command `acadus` runs the engine of the VS Code extension and the PyCharm plugin without an IDE, so a project works in all of them.
 

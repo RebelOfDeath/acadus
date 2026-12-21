@@ -9,7 +9,7 @@ Language models invent references. A title that sounds right, a plausible author
 somewhere else are common. This skill checks every entry of a `.bib` file against Crossref, OpenAlex and arXiv
 and reports what does not match.
 
-The check comes from acadus-kb, so the `acadus-kb` program must be installed, version 2.2.0 or later
+The check comes from acadus-kb, so the `acadus-kb` program must be installed, version 3.0.0 or later
 (`uv tool install acadus-kb`). Three routes give the same report.
 
 - The MCP tool `acadus_check_citations` of the `acadus` server, when the project has a manuscript. It is read-only

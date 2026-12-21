@@ -5,7 +5,7 @@ and each plugin is a folder here.
 
 | Plugin | What it adds | It needs |
 |---|---|---|
-| `acadus` | The `acadus` MCP server (64 tools), the skills `acadus` and `citations`, and the commands `/acadus:init`, `/acadus:status`, `/acadus:regenerate`. | Node 20 or newer. The server runs `npx -y @acadus/cli mcp`. The `citations` skill also needs `acadus-kb` 2.2.0 or later (`uv tool install acadus-kb`). |
+| `acadus` | The `acadus` MCP server (64 tools), the skills `acadus` and `citations`, and the commands `/acadus:init`, `/acadus:status`, `/acadus:regenerate`. | Node 20 or newer. The server runs `npx -y @acadus/cli mcp`. The `citations` skill also needs `acadus-kb` 3.0.0 or later (`uv tool install acadus-kb`). |
 | `acadus-pane` | A pane next to the chat in the Claude desktop app with tabs for results, runs, citations, Overleaf, experiments and the knowledge base, and `/acadus` to open it. See [acadus-pane/README.md](acadus-pane/README.md). | The Claude desktop app and the `acadus` command on your `PATH` (`npm install -g @acadus/cli`). |
 | `acadus-kb` | The `acadus-kb` MCP server and the skill for answering from your paper knowledge base. | `acadus-kb` on your `PATH` (`uv tool install acadus-kb`). Asks for the knowledge base folder when you enable it. |
 | `acadus-exp` | The `acadus-exp` MCP server and a skill for running experiments and reading results. | `acadus-exp` with its MCP extra (`uv tool install 'acadus-exp[mcp]'`). |
@@ -88,8 +88,8 @@ which is handy for `acadus status` in a terminal.
 ## Edit a plugin
 
 - A plugin's `version` in `plugin.json` is what Claude Code compares to decide whether to update. Raise it with
-  every release. The `acadus-kb` version must equal the version in `kb/pyproject.toml`, and a test in
-  `kb/tests/test_docs.py` checks that.
+  every release. Every plugin has the version of the repository (see `scripts/check-versions.py`), and a test in
+  `kb/tests/test_docs.py` checks that `acadus-kb` equals the version in `kb/pyproject.toml`.
 - Skills and commands are plain Markdown. Keep the descriptions specific, since Claude reads them to decide when to
   use a skill.
 - The prose rules of the repository apply: no dashes as punctuation, no marketing words, short sentences.

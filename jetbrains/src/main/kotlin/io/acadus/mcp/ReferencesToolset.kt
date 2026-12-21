@@ -262,7 +262,7 @@ class AcadusReferencesToolset : McpToolset {
         "with acadus-kb cite-check: each entry is looked up in Crossref, OpenAlex and arXiv and comes back verified, mismatch " +
         "(with the fields that differ), not_found (with the closest match when there is one) or skipped. Entries also say whether " +
         "the paper is in the project's knowledge base when one is connected. Returns acadus-kb's JSON report. Needs acadus-kb " +
-        "2.2.0 or later (uv tool install acadus-kb) and can take a minute for a long bibliography."
+        "3.0.0 or later (uv tool install acadus-kb) and can take a minute for a long bibliography."
     )
     suspend fun checkCitations(
         @McpDescription("Project-relative path of the .bib file. Default: the first .bib file the manuscript's root document declares.")

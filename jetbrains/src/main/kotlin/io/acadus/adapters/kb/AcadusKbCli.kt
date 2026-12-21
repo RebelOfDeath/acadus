@@ -31,7 +31,7 @@ object AcadusKbCli {
     const val MIN_VERSION_SERVER = "2.0.0"
 
     /** The first version with `cite-check`, which the Check Citations action and the `acadus_check_citations` tool run. */
-    const val MIN_VERSION_CITE_CHECK = "2.2.0"
+    const val MIN_VERSION_CITE_CHECK = "3.0.0"
 
     /** What the CLI is called inside a container or on a remote host reached by a command prefix. */
     const val REMOTE_EXECUTABLE = "acadus-kb"

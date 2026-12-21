@@ -29,7 +29,7 @@ def on_enable(kb) -> dict:
 EXTENSION = Extension(
     name="ideation",
     version="0.1.0",
-    requires=">=2.0,<3",
+    requires=">=3.0,<4",
     description="Questions, ideas, hypotheses, assumptions, and decisions, grounded on the knowledge base",
     record_dirs=("ideas", "sessions", "results", "transcripts"),
     private_dirs=("transcripts",),

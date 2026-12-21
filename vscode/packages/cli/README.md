@@ -59,7 +59,7 @@ arguments and the same results, except these 12, which need an editor or belong 
 - `acadus_set_secret`: writes to the IDE key store. Set tokens in the environment or in `~/.acadus/secrets.json`.
 
 `acadus_check_citations` is one of the served tools. It checks the manuscript's `.bib` file with
-`acadus-kb cite-check`, so `acadus-kb` 2.2.0 or later must be installed.
+`acadus-kb cite-check`, so `acadus-kb` 3.0.0 or later must be installed.
 
 Two defaults differ from the IDE because the client is an agent with its own approval step. Brave mode is on, so
 tools that run code do not ask a second time. Prose rewrites are plain value substitutions, so the agent writes

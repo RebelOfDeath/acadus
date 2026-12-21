@@ -191,8 +191,8 @@ def test_an_extension_without_the_hook_enables_as_before_and_a_failing_hook_does
     res = run("extensions", "enable", "ideation")
     assert res["status"] == "success" and "boom" in res["on_enable"]["error"]
     assert "ideation" in extensions.enabled_names(KB(plain.root))
-    assert not extensions.invalid(extensions.Extension(name="demo", version="1.0", requires=">=2.0,<3"))
-    assert "callable" in extensions.invalid(extensions.Extension(name="demo", version="1.0", requires=">=2.0,<3", on_enable=5))
+    assert not extensions.invalid(extensions.Extension(name="demo", version="1.0", requires=">=3.0,<4"))
+    assert "callable" in extensions.invalid(extensions.Extension(name="demo", version="1.0", requires=">=3.0,<4", on_enable=5))
 
 
 def test_a_kb_that_enables_nothing_and_has_no_id_sees_no_upstream_id(tmp_path, monkeypatch, run):

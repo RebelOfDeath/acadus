@@ -193,7 +193,7 @@ const ANNOTATIONS = {
   acadus_check_citations: {
     mutates: false,
     notes:
-      'Runs acadus-kb cite-check (2.2.0 or later) and returns its JSON report. Reads the .bib file and looks entries up in Crossref, OpenAlex and arXiv; no model call, no confirmation.',
+      'Runs acadus-kb cite-check (3.0.0 or later) and returns its JSON report. Reads the .bib file and looks entries up in Crossref, OpenAlex and arXiv; no model call, no confirmation.',
   },
 
   acadus_list_templates: { mutates: false },

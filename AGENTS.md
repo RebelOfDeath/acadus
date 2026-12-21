@@ -85,7 +85,8 @@ Run only what your change touches, then the package's full test run before you f
   merges, accepts a rewrite or changes an idea's status without the user's approval.
 - **Commits.** Small, logical, imperative messages. Never add `Co-Authored-By` or any AI attribution to
   commits, pull requests or files. Do not push to `main` or rewrite history unless asked.
-- **Releases.** Tags are `<package>-vX.Y.Z` (`kb-`, `exp-`, `vscode-`, `jetbrains-`). Do not tag.
+- **Releases.** Every package has one version, and one tag `vX.Y.Z` releases all of them. A version bump
+  changes every place `python3 scripts/check-versions.py` lists. Do not tag.
 
 ## Package notes
 
