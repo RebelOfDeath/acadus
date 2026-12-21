@@ -159,7 +159,7 @@ class TemplateMigrationServiceTest : BasePlatformTestCase() {
      * existed (or otherwise out of sync) has [AcadusProjectSettings.State.paperTemplate] defaulted
      * to "plain" even though ACM's skill/snippet/infra files are actually on disk. Migrating with
      * that wrong "from" must still clean everything up, because the swap logic scans disk rather
-     * than trusting the recorded value — see [TemplateMigrationService.swapStyleSkillAndClaudeSnippet].
+     * than trusting the recorded value; see [TemplateMigrationService.swapStyleSkillAndClaudeSnippet].
      */
     fun testMigrationCleansUpEvenWhenFromTemplateIsStale() {
         val dir = scaffoldTempProject(PaperTemplate.ACM.id)
@@ -193,7 +193,7 @@ class TemplateMigrationServiceTest : BasePlatformTestCase() {
      * for longer papers) had those section files fall outside the hardcoded
      * `main.tex`/`references.bib` "content" allowlist, so if Claude Code touched one during
      * reconciliation it was misclassified as deterministic venue infrastructure and auto-applied
-     * by [TemplateMigrationService.applyPartial] without ever reaching the partial-accept review —
+     * by [TemplateMigrationService.applyPartial] without ever reaching the partial-accept review;
      * silently overwriting real author content. A section file must be treated exactly like
      * main.tex: reviewable, and never written unless the caller's content results say so.
      */

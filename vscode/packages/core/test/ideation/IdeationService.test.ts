@@ -253,7 +253,7 @@ describe('IdeationService.recordRunResult', () => {
 
   it('keeps statements with unicode, quotes and line breaks as they are', async () => {
     const { t, fake } = await setup();
-    const statement = 'Fehler fiel um ⅓ ("etwa") – 项目 🧪\nzweite Zeile';
+    const statement = 'Fehler fiel um ⅓ ("etwa") \u2013 项目 🧪\nzweite Zeile';
     const res = await service(t).recordRunResult({ runId: RUN, outcome: 'supports', statement });
     expect(res.success).toBe(true);
     expect(await fake.lastStatement()).toBe(statement);

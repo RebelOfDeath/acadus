@@ -59,7 +59,7 @@ describe('the plan and implement prompts', () => {
     for (const id of ['implement', 'plan']) {
       const { text } = await templates.load(id);
       expect(
-        text.includes('—') || text.includes('–') || text.includes(' -- '),
+        text.includes('\u2014') || text.includes('\u2013') || text.includes(' -- '),
         `${id} has a dash`,
       ).toBe(false);
     }

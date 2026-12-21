@@ -80,7 +80,7 @@ class LaTeXAcceptanceTest : BasePlatformTestCase() {
             override fun isDirty(): Boolean = false
         }
         // The "acc" value changes across the two regenerates below, which now triggers a rewrite
-        // proposal — fake this out so the test never depends on a real `claude` CLI/network call.
+        // proposal; fake this out so the test never depends on a real `claude` CLI/network call.
         val fakeRewrite = object : io.acadus.adapters.AiRewriteService(project) {
             override fun proposeRewrite(
                 sentence: String, oldValue: String, newValue: String,

@@ -126,7 +126,7 @@ describe('AcadusMcpToolRegistrationTest: tools/list against tools/parity/mcp-too
     for (const tool of tools) {
       expect(tool.description).toBe(tool.description?.trim());
       expect(`${tool.description}${JSON.stringify(tool.inputSchema)}`, tool.name).not.toMatch(
-        /[–—]/,
+        /[\u2013\u2014]/,
       );
     }
   });

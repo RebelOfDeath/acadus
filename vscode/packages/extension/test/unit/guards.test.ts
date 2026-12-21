@@ -96,7 +96,7 @@ describe('prose in user-facing text (writing rules)', () => {
         'packages/extension/src/import',
         'packages/extension/src/platform',
       ],
-      /[–—]/,
+      /[\u2013\u2014]/,
       () => false,
     );
     expect(found).toEqual([]);

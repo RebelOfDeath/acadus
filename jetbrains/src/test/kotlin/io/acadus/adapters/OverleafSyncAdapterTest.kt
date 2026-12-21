@@ -16,7 +16,7 @@ import java.nio.file.Files
 
 /**
  * "Mocks" Overleaf by pointing the adapter at a real local bare git repo instead of
- * https://git.overleaf.com/... — Overleaf's sync surface IS plain git, so a file:// bare repo
+ * https://git.overleaf.com/...; Overleaf's sync surface IS plain git, so a file:// bare repo
  * is a faithful stand-in for its official git-token remote, with no HTTP mocking required.
  */
 class OverleafSyncAdapterTest : BasePlatformTestCase() {
@@ -28,7 +28,7 @@ class OverleafSyncAdapterTest : BasePlatformTestCase() {
         super.setUp()
         bareRepo = Files.createTempDirectory("acadus-overleaf-remote").toFile()
         // BasePlatformTestCase's project root is an in-memory VFS path (e.g. "/src"), not a real
-        // directory — but the adapter shells out to real `git`, so it needs a real filesystem
+        // directory; but the adapter shells out to real `git`, so it needs a real filesystem
         // root. newAdapter() below overrides projectBaseDir() to point here instead.
         realBaseDir = Files.createTempDirectory("acadus-project").toFile()
         runGit(bareRepo, "init", "--bare")
@@ -77,8 +77,8 @@ class OverleafSyncAdapterTest : BasePlatformTestCase() {
     }
 
     fun testPullImportsNestedMultiFileStructureFromRemote() {
-        // A paper split into per-section .tex files linked via \input/\include from main.tex —
-        // the common case for longer papers — must land in full, not just the root file.
+        // A paper split into per-section .tex files linked via \input/\include from main.tex;
+        // the common case for longer papers; must land in full, not just the root file.
         commitDirectlyToRemote("sections/intro.tex", "\\section{Intro}")
         commitDirectlyToRemote("sections/method.tex", "\\section{Method}")
 
@@ -135,7 +135,7 @@ class OverleafSyncAdapterTest : BasePlatformTestCase() {
         val first = adapter.pull(EmptyProgressIndicator())
         assertEquals(1, first.conflicts.size)
 
-        // User picks "keep local" (Cancel in the dialog) — the file itself is left untouched.
+        // User picks "keep local" (Cancel in the dialog); the file itself is left untouched.
         val second = adapter.pull(EmptyProgressIndicator())
 
         assertTrue(second.success)
@@ -174,7 +174,7 @@ class OverleafSyncAdapterTest : BasePlatformTestCase() {
             override fun projectBaseDir(): File = realBaseDir
             override fun runGit(workDir: File, indicator: ProgressIndicator, vararg args: String, token: String?): ProcessOutput {
                 // Land a collaborator's push on the remote right as our own push is about to run,
-                // so the real `git push` below is rejected as non-fast-forward — a faithful
+                // so the real `git push` below is rejected as non-fast-forward; a faithful
                 // reproduction of two people pushing to the same Overleaf project at once.
                 if (!raceInjected && args.getOrNull(0) == "push" && args.getOrNull(2) == "HEAD:main") {
                     raceInjected = true
@@ -267,7 +267,7 @@ class OverleafSyncAdapterTest : BasePlatformTestCase() {
         assertTrue(result.success)
         assertTrue(result.conflicts.isEmpty())
         // The manuscript depends on files outside paper/, so the sync root widens to their
-        // common ancestor (the project root) and main.tex is pushed nested under paper/ —
+        // common ancestor (the project root) and main.tex is pushed nested under paper/;
         // otherwise its ../figures/ reference could never resolve on Overleaf's flat root.
         assertEquals("\\includegraphics{../figures/diagram.pdf}", readFileFromRemote("paper/main.tex"))
         assertEquals("\\newcommand{\\acc}{99\\%}", readFileFromRemote("acadus-values.tex"))
@@ -666,7 +666,7 @@ class OverleafSyncAdapterTest : BasePlatformTestCase() {
     /**
      * Explicitly checks out a local branch literally named "main" after cloning. A plain `git
      * clone` checks out whatever the bare repo's symbolic HEAD points to, which defaults to
-     * "master" unless `init.defaultBranch` is configured — but every commit in these tests is
+     * "master" unless `init.defaultBranch` is configured; but every commit in these tests is
      * pushed to "main" via an explicit `HEAD:main` refspec, so a clone can land on a dangling,
      * unborn "master" with an empty working tree (silent `NoSuchFileException` later) and, if
      * something then commits on top of that empty branch and pushes `HEAD:main`, a spurious
