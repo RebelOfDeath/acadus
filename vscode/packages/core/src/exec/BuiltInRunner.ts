@@ -22,6 +22,15 @@ import { logPaths, type ProcessLauncher } from './ProcessLauncher';
 /** Read by acadus-exp's artifact helper (`acadus_exp.artifact`) to find the project's `.acadus/` directory. */
 const PROJECT_ROOT_ENV = 'ACADUS_PROJECT_ROOT';
 
+/** The display names of the interpreted run kinds, for the refusal message. Kotlin: `ScriptLanguage.displayName`. */
+const INTERPRETED_LANGUAGE_NAMES: Readonly<Record<string, string>> = {
+  r: 'R',
+  julia: 'Julia',
+  matlab: 'MATLAB',
+  octave: 'Octave',
+  stata: 'Stata',
+};
+
 const RUNNER_HINT = 'Select acadus-exp as the runner in the Acadus settings (acadus.runner.kind).';
 
 function refusal(message: string): ExecutionResult {
@@ -57,8 +66,12 @@ export class BuiltInRunner implements ProducerRunner {
   async run(request: RunRequest, operation: Operation): Promise<ExecutionResult> {
     const { producer } = request;
     if (!producerRunsOnBuiltIn(producer)) {
+      const kind = producerRunKind(producer);
+      const language = INTERPRETED_LANGUAGE_NAMES[kind];
+      const what =
+        language === undefined ? `a ${kind} command` : `a ${language} script (kind ${kind})`;
       return refusal(
-        `The built-in runner runs Python scripts only, and '${producer.id}' runs a ${producerRunKind(producer)} command. ${RUNNER_HINT}`,
+        `The built-in runner runs Python scripts only, and '${producer.id}' runs ${what}. ${RUNNER_HINT}`,
       );
     }
     if (Object.keys(request.params ?? {}).length > 0 || (request.seed ?? null) !== null) {

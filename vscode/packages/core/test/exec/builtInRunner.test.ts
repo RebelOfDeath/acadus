@@ -35,6 +35,14 @@ function cancellable(): { operation: Operation; source: CancellationTokenSource 
 
 const hashOf = (bytes: Uint8Array) => sha256Hash(bytes);
 
+const NAMES: Record<string, string> = {
+  r: 'R',
+  julia: 'Julia',
+  matlab: 'MATLAB',
+  octave: 'Octave',
+  stata: 'Stata',
+};
+
 describe('built-in refusals and interpreter (RUN-04, RUN-05)', () => {
   it('testTheBuiltInRunnerRefusesACommandProducerAndSaysWhy', async () => {
     const command = producer({
@@ -60,16 +68,19 @@ describe('built-in refusals and interpreter (RUN-04, RUN-05)', () => {
     ['matlab', 'analysis/fit.m'],
     ['octave', 'analysis/fit.m'],
     ['stata', 'analysis/fit.do'],
-  ])('refuses a %s producer and names acadus-exp as the runner', async (kind, script) => {
-    const p = producer({ id: 'fit', script, run: { kind, script } });
-    const result = await execution(h).runScript(p, NO_OPERATION);
-    expect(executionSucceeded(result)).toBe(false);
-    expect(result.failureCode).toBe('not-supported');
-    expect(result.stderr).toBe(
-      `The built-in runner runs Python scripts only, and 'fit' runs a ${kind} command. Select acadus-exp as the runner in the Acadus settings (acadus.runner.kind).`,
-    );
-    expect(await h.fake.calls()).toHaveLength(0);
-  });
+  ])(
+    'refuses a %s producer, names the language and acadus-exp as the runner',
+    async (kind, script) => {
+      const p = producer({ id: 'fit', script, run: { kind, script } });
+      const result = await execution(h).runScript(p, NO_OPERATION);
+      expect(executionSucceeded(result)).toBe(false);
+      expect(result.failureCode).toBe('not-supported');
+      expect(result.stderr).toBe(
+        `The built-in runner runs Python scripts only, and 'fit' runs a ${NAMES[kind]} script (kind ${kind}). Select acadus-exp as the runner in the Acadus settings (acadus.runner.kind).`,
+      );
+      expect(await h.fake.calls()).toHaveLength(0);
+    },
+  );
 
   it('testTheBuiltInRunnerRefusesParameters', async () => {
     const p = producer({ id: 'train', script: 'scripts/train.py' });
