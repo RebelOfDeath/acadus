@@ -149,6 +149,8 @@ model_synth = "claude-sonnet-5-5"
 model_ask = "claude-opus-5-5"
 ```
 
+Anthropic Python SDK 1.x sends the key in the `x-api-key` header and 2.x sends it as `Authorization: Bearer <key>`. A gateway must accept the form of the SDK version that is installed.
+
 **A gateway with an OpenAI wire** (OpenAI models):
 
 ```toml

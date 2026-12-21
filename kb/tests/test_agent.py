@@ -432,7 +432,10 @@ def test_the_real_sdk_streams_and_sends_thinking_blocks_back_unchanged(golden_kb
     assert out["answer"] == "Triage helps [[x]]." and out["turns"] == 2
     assert [e["delta"] for e in events if e["type"] == "text"] == ["Searchi", "ng now. ", "Triage he", "lps [[x]]."]
     first, second = wire.requests
-    assert first["path"] == "/wire/pathSecret123/agent/route/v1/messages" and first["headers"]["x-api-key"] == "wire-key-1234567"
+    assert first["path"] == "/wire/pathSecret123/agent/route/v1/messages"
+    # SDK 1.x sends the key as `x-api-key`; SDK 2.x sends `Authorization: Bearer <key>`. Both are accepted.
+    sent_key = first["headers"].get("x-api-key") or first["headers"].get("authorization", "").removeprefix("Bearer ")
+    assert sent_key == "wire-key-1234567"
     body = first["body"]
     assert body["stream"] is True and body["tool_choice"] == {"type": "auto"} and "thinking" not in body
     assert body["output_config"] == {"effort": "high"} and body["max_tokens"] == 5000

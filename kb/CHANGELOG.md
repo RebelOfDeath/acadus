@@ -11,6 +11,8 @@
 
 ### Changed
 
+- The `sdk` extra works with Anthropic Python SDK 2.x as well as 1.x. Version 2 sends the API key as `Authorization: Bearer` where 1.x sends `x-api-key`, which matters for a gateway that accepts only one of them.
+- `pymupdf4llm` 2.x is allowed (`>=0.0.17,<3`), and the dependencies are updated to their latest releases.
 - The package is licensed under Apache-2.0. The copyright holder is Roham Koohestani and the Acadus contributors, and `NOTICE` at the repository root records that Acadus was first developed at JetBrains Research.
 - The project moved into the Acadus monorepo (`github.com/RebelOfDeath/acadus`, folder `kb/`). Documentation links point to https://acadus.io.
 - The Claude Code plugin and the `acadus-kb` skill moved from `kb/.claude-plugin` and `kb/skills` to `claude/acadus-kb`, and are published through the `acadus` Claude Code marketplace (`/plugin install acadus-kb@acadus`).
