@@ -120,3 +120,20 @@ export class RecordingWindow implements WindowPort {
     return this.messages.map((m) => [m.message, m.detail].filter(Boolean).join('\n'));
   }
 }
+
+/**
+ * Accept every change of every review, as a person clicking Accept All and Apply would. Proposed rewrites
+ * open in the review editor, which nobody can click in a test window.
+ */
+export function acceptEveryReview(extension: vscode.Extension<AcadusApi>): void {
+  extension.exports.shell.platform.prompts.setReviewer((request) =>
+    Promise.resolve({
+      files: request.files.map((file) => ({
+        path: file.path,
+        content: file.incoming,
+        hunks: [],
+        accepted: true,
+      })),
+    }),
+  );
+}

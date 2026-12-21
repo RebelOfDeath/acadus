@@ -16,7 +16,7 @@ import { BindingInlayHints } from '../../src/editor/inlay';
 import { activeTexPromotionEditor } from '../../src/editor/promotionEditor';
 import { TexQuickFixes } from '../../src/editor/quickFixes';
 import type { QuickPickRequest } from '../../src/platform/WindowPort';
-import { RecordingWindow, getExtension, sleep, waitFor } from './util';
+import { RecordingWindow, acceptEveryReview, getExtension, sleep, waitFor } from './util';
 
 /**
  * The editor features on a temporary copy of the iris-classification example: providers asked the way the
@@ -129,6 +129,7 @@ describe('Editor features on the iris-classification example', function () {
     window = new EditorWindow();
     window.answer = (request) => (request.modal ? request.buttons[0]?.title : undefined);
     restore = extension.exports.shell.platform.window.substitute(window);
+    acceptEveryReview(extension);
     mainTex = await open('paper', 'main.tex');
     // The model is ready once the startup steps ran: the hover then knows the artifact.
     await waitFor(

@@ -7,7 +7,7 @@ import {
   ProvenanceGraphServiceKey,
   StalenessDetectorKey,
 } from '@acadus/core';
-import { RecordingWindow, getExtension, waitFor } from './util';
+import { RecordingWindow, acceptEveryReview, getExtension, waitFor } from './util';
 
 /**
  * A temporary copy of the iris-classification example with stand-ins for its two producers (no numpy or
@@ -29,17 +29,8 @@ describe('Regenerate All Stale Artifacts on the iris-classification example', ()
     window = new RecordingWindow();
     window.answer = (request) => (request.modal ? request.buttons[0]?.title : undefined);
     restore = extension.exports.shell.platform.window.substitute(window);
-    // Approve every proposed rewrite: rewrites open in the review editor, which nobody can click here.
-    extension.exports.shell.platform.prompts.setReviewer((request) =>
-      Promise.resolve({
-        files: request.files.map((file) => ({
-          path: file.path,
-          content: file.incoming,
-          hunks: [],
-          accepted: true,
-        })),
-      }),
-    );
+    // Approve every proposed rewrite.
+    acceptEveryReview(extension);
   });
 
   after(() => restore?.dispose());
