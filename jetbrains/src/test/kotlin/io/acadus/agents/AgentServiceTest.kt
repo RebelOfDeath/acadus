@@ -219,6 +219,17 @@ class AgentServiceTest : AgentTestCase() {
 
     // --- records --------------------------------------------------------------------------------
 
+    fun testASucceededJobDoesNotReadTheSecrets() {
+        var read = 0
+        agents.secrets = { read++; listOf("sk-secret-key-123") }
+        fake.behavior = { _, handle -> handle.complete(AgentResult(AgentStatus.SUCCEEDED, text = "ok")) }
+
+        agents.run(completion())
+
+        assertEquals(0, read)
+        assertEquals(1, records().size)
+    }
+
     fun testRecordHoldsTheJobFactsAndNotThePromptOrSecrets() {
         agents.secrets = { listOf("sk-secret-key-123") }
         fake.behavior = { _, handle ->
