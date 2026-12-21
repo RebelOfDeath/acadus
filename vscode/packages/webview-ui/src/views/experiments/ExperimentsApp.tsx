@@ -419,6 +419,21 @@ export function ExperimentsApp() {
     );
   }
 
+  if (state.kind === 'expMissing') {
+    return (
+      <EmptyState title="acadus-exp is not installed" icon="beaker">
+        The runner of this project is acadus-exp, and Acadus did not find it.
+        <br />
+        <LinkButton onClick={() => command('acadus.installAcadusExp')}>
+          Install acadus-exp
+        </LinkButton>{' '}
+        <LinkButton onClick={() => command('acadus.useBuiltInRunner')}>
+          Use the built-in runner
+        </LinkButton>
+      </EmptyState>
+    );
+  }
+
   const id = current?.id;
   const act = (name: string) => () => id && command(`acadus.experiments.${name}`, id);
   const canPromote = Boolean(id) && (tab === 'comparison' ? Boolean(compareRow) : Boolean(runId));

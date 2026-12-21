@@ -7,7 +7,7 @@ import {
   ProvenanceGraphServiceKey,
   StalenessDetectorKey,
 } from '@acadus/core';
-import { RecordingWindow, getExtension, waitFor } from './util';
+import { RecordingWindow, acceptEveryReview, getExtension, waitFor } from './util';
 
 /**
  * A temporary copy of the iris-classification example with stand-ins for its two producers (no numpy or
@@ -27,9 +27,10 @@ describe('Regenerate All Stale Artifacts on the iris-classification example', ()
     workspace = found;
     assert.ok(workspace.has(ExecutionServiceKey), 'the execution service of C5 is registered');
     window = new RecordingWindow();
-    // Approve every proposed rewrite.
     window.answer = (request) => (request.modal ? request.buttons[0]?.title : undefined);
     restore = extension.exports.shell.platform.window.substitute(window);
+    // Approve every proposed rewrite.
+    acceptEveryReview(extension);
   });
 
   after(() => restore?.dispose());
@@ -64,9 +65,7 @@ describe('Regenerate All Stale Artifacts on the iris-classification example', ()
     await settings.update('acadus.runner.acadusExpExecutable', '/no/such/acadus-exp', 'workspace');
     window.messages.length = 0;
     window.answer = (request) =>
-      request.message.startsWith('acadus-exp is not installed')
-        ? 'Use the built-in runner'
-        : undefined;
+      request.message.startsWith('acadus-exp is not installed') ? 'Use built-in runner' : undefined;
     try {
       await vscode.commands.executeCommand('acadus.regenerateAllStale');
       const missing = window.messages.find((m) =>
@@ -76,7 +75,7 @@ describe('Regenerate All Stale Artifacts on the iris-classification example', ()
       assert.equal(missing.severity, 'error');
       assert.deepEqual(
         missing.buttons.map((b) => b.title),
-        ['Install acadus-exp', 'Use the built-in runner', 'Open Acadus Settings'],
+        ['Install', 'Use built-in runner', 'Settings'],
       );
       await waitFor(() => settings.get('acadus.runner.kind') === 'built-in', 10_000);
       assert.equal(

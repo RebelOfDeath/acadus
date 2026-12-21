@@ -76,7 +76,7 @@ describe('KbTabApp (KB-34, KB-35, KB-36)', () => {
     await start(ready);
     expect(
       [...document.querySelectorAll('.acadus-toolbar button')].map((b) => b.textContent?.trim()),
-    ).toEqual(['Sync', 'Plan from idea', 'Trajectory', 'Reload', 'Open in Browser', 'Help']);
+    ).toEqual(['Sync', 'Plan from idea', 'Trajectory', 'Help']);
     await event('state', { ...ready, hosted: true, name: 'hall' });
     expect(button('Sync')).toBeUndefined();
     expect(document.body.textContent).toContain('hall');
@@ -94,9 +94,12 @@ describe('KbTabApp (KB-34, KB-35, KB-36)', () => {
       id: 'acadus.openDocs',
       args: ['knowledge-base'],
     });
-    await act(() => button('Reload')?.click());
-    await act(() => button('Open in Browser')?.click());
-    expect(notified('toolbar')).toEqual([{ id: 'reload' }, { id: 'openInBrowser' }]);
+  });
+
+  it('leaves Reload and Open in Browser to the editor title bar', async () => {
+    await start(ready);
+    expect(button('Reload')).toBeUndefined();
+    expect(button('Open in Browser')).toBeUndefined();
   });
 
   /** Gives the frame a window the test controls, since the test DOM loads no page into it. */

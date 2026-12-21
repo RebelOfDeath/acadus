@@ -1,6 +1,6 @@
 import { createTestWorkspace } from '@acadus/core/testing';
 import { describe, expect, it } from 'vitest';
-import { buildIssues } from '../../../src/views/model/issues';
+import { buildIssues, groupIssues, type Issue } from '../../../src/views/model/issues';
 import { artifactTarget, positionFromOffset } from '../../../src/views/model/navigation';
 import { buildProvenance, countProject } from '../../../src/views/model/provenance';
 import { artifact, binding, producer, snapshot } from './fixtures';
@@ -243,5 +243,44 @@ describe('positionFromOffset', () => {
 
   it('counts UTF-16 code units, as the bindings do', () => {
     expect(positionFromOffset('\u{1F600}x', 3)).toEqual({ line: 0, character: 3 });
+  });
+});
+
+describe('groupIssues', () => {
+  const stale = (artifactId: string, producerId: string, description = 'Input changed'): Issue => ({
+    id: `stale:${artifactId}`,
+    kind: 'stale',
+    severity: 'warning',
+    label: artifactId,
+    description,
+    artifactId,
+    producerId,
+  });
+  const problem: Issue = {
+    id: 'problem:0',
+    kind: 'problem',
+    severity: 'error',
+    label: 'bad manifest',
+    description: '',
+  };
+
+  it('folds two or more stale results of a producer into one row in place of the first', () => {
+    const rows = groupIssues([problem, stale('a', 'eda'), stale('b', 'train'), stale('c', 'eda')]);
+    expect(rows.map((row) => row.id)).toEqual(['problem:0', 'stale-group:eda', 'stale:b']);
+    const group = rows[1];
+    expect(group?.kind).toBe('group');
+    if (group?.kind !== 'group') return;
+    expect(group.producerId).toBe('eda');
+    expect(group.description).toBe('2 results stale, input changed');
+    expect(group.issues.map((issue) => issue.id)).toEqual(['stale:a', 'stale:c']);
+  });
+
+  it('names no reason when the results of a group are stale for different reasons', () => {
+    const rows = groupIssues([stale('a', 'eda'), stale('b', 'eda', 'Never produced')]);
+    expect(rows[0]?.description).toBe('2 results stale');
+  });
+
+  it('leaves a single stale result as its own row', () => {
+    expect(groupIssues([stale('a', 'eda')]).map((row) => row.id)).toEqual(['stale:a']);
   });
 });

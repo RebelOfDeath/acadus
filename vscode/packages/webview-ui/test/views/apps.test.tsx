@@ -111,7 +111,7 @@ describe('Overview page', () => {
     expect(text()).toContain('26 artifacts from 2 producers');
     expect(text()).toContain('3 artifacts out of date');
     expect(text()).toContain('The PDF is out of date with the propagated values');
-    expect(text()).toContain('Get Started with Acadus');
+    expect(text()).toContain('Get started');
     expect(text()).toContain('1 of 2');
     expect(text()).toContain('Track results');
   });
@@ -133,11 +133,24 @@ describe('Overview page', () => {
       id: 'acadus.views.openFile',
       args: ['.acadus/manifest.yaml'],
     });
-    await click(link('Learn more'));
+    await click(
+      root.querySelector('button[aria-label="Learn more about track results"]') as HTMLElement,
+    );
     expect(host.lastRequest('command')?.params).toEqual({
       id: 'acadus.openDocs',
       args: ['declaring-artifacts'],
     });
+  });
+
+  it('shows a feature as one row with its status, and keeps the description for the tooltip', async () => {
+    const host = await start(OverviewApp);
+    const feature = { ...project.features[0]!, status: 'Not connected' };
+    await push(host, 'state', { ...project, features: [feature] });
+    const row = root.querySelector('.ov-feature') as HTMLElement;
+    expect(row.getAttribute('title')).toBe(feature.description);
+    expect(row.querySelector('.ov-feature__status')?.textContent).toBe('Not connected');
+    const described = row.getAttribute('aria-describedby') ?? '';
+    expect(root.querySelector(`[id="${described}"]`)?.textContent).toBe(feature.description);
   });
 
   it('marks done steps, links only the open ones, and hides the checklist on request', async () => {
@@ -150,7 +163,7 @@ describe('Overview page', () => {
     expect(steps[0]?.querySelector('button')).toBeNull();
     expect(steps[1]?.querySelector('button')?.textContent).toBe('Register…');
     await click(
-      root.querySelector('button[aria-label="Hide the Get Started checklist"]') as HTMLElement,
+      root.querySelector('button[aria-label="Hide the Get started checklist"]') as HTMLElement,
     );
     expect(host.lastRequest('hideGetStarted')).toBeDefined();
   });
@@ -158,7 +171,7 @@ describe('Overview page', () => {
   it('leaves out the checklist and the PDF line when the host does not send them', async () => {
     const host = await start(OverviewApp);
     await push(host, 'state', { ...project, getStarted: undefined, pdfOutOfDate: false });
-    expect(text()).not.toContain('Get Started');
+    expect(text()).not.toContain('Get started');
     expect(text()).not.toContain('The PDF is out of date');
   });
 
@@ -375,6 +388,19 @@ describe('Experiments page', () => {
     expect(host.lastRequest('command')?.params).toEqual({
       id: 'workbench.action.openSettings',
       args: ['acadus.runner.kind'],
+    });
+  });
+
+  it('offers to install acadus-exp or use the built-in runner when acadus-exp is missing', async () => {
+    const host = await start(ExperimentsApp);
+    await push(host, 'state', { kind: 'expMissing' } satisfies ExperimentsState);
+    expect(text()).toContain('acadus-exp is not installed');
+    expect(root.querySelector('[role="toolbar"]')).toBeNull();
+    const links = [...root.querySelectorAll<HTMLElement>('button.acadus-link')];
+    await click(links[1] as HTMLElement);
+    expect(host.lastRequest('command')?.params).toEqual({
+      id: 'acadus.useBuiltInRunner',
+      args: [],
     });
   });
 

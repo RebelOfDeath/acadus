@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { LaTeXPdfSyncServiceKey, LaTeXValuePropagator } from '../../src/latex';
 import { type FakeResponse } from '../../src/testing';
 import type { ProcessSpec } from '../../src/contracts';
@@ -339,6 +339,27 @@ describe('PDF sync modes (MAN-49)', () => {
     await ctx.platform.fs.writeFile('/project/paper/sections/intro.tex', 'changed again');
     await sync.checkAndAct();
     expect(ctx.platform.prompts.callsOf('notify')).toHaveLength(2);
+  });
+
+  it('notify shows no second notification while the first is still open', async () => {
+    const { ctx, sync } = await stale();
+    let close: (answer: string | undefined) => void = () => undefined;
+    let shown = 0;
+    vi.spyOn(ctx.platform.prompts, 'notify').mockImplementation(() => {
+      shown += 1;
+      return new Promise((resolve) => {
+        close = resolve;
+      });
+    });
+    await sync.checkAndAct();
+    await ctx.platform.fs.writeFile('/project/paper/sections/intro.tex', 'changed again');
+    await sync.checkAndAct();
+    expect(shown).toBe(1);
+    close(undefined);
+    await Promise.resolve();
+    await ctx.platform.fs.writeFile('/project/paper/sections/intro.tex', 'changed a third time');
+    await sync.checkAndAct();
+    expect(shown).toBe(2);
   });
 
   it('Compile now compiles once', async () => {

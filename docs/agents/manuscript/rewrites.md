@@ -126,7 +126,7 @@ A fallback shows the notification **Acadus AI rewrite degraded to substitution**
 
 Each proposal is approved or rejected whole.
 
-- **VS Code.** A diff editor titled `Review rewrite in <file>` compares `Current` with `Proposed`, and a modal reads `Compare the two versions in the diff editor, then approve or reject the proposed text.` with **Approve** and **Reject**.
+- **VS Code.** The review editor opens titled `Review rewrite in <file>`, with the summary `Acadus proposes this wording because numbers in the sentence changed.` and the sentence as one change. **Approve** applies it when the change is accepted, and **Reject** or closing the tab keeps the current text. Nothing is modal, so the rest of the window stays usable while the review is open.
 - **PyCharm.** The dialog **Proposed Prose Rewrite** (`RewriteApprovalDialog`) has the panes `Original` and `Proposed` and the buttons Approve and Reject.
 
 On approval Acadus checks that the stored text positions still match the file. If the file changed since the proposal, the rewrite is skipped with `Rewrite skipped: <reason>`. The reasons are `sentence changed since rewrite was proposed`, `document changed since rewrite was proposed`, `sentence not found in document`, `<path> not found` and `<path> is not a text file`. Regenerating again gives a fresh proposal. A successful apply is one undoable edit followed by a save.

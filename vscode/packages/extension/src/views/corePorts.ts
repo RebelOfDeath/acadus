@@ -1,4 +1,5 @@
 import {
+  ACADUS_EXP_MISSING,
   BibSyncServiceKey,
   ExperimentPromotionError,
   ExperimentPromotionKey,
@@ -152,7 +153,12 @@ function experimentsPort(workspace: AcadusWorkspace, service: ExperimentService)
     runnerIsExp: () => service.isAcadusExpRunner(),
     list: async () => {
       const answer = await service.list();
-      return answer.ok ? { entries: answer.value } : { entries: [], error: answer.error };
+      if (answer.ok) return { entries: answer.value };
+      return {
+        entries: [],
+        error: answer.error,
+        ...(answer.code === ACADUS_EXP_MISSING ? { expMissing: true } : {}),
+      };
     },
     status: async (id) => {
       const answer = await service.status(id);

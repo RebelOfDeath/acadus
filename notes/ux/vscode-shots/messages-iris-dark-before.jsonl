@@ -1,0 +1,18 @@
+{"kind":"progress","payload":{"title":"Regenerating stale artifacts","cancellable":true,"location":"notification"}}
+{"kind":"message","payload":{"severity":"info","modal":false,"message":"Manuscript PDF is out of date with propagated values\nRun LaTeX to get the updated numbers in the PDF.","buttons":[{"title":"Compile now"},{"title":"Always compile automatically"}]}}
+{"kind":"message","payload":{"severity":"info","modal":true,"message":"Review rewrite in paper/main.tex","detail":"Compare the two versions in the diff editor, then approve or reject the proposed text.","buttons":[{"title":"Approve"},{"title":"Reject","closes":true}]}}
+{"kind":"diff","payload":{"title":"Review rewrite in paper/main.tex"}}
+{"kind":"message","payload":{"severity":"info","modal":false,"message":"Manuscript PDF is out of date with propagated values\nRun LaTeX to get the updated numbers in the PDF.","buttons":[{"title":"Compile now"},{"title":"Always compile automatically"}]}}
+{"kind":"message","payload":{"severity":"info","modal":false,"message":"Regenerated 2 producers, 26 artifacts updated, 1 rewrite proposed","buttons":[]}}
+{"kind":"message","payload":{"severity":"info","modal":false,"message":"Manuscript PDF is out of date with propagated values\nRun LaTeX to get the updated numbers in the PDF.","buttons":[{"title":"Compile now"},{"title":"Always compile automatically"}]}}
+{"kind":"progress","payload":{"title":"Checking acadus-kb","cancellable":false,"location":"notification"}}
+{"kind":"progress","payload":{"title":"Starting the knowledge base","cancellable":false,"location":"window"}}
+{"kind":"progress","payload":{"title":"Listing ideas","cancellable":true,"location":"notification"}}
+{"kind":"input","payload":{"title":"Idea trajectory","prompt":"The knowledge base lists no ideas. Idea id (the project's own files are still read):","placeholder":"idea-<slug>-<six characters>","password":false}}
+{"kind":"progress","payload":{"title":"Compiling LaTeX manuscript","cancellable":true,"location":"notification"}}
+{"kind":"message","payload":{"severity":"warning","modal":false,"message":"LaTeX compiled with errors (2 errors), PDF updated\nLine 117: LaTeX Error: Command \\guillemetleft unavailable in encoding OT1.","buttons":[{"title":"Open PDF"}]}}
+{"kind":"progress","payload":{"title":"Regenerating stale artifacts","cancellable":true,"location":"notification"}}
+{"kind":"message","payload":{"severity":"info","modal":false,"message":"Manuscript PDF is out of date with propagated values\nRun LaTeX to get the updated numbers in the PDF.","buttons":[{"title":"Compile now"},{"title":"Always compile automatically"}]}}
+{"kind":"message","payload":{"severity":"error","modal":false,"message":"train failed (exit 1)\nSee stderr for details","buttons":[{"title":"Open stderr"}]}}
+{"kind":"message","payload":{"severity":"info","modal":false,"message":"Regenerated 1 producer, 0 artifacts updated","buttons":[]}}
+{"kind":"input","payload":{"title":"Connect to Overleaf","prompt":"The project's git URL or id (Overleaf menu, Git).","value":"","password":false}}

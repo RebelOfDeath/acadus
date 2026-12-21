@@ -35,7 +35,10 @@ interface ExtensionManifest {
     menus: Record<string, MenuEntry[]>;
     keybindings: { command: string; key: string; mac: string; when: string }[];
     viewsContainers: { activitybar: { id: string; title: string; icon: string }[] };
-    views: Record<string, { id: string; name: string; type?: string; when?: string }[]>;
+    views: Record<
+      string,
+      { id: string; name: string; type?: string; when?: string; visibility?: string }[]
+    >;
     viewsWelcome: { view: string; contents: string; when: string }[];
     walkthroughs: { id: string; steps: { id: string; media: { markdown: string } }[] }[];
     configuration: { title: string; order: number; properties: Record<string, unknown> }[];
@@ -115,12 +118,12 @@ describe('generated parts of package.json', () => {
     expect(orders).toEqual([...orders].sort((a, b) => a - b));
     expect(base.configuration.map((section) => section.title)).toEqual([
       'Manuscript',
-      'Implementation',
-      'Execution',
       'Runner',
+      'Execution',
+      'LaTeX',
       'AI Rewrite',
       'Agents',
-      'LaTeX',
+      'Implementation',
       'Languages',
       'Overleaf Sync',
       'Zotero Library',
@@ -233,6 +236,15 @@ describe('extension package.json', () => {
       expect(ids).toContain('acadus.cancelRun');
       expect(ids).toContain('acadus.knowledgeBase.add');
       expect(ids).not.toContain('acadus.initializeProject');
+    });
+
+    it('offer the acadus-exp commands only when the runner is acadus-exp', () => {
+      const when = (id: string) =>
+        (MENUS['commandPalette'] ?? []).find((i) => i.command === id)?.when ?? '';
+      for (const id of ['acadus.experiments.run', 'acadus.experiments.aggregate']) {
+        expect(when(id), id).toContain('acadus.runnerIsExp');
+      }
+      expect(when('acadus.experiments.openFile')).not.toContain('acadus.runnerIsExp');
     });
 
     it('always offer Initialize Research Project when a folder is open (SUP-18)', () => {
@@ -356,6 +368,15 @@ describe('extension package.json', () => {
       expect(VIEWS.map((v) => v.id)).toEqual([...VIEW_IDS]);
     });
 
+    it('open Overview, Provenance and Issues in a new workspace and fold the others', () => {
+      const views = base.views[VIEW_CONTAINER_ID] ?? [];
+      expect(views.filter((v) => v.visibility === 'collapsed').map((v) => v.id)).toEqual([
+        'acadus.runs',
+        'acadus.experiments',
+        'acadus.zotero',
+      ]);
+    });
+
     it('show only Provenance without a manifest, and give it the welcome content', () => {
       const views = base.views[VIEW_CONTAINER_ID] ?? [];
       expect(views.filter((v) => v.when === undefined).map((v) => v.id)).toEqual([
@@ -365,6 +386,11 @@ describe('extension package.json', () => {
       const noManifest = welcome.find((w) => w.when.includes('!acadus.hasManifest'));
       expect(noManifest?.contents).toContain('(command:acadus.initializeProject)');
       expect(noManifest?.contents).toContain('acadus.getStarted');
+      // One button: only the Initialize link stands alone on its line.
+      const buttons = (noManifest?.contents ?? '')
+        .split('\n')
+        .filter((line) => /^\[[^\]]+\]\([^)]+\)$/.test(line.trim()));
+      expect(buttons).toEqual(['[Initialize Research Project](command:acadus.initializeProject)']);
       expect(VIEWS_WELCOME.length).toBe(base.viewsWelcome.length);
     });
 

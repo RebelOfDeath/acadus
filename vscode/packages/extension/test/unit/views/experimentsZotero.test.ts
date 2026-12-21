@@ -464,6 +464,17 @@ describe('ExperimentsController', () => {
     expect(list).not.toHaveBeenCalled();
   });
 
+  it('says acadus-exp is missing when the list could not run it', async () => {
+    const { webview } = setup(
+      experimentsPort({
+        list: () => Promise.resolve({ entries: [], error: 'not installed', expMissing: true }),
+      }),
+    );
+    webview.ready();
+    await settle();
+    expect(last(webview)).toEqual({ kind: 'expMissing' });
+  });
+
   it('lists the experiments under acadus-exp, with an error as the table text', async () => {
     const { webview } = setup(
       experimentsPort({

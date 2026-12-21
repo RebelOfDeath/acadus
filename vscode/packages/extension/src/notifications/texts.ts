@@ -78,11 +78,12 @@ export function acadusExpMissing(): Notice {
     level: 'error',
     message: 'acadus-exp is not installed',
     detail:
-      "The runner is set to acadus-exp, and Acadus found no acadus-exp executable (PATH, ~/.local/bin, the project's .venv/bin), so nothing was run.",
+      "Nothing was run. Acadus looked on PATH, in ~/.local/bin and in the project's .venv/bin.",
+    // Short labels: a toast gives its buttons one row, and VS Code cuts longer ones off.
     actions: [
-      action('install-acadus-exp', 'Install acadus-exp'),
-      action('use-built-in-runner', 'Use the built-in runner'),
-      OPEN_SETTINGS_ACTION,
+      action('install-acadus-exp', 'Install'),
+      action('use-built-in-runner', 'Use built-in runner'),
+      action('open-settings', 'Settings'),
     ],
   };
 }
@@ -153,6 +154,35 @@ export function runFailure(
     ...(run.stderrFilePath ? { detail: 'See stderr for details' } : {}),
     actions: open,
   };
+}
+
+/**
+ * The failed results of a regeneration that get a notification of their own: one per distinct text. When
+ * acadus-exp is missing every producer fails the same way, and one notification says it.
+ */
+export function distinctFailures(
+  results: readonly PropagationResult[],
+  options: RunFailureOptions,
+): PropagationResult[] {
+  const seen = new Set<string>();
+  return results.filter((result) => {
+    const notice = runFailure(result, options);
+    if (!notice) return false;
+    const key = `${notice.level}\u0000${notice.message}\u0000${notice.detail ?? ''}`;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
+/**
+ * Whether the summary of a regeneration is worth a notification next to failure notifications: always when
+ * nothing failed, otherwise only when the successful producers changed an artifact or proposed a rewrite.
+ * "Regenerated 1 producer, 0 artifacts updated" next to "train failed" reads as a contradiction.
+ */
+export function showRunSummary(counts: RunCounts, failures: number): boolean {
+  if (counts.producers === 0) return false;
+  return failures === 0 || counts.artifacts > 0 || counts.rewrites > 0;
 }
 
 // XC-03

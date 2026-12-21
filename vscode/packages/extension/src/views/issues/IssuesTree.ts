@@ -1,13 +1,19 @@
 import * as vscode from 'vscode';
 import { severityIcon } from '../icons';
-import { buildIssues, type Issue } from '../model/issues';
+import {
+  buildIssues,
+  groupIssues,
+  type Issue,
+  type IssueGroup,
+  type IssueRow,
+} from '../model/issues';
 import type { ProjectHub } from '../ProjectHub';
 
 export const OPEN_ISSUE_COMMAND = 'acadus.issues.openIssue';
 
 /** The one-time tip of the Issues view (parity item XC-26). */
 export const ISSUES_HINT =
-  'Click an artifact to open it in the manuscript, right-click for Explain Freshness, or regenerate everything stale with the play button in the title bar of this view.';
+  'Click a result to open it in the manuscript. Right-click for Explain Freshness. The play button in the title bar of this view regenerates everything stale.';
 
 /** What the view says when there is nothing to list (parity items PRV-35 and XC-59). */
 export const ISSUES_EMPTY = 'Everything is up to date. Nothing is stale, unbound, or broken.';
@@ -33,9 +39,10 @@ export function issuesMessage(
  * The Issues view as a native list (parity item PRV-35): manifest problems, stale artifacts, unknown ids and unused
  * artifacts, in the Kotlin order. The count is the badge of the view.
  */
-export class IssuesTreeProvider implements vscode.TreeDataProvider<Issue>, vscode.Disposable {
+export class IssuesTreeProvider implements vscode.TreeDataProvider<IssueRow>, vscode.Disposable {
   private issues: readonly Issue[] = [];
-  private readonly emitter = new vscode.EventEmitter<Issue | undefined>();
+  private rows: readonly IssueRow[] = [];
+  private readonly emitter = new vscode.EventEmitter<IssueRow | undefined>();
   private readonly changeCount = new vscode.EventEmitter<readonly Issue[]>();
   private readonly subscriptions: vscode.Disposable[] = [];
 
@@ -51,6 +58,7 @@ export class IssuesTreeProvider implements vscode.TreeDataProvider<Issue>, vscod
     this.rebuild();
   }
 
+  /** Every issue, one per artifact, problem or binding (the groups of the view unfolded). */
   get current(): readonly Issue[] {
     return this.issues;
   }
@@ -58,27 +66,18 @@ export class IssuesTreeProvider implements vscode.TreeDataProvider<Issue>, vscod
   private rebuild(): void {
     const context = this.hub.context;
     this.issues = context ? buildIssues(context.model.snapshot) : [];
+    this.rows = groupIssues(this.issues);
     this.emitter.fire(undefined);
     this.changeCount.fire(this.issues);
   }
 
-  getChildren(element?: Issue): Issue[] {
-    return element ? [] : [...this.issues];
+  getChildren(element?: IssueRow): IssueRow[] {
+    if (!element) return [...this.rows];
+    return element.kind === 'group' ? [...element.issues] : [];
   }
 
-  getTreeItem(issue: Issue): vscode.TreeItem {
-    const item = new vscode.TreeItem(issue.label, vscode.TreeItemCollapsibleState.None);
-    item.id = issue.id;
-    if (issue.description !== '') item.description = issue.description;
-    item.iconPath = severityIcon(issue.severity);
-    item.contextValue = `issue.${issue.kind === 'unknown-id' ? 'unknownId' : issue.kind}`;
-    item.command = { command: OPEN_ISSUE_COMMAND, title: 'Open', arguments: [issue] };
-    item.tooltip = issue.description === '' ? issue.label : `${issue.label}: ${issue.description}`;
-    item.accessibilityInformation = {
-      label: `${issue.severity}: ${issue.label}${issue.description === '' ? '' : `, ${issue.description}`}`,
-      role: 'treeitem',
-    };
-    return item;
+  getTreeItem(row: IssueRow): vscode.TreeItem {
+    return row.kind === 'group' ? groupItem(row) : issueItem(row);
   }
 
   dispose(): void {
@@ -86,6 +85,35 @@ export class IssuesTreeProvider implements vscode.TreeDataProvider<Issue>, vscod
     this.emitter.dispose();
     this.changeCount.dispose();
   }
+}
+
+function issueItem(issue: Issue): vscode.TreeItem {
+  const item = new vscode.TreeItem(issue.label, vscode.TreeItemCollapsibleState.None);
+  item.id = issue.id;
+  if (issue.description !== '') item.description = issue.description;
+  item.iconPath = severityIcon(issue.severity);
+  item.contextValue = `issue.${issue.kind === 'unknown-id' ? 'unknownId' : issue.kind}`;
+  item.command = { command: OPEN_ISSUE_COMMAND, title: 'Open', arguments: [issue] };
+  item.tooltip = issue.description === '' ? issue.label : `${issue.label}: ${issue.description}`;
+  item.accessibilityInformation = {
+    label: `${issue.severity}: ${issue.label}${issue.description === '' ? '' : `, ${issue.description}`}`,
+    role: 'treeitem',
+  };
+  return item;
+}
+
+function groupItem(group: IssueGroup): vscode.TreeItem {
+  const item = new vscode.TreeItem(group.label, vscode.TreeItemCollapsibleState.Collapsed);
+  item.id = group.id;
+  item.description = group.description;
+  item.iconPath = severityIcon('warning');
+  item.contextValue = 'issue.staleGroup';
+  item.tooltip = `${group.label}: ${group.description}. Expand to see each result.`;
+  item.accessibilityInformation = {
+    label: `warning: producer ${group.label}, ${group.description}`,
+    role: 'treeitem',
+  };
+  return item;
 }
 
 /** The text of the view badge for `count` issues. */

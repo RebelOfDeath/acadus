@@ -86,7 +86,7 @@ The PDF sync setting (`acadus.latex.pdfSync`, **PDF sync**; project scope, defau
 | PDF sync | Effect |
 |---|---|
 | `off` | Nothing |
-| `notify` | A notification with **Compile now**, shown once per distinct state of the sources |
+| `notify` | A notification with **Compile now**, shown once per distinct state of the sources. In VS Code no second one is shown while the first is still open |
 | `auto` | Compiles automatically |
 
 **Always compile automatically** in the notification sets the project to `auto`.

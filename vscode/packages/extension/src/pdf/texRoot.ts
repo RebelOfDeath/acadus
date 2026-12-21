@@ -56,6 +56,22 @@ export function hasDocumentClass(source: string): boolean {
   return /\\documentclass\b/.test(stripComments(source));
 }
 
+/**
+ * The root document to preview when no `.tex` editor is open: among the files that declare a
+ * `\documentclass`, one named `main.tex` first, then the one closest to the folder root, then by name.
+ */
+export function pickRootDocument(
+  files: readonly { path: string; text: string }[],
+): string | undefined {
+  const roots = files.filter((file) => hasDocumentClass(file.text)).map((file) => file.path);
+  const depth = (file: string) => file.split(/[\\/]/).length;
+  const isMain = (file: string) => /(^|[\\/])main\.tex$/i.test(file);
+  roots.sort(
+    (a, b) => Number(isMain(b)) - Number(isMain(a)) || depth(a) - depth(b) || a.localeCompare(b),
+  );
+  return roots[0];
+}
+
 /** Removes `%` comments (not `\%`) so a commented-out `\input` or `\documentclass` is not seen. */
 export function stripComments(source: string): string {
   return source.replace(/(^|[^\\])%.*$/gm, '$1');

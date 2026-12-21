@@ -5,7 +5,12 @@ import path from 'node:path';
 import { promisify } from 'node:util';
 import * as vscode from 'vscode';
 import type { AcadusWorkspace } from '@acadus/core';
-import { PythonArtifactHeuristicsKey, SecretKeys, TexFilesKey } from '@acadus/core';
+import {
+  PythonArtifactHeuristicsKey,
+  SecretKeys,
+  StalenessDetectorKey,
+  TexFilesKey,
+} from '@acadus/core';
 import pkg from '../../package.json';
 import { ACTIVATION_BUDGET_MS } from '../../src/extension';
 import { collect, getExtension, sleep, waitFor, waitForEvent } from './util';
@@ -525,9 +530,16 @@ describe('in a folder with .acadus/manifest.yaml', () => {
   });
 
   describe('status bar', () => {
+    it('shows the stale count of a full staleness pass, which raises no event', async () => {
+      const stale = (await workspace.get(StalenessDetectorKey).allStale()).length;
+      const expected = stale > 0 ? `$(warning) Acadus: ${stale} stale` : '$(pass) Acadus';
+      await waitFor(() => getExtension().exports.statusBar().text === expected, 5_000);
+    });
+
     it('shows the state of the project from events, without polling', async () => {
       const { events } = workspace.platform;
       assert.equal(getExtension().exports.statusBar().visible, true);
+      events.emit('stalenessUpdated', { statuses: [] });
       assert.equal(getExtension().exports.statusBar().text, '$(pass) Acadus');
       events.emit('stalenessUpdated', {
         statuses: [

@@ -25,10 +25,16 @@ All Acadus packages now share one version and are released together, starting wi
 - Help commands and the About dialog open the guide at `https://acadus.io/docs/`.
 - acadus-exp and acadus-kb are installed from PyPI (`uv tool install acadus-exp`, `uv tool install acadus-kb`), and a new project's `requirements.txt` gets the plain `acadus-exp` line.
 - Releases are cut by pushing a tag `v<version>`, which releases every Acadus package. The workflow attaches the VSIX to the GitHub release and publishes to the VS Code Marketplace and Open VSX when `VSCE_PAT` and `OVSX_PAT` are set.
+- Runs, Experiments and Zotero start folded, so Overview, Provenance and Issues get more of the sidebar in a new workspace. The Overview shows one row per feature with its links and a short state, and keeps the longer text for the tooltip. The Issues view folds the stale results of a producer into one row. The Runs table fits a narrow sidebar without scrolling sideways.
+- Fewer notifications. A notification's message and detail read as two sentences. A regeneration shows one notification per distinct failure (one for acadus-exp missing, however many producers), and leaves out the summary next to a failure when nothing changed. No second PDF out-of-date notification appears while one is open. The acadus-exp missing notification has short buttons that fit: **Install**, **Use built-in runner** and **Settings**.
+- A proposed rewrite opens in the review editor, approved or rejected as a whole, and no longer behind a modal dialog that blocked the diff.
+- **Open PDF Preview** with no `.tex` editor open opens the folder's root document and its preview.
+- The welcome view of a folder without a project has one button (**Initialize Research Project**). The Experiments view says when acadus-exp is missing and offers to install it or use the built-in runner. The `Experiments:` commands that need acadus-exp show in the Command Palette only with the acadus-exp runner. The knowledge base tab leaves Reload and Open in Browser to the editor title bar. The Runner, Execution and LaTeX settings come before the Implementation settings.
 
 ### Fixed
 
 - A proposed rewrite of a caption or another command that holds `\acadusvalue{id}` kept a placeholder such as `«P2»` in place of the macro. The masked spans are now put back newest first.
+- The status bar item said `Acadus` (up to date) at startup while the Acadus badge counted stale results. It now shows the count of the first staleness pass.
 - The MCP server no longer raises an unhandled EPIPE error when it refuses a request body above the size limit while the client is still sending it.
 - Overleaf sync no longer loses data in three cases that the 0.1.0 notes warned about.
   - A binary file that changed on both sides is no longer read as text. The conflict is reported without content, the local file stays as it is, the Overleaf bytes are saved next to it as `<name>.overleaf.<ext>`, and the review asks to keep the local file or take the Overleaf one as a whole. While it is undecided nothing is pushed, and a decision writes the exact bytes of the chosen side.

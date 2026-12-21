@@ -71,15 +71,19 @@ export class Notifications {
     await this.show(texts.runSuccess(counts));
   }
 
-  /** XC-02 and XC-03 for a whole regeneration: one notification per failed producer, then the summary when one succeeded. */
+  /**
+   * XC-02 and XC-03 for a whole regeneration: one notification per distinct failure, then the summary when
+   * one succeeded and the summary says something the failures do not (see {@link texts.showRunSummary}).
+   */
   async regenerationFinished(
     results: readonly PropagationResult[],
     options: texts.RunFailureOptions,
   ): Promise<void> {
     const shown: Promise<void>[] = [];
-    for (const result of results) shown.push(this.runFailure(result, options));
+    const failures = texts.distinctFailures(results, options);
+    for (const result of failures) shown.push(this.runFailure(result, options));
     const counts = texts.countRun(results);
-    if (counts.producers > 0) shown.push(this.runSuccess(counts));
+    if (texts.showRunSummary(counts, failures.length)) shown.push(this.runSuccess(counts));
     await Promise.all(shown);
   }
 

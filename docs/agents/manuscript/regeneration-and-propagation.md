@@ -58,7 +58,7 @@ Runs every producer that has a stale artifact plus every producer downstream of 
 - When a producer fails or does not run, each downstream producer is reported as not run: `Not run because upstream producer '<id>' did not finish.`
 - A cancel ends the loop.
 - With nothing to do, VS Code shows `Nothing is stale.`
-- The summary reads like `Regenerated 1 producer, 1 artifact updated, 1 rewrite proposed`, or `AI rewrite checked 1 passage, no wording change needed`. A failure produces one notification per failed producer. The agent tool is `acadus_regenerate_all_stale`.
+- The summary reads like `Regenerated 1 producer, 1 artifact updated, 1 rewrite proposed`, or `AI rewrite checked 1 passage, no wording change needed`. A failure produces one notification per failed producer. In VS Code producers that fail the same way (for example because acadus-exp is missing) get one notification, and next to a failure the summary is left out when the producers that ran changed no artifact and proposed no rewrite. The agent tool is `acadus_regenerate_all_stale`.
 
 ### Propagate from Current Outputs
 
@@ -161,6 +161,8 @@ The Issues view lists, in this order:
 2. Stale artifacts (warning). The label is the id and the description is the reason label.
 3. Unknown ids (error), described as `used in <file>, but not declared in the manifest`.
 4. Unbound artifacts (information), described as `declared, but nothing in the manuscript uses it`.
+
+In VS Code, two or more stale artifacts of one producer are one row named for the producer, described as `N results stale, <reason>` (the reason only when all share it), with the artifacts below it.
 
 With none of these, VS Code shows `Everything up to date. Nothing is stale, unbound, or broken.` The count is the badge on the view. The VS Code status bar shows `Acadus`, `Acadus: N stale` or `Acadus: N runs`. In PyCharm the row menus offer Explain Freshness, Go to Manuscript and Propagate from Current Outputs. The other tabs and views are described in [../ide/pycharm-and-vscode.md](../ide/pycharm-and-vscode.md).
 

@@ -4,7 +4,7 @@ import {
   type ProposedRewrite,
   tryApplyRewrite,
 } from '@acadus/core';
-import { countRun, isFailedRun, type Notifications } from '../notifications';
+import { countRun, isFailedRun, notificationTexts, type Notifications } from '../notifications';
 
 export interface FlowSummary {
   readonly failures: number;
@@ -19,9 +19,10 @@ export function rewriteReviewTitle(rewrite: ProposedRewrite): string {
 
 /**
  * What happens after producers ran (Kotlin: `RewriteApprovalFlow.run`, parity items RWR-10, RWR-17, XC-02,
- * XC-03): a notification for each producer that did not succeed, then every proposed rewrite of the others
+ * XC-03): a notification for each distinct failure, then every proposed rewrite of the others
  * is shown as a diff and approved or rejected, an approved one is applied as one undoable edit that saves the
- * file, one that no longer fits is reported as skipped, and the summary closes the flow. Nothing waits for
+ * file, one that no longer fits is reported as skipped, and the summary closes the flow (left out when a
+ * producer failed and the others changed nothing). Nothing waits for
  * the notifications to be dismissed. Rewrites whose proposed text equals the original are not shown.
  */
 export async function reviewResults(
@@ -33,7 +34,9 @@ export async function reviewResults(
   const { prompts, state } = workspace.platform;
   const failures = results.filter(isFailedRun);
   const successes = results.filter((result) => !isFailedRun(result));
-  for (const failure of failures) void notifications.runFailure(failure, options);
+  for (const failure of notificationTexts.distinctFailures(failures, options)) {
+    void notifications.runFailure(failure, options);
+  }
 
   let approved = 0;
   let skipped = 0;
@@ -41,6 +44,7 @@ export async function reviewResults(
     if (rewrite.originalSentence === rewrite.proposedSentence) continue;
     const accepted = await prompts.approveDiff({
       title: rewriteReviewTitle(rewrite),
+      path: rewrite.manuscriptPath,
       original: rewrite.originalSentence,
       proposed: rewrite.proposedSentence,
       originalLabel: 'Current',
@@ -61,6 +65,8 @@ export async function reviewResults(
       void notifications.rewriteSkipped(reason);
     }
   }
-  if (successes.length > 0) void notifications.runSuccess(countRun(successes));
+  const counts = countRun(successes);
+  if (notificationTexts.showRunSummary(counts, failures.length))
+    void notifications.runSuccess(counts);
   return { failures: failures.length, approved, skipped };
 }

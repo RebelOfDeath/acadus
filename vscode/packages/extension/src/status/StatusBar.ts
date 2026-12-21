@@ -1,5 +1,5 @@
 import * as vscode from 'vscode';
-import type { AcadusWorkspace, Disposable } from '@acadus/core';
+import { StalenessDetectorKey, type AcadusWorkspace, type Disposable } from '@acadus/core';
 import type { WorkspaceManager } from '../workspaces/WorkspaceManager';
 import { StatusModel } from './statusModel';
 
@@ -38,6 +38,10 @@ export class StatusBar implements vscode.Disposable {
         this.model.setStale(root, statuses.length);
         this.render();
       }),
+      // A full staleness pass (at startup, after the graph was rebuilt or values were propagated) raises
+      // no `stalenessUpdated`; read its result, so the item does not say "up to date" next to a stale badge.
+      events.on('graphRebuilt', () => this.readStale(workspace)),
+      events.on('propagationCompleted', () => this.readStale(workspace)),
       events.on('runStarted', ({ runId }) => {
         this.model.runStarted(root, runId);
         this.render();
@@ -47,7 +51,21 @@ export class StatusBar implements vscode.Disposable {
         this.render();
       }),
     ]);
+    this.readStale(workspace);
     this.render();
+  }
+
+  private readStale(workspace: AcadusWorkspace): void {
+    if (!workspace.has(StalenessDetectorKey)) return;
+    workspace
+      .get(StalenessDetectorKey)
+      .allStale()
+      .then((statuses) => {
+        if (!this.subscriptions.has(workspace.root)) return;
+        this.model.setStale(workspace.root, statuses.length);
+        this.render();
+      })
+      .catch(() => undefined);
   }
 
   private detach(workspace: AcadusWorkspace): void {

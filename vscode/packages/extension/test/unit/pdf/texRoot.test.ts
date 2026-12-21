@@ -3,6 +3,7 @@ import { InMemoryFileSystem } from '@acadus/core/testing';
 import {
   hasDocumentClass,
   includeClosure,
+  pickRootDocument,
   resolveRoot,
   stripComments,
 } from '../../../src/pdf/texRoot';
@@ -117,5 +118,22 @@ describe('includeClosure', () => {
       '/p/b.tex': 'y',
     });
     expect(await includeClosure(fs, '/p/main.tex')).toEqual(['/p/main.tex', '/p/b.tex']);
+  });
+});
+
+describe('pickRootDocument', () => {
+  it('prefers main.tex, then the shallowest root, and skips files without \\documentclass', () => {
+    const files = [
+      { path: '/p/paper/sections/intro.tex', text: 'Text' },
+      { path: '/p/paper/extra/notes.tex', text: doc },
+      { path: '/p/paper/paper.tex', text: doc },
+    ];
+    expect(pickRootDocument(files)).toBe('/p/paper/paper.tex');
+    expect(pickRootDocument([...files, { path: '/p/paper/deep/main.tex', text: doc }])).toBe(
+      '/p/paper/deep/main.tex',
+    );
+    expect(pickRootDocument([{ path: '/p/a.tex', text: '% \\documentclass{article}' }])).toBe(
+      undefined,
+    );
   });
 });

@@ -95,20 +95,7 @@ export function KbTabApp() {
           Trajectory
         </IconButton>
         <ToolbarSpacer />
-        <IconButton
-          icon="refresh"
-          label="Reload the knowledge base"
-          onClick={() => client.notify('toolbar', { id: 'reload' })}
-        >
-          Reload
-        </IconButton>
-        <IconButton
-          icon="link-external"
-          label="Open the knowledge base in the browser"
-          onClick={() => client.notify('toolbar', { id: 'openInBrowser' })}
-        >
-          Open in Browser
-        </IconButton>
+        {/* Reload and Open in Browser are in the editor's title bar. */}
         <IconButton
           icon="question"
           label="Help on the knowledge base"

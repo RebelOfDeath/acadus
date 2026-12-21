@@ -124,6 +124,8 @@ export interface ReviewResult {
 
 export interface ApproveDiffOptions {
   title: string;
+  /** The file the text comes from, relative to the project root, for an editor that names it. */
+  path?: string;
   original: string;
   proposed: string;
   originalLabel?: string;

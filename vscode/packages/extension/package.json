@@ -73,48 +73,41 @@
         }
       },
       {
-        "id": "acadus.implementation",
-        "title": "Implementation",
+        "id": "acadus.runner",
+        "title": "Runner",
         "order": 2,
         "properties": {
-          "acadus.implementation.worktreeRoot": {
+          "acadus.runner.default": {
+            "type": "string",
+            "default": "acadus-exp",
+            "enum": [
+              "acadus-exp",
+              "built-in"
+            ],
+            "scope": "application",
+            "markdownDescription": "The runner of every workspace that does not choose its own."
+          },
+          "acadus.runner.kind": {
+            "type": "string",
+            "default": "",
+            "enum": [
+              "",
+              "acadus-exp",
+              "built-in"
+            ],
+            "enumDescriptions": [
+              "Use the default runner",
+              "Run producers through acadus-exp",
+              "Run Python scripts on this machine with the built-in runner"
+            ],
+            "scope": "resource",
+            "markdownDescription": "The runner for this workspace. Nothing switches it automatically."
+          },
+          "acadus.runner.acadusExpExecutable": {
             "type": "string",
             "default": "",
             "scope": "machine-overridable",
-            "markdownDescription": "Where each implement job gets its git worktree, outside the project. Empty means `<project parent>/.acadus-worktrees/<project>/`."
-          },
-          "acadus.implementation.timeoutMinutes": {
-            "type": "integer",
-            "default": 60,
-            "minimum": 1,
-            "maximum": 1440,
-            "scope": "application",
-            "markdownDescription": "How long an implement job may run before it is stopped and recorded as failed."
-          },
-          "acadus.implementation.maxCostUsd": {
-            "type": "number",
-            "default": 10,
-            "exclusiveMinimum": 0,
-            "scope": "application",
-            "markdownDescription": "Cost cap passed to engines that can enforce one."
-          },
-          "acadus.implementation.mcp.ide": {
-            "type": "boolean",
-            "default": true,
-            "scope": "application",
-            "markdownDescription": "Give the implementing agent the extension's Acadus tools (when its MCP server is running)."
-          },
-          "acadus.implementation.mcp.kb": {
-            "type": "boolean",
-            "default": true,
-            "scope": "application",
-            "markdownDescription": "Give the implementing agent acadus-kb in read-only mode."
-          },
-          "acadus.implementation.mcp.exp": {
-            "type": "boolean",
-            "default": true,
-            "scope": "application",
-            "markdownDescription": "Give the implementing agent acadus-exp, to run the smoke configuration."
+            "markdownDescription": "A path or a bare name. Empty looks on PATH, in `~/.local/bin` and in the project's `.venv/bin`."
           }
         }
       },
@@ -148,41 +141,49 @@
         }
       },
       {
-        "id": "acadus.runner",
-        "title": "Runner",
+        "id": "acadus.latex",
+        "title": "LaTeX",
         "order": 4,
         "properties": {
-          "acadus.runner.default": {
+          "acadus.latex.engine": {
             "type": "string",
-            "default": "acadus-exp",
+            "default": "latexmk",
             "enum": [
-              "acadus-exp",
-              "built-in"
+              "latexmk",
+              "pdflatex",
+              "xelatex",
+              "lualatex"
             ],
             "scope": "application",
-            "markdownDescription": "The runner of every workspace that does not choose its own."
+            "markdownDescription": "LaTeX engine for compiling the manuscript."
           },
-          "acadus.runner.kind": {
+          "acadus.latex.rootDocument": {
             "type": "string",
             "default": "",
+            "scope": "resource",
+            "markdownDescription": "Project-relative root `.tex` file. Empty means detection (`% !TEX root`, then `\\documentclass`)."
+          },
+          "acadus.latex.generatedValuesPath": {
+            "type": "string",
+            "default": "acadus-values.tex",
+            "scope": "resource",
+            "markdownDescription": "Project-relative path of the generated values file. `acadus.sty` loads only `acadus-values.tex`; any other path needs `\\input{...}` in the preamble."
+          },
+          "acadus.latex.pdfSync": {
+            "type": "string",
+            "default": "notify",
             "enum": [
-              "",
-              "acadus-exp",
-              "built-in"
+              "off",
+              "notify",
+              "auto"
             ],
             "enumDescriptions": [
-              "Use the default runner",
-              "Run producers through acadus-exp",
-              "Run Python scripts on this machine with the built-in runner"
+              "Never",
+              "Show a notification",
+              "Compile automatically"
             ],
             "scope": "resource",
-            "markdownDescription": "The runner for this workspace. Nothing switches it automatically."
-          },
-          "acadus.runner.acadusExpExecutable": {
-            "type": "string",
-            "default": "",
-            "scope": "machine-overridable",
-            "markdownDescription": "A path or a bare name. Empty looks on PATH, in `~/.local/bin` and in the project's `.venv/bin`."
+            "markdownDescription": "What happens to the PDF when propagated values change."
           }
         }
       },
@@ -322,49 +323,48 @@
         }
       },
       {
-        "id": "acadus.latex",
-        "title": "LaTeX",
+        "id": "acadus.implementation",
+        "title": "Implementation",
         "order": 7,
         "properties": {
-          "acadus.latex.engine": {
-            "type": "string",
-            "default": "latexmk",
-            "enum": [
-              "latexmk",
-              "pdflatex",
-              "xelatex",
-              "lualatex"
-            ],
-            "scope": "application",
-            "markdownDescription": "LaTeX engine for compiling the manuscript."
-          },
-          "acadus.latex.rootDocument": {
+          "acadus.implementation.worktreeRoot": {
             "type": "string",
             "default": "",
-            "scope": "resource",
-            "markdownDescription": "Project-relative root `.tex` file. Empty means detection (`% !TEX root`, then `\\documentclass`)."
+            "scope": "machine-overridable",
+            "markdownDescription": "Where each implement job gets its git worktree, outside the project. Empty means `<project parent>/.acadus-worktrees/<project>/`."
           },
-          "acadus.latex.generatedValuesPath": {
-            "type": "string",
-            "default": "acadus-values.tex",
-            "scope": "resource",
-            "markdownDescription": "Project-relative path of the generated values file. `acadus.sty` loads only `acadus-values.tex`; any other path needs `\\input{...}` in the preamble."
+          "acadus.implementation.timeoutMinutes": {
+            "type": "integer",
+            "default": 60,
+            "minimum": 1,
+            "maximum": 1440,
+            "scope": "application",
+            "markdownDescription": "How long an implement job may run before it is stopped and recorded as failed."
           },
-          "acadus.latex.pdfSync": {
-            "type": "string",
-            "default": "notify",
-            "enum": [
-              "off",
-              "notify",
-              "auto"
-            ],
-            "enumDescriptions": [
-              "Never",
-              "Show a notification",
-              "Compile automatically"
-            ],
-            "scope": "resource",
-            "markdownDescription": "What happens to the PDF when propagated values change."
+          "acadus.implementation.maxCostUsd": {
+            "type": "number",
+            "default": 10,
+            "exclusiveMinimum": 0,
+            "scope": "application",
+            "markdownDescription": "Cost cap passed to engines that can enforce one."
+          },
+          "acadus.implementation.mcp.ide": {
+            "type": "boolean",
+            "default": true,
+            "scope": "application",
+            "markdownDescription": "Give the implementing agent the extension's Acadus tools (when its MCP server is running)."
+          },
+          "acadus.implementation.mcp.kb": {
+            "type": "boolean",
+            "default": true,
+            "scope": "application",
+            "markdownDescription": "Give the implementing agent acadus-kb in read-only mode."
+          },
+          "acadus.implementation.mcp.exp": {
+            "type": "boolean",
+            "default": true,
+            "scope": "application",
+            "markdownDescription": "Give the implementing agent acadus-exp, to run the smoke configuration."
           }
         }
       },
@@ -1385,19 +1385,19 @@
         },
         {
           "command": "acadus.experiments.refresh",
-          "when": "acadus.hasManifest"
+          "when": "acadus.hasManifest && acadus.runnerIsExp"
         },
         {
           "command": "acadus.experiments.run",
-          "when": "acadus.hasManifest"
+          "when": "acadus.hasManifest && acadus.runnerIsExp"
         },
         {
           "command": "acadus.experiments.cancel",
-          "when": "acadus.hasManifest"
+          "when": "acadus.hasManifest && acadus.runnerIsExp"
         },
         {
           "command": "acadus.experiments.aggregate",
-          "when": "acadus.hasManifest"
+          "when": "acadus.hasManifest && acadus.runnerIsExp"
         },
         {
           "command": "acadus.experiments.openFile",
@@ -1409,11 +1409,11 @@
         },
         {
           "command": "acadus.experiments.openLogs",
-          "when": "acadus.hasManifest"
+          "when": "acadus.hasManifest && acadus.runnerIsExp"
         },
         {
           "command": "acadus.experiments.promote",
-          "when": "acadus.hasManifest"
+          "when": "acadus.hasManifest && acadus.runnerIsExp"
         },
         {
           "command": "acadus.experiments.recordResult",
@@ -1457,7 +1457,7 @@
         },
         {
           "command": "acadus.useBuiltInRunner",
-          "when": "acadus.hasManifest"
+          "when": "acadus.hasManifest && acadus.runnerIsExp"
         },
         {
           "command": "acadus.mcp.connectAgents",
@@ -2181,34 +2181,40 @@
           "id": "acadus.overview",
           "name": "Overview",
           "type": "webview",
-          "when": "acadus.hasManifest"
+          "when": "acadus.hasManifest",
+          "initialSize": 2
         },
         {
           "id": "acadus.provenance",
-          "name": "Provenance"
+          "name": "Provenance",
+          "initialSize": 3
         },
         {
           "id": "acadus.issues",
           "name": "Issues",
-          "when": "acadus.hasManifest"
+          "when": "acadus.hasManifest",
+          "initialSize": 2
         },
         {
           "id": "acadus.runs",
           "name": "Runs",
           "type": "webview",
-          "when": "acadus.hasManifest"
+          "when": "acadus.hasManifest",
+          "visibility": "collapsed"
         },
         {
           "id": "acadus.experiments",
           "name": "Experiments",
           "type": "webview",
-          "when": "acadus.hasManifest"
+          "when": "acadus.hasManifest",
+          "visibility": "collapsed"
         },
         {
           "id": "acadus.zotero",
           "name": "Zotero",
           "type": "webview",
-          "when": "acadus.hasManifest"
+          "when": "acadus.hasManifest",
+          "visibility": "collapsed"
         }
       ]
     },
@@ -2220,7 +2226,7 @@
       },
       {
         "view": "acadus.provenance",
-        "contents": "Acadus keeps a LaTeX manuscript in step with the Python code that produced its results. This folder has no Acadus project yet.\n[Initialize Research Project](command:acadus.initializeProject)\nIf you used Acadus in PyCharm, [import its settings](command:acadus.importPyCharmSettings).\n[Open the Get Started walkthrough](command:workbench.action.openWalkthrough?%22acadus.acadus%23acadus.getStarted%22)\n[Read the documentation](command:acadus.openDocs)",
+        "contents": "Acadus keeps a LaTeX manuscript in step with the Python code that produced its results. This folder has no Acadus project yet.\n[Initialize Research Project](command:acadus.initializeProject)\nNew to Acadus? Follow the [walkthrough](command:workbench.action.openWalkthrough?%22acadus.acadus%23acadus.getStarted%22) or [read the documentation](command:acadus.openDocs). If you used Acadus in PyCharm, [import its settings](command:acadus.importPyCharmSettings).",
         "when": "workspaceFolderCount > 0 && !acadus.hasManifest"
       },
       {
@@ -2232,7 +2238,7 @@
     "walkthroughs": [
       {
         "id": "acadus.getStarted",
-        "title": "Get Started with Acadus",
+        "title": "Get started with Acadus",
         "description": "Set up a project, bind a result to the manuscript and keep the PDF honest.",
         "steps": [
           {

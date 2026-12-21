@@ -16,8 +16,9 @@ export function reviewOf(shell: AcadusShell): ReviewService {
 
 /**
  * The review editor as a feature of the shell: registers its commands and plugs it into `Prompts.review`, so
- * Overleaf conflicts, `.bib` conflicts, template migration and implementation review open in it. AI
- * rewrites keep the whole approve or reject review of `Prompts.approveDiff` (decision L11).
+ * Overleaf conflicts, `.bib` conflicts, template migration and implementation review open in it. An AI
+ * rewrite opens in it too, as one change that is approved or rejected as a whole (`Prompts.approveDiff`,
+ * decision L11).
  */
 export function activateReview(shell: AcadusShell): { dispose(): void } {
   const service = registerReview({

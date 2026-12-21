@@ -17,6 +17,8 @@ import {
   runNotExported,
   projectInitialized,
   runSuccess,
+  showRunSummary,
+  distinctFailures,
 } from '../../../src/notifications/texts';
 
 function result(
@@ -131,12 +133,12 @@ describe('acadus-exp missing (XC-08)', () => {
     expect(notice.level).toBe('error');
     expect(notice.message).toBe('acadus-exp is not installed');
     expect(notice.detail).toBe(
-      "The runner is set to acadus-exp, and Acadus found no acadus-exp executable (PATH, ~/.local/bin, the project's .venv/bin), so nothing was run.",
+      "Nothing was run. Acadus looked on PATH, in ~/.local/bin and in the project's .venv/bin.",
     );
     expect(notice.actions?.map((a) => a.label)).toEqual([
-      'Install acadus-exp',
-      'Use the built-in runner',
-      'Open Acadus Settings',
+      'Install',
+      'Use built-in runner',
+      'Settings',
     ]);
   });
 });
@@ -147,6 +149,23 @@ describe('run success summary (XC-03)', () => {
     artifacts,
     rewrites,
     rewriteAttempts,
+  });
+
+  it('is shown next to failures only when it reports a change', () => {
+    expect(showRunSummary(counts(1, 0), 0)).toBe(true);
+    expect(showRunSummary(counts(1, 0), 1)).toBe(false);
+    expect(showRunSummary(counts(1, 2), 1)).toBe(true);
+    expect(showRunSummary(counts(1, 0, 1), 1)).toBe(true);
+    expect(showRunSummary(counts(0, 0), 0)).toBe(false);
+  });
+
+  it('keeps one failure per distinct notification text', () => {
+    const missing = { failureCode: ACADUS_EXP_MISSING };
+    const kept = distinctFailures(
+      [result('a', missing), result('b', missing), result('c', { exitCode: 2 }), result('d')],
+      { timeoutSeconds: 5 },
+    );
+    expect(kept.map((r) => r.producerId)).toEqual(['a', 'c']);
   });
 
   it('uses singular and plural forms', () => {
