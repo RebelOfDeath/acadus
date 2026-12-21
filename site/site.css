@@ -190,6 +190,7 @@ html:not(.js) .tabs { display: none; }
 .foot .mark span { color: var(--signal); }
 .foot a { text-decoration: none; }
 .foot a:hover { text-decoration: underline; text-underline-offset: 4px; }
+.foot .tm { flex-basis: 100%; margin: 0; font: 400 .78rem/1.4 var(--f-display); font-stretch: 100%; color: color-mix(in srgb, var(--paper) 60%, transparent); }
 
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
