@@ -73,6 +73,9 @@ class LaTeXPdfSyncService(private val project: Project) {
         }
     }
 
+    /** The live "PDF is out of date" notice: a regeneration writes the values file more than once, each with a new hash. */
+    private val outOfDate = io.acadus.ui.SingleNotification()
+
     private fun notifyOutOfDate(currentHash: String) {
         if (lastNotifiedHash == currentHash) return  // don't spam for the same digest
         lastNotifiedHash = currentHash
@@ -81,6 +84,10 @@ class LaTeXPdfSyncService(private val project: Project) {
             NotificationGroupManager.getInstance().getNotificationGroup("Acadus")
         }.getOrNull() ?: return
 
+        outOfDate.show({ outOfDateNotification(group) }, { it.notify(project) })
+    }
+
+    private fun outOfDateNotification(group: com.intellij.notification.NotificationGroup): com.intellij.notification.Notification {
         val notification = group.createNotification(
             "Manuscript PDF is out of date with propagated values",
             "Run LaTeX to get the updated numbers in the PDF.",
@@ -99,7 +106,7 @@ class LaTeXPdfSyncService(private val project: Project) {
                 notification.expire()
             }
         })
-        notification.notify(project)
+        return notification
     }
 
     private fun compileIfIdle(indicator: ProgressIndicator?) {
@@ -138,10 +145,12 @@ class LaTeXPdfSyncService(private val project: Project) {
         if (result.success) {
             computeCompileInputsHash()?.let { saveState(it) }
             refreshPdf()
+            outOfDate.expire()
             // If pdflatex produced a PDF but also had errors, report as
             // "compiled with errors" rather than silent success.
             if (result.exitCode == 0) {
-                notifySuccess()
+                // The preview next to a .tex file (or an open PDF) shows the new pages; a balloon would only repeat that.
+                if (!pdfOnScreen()) notifySuccess()
             } else {
                 val firstError = result.errors.firstOrNull()?.message ?: "LaTeX errors (PDF still produced)"
                 notifySuccessWithWarnings(firstError, result.errors.size)
@@ -249,6 +258,9 @@ class LaTeXPdfSyncService(private val project: Project) {
             LocalFileSystem.getInstance().refreshAndFindFileByPath("$basePath/$pdfPath")
         }
     }
+
+    private fun pdfOnScreen(): Boolean =
+        FileEditorManager.getInstance(project).openFiles.any { it.extension?.lowercase() in setOf("tex", "pdf") }
 
     private fun notifySuccess() {
         val group = runCatching {

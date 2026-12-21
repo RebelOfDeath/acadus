@@ -40,4 +40,22 @@ class AcadusNotificationsTest : BasePlatformTestCase() {
             AcadusNotifications.initializedSummary(2, 1)
         )
     }
+
+    /** A regeneration of two producers with acadus-exp missing showed two identical errors. */
+    fun testSingleNotificationShowsOneUntilTheFirstExpires() {
+        val holder = SingleNotification()
+        val shown = mutableListOf<com.intellij.notification.Notification>()
+        fun create() = com.intellij.notification.Notification("Acadus", "acadus-exp is not installed", com.intellij.notification.NotificationType.ERROR)
+
+        assertTrue(holder.show(::create) { shown += it })
+        assertFalse(holder.show(::create) { shown += it })
+        assertEquals(1, shown.size)
+
+        shown.single().expire()
+        assertTrue(holder.show(::create) { shown += it })
+        assertEquals(2, shown.size)
+
+        holder.expire()
+        assertTrue(shown.last().isExpired)
+    }
 }

@@ -21,7 +21,34 @@ import io.acadus.settings.RunnerKind
 import io.acadus.model.PropagationResult
 import io.acadus.settings.AcadusConfigurable
 
+/**
+ * Holds at most one live notification of a kind: [show] does nothing while the last one it showed is
+ * still on screen or in the balloon stack (not expired), so a burst of the same event shows one.
+ */
+class SingleNotification {
+    private var current: com.intellij.notification.Notification? = null
+
+    @Synchronized
+    fun show(create: () -> com.intellij.notification.Notification?, notify: (com.intellij.notification.Notification) -> Unit): Boolean {
+        current?.let { if (!it.isExpired) return false }
+        val created = create() ?: return false
+        current = created
+        notify(created)
+        return true
+    }
+
+    /** Removes the live notification, if any, once what it reported is resolved. */
+    @Synchronized
+    fun expire() {
+        current?.expire()
+        current = null
+    }
+}
+
 object AcadusNotifications {
+
+    /** One "acadus-exp is not installed" per project at a time: a regeneration used to show one per producer. */
+    private val expMissing = com.intellij.openapi.util.Key.create<SingleNotification>("acadus.notification.expMissing")
 
     fun notifyRunFailure(project: Project, result: PropagationResult) {
         val group = NotificationGroupManager.getInstance().getNotificationGroup("Acadus") ?: return
@@ -173,29 +200,34 @@ object AcadusNotifications {
      */
     fun notifyAcadusExpMissing(project: Project) {
         val group = NotificationGroupManager.getInstance().getNotificationGroup("Acadus") ?: return
-        val notification = group.createNotification(
-            "acadus-exp is not installed",
-            "The runner is set to acadus-exp, and the plugin found no acadus-exp executable (PATH, ~/.local/bin, the project's .venv/bin), so nothing was run.",
-            NotificationType.ERROR
-        )
-        notification.addAction(object : AnAction("Install acadus-exp") {
-            override fun actionPerformed(e: AnActionEvent) {
-                notification.expire()
-                installAcadusExp(project)
-            }
-        })
-        notification.addAction(object : AnAction("Use the built-in runner") {
-            override fun actionPerformed(e: AnActionEvent) {
-                notification.expire()
-                useBuiltInRunner(project)
-            }
-        })
-        notification.addAction(object : AnAction("Open Acadus Settings") {
-            override fun actionPerformed(e: AnActionEvent) {
-                ShowSettingsUtil.getInstance().showSettingsDialog(project, AcadusConfigurable::class.java)
-            }
-        })
-        notification.notify(project)
+        val holder = synchronized(expMissing) {
+            project.getUserData(expMissing) ?: SingleNotification().also { project.putUserData(expMissing, it) }
+        }
+        holder.show({
+            val notification = group.createNotification(
+                "acadus-exp is not installed",
+                "The runner is set to acadus-exp, and the plugin found no acadus-exp executable (PATH, ~/.local/bin, the project's .venv/bin), so nothing was run.",
+                NotificationType.ERROR
+            )
+            notification.addAction(object : AnAction("Install") {
+                override fun actionPerformed(e: AnActionEvent) {
+                    notification.expire()
+                    installAcadusExp(project)
+                }
+            })
+            notification.addAction(object : AnAction("Use built-in runner") {
+                override fun actionPerformed(e: AnActionEvent) {
+                    notification.expire()
+                    useBuiltInRunner(project)
+                }
+            })
+            notification.addAction(object : AnAction("Settings") {
+                override fun actionPerformed(e: AnActionEvent) {
+                    ShowSettingsUtil.getInstance().showSettingsDialog(project, AcadusConfigurable::class.java)
+                }
+            })
+            notification
+        }, { it.notify(project) })
     }
 
     /** The one place that switches a project to the built-in runner: the missing-tool notification's action, after a click. */
