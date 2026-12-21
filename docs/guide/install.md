@@ -61,7 +61,7 @@ The plugin installs in IntelliJ-based IDEs from 2025.3 to 2026.3. It is checked 
 1. Download `Acadus-<version>.zip` from the [releases page](https://github.com/RebelOfDeath/acadus/releases).
 2. Open **Settings > Plugins**, click the gear icon and choose **Install Plugin from Disk**. Pick the ZIP and restart.
 
-A **Welcome to Acadus** wizard sets up the AI backend and the LaTeX engine.
+The first time you open a project that uses Acadus, a **Welcome to Acadus** wizard sets up the AI backend and the LaTeX engine.
 
 ## Command line
 

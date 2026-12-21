@@ -48,7 +48,7 @@ Secrets are never settings. They are never written to a settings file, a project
 
 | Secret | Key in the secret store | Set with | Notes |
 |---|---|---|---|
-| API key of the HTTP endpoint | `acadus.ai.apiKey` | PyCharm: **API Key** field (shown for the HTTP backend). VS Code: **Acadus: Set AI Rewrite API Key...**. MCP: `acadus_set_secret` name `ai_api_key` | Read in this order: environment `ACADUS_API_KEY`, environment `OPENAI_API_KEY`, `acadus.ai.http.api-key` in `~/.acadus/acadus.conf`, the secret store. Never read from the project `acadus.conf` |
+| API key of the HTTP endpoint | `acadus.ai.apiKey` | PyCharm: **API Key** field (shown for the HTTP backend). VS Code: **Acadus: Set AI Rewrite API Key...**. MCP: `acadus_set_secret` name `ai_api_key` | Read in this order: environment `ACADUS_API_KEY`, environment `OPENAI_API_KEY`, `acadus.ai.http.api-key` in `~/.acadus/acadus.conf`, the secret store. Never read from the project `acadus.conf`. PyCharm also reads it to remove it from the error text of a failed agent job record, and only then |
 | Overleaf git token for one remote | `acadus.overleaf.token:<remote URL>` | PyCharm: **Git token** field or the Connect to Overleaf dialog. VS Code: **Acadus: Connect to Overleaf...** (leave empty to reuse the stored token). MCP: `overleaf_token` | A pasted URL that carries the token (`https://git:<token>@git.overleaf.com/<id>`) works in VS Code; the token is kept and removed from the URL |
 | Account-level Overleaf token | `acadus.overleaf.token:default` | PyCharm: the Welcome wizard. MCP: `overleaf_account_token` | Offered when connecting a remote that has no token of its own |
 | acadus-kb server access token | `acadus.kb.pat:<server address>` | PyCharm: **Access token** field. VS Code: **Acadus: Sign In to Knowledge Base Server...**. | One token per server address (`https://kb.example.org` and `https://kb.example.org/` share one) |
@@ -163,8 +163,8 @@ There is no built-in endpoint. With neither the IDE **Endpoint** setting nor `ac
 | Manuscript root | **Manuscript root directory** (group **Manuscript**) | `acadus.manuscript.root` | `paper/` | project / folder | Folder holding the manuscript, relative to the project root. It is the Overleaf sync root, the template migration target, and the folder that gets the **Acadus** submenu in the project tree. Bindings are found in every `.tex` file in the project |
 | Paper template | none (set by Initialize and **Change Paper Template...**) | none | `plain` | project (`paperTemplate` in `.idea/acadus.xml`) / VS Code workspace state `acadus.paperTemplate` | The venue template the project was scaffolded with. A project that records none is recognized from the class or style file in the manuscript folder |
 | Execution timeout | **Execution timeout (seconds)** (group **Execution**) | `acadus.execution.timeoutSeconds` | `300` (1 to 3600) | IDE / user | Longest a producer run, smoke run or LaTeX compile may take. For acadus-exp it applies to runs on a target that runs on this machine |
-| Regenerate on save | **Regenerate on save (opt-in, default off)** | `acadus.autoRegen.onSave` | off | IDE / user | Regenerate fast producers when their inputs are saved |
-| Auto-regen limit | **Max run time for auto-regen (s)** | `acadus.autoRegen.maxSeconds` | `30` (1 to 300) | IDE / user | Only producers whose last run took at most this long are regenerated on save |
+| Regenerate on save | **Regenerate on save** | `acadus.autoRegen.onSave` | off | IDE / user | Regenerate fast producers when their inputs are saved |
+| Auto-regen limit | **Longest last run (seconds)** | `acadus.autoRegen.maxSeconds` | `30` (1 to 300) | IDE / user | Only producers whose last run took at most this long are regenerated on save |
 
 ## Runner
 
@@ -194,7 +194,7 @@ See [Rewrites](../manuscript/rewrites.md) for what a rewrite does. Both model ba
 
 | Setting | PyCharm label (group **AI Rewrite**) | VS Code key | Default | Scope | Meaning |
 |---|---|---|---|---|---|
-| Backend | **Backend**: `Claude Code CLI`, `HTTP endpoint`, `None` | `acadus.ai.backend`: `claude-cli`, `http`, `none` | Claude Code CLI | IDE / user | `none` replaces the number and changes nothing else. A `provider` in `acadus.conf` wins |
+| Backend | **Backend**: `Claude Code CLI`, `OpenAI-compatible HTTP endpoint`, `None (substitute values only)` | `acadus.ai.backend`: `claude-cli`, `http`, `none` | Claude Code CLI | IDE / user | `none` replaces the number and changes nothing else. A `provider` in `acadus.conf` wins |
 | Endpoint | **Endpoint** (HTTP only) | `acadus.ai.http.baseUrl` | empty | IDE / user | Base URL of the OpenAI-compatible API |
 | Model | **Model** (HTTP only) | `acadus.ai.http.model` | empty (then `openai/gpt-4o-mini` from the bundled defaults) | IDE / user | Model id for the HTTP backend |
 | API key | **API Key** (HTTP only) | secret, see [Secrets](#secrets) | none | secret store | Key of the HTTP endpoint |
@@ -292,12 +292,12 @@ The `plan` and `implement` roles pick their engine and model in the Agents setti
 
 | Setting | PyCharm label (group **LaTeX**) | VS Code key | Default | Scope | Meaning |
 |---|---|---|---|---|---|
-| Engine | **Engine** (`LATEXMK`, `PDFLATEX`, `XELATEX`, `LUALATEX`) with **Validate** and **Download / Install** | `acadus.latex.engine` (`latexmk`, `pdflatex`, `xelatex`, `lualatex`) | `latexmk` | IDE / user | The LaTeX engine for compiling the manuscript |
+| Engine | **Engine** (latexmk, pdfLaTeX, XeLaTeX, LuaLaTeX) with **Check** and **Get LaTeX...** | `acadus.latex.engine` (`latexmk`, `pdflatex`, `xelatex`, `lualatex`) | `latexmk` | IDE / user | The LaTeX engine for compiling the manuscript |
 | Root document | **Root document** | `acadus.latex.rootDocument` | empty, which means detection | project / folder | Project-relative root `.tex` file. When set and the file exists it is the document Acadus compiles and checks, ahead of any detected one. A file's own `% !TEX root` comment still decides which root that file belongs to |
 | Generated values file path | **Generated values file path** | `acadus.latex.generatedValuesPath` | `acadus-values.tex` | project / folder | Project-relative path of the generated values file. `acadus.sty` loads only a file of that name, from the document's folder or one level up. With any other path add `\input{<path>}` to the preamble yourself |
-| PDF sync | **PDF sync** (`OFF`, `NOTIFY`, `AUTO`) | `acadus.latex.pdfSync` (`off`, `notify`, `auto`) | `NOTIFY` / `notify` | project / folder | What happens to the PDF when propagated values or sources change. See [LaTeX and templates](../manuscript/latex-and-templates.md#keeping-the-pdf-current) |
+| PDF sync | **PDF after propagation** (**Leave as is**, **Say it is out of date**, **Compile automatically**; stored as `OFF`, `NOTIFY`, `AUTO`) | `acadus.latex.pdfSync` (`off`, `notify`, `auto`) | `NOTIFY` / `notify` | project / folder | What happens to the PDF when propagated values or sources change. See [LaTeX and templates](../manuscript/latex-and-templates.md#keeping-the-pdf-current) |
 
-**Validate** (PyCharm) and **Acadus: Validate LaTeX Toolchain** (VS Code) run `<engine> --version`. When the engine is missing, **Download / Install** and **Install LaTeX...** (command `Acadus: Install LaTeX Toolchain...`) open the page for the system (MacTeX on macOS, MiKTeX on Windows, TeX Live elsewhere). No setting exists for the `latexmk` or `synctex` paths.
+**Check** (PyCharm, for the engine shown in the box) and **Acadus: Validate LaTeX Toolchain** (VS Code) run `<engine> --version`. When the engine is missing, **Get LaTeX...** and **Install LaTeX...** (command `Acadus: Install LaTeX Toolchain...`) open the page for the system (MacTeX on macOS, MiKTeX on Windows, TeX Live elsewhere). No setting exists for the `latexmk` or `synctex` paths.
 
 ## Overleaf
 

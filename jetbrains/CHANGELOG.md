@@ -17,6 +17,17 @@ All Acadus packages now share one version and are released together, starting wi
 
 ### Changed
 
+- The UX study in `notes/ux/jetbrains-study.md` led to these changes. The Overview shows one line per feature with its state (`Not connected`, `6 papers`, the template), the longer text as a tooltip, and before initialization only **Initialize Research Project...**. Done checklist steps lose their links.
+- The Issues tab folds the stale results of a producer that share a reason into one expandable row (`train: 16 results stale, input changed`).
+- The rewrite review dialog says which value changed from what to what and in which file, wraps long lines, counts a series (**Proposed Prose Rewrite 2 of 4**) and offers **Reject Remaining**. The regeneration summary says how many of the proposed rewrites were approved.
+- A stale value in the editor says which value, why and from which producer. The gutter tooltip shows the produced date as a date and a short commit.
+- Initialize ends with the notification **Acadus is set up in this project** instead of a modal dialog and a "Regenerated 0 producers" summary, and its button reads **Initialize**.
+- The **Welcome to Acadus** wizard uses the IDE's font, wraps its text inside the dialog, and shows in the first project that has an Acadus manifest instead of the first project opened after installation.
+- Settings name their choices in words (**Claude Code CLI**, **latexmk**, **Say it is out of date**), list Runner, Execution, Languages and LaTeX before AI Rewrite and Agents, and fold Implementation. **Check** tests the LaTeX engine shown in the box, not the saved one.
+- With acadus-exp missing, the Experiments tab says so and offers **Install acadus-exp**, **Use the built-in runner** and **Check again**, without the list and its disabled toolbar.
+- One **acadus-exp is not installed** notification shows per regeneration (buttons **Install**, **Use built-in runner**, **Settings**), one **Manuscript PDF is out of date** at a time, and no **LaTeX compiled successfully** while the preview is open.
+- The inspections are named **Stale or mismatched value or figure** and **Value from a superseded experiment result** in the Acadus group, without a second "Acadus:" prefix.
+
 - The plugin installs in any IntelliJ-based IDE (IntelliJ IDEA, PyCharm, CLion, RustRover, GoLand, WebStorm, DataSpell, RubyMine, PhpStorm), not only PyCharm Professional. The Python plugin is now an optional dependency, and the parts that read Python code (the **Declare as artifact** intention, output detection in Python files, the Python SDK of a module) load from `acadus-python.xml` only when it is installed. Without it, a Python script is still registered and run, and detection in Python scripts reports that it needs the Python plugin.
 - A producer's interpreter is the Python SDK of its module or the project (with the Python plugin), else `.venv` or `venv` in the project, else `python3` or `python` on `PATH`. A project SDK that is not a Python SDK (a JDK) is no longer taken for an interpreter.
 - `verifyPlugin` checks the plugin against IntelliJ IDEA, PyCharm, CLion and RustRover 2025.3.6, no longer ignores `com.jetbrains.python`, and the CI verify job runs it. `./gradlew testWithoutPython` runs a few tests in IntelliJ IDEA, which has no Python plugin, to check that the plugin loads and works there.
@@ -28,6 +39,10 @@ All Acadus packages now share one version and are released together, starting wi
 - The ARS (academic-research-skills) integration, so the project can be released under a permissive license: the `citation-check` agent role, the ARS settings, and the ARS entry that project setup wrote to `.claude/settings.json`. Settings saved by earlier versions still load. **Check Citations** and `acadus_check_citations` now run on acadus-kb (see Added).
 
 ### Fixed
+
+- After nearly every regeneration a warning said "Failed to parse run record: null" for an older run record. The graph rebuild's read action was cancelled by a write, and the cancellation was reported as a broken record; the rebuild now restarts.
+- When the AI rewrite failed (the engine could not start, or its reply was refused), the summary said "AI rewrite checked N passages, no wording change needed". It now says the AI rewrite failed for N passages, as a warning, and the reason is one notification per kind of failure.
+- A succeeded agent job no longer reads the API key from the password store to redact its record. On a Linux desktop without a keyring that read logged an IDE error blamed on Acadus.
 
 - A proposed rewrite of a caption or another command that holds `\acadusvalue{id}` kept a placeholder such as `«P2»` in place of the macro. The masked spans are now put back newest first.
 - Overleaf sync no longer loses data in three cases.
