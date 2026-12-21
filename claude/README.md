@@ -5,7 +5,7 @@ and each plugin is a folder here.
 
 | Plugin | What it adds | It needs |
 |---|---|---|
-| `acadus` | The `acadus` MCP server (64 tools), the skills `acadus` and `citations`, and the commands `/acadus:init`, `/acadus:status`, `/acadus:regenerate`. | Node 20 or newer. The server runs `npx -y @acadus/cli mcp`. The `citations` skill also needs `acadus-kb` 3.0.0 or later (`uv tool install acadus-kb`). |
+| `acadus` | The `acadus` MCP server, the skills `acadus` and `citations`, and the commands `/acadus:init`, `/acadus:status`, `/acadus:regenerate`. | Node 20 or newer and the Acadus CLI (`npm install -g @acadus/cli`). The server uses the plugin option "Acadus command", else `acadus` on your `PATH`, else `npx -y @acadus/cli`. The `citations` skill also needs `acadus-kb` 3.0.0 or later (`uv tool install acadus-kb`). |
 | `acadus-pane` | A pane next to the chat in the Claude desktop app with tabs for results, runs, citations, Overleaf, experiments and the knowledge base, and `/acadus` to open it. See [acadus-pane/README.md](acadus-pane/README.md). | The Claude desktop app and the `acadus` command on your `PATH` (`npm install -g @acadus/cli`). |
 | `acadus-kb` | The `acadus-kb` MCP server and the skill for answering from your paper knowledge base. | `acadus-kb` on your `PATH` (`uv tool install acadus-kb`). Asks for the knowledge base folder when you enable it. |
 | `acadus-exp` | The `acadus-exp` MCP server and a skill for running experiments and reading results. | `acadus-exp` with its MCP extra (`uv tool install 'acadus-exp[mcp]'`). |
@@ -71,19 +71,21 @@ Run `/reload-plugins` after you edit a file.
 
 ## Use the CLI from the checkout until `@acadus/cli` is on npm
 
-The `acadus` plugin starts its server with `npx -y @acadus/cli mcp`. Until that package is published, build the CLI
-and point Claude Code at it by hand:
+The `acadus` plugin starts its server with `bin/acadus-mcp.mjs`, which looks for the CLI in this order: the
+plugin option "Acadus command", an `acadus` command on your `PATH`, then `npx -y @acadus/cli`. Until the package
+is published, build the CLI and put it on your `PATH`:
 
 ```
 cd vscode
 npm ci
 npm run build -w packages/cli
-claude mcp add acadus -- node "$PWD/packages/cli/dist/acadus.cjs" mcp
+cd packages/cli && npm link
 ```
 
-This registers a server named `acadus` for your user. Do not install the `acadus` plugin at the same time, or
-the tools appear twice. Run `npm link` in `vscode/packages/cli` to get an `acadus` command on your `PATH`,
-which is handy for `acadus status` in a terminal.
+Or leave your `PATH` alone and set the option: `/plugin configure acadus@acadus`, then "Acadus command" to
+`node /path/to/acadus/vscode/packages/cli/dist/acadus.cjs`. When no CLI starts, the server still connects and
+offers one tool, `acadus_status`, whose answer lists what it tried and these steps, so Claude can tell you.
+Run `/mcp` and reconnect `acadus` after you install it.
 
 ## Edit a plugin
 
@@ -93,5 +95,5 @@ which is handy for `acadus status` in a terminal.
 - Skills and commands are plain Markdown. Keep the descriptions specific, since Claude reads them to decide when to
   use a skill.
 - The prose rules of the repository apply: no dashes as punctuation, no marketing words, short sentences.
-- The 64 tool names of the `acadus` server come from `vscode/packages/cli/src/mcp/tools.ts`. When the tool list
-  changes, update the skills that name tools.
+- The tool names of the `acadus` server come from `vscode/packages/core/src/ops/toolSpecs.ts`, less the ones
+  `vscode/packages/cli/src/mcp/tools.ts` leaves out. When the tool list changes, update the skills that name tools.

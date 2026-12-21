@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { TempProject } from '@acadus/core/testing';
-import { cli, makeHome, type Sandbox, tinyProject } from './helpers';
+import { cli, hasPython, makeHome, type Sandbox, tinyProject } from './helpers';
 
 describe('acadus tool', () => {
   let project: TempProject;
@@ -44,6 +44,22 @@ describe('acadus tool', () => {
     const bad = await cli(['tool', 'list_producers', '[1]'], { cwd: project.dir, home: home.home });
     expect(bad.code).toBe(2);
     expect(bad.stderr).toContain('one JSON object');
+  });
+
+  it.runIf(hasPython())('prints a plain text result, such as a run log, as it is', async () => {
+    const regen = await cli(['tool', 'regenerate', '{"producerId": "summary"}'], {
+      cwd: project.dir,
+      home: home.home,
+    });
+    expect(regen.code).toBe(0);
+    const runId = (JSON.parse(regen.stdout) as { runs: { runId: string }[] }).runs[0]?.runId;
+    const log = await cli(['tool', 'read_run_log', JSON.stringify({ runId, stream: 'stdout' })], {
+      cwd: project.dir,
+      home: home.home,
+    });
+    expect(log.stderr).not.toContain('SyntaxError');
+    expect(log.code).toBe(0);
+    expect(() => JSON.parse(log.stdout) as unknown).toThrow();
   });
 
   it('exits with 1 when the tool reports an error', async () => {

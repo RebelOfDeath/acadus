@@ -78,13 +78,7 @@ Add the clone itself as the marketplace, from inside Claude Code:
 
 `./` is the clone's root, the folder that holds `.claude-plugin/marketplace.json`. Use the absolute path of the clone when Claude Code runs in another folder. `acadus-kb` and `acadus-exp` start the programs installed above, so install those first.
 
-The `acadus` plugin starts its server with `npx -y @acadus/cli mcp`, and that package is not on npm yet, so the server does not start from the marketplace entry. Its skills and commands load, but its tools are missing. Register the built command line yourself instead:
-
-```sh
-claude mcp add acadus -- node /path/to/acadus/vscode/packages/cli/dist/acadus.cjs mcp
-```
-
-With the `acadus` command linked as above, `claude mcp add acadus -- acadus mcp` works too. After the first npm release, install the `acadus` plugin and drop this manual entry, because the tools would otherwise appear twice ([Claude Code plugin](../integrations/claude-code-plugin.md)). The `overleaf` plugin needs no local build.
+The `acadus` plugin starts its server through `claude/acadus/bin/acadus-mcp.mjs`, which uses the `acadus` command on your `PATH` when there is one. With the command linked as above, install the plugin and the tools work. Without it, set the plugin option "Acadus command" (`/plugin configure acadus@acadus`) to `node /path/to/acadus/vscode/packages/cli/dist/acadus.cjs`. If the server finds no CLI, its one tool `acadus_status` says so and lists these steps ([Claude Code plugin](../integrations/claude-code-plugin.md)). The `overleaf` plugin needs no local build.
 
 ## What works from source
 
@@ -94,6 +88,6 @@ With the `acadus` command linked as above, `claude mcp add acadus -- acadus mcp`
 | `acadus` command line | Fully. | `npx @acadus/cli` does not work until npm has the package. |
 | VS Code extension | Fully. | No updates through the Marketplace. Build and install again. |
 | PyCharm plugin | Fully. | No updates through the Marketplace. Build and install again. |
-| Claude Code plugins | `acadus-kb`, `acadus-exp`, `overleaf`. | The `acadus` plugin server needs the manual `claude mcp add` above. |
+| Claude Code plugins | All five. | The `acadus` plugin needs the linked `acadus` command or the plugin option above. |
 
 Tests and the other build commands of each package are in [CONTRIBUTING.md](https://github.com/RebelOfDeath/acadus/blob/main/CONTRIBUTING.md).

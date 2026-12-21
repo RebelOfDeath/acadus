@@ -79,6 +79,8 @@ export type PaneData = {
   busy?: string
   /** The outcome of the last action. */
   message?: string
+  /** Results the last regeneration from the pane changed, for Claude to check the text around them. */
+  changed?: { producers: string[]; artifacts: string[] }
 }
 
 declare module 'claude-code' {

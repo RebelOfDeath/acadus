@@ -28,6 +28,7 @@ All Acadus packages now share one version and are released together, starting wi
 
 ### Fixed
 
+- A proposed rewrite of a caption or another command that holds `\acadusvalue{id}` kept a placeholder such as `«P2»` in place of the macro. The masked spans are now put back newest first.
 - The MCP server no longer raises an unhandled EPIPE error when it refuses a request body above the size limit while the client is still sending it.
 - Overleaf sync no longer loses data in three cases that the 0.1.0 notes warned about.
   - A binary file that changed on both sides is no longer read as text. The conflict is reported without content, the local file stays as it is, the Overleaf bytes are saved next to it as `<name>.overleaf.<ext>`, and the review asks to keep the local file or take the Overleaf one as a whole. While it is undecided nothing is pushed, and a decision writes the exact bytes of the chosen side.

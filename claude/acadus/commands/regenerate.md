@@ -1,19 +1,18 @@
 ---
-description: Rerun stale producers, then review the proposed prose rewrites
-argument-hint: "[artifact or producer id ...]"
+description: Rerun what is stale, then check the sentences whose numbers changed
+argument-hint: "[producer or artifact id ...]"
 ---
 
 Regenerate results for the Acadus project and bring the manuscript up to date. Follow the `acadus` skill.
 
-1. Call `acadus_status` with `reindex: true`.
-2. Decide what to run. If "$ARGUMENTS" names artifact or producer ids, run those with `acadus_regenerate`
-   (use `producerId` for a producer id, `artifactId` for an artifact id). Without arguments, run everything
-   stale with `acadus_regenerate_all_stale`. If nothing is stale, say so and stop.
-3. Before running, tell the person which producers will run. Ask first when one is slow, uses a GPU or API
-   credits, or runs on a remote target.
-4. Run it. For a failed producer, show the end of its stderr and stop on that producer.
-5. Go through every proposed rewrite with `acadus_list_pending_rewrites`. Apply the ones that only swap a
-   number. Rewrite the sentence with `replacementText` when the finding changed direction. Ask the person
-   before changing a claim.
-6. Run `acadus_verify_values` and `acadus_compile_manuscript`, and report what changed (old and new values),
-   which sentences you rewrote and anything left open.
+1. Call `acadus_status`. If nothing is stale and "$ARGUMENTS" names nothing, say so and stop.
+2. Tell the person which producers will run. Ask first when one is slow, uses a GPU or API credits, or runs on
+   a remote target. Otherwise go ahead.
+3. Run them. With ids in "$ARGUMENTS", call `acadus_regenerate` for each (`producerId` for a producer,
+   `artifactId` for an artifact). Without, call `acadus_regenerate_all_stale`. For a failed producer, show the
+   end of its stderr and stop on that producer.
+4. For each entry of `valueChanges`, read the lines in `usedAt`. Leave sentences whose claim still holds.
+   Rewrite the ones the new value contradicts, keeping `\acadusvalue{id}`, and ask before changing a claim.
+   Settle any `proposedRewrites` with `acadus_apply_rewrite` or `acadus_discard_rewrite`.
+5. Run `acadus_compile_manuscript`. Report each changed value as old and new, the sentences you rewrote, and
+   anything left open.

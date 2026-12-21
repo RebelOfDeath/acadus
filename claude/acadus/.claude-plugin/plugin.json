@@ -3,15 +3,38 @@
   "displayName": "Acadus",
   "version": "3.0.0",
   "description": "Keeps a LaTeX manuscript in step with the code that produced its results: the Acadus MCP server, a skill for the regenerate and review loop, and the commands /acadus:init, /acadus:status and /acadus:regenerate.",
-  "author": { "name": "Roham Koohestani", "url": "https://acadus.io" },
+  "author": {
+    "name": "Roham Koohestani",
+    "url": "https://acadus.io"
+  },
   "homepage": "https://acadus.io",
   "repository": "https://github.com/RebelOfDeath/acadus",
   "license": "Apache-2.0",
-  "keywords": ["research", "latex", "reproducibility", "provenance", "manuscript"],
+  "keywords": [
+    "research",
+    "latex",
+    "reproducibility",
+    "provenance",
+    "manuscript"
+  ],
   "mcpServers": {
     "acadus": {
-      "command": "npx",
-      "args": ["-y", "@acadus/cli", "mcp", "--project", "${CLAUDE_PROJECT_DIR}"]
+      "command": "node",
+      "args": [
+        "${CLAUDE_PLUGIN_ROOT}/bin/acadus-mcp.mjs",
+        "${CLAUDE_PROJECT_DIR}"
+      ],
+      "env": {
+        "ACADUS_CLI": "${user_config.cli}"
+      }
+    }
+  },
+  "userConfig": {
+    "cli": {
+      "type": "string",
+      "title": "Acadus command",
+      "description": "How to run the Acadus CLI, for example node /path/to/acadus.cjs. Empty: acadus on PATH, else npx -y @acadus/cli.",
+      "default": ""
     }
   }
 }

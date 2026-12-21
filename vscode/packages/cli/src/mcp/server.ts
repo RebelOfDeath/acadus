@@ -12,12 +12,14 @@ import {
   TOOL_HANDLERS,
   ToolError,
   Toolbox,
+  type ToolContext,
+  type ToolHandler,
   type ToolHandlers,
   UnknownToolError,
 } from '@acadus/core';
 import type { CliHost } from '../host';
 import { preparingHandlers } from '../tools';
-import { servedSpecs } from './tools';
+import { adaptNextSteps, SERVER_INSTRUCTIONS, servedSpecs } from './tools';
 
 /** Ask the person behind the client a yes or no question, when the client can show one (MCP elicitation). */
 export type Asker = (title: string, message: string) => Promise<boolean>;
@@ -48,6 +50,11 @@ function handlersWith(ask: () => Asker): ToolHandlers {
   const original = TOOL_HANDLERS['acadus_update_setting'];
   return {
     ...TOOL_HANDLERS,
+    ...withValueChanges(TOOL_HANDLERS, [
+      'acadus_regenerate',
+      'acadus_regenerate_all_stale',
+      'acadus_propagate_from_outputs',
+    ]),
     async acadus_update_setting(context, args) {
       const key = str(args, 'key');
       const info = new SettingsOps(context.workspace).setting(key);
@@ -68,6 +75,78 @@ function handlersWith(ask: () => Asker): ToolHandlers {
   };
 }
 
+/** One value that a regeneration changed, and where the manuscript uses it. */
+export interface ValueChange {
+  artifactId: string;
+  before: string | null;
+  after: string | null;
+  /** `file:line` of each binding. */
+  usedAt: string[];
+}
+
+interface ArtifactRow {
+  id: string;
+  kind: string;
+  currentValue: string | null;
+  bindings?: { file: string; line: number | null; renderedText?: string | null }[];
+}
+
+/** What the manuscript shows for a value: the text last written to the generated values file. */
+function shown(row: ArtifactRow | undefined): string | null {
+  return row?.bindings?.find((b) => typeof b.renderedText === 'string')?.renderedText ?? null;
+}
+
+async function valueSnapshot(context: ToolContext): Promise<Map<string, ArtifactRow>> {
+  const list = TOOL_HANDLERS['acadus_list_artifacts'];
+  if (list === undefined) return new Map();
+  try {
+    const result = (await list(context, {})) as { artifacts?: ArtifactRow[] };
+    return new Map(
+      (result.artifacts ?? []).filter((a) => a.kind === 'value').map((a) => [a.id, a]),
+    );
+  } catch {
+    return new Map();
+  }
+}
+
+/**
+ * The regeneration handlers with one more field in their result, `valueChanges`: each value the manuscript
+ * uses whose text changed, old and new, with where it is used. In MCP mode rewrites are substitutions, so a value bound
+ * with \acadusvalue changes in the PDF without a proposal, and this list is how the agent finds the
+ * sentences to check.
+ */
+export function withValueChanges(handlers: ToolHandlers, names: readonly string[]): ToolHandlers {
+  const wrapped: Record<string, ToolHandler> = {};
+  for (const name of names) {
+    const handler = handlers[name];
+    if (handler === undefined) continue;
+    wrapped[name] = async (context, args) => {
+      const before = await valueSnapshot(context);
+      const result = await handler(context, args);
+      if (result === null || typeof result !== 'object') return result;
+      const after = await valueSnapshot(context);
+      const valueChanges: ValueChange[] = [];
+      for (const [id, now] of after) {
+        // Only values the manuscript uses, compared as the PDF shows them.
+        if ((now.bindings ?? []).length === 0) continue;
+        const then = shown(before.get(id));
+        const current = shown(now) ?? now.currentValue;
+        if (then === current) continue;
+        valueChanges.push({
+          artifactId: id,
+          before: then,
+          after: current,
+          usedAt: (now.bindings ?? []).map((b) =>
+            b.line === null ? b.file : `${b.file}:${b.line}`,
+          ),
+        });
+      }
+      return { ...(result as Record<string, unknown>), valueChanges };
+    };
+  }
+  return wrapped;
+}
+
 export interface CreatedMcpServer {
   readonly server: Server;
   readonly toolbox: Toolbox;
@@ -82,7 +161,7 @@ export interface CreatedMcpServer {
 export function createMcpServer(host: CliHost, options: { version: string }): CreatedMcpServer {
   const server = new Server(
     { name: 'acadus', version: options.version },
-    { capabilities: { tools: {} } },
+    { capabilities: { tools: {} }, instructions: SERVER_INSTRUCTIONS },
   );
   const asker = elicitationAsker(server);
   const toolbox = new Toolbox({
@@ -128,7 +207,9 @@ export function createMcpServer(host: CliHost, options: { version: string }): Cr
         ...(progress ? { progress } : {}),
       });
       return {
-        content: [{ type: 'text' as const, text: outcome.text }],
+        content: [
+          { type: 'text' as const, text: outcome.isError ? outcome.text : forAgent(outcome.text) },
+        ],
         ...(outcome.isError ? { isError: true } : {}),
       };
     } catch (error) {
@@ -141,4 +222,14 @@ export function createMcpServer(host: CliHost, options: { version: string }): Cr
   });
 
   return { server, toolbox, ask: asker };
+}
+
+/** A JSON result with next steps that name only tools this server serves. Plain text stays as it is. */
+function forAgent(text: string): string {
+  if (!text.startsWith('{')) return text;
+  try {
+    return JSON.stringify(adaptNextSteps(JSON.parse(text)));
+  } catch {
+    return text;
+  }
 }

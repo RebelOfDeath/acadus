@@ -1,17 +1,18 @@
 ---
-description: Show which results in the manuscript are stale and why
+description: Show which numbers and figures in the paper are out of date, and why
 ---
 
-Show the state of the Acadus project.
+Show the state of the Acadus project. Do not regenerate anything.
 
-Call `acadus_status` with `reindex: true`. Then call `acadus_list_bindings` and `acadus_verify_values`.
+Call `acadus_status` with `reindex: true`, then `acadus_verify_values`. If `acadus_status` answers that the
+Acadus CLI could not be started, show the person the steps from its answer and stop.
 
-Report, in this order and briefly:
+Report briefly, in this order, and skip the parts that are empty:
 
-- Stale results: the artifact, its producer and the reason in plain words. Use `acadus_explain_freshness` for
-  a producer when the reason is `input_changed` and the person should know which input changed.
-- Values in the text that no longer match their result.
-- Results that no part of the manuscript uses, and bindings with an id the manifest does not know.
-- Manifest problems and whether the PDF matches the manuscript.
+- Stale results, grouped by producer: how many, and the reason in plain words (the script changed, an input
+  changed, never produced, output missing). For `input_changed`, `acadus_explain_freshness` names the file.
+- Values in the text that no longer match their result (`acadus_verify_values`).
+- Manifest or binding problems, and whether the PDF matches the manuscript.
 
-End with one suggested next step. Do not regenerate anything.
+When nothing is stale and nothing mismatches, say so in one line. End with one suggested next step, usually
+`/acadus:regenerate`.

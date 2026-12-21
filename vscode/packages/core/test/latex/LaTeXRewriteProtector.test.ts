@@ -167,6 +167,13 @@ describe('MAN-19 details', () => {
     expect(LaTeXRewriteProtector.restore(r2.masked, r2.spans)).toBe(text);
   });
 
+  it('restores a command whose argument holds a masked value macro', () => {
+    const text =
+      '\\caption{Training loss over \\acadusvalue{max_epochs} epochs.}\n  \\label{fig:loss}';
+    const masked = LaTeXRewriteProtector.protect(text);
+    expect(LaTeXRewriteProtector.restore(masked.masked, masked.spans)).toBe(text);
+  });
+
   it('an empty text is not math and has no spans', () => {
     const result = LaTeXRewriteProtector.protect('');
     expect(result).toMatchObject({ masked: '', isFullyMath: false });

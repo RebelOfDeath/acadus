@@ -58,7 +58,9 @@ object LaTeXRewriteProtector {
 
     fun restore(rewritten: String, spans: Map<String, String>): String {
         var result = rewritten
-        for ((placeholder, original) in spans) {
+        // A later span can contain an earlier placeholder (a \caption around a masked \acadusvalue),
+        // so the spans go back newest first.
+        for ((placeholder, original) in spans.entries.reversed()) {
             result = result.replace(placeholder, original)
         }
         return result

@@ -58,10 +58,14 @@ export const LaTeXRewriteProtector: LatexRewriteProtector = {
     return { masked, spans, isFullyMath: false };
   },
 
-  /** Put the original spans back. A replacement function keeps `$` in the original from being read as a pattern. */
+  /**
+   * Put the original spans back. A later span can contain an earlier placeholder (`\caption{... «P2» ...}`
+   * once `\acadusvalue{id}` was masked), so the spans go back newest first. A replacement function keeps `$`
+   * in the original from being read as a pattern.
+   */
   restore(rewritten: string, spans: ReadonlyMap<string, string>): string {
     let result = rewritten;
-    for (const [placeholder, original] of spans) {
+    for (const [placeholder, original] of [...spans].reverse()) {
       result = result.replaceAll(placeholder, () => original);
     }
     return result;
