@@ -4,6 +4,7 @@ export * from './globMatcher';
 export * from './InputsHash';
 export * from './InterpreterLocator';
 export * from './javaFormat';
+export * from './LanguageIdentity';
 export * from './kotlinText';
 export * from './LosslessJson';
 export * from './OutputHash';

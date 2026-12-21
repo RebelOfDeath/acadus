@@ -1,10 +1,16 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
+import path from 'node:path';
 import type { FingerprintService } from '../contracts/services';
 import type { AcadusWorkspace } from '../contracts/workspace';
 import { serviceKey } from '../contracts/workspace';
 import type { ProjectTree } from '../contracts/fs';
 import type { JsonObject } from '../model/json';
-import type { ArtifactDecl, Fingerprint, Producer } from '../model/provenance';
+import {
+  producerRunKind,
+  type ArtifactDecl,
+  type Fingerprint,
+  type Producer,
+} from '../model/provenance';
 import type { EnvironmentIdentity } from '../model/runRecord';
 import { FileSystemTree } from '../node/FileSystemTree';
 import {
@@ -15,6 +21,18 @@ import {
   VirtualEnvLocator,
 } from './InterpreterLocator';
 import { inputsHashV1, inputsHashV2 } from './InputsHash';
+import {
+  declaredVersion,
+  identityString,
+  identityValue,
+  languageInterpreter,
+  type LanguageSpec,
+  languageSpec,
+  parseLanguageVersion,
+  toolchainLine,
+  toolchainOf,
+  TOOLCHAIN_TIMEOUT_MS,
+} from './LanguageIdentity';
 import { kotlinTrim } from './kotlinText';
 import { outputHashOf, valueFileText } from './OutputHash';
 import { WalkOnce } from './ProjectTrees';
@@ -88,6 +106,11 @@ export interface FingerprintServiceDetails extends FingerprintService {
    * What the producer's environment is, without a machine path: `bare` with `python=<version>` of the interpreter it runs
    * under and `lock=<hash>` of the project's lockfile when it has one (`lock=sha256:...;python=3.12.4`). A version that
    * cannot be found is `python=unknown`, and the details say so.
+   *
+   * A producer of the `r`, `julia`, `matlab`, `octave` or `stata` kind has `<kind>=<version>` and `lock=<hash>` of the
+   * language's lock file instead, and a `command` producer with a `toolchain` has `tool<N>=<first output line>` for each
+   * toolchain command next to the Python pairs, as acadus-exp records them for a bare environment. The version commands run
+   * once per session.
    */
   environmentIdentityFor(producer: Producer): Promise<EnvironmentIdentity>;
   /** {@link environmentIdentityFor} for the interpreter at `interpreterPath` (`undefined` when none is known). */
@@ -117,6 +140,10 @@ export class FingerprintServiceImpl implements FingerprintServiceDetails {
   private readonly diskHashes = new Map<string, string>();
   private readonly valueHashes = new Map<string, StampedValue<string>>();
   private readonly interpreterOutput = new Map<string, Promise<string>>();
+  private readonly commandOutput = new Map<
+    string,
+    Promise<{ stdout: string; stderr: string } | undefined>
+  >();
   private readonly pathInterpreter: PathInterpreterCache = {};
   private readonly passTree = new AsyncLocalStorage<WalkOnce>();
 
@@ -262,6 +289,9 @@ export class FingerprintServiceImpl implements FingerprintServiceDetails {
   // --- environment -------------------------------------------------------------------------
 
   async environmentIdentityFor(producer: Producer): Promise<EnvironmentIdentity> {
+    const kind = producerRunKind(producer);
+    const language = languageSpec(kind);
+    if (language !== undefined) return this.languageIdentity(producer, language);
     // The same resolution as the built-in runner (decision L20): the locator, then `python3` or `python` on PATH.
     let interpreter: string | undefined;
     try {
@@ -269,25 +299,121 @@ export class FingerprintServiceImpl implements FingerprintServiceDetails {
     } catch {
       interpreter = undefined;
     }
-    return this.environmentIdentity(interpreter);
+    const toolchain = kind === 'command' ? toolchainOf(producer.run) : undefined;
+    if (toolchain === undefined) return this.environmentIdentity(interpreter);
+    return this.toolchainIdentity(producer, interpreter, toolchain);
   }
 
   async environmentIdentity(interpreterPath: string | undefined): Promise<EnvironmentIdentity> {
-    const python = await this.pythonVersion(interpreterPath);
-    const lock = await this.lockHash();
-    const pairs: string[] = [];
-    if (lock !== null) pairs.push(`lock=${lock}`);
-    pairs.push(`python=${python ?? 'unknown'}`);
-    const identity: EnvironmentIdentity = { kind: 'bare', identity: pairs.join(';') };
-    if (python === null)
-      identity.details = { note: "The interpreter's version could not be determined." };
+    const { pairs, notes } = await this.pythonPairs(interpreterPath);
+    return this.identityOf(pairs, notes);
+  }
+
+  private identityOf(pairs: Record<string, string>, notes: string[]): EnvironmentIdentity {
+    const identity: EnvironmentIdentity = { kind: 'bare', identity: identityString(pairs) };
+    if (notes.length > 0) identity.details = { note: notes.join(' ') };
     return identity;
   }
 
-  /** The hash of the first lockfile at the project root, or `null`. */
-  private async lockHash(): Promise<string | null> {
+  /** `lock` and `python` of the interpreter, and the note when its version is unknown. */
+  private async pythonPairs(
+    interpreterPath: string | undefined,
+  ): Promise<{ pairs: Record<string, string>; notes: string[] }> {
+    const python = await this.pythonVersion(interpreterPath);
+    const lock = await this.lockHash(LOCKFILES);
+    const pairs: Record<string, string> = { python: python ?? 'unknown' };
+    if (lock !== null) pairs['lock'] = lock;
+    return {
+      pairs,
+      notes: python === null ? ["The interpreter's version could not be determined."] : [],
+    };
+  }
+
+  /** What acadus-exp records for a bare run of an `r`, `julia`, `matlab`, `octave` or `stata` producer. */
+  private async languageIdentity(
+    producer: Producer,
+    language: LanguageSpec,
+  ): Promise<EnvironmentIdentity> {
+    const lock = await this.lockHash(language.lockFiles);
+    let version: string | undefined;
+    if (language.versionArgs === undefined) {
+      const declared = declaredVersion(producer.run);
+      version = declared === undefined ? undefined : identityValue(declared);
+    } else {
+      const probe = await this.probe(
+        [languageInterpreter(language, producer.run), ...language.versionArgs],
+        producer.cwd ?? null,
+        language.timeoutMs,
+      );
+      if (probe !== undefined) {
+        // R printed its version on standard error before 4.2; MATLAB's answer is standard output alone.
+        const output =
+          language.kind === 'matlab' ? probe.stdout : `${probe.stdout}\n${probe.stderr}`;
+        version = parseLanguageVersion(language, output);
+        if (version !== undefined) version = identityValue(version);
+      }
+    }
+    const pairs: Record<string, string> = { [language.kind]: version || 'unknown' };
+    if (lock !== null) pairs['lock'] = lock;
+    return this.identityOf(
+      pairs,
+      version ? [] : [`The ${language.label} version could not be determined.`],
+    );
+  }
+
+  /** The identity of a `command` producer with a `toolchain`: the Python pairs as before and `tool<N>` for each command. */
+  private async toolchainIdentity(
+    producer: Producer,
+    interpreter: string | undefined,
+    toolchain: readonly (readonly string[])[],
+  ): Promise<EnvironmentIdentity> {
+    const { pairs, notes } = await this.pythonPairs(interpreter);
+    let unknown = false;
+    for (const [index, argv] of toolchain.entries()) {
+      const probe = await this.probe(argv, producer.cwd ?? null, TOOLCHAIN_TIMEOUT_MS);
+      const line = probe === undefined ? undefined : toolchainLine(probe.stdout, probe.stderr);
+      pairs[`tool${index + 1}`] = line === undefined ? 'unknown' : identityValue(line);
+      if (line === undefined) unknown = true;
+    }
+    if (unknown) notes.push('A toolchain command gave no version line.');
+    return this.identityOf(pairs, notes);
+  }
+
+  /**
+   * Runs a version command in the producer's working directory, once per command line in a session (a relative
+   * executable path once per directory). `undefined` when it did not start, timed out or exited with a code other than 0.
+   */
+  private probe(
+    argv: readonly string[],
+    cwd: string | null,
+    timeoutMs: number,
+  ): Promise<{ stdout: string; stderr: string } | undefined> {
+    const executable = argv[0] ?? '';
+    const relative = /[\\/]/.test(executable) && !path.isAbsolute(executable);
+    const key = `${relative ? (cwd ?? '') : ''}\u0000${argv.join('\u0000')}`;
+    let probe = this.commandOutput.get(key);
+    if (probe === undefined) {
+      probe = this.workspace.platform.process
+        .run({
+          argv,
+          cwd: this.workspace.resolve(...(cwd === null || cwd.length === 0 ? [] : [cwd])),
+          timeoutMs,
+        })
+        .then((result) =>
+          result.startError !== undefined || result.timedOut || result.exitCode !== 0
+            ? undefined
+            : { stdout: result.stdout, stderr: result.stderr },
+        )
+        .catch(() => undefined);
+      this.commandOutput.set(key, probe);
+    }
+    return probe;
+  }
+
+  /** The hash of the first of `names` that exists at the project root, or `null`. */
+  private async lockHash(names: readonly string[]): Promise<string | null> {
     const tree = this.tree();
-    for (const name of LOCKFILES) {
+    for (const name of names) {
       const hash = await tree.fileHash(name);
       if (hash !== null) return hash;
     }
