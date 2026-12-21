@@ -1,19 +1,31 @@
 # Changelog
 
-Each package keeps its own changelog and its own version. This file points at them and records
-changes that belong to the repository as a whole.
+All Acadus packages share one version and are released together with one tag, `vX.Y.Z`. Each package
+keeps its own changelog with the details. This file points at them and records changes that belong
+to the repository as a whole.
 
-| Package | Changelog | Tags |
-|---|---|---|
-| acadus-kb | [kb/CHANGELOG.md](kb/CHANGELOG.md) | `kb-v*` |
-| acadus-exp | [exp/CHANGELOG.md](exp/CHANGELOG.md) | `exp-v*` |
-| VS Code extension | [vscode/CHANGELOG.md](vscode/CHANGELOG.md) | `vscode-v*` |
-| PyCharm plugin | [jetbrains/CHANGELOG.md](jetbrains/CHANGELOG.md) | `jetbrains-v*` |
+| Package | Changelog |
+|---|---|
+| acadus-kb | [kb/CHANGELOG.md](kb/CHANGELOG.md) |
+| acadus-exp | [exp/CHANGELOG.md](exp/CHANGELOG.md) |
+| VS Code extension | [vscode/CHANGELOG.md](vscode/CHANGELOG.md) |
+| `@acadus/cli` | [vscode/packages/cli/CHANGELOG.md](vscode/packages/cli/CHANGELOG.md) |
+| PyCharm plugin | [jetbrains/CHANGELOG.md](jetbrains/CHANGELOG.md) |
 
-## Unreleased
+Releases before 3.0.0 were tagged per package (`kb-v*`, `exp-v*`, `vscode-v*`, `jetbrains-v*`). Those
+tags stay in the history.
+
+## 3.0.0 (unreleased)
 
 ### Added
 
+- One version for every package. acadus-kb, acadus-exp, the VS Code extension, `@acadus/cli`, the
+  PyCharm plugin and the Claude Code plugins are all 3.0.0, and one tag `v3.0.0` releases them from the
+  same commit. The previous versions were acadus-kb 2.1.0, acadus-exp 0.2.0, the PyCharm plugin 0.2.0
+  and the VS Code extension 0.1.0. See the package changelogs for what changed in each.
+- `scripts/check-versions.py` fails when the packages declare different versions or a changelog has no
+  section for the version. It runs in CI on every push and pull request, and in the release workflow.
+- One release workflow (`release.yml`) replaces the three per-package ones.
 - One repository for the whole project. The PyCharm plugin, the VS Code extension, acadus-kb and
   acadus-exp moved into `jetbrains/`, `vscode/`, `kb/` and `exp/`, with their commit history and
   their tags (prefixed with the package name).

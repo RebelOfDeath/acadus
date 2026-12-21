@@ -1,6 +1,8 @@
 # Changelog
 
-## 2.2.0 (unreleased)
+## 3.0.0 (unreleased)
+
+All Acadus packages now share one version and are released together, starting with 3.0.0. The previous versions were acadus-kb 2.1.0, acadus-exp 0.2.0, the PyCharm plugin 0.2.0 and the VS Code extension 0.1.0.
 
 ### Citation check
 
@@ -11,6 +13,7 @@
 
 ### Changed
 
+- The built-in ideation extension declares `requires=">=3.0,<4"`. An extension that declares a range ending at `<3` is reported incompatible with acadus-kb 3.0.0 until its `requires` is widened.
 - The `sdk` extra works with Anthropic Python SDK 2.x as well as 1.x. Version 2 sends the API key as `Authorization: Bearer` where 1.x sends `x-api-key`, which matters for a gateway that accepts only one of them.
 - `pymupdf4llm` 2.x is allowed (`>=0.0.17,<3`), and the dependencies are updated to their latest releases.
 - The package is licensed under Apache-2.0. The copyright holder is Roham Koohestani and the Acadus contributors, and `NOTICE` at the repository root records that Acadus was first developed at JetBrains Research.
