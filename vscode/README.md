@@ -58,7 +58,7 @@ there.
 - An MCP server with `acadus_*` tools for AI agents. See
   [Agents](https://acadus.io/docs/ai-agents.html) for the Claude Code plugin and the `acadus` command line.
 
-## Using the PyCharm plugin before
+## Using the JetBrains plugin before
 
 Open the project folder in VS Code. Everything under `.acadus/`, `acadus.conf`, `CLAUDE.md` and `.claude/` is
 shared. Run **Acadus: Import Settings from PyCharm...** once to carry over the project settings, and enter

@@ -37,7 +37,7 @@ Run one test file: `npx vitest run packages/core/test/testing/tempProject.test.t
 
 ## Tests
 
-- Many tests keep the name of the PyCharm plugin test they were ported from, so the two stay comparable.
+- Many tests keep the name of the JetBrains plugin test they were ported from, so the two stay comparable.
 - Tests that need a project on disk use `useTempProjects()` from `@acadus/core/testing/vitest`. It copies a fixture folder into a temporary directory (pass `{ hostileName: true }` for a path with spaces and unicode) and removes it after the test. Fixtures live in `packages/test-fixtures/fixtures`; never edit a fixture copied from acadus-exp or acadus-kb.
 - Tests that need an external tool use `writeFakeCli` and `runFakeCli` from `@acadus/core/testing`. No test calls a real `claude`, `codex`, or model endpoint.
 - Tests that need a real external tool are named `*.integration.test.ts` and skip when the tool is missing.

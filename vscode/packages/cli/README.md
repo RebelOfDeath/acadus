@@ -3,7 +3,7 @@
 Acadus on the command line. It keeps a LaTeX manuscript in step with the code that produced its results,
 without an IDE, and it serves the Acadus tools to coding agents such as Claude Code over MCP.
 
-It runs the same engine as the VS Code extension and the PyCharm plugin, so a project works in all of them.
+It runs the same engine as the VS Code extension and the JetBrains plugin, so a project works in all of them.
 
 ## Install
 

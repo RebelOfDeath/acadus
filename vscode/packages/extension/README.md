@@ -4,7 +4,7 @@ Acadus keeps a LaTeX research manuscript in step with the code that produced its
 which script produced which figure or value, marks results that went stale, reruns producers when you ask,
 and proposes a rewrite of the sentence around a changed number for you to approve.
 
-The extension activates in folders that contain `.acadus/manifest.yaml` (the file the Acadus PyCharm plugin
+The extension activates in folders that contain `.acadus/manifest.yaml` (the file the Acadus JetBrains plugin
 writes too) and when you run one of its commands. In a folder without a manifest it does nothing in the
 background.
 
