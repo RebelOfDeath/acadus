@@ -17,7 +17,7 @@ The simplest route is the plugin marketplace ([Install](install.md)). After `/pl
 - `/acadus:status` lists stale results.
 - `/acadus:regenerate` reruns them.
 
-The plugin runs the `acadus` command, so install it first with `npm install -g acadus` (Node 20 or newer). If Claude Code cannot find it, `/acadus:status` says so and shows how to get it. The plugin does not need an editor to be open. In Claude Code, its own permission prompt is where you approve a tool that runs your scripts.
+The plugin runs the `acadus` command, so install it first with `npm install -g @acadus-io/cli` (Node 20 or newer). If Claude Code cannot find it, `/acadus:status` says so and shows how to get it. The plugin does not need an editor to be open. In Claude Code, its own permission prompt is where you approve a tool that runs your scripts.
 
 In the Claude desktop app, `/plugin install acadus-pane@acadus` adds a pane next to the chat. It shows stale results, runs and their logs, citations, Overleaf, experiments and your knowledge base, with buttons for the common actions. Type `/acadus` to open it.
 

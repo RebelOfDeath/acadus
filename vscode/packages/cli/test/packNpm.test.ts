@@ -8,10 +8,10 @@ const manifest = JSON.parse(
 ) as Record<string, unknown>;
 
 describe('the package published to npm', () => {
-  it('is named acadus, keeps the bin, files and version, and drops what only the workspace needs', () => {
+  it('is named @acadus-io/cli, keeps the bin, files and version, and drops what only the workspace needs', () => {
     const published = publishedManifest(manifest);
-    expect(PUBLISHED_NAME).toBe('acadus');
-    expect(published['name']).toBe('acadus');
+    expect(PUBLISHED_NAME).toBe('@acadus-io/cli');
+    expect(published['name']).toBe('@acadus-io/cli');
     expect(published['bin']).toEqual({ acadus: 'dist/acadus.cjs' });
     expect(published['files']).toEqual(manifest['files']);
     expect(published['version']).toBe(manifest['version']);

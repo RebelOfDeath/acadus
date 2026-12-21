@@ -10,9 +10,9 @@ It runs the same engine as the VS Code extension and the JetBrains plugin, so a 
 Node 20 or newer is needed. Nothing else is installed with it.
 
 ```sh
-npx acadus status
+npx @acadus-io/cli status
 # or
-npm install --global acadus
+npm install --global @acadus-io/cli
 ```
 
 ## Commands
@@ -39,7 +39,7 @@ Exit code 0 means success, 1 means the work failed or `--check` found something,
 ## Use with Claude Code
 
 ```sh
-claude mcp add acadus -- npx -y acadus mcp
+claude mcp add acadus -- npx -y @acadus-io/cli mcp
 ```
 
 The Claude Code plugin in this repository does this for you and adds skills and commands. See

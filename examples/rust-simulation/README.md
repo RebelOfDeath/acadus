@@ -17,7 +17,7 @@ that binds two of its numbers. It shows how a compiled program becomes a produce
 
 - Rust (`cargo` and `rustc` on your `PATH`), or Docker to use the `docker` target instead.
 - `acadus-exp` (`uv tool install acadus-exp`), which builds, runs and records the producer.
-- Optionally the `acadus` command (`npm install --global acadus`) for the commands below,
+- Optionally the `acadus` command (`npm install --global @acadus-io/cli`) for the commands below,
   or open the folder in VS Code or a JetBrains IDE with Acadus installed.
 
 ## Trying it

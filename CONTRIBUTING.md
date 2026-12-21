@@ -138,7 +138,7 @@ the folders it touches.
 ## Releases
 
 All packages share one version, and one tag `vX.Y.Z` releases all of them from the same commit.
-The packages are acadus-kb, acadus-exp, the VS Code extension, the CLI (`acadus` on npm), the JetBrains plugin and
+The packages are acadus-kb, acadus-exp, the VS Code extension, the CLI (`@acadus-io/cli` on npm), the JetBrains plugin and
 the Claude Code plugins. The tag triggers `.github/workflows/release.yml`, which checks that the tag
 is `v` plus the version of every package and then publishes:
 
@@ -147,7 +147,7 @@ is `v` plus the version of every package and then publishes:
 | PyPI | acadus-kb and acadus-exp | trusted publishing, environments `pypi-kb` and `pypi-exp` |
 | VS Code Marketplace | the VSIX | trusted publishing policy on the publisher `acadus`, and the repository variable `VSCODE_TRUSTED_PUBLISHING` set to `true` |
 | Open VSX | the VSIX | secret `OVSX_PAT` in the environment `open-vsx`, and the variable `OPENVSX_PUBLISHING` set to `true` |
-| npm | `acadus` (the CLI; the workspace is `@acadus/cli`, renamed by `packages/cli/scripts/pack-npm.mjs`) | trusted publishing; publish the first version by hand, then add the trusted publisher on npmjs.com |
+| npm | `@acadus-io/cli` (the CLI; the workspace is `@acadus/cli`, renamed by `packages/cli/scripts/pack-npm.mjs`) | trusted publishing; publish the first version by hand, then add the trusted publisher on npmjs.com |
 | JetBrains Marketplace (vendor `acadus`) | the plugin | secret `JETBRAINS_MARKETPLACE_TOKEN` in the environment `jetbrains-marketplace`, and the variable `JETBRAINS_PUBLISHING` set to `true`; the first version is uploaded by hand |
 | GitHub release | every artifact, with the changelog sections of the version | none |
 

@@ -66,7 +66,7 @@ describe('the plugin launcher', () => {
 
   it('serves the install steps when no CLI starts', async () => {
     const c = await connect({ ACADUS_CLI: path.join(dir, 'missing.cjs') });
-    expect(c.getInstructions()).toContain('npm install -g acadus');
+    expect(c.getInstructions()).toContain('npm install -g @acadus-io/cli');
     const { tools } = await c.listTools();
     expect(tools.map((t) => t.name)).toEqual(['acadus_status']);
     const result = (await c.callTool({ name: 'acadus_status', arguments: {} })) as {

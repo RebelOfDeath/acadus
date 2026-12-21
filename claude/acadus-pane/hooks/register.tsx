@@ -195,7 +195,7 @@ async function tool($: EngineInterface, cfg: Cfg, name: string, args: Json = {},
   } catch {
     return {
       ok: false,
-      error: `Could not run "${cfg.cli.join(' ')}". Install the Acadus CLI (npm install -g acadus, or npm link in vscode/packages/cli of a checkout), or set the Acadus command in this mod's settings to, for example, node /path/to/acadus.cjs.`,
+      error: `Could not run "${cfg.cli.join(' ')}". Install the Acadus CLI (npm install -g @acadus-io/cli, or npm link in vscode/packages/cli of a checkout), or set the Acadus command in this mod's settings to, for example, node /path/to/acadus.cjs.`,
     }
   }
 }

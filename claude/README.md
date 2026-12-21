@@ -5,8 +5,8 @@ and each plugin is a folder here.
 
 | Plugin | What it adds | It needs |
 |---|---|---|
-| `acadus` | The `acadus` MCP server, the skills `acadus` and `citations`, and the commands `/acadus:init`, `/acadus:status`, `/acadus:regenerate`. | Node 20 or newer and the Acadus CLI (`npm install -g acadus`). The server uses the plugin option "Acadus command", else `acadus` on your `PATH`, else `npx -y acadus`. The `citations` skill also needs `acadus-kb` 3.0.0 or later (`uv tool install acadus-kb`). |
-| `acadus-pane` | A pane next to the chat in the Claude desktop app with tabs for results, runs, citations, Overleaf, experiments and the knowledge base, and `/acadus` to open it. See [acadus-pane/README.md](acadus-pane/README.md). | The Claude desktop app and the `acadus` command on your `PATH` (`npm install -g acadus`). |
+| `acadus` | The `acadus` MCP server, the skills `acadus` and `citations`, and the commands `/acadus:init`, `/acadus:status`, `/acadus:regenerate`. | Node 20 or newer and the Acadus CLI (`npm install -g @acadus-io/cli`). The server uses the plugin option "Acadus command", else `acadus` on your `PATH`, else `npx -y @acadus-io/cli`. The `citations` skill also needs `acadus-kb` 3.0.0 or later (`uv tool install acadus-kb`). |
+| `acadus-pane` | A pane next to the chat in the Claude desktop app with tabs for results, runs, citations, Overleaf, experiments and the knowledge base, and `/acadus` to open it. See [acadus-pane/README.md](acadus-pane/README.md). | The Claude desktop app and the `acadus` command on your `PATH` (`npm install -g @acadus-io/cli`). |
 | `acadus-kb` | The `acadus-kb` MCP server and the skill for answering from your paper knowledge base. | `acadus-kb` on your `PATH` (`uv tool install acadus-kb`). Asks for the knowledge base folder when you enable it. |
 | `acadus-exp` | The `acadus-exp` MCP server and a skill for running experiments and reading results. | `acadus-exp` with its MCP extra (`uv tool install 'acadus-exp[mcp]'`). |
 | `overleaf` | Overleaf's official MCP server at `https://mcp.overleaf.com/mcp` and a skill for pushing Acadus values and rewrites to an Overleaf project. | An individual Overleaf premium plan. Overleaf offers its server only to a short list of clients, and Claude Code is one. |
@@ -69,10 +69,10 @@ To use the checkout as the marketplace, start Claude Code in any project and run
 To load one plugin for a single session without installing it, run `claude --plugin-dir claude/acadus`.
 Run `/reload-plugins` after you edit a file.
 
-## Use the CLI from the checkout until `acadus` is on npm
+## Use the CLI from the checkout until `@acadus-io/cli` is on npm
 
 The `acadus` plugin starts its server with `bin/acadus-mcp.mjs`, which looks for the CLI in this order: the
-plugin option "Acadus command", an `acadus` command on your `PATH`, then `npx -y acadus`. Until the package
+plugin option "Acadus command", an `acadus` command on your `PATH`, then `npx -y @acadus-io/cli`. Until the package
 is published, build the CLI and put it on your `PATH`:
 
 ```

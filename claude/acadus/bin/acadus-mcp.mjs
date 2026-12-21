@@ -2,7 +2,7 @@
 // Starts the Acadus MCP server for Claude Code: `acadus mcp --project <dir>`.
 //
 // It looks for the CLI in this order: the plugin option "Acadus command" (ACADUS_CLI), an `acadus` command on
-// PATH, then `npx -y acadus`. When none of them starts, it serves one tool, acadus_status, whose answer
+// PATH, then `npx -y @acadus-io/cli`. When none of them starts, it serves one tool, acadus_status, whose answer
 // says why and how to install the CLI, so Claude can tell the person instead of the server failing silently.
 // Plain Node, no dependencies.
 
@@ -26,7 +26,7 @@ function candidates() {
   const onPath = which('acadus');
   if (onPath) list.push({ argv: [onPath], label: `acadus on PATH (${onPath})` });
   if (process.env.ACADUS_MCP_NO_NPX !== '1') {
-    list.push({ argv: [windows ? 'npx.cmd' : 'npx', '-y', 'acadus'], label: 'npx -y acadus' });
+    list.push({ argv: [windows ? 'npx.cmd' : 'npx', '-y', '@acadus-io/cli'], label: 'npx -y @acadus-io/cli' });
   }
   return list;
 }
@@ -99,7 +99,7 @@ function attempt(list) {
   child.on('error', (error) => failed(error.code === 'ENOENT' ? 'not found' : error.message));
   child.on('exit', (code) => {
     if (!answered) {
-      if (/E404|404 Not Found/.test(stderrTail)) return failed('acadus is not on the npm registry yet');
+      if (/E404|404 Not Found/.test(stderrTail)) return failed('@acadus-io/cli is not on the npm registry yet');
       const lines = stderrTail.trim().split('\n').filter(Boolean);
       const last = (lines.find((l) => /error/i.test(l)) ?? lines.pop() ?? '').trim();
       return failed(`exited with ${code}${last ? `: ${last}` : ''}`);
@@ -114,7 +114,7 @@ Tried:
 ${tried.map((t) => `- ${t}`).join('\n')}
 
 To fix it, do one of these, then run /mcp and reconnect the acadus server (or restart Claude Code):
-- Install the CLI: npm install -g acadus (needs Node 20 or newer).
+- Install the CLI: npm install -g @acadus-io/cli (needs Node 20 or newer).
 - Build it from a checkout of https://github.com/RebelOfDeath/acadus: cd vscode && npm ci && npm run build -w packages/cli, then npm link in vscode/packages/cli puts acadus on PATH.
 - Point the plugin at a CLI you have: /plugin configure acadus@acadus and set "Acadus command", for example node /path/to/acadus.cjs.`;
 

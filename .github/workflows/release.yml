@@ -4,7 +4,7 @@ name: release
 #
 #   versions   checks that the tag is v plus the version of every package, and which secrets exist
 #   build-*    builds acadus-kb and acadus-exp, the VS Code extension (with its checks and extension
-#              tests), the CLI (npm package `acadus`) and the JetBrains plugin
+#              tests), the CLI (npm package `@acadus-io/cli`) and the JetBrains plugin
 #   publish-*  publish what was built; each one is skipped when its secret is missing
 #   release    a GitHub release with every artifact and the changelog sections of the version
 #
@@ -29,8 +29,8 @@ name: release
 #                             to `true`. The first version is uploaded by hand on plugins.jetbrains.com.
 #                             Give both environments a deployment rule for tags `v*` and a required
 #                             reviewer, so only an approved release run can read the token.
-#   npm                       trusted publishing, no token. Publish the first version of `acadus` by hand
-#                             (`node vscode/packages/cli/scripts/pack-npm.mjs dist && npm publish dist/acadus-*.tgz`),
+#   npm                       trusted publishing, no token. Publish the first version of `@acadus-io/cli` by hand
+#                             (`node vscode/packages/cli/scripts/pack-npm.mjs dist && npm publish dist/acadus-io-cli-*.tgz`),
 #                             then add this repository and `release.yml` as its trusted publisher on npmjs.com.
 #                             Until the package exists the job skips npm; a version already there is skipped too.
 on:
@@ -258,7 +258,7 @@ jobs:
       - run: npx --yes ovsx publish "artifacts/acadus-$VERSION.vsix" --pat "$OVSX_PAT"
 
   publish-npm:
-    name: Publish the CLI to npm as acadus
+    name: Publish the CLI to npm as @acadus-io/cli
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
     needs: [versions, build-python, build-vscode, build-cli, build-jetbrains]
     runs-on: ubuntu-latest
@@ -280,12 +280,12 @@ jobs:
         env:
           VERSION: ${{ needs.versions.outputs.version }}
         run: |
-          if ! npm view acadus name >/dev/null 2>&1; then
-            echo "::notice::acadus is not on npm yet. Publish its first version by hand and add the trusted publisher (see the top of this file)."
+          if ! npm view @acadus-io/cli name >/dev/null 2>&1; then
+            echo "::notice::@acadus-io/cli is not on npm yet. Publish its first version by hand and add the trusted publisher (see the top of this file)."
             exit 0
           fi
-          if [ "$(npm view "acadus@$VERSION" version 2>/dev/null)" = "$VERSION" ]; then
-            echo "::notice::acadus $VERSION is already on npm."
+          if [ "$(npm view "@acadus-io/cli@$VERSION" version 2>/dev/null)" = "$VERSION" ]; then
+            echo "::notice::@acadus-io/cli $VERSION is already on npm."
             exit 0
           fi
           npm publish npm-dist/*.tgz --access public
