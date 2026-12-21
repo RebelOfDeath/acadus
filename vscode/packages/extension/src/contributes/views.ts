@@ -10,6 +10,13 @@ export interface ViewSpec {
   /** Hidden until the folder has a manifest. */
   readonly when?: string;
   readonly contextualTitle?: string;
+  /**
+   * `collapsed` starts the view folded in a new workspace, so the views that are open by default each get
+   * enough height in a sidebar of ordinary size. VS Code remembers what the user opens or folds afterwards.
+   */
+  readonly visibility?: 'collapsed';
+  /** The share of the sidebar's height the view starts with, relative to the other open views. */
+  readonly initialSize?: number;
   /** Ideas for the owner: what the view is. */
   readonly note: string;
 }
@@ -25,17 +32,20 @@ export const VIEWS: readonly ViewSpec[] = [
     name: 'Overview',
     type: 'webview',
     when: 'acadus.hasManifest',
+    initialSize: 2,
     note: 'Status, Get Started, quick actions',
   },
   {
     id: 'acadus.provenance',
     name: 'Provenance',
+    initialSize: 3,
     note: 'Producers, inputs, artifacts and bindings as a tree',
   },
   {
     id: 'acadus.issues',
     name: 'Issues',
     when: 'acadus.hasManifest',
+    initialSize: 2,
     note: 'Stale and broken items',
   },
   {
@@ -43,6 +53,7 @@ export const VIEWS: readonly ViewSpec[] = [
     name: 'Runs',
     type: 'webview',
     when: 'acadus.hasManifest',
+    visibility: 'collapsed',
     note: 'Run records and logs',
   },
   {
@@ -50,6 +61,7 @@ export const VIEWS: readonly ViewSpec[] = [
     name: 'Experiments',
     type: 'webview',
     when: 'acadus.hasManifest',
+    visibility: 'collapsed',
     note: 'acadus-exp experiments',
   },
   {
@@ -57,6 +69,7 @@ export const VIEWS: readonly ViewSpec[] = [
     name: 'Zotero',
     type: 'webview',
     when: 'acadus.hasManifest',
+    visibility: 'collapsed',
     note: 'Zotero library and bibliography',
   },
 ];

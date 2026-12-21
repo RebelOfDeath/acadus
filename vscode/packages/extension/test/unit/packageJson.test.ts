@@ -35,7 +35,10 @@ interface ExtensionManifest {
     menus: Record<string, MenuEntry[]>;
     keybindings: { command: string; key: string; mac: string; when: string }[];
     viewsContainers: { activitybar: { id: string; title: string; icon: string }[] };
-    views: Record<string, { id: string; name: string; type?: string; when?: string }[]>;
+    views: Record<
+      string,
+      { id: string; name: string; type?: string; when?: string; visibility?: string }[]
+    >;
     viewsWelcome: { view: string; contents: string; when: string }[];
     walkthroughs: { id: string; steps: { id: string; media: { markdown: string } }[] }[];
     configuration: { title: string; order: number; properties: Record<string, unknown> }[];
@@ -354,6 +357,15 @@ describe('extension package.json', () => {
         'acadus.zotero',
       ]);
       expect(VIEWS.map((v) => v.id)).toEqual([...VIEW_IDS]);
+    });
+
+    it('open Overview, Provenance and Issues in a new workspace and fold the others', () => {
+      const views = base.views[VIEW_CONTAINER_ID] ?? [];
+      expect(views.filter((v) => v.visibility === 'collapsed').map((v) => v.id)).toEqual([
+        'acadus.runs',
+        'acadus.experiments',
+        'acadus.zotero',
+      ]);
     });
 
     it('show only Provenance without a manifest, and give it the welcome content', () => {

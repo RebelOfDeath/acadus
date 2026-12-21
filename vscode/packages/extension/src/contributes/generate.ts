@@ -90,6 +90,8 @@ export function generateContributes(): Json {
         name: view.name,
         ...(view.type ? { type: view.type } : {}),
         ...(view.when ? { when: view.when } : {}),
+        ...(view.visibility ? { visibility: view.visibility } : {}),
+        ...(view.initialSize ? { initialSize: view.initialSize } : {}),
       })),
     },
     viewsWelcome: VIEWS_WELCOME.map((welcome) => ({

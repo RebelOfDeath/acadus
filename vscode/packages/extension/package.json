@@ -2181,34 +2181,40 @@
           "id": "acadus.overview",
           "name": "Overview",
           "type": "webview",
-          "when": "acadus.hasManifest"
+          "when": "acadus.hasManifest",
+          "initialSize": 2
         },
         {
           "id": "acadus.provenance",
-          "name": "Provenance"
+          "name": "Provenance",
+          "initialSize": 3
         },
         {
           "id": "acadus.issues",
           "name": "Issues",
-          "when": "acadus.hasManifest"
+          "when": "acadus.hasManifest",
+          "initialSize": 2
         },
         {
           "id": "acadus.runs",
           "name": "Runs",
           "type": "webview",
-          "when": "acadus.hasManifest"
+          "when": "acadus.hasManifest",
+          "visibility": "collapsed"
         },
         {
           "id": "acadus.experiments",
           "name": "Experiments",
           "type": "webview",
-          "when": "acadus.hasManifest"
+          "when": "acadus.hasManifest",
+          "visibility": "collapsed"
         },
         {
           "id": "acadus.zotero",
           "name": "Zotero",
           "type": "webview",
-          "when": "acadus.hasManifest"
+          "when": "acadus.hasManifest",
+          "visibility": "collapsed"
         }
       ]
     },
