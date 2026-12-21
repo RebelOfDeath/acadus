@@ -246,6 +246,26 @@ describe('buildOverviewState', () => {
     expect(feature(fresh)?.description).toBe('Connected to x, not synced yet.');
   });
 
+  it('gives the features with a state a short status for their row', () => {
+    const status = (inputs: OverviewInputs, id: string) =>
+      projectState(inputs).features.find((f) => f.id === id)?.status;
+    expect(status(baseInputs(), 'overleaf')).toBe('Not connected');
+    expect(status(baseInputs(), 'knowledge-base')).toBe('Not set up');
+    expect(status(baseInputs({ mcpRunning: true, mcpPort: 52293 }), 'agents')).toBe(
+      'Server on port 52293',
+    );
+    expect(status(baseInputs({ templateName: 'Plain' }), 'template')).toBe('Plain');
+    const synced = baseInputs({
+      overleaf: {
+        remoteUrl: 'https://git.overleaf.com/x',
+        lastSyncedCommit: '1a2b3c4d',
+        autoPullMinutes: 0,
+      },
+    });
+    expect(status(synced, 'overleaf')).toBe('Synced at 1a2b3c4');
+    expect(status(baseInputs(), 'track')).toBeUndefined();
+  });
+
   it('describes the knowledge base from its facts', () => {
     const feature = (s: ReturnType<typeof snapshot>) =>
       projectState(baseInputs({ snapshot: s })).features.find((f) => f.id === 'knowledge-base');

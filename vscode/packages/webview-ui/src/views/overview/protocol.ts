@@ -7,13 +7,18 @@ export interface OverviewLink {
   readonly args?: readonly unknown[];
 }
 
-/** One block of "What Acadus does". Kotlin: `OverviewPanel.feature`. */
+/**
+ * One row of the feature list. Kotlin: `OverviewPanel.feature`. The VS Code Overview shows the title, the
+ * short `status` and the links, and keeps the longer `description` for the tooltip and screen readers.
+ */
 export interface OverviewFeature {
   readonly id: string;
   /** A codicon name. */
   readonly icon: string;
   readonly title: string;
   readonly description: string;
+  /** A few words on the feature's state in this project, such as `Not connected`. */
+  readonly status?: string;
   readonly links: readonly OverviewLink[];
   /** The documentation topic of "Learn more", opened with `acadus.openDocs`. */
   readonly topic: string;

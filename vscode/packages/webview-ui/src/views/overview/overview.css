@@ -12,11 +12,16 @@
 }
 
 .ov-status {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 6px;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: start;
+  gap: 6px;
   margin-top: 8px;
+}
+
+/* The icon stays next to the first line of text when the sidebar is narrow. */
+.ov-status > .codicon {
+  margin-top: 2px;
 }
 
 .ov-card {
@@ -71,31 +76,44 @@
 }
 
 .ov-feature {
-  padding: 10px 0;
-  border-bottom: 1px solid
-    var(--vscode-editorWidget-border, var(--vscode-widget-border, transparent));
+  padding: 4px 0 6px;
 }
 
-.ov-feature:last-of-type {
-  border-bottom: 0;
-}
-
-.ov-feature__title {
+.ov-feature__row {
   display: flex;
   align-items: center;
   gap: 6px;
-  font-size: 1em;
-  font-weight: 600;
+  min-height: 22px;
 }
 
-.ov-feature__text {
-  margin: 2px 0 6px 22px;
+.ov-feature__title {
+  font-size: 1em;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.ov-feature__status {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ov-feature__row > .ov-feature__help {
+  margin-left: auto;
+  visibility: hidden;
+}
+
+.ov-feature:hover .ov-feature__help,
+.ov-feature:focus-within .ov-feature__help {
+  visibility: visible;
 }
 
 .ov-links {
   display: flex;
   flex-wrap: wrap;
-  gap: 2px 14px;
+  gap: 0 12px;
   margin-left: 22px;
 }
 

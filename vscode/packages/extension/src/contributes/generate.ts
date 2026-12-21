@@ -102,7 +102,7 @@ export function generateContributes(): Json {
     walkthroughs: [
       {
         id: WALKTHROUGH_ID,
-        title: 'Get Started with Acadus',
+        title: 'Get started with Acadus',
         description: 'Set up a project, bind a result to the manuscript and keep the PDF honest.',
         steps: WALKTHROUGH_STEPS.map((step) => ({
           id: step.id,

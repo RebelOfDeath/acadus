@@ -186,6 +186,7 @@ function features(input: OverviewInputs): OverviewFeature[] {
       title: 'Venue templates',
       description: `Current template: ${input.templateName}. Move to another venue with an AI-reconciled diff you review hunk by hunk.`,
       links: [link('Change paper template…', 'acadus.migrateTemplate')],
+      status: input.templateName,
       topic: 'templates',
     },
     {
@@ -196,6 +197,11 @@ function features(input: OverviewInputs): OverviewFeature[] {
       links: connected
         ? [link('Pull', 'acadus.pullFromOverleaf'), link('Push', 'acadus.pushToOverleaf')]
         : [link('Connect…', 'acadus.connectOverleaf')],
+      status: connected
+        ? overleaf.lastSyncedCommit === ''
+          ? 'Connected, not synced yet'
+          : `Synced at ${overleaf.lastSyncedCommit.slice(0, 7)}`
+        : 'Not connected',
       topic: 'overleaf-sync',
     },
     {
@@ -220,6 +226,10 @@ function features(input: OverviewInputs): OverviewFeature[] {
           ? link('Open', 'acadus.knowledgeBase.open')
           : link('Set up…', 'acadus.knowledgeBase.setUp'),
       ],
+      status: kb?.present
+        ? plural(kb.papers, 'paper') +
+          (kb.openProposals > 0 ? `, ${plural(kb.openProposals, 'proposal')} to review` : '')
+        : 'Not set up',
       topic: 'knowledge-base',
     },
     {
@@ -234,6 +244,11 @@ function features(input: OverviewInputs): OverviewFeature[] {
         ...(input.mcpRunning ? [link('Show MCP servers', 'workbench.mcp.listServer')] : []),
         link('Skill registry…', 'acadus.openSkillRegistry'),
       ],
+      status: input.mcpRunning
+        ? input.mcpPort === undefined
+          ? 'Server running'
+          : `Server on port ${input.mcpPort}`
+        : 'Not connected',
       topic: 'agents',
     },
   ];

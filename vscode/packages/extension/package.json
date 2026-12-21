@@ -2238,7 +2238,7 @@
     "walkthroughs": [
       {
         "id": "acadus.getStarted",
-        "title": "Get Started with Acadus",
+        "title": "Get started with Acadus",
         "description": "Set up a project, bind a result to the manuscript and keep the PDF honest.",
         "steps": [
           {
