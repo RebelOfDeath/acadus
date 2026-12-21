@@ -1,6 +1,6 @@
 This LaTeX manuscript is being migrated to the {{template}} template.
 main.tex (in the current directory) is the root document. It may \input or \include
-other .tex files in this directory or its subdirectories (e.g. one file per section) —
+other .tex files in this directory or its subdirectories (e.g. one file per section);
 check for those and reconcile them too wherever the new venue's conventions apply to
 their content, not just main.tex.
 The venue's class/style files in this directory have already been swapped in.

@@ -1,6 +1,6 @@
 ---
 name: latex-advice
-description: Read this before writing or editing LaTeX prose, tables, math, figures, bibliography entries, or the document build/CI setup — a curated checklist of LaTeX and academic-writing best practices, adapted with attribution from Diomidis Spinellis's latex-advice guide.
+description: Read this before writing or editing LaTeX prose, tables, math, figures, bibliography entries, or the document build/CI setup; a curated checklist of LaTeX and academic-writing best practices, adapted with attribution from Diomidis Spinellis's latex-advice guide.
 ---
 
 # LaTeX writing advice
@@ -18,10 +18,10 @@ build/CI setup in this project.
 ## Version control and build
 
 - Keep the document's source under version control; never commit generated files (PDF, compiled
-  bibliographies, PDF charts) — add build rules to create them instead.
+  bibliographies, PDF charts); add build rules to create them instead.
 - Commit in logical chunks with meaningful messages. Don't mix heavy formatting changes (e.g. a
   new venue style) with semantic changes (e.g. addressing a reviewer comment) in the same commit.
-- When removing text, delete it outright rather than commenting it out — version control already
+- When removing text, delete it outright rather than commenting it out; version control already
   remembers it.
 - Ensure the document builds with a single command (`latexmk` is the most common choice; also
   acceptable: `make`, BSD Owl, SCons) so out-of-date outputs are always rebuilt automatically.
@@ -54,7 +54,7 @@ build/CI setup in this project.
     non-ASCII author names unless using Biber with Unicode input.
 - Use short, derivable citation keys: single author's first three surname letters + two-digit year
   (`Ker08`); up to four authors' initials + two-digit year (`DMG07`); append `a`, `b`, ... on clash.
-  Never treat a bibliographic reference as a noun in prose — write "reference [12]" or
+  Never treat a bibliographic reference as a noun in prose; write "reference [12]" or
   "Smith [12]"/"Smith (2020)", not a bare "[12]" or "(Smith 2020)" as the subject of a sentence.
 
 ## Style files and packages
@@ -79,7 +79,7 @@ build/CI setup in this project.
 
 ## Mathematics
 
-- Set all math, including stand-alone symbols, in math mode — never fake it with text formatting.
+- Set all math, including stand-alone symbols, in math mode; never fake it with text formatting.
 - Use `\left`/`\right` for bracketing elements that must scale with their contents.
 - For character-sequence operators: use the built-in command if one exists (`\max`, `\sin`, `\mod`);
   otherwise declare one with `\DeclareMathOperator`. Use `\mathit`/`\mathrm` for multi-character
@@ -109,7 +109,7 @@ build/CI setup in this project.
 - Use vector graphics (PDF from Inkscape/GraphViz/SVG), not raster (`.jpeg`/`.png`), unless the
   source is inherently raster.
 - Use one consistent font across all figures, scaled to match the document's font size.
-- Don't add a redundant title inside a floating figure — the caption already serves that purpose.
+- Don't add a redundant title inside a floating figure; the caption already serves that purpose.
 - Always label figure axes. Avoid common charting mistakes (see [Friends Don't Let Friends](
   https://github.com/cxli233/FriendsDontLetFriends)).
 
@@ -118,21 +118,21 @@ build/CI setup in this project.
 - Let figures/tables/listings float (`figure`/`table` environments); reference every float in the
   text, and place it in the source before its first reference.
 - Use `\centering` inside the float, not the `center` environment (which adds extra vertical space).
-- Don't fight float placement while drafting — let the class/venue and, if applicable, the
+- Don't fight float placement while drafting; let the class/venue and, if applicable, the
   production process handle it. Unless the venue says otherwise: table captions go above the table,
   figure captions go below the figure.
 
 ## Typography
 
 - Be consistent about contested style choices (footnote-before/after punctuation, title case vs.
-  sentence case, em-dash spacing) — pick a rule (the venue's, if it has one) and apply it uniformly.
+  sentence case, em-dash spacing); pick a rule (the venue's, if it has one) and apply it uniformly.
 - Em dash: three dashes (`---`), no surrounding spaces (Chicago Manual of Style). En dash: two
   dashes (`--`), used for ranges (`2009--2015`).
 - Separate a number from its unit with a non-breaking space (`12~kB`); no space for percentages or
   degrees; use `\,` as a thousands separator, or better, `siunitx` throughout.
 - Use `\dots` for an ellipsis, never three literal periods.
 - Put footnote markers after punctuation unless the venue's style says otherwise.
-- Never underline text for emphasis — use `\emph`/bold/italic instead. Never set runs of text in
+- Never underline text for emphasis; use `\emph`/bold/italic instead. Never set runs of text in
   all-uppercase.
 - Prefer the `description` environment with the term as the optional `\item[]` argument over
   `itemize` with a bolded lead-in.
@@ -146,9 +146,9 @@ build/CI setup in this project.
   `logging statements~\cite{Spi06e}`).
 - Escape a non-sentence-ending period with a trailing backslash-space so LaTeX doesn't apply
   sentence spacing after it (`Watson et al.\ famously found`).
-- Never fake a subscript/superscript in math mode for plain text — use `\textsubscript`/
+- Never fake a subscript/superscript in math mode for plain text; use `\textsubscript`/
   `\textsuperscript`.
-- Use proper curly quotes (`` ` ``/`'` or `` `` ``/`''`), or the `csquotes` package's `\enquote{}` —
+- Use proper curly quotes (`` ` ``/`'` or `` `` ``/`''`), or the `csquotes` package's `\enquote{}`;
   never the straight keyboard double-quote (`"`).
 - Use the modern local font commands (`\texttt{}`, `\textbf{}`) instead of the old TeX switches
   (`{\tt }`, `{\bf }`).
@@ -162,12 +162,12 @@ build/CI setup in this project.
 
 - Express one idea per paragraph; open each paragraph with a sentence that summarizes or
   transitions into it.
-- Write the abstract as a self-contained, structured summary of the actual findings — never as a
+- Write the abstract as a self-contained, structured summary of the actual findings; never as a
   restatement of the table of contents ("In this paper we outline... describe... present...
   discuss...").
 - Don't present related work as a list of "X did A. Y did B." Analyze and synthesize the work along
   the axes that matter for this paper instead.
-- Avoid subjective adjectives about your own work ("innovative", "remarkable", "outstanding") —
+- Avoid subjective adjectives about your own work ("innovative", "remarkable", "outstanding");
   present objective figures that make the case instead.
 - Round reported numbers to the number of significant digits/decimal places the measurement
   actually supports.
@@ -175,7 +175,7 @@ build/CI setup in this project.
   invocations in lowercase code font ("`git log HEAD`").
 - Don't capitalize the words introducing an abbreviation unless they're a proper noun themselves
   ("a large language model (LLM)" but "the American Psychological Association (APA)").
-- Don't open a section/subsection immediately with a lower-level heading — give the parent element
+- Don't open a section/subsection immediately with a lower-level heading; give the parent element
   introductory text first. Avoid a lone subsection inside a section, and keep sibling divisions
   reasonably balanced in size.
 - Spell out numbers below 13 in prose, except when used as a proper noun ("Section 2") or inside an
