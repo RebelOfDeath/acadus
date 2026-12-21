@@ -375,7 +375,7 @@ export class KnowledgeBaseServiceImpl implements KnowledgeBaseService {
     if (tool.version === undefined) {
       return `acadus-kb at ${executable} does not run (\`acadus-kb --version\` failed).`;
     }
-    const old = `acadus-kb ${tool.version} cannot check citations; Acadus needs ${KB_MIN_VERSION_CITE_CHECK} or later. Upgrade with \`uv tool upgrade acadus-kb\`.`;
+    const old = `acadus-kb ${tool.version} has no cite-check command; Check Citations needs acadus-kb ${KB_MIN_VERSION_CITE_CHECK} or later. Upgrade with \`uv tool upgrade acadus-kb\`.`;
     if (!isVersionAtLeast(tool.version, KB_MIN_VERSION_CITE_CHECK)) return old;
     // Read from `cite-check --help`, once per executable: a build can carry the version number before it has the command.
     const has = await this.probes.flag(`citeCheck\u0000${toolKey([], executable)}`, () =>

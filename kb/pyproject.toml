@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "acadus-kb"
-version = "2.1.0"
+version = "2.2.0"
 description = "Turn the papers you read into a maintained, queryable knowledge graph of concepts, claims, and open challenges."
 readme = "README.md"
 requires-python = ">=3.12"

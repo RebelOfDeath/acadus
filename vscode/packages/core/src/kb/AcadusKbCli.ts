@@ -25,7 +25,7 @@ export const KB_MIN_VERSION = '1.1.0';
 export const KB_MIN_VERSION_SERVER = '2.0.0';
 
 /** The first version with `cite-check`, which the Check Citations command and the `acadus_check_citations` tool run. */
-export const KB_MIN_VERSION_CITE_CHECK = '2.1.0';
+export const KB_MIN_VERSION_CITE_CHECK = '2.2.0';
 
 /** What the CLI is called inside a container or on a remote host reached by a command prefix. */
 export const KB_REMOTE_EXECUTABLE = 'acadus-kb';

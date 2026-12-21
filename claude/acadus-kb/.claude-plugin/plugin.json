@@ -1,7 +1,7 @@
 {
   "name": "acadus-kb",
   "displayName": "acadus-kb",
-  "version": "2.1.0",
+  "version": "2.2.0",
   "description": "Answer from your research paper knowledge base: the acadus-kb MCP server and the skill that teaches Claude to use it.",
   "author": { "name": "Roham Koohestani" },
   "repository": "https://github.com/RebelOfDeath/acadus",
