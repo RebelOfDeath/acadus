@@ -3767,7 +3767,7 @@
       "toolset": "AcadusManifestToolset",
       "sourceFile": "src/main/kotlin/io/acadus/mcp/ManifestToolset.kt",
       "kotlinFunction": "detectArtifacts",
-      "description": "Scans a Python script for calls that write outputs (savefig, to_csv, json.dump and similar with a relative path literal) and suggests artifact ids and kinds, as Register Producer does. Detection is name-based: review the suggestions before registering them.",
+      "description": "Scans a script for calls that write outputs with a relative path literal and suggests artifact ids and kinds, as Register Producer does. Python (.py): savefig, to_csv, json.dump and similar. R (.R, .r): ggsave, pdf, png, svg, write.csv, write_csv, write_json, writeLines. Julia (.jl): savefig, save, CSV.write, JSON.print, JSON3.write, open for writing. MATLAB and Octave (.m): saveas, exportgraphics, print, writetable, writematrix, fopen for writing. Stata (.do): graph export, export delimited, outsheet, esttab, putexcel set. Detection is name-based and, outside Python, reads one line at a time: review the suggestions before registering them.",
       "parameters": [
         {
           "name": "script",
@@ -3779,7 +3779,7 @@
           "nullable": false,
           "optional": false,
           "default": null,
-          "description": "Project-relative path of the Python script."
+          "description": "Project-relative path of the script (.py, .R, .r, .jl, .m or .do)."
         }
       ],
       "resultType": "DetectedArtifacts",
@@ -4081,7 +4081,7 @@
           "nullable": true,
           "optional": true,
           "default": null,
-          "description": "Interpreter path; omit to use the project's Python SDK."
+          "description": "Interpreter path; omit to use the project's Python SDK, or the language's usual interpreter for an R, Julia, MATLAB, Octave or Stata script."
         }
       ],
       "resultType": "ManifestWriteReport",

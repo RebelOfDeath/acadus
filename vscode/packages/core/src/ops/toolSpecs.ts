@@ -992,13 +992,13 @@ export const TOOL_SPECS: readonly ToolSpec[] = [
     name: 'acadus_detect_artifacts',
     toolset: 'Manifest',
     description:
-      'Scans a Python script for calls that write outputs (savefig, to_csv, json.dump and similar with a relative path literal) and suggests artifact ids and kinds, as Register Producer does. Detection is name-based: review the suggestions before registering them.',
+      'Scans a script for calls that write outputs with a relative path literal and suggests artifact ids and kinds, as Register Producer does. Python (.py): savefig, to_csv, json.dump and similar. R (.R, .r): ggsave, pdf, png, svg, write.csv, write_csv, write_json, writeLines. Julia (.jl): savefig, save, CSV.write, JSON.print, JSON3.write, open for writing. MATLAB and Octave (.m): saveas, exportgraphics, print, writetable, writematrix, fopen for writing. Stata (.do): graph export, export delimited, outsheet, esttab, putexcel set. Detection is name-based and, outside Python, reads one line at a time: review the suggestions before registering them.',
     inputSchema: {
       type: 'object',
       properties: {
         script: {
           type: 'string',
-          description: 'Project-relative path of the Python script.',
+          description: 'Project-relative path of the script (.py, .R, .r, .jl, .m or .do).',
         },
         projectPath: {
           type: 'string',
@@ -1170,7 +1170,8 @@ export const TOOL_SPECS: readonly ToolSpec[] = [
         },
         interpreter: {
           type: 'string',
-          description: "Interpreter path; omit to use the project's Python SDK.",
+          description:
+            "Interpreter path; omit to use the project's Python SDK, or the language's usual interpreter for an R, Julia, MATLAB, Octave or Stata script.",
         },
         projectPath: {
           type: 'string',

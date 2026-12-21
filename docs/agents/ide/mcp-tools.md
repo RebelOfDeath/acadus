@@ -204,11 +204,11 @@ Errors:
 
 #### `acadus_detect_artifacts`
 
-Scans a Python script for calls that write outputs (`savefig`, `to_csv`, `json.dump` and similar with a relative path literal) and suggests artifact ids and kinds, as Register as Producer does. Detection is name-based, so review the suggestions before registering them.
+Scans a script for calls that write outputs with a relative path literal and suggests artifact ids and kinds, as Register as Producer does. The language comes from the extension: Python (`.py`, `savefig`, `to_csv`, `json.dump` and similar), R (`.R`, `.r`), Julia (`.jl`), MATLAB and Octave (`.m`) and Stata (`.do`). The calls recognised in the last four are listed in [Detection in other languages](../manuscript/artifacts-and-bindings.md#detection-in-other-languages). Detection is name-based, so review the suggestions before registering them.
 
 | Argument | Type | Required | Default | Meaning |
 |---|---|---|---|---|
-| `script` | string | yes |  | Project-relative path of the Python script. |
+| `script` | string | yes |  | Project-relative path of the script (`.py`, `.R`, `.r`, `.jl`, `.m` or `.do`). |
 
 Result: `DetectedArtifacts` with `script`, `artifacts`.
 
@@ -216,7 +216,7 @@ Behavior: no confirmation; read only.
 
 Errors:
 - Script '<path>' does not exist.
-- Output detection only understands Python scripts; '<path>' is not a .py file.
+- Output detection understands Python (.py), R (.R, .r), Julia (.jl), MATLAB and Octave (.m) and Stata (.do) scripts; '<path>' is none of those.
 - Script '<path>' is not visible to the IDE. (PyCharm)
 
 #### `acadus_declare_artifact`
@@ -246,7 +246,7 @@ Errors:
 
 #### `acadus_register_producer`
 
-Registers a script as a producer with its artifacts. Without explicit `artifacts` it registers every output `acadus_detect_artifacts` finds. For an existing producer id only the artifacts are merged in. `args`, `env` and `cwd` are not settable here; edit `manifest.yaml`.
+Registers a script as a producer with its artifacts. Without explicit `artifacts` it registers every output `acadus_detect_artifacts` finds. For an existing producer id only the artifacts are merged in. A Python script is written as `script:`. An R, Julia, MATLAB/Octave or Stata script is written as a `run:` block of the matching kind (`r`, `julia`, `matlab` or `octave`, `stata`), and the manifest is raised to version 2. A `.m` script is `matlab` unless the setting `acadus.languages.mPreference` is `octave`. `args`, `env` and `cwd` are not settable here; edit `manifest.yaml`.
 
 | Argument | Type | Required | Default | Meaning |
 |---|---|---|---|---|
@@ -254,7 +254,7 @@ Registers a script as a producer with its artifacts. Without explicit `artifacts
 | `producerId` | string | no | none | Producer id; defaults to the script's file name without extension. |
 | `artifacts` | ArtifactSpec[] | no | none | Artifacts to declare; omit to use the detected outputs. |
 | `inputs` | string[] | no | empty list | Input files or globs whose changes make the artifacts stale. |
-| `interpreter` | string | no | none | Interpreter path; omit to use the project's Python SDK. |
+| `interpreter` | string | no | none | Interpreter path; omit to use the project's Python SDK, or the language's usual interpreter for an R, Julia, MATLAB, Octave or Stata script. |
 
 Result: `ManifestWriteReport` with `producerId`, `createdProducer`, `addedArtifactIds`, `bindingSnippets`, `problems`.
 
