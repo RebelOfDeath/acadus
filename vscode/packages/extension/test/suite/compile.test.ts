@@ -85,7 +85,7 @@ describe('Compile Manuscript', () => {
       const notice = window.messages.find((m) => /^LaTeX compil/.test(m.message));
       assert.ok(notice);
       assert.equal(notice.severity, 'error');
-      assert.match(notice.message, /^LaTeX compilation failed\n.*acadus-no-such-class/);
+      assert.match(notice.message, /^LaTeX compilation failed\. .*acadus-no-such-class/);
       assert.ok(
         notice.buttons.some((b) => b.title === 'Show log'),
         JSON.stringify(notice.buttons),
