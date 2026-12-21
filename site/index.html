@@ -3,16 +3,60 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Acadus: from papers you read to the paper you write</title>
-<meta name="description" content="Acadus keeps the research loop in one place, in your IDE or in Claude Code: papers, ideas, code, runs and the manuscript, with every step traceable. Open source, Apache-2.0.">
+<title>Acadus</title>
+<meta name="description" content="Acadus is an open-source research tool for Claude Code, VS Code and JetBrains IDEs. It keeps papers, ideas, code, experiment runs and the LaTeX manuscript in one place, and ties every number in the paper to the run that produced it. Apache-2.0.">
 <link rel="canonical" href="https://acadus.io/">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
-<meta property="og:title" content="Acadus">
-<meta property="og:description" content="From papers you read to the paper you write, with every step traceable. Claude Code, VS Code and JetBrains IDEs.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Acadus: from papers you read to the paper you write">
+<meta property="og:description" content="Papers, ideas, code, runs and the manuscript in one place, with every number in the paper traceable to the run that produced it. Claude Code, VS Code and JetBrains IDEs.">
 <meta property="og:url" content="https://acadus.io/">
 <meta property="og:site_name" content="Acadus">
-<meta name="twitter:card" content="summary">
+<meta property="og:image" content="https://acadus.io/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="The Acadus wordmark and the line: from papers you read to the paper you write.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Acadus: from papers you read to the paper you write">
+<meta name="twitter:description" content="Papers, ideas, code, runs and the manuscript in one place, with every number in the paper traceable to the run that produced it.">
+<meta name="twitter:image" content="https://acadus.io/og.png">
+<meta name="theme-color" content="#f2efe7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#121211" media="(prefers-color-scheme: dark)">
 <link rel="alternate" type="text/plain" href="llms.txt" title="llms.txt">
+<link rel="preload" href="fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/source-serif-4.woff2" as="font" type="font/woff2" crossorigin>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "SoftwareApplication",
+      "@id": "https://acadus.io/#software",
+      "name": "Acadus",
+      "description": "An open-source research tool that keeps papers, ideas, code, experiment runs and the LaTeX manuscript in one place, and ties every number and figure in the paper to the run that produced it. It ships as a Claude Code plugin, a VS Code extension, a plugin for JetBrains IDEs and a command line.",
+      "url": "https://acadus.io/",
+      "applicationCategory": "DeveloperApplication",
+      "operatingSystem": "macOS, Linux, Windows",
+      "softwareVersion": "3.0.0",
+      "license": "https://www.apache.org/licenses/LICENSE-2.0",
+      "isAccessibleForFree": true,
+      "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+      "sameAs": ["https://github.com/RebelOfDeath/acadus"],
+      "softwareHelp": "https://acadus.io/docs/",
+      "author": { "@type": "Person", "name": "Roham Koohestani" },
+      "creator": { "@type": "Person", "name": "Roham Koohestani" }
+    },
+    {
+      "@type": "WebSite",
+      "@id": "https://acadus.io/#website",
+      "name": "Acadus",
+      "url": "https://acadus.io/",
+      "inLanguage": "en",
+      "about": { "@id": "https://acadus.io/#software" }
+    }
+  ]
+}
+</script>
 <link rel="stylesheet" href="fonts/fonts.css">
 <link rel="stylesheet" href="site.css">
 <script defer src="site.js"></script>
@@ -41,40 +85,68 @@
       <span class="line" style="--i:2">you write<em>.</em></span>
     </h1>
     <div class="hero-foot">
-      <p class="lede">Acadus keeps the entire research loop in one place, anywhere you work, from the papers you read to the ideas they shape, the code and runs that test them, and the paper that reports them. Every step stays linked to the one before it, so any number in the paper can be traced back to where it came from.</p>
+      <p class="lede">Acadus is an open-source tool for Claude Code, VS Code and JetBrains IDEs that keeps the entire research loop in one place, from the papers you read to the ideas they shape, the code and runs that test them, and the paper that reports them. Every step stays linked to the one before it, so any number in the paper can be traced back to where it came from.</p>
       <p class="hero-links"><a href="#install">Install</a><a href="docs/">Read the guide</a><a href="docs/agents/">For agents</a><a href="https://github.com/RebelOfDeath/acadus">GitHub</a></p>
-      <p class="works">Works with Claude Code, VS Code, JetBrains IDEs, Overleaf, Zotero, arXiv, Slurm and Docker, and runs Python, R, Julia, MATLAB, Stata and compiled code.</p>
     </div>
     </div>
     <div class="hero-globe">
       <canvas class="globe" aria-hidden="true"></canvas>
-      <p class="globe-hint" aria-hidden="true">Drag to turn. Click a name to read about it.</p>
+      <!-- The names on the globe, as links for the keyboard and screen readers. site.js draws the globe from this list. -->
+      <nav class="globe-links" aria-label="Stages and tools on the globe">
+        <ul>
+          <li><a data-stage href="docs/literature.html">Literature</a></li>
+          <li><a data-stage href="docs/ideas.html">Ideas</a></li>
+          <li><a data-stage href="docs/languages.html">Code</a></li>
+          <li><a data-stage href="docs/experiments.html">Runs</a></li>
+          <li><a data-stage href="docs/experiments.html#from-a-sweep-to-the-paper">Analysis</a></li>
+          <li><a data-stage href="docs/manuscript.html">Paper</a></li>
+          <li><a href="docs/ai-agents.html#claude-code">Claude Code</a></li>
+          <li><a href="docs/install.html#vs-code">VS Code</a></li>
+          <li><a href="docs/install.html#jetbrains-ides">JetBrains IDEs</a></li>
+          <li><a href="docs/overleaf.html">Overleaf</a></li>
+          <li><a href="docs/literature.html#set-it-up">Zotero</a></li>
+          <li><a href="docs/literature.html">arXiv</a></li>
+          <li><a href="docs/experiments.html#run-somewhere-else">Slurm</a></li>
+          <li><a href="docs/experiments.html#run-somewhere-else">Docker</a></li>
+          <li><a href="docs/languages.html#scripts">Python</a></li>
+          <li><a href="docs/languages.html#scripts">R</a></li>
+          <li><a href="docs/languages.html#scripts">Julia</a></li>
+          <li><a href="docs/manuscript.html#compile">LaTeX</a></li>
+        </ul>
+      </nav>
+      <button class="still" type="button" aria-label="Pause the globe" hidden>Pause</button>
     </div>
   </section>
 
   <section class="demo" id="demo" aria-label="Acadus in use">
-    <div class="hosts" role="tablist" aria-label="Where you use Acadus">
-      <button role="tab" aria-selected="true" data-host="editor">In your editor</button>
-      <button role="tab" aria-selected="false" data-host="claude" tabindex="-1">In Claude Code</button>
+    <div class="demo-top">
+      <div class="hosts" role="tablist" aria-label="Where you use Acadus">
+        <button role="tab" id="host-editor" aria-controls="demo-panel" aria-selected="true" data-host="editor">In your editor</button>
+        <button role="tab" id="host-claude" aria-controls="demo-panel" aria-selected="false" data-host="claude" tabindex="-1">In Claude Code</button>
+      </div>
+      <button class="still" type="button" aria-label="Pause the scenes" hidden>Pause</button>
     </div>
+    <div class="demo-panel" id="demo-panel" role="tabpanel" tabindex="0" aria-labelledby="host-editor scene-0">
     <div class="win" role="img" aria-label="An illustration of Acadus at work on the iris example project, in an editor or in a Claude Code session, next to the compiled paper.">
       <div class="win-title"><span class="lights" aria-hidden="true"><i></i><i></i><i></i></span><span data-title>iris-classification</span></div>
       <div class="win-main" data-main></div>
       <div class="status" data-status></div>
     </div>
-    <div class="demo-tabs" role="tablist" aria-label="Scenes">
-      <button role="tab" aria-selected="true" data-scene="0"><span class="n">1</span>A result goes stale<i></i></button>
-      <button role="tab" aria-selected="false" data-scene="1" tabindex="-1"><span class="n">2</span>Regenerate it<i></i></button>
-      <button role="tab" aria-selected="false" data-scene="2" tabindex="-1"><span class="n">3</span>Review the sentence<i></i></button>
-      <button role="tab" aria-selected="false" data-scene="3" tabindex="-1"><span class="n">4</span>Check the citations<i></i></button>
     </div>
-    <p class="demo-cap" aria-live="polite" data-cap></p>
+    <div class="demo-tabs" role="tablist" aria-label="Scenes">
+      <button role="tab" id="scene-0" aria-controls="demo-panel" aria-selected="true" data-scene="0"><span class="n">1</span>A result goes stale<i></i></button>
+      <button role="tab" id="scene-1" aria-controls="demo-panel" aria-selected="false" data-scene="1" tabindex="-1"><span class="n">2</span>Regenerate it<i></i></button>
+      <button role="tab" id="scene-2" aria-controls="demo-panel" aria-selected="false" data-scene="2" tabindex="-1"><span class="n">3</span>Review the sentence<i></i></button>
+      <button role="tab" id="scene-3" aria-controls="demo-panel" aria-selected="false" data-scene="3" tabindex="-1"><span class="n">4</span>Check the citations<i></i></button>
+    </div>
+    <p class="demo-cap" data-cap></p>
+    <p class="vh" aria-live="polite" data-said></p>
   </section>
 
   <section class="vision" id="loop" aria-label="The research loop">
     <h2 class="section-title">The research loop</h2>
     <p class="section-lede">Each stage passes its output to the next. Building, running, and analysing can each change the idea, and a finished paper usually leads to a new question.</p>
-    <div class="diagram"><svg class="loopmap" viewBox="0 0 1200 340" role="img" aria-label="Literature, ideation, implementation, experimentation, analysis, and writing in a row. Implementation, experimentation, and analysis feed back into ideation, and writing leads back to literature as new questions.">
+    <div class="diagram" role="group" aria-label="Diagram of the research loop"><svg class="loopmap" viewBox="0 0 1200 340" role="img" aria-label="Literature, ideation, implementation, experimentation, analysis, and writing in a row. Implementation, experimentation, and analysis feed back into ideation, and writing leads back to literature as new questions.">
       <defs>
         <marker id="ah" viewBox="0 0 10 10" refX="8" refY="5" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="11" orient="auto"><path d="M0 0 L10 5 L0 10 z"/></marker>
         <marker id="ahs" viewBox="0 0 10 10" refX="8" refY="5" markerUnits="userSpaceOnUse" markerWidth="13" markerHeight="13" orient="auto"><path class="sig" d="M0 0 L10 5 L0 10 z"/></marker>

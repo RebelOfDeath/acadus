@@ -4,7 +4,7 @@
    the small differences. Light or dark follows the system. */
 
 :root {
-  --paper: #f2efe7; --paper-2: #e8e4d9; --ink: #121211; --ink-2: #4d4b46; --ink-3: #85827a;
+  --paper: #f2efe7; --paper-2: #e8e4d9; --ink: #121211; --ink-2: #4d4b46; --ink-3: #625f57;
   --hair: #cdc8bb; --signal: #f2431b; --signal-ink: #b52f0e; --on-signal: #121211;
   --f-display: "Archivo", "Helvetica Neue", Helvetica, Arial, sans-serif;
   --f-text: "Source Serif 4", "Iowan Old Style", Georgia, serif;
@@ -15,7 +15,7 @@
 }
 @media (prefers-color-scheme: dark) {
   :root {
-    --paper: #121211; --paper-2: #1b1b19; --ink: #efece4; --ink-2: #b4b0a7; --ink-3: #7c7970;
+    --paper: #121211; --paper-2: #1b1b19; --ink: #efece4; --ink-2: #b4b0a7; --ink-3: #8f8c83;
     --hair: #2f2e2b; --signal: #ff5a32; --signal-ink: #ff7b58; color-scheme: dark;
   }
 }
@@ -48,8 +48,9 @@ a { color: inherit; }
 .nav .w { font: 800 1.18rem/1.02 var(--f-display); font-stretch: 68%; text-transform: uppercase; }
 .nav[aria-current="page"] { background: var(--ink); color: var(--paper); border-color: var(--ink); }
 .nav[aria-current="page"] .n { color: var(--paper); opacity: .6; }
-.rail-foot { margin-top: auto; padding: 18px 20px 0; border-top: var(--hairline); font: 500 .68rem/1.8 var(--f-mono); color: var(--ink-2); }
-.rail-foot a { text-underline-offset: 2px; }
+.rail-foot { margin-top: auto; padding: 18px 20px 0; border-top: var(--hairline); font: 500 .68rem/2.25 var(--f-mono); color: var(--ink-2); }
+.rail-foot a { text-underline-offset: 2px; padding-block: 5px; }
+.eyebrow a { padding-block: 5px; }
 
 /* Page */
 main { padding: 34px var(--pad) 120px; min-width: 0; display: grid; grid-template-columns: minmax(0, 900px) var(--toc); gap: 0 48px; align-content: start; }
@@ -65,6 +66,8 @@ main { padding: 34px var(--pad) 120px; min-width: 0; display: grid; grid-templat
 .doc h4 { font: 700 .74rem/1.2 var(--f-mono); text-transform: uppercase; letter-spacing: .08em; margin: 26px 0 8px; color: var(--ink-2); }
 .doc h2 a.anchor, .doc h3 a.anchor, .doc h4 a.anchor { text-decoration: none; color: var(--ink-3); margin-left: 8px; opacity: 0; }
 .doc h2:hover a.anchor, .doc h3:hover a.anchor, .doc h4:hover a.anchor { opacity: 1; }
+.doc a.anchor { padding: 6px 4px; }
+.doc a.anchor:focus-visible { opacity: 1; }
 .doc h1 a.anchor { display: none; }
 .doc p, .doc li { font: 400 1.12rem/1.6 var(--f-text); max-width: 68ch; }
 .doc p { margin: 0 0 .9em; }
@@ -78,7 +81,8 @@ main { padding: 34px var(--pad) 120px; min-width: 0; display: grid; grid-templat
 .doc code { font: 500 .84em/1 var(--f-mono); background: var(--paper-2); padding: 2px 4px; overflow-wrap: anywhere; }
 .doc pre { background: var(--ink); color: var(--paper); padding: 16px 18px; overflow-x: auto; margin: 0 0 1.2em; }
 .doc pre code { background: none; padding: 0; font: 400 .82rem/1.6 var(--f-mono); color: inherit; overflow-wrap: normal; }
-.doc table { width: 100%; border-collapse: collapse; margin: 6px 0 1.4em; display: block; overflow-x: auto; }
+.doc .table { margin: 6px 0 1.4em; overflow-x: auto; }
+.doc table { width: 100%; border-collapse: collapse; }
 .doc th { font: 700 .66rem/1.2 var(--f-mono); text-transform: uppercase; letter-spacing: .08em; text-align: left; padding: 8px 14px 8px 0; border-bottom: var(--rule); color: var(--ink-2); vertical-align: bottom; }
 .doc td { font: 400 .98rem/1.45 var(--f-text); padding: 10px 14px 10px 0; border-bottom: var(--hairline); vertical-align: top; }
 .doc td:first-child { font-family: var(--f-display); font-weight: 600; min-width: 9rem; }
