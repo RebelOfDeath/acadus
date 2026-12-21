@@ -22,8 +22,8 @@ const COLUMNS: Column<RunRow>[] = [
   {
     id: 'producer',
     header: 'Producer',
-    flex: 2,
-    minWidth: 96,
+    flex: 1,
+    minWidth: 80,
     render: (run) => (
       <span class="runs-producer">
         <Icon name="file-code" />
@@ -36,7 +36,7 @@ const COLUMNS: Column<RunRow>[] = [
     id: 'started',
     header: 'Started',
     flex: 2,
-    minWidth: 92,
+    minWidth: 100,
     render: (run) => run.started,
     sortValue: (run) => run.startedSort,
   },
@@ -88,6 +88,8 @@ const COLUMNS: Column<RunRow>[] = [
     header: 'Duration',
     flex: 1,
     minWidth: 72,
+    // In a sidebar of ordinary width the first three columns fit without a horizontal scroll bar.
+    minTableWidth: 380,
     align: 'end',
     render: (run) => <span class="acadus-muted">{run.duration}</span>,
     sortValue: (run) => run.durationMs,
