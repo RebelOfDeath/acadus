@@ -132,8 +132,8 @@ text is shared with PyCharm and VS Code and pinned by a hash test, so changing i
 `/acadus:status` called `acadus_list_bindings` (3 KB on iris) to report unused results, which no one asked for;
 it now calls `acadus_status` and `acadus_verify_values`, groups stale results by producer, and answers in one
 line when all is current. `/acadus:regenerate` and `/acadus:init` were shortened, use `valueChanges`, and stop
-with the install steps when the CLI is missing. `/acadus:init` lists the template names in its hint. The skill
-dropped from 106 to 98 lines and now names the Overleaf tools.
+with the install steps when the CLI is missing. `/acadus:init` lists the template names in its hint. The skill kept
+its length (104 lines) but now matches what the tools return, and names the Overleaf tools.
 
 ### 9. Pane: raw tool text and a regeneration that changes the paper silently (polish, fixed)
 
