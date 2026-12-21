@@ -33,7 +33,7 @@ the manifest bypasses that choice, and the recorded environment identity still d
 
 1. Reads the manifest and the configuration, resolves the parameters, builds the command with the producer's runner, and checks that the working directory, the script, and an explicit interpreter path exist. A failure here is reported and nothing is recorded.
 2. Takes the producer's lock (see below).
-3. Asks the environment for its identity (this starts `python`, or `uv run`, which installs the environment on first use) and reads the git state of the repository that holds the script.
+3. Asks the environment for its identity (this starts `python`, or `uv run`, which installs the environment on first use) and reads the git state of the repository that holds the script. For a producer of kind `r`, `julia`, `matlab`, `octave`, or `stata` it runs the language's version probe through the environment instead, and for a `command` producer with a `toolchain` it runs those commands (see [Other languages](#other-languages-and-builds)).
 4. Claims the run id, writes the record in `queued`, copies `acadus_helper.py` into the run directory, and starts it detached with the wrapped command. The helper writes `status.json`.
 5. Writes the record in `running`, with the helper's start time as `started_at`, and `.acadus/jobs/<run id>.json` with the scheduler's handle.
 6. In wait mode, polls the job. When it has ended, or when a later `status`, `runs`, `logs`, or `cancel` sees that it has, the run is finalized (below).
@@ -91,6 +91,55 @@ targets:
 A conda environment works the same way from the outside: `env: {kind: conda, name: exp}` runs the command
 through `conda run`.
 
+## Other languages and builds
+
+A producer of kind `r`, `julia`, `matlab`, `octave`, or `stata` runs its script with that language's interpreter, as
+the [manifest](manifest.md#the-run-block) describes. Its environment identity has the pair `<lang>=<version>` in place of
+`python=<version>`, plus `lock=<hash>` when the language's lock file exists in the code directory:
+
+| Kind | Version probe, run through the environment | Version | Lock file |
+|---|---|---|---|
+| `r` | `<interpreter> --version`, so `Rscript --version` | the number after `version`, for example `4.4.1` (older R prints it on stderr) | `renv.lock` |
+| `julia` | `<interpreter> --version` | the number after `version`, for example `1.11.2` | `Manifest.toml`, else `JuliaManifest.toml` |
+| `matlab` | `<interpreter> -batch "disp(version)"` | the last line it prints, as printed | none |
+| `octave` | `<interpreter> --version` | the number after `version`, for example `9.2.0` | none |
+| `stata` | none: Stata's version is not readable in batch mode | the run block's `interpreter_version`, else `unknown` | none |
+
+Examples of the identity string: `lock=sha256:3f...;r=4.4.1`, `julia=1.11.2;lock=sha256:9a...`, `octave=9.2.0`,
+`matlab=24.2.0.2740171 (R2024b) Update 1`, `stata=18.0`. When the version cannot be read the pair is `<lang>=unknown`, the
+record's `environment_identity.details.problem` says why, and the run goes on (a missing interpreter then fails at launch with exit code 127).
+The probe runs inside the target's environment, so `modules`, `venv`, `uv`, and `conda` apply. A `modules` environment also
+puts `modules=<list>` in the identity. A container environment keeps `image=<digest>` and probes nothing, because the image holds
+the interpreter. The Python version of the inner or outer environment does not appear for these kinds, and `env_signature` of the record has no `python_version`.
+
+Python producers and `command` producers without `toolchain` have the identity they always had, so their fingerprints did not change.
+
+A `command` producer with `build` runs it on the target, in the same working directory and environment, before the command. The
+host helper (see [Run format](run-format.md#the-host-helper)) does this, so a build runs on the remote host of an ssh or Slurm target, inside
+the container of a container target, and in the same job as the command. Its output goes to the run's stdout and stderr logs, before the
+command's. The time limit (`--timeout`) and `cancel` cover the build and the command together. `toolchain` commands run before the job starts, in
+the same environment, and are not part of the job.
+
+```sh
+acadus-exp run simulate_cargo        # cargo --version and rustc --version, then cargo build --release, then the binary
+```
+
+## Failures that the exit code does not show
+
+The host helper fails a run for two reasons that the command's exit code does not give. Both set the record's state to `failed`, add the keys
+`failure` and `failure_detail` to the record, and print the code in the `run` result's `code` and the start of its `reason`. The keys are optional
+and ignored by readers that do not know them (the schema allows keys it does not name).
+
+| `failure` | Cause | Exit code of the record | `reason` of the `run` output |
+|---|---|---|---|
+| `build-failed` | The `build` of a `command` producer exited non-zero, or could not start (127). The command did not start | the build's | `build-failed: the build exited with code N` |
+| `stata-error` | After a `stata` run that exited 0, the log has a line `r(N);` on its own, or there is no log | 1 | `stata-error: Stata stopped with r(N);` or `stata-error: Stata wrote no log (...)` |
+
+Stata in batch mode writes `<script stem>.log` in the working directory and exits 0 when the do file fails. The helper removes that file before
+the command starts, appends it to `stdout.log` after the command ends (so the log is the run's stdout, and `logs RUN` prints it), and fails the run when a
+line, after trimming whitespace, matches `^r\(\d+\);$`. A command that exits non-zero keeps its own exit code and no `failure` key. A cancelled or
+timed-out run is not checked.
+
 ## States
 
 `queued`, `running`, `finished`, `failed`, `cancelled`, `lost`: one definition, `acadus_exp.interfaces.JobState`,
@@ -99,7 +148,7 @@ which is also the lifecycle of the record, with the transitions in [Run format](
 | State | How a local job gets there |
 |---|---|
 | `finished` | exit code 0 |
-| `failed` | a nonzero exit code, including 127 for a command that cannot start and 128 plus N when a signal N killed the command (a `kill -9` of the command gives 137); a timeout (`timed_out: true`) |
+| `failed` | a nonzero exit code, including 127 for a command that cannot start and 128 plus N when a signal N killed the command (a `kill -9` of the command gives 137); a timeout (`timed_out: true`); a failed build or a Stata log with an error line ([Failures that the exit code does not show](#failures-that-the-exit-code-does-not-show)) |
 | `cancelled` | `cancel`, or Ctrl-C of `run --wait` |
 | `lost` | the helper process is gone and `status.json` has no final state (the helper was killed with SIGKILL, or the machine restarted) |
 
@@ -172,6 +221,8 @@ values.
 | Unknown producer or target, invalid parameters, missing script, missing or broken interpreter or virtual environment, missing `uv` | failure with a `code`, no record |
 | The scheduler cannot start the job | failure `submit-failed`; a record in `failed` with the reason in its `.err` |
 | Command exits nonzero | record in `failed` with the exit code; the CLI exits 1 |
+| `build` exits nonzero | record in `failed` with the build's exit code, `failure: build-failed`; the command did not run |
+| Stata log has `r(N);` or is missing | record in `failed`, exit code 1, `failure: stata-error` |
 | `--timeout S` exceeded | `failed`, `timed_out: true`, after the grace period |
 | Output not written, or written before the run started | no entry in `outputs_hash` |
 | Killed command (SIGKILL) | `failed`, exit code 137 |

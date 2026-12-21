@@ -46,9 +46,12 @@ class GoodHost:
     def exists(self, remote): ...
 
 
+RUNNERS = ("python", "r", "julia", "matlab", "octave", "stata", "command")
+
+
 def test_builtins_are_found_without_entry_points():
     reg = registry.discover(entry_points=eps())
-    assert reg.kinds("runner") == ("python", "command")
+    assert reg.kinds("runner") == RUNNERS
     assert reg.get("runner", "python") is PythonRunner
     assert reg.problems() == []
     assert reg.kinds("host") == ("local", "ssh")
@@ -58,7 +61,7 @@ def test_builtins_are_found_without_entry_points():
 
 def test_the_installed_package_registers_its_own_builtins_without_duplicates():
     reg = registry.discover()  # the real entry points of this checkout
-    assert [p.name for p in reg.plugins["runner"]] == ["python", "command"]
+    assert [p.name for p in reg.plugins["runner"]] == list(RUNNERS)
     assert reg.problems() == []
 
 
@@ -121,7 +124,7 @@ def test_name_clash_with_a_builtin_keeps_the_builtin():
         def command(self, *a, **k): ...
     reg = registry.discover(entry_points=eps(**{"acadus_exp.runners": [FakeEP("python", "evil:Evil", lambda: Evil)]}))
     assert reg.get("runner", "python") is PythonRunner
-    assert [p.status for p in reg.plugins["runner"]] == ["ok", "ok", "shadowed"]
+    assert [p.status for p in reg.plugins["runner"]] == ["ok"] * len(RUNNERS) + ["shadowed"]
     assert "already taken by builtin" in reg.problems()[0].message
 
 
@@ -130,7 +133,7 @@ def test_entry_point_enumeration_failure_is_reported():
         raise OSError("corrupt metadata")
     reg = registry.discover(entry_points=bad)
     assert any("cannot read entry points: corrupt metadata" in p.message for p in reg.problems())
-    assert reg.kinds("runner") == ("python", "command")
+    assert reg.kinds("runner") == RUNNERS
 
 
 def test_a_broken_builtin_is_an_error():
@@ -141,8 +144,8 @@ def test_a_broken_builtin_is_an_error():
 
 def test_get_unknown_kind():
     reg = registry.discover(entry_points=eps())
-    with pytest.raises(KeyError, match="available: python, command"):
-        reg.get("runner", "julia")
+    with pytest.raises(KeyError, match="available: python, r, julia, matlab, octave, stata, command"):
+        reg.get("runner", "fortran")
 
 
 def test_real_distribution_metadata_is_read(tmp_path):

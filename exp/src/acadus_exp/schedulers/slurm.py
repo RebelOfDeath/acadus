@@ -58,7 +58,7 @@ from typing import ClassVar
 
 from ..hosts.ssh import ENV_NAME, quote_arg, quote_path
 from ..interfaces import API_VERSION, HostError, HostPath, JobError, JobHandle, JobSpec, JobState, JobStatus
-from .direct import HELPER_NAME, HELPER_SOURCE, DirectScheduler
+from .direct import HELPER_NAME, HELPER_SOURCE, DirectScheduler, job_options, with_setup
 
 def _pause(seconds: float) -> None:
     time.sleep(seconds)
@@ -195,16 +195,9 @@ def directives(options: Mapping, job: JobSpec, run_dir: str, grace: float, *, ar
 
 def helper_argv(job: JobSpec, *, run_dir: str, code_dir: str, cwd: str, python: str, helper: str, grace: float) -> list[str]:
     """The helper's command line: `python helper --run-dir ... -- <job command>`, with the setup lines in front of the command."""
-    argv = list(job.command.argv)
-    if job.setup:
-        script = "set -e\n" + "\n".join(job.setup) + '\nexec "$@"'
-        argv = ["bash", "-c", script, "acadus", *argv]
+    argv = with_setup(job.command.argv, job.setup)
     out: list[str] = [python, HostPath(helper), "--run-dir", HostPath(run_dir), "--cwd", HostPath(cwd), "--root", HostPath(code_dir),
-                      "--grace", f"{grace:g}"]
-    for art_id, path in job.artifacts:
-        out += ["--artifact", f"{art_id}={path}"]
-    if job.timeout:
-        out += ["--timeout", f"{job.timeout:g}"]
+                      "--grace", f"{grace:g}", *job_options(job)]
     return [*out, "--", *argv]
 
 

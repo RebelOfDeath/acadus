@@ -124,3 +124,17 @@ def test_identity_helpers_and_system_detection():
     assert module_system("Modules based on Lua: Version 8.7") == "lmod"
     assert module_system("Modules Release 5.2.0 (2022-10-30)") == "environment-modules"
     assert module_system("???") == "unknown"
+
+
+def test_modules_identity_is_the_module_part_alone_and_names_the_language_of_the_record():
+    ident = dict(make().modules_identity())
+    assert ident["modules"] == "StdEnv,acadus-test/1.0" and "interpreter_version" not in ident and ident["module_system"] == "lmod"
+    ident["interpreter_version"] = "4.4.1"
+    rec = identity_record("modules", ident, "r")
+    assert rec["identity"] == "modules=StdEnv,acadus-test/1.0;r=4.4.1"
+    assert identity_record("modules", {"modules": "x"}, "julia")["details"]["problem"] == "the Julia version could not be determined"
+
+
+def test_modules_identity_still_checks_that_the_requested_modules_loaded():
+    with pytest.raises(AcadusExpPluginError, match="not in `module list`"):
+        make(FakeHost(listing="StdEnv\n"), load=("gcc/12",)).modules_identity()

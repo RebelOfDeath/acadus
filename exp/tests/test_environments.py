@@ -139,3 +139,20 @@ def test_uv_missing_from_path_is_an_error(tmp_path, monkeypatch):
     with pytest.raises(AcadusExpPluginError, match="uv is not available"):
         e.identity()
     assert e.check()[0]["status"] == "failed"
+
+
+def test_identity_record_names_the_language_and_adds_toolchain_pairs():
+    ident = {"interpreter_version": "4.4.1", "lockfile_hash": "sha256:" + "b" * 64, "tool2": "rustc 1.80.0", "tool1": "cargo 1.80.0", "lock_source": "renv.lock"}
+    rec = identity_record("bare", ident, "r")
+    assert rec["identity"] == f"lock=sha256:{'b' * 64};r=4.4.1;tool1=cargo 1.80.0;tool2=rustc 1.80.0"
+    assert rec["details"] == {"lock_source": "renv.lock"}
+    assert identity_record("bare", {"interpreter_version": "3.12.4"})["identity"] == "python=3.12.4"  # python producers: as before
+    assert identity_record("bare", {})["identity"] == "python=unknown"
+    assert identity_record("bare", {}, "matlab")["identity"] == "matlab=unknown"
+    assert identity_record("bare", {}, "stata")["details"]["problem"] == "the Stata version could not be determined"
+
+
+def test_a_container_keeps_its_image_identity_for_every_language():
+    ident = {"image_digest": "sha256:" + "c" * 64, "image": "julia:1.11"}
+    for lang in ("python", "julia", "r"):
+        assert identity_record("docker", ident, lang)["identity"] == f"image=sha256:{'c' * 64}"

@@ -202,7 +202,7 @@ A failure before a run exists has no run id and a stable `code`: `unknown-produc
 `invalid-producer`, `unknown-target`, `invalid-target` (with `problems`), `invalid-params` (with
 `problems`), `invalid-timeout`, `runner-error`, `cwd-missing`, `script-missing`, `interpreter-missing`,
 `environment-error`, `not-available` (a scheduler or environment that is not built),
-`lock-held` (with `holder`), and `submit-failed`. An ssh target adds `host-unreachable`, `auth-failed`,
+`lock-held` (with `holder`), and `submit-failed`. A run that started and then failed for one of the two reasons that its exit code does not show has the `code` `build-failed` (the `build` of a `command` producer failed) or `stata-error` (the Stata log has an `r(N);` line or is missing), with `state: failed` and the run's summary; see [Running a producer](running.md#failures-that-the-exit-code-does-not-show). An ssh target adds `host-unreachable`, `auth-failed`,
 `host-key`, `ssh-missing`, and `host-error` (a connection failure, with ssh's own message), `helper-python` (the
 host's Python is missing or older than 3.8), `sync-failed` (the code on the host differs from the local files, or a
 copy failed), `sync-lock-held` (another sync into the same work directory did not finish in 300 s), and

@@ -249,3 +249,106 @@ def test_detach_closes_the_standard_streams(py, tmp_path):
     while time.time() < deadline and status(tmp_path / "run")["state"] == "running":
         time.sleep(0.05)
     assert status(tmp_path / "run")["state"] == "cancelled"  # the handler was in place when the pid was printed
+
+
+# --- build and Stata log -----------------------------------------------------------------------------
+
+def build_args(*argv):
+    return ["--build", json.dumps(list(argv))]
+
+
+def test_a_build_runs_first_in_the_same_directory_and_environment(py, tmp_path):
+    r = helper(py, "--run-dir", "run", "--cwd", str(tmp_path), "--env", "WHO=me", *build_args(
+        sys.executable, "-c", "import os;open('built.txt','w').write(os.environ['WHO']);print('building')"), "--",
+        sys.executable, "-c", "import os;print(open('built.txt').read(), os.getcwd())", cwd=tmp_path)
+    assert r.returncode == 0, r.stderr
+    s = status(tmp_path / "run")
+    assert s["state"] == "finished" and s["build"][0] == sys.executable and [h["state"] for h in s["state_history"]] == ["running", "finished"]
+    out = (tmp_path / "run" / "stdout.log").read_text().splitlines()
+    assert out[0] == "building" and out[1].startswith("me ") and "failure" not in s
+    assert s["stdout_hash"] == fp.hash_file(tmp_path / "run" / "stdout.log")
+
+
+def test_a_failing_build_ends_the_run_and_the_command_never_starts(py, tmp_path):
+    r = helper(py, "--run-dir", "run", "--cwd", str(tmp_path), *build_args(
+        sys.executable, "-c", "import sys;print('log');print('boom',file=sys.stderr);sys.exit(4)"), "--",
+        sys.executable, "-c", "open('ran.txt','w')", cwd=tmp_path)
+    assert r.returncode == 4
+    s = status(tmp_path / "run")
+    assert s["state"] == "failed" and s["exit_code"] == 4 and s["failure"] == "build-failed" and "code 4" in s["error"]
+    assert not (tmp_path / "ran.txt").exists()
+    assert (tmp_path / "run" / "stdout.log").read_text() == "log\n" and (tmp_path / "run" / "stderr.log").read_text() == "boom\n"
+
+
+def test_a_build_that_cannot_start_is_a_build_failure(py, tmp_path):
+    r = helper(py, "--run-dir", "run", "--cwd", str(tmp_path), *build_args("/nonexistent/tool"), "--", sys.executable, "-c", "pass", cwd=tmp_path)
+    s = status(tmp_path / "run")
+    assert r.returncode == 127 and s["state"] == "failed" and s["failure"] == "build-failed"
+
+
+def test_a_bad_build_option_is_refused(py, tmp_path):
+    r = helper(py, "--run-dir", "run", "--build", "not json", "--", sys.executable, "-c", "pass", cwd=tmp_path)
+    assert r.returncode == 2 and "--build wants a JSON list" in r.stderr
+
+
+def test_the_time_limit_covers_the_build(py, tmp_path):
+    r = helper(py, "--run-dir", "run", "--cwd", str(tmp_path), "--timeout", "0.5", "--grace", "1", *build_args(sys.executable, "-c", "import time;time.sleep(30)"),
+               "--", sys.executable, "-c", "open('ran.txt','w')", cwd=tmp_path)
+    s = status(tmp_path / "run")
+    assert s["state"] == "failed" and s["timed_out"] is True and "failure" not in s and not (tmp_path / "ran.txt").exists()
+    assert r.returncode != 0
+
+
+def test_a_cancel_during_the_build_cancels_the_run(py, tmp_path):
+    proc = subprocess.Popen([py, str(HELPER), "--run-dir", "run", "--cwd", str(tmp_path), "--grace", "1", *build_args(sys.executable, "-c", "import time;time.sleep(30)"),
+                             "--", sys.executable, "-c", "open('ran.txt','w')"], cwd=tmp_path)
+    for _ in range(100):
+        if (tmp_path / "run" / "status.json").exists():
+            break
+        time.sleep(0.05)
+    proc.send_signal(signal.SIGTERM)
+    proc.wait(timeout=30)
+    s = status(tmp_path / "run")
+    assert s["state"] == "cancelled" and "failure" not in s and not (tmp_path / "ran.txt").exists()
+
+
+STATA_FAKE = "import sys;open('main.log','w').write(sys.argv[1])"
+
+
+def test_a_stata_error_line_fails_a_command_that_exited_zero(py, tmp_path):
+    r = helper(py, "--run-dir", "run", "--cwd", str(tmp_path), "--stata-log", "main.log", "--", sys.executable, "-c", STATA_FAKE, ". do\nr(198);\n", cwd=tmp_path)
+    s = status(tmp_path / "run")
+    assert r.returncode == 1 and s["state"] == "failed" and s["exit_code"] == 1 and s["failure"] == "stata-error" and s["error"] == "Stata stopped with r(198);"
+    assert (tmp_path / "run" / "stdout.log").read_text() == ". do\nr(198);\n" and s["stdout_hash"] == fp.hash_file(tmp_path / "run" / "stdout.log")
+
+
+def test_a_clean_stata_log_becomes_the_stdout(py, tmp_path):
+    r = helper(py, "--run-dir", "run", "--cwd", str(tmp_path), "--stata-log", "main.log", "--", sys.executable, "-c", STATA_FAKE, "all good\nr(1) is text\n", cwd=tmp_path)
+    s = status(tmp_path / "run")
+    assert r.returncode == 0 and s["state"] == "finished" and "failure" not in s
+    assert (tmp_path / "run" / "stdout.log").read_text() == "all good\nr(1) is text\n"
+
+
+def test_stata_error_lines_must_stand_alone(py, tmp_path):
+    for text, state in (("r(7);", "failed"), ("  r(7);  \r\n", "failed"), ("x r(7);\n", "finished"), ("r(7); more\n", "finished"), ("r(a);\n", "finished"), ("r();\n", "finished")):
+        helper(py, "--run-dir", "run", "--cwd", str(tmp_path), "--stata-log", "main.log", "--", sys.executable, "-c", STATA_FAKE, text, cwd=tmp_path)
+        assert status(tmp_path / "run")["state"] == state, text
+        shutil.rmtree(tmp_path / "run")
+
+
+def test_a_missing_stata_log_fails_a_command_that_exited_zero(py, tmp_path):
+    r = helper(py, "--run-dir", "run", "--cwd", str(tmp_path), "--stata-log", "main.log", "--", sys.executable, "-c", "pass", cwd=tmp_path)
+    s = status(tmp_path / "run")
+    assert r.returncode == 1 and s["failure"] == "stata-error" and "wrote no log" in s["error"]
+
+
+def test_the_exit_code_of_a_failed_command_stands_when_there_is_a_stata_log(py, tmp_path):
+    r = helper(py, "--run-dir", "run", "--cwd", str(tmp_path), "--stata-log", "main.log", "--", sys.executable, "-c", STATA_FAKE + ";sys.exit(9)", "partial\n", cwd=tmp_path)
+    s = status(tmp_path / "run")
+    assert r.returncode == 9 and s["exit_code"] == 9 and "failure" not in s and (tmp_path / "run" / "stdout.log").read_text() == "partial\n"
+
+
+def test_an_old_log_is_removed_before_the_command_starts(py, tmp_path):
+    (tmp_path / "main.log").write_text("r(1);\n")
+    r = helper(py, "--run-dir", "run", "--cwd", str(tmp_path), "--stata-log", "main.log", "--", sys.executable, "-c", "import os;open('seen.txt','w').write(str(os.path.exists('main.log')));open('main.log','w').write('fresh\\n')", cwd=tmp_path)
+    assert r.returncode == 0 and (tmp_path / "seen.txt").read_text() == "False"

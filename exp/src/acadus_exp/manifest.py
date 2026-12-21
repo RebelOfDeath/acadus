@@ -22,7 +22,10 @@ from .problems import Problem
 
 MANIFEST_RELPATH = Path(".acadus") / "manifest.yaml"
 SUPPORTED_VERSIONS = (1, 2)
-BUILTIN_RUNNER_KINDS = ("python", "command")
+LANGUAGE_KINDS = ("r", "julia", "matlab", "octave", "stata")  # script kinds besides python
+SCRIPT_KINDS = ("python", *LANGUAGE_KINDS)  # the kinds whose run block has a `script`
+ENV_ONLY_KINDS = ("matlab", "stata")  # parameters reach the script through the environment only
+BUILTIN_RUNNER_KINDS = ("python", *LANGUAGE_KINDS, "command")
 PARAM_TYPES = ("int", "float", "str", "bool")
 PARAMS_STYLES = ("args", "env", "both")
 DEFAULT_PARAMS_STYLE = "both"
@@ -81,12 +84,20 @@ class ParamDecl:
     description: str | None = None
 
 
+def _listed(value: Any) -> Any:
+    """Tuples (also nested) as lists, for the JSON and YAML forms."""
+    return [_listed(x) for x in value] if isinstance(value, tuple) else value
+
+
 @dataclass(frozen=True)
 class RunSpec:
     """How a producer runs. `options` holds the kind's fields.
 
     `python`: `script`, `interpreter` (default `project`), `args`.
-    `command`: `argv` (a list) or `shell` (a string run with `bash -c`).
+    `r`, `julia`, `matlab`, `octave`, `stata`: `script`, `interpreter` (optional, the runner has a default), `args`;
+    `stata` also takes `interpreter_version`.
+    `command`: `argv` (a list) or `shell` (a string run with `bash -c`), and optionally `build` (an argv list or a
+    shell string) and `toolchain` (a list of argv lists).
     A kind added by a runner plugin keeps its fields in `options` unchecked.
     """
 
@@ -94,7 +105,7 @@ class RunSpec:
     options: Mapping[str, Any] = field(default_factory=dict)
 
     def to_dict(self) -> dict:
-        return {"kind": self.kind, **{k: (list(v) if isinstance(v, tuple) else v) for k, v in self.options.items()}}
+        return {"kind": self.kind, **{k: _listed(v) for k, v in self.options.items()}}
 
 
 @dataclass(frozen=True)
@@ -114,7 +125,7 @@ class Producer:
     # The v1 view of a Python producer, which the plugin's model exposes.
     @property
     def script(self) -> str | None:
-        return self.run.options.get("script") if self.run.kind == "python" else None
+        return self.run.options.get("script") if self.run.kind in SCRIPT_KINDS else None
 
     @property
     def interpreter(self) -> str:
@@ -122,7 +133,7 @@ class Producer:
 
     @property
     def args(self) -> tuple[str, ...]:
-        return tuple(self.run.options.get("args", ())) if self.run.kind == "python" else ()
+        return tuple(self.run.options.get("args", ())) if self.run.kind in SCRIPT_KINDS else ()
 
 
 @dataclass
@@ -454,6 +465,8 @@ def _parse_run(raw: Any, pid: str, ctx: _Ctx, runner_kinds: tuple[str, ...]) -> 
     rest = {str(k): v for k, v in raw.items() if k != "kind"}
     if kind == "python":
         return _parse_python_run(rest, pid, ctx)
+    if kind in LANGUAGE_KINDS:
+        return _parse_language_run(kind, rest, pid, ctx)
     if kind == "command":
         return _parse_command_run(rest, pid, ctx)
     return RunSpec(kind, rest)  # a runner plugin's kind: its fields are its own
@@ -492,12 +505,75 @@ def _parse_python_run(rest: dict, pid: str, ctx: _Ctx) -> RunSpec | None:
     return RunSpec("python", {"script": script, "interpreter": interpreter, "args": tuple(args)})
 
 
+def _parse_language_run(kind: str, rest: dict, pid: str, ctx: _Ctx) -> RunSpec | None:
+    """`r`, `julia`, `matlab`, `octave`, and `stata`: a script, an optional interpreter (the runner has a default), and arguments."""
+    known = ("script", "interpreter", "args") + (("interpreter_version",) if kind == "stata" else ())
+    if not _check_fields(rest, known, kind, pid, ctx):
+        return None
+    script = rest.get("script")
+    if not isinstance(script, str) or not script:
+        ctx.add(f"'run' in producer '{pid}' missing 'script'", scope=pid, field_="run.script")
+        return None
+    options: dict[str, Any] = {"script": script}
+    for key in ("interpreter", "interpreter_version"):
+        if key in rest:
+            if not isinstance(rest[key], str) or not rest[key]:
+                ctx.add(f"'{key}' in 'run' of producer '{pid}' must be a non-empty string", scope=pid, field_=f"run.{key}")
+                return None
+            options[key] = rest[key]
+    args = _strict_str_list(rest.get("args", []), "args in 'run'", pid, "run.args", ctx)
+    if args is None:
+        return None
+    if kind == "matlab" and args:
+        ctx.add(f"'run' of kind 'matlab' in producer '{pid}' cannot pass 'args' (the command line is `matlab -batch \"run('<script>')\"`); "
+                f"declare 'params' and read them from the environment", scope=pid, field_="run.args")
+        return None
+    options["args"] = tuple(args)
+    return RunSpec(kind, options)
+
+
+def _parse_build(raw: Any, pid: str, ctx: _Ctx) -> tuple[str, ...] | str | None:
+    """`build` of a command run: an argv list (not empty, first item not empty) or a shell string (not blank)."""
+    if isinstance(raw, str):
+        if not raw.strip():
+            ctx.add(f"'build' in 'run' of producer '{pid}' must not be blank", scope=pid, field_="run.build")
+            return None
+        return raw
+    argv = _strict_str_list(raw, "build in 'run'", pid, "run.build", ctx) if isinstance(raw, list) else None
+    if argv is None:
+        if not isinstance(raw, list):
+            ctx.add(f"'build' in 'run' of producer '{pid}' must be a list of strings or a shell string", scope=pid, field_="run.build")
+        return None
+    if not argv or not argv[0]:
+        ctx.add(f"'build' in 'run' of producer '{pid}' must not be empty", scope=pid, field_="run.build")
+        return None
+    return tuple(argv)
+
+
+def _parse_toolchain(raw: Any, pid: str, ctx: _Ctx) -> tuple[tuple[str, ...], ...] | None:
+    """`toolchain` of a command run: a list of argv lists, each printing a version line."""
+    if not isinstance(raw, list) or not all(isinstance(x, list) for x in raw):
+        ctx.add(f"'toolchain' in 'run' of producer '{pid}' must be a list of argv lists", scope=pid, field_="run.toolchain")
+        return None
+    out = []
+    for i, entry in enumerate(raw):
+        argv = _strict_str_list(entry, f"toolchain entry {i + 1} in 'run'", pid, "run.toolchain", ctx)
+        if argv is None:
+            return None
+        if not argv or not argv[0]:
+            ctx.add(f"toolchain entry {i + 1} in 'run' of producer '{pid}' must not be empty", scope=pid, field_="run.toolchain")
+            return None
+        out.append(tuple(argv))
+    return tuple(out)
+
+
 def _parse_command_run(rest: dict, pid: str, ctx: _Ctx) -> RunSpec | None:
-    if not _check_fields(rest, ("argv", "shell"), "command", pid, ctx):
+    if not _check_fields(rest, ("argv", "shell", "build", "toolchain"), "command", pid, ctx):
         return None
     if ("argv" in rest) == ("shell" in rest):
         ctx.add(f"'run' of kind 'command' in producer '{pid}' needs exactly one of 'argv' and 'shell'", scope=pid, field_="run")
         return None
+    options: dict[str, Any] = {}
     if "argv" in rest:
         argv = _strict_str_list(rest["argv"], "argv in 'run'", pid, "run.argv", ctx)
         if argv is None:
@@ -505,12 +581,24 @@ def _parse_command_run(rest: dict, pid: str, ctx: _Ctx) -> RunSpec | None:
         if not argv or not argv[0]:
             ctx.add(f"'argv' in 'run' of producer '{pid}' must not be empty", scope=pid, field_="run.argv")
             return None
-        return RunSpec("command", {"argv": tuple(argv)})
-    shell = rest["shell"]
-    if not isinstance(shell, str) or not shell.strip():
-        ctx.add(f"'shell' in 'run' of producer '{pid}' must be a non-empty string", scope=pid, field_="run.shell")
-        return None
-    return RunSpec("command", {"shell": shell})
+        options["argv"] = tuple(argv)
+    else:
+        shell = rest["shell"]
+        if not isinstance(shell, str) or not shell.strip():
+            ctx.add(f"'shell' in 'run' of producer '{pid}' must be a non-empty string", scope=pid, field_="run.shell")
+            return None
+        options["shell"] = shell
+    if "build" in rest:
+        build = _parse_build(rest["build"], pid, ctx)
+        if build is None:
+            return None
+        options["build"] = build
+    if "toolchain" in rest:
+        toolchain = _parse_toolchain(rest["toolchain"], pid, ctx)
+        if toolchain is None:
+            return None
+        options["toolchain"] = toolchain
+    return RunSpec("command", options)
 
 
 def _parse_producer_v2(map_: dict, pid: str, ctx: _Ctx, runner_kinds: tuple[str, ...]) -> Producer | None:
@@ -550,9 +638,12 @@ def _parse_producer_v2(map_: dict, pid: str, ctx: _Ctx, runner_kinds: tuple[str,
     if "target" in map_ and (not isinstance(target, str) or not target):
         ctx.add(f"'target' in producer '{pid}' must be a non-empty string", scope=pid, field_="target")
         return None
-    style = map_.get("params_style", DEFAULT_PARAMS_STYLE)
+    style = map_.get("params_style", "env" if run.kind in ENV_ONLY_KINDS else DEFAULT_PARAMS_STYLE)
     if style not in PARAMS_STYLES:
         ctx.add(f"'params_style' in producer '{pid}' has invalid value: {kstr(style)} (expected one of {', '.join(PARAMS_STYLES)})", scope=pid, field_="params_style")
+        return None
+    if run.kind in ENV_ONLY_KINDS and style != "env":
+        ctx.add(f"'params_style' in producer '{pid}' is '{style}', but kind '{run.kind}' passes parameters through the environment only (use 'env' or leave it out)", scope=pid, field_="params_style")
         return None
     if not PRODUCER_ID.fullmatch(pid):
         ctx.add(f"Producer id '{pid}' has characters other than letters, digits, and underscores", severity="warning", scope=pid, field_="id")
