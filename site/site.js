@@ -93,10 +93,9 @@
     if (fresh) add(fresh, 0.78, 0.95);
     if (signal) add(signal, 0.92, 1);
   }
-  function drawMap() {
+  function drawMap(r) {
     if (!mapParts.length) return;
     const vh = innerHeight;
-    const r = map.getBoundingClientRect();
     // 0 when the diagram's top reaches 90% of the screen height, 1 when it reaches 30%.
     const p = Math.min(1, Math.max(0, (vh * 0.9 - r.top) / (vh * 0.6)));
     for (const part of mapParts) {
@@ -115,24 +114,35 @@
 
   // Scroll-linked values: the hero's drift, the ring, and the active step.
   let ticking = false;
+  // Every position is read first and every style written after, so a frame forces one layout at most.
   function frame() {
     ticking = false;
     const vh = innerHeight;
-    root.style.setProperty("--squeeze", Math.min(1, scrollY / vh).toFixed(3));
     const r = loop.getBoundingClientRect();
-    const span = r.height - vh;
-    loop.style.setProperty("--loop", Math.min(1, Math.max(0, -r.top / (span > 0 ? span : 1))).toFixed(4));
+    const mapRect = map ? map.getBoundingClientRect() : null;
     let best = 0, bestDist = Infinity;
     steps.forEach((s, k) => {
       const b = s.getBoundingClientRect();
       const d = Math.abs(b.top + b.height / 2 - vh / 2);
       if (d < bestDist) { bestDist = d; best = k; }
     });
+    if (!reduced) root.style.setProperty("--squeeze", Math.min(1, scrollY / vh).toFixed(3));
+    const span = r.height - vh;
+    loop.style.setProperty("--loop", Math.min(1, Math.max(0, -r.top / (span > 0 ? span : 1))).toFixed(4));
     setStage(best);
-    drawMap();
+    drawMap(mapRect);
   }
-  addEventListener("scroll", () => { if (!ticking) { ticking = true; requestAnimationFrame(frame); } }, { passive: true });
-  addEventListener("resize", frame);
+  const schedule = () => { if (!ticking) { ticking = true; requestAnimationFrame(frame); } };
+  addEventListener("scroll", schedule, { passive: true });
+  // On a narrow screen the loop diagram scrolls sideways; then it takes the focus, so the keyboard can scroll it.
+  const diagram = document.querySelector(".diagram");
+  const fitDiagram = () => {
+    if (!diagram) return;
+    const scrolls = diagram.scrollWidth > diagram.clientWidth + 1;
+    if (scrolls) diagram.tabIndex = 0; else diagram.removeAttribute("tabindex");
+  };
+  addEventListener("resize", () => { fitDiagram(); schedule(); });
+  fitDiagram();
   // ?at=<fraction> jumps to that point of the page, for screenshots and review.
   const at = parseFloat(new URLSearchParams(location.search).get("at"));
   if (at >= 0 && at <= 1) { root.style.scrollBehavior = "auto"; scrollTo(0, at * (root.scrollHeight - innerHeight)); }
@@ -142,7 +152,10 @@
 // The globe beside the hero: a turning sphere of points with the stages of the research loop and the
 // tools Acadus works with. Every few seconds a red line traces a number in the paper back through the
 // run, the code and the idea to the literature, which is what Acadus keeps linked. Drag to turn it;
-// click a name to open its page in the guide. With reduced motion it stands still.
+// click a name to open its page in the guide. The names come from the list of links beside the canvas,
+// which is also the way in for the keyboard and screen readers: it takes one Tab stop, the arrow keys
+// move between names, and the globe turns to show the focused one. The Pause button stops the motion,
+// and with reduced motion it stands still.
 (() => {
   const canvas = document.querySelector(".globe");
   if (!canvas || !canvas.getContext) return;
@@ -150,16 +163,10 @@
   const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const TAU = Math.PI * 2;
 
-  const STAGES = [
-    ["Literature", "docs/literature.html"], ["Ideas", "docs/ideas.html"], ["Code", "docs/languages.html"],
-    ["Runs", "docs/experiments.html"], ["Analysis", "docs/experiments.html"], ["Paper", "docs/manuscript.html"],
-  ];
-  const TOOLS = [
-    ["Claude Code", "docs/ai-agents.html"], ["VS Code", "docs/install.html"], ["JetBrains IDEs", "docs/install.html"],
-    ["Overleaf", "docs/overleaf.html"], ["Zotero", "docs/literature.html"], ["arXiv", "docs/literature.html"],
-    ["Slurm", "docs/experiments.html"], ["Docker", "docs/experiments.html"], ["Python", "docs/languages.html"],
-    ["R", "docs/languages.html"], ["Julia", "docs/languages.html"], ["LaTeX", "docs/manuscript.html"],
-  ];
+  const links = [...document.querySelectorAll(".globe-links a")];
+  const pair = (a) => [a.textContent.trim(), a.getAttribute("href")];
+  const STAGES = links.filter((a) => a.hasAttribute("data-stage")).map(pair);
+  const TOOLS = links.filter((a) => !a.hasAttribute("data-stage")).map(pair);
   // The trace: from the paper back to where its numbers came from.
   const TRACE = ["Paper", "Analysis", "Runs", "Code", "Ideas", "Literature"];
 
@@ -212,7 +219,7 @@
     R = Math.min(W * 0.32, (H - 30) * 0.42); cx = W / 2; cy = (H - 24) / 2;
   };
 
-  let yaw = 0.4, pitch = -0.32, spin = 0.00011;
+  let yaw = 0.4, pitch = -0.32, spin = 0.00011, paused = false, turnTo = null;
   const project = (v) => {
     const cy_ = Math.cos(yaw), sy = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch);
     const x = v[0] * cy_ + v[2] * sy, z0 = -v[0] * sy + v[2] * cy_;
@@ -290,12 +297,21 @@
   let visible = true, last = 0, raf = 0, dragging = false;
   const tick = (time) => {
     raf = 0;
-    if (!dragging && !reduced) yaw += spin * Math.min(64, time - (last || time));
+    const dt = Math.min(64, time - (last || time));
+    if (turnTo !== null) {
+      // Turn the shortest way to the focused name, then stop.
+      const d = Math.atan2(Math.sin(turnTo - yaw), Math.cos(turnTo - yaw));
+      yaw += Math.abs(d) < 0.01 ? d : d * Math.min(1, dt / 120);
+      if (Math.abs(d) < 0.01) turnTo = null;
+    } else if (!dragging && !paused && !reduced) yaw += spin * dt;
     last = time;
-    draw(time);
-    if (visible && !reduced && !document.hidden) raf = requestAnimationFrame(tick);
+    draw(paused && stoppedAt ? stoppedAt : time);
+    const moving = turnTo !== null || (!paused && !reduced);
+    if (visible && moving && !document.hidden) raf = requestAnimationFrame(tick);
   };
+  let stoppedAt = 0;
   const start = () => { if (!raf) { last = 0; raf = requestAnimationFrame(tick); } };
+  const redraw = () => { if (!raf) draw(paused && stoppedAt ? stoppedAt : performance.now()); };
   new IntersectionObserver(([e]) => { visible = e.isIntersecting; if (visible) start(); }).observe(canvas);
   document.addEventListener("visibilitychange", () => { if (!document.hidden) start(); });
   new ResizeObserver(() => { resize(); draw(performance.now()); }).observe(canvas);
@@ -323,11 +339,11 @@
       if (Math.abs(dx) + Math.abs(dy) > 3) moved = true;
       yaw += dx * 0.006; pitch = Math.max(-1.1, Math.min(1.1, pitch + dy * 0.004));
       downX = e.clientX; downY = e.clientY;
-      if (reduced) draw(performance.now());
+      redraw();
       return;
     }
     const n = at(e);
-    if (n !== hover) { hover = n; canvas.classList.toggle("over", !!n); if (reduced) draw(performance.now()); }
+    if (n !== hover) { hover = n; canvas.classList.toggle("over", !!n); redraw(); }
   });
   const end = (e) => {
     if (!dragging) return;
@@ -336,7 +352,44 @@
   };
   canvas.addEventListener("pointerup", end);
   canvas.addEventListener("pointercancel", () => { dragging = false; canvas.classList.remove("dragging"); });
-  canvas.addEventListener("pointerleave", () => { if (!dragging && hover) { hover = null; canvas.classList.remove("over"); } });
+  canvas.addEventListener("pointerleave", () => { if (!dragging && hover) { hover = null; canvas.classList.remove("over"); redraw(); } });
+
+  // Keyboard: one Tab stop for the list, arrow keys, Home and End move between the names.
+  let focusAt = 0;
+  links.forEach((a, i) => {
+    a.tabIndex = i === 0 ? 0 : -1;
+    a.dataset.hint = `${i + 1} of ${links.length}. Arrow keys for the others.`;
+    a.addEventListener("focus", () => {
+      links[focusAt].tabIndex = -1; focusAt = i; a.tabIndex = 0;
+      hover = byName[a.textContent.trim()] || null;
+      if (hover) {
+        // The yaw that puts this name at the front of the globe.
+        turnTo = Math.atan2(-hover.v[0], hover.v[2]);
+        if (reduced) { yaw = turnTo; turnTo = null; redraw(); } else start();
+      }
+    });
+    a.addEventListener("blur", () => { hover = null; redraw(); });
+    a.addEventListener("keydown", (e) => {
+      const k = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
+      let j = null;
+      if (k) j = (i + k + links.length) % links.length;
+      if (e.key === "Home") j = 0;
+      if (e.key === "End") j = links.length - 1;
+      if (j !== null) { e.preventDefault(); links[j].focus(); }
+    });
+  });
+
+  // Pause: the globe moves for longer than five seconds, so it can be stopped (WCAG 2.2.2).
+  const still = document.querySelector(".hero-globe .still");
+  if (still && !reduced) {
+    still.hidden = false;
+    still.addEventListener("click", () => {
+      paused = !paused;
+      still.textContent = paused ? "Play" : "Pause";
+      still.setAttribute("aria-label", paused ? "Play the globe" : "Pause the globe");
+      if (paused) stoppedAt = performance.now(); else { stoppedAt = 0; start(); }
+    });
+  }
 })();
 
 // The install panel: one tab per place you work, arrow keys move between tabs, and every command
@@ -380,12 +433,15 @@
 // the compiled paper. Four scenes play in turn while the window is on screen: a result goes stale, it is
 // regenerated, the sentence around the new number is reviewed, and the bibliography is checked. The
 // numbers are the iris example's at 200 and 40 epochs. With reduced motion each scene shows its end state.
+// Choosing a scene or pressing Pause stops the autoplay. Screen readers hear a scene's summary once, when
+// someone picks it, and not every step of it.
 (() => {
   const demo = document.querySelector(".demo");
   if (!demo) return;
   const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const q = (s) => demo.querySelector(s);
   const mainEl = q("[data-main]"), statusEl = q("[data-status]"), titleEl = q("[data-title]"), capEl = q("[data-cap]");
+  const winEl = q(".win"), panelEl = q("#demo-panel"), saidEl = q("[data-said]"), stillEl = q(".still");
   const sceneTabs = [...demo.querySelectorAll(".demo-tabs button")];
   const hostTabs = [...demo.querySelectorAll(".hosts button")];
   const esc = (t) => String(t).replace(/&/g, "&amp;").replace(/</g, "&lt;");
@@ -456,11 +512,11 @@
   };
   const pdf = () => `<div class="pdfpane">${host === "editor" ? `<div class="etabs"><span class="on">main.pdf</span></div>` : ""}<div class="pdf"><div class="page">`
     + (S.page === "results"
-      ? `<h4>Provenance-Tracked Classification of the Iris Dataset</h4><p class="au">Anonymous Authors</p>`
-        + `<h5>4 Results</h5><p>On the 45 test samples the model reaches an accuracy of ${v("acc")}, trained for ${v("epochs")} epochs, with a macro-averaged F1 of ${v("f1")}. `
+      ? `<p class="pt">Provenance-Tracked Classification of the Iris Dataset</p><p class="au">Anonymous Authors</p>`
+        + `<p class="ph">4 Results</p><p>On the 45 test samples the model reaches an accuracy of ${v("acc")}, trained for ${v("epochs")} epochs, with a macro-averaged F1 of ${v("f1")}. `
         + `<span class="rw ${S.sentState}">${esc(S.sentence)}</span></p>`
         + `<figure>${curve()}<figcaption>Figure 3: Training loss of the best configuration.</figcaption></figure>`
-      : `<h5>References</h5>` + REFS.map(([k, t]) => `<p class="ref${S.cite === "done" && k === "smith2023probing" ? " bad" : ""}">${esc(t)}</p>`).join(""))
+      : `<p class="ph">References</p>` + REFS.map(([k, t]) => `<p class="ref${S.cite === "done" && k === "smith2023probing" ? " bad" : ""}">${esc(t)}</p>`).join(""))
     + `</div></div></div>`;
 
   // ---- Editor chrome ----
@@ -601,13 +657,28 @@
   const length = (steps) => steps.reduce((t, [w]) => t + w, 0);
 
   let current = 0, timers = [], visible = false;
-  const auto = !reduced;
+  let auto = !reduced;
   const clear = () => { timers.forEach(clearTimeout); timers = []; };
-  function play(i) {
+  // The scene's summary: its last caption, which says what the scene shows.
+  // Found by running the scene's steps on a scratch state; the window is rendered again right after.
+  const summary = (i) => {
+    const keep = capEl.textContent, saved = S;
+    S = { ...base(), ...SCENES[i][host].start() };
+    SCENES[i][host].steps.forEach(([, f]) => { if (f) f(); });
+    const text = capEl.textContent;
+    capEl.textContent = keep; S = saved;
+    return text;
+  };
+  function play(i, said) {
     clear();
     current = i;
     sceneTabs.forEach((t, k) => { t.setAttribute("aria-selected", String(k === i)); t.tabIndex = k === i ? 0 : -1; });
     const sc = SCENES[i][host];
+    const hostName = hostTabs.find((b) => b.dataset.host === host).textContent;
+    const sum = summary(i);
+    panelEl.setAttribute("aria-labelledby", `host-${host} scene-${i}`);
+    winEl.setAttribute("aria-label", `Scene ${i + 1} of ${SCENES.length}, ${sceneTabs[i].textContent.slice(1)}, ${hostName.toLowerCase()}: ${sum}`);
+    if (said) saidEl.textContent = sum;
     sceneTabs[i].style.setProperty("--dur", length(sc.steps) + "ms");
     const bar = sceneTabs[i].querySelector("i"); bar.style.animation = "none"; void bar.offsetWidth; bar.style.animation = "";
     S = { ...base(), ...sc.start() };
@@ -620,20 +691,42 @@
     });
     if (auto && visible) timers.push(setTimeout(() => play((i + 1) % SCENES.length), t));
   }
+  // The ARIA tabs pattern: arrow keys move and select, Home and End go to the ends.
   const keys = (list, act) => list.forEach((b, i) => b.addEventListener("keydown", (e) => {
     const k = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
-    if (k) { e.preventDefault(); const j = (i + k + list.length) % list.length; list[j].focus(); act(j); }
+    let j = null;
+    if (k) j = (i + k + list.length) % list.length;
+    if (e.key === "Home") j = 0;
+    if (e.key === "End") j = list.length - 1;
+    if (j !== null) { e.preventDefault(); list[j].focus(); act(j); }
   }));
-  sceneTabs.forEach((t, i) => t.addEventListener("click", () => play(i)));
-  keys(sceneTabs, play);
+  const stop = () => {
+    if (!auto) return;
+    auto = false; demo.classList.add("manual");
+    if (stillEl) { stillEl.textContent = "Play"; stillEl.setAttribute("aria-label", "Play the scenes"); }
+  };
+  const choose = (i) => { stop(); play(i, true); };
+  sceneTabs.forEach((t, i) => t.addEventListener("click", () => choose(i)));
+  keys(sceneTabs, choose);
   const setHost = (h) => {
     host = h;
     hostTabs.forEach((b) => { const on = b.dataset.host === h; b.setAttribute("aria-selected", String(on)); b.tabIndex = on ? 0 : -1; });
-    play(current);
+    stop();
+    play(current, true);
   };
   hostTabs.forEach((b) => b.addEventListener("click", () => setHost(b.dataset.host)));
   keys(hostTabs, (j) => setHost(hostTabs[j].dataset.host));
   if (reduced) demo.classList.add("manual");
+  // Pause: the scenes play for longer than five seconds, so they can be stopped (WCAG 2.2.2).
+  if (stillEl && !reduced) {
+    stillEl.hidden = false;
+    stillEl.addEventListener("click", () => {
+      if (auto) { stop(); clear(); return; }
+      auto = true; demo.classList.remove("manual");
+      stillEl.textContent = "Pause"; stillEl.setAttribute("aria-label", "Pause the scenes");
+      play(current);
+    });
+  }
   new IntersectionObserver(([e]) => {
     const was = visible; visible = e.isIntersecting;
     demo.classList.toggle("paused", !visible);
