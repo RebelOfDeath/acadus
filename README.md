@@ -31,12 +31,12 @@
 </p>
 
 <p align="center">
-  <a href="https://pypi.org/project/acadus-kb/"><img alt="acadus-kb on PyPI" src="https://img.shields.io/pypi/v/acadus-kb?label=acadus-kb"></a>
-  <a href="https://pypi.org/project/acadus-exp/"><img alt="acadus-exp on PyPI" src="https://img.shields.io/pypi/v/acadus-exp?label=acadus-exp"></a>
-  <a href="https://pypi.org/project/acadus-kb/"><img alt="Python versions" src="https://img.shields.io/pypi/pyversions/acadus-kb"></a>
+  <a href="https://pypi.org/project/acadus-kb/"><img alt="acadus-kb on PyPI" src="https://img.shields.io/pypi/v/acadus-kb?label=acadus-kb&cacheSeconds=3600"></a>
+  <a href="https://pypi.org/project/acadus-exp/"><img alt="acadus-exp on PyPI" src="https://img.shields.io/pypi/v/acadus-exp?label=acadus-exp&cacheSeconds=3600"></a>
+  <a href="https://pypi.org/project/acadus-kb/"><img alt="Python versions" src="https://img.shields.io/pypi/pyversions/acadus-kb?cacheSeconds=3600"></a>
   <a href="https://www.npmjs.com/package/@acadus-io/cli"><img alt="@acadus-io/cli on npm" src="https://img.shields.io/npm/v/%40acadus-io%2Fcli?label=npm"></a>
   <a href="https://marketplace.visualstudio.com/items?itemName=acadus.acadus"><img alt="VS Code Marketplace" src="https://img.shields.io/badge/VS%20Code-Marketplace-007ACC"></a>
-  <a href="https://open-vsx.org/extension/acadus/acadus"><img alt="Open VSX" src="https://img.shields.io/open-vsx/v/acadus/acadus?label=Open%20VSX"></a>
+  <a href="https://open-vsx.org/extension/acadus/acadus"><img alt="Open VSX" src="https://img.shields.io/open-vsx/v/acadus/acadus?label=Open%20VSX&cacheSeconds=3600"></a>
   <a href="https://plugins.jetbrains.com/plugin/37586"><img alt="JetBrains Marketplace" src="https://img.shields.io/badge/JetBrains-Marketplace-21D789"></a>
 </p>
 
