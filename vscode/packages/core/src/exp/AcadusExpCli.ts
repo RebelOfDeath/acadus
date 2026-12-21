@@ -33,7 +33,8 @@ const NEWER_THAN_INSTALLED =
 
 /** `message` with {@link ACADUS_EXP_UPGRADE_HINT} when it names a kind or field only acadus-exp 0.3.0 or later reads. Kotlin: `AcadusExpCli.withUpgradeHint`. */
 export function withUpgradeHint(message: string): string {
-  if (!NEWER_THAN_INSTALLED.test(message) || message.includes(ACADUS_EXP_UPGRADE_HINT)) return message;
+  if (!NEWER_THAN_INSTALLED.test(message) || message.includes(ACADUS_EXP_UPGRADE_HINT))
+    return message;
   return `${message.replace(/[.\s]+$/, '')}. ${ACADUS_EXP_UPGRADE_HINT}`;
 }
 
