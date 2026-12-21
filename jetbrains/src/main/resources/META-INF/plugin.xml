@@ -1,7 +1,7 @@
 <idea-plugin>
     <id>io.acadus</id>
     <name>Acadus</name>
-    <vendor url="https://acadus.io">Roham Koohestani</vendor>
+    <vendor url="https://acadus.io">Acadus</vendor>
 
     <description><![CDATA[
         <p><b>Acadus</b> keeps a research manuscript in sync with the code and data behind it.
