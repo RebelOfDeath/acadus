@@ -63,12 +63,15 @@ function GetStarted(props: {
             />
             <span class={step.done ? 'ov-step__label ov-step__label--done' : 'ov-step__label'}>
               {step.label}
+              {step.link && !step.done ? (
+                <>
+                  {' '}
+                  <LinkButton onClick={() => props.run(step.link as OverviewLink)}>
+                    {step.link.label}
+                  </LinkButton>
+                </>
+              ) : null}
             </span>
-            {step.link && !step.done ? (
-              <LinkButton onClick={() => props.run(step.link as OverviewLink)}>
-                {step.link.label}
-              </LinkButton>
-            ) : null}
           </li>
         ))}
       </ol>

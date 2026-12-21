@@ -54,12 +54,17 @@
   list-style: none;
 }
 
+/* Icon in its own column, so a label that wraps stays next to it, with its link at the end of the text. */
 .ov-step {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 4px 8px;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: start;
+  gap: 8px;
   padding: 3px 0;
+}
+
+.ov-step > .codicon {
+  margin-top: 2px;
 }
 
 .ov-step__label--done {

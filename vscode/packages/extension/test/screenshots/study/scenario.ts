@@ -22,7 +22,7 @@ import { getExtension, sleep, waitFor } from '../../suite/util';
  * appear in the screenshots; modal ones are logged and answered with their first button.
  *
  * `ACADUS_STUDY` picks the walk: `iris` (the example project), `empty` (a folder with no project) or
- * `missing` (the example with acadus-exp and LaTeX missing).
+ * `missing` (the example with acadus-exp and LaTeX missing) or `overview` (the Overview alone).
  */
 const DIR = process.env['ACADUS_SHOT_DIR'] ?? '';
 const MODE = process.env['ACADUS_STUDY'] ?? 'iris';
@@ -235,6 +235,21 @@ async function missing(): Promise<void> {
   await shot('missing-overview');
 }
 
+/** The Overview alone in the sidebar (the other views hidden), for the light, dark and high contrast themes. */
+async function overview(): Promise<void> {
+  const extension = getExtension();
+  await waitFor(() => extension.isActive, 60_000);
+  await extension.exports.shell.workspaces.ready;
+  extension.exports.shell.platform.window.substitute(new StudyWindow());
+  await sleep(3000);
+  await focus('acadus.overview');
+  for (const view of ['provenance', 'issues', 'runs', 'experiments', 'zotero']) {
+    await cmd(`acadus.${view}.removeView`).then(undefined, () => undefined);
+  }
+  await cmd('notifications.clearAll');
+  await shot('overview-only', 2500);
+}
+
 async function empty(): Promise<void> {
   await sleep(3000);
   await cmd('workbench.view.extension.acadus');
@@ -254,6 +269,7 @@ async function empty(): Promise<void> {
 export async function run(): Promise<void> {
   try {
     if (MODE === 'empty') await empty();
+    else if (MODE === 'overview') await overview();
     else if (MODE === 'missing') await missing();
     else await iris();
   } catch (error) {
