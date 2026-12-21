@@ -1,7 +1,7 @@
 import { appendFile, readFile, writeFile } from 'node:fs/promises';
 import * as path from 'node:path';
 import * as vscode from 'vscode';
-import { RecordingWindow, getExtension, sleep, waitFor } from '../suite/util';
+import { RecordingWindow, acceptEveryReview, getExtension, sleep, waitFor } from '../suite/util';
 
 /**
  * The scenario behind `../docs/images/vscode/editor/`. It runs inside the VS Code that `capture.mjs` starts, sets the
@@ -12,7 +12,13 @@ import { RecordingWindow, getExtension, sleep, waitFor } from '../suite/util';
  */
 const DIR = process.env['ACADUS_SHOT_DIR'] ?? '';
 
+/** Notes how far the scenario got, so the driver can say where it stopped when it times out. */
+async function step(text: string): Promise<void> {
+  await appendFile(path.join(DIR, 'steps.log'), `${new Date().toISOString()} ${text}\n`);
+}
+
 async function shot(name: string): Promise<void> {
+  await step(`shot ${name}`);
   // The editor needs a moment to paint decorations, lenses and hints after the last change.
   await sleep(1200);
   await writeFile(path.join(DIR, `marker-${name}`), 'ready');
@@ -30,11 +36,16 @@ async function shot(name: string): Promise<void> {
 
 export async function run(): Promise<void> {
   const extension = getExtension();
+  await step('waiting for the extension');
   await waitFor(() => extension.isActive, 60_000);
+  await step('extension active');
   await extension.exports.shell.workspaces.ready;
+  await step('workspace ready');
   const window = new RecordingWindow();
   window.answer = (request) => (request.modal ? request.buttons[0]?.title : undefined);
   extension.exports.shell.platform.window.substitute(window);
+  // Regenerating proposes rewrites, which open in the review editor; nobody clicks Apply in this window.
+  acceptEveryReview(extension);
 
   const root = vscode.workspace.workspaceFolders?.[0]?.uri;
   if (!root) throw new Error('no folder');
@@ -43,11 +54,14 @@ export async function run(): Promise<void> {
   );
   const editor = await vscode.window.showTextDocument(document);
   await sleep(4000);
+  await step('regenerating');
   await vscode.commands.executeCommand('acadus.regenerateAllStale');
+  await step('regenerated');
   await sleep(2500);
   // Stale: the EDA script changed after its results were produced.
   const eda = path.join(root.fsPath, 'scripts', 'eda.py');
   await appendFile(eda, '\n# a change after the run\n');
+  await step('edited eda.py, waiting for stale diagnostics');
   await waitFor(
     () => vscode.languages.getDiagnostics(document.uri).some((d) => d.source === 'Acadus'),
     30_000,
