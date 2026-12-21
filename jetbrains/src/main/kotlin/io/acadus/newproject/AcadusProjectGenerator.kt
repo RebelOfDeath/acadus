@@ -19,7 +19,7 @@ import javax.swing.Icon
 import javax.swing.JComponent
 
 /**
- * W1: New Project wizard entry — "Acadus Research Project".
+ * W1: New Project wizard entry; "Acadus Research Project".
  *
  * Registered via the `directoryProjectGenerator` extension point.
  * After scaffolding, triggers `ProvenanceGraphService.rebuild()`.

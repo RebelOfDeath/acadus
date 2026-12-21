@@ -140,7 +140,7 @@ class AcadusPdfPreviewEditor(
         resolvedPdfFile = File(pdfVf.path)
         val pdfFile = resolvedPdfFile!!
 
-        // isPdfCurrent() reads the state file and hashes source files — do it off EDT
+        // isPdfCurrent() reads the state file and hashes source files; do it off EDT
         val stale = !project.service<LaTeXPdfSyncService>().isPdfCurrent()
 
         ApplicationManager.getApplication().invokeLater {
@@ -153,7 +153,7 @@ class AcadusPdfPreviewEditor(
                         panel.fitWidth()
                         // A sibling editor for another file in the same multi-file project may
                         // already have scrolled this same root PDF elsewhere (e.g. a SyncTeX
-                        // jump into this file) — land there instead of resetting to page one, so
+                        // jump into this file); land there instead of resetting to page one, so
                         // the PDF pane reads as one persistent view, consistent with Overleaf.
                         val target = project.service<LaTeXPdfViewStateService>().lastKnown(pdfFile.absolutePath)
                         if (target != null) {
@@ -209,7 +209,7 @@ class AcadusPdfPreviewEditor(
 
                 if (resolvedPdfFile == null) {
                     // No PDF has ever loaded in this editor (e.g. the first compile just
-                    // succeeded after earlier failures) — try to resolve and load it now.
+                    // succeeded after earlier failures); try to resolve and load it now.
                     ApplicationManager.getApplication().executeOnPooledThread {
                         if (!project.isDisposed) {
                             resolvePdfAndLoad()
@@ -218,7 +218,7 @@ class AcadusPdfPreviewEditor(
                     return
                 }
 
-                // A compile just finished and rewrote the PDF on disk — reload it directly instead
+                // A compile just finished and rewrote the PDF on disk; reload it directly instead
                 // of waiting on subscribeToVfsChanges()'s VFS_CHANGES listener, which depends on the
                 // platform's refresh firing a matching content-change event for this exact path and
                 // can lag or miss it, leaving the stale render on screen until the tab is reopened.

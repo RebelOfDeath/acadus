@@ -9,7 +9,7 @@ import io.acadus.model.*
 /**
  * Central staleness detector (S3).
  *
- * [statusFor] always computes fresh from disk — this is the safe, test-compatible behaviour.
+ * [statusFor] always computes fresh from disk; this is the safe, test-compatible behaviour.
  * [allStale] reads from a volatile snapshot that is refreshed on events (graph rebuild,
  * VFS batch, propagation completion), so the tool window and inspection see consistent state
  * without triggering repeated heavy fingerprint recomputation.
@@ -26,7 +26,7 @@ class StalenessDetector(private val project: Project) {
      * Returns the staleness status for a single artifact.
      *
      * [fresh] = false (default): returns the snapshot value when available, falling back to a live
-     * compute. Suitable for daemon passes (line markers, inspections) — reads are cheap and
+     * compute. Suitable for daemon passes (line markers, inspections); reads are cheap and
      * consistent with the snapshot the tool window shows.
      * [fresh] = true: always computes live from disk. Use for regeneration loops (N2) and
      * Explain Freshness where the caller needs the ground truth.
@@ -39,7 +39,7 @@ class StalenessDetector(private val project: Project) {
     }
 
     /**
-     * Always computes live — same contract as [statusFor].
+     * Always computes live; same contract as [statusFor].
      *
      * The snapshot is written by [recomputeAll] and consumed by the VFS listener and
      * startup activity to push stalenessChanged events; it is NOT used here.  Using the
@@ -134,7 +134,7 @@ class StalenessDetector(private val project: Project) {
             return StaleStatus(artifactId, StaleReason.INPUT_CHANGED)
         }
 
-        // S6: OUTPUT_DRIFTED — inputs unchanged but output hash changed (external run / nondeterminism).
+        // S6: OUTPUT_DRIFTED; inputs unchanged but output hash changed (external run / nondeterminism).
         val currentOutputHash = fingerprintService.outputHash(artifact)
         val recordedOutputHash = fingerprint.outputsHash[artifactId]
         if (recordedOutputHash != null && currentOutputHash != recordedOutputHash) {

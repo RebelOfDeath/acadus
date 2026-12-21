@@ -5,7 +5,7 @@ import com.intellij.openapi.ui.DialogWrapper
 import javax.swing.JComponent
 
 /**
- * Standalone dialog wrapper around [PartialAcceptDiffPanel] — used by Overleaf pull conflict
+ * Standalone dialog wrapper around [PartialAcceptDiffPanel]; used by Overleaf pull conflict
  * resolution. Template migration embeds the same panel directly inside
  * [TemplateMigrationReviewDialog] instead, alongside its own compile-status/summary chrome.
  */

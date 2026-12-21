@@ -22,8 +22,8 @@ import java.io.File
 
 /**
  * Propagates Zotero items the user has added into the project's `.bib` file (M03.01), without
- * touching entries it didn't write, and detects when that file changed underneath it — a hand
- * edit, an Overleaf pull, a teammate's commit — so those changes go through review instead of
+ * touching entries it didn't write, and detects when that file changed underneath it; a hand
+ * edit, an Overleaf pull, a teammate's commit; so those changes go through review instead of
  * being silently overwritten or silently kept while Acadus's own record goes stale.
  */
 @Service(Service.Level.PROJECT)
@@ -37,7 +37,7 @@ open class BibSyncService(private val project: Project) {
         project.service<ZoteroAdapter>().fetchBibTex(item.library, item.key)
 
     /**
-     * The root LaTeX document's own directory, if one can be resolved — `\bibliography{}`/
+     * The root LaTeX document's own directory, if one can be resolved; `\bibliography{}`/
      * `\addbibresource{}` paths are relative to that document, and latexmk compiles with it as the
      * working directory, so that's where a `.bib` file actually needs to live to be found. Null
      * when no root document exists yet (e.g. a project that hasn't been scaffolded with LaTeX
@@ -60,7 +60,7 @@ open class BibSyncService(private val project: Project) {
     }
 
     /**
-     * The full text of the root document and everything it `\input`s/`\include`s — used to check
+     * The full text of the root document and everything it `\input`s/`\include`s; used to check
      * whether the `.bib` file is actually wired in via `\bibliography{}`/`\addbibresource{}}`.
      * Empty (rather than throwing) when no root document can be resolved.
      */
@@ -130,7 +130,7 @@ open class BibSyncService(private val project: Project) {
 
     private data class AddAttempt(val outcome: BibSyncOutcome, val bibText: String, val tracked: List<TrackedReference>)
 
-    /** Pure decision step shared by [addReference] and [addReferences] — no I/O beyond the BibTeX fetch. */
+    /** Pure decision step shared by [addReference] and [addReferences]; no I/O beyond the BibTeX fetch. */
     private fun tryAddReference(item: ZoteroItem, bibText: String, tracked: List<TrackedReference>): AddAttempt {
         if (tracked.any { it.zoteroKey == item.key }) {
             return AddAttempt(BibSyncOutcome(success = true, message = "${item.title} is already tracked."), bibText, tracked)
@@ -184,7 +184,7 @@ open class BibSyncService(private val project: Project) {
     }
 
     /**
-     * Adds every item in [items] — e.g. everything in a Zotero collection — writing the `.bib`
+     * Adds every item in [items] (e.g. everything in a Zotero collection), writing the `.bib`
      * file and the tracked-reference sidecar once at the end rather than per item. Per-item
      * outcomes are returned in the same order as [items] so the caller can report what happened
      * to each one (added, already tracked, or failed with why).
@@ -213,7 +213,7 @@ open class BibSyncService(private val project: Project) {
 
     /**
      * Removes a tracked reference. If the `.bib` entry drifted from what Acadus last wrote, this
-     * refuses to delete it silently — the caller must resolve the conflict first (or pass [force]
+     * refuses to delete it silently; the caller must resolve the conflict first (or pass [force]
      * once the user has explicitly confirmed).
      */
     fun removeReference(citeKey: String, force: Boolean = false): BibSyncOutcome {
@@ -258,7 +258,7 @@ open class BibSyncService(private val project: Project) {
     /**
      * Applies user-reviewed resolutions keyed by citeKey: a non-null value replaces (or restores)
      * the entry and updates its fingerprint to match; null stops tracking it (and removes it from
-     * the `.bib` file if it's still there — the user confirmed the external deletion was intentional).
+     * the `.bib` file if it's still there; the user confirmed the external deletion was intentional).
      */
     fun applyConflictResolutions(resolutions: Map<String, String?>) {
         var bibText = readBibText()

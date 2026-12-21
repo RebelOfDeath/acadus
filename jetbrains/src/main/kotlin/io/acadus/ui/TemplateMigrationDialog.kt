@@ -29,7 +29,7 @@ class TemplateMigrationDialog(
         row {
             comment(
                 "Claude Code will reconcile main.tex against the new template's conventions in a " +
-                    "throwaway copy first — nothing in your project changes until you review and " +
+                    "throwaway copy first; nothing in your project changes until you review and " +
                     "approve the diff on the next screen."
             )
         }

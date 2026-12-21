@@ -176,7 +176,7 @@ class LaTeXBindingParser(private val project: Project) : BindingParser {
      * handed to an AI rewrite backend together with all the prose that references it. A single
      * sentence is often not enough: a qualitative claim ("this confirms strong performance")
      * frequently sits in a sentence adjacent to the one holding the macro itself, within the
-     * same paragraph. Heuristic only: a blank line is the only paragraph boundary recognized —
+     * same paragraph. Heuristic only: a blank line is the only paragraph boundary recognized;
      * it does not special-case LaTeX environment boundaries (\begin{}/\end{}) that aren't
      * themselves separated by a blank line.
      */

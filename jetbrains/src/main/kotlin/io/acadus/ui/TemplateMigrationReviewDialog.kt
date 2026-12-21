@@ -15,7 +15,7 @@ import javax.swing.JTextArea
 
 /**
  * Review step for a [TemplateMigrationService.MigrationPreview]. The venue's class/style files
- * (`infraChanges`) are applied automatically regardless of this dialog's outcome — they're a
+ * (`infraChanges`) are applied automatically regardless of this dialog's outcome; they're a
  * deterministic, correct consequence of the template choice itself, not something to partially
  * accept per file. Only content files Claude Code could have touched (`contentCandidates`, in
  * practice `main.tex`) go through [PartialAcceptDiffPanel]'s per-hunk review.
@@ -46,7 +46,7 @@ class TemplateMigrationReviewDialog(
         val statusText = buildString {
             append(
                 if (preview.compileSucceeded) "✓ Migrated manuscript compiles successfully. "
-                else "⚠ Migrated manuscript did NOT compile cleanly — review before applying. "
+                else "⚠ Migrated manuscript did NOT compile cleanly; review before applying. "
             )
             preview.compileErrorSummary?.let { append(it) }
         }

@@ -8,7 +8,7 @@ import java.util.Locale
  * Example selectors: "$.accuracy", "$.results[0].value", "json:.nested.key"
  *
  * Accepts both the "$" JSONPath prefix and the "json:" prefix used in the
- * manifest docs/scaffolder templates — they're the same syntax, just two
+ * manifest docs/scaffolder templates; they're the same syntax, just two
  * conventions that grew independently.
  */
 /** A format that the run format does not fix and so does not hash; see [JsonSelector.formatValueStrict]. */

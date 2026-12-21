@@ -8,7 +8,7 @@ package io.acadus.engine
  *   csv:col=2,row=0             → first data row (0-based), third column (0-based)
  *
  * The CSV itself is parsed as RFC-4180 (comma-separated, optional quoted fields).
- * This is intentionally minimal — no multi-line quoted fields.
+ * This is intentionally minimal; no multi-line quoted fields.
  */
 object CsvSelector {
 

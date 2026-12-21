@@ -31,7 +31,7 @@ import javax.swing.border.CompoundBorder
  *
  * Six steps, each with a live checkmark, action link, and dismiss control, plus an optional
  * seventh (a literature knowledge base) that never keeps the checklist open by itself.
- * Steps 1–3 are derived from the live graph; steps 4–6 are event-recorded.
+ * Steps 1 to 3 are derived from the live graph; steps 4 to 6 are event-recorded.
  */
 class GetStartedPanel(private val project: Project, parent: com.intellij.openapi.Disposable) : JPanel() {
 

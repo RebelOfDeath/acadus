@@ -11,7 +11,7 @@ plugins {
 
 // TeXiFy IDEA (pre-installed in sandbox) is compiled with Kotlin 2.3.x while this
 // project targets 2.1.x. We never import TeXiFy classes directly, so skipping the
-// metadata version check is safe — it only affects type-checking TeXiFy symbols.
+// metadata version check is safe; it only affects type-checking TeXiFy symbols.
 tasks.withType<KotlinCompile>().configureEach {
     compilerOptions {
         freeCompilerArgs.add("-Xskip-metadata-version-check")
@@ -34,7 +34,7 @@ intellijPlatform {
         // and use links relative to the repository.
         changeNotes = "See the <a href=\"https://github.com/RebelOfDeath/acadus/blob/main/jetbrains/CHANGELOG.md\">changelog</a>."
         // No upper bound here left verifyPlugin's default IDE selection free to reach into
-        // future EAP builds that this plugin was never built or tested against — the Python
+        // future EAP builds that this plugin was never built or tested against; the Python
         // plugin's classpath doesn't resolve cleanly for the verifier there, failing CI's
         // "Verify plugin" job. Cap to the 2025.3.x to 2026.3.x branches we actually target.
         ideaVersion {
@@ -136,7 +136,7 @@ tasks.test {
         // Needs an IDE without the Python plugin: see testWithoutPython.
         exclude(withoutPythonTestPattern)
         // Agent-integration tests shell out to a real `claude` CLI, Python, and LaTeX
-        // toolchain — they must never run as part of the regular test suite.
+        // toolchain; they must never run as part of the regular test suite.
         exclude(agentIntegrationTestPattern)
     }
 }

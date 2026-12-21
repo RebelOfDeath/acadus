@@ -17,17 +17,17 @@ import java.net.http.HttpRequest
 import java.net.http.HttpResponse
 import java.time.Duration
 
-/** Minimal HTTP result shape — keeps the overridable seam below trivial to fake in tests. */
+/** Minimal HTTP result shape; keeps the overridable seam below trivial to fake in tests. */
 data class ZoteroHttpResult(val statusCode: Int, val body: String)
 
 /**
- * Connects to Zotero's local HTTP API (M03.01) — the desktop client exposes a read API on
+ * Connects to Zotero's local HTTP API (M03.01); the desktop client exposes a read API on
  * 127.0.0.1 with no key required once "Allow other applications on this computer to communicate
  * with Zotero" is enabled in Zotero's Advanced settings. Web API sync and write-back are later
  * increments; group libraries are read-only for now.
  *
  * Every read is scoped to an explicit [ZoteroLibrary] rather than one library configured up
- * front — a Zotero account routinely has its personal library plus several group libraries, all
+ * front; a Zotero account routinely has its personal library plus several group libraries, all
  * of which should be reachable in the same session, the way the desktop client's own sidebar
  * shows them side by side.
  */
@@ -51,7 +51,7 @@ open class ZoteroAdapter(private val project: Project) {
 
     /**
      * The personal library plus every group library the connected account belongs to: discovered
-     * via the API's own `/users/0/groups` (best-effort — an older Zotero version or a library that
+     * via the API's own `/users/0/groups` (best-effort; an older Zotero version or a library that
      * hasn't synced any groups yet just yields none), merged with any group ids the user added
      * manually in Settings as a fallback for when discovery doesn't find one.
      */

@@ -30,7 +30,7 @@ private class OverleafSyncException(message: String) : Exception(message)
  *
  * Overleaf's remote root maps to a whole flat project, while the manuscript here is a subfolder
  * of the user's real repo (which also has code/data). So this never adds Overleaf as a second
- * remote on the main repo — it drives a hidden shadow clone under `.acadus/overleaf-shadow/`
+ * remote on the main repo; it drives a hidden shadow clone under `.acadus/overleaf-shadow/`
  * (plain `git` subprocess, never registered as an IDE VCS root) and syncs by diffing/copying
  * files between that clone and the manuscript root, not by merging git histories.
  */
@@ -108,7 +108,7 @@ open class OverleafSyncAdapter(private val project: Project) {
                 // Someone else's push landed between our fetch/merge and our own push, so our
                 // shadow clone's "main" tip is already stale by the time we tried to push it.
                 // Re-running from the top re-fetches and re-merges against the new remote tip,
-                // which resolves cleanly unless there's an actual content conflict — in which
+                // which resolves cleanly unless there's an actual content conflict; in which
                 // case the merge step above will surface it through the normal conflict-review
                 // path instead of this catch block.
                 if (isRejectedNonFastForwardPush(e) && attempt < MAX_PUSH_ATTEMPTS - 1) {
@@ -142,9 +142,9 @@ open class OverleafSyncAdapter(private val project: Project) {
 
     /**
      * Resolves the directory that mirrors the Overleaf project's root exactly. Usually that's
-     * just the manuscript root, but when the manuscript also depends on files outside it — the
+     * just the manuscript root, but when the manuscript also depends on files outside it; the
      * generated values file or figure artifacts living at the project root, the common `paper/`
-     * subdirectory layout documented in acadus.sty — the root widens to their common ancestor so
+     * subdirectory layout documented in acadus.sty; the root widens to their common ancestor so
      * that `../`-relative references inside the manuscript still resolve once pushed to Overleaf.
      * Callers that need this same root for path mapping (e.g. conflict resolution) should use
      * this rather than re-deriving it, so they stay in agreement.
@@ -333,7 +333,7 @@ open class OverleafSyncAdapter(private val project: Project) {
         // local" choice (or a dismissed dialog) has no explicit follow-up, it relies on next
         // round's diff seeing that file as a plain local-only change against the new base rather
         // than re-flagging the same conflict forever. Leaving this gated on `conflicts.isEmpty()`
-        // was the bug — one lingering conflict pinned the base and reproduced itself indefinitely.
+        // was the bug; one lingering conflict pinned the base and reproduced itself indefinitely.
         recordBase(shadowDir, baseDir, syncRoot, ps, runGit(shadowDir, indicator, "rev-parse", "HEAD").stdout.trim())
 
         // A binary conflict that is still open is reported again until the user decides, and a file that
@@ -568,7 +568,7 @@ open class OverleafSyncAdapter(private val project: Project) {
     // LaTeX compiler byproducts: Overleaf recompiles the manuscript itself, so shipping these
     // just bloats every commit and can spuriously conflict with Overleaf's own copy. A `.pdf`
     // only counts as a byproduct when a same-named `.tex` sits next to it (pdflatex's own output
-    // naming convention) — an embedded figure PDF with no matching `.tex` sibling is left alone.
+    // naming convention); an embedded figure PDF with no matching `.tex` sibling is left alone.
     private val buildArtifactSuffixes = listOf(
         ".aux", ".log", ".fls", ".fdb_latexmk", ".out", ".toc", ".lof", ".lot",
         ".bbl", ".blg", ".bcf", ".run.xml", ".nav", ".snm", ".vrb", ".synctex.gz"

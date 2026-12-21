@@ -18,7 +18,7 @@ class AcadusProjectSettings(private val project: Project) :
     data class State(
         var manuscriptRoot: String = "",
         var latexRootDocument: String = "",
-        // Id of the PaperTemplate (engine.PaperTemplate) the manuscript was scaffolded with —
+        // Id of the PaperTemplate (engine.PaperTemplate) the manuscript was scaffolded with;
         // "plain" if none. Read/written by the wizard and the template migration feature.
         var paperTemplate: String = "plain",
         var generatedValuesPath: String = DEFAULT_GENERATED_VALUES_PATH,
@@ -38,7 +38,7 @@ class AcadusProjectSettings(private val project: Project) :
         var overleafRemoteUrl: String = "",
         var overleafLastSyncedCommit: String = "",
         var overleafAutoPullMinutes: Int = 0,
-        // Zotero: local API first (M03.01) — reachable while the desktop Zotero client is
+        // Zotero: local API first (M03.01); reachable while the desktop Zotero client is
         // running with Settings > Advanced > "Allow other applications" enabled, no API key
         // required. Group libraries are read-only until write-back is designed. The personal
         // library and every group library are all browsable at once (ZoteroAdapter.fetchLibraries);

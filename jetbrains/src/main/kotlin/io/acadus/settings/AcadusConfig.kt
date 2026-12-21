@@ -17,7 +17,7 @@ import java.io.File
  * Layered HOCON configuration (R2).
  *
  * Precedence (highest wins):
- *   .acadus/acadus.conf (project-level, committed — non-secret settings only)
+ *   .acadus/acadus.conf (project-level, committed; non-secret settings only)
  *   ~/.acadus/acadus.conf (user-level, machine-wide)
  *   reference.conf (shipped defaults)
  *
@@ -161,7 +161,7 @@ class AcadusConfig(private val project: Project) {
     fun knowledgeBasePath(): String =
         runCatching { effectiveConfig.getString("acadus.knowledge-base.path") }.getOrDefault("").trim().ifBlank { "literature" }
 
-    /** R3: "sentence" (default) or "paragraph" — controls how much surrounding text the model sees. */
+    /** R3: "sentence" (default) or "paragraph"; controls how much surrounding text the model sees. */
     fun aiContext(): String = runCatching { effectiveConfig.getString("acadus.ai.context") }.getOrDefault("sentence")
 
     /**

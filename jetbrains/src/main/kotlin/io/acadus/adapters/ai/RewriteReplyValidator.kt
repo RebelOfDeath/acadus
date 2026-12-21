@@ -4,13 +4,13 @@ package io.acadus.adapters.ai
 private val FENCE_LEADING = Regex("""^```[a-zA-Z]*\n?""")
 private val FENCE_TRAILING = Regex("""```\s*$""")
 // Anchor placeholders (AnchorProtector) look like ⟦A0⟧; LaTeX placeholders (LaTeXRewriteProtector)
-// look like «P1» — both must survive a rewrite unmangled.
+// look like «P1»; both must survive a rewrite unmangled.
 private val SENTINEL_PATTERN = Regex("""⟦[A-Z]\d+⟧|«P\d+»""")
 
 /**
  * Shared reply validation for every [RewriteBackend]: strips quoting/code-fences the model
  * may add, then enforces that the reply keeps the new value and every anchor/LaTeX sentinel
- * present in the masked input — the contract [AiRewriteService] relies on to safely unmask.
+ * present in the masked input; the contract [AiRewriteService] relies on to safely unmask.
  */
 object RewriteReplyValidator {
 
@@ -28,7 +28,7 @@ object RewriteReplyValidator {
         // Only require the reply to literally restate the new value when the old value was
         // itself literal text in the input. A \acadusvalue{} macro is masked to an opaque
         // placeholder before the model ever sees it, so a correct rewrite legitimately never
-        // spells out the number in prose — the (preserved) macro is what renders it after
+        // spells out the number in prose; the (preserved) macro is what renders it after
         // unmasking. Requiring it unconditionally would degrade every macro-bound rewrite.
         if (maskedSentence.contains(oldValue) && !reply.contains(newValue)) {
             return RewriteOutcome.Degraded(maskedSentence, "model omitted the new value")
