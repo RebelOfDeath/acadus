@@ -116,6 +116,13 @@ val runningExpIntegrationTest = gradle.startParameter.taskNames.any {
     it == "expIntegrationTest" || it.endsWith(":expIntegrationTest")
 }
 
+// On macOS a test JVM that loads AWT shows up in the Dock and takes the focus from whatever the developer
+// is doing. Every test task (test, testWithoutPython and the integration runs) stays a background process.
+tasks.withType<Test>().configureEach {
+    systemProperty("apple.awt.UIElement", "true")
+    systemProperty("java.awt.headless", "true")
+}
+
 // Runs in IntelliJ IDEA, which has no Python plugin: the plugin has to load and work without it.
 val withoutPythonTestPattern = "**/WithoutPython*Test.class"
 

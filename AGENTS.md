@@ -63,6 +63,12 @@ python3 site/build.py --check       # writes site/_build; fails on broken links,
 
 Run only what your change touches, then the package's full test run before you finish.
 
+Do not launch GUI applications on a developer's machine as part of checking work: the VS Code
+integration tests (`npm run test:integration` and the screenshot suites) and `./gradlew runIde` open
+windows that take the focus. Run those in CI (the workflows have `workflow_dispatch`) or in a Linux
+container with Xvfb. The Gradle test tasks set `apple.awt.UIElement` and run headless, so `./gradlew test`
+stays in the background.
+
 ## Conventions that apply everywhere
 
 - **Compatibility.** Several packages read and write the same files: `.acadus/`, `acadus.conf`, the
