@@ -5,7 +5,7 @@ description: What PyCharm and VS Code share, what each IDE keeps to itself, the 
 section: IDE plugins
 ---
 
-Acadus exists as a PyCharm plugin and as a VS Code extension. They share the project format and the Python tools, and differ in how the IDE is used. A project made with one opens in the other and works at once. This page lists what carries over, what does not, how to import PyCharm settings into VS Code, and where the two IDEs differ.
+Acadus exists as a JetBrains plugin and as a VS Code extension. They share the project format and the Python tools, and differ in how the IDE is used. A project made with one opens in the other and works at once. This page lists what carries over, what does not, how to import PyCharm settings into VS Code, and where the two IDEs differ.
 
 ## What is shared
 

@@ -1,11 +1,11 @@
 ---
 title: MCP tools
 order: 250
-description: The acadus_* MCP tools that the PyCharm plugin and the VS Code extension expose to agents, with arguments, results, confirmations and error cases.
+description: The acadus_* MCP tools that the JetBrains plugin and the VS Code extension expose to agents, with arguments, results, confirmations and error cases.
 section: IDE plugins
 ---
 
-The PyCharm plugin and the VS Code extension each expose the same 76 `acadus_*` tools to AI agents. An agent connected to the IDE can do what a person does from the Acadus menus, tabs and settings: inspect provenance, declare artifacts, regenerate stale results, review prose rewrites, compile the manuscript, sync with Overleaf, manage references, run experiments, plan and implement ideas, and change settings. This page is the reference for every tool. [Agent jobs](agents.md) covers the jobs Acadus itself starts, and [Settings](settings.md) covers the settings the tools read and write.
+The JetBrains plugin and the VS Code extension each expose the same 76 `acadus_*` tools to AI agents. An agent connected to the IDE can do what a person does from the Acadus menus, tabs and settings: inspect provenance, declare artifacts, regenerate stale results, review prose rewrites, compile the manuscript, sync with Overleaf, manage references, run experiments, plan and implement ideas, and change settings. This page is the reference for every tool. [Agent jobs](agents.md) covers the jobs Acadus itself starts, and [Settings](settings.md) covers the settings the tools read and write.
 
 A third server, the IDE-independent `acadus mcp` of the headless CLI, offers 65 of these tools without an IDE. It is described in [Headless CLI](../integrations/headless-cli.md). The knowledge base and experiment runner have their own servers: [acadus-kb MCP](../kb/mcp.md) and [acadus-exp MCP](../exp/mcp.md).
 

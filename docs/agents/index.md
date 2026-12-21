@@ -13,7 +13,7 @@ Machine-readable copies: `https://acadus.io/llms.txt` lists every page with its 
 
 - [Concepts](manuscript/concepts.md): The provenance model behind Acadus in exact terms, covering producers, artifacts, values, figures, bindings, fingerprints, staleness and provenance records.
 - [Artifacts and bindings](manuscript/artifacts-and-bindings.md): How artifacts are declared and how values and figures bind into LaTeX, covering selectors, formats, ids, the generated values file and acadus.sty.
-- [The manifest](manuscript/manifest.md): Complete reference for .acadus/manifest.yaml as the PyCharm plugin and the VS Code extension read it, with every key, default and validation message.
+- [The manifest](manuscript/manifest.md): Complete reference for .acadus/manifest.yaml as the JetBrains plugin and the VS Code extension read it, with every key, default and validation message.
 - [Running producers](manuscript/running-producers.md): How Acadus runs producer scripts, covering the built-in runner, the acadus-exp runner, targets, fingerprints, run records, the Runs view and auto-regeneration on save.
 - [Regeneration and propagation](manuscript/regeneration-and-propagation.md): What Regenerate and Propagate do, how staleness is detected and ordered, how the dependency graph works, and the editor features that show and fix stale results.
 - [AI rewrites](manuscript/rewrites.md): How Acadus proposes new wording for prose that cites a changed value, covering the backends, configuration layers, API keys, protection of LaTeX, validation, review and agent tools.
@@ -27,10 +27,10 @@ Machine-readable copies: `https://acadus.io/llms.txt` lists every page with its 
 - [Getting started with the IDE plugins](ide/getting-started.md): Requirements, installation, project initialization, the first regeneration and compile, onboarding and the Acadus views in PyCharm and VS Code.
 - [Settings](ide/settings.md): Every Acadus setting in PyCharm and VS Code with key, default, scope and meaning, the acadus.conf files, secret storage and environment variables.
 - [PyCharm and VS Code](ide/pycharm-and-vscode.md): What PyCharm and VS Code share, what each IDE keeps to itself, the settings import, and the differences in UI, commands and features between the plugin and the extension.
-- [Agent jobs](ide/agents.md): How the PyCharm plugin and the VS Code extension run models and agents as jobs, with roles, engines, permission profiles, job records, prompt templates, and the agent files they write into a project.
-- [MCP tools](ide/mcp-tools.md): The acadus_* MCP tools that the PyCharm plugin and the VS Code extension expose to agents, with arguments, results, confirmations and error cases.
+- [Agent jobs](ide/agents.md): How the JetBrains plugin and the VS Code extension run models and agents as jobs, with roles, engines, permission profiles, job records, prompt templates, and the agent files they write into a project.
+- [MCP tools](ide/mcp-tools.md): The acadus_* MCP tools that the JetBrains plugin and the VS Code extension expose to agents, with arguments, results, confirmations and error cases.
 - [Experiments in the IDE](ide/experiments.md): The Experiments tab of PyCharm and the Experiments view of VS Code, which run, follow, compare, promote and record acadus-exp experiments.
-- [Knowledge base in the IDE](ide/knowledge-base.md): How the PyCharm plugin and the VS Code extension set up, connect, browse, sync and share an acadus-kb literature knowledge base, and how they connect agents to it.
+- [Knowledge base in the IDE](ide/knowledge-base.md): How the JetBrains plugin and the VS Code extension set up, connect, browse, sync and share an acadus-kb literature knowledge base, and how they connect agents to it.
 - [Ideas and results in the IDE](ide/ideation.md): How a run in PyCharm or VS Code reaches an acadus-kb idea version, covering the tests declaration, run export, recording a result, the idea trajectory and discussing a result.
 - [Implementation plans](ide/implementation-plans.md): How PyCharm and VS Code turn a knowledge base idea into a plan, run an agent on its own git branch, check a definition of done, and send what the work taught back to the idea.
 

@@ -92,7 +92,7 @@ Acadus keeps a record of each reference it wrote in `.acadus/zotero-references.j
 | `lastSyncedEntryText` | The exact text of the entry as Acadus wrote it |
 | `libraryId`, `libraryIsGroup`, `libraryName` | Optional. The library of the item. The defaults (`"0"`, false, `"My Library"`) are omitted |
 
-A file with extra fields is read, and the fields are written back unchanged. The PyCharm plugin read such a file as empty, and its next add overwrote the file. Add a reference with a cite key that exists in the `.bib` file for an untracked entry, and Acadus refuses.
+A file with extra fields is read, and the fields are written back unchanged. The JetBrains plugin read such a file as empty, and its next add overwrote the file. Add a reference with a cite key that exists in the `.bib` file for an untracked entry, and Acadus refuses.
 
 Messages when adding and removing:
 

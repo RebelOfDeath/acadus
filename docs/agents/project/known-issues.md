@@ -5,7 +5,7 @@ description: Open defects and deliberate limits of the IDE plugins, with the cas
 section: Project
 ---
 
-This page lists behavior that a user or an agent can run into and that is not fixed. It is written from the code and the audits of the VS Code extension and the PyCharm plugin. Symptom-oriented fixes for common failures are in [Troubleshooting](../manuscript/troubleshooting.md). Limits of acadus-kb and acadus-exp are in their own pages ([acadus-kb troubleshooting](../kb/troubleshooting.md), [Support matrix](../exp/support.md)).
+This page lists behavior that a user or an agent can run into and that is not fixed. It is written from the code and the audits of the VS Code extension and the JetBrains plugin. Symptom-oriented fixes for common failures are in [Troubleshooting](../manuscript/troubleshooting.md). Limits of acadus-kb and acadus-exp are in their own pages ([acadus-kb troubleshooting](../kb/troubleshooting.md), [Support matrix](../exp/support.md)).
 
 ## Rewrites
 

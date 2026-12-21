@@ -29,7 +29,7 @@ Agents talk to Acadus through MCP, a standard way for AI tools to call programs.
 |---|---|
 | Claude Code | Install the plugin, or run `acadus mcp` |
 | VS Code | Run **Acadus: Connect Agents**. It also works with Copilot and Codex |
-| PyCharm | Turn on the bundled MCP Server plugin in **Settings > Tools > MCP Server** |
+| JetBrains IDEs | Turn on the bundled MCP Server plugin in **Settings > Tools > MCP Server** |
 
 The tools that run code or publish ask you first, unless you turn on brave mode in your user settings. It is off by default.
 

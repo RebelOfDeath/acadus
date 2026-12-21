@@ -16,13 +16,13 @@ Right-click the result in the Acadus view and choose **Explain Freshness**. It n
 | What | Where |
 |---|---|
 | A script run | `.acadus/runs/`. The Runs view opens these files |
-| Acadus itself | In VS Code, run **Acadus: Show Log**. In PyCharm, use **Help > Show Log** |
+| Acadus itself | In VS Code, run **Acadus: Show Log**. In a JetBrains IDE, use **Help > Show Log** |
 | LaTeX compile | `main.log` next to your root document |
 | Knowledge base runs | `.acadus-kb/runs/` in the knowledge base folder |
 
 ## Common problems
 
-**The stale status does not update.** Run **Reindex Provenance Graph** (the tool window's gear menu in PyCharm, the Command Palette in VS Code). It rebuilds the map from your files.
+**The stale status does not update.** Run **Reindex Provenance Graph** (the tool window's gear menu in a JetBrains IDE, the Command Palette in VS Code). It rebuilds the map from your files.
 
 **The PDF is blank.** Compile first. Check that `latexmk` is installed. The **Validate** button next to the LaTeX engine setting tests it.
 
@@ -36,7 +36,7 @@ Right-click the result in the Acadus view and choose **Explain Freshness**. It n
 
 **`acadus-exp` is not found.** Install it with `uv tool install acadus-exp`. You can also switch the project to the built-in runner in the notification.
 
-**An agent does not see the Acadus tools.** In VS Code, run **Acadus: Connect Agents** and restart the agent. In PyCharm, turn on the MCP Server plugin. In Claude Code, run `/mcp` to list connected servers.
+**An agent does not see the Acadus tools.** In VS Code, run **Acadus: Connect Agents** and restart the agent. In a JetBrains IDE, turn on the MCP Server plugin. In Claude Code, run `/mcp` to list connected servers.
 
 **A long agent call times out.** Regenerating and compiling can take minutes. Raise the client's tool timeout. Claude Code reads `MCP_TOOL_TIMEOUT` in milliseconds.
 

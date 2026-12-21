@@ -11,7 +11,7 @@ Overleaf publishes an MCP server. The `overleaf` plugin of the Acadus marketplac
 
 - Endpoint `https://mcp.overleaf.com/mcp`, streamable HTTP, OAuth 2.1 with an interactive Overleaf sign-in. There are no API keys or bearer tokens. Claude Code opens the sign-in the first time a tool is used.
 - Only individual premium plans, and Overleaf is rolling it out step by step. Group subscriptions and Overleaf Commons are not covered.
-- Only allow-listed clients can authorize: the Claude app, Claude Code, ChatGPT, Codex and Google Antigravity. Other MCP clients are rejected, so the VS Code extension and the PyCharm plugin cannot call it. Agent jobs that the IDEs run through the `claude` CLI can.
+- Only allow-listed clients can authorize: the Claude app, Claude Code, ChatGPT, Codex and Google Antigravity. Other MCP clients are rejected, so the VS Code extension and the JetBrains plugin cannot call it. Agent jobs that the IDEs run through the `claude` CLI can.
 - It reaches projects the user owns. `overleaf_list_projects` returns at most 10.
 - No comments, no history, no binary files. Figures cannot be uploaded through it.
 

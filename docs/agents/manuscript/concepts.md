@@ -5,7 +5,7 @@ description: The provenance model behind Acadus in exact terms, covering produce
 section: Manuscript
 ---
 
-Acadus keeps a provenance graph of a research project. The graph links the scripts that produce results, the results themselves, and the places in the manuscript that show them. Both IDE integrations (the PyCharm plugin and the VS Code extension), the headless tools and the agent tools read and write the same graph and the same files, so every term below means the same thing everywhere.
+Acadus keeps a provenance graph of a research project. The graph links the scripts that produce results, the results themselves, and the places in the manuscript that show them. Both IDE integrations (the JetBrains plugin and the VS Code extension), the headless tools and the agent tools read and write the same graph and the same files, so every term below means the same thing everywhere.
 
 ## The graph
 

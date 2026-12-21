@@ -5,7 +5,7 @@ description: The acadus command line from the @acadus/cli npm package, covering 
 section: Integrations
 ---
 
-`@acadus/cli` is the IDE-free front end of the same engine that the VS Code extension and the PyCharm plugin use. It is built on `vscode/packages/core`, lives in `vscode/packages/cli`, and installs a binary named `acadus`. A project works in the CLI, in both IDEs and in Claude Code without conversion ([Compatibility](../project/compatibility.md)).
+`@acadus/cli` is the IDE-free front end of the same engine that the VS Code extension and the JetBrains plugin use. It is built on `vscode/packages/core`, lives in `vscode/packages/cli`, and installs a binary named `acadus`. A project works in the CLI, in both IDEs and in Claude Code without conversion ([Compatibility](../project/compatibility.md)).
 
 ## Install
 

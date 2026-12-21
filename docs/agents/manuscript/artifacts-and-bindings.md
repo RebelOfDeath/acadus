@@ -90,7 +90,7 @@ Three forms bind a figure or value. All use the same ids.
 How each is found.
 
 - `\acadusvalue{id}` matches `\\acadusvalue\s*\{([A-Za-z0-9_]+)\}`, so white space before the brace is accepted.
-- A figure comment is `%\s*acadus:figure\s+id=<id>`. It binds the `\includegraphics` that follows it, with only white space between. A comment with other text or another macro between does not bind. When two binding sources apply, the nearest wins in VS Code. In the PyCharm plugin, the option-less `\includegraphics` form is tried first, so an option-less `\includegraphics` further down the file can take the comment's binding.
+- A figure comment is `%\s*acadus:figure\s+id=<id>`. It binds the `\includegraphics` that follows it, with only white space between. A comment with other text or another macro between does not bind. When two binding sources apply, the nearest wins in VS Code. In the JetBrains plugin, the option-less `\includegraphics` form is tried first, so an option-less `\includegraphics` further down the file can take the comment's binding.
 - The `acadus=<id>` option sits among the other `\includegraphics` options. It is ignored when the same id is already bound by a comment.
 - Text inside `verbatim`, `lstlisting` and `minted` environments is blanked before matching, so examples that show these macros do not bind.
 - LaTeX `%` comments are not stripped for the macro form. `% \acadusvalue{acc}` still counts as a binding to `acc`. Keep this in mind before commenting out a value you want unbound.

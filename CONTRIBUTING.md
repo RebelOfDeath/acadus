@@ -129,7 +129,7 @@ the folders it touches.
 ## Releases
 
 All packages share one version, and one tag `vX.Y.Z` releases all of them from the same commit.
-The packages are acadus-kb, acadus-exp, the VS Code extension, `@acadus/cli`, the PyCharm plugin and
+The packages are acadus-kb, acadus-exp, the VS Code extension, `@acadus/cli`, the JetBrains plugin and
 the Claude Code plugins. The tag triggers `.github/workflows/release.yml`, which checks that the tag
 is `v` plus the version of every package and then publishes:
 

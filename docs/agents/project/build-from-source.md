@@ -55,7 +55,7 @@ code --install-extension artifacts/acadus-3.0.0.vsix
 
 The file is `vscode/artifacts/acadus-<version>.vsix`, where the version is the one in `vscode/packages/extension/package.json`. Instead of the command, choose **Install from VSIX** in the Extensions view. For development, press F5 with `vscode/` open to start an Extension Development Host.
 
-## PyCharm plugin
+## JetBrains plugin
 
 Needs JDK 21. A build needs about 3 GB of memory, so run one Gradle build at a time.
 
@@ -87,7 +87,7 @@ The `acadus` plugin starts its server through `claude/acadus/bin/acadus-mcp.mjs`
 | acadus-kb, acadus-exp | Fully. | `pipx` and `pip install acadus-kb` do not work until PyPI has the package. |
 | `acadus` command line | Fully. | `npx @acadus/cli` does not work until npm has the package. |
 | VS Code extension | Fully. | No updates through the Marketplace. Build and install again. |
-| PyCharm plugin | Fully. | No updates through the Marketplace. Build and install again. |
+| JetBrains plugin | Fully. | No updates through the Marketplace. Build and install again. |
 | Claude Code plugins | All five. | The `acadus` plugin needs the linked `acadus` command or the plugin option above. |
 
 Tests and the other build commands of each package are in [CONTRIBUTING.md](https://github.com/RebelOfDeath/acadus/blob/main/CONTRIBUTING.md).

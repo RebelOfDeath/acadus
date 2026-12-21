@@ -1,7 +1,7 @@
 ---
 title: The manifest
 order: 130
-description: Complete reference for .acadus/manifest.yaml as the PyCharm plugin and the VS Code extension read it, with every key, default and validation message.
+description: Complete reference for .acadus/manifest.yaml as the JetBrains plugin and the VS Code extension read it, with every key, default and validation message.
 section: Manuscript
 ---
 
@@ -190,7 +190,7 @@ VS Code reports schema violations in the Problems panel (source `Acadus`, collec
 
 - Completion. After `kind:` the editor offers `figure`, `value` and `values`. After `script:`, `path:`, `inputs:` and in any `- ` list item it offers project file paths.
 - Writes by Acadus (declaring an artifact, registering a producer, `acadus_declare_artifact`). A colliding artifact id gets a suffix (`_2`, `_3`). The default producer id is the script's file stem. Writes keep every key, including version 2 keys, and keep the file's `version`.
-- Comments and layout. The VS Code write keeps comments, key order, quoting, line endings, indent and flow lists. The PyCharm plugin dumps the whole file again and drops comments and blank lines.
+- Comments and layout. The VS Code write keeps comments, key order, quoting, line endings, indent and flow lists. The JetBrains plugin dumps the whole file again and drops comments and blank lines.
 - Safety. Writes are serialized and atomic (temporary file, then rename). An unreadable manifest is never overwritten.
 
 ## Run records merged into producers

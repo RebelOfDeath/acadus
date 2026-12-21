@@ -12,7 +12,7 @@ The defaults suit most projects. These are the settings people change most. AI c
 ## Where to find them
 
 - **In VS Code,** open Settings and search for `acadus`, or run **Acadus: Open Acadus Settings**.
-- **In PyCharm,** open **Settings > Tools > Acadus**.
+- **In a JetBrains IDE,** open **Settings > Tools > Acadus**.
 
 ## The common ones
 
