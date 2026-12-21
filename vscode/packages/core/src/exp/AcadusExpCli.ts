@@ -22,16 +22,16 @@ export const ACADUS_EXP_INSTALL_COMMAND = `uv tool install ${ACADUS_EXP_PACKAGE}
 export const ACADUS_EXP_UPGRADE_COMMAND = `uv tool upgrade ${ACADUS_EXP_PACKAGE}`;
 
 /** The first acadus-exp that reads the run kinds `r`, `julia`, `matlab`, `octave` and `stata` and `build` and `toolchain` of `command`. */
-export const ACADUS_EXP_LANGUAGES_MINIMUM = '0.3.0';
+export const ACADUS_EXP_LANGUAGES_MINIMUM = '3.0.0';
 
-/** The sentence added to a manifest problem that an acadus-exp older than 0.3.0 reports for a newer kind or field. Kotlin: `AcadusExpCli.UPGRADE_HINT`. */
+/** The sentence added to a manifest problem that an acadus-exp older than 3.0.0 reports for a newer kind or field. Kotlin: `AcadusExpCli.UPGRADE_HINT`. */
 export const ACADUS_EXP_UPGRADE_HINT = `This needs acadus-exp ${ACADUS_EXP_LANGUAGES_MINIMUM} or later. Upgrade with ${ACADUS_EXP_UPGRADE_COMMAND}.`;
 
-/** What acadus-exp 0.2.0 says about a run kind or a `command` field that 0.3.0 added: `has unknown kind 'r'`, `has unknown field 'build' for kind 'command'`. */
+/** What acadus-exp 0.2.0 says about a run kind or a `command` field that 3.0.0 added: `has unknown kind 'r'`, `has unknown field 'build' for kind 'command'`. */
 const NEWER_THAN_INSTALLED =
   /has unknown kind '(?:r|julia|matlab|octave|stata)'|has unknown field '(?:build|toolchain)' for kind 'command'/;
 
-/** `message` with {@link ACADUS_EXP_UPGRADE_HINT} when it names a kind or field only acadus-exp 0.3.0 or later reads. Kotlin: `AcadusExpCli.withUpgradeHint`. */
+/** `message` with {@link ACADUS_EXP_UPGRADE_HINT} when it names a kind or field only acadus-exp 3.0.0 or later reads. Kotlin: `AcadusExpCli.withUpgradeHint`. */
 export function withUpgradeHint(message: string): string {
   if (!NEWER_THAN_INSTALLED.test(message) || message.includes(ACADUS_EXP_UPGRADE_HINT))
     return message;

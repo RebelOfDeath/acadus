@@ -6818,7 +6818,7 @@
       "toolset": "AcadusReferencesToolset",
       "sourceFile": "src/main/kotlin/io/acadus/mcp/ReferencesToolset.kt",
       "kotlinFunction": "checkCitations",
-      "description": "Checks that the entries of the manuscript's .bib file are real papers with the right title, year, authors and venue, with acadus-kb cite-check: each entry is looked up in Crossref, OpenAlex and arXiv and comes back verified, mismatch (with the fields that differ), not_found (with the closest match when there is one) or skipped. Entries also say whether the paper is in the project's knowledge base when one is connected. Returns acadus-kb's JSON report. Needs acadus-kb 2.2.0 or later (uv tool install acadus-kb) and can take a minute for a long bibliography.",
+      "description": "Checks that the entries of the manuscript's .bib file are real papers with the right title, year, authors and venue, with acadus-kb cite-check: each entry is looked up in Crossref, OpenAlex and arXiv and comes back verified, mismatch (with the fields that differ), not_found (with the closest match when there is one) or skipped. Entries also say whether the paper is in the project's knowledge base when one is connected. Returns acadus-kb's JSON report. Needs acadus-kb 3.0.0 or later (uv tool install acadus-kb) and can take a minute for a long bibliography.",
       "parameters": [
         {
           "name": "bibPath",
@@ -6933,7 +6933,7 @@
       "proposeApply": null,
       "mutatesProject": false,
       "callsModel": false,
-      "notes": "Runs acadus-kb cite-check (2.2.0 or later) and returns its JSON report. Reads the .bib file and looks entries up in Crossref, OpenAlex and arXiv; no model call, no confirmation."
+      "notes": "Runs acadus-kb cite-check (3.0.0 or later) and returns its JSON report. Reads the .bib file and looks entries up in Crossref, OpenAlex and arXiv; no model call, no confirmation."
     },
     {
       "name": "acadus_regenerate",

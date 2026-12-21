@@ -2225,7 +2225,7 @@ export const TOOL_SPECS: readonly ToolSpec[] = [
     name: 'acadus_check_citations',
     toolset: 'References',
     description:
-      "Checks that the entries of the manuscript's .bib file are real papers with the right title, year, authors and venue, with acadus-kb cite-check: each entry is looked up in Crossref, OpenAlex and arXiv and comes back verified, mismatch (with the fields that differ), not_found (with the closest match when there is one) or skipped. Entries also say whether the paper is in the project's knowledge base when one is connected. Returns acadus-kb's JSON report. Needs acadus-kb 2.2.0 or later (uv tool install acadus-kb) and can take a minute for a long bibliography.",
+      "Checks that the entries of the manuscript's .bib file are real papers with the right title, year, authors and venue, with acadus-kb cite-check: each entry is looked up in Crossref, OpenAlex and arXiv and comes back verified, mismatch (with the fields that differ), not_found (with the closest match when there is one) or skipped. Entries also say whether the paper is in the project's knowledge base when one is connected. Returns acadus-kb's JSON report. Needs acadus-kb 3.0.0 or later (uv tool install acadus-kb) and can take a minute for a long bibliography.",
     inputSchema: {
       type: 'object',
       properties: {

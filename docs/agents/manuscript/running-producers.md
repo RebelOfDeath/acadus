@@ -56,7 +56,7 @@ acadus-exp -q --project ROOT run PRODUCER --detach [--target T] [--param NAME=VA
 
 ### Run kinds that need a newer acadus-exp
 
-The run kinds `r`, `julia`, `matlab`, `octave` and `stata`, and the fields `build` and `toolchain` of a `command` producer, need acadus-exp 0.3.0 or later. An older acadus-exp (0.2.0 and before) refuses such a producer with the code `invalid-producer` and a reason that contains `has unknown kind '<kind>'` or `has unknown field 'build'` (or `'toolchain'`) `for kind 'command'`. Both IDEs add a sentence to that reason: `This needs acadus-exp 0.3.0 or later. Upgrade with uv tool upgrade acadus-exp.` The sentence is added to the failure message of any acadus-exp command, which includes runs. Reasons about other fields get no sentence. The Python producers and the `command` producers that do not use `build` or `toolchain` run with acadus-exp 0.2.0.
+The run kinds `r`, `julia`, `matlab`, `octave` and `stata`, and the fields `build` and `toolchain` of a `command` producer, need acadus-exp 3.0.0 or later. An older acadus-exp (0.2.0 and before) refuses such a producer with the code `invalid-producer` and a reason that contains `has unknown kind '<kind>'` or `has unknown field 'build'` (or `'toolchain'`) `for kind 'command'`. Both IDEs add a sentence to that reason: `This needs acadus-exp 3.0.0 or later. Upgrade with uv tool upgrade acadus-exp.` The sentence is added to the failure message of any acadus-exp command, which includes runs. Reasons about other fields get no sentence. The Python producers and the `command` producers that do not use `build` or `toolchain` run with acadus-exp 0.2.0.
 
 ### Finding the executable
 
