@@ -99,9 +99,11 @@ export const VIEWS_WELCOME: readonly WelcomeSpec[] = [
   {
     view: 'acadus.provenance',
     when: 'workspaceFolderCount > 0 && !acadus.hasManifest',
+    // One button (a link alone on its line); the other links sit in a sentence, so the view has one
+    // primary action.
     contents:
-      'Acadus keeps a LaTeX manuscript in step with the Python code that produced its results. This folder has no Acadus project yet.\n[Initialize Research Project](command:acadus.initializeProject)\nIf you used Acadus in PyCharm, [import its settings](command:acadus.importPyCharmSettings).\n[Open the Get Started walkthrough](' +
+      'Acadus keeps a LaTeX manuscript in step with the Python code that produced its results. This folder has no Acadus project yet.\n[Initialize Research Project](command:acadus.initializeProject)\nNew to Acadus? Follow the [walkthrough](' +
       WALKTHROUGH_LINK +
-      ')\n[Read the documentation](command:acadus.openDocs)',
+      ') or [read the documentation](command:acadus.openDocs). If you used Acadus in PyCharm, [import its settings](command:acadus.importPyCharmSettings).',
   },
 ];

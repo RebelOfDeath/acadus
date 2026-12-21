@@ -377,6 +377,11 @@ describe('extension package.json', () => {
       const noManifest = welcome.find((w) => w.when.includes('!acadus.hasManifest'));
       expect(noManifest?.contents).toContain('(command:acadus.initializeProject)');
       expect(noManifest?.contents).toContain('acadus.getStarted');
+      // One button: only the Initialize link stands alone on its line.
+      const buttons = (noManifest?.contents ?? '')
+        .split('\n')
+        .filter((line) => /^\[[^\]]+\]\([^)]+\)$/.test(line.trim()));
+      expect(buttons).toEqual(['[Initialize Research Project](command:acadus.initializeProject)']);
       expect(VIEWS_WELCOME.length).toBe(base.viewsWelcome.length);
     });
 
