@@ -683,7 +683,7 @@ class KnowledgeBaseService(private val project: Project) : Disposable {
         val exe = tool.executable
             ?: return "acadus-kb is not installed. Install it with `${AcadusKbCli.INSTALL_COMMAND}`, or set its path in Settings > Tools > Acadus."
         val version = tool.version ?: return "acadus-kb at $exe does not run (`acadus-kb --version` failed)."
-        val old = "acadus-kb $version cannot check citations; Acadus needs ${AcadusKbCli.MIN_VERSION_CITE_CHECK} or later. Upgrade with `uv tool upgrade acadus-kb`."
+        val old = "acadus-kb $version has no cite-check command; Check Citations needs acadus-kb ${AcadusKbCli.MIN_VERSION_CITE_CHECK} or later. Upgrade with `uv tool upgrade acadus-kb`."
         if (!AcadusKbCli.isAtLeast(version, AcadusKbCli.MIN_VERSION_CITE_CHECK)) return old
         // Read from `cite-check --help`, once per executable: a build can carry the version number before it has the command.
         val has = citeCheck.getOrPut(toolKey(emptyList(), exe)) { AcadusKbCli.hasCommand(exe, "cite-check") }

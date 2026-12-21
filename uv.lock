@@ -41,7 +41,7 @@ provides-extras = ["mcp", "mlflow"]
 
 [[package]]
 name = "acadus-kb"
-version = "2.1.0"
+version = "2.2.0"
 source = { editable = "kb" }
 dependencies = [
     { name = "jsonschema" },

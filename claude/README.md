@@ -5,7 +5,7 @@ and each plugin is a folder here.
 
 | Plugin | What it adds | It needs |
 |---|---|---|
-| `acadus` | The `acadus` MCP server (64 tools), the skills `acadus` and `citations`, and the commands `/acadus:init`, `/acadus:status`, `/acadus:regenerate`. | Node 20 or newer. The server runs `npx -y @acadus/cli mcp`. The `citations` skill also needs `acadus-kb` 2.1.0 or later (`uv tool install acadus-kb`). |
+| `acadus` | The `acadus` MCP server (64 tools), the skills `acadus` and `citations`, and the commands `/acadus:init`, `/acadus:status`, `/acadus:regenerate`. | Node 20 or newer. The server runs `npx -y @acadus/cli mcp`. The `citations` skill also needs `acadus-kb` 2.2.0 or later (`uv tool install acadus-kb`). |
 | `acadus-kb` | The `acadus-kb` MCP server and the skill for answering from your paper knowledge base. | `acadus-kb` on your `PATH` (`uv tool install acadus-kb`). Asks for the knowledge base folder when you enable it. |
 | `acadus-exp` | The `acadus-exp` MCP server and a skill for running experiments and reading results. | `acadus-exp` with its MCP extra (`uv tool install 'acadus-exp[mcp]'`). |
 | `overleaf` | Overleaf's official MCP server at `https://mcp.overleaf.com/mcp` and a skill for pushing Acadus values and rewrites to an Overleaf project. | An individual Overleaf premium plan. Overleaf offers its server only to a short list of clients, and Claude Code is one. |

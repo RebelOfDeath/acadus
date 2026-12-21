@@ -109,11 +109,12 @@ class CitationCheckTest : BasePlatformTestCase() {
     fun testAnAcadusKbWithoutCiteCheckIsReportedAsTooOld() {
         val old = FakeCiteKb(File(toolDir, "old").also { it.mkdirs() }, version = "2.0.0")
         AcadusSettings.getInstance().state.acadusKbExecutablePath = old.executable.path
-        assertTrue(service.citeCheckProblem()!!, service.citeCheckProblem()!!.contains("2.1.0 or later"))
+        assertTrue(service.citeCheckProblem()!!, service.citeCheckProblem()!!.contains("has no cite-check command"))
 
-        val noCommand = FakeCiteKb(File(toolDir, "nocmd").also { it.mkdirs() }, version = "2.1.0", citeCheck = false)
+        val noCommand = FakeCiteKb(File(toolDir, "nocmd").also { it.mkdirs() }, version = "2.2.0", citeCheck = false)
         AcadusSettings.getInstance().state.acadusKbExecutablePath = noCommand.executable.path
         assertTrue(service.citeCheckProblem()!!, service.citeCheckProblem()!!.contains("uv tool upgrade acadus-kb"))
+        assertTrue(service.citeCheckProblem()!!, service.citeCheckProblem()!!.contains("needs acadus-kb 2.2.0 or later"))
 
         AcadusSettings.getInstance().state.acadusKbExecutablePath = fake.executable.path
         assertNull(service.citeCheckProblem())

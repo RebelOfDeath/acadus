@@ -24,7 +24,7 @@ uv tool install ./exp         # acadus-exp
 uv tool install './exp[mcp]'  # acadus-exp with the MCP server, needed by the acadus-exp plugin
 ```
 
-The programs land in uv's tool directory (`uv tool dir --bin`, usually `~/.local/bin`). Run `uv tool update-shell` if that folder is not on your `PATH`. The IDEs also look in `~/.local/bin`. Check with `acadus-kb --version` and `acadus-exp --version`. The citation check needs `acadus-kb` 2.1.0 or later, which is the version in `kb/`.
+The programs land in uv's tool directory (`uv tool dir --bin`, usually `~/.local/bin`). Run `uv tool update-shell` if that folder is not on your `PATH`. The IDEs also look in `~/.local/bin`. Check with `acadus-kb --version` and `acadus-exp --version`. The citation check needs `acadus-kb` 2.2.0 or later, which is the version in `kb/`.
 
 To change the location, set `UV_TOOL_DIR` and `UV_TOOL_BIN_DIR` before the command. To update after a `git pull`, run the same `uv tool install` again with `--force`. For development, `uv sync --all-packages --all-extras` creates one environment for both packages ([CONTRIBUTING.md](https://github.com/RebelOfDeath/acadus/blob/main/CONTRIBUTING.md)).
 

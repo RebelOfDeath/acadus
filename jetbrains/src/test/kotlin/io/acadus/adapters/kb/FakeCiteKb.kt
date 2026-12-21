@@ -9,7 +9,7 @@ import java.io.File
  * stderr, exit 2), `garbage` (no JSON, exit 0), or `sleep` (writes `started` then waits a minute, for cancelling).
  * Every call's arguments go to [calls], one JSON array per line.
  */
-class FakeCiteKb(private val dir: File, version: String = "2.1.0", citeCheck: Boolean = true) {
+class FakeCiteKb(private val dir: File, version: String = "2.2.0", citeCheck: Boolean = true) {
 
     val executable: File = File(dir, "acadus-kb")
 

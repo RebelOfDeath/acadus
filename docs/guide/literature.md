@@ -50,7 +50,7 @@ acadus-kb cite-check paper/references.bib
 
 Each entry is looked up in Crossref, OpenAlex and arXiv. Acadus reports entries it cannot find or whose details do not match. With a knowledge base, it also tells you whether the paper is in it. Agents can run the same check with the `cite_check` tool.
 
-In VS Code and PyCharm, run **Check Citations** (the Command Palette in VS Code, **Tools > Acadus** in PyCharm). It checks the `.bib` file of your paper and lists the entries with problems. Choose one to jump to it in the file. It needs `acadus-kb` 2.1.0 or later (see [Install](install.md)).
+In VS Code and PyCharm, run **Check Citations** (the Command Palette in VS Code, **Tools > Acadus** in PyCharm). It checks the `.bib` file of your paper and lists the entries with problems. Choose one to jump to it in the file. It needs `acadus-kb` 2.2.0 or later (see [Install](install.md)).
 
 ## Next
 

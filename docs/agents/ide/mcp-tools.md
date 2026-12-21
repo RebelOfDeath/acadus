@@ -724,7 +724,7 @@ Errors:
 
 #### `acadus_check_citations`
 
-Checks that the entries of the manuscript's `.bib` file are real papers with the right title, year, authors and venue, by running `acadus-kb cite-check --json` on it. Each entry is looked up in Crossref, OpenAlex and arXiv and comes back `verified`, `mismatch` (with the fields that differ), `not_found` (with the closest match when there is one) or `skipped`. When the project's knowledge base is a local folder that holds a knowledge base, Acadus passes it as `--kb`, and each entry also says whether the paper is in it. With another kind of connection (command or server) the check runs without `--kb`. The check runs the local `acadus-kb`, found through the setting `acadus.knowledgeBase.executablePath` (VS Code) or **acadus-kb executable** (PyCharm), and needs version 2.1.0 or later. It can take a minute for a long bibliography and runs under a progress task that the client can cancel. The statuses, the report and the lookup order are described in [Citation check](../kb/citation-check.md).
+Checks that the entries of the manuscript's `.bib` file are real papers with the right title, year, authors and venue, by running `acadus-kb cite-check --json` on it. Each entry is looked up in Crossref, OpenAlex and arXiv and comes back `verified`, `mismatch` (with the fields that differ), `not_found` (with the closest match when there is one) or `skipped`. When the project's knowledge base is a local folder that holds a knowledge base, Acadus passes it as `--kb`, and each entry also says whether the paper is in it. With another kind of connection (command or server) the check runs without `--kb`. The check runs the local `acadus-kb`, found through the setting `acadus.knowledgeBase.executablePath` (VS Code) or **acadus-kb executable** (PyCharm), and needs version 2.2.0 or later. It can take a minute for a long bibliography and runs under a progress task that the client can cancel. The statuses, the report and the lookup order are described in [Citation check](../kb/citation-check.md).
 
 | Argument | Type | Required | Default | Meaning |
 |---|---|---|---|---|
@@ -739,7 +739,7 @@ Behavior: no confirmation; read only; starts no model; calls Crossref, OpenAlex 
 Errors:
 - acadus-kb is not installed. Install it with `uv tool install acadus-kb`, or set its path in the acadus.knowledgeBase.executablePath setting. (PyCharm: `... or set its path in Settings > Tools > Acadus.`)
 - acadus-kb at <path> does not run (`acadus-kb --version` failed).
-- acadus-kb <version> cannot check citations; Acadus needs 2.1.0 or later. Upgrade with `uv tool upgrade acadus-kb`.
+- acadus-kb <version> has no cite-check command; Check Citations needs acadus-kb 2.2.0 or later. Upgrade with `uv tool upgrade acadus-kb`.
 - No bibliography found. Declare the .bib file with `\bibliography{}` or `\addbibresource{}` in the root document.
 - Path '<bibPath>' is outside the project directory.
 - No such file: <path>
