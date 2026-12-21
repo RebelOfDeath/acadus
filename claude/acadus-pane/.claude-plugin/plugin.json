@@ -1,0 +1,26 @@
+{
+  "name": "acadus-pane",
+  "version": "0.1.0",
+  "description": "A pane in the Claude desktop app that shows the project's results, runs, citations, Overleaf sync, experiments and literature, with buttons for the common actions",
+  "types": "./types/index.d.ts",
+  "userConfig": {
+    "cli": {
+      "type": "string",
+      "title": "Acadus command",
+      "description": "The command that runs the Acadus CLI, split on spaces (for example: acadus, or node /path/to/acadus.cjs)",
+      "default": "acadus"
+    },
+    "projectDir": {
+      "type": "string",
+      "title": "Project folder",
+      "description": "The Acadus project to show. Empty means the session's folder",
+      "default": ""
+    }
+  },
+  "author": {
+    "name": "Roham Koohestani",
+    "url": "https://acadus.io"
+  },
+  "license": "Apache-2.0",
+  "homepage": "https://acadus.io/docs/ai-agents.html"
+}

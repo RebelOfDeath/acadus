@@ -23,6 +23,7 @@ npm install --global @acadus/cli
 | `acadus init [--template NAME] [options]` | Sets up an Acadus project in the current folder. |
 | `acadus status [--json] [--check] [--reindex]` | Shows stale results with the reason, unbound results and problems. |
 | `acadus regenerate [ARTIFACT_ID ...] [--all-stale] [options]` | Reruns the producers of the named results, or every stale producer, and updates the manuscript values. |
+| `acadus tool NAME [JSON]` | Runs one Acadus tool and prints its JSON result. `--list` lists the tools. |
 | `acadus mcp` | Serves the Acadus tools over MCP on stdin and stdout. |
 
 Options of every command: `-C DIR` or `--project DIR` names the project folder; `-h`, `--help`; `-v`, `--version`. Without `-C`, the folder is `ACADUS_PROJECT_DIR`, then `CLAUDE_PROJECT_DIR`, then the nearest folder at or above the current one that has `.acadus/`. `init` uses the current folder.
@@ -32,6 +33,8 @@ Options of every command: `-C DIR` or `--project DIR` names the project folder; 
 `status` options: `--json`, `--check` (exit 1 when something is stale or reported as a problem), `--reindex` (rebuild the provenance graph first).
 
 `regenerate` options: `--all-stale`, `--target NAME` (an acadus-exp target), `--param K=V` (an acadus-exp parameter, repeatable), `--apply-rewrites` (apply each proposed rewrite of the text around a changed value), `--no-ai` (substitute values only, call no model), `--json`.
+
+`tool` takes the tool's name with or without the `acadus_` prefix and its arguments as one JSON object, for example `acadus tool list_runs '{"limit": 5}'`. The result is the tool's JSON on stdout, the same as over MCP. A tool that reports an error exits with 1 and prints the message on stderr; an unknown tool or arguments that are not a JSON object exit with 2. State that a tool keeps between calls in one MCP session (pending rewrites, Overleaf conflicts under review, a pending template migration) does not outlive one `acadus tool` call. The `acadus-pane` plugin for the Claude desktop app runs its buttons through this command.
 
 `regenerate` uses acadus-exp when it is installed and the built-in local runner otherwise. `ACADUS_RUNNER_DEFAULT=built-in` or `acadus-exp` chooses. When a changed value sits in a sentence, the engine proposes a rewrite. On a terminal, `regenerate` asks about each one unless `--apply-rewrites` or `--no-ai` is given.
 
