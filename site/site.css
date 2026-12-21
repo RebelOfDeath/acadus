@@ -197,3 +197,86 @@ html:not(.js) .tabs { display: none; }
   .js .hero-title .line, .ill.on { opacity: 1 !important; transform: none !important; --in: 1; }
   .draw { stroke-dashoffset: 0 !important; }
 }
+
+/* The product window under the hero: the script or paper source, the PDF, and the Acadus panel */
+.demo { padding: 10vh var(--pad) 12vh; border-bottom: var(--rule); }
+html:not(.js) .demo { display: none; }
+.win { border: var(--rule); background: var(--paper-2); overflow: hidden; box-shadow: 0 30px 60px -40px rgba(0,0,0,.5); }
+.win-bar { display: grid; grid-template-columns: 36fr 38fr 26fr; border-bottom: var(--rule); font: 600 .8rem/1 var(--f-display); color: var(--ink-2); }
+.win-bar > span { padding: 11px 14px; border-right: var(--hairline); }
+.win-bar > span:last-child { border-right: 0; }
+.win-file { color: var(--ink); }
+.win-body { display: grid; grid-template-columns: 36fr 38fr 26fr; height: clamp(380px, 46vw, 520px); }
+.pane { position: relative; overflow: hidden; border-right: var(--hairline); }
+.pane:last-child { border-right: 0; }
+/* The editor */
+.code { padding: 14px 0; font: 400 .8rem/1.75 var(--f-mono); color: var(--ink-2); }
+.code .ln { display: flex; gap: 12px; padding: 0 14px 0 0; white-space: pre; position: relative; }
+.code .ln::before { content: attr(data-n); width: 2.4em; text-align: right; color: var(--ink-3); flex: none; opacity: .7; }
+.code .ln.hl::after { content: ""; position: absolute; left: 3px; top: 25%; bottom: 25%; width: 3px; background: var(--signal); }
+.code .kw { color: var(--ink); font-weight: 600; }
+.code .num { color: var(--signal-ink); }
+.code .cmt { color: var(--ink-3); }
+.code .bind { background: color-mix(in srgb, var(--ink) 9%, transparent); padding: 1px 3px; color: var(--ink); }
+.code .bind.stale { background: color-mix(in srgb, var(--signal) 22%, transparent); }
+.code .caret { display: inline-block; width: 1.5px; height: 1.1em; background: var(--ink); vertical-align: -2px; animation: blink 1s steps(1) infinite; }
+@keyframes blink { 50% { opacity: 0; } }
+/* The PDF page: paper is light in both themes, as a PDF is */
+.pdf { background: color-mix(in srgb, var(--paper-2) 70%, #888 30%); padding: 18px; }
+.page { height: 100%; background: #fbfaf6; color: #1b1a17; padding: 22px 24px; font: 400 .82rem/1.55 var(--f-text); box-shadow: 0 2px 10px rgba(0,0,0,.25); overflow: hidden; }
+.page h4 { margin: 0 0 4px; font: 700 1rem/1.25 var(--f-text); text-align: center; }
+.page .au { margin: 0 0 14px; text-align: center; font-size: .72rem; color: #66625a; }
+.page h5 { margin: 12px 0 4px; font: 700 .84rem/1.2 var(--f-text); }
+.page p { margin: 0 0 6px; text-align: justify; hyphens: auto; }
+.page .v { padding: 0 2px; transition: background .4s, color .4s; }
+.page .v.stale { background: #ffd9cf; color: #9b2a0c; box-shadow: inset 0 -2px 0 #f2431b; }
+.page .v.fresh { background: #e4efd9; }
+.page .rw { transition: background .4s; }
+.page .rw.proposed { background: #fff1c9; }
+.page figure { margin: 10px 0 0; }
+.page figure svg { width: 100%; height: 96px; display: block; }
+.page figcaption { font-size: .7rem; color: #66625a; }
+.page .ref { font-size: .72rem; margin: 0 0 3px; padding-left: 14px; text-indent: -14px; }
+.page .ref.bad { background: #ffd9cf; }
+/* The Acadus panel */
+.side { padding: 14px; font: 500 .8rem/1.4 var(--f-display); color: var(--ink-2); display: flex; flex-direction: column; gap: 10px; }
+.side .h { font: 700 .95rem/1.2 var(--f-display); color: var(--ink); }
+.side .ok { color: var(--ink); }
+.side .ok::before, .side .bad::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 7px; background: #4c9a52; vertical-align: 1px; }
+.side .bad::before { background: var(--signal); }
+.side .item { display: flex; justify-content: space-between; gap: 8px; padding: 6px 0; border-bottom: var(--hairline); }
+.side .item b { color: var(--ink); font-weight: 600; }
+.side .btn { align-self: flex-start; border: 1.5px solid var(--ink); padding: 6px 12px; color: var(--ink); font-weight: 600; transition: background .15s, color .15s, transform .1s; }
+.side .btn.primary { background: var(--ink); color: var(--paper); }
+.side .btn.press { transform: scale(.94); background: var(--signal); border-color: var(--signal); color: #fff; }
+.side .bar { height: 4px; background: var(--hair); position: relative; overflow: hidden; }
+.side .bar i { position: absolute; inset: 0 auto 0 0; width: 0; background: var(--signal); transition: width 1.6s linear; }
+.side .diff { font: 400 .8rem/1.45 var(--f-text); color: var(--ink); }
+.side .diff del { color: var(--ink-3); }
+.side .diff ins { text-decoration: none; background: color-mix(in srgb, #4c9a52 22%, transparent); }
+.side .row2 { display: flex; gap: 8px; }
+.side .appear { animation: rise .35s ease both; }
+@keyframes rise { from { opacity: 0; transform: translateY(6px); } }
+/* The scene tabs */
+.demo-tabs { display: grid; grid-template-columns: repeat(4, 1fr); border: var(--rule); border-top: 0; }
+.demo-tabs button { position: relative; appearance: none; border: 0; border-right: var(--hairline); background: none; cursor: pointer; text-align: left; padding: 14px 16px 16px; color: var(--ink-2); font: 600 .92rem/1.25 var(--f-display); }
+.demo-tabs button:last-child { border-right: 0; }
+.demo-tabs button:hover { color: var(--ink); }
+.demo-tabs button[aria-selected="true"] { color: var(--ink); background: var(--paper-2); }
+.demo-tabs .n { display: block; margin-bottom: 4px; color: var(--signal); font: 800 1.2rem/1 var(--f-display); }
+.demo-tabs i { position: absolute; left: 0; bottom: 0; height: 3px; width: 0; background: var(--signal); }
+.demo-tabs button[aria-selected="true"] i { animation: fill var(--dur, 9s) linear forwards; }
+.demo.paused .demo-tabs i, .demo.manual .demo-tabs i { animation: none; width: 0; }
+@keyframes fill { to { width: 100%; } }
+.demo-cap { margin: 18px 0 0; max-width: 46rem; min-height: 3em; font: 400 1.08rem/1.55 var(--f-text); color: var(--ink-2); }
+@media (max-width: 900px) {
+  .win-bar, .win-body { grid-template-columns: 1fr 1fr; }
+  .win-bar > span:first-child, .code { display: none; }
+  .demo-tabs { grid-template-columns: 1fr 1fr; }
+  .demo-tabs button:nth-child(2) { border-right: 0; }
+  .demo-tabs button:nth-child(-n+2) { border-bottom: var(--hairline); }
+}
+@media (max-width: 560px) {
+  .win-bar, .win-body { grid-template-columns: 1fr; }
+  .win-bar > span:last-child, .side { display: none; }
+}
