@@ -1,0 +1,13 @@
+-Xmx2g
+-Djb.consents.confirmation.enabled=false
+-Djb.privacy.policy.text=<!--999.999-->
+-Dmarketplace.eula.reviewed.and.accepted=true
+-Didea.trust.all.projects=true
+-Didea.initially.ask.config=never
+-Dide.show.tips.on.startup.default.value=false
+-Didea.suppress.statistics.report=true
+-Dide.newUsersOnboarding=false
+-Dllm.show.ai.promotion.window.on.start=false
+-Dide.do.not.disable.paid.plugins.on.startup=true
+-Dsun.java2d.xrender=false
+-Dide.browser.jcef.sandbox.enable=false

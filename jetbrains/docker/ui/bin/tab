@@ -1,0 +1,5 @@
+#!/bin/bash
+# tab NAME: selects the Acadus tool window tab NAME through the header's tab list (the window must be open).
+x=${TAB_LIST_X:-1434}
+xdotool mousemove 1300 300 sleep 0.3 mousemove "$x" 83 sleep 0.5 click 1 sleep 1.5
+xdotool type --delay 120 "$1"; xdotool key Return; sleep 2

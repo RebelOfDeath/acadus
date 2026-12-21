@@ -1,0 +1,14 @@
+#!/bin/bash
+# project NAME: a fresh copy of a demo project in /work/NAME, as a Git repository.
+#   iris     examples/iris-classification
+#   empty    an empty folder (for Initialize Research Project)
+set -eu
+name=$1; dir=/work/$name
+rm -rf "$dir"
+case $name in
+  iris) cp -r /src/iris-classification "$dir" ;;
+  empty) mkdir -p "$dir" ;;
+  *) echo "unknown project $name" >&2; exit 1 ;;
+esac
+cd "$dir" && git init -q && git add -A && git -c user.email=ui@example.com -c user.name=ui commit -qm init --allow-empty
+echo "$dir"

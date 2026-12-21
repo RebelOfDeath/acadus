@@ -1,0 +1,21 @@
+#!/usr/bin/env python3
+"""A stand-in for the Claude Code CLI: answers `claude -p` with a fixed, deterministic rewrite."""
+import json, re, sys
+args = sys.argv[1:]
+if "--version" in args:
+    print("2.0.0 (Claude Code, stand-in)"); sys.exit(0)
+prompt = args[args.index("-p") + 1] if "-p" in args else ""
+sentence = re.search(r"^Original sentence: (.*?)\nOld value: ", prompt, re.M | re.S)
+old = re.search(r"^Old value: (.*)$", prompt, re.M)
+new = re.search(r"^New value: (.*)$", prompt, re.M)
+if sentence and old and new:
+    text = sentence.group(1).replace(old.group(1), new.group(1), 1)
+    # A visible wording change, so the review dialog has something to show.
+    for before, after in [(" reaches ", " achieves "), ("The best is", "The best configuration is"),
+                          ("each trained for", "each trained for up to")]:
+        if before in text:
+            text = text.replace(before, after, 1)
+            break
+else:
+    text = "OK"
+print(json.dumps({"is_error": False, "result": text, "num_turns": 1, "usage": {"input_tokens": 1, "output_tokens": 1}}))

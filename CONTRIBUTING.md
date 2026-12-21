@@ -80,6 +80,21 @@ cd jetbrains
 The opt-in `expIntegrationTest` and `agentIntegrationTest` tasks use real `acadus-exp` and `claude`
 programs and stay out of `check`.
 
+`./gradlew runIde` opens a PyCharm window on your machine. To see the plugin without one, run it in a
+Linux container on Xvfb:
+
+```sh
+jetbrains/scripts/ui-screenshots.sh                 # builds the plugin, runs both walks, writes notes/ux/jetbrains-shots/*-after.png
+jetbrains/scripts/ui-screenshots.sh --keep iris     # one walk, and the container stays up
+docker exec -it acadus-jb-ui bash                    # then: shot NAME saves the screen, xdotool drives the IDE
+```
+
+The image (`jetbrains/docker/ui.Dockerfile`) holds PyCharm 2025.3 (the line the plugin builds against)
+without a subscription, TeXiFy IDEA, LaTeX, Python with numpy and matplotlib, and a stand-in `claude` that
+answers rewrite requests with a fixed change. `jetbrains/docker/ui/scenario.sh` is the walk itself: xdotool
+clicks at positions on a 1600 by 1000 screen, so a layout change can need new coordinates. The container
+has a memory limit of 6 GB. Docker's first build downloads PyCharm (about 1.2 GB).
+
 ### Documentation and the site
 
 ```sh
