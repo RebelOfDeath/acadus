@@ -54,6 +54,23 @@ describe('built-in refusals and interpreter (RUN-04, RUN-05)', () => {
     await expect(readdir(h.runsDir)).rejects.toMatchObject({ code: 'ENOENT' });
   });
 
+  it.each([
+    ['r', 'analysis/fit.R'],
+    ['julia', 'analysis/fit.jl'],
+    ['matlab', 'analysis/fit.m'],
+    ['octave', 'analysis/fit.m'],
+    ['stata', 'analysis/fit.do'],
+  ])('refuses a %s producer and names acadus-exp as the runner', async (kind, script) => {
+    const p = producer({ id: 'fit', script, run: { kind, script } });
+    const result = await execution(h).runScript(p, NO_OPERATION);
+    expect(executionSucceeded(result)).toBe(false);
+    expect(result.failureCode).toBe('not-supported');
+    expect(result.stderr).toBe(
+      `The built-in runner runs Python scripts only, and 'fit' runs a ${kind} command. Select acadus-exp as the runner in the Acadus settings (acadus.runner.kind).`,
+    );
+    expect(await h.fake.calls()).toHaveLength(0);
+  });
+
   it('testTheBuiltInRunnerRefusesParameters', async () => {
     const p = producer({ id: 'train', script: 'scripts/train.py' });
     const withParams = await execution(h).runProducer(

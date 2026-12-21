@@ -218,6 +218,15 @@ describe('manifest version 2', () => {
     expect(outcome.ok).toBe(false);
   });
 
+  it('accepts the interpreted run kinds and wants a script in them', () => {
+    for (const kind of ['r', 'julia', 'matlab', 'octave', 'stata']) {
+      expect(safeParse(manifestRunBlockSchema, { kind, script: 'a.x', args: ['-v'] }).ok).toBe(
+        true,
+      );
+      expect(safeParse(manifestRunBlockSchema, { kind }).ok).toBe(false);
+    }
+  });
+
   it('refuses an unknown params_style and a blank target', () => {
     expect(
       issues({ version: 2, producers: [{ id: 'p', script: 'a.py', params_style: 'argv' }] })[0],

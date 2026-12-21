@@ -83,15 +83,32 @@ export const manifestPythonRunSchema = z.looseObject({
   args: stringOrList,
 });
 
+/** Version 2 `run:` block of kind `r`, `julia`, `matlab`, `octave` or `stata`: the same fields as `python`. */
+export const manifestInterpretedRunSchema = z.looseObject({
+  kind: z.enum(['r', 'julia', 'matlab', 'octave', 'stata']),
+  script: z.string(),
+  interpreter: z.string().nullish(),
+  args: stringOrList,
+});
+
 /** Version 2 `run:` block of any other kind (`command` is the one acadus-exp defines). Kept as written. */
 export const manifestOtherRunSchema = z.looseObject({
-  kind: z.string().refine((kind) => kind !== 'python', 'a python block needs a script'),
+  kind: z
+    .string()
+    .refine(
+      (kind) => !['python', 'r', 'julia', 'matlab', 'octave', 'stata'].includes(kind),
+      'a script block needs a script',
+    ),
   argv: z.array(z.string()).nullish(),
   shell: z.string().nullish(),
 });
 
 /** The `run:` block of a version 2 producer. */
-export const manifestRunBlockSchema = z.union([manifestPythonRunSchema, manifestOtherRunSchema]);
+export const manifestRunBlockSchema = z.union([
+  manifestPythonRunSchema,
+  manifestInterpretedRunSchema,
+  manifestOtherRunSchema,
+]);
 
 /** `params_style`. */
 export const manifestParamsStyleSchema = z.enum(['args', 'env', 'both']);

@@ -320,12 +320,27 @@ function parseTests(
 type RunBlock =
   | { kind: 'none' }
   | { kind: 'invalid' }
-  | { kind: 'python'; raw: JsonObject; script: string; interpreter: string; args: string[] }
+  | {
+      kind: 'script';
+      /** `python`, `r`, `julia`, `matlab`, `octave` or `stata`. */
+      runKind: string;
+      raw: JsonObject;
+      script: string;
+      interpreter: string;
+      args: string[];
+    }
   | { kind: 'other'; raw: JsonObject };
+
+/** The run kinds besides `python` that name a `script` of the project (docs/agents/exp/manifest.md). */
+export const INTERPRETED_RUN_KINDS: readonly string[] = ['r', 'julia', 'matlab', 'octave', 'stata'];
+
+/** The kinds that get their parameters as environment variables only, so `params_style` may not be `args` or `both`. */
+const ENV_ONLY_RUN_KINDS: readonly string[] = ['matlab', 'stata'];
 
 /**
  * Version 2's `run:` block (acadus-exp's `docs/agents/exp/manifest.md`). A python block gives the script, interpreter
- * and args the built-in runner reads; any other kind is kept as written, and only acadus-exp runs it. A
+ * and args the built-in runner reads. The `r`, `julia`, `matlab`, `octave` and `stata` blocks give the same three fields, so the
+ * script is a fingerprint input as it is for python; only acadus-exp runs them. Any other kind is kept as written. A
  * block and a producer-level `script` together are reported, and the block wins.
  */
 function parseRunBlock(map: YamlMap, id: string, sourcePath: string, problems: Problems): RunBlock {
@@ -344,14 +359,15 @@ function parseRunBlock(map: YamlMap, id: string, sourcePath: string, problems: P
     return { kind: 'invalid' };
   }
   const raw = yamlToJson(block) as JsonObject;
-  if (kind !== 'python') return { kind: 'other', raw };
+  if (kind !== 'python' && !INTERPRETED_RUN_KINDS.includes(kind)) return { kind: 'other', raw };
   const script = stringAt(block, 'script');
   if (script === null) {
-    problem(problems, `'run' of kind python in producer '${id}' missing 'script'`, sourcePath);
+    problem(problems, `'run' of kind ${kind} in producer '${id}' missing 'script'`, sourcePath);
     return { kind: 'invalid' };
   }
   return {
-    kind: 'python',
+    kind: 'script',
+    runKind: kind,
     raw,
     script,
     interpreter: stringAt(block, 'interpreter') ?? 'project',
@@ -473,7 +489,7 @@ export function parseManifestYaml(content: string, sourcePath: string): Manifest
     if (runBlock.kind === 'invalid') continue;
 
     let script: string;
-    if (runBlock.kind === 'python') script = runBlock.script;
+    if (runBlock.kind === 'script') script = runBlock.script;
     else if (runBlock.kind === 'other') script = '';
     else {
       const given = stringAt(entry, 'script');
@@ -485,7 +501,7 @@ export function parseManifestYaml(content: string, sourcePath: string): Manifest
     }
 
     const interpreter =
-      runBlock.kind === 'python'
+      runBlock.kind === 'script'
         ? runBlock.interpreter
         : (stringAt(entry, 'interpreter') ?? 'project');
     const inputs = parseStringList(entry.get('inputs'));
@@ -493,7 +509,7 @@ export function parseManifestYaml(content: string, sourcePath: string): Manifest
       ...parseArtifacts(entry.get('artifacts'), id, sourcePath, problems),
       ...parseValuesBlock(entry.get('values'), id, sourcePath, problems),
     ];
-    const args = runBlock.kind === 'python' ? runBlock.args : parseStringList(entry.get('args'));
+    const args = runBlock.kind === 'script' ? runBlock.args : parseStringList(entry.get('args'));
     const env: Record<string, string> = {};
     const envRaw = entry.get('env');
     if (isYamlMap(envRaw)) {
@@ -504,10 +520,22 @@ export function parseManifestYaml(content: string, sourcePath: string): Manifest
     const producer: Producer = { id, script, interpreter, inputs, artifacts, args, env, tests };
     const cwd = stringAt(entry, 'cwd');
     if (cwd !== null) producer.cwd = cwd;
-    if (runBlock.kind === 'python' || runBlock.kind === 'other') producer.run = runBlock.raw;
+    if (runBlock.kind === 'script' || runBlock.kind === 'other') producer.run = runBlock.raw;
     if (v2) {
       const params = parseParams(entry.get('params'), id, sourcePath, problems);
       const paramsStyle = parseParamsStyle(entry.get('params_style'), id, sourcePath, problems);
+      if (
+        paramsStyle !== null &&
+        paramsStyle !== 'env' &&
+        runBlock.kind === 'script' &&
+        ENV_ONLY_RUN_KINDS.includes(runBlock.runKind)
+      ) {
+        problem(
+          problems,
+          `'params_style' in producer '${id}' must be 'env' for a ${runBlock.runKind} run: parameters reach it as environment variables only`,
+          sourcePath,
+        );
+      }
       const target = parseTarget(entry.get('target'), id, sourcePath, problems);
       if (params !== null) producer.params = params;
       if (paramsStyle !== null) producer.paramsStyle = paramsStyle;
