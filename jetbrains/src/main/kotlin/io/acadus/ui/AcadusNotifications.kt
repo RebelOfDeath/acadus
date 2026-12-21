@@ -60,24 +60,52 @@ object AcadusNotifications {
         notification.notify(project)
     }
 
-    fun notifyRunSuccess(project: Project, producerCount: Int, artifactCount: Int, rewriteCount: Int, rewriteAttempts: Int = 0) {
+    fun notifyRunSuccess(
+        project: Project, producerCount: Int, artifactCount: Int, rewriteCount: Int,
+        rewriteAttempts: Int = 0, approvedCount: Int = 0, rewriteFailures: Int = 0
+    ) {
         val group = NotificationGroupManager.getInstance().getNotificationGroup("Acadus") ?: return
-        val parts = buildList {
-            add("Regenerated $producerCount producer${if (producerCount != 1) "s" else ""}")
-            add("$artifactCount artifact${if (artifactCount != 1) "s" else ""} updated")
-            when {
-                // Distinguishes "the AI backend ran and had nothing to change" from "it never ran
-                // at all" -- both looked identical before, which made a misconfigured backend
-                // indistinguishable from a correctly-working one that just had no wording to fix.
-                rewriteCount > 0 -> add("$rewriteCount rewrite${if (rewriteCount != 1) "s" else ""} proposed")
-                rewriteAttempts > 0 -> add(
-                    "AI rewrite checked $rewriteAttempts passage${if (rewriteAttempts != 1) "s" else ""}, no wording change needed"
-                )
-            }
-        }
-        group.createNotification(parts.joinToString(", "), NotificationType.INFORMATION)
+        val type = if (rewriteFailures > 0) NotificationType.WARNING else NotificationType.INFORMATION
+        group.createNotification(runSummary(producerCount, artifactCount, rewriteCount, rewriteAttempts, approvedCount, rewriteFailures), type)
             .notify(project)
     }
+
+    /**
+     * The one line that ends a regeneration. It tells three cases apart that used to read the same: a model
+     * that found nothing to change ([rewriteAttempts] without proposals), a model call that failed
+     * ([rewriteFailures], the values were substituted), and no model at all (neither is mentioned).
+     */
+    internal fun runSummary(
+        producerCount: Int, artifactCount: Int, rewriteCount: Int,
+        rewriteAttempts: Int = 0, approvedCount: Int = 0, rewriteFailures: Int = 0
+    ): String {
+        val parts = buildList {
+            add("Regenerated ${plural(producerCount, "producer")}")
+            add("${plural(artifactCount, "result")} updated")
+            when {
+                rewriteCount > 0 -> add("${approvedCount} of ${plural(rewriteCount, "proposed rewrite")} approved")
+                rewriteAttempts > 0 -> add("no wording change needed in ${plural(rewriteAttempts, "passage")}")
+            }
+            if (rewriteFailures > 0) {
+                add("the AI rewrite failed for ${plural(rewriteFailures, "passage")}, which keep their wording")
+            }
+        }
+        return parts.joinToString(", ") + "."
+    }
+
+    fun notifyProjectInitialized(project: Project, created: Int, skipped: Int) {
+        val group = NotificationGroupManager.getInstance().getNotificationGroup("Acadus") ?: return
+        group.createNotification("Acadus is set up in this project", initializedSummary(created, skipped), NotificationType.INFORMATION)
+            .notify(project)
+    }
+
+    internal fun initializedSummary(created: Int, skipped: Int): String = when {
+        created == 0 && skipped == 0 -> "Nothing needed to be created."
+        skipped == 0 -> "Created ${plural(created, "file")} and folders. Register a producer next, from a script's context menu or the Overview."
+        else -> "Created ${plural(created, "file")} and folders, and left ${plural(skipped, "existing file")} unchanged."
+    }
+
+    private fun plural(n: Int, noun: String) = "$n $noun" + if (n == 1) "" else "s"
 
     /** Problems [io.acadus.engine.ProvenanceGraphService.rebuild] found in the manifest, run records, or manuscript. */
     fun notifyGraphProblems(project: Project, problems: List<ManifestProblem>) {

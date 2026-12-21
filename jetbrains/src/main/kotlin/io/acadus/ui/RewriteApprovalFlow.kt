@@ -45,8 +45,12 @@ object RewriteApprovalFlow {
 
         val totalArtifactsUpdated = successes.sumOf { r -> r.updatedArtifacts.count { it.changed } }
         val totalRewriteAttempts = successes.sumOf { it.rewriteAttempts }
+        val totalRewriteFailures = successes.sumOf { it.rewriteFailures }
         if (successes.isNotEmpty()) {
-            AcadusNotifications.notifyRunSuccess(project, successes.size, totalArtifactsUpdated, allRewrites.size, totalRewriteAttempts)
+            AcadusNotifications.notifyRunSuccess(
+                project, successes.size, totalArtifactsUpdated, allRewrites.size, totalRewriteAttempts,
+                approvedCount = approved, rewriteFailures = totalRewriteFailures
+            )
         }
 
         return FlowSummary(failures.size, approved, skipped)

@@ -25,11 +25,31 @@ import io.acadus.ui.AcadusNotifications
 open class AiRewriteService(private val project: Project) {
 
     companion object {
+        private val SENTINEL_LIST = Regex("""(?:[«⟦][A-Z]\d+[»⟧](?:,\s*)?)+""")
         private val systemPrompt: PromptTemplate by lazy { PromptTemplates.load(PromptTemplates.REWRITE_SYSTEM) }
     }
 
     // Tracks degradation reasons we've already notified about to avoid repeated balloons.
     private val notifiedReasons = mutableSetOf<String>()
+
+    /** What happened to the last proposal made on this thread; see [lastProposal]. */
+    enum class ProposalKind {
+        /** A model answered, with or without a wording change. */
+        AI_ANSWERED,
+        /** A model was asked and the call failed or its reply was refused; the value was substituted. */
+        AI_FAILED,
+        /** No model is configured: the value was substituted. */
+        NO_AI
+    }
+
+    private val lastKind = ThreadLocal.withInitial { ProposalKind.NO_AI }
+
+    /**
+     * How the last [proposeRewrite] on the calling thread went, so a caller can tell a model that found
+     * nothing to change from one that never answered. A subclass that overrides [proposeRewrite] overrides
+     * this too.
+     */
+    open fun lastProposal(): ProposalKind = lastKind.get()
 
     fun proposeRewrite(sentence: String, oldValue: String, newValue: String): String =
         proposeRewrite(sentence, oldValue, newValue, isLaTeX = false, paragraph = null)
@@ -58,6 +78,13 @@ open class AiRewriteService(private val project: Project) {
 
         val backend = resolvedBackend()
         val outcome = backend.propose(anchored.masked, oldValue, newValue, context, valueContext)
+        lastKind.set(
+            when {
+                backend is SubstitutionBackend -> ProposalKind.NO_AI
+                outcome is RewriteOutcome.Degraded -> ProposalKind.AI_FAILED
+                else -> ProposalKind.AI_ANSWERED
+            }
+        )
 
         val rewritten = when (outcome) {
             is RewriteOutcome.Proposed -> {
@@ -128,7 +155,8 @@ open class AiRewriteService(private val project: Project) {
     }
 
     private fun notifyDegradedOnce(reason: String) {
-        if (notifiedReasons.add(reason)) {
+        // One warning per kind of failure: the sentinels a reply dropped differ from passage to passage.
+        if (notifiedReasons.add(reason.replace(SENTINEL_LIST, "").trim())) {
             AcadusNotifications.notifyAiDegraded(project, reason)
         }
     }

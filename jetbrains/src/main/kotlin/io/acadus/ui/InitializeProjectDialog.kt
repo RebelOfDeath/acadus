@@ -4,6 +4,7 @@ import com.intellij.openapi.project.Project
 import com.intellij.openapi.ui.DialogWrapper
 import com.intellij.ui.components.JBScrollPane
 import com.intellij.ui.dsl.builder.*
+import io.acadus.AcadusBundle
 import io.acadus.engine.PaperTemplate
 import io.acadus.engine.ProjectScaffolder
 import java.awt.Dimension
@@ -31,7 +32,8 @@ class InitializeProjectDialog(
     override fun getHelpId(): String = io.acadus.settings.AcadusWebHelpProvider.TOPIC_INITIALIZE
 
     init {
-        title = "Acadus: Initialize Research Project"
+        title = AcadusBundle.message("initialize.title")
+        setOKButtonText(AcadusBundle.message("initialize.ok"))
         init()
         updatePreview()
     }
