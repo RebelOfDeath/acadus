@@ -1,6 +1,6 @@
 {
   "name": "acadus-pane",
-  "version": "0.1.0",
+  "version": "3.0.0",
   "description": "A pane in the Claude desktop app that shows the project's results, runs, citations, Overleaf sync, experiments and literature, with buttons for the common actions",
   "types": "./types/index.d.ts",
   "userConfig": {

@@ -20,7 +20,7 @@ body:
     attributes:
       label: Version
       description: The package version, or the commit if you built it yourself.
-      placeholder: "0.2.0"
+      placeholder: "3.0.0"
     validations:
       required: true
   - type: textarea

@@ -204,7 +204,7 @@ def _get_memo(kb, node_id, user):
 EXTENSION = Extension(
     name="testext",
     version="0.1.0",
-    requires=">=2.0,<3",
+    requires=">=3.0,<4",
     description="Memos for the tests",
     record_dirs=("memos",),
     schemas=("memo", "reply"),

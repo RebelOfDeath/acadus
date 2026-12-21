@@ -245,7 +245,7 @@ def test_list_shows_installed_missing_and_problems(golden_kb, installed, run):
     cfg.write_text(cfg.read_text() + '\n[extensions]\nenabled = ["ghost"]\n')
     res = run("extensions")
     (row,) = [r for r in res["extensions"] if r["name"] != "ideation"]       # `ideation` is installed for real
-    assert row == {"name": "testext", "version": "0.1.0", "requires": ">=2.0,<3", "compatible": True, "enabled": False,
+    assert row == {"name": "testext", "version": "0.1.0", "requires": ">=3.0,<4", "compatible": True, "enabled": False,
                    "description": "Memos for the tests"}
     assert res["missing"] == [{"name": "ghost", "reason": "not installed"}] and res["problems"] == []
     assert run("extensions", "list")["extensions"] == res["extensions"]
