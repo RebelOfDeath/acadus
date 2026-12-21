@@ -49,12 +49,16 @@ intellijPlatform {
     }
 
     pluginVerification {
-        // The Plugin Verifier's downloaded PyCharm Professional artifact doesn't fully bundle
-        // the Python plugin's PSI/SDK implementation classes, so it reports com.jetbrains.python
-        // as unresolved even for the exact version we build against. Confirmed harmless: this
-        // code compiles, runs, and is exercised end-to-end (ExecutionService.resolveInterpreter,
-        // PythonArtifactHeuristics) by the real agentIntegrationTest against a live IDE.
-        externalPrefixes = listOf("com.jetbrains.python")
+        // The plugin installs in any IntelliJ-based IDE, and the Python plugin is optional. The
+        // Python-free IDEs (IntelliJ IDEA Community, CLion, RustRover) check that nothing outside
+        // acadus-python.xml reaches com.jetbrains.python. All are on the 2025.3 branch the plugin
+        // is built against.
+        ides {
+            create(IntelliJPlatformType.IntellijIdea, "2025.3.6")
+            create(IntelliJPlatformType.PyCharm, "2025.3.6")
+            create(IntelliJPlatformType.CLion, "2025.3.6")
+            create(IntelliJPlatformType.RustRover, "2025.3.6")
+        }
     }
 }
 
@@ -112,6 +116,9 @@ val runningExpIntegrationTest = gradle.startParameter.taskNames.any {
     it == "expIntegrationTest" || it.endsWith(":expIntegrationTest")
 }
 
+// Runs in IntelliJ IDEA, which has no Python plugin: the plugin has to load and work without it.
+val withoutPythonTestPattern = "**/WithoutPython*Test.class"
+
 tasks.test {
     // Fixtures that tests read from disk (acadus-exp's run-format cases among them) count as inputs,
     // so editing one reruns the tests instead of restoring their earlier result.
@@ -126,6 +133,8 @@ tasks.test {
         outputs.upToDateWhen { false } // depends on the installed acadus-exp; never cache
     } else {
         exclude(expIntegrationTestPattern)
+        // Needs an IDE without the Python plugin: see testWithoutPython.
+        exclude(withoutPythonTestPattern)
         // Agent-integration tests shell out to a real `claude` CLI, Python, and LaTeX
         // toolchain — they must never run as part of the regular test suite.
         exclude(agentIntegrationTestPattern)
@@ -148,6 +157,35 @@ tasks.register("expIntegrationTest") {
         "ACADUS_EXP_EXECUTABLE, then ../exp/.venv/bin/acadus-exp, then PATH and " +
         "~/.local/bin; skips without one."
     dependsOn(tasks.test)
+}
+
+// The tests that need an IDE without the Python plugin, run in IntelliJ IDEA:
+//   ./gradlew testWithoutPython
+intellijPlatformTesting {
+    testIde {
+        register("testWithoutPython") {
+            type = IntelliJPlatformType.IntellijIdea
+            version = "2025.3.6"
+            plugins {
+                bundledPlugin("Git4Idea")
+                bundledPlugin("com.intellij.modules.json")
+                bundledPlugin("com.intellij.mcpServer")
+            }
+            task {
+                useJUnit()
+                testClassesDirs = sourceSets.test.get().output.classesDirs
+                classpath += sourceSets.test.get().runtimeClasspath
+                setIncludes(listOf(withoutPythonTestPattern))
+                setExcludes(emptyList())
+            }
+        }
+    }
+}
+
+dependencies {
+    intellijPlatform {
+        testFramework(TestFrameworkType.Platform, configurationName = "intellijPlatformTestDependencies_testWithoutPython")
+    }
 }
 
 // A sandbox IDE for the documentation screenshots, in the look the docs show: Material Theme
