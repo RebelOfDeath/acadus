@@ -77,6 +77,33 @@ class ManifestParserTest : BasePlatformTestCase() {
         assertTrue("acc" in artifactIds)
     }
 
+    /**
+     * A rebuild that a write action cancels must restart, not report the record it was reading as
+     * unparseable ("Failed to parse run record: null", seen after every regeneration in the IDE).
+     */
+    fun testCancelledReadOfRunRecordsIsNotAProblem() {
+        myFixture.addFileToProject(".acadus/runs/train-20260621.json", sampleRunRecord)
+        val parser = ArtifactManifestParser(project)
+        parser.readRecord = { throw com.intellij.openapi.progress.ProcessCanceledException() }
+
+        var thrown: Throwable? = null
+        try {
+            parser.parseRunRecords()
+        } catch (e: com.intellij.openapi.progress.ProcessCanceledException) {
+            thrown = e
+        }
+        assertNotNull("the cancellation reaches the caller, which restarts the read", thrown)
+    }
+
+    fun testUnreadableRunRecordIsStillAProblem() {
+        myFixture.addFileToProject(".acadus/runs/train-20260621.json", sampleRunRecord)
+        val parser = ArtifactManifestParser(project)
+        parser.readRecord = { throw java.io.IOException("disk error") }
+
+        val result = parser.parseRunRecords()
+        assertEquals(listOf("Failed to parse run record: disk error"), result.problems.map { it.message })
+    }
+
     fun testRunRecordsOverrideManifest() {
         myFixture.copyFileToProject(
             "manifest/with-runs/.acadus/manifest.yaml",

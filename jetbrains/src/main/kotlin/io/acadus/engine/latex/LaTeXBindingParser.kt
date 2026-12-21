@@ -52,6 +52,7 @@ class LaTeXBindingParser(private val project: Project) : BindingParser {
         val content = try {
             String(file.contentsToByteArray(), Charsets.UTF_8)
         } catch (e: Exception) {
+            if (e is com.intellij.openapi.diagnostic.ControlFlowException) throw e
             return BindingParseResult(emptyList(), listOf(BindingProblem("Failed to read: ${e.message}", file.path)))
         }
         return parseContent(content, relativePath(file))

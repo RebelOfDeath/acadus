@@ -1,5 +1,7 @@
 package io.acadus.engine
 
+import com.intellij.openapi.diagnostic.ControlFlowException
+import com.intellij.openapi.progress.ProgressManager
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.project.guessProjectDir
 import io.acadus.model.*
@@ -16,6 +18,9 @@ class ArtifactManifestParser(private val project: Project) {
 
     private val json = Json { ignoreUnknownKeys = true }
 
+    /** Reads a run record's bytes; tests replace it to stand in for a read that is cancelled. */
+    internal var readRecord: (com.intellij.openapi.vfs.VirtualFile) -> ByteArray = { it.contentsToByteArray() }
+
     fun parse(): ManifestParseResult {
         val manifestResult = parseManifestFile()
         val runResult = parseRunRecords()
@@ -31,6 +36,8 @@ class ArtifactManifestParser(private val project: Project) {
             val content = String(manifestFile.contentsToByteArray(), Charsets.UTF_8)
             parseYamlContent(content, manifestFile.path)
         } catch (e: Exception) {
+            // A cancelled read action (a write action came first) restarts the rebuild; it is not a problem with the file.
+            if (e is ControlFlowException) throw e
             ManifestParseResult(
                 emptyList(),
                 listOf(ManifestProblem("Failed to read manifest: ${e.message}", manifestFile.path))
@@ -49,7 +56,8 @@ class ArtifactManifestParser(private val project: Project) {
         for (child in runsDir.children) {
             if (!child.name.endsWith(".json") || child.isDirectory) continue
             try {
-                val content = String(child.contentsToByteArray(), Charsets.UTF_8)
+                ProgressManager.checkCanceled()
+                val content = String(readRecord(child), Charsets.UTF_8)
                 // An empty file is a run that has started and not finished: it holds its id until the record replaces it.
                 if (content.isBlank()) continue
                 val record = RunRecords.parse(content, child.nameWithoutExtension)
@@ -63,6 +71,10 @@ class ArtifactManifestParser(private val project: Project) {
                     }
                 }
             } catch (e: Exception) {
+                // The rebuild runs in a non-blocking read action, which a write action cancels and restarts.
+                // Reported as a problem, the cancellation used to show "Failed to parse run record: null"
+                // for whichever record was being read, after nearly every regeneration.
+                if (e is ControlFlowException) throw e
                 problems.add(ManifestProblem("Failed to parse run record: ${e.message}", child.path))
             }
         }
