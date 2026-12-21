@@ -11,7 +11,7 @@
     {
       "name": "acadus",
       "source": "./claude/acadus",
-      "description": "Manuscript provenance for Claude Code: find stale results, regenerate them, review prose rewrites, bind new values and figures."
+      "description": "Manuscript provenance for Claude Code: find stale results, rerun them, check the sentences whose numbers changed, bind new values and figures. Needs the acadus command (npm install -g @acadus/cli)."
     },
     {
       "name": "acadus-pane",
