@@ -96,13 +96,12 @@ fun Panel.acadusAgentRolesGroup(
                     SimpleListCellRenderer.create(defaultLabel) { it }
                 )
                     .bindItem({ roleEngines[role]?.ifBlank { null } }, { roleEngines[role] = it.orEmpty() })
-                    .comment("Engine")
                     .component
                 combo.isSwingPopup = false
                 textField()
                     .bindText({ roleModels[role].orEmpty() }, { roleModels[role] = it })
                     .columns(22)
-                    .comment("Model")
+                    .applyToComponent { emptyText.text = "Engine's own model" }
             }
         }
     }

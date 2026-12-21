@@ -28,11 +28,11 @@ fun Panel.acadusAiRewriteGroup(
     group("AI Rewrite") {
         lateinit var backendCombo: ComboBox<AiBackend>
         row("Backend") {
-            backendCombo = comboBox(listOf(AiBackend.CLAUDE_CLI, AiBackend.HTTP, AiBackend.NONE))
+            backendCombo = comboBox(listOf(AiBackend.CLAUDE_CLI, AiBackend.HTTP, AiBackend.NONE), SettingsLabels.renderer(SettingsLabels::aiBackend))
                 .bindItem(aiBackend.toNullableProperty())
                 .comment(
-                    "Recommended: Claude CLI, uses the claude CLI already on this machine. " +
-                        "HTTP calls an OpenAI-compatible endpoint. NONE only substitutes values, no rewriting."
+                    "Claude Code CLI uses the claude program already on this machine. The HTTP endpoint is any " +
+                        "OpenAI-compatible service. None writes the new values and leaves the wording to you."
                 )
                 .component
         }

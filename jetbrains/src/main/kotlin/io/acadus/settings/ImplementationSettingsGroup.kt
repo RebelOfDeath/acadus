@@ -16,7 +16,7 @@ fun Panel.acadusImplementationGroup(
     mcpKb: KMutableProperty0<Boolean>,
     mcpExp: KMutableProperty0<Boolean>
 ) {
-    group("Implementation") {
+    collapsibleGroup("Implementation") {
         row("Worktree folder") {
             textField().bindText(worktreeRoot).columns(32)
                 .comment("Where each implement job gets its own git worktree, outside the project. Empty means <project parent>/.acadus-worktrees/<project>/.")

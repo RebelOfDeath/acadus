@@ -113,6 +113,30 @@ class AcadusConfigurable(openedFor: Project) : Configurable {
                 }
             }
 
+            acadusRunnerGroup(
+                projectRunner = if (project != null) ::projectRunner else null,
+                defaultRunner = ::defaultRunner,
+                executablePath = ::acadusExpExecutable,
+                projectRoot = project?.basePath?.let { java.io.File(it) },
+                detected = acadusExpDetected,
+                onInstall = { installAcadusExpFromSettings(acadusExpDetected, project) },
+                parent = acadusExpDetected
+            )
+
+            group("Execution") {
+                row(AcadusBundle.message("settings.executionTimeout")) {
+                    intTextField(1..3600).bindIntText(::executionTimeout)
+                }
+                row {
+                    checkBox("Regenerate on save")
+                        .bindSelected(::autoRegenOnSave)
+                        .comment("Only for producers whose last run took less than the time below.")
+                }
+                row("Longest last run (seconds)") {
+                    intTextField(1..300).bindIntText(::autoRegenMaxSeconds)
+                }
+            }
+
             if (project != null) {
                 group("Languages") {
                     row("Read .m files as:") {
@@ -127,38 +151,25 @@ class AcadusConfigurable(openedFor: Project) : Configurable {
                 }
             }
 
-            acadusImplementationGroup(
-                worktreeRoot = ::implWorktreeRoot,
-                timeoutMinutes = ::implTimeoutMinutes,
-                maxCostUsd = ::implMaxCostUsd,
-                mcpIde = ::implMcpIde,
-                mcpKb = ::implMcpKb,
-                mcpExp = ::implMcpExp
-            )
-
-            group("Execution") {
-                row(AcadusBundle.message("settings.executionTimeout")) {
-                    intTextField(1..3600).bindIntText(::executionTimeout)
+            group(AcadusBundle.message("settings.latex.group")) {
+                acadusLatexEngineRow(
+                    latexEngine = ::latexEngine,
+                    onValidate = { engine -> validateLatexEngine(engine) },
+                    onInstall = { com.intellij.ide.BrowserUtil.browse(io.acadus.engine.latex.LaTeXToolchainCheck.installUrl()) }
+                )
+                row(AcadusBundle.message("settings.latex.rootDocument")) {
+                    textField().bindText(::latexRootDocument)
+                        .comment(AcadusBundle.message("settings.latex.rootDocumentHint"))
                 }
-                row {
-                    checkBox("Regenerate on save (opt-in, default off)")
-                        .bindSelected(::autoRegenOnSave)
-                        .comment("Only fires for producers whose last run took under N seconds.")
+                row(AcadusBundle.message("settings.latex.generatedValues")) {
+                    textField().bindText(::generatedValuesPath)
                 }
-                row("Max run time for auto-regen (s)") {
-                    intTextField(1..300).bindIntText(::autoRegenMaxSeconds)
+                row(AcadusBundle.message("settings.latex.pdfSync")) {
+                    comboBox(LatexPdfSync.entries, SettingsLabels.renderer(SettingsLabels::pdfSync))
+                        .bindItem(::latexPdfSync.toNullableProperty())
+                        .comment("What happens to the PDF when regenerated values make it out of date.")
                 }
             }
-
-            acadusRunnerGroup(
-                projectRunner = if (project != null) ::projectRunner else null,
-                defaultRunner = ::defaultRunner,
-                executablePath = ::acadusExpExecutable,
-                projectRoot = project?.basePath?.let { java.io.File(it) },
-                detected = acadusExpDetected,
-                onInstall = { installAcadusExpFromSettings(acadusExpDetected, project) },
-                parent = acadusExpDetected
-            )
 
             apiKeyField.document.addDocumentListener(object : javax.swing.event.DocumentListener {
                 override fun insertUpdate(e: javax.swing.event.DocumentEvent?) { apiKeyChanged = true }
@@ -186,24 +197,14 @@ class AcadusConfigurable(openedFor: Project) : Configurable {
                 checkEngine = { id, executable -> checkEngine(id, executable) }
             )
 
-            group(AcadusBundle.message("settings.latex.group")) {
-                acadusLatexEngineRow(
-                    latexEngine = ::latexEngine,
-                    onValidate = { engine -> validateLatexEngine(engine) },
-                    onInstall = { com.intellij.ide.BrowserUtil.browse(io.acadus.engine.latex.LaTeXToolchainCheck.installUrl()) }
-                )
-                row(AcadusBundle.message("settings.latex.rootDocument")) {
-                    textField().bindText(::latexRootDocument)
-                        .comment(AcadusBundle.message("settings.latex.rootDocumentHint"))
-                }
-                row(AcadusBundle.message("settings.latex.generatedValues")) {
-                    textField().bindText(::generatedValuesPath)
-                }
-                row("PDF sync") {
-                    comboBox(LatexPdfSync.entries).bindItem(::latexPdfSync.toNullableProperty())
-                        .comment("OFF: never, NOTIFY: show balloon, AUTO: compile automatically")
-                }
-            }
+            acadusImplementationGroup(
+                worktreeRoot = ::implWorktreeRoot,
+                timeoutMinutes = ::implTimeoutMinutes,
+                maxCostUsd = ::implMaxCostUsd,
+                mcpIde = ::implMcpIde,
+                mcpKb = ::implMcpKb,
+                mcpExp = ::implMcpExp
+            )
 
             collapsibleGroup(AcadusBundle.message("settings.overleaf.group")) {
                 row(AcadusBundle.message("settings.overleaf.remoteUrl")) {
