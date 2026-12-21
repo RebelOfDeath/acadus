@@ -1,6 +1,6 @@
 # Changelog
 
-## 2.2.0 (2026-12-21)
+## 2.2.0 (unreleased)
 
 ### Citation check
 
