@@ -33,6 +33,8 @@ export type CompileRun =
 export class LaTeXPdfSyncService {
   private compiling = false;
   private lastNotifiedHash: string | undefined;
+  /** Whether the out-of-date notification is still on screen (shown and not yet answered or closed). */
+  private noticeOpen = false;
 
   constructor(private readonly workspace: AcadusWorkspace) {}
 
@@ -211,7 +213,9 @@ export class LaTeXPdfSyncService {
   /**
    * What the PDF sync mode asks for when the compile inputs differ from the recorded state: `off` does
    * nothing; `notify` shows one notification per distinct hash with the actions `Compile now` and
-   * `Always compile automatically`; `auto` compiles at once.
+   * `Always compile automatically`, and none while the previous one is still open (one regeneration writes
+   * the values file several times, and the open notification already says the PDF is out of date); `auto`
+   * compiles at once.
    */
   async checkAndAct(): Promise<void> {
     const { settings, prompts } = this.workspace.platform;
@@ -227,8 +231,9 @@ export class LaTeXPdfSyncService {
       await this.compileInBackground();
       return;
     }
-    if (this.lastNotifiedHash === currentHash) return;
+    if (this.lastNotifiedHash === currentHash || this.noticeOpen) return;
     this.lastNotifiedHash = currentHash;
+    this.noticeOpen = true;
     void prompts
       .notify({
         level: 'info',
@@ -240,10 +245,12 @@ export class LaTeXPdfSyncService {
         ],
       })
       .then(async (answer) => {
+        this.noticeOpen = false;
         if (answer === 'auto') await settings.update('acadus.latex.pdfSync', 'auto', 'workspace');
         if (answer === 'compile' || answer === 'auto') await this.compileInBackground();
       })
       .catch((error: unknown) => {
+        this.noticeOpen = false;
         this.workspace.platform.log.warn(
           `PDF sync action failed: ${error instanceof Error ? error.message : String(error)}`,
         );
