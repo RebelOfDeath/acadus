@@ -33,9 +33,10 @@ The author's `.tex` files are never rewritten by propagation. Values reach the d
 
 ### Producers
 
-A producer runs and writes output files. Two forms exist.
+A producer runs and writes output files. Three forms exist.
 
 - A Python script, declared with `script:` (or `run: {kind: python, script: ...}` in version 2). Both runners can run it.
+- A script in R, Julia, MATLAB, Octave or Stata, declared with `run: {kind: r, script: ...}` (`julia`, `matlab`, `octave`, `stata` likewise, version 2). The script is a fingerprint input as for Python. Only the acadus-exp runner runs it.
 - A command, declared with `run: {kind: command, argv: [...]}` or `run: {kind: command, shell: "..."}` (version 2). Only the acadus-exp runner runs it. It has no script, so only its `inputs` are tracked.
 
 A producer can come from the manifest or from a run record. A script that declares its artifacts with the Python helper `acadus_exp.artifact` (see [artifacts-and-bindings.md](artifacts-and-bindings.md#the-python-helper)) writes a run record that names the producer, its inputs and its artifacts. Acadus merges the most recent finished record of each such producer into the graph. For a producer that the manifest also declares, the manifest stays authoritative and the record only adds inputs and artifacts the manifest does not list. The full reference is in [manifest.md](manifest.md).

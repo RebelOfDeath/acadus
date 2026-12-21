@@ -38,7 +38,7 @@ A project last run in PyCharm can show artifacts as changed in VS Code although 
 | The manifest shows a problem in the Problems panel | The entry sits on the line of the producer or artifact it names. Fix the line and save. A duplicate artifact id is reported on line 1 of the manifest |
 | The manifest writer changed the spacing before a trailing comment | The writer keeps comments but normalizes the spacing before trailing comments |
 | Double-click on a run row in the Experiments view opens nothing (VS Code) | Use the row's context menu (**Experiments: Open Logs**, **Experiments: Show in View**) |
-| The "Register a producer" link in a view only shows a message (VS Code) | It works when a Python editor is active. Open the script first |
+| The "Register a producer" link in a view only shows a message (VS Code) | It works when an editor with a Python, R, Julia, MATLAB/Octave or Stata script is active. Open the script first |
 | The Initialize preview lists a file as left alone and the run changes it | The preview and the run can disagree for files the run extends. The result summary lists what happened |
 | Webview forms have no help link (VS Code) | Use **Acadus: Open Acadus Documentation** |
 

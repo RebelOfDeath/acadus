@@ -27,7 +27,7 @@ It runs Python producers only.
 | Aspect | Behavior |
 |---|---|
 | Producers it accepts | `script` producers and `run: {kind: python}` |
-| Refusals | A command producer: `The built-in runner runs Python scripts only, and 'X' runs a <kind> command. Select acadus-exp as the runner in the Acadus settings (acadus.runner.kind).` Parameters or a seed: `The built-in runner does not take parameters or a seed. ...`. The result code is `not-supported` |
+| Refusals | A producer of any other kind (`command`, `r`, `julia`, `matlab`, `octave`, `stata`): `The built-in runner runs Python scripts only, and 'X' runs a <kind> command. Select acadus-exp as the runner in the Acadus settings (acadus.runner.kind).` Parameters or a seed: `The built-in runner does not take parameters or a seed. ...`. The result code is `not-supported` |
 | Interpreter | A declared interpreter path counts from the project root, and a missing one fails with `Interpreter not found: X`. For `project`: the interpreter the IDE knows (PyCharm SDK, VS Code Python extension), then `.venv` or `venv` in the project (`Scripts/python.exe` on Windows), then `python3` or `python` on `PATH`, each probed with `--version` within 15 seconds. Otherwise `No Python interpreter configured` |
 | Command | `[interpreter, script, ...args]` |
 | Environment | The producer's `env` plus `ACADUS_PROJECT_ROOT=<project root>` |

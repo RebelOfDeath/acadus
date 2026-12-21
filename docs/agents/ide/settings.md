@@ -180,6 +180,14 @@ PyCharm shows what it found next to the field, with links **Detect** and **Insta
 
 The target last used for each producer is kept outside the project (PyCharm `.idea/workspace.xml`, VS Code workspace state `acadus.lastTargets`), and is not shared. Nothing switches the runner on its own. With acadus-exp selected and missing, runs stop with a message that offers to install it or to switch to the built-in runner for this project.
 
+## Languages
+
+Register Producer writes a `run:` block for scripts in R, Julia, MATLAB or Octave and Stata (see [Detection in other languages](../manuscript/artifacts-and-bindings.md#detection-in-other-languages)). MATLAB and Octave share the `.m` extension, so one setting decides.
+
+| Setting | PyCharm label | VS Code key | Default | Scope | Meaning |
+|---|---|---|---|---|---|
+| Run kind of `.m` scripts | the plugin settings, group **Languages** | `acadus.languages.mPreference` (`matlab`, `octave`) | `matlab` | project / folder | The `run:` kind that Register Producer and the agent tools write for a `.m` script. It does not change producers that are already in the manifest |
+
 ## AI rewrite
 
 See [Rewrites](../manuscript/rewrites.md) for what a rewrite does. Both model backends run as `rewrite` jobs of the agent layer.

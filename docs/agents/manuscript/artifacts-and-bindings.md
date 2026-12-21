@@ -151,13 +151,32 @@ The compile service copies both style files into the working directory before co
 
 ## Declaring artifacts from code
 
-The editor can detect artifacts in Python scripts and write the manifest entry.
+The editor can detect artifacts in Python, R, Julia, MATLAB/Octave and Stata scripts and write the manifest entry. The rest of this section describes the Python detection; [Detection in other languages](#detection-in-other-languages) follows it.
 
 - **Heuristics.** A call qualifies if the callee is a plain or dotted name and the first string-literal argument is a project-relative path (not starting with `/` or `..`). Figure callees: `savefig`, `write_image`, `imsave`, `imwrite`, `save`, with the extensions png, svg, pdf, jpg and jpeg. Value callees: `dump`, `dumps`, `to_json`, `to_csv`, `write_text`, `write`, `savetxt`, with the extensions json, csv, tsv and txt. For other callees the extension decides. The suggested id is `fig_<stem>` for a figure and `<stem>` for a value. Sources over 2 MiB are not scanned.
 - **PyCharm.** The intention **Acadus: Declare as artifact** (Alt+Enter on the call) and the action `Acadus.RegisterProducer`. The scan uses the Python PSI tree.
 - **VS Code.** The quick fix and the command `acadus.declareArtifact` (**Declare as Artifact**), and `acadus.registerProducer`. The scan uses a bundled tree-sitter grammar.
 - **Result.** The producer and artifact are written to `.acadus/manifest.yaml`. A colliding id gets a suffix (`_2`, `_3`). The default producer id is the script's file stem. The binding snippet is then copied to the clipboard and shown: `\acadusvalue{id}`, or a `% acadus:figure id=<id>` line above `\includegraphics{<path>}`.
 - **Agent tools.** `acadus_detect_artifacts`, `acadus_declare_artifact`, `acadus_register_producer` (see [../ide/mcp-tools.md](../ide/mcp-tools.md)).
+
+### Detection in other languages
+
+The language comes from the file extension: `.R` and `.r` (R), `.jl` (Julia), `.m` (MATLAB or Octave), `.do` (Stata). Detection reads one line at a time. Comments are removed first (`#` in R and Julia, `%` in MATLAB and Octave, a line starting with `*` and `//` in Stata), and a comment marker inside a string literal does not start a comment. A call is detected when its path argument is one string literal, single or double quoted. A path built with `paste0`, `file.path`, `joinpath`, `fullfile`, a variable or a Stata macro (`$out`, `` `dir' ``) is not detected, and neither is a call whose arguments continue on the next line. Paths are returned as written. Nothing is run.
+
+The kind is `figure` for the extensions `.pdf`, `.png`, `.svg`, `.jpg`, `.jpeg` and `.eps`, and `value` for `.json`, `.csv`, `.tsv`, `.txt` and `.tex`. A call with another extension, or none, is not detected. The suggested id is `fig_<stem>` for a figure and `<stem>` for a value, as for Python.
+
+| Language | Calls (the path is the first string literal argument unless the position is given) |
+|---|---|
+| R | `ggsave("p")` or `ggsave(filename = "p")`, `pdf("p")`, `png("p")`, `svg("p")`, and with the path as the second argument `write.csv(x, "p")`, `write_csv(x, "p")`, `readr::write_csv(x, "p")`, `jsonlite::write_json(x, "p")`, `write_json(x, "p")`, `writeLines(x, "p")`. A `pkg::` qualifier is accepted on any of them |
+| Julia | `savefig("p")` or `savefig(fig, "p")`, `save("p", ...)`, `CSV.write("p", ...)`, `JSON.print("p", ...)`, `JSON3.write("p", ...)`, `open("p", "w")` (a call without the `"w"` mode is not detected) |
+| MATLAB and Octave | `saveas(fig, "p")`, `exportgraphics(fig, "p")`, `print(fig, "p", ...)` or `print("p", ...)`, `writetable(T, "p")`, `writematrix(M, "p")`, `fopen("p", "w")` (the file of a `jsonencode` written this way) |
+| Stata | `graph export "p"` or `graph export p`, `export delimited [varlist] using "p"`, `outsheet [varlist] using "p"`, `esttab [names] using "p"`, `putexcel set "p"` |
+
+In MATLAB and Octave a `'` after a name, a closing bracket or another `'` is the transpose operator, not the start of a string.
+
+**Register as Producer** and `acadus_register_producer` write the producer as a `run:` block of the matching kind (`r`, `julia`, `matlab` or `octave`, `stata`) and raise the manifest to version 2. A `.m` script is registered as `matlab` unless the setting `acadus.languages.mPreference` is `octave` (see [../ide/settings.md](../ide/settings.md)). A new producer made by `acadus_declare_artifact` for one of these scripts gets the same block. **Declare as Artifact** at the caret and the Python intention work on Python files only. The producer id defaults to the file name without its extension.
+
+The test cases for these rules are in `vscode/packages/core/test/fixtures/language-detection/cases.json`.
 
 ### The Python helper
 

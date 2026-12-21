@@ -121,9 +121,9 @@ The file formats are described in [Manifest](../manuscript/manifest.md) and [Art
 
 | | PyCharm | VS Code |
 |---|---|---|
-| Start | Right-click a Python file, **Acadus > Register as Producer** | Right-click a `.py` file in the Explorer or editor, **Register as Producer**, or **Acadus: Register as Producer** with the script active (with no Python file active a file picker asks for the script) |
+| Start | Right-click a Python file, **Acadus > Register as Producer** | Right-click a `.py`, `.R`, `.r`, `.jl`, `.m` or `.do` file in the Explorer or editor, **Register as Producer**, or **Acadus: Register as Producer** with the script active (with no such file active a file picker asks for the script) |
 
-The form lists the output-writing calls it found (`savefig`, `to_csv`, `json.dump` and similar). Check the ones to declare and adjust each id, kind and path. A value artifact also needs a selector into its output file, such as `$.accuracy`, or it renders nothing. [Artifacts and bindings](../manuscript/artifacts-and-bindings.md) covers the other ways to declare artifacts.
+The form lists the output-writing calls it found (`savefig`, `to_csv`, `json.dump` and similar for Python; `ggsave`, `write.csv`, `saveas`, `graph export` and the other calls of [Detection in other languages](../manuscript/artifacts-and-bindings.md#detection-in-other-languages) for R, Julia, MATLAB/Octave and Stata). A script in one of those languages is written to the manifest as a `run:` block. Check the ones to declare and adjust each id, kind and path. A value artifact also needs a selector into its output file, such as `$.accuracy`, or it renders nothing. [Artifacts and bindings](../manuscript/artifacts-and-bindings.md) covers the other ways to declare artifacts.
 
 ## Bind a value in the manuscript
 

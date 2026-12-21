@@ -28,7 +28,7 @@ A new manifest created by Acadus starts as `version: 1`. A write that adds a `ru
 | Key | Type | Default | Meaning |
 |---|---|---|---|
 | `id` | string | required | Unique producer id |
-| `script` | string | required unless `run` is given | The Python script, relative to the project root |
+| `script` | string | required unless `run` is given | The Python script, relative to the project root. A script in another language is declared with a `run` block |
 | `interpreter` | string | `project` | A path to a Python interpreter (a relative path counts from the project root), or `project` for the project's interpreter |
 | `args` | list of strings | `[]` | Arguments for the script |
 | `env` | map | `{}` | Environment variables. Values are turned into strings |
@@ -53,6 +53,7 @@ How some keys behave.
 | Key | What the IDEs do |
 |---|---|
 | `run: {kind: python, script, interpreter, args}` | Equal to the producer-level `script`, `interpreter` and `args`. Both runners run it. With `script` and `run` together, `run` is used and a problem is reported |
+| `run: {kind: r, julia, matlab, octave or stata; script, interpreter, args}` | Read like the python block: the `script` is the producer's script, so it is a fingerprint input, and `interpreter` and `args` are kept. A block without `script` is a problem and the producer is skipped. For `matlab` and `stata`, a `params_style` of `args` or `both` is a problem (`'params_style' in producer 'X' must be 'env' for a matlab run: parameters reach it as environment variables only`), because those two get parameters as environment variables only. Only acadus-exp runs these producers; the built-in runner refuses them |
 | `run: {kind: command, argv or shell}` | Kept as written. Only the acadus-exp runner runs it. The producer has no script, so only its `inputs` are tracked |
 | `run` of another kind | Kept as written, for acadus-exp runner plugins |
 | `params`, `params_style` | Kept as written and passed to acadus-exp as `--param NAME=VALUE`. The IDEs do not validate them. acadus-exp checks types, choices and required values |
