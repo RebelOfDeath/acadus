@@ -45,7 +45,7 @@ Search for **Acadus** in the Extensions view and click **Install**, or run:
 code --install-extension acadus.acadus
 ```
 
-In VSCodium, Cursor and other editors that use Open VSX, install the VSIX from the [releases page](https://github.com/RebelOfDeath/acadus/releases) with **Install from VSIX** until Acadus appears on Open VSX.
+In VSCodium, Cursor and other editors that use Open VSX, search the Extensions view for **Acadus** and install it from [Open VSX](https://open-vsx.org/extension/acadus/acadus).
 
 An Acadus icon appears in the Activity Bar. Run **Acadus: Get Started** to open the walkthrough.
 

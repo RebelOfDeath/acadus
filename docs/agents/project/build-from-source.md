@@ -5,7 +5,7 @@ description: How to install every part of Acadus from a clone of the repository,
 section: Project
 ---
 
-Acadus 3.0.0 is published: acadus-kb and acadus-exp on PyPI, the CLI as `@acadus-io/cli` on npm, the extension as `acadus.acadus` on the VS Code Marketplace, and the plugin as `io.acadus` on JetBrains Marketplace. Open VSX is waiting for review. The [install guide](https://acadus.io/docs/install.html) uses the published packages. This page is for running the current `main` or a change of your own from a clone: the commands, the files they produce and how a build from source differs.
+Acadus 3.0.0 is published: acadus-kb and acadus-exp on PyPI, the CLI as `@acadus-io/cli` on npm, the extension as `acadus.acadus` on the VS Code Marketplace and Open VSX, and the plugin as `io.acadus` on JetBrains Marketplace. The [install guide](https://acadus.io/docs/install.html) uses the published packages. This page is for running the current `main` or a change of your own from a clone: the commands, the files they produce and how a build from source differs.
 
 ```sh
 git clone https://github.com/RebelOfDeath/acadus.git

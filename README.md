@@ -36,7 +36,7 @@
   <a href="https://pypi.org/project/acadus-kb/"><img alt="Python versions" src="https://img.shields.io/pypi/pyversions/acadus-kb?cacheSeconds=3600"></a>
   <a href="https://www.npmjs.com/package/@acadus-io/cli"><img alt="@acadus-io/cli on npm" src="https://img.shields.io/npm/v/%40acadus-io%2Fcli?label=npm"></a>
   <a href="https://marketplace.visualstudio.com/items?itemName=acadus.acadus"><img alt="VS Code Marketplace" src="https://img.shields.io/badge/VS%20Code-Marketplace-007ACC"></a>
-  <a href="https://open-vsx.org/extension/acadus/acadus"><img alt="Open VSX" src="https://img.shields.io/open-vsx/v/acadus/acadus?label=Open%20VSX&cacheSeconds=3600"></a>
+  <a href="https://open-vsx.org/extension/acadus/acadus"><img alt="Open VSX" src="https://img.shields.io/open-vsx/v/acadus/acadus?label=Open%20VSX&cacheSeconds=3601"></a>
   <a href="https://plugins.jetbrains.com/plugin/37586-acadus"><img alt="JetBrains Marketplace" src="https://img.shields.io/badge/JetBrains-Marketplace-21D789"></a>
 </p>
 
@@ -72,7 +72,7 @@ npm install -g @acadus-io/cli
 pipx install acadus-kb acadus-exp
 ```
 
-Open VSX is waiting for the namespace review. Until it shows Acadus, install the VSIX from the [3.0.0 release](https://github.com/RebelOfDeath/acadus/releases/tag/v3.0.0). To run the current `main` or a change of your own, see [Install from source](docs/agents/project/build-from-source.md).
+To run the current `main` or a change of your own, see [Install from source](docs/agents/project/build-from-source.md).
 
 In Claude Code, `/plugin marketplace add ./` adds the clone as the marketplace. [Install from source](https://acadus.io/docs/agents/project/build-from-source.html) lists the steps and the limits.
 
