@@ -57,10 +57,10 @@ class LaTeXProvenanceLineMarkerProvider : LineMarkerProvider {
             }
             if (fingerprint != null) {
                 append("\n")
-                append(AcadusBundle.message("provenance.commit", fingerprint.producedAtCommit ?: "unknown"))
+                append(AcadusBundle.message("provenance.commit", fingerprint.producedAtCommit?.take(7) ?: "unknown"))
                 if (fingerprint.producedAtIso != null) {
                     append("\n")
-                    append(AcadusBundle.message("provenance.timestamp", fingerprint.producedAtIso))
+                    append(AcadusBundle.message("provenance.timestamp", readableTime(fingerprint.producedAtIso)))
                 }
             }
             if (isStale) {
@@ -88,3 +88,7 @@ class LaTeXProvenanceLineMarkerProvider : LineMarkerProvider {
         )
     }
 }
+
+/** An ISO instant as the IDE shows dates ("Today 13:11"); the tooltip showed 2026-12-21T13:11:05.583196509Z. */
+internal fun readableTime(iso: String): String =
+    runCatching { com.intellij.util.text.DateFormatUtil.formatPrettyDateTime(java.time.Instant.parse(iso).toEpochMilli()) }.getOrDefault(iso)

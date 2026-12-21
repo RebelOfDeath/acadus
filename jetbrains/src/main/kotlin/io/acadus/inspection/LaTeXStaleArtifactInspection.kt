@@ -59,7 +59,7 @@ class LaTeXStaleArtifactInspection : LocalInspectionTool() {
                     StaleReason.NEVER_PRODUCED -> {
                         holder.registerProblem(
                             element,
-                            AcadusBundle.message("inspection.staleArtifact"),
+                            staleMessage(artifactId, status.reason, graphService.producerForArtifact(artifactId)?.id ?: "unknown"),
                             ProblemHighlightType.WARNING
                         )
                     }
@@ -83,3 +83,7 @@ class LaTeXStaleArtifactInspection : LocalInspectionTool() {
         }
     }
 }
+
+/** What a stale value says on hover: which result, why, and from which producer. It used to be one generic sentence. */
+internal fun staleMessage(artifactId: String, reason: StaleReason, producerId: String): String =
+    AcadusBundle.message("inspection.staleArtifact", artifactId, io.acadus.ui.reasonText(reason).replaceFirstChar { it.lowercase() }, producerId)

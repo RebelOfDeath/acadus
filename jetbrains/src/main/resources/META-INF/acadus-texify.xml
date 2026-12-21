@@ -18,12 +18,12 @@
 
         <localInspection language="Latex"
                          implementationClass="io.acadus.inspection.LaTeXStaleArtifactInspection"
-                         displayName="Acadus: stale or mismatched LaTeX managed element"
+                         displayName="Stale or mismatched value or figure"
                          groupName="Acadus" enabledByDefault="true" level="WARNING"/>
 
         <localInspection language="Latex"
                          implementationClass="io.acadus.inspection.LaTeXSupersededResultInspection"
-                         displayName="Acadus: value from a superseded experiment result"
+                         displayName="Value from a superseded experiment result"
                          groupName="Acadus" enabledByDefault="true" level="WARNING"/>
 
         <intentionAction>
