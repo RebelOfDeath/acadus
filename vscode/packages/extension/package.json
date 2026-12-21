@@ -369,6 +369,27 @@
         }
       },
       {
+        "id": "acadus.languages",
+        "title": "Languages",
+        "order": 8,
+        "properties": {
+          "acadus.languages.mPreference": {
+            "type": "string",
+            "default": "matlab",
+            "enum": [
+              "matlab",
+              "octave"
+            ],
+            "enumDescriptions": [
+              "Register `.m` scripts as MATLAB producers",
+              "Register `.m` scripts as GNU Octave producers"
+            ],
+            "scope": "resource",
+            "markdownDescription": "The run kind Register Producer writes for a `.m` script. MATLAB and Octave share the extension."
+          }
+        }
+      },
+      {
         "id": "acadus.overleaf-sync",
         "title": "Overleaf Sync",
         "order": 9,

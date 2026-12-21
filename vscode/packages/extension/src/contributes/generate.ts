@@ -18,6 +18,7 @@ const CONFIGURATION_SECTIONS: readonly { title: string; prefix: string; order: n
   { title: 'AI Rewrite', prefix: 'acadus.ai.', order: 5 },
   { title: 'Agents', prefix: 'acadus.agents.', order: 6 },
   { title: 'LaTeX', prefix: 'acadus.latex.', order: 7 },
+  { title: 'Languages', prefix: 'acadus.languages.', order: 8 },
   { title: 'Overleaf Sync', prefix: 'acadus.overleaf.', order: 9 },
   { title: 'Zotero Library', prefix: 'acadus.zotero.', order: 10 },
   { title: 'Literature Knowledge Base', prefix: 'acadus.knowledgeBase.', order: 11 },

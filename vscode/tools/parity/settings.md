@@ -46,6 +46,7 @@ All keys are under the `acadus.` prefix. Scope abbreviations: A application, M m
 | `acadus.knowledgeBase.serverUrl` | string | empty | R | no | SET-14 |
 | `acadus.knowledgeBase.serverSlug` | string | empty | R | no | SET-14 |
 | `acadus.mcp.braveMode` | boolean | false | M | no | AGT-25 |
+| `acadus.languages.mPreference` | enum `matlab`, `octave` | `matlab` | R | no | LANG-01 |
 
 A `properties` object for `contributes.configuration` (descriptions shortened; the full text is each item's Feature field):
 
@@ -92,7 +93,8 @@ A `properties` object for `contributes.configuration` (descriptions shortened; t
   "acadus.knowledgeBase.remoteRoot": { "type": "string", "default": "", "scope": "resource", "markdownDescription": "Command connection: the knowledge base folder as that command sees it." },
   "acadus.knowledgeBase.serverUrl": { "type": "string", "default": "", "scope": "resource", "markdownDescription": "An acadus-kb org server such as `https://kb.example.org`. Plain `http` only for `localhost`." },
   "acadus.knowledgeBase.serverSlug": { "type": "string", "default": "", "scope": "resource", "markdownDescription": "Server connection: the knowledge base's slug, the last part of `<server>/kb/<slug>`." },
-  "acadus.mcp.braveMode": { "type": "boolean", "default": false, "scope": "machine", "markdownDescription": "Run Acadus agent tools that execute code or publish without asking first. Only your user settings count: a value in `.vscode/settings.json` is ignored." }
+  "acadus.mcp.braveMode": { "type": "boolean", "default": false, "scope": "machine", "markdownDescription": "Run Acadus agent tools that execute code or publish without asking first. Only your user settings count: a value in `.vscode/settings.json` is ignored." },
+  "acadus.languages.mPreference": { "type": "string", "enum": ["matlab", "octave"], "enumDescriptions": ["Register `.m` scripts as MATLAB producers", "Register `.m` scripts as GNU Octave producers"], "default": "matlab", "scope": "resource", "markdownDescription": "The run kind Register Producer writes for a `.m` script. MATLAB and Octave share the extension." }
 }
 ```
 

@@ -536,6 +536,18 @@ export const SETTINGS = defineSettings({
         'McpServerSettings.enableBraveMode (the MCP Server plugin of the IDE; parity item AGT-25)',
     },
   }),
+  'acadus.languages.mPreference': oneOf({
+    values: ['matlab', 'octave'],
+    enumDescriptions: [
+      'Register `.m` scripts as MATLAB producers',
+      'Register `.m` scripts as GNU Octave producers',
+    ],
+    default: 'matlab',
+    scope: 'resource',
+    description:
+      'The run kind Register Producer writes for a `.m` script. MATLAB and Octave share the extension.',
+    origin: { kotlin: 'AcadusProjectSettings.languagesMPreference' },
+  }),
 });
 
 /** A setting key such as `acadus.latex.engine`. */
