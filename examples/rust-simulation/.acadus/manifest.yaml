@@ -1,0 +1,20 @@
+version: 2
+producers:
+  - id: simulate
+    run:
+      kind: command
+      build: [cargo, build, --release, --quiet]
+      argv: [target/release/simulate]
+      toolchain: [[cargo, --version], [rustc, --version]]
+    inputs: [Cargo.toml, Cargo.lock, "src/**"]
+    artifacts:
+      - id: pi_estimate
+        kind: value
+        path: results/sim.json
+        selector: $.pi_estimate
+        format: ".5f"
+      - id: std_error
+        kind: value
+        path: results/sim.json
+        selector: $.std_error
+        format: ".5f"

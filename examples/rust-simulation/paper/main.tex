@@ -1,0 +1,16 @@
+\documentclass{article}
+\usepackage{acadus}
+
+\title{Estimating $\pi$ by Monte Carlo sampling}
+\author{Acadus example}
+
+\begin{document}
+\maketitle
+
+\section{Result}
+
+A Rust program draws random points in the unit square and counts the share that falls
+inside the quarter circle. The estimate of $\pi$ is \acadusvalue{pi_estimate}, with a
+standard error of \acadusvalue{std_error}.
+
+\end{document}

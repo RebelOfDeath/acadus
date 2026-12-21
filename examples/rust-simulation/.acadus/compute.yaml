@@ -1,0 +1,6 @@
+# Optional: run the build and the program in the official Rust image, for a machine without Rust.
+targets:
+  docker:
+    host: local
+    scheduler: direct
+    env: {kind: docker, image: "rust:1"}
