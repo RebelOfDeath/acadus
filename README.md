@@ -35,11 +35,9 @@
   <a href="https://pypi.org/project/acadus-exp/"><img alt="acadus-exp on PyPI" src="https://img.shields.io/pypi/v/acadus-exp?label=acadus-exp"></a>
   <a href="https://pypi.org/project/acadus-kb/"><img alt="Python versions" src="https://img.shields.io/pypi/pyversions/acadus-kb"></a>
   <a href="https://www.npmjs.com/package/@acadus-io/cli"><img alt="@acadus-io/cli on npm" src="https://img.shields.io/npm/v/%40acadus-io%2Fcli?label=npm"></a>
-  <a href="https://marketplace.visualstudio.com/items?itemName=acadus.acadus"><img alt="VS Code Marketplace" src="https://img.shields.io/visual-studio-marketplace/v/acadus.acadus?label=VS%20Code"></a>
+  <a href="https://marketplace.visualstudio.com/items?itemName=acadus.acadus"><img alt="VS Code Marketplace" src="https://img.shields.io/badge/VS%20Code-Marketplace-007ACC"></a>
   <a href="https://open-vsx.org/extension/acadus/acadus"><img alt="Open VSX" src="https://img.shields.io/open-vsx/v/acadus/acadus?label=Open%20VSX"></a>
-  <!-- JetBrains Marketplace: shields.io needs the numeric plugin id (plugin id io.acadus), available after the first listing.
-  <a href="https://plugins.jetbrains.com/plugin/NUMERIC_ID"><img alt="JetBrains Marketplace" src="https://img.shields.io/jetbrains/plugin/v/NUMERIC_ID?label=JetBrains"></a> -->
-  <a href="https://acadus.io/docs/install.html"><img alt="JetBrains plugin" src="https://img.shields.io/badge/JetBrains-plugin-21D789"></a>
+  <a href="https://plugins.jetbrains.com/plugin/37586"><img alt="JetBrains Marketplace" src="https://img.shields.io/badge/JetBrains-Marketplace-21D789"></a>
 </p>
 
 Acadus keeps the parts of a research project from drifting apart: the papers you read, the ideas they lead to, the code and experiment runs that test those ideas, and the LaTeX manuscript that reports the results. Each number and figure in the paper is bound to the run that produced it. When an input changes, Acadus marks the affected values as stale, regenerates them on request, and proposes a rewrite of the sentence around a changed number for you to accept or reject. It works from Claude Code, VS Code and JetBrains IDEs, and everything it writes is plain files in your git repository. The code behind the results can be Python, R, Julia, MATLAB, Octave or Stata scripts, or programs in C, C++, Fortran, Rust, Java and other compiled languages that Acadus builds first.
