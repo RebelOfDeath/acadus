@@ -223,7 +223,7 @@ Pairs are sorted by key, so `tool10` sorts before `tool2`; the order is fixed an
 
 The VS Code extension and the JetBrains plugin compute the identity of their own fingerprints for these producers
 with the same rules, for a bare environment on the machine they run on: the same pair names, the version read the
-same way from the first line or lines the version command prints (`r`, `julia` and `octave` run `<interpreter> --version`
+same way from what the version command prints (`r`, `julia` and `octave` run `<interpreter> --version`
 and take the word after `version`, `matlab` runs `-batch "disp(version)"` and takes the last non-empty line of standard
 output, `stata` takes the `interpreter_version` of the run block), the same lock file, the same sorting and the same
 `unknown` value (a failing, missing or timed-out command). The IDEs write a `note` in `details` where acadus-exp writes a
