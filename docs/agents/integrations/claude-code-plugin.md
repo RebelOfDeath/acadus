@@ -34,7 +34,7 @@ The `acadus` MCP server is the headless CLI in MCP mode (see [Headless CLI](head
 
 The plugin starts the server with `bin/acadus-mcp.mjs`, which tries in order: the plugin option "Acadus command" (`ACADUS_CLI`, a command split on spaces, or a path to `acadus.cjs`), an `acadus` command on `PATH`, then `npx -y @acadus/cli`. Set the option with `/plugin configure acadus@acadus`. When none of them starts, the launcher serves one tool, `acadus_status`, and MCP `instructions`. Both say what it tried and how to install the CLI, so Claude can tell the person. `ACADUS_MCP_NO_NPX=1` skips the `npx` step.
 
-Skill `acadus` teaches the loop for a project with a `.acadus/` folder: look (`acadus_status`), explain (`acadus_explain_freshness`), tell the person what will run, regenerate (`acadus_regenerate`, `acadus_regenerate_all_stale`, `acadus_propagate_from_outputs`), review rewrites (`acadus_list_pending_rewrites`, `acadus_apply_rewrite`, `acadus_discard_rewrite`), check (`acadus_verify_values`, `acadus_compile_manuscript`), and report. It also covers binding a new value or figure, when to ask first (slow, costly or remote runs; rewrites that change what a sentence claims; settings that choose a program; pushing to Overleaf), and what to do when a tool fails.
+Skill `acadus` teaches the loop for a project with a `.acadus/` folder: look (`acadus_status`), explain (`acadus_explain_freshness`), tell the person what will run, regenerate (`acadus_regenerate`, `acadus_regenerate_all_stale`, `acadus_propagate_from_outputs`), check each sentence listed in the result's `valueChanges` and rewrite the ones the new value contradicts, settle any proposed rewrites (`acadus_apply_rewrite`, `acadus_discard_rewrite`), verify (`acadus_verify_values`, `acadus_compile_manuscript`), and report. It also covers binding a new value or figure, when to ask first (slow, costly or remote runs; rewrites that change what a sentence claims; settings that choose a program; pushing to Overleaf), and what to do when a tool fails, including a missing CLI.
 
 Skill `citations` checks a `.bib` file and explains the result ([Citation check](../kb/citation-check.md)). It can use the tool `acadus_check_citations` of the `acadus` server, which checks the manuscript's bibliography (or `bibPath`) and returns the acadus-kb report, the tool `cite_check` of the `acadus-kb` plugin, or the command `acadus-kb cite-check`. All three run `acadus-kb`, so it must be installed (version 2.2.0 or later for the `acadus` tool).
 
@@ -42,9 +42,9 @@ Commands:
 
 | Command | What it does |
 |---|---|
-| `/acadus:init [template]` | Lists templates, shows a dry run of `acadus_initialize_project`, creates the project after confirmation, detects artifacts in the project's scripts, and registers the confirmed ones. |
-| `/acadus:status` | Calls `acadus_status`, `acadus_list_bindings` and `acadus_verify_values`, then reports stale results with reasons, mismatching values, unused results, manifest problems and the PDF state. Regenerates nothing. |
-| `/acadus:regenerate [ids]` | Runs the named producers or artifacts, or everything stale, tells the person what will run first, then goes through the proposed rewrites, verifies values and compiles. |
+| `/acadus:init [template]` | Stops with the install steps when the CLI is missing, shows a dry run of `acadus_initialize_project`, creates the project after confirmation, detects artifacts in the project's scripts, and registers the confirmed ones. |
+| `/acadus:status` | Calls `acadus_status` and `acadus_verify_values`, then reports stale results by producer with reasons, mismatching values, problems and the PDF state, or one line when all is current. Regenerates nothing. |
+| `/acadus:regenerate [ids]` | Says which producers will run (and asks for slow, paid or remote ones), runs the named producers or everything stale, checks the sentences listed in `valueChanges`, settles proposed rewrites and compiles. |
 
 Two defaults of the MCP mode differ from the IDEs because the client is an agent with its own approval step: brave mode is on (tools that run code do not ask again), and prose rewrites are plain value substitutions that the agent then rewrites. See [Headless CLI](headless-cli.md#mcp-defaults).
 
