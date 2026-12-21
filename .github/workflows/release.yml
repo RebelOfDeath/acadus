@@ -22,8 +22,13 @@ name: release
 #                             `release.yml` (no environment), then set the repository variable
 #                             VSCODE_TRUSTED_PUBLISHING to `true`. For a private repository the first run
 #                             must come within 48 hours of creating the policy.
-#   OVSX_PAT                  Open VSX
-#   JETBRAINS_MARKETPLACE_TOKEN   JetBrains Marketplace
+#   Open VSX                  the secret OVSX_PAT in the GitHub environment `open-vsx`, and the repository
+#                             variable OPENVSX_PUBLISHING set to `true`.
+#   JetBrains Marketplace     the secret JETBRAINS_MARKETPLACE_TOKEN in the GitHub environment
+#                             `jetbrains-marketplace`, and the repository variable JETBRAINS_PUBLISHING set
+#                             to `true`. The first version is uploaded by hand on plugins.jetbrains.com.
+#                             Give both environments a deployment rule for tags `v*` and a required
+#                             reviewer, so only an approved release run can read the token.
 #   npm                       trusted publishing, no token. Publish the first version of `acadus` by hand
 #                             (`node vscode/packages/cli/scripts/pack-npm.mjs dist && npm publish dist/acadus-*.tgz`),
 #                             then add this repository and `release.yml` as its trusted publisher on npmjs.com.
@@ -48,8 +53,6 @@ jobs:
     timeout-minutes: 5
     outputs:
       version: ${{ steps.check.outputs.version }}
-      ovsx: ${{ steps.secrets.outputs.ovsx }}
-      jetbrains: ${{ steps.secrets.outputs.jetbrains }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
@@ -69,15 +72,6 @@ jobs:
           echo "version=$version" >> "$GITHUB_OUTPUT"
       - name: Test the release scripts
         run: python3 -m unittest discover -s scripts
-      - name: Find the secrets that exist
-        id: secrets
-        env:
-          OVSX_PAT: ${{ secrets.OVSX_PAT }}
-          JETBRAINS_MARKETPLACE_TOKEN: ${{ secrets.JETBRAINS_MARKETPLACE_TOKEN }}
-        run: |
-          flag() { if [ -n "$2" ]; then echo "$1=true" >> "$GITHUB_OUTPUT"; else echo "$1=false" >> "$GITHUB_OUTPUT"; fi; }
-          flag ovsx "$OVSX_PAT"
-          flag jetbrains "$JETBRAINS_MARKETPLACE_TOKEN"
 
   build-python:
     name: Build acadus-kb and acadus-exp
@@ -245,10 +239,11 @@ jobs:
 
   publish-openvsx:
     name: Publish to Open VSX
-    if: github.event_name == 'push' && needs.versions.outputs.ovsx == 'true'
+    if: github.event_name == 'push' && vars.OPENVSX_PUBLISHING == 'true'
     needs: [versions, build-python, build-vscode, build-cli, build-jetbrains]
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    environment: open-vsx
     env:
       VERSION: ${{ needs.versions.outputs.version }}
       OVSX_PAT: ${{ secrets.OVSX_PAT }}
@@ -297,10 +292,11 @@ jobs:
 
   publish-jetbrains:
     name: Publish to JetBrains Marketplace
-    if: github.event_name == 'push' && needs.versions.outputs.jetbrains == 'true'
+    if: github.event_name == 'push' && vars.JETBRAINS_PUBLISHING == 'true'
     needs: [versions, build-python, build-vscode, build-cli, build-jetbrains]
     runs-on: ubuntu-latest
     timeout-minutes: 60
+    environment: jetbrains-marketplace
     defaults:
       run:
         working-directory: jetbrains
