@@ -417,7 +417,6 @@ private class IssuesPanel(private val project: Project, private val parent: Disp
                         append(issue.group.producerId, SimpleTextAttributes.REGULAR_BOLD_ATTRIBUTES)
                         append(": ${issue.group.members.size} results stale, ${reasonText(issue.group.reason).replaceFirstChar { it.lowercase() }}",
                             SimpleTextAttributes.GRAYED_ATTRIBUTES)
-                        accessibleContext.accessibleName = staleGroupText(issue.group)
                     }
                     is Issue.Unbound -> {
                         icon = AllIcons.General.Information
