@@ -145,7 +145,7 @@ class ArtifactManifestParser(private val project: Project) {
             val paramsStyle = if (v2) parseParamsStyle(map["params_style"], id, sourcePath, problems) else null
             val runKind = (runBlock as? RunBlock.Valid)?.raw?.get("kind")?.let { (it as? JsonPrimitive)?.contentOrNull }
             if (runKind in ENV_ONLY_KINDS && (paramsStyle == "args" || paramsStyle == "both")) {
-                problems.add(ManifestProblem("Producer '$id' runs $runKind, which takes parameters as environment variables only; 'params_style: $paramsStyle' is not possible", sourcePath))
+                problems.add(ManifestProblem("'params_style' in producer '$id' must be 'env' for a $runKind run: parameters reach it as environment variables only", sourcePath))
             }
             val target = if (v2) parseTarget(map["target"], id, sourcePath, problems) else null
 

@@ -5,7 +5,7 @@ import io.acadus.adapters.ExecutionService
 import io.acadus.model.ArtifactDecl
 import io.acadus.model.ArtifactKind
 import io.acadus.model.Producer
-import io.acadus.settings.AcadusConfig
+import io.acadus.settings.AcadusProjectSettings
 import org.yaml.snakeyaml.Yaml
 import java.io.File
 import java.nio.file.Files
@@ -98,7 +98,7 @@ class ScriptLanguagesTest : BasePlatformTestCase() {
                     params_style: $style
                     artifacts: [{id: fig, kind: figure, path: out/fig.png}]
             """)
-            assertEquals("$kind $style", problem, result.problems.any { it.message.contains("environment variables only") })
+            assertEquals("$kind $style", problem, result.problems.any { it.message == "'params_style' in producer 'fit' must be 'env' for a $kind run: parameters reach it as environment variables only" })
         }
     }
 
@@ -185,8 +185,29 @@ class ScriptLanguagesTest : BasePlatformTestCase() {
         assertEquals(mapOf("kind" to "julia", "script" to "src/sim.jl"), producer["run"])
     }
 
-    fun testTheMPreferenceDefaultsToMatlab() {
-        assertEquals("matlab", project.getService(AcadusConfig::class.java).mPreference())
+    fun testTheMPreferenceDefaultsToMatlabAndSwitchesToOctave() {
+        assertEquals("matlab", AcadusProjectSettings.getInstance(project).languagesMPreference())
+    }
+
+    fun testTheOctavePreferenceDecidesTheKindOfAnMFile() {
+        val settings = AcadusProjectSettings.getInstance(project)
+        val saved = settings.state.languagesMPreference
+        try {
+            settings.state.languagesMPreference = "octave"
+            val script = myFixture.addFileToProject("scripts/oct.m", "print('out/o.png', '-dpng')").virtualFile
+            assertEquals(ScriptLanguage.OCTAVE, ScriptOutputs.languageOf(project, script))
+            assertEquals(listOf("out/o.png"), ScriptOutputs.detect(project, script).map { it.path })
+
+            val file = manifestFile()
+            service(file).registerProducer(Producer(id = "oct", script = "scripts/oct.m", artifacts = listOf(ArtifactDecl("x", ArtifactKind.VALUE, "out/x.csv"))))
+            val producer = ((Yaml().load<Map<String, Any>>(file.readText()))["producers"] as List<*>).single() as Map<*, *>
+            assertEquals(mapOf("kind" to "octave", "script" to "scripts/oct.m"), producer["run"])
+
+            settings.state.languagesMPreference = "something else"
+            assertEquals("matlab", settings.languagesMPreference())
+        } finally {
+            settings.state.languagesMPreference = saved
+        }
     }
 
     // --- detection without the Python plugin ---

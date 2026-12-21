@@ -1,10 +1,9 @@
 package io.acadus.engine
 
 import com.intellij.openapi.application.ReadAction
-import com.intellij.openapi.components.service
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.vfs.VirtualFile
-import io.acadus.settings.AcadusConfig
+import io.acadus.settings.AcadusProjectSettings
 
 /**
  * Finds the output-writing calls in a script of any supported language: Python through the Python
@@ -18,7 +17,7 @@ object ScriptOutputs {
         ScriptLanguage.forExtension(file.extension, mPreference(project))
 
     fun mPreference(project: Project): String =
-        runCatching { project.service<AcadusConfig>().mPreference() }.getOrDefault(ScriptLanguage.M_MATLAB)
+        runCatching { AcadusProjectSettings.getInstance(project).languagesMPreference() }.getOrDefault(ScriptLanguage.M_MATLAB)
 
     /** Whether Acadus can look for outputs in a script with this extension in this IDE. Python needs the Python plugin. */
     fun supports(language: ScriptLanguage): Boolean =

@@ -48,7 +48,7 @@ internal class ManifestOps(private val project: Project) {
         if (!file.isFile) toolError("Script '$script' does not exist.")
         val vf = LocalFileSystem.getInstance().refreshAndFindFileByIoFile(file) ?: toolError("Script '$script' is not visible to the IDE.")
         val language = ScriptOutputs.languageOf(project, vf)
-            ?: toolError("Output detection understands Python, R, Julia, MATLAB or Octave (.m) and Stata (.do) scripts; '$script' is none of them.")
+            ?: toolError("Output detection understands Python (.py), R (.R, .r), Julia (.jl), MATLAB and Octave (.m) and Stata (.do) scripts; '$script' is none of those.")
         if (!ScriptOutputs.supports(language)) {
             toolError("Output detection for Python scripts needs the Python plugin, which this IDE does not have. Declare the artifacts explicitly (id, kind, path).")
         }

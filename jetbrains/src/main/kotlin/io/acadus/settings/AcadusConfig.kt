@@ -157,15 +157,6 @@ class AcadusConfig(private val project: Project) {
         return settingsValue.ifBlank { runCatching { effectiveConfig.getString(path) }.getOrDefault("") }
     }
 
-    /**
-     * `acadus.languages.mPreference`: the run kind Register Producer writes for a `.m` script, `matlab`
-     * (the default) or `octave`. Any other value reads as `matlab`.
-     */
-    fun mPreference(): String {
-        val value = runCatching { effectiveConfig.getString("acadus.languages.mPreference") }.getOrDefault("matlab").trim().lowercase()
-        return if (value == "octave") "octave" else "matlab"
-    }
-
     /** Project-relative folder of the acadus-kb knowledge base; see reference.conf. */
     fun knowledgeBasePath(): String =
         runCatching { effectiveConfig.getString("acadus.knowledge-base.path") }.getOrDefault("").trim().ifBlank { "literature" }

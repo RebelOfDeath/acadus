@@ -76,6 +76,7 @@ class AcadusConfigurable(openedFor: Project) : Configurable {
     private var acadusKbExecutablePath = "acadus-kb"
     private var knowledgeBaseBudget = "5.0"
     private var knowledgeBaseExternalPath = ""
+    private var languagesMPreference = "matlab"
     private var kbConnection = KbConnectionKind.FOLDER
     private var kbCommand = ""
     private var kbRemoteRoot = ""
@@ -109,6 +110,20 @@ class AcadusConfigurable(openedFor: Project) : Configurable {
             group("Manuscript") {
                 row(AcadusBundle.message("settings.manuscriptRoot")) {
                     textField().bindText(::manuscriptRoot)
+                }
+            }
+
+            if (project != null) {
+                group("Languages") {
+                    row("Read .m files as:") {
+                        comboBox(listOf("matlab", "octave"), com.intellij.ui.SimpleListCellRenderer.create("") {
+                            if (it == "octave") "Octave" else "MATLAB"
+                        }).bindItem(::languagesMPreference.toNullableProperty())
+                            .comment(
+                                "Register Producer writes this run kind for a .m script (acadus.languages.mPreference). " +
+                                    "R (.R), Julia (.jl) and Stata (.do) scripts need no setting. These run through acadus-exp."
+                            )
+                    }
                 }
             }
 
@@ -502,6 +517,7 @@ class AcadusConfigurable(openedFor: Project) : Configurable {
             ps.zoteroBibPath = zoteroBibPath
             ps.implementationWorktreeRoot = implWorktreeRoot.trim()
             ps.knowledgeBaseExternalPath = knowledgeBaseExternalPath.trim()
+            ps.languagesMPreference = languagesMPreference
             ps.knowledgeBaseConnection = kbConnection.id
             ps.knowledgeBaseCommand = kbCommand.trim()
             ps.knowledgeBaseRemoteRoot = kbRemoteRoot.trim()
@@ -610,6 +626,7 @@ class AcadusConfigurable(openedFor: Project) : Configurable {
         acadusKbExecutablePath = s.acadusKbExecutablePath
         knowledgeBaseBudget = s.knowledgeBaseBudgetUsd.toString()
         knowledgeBaseExternalPath = ps?.knowledgeBaseExternalPath ?: ""
+        languagesMPreference = if (ps?.languagesMPreference.equals("octave", ignoreCase = true)) "octave" else "matlab"
         kbConnection = KbConnectionKind.of(ps?.knowledgeBaseConnection ?: "folder")
         kbCommand = ps?.knowledgeBaseCommand ?: ""
         kbRemoteRoot = ps?.knowledgeBaseRemoteRoot ?: ""

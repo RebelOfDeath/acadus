@@ -9,7 +9,7 @@ import com.intellij.openapi.vfs.LocalFileSystem
 import io.acadus.model.ArtifactDecl
 import io.acadus.model.ArtifactKind
 import io.acadus.model.Producer
-import io.acadus.settings.AcadusConfig
+import io.acadus.settings.AcadusProjectSettings
 import org.yaml.snakeyaml.DumperOptions
 import org.yaml.snakeyaml.Yaml
 import java.io.File
@@ -105,7 +105,7 @@ open class ManifestWriteService(private val project: Project) {
     }
 
     private fun mPreference(): String =
-        runCatching { project.service<AcadusConfig>().mPreference() }.getOrDefault(ScriptLanguage.M_MATLAB)
+        runCatching { AcadusProjectSettings.getInstance(project).languagesMPreference() }.getOrDefault(ScriptLanguage.M_MATLAB)
 
     /** Registers a whole producer (id, script, interpreter, inputs, artifacts). */
     fun registerProducer(producer: Producer): WriteOutcome {

@@ -3,14 +3,15 @@ package io.acadus.engine
 import io.acadus.model.ArtifactKind
 
 /**
- * Finds the calls in an R, Julia, MATLAB/Octave or Stata script that write an output file, one line
- * at a time and without running or parsing the code. The same detector exists in TypeScript in the
- * VS Code core, and both run the same test cases.
+ * Finds the calls in an R, Julia, MATLAB/Octave or Stata script that write a figure or a value file,
+ * one line at a time. Nothing is run or parsed beyond the line: a call that continues on the next
+ * line is read as far as the line goes, and a path that is not a single string literal (`paste0(...)`,
+ * a variable, a Stata macro) is not detected.
  *
- * A call counts when its line (with the comment cut off) matches one of the calls in [CALLS] and one
- * of its top-level arguments is a string literal with an output extension. The first such literal
- * is the path, returned as written. A call whose arguments continue on the next line is read as far
- * as the line goes. Python is detected from its PSI instead, see [PythonSupport].
+ * The table of calls is in the language spec. The same rules are in TypeScript in the VS Code core
+ * (`languages/LineArtifactDetector.ts`), and both run the same test cases
+ * (`src/test/testData/language-detection/cases.json`). Python is detected from its PSI instead, see
+ * [PythonSupport].
  */
 object LanguageArtifactDetector {
 
@@ -24,207 +25,230 @@ object LanguageArtifactDetector {
     val SUPPORTED: Set<ScriptLanguage> =
         setOf(ScriptLanguage.R, ScriptLanguage.JULIA, ScriptLanguage.MATLAB, ScriptLanguage.OCTAVE, ScriptLanguage.STATA)
 
-    private class Call(val names: List<String>, val writeMode: Boolean = false)
+    /** MATLAB and Octave read alike. */
+    private enum class Flavor { R, JULIA, MATLAB, STATA }
 
-    private val CALLS: Map<ScriptLanguage, List<Call>> = run {
-        val r = listOf(
-            Call(listOf("ggsave", "pdf", "png", "svg", "write.csv", "write_csv", "write_json", "writeLines"))
-        )
-        val julia = listOf(
-            Call(listOf("savefig", "save", "CSV.write", "JSON.print", "JSON3.write")),
-            Call(listOf("open"), writeMode = true)
-        )
-        val matlab = listOf(
-            Call(listOf("saveas", "exportgraphics", "print", "writetable", "writematrix")),
-            Call(listOf("fopen"), writeMode = true)
-        )
-        mapOf(
-            ScriptLanguage.R to r,
-            ScriptLanguage.JULIA to julia,
-            ScriptLanguage.MATLAB to matlab,
-            ScriptLanguage.OCTAVE to matlab
-        )
+    private fun flavorOf(language: ScriptLanguage): Flavor? = when (language) {
+        ScriptLanguage.R -> Flavor.R
+        ScriptLanguage.JULIA -> Flavor.JULIA
+        ScriptLanguage.MATLAB, ScriptLanguage.OCTAVE -> Flavor.MATLAB
+        ScriptLanguage.STATA -> Flavor.STATA
+        ScriptLanguage.PYTHON -> null
     }
-
-    private val CALL_REGEXES: Map<ScriptLanguage, List<Pair<Call, Regex>>> = CALLS.mapValues { (language, calls) ->
-        // Not preceded by a word character, so `my_save(` is no `save(`. A namespace prefix
-        // (`readr::write_csv`, `Plots.savefig`) is fine. In R and MATLAB a preceding dot is also
-        // refused, so `x.print(` and `my.write.csv(` do not count.
-        val before = if (language == ScriptLanguage.JULIA) "(?<!\\w)" else "(?<![\\w.])"
-        calls.map { call ->
-            call to Regex(before + "(?:" + call.names.joinToString("|") { Regex.escape(it) } + ")\\s*\\(")
-        }
-    }
-
-    // `graph export "p"`, `graph export p`, `export delimited using "p"`, `outsheet using "p"`,
-    // `esttab using "p"`, `putexcel set "p"`. A path is quoted, or runs to the next space or comma.
-    private const val STATA_PATH = "(?:\"([^\"]*)\"|([^\\s,\"]+))"
-    private val STATA_COMMANDS: List<Regex> = listOf(
-        "graph\\s+export", "export\\s+delimited\\s+using", "outsheet\\s+using", "esttab\\s+using", "putexcel\\s+set"
-    ).map { Regex("(?<![\\w.])$it\\s+$STATA_PATH") }
 
     /** The kind of an output at [path] by its extension, or null when the extension is not an output. */
     fun kindOf(path: String): ArtifactKind? {
-        if ('.' !in path.substringAfterLast('/')) return null
-        return when (path.substringAfterLast('.').lowercase()) {
+        val name = path.substringAfterLast('/')
+        val dot = name.lastIndexOf('.')
+        if (dot < 0) return null
+        return when (name.substring(dot + 1).lowercase()) {
             in FIGURE_EXTENSIONS -> ArtifactKind.FIGURE
             in VALUE_EXTENSIONS -> ArtifactKind.VALUE
             else -> null
         }
     }
 
-    /** The id suggested for an output at [path]: the file name stem (`fig_` in front for a figure), with anything but letters, digits and underscores made an underscore. */
-    fun suggestedId(kind: ArtifactKind, path: String): String {
-        val stem = path.substringAfterLast('/').substringAfterLast('\\').substringBeforeLast('.')
-            .replace(Regex("[^A-Za-z0-9_]"), "_")
-        return if (kind == ArtifactKind.FIGURE) "fig_$stem" else stem
+    private fun candidateOf(path: String, line: Int): ArtifactCandidate? {
+        val kind = kindOf(path) ?: return null
+        val name = path.substringAfterLast('/')
+        val stem = name.substring(0, name.lastIndexOf('.'))
+        return ArtifactCandidate(kind, path, if (kind == ArtifactKind.FIGURE) "fig_$stem" else stem, line)
     }
 
-    /** The output-writing calls in [text], a script of [language], in order of appearance. Empty for Python, which has its own detector. */
+    /** Every artifact-writing call in [text], a script of [language], in document order. Empty for Python. */
     fun detect(language: ScriptLanguage, text: String): List<ArtifactCandidate> {
-        if (language !in SUPPORTED) return emptyList()
-        val found = mutableListOf<ArtifactCandidate>()
-        for ((index, rawLine) in text.lineSequence().withIndex()) {
-            val line = stripComment(rawLine, language)
-            if (line.isBlank()) continue
-            val paths = if (language == ScriptLanguage.STATA) stataPaths(line) else callPaths(language, line)
-            for (path in paths) {
-                val kind = kindOf(path) ?: continue
-                found.add(ArtifactCandidate(kind, path, suggestedId(kind, path), index + 1))
-            }
+        val flavor = flavorOf(language) ?: return emptyList()
+        val out = mutableListOf<ArtifactCandidate>()
+        for ((index, line) in text.split(LINE_BREAK).withIndex()) {
+            val code = stripComment(line, flavor)
+            if (code.isBlank()) continue
+            if (flavor == Flavor.STATA) detectStata(code, index + 1, out) else detectCalls(code, index + 1, RULES.getValue(flavor), flavor, out)
         }
-        return found
+        return out
     }
 
-    // --- Stata ---
+    private val LINE_BREAK = Regex("\r\n|\r|\n")
 
-    private fun stataPaths(line: String): List<String> =
-        STATA_COMMANDS.flatMap { regex ->
-            regex.findAll(line).map { it.groupValues[1].ifEmpty { it.groupValues[2] } }.toList()
-        }
+    // --- Comments ---
 
-    // --- R, Julia, MATLAB, Octave ---
-
-    private fun callPaths(language: ScriptLanguage, line: String): List<String> {
-        val hits = mutableListOf<Pair<Int, String>>()
-        for ((call, regex) in CALL_REGEXES[language].orEmpty()) {
-            for (match in regex.findAll(line)) {
-                val args = splitArguments(line, match.range.last + 1, language)
-                val literals = args.mapNotNull { stringLiteral(it) }
-                if (call.writeMode && "w" !in literals) continue
-                val path = literals.firstOrNull { kindOf(it) != null } ?: continue
-                hits.add(match.range.first to path)
-            }
-        }
-        return hits.sortedBy { it.first }.map { it.second }
-    }
-
-    /** The text of [arg] when it is one string literal, with or without a leading `name =`. */
-    private fun stringLiteral(arg: String): String? {
-        val value = arg.trim().replace(Regex("^[A-Za-z_.][\\w.]*\\s*=(?!=)\\s*"), "")
-        if (value.length < 2) return null
-        val quote = value[0]
-        if ((quote != '"' && quote != '\'') || value.last() != quote) return null
-        val inner = value.substring(1, value.length - 1)
-        return inner.takeIf { quote !in it }
+    /** Whether a `'` at [index] starts a MATLAB string (else it is the transpose operator). */
+    private fun matlabQuoteStartsString(code: String, index: Int): Boolean {
+        var at = index - 1
+        while (at >= 0 && (code[at] == ' ' || code[at] == '\t')) at--
+        if (at < 0) return true
+        return code[at] !in "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_)]}.'"
     }
 
     /**
-     * The top-level arguments of the call whose `(` is just before [start], up to the matching `)` or the
-     * end of the line. Commas split them, and a semicolon too in Julia (`f("p"; keyword = 1)`).
+     * [line] without its comment. Strings are kept as written, and a comment marker inside a string
+     * does not start a comment. `#` for R and Julia, `%` for MATLAB and Octave, and for Stata a line
+     * that starts with `*` and `//` anywhere outside a string.
      */
-    private fun splitArguments(line: String, start: Int, language: ScriptLanguage): List<String> {
-        val args = mutableListOf<String>()
-        val current = StringBuilder()
-        var depth = 0
-        var i = start
-        while (i < line.length) {
-            val c = line[i]
-            when {
-                isQuote(line, i, language) -> {
-                    val end = stringEnd(line, i, language)
-                    current.append(line, i, end)
-                    i = end
-                    continue
-                }
-                c == '(' || c == '[' || c == '{' -> { depth++; current.append(c) }
-                c == ')' || c == ']' || c == '}' -> {
-                    if (depth == 0) { args.add(current.toString()); return args }
-                    depth--
-                    current.append(c)
-                }
-                (c == ',' || (c == ';' && language == ScriptLanguage.JULIA)) && depth == 0 -> {
-                    args.add(current.toString())
-                    current.setLength(0)
-                }
-                else -> current.append(c)
-            }
-            i++
-        }
-        if (current.isNotBlank()) args.add(current.toString())
-        return args
-    }
+    fun stripComment(line: String, language: ScriptLanguage): String =
+        flavorOf(language)?.let { stripComment(line, it) } ?: line
 
-    // --- Strings and comments ---
-
-    /** Whether the quote character at [i] opens a string. A `'` after a name, bracket or dot is the transpose of MATLAB, Octave and Julia. */
-    private fun isQuote(line: String, i: Int, language: ScriptLanguage): Boolean {
-        return when (line[i]) {
-            '"' -> true
-            '\'' -> when (language) {
-                ScriptLanguage.STATA -> false
-                ScriptLanguage.R -> true
-                else -> {
-                    var j = i - 1
-                    while (j >= 0 && line[j].isWhitespace()) j--
-                    j < 0 || !(line[j].isLetterOrDigit() || line[j] in "_)]}'.")
-                }
-            }
-            else -> false
-        }
-    }
-
-    /** The index just past the string that opens at [open]; the line's end when it does not close. */
-    private fun stringEnd(line: String, open: Int, language: ScriptLanguage): Int {
-        val quote = line[open]
-        var i = open + 1
-        while (i < line.length) {
-            val c = line[i]
-            if (c == '\\' && language != ScriptLanguage.MATLAB && language != ScriptLanguage.OCTAVE && language != ScriptLanguage.STATA) {
-                i += 2
-                continue
-            }
-            if (c == quote) {
-                // A doubled quote inside a MATLAB or Octave string is one quote character.
-                if ((language == ScriptLanguage.MATLAB || language == ScriptLanguage.OCTAVE) && i + 1 < line.length && line[i + 1] == quote) {
-                    i += 2
-                    continue
-                }
-                return i + 1
-            }
-            i++
-        }
-        return line.length
-    }
-
-    /** [line] without its comment: `#` in R and Julia, `%` in MATLAB and Octave, a leading `*` and `//` in Stata. */
-    fun stripComment(line: String, language: ScriptLanguage): String {
-        if (language == ScriptLanguage.STATA && line.trimStart().startsWith("*")) return ""
+    private fun stripComment(line: String, flavor: Flavor): String {
+        if (flavor == Flavor.STATA && line.trimStart().startsWith("*")) return ""
+        var quote: Char? = null
         var i = 0
         while (i < line.length) {
-            if (isQuote(line, i, language)) {
-                i = stringEnd(line, i, language)
+            val ch = line[i]
+            if (quote != null) {
+                if (flavor == Flavor.MATLAB && quote == '\'') {
+                    if (ch == '\'') {
+                        if (i + 1 < line.length && line[i + 1] == '\'') i++ else quote = null
+                    }
+                } else if (ch == '\\' && flavor != Flavor.STATA && flavor != Flavor.MATLAB) {
+                    i++
+                } else if (ch == quote) {
+                    quote = null
+                }
+                i++
                 continue
             }
-            val comment = when (language) {
-                ScriptLanguage.R, ScriptLanguage.JULIA -> line[i] == '#'
-                ScriptLanguage.MATLAB, ScriptLanguage.OCTAVE -> line[i] == '%'
-                ScriptLanguage.STATA -> line.startsWith("//", i)
-                else -> false
+            if (ch == '"') {
+                quote = '"'
+            } else if (ch == '\'' && flavor != Flavor.STATA) {
+                if (flavor != Flavor.MATLAB || matlabQuoteStartsString(line, i)) quote = '\''
+            } else if (flavor == Flavor.STATA) {
+                if (ch == '/' && i + 1 < line.length && line[i + 1] == '/') return line.substring(0, i)
+            } else if (if (flavor == Flavor.MATLAB) ch == '%' else ch == '#') {
+                return line.substring(0, i)
             }
-            if (comment) return line.substring(0, i)
             i++
         }
         return line
     }
+
+    // --- Calls with arguments (R, Julia, MATLAB, Octave) ---
+
+    private class Argument(val text: String)
+
+    /** The top-level arguments of the call whose `(` is just before [from], as far as the line goes. */
+    private fun argumentsFrom(code: String, from: Int, flavor: Flavor): List<Argument> {
+        val matlab = flavor == Flavor.MATLAB
+        val args = mutableListOf<Argument>()
+        var depth = 0
+        var quote: Char? = null
+        var begin = from
+        fun push(end: Int) {
+            args.add(Argument(code.substring(begin, end).trim()))
+        }
+        fun finish(): List<Argument> = args.filter { it.text.isNotEmpty() || args.size > 1 }
+        var i = from
+        while (i < code.length) {
+            val ch = code[i]
+            if (quote != null) {
+                if (ch == '\\' && !matlab) i++ else if (ch == quote) quote = null
+                i++
+                continue
+            }
+            if (ch == '"' || (ch == '\'' && (!matlab || matlabQuoteStartsString(code, i)))) {
+                quote = ch
+            } else if (ch == '(' || ch == '[' || ch == '{') {
+                depth++
+            } else if (ch == ')' || ch == ']' || ch == '}') {
+                if (depth == 0) {
+                    push(i)
+                    return finish()
+                }
+                depth--
+            } else if (ch == ',' && depth == 0) {
+                push(i)
+                begin = i + 1
+            }
+            i++
+        }
+        push(code.length)
+        return finish()
+    }
+
+    private val LITERAL = Regex("^(?:\"((?:[^\"\\\\]|\\\\.)*)\"|'((?:[^'\\\\]|\\\\.)*)')$")
+
+    /** The text of an argument that is exactly one string literal, with `keyword =` allowed in front when given. */
+    private fun literalOf(arg: Argument?, keyword: String?): String? {
+        if (arg == null) return null
+        val text = if (keyword == null) arg.text else arg.text.replace(Regex("^$keyword\\s*=\\s*(?=[\"'])"), "")
+        val match = LITERAL.find(text) ?: return null
+        return match.groups[1]?.value ?: match.groups[2]?.value ?: ""
+    }
+
+    private class CallRule(
+        /** The callee, as a regular expression source. */
+        val names: String,
+        /** Qualifier written in front of the callee that the rule accepts (`pkg::` in R). */
+        val qualifier: String = "",
+        /** Argument positions tried in order; the first that is a string literal is the path. */
+        val slots: List<Int>,
+        /** `keyword =` accepted in front of the literal in the first slot (`ggsave(filename = "p")`). */
+        val keyword: String? = null,
+        /** The literal the argument at `slot` must be (`open("p", "w")`). */
+        val mode: Pair<Int, String>? = null
+    ) {
+        val pattern: Regex = Regex("(?<![A-Za-z0-9_.\$@])$qualifier(?:$names)\\s*\\(")
+    }
+
+    private const val R_QUALIFIER = "(?:[A-Za-z][A-Za-z0-9.]*::)?"
+
+    private val RULES: Map<Flavor, List<CallRule>> = mapOf(
+        Flavor.R to listOf(
+            CallRule("ggsave", R_QUALIFIER, listOf(0), keyword = "filename"),
+            CallRule("pdf|png|svg", R_QUALIFIER, listOf(0)),
+            CallRule("write\\.csv|write_csv|write_json|writeLines", R_QUALIFIER, listOf(1))
+        ),
+        Flavor.JULIA to listOf(
+            CallRule("savefig", slots = listOf(0, 1)),
+            CallRule("save", slots = listOf(0)),
+            CallRule("CSV\\.write|JSON\\.print|JSON3\\.write", slots = listOf(0)),
+            CallRule("open", slots = listOf(0), mode = 1 to "w")
+        ),
+        Flavor.MATLAB to listOf(
+            CallRule("saveas|exportgraphics|writetable|writematrix", slots = listOf(1)),
+            CallRule("print", slots = listOf(0, 1)),
+            CallRule("fopen", slots = listOf(0), mode = 1 to "w")
+        )
+    )
+
+    private fun detectCalls(code: String, lineNumber: Int, rules: List<CallRule>, flavor: Flavor, out: MutableList<ArtifactCandidate>) {
+        val found = mutableListOf<Pair<Int, ArtifactCandidate>>()
+        for (rule in rules) {
+            for (match in rule.pattern.findAll(code)) {
+                val args = argumentsFrom(code, match.range.last + 1, flavor)
+                if (rule.mode != null && literalOf(args.getOrNull(rule.mode.first), null) != rule.mode.second) continue
+                for (slot in rule.slots) {
+                    val arg = args.getOrNull(slot)
+                    val path = literalOf(arg, if (slot == rule.slots[0]) rule.keyword else null) ?: continue
+                    candidateOf(path, lineNumber)?.let { found.add(match.range.first to it) }
+                    break
+                }
+            }
+        }
+        out.addAll(found.sortedBy { it.first }.map { it.second })
+    }
+
+    // --- Stata ---
+
+    private const val STATA_USING = "(?:[^\"]*?\\s)?using\\s+\"([^\"]*)\""
+    private val STATA_PATTERNS: List<Regex> = listOf(
+        Regex("(?<![\\w])graph\\s+export\\s+(?:\"([^\"]*)\"|([^\\s,\"]+))"),
+        Regex("(?<![\\w])export\\s+delimited\\s+$STATA_USING"),
+        Regex("(?<![\\w])outsheet\\s+$STATA_USING"),
+        Regex("(?<![\\w])esttab\\s+$STATA_USING"),
+        Regex("(?<![\\w])putexcel\\s+set\\s+\"([^\"]*)\"")
+    )
+
+    private fun detectStata(code: String, lineNumber: Int, out: MutableList<ArtifactCandidate>) {
+        val found = mutableListOf<Pair<Int, ArtifactCandidate>>()
+        for (pattern in STATA_PATTERNS) {
+            for (match in pattern.findAll(code)) {
+                val path = match.groups[1]?.value ?: match.groups.getOrNull(2)?.value ?: continue
+                // A macro (`$out`, `dir') is expanded when the do file runs, so the path is not a literal.
+                if (path.any { it == '$' || it == '`' }) continue
+                candidateOf(path, lineNumber)?.let { found.add(match.range.first to it) }
+            }
+        }
+        out.addAll(found.sortedBy { it.first }.map { it.second })
+    }
+
+    private fun MatchGroupCollection.getOrNull(index: Int): MatchGroup? = if (index < size) this[index] else null
 }
