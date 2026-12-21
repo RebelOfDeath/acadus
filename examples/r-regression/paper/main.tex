@@ -1,0 +1,25 @@
+\documentclass{article}
+\usepackage{graphicx}
+\usepackage{acadus}
+
+\title{Nitrogen, rainfall and crop yield}
+\author{Acadus example}
+
+\begin{document}
+\maketitle
+
+\section{Results}
+
+We fit a linear model of crop yield on nitrogen applied and rainfall. The model
+explains a share of $R^2 = \acadusvalue{r2}$ of the variance. Each additional
+kilogram of nitrogen per hectare adds \acadusvalue{slope_nitrogen} tonnes per
+hectare to the expected yield, with rainfall held fixed.
+
+\begin{figure}[h]
+\centering
+% acadus:figure id=fig_fit
+\includegraphics[width=0.6\textwidth]{../figures/fit.pdf}
+\caption{Observed against fitted yield. The dashed line is a perfect fit.}
+\end{figure}
+
+\end{document}

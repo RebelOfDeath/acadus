@@ -1,0 +1,19 @@
+version: 2
+producers:
+  - id: fit
+    run: {kind: r, script: scripts/fit.R}
+    inputs: [data/yield.csv]
+    artifacts:
+      - id: r2
+        kind: value
+        path: results/metrics.json
+        selector: $.r_squared
+        format: ".3f"
+      - id: slope_nitrogen
+        kind: value
+        path: results/metrics.json
+        selector: $.slope_nitrogen
+        format: ".4f"
+      - id: fig_fit
+        kind: figure
+        path: figures/fit.pdf

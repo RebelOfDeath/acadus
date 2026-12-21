@@ -1,0 +1,11 @@
+.acadus/runs/
+.acadus/graph.json
+.acadus/latex-state.json
+.acadus/jobs/
+.acadus/work/
+.acadus/exports/
+paper/*.aux
+paper/*.log
+paper/*.fls
+paper/*.fdb_latexmk
+paper/*.out
