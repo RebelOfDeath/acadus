@@ -52,7 +52,7 @@ export const WALKTHROUGH_STEPS: readonly WalkthroughStep[] = [
     id: 'acadus.step.producer',
     title: 'Register a producer',
     description:
-      'A producer is a script that writes a figure or a number. Pick a Python file and declare what it writes.\n[Register as Producer](command:acadus.registerProducer)',
+      'A producer is a script that writes a figure or a number. Pick a script (Python, R, Julia, MATLAB or Octave, Stata) and declare what it writes.\n[Register as Producer](command:acadus.registerProducer)',
     markdown: 'media/walkthrough/producer.md',
     completionEvents: ['onCommand:acadus.registerProducer'],
   },

@@ -84,6 +84,26 @@ describe('registerProducerFlow (PRV-17)', () => {
     expect(m.registered).toEqual([]);
   });
 
+  it.each([
+    ['analysis/fit.R', 'ggsave'],
+    ['analysis/fit.jl', 'savefig'],
+    ['analysis/fit.m', 'saveas'],
+    ['analysis/fit.do', 'graph export'],
+  ])('names the calls of the language when %s has none', async (scriptPath, call) => {
+    const prompts = new ScriptedPrompts().willNotify(undefined);
+    const m = manifest();
+    await registerProducerFlow({
+      scriptPath,
+      candidates: [],
+      form: async () => undefined,
+      manifest: m.service,
+      prompts,
+    });
+    const detail = (prompts.callsOf('notify')[0]?.args as { detail: string }).detail;
+    expect(detail).toContain(call);
+    expect(detail).not.toContain('to_csv');
+  });
+
   it('registers the producer with the checked artifacts and confirms with their count', async () => {
     const prompts = new ScriptedPrompts().willNotify(undefined);
     const m = manifest({ problems: ['Artifact id fig_loss exists, renamed to fig_loss_2.'] });

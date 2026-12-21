@@ -216,7 +216,7 @@ export const MENUS: Readonly<Record<string, readonly MenuItem[]>> = {
   'explorer/context': [
     {
       command: 'acadus.registerProducer',
-      when: `resourceExtname == .py && ${HAS_DIR}`,
+      when: `resourceExtname =~ /^\\.(py|r|jl|m|do)$/i && ${HAS_DIR}`,
       group: 'acadus@1',
     },
     {

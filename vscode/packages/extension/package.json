@@ -1799,7 +1799,7 @@
       "explorer/context": [
         {
           "command": "acadus.registerProducer",
-          "when": "resourceExtname == .py && acadus.hasAcadusDir",
+          "when": "resourceExtname =~ /^\\.(py|r|jl|m|do)$/i && acadus.hasAcadusDir",
           "group": "acadus@1"
         },
         {
@@ -2284,7 +2284,7 @@
           {
             "id": "acadus.step.producer",
             "title": "Register a producer",
-            "description": "A producer is a script that writes a figure or a number. Pick a Python file and declare what it writes.\n[Register as Producer](command:acadus.registerProducer)",
+            "description": "A producer is a script that writes a figure or a number. Pick a script (Python, R, Julia, MATLAB or Octave, Stata) and declare what it writes.\n[Register as Producer](command:acadus.registerProducer)",
             "media": {
               "markdown": "media/walkthrough/producer.md"
             },

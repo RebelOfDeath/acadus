@@ -121,6 +121,7 @@ describe('generated parts of package.json', () => {
       'AI Rewrite',
       'Agents',
       'LaTeX',
+      'Languages',
       'Overleaf Sync',
       'Zotero Library',
       'Literature Knowledge Base',
@@ -313,7 +314,7 @@ describe('extension package.json', () => {
     it('limit the explorer entries as the checklist says', () => {
       const explorer = base.menus['explorer/context'] ?? [];
       const find = (id: string) => explorer.find((i) => i.command === id || i.submenu === id);
-      expect(find('acadus.registerProducer')?.when).toContain('resourceExtname == .py');
+      expect(find('acadus.registerProducer')?.when).toContain('py|r|jl|m|do');
       expect(find('acadus.knowledgeBase.add')?.when).toContain('pdf|bib');
       expect(find('acadus.manuscriptFolderMenu')?.when).toBe(
         'explorerResourceIsFolder && resourcePath in acadus.manuscriptRootPaths',

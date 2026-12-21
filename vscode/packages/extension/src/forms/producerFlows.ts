@@ -1,6 +1,6 @@
 // The actions behind the Register Producer and Declare Artifact forms: what the plugin's
 // `RegisterProducerAction` and `DeclareArtifactIntention` do around their dialogs (PRV-17, A1, A2).
-import { ManifestUnreadableError } from '@acadus/core';
+import { ManifestUnreadableError, scriptLanguageOf } from '@acadus/core';
 import type { ArtifactDecl, ManifestWriteService, Producer, Prompts } from '@acadus/core';
 import type {
   ArtifactCandidateData,
@@ -26,13 +26,29 @@ function toDecl(artifact: {
   };
 }
 
+/** The calls the scan of a script of this extension looks for, for the message when it finds none. */
+function detectionHint(scriptPath: string): string {
+  switch (scriptLanguageOf(scriptPath)) {
+    case 'r':
+      return 'Acadus looks for ggsave, png, pdf, write.csv, write_csv, write_json, writeLines, etc.';
+    case 'julia':
+      return 'Acadus looks for savefig, save, CSV.write, JSON3.write, open(..., "w"), etc.';
+    case 'matlab':
+      return 'Acadus looks for saveas, exportgraphics, print, writetable, writematrix, fopen(..., "w"), etc.';
+    case 'stata':
+      return 'Acadus looks for graph export, export delimited, outsheet, esttab, putexcel set, etc.';
+    default:
+      return 'Acadus looks for savefig, to_csv, json.dump, etc.';
+  }
+}
+
 export type RegisterProducerResult =
   'no-candidates' | 'cancelled' | 'nothing-selected' | 'registered' | 'failed';
 
 export interface RegisterProducerDeps {
   /** Script path relative to the folder, with `/`. */
   scriptPath: string;
-  /** What the scan of the file found (C2, `PythonArtifactHeuristics`). */
+  /** What the scan of the file found (C2: `PythonArtifactHeuristics` for Python, the line detector for the other languages). */
   candidates: readonly ArtifactCandidateData[];
   form(data: {
     scriptPath: string;
@@ -54,7 +70,7 @@ export async function registerProducerFlow(
     await prompts.notify({
       level: 'info',
       message: `No artifact-producing calls detected in ${scriptPath}.`,
-      detail: 'Acadus looks for savefig, to_csv, json.dump, etc.',
+      detail: detectionHint(scriptPath),
     });
     return 'no-candidates';
   }

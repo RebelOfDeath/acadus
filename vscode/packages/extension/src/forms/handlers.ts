@@ -3,6 +3,7 @@
 import * as vscode from 'vscode';
 import {
   BibSyncServiceKey,
+  detectScriptArtifacts,
   explainFreshness as buildFreshnessReport,
   ManifestWriteServiceKey,
   paperTemplateFromId,
@@ -16,6 +17,7 @@ import {
   ZoteroAdapterKey,
   initializeNotificationText,
   initializeSummaryText,
+  scriptLanguageOf,
   skillFromId,
   type AcadusWorkspace,
   type ManifestWriteService,
@@ -137,20 +139,28 @@ function pythonFileOf(argument: unknown): vscode.Uri | undefined {
   return uri && uri.scheme === 'file' && uri.fsPath.endsWith('.py') ? uri : undefined;
 }
 
-/** The script to register: the argument, else the Python file in the active editor, else a file picker (PRV-17). */
+/** A Python, R, Julia, MATLAB/Octave or Stata script: the argument, else the file in the active editor. */
+function scriptFileOf(argument: unknown): vscode.Uri | undefined {
+  const uri =
+    argument instanceof vscode.Uri ? argument : vscode.window.activeTextEditor?.document.uri;
+  if (!uri || uri.scheme !== 'file') return undefined;
+  return uri.fsPath.endsWith('.py') || scriptLanguageOf(uri.fsPath) !== null ? uri : undefined;
+}
+
+/** The script to register: the argument, else the script in the active editor, else a file picker (PRV-17). */
 async function chooseScript(argument: unknown): Promise<vscode.Uri | undefined> {
-  const given = pythonFileOf(argument);
+  const given = scriptFileOf(argument);
   if (given) return given;
   const picked = await vscode.window.showOpenDialog({
     canSelectMany: false,
     canSelectFiles: true,
     canSelectFolders: false,
-    filters: { 'Python scripts': ['py'] },
+    filters: { Scripts: ['py', 'R', 'r', 'jl', 'm', 'do'] },
     ...(vscode.workspace.workspaceFolders?.[0]
       ? { defaultUri: vscode.workspace.workspaceFolders[0].uri }
       : {}),
     openLabel: 'Register as Producer',
-    title: 'Choose the Python script to register as a producer',
+    title: 'Choose the script to register as a producer',
   });
   return picked?.[0];
 }
@@ -162,7 +172,11 @@ async function registerProducer(shell: AcadusShell, argument?: unknown): Promise
   if (!workspace) return;
   const scriptPath = workspace.relativeOf(uri.fsPath) ?? uri.fsPath;
   const source = await workspace.platform.documents.readText(uri.fsPath);
-  const candidates = await workspace.get(PythonArtifactHeuristicsKey).candidatesInFile(source);
+  const language = scriptLanguageOf(uri.fsPath);
+  const candidates =
+    language === null
+      ? await workspace.get(PythonArtifactHeuristicsKey).candidatesInFile(source)
+      : detectScriptArtifacts(language, source);
   await registerProducerFlow({
     scriptPath,
     candidates: candidates.map((c) => ({ suggestedId: c.suggestedId, kind: c.kind, path: c.path })),
