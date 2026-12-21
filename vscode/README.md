@@ -1,6 +1,6 @@
 # Acadus for VS Code
 
-Acadus keeps a LaTeX research manuscript in step with the Python code that produced its results. It records
+Acadus keeps a LaTeX research manuscript in step with the code that produced its results. It records
 which script produced each figure and number in the paper, marks them stale when the script or its inputs
 change, reruns the script, writes the new value into the manuscript, and proposes a rewrite of the sentence
 around it for you to approve.

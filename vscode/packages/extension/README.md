@@ -1,6 +1,6 @@
 # Acadus
 
-Acadus keeps a LaTeX research manuscript in step with the Python code that produced its results. It tracks
+Acadus keeps a LaTeX research manuscript in step with the code that produced its results. It tracks
 which script produced which figure or value, marks results that went stale, reruns producers when you ask,
 and proposes a rewrite of the sentence around a changed number for you to approve.
 

@@ -2,7 +2,7 @@
   "name": "acadus",
   "displayName": "Acadus",
   "icon": "media/icon.png",
-  "description": "Keeps a LaTeX research manuscript in step with the Python code that produced its results.",
+  "description": "Keeps a LaTeX research manuscript in step with the code that produced its results.",
   "version": "3.0.0",
   "publisher": "acadus",
   "author": {
@@ -2221,12 +2221,12 @@
     "viewsWelcome": [
       {
         "view": "acadus.provenance",
-        "contents": "Open a folder to use Acadus. It keeps a LaTeX manuscript in step with the Python code that produced its results.\n[Open Folder](command:workbench.action.files.openFolder)",
+        "contents": "Open a folder to use Acadus. It keeps a LaTeX manuscript in step with the code that produced its results.\n[Open Folder](command:workbench.action.files.openFolder)",
         "when": "workspaceFolderCount == 0"
       },
       {
         "view": "acadus.provenance",
-        "contents": "Acadus keeps a LaTeX manuscript in step with the Python code that produced its results. This folder has no Acadus project yet.\n[Initialize Research Project](command:acadus.initializeProject)\nNew to Acadus? Follow the [walkthrough](command:workbench.action.openWalkthrough?%22acadus.acadus%23acadus.getStarted%22) or [read the documentation](command:acadus.openDocs). If you used Acadus in PyCharm, [import its settings](command:acadus.importPyCharmSettings).",
+        "contents": "Acadus keeps a LaTeX manuscript in step with the code that produced its results. This folder has no Acadus project yet.\n[Initialize Research Project](command:acadus.initializeProject)\nNew to Acadus? Follow the [walkthrough](command:workbench.action.openWalkthrough?%22acadus.acadus%23acadus.getStarted%22) or [read the documentation](command:acadus.openDocs). If you used Acadus in PyCharm, [import its settings](command:acadus.importPyCharmSettings).",
         "when": "workspaceFolderCount > 0 && !acadus.hasManifest"
       },
       {
