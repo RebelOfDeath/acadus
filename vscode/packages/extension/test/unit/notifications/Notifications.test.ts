@@ -90,7 +90,7 @@ describe('Notifications', () => {
     }
   });
 
-  it('shows one notification per failed producer and then the summary of the others', async () => {
+  it('shows one notification per failed producer, and no summary when the others changed nothing', async () => {
     const { prompts, notifications } = setup();
     prompts.lenient();
     await notifications.regenerationFinished(
@@ -98,11 +98,21 @@ describe('Notifications', () => {
       { timeoutSeconds: 9 },
     );
     const messages = prompts.callsOf('notify').map((c) => (c.args as { message: string }).message);
-    expect(messages).toEqual([
-      'a failed (exit 1)',
-      'c timed out after 9 s',
-      'Regenerated 1 producer, 0 artifacts updated',
-    ]);
+    expect(messages).toEqual(['a failed (exit 1)', 'c timed out after 9 s']);
+  });
+
+  it('shows one notification for the same failure of several producers', async () => {
+    const { prompts, notifications } = setup();
+    prompts.lenient();
+    await notifications.regenerationFinished(
+      [
+        failed('a', { failureCode: ACADUS_EXP_MISSING }),
+        failed('b', { failureCode: ACADUS_EXP_MISSING }),
+      ],
+      { timeoutSeconds: 9 },
+    );
+    const messages = prompts.callsOf('notify').map((c) => (c.args as { message: string }).message);
+    expect(messages).toEqual(['acadus-exp is not installed']);
   });
 
   it('runs Propagate from Current Outputs for the producer of a finished run', async () => {

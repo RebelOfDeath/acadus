@@ -64,9 +64,7 @@ describe('Regenerate All Stale Artifacts on the iris-classification example', ()
     await settings.update('acadus.runner.acadusExpExecutable', '/no/such/acadus-exp', 'workspace');
     window.messages.length = 0;
     window.answer = (request) =>
-      request.message.startsWith('acadus-exp is not installed')
-        ? 'Use the built-in runner'
-        : undefined;
+      request.message.startsWith('acadus-exp is not installed') ? 'Use built-in runner' : undefined;
     try {
       await vscode.commands.executeCommand('acadus.regenerateAllStale');
       const missing = window.messages.find((m) =>
@@ -76,7 +74,7 @@ describe('Regenerate All Stale Artifacts on the iris-classification example', ()
       assert.equal(missing.severity, 'error');
       assert.deepEqual(
         missing.buttons.map((b) => b.title),
-        ['Install acadus-exp', 'Use the built-in runner', 'Open Acadus Settings'],
+        ['Install', 'Use built-in runner', 'Settings'],
       );
       await waitFor(() => settings.get('acadus.runner.kind') === 'built-in', 10_000);
       assert.equal(
