@@ -19,6 +19,8 @@ The simplest route is the plugin marketplace ([Install](install.md)). After `/pl
 
 The plugin does not need an editor to be open.
 
+In the Claude desktop app, `/plugin install acadus-pane@acadus` adds a pane next to the chat. It shows stale results, runs and their logs, citations, Overleaf, experiments and your knowledge base, with buttons for the common actions. Type `/acadus` to open it.
+
 ## The tools behind it
 
 Agents talk to Acadus through MCP, a standard way for AI tools to call programs. All Acadus tools start with `acadus_`, for example `acadus_status`.

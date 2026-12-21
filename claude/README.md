@@ -6,6 +6,7 @@ and each plugin is a folder here.
 | Plugin | What it adds | It needs |
 |---|---|---|
 | `acadus` | The `acadus` MCP server (64 tools), the skills `acadus` and `citations`, and the commands `/acadus:init`, `/acadus:status`, `/acadus:regenerate`. | Node 20 or newer. The server runs `npx -y @acadus/cli mcp`. The `citations` skill also needs `acadus-kb` 2.1.0 or later (`uv tool install acadus-kb`). |
+| `acadus-pane` | A pane next to the chat in the Claude desktop app with tabs for results, runs, citations, Overleaf, experiments and the knowledge base, and `/acadus` to open it. See [acadus-pane/README.md](acadus-pane/README.md). | The Claude desktop app and the `acadus` command on your `PATH` (`npm install -g @acadus/cli`). |
 | `acadus-kb` | The `acadus-kb` MCP server and the skill for answering from your paper knowledge base. | `acadus-kb` on your `PATH` (`uv tool install acadus-kb`). Asks for the knowledge base folder when you enable it. |
 | `acadus-exp` | The `acadus-exp` MCP server and a skill for running experiments and reading results. | `acadus-exp` with its MCP extra (`uv tool install 'acadus-exp[mcp]'`). |
 | `overleaf` | Overleaf's official MCP server at `https://mcp.overleaf.com/mcp` and a skill for pushing Acadus values and rewrites to an Overleaf project. | An individual Overleaf premium plan. Overleaf offers its server only to a short list of clients, and Claude Code is one. |
@@ -17,6 +18,7 @@ In Claude Code:
 ```
 /plugin marketplace add RebelOfDeath/acadus
 /plugin install acadus@acadus
+/plugin install acadus-pane@acadus
 /plugin install acadus-kb@acadus
 /plugin install acadus-exp@acadus
 /plugin install overleaf@acadus
@@ -50,6 +52,8 @@ Run these from the repository root.
 ```
 claude plugin validate .claude-plugin/marketplace.json
 claude plugin validate claude/acadus
+claude plugin validate claude/acadus-pane
+claude plugin test claude/acadus-pane
 claude plugin validate claude/acadus-kb
 claude plugin validate claude/acadus-exp
 claude plugin validate claude/overleaf

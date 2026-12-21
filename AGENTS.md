@@ -143,8 +143,10 @@ Run only what your change touches, then the package's full test run before you f
 
 ### claude/ (Claude Code plugins)
 
-- The marketplace is named `acadus`. Its plugins are `acadus`, `acadus-kb`, `acadus-exp` and `overleaf`.
-  Skills and commands are Markdown with front matter. The MCP servers are the ones the packages ship
+- The marketplace is named `acadus`. Its plugins are `acadus`, `acadus-pane`, `acadus-kb`, `acadus-exp`
+  and `overleaf`. Skills and commands are Markdown with front matter. `acadus-pane` is a hooks module
+  (TypeScript, a pane for the Claude desktop app) that runs `acadus tool`; check it with
+  `claude plugin validate claude/acadus-pane` and `claude plugin test claude/acadus-pane`. The MCP servers are the ones the packages ship
   (`acadus mcp`, `acadus-kb serve mcp`, `acadus-exp serve mcp`) and Overleaf's own server.
 
 ### docs/ and site/

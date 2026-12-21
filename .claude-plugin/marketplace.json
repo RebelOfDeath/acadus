@@ -1,6 +1,9 @@
 {
   "name": "acadus",
-  "owner": { "name": "Roham Koohestani", "url": "https://acadus.io" },
+  "owner": {
+    "name": "Roham Koohestani",
+    "url": "https://acadus.io"
+  },
   "metadata": {
     "description": "Acadus keeps a LaTeX manuscript in step with the code that produced its results. These plugins give Claude Code its tools and skills."
   },
@@ -9,6 +12,11 @@
       "name": "acadus",
       "source": "./claude/acadus",
       "description": "Manuscript provenance for Claude Code: find stale results, regenerate them, review prose rewrites, bind new values and figures."
+    },
+    {
+      "name": "acadus-pane",
+      "source": "./claude/acadus-pane",
+      "description": "A pane beside the chat in the Claude desktop app: stale results, runs and logs, citations, Overleaf pull and push, experiments and the knowledge base. Needs the acadus command."
     },
     {
       "name": "acadus-kb",
