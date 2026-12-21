@@ -6,6 +6,7 @@ import { type CommandIo, UsageError } from './commands/common';
 import { runInit } from './commands/init';
 import { runRegenerate } from './commands/regenerate';
 import { runStatus } from './commands/status';
+import { runTool } from './commands/tool';
 import { CliHost, findProjectRoot } from './host';
 import { runMcp } from './mcp/run';
 import { ToolFailure, LocalTools } from './tools';
@@ -38,6 +39,7 @@ Usage
   acadus status [--json] [--check]              Show stale results and problems
   acadus regenerate [artifact-id...] [--all-stale]
                                                 Rerun producers and update the manuscript values
+  acadus tool <name> [json-args] | --list       Run one Acadus tool and print its JSON result
   acadus mcp                                    Serve the Acadus tools over MCP (stdio)
 
 Options for every command
@@ -68,6 +70,11 @@ acadus regenerate
       --apply-rewrites    Apply each proposed rewrite of the text around a changed value.
       --no-ai             Do not call a model for rewrites; only substitute the new value.
       --json              Print machine-readable JSON.
+
+acadus tool
+      --list              List the tools with the first sentence of each description.
+  The arguments are one JSON object, for example: acadus tool list_runs '{"limit": 5}'.
+  The result is the tool's JSON on stdout. A tool that reports an error exits with 1.
 
 Settings come from environment variables (ACADUS_LATEX_ENGINE, ACADUS_RUNNER_KIND, ...), the project's
 .acadus/settings.json and ~/.acadus/settings.json. Docs: https://acadus.io/docs/settings.html
@@ -188,6 +195,22 @@ export async function runCli(environment: CliEnvironment): Promise<number> {
           params: parseParams(values.param ?? []),
           applyRewrites: values['apply-rewrites'] === true,
           json: values.json === true,
+        });
+        return result.code;
+      }
+      case 'tool': {
+        const { values, positionals } = parseArgs({
+          args: [...rest],
+          allowPositionals: true,
+          options: { ...COMMON, list: { type: 'boolean' } },
+        });
+        if (values.help) return help(out);
+        if (positionals.length > 2) throw new UsageError('Pass the arguments as one JSON object.');
+        host = newHost(environment, projectDirFor(command, values.project, environment), cancel);
+        const result = await runTool(new LocalTools(host), io, {
+          name: positionals[0],
+          args: positionals[1],
+          list: values.list === true,
         });
         return result.code;
       }

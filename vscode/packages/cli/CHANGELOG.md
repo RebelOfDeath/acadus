@@ -13,6 +13,7 @@ First release. The command `acadus` runs the engine of the VS Code extension and
 - `acadus init [--template <name>]` sets up an Acadus project in the current folder.
 - `acadus status [--json] [--check]` shows stale results with the reason, unbound results and problems. With `--check` the exit code is non-zero when something is stale.
 - `acadus regenerate [artifact-id...]` and `acadus regenerate --all-stale` rerun producers and update the manuscript.
+- `acadus tool <name> [json]` runs one Acadus tool and prints its JSON result; `acadus tool --list` lists them.
 - `acadus mcp` serves the IDE-independent `acadus_*` tools over MCP on stdin and stdout, for coding agents such as Claude Code.
 - Every command takes `-C <dir>` to name the project folder. Without it the folder comes from `ACADUS_PROJECT_DIR`, then `CLAUDE_PROJECT_DIR`, then the nearest folder at or above the current one that has `.acadus/`.
 - The package is licensed under Apache-2.0 and is published to npm as `@acadus/cli`.
