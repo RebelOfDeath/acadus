@@ -53,13 +53,14 @@
   </section>
 
   <section class="demo" id="demo" aria-label="Acadus in use">
-    <div class="win" role="img" aria-label="An editor with the training script or the paper source, the compiled PDF, and the Acadus panel. The scenes below show a result going stale, being regenerated, a sentence being reworded, and the bibliography being checked.">
-      <div class="win-bar"><span class="win-file" data-file></span><span class="win-pdf">main.pdf</span><span class="win-side">Acadus</span></div>
-      <div class="win-body">
-        <div class="pane code" data-code></div>
-        <div class="pane pdf"><div class="page" data-page></div></div>
-        <div class="pane side" data-side></div>
-      </div>
+    <div class="hosts" role="tablist" aria-label="Where you use Acadus">
+      <button role="tab" aria-selected="true" data-host="editor">In your editor</button>
+      <button role="tab" aria-selected="false" data-host="claude" tabindex="-1">In Claude Code</button>
+    </div>
+    <div class="win" role="img" aria-label="An illustration of Acadus at work on the iris example project, in an editor or in a Claude Code session, next to the compiled paper.">
+      <div class="win-title"><span class="lights" aria-hidden="true"><i></i><i></i><i></i></span><span data-title>iris-classification</span></div>
+      <div class="win-main" data-main></div>
+      <div class="status" data-status></div>
     </div>
     <div class="demo-tabs" role="tablist" aria-label="Scenes">
       <button role="tab" aria-selected="true" data-scene="0"><span class="n">1</span>A result goes stale<i></i></button>

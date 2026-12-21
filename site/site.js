@@ -375,18 +375,20 @@
   });
 })();
 
-// The product window under the hero. Four scenes play in turn while it is on screen: a result goes
-// stale when its script changes, it is regenerated, the sentence around the new number is reviewed,
-// and the bibliography is checked. The numbers are those of the iris example at 200 and 40 epochs.
-// A click on a scene plays that one. With reduced motion each scene shows its end state.
+
+// The product window under the hero: the iris example in an editor or in a Claude Code session, beside
+// the compiled paper. Four scenes play in turn while the window is on screen: a result goes stale, it is
+// regenerated, the sentence around the new number is reviewed, and the bibliography is checked. The
+// numbers are the iris example's at 200 and 40 epochs. With reduced motion each scene shows its end state.
 (() => {
   const demo = document.querySelector(".demo");
   if (!demo) return;
   const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const q = (s) => demo.querySelector(s);
-  const codeEl = q("[data-code]"), pageEl = q("[data-page]"), sideEl = q("[data-side]"), fileEl = q("[data-file]"), capEl = q("[data-cap]");
-  const tabs = [...demo.querySelectorAll(".demo-tabs button")];
-  const esc = (t) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;");
+  const mainEl = q("[data-main]"), statusEl = q("[data-status]"), titleEl = q("[data-title]"), capEl = q("[data-cap]");
+  const sceneTabs = [...demo.querySelectorAll(".demo-tabs button")];
+  const hostTabs = [...demo.querySelectorAll(".hosts button")];
+  const esc = (t) => String(t).replace(/&/g, "&amp;").replace(/</g, "&lt;");
 
   const OLD = { epochs: "200", acc: "84.44%", f1: "0.8565" };
   const NEW = { epochs: "40", acc: "75.56%", f1: "0.7639" };
@@ -401,11 +403,13 @@
     ["smith2023probing", "J. Smith. Probing small classifiers on the iris data. 2023."],
   ];
 
-  let S;
-  const fresh = () => ({ file: "train", typed: OLD.epochs, caret: false, mark: 0, vals: OLD, valState: "", curve: "long",
-    sentence: SENT_OLD, sentState: "", side: "current", page: "results", cite: null });
+  let host = "editor", S;
+  const base = () => ({ file: "train", typed: OLD.epochs, caret: false, mark: 0, modified: false, vals: OLD, valState: "",
+    curve: "long", sentence: SENT_OLD, sentState: "", page: "results", cite: null, panel: "current", acs: "current",
+    chat: [], input: "" });
 
-  // Editor contents per file.
+  // ---- The editor's files ----
+  const FILES = { train: "scripts/train.py", tex: "paper/main.tex", bib: "paper/references.bib" };
   const files = {
     train: () => [
       `<span class="kw">import</span> json`, `<span class="kw">import</span> numpy <span class="kw">as</span> np`, "",
@@ -422,7 +426,7 @@
         `<span class="kw">\\section</span>{Results}`, "",
         `On the ${b("n_test")} test samples the model`, `reaches an accuracy of ${b("acc")}, trained`,
         `for ${b("max_epochs")} epochs, with a macro F1`, `of ${b("f1")}.`,
-        ...wrap(S.sentence.replace(/(\d+) epochs/, (m, n) => `\\acadusvalue{max_epochs} epochs`), 44), "",
+        ...wrap(S.sentence, 42), "",
         `<span class="cmt">% acadus:figure id=fig_loss</span>`, `<span class="kw">\\includegraphics</span>{figures/loss.pdf}`,
       ];
     },
@@ -433,119 +437,202 @@
       `@article{smith2023probing,`, `  title = {Probing small classifiers on the iris data},`, `  year = {2023},`, `}`,
     ],
   };
-  const FILE_NAMES = { train: "scripts/train.py", tex: "paper/main.tex", bib: "paper/references.bib" };
   function wrap(text, n) {
     const out = []; let line = "";
     for (const w of text.split(" ")) { if ((line + " " + w).trim().length > n) { out.push(line.trim()); line = w; } else line += " " + w; }
     if (line.trim()) out.push(line.trim());
-    return out.map((l) => esc(l));
+    return out.map(esc);
   }
 
+  // ---- The PDF ----
   const v = (k) => `<span class="v ${S.valState}">${S.vals[k]}</span>`;
   const curve = () => {
     // The loss falls and levels off over 200 epochs; at 40 epochs it stops while still falling.
     const n = S.curve === "long" ? 200 : 40, pts = [];
-    for (let e = 0; e <= n; e += n / 40) pts.push([8 + (e / 200) * 300, 82 - 70 * (1 - Math.exp(-e / 28))]);
-    return `<svg viewBox="0 0 320 96" aria-hidden="true"><path d="M8 8 V86 H312" fill="none" stroke="#9a958a" stroke-width="1"/>`
+    for (let e = 0; e <= n; e += n / 40) pts.push([8 + (e / 200) * 300, 80 - 68 * (1 - Math.exp(-e / 28))]);
+    return `<svg viewBox="0 0 320 92" aria-hidden="true"><path d="M8 8 V84 H312" fill="none" stroke="#9a958a" stroke-width="1"/>`
       + `<polyline points="${pts.map((p) => p.map((x) => x.toFixed(1)).join(",")).join(" ")}" fill="none" stroke="#1b1a17" stroke-width="1.6"/>`
-      + `<text x="312" y="94" font-size="8" text-anchor="end" fill="#66625a">epoch ${n}</text></svg>`;
+      + `<text x="312" y="91" font-size="8" text-anchor="end" fill="#66625a">epoch ${n}</text></svg>`;
   };
-
-  function render() {
-    fileEl.textContent = FILE_NAMES[S.file];
-    codeEl.innerHTML = files[S.file]().map((l, i) => `<div class="ln${S.mark === i + 1 ? " hl" : ""}" data-n="${i + 1}"><span>${l || " "}</span></div>`).join("");
-    if (S.page === "results") {
-      pageEl.innerHTML = `<h4>Provenance-Tracked Classification of the Iris Dataset</h4><p class="au">Anonymous Authors</p>`
+  const pdf = () => `<div class="pdfpane">${host === "editor" ? `<div class="etabs"><span class="on">main.pdf</span></div>` : ""}<div class="pdf"><div class="page">`
+    + (S.page === "results"
+      ? `<h4>Provenance-Tracked Classification of the Iris Dataset</h4><p class="au">Anonymous Authors</p>`
         + `<h5>4 Results</h5><p>On the 45 test samples the model reaches an accuracy of ${v("acc")}, trained for ${v("epochs")} epochs, with a macro-averaged F1 of ${v("f1")}. `
         + `<span class="rw ${S.sentState}">${esc(S.sentence)}</span></p>`
-        + `<figure>${curve()}<figcaption>Figure 3: Training loss of the best configuration.</figcaption></figure>`;
-    } else {
-      pageEl.innerHTML = `<h5>References</h5>` + REFS.map(([k, t]) => `<p class="ref${S.cite === "done" && k === "smith2023probing" ? " bad" : ""}">${esc(t)}</p>`).join("");
-    }
-    sideEl.innerHTML = SIDES[S.side]();
-  }
-  const SIDES = {
-    current: () => `<div class="h">Acadus</div><div class="ok">All 26 results are current</div><div>2 producers, 35 bindings in paper/</div>`,
-    stale: () => `<div class="h">Acadus</div><div class="bad appear">16 results are stale</div>`
-      + `<div class="item appear"><span><b>acc</b> ${OLD.acc}</span><span>inputs changed</span></div>`
-      + `<div class="item appear"><span><b>f1</b> ${OLD.f1}</span><span>inputs changed</span></div>`
-      + `<div class="item appear"><span><b>fig_loss</b> figure</span><span>inputs changed</span></div>`
-      + `<div class="appear">and 13 more from scripts/train.py</div><div class="btn primary appear" data-btn="regen">Regenerate stale</div>`,
-    running: () => `<div class="h">Acadus</div><div>Running <b>train</b> with acadus-exp</div><div class="bar"><i data-bar></i></div><div>local, Python 3.12</div>`,
-    regenerated: () => `<div class="h">Acadus</div><div class="ok appear">All 26 results are current</div>`
-      + `<div class="item appear"><span><b>acc</b></span><span>${OLD.acc} to ${NEW.acc}</span></div>`
-      + `<div class="item appear"><span><b>f1</b></span><span>${OLD.f1} to ${NEW.f1}</span></div><div class="appear">train finished, run recorded</div>`,
-    review: () => `<div class="h">Acadus</div><div class="bad appear">1 sentence to review</div>`
-      + `<div class="diff appear"><del>${esc(SENT_OLD)}</del><br><ins>${esc(SENT_NEW)}</ins></div>`
-      + `<div class="row2 appear"><div class="btn primary" data-btn="accept">Accept</div><div class="btn">Reject</div></div>`,
-    reviewed: () => `<div class="h">Acadus</div><div class="ok appear">Sentence updated in paper/main.tex</div><div class="appear">The old wording stays in the history.</div>`,
-    checking: () => `<div class="h">Acadus</div><div>Checking 6 references in Crossref, OpenAlex and arXiv</div><div class="bar"><i data-bar></i></div>`,
-    checked: () => `<div class="h">Acadus</div><div class="ok appear">5 references found as cited</div>`
-      + `<div class="bad appear">smith2023probing not found</div><div class="appear">No source matches its title. Check the entry or remove it.</div>`,
+        + `<figure>${curve()}<figcaption>Figure 3: Training loss of the best configuration.</figcaption></figure>`
+      : `<h5>References</h5>` + REFS.map(([k, t]) => `<p class="ref${S.cite === "done" && k === "smith2023probing" ? " bad" : ""}">${esc(t)}</p>`).join(""))
+    + `</div></div></div>`;
+
+  // ---- Editor chrome ----
+  const ICON = {
+    files: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M5 2.5h6l4 4V17a.5.5 0 0 1-.5.5h-9.5a.5.5 0 0 1-.5-.5V3a.5.5 0 0 1 .5-.5z"/><path d="M11 2.5v4h4"/></svg>',
+    search: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="8.5" cy="8.5" r="5"/><path d="M12.5 12.5 17 17"/></svg>',
+    branch: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="6" cy="4.5" r="2"/><circle cx="6" cy="15.5" r="2"/><circle cx="14" cy="7" r="2"/><path d="M6 6.5v7M14 9c0 3-8 2-8 4.5"/></svg>',
+    acadus: '<svg viewBox="0 0 20 20"><text x="2" y="15.5" font-size="15" font-weight="900" fill="currentColor" font-family="Archivo, sans-serif">A</text><rect x="14" y="12" width="3.6" height="3.6" fill="#f2431b"/></svg>',
   };
-  const press = (name) => { const b = sideEl.querySelector(`[data-btn="${name}"]`); if (b) b.classList.add("press"); };
-  const fill = () => requestAnimationFrame(() => { const b = sideEl.querySelector("[data-bar]"); if (b) b.style.width = "100%"; });
+  const tree = () => {
+    const f = (name, d, opts = {}) => `<div class="f${opts.dir ? " dir" : ""}${opts.sel ? " sel" : ""}" style="--d:${d}">${name}${opts.m ? '<span class="m">M</span>' : ""}${opts.dot ? '<span class="dot"></span>' : ""}</div>`;
+    const sel = (k) => S.file === k;
+    return `<div class="tree"><div class="h">EXPLORER</div>`
+      + f("iris-classification", 0, { dir: true }) + f(".acadus", 1, { dir: true }) + f("manifest.yaml", 2)
+      + f("data", 1, { dir: true }) + f("iris.csv", 2)
+      + f("paper", 1, { dir: true }) + f("main.tex", 2, { sel: sel("tex"), dot: S.valState === "stale" }) + f("references.bib", 2, { sel: sel("bib"), dot: S.cite === "done" })
+      + f("results", 1, { dir: true }) + f("metrics.json", 2)
+      + f("scripts", 1, { dir: true }) + f("eda.py", 2) + f("train.py", 2, { sel: sel("train"), m: S.modified })
+      + `</div>`;
+  };
+  const PANELS = {
+    current: () => `<div class="lead ok">All 26 results in the paper are current</div><div>2 producers, 35 bindings in paper/main.tex</div>`,
+    stale: () => `<div class="lead bad appear">16 results are stale: scripts/train.py changed</div>`
+      + `<div class="rows appear"><span><b>acc</b>${OLD.acc}</span><span><b>f1</b>${OLD.f1}</span><span><b>fig_loss</b>figure</span><span>and 13 more</span></div>`
+      + `<div class="foot2 appear"><span class="btn primary" data-btn="regen">Regenerate stale</span><span>Why stale?</span></div>`,
+    running: () => `<div class="lead">Running <b>train</b> with acadus-exp on this machine</div><div class="foot2"><span class="pbar"><i data-bar></i></span><span>16 results</span></div>`,
+    regenerated: () => `<div class="lead ok appear">All 26 results in the paper are current</div>`
+      + `<div class="rows appear"><span><b>acc</b>${OLD.acc} to ${NEW.acc}</span><span><b>f1</b>${OLD.f1} to ${NEW.f1}</span><span><b>fig_loss</b>redrawn</span></div><div class="appear">Run recorded with its fingerprint.</div>`,
+    review: () => `<div class="lead bad appear">1 sentence to review in paper/main.tex</div>`
+      + `<div class="diff appear"><del>${esc(SENT_OLD)}</del> <ins>${esc(SENT_NEW)}</ins></div>`
+      + `<div class="foot2 appear"><span class="btn primary" data-btn="accept">Accept</span><span class="btn">Reject</span></div>`,
+    reviewed: () => `<div class="lead ok appear">Sentence updated in paper/main.tex</div><div class="appear">The old wording stays in the file's history.</div>`,
+    checking: () => `<div class="lead">Checking 6 references in Crossref, OpenAlex and arXiv</div><div class="foot2"><span class="pbar"><i data-bar></i></span></div>`,
+    checked: () => `<div class="lead ok appear">5 references found as cited</div><div class="bad appear">smith2023probing: no source has this title. Check the entry or remove it.</div>`,
+  };
+  function renderEditor() {
+    mainEl.className = "win-main ed";
+    titleEl.textContent = "iris-classification";
+    mainEl.innerHTML = `<div class="act"><span class="on">${ICON.files}</span><span>${ICON.search}</span><span>${ICON.branch}</span><span>${ICON.acadus}</span></div>`
+      + tree()
+      + `<div class="editor"><div class="etabs">${Object.entries(FILES).map(([k, p]) => `<span class="${S.file === k ? "on" : ""}">${p.split("/").pop()}${k === "train" && S.modified ? " ●" : ""}</span>`).join("")}</div>`
+      + `<div class="code">${files[S.file]().map((l, i) => `<div class="ln${S.mark === i + 1 ? " hl" : ""}" data-n="${i + 1}"><span>${l || " "}</span></div>`).join("")}</div></div>`
+      + pdf()
+      + `<div class="panel"><div class="ptabs"><span>PROBLEMS</span><span>OUTPUT</span><span class="on">ACADUS</span></div><div class="pbody">${PANELS[S.panel]()}</div></div>`;
+    const acs = { current: "Acadus: all current", stale: "Acadus: 16 stale", running: "Acadus: running train", checking: "Acadus: checking citations" }[S.acs] || "Acadus: all current";
+    statusEl.innerHTML = `<span>main</span><span class="acs${S.acs === "stale" ? " stale" : ""}">${acs}</span><span class="sp hide-s">Ln ${S.mark || 1}, Col ${S.file === "train" ? 15 : 1}</span><span class="hide-s">Python 3.12</span><span class="hide-s">UTF-8</span>`;
+  }
+
+  // ---- Claude Code session ----
+  const you = (t) => ({ k: "you", t }), tool = (name, note) => ({ k: "tool", name, note }), say = (t) => ({ k: "say", t }), pdiff = (a, b) => ({ k: "diff", a, b });
+  const C0 = [you("I set MAX_EPOCHS to 40 in scripts/train.py. Is the paper still right?"), tool("acadus_status"),
+    say("No. 16 results in the paper came from scripts/train.py and are now stale, among them the accuracy (84.44%), the F1 score (0.8565) and the loss figure. Should I rerun train?")];
+  const C1 = [...C0, you("Yes, rerun it."), tool("acadus_regenerate_all_stale", "train finished in 0.8 s"),
+    say("Done. Accuracy went from 84.44% to 75.56% and F1 from 0.8565 to 0.7639. One sentence no longer holds: paper/main.tex still says 200 epochs are enough for the loss to settle.")];
+  const C2 = [...C1, say("I suggest this wording:"), pdiff(SENT_OLD, SENT_NEW)];
+  function renderClaude() {
+    mainEl.className = "win-main cc";
+    titleEl.textContent = "iris-classification: claude";
+    const line = (m) => m.k === "you" ? `<div class="you appear">${esc(m.t)}</div>`
+      : m.k === "tool" ? `<div class="tool appear">used <b>${m.name}</b>${m.note ? `, ${esc(m.note)}` : ""}</div>`
+      : m.k === "diff" ? `<div class="tdiff appear"><del>- ${esc(m.a)}</del><ins>+ ${esc(m.b)}</ins></div>`
+      : `<div class="say appear">${esc(m.t)}</div>`;
+    mainEl.innerHTML = `<div class="term"><div class="tlog">${S.chat.map(line).join("")}</div>`
+      + `<div class="tin">${esc(S.input)}${S.caret ? '<span class="caret"></span>' : ""}</div><div class="thint">acadus plugin connected</div></div>` + pdf();
+    statusEl.innerHTML = `<span>~/iris-classification</span><span class="acs${S.acs === "stale" ? " stale" : ""}">${S.acs === "stale" ? "16 results stale" : S.acs === "running" ? "running train" : "paper current"}</span><span class="sp hide-s">MCP: acadus, acadus-exp, acadus-kb</span>`;
+  }
+  const render = () => (host === "editor" ? renderEditor() : renderClaude());
+
+  // ---- Scenes ----
+  const press = (name) => () => { const b = mainEl.querySelector(`[data-btn="${name}"]`); if (b) b.classList.add("press"); return "dom"; };
+  const fill = () => { requestAnimationFrame(() => { const b = mainEl.querySelector("[data-bar]"); if (b) b.style.width = "100%"; }); return "dom"; };
   const cap = (t) => { capEl.textContent = t; };
-
-  // Each scene: a starting state and steps of [wait in ms, change].
+  // Typing into the prompt box, then sending it.
+  const typed = (text, then) => {
+    const steps = [[0, () => { S.caret = true; S.input = ""; }]];
+    for (let i = 3; i < text.length + 3; i += 3) steps.push([45, () => { S.input = text.slice(0, i); }]);
+    steps.push([350, () => { S.caret = false; S.input = ""; S.chat = [...S.chat, you(text)]; if (then) then(); }]);
+    return steps;
+  };
   const SCENES = [
-    { start: () => ({ ...fresh() }), steps: [
-      [0, () => cap("Every number in the paper matches the run that produced it.")],
-      [900, () => { S.mark = 7; S.caret = true; }],
-      [700, () => { S.typed = "20"; }], [160, () => { S.typed = "2"; }], [160, () => { S.typed = ""; }],
-      [260, () => { S.typed = "4"; }], [200, () => { S.typed = "40"; cap("You change MAX_EPOCHS in the training script and save."); }],
-      [1300, () => { S.caret = false; S.valState = "stale"; S.side = "stale"; cap("Acadus marks the 16 results that came from that script, in the paper and in the panel, and says why: its inputs changed."); }],
-      [4200, null],
-    ] },
-    { start: () => ({ ...fresh(), typed: NEW.epochs, mark: 7, valState: "stale", side: "stale" }), steps: [
-      [0, () => cap("One click reruns the script through acadus-exp, on this machine or on a cluster.")],
-      [1200, () => press("regen")],
-      [350, () => { S.side = "running"; }], [30, fill],
-      [1900, () => { S.vals = NEW; S.valState = "fresh"; S.curve = "short"; S.side = "regenerated"; cap("The new values go into the paper, the figure is redrawn, and the run is recorded with its fingerprint."); }],
-      [4300, null],
-    ] },
-    { start: () => ({ ...fresh(), file: "tex", typed: NEW.epochs, vals: NEW, curve: "short", sentState: "proposed", side: "review" }), steps: [
-      [0, () => cap("A new number can make the sentence around it wrong. Acadus proposes a rewording and changes nothing until you accept it.")],
-      [3400, () => press("accept")],
-      [350, () => { S.sentence = SENT_NEW; S.sentState = ""; S.side = "reviewed"; cap("You accept it, and the paper reads true again."); }],
-      [4000, null],
-    ] },
-    { start: () => ({ ...fresh(), file: "bib", page: "refs", side: "checking" }), steps: [
-      [0, () => cap("Before you submit, Acadus looks up every entry of the bibliography.")],
-      [100, fill],
-      [1900, () => { S.cite = "done"; S.mark = 10; S.side = "checked"; cap("Entries that no source knows are flagged, so a made-up or mistyped reference does not reach the reviewers."); }],
-      [4400, null],
-    ] },
+    {
+      editor: { start: () => ({}), steps: [
+        [0, () => cap("Every number in the paper matches the run that produced it.")],
+        [900, () => { S.mark = 7; S.caret = true; }],
+        [700, () => { S.typed = "20"; }], [160, () => { S.typed = "2"; }], [160, () => { S.typed = ""; }],
+        [260, () => { S.typed = "4"; }], [200, () => { S.typed = "40"; S.modified = true; cap("You change MAX_EPOCHS in the training script and save."); }],
+        [1300, () => { S.caret = false; S.valState = "stale"; S.panel = "stale"; S.acs = "stale"; cap("Acadus marks the 16 results that came from that script, in the paper, the file tree, the panel and the status bar, and says why."); }],
+        [4300, null] ] },
+      claude: { start: () => ({ typed: NEW.epochs }), steps: [
+        [0, () => cap("In Claude Code you ask in plain words, and Claude uses the Acadus tools to answer.")],
+        [700, null], ...typed(C0[0].t),
+        [500, () => { S.chat = [...S.chat, C0[1]]; }],
+        [900, () => { S.valState = "stale"; S.acs = "stale"; S.chat = [...S.chat, C0[2]]; cap("Claude finds the 16 stale results and asks before running anything."); }],
+        [4300, null] ] },
+    },
+    {
+      editor: { start: () => ({ typed: NEW.epochs, mark: 7, modified: true, valState: "stale", panel: "stale", acs: "stale" }), steps: [
+        [0, () => cap("One click reruns the script through acadus-exp, on this machine or on a cluster.")],
+        [1200, press("regen")],
+        [350, () => { S.panel = "running"; S.acs = "running"; }], [30, fill],
+        [1900, () => { S.vals = NEW; S.valState = "fresh"; S.curve = "short"; S.panel = "regenerated"; S.acs = "current"; cap("The new values go into the paper, the figure is redrawn, and the run is recorded with its fingerprint."); }],
+        [4300, null] ] },
+      claude: { start: () => ({ typed: NEW.epochs, valState: "stale", acs: "stale", chat: C0 }), steps: [
+        [0, () => cap("You say yes, and Claude reruns what is stale.")],
+        [600, null], ...typed("Yes, rerun it."),
+        [400, () => { S.acs = "running"; S.chat = [...S.chat, tool("acadus_regenerate_all_stale", "running train")]; }],
+        [1700, () => { S.chat = [...S.chat.slice(0, -1), C1[4], C1[5]]; S.vals = NEW; S.valState = "fresh"; S.curve = "short"; S.acs = "current"; cap("The paper updates, and Claude names the sentence that the new number made wrong."); }],
+        [4600, null] ] },
+    },
+    {
+      editor: { start: () => ({ file: "tex", typed: NEW.epochs, vals: NEW, curve: "short", sentState: "proposed", panel: "review", mark: 7 }), steps: [
+        [0, () => cap("A new number can make the sentence around it wrong. Acadus proposes a rewording and changes nothing until you accept it.")],
+        [3400, press("accept")],
+        [350, () => { S.sentence = SENT_NEW; S.sentState = ""; S.panel = "reviewed"; cap("You accept it, and the paper reads true again."); }],
+        [4000, null] ] },
+      claude: { start: () => ({ typed: NEW.epochs, vals: NEW, curve: "short", sentState: "proposed", chat: C1 }), steps: [
+        [0, () => cap("Claude proposes new wording as a diff, and edits nothing until you agree.")],
+        [500, () => { S.chat = C2; }],
+        [1600, null], ...typed("Apply it."),
+        [500, () => { S.chat = [...S.chat, tool("Edit", "paper/main.tex")]; }],
+        [700, () => { S.sentence = SENT_NEW; S.sentState = ""; S.chat = [...S.chat, say("Updated paper/main.tex. The number and the sentence now agree.")]; cap("You agree, and the paper reads true again."); }],
+        [4000, null] ] },
+    },
+    {
+      editor: { start: () => ({ file: "bib", page: "refs", panel: "checking", acs: "checking" }), steps: [
+        [0, () => cap("Before you submit, Acadus looks up every entry of the bibliography.")],
+        [100, fill],
+        [1900, () => { S.cite = "done"; S.mark = 10; S.panel = "checked"; S.acs = "current"; cap("Entries that no source knows are flagged, so a made-up or mistyped reference does not reach the reviewers."); }],
+        [4400, null] ] },
+      claude: { start: () => ({ page: "refs" }), steps: [
+        [0, () => cap("Before you submit, ask Claude to check the bibliography.")],
+        [500, null], ...typed("Check my citations before I submit."),
+        [500, () => { S.chat = [...S.chat, tool("acadus_check_citations", "6 entries in paper/references.bib")]; }],
+        [1500, () => { S.cite = "done"; S.chat = [...S.chat, say("5 of 6 entries match a published paper. smith2023probing does not: no source in Crossref, OpenAlex or arXiv has its title. Is it a real paper, or should I remove it?")]; cap("Entries that no source knows are flagged, so a made-up or mistyped reference does not reach the reviewers."); }],
+        [4400, null] ] },
+    },
   ];
-  const sceneLength = (sc) => sc.steps.reduce((t, [w]) => t + w, 0);
+  const length = (steps) => steps.reduce((t, [w]) => t + w, 0);
 
-  let current = 0, timers = [], auto = !reduced, visible = false;
+  let current = 0, timers = [], visible = false;
+  const auto = !reduced;
   const clear = () => { timers.forEach(clearTimeout); timers = []; };
-  function play(i, fromUser) {
+  function play(i) {
     clear();
     current = i;
-    tabs.forEach((t, k) => { t.setAttribute("aria-selected", String(k === i)); t.tabIndex = k === i ? 0 : -1; });
-    const sc = SCENES[i];
-    tabs[i].style.setProperty("--dur", sceneLength(sc) + "ms");
-    // Restart the progress bar of the tab.
-    const bar = tabs[i].querySelector("i"); bar.style.animation = "none"; void bar.offsetWidth; bar.style.animation = "";
-    S = sc.start();
-    if (reduced) { sc.steps.forEach(([, f]) => f && f()); render(); return; }
+    sceneTabs.forEach((t, k) => { t.setAttribute("aria-selected", String(k === i)); t.tabIndex = k === i ? 0 : -1; });
+    const sc = SCENES[i][host];
+    sceneTabs[i].style.setProperty("--dur", length(sc.steps) + "ms");
+    const bar = sceneTabs[i].querySelector("i"); bar.style.animation = "none"; void bar.offsetWidth; bar.style.animation = "";
+    S = { ...base(), ...sc.start() };
+    if (reduced) { sc.steps.forEach(([, f]) => f && f()); S.caret = false; render(); return; }
     render();
     let t = 0;
     sc.steps.forEach(([wait, f]) => {
       t += wait;
-      timers.push(setTimeout(() => { if (f) { f(); if (f !== fill && !String(f).includes("press(")) render(); } }, t));
+      if (f) timers.push(setTimeout(() => { if (f() !== "dom") render(); }, t));
     });
     if (auto && visible) timers.push(setTimeout(() => play((i + 1) % SCENES.length), t));
   }
-  tabs.forEach((t, i) => {
-    t.addEventListener("click", () => play(i, true));
-    t.addEventListener("keydown", (e) => {
-      const k = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
-      if (k) { e.preventDefault(); const j = (i + k + tabs.length) % tabs.length; tabs[j].focus(); play(j, true); }
-    });
-  });
+  const keys = (list, act) => list.forEach((b, i) => b.addEventListener("keydown", (e) => {
+    const k = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
+    if (k) { e.preventDefault(); const j = (i + k + list.length) % list.length; list[j].focus(); act(j); }
+  }));
+  sceneTabs.forEach((t, i) => t.addEventListener("click", () => play(i)));
+  keys(sceneTabs, play);
+  const setHost = (h) => {
+    host = h;
+    hostTabs.forEach((b) => { const on = b.dataset.host === h; b.setAttribute("aria-selected", String(on)); b.tabIndex = on ? 0 : -1; });
+    play(current);
+  };
+  hostTabs.forEach((b) => b.addEventListener("click", () => setHost(b.dataset.host)));
+  keys(hostTabs, (j) => setHost(hostTabs[j].dataset.host));
   if (reduced) demo.classList.add("manual");
   new IntersectionObserver(([e]) => {
     const was = visible; visible = e.isIntersecting;
@@ -553,5 +640,5 @@
     if (visible && !was) play(current);
     if (!visible) clear();
   }, { threshold: 0.35 }).observe(demo);
-  S = SCENES[0].start(); render();
+  S = { ...base() }; render();
 })();
