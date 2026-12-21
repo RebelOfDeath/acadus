@@ -317,6 +317,7 @@
     <div class="island">
       <div class="tabs" role="tablist" aria-label="Where you work">
         <button role="tab" id="t-claude" aria-controls="p-claude" aria-selected="true">Claude Code</button>
+        <button role="tab" id="t-codex" aria-controls="p-codex" aria-selected="false" tabindex="-1">Codex</button>
         <button role="tab" id="t-vscode" aria-controls="p-vscode" aria-selected="false" tabindex="-1">VS Code</button>
         <button role="tab" id="t-jetbrains" aria-controls="p-jetbrains" aria-selected="false" tabindex="-1">JetBrains IDEs</button>
         <button role="tab" id="t-cli" aria-controls="p-cli" aria-selected="false" tabindex="-1">Command line</button>
@@ -325,6 +326,11 @@
         <pre><code>/plugin marketplace add RebelOfDeath/acadus
 /plugin install acadus@acadus</code></pre>
         <p>Run these in Claude Code. The marketplace also has plugins for the knowledge base, experiments, Overleaf, and a pane for the Claude desktop app.</p>
+      </div>
+      <div class="panel" role="tabpanel" id="p-codex" aria-labelledby="t-codex">
+        <pre><code>codex plugin marketplace add RebelOfDeath/acadus
+codex plugin add acadus@acadus</code></pre>
+        <p>Run these in a terminal. The marketplace also has plugins for the knowledge base, experiments and Overleaf. The knowledge base and experiment servers are added once with <code>codex mcp add</code>; the <a href="docs/agents/integrations/codex-plugin.html">Codex plugin</a> page has the commands.</p>
       </div>
       <div class="panel" role="tabpanel" id="p-vscode" aria-labelledby="t-vscode">
         <pre><code>code --install-extension acadus.acadus</code></pre>

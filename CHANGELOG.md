@@ -15,6 +15,17 @@ to the repository as a whole.
 Releases before 3.0.0 were tagged per package (`kb-v*`, `exp-v*`, `vscode-v*`, `jetbrains-v*`). Those
 tags stay in the history.
 
+## Unreleased
+
+### Added
+
+- Codex plugins. The repository is a Codex plugin marketplace (`.agents/plugins/marketplace.json`) with the
+  plugins `acadus`, `acadus-kb`, `acadus-exp` and `overleaf` in `codex/`. They carry the Claude Code skills, and
+  the commands `init`, `status` and `regenerate` as skills. `scripts/sync-codex-plugins.py` writes them from
+  `claude/`, and the `versions` workflow checks that they are current. In Codex the `acadus` server asks for
+  `projectPath` on every call, and the `acadus-kb` and `acadus-exp` servers are added with `codex mcp add`.
+  See [Codex plugin](docs/agents/integrations/codex-plugin.md).
+
 ## 3.0.0 (2026-12-21)
 
 ### Added

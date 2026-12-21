@@ -5,7 +5,7 @@ description: The Acadus plugin marketplace for Claude Code, covering its four pl
 section: Integrations
 ---
 
-The repository is a Claude Code plugin marketplace named `acadus`. It has four plugins. Each plugin bundles an MCP server declaration, one or more skills, and sometimes slash commands. The marketplace manifest is `.claude-plugin/marketplace.json` at the repository root, and the plugins live in `claude/`.
+The repository is a Claude Code plugin marketplace named `acadus`. It has four plugins. Each plugin bundles an MCP server declaration, one or more skills, and sometimes slash commands. The marketplace manifest is `.claude-plugin/marketplace.json` at the repository root, and the plugins live in `claude/`. The same repository is a Codex marketplace too, generated from these plugins ([Codex plugin](codex-plugin.md)).
 
 ## Install
 

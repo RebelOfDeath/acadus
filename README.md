@@ -40,7 +40,7 @@
   <a href="https://plugins.jetbrains.com/plugin/37586"><img alt="JetBrains Marketplace" src="https://img.shields.io/badge/JetBrains-Marketplace-21D789"></a>
 </p>
 
-Acadus keeps the parts of a research project from drifting apart: the papers you read, the ideas they lead to, the code and experiment runs that test those ideas, and the LaTeX manuscript that reports the results. Each number and figure in the paper is bound to the run that produced it. When an input changes, Acadus marks the affected values as stale, regenerates them on request, and proposes a rewrite of the sentence around a changed number for you to accept or reject. It works from Claude Code, VS Code and JetBrains IDEs, and everything it writes is plain files in your git repository. The code behind the results can be Python, R, Julia, MATLAB, Octave or Stata scripts, or programs in C, C++, Fortran, Rust, Java and other compiled languages that Acadus builds first.
+Acadus keeps the parts of a research project from drifting apart: the papers you read, the ideas they lead to, the code and experiment runs that test those ideas, and the LaTeX manuscript that reports the results. Each number and figure in the paper is bound to the run that produced it. When an input changes, Acadus marks the affected values as stale, regenerates them on request, and proposes a rewrite of the sentence around a changed number for you to accept or reject. It works from Claude Code, Codex, VS Code and JetBrains IDEs, and everything it writes is plain files in your git repository. The code behind the results can be Python, R, Julia, MATLAB, Octave or Stata scripts, or programs in C, C++, Fortran, Rust, Java and other compiled languages that Acadus builds first.
 
 <p align="center">
   <img alt="The Acadus panel in PyCharm next to a LaTeX manuscript and its PDF" src="docs/images/jetbrains/overview.png" width="900">
@@ -58,6 +58,8 @@ Claude Code:
 ```
 
 The literature and experiment plugins are `acadus-kb@acadus` and `acadus-exp@acadus`, and `overleaf@acadus` connects Overleaf's own MCP server.
+
+Codex: `codex plugin marketplace add RebelOfDeath/acadus`, then `codex plugin add acadus@acadus`. The same four plugins are there, and the [Codex plugin](docs/agents/integrations/codex-plugin.md) page lists what to set up by hand.
 
 VS Code: `code --install-extension acadus.acadus`, or search for Acadus in the Extensions view.
 
@@ -96,6 +98,7 @@ Each piece works alone. They share one on-disk format, so a project can be opene
 | Piece | Folder | What it does | Read more |
 |---|---|---|---|
 | Claude Code plugins | `claude/` | Skills, commands and MCP servers that let Claude Code work on the manuscript, the literature and the experiments | [AI agents](https://acadus.io/docs/ai-agents.html) |
+| Codex plugins | `codex/` | The same skills and servers for Codex, generated from `claude/` | [Codex plugin](docs/agents/integrations/codex-plugin.md) |
 | VS Code extension | `vscode/` | Manuscript provenance, staleness, regeneration, rewrites, experiments, the PDF viewer | [Manuscript](https://acadus.io/docs/manuscript.html) |
 | JetBrains plugin | `jetbrains/` | The same features inside PyCharm, IntelliJ IDEA, CLion, RustRover and other IntelliJ-based IDEs | [Manuscript](https://acadus.io/docs/manuscript.html) |
 | acadus-kb | `kb/` | A knowledge base of the papers you have read: concepts, claims and open challenges with quotes, ideation, a citation check | [Literature](https://acadus.io/docs/literature.html) |
@@ -114,6 +117,7 @@ Both are built from `docs/` by `site/build.py`.
 ```
 kb/  exp/  vscode/  jetbrains/   the four packages, each buildable on its own
 claude/                          Claude Code plugins and the marketplace
+codex/                           Codex plugins, generated from claude/ (marketplace in .agents/plugins/)
 examples/                        demo projects
 docs/guide/  docs/agents/        the two documentation sets
 site/                            acadus.io: landing page and docs generator
