@@ -255,7 +255,7 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 24
-      - run: npx --yes ovsx publish "artifacts/acadus-$VERSION.vsix" --pat "$OVSX_PAT"
+      - run: npx --yes ovsx publish "artifacts/acadus-$VERSION.vsix" --pat "$OVSX_PAT" --skip-duplicate
 
   publish-npm:
     name: Publish the CLI to npm as @acadus-io/cli
