@@ -4,7 +4,7 @@ name: release
 #
 #   versions   checks that the tag is v plus the version of every package, and which secrets exist
 #   build-*    builds acadus-kb and acadus-exp, the VS Code extension (with its checks and extension
-#              tests), @acadus/cli and the JetBrains plugin
+#              tests), the CLI (npm package `acadus`) and the JetBrains plugin
 #   publish-*  publish what was built; each one is skipped when its secret is missing
 #   release    a GitHub release with every artifact and the changelog sections of the version
 #
@@ -20,7 +20,7 @@ name: release
 #   VSCE_PAT                  VS Code Marketplace
 #   OVSX_PAT                  Open VSX
 #   JETBRAINS_MARKETPLACE_TOKEN   JetBrains Marketplace
-#   NPM_TOKEN                 npm, for @acadus/cli
+#   NPM_TOKEN                 npm, for the package `acadus` (the CLI)
 on:
   push:
     tags:
@@ -130,7 +130,7 @@ jobs:
           if-no-files-found: error
 
   build-cli:
-    name: Build @acadus/cli
+    name: Build the CLI for npm
     needs: versions
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -148,7 +148,7 @@ jobs:
       - name: Pack the package
         run: |
           mkdir -p ../npm-dist
-          npm pack -w packages/cli --pack-destination ../npm-dist
+          node packages/cli/scripts/pack-npm.mjs ../npm-dist
       - uses: actions/upload-artifact@v7
         with:
           name: npm-package
@@ -259,7 +259,7 @@ jobs:
       - run: npx --yes ovsx publish "artifacts/acadus-$VERSION.vsix" --pat "$OVSX_PAT"
 
   publish-npm:
-    name: Publish @acadus/cli to npm
+    name: Publish the CLI to npm as acadus
     if: github.event_name == 'push' && needs.versions.outputs.npm == 'true'
     needs: [versions, build-python, build-vscode, build-cli, build-jetbrains]
     runs-on: ubuntu-latest

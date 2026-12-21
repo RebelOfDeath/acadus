@@ -1,19 +1,19 @@
 ---
 title: Headless CLI
 order: 520
-description: The acadus command line from the @acadus/cli npm package, covering init, status, regenerate, mcp, settings and exit codes.
+description: The acadus command line from the acadus npm package, covering init, status, regenerate, mcp, settings and exit codes.
 section: Integrations
 ---
 
-`@acadus/cli` is the IDE-free front end of the same engine that the VS Code extension and the JetBrains plugin use. It is built on `vscode/packages/core`, lives in `vscode/packages/cli`, and installs a binary named `acadus`. A project works in the CLI, in both IDEs and in Claude Code without conversion ([Compatibility](../project/compatibility.md)).
+The `acadus` npm package is the IDE-free front end of the same engine that the VS Code extension and the JetBrains plugin use. It is built on `vscode/packages/core`, lives in `vscode/packages/cli`, and installs a binary named `acadus`. A project works in the CLI, in both IDEs and in Claude Code without conversion ([Compatibility](../project/compatibility.md)).
 
 ## Install
 
 Node 20 or later is needed.
 
 ```sh
-npx @acadus/cli status
-npm install --global @acadus/cli
+npx acadus status
+npm install --global acadus
 ```
 
 ## Commands
@@ -89,7 +89,7 @@ Two defaults differ from the IDEs. Brave mode is on, so tools that run code do n
 ## Use with Claude Code
 
 ```sh
-claude mcp add acadus -- npx -y @acadus/cli mcp
+claude mcp add acadus -- npx -y acadus mcp
 ```
 
 The `acadus` plugin does this for you ([Claude Code plugin](claude-code-plugin.md)). Do not install the plugin and register the server by hand at the same time, because the tools then appear twice.

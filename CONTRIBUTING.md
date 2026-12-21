@@ -138,7 +138,7 @@ the folders it touches.
 ## Releases
 
 All packages share one version, and one tag `vX.Y.Z` releases all of them from the same commit.
-The packages are acadus-kb, acadus-exp, the VS Code extension, `@acadus/cli`, the JetBrains plugin and
+The packages are acadus-kb, acadus-exp, the VS Code extension, the CLI (`acadus` on npm), the JetBrains plugin and
 the Claude Code plugins. The tag triggers `.github/workflows/release.yml`, which checks that the tag
 is `v` plus the version of every package and then publishes:
 
@@ -147,7 +147,7 @@ is `v` plus the version of every package and then publishes:
 | PyPI | acadus-kb and acadus-exp | trusted publishing, environments `pypi-kb` and `pypi-exp` |
 | VS Code Marketplace | the VSIX | secret `VSCE_PAT` |
 | Open VSX | the VSIX | secret `OVSX_PAT` |
-| npm | `@acadus/cli` | secret `NPM_TOKEN` |
+| npm | `acadus` (the CLI; the workspace is `@acadus/cli`, renamed by `packages/cli/scripts/pack-npm.mjs`) | secret `NPM_TOKEN` |
 | JetBrains Marketplace | the plugin | secret `JETBRAINS_MARKETPLACE_TOKEN` |
 | GitHub release | every artifact, with the changelog sections of the version | none |
 

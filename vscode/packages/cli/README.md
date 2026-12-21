@@ -1,6 +1,6 @@
-# @acadus/cli
+# acadus
 
-Acadus on the command line. It keeps a LaTeX manuscript in step with the Python code that produced its results,
+Acadus on the command line. It keeps a LaTeX manuscript in step with the code that produced its results,
 without an IDE, and it serves the Acadus tools to coding agents such as Claude Code over MCP.
 
 It runs the same engine as the VS Code extension and the PyCharm plugin, so a project works in all of them.
@@ -10,9 +10,9 @@ It runs the same engine as the VS Code extension and the PyCharm plugin, so a pr
 Node 20 or newer is needed. Nothing else is installed with it.
 
 ```sh
-npx @acadus/cli status
+npx acadus status
 # or
-npm install --global @acadus/cli
+npm install --global acadus
 ```
 
 ## Commands
@@ -39,7 +39,7 @@ Exit code 0 means success, 1 means the work failed or `--check` found something,
 ## Use with Claude Code
 
 ```sh
-claude mcp add acadus -- npx -y @acadus/cli mcp
+claude mcp add acadus -- npx -y acadus mcp
 ```
 
 The Claude Code plugin in this repository does this for you and adds skills and commands. See

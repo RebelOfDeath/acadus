@@ -5,7 +5,7 @@ description: How to install every part of Acadus from a clone of the repository 
 section: Project
 ---
 
-Nothing is published yet. There is no listing on PyPI, npm, the VS Code Marketplace, Open VSX or the JetBrains Marketplace, and no GitHub release. The commands in the [install guide](https://acadus.io/docs/install.html) (`uv tool install acadus-kb`, `npm install -g @acadus/cli`, `code --install-extension acadus.acadus`) work after the first release. Until then every part installs from a clone. This page lists the commands, the files they produce and the limits.
+Nothing is published yet. There is no listing on PyPI, npm, the VS Code Marketplace, Open VSX or the JetBrains Marketplace, and no GitHub release. The commands in the [install guide](https://acadus.io/docs/install.html) (`uv tool install acadus-kb`, `npm install -g acadus`, `code --install-extension acadus.acadus`) work after the first release. Until then every part installs from a clone. This page lists the commands, the files they produce and the limits.
 
 ```sh
 git clone https://github.com/RebelOfDeath/acadus.git
@@ -85,7 +85,7 @@ The `acadus` plugin starts its server through `claude/acadus/bin/acadus-mcp.mjs`
 | Part | Works | Limits |
 |---|---|---|
 | acadus-kb, acadus-exp | Fully. | `pipx` and `pip install acadus-kb` do not work until PyPI has the package. |
-| `acadus` command line | Fully. | `npx @acadus/cli` does not work until npm has the package. |
+| `acadus` command line | Fully. | `npx acadus` does not work until npm has the package. |
 | VS Code extension | Fully. | No updates through the Marketplace. Build and install again. |
 | JetBrains plugin | Fully. | No updates through the Marketplace. Build and install again. |
 | Claude Code plugins | All five. | The `acadus` plugin needs the linked `acadus` command or the plugin option above. |

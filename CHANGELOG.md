@@ -9,8 +9,8 @@ to the repository as a whole.
 | acadus-kb | [kb/CHANGELOG.md](kb/CHANGELOG.md) |
 | acadus-exp | [exp/CHANGELOG.md](exp/CHANGELOG.md) |
 | VS Code extension | [vscode/CHANGELOG.md](vscode/CHANGELOG.md) |
-| `@acadus/cli` | [vscode/packages/cli/CHANGELOG.md](vscode/packages/cli/CHANGELOG.md) |
-| PyCharm plugin | [jetbrains/CHANGELOG.md](jetbrains/CHANGELOG.md) |
+| The CLI, `acadus` on npm | [vscode/packages/cli/CHANGELOG.md](vscode/packages/cli/CHANGELOG.md) |
+| JetBrains plugin | [jetbrains/CHANGELOG.md](jetbrains/CHANGELOG.md) |
 
 Releases before 3.0.0 were tagged per package (`kb-v*`, `exp-v*`, `vscode-v*`, `jetbrains-v*`). Those
 tags stay in the history.
@@ -19,7 +19,7 @@ tags stay in the history.
 
 ### Added
 
-- One version for every package. acadus-kb, acadus-exp, the VS Code extension, `@acadus/cli`, the
+- One version for every package. acadus-kb, acadus-exp, the VS Code extension, the CLI (`acadus` on npm), the
   PyCharm plugin and the Claude Code plugins are all 3.0.0, and one tag `v3.0.0` releases them from the
   same commit. The previous versions were acadus-kb 2.1.0, acadus-exp 0.2.0, the PyCharm plugin 0.2.0
   and the VS Code extension 0.1.0. See the package changelogs for what changed in each.
@@ -31,7 +31,7 @@ tags stay in the history.
   their tags (prefixed with the package name).
 - A Claude Code plugin marketplace in `claude/`: `acadus`, `acadus-kb`, `acadus-exp` and `overleaf`.
   Add it with `/plugin marketplace add RebelOfDeath/acadus`.
-- The `acadus` command line (`@acadus/cli`): `init`, `status`, `regenerate` and an MCP server.
+- The `acadus` command line (the npm package `acadus`): `init`, `status`, `regenerate` and an MCP server.
 - `acadus-kb cite-check`, which resolves the entries of a `.bib` file against Crossref, OpenAlex and
   arXiv and says whether each paper is in the knowledge base.
 - Two documentation sets built from `docs/`: a short guide for people and a detailed reference for

@@ -13,7 +13,7 @@ project. It has seven tabs:
 | Experiments | Each experiment's state and progress | Run, Cancel, Compare |
 | Literature | The knowledge base, its papers and open proposals | Estimate sync, Sync with Claude, Ask the literature |
 
-The pane runs the `acadus` command (`npm install -g @acadus/cli`) with `acadus tool <name> <json>`, so it
+The pane runs the `acadus` command (`npm install -g acadus`) with `acadus tool <name> <json>`, so it
 does the same as the agent tools. Until the package is on npm, run `npm link` in `vscode/packages/cli` of a
 built checkout, or set the Acadus command below to `node /path/to/acadus.cjs`. After a regeneration the numbers
 in the PDF follow by themselves; **Ask Claude to check the text** asks Claude to read the sentences around the

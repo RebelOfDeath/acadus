@@ -66,7 +66,7 @@ The first time you open a project that uses Acadus, a **Welcome to Acadus** wiza
 ## Command line
 
 ```
-npm install -g @acadus/cli
+npm install -g acadus
 acadus init
 ```
 

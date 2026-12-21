@@ -33,7 +33,7 @@
     "cli": {
       "type": "string",
       "title": "Acadus command",
-      "description": "How to run the Acadus CLI, for example node /path/to/acadus.cjs. Empty: acadus on PATH, else npx -y @acadus/cli.",
+      "description": "How to run the Acadus CLI, for example node /path/to/acadus.cjs. Empty: acadus on PATH, else npx -y acadus.",
       "default": ""
     }
   }

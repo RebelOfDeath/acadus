@@ -13,7 +13,7 @@ Acadus keeps a research paper in step with the work behind it. It records which 
 |---|---|---|---|
 | IDE plugin for PyCharm | Provenance, regeneration, rewrites, LaTeX, Zotero, Overleaf, experiments, knowledge base tab, agents, MCP server | Kotlin, `jetbrains/` | JetBrains Marketplace or a release asset |
 | IDE extension for VS Code | The same features in VS Code, built on the shared engine `vscode/packages/core` | TypeScript, `vscode/` | VS Code Marketplace or a release asset |
-| `acadus` command line | `init`, `status`, `regenerate` and an MCP server without an IDE | TypeScript, `vscode/packages/cli` | `npm install -g @acadus/cli` |
+| `acadus` command line | `init`, `status`, `regenerate` and an MCP server without an IDE | TypeScript, `vscode/packages/cli` | `npm install -g acadus` |
 | acadus-exp | Runs producers locally or on remote machines, records every run as provenance, runs experiments | Python, `exp/` | `uv tool install acadus-exp` |
 | acadus-kb | Turns papers into a knowledge graph with quotes, serves a web UI, an MCP server and an org server, holds ideas and results | Python, `kb/` | `uv tool install acadus-kb` |
 | Claude Code plugins | MCP servers, skills and commands for Claude Code | `claude/` | `/plugin marketplace add RebelOfDeath/acadus` |

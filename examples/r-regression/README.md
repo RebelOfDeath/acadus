@@ -17,7 +17,7 @@ producer. Run it only if you want to rebuild the file.
 
 - R 4.x with `Rscript` on your `PATH`. Nothing else: the script uses base R only.
 - `acadus-exp` (`uv tool install acadus-exp`), which runs the producer and records the run.
-- Optionally the `acadus` command (`npm install --global @acadus/cli`) for the commands below,
+- Optionally the `acadus` command (`npm install --global acadus`) for the commands below,
   or open the folder in VS Code or a JetBrains IDE with Acadus installed.
 
 ## Trying it

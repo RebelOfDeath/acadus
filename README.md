@@ -34,7 +34,7 @@
   <a href="https://pypi.org/project/acadus-kb/"><img alt="acadus-kb on PyPI" src="https://img.shields.io/pypi/v/acadus-kb?label=acadus-kb"></a>
   <a href="https://pypi.org/project/acadus-exp/"><img alt="acadus-exp on PyPI" src="https://img.shields.io/pypi/v/acadus-exp?label=acadus-exp"></a>
   <a href="https://pypi.org/project/acadus-kb/"><img alt="Python versions" src="https://img.shields.io/pypi/pyversions/acadus-kb"></a>
-  <a href="https://www.npmjs.com/package/@acadus/cli"><img alt="@acadus/cli on npm" src="https://img.shields.io/npm/v/@acadus/cli?label=%40acadus%2Fcli"></a>
+  <a href="https://www.npmjs.com/package/acadus"><img alt="acadus on npm" src="https://img.shields.io/npm/v/acadus?label=npm"></a>
   <a href="https://marketplace.visualstudio.com/items?itemName=acadus.acadus"><img alt="VS Code Marketplace" src="https://img.shields.io/visual-studio-marketplace/v/acadus.acadus?label=VS%20Code"></a>
   <a href="https://open-vsx.org/extension/acadus/acadus"><img alt="Open VSX" src="https://img.shields.io/open-vsx/v/acadus/acadus?label=Open%20VSX"></a>
   <!-- JetBrains Marketplace: shields.io needs the numeric plugin id (plugin id io.acadus), available after the first listing.
@@ -68,7 +68,7 @@ JetBrains IDEs (PyCharm, IntelliJ IDEA, CLion, RustRover and other IntelliJ-base
 Command line and Python tools:
 
 ```sh
-npm install -g @acadus/cli
+npm install -g acadus
 pipx install acadus-kb acadus-exp
 ```
 

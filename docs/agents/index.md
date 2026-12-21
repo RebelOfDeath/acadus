@@ -74,7 +74,7 @@ Machine-readable copies: `https://acadus.io/llms.txt` lists every page with its 
 ## Integrations
 
 - [Claude Code plugin](integrations/claude-code-plugin.md): The Acadus plugin marketplace for Claude Code, covering its four plugins, their MCP servers, skills and commands, and requirements.
-- [Headless CLI](integrations/headless-cli.md): The acadus command line from the @acadus/cli npm package, covering init, status, regenerate, mcp, settings and exit codes.
+- [Headless CLI](integrations/headless-cli.md): The acadus command line from the acadus npm package, covering init, status, regenerate, mcp, settings and exit codes.
 - [Overleaf MCP](integrations/overleaf-mcp.md): Using Overleaf's official MCP server with Acadus through Claude Code, covering its tools, limits, and how it relates to the git sync of the IDEs.
 - [How the parts exchange data](integrations/data-exchange.md): Which files and commands carry data between the IDE plugins, acadus-exp, acadus-kb, the headless CLI, and agents, with owners and formats.
 
