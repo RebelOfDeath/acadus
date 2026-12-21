@@ -2,8 +2,10 @@ import { Server } from '@modelcontextprotocol/sdk/server/index.js';
 import {
   CallToolRequestSchema,
   ErrorCode,
+  ListResourcesRequestSchema,
   ListToolsRequestSchema,
   McpError,
+  ReadResourceRequestSchema,
 } from '@modelcontextprotocol/sdk/types.js';
 import {
   InvalidToolArgumentsError,
@@ -19,6 +21,7 @@ import {
 } from '@acadus/core';
 import type { CliHost } from '../host';
 import { preparingHandlers } from '../tools';
+import { cardResources, cardToolMeta, readCard } from './apps/resources';
 import { adaptNextSteps, SERVER_INSTRUCTIONS, servedSpecs } from './tools';
 
 /** Ask the person behind the client a yes or no question, when the client can show one (MCP elicitation). */
@@ -161,7 +164,7 @@ export interface CreatedMcpServer {
 export function createMcpServer(host: CliHost, options: { version: string }): CreatedMcpServer {
   const server = new Server(
     { name: 'acadus', version: options.version },
-    { capabilities: { tools: {} }, instructions: SERVER_INSTRUCTIONS },
+    { capabilities: { tools: {}, resources: {} }, instructions: SERVER_INSTRUCTIONS },
   );
   const asker = elicitationAsker(server);
   const toolbox = new Toolbox({
@@ -173,16 +176,31 @@ export function createMcpServer(host: CliHost, options: { version: string }): Cr
   });
 
   server.setRequestHandler(ListToolsRequestSchema, () => ({
-    tools: toolbox.list().map((spec) => ({
-      name: spec.name,
-      description: spec.description,
-      inputSchema: {
-        type: 'object' as const,
-        properties: spec.inputSchema.properties,
-        required: [...spec.inputSchema.required],
-      },
-    })),
+    tools: toolbox.list().map((spec) => {
+      // A card for hosts that render MCP Apps. `_meta` goes to the host, not to the model.
+      const meta = cardToolMeta(spec.name);
+      return {
+        name: spec.name,
+        description: spec.description,
+        inputSchema: {
+          type: 'object' as const,
+          properties: spec.inputSchema.properties,
+          required: [...spec.inputSchema.required],
+        },
+        ...(meta === undefined ? {} : { _meta: meta }),
+      };
+    }),
   }));
+
+  server.setRequestHandler(ListResourcesRequestSchema, () => ({ resources: cardResources() }));
+
+  server.setRequestHandler(ReadResourceRequestSchema, (request) => {
+    const card = readCard(request.params.uri);
+    if (card === undefined) {
+      throw new McpError(ErrorCode.InvalidParams, `Unknown resource: ${request.params.uri}`);
+    }
+    return card;
+  });
 
   server.setRequestHandler(CallToolRequestSchema, async (request, extra) => {
     const { name, arguments: args, _meta } = request.params;
