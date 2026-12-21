@@ -27,12 +27,12 @@ In a VS Code workspace that is not trusted, the extension reads the project and 
 
 ## Install
 
-The VS Code extension is on the VS Code Marketplace as `acadus.acadus`. The JetBrains plugin (`io.acadus`, Marketplace plugin 37586) is waiting for JetBrains' review, and the extension for Open VSX is waiting for the namespace `acadus` to be verified. Each release also attaches the plugin ZIP and the extension VSIX to its GitHub release at `https://github.com/RebelOfDeath/acadus/releases`, which is how to install either until its listing appears.
+The VS Code extension is on the VS Code Marketplace as `acadus.acadus`. The JetBrains plugin is on JetBrains Marketplace as `io.acadus` (plugin 37586, https://plugins.jetbrains.com/plugin/37586-acadus). The extension for Open VSX is waiting for the namespace `acadus` to be verified. Each release also attaches the plugin ZIP and the extension VSIX to its GitHub release at `https://github.com/RebelOfDeath/acadus/releases`, for installing a specific version or the VSIX until Open VSX lists it.
 
 ### PyCharm
 
-1. Download `Acadus-<version>.zip`.
-2. Open **Settings > Plugins**, click the gear icon, choose **Install Plugin from Disk...**, select the ZIP and restart the IDE.
+1. Open **Settings > Plugins > Marketplace**, search for "Acadus", click **Install** and restart the IDE.
+2. For a specific version, download `Acadus-<version>.zip` from the release instead, open **Settings > Plugins**, click the gear icon, choose **Install Plugin from Disk...**, select the ZIP and restart the IDE.
 
 To build it yourself, run `./gradlew buildPlugin` in `jetbrains/` and install `build/distributions/Acadus-<version>.zip` the same way. The plugin id is `io.acadus`.
 

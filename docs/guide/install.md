@@ -9,8 +9,6 @@ section: Start
 
 Pick the editor you use. You can install more than one. They read the same project files.
 
-> The JetBrains Marketplace listing is waiting for JetBrains' review. Until it appears, install the ZIP from the [releases page](https://github.com/RebelOfDeath/acadus/releases), as described below.
-
 ## What you need
 
 - Python 3.12 or later, and git. Python 3.12 is for the Acadus tools. Your own scripts can use any language in [Languages](languages.md).
@@ -55,8 +53,9 @@ An Acadus icon appears in the Activity Bar. Run **Acadus: Get Started** to open 
 
 The plugin installs in IntelliJ-based IDEs from 2025.3 to 2026.3. It is checked against IntelliJ IDEA, PyCharm, CLion and RustRover, and it does not need the Python plugin. Python scripts get extra support when that plugin is present, as in PyCharm.
 
-1. Download `Acadus-<version>.zip` from the [releases page](https://github.com/RebelOfDeath/acadus/releases).
-2. Open **Settings > Plugins**, click the gear icon and choose **Install Plugin from Disk**. Pick the ZIP and restart.
+Open **Settings > Plugins > Marketplace**, search for **Acadus** and click **Install**, then restart the IDE. The listing is [Acadus on JetBrains Marketplace](https://plugins.jetbrains.com/plugin/37586-acadus).
+
+To install a specific version without the Marketplace, download `Acadus-<version>.zip` from the [releases page](https://github.com/RebelOfDeath/acadus/releases), open **Settings > Plugins**, click the gear icon, choose **Install Plugin from Disk** and pick the ZIP.
 
 The first time you open a project that uses Acadus, a **Welcome to Acadus** wizard sets up the AI backend and the LaTeX engine.
 

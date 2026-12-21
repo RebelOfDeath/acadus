@@ -37,7 +37,7 @@
   <a href="https://www.npmjs.com/package/@acadus-io/cli"><img alt="@acadus-io/cli on npm" src="https://img.shields.io/npm/v/%40acadus-io%2Fcli?label=npm"></a>
   <a href="https://marketplace.visualstudio.com/items?itemName=acadus.acadus"><img alt="VS Code Marketplace" src="https://img.shields.io/badge/VS%20Code-Marketplace-007ACC"></a>
   <a href="https://open-vsx.org/extension/acadus/acadus"><img alt="Open VSX" src="https://img.shields.io/open-vsx/v/acadus/acadus?label=Open%20VSX&cacheSeconds=3600"></a>
-  <a href="https://plugins.jetbrains.com/plugin/37586"><img alt="JetBrains Marketplace" src="https://img.shields.io/badge/JetBrains-Marketplace-21D789"></a>
+  <a href="https://plugins.jetbrains.com/plugin/37586-acadus"><img alt="JetBrains Marketplace" src="https://img.shields.io/badge/JetBrains-Marketplace-21D789"></a>
 </p>
 
 Acadus keeps the parts of a research project from drifting apart: the papers you read, the ideas they lead to, the code and experiment runs that test those ideas, and the LaTeX manuscript that reports the results. Each number and figure in the paper is bound to the run that produced it. When an input changes, Acadus marks the affected values as stale, regenerates them on request, and proposes a rewrite of the sentence around a changed number for you to accept or reject. It works from Claude Code, Codex, VS Code and JetBrains IDEs, and everything it writes is plain files in your git repository. The code behind the results can be Python, R, Julia, MATLAB, Octave or Stata scripts, or programs in C, C++, Fortran, Rust, Java and other compiled languages that Acadus builds first.
@@ -72,7 +72,7 @@ npm install -g @acadus-io/cli
 pipx install acadus-kb acadus-exp
 ```
 
-The JetBrains Marketplace listing and Open VSX are waiting for review. Until they show Acadus, install the plugin ZIP or the VSIX from the [3.0.0 release](https://github.com/RebelOfDeath/acadus/releases/tag/v3.0.0). To run the current `main` or a change of your own, see [Install from source](docs/agents/project/build-from-source.md).
+Open VSX is waiting for the namespace review. Until it shows Acadus, install the VSIX from the [3.0.0 release](https://github.com/RebelOfDeath/acadus/releases/tag/v3.0.0). To run the current `main` or a change of your own, see [Install from source](docs/agents/project/build-from-source.md).
 
 In Claude Code, `/plugin marketplace add ./` adds the clone as the marketplace. [Install from source](https://acadus.io/docs/agents/project/build-from-source.html) lists the steps and the limits.
 
