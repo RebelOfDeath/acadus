@@ -17,3 +17,5 @@ First release. The command `acadus` runs the engine of the VS Code extension and
 - `acadus mcp` serves the IDE-independent `acadus_*` tools over MCP on stdin and stdout, for coding agents such as Claude Code.
 - Every command takes `-C <dir>` to name the project folder. Without it the folder comes from `ACADUS_PROJECT_DIR`, then `CLAUDE_PROJECT_DIR`, then the nearest folder at or above the current one that has `.acadus/`.
 - The package is licensed under Apache-2.0 and is published to npm as `@acadus/cli`.
+- `acadus mcp` words its tool descriptions for a coding agent (no IDE approval wording), sends MCP `instructions`, drops next steps that name a tool it does not serve, and adds `valueChanges` (old and new text and `file:line` of each use) to the results of `acadus_regenerate`, `acadus_regenerate_all_stale` and `acadus_propagate_from_outputs`. It now serves `acadus_kb_connect_agents`, which the next steps of `acadus_status` and `acadus_kb_status` name.
+- `acadus tool` prints a plain text result, such as `read_run_log`, as it is. It used to fail with a JSON parse error.

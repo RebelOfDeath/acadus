@@ -65,17 +65,22 @@ Other variables: `ACADUS_PROJECT_DIR`, `ACADUS_LOG_LEVEL` (`trace` to `error`, d
 
 ## MCP defaults
 
-`acadus mcp` serves 64 tools. They are the 76 tools of the IDE MCP servers under the same names, with the same arguments and results ([IDE MCP tools](../ide/mcp-tools.md)). Twelve are left out, and the list is `EXCLUDED_TOOLS` in `vscode/packages/cli/src/mcp/tools.ts`.
+`acadus mcp` serves 65 tools. They are the 76 tools of the IDE MCP servers under the same names, with the same arguments and results ([IDE MCP tools](../ide/mcp-tools.md)). Eleven are left out, and the list is `EXCLUDED_TOOLS` in `vscode/packages/cli/src/mcp/tools.ts`.
 
 | Left out | Reason |
 |---|---|
 | `acadus_agent_jobs`, `acadus_agent_engines` | They describe the IDE's agent runner. Here the coding agent that calls the tools is the agent. |
 | `acadus_plan_idea`, `acadus_plans`, `acadus_approve_plan`, `acadus_implement_plan`, `acadus_implementation_feedback`, `acadus_review_implementation`, `acadus_mark_plan_implemented` | The implementation flow runs an agent in a git worktree and is reviewed in the IDE. |
 | `acadus_kb_open` | Opens a knowledge base page in an editor tab. A terminal has none. |
-| `acadus_kb_connect_agents` | Registers the knowledge base server in the Claude Code configuration. The `acadus-kb` plugin does that. |
 | `acadus_set_secret` | Writes to the IDE key store. Set tokens in the environment or in `~/.acadus/secrets.json`. |
 
 `acadus_get_settings` lists every setting key with its current value.
+
+Three things differ from the IDE servers so that a coding agent reads them right:
+
+- The descriptions drop the IDE's approval wording ("the IDE asks the user first unless MCP brave mode is on") and its window names, since the client asks the person before a call. `forCodingAgent` in `vscode/packages/cli/src/mcp/tools.ts` has the list.
+- `acadus_regenerate`, `acadus_regenerate_all_stale` and `acadus_propagate_from_outputs` add `valueChanges` to their result: each value the manuscript uses whose text changed, as `{artifactId, before, after, usedAt}`, with `usedAt` a list of `file:line`. With rewrites as plain substitutions, a value bound with `\acadusvalue` changes without a proposed rewrite, so this list is how the agent finds the sentences to check.
+- Next steps that name a tool the server leaves out are dropped or reworded, and the server sends MCP `instructions` that say where to start.
 
 The tool `acadus_check_citations` is served. It runs `acadus-kb cite-check` on the manuscript's `.bib` file (or on `bibPath`), so the `acadus-kb` program must be installed, version 2.2.0 or later ([Check Citations](../manuscript/references-and-zotero.md#check-citations)). The CLI looks for it on `PATH` and in `~/.local/bin`. To use another path, set `ACADUS_KNOWLEDGE_BASE_EXECUTABLE_PATH` or put `acadus.knowledgeBase.executablePath` in `~/.acadus/settings.json`; the project's own settings file is not read for it. The CLI has no command for it, so a terminal user runs `acadus-kb cite-check` directly.
 

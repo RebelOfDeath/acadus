@@ -47,15 +47,14 @@ The Claude Code plugin in this repository does this for you and adds skills and 
 
 ### Tools served by `acadus mcp`
 
-`acadus mcp` serves 64 tools. They are the 76 tools of the IDE's MCP server under the same names, with the same
-arguments and the same results, except these 12, which need an editor or belong to the IDE's own agent runner:
+`acadus mcp` serves 65 tools. They are the 76 tools of the IDE's MCP server under the same names, with the same
+arguments and the same results, except these 11, which need an editor or belong to the IDE's own agent runner:
 
 - `acadus_agent_jobs`, `acadus_agent_engines`: the job runner of the IDE. The agent that calls the tools is the agent.
 - `acadus_plan_idea`, `acadus_plans`, `acadus_approve_plan`, `acadus_implement_plan`,
   `acadus_implementation_feedback`, `acadus_review_implementation`, `acadus_mark_plan_implemented`:
   the implementation flow, which runs an agent in a git worktree and is reviewed in the IDE.
 - `acadus_kb_open`: opens a knowledge base page in an editor tab.
-- `acadus_kb_connect_agents`: writes the knowledge base MCP server into the Claude Code configuration. The `acadus-kb` plugin does that.
 - `acadus_set_secret`: writes to the IDE key store. Set tokens in the environment or in `~/.acadus/secrets.json`.
 
 `acadus_check_citations` is one of the served tools. It checks the manuscript's `.bib` file with

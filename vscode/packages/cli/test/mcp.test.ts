@@ -10,7 +10,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { TOOL_SPECS } from '@acadus/core';
 import type { TempProject } from '@acadus/core/testing';
 import { runMcp } from '../src/mcp/run';
-import { EXCLUDED_TOOLS, servedSpecs } from '../src/mcp/tools';
+import { adaptNextSteps, EXCLUDED_TOOLS, forCodingAgent, servedSpecs } from '../src/mcp/tools';
 import { hasPython, makeHome, type Sandbox, tinyProject } from './helpers';
 
 interface TextResult {
@@ -55,6 +55,41 @@ describe('the tool table', () => {
   });
 });
 
+describe('wording for a coding agent', () => {
+  it('drops the IDE approval wording from every served description', () => {
+    for (const spec of servedSpecs()) {
+      expect(spec.description, spec.name).not.toMatch(/brave mode|the IDE asks/i);
+    }
+  });
+
+  it('keeps what a tool does when it drops the approval wording', () => {
+    const regenerate = servedSpecs().find((s) => s.name === 'acadus_regenerate');
+    expect(regenerate?.description).toContain('Runs project code.');
+    expect(regenerate?.description).toContain('valueChanges');
+    const push = servedSpecs().find((s) => s.name === 'acadus_overleaf_push');
+    expect(push?.description).toContain('so ask the user first');
+  });
+
+  it('removes next steps that name a tool this server does not serve', () => {
+    const adapted = adaptNextSteps({
+      nextSteps: [
+        "Query the knowledge base with the 'acadus-kb' MCP server's tools (search, get); acadus_kb_open shows a record to the user.",
+        "2 proposal(s) wait for the user's review: acadus_kb_open with view 'review'.",
+        'Regenerate: acadus_regenerate_all_stale.',
+      ],
+      knowledgeBase: { nextSteps: ['acadus_kb_open shows it.'] },
+    });
+    expect(adapted).toEqual({
+      nextSteps: [
+        "Query the knowledge base with the 'acadus-kb' MCP server's tools (search, get).",
+        "2 proposal(s) wait for the user's review: open the Review page of the acadus-kb web UI (acadus-kb serve web --open).",
+        'Regenerate: acadus_regenerate_all_stale.',
+      ],
+      knowledgeBase: { nextSteps: [] },
+    });
+  });
+});
+
 describe('acadus mcp over an in-memory transport', () => {
   let project: TempProject;
   let home: Sandbox;
@@ -92,8 +127,12 @@ describe('acadus mcp over an in-memory transport', () => {
     expect(tools.map((t) => t.name)).toEqual(servedSpecs().map((s) => s.name));
     const status = tools.find((t) => t.name === 'acadus_status');
     const spec = TOOL_SPECS.find((s) => s.name === 'acadus_status');
-    expect(status?.description).toBe(spec?.description);
+    expect(status?.description).toBe(forCodingAgent(spec?.description ?? ''));
     expect(status?.inputSchema.properties).toEqual(spec?.inputSchema.properties);
+  });
+
+  it('tells the client what Acadus is and where to start', () => {
+    expect(client.getInstructions()).toContain('Start with acadus_status');
   });
 
   it('answers acadus_status for the project folder', async () => {
@@ -181,6 +220,9 @@ describe('acadus mcp over an in-memory transport', () => {
       ]);
       expect(report.remainingStale).toEqual([]);
       expect(await readFile(project.resolve('acadus-values.tex'), 'utf8')).toContain('93.00');
+      const changes = (report as unknown as { valueChanges: { artifactId: string; after: string }[] })
+        .valueChanges;
+      expect(changes).toMatchObject([{ artifactId: 'accuracy', before: null, after: '93.00%', usedAt: ['main.tex:4'] }]);
     },
   );
 });

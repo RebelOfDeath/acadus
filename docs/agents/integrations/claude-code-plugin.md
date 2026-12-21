@@ -23,14 +23,16 @@ Install only the plugins you need. Run `/reload-plugins` or restart Claude Code 
 
 | Plugin | Folder | MCP server | Skills | Commands | Needs |
 |---|---|---|---|---|---|
-| `acadus` | `claude/acadus` | `acadus`, started as `npx -y @acadus/cli mcp --project ${CLAUDE_PROJECT_DIR}` | `acadus`, `citations` | `/acadus:init`, `/acadus:status`, `/acadus:regenerate` | Node 20 or later. For `citations`, the `acadus-kb` program. |
+| `acadus` | `claude/acadus` | `acadus`, started by `bin/acadus-mcp.mjs` as `acadus mcp --project ${CLAUDE_PROJECT_DIR}` | `acadus`, `citations` | `/acadus:init`, `/acadus:status`, `/acadus:regenerate` | Node 20 or later and the Acadus CLI (`npm install -g @acadus/cli`). For `citations`, the `acadus-kb` program. |
 | `acadus-kb` | `claude/acadus-kb` | `acadus-kb`, started as `acadus-kb serve mcp` with `ACADUS_KB_ROOT` set to the knowledge base folder | `acadus-kb` | none | `acadus-kb` installed and on `PATH` (`uv tool install acadus-kb`). Claude Code asks for the knowledge base folder when the plugin is enabled (`kb_path`). |
 | `acadus-exp` | `claude/acadus-exp` | `acadus-exp`, started as `acadus-exp --project ${CLAUDE_PROJECT_DIR} serve mcp` | `acadus-exp` | none | `acadus-exp` installed with its `mcp` extra (`uv tool install 'acadus-exp[mcp]'`). |
 | `overleaf` | `claude/overleaf` | `overleaf`, Overleaf's own server at `https://mcp.overleaf.com/mcp` (HTTP) | `overleaf` | none | An individual Overleaf premium plan. See [Overleaf MCP](overleaf-mcp.md). |
 
 ## The acadus plugin
 
-The `acadus` MCP server is the headless CLI in MCP mode (see [Headless CLI](headless-cli.md)). It serves 64 IDE-independent `acadus_*` tools, the same tools and arguments as the IDE servers ([IDE MCP tools](../ide/mcp-tools.md)) minus the 12 that need an editor ([the list](headless-cli.md#mcp-defaults)). The server needs no API key.
+The `acadus` MCP server is the headless CLI in MCP mode (see [Headless CLI](headless-cli.md)). It serves 65 IDE-independent `acadus_*` tools, the same tools and arguments as the IDE servers ([IDE MCP tools](../ide/mcp-tools.md)) minus the 11 that need an editor ([the list](headless-cli.md#mcp-defaults)). The server needs no API key.
+
+The plugin starts the server with `bin/acadus-mcp.mjs`, which tries in order: the plugin option "Acadus command" (`ACADUS_CLI`, a command split on spaces, or a path to `acadus.cjs`), an `acadus` command on `PATH`, then `npx -y @acadus/cli`. Set the option with `/plugin configure acadus@acadus`. When none of them starts, the launcher serves one tool, `acadus_status`, and MCP `instructions`. Both say what it tried and how to install the CLI, so Claude can tell the person. `ACADUS_MCP_NO_NPX=1` skips the `npx` step.
 
 Skill `acadus` teaches the loop for a project with a `.acadus/` folder: look (`acadus_status`), explain (`acadus_explain_freshness`), tell the person what will run, regenerate (`acadus_regenerate`, `acadus_regenerate_all_stale`, `acadus_propagate_from_outputs`), review rewrites (`acadus_list_pending_rewrites`, `acadus_apply_rewrite`, `acadus_discard_rewrite`), check (`acadus_verify_values`, `acadus_compile_manuscript`), and report. It also covers binding a new value or figure, when to ask first (slow, costly or remote runs; rewrites that change what a sentence claims; settings that choose a program; pushing to Overleaf), and what to do when a tool fails.
 
@@ -73,10 +75,10 @@ To use a checkout as the marketplace, run `/plugin marketplace add /path/to/acad
 Everything the plugins wire up can be done by hand:
 
 ```sh
-claude mcp add acadus -- npx -y @acadus/cli mcp
+claude mcp add acadus -- acadus mcp
 claude mcp add acadus-kb -e ACADUS_KB_ROOT=/path/to/kb -- acadus-kb serve mcp
 claude mcp add acadus-exp -- acadus-exp --project . serve mcp
 claude mcp add --transport http overleaf https://mcp.overleaf.com/mcp
 ```
 
-The IDEs can also write these registrations: see `acadus_kb_connect_agents` in [IDE MCP tools](../ide/mcp-tools.md).
+For a project's own knowledge base (the `literature/` folder an Acadus project keeps), `acadus_kb_connect_agents`, `acadus_kb_create` and `acadus_kb_link` write the `acadus-kb` registration for that project only ([IDE MCP tools](../ide/mcp-tools.md)). Reconnect with `/mcp` or restart Claude Code to load it.
