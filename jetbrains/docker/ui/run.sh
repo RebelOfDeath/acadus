@@ -4,7 +4,12 @@
 set -eu
 Xvfb :99 -screen 0 "${SCREEN:-1600x1000x24}" -nolisten tcp >/tmp/xvfb.log 2>&1 &
 for _ in $(seq 50); do xdpyinfo >/dev/null 2>&1 && break; sleep 0.2; done
-openbox >/tmp/openbox.log 2>&1 &
+# DOCS=1 (the documentation screenshots): windows without title bars.
+if [ "${DOCS:-}" = 1 ]; then
+  openbox --config-file /opt/acadus-ui/openbox-undecorated.xml >/tmp/openbox.log 2>&1 &
+else
+  openbox >/tmp/openbox.log 2>&1 &
+fi
 
 IDE_HOME=/ide
 mkdir -p $IDE_HOME/config/options $IDE_HOME/config/plugins $IDE_HOME/system $IDE_HOME/log
@@ -21,6 +26,8 @@ idea.log.path=$IDE_HOME/log
 PROPS
 cp /opt/pycharm/bin/pycharm64.vmoptions $IDE_HOME/pycharm.vmoptions
 cat /opt/acadus-ui/ide.vmoptions >> $IDE_HOME/pycharm.vmoptions
+# SCALE=2 draws the IDE at twice the size, for sharp documentation screenshots on a screen twice as large.
+[ -z "${SCALE:-}" ] || printf -- '-Dsun.java2d.uiScale.enabled=true\n-Dsun.java2d.uiScale=%s\n' "$SCALE" >> $IDE_HOME/pycharm.vmoptions
 
 rm -rf $IDE_HOME/config/plugins/*
 unzip -q -o /opt/texify.zip -d $IDE_HOME/config/plugins

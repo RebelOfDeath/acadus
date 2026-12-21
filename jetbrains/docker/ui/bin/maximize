@@ -1,8 +1,9 @@
 #!/bin/bash
 # maximize [PROJECT]: moves the IDE frame of PROJECT (default: iris) to the top left corner and sizes
-# it to the screen. Dialogs keep their size.
+# it to the screen, less 22 pixels for the title bar (none with DOCS=1). Dialogs keep their size.
 height=$(xdpyinfo | awk '/dimensions/{split($2, a, "x"); print a[2]}')
 width=$(xdpyinfo | awk '/dimensions/{split($2, a, "x"); print a[1]}')
+margin=22; [ "${DOCS:-}" = 1 ] && margin=0
 for w in $(xdotool search --onlyvisible --name "^${1:-iris}( –.*)?$"); do
-  xdotool windowmove "$w" 0 0 windowsize "$w" "$width" $((height - 22))
+  xdotool windowmove "$w" 0 0 windowsize "$w" "$width" $((height - margin))
 done

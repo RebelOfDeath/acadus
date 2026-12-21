@@ -22,8 +22,18 @@ RUN set -eu; \
     mkdir -p /opt/pycharm; tar -xzf /tmp/pycharm.tgz -C /opt/pycharm --strip-components=1; rm /tmp/pycharm.tgz; \
     curl -fsSL "https://plugins.jetbrains.com/plugin/download?pluginId=nl.rubensten.texifyidea&version=${TEXIFY_VERSION}" -o /opt/texify.zip
 
-# pip, so PyCharm's package listing of the system interpreter does not raise an IDE error.
-RUN apt-get update && apt-get install -y --no-install-recommends python3-pip && rm -rf /var/lib/apt/lists/*
+# pip, so PyCharm's package listing of the system interpreter does not raise an IDE error. The libraries
+# after it are what the IDE's embedded browser (JCEF, for the knowledge base tab) loads.
+RUN apt-get update && apt-get install -y --no-install-recommends python3-pip python3-venv \
+        libnss3 libatk1.0-0t64 libatk-bridge2.0-0t64 libcups2t64 libdrm2 libgbm1 libxcomposite1 libxdamage1 \
+        libxrandr2 libxkbcommon0 libasound2t64 libpango-1.0-0 libxshmfence1 \
+    && rm -rf /var/lib/apt/lists/*
+
+# acadus-kb from this checkout, for the knowledge base tab. ui-screenshots.sh passes the package (with the
+# agent skill its build needs) as the build context `kb`.
+COPY --from=kb . /tmp/kb
+RUN python3 -m venv /opt/acadus-kb && /opt/acadus-kb/bin/pip install -q --no-cache-dir /tmp/kb \
+    && ln -s /opt/acadus-kb/bin/acadus-kb /usr/local/bin/acadus-kb && rm -rf /tmp/kb
 
 COPY docker/ui /opt/acadus-ui
 RUN chmod +x /opt/acadus-ui/*.sh /opt/acadus-ui/bin/*

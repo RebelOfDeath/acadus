@@ -6,6 +6,8 @@
 #   scenario.sh iris     the iris example: wizard, tool window tabs, missing acadus-exp, regeneration,
 #                        the .tex editor, a stale state, the rewrite review, the PDF, Settings
 #   scenario.sh empty    an empty folder: the tool window before setup, Initialize Research Project
+#   scenario.sh docs     the documentation screenshots in docs/images/jetbrains, on a 2160x1302 screen
+#                        with the IDE at scale 2 (ui-screenshots.sh sets both): writes /shots/<name>.png
 set -u
 SUFFIX=${SUFFIX:-after}
 s() { shot "$1-$SUFFIX"; }
@@ -114,6 +116,100 @@ empty() {
   acadus_open; sleep 3; s empty-overview
   click 1148 226 4; s initialize-dialog
   key Return; sleep 12; s initialized
+}
+
+# The documentation screenshots: the iris example after a change to train.py, main.tex next to its PDF on
+# the left and the Acadus tool window on the right. Coordinates are screen pixels on the 2160x1302 screen
+# (twice the IDE's own). The setup wizard, the runner prompt and the onboarding checklist are settled in
+# the configuration beforehand, and a stand-in Zotero serves the paper's references.
+docs() {
+  local out=/shots
+  cat > /ide/config/options/acadus.xml <<'XML'
+<application>
+  <component name="AcadusSettings">
+    <option name="setupWizardShown" value="true" />
+  </component>
+</application>
+XML
+  cat > /ide/config/options/acadus-runner.xml <<'XML'
+<application>
+  <component name="AcadusRunnerDefaults">
+    <option name="runner" value="built-in" />
+  </component>
+</application>
+XML
+  project iris >/dev/null
+  mkdir -p /work/iris/.idea
+  cat > /work/iris/.idea/acadus.xml <<'XML'
+<?xml version="1.0" encoding="UTF-8"?>
+<project version="4">
+  <component name="AcadusProjectSettings">
+    <option name="manuscriptRoot" value="paper/" />
+    <option name="latexPdfSync" value="AUTO" />
+    <option name="onboardingDismissed" value="true" />
+    <option name="seededFromAppSettings" value="true" />
+  </component>
+</project>
+XML
+  zotero /work/iris/paper/references.bib >/tmp/zotero.log 2>&1 &
+  ide /work/iris
+  wait_for_window "^iris"
+  for _ in $(seq 45); do
+    if w=$(xdotool search --onlyvisible --name "Creating Virtual Environment" | head -1) && [ -n "$w" ]; then
+      xdotool windowactivate --sync "$w"; key Escape; break
+    fi
+    sleep 2
+  done
+  sleep 5
+  for _ in 1 2 3; do maximize; sleep 2; done
+  find_action "Close All Tabs"; sleep 2
+  click 40 123 1                                    # the Project tool window, open on a first start
+  goto_file main.tex; key Escape; sleep 1
+  click 2120 283 3                                  # the Acadus tool window
+  # Wider than the default, so the header shows four tabs.
+  xdotool mousemove 1375 700 sleep 0.3 mousedown 1 sleep 0.3 mousemove 1300 700 sleep 0.3 mousemove 1110 700 sleep 0.3 mouseup 1; sleep 2
+  click 1608 334 75                                 # Regenerate all, then the PDF compiles
+  # A realistic state: the training script changed, so its results are stale.
+  goto_file train.py; goto_line 24:14; key shift+End; xdotool type 150; key ctrl+s; sleep 5
+  xdotool mousemove 415 127 click 2; sleep 2        # close train.py
+  goto_file main.tex; click 300 600 0.5; goto_line 95; goto_line 74; sleep 1
+  click 687 209 2; click 687 209 2                  # the PDF at 25 percent
+  xdotool mousemove 800 700; xdotool click --repeat 15 4; sleep 1
+  click 1354 127 2                                  # Overview
+  xdotool mousemove 700 1262; sleep 3
+  shot overview
+
+  click 1534 127 3                                  # Provenance
+  click 1157 202 2                                  # collapse eda, so train shows
+  xdotool mousemove 700 1262; sleep 2; shot provenance
+
+  docs_tab Issues; click 1156 202 1; key Right; sleep 1
+  xdotool mousemove 700 1262; sleep 2; shot issues
+
+  docs_tab Zotero; click 1295 334 4                 # the Demo collection
+  click 1190 127 0.5; key ctrl+shift+apostrophe; sleep 3   # maximize the tool window
+  xdotool mousemove 700 1262; sleep 2
+  shot zotero-screen; convert "$out/zotero-screen.png" -crop 1938x1130+142+86 +repage "$out/zotero.png"; rm "$out/zotero-screen.png"
+  key ctrl+shift+apostrophe; sleep 2
+
+  click 2120 283 2                                  # close the Acadus tool window
+  find_action "Open Knowledge Base"; sleep 30
+  xdotool mousemove 700 1262; sleep 2; shot knowledge-base
+  docs_kb_paper; shot knowledge-base-paper
+
+  find_action "Initialize Research Project"; sleep 5
+  w=$(xdotool search --onlyvisible --name "Initialize" | head -1)
+  [ -n "$w" ] && shot initialize "$w"
+  key Escape; sleep 2
+}
+# docs_tab NAME: selects the Acadus tab NAME through the header's list of hidden tabs.
+docs_tab() { xdotool mousemove 1600 600 sleep 0.5 mousemove 1828 127 sleep 0.7 click 1 sleep 1.5; xdotool type --delay 120 "$1"; key Return; sleep 3; }
+# docs_kb_paper: opens the Adam paper in the knowledge base view.
+docs_kb_paper() {
+  click 250 770 4                                   # Papers
+  click 1945 530 3                                  # sorted by title, so Adam comes first
+  click 1240 732 5
+  xdotool mousemove 700 1262; sleep 2
 }
 
 "${1:-iris}"

@@ -10,5 +10,5 @@ case $name in
   empty) mkdir -p "$dir" ;;
   *) echo "unknown project $name" >&2; exit 1 ;;
 esac
-cd "$dir" && git init -q && git add -A && git -c user.email=ui@example.com -c user.name=ui commit -qm init --allow-empty
+cd "$dir" && git init -q -b main && git add -A && git -c user.email=ui@example.com -c user.name=ui commit -qm init --allow-empty
 echo "$dir"

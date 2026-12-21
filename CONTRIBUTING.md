@@ -95,6 +95,15 @@ answers rewrite requests with a fixed change. `jetbrains/docker/ui/scenario.sh` 
 clicks at positions on a 1600 by 1000 screen, so a layout change can need new coordinates. The container
 has a memory limit of 6 GB. Docker's first build downloads PyCharm (about 1.2 GB).
 
+The screenshots in `docs/images/jetbrains/` come from the `docs` walk, which draws the IDE at twice its size
+on a 2160 by 1302 screen and keeps the full PNGs. The image also holds acadus-kb from this checkout for
+the knowledge base tab, and a stand-in Zotero serves the example's references:
+
+```sh
+jetbrains/scripts/ui-screenshots.sh --zip jetbrains/build/distributions/Acadus-*.zip --out /tmp/shots docs
+cp /tmp/shots/*.png docs/images/jetbrains/       # after looking at each one
+```
+
 ### Documentation and the site
 
 ```sh
