@@ -29,9 +29,9 @@ object RewriteApprovalFlow {
         var approved = 0
         var skipped = 0
 
-        for (rewrite in allRewrites) {
-            if (rewrite.originalSentence == rewrite.proposedSentence) continue
-            val dialog = RewriteApprovalDialog(project, rewrite)
+        val toReview = allRewrites.filter { it.originalSentence != it.proposedSentence }
+        for ((i, rewrite) in toReview.withIndex()) {
+            val dialog = RewriteApprovalDialog(project, rewrite, i + 1, toReview.size)
             if (dialog.showAndGet()) {
                 if (applyRewrite(project, rewrite)) {
                     approved++
@@ -40,6 +40,10 @@ object RewriteApprovalFlow {
                 } else skipped++
             } else {
                 skipped++
+                if (dialog.rejectAll) {
+                    skipped += toReview.size - i - 1
+                    break
+                }
             }
         }
 
@@ -48,7 +52,7 @@ object RewriteApprovalFlow {
         val totalRewriteFailures = successes.sumOf { it.rewriteFailures }
         if (successes.isNotEmpty()) {
             AcadusNotifications.notifyRunSuccess(
-                project, successes.size, totalArtifactsUpdated, allRewrites.size, totalRewriteAttempts,
+                project, successes.size, totalArtifactsUpdated, toReview.size, totalRewriteAttempts,
                 approvedCount = approved, rewriteFailures = totalRewriteFailures
             )
         }

@@ -317,7 +317,9 @@ class PropagationService(private val project: Project) {
                         proposedSentence = rewritten,
                         manuscriptPath = binding.manuscriptPath,
                         sentenceStartOffset = paragraph.startOffset,
-                        sentenceEndOffset = paragraph.endOffset
+                        sentenceEndOffset = paragraph.endOffset,
+                        oldValue = oldValue,
+                        newValue = newValue
                     )
                 }
         }

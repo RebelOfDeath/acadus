@@ -31,5 +31,8 @@ data class ProposedRewrite(
     val proposedSentence: String,
     val manuscriptPath: String = binding.manuscriptPath,
     val sentenceStartOffset: Int = -1,
-    val sentenceEndOffset: Int = -1
+    val sentenceEndOffset: Int = -1,
+    // The value change that prompted the rewrite, shown in the review dialog; null when not known.
+    val oldValue: String? = null,
+    val newValue: String? = null
 )
