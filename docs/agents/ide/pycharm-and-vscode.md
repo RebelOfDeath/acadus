@@ -56,6 +56,8 @@ For Overleaf the import is not needed for the first sync. With no stored last sy
 
 A version 1 fingerprint (recorded by PyCharm) contains the PyCharm interpreter's path and, for the oldest ones, a LaTeX engine setting. VS Code rebuilds that signature from the interpreter it finds, which is the Python extension's selected environment or a `.venv` or `venv` folder, so it usually does not match. Such artifacts show as changed, **Explain Freshness** names the reason (a fingerprint recorded by another environment) and offers **Regenerate**, which records a version 2 fingerprint. Version 2 fingerprints do not depend on the machine. The staleness reasons are listed in [Concepts](../manuscript/concepts.md).
 
+Both IDEs compute the same environment identity as acadus-exp for producers of kind `r`, `julia`, `matlab`, `octave` and `stata` and for `command` producers with a `toolchain` (see [Run format](../exp/run-format.md#environment-identity)). Both read the same shared test cases. The identity is computed for the machine the IDE runs on, from the interpreter or tool found on its `PATH` (or named in the run block), so a run on a container, a `conda` or `venv` environment, or a remote host records an identity that the IDE does not reproduce, and the IDE then reports the artifact as changed until the producer is regenerated there.
+
 ## UI differences
 
 | In PyCharm | In VS Code |

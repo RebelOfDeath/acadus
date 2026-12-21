@@ -221,6 +221,18 @@ machine. It is an object `{kind, identity, details?}`.
 
 Pairs are sorted by key, so `tool10` sorts before `tool2`; the order is fixed and the same everywhere.
 
+The VS Code extension and the JetBrains plugin compute the identity of their own fingerprints for these producers
+with the same rules, for a bare environment on the machine they run on: the same pair names, the version read the
+same way from the first line or lines the version command prints (`r`, `julia` and `octave` run `<interpreter> --version`
+and take the word after `version`, `matlab` runs `-batch "disp(version)"` and takes the last non-empty line of standard
+output, `stata` takes the `interpreter_version` of the run block), the same lock file, the same sorting and the same
+`unknown` value (a failing, missing or timed-out command). The IDEs write a `note` in `details` where acadus-exp writes a
+`problem`. A producer that runs in a container, through `venv`, `conda` or `modules`, or on another host has the identity
+that environment gives, which an IDE cannot compute, so its fingerprint matches only when the run and the check happen in
+the same environment. `fixtures/identity/cases.json` in acadus-exp holds the cases (each with the project files, the
+output of every version command and the expected identity string), `fixtures/identity/generate.py` writes it from the
+reference code, and the IDE tests run the same file.
+
 Only `kind` and `identity` enter the inputs hash, as
 `NUL "environment:" kind ";" identity`. A version 2 inputs hash cannot be
 computed without an environment identity. A runner that cannot determine one

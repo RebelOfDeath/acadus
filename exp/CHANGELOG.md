@@ -11,6 +11,7 @@
 - The host helper accepts `--build` and `--stata-log`, and writes `failure` and `error` to `status.json`. The record gets the optional keys `failure` and `failure_detail`. It stays compatible with Python 3.8.
 - `manifest-2.schema.json` lists the new kinds and fields. `languages.py` holds the language table and the probes.
 - Documentation of every kind, field, command line, identity pair, and failure reason, with an example for each language, for CMake, Cargo, Gradle, Maven, fpm, and Make builds, and for Snakemake and Nextflow.
+- `fixtures/identity/cases.json` and its generator `generate.py` hold the identity strings of the language kinds and of `toolchain`, with the version-command outputs that lead to them, so the IDEs can check that they compute the same strings. A test fails when the committed file differs from the generator's output.
 - Tests with fake interpreters (`tests/langfakes.py`), and the pytest marker `lang` for tests with real tools (`Rscript` on PATH, Julia, Octave, Cargo, and a C build in Docker images). The marker is excluded in CI.
 
 ### Changed

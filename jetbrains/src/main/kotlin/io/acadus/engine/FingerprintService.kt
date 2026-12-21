@@ -133,34 +133,65 @@ class FingerprintService(private val project: Project) {
      * of the interpreter it runs under and `lock=<hash>` of the project's lockfile when it has
      * one (`lock=sha256:...;python=3.12.4`). A version that cannot be found is `python=unknown`,
      * and the details say so.
+     *
+     * A producer of the `r`, `julia`, `matlab`, `octave` or `stata` kind has `<kind>=<version>` and
+     * `lock=<hash>` of the language's lock file instead, and a `command` producer with a `toolchain` has
+     * `tool<N>=<first output line>` for each toolchain command next to the Python pairs, as acadus-exp
+     * records them for a bare environment. The version commands run once per session.
      */
     fun environmentIdentityFor(producer: Producer): EnvironmentIdentity {
+        LanguageIdentity.languageFor(producer.runKind)?.let { return languageIdentity(producer, it) }
         val interpreter = try {
             project.service<io.acadus.adapters.ExecutionService>().configuredInterpreter(producer)
         } catch (_: Exception) {
             null
         }
-        return environmentIdentity(interpreter)
+        return environmentIdentityFor(producer, interpreter)
+    }
+
+    /** [environmentIdentityFor] when the Python interpreter of [producer] is already known (null when none is). */
+    internal fun environmentIdentityFor(producer: Producer, interpreter: String?): EnvironmentIdentity {
+        LanguageIdentity.languageFor(producer.runKind)?.let { return languageIdentity(producer, it) }
+        val toolchain = if (producer.runKind == "command") LanguageIdentity.toolchainOf(producer.run) else null
+        if (toolchain == null) return environmentIdentity(interpreter)
+        val pairs = pythonPairs(interpreter)
+        LanguageIdentity.addToolchain(pairs, toolchain, workingDirectory(producer))
+        return identityOf(pairs)
     }
 
     /** [environmentIdentityFor] for the interpreter at [interpreterPath] (null when none is known). */
-    fun environmentIdentity(interpreterPath: String?): EnvironmentIdentity {
-        val python = project.service<ProvenanceGraphService>().pythonVersion(interpreterPath)
-        val lock = lockHash()
-        val pairs = buildList {
-            if (lock != null) add("lock" to lock)
-            add("python" to (python ?: "unknown"))
-        }
-        val details = if (python == null) {
-            JsonObject(mapOf("note" to JsonPrimitive("The interpreter's version could not be determined.")))
-        } else null
-        return EnvironmentIdentity("bare", pairs.joinToString(";") { (k, v) -> "$k=$v" }, details)
+    fun environmentIdentity(interpreterPath: String?): EnvironmentIdentity = identityOf(pythonPairs(interpreterPath))
+
+    private fun identityOf(pairs: LanguageIdentity.Pairs): EnvironmentIdentity {
+        val details = if (pairs.notes.isEmpty()) null
+        else JsonObject(mapOf("note" to JsonPrimitive(pairs.notes.joinToString(" "))))
+        return EnvironmentIdentity("bare", LanguageIdentity.identityString(pairs.pairs), details)
     }
 
-    /** The hash of the first lockfile at the project root, or null. */
-    private fun lockHash(): String? {
+    /** `lock` and `python` of the interpreter, and the note when its version is unknown. */
+    private fun pythonPairs(interpreterPath: String?): LanguageIdentity.Pairs {
+        val python = project.service<ProvenanceGraphService>().pythonVersion(interpreterPath)
+        val lock = lockHash(LOCKFILES)
+        val pairs = mutableMapOf("python" to (python ?: "unknown"))
+        if (lock != null) pairs["lock"] = lock
+        val notes = mutableListOf<String>()
+        if (python == null) notes += "The interpreter's version could not be determined."
+        return LanguageIdentity.Pairs(pairs, notes)
+    }
+
+    private fun languageIdentity(producer: Producer, language: LanguageIdentity.Spec): EnvironmentIdentity =
+        identityOf(LanguageIdentity.languagePairs(language, producer.run, workingDirectory(producer), lockHash(language.lockFiles)))
+
+    /** The folder the producer's commands run in: the project root, or its `cwd` under it. */
+    private fun workingDirectory(producer: Producer): File? {
+        val base = project.basePath ?: return null
+        return if (producer.cwd.isNullOrBlank()) File(base) else File(base, producer.cwd)
+    }
+
+    /** The hash of the first of [names] that exists at the project root, or null. */
+    private fun lockHash(names: List<String>): String? {
         val tree = tree(VERSION) ?: return null
-        return LOCKFILES.firstNotNullOfOrNull { tree.fileHash(it) }
+        return names.firstNotNullOfOrNull { tree.fileHash(it) }
     }
 
     /**
