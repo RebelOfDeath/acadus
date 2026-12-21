@@ -157,6 +157,12 @@ class JobSpec:
     `code_dir` is the host directory that `command.cwd` and the artifact paths are relative to
     (None: `run_dir`). `artifacts` lists `(id, path)` pairs, paths relative to `code_dir`, that the
     host helper hashes when the job wrote them. `timeout` is a limit in seconds for the command, or None.
+
+    `build` is the argv of a build step, already wrapped by the environment like `command`; the host
+    helper runs it first, in the same directory, and a failing build fails the job before `command`
+    starts (empty: no build). `stata_log` is the log a Stata batch run writes, relative to the working
+    directory: the helper appends it to the job's stdout and fails a job whose log holds an `r(N);` line
+    (None: no such check).
     """
 
     command: Command
@@ -166,6 +172,8 @@ class JobSpec:
     code_dir: str | None = None
     artifacts: tuple[tuple[str, str], ...] = ()
     timeout: float | None = None
+    build: tuple[str, ...] = ()
+    stata_log: str | None = None
 
 
 @dataclass(frozen=True)

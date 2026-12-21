@@ -41,6 +41,28 @@ DEFAULT_GRACE = 10.0
 STREAMS = {"stdout": "stdout.log", "stderr": "stderr.log"}
 
 
+def with_setup(argv, setup) -> list[str]:
+    """`argv`, behind the setup lines when there are any (`bash -c 'set -e; SETUP; exec "$@"'`)."""
+    argv = list(argv)
+    if not setup:
+        return argv
+    return ["bash", "-c", "set -e\n" + "\n".join(setup) + '\nexec "$@"', "acadus", *argv]
+
+
+def job_options(job: JobSpec) -> list[str]:
+    """The helper options that come from the job itself: artifacts, the time limit, the build, and the Stata log check."""
+    out: list[str] = []
+    for art_id, path in job.artifacts:
+        out += ["--artifact", f"{art_id}={path}"]
+    if job.timeout:
+        out += ["--timeout", f"{job.timeout:g}"]
+    if job.build:
+        out += ["--build", json.dumps(with_setup(job.build, job.setup))]
+    if job.stata_log:
+        out += ["--stata-log", job.stata_log]
+    return out
+
+
 class DirectScheduler:
     kind: ClassVar[str] = "direct"
     api_version: ClassVar[int] = API_VERSION
@@ -104,10 +126,7 @@ class DirectScheduler:
         run_dir = job.run_dir
         code_dir = job.code_dir or run_dir
         cwd = posixpath.join(code_dir, job.command.cwd) if job.command.cwd else code_dir
-        argv = list(job.command.argv)
-        if job.setup:
-            script = "set -e\n" + "\n".join(job.setup) + '\nexec "$@"'
-            argv = ["bash", "-c", script, "acadus", *argv]
+        argv = with_setup(job.command.argv, job.setup)
         remote = self.host.kind != "local"
         path = HostPath if remote else str
         try:
@@ -118,11 +137,7 @@ class DirectScheduler:
             python = self.helper_python_exe()
             launch = [python, path(posixpath.join(run_dir, HELPER_NAME)), "--run-dir", path(run_dir), "--cwd", path(cwd), "--root", path(code_dir),
                       "--grace", f"{self.grace:g}", "--detach"]
-            for art_id, path in job.artifacts:
-                launch += ["--artifact", f"{art_id}={path}"]
-            if job.timeout:
-                launch += ["--timeout", f"{job.timeout:g}"]
-            launch += ["--", *argv]
+            launch += [*job_options(job), "--", *argv]
             res = self.host.run(launch, env=job.command.env, timeout=60)
         except HostError as e:
             raise JobError(f"cannot start the job: {e}") from e
