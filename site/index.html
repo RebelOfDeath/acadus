@@ -52,6 +52,24 @@
     </div>
   </section>
 
+  <section class="demo" id="demo" aria-label="Acadus in use">
+    <div class="win" role="img" aria-label="An editor with the training script or the paper source, the compiled PDF, and the Acadus panel. The scenes below show a result going stale, being regenerated, a sentence being reworded, and the bibliography being checked.">
+      <div class="win-bar"><span class="win-file" data-file></span><span class="win-pdf">main.pdf</span><span class="win-side">Acadus</span></div>
+      <div class="win-body">
+        <div class="pane code" data-code></div>
+        <div class="pane pdf"><div class="page" data-page></div></div>
+        <div class="pane side" data-side></div>
+      </div>
+    </div>
+    <div class="demo-tabs" role="tablist" aria-label="Scenes">
+      <button role="tab" aria-selected="true" data-scene="0"><span class="n">1</span>A result goes stale<i></i></button>
+      <button role="tab" aria-selected="false" data-scene="1" tabindex="-1"><span class="n">2</span>Regenerate it<i></i></button>
+      <button role="tab" aria-selected="false" data-scene="2" tabindex="-1"><span class="n">3</span>Review the sentence<i></i></button>
+      <button role="tab" aria-selected="false" data-scene="3" tabindex="-1"><span class="n">4</span>Check the citations<i></i></button>
+    </div>
+    <p class="demo-cap" aria-live="polite" data-cap></p>
+  </section>
+
   <section class="vision" id="loop" aria-label="The research loop">
     <h2 class="section-title">The research loop</h2>
     <p class="section-lede">Each stage passes its output to the next. Building, running, and analysing can each change the idea, and a finished paper usually leads to a new question.</p>
