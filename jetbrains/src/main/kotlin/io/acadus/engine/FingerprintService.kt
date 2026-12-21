@@ -245,7 +245,7 @@ class FingerprintService(private val project: Project) {
         return value
     }
 
-    /** P5: dispatch on selector prefix — $.  → JSON, csv: → CSV. */
+    /** P5: dispatch on selector prefix: `$.` reads JSON, `csv:` reads CSV. */
     private fun extractValue(content: String, selector: String): String? = when {
         selector.startsWith("csv:") -> CsvSelector.extract(content, selector)
         else -> JsonSelector.extract(content, selector)
