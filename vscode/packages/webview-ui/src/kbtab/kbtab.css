@@ -11,6 +11,10 @@
   background: var(--vscode-editor-background);
 }
 
+.kbtab__toolbar .acadus-icon-button {
+  white-space: nowrap;
+}
+
 .kbtab__name {
   display: inline-flex;
   align-items: center;
