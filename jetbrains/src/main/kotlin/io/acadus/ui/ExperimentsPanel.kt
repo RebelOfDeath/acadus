@@ -111,9 +111,34 @@ class ExperimentsPanel(private val project: Project, private val parent: Disposa
     }
     private val mainCard = JPanel(BorderLayout())
 
+    /**
+     * acadus-exp is the runner and cannot be found: what to do, and nothing else. The tab used to show its
+     * disabled toolbar and the error as one line cut off at both edges of the empty list.
+     */
+    private val missingCard = com.intellij.ui.dsl.builder.panel {
+        row { label("acadus-exp is not installed").bold() }
+        row {
+            text(
+                "Experiments run through acadus-exp, the runner this project is set to. Install it with uv, or switch " +
+                    "this project to the built-in runner, which runs Python scripts on this machine and has no experiments.",
+                maxLineLength = com.intellij.ui.dsl.builder.MAX_LINE_LENGTH_WORD_WRAP
+            )
+        }
+        row {
+            button("Install acadus-exp") { AcadusNotifications.installAcadusExp(project) }
+                .applyToComponent { putClientProperty(com.intellij.ide.ui.laf.darcula.ui.DarculaButtonUI.DEFAULT_STYLE_KEY, true) }
+            link("Use the built-in runner") {
+                AcadusNotifications.useBuiltInRunner(project)
+                reload()
+            }
+            link("Check again") { reload() }
+        }
+    }.withBorder(JBUI.Borders.empty(12))
+
     init {
         add(noteCard, NOTE)
         add(mainCard, MAIN)
+        add(missingCard, MISSING)
         listTable.columnModel.getColumn(4).cellRenderer = ProgressRenderer()
         val textRenderer = object : ColoredTableCellRenderer() {
             override fun customizeCellRenderer(table: JTable, value: Any?, selected: Boolean, hasFocus: Boolean, row: Int, column: Int) {
@@ -294,6 +319,10 @@ class ExperimentsPanel(private val project: Project, private val parent: Disposa
         if (AcadusRunnerSettings.getInstance(project).runner() != RunnerKind.ACADUS_EXP) return
         val keep = selectedId()
         ApplicationManager.getApplication().executeOnPooledThread {
+            if (io.acadus.adapters.exp.AcadusExpCli.resolve(project) == null) {
+                SwingUtilities.invokeLater { if (!project.isDisposed) (layout as CardLayout).show(this, MISSING) }
+                return@executeOnPooledThread
+            }
             val answer = service.list()
             SwingUtilities.invokeLater {
                 if (project.isDisposed) return@invokeLater
@@ -367,6 +396,7 @@ class ExperimentsPanel(private val project: Project, private val parent: Disposa
     companion object {
         private const val NOTE = "note"
         private const val MAIN = "main"
+        private const val MISSING = "missing"
 
         fun stateIcon(state: String?): javax.swing.Icon = when (state) {
             "running" -> AllIcons.Process.Step_passive
