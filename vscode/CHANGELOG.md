@@ -25,6 +25,7 @@ All notable changes to the extension are listed here. The format follows
 
 ### Fixed
 
+- The MCP server no longer raises an unhandled EPIPE error when it refuses a request body above the size limit while the client is still sending it.
 - Overleaf sync no longer loses data in three cases that the 0.1.0 notes warned about.
   - A binary file that changed on both sides is no longer read as text. The conflict is reported without content, the local file stays as it is, the Overleaf bytes are saved next to it as `<name>.overleaf.<ext>`, and the review asks to keep the local file or take the Overleaf one as a whole. While it is undecided nothing is pushed, and a decision writes the exact bytes of the chosen side.
   - A push no longer deletes files that exist on Overleaf and were pulled. When the sync root is wider than the manuscript folder (a values file or figure outside it), Overleaf files outside the manuscript folder are now part of the synced set, and a change of the sync root makes the next sync compare without a base, so nothing is deleted by a root change. A file the user deleted locally after a sync is still removed on Overleaf.

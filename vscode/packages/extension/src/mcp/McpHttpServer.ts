@@ -125,7 +125,10 @@ export async function startMcpHttpServer(
 
   const reply = (res: http.ServerResponse, status: number, code: number, message: string): void => {
     if (res.headersSent) return;
-    res.writeHead(status, { 'content-type': 'application/json' });
+    // The client may already be gone, or still sending a body this server stopped reading (413): writing
+    // then fails with EPIPE or ECONNRESET, which would otherwise be an unhandled 'error' event.
+    res.on('error', (error) => log(`MCP reply ${status} not delivered: ${error.message}`));
+    res.writeHead(status, { 'content-type': 'application/json', connection: 'close' });
     res.end(JSON.stringify({ jsonrpc: '2.0', error: { code, message }, id: null }));
   };
 
