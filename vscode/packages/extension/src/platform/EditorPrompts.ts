@@ -169,8 +169,7 @@ export class EditorPrompts implements Prompts {
       const incoming = `${options.proposed}\n`;
       const result = await this.reviewer({
         title: options.title,
-        summary:
-          'Acadus proposes this wording because numbers in the sentence changed. Accept the change and apply it, or discard it to keep the current text.',
+        summary: 'Acadus proposes this wording because numbers in the sentence changed.',
         files: [{ path: options.path ?? 'text.tex', current: `${options.original}\n`, incoming }],
         applyLabel: approve,
         discardLabel: reject,

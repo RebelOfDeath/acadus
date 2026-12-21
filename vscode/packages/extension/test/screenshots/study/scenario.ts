@@ -56,8 +56,8 @@ class StudyWindow implements WindowPort {
         : request.severity === 'warning'
           ? vscode.window.showWarningMessage
           : vscode.window.showInformationMessage;
-    void show(request.message, ...request.buttons.map((b) => b.title));
-    return Promise.resolve(undefined);
+    // The real answer: a toast stays open until it is answered or closed, as in the shipped extension.
+    return Promise.resolve(show(request.message, ...request.buttons.map((b) => b.title)));
   }
   showQuickPick(request: QuickPickRequest): Promise<readonly number[] | undefined> {
     void log('quickPick', request);
@@ -110,10 +110,17 @@ async function iris(): Promise<void> {
   await cmd('workbench.view.extension.acadus');
   await shot('sidebar-first');
 
-  await safely('regenerate', async () => {
-    await cmd('acadus.regenerateAllStale');
-    await sleep(3000);
-  });
+  // Regenerating proposes a rewrite, which opens in the review editor and waits for a decision.
+  void cmd('acadus.regenerateAllStale');
+  await sleep(8000);
+  await shot('rewrite-review');
+  for (let i = 0; i < 8; i += 1) {
+    await cmd('acadus.review.acceptHunk').then(undefined, () => undefined);
+    await sleep(250);
+  }
+  await cmd('acadus.review.apply').then(undefined, () => undefined);
+  await sleep(3000);
+  await cmd('workbench.action.closeAllEditors');
   await shot('after-regenerate');
   await cmd('notifications.clearAll');
 
@@ -173,10 +180,8 @@ async function iris(): Promise<void> {
   await shot('trajectory', 3000);
   await cmd('workbench.action.closeAllEditors');
 
-  await safely('compile', async () => {
-    await cmd('acadus.compile');
-    await sleep(8000);
-  });
+  void cmd('acadus.compile');
+  await sleep(8000);
   await shot('compile');
   await safely('pdf', async () => {
     await cmd('acadus.openPdfPreview');
@@ -190,10 +195,8 @@ async function iris(): Promise<void> {
     path.join(root.fsPath, 'scripts', 'train.py'),
     'import sys\nprint("loading data")\nraise SystemExit("could not read data/iris.csv")\n',
   );
-  await safely('failed run', async () => {
-    await cmd('acadus.regenerateAllStale');
-    await sleep(5000);
-  });
+  void cmd('acadus.regenerateAllStale');
+  await sleep(6000);
   await shot('run-failed');
   await focus('acadus.runs');
   await shot('runs-failed');
@@ -221,16 +224,12 @@ async function missing(): Promise<void> {
   await sleep(4000);
   await cmd('workbench.view.extension.acadus');
   await shot('missing-first-open');
-  await safely('regenerate', async () => {
-    await cmd('acadus.regenerateAllStale');
-    await sleep(4000);
-  });
+  void cmd('acadus.regenerateAllStale');
+  await sleep(5000);
   await shot('missing-exp');
   await cmd('notifications.clearAll');
-  await safely('compile', async () => {
-    await cmd('acadus.compile');
-    await sleep(4000);
-  });
+  void cmd('acadus.compile');
+  await sleep(5000);
   await shot('missing-latex');
   await focus('acadus.overview');
   await shot('missing-overview');
