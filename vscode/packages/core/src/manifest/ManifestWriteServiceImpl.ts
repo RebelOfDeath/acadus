@@ -9,6 +9,7 @@ import {
 } from '../contracts/services';
 import type { JsonObject } from '../model/json';
 import type { ArtifactDecl, Producer } from '../model/provenance';
+import { producerIdOfScript, runBlockForScript } from '../languages/scriptLanguages';
 import { MANIFEST } from './ArtifactManifestParser';
 import { YAML_PARSE_OPTIONS, YAML_STRING_OPTIONS } from './yamlValues';
 
@@ -131,8 +132,7 @@ export class ManifestWriteServiceImpl implements ManifestWriteService {
       const problems: string[] = [];
       const loaded = await this.load();
       const doc = loaded.doc;
-      const stem = script.slice(script.lastIndexOf('/') + 1);
-      const producerId = request.producerId ?? (stem.endsWith('.py') ? stem.slice(0, -3) : stem);
+      const producerId = request.producerId ?? producerIdOfScript(script);
       const producers = this.listAt(doc, doc.contents as Mapping, 'producers');
       const existing = this.findProducer(doc, producers, producerId);
 
@@ -144,12 +144,17 @@ export class ManifestWriteServiceImpl implements ManifestWriteService {
         this.listAt(doc, existing, 'artifacts').add(node);
         created = false;
       } else {
-        const producer: Record<string, unknown> = { id: producerId, script };
+        // An R, Julia, MATLAB/Octave or Stata script is a `run:` block (manifest version 2); Python stays `script:`.
+        const run = this.runBlockFor(script, null);
+        const producer: Record<string, unknown> = run
+          ? { id: producerId, run }
+          : { id: producerId, script };
         if (extraInputs.length > 0) producer['inputs'] = [...extraInputs];
         const producerNode = doc.createNode(producer) as Mapping;
         producerNode.set('artifacts', doc.createNode([]));
         seqAt(producerNode, 'artifacts').add(node);
         producers.add(producerNode);
+        if (run) this.raiseVersion(doc.contents as Mapping);
         created = true;
       }
 
@@ -180,8 +185,11 @@ export class ManifestWriteServiceImpl implements ManifestWriteService {
         return { producerId: producer.id, artifactId: firstId, created: false, problems };
       }
 
-      const map: Record<string, unknown> = { id: producer.id, script: producer.script };
-      if (producer.interpreter !== 'project') map['interpreter'] = producer.interpreter;
+      const run = this.runBlockFor(producer.script, producer.run ?? null, producer.interpreter);
+      const map: Record<string, unknown> = run
+        ? { id: producer.id, run }
+        : { id: producer.id, script: producer.script };
+      if (!run && producer.interpreter !== 'project') map['interpreter'] = producer.interpreter;
       if (producer.inputs.length > 0) map['inputs'] = [...producer.inputs];
       const producerNode = doc.createNode(map) as Mapping;
       // The ids are made unique against the manifest as it stands, before this producer is added.
@@ -193,6 +201,7 @@ export class ManifestWriteServiceImpl implements ManifestWriteService {
       const list = seqAt(producerNode, 'artifacts');
       for (const node of artifactNodes) list.add(node);
       producers.add(producerNode);
+      if (run) this.raiseVersion(doc.contents as Mapping);
 
       await this.save(loaded);
       await this.rebuild();
@@ -286,6 +295,30 @@ export class ManifestWriteServiceImpl implements ManifestWriteService {
   }
 
   // --- Internals ---
+
+  /**
+   * The `run:` block of a new producer: the one the producer carries, else the block for the script's extension
+   * (`acadus.languages.mPreference` decides MATLAB or Octave for `.m`). `null` for a Python script, which keeps
+   * `script:`. A custom interpreter goes into the block.
+   */
+  private runBlockFor(
+    script: string,
+    given: JsonObject | null,
+    interpreter?: string,
+  ): JsonObject | null {
+    const run =
+      given ??
+      runBlockForScript(
+        script,
+        this.workspace.platform.settings.get('acadus.languages.mPreference'),
+      );
+    if (run === null) return null;
+    return interpreter !== undefined &&
+      interpreter !== 'project' &&
+      run['interpreter'] === undefined
+      ? { ...run, interpreter }
+      : run;
+  }
 
   private serialized<T>(work: () => Promise<T>): Promise<T> {
     const next = this.queue.then(work, work);

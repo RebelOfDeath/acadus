@@ -2,6 +2,8 @@ import path from 'node:path';
 import { ManifestWriteServiceKey, ProvenanceGraphServiceKey } from '../contracts/services';
 import type { ManifestWriteOutcome } from '../contracts/services';
 import type { AcadusWorkspace } from '../contracts/workspace';
+import { detectScriptArtifacts } from '../languages/LineArtifactDetector';
+import { producerIdOfScript, scriptLanguageOf } from '../languages/scriptLanguages';
 import { PythonArtifactHeuristicsKey } from '../python/PythonArtifactHeuristics';
 import type { ArtifactDecl, ArtifactKind, Producer } from '../model/provenance';
 import { bindingSnippet } from '../staleness/messages';
@@ -52,11 +54,8 @@ function nonBlank(value: string | null | undefined): string | null {
   return value === null || value === undefined || value.trim() === '' ? null : value;
 }
 
-/** The part of a project-relative path after the last `/`, without a `.py` suffix. Kotlin: `substringAfterLast('/').removeSuffix(".py")`. */
-function defaultProducerId(script: string): string {
-  const name = script.slice(script.lastIndexOf('/') + 1);
-  return name.endsWith('.py') ? name.slice(0, -3) : name;
-}
+/** The part of a project-relative path after the last `/`, without the extension of a script language (`.py`, `.R`, `.jl`, `.m`, `.do`). */
+const defaultProducerId = producerIdOfScript;
 
 /**
  * Writes to `.acadus/manifest.yaml` the way Declare Artifact and Register Producer do. Kotlin: `ManifestOps`
@@ -75,8 +74,12 @@ export class ManifestOps {
     if ((await fs.stat(file).catch(() => undefined))?.type !== 'file') {
       toolError(`Script '${script}' does not exist.`);
     }
-    if (path.extname(file) !== '.py') {
-      toolError(`Output detection only understands Python scripts; '${script}' is not a .py file.`);
+    const isPython = path.extname(file) === '.py';
+    const language = isPython ? null : scriptLanguageOf(file);
+    if (!isPython && language === null) {
+      toolError(
+        `Output detection understands Python (.py), R (.R, .r), Julia (.jl), MATLAB and Octave (.m) and Stata (.do) scripts; '${script}' is none of those.`,
+      );
     }
     let source: string;
     try {
@@ -84,9 +87,10 @@ export class ManifestOps {
     } catch {
       return toolError(`Script '${script}' is not a text file.`);
     }
-    const candidates = await this.workspace
-      .get(PythonArtifactHeuristicsKey)
-      .candidatesInFile(source);
+    const candidates =
+      language === null
+        ? await this.workspace.get(PythonArtifactHeuristicsKey).candidatesInFile(source)
+        : detectScriptArtifacts(language, source);
     const seen = new Set<string>();
     const artifacts: DetectedArtifact[] = [];
     for (const candidate of candidates) {

@@ -39,13 +39,13 @@ describe('ManifestOps (AGT-41)', () => {
     expect(found.artifacts[0]).toMatchObject({ suggestedId: 'fig_fig', kind: 'figure', line: 4 });
   });
 
-  it('detect errors for a missing file, a non-Python file and paths outside the project', async () => {
+  it('detect errors for a missing file, an unknown file type and paths outside the project', async () => {
     const p = project();
     expect((await p.call('acadus_detect_artifacts', { script: 'nope.py' })).text).toBe(
       "Script 'nope.py' does not exist.",
     );
     expect((await p.call('acadus_detect_artifacts', { script: 'notes.txt' })).text).toBe(
-      "Output detection only understands Python scripts; 'notes.txt' is not a .py file.",
+      "Output detection understands Python (.py), R (.R, .r), Julia (.jl), MATLAB and Octave (.m) and Stata (.do) scripts; 'notes.txt' is none of those.",
     );
     expect((await p.call('acadus_detect_artifacts', { script: '../outside.py' })).text).toBe(
       "Path '../outside.py' is outside the project directory.",
@@ -173,6 +173,88 @@ describe('ManifestOps (AGT-41)', () => {
     expect(report.addedArtifactIds).toEqual(['fig_fig', 'metrics']);
     const producer = p.workspace.get(ProvenanceGraphServiceKey).graph().producers[0]!;
     expect(producer.interpreter).toBe('project');
+  });
+
+  describe('scripts in R, Julia, MATLAB/Octave and Stata', () => {
+    const files = {
+      'analysis/fit.R':
+        '# ggsave("out/old.png")\nggsave("out/fit.png")\nwrite.csv(res, "out/res.csv")\n',
+      'analysis/sim.jl': 'savefig("out/sim.pdf")\n',
+      'analysis/run.m': "saveas(gcf, 'out/run.png');\n",
+      'analysis/tab.do': 'esttab using "out/tab.tex", replace\n',
+    };
+    const manifestOf = (p: ReturnType<typeof project>) =>
+      p.platform.fs.readText('/project/.acadus/manifest.yaml');
+
+    it('acadus_detect_artifacts reads each language', async () => {
+      const p = project(files);
+      const found = async (script: string) =>
+        ((await p.call('acadus_detect_artifacts', { script })).json as { artifacts: any[] })
+          .artifacts;
+      expect(await found('analysis/fit.R')).toEqual([
+        { suggestedId: 'fig_fit', kind: 'figure', path: 'out/fit.png', line: 2 },
+        { suggestedId: 'res', kind: 'value', path: 'out/res.csv', line: 3 },
+      ]);
+      expect((await found('analysis/sim.jl'))[0]).toMatchObject({ path: 'out/sim.pdf' });
+      expect((await found('analysis/run.m'))[0]).toMatchObject({ path: 'out/run.png' });
+      expect((await found('analysis/tab.do'))[0]).toMatchObject({
+        path: 'out/tab.tex',
+        kind: 'value',
+      });
+    });
+
+    it('acadus_register_producer writes a run block of the matching kind and raises the version', async () => {
+      const p = project(files);
+      for (const script of ['analysis/fit.R', 'analysis/sim.jl', 'analysis/tab.do']) {
+        const outcome = await p.call('acadus_register_producer', { script });
+        expect(outcome.isError, outcome.text).toBe(false);
+      }
+      const text = await manifestOf(p);
+      expect(text).toContain('version: 2');
+      expect(text).toContain('run:\n      kind: r\n      script: analysis/fit.R');
+      expect(text).toContain('kind: julia');
+      expect(text).toContain('kind: stata');
+      expect(text).not.toMatch(/^ {4}script:/m);
+      const graph = p.workspace.get(ProvenanceGraphServiceKey).graph();
+      expect(graph.producers.map((q) => [q.id, q.script])).toEqual([
+        ['fit', 'analysis/fit.R'],
+        ['sim', 'analysis/sim.jl'],
+        ['tab', 'analysis/tab.do'],
+      ]);
+      expect(p.workspace.get(ProvenanceGraphServiceKey).problems()).toEqual([]);
+    });
+
+    it('a .m script is MATLAB, or Octave when acadus.languages.mPreference says so', async () => {
+      const p = project(files);
+      await p.call('acadus_register_producer', { script: 'analysis/run.m' });
+      expect(await manifestOf(p)).toContain('kind: matlab');
+      const q = project(files);
+      await q.platform.settings.update('acadus.languages.mPreference', 'octave', 'workspace');
+      await q.call('acadus_register_producer', { script: 'analysis/run.m' });
+      expect(await manifestOf(q)).toContain('kind: octave');
+    });
+
+    it('acadus_declare_artifact on a new producer writes the run block too', async () => {
+      const p = project(files);
+      const outcome = await p.call('acadus_declare_artifact', {
+        script: 'analysis/sim.jl',
+        artifactId: 'fig_sim',
+        kind: 'figure',
+        path: 'out/sim.pdf',
+      });
+      expect(outcome.isError, outcome.text).toBe(false);
+      expect(await manifestOf(p)).toContain('kind: julia');
+    });
+
+    it('a custom interpreter goes into the run block', async () => {
+      const p = project(files);
+      await p.call('acadus_register_producer', {
+        script: 'analysis/fit.R',
+        interpreter: '/opt/R/bin/Rscript',
+      });
+      const producer = p.workspace.get(ProvenanceGraphServiceKey).graph().producers[0]!;
+      expect(producer.interpreter).toBe('/opt/R/bin/Rscript');
+    });
   });
 
   it('register errors when nothing is detected and passes explicit artifacts, inputs and interpreter', async () => {
