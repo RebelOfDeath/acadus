@@ -1,0 +1,624 @@
+[
+  {
+    "name": "r ggsave positional",
+    "language": "r",
+    "source": "ggsave(\"out/fig.png\")\n",
+    "expected": [
+      {
+        "path": "out/fig.png",
+        "kind": "figure"
+      }
+    ]
+  },
+  {
+    "name": "r ggsave with plot",
+    "language": "r",
+    "source": "ggsave(\"out/fig.pdf\", plot = p, width = 4)\n",
+    "expected": [
+      {
+        "path": "out/fig.pdf",
+        "kind": "figure"
+      }
+    ]
+  },
+  {
+    "name": "r ggsave filename keyword",
+    "language": "r",
+    "source": "ggsave(filename = \"out/fig.svg\", plot = p)\n",
+    "expected": [
+      {
+        "path": "out/fig.svg",
+        "kind": "figure"
+      }
+    ]
+  },
+  {
+    "name": "r ggsave namespaced",
+    "language": "r",
+    "source": "ggplot2::ggsave(\"out/fig.eps\")\n",
+    "expected": [
+      {
+        "path": "out/fig.eps",
+        "kind": "figure"
+      }
+    ]
+  },
+  {
+    "name": "r pdf",
+    "language": "r",
+    "source": "pdf(\"out/plot.pdf\", width = 6)\n",
+    "expected": [
+      {
+        "path": "out/plot.pdf",
+        "kind": "figure"
+      }
+    ]
+  },
+  {
+    "name": "r png",
+    "language": "r",
+    "source": "png(\"out/plot.png\")\n",
+    "expected": [
+      {
+        "path": "out/plot.png",
+        "kind": "figure"
+      }
+    ]
+  },
+  {
+    "name": "r svg",
+    "language": "r",
+    "source": "svg(\"out/plot.svg\")\n",
+    "expected": [
+      {
+        "path": "out/plot.svg",
+        "kind": "figure"
+      }
+    ]
+  },
+  {
+    "name": "r write.csv",
+    "language": "r",
+    "source": "write.csv(results, \"out/results.csv\", row.names = FALSE)\n",
+    "expected": [
+      {
+        "path": "out/results.csv",
+        "kind": "value"
+      }
+    ]
+  },
+  {
+    "name": "r write.csv nested first argument",
+    "language": "r",
+    "source": "write.csv(head(df, 10), \"out/head.csv\")\n",
+    "expected": [
+      {
+        "path": "out/head.csv",
+        "kind": "value"
+      }
+    ]
+  },
+  {
+    "name": "r write_csv",
+    "language": "r",
+    "source": "write_csv(results, \"out/r.csv\")\n",
+    "expected": [
+      {
+        "path": "out/r.csv",
+        "kind": "value"
+      }
+    ]
+  },
+  {
+    "name": "r readr::write_csv",
+    "language": "r",
+    "source": "readr::write_csv(results, \"out/r2.csv\")\n",
+    "expected": [
+      {
+        "path": "out/r2.csv",
+        "kind": "value"
+      }
+    ]
+  },
+  {
+    "name": "r jsonlite::write_json",
+    "language": "r",
+    "source": "jsonlite::write_json(metrics, \"out/metrics.json\", auto_unbox = TRUE)\n",
+    "expected": [
+      {
+        "path": "out/metrics.json",
+        "kind": "value"
+      }
+    ]
+  },
+  {
+    "name": "r write_json",
+    "language": "r",
+    "source": "write_json(metrics, \"out/m2.json\")\n",
+    "expected": [
+      {
+        "path": "out/m2.json",
+        "kind": "value"
+      }
+    ]
+  },
+  {
+    "name": "r writeLines",
+    "language": "r",
+    "source": "writeLines(sprintf(\"%.3f\", acc), \"out/acc.txt\")\n",
+    "expected": [
+      {
+        "path": "out/acc.txt",
+        "kind": "value"
+      }
+    ]
+  },
+  {
+    "name": "r single quotes",
+    "language": "r",
+    "source": "write.csv(df, 'out/single.csv')\n",
+    "expected": [
+      {
+        "path": "out/single.csv",
+        "kind": "value"
+      }
+    ]
+  },
+  {
+    "name": "r tex value",
+    "language": "r",
+    "source": "writeLines(tab, \"out/table.tex\")\n",
+    "expected": [
+      {
+        "path": "out/table.tex",
+        "kind": "value"
+      }
+    ]
+  },
+  {
+    "name": "r two calls on one line and several lines",
+    "language": "r",
+    "source": "png(\"a.png\"); plot(x); dev.off()\nwrite.csv(x, \"b.csv\")\n",
+    "expected": [
+      {
+        "path": "a.png",
+        "kind": "figure"
+      },
+      {
+        "path": "b.csv",
+        "kind": "value"
+      }
+    ]
+  },
+  {
+    "name": "r comment line is not detected",
+    "language": "r",
+    "source": "# ggsave(\"out/old.png\")\nwrite.csv(x, \"out/new.csv\") # also write_csv(x, \"out/gone.csv\")\n",
+    "expected": [
+      {
+        "path": "out/new.csv",
+        "kind": "value"
+      }
+    ]
+  },
+  {
+    "name": "r hash inside string is not a comment",
+    "language": "r",
+    "source": "ggsave(\"out/fig#1.png\")\n",
+    "expected": [
+      {
+        "path": "out/fig#1.png",
+        "kind": "figure"
+      }
+    ]
+  },
+  {
+    "name": "r non-literal paths",
+    "language": "r",
+    "source": "ggsave(paste0(\"out/\", name, \".png\"))\nwrite.csv(df, file.path(\"out\", \"x.csv\"))\nwrite.csv(df, path)\npng(fname)\n",
+    "expected": []
+  },
+  {
+    "name": "r unknown extension",
+    "language": "r",
+    "source": "write.csv(df, \"out/data.xlsx\")\nggsave(\"out/plot\")\n",
+    "expected": []
+  },
+  {
+    "name": "r other function names",
+    "language": "r",
+    "source": "saveRDS(df, \"out/x.csv\")\nmy.write.csv(df, \"out/y.csv\")\n",
+    "expected": []
+  },
+  {
+    "name": "julia savefig one argument",
+    "language": "julia",
+    "source": "savefig(\"out/fig.png\")\n",
+    "expected": [
+      {
+        "path": "out/fig.png",
+        "kind": "figure"
+      }
+    ]
+  },
+  {
+    "name": "julia savefig with figure",
+    "language": "julia",
+    "source": "savefig(p, \"out/fig.pdf\")\n",
+    "expected": [
+      {
+        "path": "out/fig.pdf",
+        "kind": "figure"
+      }
+    ]
+  },
+  {
+    "name": "julia save",
+    "language": "julia",
+    "source": "save(\"out/fig.svg\", fig)\n",
+    "expected": [
+      {
+        "path": "out/fig.svg",
+        "kind": "figure"
+      }
+    ]
+  },
+  {
+    "name": "julia CSV.write",
+    "language": "julia",
+    "source": "CSV.write(\"out/res.csv\", df)\n",
+    "expected": [
+      {
+        "path": "out/res.csv",
+        "kind": "value"
+      }
+    ]
+  },
+  {
+    "name": "julia JSON.print",
+    "language": "julia",
+    "source": "JSON.print(\"out/m.json\", d)\n",
+    "expected": [
+      {
+        "path": "out/m.json",
+        "kind": "value"
+      }
+    ]
+  },
+  {
+    "name": "julia JSON3.write",
+    "language": "julia",
+    "source": "JSON3.write(\"out/m3.json\", d)\n",
+    "expected": [
+      {
+        "path": "out/m3.json",
+        "kind": "value"
+      }
+    ]
+  },
+  {
+    "name": "julia open for writing",
+    "language": "julia",
+    "source": "open(\"out/log.txt\", \"w\") do io\n    println(io, x)\nend\n",
+    "expected": [
+      {
+        "path": "out/log.txt",
+        "kind": "value"
+      }
+    ]
+  },
+  {
+    "name": "julia open for reading is not detected",
+    "language": "julia",
+    "source": "open(\"data/in.csv\", \"r\") do io\nend\nopen(\"data/in2.csv\") do io\nend\n",
+    "expected": []
+  },
+  {
+    "name": "julia comment",
+    "language": "julia",
+    "source": "# savefig(\"out/old.png\")\nCSV.write(\"out/new.csv\", df)  # CSV.write(\"out/gone.csv\", df)\n",
+    "expected": [
+      {
+        "path": "out/new.csv",
+        "kind": "value"
+      }
+    ]
+  },
+  {
+    "name": "julia non-literal paths",
+    "language": "julia",
+    "source": "savefig(joinpath(\"out\", \"a.png\"))\nCSV.write(path, df)\n",
+    "expected": []
+  },
+  {
+    "name": "julia other function names",
+    "language": "julia",
+    "source": "Plots.savefig(\"out/x.png\")\nsave_figure(\"out/y.png\")\n",
+    "expected": []
+  },
+  {
+    "name": "matlab saveas",
+    "language": "matlab",
+    "source": "saveas(fig, 'out/fig.png');\n",
+    "expected": [
+      {
+        "path": "out/fig.png",
+        "kind": "figure"
+      }
+    ]
+  },
+  {
+    "name": "matlab saveas double quotes",
+    "language": "matlab",
+    "source": "saveas(gcf, \"out/fig.pdf\")\n",
+    "expected": [
+      {
+        "path": "out/fig.pdf",
+        "kind": "figure"
+      }
+    ]
+  },
+  {
+    "name": "matlab exportgraphics",
+    "language": "matlab",
+    "source": "exportgraphics(ax, 'out/ax.png', 'Resolution', 300);\n",
+    "expected": [
+      {
+        "path": "out/ax.png",
+        "kind": "figure"
+      }
+    ]
+  },
+  {
+    "name": "matlab print with figure",
+    "language": "matlab",
+    "source": "print(fig, 'out/p.png', '-dpng');\n",
+    "expected": [
+      {
+        "path": "out/p.png",
+        "kind": "figure"
+      }
+    ]
+  },
+  {
+    "name": "matlab print without figure",
+    "language": "matlab",
+    "source": "print('out/q.eps', '-depsc');\n",
+    "expected": [
+      {
+        "path": "out/q.eps",
+        "kind": "figure"
+      }
+    ]
+  },
+  {
+    "name": "matlab writetable",
+    "language": "matlab",
+    "source": "writetable(T, 'out/t.csv');\n",
+    "expected": [
+      {
+        "path": "out/t.csv",
+        "kind": "value"
+      }
+    ]
+  },
+  {
+    "name": "matlab writematrix",
+    "language": "matlab",
+    "source": "writematrix(M, 'out/m.txt');\n",
+    "expected": [
+      {
+        "path": "out/m.txt",
+        "kind": "value"
+      }
+    ]
+  },
+  {
+    "name": "matlab fopen for writing",
+    "language": "matlab",
+    "source": "fid = fopen('out/res.json', 'w');\nfprintf(fid, '%s', jsonencode(s));\nfclose(fid);\n",
+    "expected": [
+      {
+        "path": "out/res.json",
+        "kind": "value"
+      }
+    ]
+  },
+  {
+    "name": "matlab fopen for reading is not detected",
+    "language": "matlab",
+    "source": "fid = fopen('data/in.csv', 'r');\n",
+    "expected": []
+  },
+  {
+    "name": "matlab comment",
+    "language": "matlab",
+    "source": "% saveas(fig, 'out/old.png')\nwritetable(T, 'out/new.csv'); % writetable(T, 'out/gone.csv')\n",
+    "expected": [
+      {
+        "path": "out/new.csv",
+        "kind": "value"
+      }
+    ]
+  },
+  {
+    "name": "matlab percent inside string is not a comment",
+    "language": "matlab",
+    "source": "saveas(fig, 'out/100%.png');\n",
+    "expected": [
+      {
+        "path": "out/100%.png",
+        "kind": "figure"
+      }
+    ]
+  },
+  {
+    "name": "matlab transpose before a comment",
+    "language": "matlab",
+    "source": "x = a'; % saveas(fig, 'out/gone.png')\nwritematrix(x', 'out/xt.csv');\n",
+    "expected": [
+      {
+        "path": "out/xt.csv",
+        "kind": "value"
+      }
+    ]
+  },
+  {
+    "name": "matlab non-literal paths",
+    "language": "matlab",
+    "source": "saveas(fig, fullfile('out', 'a.png'));\nwritetable(T, path);\nsaveas(fig, [dir 'b.png']);\n",
+    "expected": []
+  },
+  {
+    "name": "stata graph export quoted",
+    "language": "stata",
+    "source": "graph export \"out/fig.png\", replace\n",
+    "expected": [
+      {
+        "path": "out/fig.png",
+        "kind": "figure"
+      }
+    ]
+  },
+  {
+    "name": "stata graph export bare",
+    "language": "stata",
+    "source": "graph export out/fig.pdf, replace\n",
+    "expected": [
+      {
+        "path": "out/fig.pdf",
+        "kind": "figure"
+      }
+    ]
+  },
+  {
+    "name": "stata graph export after quietly",
+    "language": "stata",
+    "source": "quietly graph export \"out/fig2.svg\", as(svg) replace\n",
+    "expected": [
+      {
+        "path": "out/fig2.svg",
+        "kind": "figure"
+      }
+    ]
+  },
+  {
+    "name": "stata export delimited",
+    "language": "stata",
+    "source": "export delimited using \"out/data.csv\", replace\n",
+    "expected": [
+      {
+        "path": "out/data.csv",
+        "kind": "value"
+      }
+    ]
+  },
+  {
+    "name": "stata export delimited with varlist",
+    "language": "stata",
+    "source": "export delimited price mpg using \"out/pm.csv\", replace\n",
+    "expected": [
+      {
+        "path": "out/pm.csv",
+        "kind": "value"
+      }
+    ]
+  },
+  {
+    "name": "stata outsheet",
+    "language": "stata",
+    "source": "outsheet using \"out/old.csv\", comma replace\n",
+    "expected": [
+      {
+        "path": "out/old.csv",
+        "kind": "value"
+      }
+    ]
+  },
+  {
+    "name": "stata esttab",
+    "language": "stata",
+    "source": "esttab m1 m2 using \"out/table.tex\", replace\n",
+    "expected": [
+      {
+        "path": "out/table.tex",
+        "kind": "value"
+      }
+    ]
+  },
+  {
+    "name": "stata esttab without models",
+    "language": "stata",
+    "source": "esttab using \"out/t2.tex\", replace\n",
+    "expected": [
+      {
+        "path": "out/t2.tex",
+        "kind": "value"
+      }
+    ]
+  },
+  {
+    "name": "stata putexcel set with csv path",
+    "language": "stata",
+    "source": "putexcel set \"out/book.csv\", replace\n",
+    "expected": [
+      {
+        "path": "out/book.csv",
+        "kind": "value"
+      }
+    ]
+  },
+  {
+    "name": "stata star comment line",
+    "language": "stata",
+    "source": "* graph export \"out/old.png\"\n   * export delimited using \"out/old.csv\"\ngraph export \"out/new.png\"\n",
+    "expected": [
+      {
+        "path": "out/new.png",
+        "kind": "figure"
+      }
+    ]
+  },
+  {
+    "name": "stata double slash comment",
+    "language": "stata",
+    "source": "graph export \"out/a.png\" // graph export \"out/gone.png\"\n// esttab using \"out/gone.tex\"\n",
+    "expected": [
+      {
+        "path": "out/a.png",
+        "kind": "figure"
+      }
+    ]
+  },
+  {
+    "name": "stata macro paths are not literal",
+    "language": "stata",
+    "source": "graph export \"$out/fig.png\", replace\nexport delimited using \"`dir'/data.csv\", replace\n",
+    "expected": []
+  },
+  {
+    "name": "stata unknown extension",
+    "language": "stata",
+    "source": "putexcel set \"out/book.xlsx\", replace\nexport excel using \"out/x.xlsx\"\n",
+    "expected": []
+  },
+  {
+    "name": "crlf line endings and document order",
+    "language": "r",
+    "source": "png(\"a.png\")\r\nwrite.csv(x, \"b.csv\")\r\nggsave(\"c.pdf\")\r\n",
+    "expected": [
+      {
+        "path": "a.png",
+        "kind": "figure"
+      },
+      {
+        "path": "b.csv",
+        "kind": "value"
+      },
+      {
+        "path": "c.pdf",
+        "kind": "figure"
+      }
+    ]
+  }
+]
