@@ -93,3 +93,59 @@ export function buildIssues(snapshot: ProjectSnapshot): Issue[] {
   }
   return issues;
 }
+
+/**
+ * Several stale artifacts of one producer, shown as one row with the artifacts below it. It carries
+ * `producerId`, so a command that takes a producer accepts the row as its argument.
+ */
+export interface IssueGroup {
+  readonly kind: 'group';
+  readonly id: string;
+  readonly producerId: string;
+  readonly label: string;
+  readonly description: string;
+  readonly issues: readonly Issue[];
+}
+
+/** A top-level row of the Issues view. An issue row is the {@link Issue} itself, so menus get its ids. */
+export type IssueRow = Issue | IssueGroup;
+
+/**
+ * The top level of the Issues view: the stale artifacts of a producer that has two or more are folded into one
+ * row named for the producer (one edited script makes every result of it stale, and a row per result repeats
+ * the same cause). Every other issue keeps its own row, in the order of {@link buildIssues}; a group takes the
+ * place of its first artifact.
+ */
+export function groupIssues(issues: readonly Issue[]): IssueRow[] {
+  const staleBy = new Map<string, Issue[]>();
+  for (const issue of issues) {
+    if (issue.kind !== 'stale' || !issue.producerId) continue;
+    const list = staleBy.get(issue.producerId) ?? [];
+    list.push(issue);
+    staleBy.set(issue.producerId, list);
+  }
+  const rows: IssueRow[] = [];
+  const placed = new Set<string>();
+  for (const issue of issues) {
+    const producerId = issue.kind === 'stale' ? issue.producerId : undefined;
+    const members = producerId ? staleBy.get(producerId) : undefined;
+    if (!producerId || !members || members.length < 2) {
+      rows.push(issue);
+      continue;
+    }
+    if (placed.has(producerId)) continue;
+    placed.add(producerId);
+    const reasons = [...new Set(members.map((member) => member.description))];
+    const count = `${members.length} results stale`;
+    rows.push({
+      kind: 'group',
+      id: `stale-group:${producerId}`,
+      producerId,
+      label: producerId,
+      description:
+        reasons.length === 1 && reasons[0] ? `${count}, ${reasons[0].toLowerCase()}` : count,
+      issues: members,
+    });
+  }
+  return rows;
+}
