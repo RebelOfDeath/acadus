@@ -156,7 +156,7 @@ To run the extension while developing, open the folder in VS Code, run `npm inst
 
 `.github/workflows/vscode.yml` at the repository root runs on pull requests and on pushes to `main` that touch `vscode/`, `spec/` or the workflow file. One ubuntu job installs the workspace and runs lint, typecheck, build, the unit tests, the opt-in tool tests and the generated-file check. The extension tests in a real VS Code do not run in CI. Run them before a release: `xvfb-run -a npm run test:integration` on Linux, `npm run test:integration` on macOS and Windows.
 
-`.github/workflows/release.yml` runs when a tag `v<version>` is pushed, for every Acadus package. It checks that the tag matches the version of every package (`scripts/check-versions.py`), builds the VSIX with the lint, typecheck, unit and extension tests, attaches it to a GitHub release, and publishes it to the VS Code Marketplace when the secret `VSCE_PAT` is set and to Open VSX when `OVSX_PAT` is set.
+`.github/workflows/release.yml` runs when a tag `v<version>` is pushed, for every Acadus package. It checks that the tag matches the version of every package (`scripts/check-versions.py`), builds the VSIX with the lint, typecheck, unit and extension tests, attaches it to a GitHub release, and publishes it to the VS Code Marketplace through trusted publishing when the repository variable `VSCODE_TRUSTED_PUBLISHING` is `true` and to Open VSX when `OVSX_PAT` is set.
 
 ## Documentation
 
