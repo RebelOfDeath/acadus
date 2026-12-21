@@ -127,6 +127,7 @@ marker path.sig { fill: var(--signal); }
 .loopmap .new { stroke: var(--signal); stroke-width: 3; }
 .loopmap .note { font: 600 15px/1 var(--f-display); font-stretch: var(--w-wide); fill: var(--ink-2); text-anchor: start; paint-order: stroke; stroke: var(--paper); stroke-width: 8px; }
 .loopmap .note.signal { fill: var(--signal-ink); text-anchor: middle; }
+.loopmap .row text, .loopmap .note { transform-box: fill-box; }
 
 /* Stage illustrations inside the ring */
 .ill { opacity: 0; transform: scale(.94); transform-origin: 200px 196px; transition: opacity .45s ease, transform .6s cubic-bezier(.2,.7,.1,1); }
