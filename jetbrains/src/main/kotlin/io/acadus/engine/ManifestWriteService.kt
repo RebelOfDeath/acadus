@@ -9,6 +9,7 @@ import com.intellij.openapi.vfs.LocalFileSystem
 import io.acadus.model.ArtifactDecl
 import io.acadus.model.ArtifactKind
 import io.acadus.model.Producer
+import io.acadus.settings.AcadusProjectSettings
 import org.yaml.snakeyaml.DumperOptions
 import org.yaml.snakeyaml.Yaml
 import java.io.File
@@ -53,7 +54,7 @@ open class ManifestWriteService(private val project: Project) {
         val problems = mutableListOf<String>()
         val doc = loadOrCreate()
 
-        val resolvedProducerId = producerId ?: script.substringAfterLast('/').removeSuffix(".py")
+        val resolvedProducerId = producerId ?: ScriptLanguage.producerIdFor(script)
         val producers = listAt(doc, "producers")
 
         @Suppress("UNCHECKED_CAST")
@@ -69,10 +70,8 @@ open class ManifestWriteService(private val project: Project) {
             artifacts.add(artifactMap)
             created = false
         } else {
-            val producerMap = mutableMapOf<String, Any>(
-                "id" to resolvedProducerId,
-                "script" to script
-            )
+            val producerMap = mutableMapOf<String, Any>("id" to resolvedProducerId)
+            putScript(doc, producerMap, script, "project")
             if (extraInputs.isNotEmpty()) {
                 producerMap["inputs"] = extraInputs.toMutableList<Any>()
             }
@@ -86,6 +85,27 @@ open class ManifestWriteService(private val project: Project) {
 
         return WriteOutcome(resolvedProducerId, uniqueArtifactId, created, problems)
     }
+
+    /**
+     * Writes how [producerMap] runs [script]. A Python script is `script:` (and `interpreter:`, when it is
+     * not the project's), as before. A script in another language gets the `run:` block of its kind, which
+     * needs manifest version 2, so the manifest is raised to 2 (version 2 is a superset).
+     */
+    private fun putScript(doc: MutableMap<String, Any>, producerMap: MutableMap<String, Any>, script: String, interpreter: String) {
+        val language = ScriptLanguage.forPath(script, mPreference())
+        if (language == null || !language.needsRunBlock) {
+            producerMap["script"] = script
+            if (interpreter != "project") producerMap["interpreter"] = interpreter
+            return
+        }
+        doc["version"] = 2
+        val run = mutableMapOf<String, Any>("kind" to language.runKind, "script" to script)
+        if (interpreter != "project") run["interpreter"] = interpreter
+        producerMap["run"] = run
+    }
+
+    private fun mPreference(): String =
+        runCatching { AcadusProjectSettings.getInstance(project).languagesMPreference() }.getOrDefault(ScriptLanguage.M_MATLAB)
 
     /** Registers a whole producer (id, script, interpreter, inputs, artifacts). */
     fun registerProducer(producer: Producer): WriteOutcome {
@@ -109,8 +129,8 @@ open class ManifestWriteService(private val project: Project) {
             return WriteOutcome(producer.id, producer.artifacts.firstOrNull()?.id ?: "", false, problems)
         }
 
-        val producerMap = mutableMapOf<String, Any>("id" to producer.id, "script" to producer.script)
-        if (producer.interpreter != "project") producerMap["interpreter"] = producer.interpreter
+        val producerMap = mutableMapOf<String, Any>("id" to producer.id)
+        putScript(doc, producerMap, producer.script, producer.interpreter)
         if (producer.inputs.isNotEmpty()) producerMap["inputs"] = producer.inputs.toMutableList<Any>()
         producerMap["artifacts"] = producer.artifacts.map { artifact ->
             val uniqueId = ensureUniqueArtifactId(doc, artifact.id, producer.id, problems)

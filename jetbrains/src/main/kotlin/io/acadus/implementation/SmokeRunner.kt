@@ -56,7 +56,7 @@ class RunnerSmokeRunner(private val project: Project) : SmokeRunner {
 
     private fun builtIn(worktree: File, producer: Producer, smoke: SmokeConfig, indicator: ProgressIndicator): SmokeResult {
         if (!producer.runsOnBuiltIn) {
-            return SmokeResult(false, null, "The built-in runner runs Python scripts only, and '${producer.id}' runs a ${producer.runKind} command. Select acadus-exp as the runner in Settings > Tools > Acadus.")
+            return SmokeResult(false, null, producer.builtInRefusal())
         }
         if (smoke.params.isNotEmpty()) {
             return SmokeResult(false, null, "The built-in runner does not take parameters, and the plan's smoke configuration has ${smoke.params.keys.joinToString(", ")}. Select acadus-exp as the runner in Settings > Tools > Acadus, or remove the parameters from the plan.")

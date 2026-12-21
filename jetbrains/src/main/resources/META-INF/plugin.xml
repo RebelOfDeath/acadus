@@ -8,13 +8,18 @@
         It tracks which scripts produce which figures and numbers, marks them stale when the code or data
         changes, regenerates them, writes them into the LaTeX source, and proposes prose rewrites for you
         to review.</p>
+        <p>Works in IntelliJ-based IDEs (IntelliJ IDEA, PyCharm, CLion, RustRover and others). The Python plugin is
+        optional. Scripts in Python, R, Julia, MATLAB or Octave, and Stata can produce results; the built-in runner
+        runs Python and acadus-exp runs the rest.</p>
         <p>Documentation: <a href="https://acadus.io/docs/">acadus.io/docs</a>.
         Source code and issues: <a href="https://github.com/RebelOfDeath/acadus">github.com/RebelOfDeath/acadus</a>.
         Released under the Apache License 2.0.</p>
     ]]></description>
 
     <depends>com.intellij.modules.platform</depends>
-    <depends>com.intellij.modules.python</depends>
+    <!-- Optional: the Python-aware parts (output detection in Python files, the Python SDK of a module) load
+         only when the Python plugin is installed (PyCharm, DataSpell, or the plugin in another IDE). -->
+    <depends optional="true" config-file="acadus-python.xml">com.intellij.modules.python</depends>
     <depends>Git4Idea</depends>
     <depends>com.intellij.modules.json</depends>
     <depends optional="true" config-file="acadus-texify.xml">nl.rubensten.texifyidea</depends>
@@ -28,6 +33,8 @@
     <extensionPoints>
         <!-- Runs agent jobs (completions or tool loops). Callers submit jobs to AgentService, never to an engine. -->
         <extensionPoint name="agentEngine" interface="io.acadus.agents.AgentEngine" dynamic="true"/>
+        <!-- What Acadus takes from the Python plugin. The one implementation is in acadus-python.xml. -->
+        <extensionPoint name="pythonSupport" interface="io.acadus.engine.PythonSupport" dynamic="true"/>
     </extensionPoints>
 
     <extensions defaultExtensionNs="io.acadus">
@@ -121,15 +128,6 @@
         <listener class="io.acadus.startup.AutoRegenOnSaveListener"
                   topic="com.intellij.openapi.fileEditor.FileDocumentManagerListener"/>
     </applicationListeners>
-
-    <extensions defaultExtensionNs="com.intellij">
-
-        <intentionAction>
-            <language>Python</language>
-            <className>io.acadus.intention.DeclareArtifactIntention</className>
-            <category>Acadus</category>
-        </intentionAction>
-    </extensions>
 
     <actions>
         <!-- Tools > Acadus: every Acadus action in one place, by area. Actions that need a

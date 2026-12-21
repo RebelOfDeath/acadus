@@ -1,4 +1,4 @@
-# Acadus for PyCharm
+# Acadus for JetBrains IDEs
 
 [![Build](https://github.com/RebelOfDeath/acadus/actions/workflows/jetbrains.yml/badge.svg)](https://github.com/RebelOfDeath/acadus/actions/workflows/jetbrains.yml)
 [![License](https://img.shields.io/badge/license-Apache%202.0-blue)](LICENSE)
@@ -9,12 +9,16 @@ change, reruns the script, writes the new value into the LaTeX source, and propo
 sentence around it for you to approve. Every figure and number traces back to the code, data, and
 commit behind it.
 
-This is the PyCharm plugin of [Acadus](https://github.com/RebelOfDeath/acadus). The same project
+This is the JetBrains plugin of [Acadus](https://github.com/RebelOfDeath/acadus). The same project
 has a VS Code extension, a Claude Code plugin, and a command line tool.
 
 ## Install
 
-Acadus needs PyCharm Professional 2025.3 to 2026.2.
+The plugin installs in IntelliJ-based IDEs on the 2025.3 to 2026.3 builds: IntelliJ IDEA, PyCharm, CLion,
+RustRover, GoLand, WebStorm, DataSpell, RubyMine and PhpStorm. Its compatibility with IntelliJ IDEA, PyCharm,
+CLion and RustRover is checked with the Plugin Verifier. The Python plugin is optional. Without it, Acadus
+does not read Python code (the Declare as artifact intention, and output detection in Python scripts), and
+everything else works.
 
 - From JetBrains Marketplace: **Settings > Plugins > Marketplace**, search for "Acadus", then
   restart the IDE.
@@ -29,7 +33,9 @@ A TeX distribution with `latexmk` compiles the PDF. The Claude Code CLI powers p
 
 1. **Tools > Acadus > Initialize Research Project...** creates `.acadus/`, the folders, and a
    manuscript.
-2. Right-click a Python script and choose **Acadus > Register as Producer**.
+2. Right-click a script and choose **Acadus > Register as Producer**. It reads Python (with the Python plugin),
+   R, Julia, MATLAB or Octave, and Stata scripts. The built-in runner runs Python; the other languages run
+   through acadus-exp.
 3. Bind its outputs in the manuscript with `\acadusvalue{acc}` or a `% acadus:figure id=...` comment.
 4. Change the script, run **Regenerate All Stale Artifacts**, approve the rewrite, and compile.
 
@@ -43,10 +49,11 @@ opens it, and F1 in the Acadus tool window opens the page for what you are looki
 ## Build from source
 
 ```sh
-./gradlew runIde         # PyCharm with the plugin, in a sandbox
+./gradlew runIde         # PyCharm Professional with the plugin, in a sandbox
 ./gradlew check          # all tests and checks
 ./gradlew buildPlugin    # the plugin ZIP in build/distributions/
-./gradlew verifyPlugin   # compatibility across the supported IDE builds
+./gradlew verifyPlugin   # compatibility with IntelliJ IDEA, PyCharm, CLion and RustRover
+./gradlew testWithoutPython   # tests that run in IntelliJ IDEA, which has no Python plugin
 ```
 
 Run these from the `jetbrains/` folder of the repository. See the

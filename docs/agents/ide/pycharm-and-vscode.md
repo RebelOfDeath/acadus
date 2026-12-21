@@ -73,7 +73,7 @@ A version 1 fingerprint (recorded by PyCharm) contains the PyCharm interpreter's
 | Compile from the banner and notifications only | **Acadus: Compile Manuscript** is also a command, and LaTeX errors with a line go to the Problems panel |
 | The Welcome wizard at first run, the **New Project** wizard | The **Get Started** walkthrough (**Acadus: Get Started**) and welcome content in the Acadus view when a folder has no project. Initialize runs in the open folder |
 | Settings page **Settings > Tools > Acadus** with Apply | The Settings editor, saved at once. Buttons such as Test connection, Validate, Check and Download / Install are commands |
-| Python interpreter from the IDE's SDK | The Python extension's selection for the folder, or `.venv` or `venv` in the project |
+| Python interpreter from the IDE's Python SDK, else `.venv` or `venv` in the project, else `python3` or `python` on `PATH` | The Python extension's selection for the folder, or `.venv` or `venv` in the project |
 | Help button opens the documentation | `Acadus: Open Acadus Documentation` and `Acadus: Open Documentation for This View` |
 
 ### Formatting keys

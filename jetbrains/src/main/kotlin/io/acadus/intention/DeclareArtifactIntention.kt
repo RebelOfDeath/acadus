@@ -8,14 +8,15 @@ import com.intellij.openapi.editor.Editor
 import com.intellij.openapi.project.Project
 import com.intellij.psi.PsiElement
 import io.acadus.engine.ManifestWriteService
-import io.acadus.engine.PythonArtifactHeuristics
+import io.acadus.engine.PythonSupport
 import io.acadus.model.ArtifactKind
 import io.acadus.ui.DeclareArtifactDialog
 import java.awt.datatransfer.StringSelection
 
 /**
  * Alt+Enter intention on a Python call that produces a file artifact (A1).
- * Detected by name-based heuristics — no index resolution, Dumb-mode safe.
+ * Detected by name-based heuristics (no index resolution, safe in dumb mode). Registered in
+ * `acadus-python.xml`, so it exists only with the Python plugin.
  */
 class DeclareArtifactIntention : PsiElementBaseIntentionAction() {
 
@@ -25,11 +26,11 @@ class DeclareArtifactIntention : PsiElementBaseIntentionAction() {
 
     override fun isAvailable(project: Project, editor: Editor?, element: PsiElement): Boolean {
         if (element.containingFile?.virtualFile?.extension != "py") return false
-        return PythonArtifactHeuristics.candidateAt(element) != null
+        return PythonSupport.find()?.candidateAt(element) != null
     }
 
     override fun invoke(project: Project, editor: Editor?, element: PsiElement) {
-        val candidate = PythonArtifactHeuristics.candidateAt(element) ?: return
+        val candidate = PythonSupport.find()?.candidateAt(element) ?: return
         val scriptPath = element.containingFile?.virtualFile?.let { vf ->
             val base = project.basePath ?: ""
             if (vf.path.startsWith(base)) vf.path.removePrefix(base).removePrefix("/") else vf.path

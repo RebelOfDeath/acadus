@@ -3,18 +3,15 @@ package io.acadus.mcp
 import com.intellij.mcpserver.McpToolset
 import com.intellij.mcpserver.annotations.McpDescription
 import com.intellij.mcpserver.annotations.McpTool
-import com.intellij.openapi.application.ReadAction
 import com.intellij.openapi.components.service
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.vfs.LocalFileSystem
-import com.intellij.psi.PsiDocumentManager
-import com.intellij.psi.PsiManager
 import io.acadus.engine.ManifestWriteService
 import io.acadus.engine.ProvenanceGraphService
-import io.acadus.engine.PythonArtifactHeuristics
+import io.acadus.engine.ScriptLanguage
+import io.acadus.engine.ScriptOutputs
 import io.acadus.model.ArtifactDecl
 import io.acadus.model.Producer
-import com.jetbrains.python.psi.PyFile
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -49,19 +46,14 @@ internal class ManifestOps(private val project: Project) {
     fun detectArtifacts(script: String): DetectedArtifacts {
         val file = project.resolveInProject(script)
         if (!file.isFile) toolError("Script '$script' does not exist.")
-        if (file.extension != "py") toolError("Output detection only understands Python scripts; '$script' is not a .py file.")
         val vf = LocalFileSystem.getInstance().refreshAndFindFileByIoFile(file) ?: toolError("Script '$script' is not visible to the IDE.")
-        val detected = ReadAction.compute<List<DetectedArtifact>, Exception> {
-            val pyFile = PsiManager.getInstance(project).findFile(vf) as? PyFile ?: return@compute emptyList()
-            val document = PsiDocumentManager.getInstance(project).getDocument(pyFile)
-            PythonArtifactHeuristics.candidatesInFile(pyFile).map { candidate ->
-                DetectedArtifact(
-                    suggestedId = candidate.suggestedId,
-                    kind = candidate.kind.wireName(),
-                    path = candidate.path,
-                    line = document?.getLineNumber(candidate.callElement.textOffset)?.plus(1)
-                )
-            }
+        val language = ScriptOutputs.languageOf(project, vf)
+            ?: toolError("Output detection understands Python (.py), R (.R, .r), Julia (.jl), MATLAB and Octave (.m) and Stata (.do) scripts; '$script' is none of those.")
+        if (!ScriptOutputs.supports(language)) {
+            toolError("Output detection for Python scripts needs the Python plugin, which this IDE does not have. Declare the artifacts explicitly (id, kind, path).")
+        }
+        val detected = ScriptOutputs.detect(project, vf).map { candidate ->
+            DetectedArtifact(candidate.suggestedId, candidate.kind.wireName(), candidate.path, candidate.line)
         }
         return DetectedArtifacts(project.relativize(file), detected.distinctBy { it.path })
     }
@@ -75,7 +67,7 @@ internal class ManifestOps(private val project: Project) {
         project.requireAcadusProject()
         val scriptPath = existingScript(script)
         val decl = artifact.toDecl()
-        val before = artifactIdsOf(producerId ?: scriptPath.substringAfterLast('/').removeSuffix(".py"))
+        val before = artifactIdsOf(producerId ?: ScriptLanguage.producerIdFor(scriptPath))
         val outcome = project.service<ManifestWriteService>().declareArtifact(scriptPath, producerId, decl, extraInputs)
         return report(outcome, before)
     }
@@ -94,7 +86,7 @@ internal class ManifestOps(private val project: Project) {
         if (decls.isEmpty()) {
             toolError("No outputs were detected in '$scriptPath'. Pass the artifacts explicitly (id, kind, path, and a selector for values).")
         }
-        val id = producerId?.takeIf { it.isNotBlank() } ?: scriptPath.substringAfterLast('/').removeSuffix(".py")
+        val id = producerId?.takeIf { it.isNotBlank() } ?: ScriptLanguage.producerIdFor(scriptPath)
         val before = artifactIdsOf(id)
         val producer = Producer(
             id = id,
@@ -140,12 +132,13 @@ class AcadusManifestToolset : McpToolset {
 
     @McpTool(name = "acadus_detect_artifacts")
     @McpDescription(
-        "Scans a Python script for calls that write outputs (savefig, to_csv, json.dump and similar " +
-        "with a relative path literal) and suggests artifact ids and kinds, as Register Producer does. " +
+        "Scans a script for calls that write outputs and suggests artifact ids and kinds, as Register " +
+        "Producer does. Understands Python (savefig, to_csv, json.dump and similar; needs the Python plugin), " +
+        "R (.R), Julia (.jl), MATLAB or Octave (.m) and Stata (.do), for calls with a file name in quotes. " +
         "Detection is name-based: review the suggestions before registering them."
     )
     suspend fun detectArtifacts(
-        @McpDescription("Project-relative path of the Python script.") script: String
+        @McpDescription("Project-relative path of the script.") script: String
     ): DetectedArtifacts = acadusCall { ManifestOps(it).detectArtifacts(script) }
 
     @McpTool(name = "acadus_declare_artifact")
@@ -180,6 +173,6 @@ class AcadusManifestToolset : McpToolset {
         @McpDescription("Producer id; defaults to the script's file name without extension.") producerId: String? = null,
         @McpDescription("Artifacts to declare; omit to use the detected outputs.") artifacts: List<ArtifactSpec>? = null,
         @McpDescription("Input files or globs whose changes make the artifacts stale.") inputs: List<String> = emptyList(),
-        @McpDescription("Interpreter path; omit to use the project's Python SDK.") interpreter: String? = null
+        @McpDescription("Interpreter path; omit to use the project's Python SDK, or the language's default.") interpreter: String? = null
     ): ManifestWriteReport = acadusCall { ManifestOps(it).registerProducer(script, producerId, artifacts, inputs, interpreter) }
 }

@@ -5,14 +5,14 @@ description: Requirements, installation, project initialization, the first regen
 section: IDE plugins
 ---
 
-Acadus ships as a PyCharm plugin (Kotlin, IntelliJ Platform) and as a VS Code extension (TypeScript). Both read and write the same project files, so a project can be opened in either IDE. This page takes a project from installation to a regenerated value and a compiled PDF. Where the two IDEs differ, the page names both. The differences in general are collected in [PyCharm and VS Code](pycharm-and-vscode.md).
+Acadus ships as a plugin for JetBrains IDEs (Kotlin, IntelliJ Platform) and as a VS Code extension (TypeScript). This reference calls the plugin "PyCharm" where the page compares the two IDEs, but it installs in any IntelliJ-based IDE. Both read and write the same project files, so a project can be opened in either IDE. This page takes a project from installation to a regenerated value and a compiled PDF. Where the two IDEs differ, the page names both. The differences in general are collected in [PyCharm and VS Code](pycharm-and-vscode.md).
 
 ## Requirements
 
 | Need | PyCharm | VS Code | Used for |
 |---|---|---|---|
-| IDE | PyCharm Professional 2025.3 to 2026.3 (builds 253 to 263.*) | VS Code 1.101 or later, with a folder on disk (local, or remote over SSH, WSL or a container) | Everything |
-| Python interpreter | The project interpreter of the IDE | The Python extension's (`ms-python.python`) selection for the folder, else `.venv` or `venv` in the project. The extension is optional | Running producers |
+| IDE | An IntelliJ-based IDE, 2025.3 to 2026.3 (builds 253 to 263.*): IntelliJ IDEA, PyCharm, CLion, RustRover, GoLand, WebStorm, DataSpell, RubyMine or PhpStorm. The plugin is checked against IntelliJ IDEA, PyCharm, CLion and RustRover | VS Code 1.101 or later, with a folder on disk (local, or remote over SSH, WSL or a container) | Everything |
+| Python interpreter | The Python project interpreter of the IDE (with the Python plugin), else `.venv` or `venv` in the project, else `python3` or `python` on `PATH` | The Python extension's (`ms-python.python`) selection for the folder, else `.venv` or `venv` in the project. The extension is optional | Running producers |
 | Git | Required (the plugin depends on the bundled Git plugin) | Required | The commit recorded for each result, Overleaf sync |
 | TeX distribution | TeX Live 2022 or later, MacTeX or MiKTeX, with `latexmk` and `synctex` | Same | Compiling, PDF preview, SyncTeX |
 | Claude Code CLI (`claude`), logged in | Optional | Optional | Prose rewrites, template migration (the `claude-cli` agent engine) |
@@ -32,9 +32,11 @@ Acadus is not published on JetBrains Marketplace or the VS Code Marketplace. Eac
 ### PyCharm
 
 1. Download `Acadus-<version>.zip`.
-2. Open **Settings > Plugins**, click the gear icon, choose **Install Plugin from Disk...**, select the ZIP and restart PyCharm.
+2. Open **Settings > Plugins**, click the gear icon, choose **Install Plugin from Disk...**, select the ZIP and restart the IDE.
 
 To build it yourself, run `./gradlew buildPlugin` in `jetbrains/` and install `build/distributions/Acadus-<version>.zip` the same way. The plugin id is `io.acadus`.
+
+The Python plugin is optional. Without it (IntelliJ IDEA Community or Ultimate without the Python plugin, CLion, RustRover) everything works except what reads Python code: the **Declare as artifact** intention in Python files, detection of outputs in Python scripts (Register Producer and `acadus_detect_artifacts`) and the module-level Python SDK. Register Producer reads scripts in R (`.R`), Julia (`.jl`), MATLAB or Octave (`.m`) and Stata (`.do`) from their text, in every IDE, and writes the matching `run:` block. The project setting `acadus.languages.mPreference` (**Settings > Tools > Acadus > Languages**, `matlab` by default or `octave`) decides which kind a `.m` file gets. The built-in runner runs Python only, so these producers run through acadus-exp.
 
 The first time the plugin runs after installation, the **Welcome to Acadus** wizard (once per IDE installation, a **Skip Setup** button cancels it) sets the defaults every new project starts from: the AI rewrite backend (Claude Code CLI, HTTP endpoint or none, with the Claude CLI path and model, or the endpoint, model and API key), the LaTeX engine with **Validate** and **Download / Install**, and an optional account-level Overleaf git token. Each default can be overridden per project later in **Settings > Tools > Acadus** (see [Settings](settings.md)).
 

@@ -66,7 +66,10 @@ class AcadusProjectSettings(private val project: Project) :
         // The org server this project signs in to, for a server connection and for subscribing
         // the personal knowledge base to shared ones. The token is in PasswordSafe, by address.
         var knowledgeBaseServerUrl: String = "",
-        var knowledgeBaseServerSlug: String = ""
+        var knowledgeBaseServerSlug: String = "",
+        // The run kind Register Producer writes for a .m script: "matlab" (the default) or "octave".
+        // Called acadus.languages.mPreference in the VS Code extension.
+        var languagesMPreference: String = "matlab"
     )
 
     private var myState = State()
@@ -113,6 +116,9 @@ class AcadusProjectSettings(private val project: Project) :
         val dir = java.io.File(base, myState.manuscriptRoot.trim().ifBlank { "paper/" })
         return io.acadus.engine.PaperTemplate.detect(dir)?.id ?: recorded
     }
+
+    /** `matlab` or `octave`: what a `.m` script is read as. Any other stored value reads as `matlab`. */
+    fun languagesMPreference(): String = if (myState.languagesMPreference.trim().equals("octave", ignoreCase = true)) "octave" else "matlab"
 
     companion object {
         const val DEFAULT_GENERATED_VALUES_PATH = "acadus-values.tex"

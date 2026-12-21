@@ -13,7 +13,7 @@ import javax.swing.JComponent
 import javax.swing.table.AbstractTableModel
 
 /**
- * Dialog showing detected artifact candidates for a Python script (A2).
+ * Dialog showing detected artifact candidates for a script (A2).
  * The user checks the ones to include, edits ids/kinds, and clicks OK.
  */
 class RegisterProducerDialog(
@@ -22,7 +22,7 @@ class RegisterProducerDialog(
     candidates: List<ArtifactCandidate>
 ) : DialogWrapper(project, true) {
 
-    var producerId: String = scriptPath.substringAfterLast('/').removeSuffix(".py")
+    var producerId: String = io.acadus.engine.ScriptLanguage.producerIdFor(scriptPath)
 
     private val rows: MutableList<Row> = candidates.map { c ->
         Row(selected = true, id = c.suggestedId, kind = c.kind, path = c.path, selector = "", format = "")

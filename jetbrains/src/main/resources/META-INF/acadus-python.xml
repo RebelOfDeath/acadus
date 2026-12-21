@@ -1,0 +1,17 @@
+<idea-plugin>
+    <!-- Loaded only when the Python plugin (com.intellij.modules.python) is installed. Every class that imports
+         com.jetbrains.python is reached from here, so none of them loads in an IDE without Python. -->
+
+    <extensions defaultExtensionNs="io.acadus">
+        <pythonSupport implementation="io.acadus.python.PythonSupportImpl"/>
+    </extensions>
+
+    <extensions defaultExtensionNs="com.intellij">
+        <!-- Alt+Enter on a call that writes a file, in a Python file -->
+        <intentionAction>
+            <language>Python</language>
+            <className>io.acadus.intention.DeclareArtifactIntention</className>
+            <category>Acadus</category>
+        </intentionAction>
+    </extensions>
+</idea-plugin>

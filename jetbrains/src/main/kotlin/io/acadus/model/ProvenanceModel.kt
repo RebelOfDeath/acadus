@@ -44,6 +44,20 @@ data class Producer(
     /** True when the built-in runner can run this producer: a Python script. */
     val runsOnBuiltIn: Boolean get() = runKind == "python" && script.isNotEmpty()
 
+    /**
+     * Why the built-in runner does not run this producer, with what to do. A script in R, Julia, MATLAB,
+     * Octave or Stata gets a message that names the language; any other kind is called a command.
+     */
+    fun builtInRefusal(): String {
+        val choose = "Select acadus-exp as the runner in Settings > Tools > Acadus."
+        val language = io.acadus.engine.ScriptLanguage.forRunKind(runKind)?.takeIf { it.needsRunBlock }
+        return if (language != null) {
+            "The built-in runner runs Python scripts only, and '$id' runs a ${language.displayName} script (kind $runKind). $choose"
+        } else {
+            "The built-in runner runs Python scripts only, and '$id' runs a $runKind command. $choose"
+        }
+    }
+
     /** What to show for what the producer runs: its script, or a short form of its command. */
     val runSummary: String get() = when {
         script.isNotEmpty() -> script

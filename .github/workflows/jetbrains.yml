@@ -1,6 +1,7 @@
 name: jetbrains
-# Builds, tests and verifies the PyCharm plugin. Plugin verification downloads several IDEs, so it
-# runs on pushes to main and by hand, not on every pull request.
+# Builds, tests and verifies the JetBrains plugin. Plugin verification downloads IntelliJ IDEA, PyCharm
+# Professional, PyCharm, CLion and RustRover (2025.3.6, listed in jetbrains/build.gradle.kts), about
+# 5 GB, so it runs on pushes to main and by hand, not on every pull request.
 on:
   push:
     branches: [main]
@@ -72,6 +73,7 @@ jobs:
     if: github.event_name != 'pull_request'
     needs: build
     runs-on: ubuntu-latest
+    timeout-minutes: 90
     steps:
       - name: Free disk space
         working-directory: .
@@ -88,8 +90,10 @@ jobs:
           cache-provider: basic
           cache-read-only: true
           build-root-directory: jetbrains
-      - name: Run the IntelliJ Plugin Verifier
+      - name: Run the IntelliJ Plugin Verifier on IntelliJ IDEA, PyCharm, CLion and RustRover
         run: scripts/gradle-retry-resolution.sh verifyPlugin
+      - name: Run the tests that need an IDE without the Python plugin (IntelliJ IDEA)
+        run: scripts/gradle-retry-resolution.sh testWithoutPython
       - name: Upload verifier reports
         if: always()
         uses: actions/upload-artifact@v4
