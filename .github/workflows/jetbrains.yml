@@ -39,12 +39,12 @@ jobs:
           sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup
           sudo docker image prune --all --force >/dev/null || true
           df -h /
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
         with:
           distribution: zulu
           java-version: 21
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@v6
         with:
           # The open-source cache provider keeps a corrupted entry clearable through the Actions cache UI.
           cache-provider: basic
@@ -56,14 +56,14 @@ jobs:
       - name: Run tests and checks
         run: scripts/gradle-retry-resolution.sh check buildPlugin
       - name: Upload the plugin
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: plugin-distribution
           path: jetbrains/build/distributions/*.zip
           if-no-files-found: error
       - name: Upload test reports
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: test-reports
           path: jetbrains/build/reports/tests
@@ -80,12 +80,12 @@ jobs:
         run: |
           sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup
           sudo docker image prune --all --force >/dev/null || true
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
         with:
           distribution: zulu
           java-version: 21
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@v6
         with:
           cache-provider: basic
           cache-read-only: true
@@ -96,7 +96,7 @@ jobs:
         run: scripts/gradle-retry-resolution.sh testWithoutPython
       - name: Upload verifier reports
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: plugin-verifier
           path: jetbrains/build/reports/pluginVerifier
