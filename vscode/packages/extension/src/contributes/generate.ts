@@ -11,13 +11,13 @@ type Json = Record<string, unknown>;
 /** Order and titles of the settings sections in the Settings editor (parity item SET-25). */
 const CONFIGURATION_SECTIONS: readonly { title: string; prefix: string; order: number }[] = [
   { title: 'Manuscript', prefix: 'acadus.manuscript.', order: 1 },
-  { title: 'Implementation', prefix: 'acadus.implementation.', order: 2 },
+  { title: 'Runner', prefix: 'acadus.runner.', order: 2 },
   { title: 'Execution', prefix: 'acadus.execution.', order: 3 },
   { title: 'Execution', prefix: 'acadus.autoRegen.', order: 3 },
-  { title: 'Runner', prefix: 'acadus.runner.', order: 4 },
+  { title: 'LaTeX', prefix: 'acadus.latex.', order: 4 },
   { title: 'AI Rewrite', prefix: 'acadus.ai.', order: 5 },
   { title: 'Agents', prefix: 'acadus.agents.', order: 6 },
-  { title: 'LaTeX', prefix: 'acadus.latex.', order: 7 },
+  { title: 'Implementation', prefix: 'acadus.implementation.', order: 7 },
   { title: 'Languages', prefix: 'acadus.languages.', order: 8 },
   { title: 'Overleaf Sync', prefix: 'acadus.overleaf.', order: 9 },
   { title: 'Zotero Library', prefix: 'acadus.zotero.', order: 10 },
@@ -25,7 +25,10 @@ const CONFIGURATION_SECTIONS: readonly { title: string; prefix: string; order: n
   { title: 'Agent Tools', prefix: 'acadus.mcp.', order: 12 },
 ];
 
-/** One configuration section per settings group, in the order of the Kotlin settings page. */
+/**
+ * One configuration section per settings group. The order is the Kotlin settings page's, except that the
+ * settings most projects need (runner, execution, LaTeX) come before the agent implementation jobs.
+ */
 function configuration(): Json[] {
   const properties = toConfigurationProperties();
   const sections = new Map<string, { title: string; order: number; properties: Json }>();

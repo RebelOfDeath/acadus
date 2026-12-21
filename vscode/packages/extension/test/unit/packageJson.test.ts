@@ -118,12 +118,12 @@ describe('generated parts of package.json', () => {
     expect(orders).toEqual([...orders].sort((a, b) => a - b));
     expect(base.configuration.map((section) => section.title)).toEqual([
       'Manuscript',
-      'Implementation',
-      'Execution',
       'Runner',
+      'Execution',
+      'LaTeX',
       'AI Rewrite',
       'Agents',
-      'LaTeX',
+      'Implementation',
       'Languages',
       'Overleaf Sync',
       'Zotero Library',
