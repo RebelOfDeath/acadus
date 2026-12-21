@@ -31,9 +31,17 @@ export function confirmationText(options: ConfirmOptions): { message: string; de
   };
 }
 
-/** A notification's text: the message and, on the next line, the detail. */
+/**
+ * A notification's text: the message, then the detail as a second sentence. A toast shows one paragraph and
+ * drops line breaks, so the two are joined with a full stop after the message (unless it already ends with
+ * punctuation) and a space.
+ */
 export function notificationText(options: { message: string; detail?: string }): string {
-  return options.detail ? `${options.message}\n${options.detail}` : options.message;
+  const detail = options.detail?.trim();
+  if (!detail) return options.message;
+  const message = options.message.trimEnd();
+  const stop = /[.!?:]$/.test(message) ? '' : '.';
+  return `${message}${stop} ${detail}`;
 }
 
 /**

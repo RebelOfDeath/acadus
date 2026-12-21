@@ -76,9 +76,11 @@ describe('text helpers', () => {
     expect(confirmationText({ title: 'T', message: '' })).toEqual({ message: 'T' });
   });
 
-  it('joins a notification message and its detail on two lines', () => {
+  it('joins a notification message and its detail as two sentences', () => {
     expect(notificationText({ message: 'a' })).toBe('a');
-    expect(notificationText({ message: 'a', detail: 'b' })).toBe('a\nb');
+    expect(notificationText({ message: 'a', detail: 'b' })).toBe('a. b');
+    expect(notificationText({ message: 'Done.', detail: 'More.' })).toBe('Done. More.');
+    expect(notificationText({ message: 'Why?', detail: ' ' })).toBe('Why?');
   });
 
   it('joins progress message and detail', () => {
@@ -236,12 +238,12 @@ describe('EditorPrompts.notify', () => {
     await prompts.notify({ level: 'error', message: 'e' });
     expect(window.messages.map((m) => [m.severity, m.modal, m.message])).toEqual([
       ['info', false, 'i'],
-      ['warning', false, 'w\nmore'],
+      ['warning', false, 'w. more'],
       ['error', false, 'e'],
     ]);
     expect(window.logs).toEqual([
       { level: 'info', message: 'i' },
-      { level: 'warn', message: 'w\nmore' },
+      { level: 'warn', message: 'w. more' },
       { level: 'error', message: 'e' },
     ]);
   });
