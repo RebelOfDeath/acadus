@@ -230,3 +230,12 @@ describe('LaTeXRewriteProtectorTest with the real AI rewrite service (ported)', 
     ).toBe('$x = 93.85$');
   });
 });
+
+describe('restore of nested spans', () => {
+  it('restores a macro inside a command that was masked after it', () => {
+    const sentence = 'We searched \\textbf{\\acadusvalue{n_configs}} configurations.';
+    const masked = LaTeXRewriteProtector.protect(sentence);
+    expect(masked.masked).toBe('We searched «P2» configurations.');
+    expect(LaTeXRewriteProtector.restore(masked.masked, masked.spans)).toBe(sentence);
+  });
+});
