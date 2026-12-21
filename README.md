@@ -41,6 +41,7 @@
   <a href="https://plugins.jetbrains.com/plugin/NUMERIC_ID"><img alt="JetBrains Marketplace" src="https://img.shields.io/jetbrains/plugin/v/NUMERIC_ID?label=PyCharm"></a> -->
   <a href="https://acadus.io/docs/install.html"><img alt="PyCharm plugin" src="https://img.shields.io/badge/PyCharm-plugin-21D789"></a>
 </p>
+
 Acadus keeps the parts of a research project from drifting apart: the papers you read, the ideas they lead to, the code and experiment runs that test those ideas, and the LaTeX manuscript that reports the results. Each number and figure in the paper is bound to the run that produced it. When an input changes, Acadus marks the affected values as stale, regenerates them on request, and proposes a rewrite of the sentence around a changed number for you to accept or reject. It works from Claude Code, VS Code and PyCharm, and everything it writes is plain files in your git repository.
 
 <p align="center">
