@@ -14,7 +14,9 @@
     ]]></description>
 
     <depends>com.intellij.modules.platform</depends>
-    <depends>com.intellij.modules.python</depends>
+    <!-- Optional: the Python-aware parts (output detection in Python files, the Python SDK of a module) load
+         only when the Python plugin is installed (PyCharm, DataSpell, or the plugin in another IDE). -->
+    <depends optional="true" config-file="acadus-python.xml">com.intellij.modules.python</depends>
     <depends>Git4Idea</depends>
     <depends>com.intellij.modules.json</depends>
     <depends optional="true" config-file="acadus-texify.xml">nl.rubensten.texifyidea</depends>
@@ -28,6 +30,8 @@
     <extensionPoints>
         <!-- Runs agent jobs (completions or tool loops). Callers submit jobs to AgentService, never to an engine. -->
         <extensionPoint name="agentEngine" interface="io.acadus.agents.AgentEngine" dynamic="true"/>
+        <!-- What Acadus takes from the Python plugin. The one implementation is in acadus-python.xml. -->
+        <extensionPoint name="pythonSupport" interface="io.acadus.engine.PythonSupport" dynamic="true"/>
     </extensionPoints>
 
     <extensions defaultExtensionNs="io.acadus">
@@ -121,15 +125,6 @@
         <listener class="io.acadus.startup.AutoRegenOnSaveListener"
                   topic="com.intellij.openapi.fileEditor.FileDocumentManagerListener"/>
     </applicationListeners>
-
-    <extensions defaultExtensionNs="com.intellij">
-
-        <intentionAction>
-            <language>Python</language>
-            <className>io.acadus.intention.DeclareArtifactIntention</className>
-            <category>Acadus</category>
-        </intentionAction>
-    </extensions>
 
     <actions>
         <!-- Tools > Acadus: every Acadus action in one place, by area. Actions that need a

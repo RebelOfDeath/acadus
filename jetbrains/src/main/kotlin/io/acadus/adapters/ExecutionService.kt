@@ -13,6 +13,7 @@ import com.intellij.openapi.projectRoots.Sdk
 import com.intellij.openapi.roots.ProjectRootManager
 import com.intellij.openapi.vfs.LocalFileSystem
 import io.acadus.engine.FingerprintService
+import io.acadus.engine.PythonSupport
 import io.acadus.model.ArtifactDecl
 import io.acadus.model.ExecutionResult
 import io.acadus.model.Producer
@@ -70,8 +71,7 @@ open class ExecutionService(private val project: Project) {
         if (!producer.runsOnBuiltIn) {
             return ExecutionResult(
                 1, "",
-                "The built-in runner runs Python scripts only, and '${producer.id}' runs a ${producer.runKind} command. " +
-                    "Select acadus-exp as the runner in Settings > Tools > Acadus.",
+                producer.builtInRefusal(),
                 0, runner = RunRecords.BUILT_IN, failureCode = "not-supported"
             )
         }
@@ -232,27 +232,43 @@ open class ExecutionService(private val project: Project) {
 
     /**
      * The interpreter a producer runs under, from project configuration alone: its declared
-     * `interpreter` path, else the Python SDK of the module holding its script, else the project
-     * SDK. Null when none is configured. Unlike [runScript], never probes PATH, so it is cheap
+     * `interpreter` path, else the Python SDK of the module holding its script (with the Python
+     * plugin), else the project SDK when it is a Python one, else `.venv` or `venv` in the project
+     * folder. Null when none is configured. Unlike [runScript], never probes PATH, so it is cheap
      * enough for staleness checks.
      */
     fun configuredInterpreter(producer: Producer): String? {
         if (producer.interpreter != "project") return producer.interpreter
 
-        // N9: Module-level Python SDK — matters in multi-module projects
+        // N9: Module-level Python SDK, which matters in multi-module projects. Only with the Python plugin.
+        val python = PythonSupport.find()
         val scriptVf = LocalFileSystem.getInstance().findFileByPath("${project.basePath}/${producer.script}")
-        if (scriptVf != null) {
+        if (python != null && scriptVf != null) {
             val module = ReadAction.compute<com.intellij.openapi.module.Module?, Exception> {
                 ModuleUtil.findModuleForFile(scriptVf, project)
             }
             if (module != null) {
-                val home = runCatching { com.jetbrains.python.sdk.PythonSdkUtil.findPythonSdk(module) }.getOrNull()?.homePath
+                val home = python.sdkHome(module)
                 if (home != null && File(home).exists()) return home
             }
         }
 
-        val sdk: Sdk? = ProjectRootManager.getInstance(project).projectSdk
-        return sdk?.homePath?.takeIf { File(it).exists() }
+        // The project SDK of an IDE without Python is usually a JDK, which does not run scripts.
+        val sdk: Sdk? = ProjectRootManager.getInstance(project).projectSdk?.takeIf { it.sdkType.name.startsWith("Python") }
+        sdk?.homePath?.takeIf { File(it).exists() }?.let { return it }
+
+        return virtualEnvInterpreter(project.basePath)
+    }
+
+    /** The interpreter in `.venv` or `venv` under [basePath], first one that exists; null when there is none. */
+    internal fun virtualEnvInterpreter(basePath: String?): String? {
+        if (basePath == null) return null
+        val windows = System.getProperty("os.name").lowercase().startsWith("windows")
+        for (folder in listOf(".venv", "venv")) {
+            val candidate = if (windows) File(basePath, "$folder/Scripts/python.exe") else File(basePath, "$folder/bin/python")
+            if (candidate.isFile) return candidate.path
+        }
+        return null
     }
 
     private fun resolveInterpreter(producer: Producer): String? {

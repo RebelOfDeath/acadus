@@ -9,6 +9,7 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
 import org.yaml.snakeyaml.Yaml
 
 class ArtifactManifestParser(private val project: Project) {
@@ -117,7 +118,7 @@ class ArtifactManifestParser(private val project: Project) {
             if (runBlock is RunBlock.Invalid) continue
 
             val script = when (runBlock) {
-                is RunBlock.Python -> runBlock.script
+                is RunBlock.Script -> runBlock.script
                 is RunBlock.Other -> ""
                 else -> (map["script"] as? String).also {
                     if (it == null) problems.add(ManifestProblem("Producer '$id' missing 'script'", sourcePath))
@@ -125,13 +126,13 @@ class ArtifactManifestParser(private val project: Project) {
             }
 
             val interpreter = when (runBlock) {
-                is RunBlock.Python -> runBlock.interpreter
+                is RunBlock.Script -> runBlock.interpreter
                 else -> (map["interpreter"] as? String) ?: "project"
             }
             val inputs = parseStringList(map["inputs"])
             val artifacts = parseArtifacts(map["artifacts"], id, sourcePath, problems) +
                 parseValuesBlock(map["values"], id, sourcePath, problems)
-            val args = if (runBlock is RunBlock.Python) runBlock.args else parseStringList(map["args"])
+            val args = if (runBlock is RunBlock.Script) runBlock.args else parseStringList(map["args"])
             @Suppress("UNCHECKED_CAST")
             val env = (map["env"] as? Map<*, *>)
                 ?.entries
@@ -142,6 +143,10 @@ class ArtifactManifestParser(private val project: Project) {
 
             val params = if (v2) parseParams(map["params"], id, sourcePath, problems) else null
             val paramsStyle = if (v2) parseParamsStyle(map["params_style"], id, sourcePath, problems) else null
+            val runKind = (runBlock as? RunBlock.Valid)?.raw?.get("kind")?.let { (it as? JsonPrimitive)?.contentOrNull }
+            if (runKind in ENV_ONLY_KINDS && (paramsStyle == "args" || paramsStyle == "both")) {
+                problems.add(ManifestProblem("Producer '$id' runs $runKind, which takes parameters as environment variables only; 'params_style: $paramsStyle' is not possible", sourcePath))
+            }
             val target = if (v2) parseTarget(map["target"], id, sourcePath, problems) else null
 
             producers.add(
@@ -357,14 +362,14 @@ class ArtifactManifestParser(private val project: Project) {
         object None : RunBlock()
         object Invalid : RunBlock()
         sealed class Valid(val raw: JsonObject) : RunBlock()
-        class Python(raw: JsonObject, val script: String, val interpreter: String, val args: List<String>) : Valid(raw)
+        class Script(raw: JsonObject, val script: String, val interpreter: String, val args: List<String>) : Valid(raw)
         class Other(raw: JsonObject) : Valid(raw)
     }
 
     /**
-     * Version 2's `run:` block (acadus-exp's `docs/agents/exp/manifest.md`). A python block gives the script,
-     * interpreter, and args the built-in runner reads; any other kind is kept as written, and only
-     * acadus-exp runs it. A block and a producer-level `script` together are reported, and the
+     * Version 2's `run:` block (acadus-exp's `docs/agents/exp/manifest.md`). A block of kind python, r, julia,
+     * matlab, octave or stata gives the script, interpreter, and args; the built-in runner runs only the python
+     * one. Any other kind is kept as written, and only acadus-exp runs it. A block and a producer-level `script` together are reported, and the
      * block wins.
      */
     private fun parseRunBlock(map: Map<*, *>, id: String, sourcePath: String, problems: MutableList<ManifestProblem>): RunBlock {
@@ -381,13 +386,13 @@ class ArtifactManifestParser(private val project: Project) {
             return RunBlock.Invalid
         }
         val raw = toJson(block) as JsonObject
-        if (kind != "python") return RunBlock.Other(raw)
+        if (kind != "python" && kind !in ScriptLanguage.INTERPRETED_KINDS) return RunBlock.Other(raw)
         val script = block["script"] as? String
         if (script == null) {
-            problems.add(ManifestProblem("'run' of kind python in producer '$id' missing 'script'", sourcePath))
+            problems.add(ManifestProblem("'run' of kind $kind in producer '$id' missing 'script'", sourcePath))
             return RunBlock.Invalid
         }
-        return RunBlock.Python(raw, script, (block["interpreter"] as? String) ?: "project", parseStringList(block["args"]))
+        return RunBlock.Script(raw, script, (block["interpreter"] as? String) ?: "project", parseStringList(block["args"]))
     }
 
     private fun parseParams(raw: Any?, id: String, sourcePath: String, problems: MutableList<ManifestProblem>): JsonObject? {
@@ -486,5 +491,8 @@ class ArtifactManifestParser(private val project: Project) {
         /** The producer keys manifest version 2 adds. */
         private val V2_KEYS = listOf("run", "params", "params_style", "target")
         private val PARAMS_STYLES = listOf("args", "env", "both")
+
+        /** Run kinds whose scripts get parameters as environment variables only. */
+        private val ENV_ONLY_KINDS = setOf("matlab", "stata")
     }
 }
