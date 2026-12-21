@@ -29,7 +29,7 @@ class PushToOverleafAction : AnAction(AcadusBundle.message("action.pushToOverlea
         object : Task.Backgroundable(project, AcadusBundle.message("action.pushToOverleaf"), true) {
             override fun run(indicator: ProgressIndicator) {
                 // push() aborts without pushing anything while conflicts remain, so re-run it after
-                // each round of user resolution — otherwise a single conflicting file would silently
+                // each round of user resolution; otherwise a single conflicting file would silently
                 // block the push forever, since the user's resolution never gets sent to the remote.
                 var result = adapter.push(indicator)
                 var attempts = 0

@@ -55,7 +55,7 @@ class LaTeXValueAnnotator : Annotator {
         )
 
         val statusMessage = if (currentValue != null) "$artifactId = $currentValue" else "$artifactId (not yet computed)"
-        // Avoid <code> tags — they render with dark background on dark themes, making text illegible.
+        // Avoid <code> tags; they render with dark background on dark themes, making text illegible.
         val tooltipHtml = if (currentValue != null) {
             "<html><b>$artifactId</b> = $currentValue<br/><small>${artifact.path}</small></html>"
         } else {

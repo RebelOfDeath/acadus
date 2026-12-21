@@ -7,7 +7,7 @@ import java.security.MessageDigest
  * Hash-based file-tree comparison shared by any feature that needs to know what changed between
  * two directory snapshots (paths are relative, so the two trees don't need to live at the same
  * absolute location). Used by template migration; [OverleafSyncAdapter][io.acadus.adapters.OverleafSyncAdapter]
- * has its own private equivalent today (`snapshotOfDir`/`sha256`) predating this — a future pass
+ * has its own private equivalent today (`snapshotOfDir`/`sha256`) predating this; a future pass
  * could have it delegate here too instead of carrying a second copy.
  */
 object DirDiffUtil {

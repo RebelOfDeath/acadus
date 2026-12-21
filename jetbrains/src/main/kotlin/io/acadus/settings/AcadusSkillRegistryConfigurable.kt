@@ -7,7 +7,7 @@ import io.acadus.ui.SkillRegistryPanel
 import javax.swing.JComponent
 
 /**
- * Settings > Tools > Acadus > Skill Registry — browse and install curated Claude Code skills for
+ * Settings > Tools > Acadus > Skill Registry; browse and install curated Claude Code skills for
  * the currently open project. Read-only view over [SkillRegistryPanel]: installs happen
  * immediately (writing straight to `.claude/skills/`), so there is nothing to Apply/Reset here.
  */

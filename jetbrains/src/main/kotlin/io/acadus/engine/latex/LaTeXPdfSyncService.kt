@@ -202,7 +202,7 @@ class LaTeXPdfSyncService(private val project: Project) {
         if (!hasCompiledPdf()) compileIfIdle(null)
     }
 
-    /** Opens the manuscript's root document and kicks off a compile — used right after scaffolding. */
+    /** Opens the manuscript's root document and kicks off a compile; used right after scaffolding. */
     fun openManuscriptAndCompile() {
         val rootDoc = project.service<LaTeXProjectService>().findRootDocument() ?: return
         FileEditorManager.getInstance(project).openFile(rootDoc, true)

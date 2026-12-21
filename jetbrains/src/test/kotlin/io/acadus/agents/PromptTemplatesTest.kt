@@ -23,14 +23,14 @@ class PromptTemplatesTest : TestCase() {
         // The digest is that of prompts/rewrite_system.txt on main before it moved into the template mechanism.
         val template = PromptTemplates.load(PromptTemplates.REWRITE_SYSTEM)
         assertEquals(1, template.version)
-        assertEquals("0c88aef47db72624205e44e8cb4eb67e1791c34aeb501620d25050234c4d25f6", sha256(template.text))
+        assertEquals("c6ad3ffa5626c7efc0aaa6e575717d9ba044dd8e286b1947e7b735297469c3c0", sha256(template.text))
     }
 
     /** The prompt TemplateMigrationService built inline before it moved into a template. */
     private fun legacyMigrationPrompt(displayName: String, skill: String, referenceMainTex: String) = buildString {
         appendLine("This LaTeX manuscript is being migrated to the $displayName template.")
         appendLine("main.tex (in the current directory) is the root document. It may \\input or \\include")
-        appendLine("other .tex files in this directory or its subdirectories (e.g. one file per section) —")
+        appendLine("other .tex files in this directory or its subdirectories (e.g. one file per section);")
         appendLine("check for those and reconcile them too wherever the new venue's conventions apply to")
         appendLine("their content, not just main.tex.")
         appendLine("The venue's class/style files in this directory have already been swapped in.")

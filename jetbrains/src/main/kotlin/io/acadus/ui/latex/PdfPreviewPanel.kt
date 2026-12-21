@@ -27,7 +27,7 @@ class PdfPreviewPanel : JPanel(BorderLayout()), Disposable {
     private var document: PDDocument? = null
     private var renderer: PDFRenderer? = null
     private var pdfFile: File? = null
-    // (length, lastModified) of the file backing `document`/`renderer` — lets loadPdf() skip the
+    // (length, lastModified) of the file backing `document`/`renderer`; lets loadPdf() skip the
     // parse+rasterize pass when called again for a file that hasn't actually changed on disk
     // (e.g. a pdfStateChanged reload racing an in-flight initial load of the same PDF).
     private var loadedFileStamp: Pair<Long, Long>? = null

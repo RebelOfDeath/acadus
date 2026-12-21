@@ -26,7 +26,9 @@ describe('AcadusMcpToolRegistrationTest: the generated tool table', () => {
     for (const spec of TOOL_SPECS) {
       expect(spec.description, spec.name).toBe(spec.description.trim());
       expect(spec.description).not.toMatch(/\n {8}/);
-      expect(spec.description + JSON.stringify(spec.inputSchema), spec.name).not.toMatch(/[–—]/);
+      expect(spec.description + JSON.stringify(spec.inputSchema), spec.name).not.toMatch(
+        /[\u2013\u2014]/,
+      );
     }
   });
 

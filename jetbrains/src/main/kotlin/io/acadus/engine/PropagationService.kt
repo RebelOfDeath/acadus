@@ -58,7 +58,7 @@ class PropagationService(private val project: Project) {
         val updatedArtifacts = mutableListOf<ArtifactUpdate>()
         // old->new for VALUE artifacts that actually changed and had a prior rendered value.
         val changedValues = linkedMapOf<String, Pair<String, String>>()
-        // current formatted value for every VALUE artifact of this producer, changed or not —
+        // current formatted value for every VALUE artifact of this producer, changed or not;
         // lets a rewrite call describe sibling values referenced in the same paragraph.
         val currentValues = mutableMapOf<String, String>()
 
@@ -226,8 +226,8 @@ class PropagationService(private val project: Project) {
     /**
      * Writes the LaTeX generated values file from whatever artifact outputs already exist
      * on disk, without running any producer scripts. Called before LaTeX compilation so a
-     * project whose scripts already produced outputs — but where propagation has never
-     * run — still gets its \acadusvalue{...} references resolved instead of the whole
+     * project whose scripts already produced outputs; but where propagation has never
+     * run; still gets its \acadusvalue{...} references resolved instead of the whole
      * document falling back to unresolved placeholders.
      *
      * No-ops if there are no LaTeX bindings, the values file already exists, or there's
@@ -251,12 +251,12 @@ class PropagationService(private val project: Project) {
 
     /**
      * For each pre-run binding of a changed VALUE artifact, asks AiRewriteService to reword the
-     * paragraph around it (the value itself always stays behind the \acadusvalue{} macro — only
+     * paragraph around it (the value itself always stays behind the \acadusvalue{} macro; only
      * the surrounding prose commentary can drift). [changedValues] carries old->new per changed
      * artifact id; [currentValues] carries the current value for every VALUE artifact of this
      * producer, changed or not, so a sibling artifact referenced in the same paragraph (e.g. "test
      * accuracy closely matches validation accuracy") can be described to the model instead of
-     * silently omitted — a relational claim like that can't be judged from one value alone.
+     * silently omitted; a relational claim like that can't be judged from one value alone.
      */
     private fun rewritesForChangedValues(
         bindingsBeforeRun: List<Binding>,
@@ -266,7 +266,7 @@ class PropagationService(private val project: Project) {
         val baseDir = project.guessProjectDir() ?: return RewriteAttemptOutcome(0, emptyList())
         val parser = LaTeXBindingParser(project)
         val rewriteService = project.service<AiRewriteService>()
-        // Two changed artifacts can share a paragraph (and thus the same span) — propose once.
+        // Two changed artifacts can share a paragraph (and thus the same span); propose once.
         val seenSpans = mutableSetOf<Pair<String, Int>>()
         var attempted = 0
 

@@ -49,6 +49,6 @@ describe('TrustedProcessRunner', () => {
 
   it('says what to do in the message', () => {
     expect(UNTRUSTED_MESSAGE).toMatch(/Trust the workspace/);
-    expect(UNTRUSTED_MESSAGE).not.toMatch(/[–—]/);
+    expect(UNTRUSTED_MESSAGE).not.toMatch(/[\u2013\u2014]/);
   });
 });

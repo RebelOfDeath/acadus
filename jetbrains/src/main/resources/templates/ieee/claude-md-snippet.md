@@ -1,6 +1,6 @@
 ## IEEE manuscript style (IEEEtran / conference)
 
-This manuscript uses IEEE's `IEEEtran` class (`conference` style — verify this is still what the
+This manuscript uses IEEE's `IEEEtran` class (`conference` style; verify this is still what the
 venue requires; journals use `journal` instead, some Computer Society venues need `compsoc` too).
 Always consult and follow the `style-ieee` skill (`.claude/skills/style-ieee/SKILL.md`) before
 editing `main.tex`, tables, figures, or the bibliography: never adjust margins/fonts, keep table

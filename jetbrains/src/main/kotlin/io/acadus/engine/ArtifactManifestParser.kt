@@ -173,7 +173,7 @@ class ArtifactManifestParser(private val project: Project) {
             val map = entry as? Map<*, *> ?: continue
             val kindStr = (map["kind"] as? String)?.lowercase()
 
-            // P4: multi-value shorthand — expand at parse time into individual VALUE artifacts.
+            // P4: multi-value shorthand; expand at parse time into individual VALUE artifacts.
             if (kindStr == "values") {
                 artifacts.addAll(parseValuesShorthand(map, producerId, sourcePath, problems))
                 continue

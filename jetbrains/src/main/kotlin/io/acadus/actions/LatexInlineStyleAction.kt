@@ -47,7 +47,7 @@ abstract class LatexInlineStyleAction(private val command: String, text: String)
             return
         }
 
-        // Selection or caret sits inside an existing `\command{...}` argument — unwrap it,
+        // Selection or caret sits inside an existing `\command{...}` argument; unwrap it,
         // regardless of exactly where inside the argument the selection/caret is, so
         // re-running the shortcut on already-wrapped text never nests another wrap.
         val enclosing = findEnclosingWrap(document.charsSequence, start, end, prefix)

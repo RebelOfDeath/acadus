@@ -37,7 +37,7 @@ describe('PromptTemplates', () => {
     const template = await templates.load(REWRITE_SYSTEM);
     expect(template.version).toBe(1);
     expect(sha256(template.text)).toBe(
-      '0c88aef47db72624205e44e8cb4eb67e1791c34aeb501620d25050234c4d25f6',
+      'c6ad3ffa5626c7efc0aaa6e575717d9ba044dd8e286b1947e7b735297469c3c0',
     );
   });
 
@@ -60,9 +60,9 @@ describe('PromptTemplates', () => {
         'e29cbcd16ff6e963f21346984d1d2a0ce83be6ddaf60d66c6347a95aa90b0fe9',
       'prompts/plan/v1.txt': 'f8f7c7864dc3cb740f9b97fb70696f61847c2ee75b2ff9f65247b94641ea8a87',
       'prompts/rewrite.system/v1.txt':
-        '0c88aef47db72624205e44e8cb4eb67e1791c34aeb501620d25050234c4d25f6',
+        'c6ad3ffa5626c7efc0aaa6e575717d9ba044dd8e286b1947e7b735297469c3c0',
       'prompts/template-migration.reconcile/v1.txt':
-        '10eebc3fcef93b8624788892faa6cb863c7c3ba8c6398a33c104272160c9c92a',
+        '2d31d272b23544b8977c03c1e803e16788f73746d99984e25d81e7a8fc443fe5',
       'prompts/index.properties':
         '8d5b040fa5a46182c4a77dde840e08e32865fbe5b55830a49b89d6ed0ddec009',
       'reference.conf': '18fad3b176cd3b3c76b4c2b9e6e363f80c4a5e9ecf979b7c6b8d73c5e5f017de',
@@ -78,7 +78,7 @@ describe('PromptTemplates', () => {
       [
         `This LaTeX manuscript is being migrated to the ${displayName} template.`,
         'main.tex (in the current directory) is the root document. It may \\input or \\include',
-        'other .tex files in this directory or its subdirectories (e.g. one file per section) —',
+        'other .tex files in this directory or its subdirectories (e.g. one file per section);',
         "check for those and reconcile them too wherever the new venue's conventions apply to",
         'their content, not just main.tex.',
         "The venue's class/style files in this directory have already been swapped in.",
@@ -232,7 +232,7 @@ describe('PromptContentTest', () => {
   it('testPromptsFollowTheHouseStyle', async () => {
     for (const id of ['implement', 'plan']) {
       const { text } = await templates.load(id);
-      expect(/[—–]/.test(text) || text.includes(' -- '), `${id} has a dash`).toBe(false);
+      expect(/[\u2014\u2013]/.test(text) || text.includes(' -- '), `${id} has a dash`).toBe(false);
     }
   });
 });

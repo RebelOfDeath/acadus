@@ -26,7 +26,7 @@ class ProvenanceGraphService(private val project: Project) {
 
     /**
      * Keyed by (interpreter, script), the only producer fields [computeEnvSignature] reads; cached
-     * once per rebuild — stable for all fingerprints in this generation (S1).
+     * once per rebuild; stable for all fingerprints in this generation (S1).
      */
     @Volatile
     private var envSignatures: Map<Pair<String, String>, String> = emptyMap()
@@ -306,7 +306,7 @@ class ProvenanceGraphService(private val project: Project) {
         return "interpreter:$interpreterPath;version:${interpreterVersion(interpreterPath)};latex-engine:$latexEngine"
     }
 
-    // D7: Interpreter version — probed once per unique path and cached for the lifetime of the IDE process.
+    // D7: Interpreter version; probed once per unique path and cached for the lifetime of the IDE process.
     private fun interpreterVersion(interpreterPath: String): String {
         if (interpreterPath.startsWith("python:")) return "unknown"
         return interpreterVersionCache.getOrPut(interpreterPath) {

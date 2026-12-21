@@ -21,12 +21,12 @@ import io.acadus.ui.DiffCandidate
 import java.io.File
 
 /**
- * Migrates a manuscript from one bundled [PaperTemplate] to another — e.g. resubmitting to a
+ * Migrates a manuscript from one bundled [PaperTemplate] to another; e.g. resubmitting to a
  * different venue after a rejection. Never touches the real manuscript directly: it builds a
  * shadow copy, swaps the venue-specific class/style files mechanically, has Claude Code reconcile
  * the real content (`main.tex`) against the new venue's conventions, and compile-checks the
  * result. The caller reviews the venue-file changes (auto-applied) and content-file changes
- * (partial-accept, per hunk) before [applyPartial] writes anything back — see
+ * (partial-accept, per hunk) before [applyPartial] writes anything back; see
  * [TemplateMigrationReviewDialog][io.acadus.ui.TemplateMigrationReviewDialog].
  */
 @Service(Service.Level.PROJECT)
@@ -34,7 +34,7 @@ class TemplateMigrationService(private val project: Project) {
 
     /**
      * Filenames any bundled template provides as venue infrastructure (class/style/bst files,
-     * template-authored boilerplate like NeurIPS's `checklist.tex`) — deterministic byproducts of
+     * template-authored boilerplate like NeurIPS's `checklist.tex`); deterministic byproducts of
      * the template choice, safe to swap and apply without review. `main.tex` and `references.bib`
      * are excluded even though every template lists them: they carry real user content.
      *
@@ -92,7 +92,7 @@ class TemplateMigrationService(private val project: Project) {
 
     /**
      * Builds and reconciles a shadow copy of the manuscript. Nothing in [baseDir] outside
-     * `.acadus/migration-shadow/` is modified. Runs on a background thread — pass a real
+     * `.acadus/migration-shadow/` is modified. Runs on a background thread; pass a real
      * [indicator] so progress text reaches the user.
      */
     fun prepareMigration(
@@ -141,7 +141,7 @@ class TemplateMigrationService(private val project: Project) {
 
     /**
      * Removes any OTHER bundled template's venue files actually present in [shadowDir] (not just
-     * the recorded "from" template's — see [swapStyleSkillAndClaudeSnippet] for why trusting that
+     * the recorded "from" template's; see [swapStyleSkillAndClaudeSnippet] for why trusting that
      * alone is unreliable) and drops in [to]'s, leaving user content files alone.
      */
     private fun swapInfraFiles(shadowDir: File, to: PaperTemplate) {
@@ -170,7 +170,7 @@ class TemplateMigrationService(private val project: Project) {
      */
     private fun reconcileWithClaude(shadowDir: File, toTemplate: PaperTemplate, indicator: ProgressIndicator): String {
         if (toTemplate == PaperTemplate.PLAIN) {
-            return "Target is the plain template (no venue conventions) — nothing for Claude Code to reconcile."
+            return "Target is the plain template (no venue conventions); nothing for Claude Code to reconcile."
         }
 
         val skill = templateResourceBytes(toTemplate.id, "SKILL.md")?.toString(Charsets.UTF_8).orEmpty()
@@ -196,19 +196,19 @@ class TemplateMigrationService(private val project: Project) {
         return when (result.status) {
             AgentStatus.SUCCEEDED -> result.text.ifBlank { "Claude Code finished with no summary text." }
             AgentStatus.TIMED_OUT ->
-                "Claude Code timed out after ${claudeTimeoutMs}ms — main.tex may be partially reconciled. Review the diff carefully."
+                "Claude Code timed out after ${claudeTimeoutMs}ms; main.tex may be partially reconciled. Review the diff carefully."
             AgentStatus.CANCELLED ->
-                "Claude Code was cancelled — main.tex may be partially reconciled. Review the diff carefully."
+                "Claude Code was cancelled; main.tex may be partially reconciled. Review the diff carefully."
             else -> "Claude Code did not finish: ${result.error}"
         }
     }
 
     /**
      * Splits [MigrationPreview.changes] into venue infrastructure files (always applied
-     * automatically — a deterministic, correct consequence of the template choice itself, not
+     * automatically; a deterministic, correct consequence of the template choice itself, not
      * something to accept per file) and content files Claude Code could have touched (`main.tex`,
-     * `references.bib`, and any other manuscript file — e.g. a section split into its own `.tex`
-     * file — that isn't a known template-provided file), built as [DiffCandidate]s for
+     * `references.bib`, and any other manuscript file; e.g. a section split into its own `.tex`
+     * file; that isn't a known template-provided file), built as [DiffCandidate]s for
      * [io.acadus.ui.PartialAcceptDiffPanel].
      */
     fun infraChanges(preview: MigrationPreview): List<DirDiffUtil.Change> =
@@ -228,7 +228,7 @@ class TemplateMigrationService(private val project: Project) {
     /**
      * Applies the reviewed migration: venue infrastructure files unconditionally (from
      * [infraChanges]), then [contentResults] for the content files the user reviewed in
-     * [io.acadus.ui.PartialAcceptDiffPanel] — write, delete, or leave untouched per its
+     * [io.acadus.ui.PartialAcceptDiffPanel]; write, delete, or leave untouched per its
      * `results()` contract.
      */
     fun applyPartial(
@@ -279,7 +279,7 @@ class TemplateMigrationService(private val project: Project) {
      * `paperTemplate` defaults to "plain" and was never backfilled for projects scaffolded before
      * that field existed, so a stale/never-set "from" would otherwise leave a mismatched skill and
      * CLAUDE.md snippet behind forever. Instead, this scans disk for *any* bundled template's style
-     * skill/snippet other than the new one and removes it — self-healing regardless of what the
+     * skill/snippet other than the new one and removes it; self-healing regardless of what the
      * persisted "from" claims, and still correct in the normal case where it happens to be right.
      */
     private fun swapStyleSkillAndClaudeSnippet(baseDir: File, to: PaperTemplate) {
@@ -299,7 +299,7 @@ class TemplateMigrationService(private val project: Project) {
 
         // Strip every OTHER bundled template's snippet (not just [from]) for the same
         // drift-tolerance reason as the skill scan above. Only an exact, byte-for-byte match is
-        // removed — never guess at a partial/hand-edited one; if it doesn't match, leave it in
+        // removed; never guess at a partial/hand-edited one; if it doesn't match, leave it in
         // place and the new snippet is appended alongside it for the user to tidy up by hand.
         for (candidate in PaperTemplate.entries) {
             if (candidate == to || candidate == PaperTemplate.PLAIN) continue

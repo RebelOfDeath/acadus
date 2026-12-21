@@ -1,4 +1,4 @@
-<!-- ONB3: IDE Features Trainer course (optional — loads only when the training plugin is installed).
+<!-- ONB3: IDE Features Trainer course (optional; loads only when the training plugin is installed).
      To activate:
        1. Add bundledPlugin("training") in build.gradle.kts intellijPlatform block.
        2. Uncomment the extension below and implement AcadusLearningCourse.

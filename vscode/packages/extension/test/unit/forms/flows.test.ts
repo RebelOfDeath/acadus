@@ -301,7 +301,7 @@ describe('chooseMigrationTarget (SUP-22)', () => {
   });
 
   it('writes the warning without the dash of the plugin text', () => {
-    expect(uncommittedMessage(2)).not.toMatch(/[—–]/);
+    expect(uncommittedMessage(2)).not.toMatch(/[\u2014\u2013]/);
   });
 });
 

@@ -63,7 +63,7 @@ data class BibEntry(
 
 /**
  * A Zotero item Acadus has added to the project's `.bib` file. [lastSyncedEntryText] is the raw
- * entry text as of the last clean sync — the fingerprint used to detect that the `.bib` file
+ * entry text as of the last clean sync; the fingerprint used to detect that the `.bib` file
  * changed underneath Acadus (hand edits, an Overleaf pull, a teammate's commit). The library
  * fields are a display-only snapshot of where the item came from, taken at add time.
  */

@@ -131,7 +131,7 @@ class PropagationRewriteTest : BasePlatformTestCase() {
         )
 
         // The stored offsets must point at exactly rewrite.originalSentence in the live
-        // document — the precondition RewriteApprovalFlow's apply step relies on.
+        // document; the precondition RewriteApprovalFlow's apply step relies on.
         val mainTex = myFixture.findFileInTempDir("paper/main.tex")!!
         val document = FileDocumentManager.getInstance().getDocument(mainTex)!!
         val liveText = document.getText(TextRange(rewrite.sentenceStartOffset, rewrite.sentenceEndOffset))

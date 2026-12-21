@@ -74,7 +74,7 @@
         <projectService serviceImplementation="io.acadus.engine.latex.LaTeXPdfSyncService"/>
         <projectService serviceImplementation="io.acadus.engine.latex.SyncTeXService"/>
 
-        <!-- V2: native split editor for .tex files — works without TeXiFy -->
+        <!-- V2: native split editor for .tex files; works without TeXiFy -->
         <fileEditorProvider implementation="io.acadus.ui.latex.LaTeXPreviewFileEditorProvider"/>
         <!-- V6: standalone PDF viewer; yields to marketplace PDF Viewer plugin when installed -->
         <fileEditorProvider implementation="io.acadus.ui.latex.AcadusPdfFileEditorProvider"/>
@@ -234,9 +234,9 @@
                 text="Acadus: Toggle Bold">
             <!--
                 Plain control/meta B collides with the built-in Go to Declaration action
-                (GotoDeclaration), which — unlike GotoSuperMethod/ImplementMethods (underline
+                (GotoDeclaration), which, unlike GotoSuperMethod/ImplementMethods (underline
                 and italic's collisions, which cleanly disable themselves outside resolvable
-                code) — stays enabled unconditionally in any editor so it can show a "cannot
+                code), stays enabled unconditionally in any editor so it can show a "cannot
                 find declaration" fallback, so it always wins the shortcut. Shift avoids that
                 collision; control/meta+shift+B only collides with GotoTypeDeclaration, which
                 behaves like the other two and disables itself outside real type context.
@@ -266,7 +266,7 @@
                 Every control/meta modifier combination on K is already claimed by an
                 always-enabled built-in (CheckinProject on plain K, Vcs.Push and
                 ToggleBookmark on shift+K, Git.Commit.And.Push.Executor on alt+K,
-                ToggleBookmarkWithMnemonic on alt+shift+K) — confirmed by scanning every
+                ToggleBookmarkWithMnemonic on alt+shift+K); confirmed by scanning every
                 bundled plugin's action registrations, not just the core keymap. None of
                 those disable themselves outside VCS/bookmark context, so no K combination
                 can ever win here. control/meta+alt+shift+R came back completely unclaimed

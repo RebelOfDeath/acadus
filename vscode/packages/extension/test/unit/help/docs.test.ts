@@ -119,6 +119,6 @@ describe('aboutText (XC-30)', () => {
   });
 
   it('has no dashes in the user-facing text', () => {
-    expect(aboutText('1').detail).not.toMatch(/[–—]| -- /);
+    expect(aboutText('1').detail).not.toMatch(/[\u2013\u2014]| -- /);
   });
 });

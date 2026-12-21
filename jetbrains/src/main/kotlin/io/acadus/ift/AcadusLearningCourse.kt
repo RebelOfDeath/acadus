@@ -1,7 +1,7 @@
 package io.acadus.ift
 
 /**
- * ONB3: IDE Features Trainer course skeleton (timeboxed — P2).
+ * ONB3: IDE Features Trainer course skeleton (timeboxed; P2).
  *
  * To complete this implementation:
  *  1. Add `bundledPlugin("training")` to `build.gradle.kts`.

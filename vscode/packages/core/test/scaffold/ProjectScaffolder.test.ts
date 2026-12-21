@@ -164,7 +164,7 @@ describe('ProjectScaffolder', () => {
     expect(MANIFEST_SKELETON).toContain('selector: $.accuracy');
     expect(
       ACADUS_CONF_TEMPLATE.startsWith(
-        '# Acadus project config — commit this file; never put api-key here.\n',
+        '# Acadus project config: commit this file; never put api-key here.\n',
       ),
     ).toBe(true);
     expect(EXAMPLE_PRODUCER_SCRIPT).toContain('result = {"accuracy": 0.924}');

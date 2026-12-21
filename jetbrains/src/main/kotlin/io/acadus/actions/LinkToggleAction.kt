@@ -51,7 +51,7 @@ class LinkToggleAction : AnAction("Acadus: Toggle Link") {
             }
         }
 
-        // Selection or caret sits inside an existing `\href{url}{...}` text argument —
+        // Selection or caret sits inside an existing `\href{url}{...}` text argument;
         // unwrap it (dropping the URL), regardless of exactly where inside the argument the
         // selection/caret is, so re-running the shortcut on an already-linked span never nests.
         val enclosing = findEnclosingLink(document.charsSequence, start, end)

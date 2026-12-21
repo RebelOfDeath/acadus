@@ -190,7 +190,7 @@ export class TemplateMigrationService {
     operation: Operation,
   ): Promise<string> {
     if (toTemplate === PLAIN_TEMPLATE) {
-      return 'Target is the plain template (no venue conventions) — nothing for Claude Code to reconcile.';
+      return 'Target is the plain template (no venue conventions); nothing for Claude Code to reconcile.';
     }
     const skill = (await this.bundled(`templates/${toTemplate.id}/SKILL.md`)) ?? '';
     const referenceMainTex = (await this.bundled(`templates/${toTemplate.id}/main.tex`)) ?? '';
@@ -222,9 +222,9 @@ export class TemplateMigrationService {
           ? 'Claude Code finished with no summary text.'
           : result.text;
       case 'timed_out':
-        return `Claude Code timed out after ${CLAUDE_TIMEOUT_MS}ms — main.tex may be partially reconciled. Review the diff carefully.`;
+        return `Claude Code timed out after ${CLAUDE_TIMEOUT_MS}ms; main.tex may be partially reconciled. Review the diff carefully.`;
       case 'cancelled':
-        return 'Claude Code was cancelled — main.tex may be partially reconciled. Review the diff carefully.';
+        return 'Claude Code was cancelled; main.tex may be partially reconciled. Review the diff carefully.';
       default:
         return `Claude Code did not finish: ${result.error ?? 'null'}`;
     }

@@ -25,7 +25,7 @@ data class CompilationResult(
     /**
      * True when pdflatex produced a PDF, regardless of whether it also logged errors.
      *
-     * pdflatex exits 1 (latexmk then exits 12) even when it wrote a PDF — that happens
+     * pdflatex exits 1 (latexmk then exits 12) even when it wrote a PDF; that happens
      * when the document has pre-existing errors (e.g. \mathbb without amssymb) that are
      * unrelated to Acadus but don't prevent output.
      */

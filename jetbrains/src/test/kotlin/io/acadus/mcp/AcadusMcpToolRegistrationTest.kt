@@ -49,7 +49,7 @@ class AcadusMcpToolRegistrationTest : BasePlatformTestCase() {
         // House style for all user-facing text: no em or en dashes.
         for (tool in acadusTools()) {
             val text = tool.descriptor.description + tool.descriptor.inputSchema.propertiesSchema.toString()
-            assertFalse("${tool.descriptor.name} uses a dash", text.contains('—') || text.contains('–'))
+            assertFalse("${tool.descriptor.name} uses a dash", text.contains('\u2014') || text.contains('\u2013'))
         }
     }
 

@@ -29,7 +29,7 @@ class PromptContentTest : TestCase() {
     fun testPromptsFollowTheHouseStyle() {
         for (id in listOf("implement", "plan")) {
             val text = PromptTemplates.load(id).text
-            assertFalse("$id has a dash", text.contains('—') || text.contains('–') || text.contains(" -- "))
+            assertFalse("$id has a dash", text.contains('\u2014') || text.contains('\u2013') || text.contains(" -- "))
         }
     }
 }

@@ -7,7 +7,7 @@ import com.intellij.ide.passwordSafe.PasswordSafe
 /**
  * Overleaf git tokens are stored in PasswordSafe keyed by remote URL (not globally, unlike the
  * AI API key in [AcadusConfig]) since one IDE user may have several projects linked to different
- * Overleaf projects. Never written to any project file — see [AcadusConfig] for why that matters.
+ * Overleaf projects. Never written to any project file; see [AcadusConfig] for why that matters.
  */
 object OverleafCredentials {
     private const val CREDENTIAL_SERVICE = "Acadus"

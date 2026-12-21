@@ -59,6 +59,6 @@ describe('the header of the template migration review (SUP-26)', () => {
         agentSummary: 'x',
         infraChanges: [],
       }),
-    ).not.toMatch(/[—–]/);
+    ).not.toMatch(/[\u2014\u2013]/);
   });
 });

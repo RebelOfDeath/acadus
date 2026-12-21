@@ -27,12 +27,12 @@ import javax.swing.ListSelectionModel
  * Reusable "review incoming changes, keep only what you want" UI, shared by both Overleaf pull
  * conflict resolution ([PartialAcceptDiffDialog]) and template migration
  * ([TemplateMigrationReviewDialog]). For a file that exists on both sides and differs, shows the
- * current content as an *editable* side against incoming as a read-only reference — IntelliJ's
+ * current content as an *editable* side against incoming as a read-only reference; IntelliJ's
  * own diff viewer draws per-block transfer arrows between an editable and a read-only side, so the
  * user pulls in exactly the hunks they want rather than accepting a whole file. Pure adds/deletes
  * have no meaningful hunk to merge, so those are a plain per-file checkbox.
  *
- * Not a dialog itself — embed [component] into any host and read [results] once the host is
+ * Not a dialog itself; embed [component] into any host and read [results] once the host is
  * approved. Nothing is written to disk here; callers persist [results] however their pipeline needs.
  */
 class PartialAcceptDiffPanel(
@@ -49,7 +49,7 @@ class PartialAcceptDiffPanel(
     /**
      * Final content per candidate path: unchanged value = skip, non-null = write/keep this
      * content, null = delete the file. A candidate the user never opened defaults to "no change
-     * accepted" — reviewing is opt-in per file, not a hidden default-accept.
+     * accepted"; reviewing is opt-in per file, not a hidden default-accept.
      */
     fun results(): Map<String, String?> = candidates.associate { candidate ->
         candidate.path to when {
@@ -104,7 +104,7 @@ class PartialAcceptDiffPanel(
 
         val instructions = JBLabel(
             "For modified files, use the diff viewer's own transfer arrows to pull in exactly the " +
-                "hunks you want on the left (current) side — nothing outside what you pull in is applied."
+                "hunks you want on the left (current) side; nothing outside what you pull in is applied."
         )
         instructions.border = BorderFactory.createEmptyBorder(4, 8, 4, 8)
         root.add(instructions, BorderLayout.NORTH)

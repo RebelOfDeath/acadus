@@ -68,7 +68,7 @@ class AcadusStartupActivity : ProjectActivity {
 
         // Invariant: a project with a LaTeX manuscript should always have a compiled PDF next to
         // it (e.g. a teammate cloning the repo fresh, where the PDF was gitignored or never built
-        // locally). Silent — no dialog, no dismissible flag, just keeps the invariant true.
+        // locally). Silent; no dialog, no dismissible flag, just keeps the invariant true.
         maybeCompileIfNoPdf(project)
     }
 
@@ -152,7 +152,7 @@ class AcadusStartupActivity : ProjectActivity {
      * suggestion. TeXiFy adds gutter markers, inspections, and inlay hints in .tex editors;
      * the PDF preview and SyncTeX work without it.
      *
-     * We suggest but never require — the PDF preview and SyncTeX work without TeXiFy installed.
+     * We suggest but never require; the PDF preview and SyncTeX work without TeXiFy installed.
      */
     private fun maybeSuggestTexify(project: Project) {
         val texifyId = PluginId.getId("nl.rubensten.texifyidea")

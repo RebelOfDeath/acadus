@@ -35,7 +35,7 @@ import org.junit.Assume.assumeTrue
 import java.io.File
 
 /**
- * End-to-end agent integration test — deliberately NOT part of the regular `test` task. It
+ * End-to-end agent integration test; deliberately NOT part of the regular `test` task. It
  * shells out to a real, authenticated `claude` CLI (real Anthropic usage/cost), and needs a
  * real python3+numpy and a LaTeX toolchain (latexmk) on PATH to actually execute the generated
  * project. Run explicitly via `./gradlew agentIntegrationTest`. See build.gradle.kts for how
@@ -44,7 +44,7 @@ import java.io.File
  * plain BasePlatformTestCase / JUnit3-style TestCase, not annotation-driven).
  *
  * If `claude`, python3+numpy, or latexmk is missing, the test SKIPS (via [assumeTrue]) rather
- * than failing — that distinguishes "prerequisite not installed" from "prerequisite present but
+ * than failing; that distinguishes "prerequisite not installed" from "prerequisite present but
  * broken," which should fail loudly.
  *
  * Happy path exercised by [testAgentGeneratedProjectWiresIntoAcadus], in order:
@@ -59,21 +59,21 @@ import java.io.File
  *     skill prompts), and let it run to completion. Expectation: guided by the scaffolded
  *     SKILL.md, Claude writes its own training script, declares producers/artifacts in
  *     `.acadus/manifest.yaml`, and binds values/figures into `paper/main.tex` via
- *     `\acadusvalue{}` / `% acadus:figure id=` — entirely on its own, no hand-holding here.
+ *     `\acadusvalue{}` / `% acadus:figure id=`; entirely on its own, no hand-holding here.
  *  4. Rebuild the provenance graph and confirm what the agent wrote actually parses into real
- *     producers/artifacts/bindings (structural checks only — an LLM's exact ids/wording aren't
+ *     producers/artifacts/bindings (structural checks only; an LLM's exact ids/wording aren't
  *     something a test can assert on).
  *  5. Confirm everything starts out NEVER_PRODUCED (nothing has run through Acadus yet).
  *  6. Regenerate every declared producer for real (real python3 execution) and confirm success.
  *  7. Confirm staleness clears, ClaimGroundingService reports no drift, and the manuscript
  *     actually compiles to a real PDF via latexmk.
  *  8. Corrupt the tracked input data (shuffle iris.csv's species column with a fixed seed, so
- *     labels no longer correspond to real features) — a change large enough that any prose
+ *     labels no longer correspond to real features); a change large enough that any prose
  *     describing "strong"/"near-perfect"/"highly discriminative" performance would become wrong.
  *  9. Regenerate the affected producer(s) again for real. Confirm staleness had flagged
  *     INPUT_CHANGED beforehand, and that PropagationService now proposes a real AI-generated
  *     rewrite for the sentence bound to the changed value (PropagationService ->
- *     AiRewriteService -> a real `claude` CLI call — see PropagationRewriteTest for the
+ *     AiRewriteService -> a real `claude` CLI call; see PropagationRewriteTest for the
  *     fast/offline-fake version of this same wiring).
  * 10. Apply that rewrite via the exact RewriteApprovalFlow.applyRewrite the UI uses, and
  *     confirm it landed while the `\acadusvalue{}` macro survived (so future regenerations
@@ -130,7 +130,7 @@ class ClaudeAgentIntegrationTest : BasePlatformTestCase() {
             }
         )
         // BasePlatformTestCase's default project root ("/src") lives purely in an in-memory
-        // TempFileSystem with no real disk backing at all — fine for PSI-level tests, but this
+        // TempFileSystem with no real disk backing at all; fine for PSI-level tests, but this
         // test needs a real directory: the `claude` CLI, python3, and latexmk are real
         // subprocesses that only ever see real files. Swap the module's content root for
         // project.basePath (already a real, disk-backed scratch directory IntelliJ creates for
@@ -147,7 +147,7 @@ class ClaudeAgentIntegrationTest : BasePlatformTestCase() {
             PsiTestUtil.addContentRoot(module, realVf)
             // Excluded (but still a content root, so guessProjectDir()/findFileByRelativePath
             // still resolve real files here) so PythonCore/TeXiFy never run background
-            // indexing/inspections over the agent's generated .py/.tex files — irrelevant to
+            // indexing/inspections over the agent's generated .py/.tex files; irrelevant to
             // what this test verifies, and a bundled-plugin Kotlin-runtime bug there
             // (PyTypeCheckedElementVisitor NoSuchMethodError) otherwise fails the test outright.
             PsiTestUtil.addExcludedRoot(module, realVf)
@@ -339,7 +339,7 @@ class ClaudeAgentIntegrationTest : BasePlatformTestCase() {
      *
      * A plain rotate-by-one is NOT enough here: iris.csv is sorted in contiguous per-species
      * blocks, so rotating within a block just reassigns the same label to the next row of the
-     * same species — only the ~3 block-boundary rows actually flip, accuracy barely moves, and
+     * same species; only the ~3 block-boundary rows actually flip, accuracy barely moves, and
      * existing report prose stays roughly true (confirmed empirically: rotation only dropped
      * test accuracy 97% -> 83%, and the real rewrite call correctly declined to touch a
      * still-mostly-true sentence). A full shuffle mislabels virtually every row.

@@ -18,7 +18,7 @@ import io.acadus.ui.TemplateMigrationReviewDialog
 import java.io.File
 
 /**
- * Migrates the manuscript to a different bundled [PaperTemplate] — e.g. resubmitting to a
+ * Migrates the manuscript to a different bundled [PaperTemplate]; e.g. resubmitting to a
  * different venue after a rejection. Never touches the real manuscript until the user reviews and
  * approves a diff; see [TemplateMigrationService].
  */
@@ -42,7 +42,7 @@ class MigrateTemplateAction : AnAction("Change Paper Template…", "", AllIcons.
                 project,
                 "You have ${gitStatus.changedFiles.size} uncommitted change(s). Template migration lets " +
                     "Claude Code edit a throwaway copy of the manuscript, but applying the result overwrites " +
-                    "the real files — commit your work first so it stays easy to review/revert.\n\n" +
+                    "the real files; commit your work first so it stays easy to review/revert.\n\n" +
                     "Proceed without committing?",
                 "Acadus: Uncommitted Changes",
                 "Proceed Anyway",

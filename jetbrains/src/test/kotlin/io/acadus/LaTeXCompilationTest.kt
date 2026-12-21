@@ -110,7 +110,7 @@ class LaTeXCompilationTest : BasePlatformTestCase() {
 
     fun testBuildCommandLineLatexmk() {
         // Skip (rather than fail) when latexmk isn't on PATH, e.g. on a CI runner with no LaTeX
-        // toolchain installed — buildCommandLine() intentionally returns null in that case (it's
+        // toolchain installed; buildCommandLine() intentionally returns null in that case (it's
         // the real "engine not found" contract PropagationService relies on), so there's nothing
         // for this test to verify. AssumptionViolatedException isn't usable here: these tests run
         // via JUnit38ClassRunner (JUnit3-style TestCase), which has no concept of a skipped test

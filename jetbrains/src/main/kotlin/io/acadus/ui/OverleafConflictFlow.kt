@@ -10,8 +10,8 @@ import io.acadus.model.OverleafSyncResult
 /**
  * Shows the partial-accept review for whatever [OverleafSyncAdapter] couldn't merge automatically
  * (must be called on the EDT). Mirrors [RewriteApprovalFlow]'s per-item approval loop, but reviews
- * all conflicts in one batch via [PartialAcceptDiffPanel] — the same per-hunk review template
- * migration uses — rather than one whole-file accept/reject dialog per conflict.
+ * all conflicts in one batch via [PartialAcceptDiffPanel]; the same per-hunk review template
+ * migration uses; rather than one whole-file accept/reject dialog per conflict.
  */
 object OverleafConflictFlow {
 

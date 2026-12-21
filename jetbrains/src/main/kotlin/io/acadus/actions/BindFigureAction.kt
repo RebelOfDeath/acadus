@@ -11,7 +11,7 @@ import io.acadus.engine.ProvenanceGraphService
 import io.acadus.model.ArtifactKind
 
 /**
- * A3: LaTeX editor action — inserts an Acadus figure anchor comment above the
+ * A3: LaTeX editor action; inserts an Acadus figure anchor comment above the
  * current `\includegraphics{...}` line.
  */
 class BindFigureAction : AnAction("Acadus: Bind as Figure", "", AllIcons.Actions.Attach) {

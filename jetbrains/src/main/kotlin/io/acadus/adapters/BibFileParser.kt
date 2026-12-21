@@ -4,8 +4,8 @@ import io.acadus.model.BibEntry
 
 /**
  * Whole-entry (not field-level) `.bib` parsing and splicing. Acadus only ever touches the exact
- * block it wrote for a tracked reference, so every other entry — including ones with BibTeX syntax
- * this parser doesn't fully understand — round-trips byte-for-byte instead of risking corruption
+ * block it wrote for a tracked reference, so every other entry; including ones with BibTeX syntax
+ * this parser doesn't fully understand; round-trips byte-for-byte instead of risking corruption
  * from a partial re-serialization.
  */
 object BibFileParser {

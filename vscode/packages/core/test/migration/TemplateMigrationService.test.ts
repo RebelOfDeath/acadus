@@ -335,7 +335,7 @@ describe('prepareMigration', () => {
       expect(
         (await t.service.prepareMigration(t.project.dir, 'paper', ACM, IEEE)).claudeSummary,
       ).toBe(
-        'Claude Code timed out after 300000ms — main.tex may be partially reconciled. Review the diff carefully.',
+        'Claude Code timed out after 300000ms; main.tex may be partially reconciled. Review the diff carefully.',
       );
       t.fake.fail('no login');
       expect(
@@ -349,7 +349,7 @@ describe('prepareMigration', () => {
       expect(
         (await t.service.prepareMigration(t.project.dir, 'paper', ACM, IEEE)).claudeSummary,
       ).toBe(
-        'Claude Code was cancelled — main.tex may be partially reconciled. Review the diff carefully.',
+        'Claude Code was cancelled; main.tex may be partially reconciled. Review the diff carefully.',
       );
     });
 
@@ -368,7 +368,7 @@ describe('prepareMigration', () => {
       await t.scaffold('acm');
       const preview = await t.service.prepareMigration(t.project.dir, 'paper', ACM, PLAIN_TEMPLATE);
       expect(preview.claudeSummary).toBe(
-        'Target is the plain template (no venue conventions) — nothing for Claude Code to reconcile.',
+        'Target is the plain template (no venue conventions); nothing for Claude Code to reconcile.',
       );
       expect(t.fake.submitted).toEqual([]);
       expect(await readdir(preview.shadowManuscriptDir)).not.toContain('acmart.cls');
@@ -390,7 +390,7 @@ describe('prepareMigration', () => {
       source.cancel();
       const preview = await pending;
       expect(preview.claudeSummary).toBe(
-        'Claude Code was cancelled — main.tex may be partially reconciled. Review the diff carefully.',
+        'Claude Code was cancelled; main.tex may be partially reconciled. Review the diff carefully.',
       );
     });
   });
