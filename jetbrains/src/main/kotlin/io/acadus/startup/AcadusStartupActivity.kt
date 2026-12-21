@@ -20,6 +20,9 @@ import io.acadus.settings.AcadusProjectSettings
 import io.acadus.settings.AcadusSettings
 import java.io.File
 
+/** The first-run wizard shows once per install, in the first project that has an Acadus manifest. */
+internal fun shouldShowSetupWizard(hasManifest: Boolean, alreadyShown: Boolean): Boolean = hasManifest && !alreadyShown
+
 class AcadusStartupActivity : ProjectActivity {
 
     override suspend fun execute(project: Project) {
@@ -34,7 +37,8 @@ class AcadusStartupActivity : ProjectActivity {
         if (!AcadusProjectDetector.hasManifest(project)) {
             maybePromptInit(project)
             maybeSuggestTexify(project)
-            maybeShowSetupWizard(project)
+            // No setup wizard here: a modal on opening any project after installing the plugin is in the way
+            // of work that has nothing to do with Acadus. It waits for a project that uses Acadus.
             return
         }
 
@@ -88,7 +92,7 @@ class AcadusStartupActivity : ProjectActivity {
         if (application.isUnitTestMode || application.isHeadlessEnvironment) return
 
         val settings = AcadusSettings.getInstance()
-        if (settings.state.setupWizardShown) return
+        if (!shouldShowSetupWizard(AcadusProjectDetector.hasManifest(project), settings.state.setupWizardShown)) return
         settings.state.setupWizardShown = true
 
         application.invokeLater {

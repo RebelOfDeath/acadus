@@ -18,14 +18,9 @@ import io.acadus.settings.OverleafCredentials
 import io.acadus.settings.acadusAiRewriteGroup
 import io.acadus.settings.acadusLatexEngineRow
 import java.awt.CardLayout
-import java.awt.Component
-import java.awt.Dimension
 import java.awt.event.ActionEvent
 import javax.swing.Action
-import javax.swing.BoxLayout
 import javax.swing.JComponent
-import javax.swing.JEditorPane
-import javax.swing.JLabel
 import javax.swing.JPanel
 import javax.swing.JPasswordField
 
@@ -37,6 +32,17 @@ import javax.swing.JPasswordField
  * project later in Settings > Tools > Acadus.
  */
 class AcadusSetupWizardDialog(private val project: Project) : DialogWrapper(project, true) {
+
+    companion object {
+        /** What the welcome page lists, one line each. */
+        internal val WELCOME_FEATURES = listOf(
+            "Track results" to "Each figure and number in the paper is tied to the script that produced it.",
+            "See what is out of date" to "When code or data change, the results that depend on them are marked stale.",
+            "Regenerate" to "One action reruns what is stale and writes the new values into the manuscript.",
+            "Review rewrites" to "When a number changes, an AI proposes new wording for the sentence, for you to approve.",
+            "Sync with Overleaf" to "A connected Overleaf project is pulled and pushed through git."
+        )
+    }
 
     private val appState = AcadusSettings.getInstance().state
 
@@ -68,63 +74,53 @@ class AcadusSetupWizardDialog(private val project: Project) : DialogWrapper(proj
 
     init {
         title = "Welcome to Acadus"
-        isResizable = false
         cancelAction.putValue(Action.NAME, "Skip Setup")
         init()
     }
 
     override fun createCenterPanel(): JComponent {
-        cardsHolder.add(JBScrollPane(buildWelcomePage()), "welcome")
+        cardsHolder.add(verticalScroll(buildWelcomePage()), "welcome")
         configurePanel = buildConfigurePage()
-        cardsHolder.add(JBScrollPane(configurePanel), "configure")
-        cardsHolder.preferredSize = Dimension(600, 480)
+        cardsHolder.add(verticalScroll(configurePanel), "configure")
+        cardsHolder.preferredSize = JBUI.size(760, 540)
         return cardsHolder
     }
 
+    /** Comments wrap to the dialog's width instead of running off its right edge. */
+    private fun verticalScroll(content: JComponent) = JBScrollPane(
+        content, JBScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED, JBScrollPane.HORIZONTAL_SCROLLBAR_NEVER
+    ).apply { border = JBUI.Borders.empty() }
+
     override fun createActions(): Array<Action> = arrayOf(cancelAction, backAction, nextAction)
 
-    /** Fixed to a width comfortably inside the dialog so nothing needs to scroll horizontally. */
-    private val contentWidth = 520
-
-    private fun buildWelcomePage(): JComponent = JPanel().apply {
-        layout = BoxLayout(this, BoxLayout.Y_AXIS)
-        border = JBUI.Borders.empty(12)
-
-        add(JLabel(IconUtil.scale(AcadusIcons.ToolWindow, null, 6f)).apply {
-            alignmentX = Component.CENTER_ALIGNMENT
-        })
-        add(JLabel("Welcome to Acadus").apply {
-            alignmentX = Component.CENTER_ALIGNMENT
-            font = font.deriveFont(java.awt.Font.BOLD, font.size2D + 5f)
-            border = JBUI.Borders.empty(8, 0, 14, 0)
-        })
-
-        val features = listOf(
-            "Provenance graph: tracks which producer script created each figure or value.",
-            "Staleness detection: flags figures and numbers whose inputs changed since the last run.",
-            "Regenerate and Propagate: one click to rerun producers and update the manuscript.",
-            "AI assisted rewrite: proposes reviewable prose edits when numbers change.",
-            "Overleaf sync: keeps a connected Overleaf project's git remote up to date."
-        )
-
-        // JEditorPane + HTML wraps reliably at construction time; a raw JTextArea's preferred-size
-        // trick (setSize then read preferredSize) can compute a zero height before the component is
-        // ever realized, collapsing the whole welcome page to just the icon and title.
-        val html = """
-            <html><body style="width: ${contentWidth}px;">
-            <p>Acadus keeps your manuscript in sync with the code and data that produced it.
-            Here is a quick tour of what it does:</p>
-            <ul>${features.joinToString("") { "<li>$it</li>" }}</ul>
-            <p>Next, set a few defaults. Every new project starts from these, and you can
-            override any of it per project later in Settings &gt; Tools &gt; Acadus.</p>
-            </body></html>
-        """.trimIndent()
-        add(JEditorPane("text/html", html).apply {
-            isEditable = false
-            isOpaque = false
-            alignmentX = Component.LEFT_ALIGNMENT
-        })
-    }
+    /**
+     * The welcome page, built with the UI DSL so it uses the IDE's font. It was an HTML editor pane,
+     * which drew in a serif font, kept a text caret, and sat in the right half of the page.
+     */
+    private fun buildWelcomePage(): JComponent = com.intellij.ui.dsl.builder.panel {
+        row {
+            icon(IconUtil.scale(AcadusIcons.ToolWindow, null, 3f))
+            label("Welcome to Acadus").applyToComponent { font = JBUI.Fonts.label(18f).asBold() }
+        }.bottomGap(com.intellij.ui.dsl.builder.BottomGap.SMALL)
+        row {
+            text(
+                "Acadus keeps the numbers and figures of your manuscript tied to the scripts and data that produced them.",
+                maxLineLength = com.intellij.ui.dsl.builder.MAX_LINE_LENGTH_WORD_WRAP
+            )
+        }
+        for ((title, description) in WELCOME_FEATURES) {
+            row {
+                text("<b>$title.</b> $description", maxLineLength = com.intellij.ui.dsl.builder.MAX_LINE_LENGTH_WORD_WRAP)
+            }
+        }
+        row {
+            comment(
+                "Next: the defaults every new project starts from. Each project can change them later in " +
+                    "Settings > Tools > Acadus.",
+                maxLineLength = com.intellij.ui.dsl.builder.MAX_LINE_LENGTH_WORD_WRAP
+            )
+        }.topGap(com.intellij.ui.dsl.builder.TopGap.MEDIUM)
+    }.withBorder(JBUI.Borders.empty(12, 16))
 
     private fun buildConfigurePage(): DialogPanel = com.intellij.ui.dsl.builder.panel {
         acadusAiRewriteGroup(

@@ -21,7 +21,34 @@ import io.acadus.settings.RunnerKind
 import io.acadus.model.PropagationResult
 import io.acadus.settings.AcadusConfigurable
 
+/**
+ * Holds at most one live notification of a kind: [show] does nothing while the last one it showed is
+ * still on screen or in the balloon stack (not expired), so a burst of the same event shows one.
+ */
+class SingleNotification {
+    private var current: com.intellij.notification.Notification? = null
+
+    @Synchronized
+    fun show(create: () -> com.intellij.notification.Notification?, notify: (com.intellij.notification.Notification) -> Unit): Boolean {
+        current?.let { if (!it.isExpired) return false }
+        val created = create() ?: return false
+        current = created
+        notify(created)
+        return true
+    }
+
+    /** Removes the live notification, if any, once what it reported is resolved. */
+    @Synchronized
+    fun expire() {
+        current?.expire()
+        current = null
+    }
+}
+
 object AcadusNotifications {
+
+    /** One "acadus-exp is not installed" per project at a time: a regeneration used to show one per producer. */
+    private val expMissing = com.intellij.openapi.util.Key.create<SingleNotification>("acadus.notification.expMissing")
 
     fun notifyRunFailure(project: Project, result: PropagationResult) {
         val group = NotificationGroupManager.getInstance().getNotificationGroup("Acadus") ?: return
@@ -60,24 +87,52 @@ object AcadusNotifications {
         notification.notify(project)
     }
 
-    fun notifyRunSuccess(project: Project, producerCount: Int, artifactCount: Int, rewriteCount: Int, rewriteAttempts: Int = 0) {
+    fun notifyRunSuccess(
+        project: Project, producerCount: Int, artifactCount: Int, rewriteCount: Int,
+        rewriteAttempts: Int = 0, approvedCount: Int = 0, rewriteFailures: Int = 0
+    ) {
         val group = NotificationGroupManager.getInstance().getNotificationGroup("Acadus") ?: return
-        val parts = buildList {
-            add("Regenerated $producerCount producer${if (producerCount != 1) "s" else ""}")
-            add("$artifactCount artifact${if (artifactCount != 1) "s" else ""} updated")
-            when {
-                // Distinguishes "the AI backend ran and had nothing to change" from "it never ran
-                // at all" -- both looked identical before, which made a misconfigured backend
-                // indistinguishable from a correctly-working one that just had no wording to fix.
-                rewriteCount > 0 -> add("$rewriteCount rewrite${if (rewriteCount != 1) "s" else ""} proposed")
-                rewriteAttempts > 0 -> add(
-                    "AI rewrite checked $rewriteAttempts passage${if (rewriteAttempts != 1) "s" else ""}, no wording change needed"
-                )
-            }
-        }
-        group.createNotification(parts.joinToString(", "), NotificationType.INFORMATION)
+        val type = if (rewriteFailures > 0) NotificationType.WARNING else NotificationType.INFORMATION
+        group.createNotification(runSummary(producerCount, artifactCount, rewriteCount, rewriteAttempts, approvedCount, rewriteFailures), type)
             .notify(project)
     }
+
+    /**
+     * The one line that ends a regeneration. It tells three cases apart that used to read the same: a model
+     * that found nothing to change ([rewriteAttempts] without proposals), a model call that failed
+     * ([rewriteFailures], the values were substituted), and no model at all (neither is mentioned).
+     */
+    internal fun runSummary(
+        producerCount: Int, artifactCount: Int, rewriteCount: Int,
+        rewriteAttempts: Int = 0, approvedCount: Int = 0, rewriteFailures: Int = 0
+    ): String {
+        val parts = buildList {
+            add("Regenerated ${plural(producerCount, "producer")}")
+            add("${plural(artifactCount, "result")} updated")
+            when {
+                rewriteCount > 0 -> add("${approvedCount} of ${plural(rewriteCount, "proposed rewrite")} approved")
+                rewriteAttempts > 0 -> add("no wording change needed in ${plural(rewriteAttempts, "passage")}")
+            }
+            if (rewriteFailures > 0) {
+                add("the AI rewrite failed for ${plural(rewriteFailures, "passage")}, which keep their wording")
+            }
+        }
+        return parts.joinToString(", ") + "."
+    }
+
+    fun notifyProjectInitialized(project: Project, created: Int, skipped: Int) {
+        val group = NotificationGroupManager.getInstance().getNotificationGroup("Acadus") ?: return
+        group.createNotification("Acadus is set up in this project", initializedSummary(created, skipped), NotificationType.INFORMATION)
+            .notify(project)
+    }
+
+    internal fun initializedSummary(created: Int, skipped: Int): String = when {
+        created == 0 && skipped == 0 -> "Nothing needed to be created."
+        skipped == 0 -> "Created ${plural(created, "file")} and folders. Register a producer next, from a script's context menu or the Overview."
+        else -> "Created ${plural(created, "file")} and folders, and left ${plural(skipped, "existing file")} unchanged."
+    }
+
+    private fun plural(n: Int, noun: String) = "$n $noun" + if (n == 1) "" else "s"
 
     /** Problems [io.acadus.engine.ProvenanceGraphService.rebuild] found in the manifest, run records, or manuscript. */
     fun notifyGraphProblems(project: Project, problems: List<ManifestProblem>) {
@@ -145,29 +200,34 @@ object AcadusNotifications {
      */
     fun notifyAcadusExpMissing(project: Project) {
         val group = NotificationGroupManager.getInstance().getNotificationGroup("Acadus") ?: return
-        val notification = group.createNotification(
-            "acadus-exp is not installed",
-            "The runner is set to acadus-exp, and the plugin found no acadus-exp executable (PATH, ~/.local/bin, the project's .venv/bin), so nothing was run.",
-            NotificationType.ERROR
-        )
-        notification.addAction(object : AnAction("Install acadus-exp") {
-            override fun actionPerformed(e: AnActionEvent) {
-                notification.expire()
-                installAcadusExp(project)
-            }
-        })
-        notification.addAction(object : AnAction("Use the built-in runner") {
-            override fun actionPerformed(e: AnActionEvent) {
-                notification.expire()
-                useBuiltInRunner(project)
-            }
-        })
-        notification.addAction(object : AnAction("Open Acadus Settings") {
-            override fun actionPerformed(e: AnActionEvent) {
-                ShowSettingsUtil.getInstance().showSettingsDialog(project, AcadusConfigurable::class.java)
-            }
-        })
-        notification.notify(project)
+        val holder = synchronized(expMissing) {
+            project.getUserData(expMissing) ?: SingleNotification().also { project.putUserData(expMissing, it) }
+        }
+        holder.show({
+            val notification = group.createNotification(
+                "acadus-exp is not installed",
+                "The runner is set to acadus-exp, and the plugin found no acadus-exp executable (PATH, ~/.local/bin, the project's .venv/bin), so nothing was run.",
+                NotificationType.ERROR
+            )
+            notification.addAction(object : AnAction("Install") {
+                override fun actionPerformed(e: AnActionEvent) {
+                    notification.expire()
+                    installAcadusExp(project)
+                }
+            })
+            notification.addAction(object : AnAction("Use built-in runner") {
+                override fun actionPerformed(e: AnActionEvent) {
+                    notification.expire()
+                    useBuiltInRunner(project)
+                }
+            })
+            notification.addAction(object : AnAction("Settings") {
+                override fun actionPerformed(e: AnActionEvent) {
+                    ShowSettingsUtil.getInstance().showSettingsDialog(project, AcadusConfigurable::class.java)
+                }
+            })
+            notification
+        }, { it.notify(project) })
     }
 
     /** The one place that switches a project to the built-in runner: the missing-tool notification's action, after a click. */

@@ -1,0 +1,4 @@
+#!/bin/bash
+# shot NAME [WINDOW-ID]: saves the screen (or one window) to /shots/NAME.png
+mkdir -p /shots
+import -window "${2:-root}" "/shots/$1.png"

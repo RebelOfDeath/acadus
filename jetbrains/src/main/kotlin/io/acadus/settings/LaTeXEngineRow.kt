@@ -17,11 +17,13 @@ fun Panel.acadusLatexEngineRow(
     onInstall: () -> Unit
 ) {
     row("Engine") {
-        comboBox(LaTeXEngine.entries).bindItem(latexEngine.toNullableProperty())
-        button("Validate") { onValidate(latexEngine.get()) }
-        button("Download / Install") { onInstall() }
+        val engines = comboBox(LaTeXEngine.entries, SettingsLabels.renderer(SettingsLabels::latexEngine))
+            .bindItem(latexEngine.toNullableProperty()).component
+        // The engine shown in the box, which may not be applied yet.
+        button("Check") { onValidate(engines.item ?: latexEngine.get()) }
+        button("Get LaTeX\u2026") { onInstall() }
     }
     row {
-        comment("Validate checks that the selected engine is on PATH. Install opens the official download page for this platform if nothing is found.")
+        comment("Check looks for the selected engine on PATH. Get LaTeX opens the download page of a TeX distribution for this system.")
     }
 }

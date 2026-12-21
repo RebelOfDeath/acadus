@@ -96,11 +96,17 @@ internal class OverviewPanel(private val project: Project, parent: com.intellij.
         val base = project.basePath?.let(::File)
         val enabled = base != null && AcadusProjectDetector.isEnabled(base)
         return panel {
-            if (enabled) status() else notSetUp()
-            if (getStarted.isVisible) {
-                row { cell(getStarted).align(AlignX.FILL) }.topGap(com.intellij.ui.dsl.builder.TopGap.SMALL)
+            if (enabled) {
+                status()
+                if (getStarted.isVisible) {
+                    row { cell(getStarted).align(AlignX.FILL) }.topGap(com.intellij.ui.dsl.builder.TopGap.SMALL)
+                }
+                features()
+            } else {
+                // Before initialization the one thing to do is Initialize: the checklist's first step and the
+                // feature links (Register producer, Regenerate) only repeated it or could not work yet.
+                notSetUp()
             }
-            features()
             footer()
         }.withBorder(JBUI.Borders.empty(10, 12))
     }
@@ -115,8 +121,16 @@ internal class OverviewPanel(private val project: Project, parent: com.intellij.
         }
         row {
             button("Initialize Research Project…") { runAction("Acadus.InitializeProject") }
+                .applyToComponent { putClientProperty(com.intellij.ide.ui.laf.darcula.ui.DarculaButtonUI.DEFAULT_STYLE_KEY, true) }
             docs(AcadusWebHelpProvider.TOPIC_INITIALIZE, "Getting started")
         }
+        row {
+            comment(
+                "Then: tracked results, stale markers, regeneration and reviewed rewrites, venue templates, Overleaf, " +
+                    "Zotero references, a literature knowledge base, and Acadus tools for AI agents.",
+                maxLineLength = MAX_LINE_LENGTH_WORD_WRAP
+            )
+        }.topGap(com.intellij.ui.dsl.builder.TopGap.SMALL)
     }
 
     private fun Panel.status() {
@@ -172,9 +186,11 @@ internal class OverviewPanel(private val project: Project, parent: com.intellij.
         // The MCP Server plugin's toolset extension point exists only while that plugin is enabled.
         val mcpOn = com.intellij.openapi.application.ApplicationManager.getApplication().extensionArea.hasExtensionPoint("com.intellij.mcpServer.mcpToolset")
 
-        group("What Acadus does") {
+        val graph = project.service<ProvenanceGraphService>().graph()
+        val stale = facts.stale ?: 0
+        group("Features") {
             feature(
-                AllIcons.Nodes.DataTables, "Track results",
+                AllIcons.Nodes.DataTables, "Track results", plural(graph.producers.size, "producer"),
                 "Declare which script produces each figure and number. Acadus fingerprints its inputs and marks results stale when code or data change.",
                 AcadusWebHelpProvider.TOPIC_ARTIFACTS
             ) {
@@ -182,7 +198,7 @@ internal class OverviewPanel(private val project: Project, parent: com.intellij.
                 link("Open manifest") { openFile(".acadus/manifest.yaml") }
             }
             feature(
-                AllIcons.Actions.Execute, "Keep the paper current",
+                AllIcons.Actions.Execute, "Keep the paper current", if (stale > 0) "${plural(stale, "result")} stale" else "Up to date",
                 "Regenerating reruns producers, writes values into acadus-values.tex, and proposes a new wording for sentences whose numbers changed.",
                 AcadusWebHelpProvider.TOPIC_MANUSCRIPT
             ) {
@@ -190,22 +206,25 @@ internal class OverviewPanel(private val project: Project, parent: com.intellij.
                 link("Use current outputs") { runAction("Acadus.PropagateFromOutputs") }
             }
             feature(
-                AllIcons.FileTypes.Text, "Write the manuscript",
+                AllIcons.FileTypes.Text, "Write the manuscript", "${plural(graph.bindings.size, "binding")}",
                 "Bind values with \\acadusvalue{id} and figures with Bind as Figure. Every .tex file opens next to its PDF, with SyncTeX both ways.",
                 AcadusWebHelpProvider.TOPIC_MANUSCRIPT
             ) {}
             feature(
                 AllIcons.Nodes.Template, "Venue templates",
-                "Current template: ${PaperTemplate.fromId(AcadusProjectSettings.getInstance(project).paperTemplate()).displayName}. Move to another venue with an AI-reconciled diff you review hunk by hunk.",
+                PaperTemplate.fromId(AcadusProjectSettings.getInstance(project).paperTemplate()).displayName,
+                "Move the manuscript to another venue with an AI-reconciled diff you review hunk by hunk.",
                 AcadusWebHelpProvider.TOPIC_TEMPLATES
             ) {
-                link("Change paper template…") { runAction("Acadus.MigrateTemplate") }
+                link("Change template…") { runAction("Acadus.MigrateTemplate") }
             }
             feature(
                 AllIcons.Actions.Upload, "Overleaf",
+                if (ps.overleafRemoteUrl.isBlank()) "Not connected"
+                else if (ps.overleafLastSyncedCommit.isBlank()) "Connected, not synced yet"
+                else "Synced at ${ps.overleafLastSyncedCommit.take(7)}",
                 if (ps.overleafRemoteUrl.isBlank()) "Sync the manuscript with an Overleaf project through git, with conflict review."
-                else "Connected to ${ps.overleafRemoteUrl.removePrefix("https://git.overleaf.com/")}, " +
-                    (if (ps.overleafLastSyncedCommit.isBlank()) "not synced yet" else "last synced at ${ps.overleafLastSyncedCommit.take(7)}") +
+                else "Connected to ${ps.overleafRemoteUrl.removePrefix("https://git.overleaf.com/")}" +
                     (if (ps.overleafAutoPullMinutes > 0) ", pulling every ${ps.overleafAutoPullMinutes} min." else "."),
                 AcadusWebHelpProvider.TOPIC_OVERLEAF_SYNC
             ) {
@@ -216,7 +235,7 @@ internal class OverviewPanel(private val project: Project, parent: com.intellij.
                 }
             }
             feature(
-                AllIcons.Nodes.PpLib, "References",
+                AllIcons.Nodes.PpLib, "References", "",
                 "Add references from your Zotero libraries to the .bib file, and check that every entry is a real paper.",
                 AcadusWebHelpProvider.TOPIC_ZOTERO
             ) {
@@ -225,18 +244,16 @@ internal class OverviewPanel(private val project: Project, parent: com.intellij.
             }
             feature(
                 AllIcons.Nodes.Related, "Knowledge base",
-                when {
-                    kb == null || !kb.present -> "An acadus-kb graph of the papers behind the project: concepts, claims, and open challenges, for you and your agents."
-                    else -> "${plural(kb.papers, "paper")} in ${kb.name ?: "the knowledge base"}" +
-                        (if (kb.openProposals > 0) ", ${plural(kb.openProposals, "proposal")} to review." else ".")
-                },
+                if (kb == null || !kb.present) "Not set up"
+                else plural(kb.papers, "paper") + (if (kb.openProposals > 0) ", ${plural(kb.openProposals, "proposal")} to review" else ""),
+                "An acadus-kb graph of the papers behind the project: concepts, claims, and open challenges, for you and your agents.",
                 AcadusWebHelpProvider.TOPIC_KNOWLEDGE_BASE
             ) {
                 if (kb?.present == true) link("Open") { runAction("Acadus.KnowledgeBase.Open") }
                 else link("Set up…") { runAction("Acadus.KnowledgeBase.SetUp") }
             }
             feature(
-                AllIcons.Actions.Lightning, "AI agents",
+                AllIcons.Actions.Lightning, "AI agents", if (mcpOn) "MCP tools on" else "MCP Server plugin off",
                 if (mcpOn) "Agents connected to the IDE's MCP server can use every Acadus action as acadus_* tools."
                 else "Enable the bundled MCP Server plugin to give agents every Acadus action as acadus_* tools.",
                 AcadusWebHelpProvider.TOPIC_AGENTS
@@ -247,13 +264,24 @@ internal class OverviewPanel(private val project: Project, parent: com.intellij.
         }
     }
 
-    private fun Panel.feature(icon: Icon, title: String, description: String, topic: String, links: com.intellij.ui.dsl.builder.Row.() -> Unit) {
+    /**
+     * One feature: a line with its name and state, its description on hover (and for screen readers) and
+     * behind the help icon, and its actions below. The features used to be eight paragraphs of text.
+     */
+    private fun Panel.feature(
+        icon: Icon, title: String, state: String, description: String, topic: String,
+        links: com.intellij.ui.dsl.builder.Row.() -> Unit
+    ) {
         row {
             icon(icon)
-            label(title).bold()
+            label(title).bold().applyToComponent {
+                toolTipText = description
+                accessibleContext.accessibleDescription = description
+            }
+            if (state.isNotEmpty()) label(state).applyToComponent { foreground = JBUI.CurrentTheme.ContextHelp.FOREGROUND }
+            contextHelp(description, title)
         }.topGap(com.intellij.ui.dsl.builder.TopGap.SMALL)
         indent {
-            row { text(description, maxLineLength = MAX_LINE_LENGTH_WORD_WRAP).applyToComponent { foreground = JBUI.CurrentTheme.ContextHelp.FOREGROUND } }
             row {
                 links()
                 docs(topic, "Learn more")

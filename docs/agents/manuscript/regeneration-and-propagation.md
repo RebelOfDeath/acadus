@@ -58,7 +58,7 @@ Runs every producer that has a stale artifact plus every producer downstream of 
 - When a producer fails or does not run, each downstream producer is reported as not run: `Not run because upstream producer '<id>' did not finish.`
 - A cancel ends the loop.
 - With nothing to do, VS Code shows `Nothing is stale.`
-- The summary reads like `Regenerated 1 producer, 1 artifact updated, 1 rewrite proposed`, or `AI rewrite checked 1 passage, no wording change needed`. A failure produces one notification per failed producer. In VS Code producers that fail the same way (for example because acadus-exp is missing) get one notification, and next to a failure the summary is left out when the producers that ran changed no artifact and proposed no rewrite. The agent tool is `acadus_regenerate_all_stale`.
+- In VS Code the summary reads like `Regenerated 1 producer, 1 artifact updated, 1 rewrite proposed`, or `AI rewrite checked 1 passage, no wording change needed`. In PyCharm it reads like `Regenerated 1 producer, 8 results updated, 1 of 4 proposed rewrites approved.` or `... no wording change needed in 5 passages.`, and when the AI rewrite was asked and failed (the engine could not run, or its reply was refused) it says `the AI rewrite failed for N passages, which keep their wording` as a warning, next to the notification that gives the reason. With the AI rewrite backend set to none the summary says nothing about rewrites. A failure produces one notification per failed producer. Producers that fail the same way (for example because acadus-exp is missing) get one notification in both IDEs, and in VS Code the summary is left out next to a failure when the producers that ran changed no artifact and proposed no rewrite. The agent tool is `acadus_regenerate_all_stale`.
 
 ### Propagate from Current Outputs
 
@@ -116,7 +116,7 @@ In the editor, stale bindings and unknown ids are warnings. In VS Code they appe
 | Message in VS Code | Code | When |
 |---|---|---|
 | `Unknown artifact id: <id>` | `unknown_artifact` | The id is not in the manifest |
-| `Artifact is out of date with its producing code: <id> (producer <P>)` | `input_changed`, `fingerprint_version`, `output_missing`, `never_produced` | The matching reason |
+| `Artifact is out of date with its producing code: <id> (producer <P>)` (in PyCharm's editor: `<id> is out of date: <reason>. Its producer is <P>; regenerate it from the Acadus tool window or the Tools > Acadus menu.`) | `input_changed`, `fingerprint_version`, `output_missing`, `never_produced` | The matching reason |
 | `Value does not match its source artifact: <id> (producer <P>)` | `value_mismatch` | `VALUE_MISMATCH` |
 | `Output changed outside Acadus: <id> (producer <P>)` | `output_drifted` | `OUTPUT_DRIFTED` |
 | A superseded-result warning | | A value of an experiment has newer finished runs of the same configuration (see [../ide/experiments.md](../ide/experiments.md)) |

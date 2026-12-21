@@ -38,7 +38,7 @@ To build it yourself, run `./gradlew buildPlugin` in `jetbrains/` and install `b
 
 The Python plugin is optional. Without it (IntelliJ IDEA Community or Ultimate without the Python plugin, CLion, RustRover) everything works except what reads Python code: the **Declare as artifact** intention in Python files, detection of outputs in Python scripts (Register Producer and `acadus_detect_artifacts`) and the module-level Python SDK. Register Producer reads scripts in R (`.R`), Julia (`.jl`), MATLAB or Octave (`.m`) and Stata (`.do`) from their text, in every IDE, and writes the matching `run:` block. The project setting `acadus.languages.mPreference` (**Settings > Tools > Acadus > Languages**, `matlab` by default or `octave`) decides which kind a `.m` file gets. The built-in runner runs Python only, so these producers run through acadus-exp.
 
-The first time the plugin runs after installation, the **Welcome to Acadus** wizard (once per IDE installation, a **Skip Setup** button cancels it) sets the defaults every new project starts from: the AI rewrite backend (Claude Code CLI, HTTP endpoint or none, with the Claude CLI path and model, or the endpoint, model and API key), the LaTeX engine with **Validate** and **Download / Install**, and an optional account-level Overleaf git token. Each default can be overridden per project later in **Settings > Tools > Acadus** (see [Settings](settings.md)).
+The first time a project with an Acadus manifest opens after installation, the **Welcome to Acadus** wizard (once per IDE installation, a **Skip Setup** button cancels it; a project without a manifest never shows it) sets the defaults every new project starts from: the AI rewrite backend (Claude Code CLI, HTTP endpoint or none, with the Claude CLI path and model, or the endpoint, model and API key), the LaTeX engine with **Check** and **Get LaTeX...**, and an optional account-level Overleaf git token. Each default can be overridden per project later in **Settings > Tools > Acadus** (see [Settings](settings.md)).
 
 The **Acadus** tool window sits on the right of the IDE.
 
@@ -96,7 +96,7 @@ Initialize creates, where missing:
 - `.gitignore` entries for `.acadus/runs/`, `.acadus/exports/`, `.acadus/agent-jobs/`, `.acadus/graph.json`, `.acadus/latex-state.json` and `.acadus/migration-shadow/`.
 - Optionally the example producer, the `requirements.txt` line and `git init`.
 
-When it finishes, VS Code reports how many items were created ("Initialized the Acadus project: N items created."), opens `main.tex`, opens the PDF preview beside it and starts a compile. PyCharm opens the manuscript and starts a compile as well, and shows an information dialog titled **Acadus: Project Initialized** with "Created N item(s). Skipped M existing item(s)." (or "Nothing to create."). The Connect to Overleaf option opens the Overleaf connection dialog or step at the end.
+When it finishes, VS Code reports how many items were created ("Initialized the Acadus project: N items created."), opens `main.tex`, opens the PDF preview beside it and starts a compile. PyCharm opens the manuscript and starts a compile as well, and shows the notification **Acadus is set up in this project** with "Created N files and folders." (and "left M existing files unchanged" when some were kept, or "Nothing needed to be created."). The dialog's button is **Initialize**. The Connect to Overleaf option opens the Overleaf connection dialog or step at the end.
 
 The resulting layout:
 

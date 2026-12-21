@@ -9,6 +9,8 @@ data class PropagationResult(
     // proposed a change -- lets the UI tell "backend ran but had nothing to change" apart from
     // "backend never ran" instead of both looking like silent no-ops.
     val rewriteAttempts: Int = 0,
+    // Passages where the AI rewrite was asked and failed (the value was substituted instead).
+    val rewriteFailures: Int = 0,
     // Set when the producer was deliberately not run (an upstream producer failed), so [executed]
     // is a placeholder and not a real run.
     val notRunReason: String? = null
@@ -29,5 +31,8 @@ data class ProposedRewrite(
     val proposedSentence: String,
     val manuscriptPath: String = binding.manuscriptPath,
     val sentenceStartOffset: Int = -1,
-    val sentenceEndOffset: Int = -1
+    val sentenceEndOffset: Int = -1,
+    // The value change that prompted the rewrite, shown in the review dialog; null when not known.
+    val oldValue: String? = null,
+    val newValue: String? = null
 )

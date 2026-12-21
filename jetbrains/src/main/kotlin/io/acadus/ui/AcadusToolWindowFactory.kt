@@ -22,13 +22,11 @@ import com.intellij.openapi.util.Key
 import com.intellij.openapi.vfs.LocalFileSystem
 import com.intellij.openapi.wm.ToolWindow
 import com.intellij.openapi.wm.ToolWindowFactory
-import com.intellij.ui.ColoredListCellRenderer
 import com.intellij.ui.ColoredTableCellRenderer
 import com.intellij.ui.ColoredTreeCellRenderer
 import com.intellij.ui.GotItTooltip
 import com.intellij.ui.JBColor
 import com.intellij.ui.SimpleTextAttributes
-import com.intellij.ui.components.JBList
 import com.intellij.ui.components.JBScrollPane
 import com.intellij.ui.content.Content
 import com.intellij.ui.content.ContentFactory
@@ -358,88 +356,147 @@ private class ProvenancePanel(private val project: Project) : JPanel(BorderLayou
 
 // --- Issues ----------------------------------------------------------------------------------
 
+/** A row of the Issues tab: one stale result, or the stale results of one producer that share a reason. */
+internal sealed class StaleRow {
+    data class One(val status: StaleStatus) : StaleRow()
+    data class Group(val producerId: String, val reason: StaleReason, val members: List<StaleStatus>) : StaleRow()
+}
+
+/**
+ * Folds the stale results of a producer that share a reason into one row when there are two or more: one
+ * edited script used to make sixteen rows that all said "Input changed". The order of first appearance stays.
+ */
+internal fun groupStale(stale: List<StaleStatus>, producerOf: (String) -> String?): List<StaleRow> {
+    val keyed = stale.groupBy { (producerOf(it.artifactId) ?: "") to it.reason }
+    val seen = mutableSetOf<Pair<String, StaleReason>>()
+    return buildList {
+        for (status in stale) {
+            val key = (producerOf(status.artifactId) ?: "") to status.reason
+            val members = keyed.getValue(key)
+            if (key.first.isEmpty() || members.size < 2) add(StaleRow.One(status))
+            else if (seen.add(key)) add(StaleRow.Group(key.first, key.second, members))
+        }
+    }
+}
+
+internal fun staleGroupText(group: StaleRow.Group): String =
+    "${group.producerId}: ${group.members.size} results stale, ${reasonText(group.reason).replaceFirstChar { it.lowercase() }}"
+
 /** Everything that needs attention: stale artifacts, unbound artifacts, unknown ids, manifest problems. */
 private class IssuesPanel(private val project: Project, private val parent: Disposable) : JPanel(BorderLayout()) {
 
     private sealed class Issue {
         class Stale(val status: StaleStatus) : Issue()
+        class StaleGroup(val group: StaleRow.Group) : Issue()
         class Unbound(val artifact: ArtifactDecl) : Issue()
         class UnknownId(val binding: Binding) : Issue()
         class ManifestProblem(val message: String) : Issue()
     }
 
-    private val model = DefaultListModel<Issue>()
-    private val list = JBList(model)
+    private val treeModel = DefaultTreeModel(DefaultMutableTreeNode())
+    private val tree = Tree(treeModel)
     private var tipShown = false
 
     init {
-        list.emptyText.text = "Everything is up to date"
-        list.emptyText.appendSecondaryText("Nothing is stale, unbound, or broken.", SimpleTextAttributes.GRAYED_ATTRIBUTES, null)
-        list.cellRenderer = object : ColoredListCellRenderer<Issue>() {
-            override fun customizeCellRenderer(list: JList<out Issue>, value: Issue, index: Int, selected: Boolean, hasFocus: Boolean) {
-                when (value) {
+        tree.isRootVisible = false
+        tree.showsRootHandles = true
+        tree.emptyText.text = "Everything is up to date"
+        tree.emptyText.appendSecondaryText("Nothing is stale, unbound, or broken.", SimpleTextAttributes.GRAYED_ATTRIBUTES, null)
+        tree.cellRenderer = object : ColoredTreeCellRenderer() {
+            override fun customizeCellRenderer(
+                tree: JTree, value: Any?, selected: Boolean, expanded: Boolean, leaf: Boolean, row: Int, hasFocus: Boolean
+            ) {
+                when (val issue = (value as? DefaultMutableTreeNode)?.userObject as? Issue) {
                     is Issue.Stale -> {
                         icon = AllIcons.General.Warning
-                        append(value.status.artifactId)
-                        append("  ${reasonText(value.status.reason)}", SimpleTextAttributes.GRAYED_ATTRIBUTES)
+                        append(issue.status.artifactId)
+                        append("  ${reasonText(issue.status.reason)}", SimpleTextAttributes.GRAYED_ATTRIBUTES)
+                    }
+                    is Issue.StaleGroup -> {
+                        icon = AllIcons.General.Warning
+                        append(issue.group.producerId, SimpleTextAttributes.REGULAR_BOLD_ATTRIBUTES)
+                        append(": ${issue.group.members.size} results stale, ${reasonText(issue.group.reason).replaceFirstChar { it.lowercase() }}",
+                            SimpleTextAttributes.GRAYED_ATTRIBUTES)
                     }
                     is Issue.Unbound -> {
                         icon = AllIcons.General.Information
-                        append(value.artifact.id)
+                        append(issue.artifact.id)
                         append("  declared, but nothing in the manuscript uses it", SimpleTextAttributes.GRAYED_ATTRIBUTES)
                     }
                     is Issue.UnknownId -> {
                         icon = AllIcons.General.Error
-                        append(value.binding.artifactId)
-                        append("  used in ${value.binding.manuscriptPath}, but not declared in the manifest", SimpleTextAttributes.GRAYED_ATTRIBUTES)
+                        append(issue.binding.artifactId)
+                        append("  used in ${issue.binding.manuscriptPath}, but not declared in the manifest", SimpleTextAttributes.GRAYED_ATTRIBUTES)
                     }
                     is Issue.ManifestProblem -> {
                         icon = AllIcons.General.Error
-                        append(value.message)
+                        append(issue.message)
                     }
+                    null -> {}
                 }
             }
         }
-        add(JBScrollPane(list).apply { border = JBUI.Borders.empty() }, BorderLayout.CENTER)
+        add(JBScrollPane(tree).apply { border = JBUI.Borders.empty() }, BorderLayout.CENTER)
 
-        list.addMouseListener(object : MouseAdapter() {
+        tree.addMouseListener(object : MouseAdapter() {
             override fun mouseClicked(e: MouseEvent) {
-                if (e.clickCount == 2 && SwingUtilities.isLeftMouseButton(e)) open(list.selectedValue)
+                if (e.clickCount == 2 && SwingUtilities.isLeftMouseButton(e)) open(selected())
             }
             override fun mousePressed(e: MouseEvent) = showPopup(e)
             override fun mouseReleased(e: MouseEvent) = showPopup(e)
         })
+        tree.addKeyListener(object : java.awt.event.KeyAdapter() {
+            override fun keyPressed(e: java.awt.event.KeyEvent) {
+                if (e.keyCode == java.awt.event.KeyEvent.VK_ENTER) open(selected())
+            }
+        })
     }
 
-    /** Rebuilds the list and returns how many issues it shows. */
+    private fun selected(): Issue? = (tree.lastSelectedPathComponent as? DefaultMutableTreeNode)?.userObject as? Issue
+
+    /** Rebuilds the tree and returns how many issues it shows (a group counts its members). */
     fun refresh(staleStatuses: List<StaleStatus>): Int {
         val graphService = project.service<ProvenanceGraphService>()
         val graph = graphService.graph()
         val issues = buildList {
             graphService.problems.forEach { p -> add(Issue.ManifestProblem(p.path?.let { "${p.message} ($it)" } ?: p.message)) }
-            staleStatuses.forEach { add(Issue.Stale(it)) }
+            groupStale(staleStatuses) { graphService.producerForArtifact(it)?.id }.forEach { row ->
+                add(when (row) {
+                    is StaleRow.One -> Issue.Stale(row.status)
+                    is StaleRow.Group -> Issue.StaleGroup(row)
+                })
+            }
             val knownIds = graph.producers.flatMap { it.artifacts }.map { it.id }.toSet()
             graph.bindings.filter { it.artifactId !in knownIds }.distinctBy { it.artifactId to it.manuscriptPath }.forEach { add(Issue.UnknownId(it)) }
             graph.producers.flatMap { it.artifacts }.filter { graphService.bindingsForArtifact(it.id).isEmpty() }.forEach { add(Issue.Unbound(it)) }
         }
-        model.clear()
-        issues.forEach { model.addElement(it) }
-        if (!tipShown && issues.any { it is Issue.Stale } && list.isShowing) {
+        val root = DefaultMutableTreeNode()
+        for (issue in issues) {
+            val node = DefaultMutableTreeNode(issue)
+            if (issue is Issue.StaleGroup) issue.group.members.forEach { node.add(DefaultMutableTreeNode(Issue.Stale(it))) }
+            root.add(node)
+        }
+        treeModel.setRoot(root)
+        treeModel.reload()
+
+        if (!tipShown && issues.any { it is Issue.Stale || it is Issue.StaleGroup } && tree.isShowing) {
             tipShown = true
             val tip = GotItTooltip(
                 "acadus.gotit.stale",
-                "Double-click an artifact to open it in the manuscript, right-click for Explain Freshness, " +
+                "Double-click a result to open it in the manuscript, right-click for Explain Freshness, " +
                     "or regenerate everything stale with the play button in the header.",
                 parent
             )
-            if (tip.canShow()) tip.show(list) { c, _ -> Point(c.width / 2, JBUI.scale(24)) }
+            if (tip.canShow()) tip.show(tree) { c, _ -> Point(c.width / 2, JBUI.scale(24)) }
         }
-        return issues.size
+        return issues.sumOf { if (it is Issue.StaleGroup) it.group.members.size else 1 }
     }
 
     private fun open(issue: Issue?) {
         when (issue) {
             is Issue.Stale -> navigateToArtifact(project, issue.status.artifactId)
+            is Issue.StaleGroup -> project.service<ProvenanceGraphService>().graph().producers
+                .firstOrNull { it.id == issue.group.producerId }?.let { openProjectFile(project, it.script.ifEmpty { ".acadus/manifest.yaml" }) }
             is Issue.Unbound -> navigateToArtifact(project, issue.artifact.id)
             is Issue.UnknownId -> openProjectFile(project, issue.binding.manuscriptPath, issue.binding.startOffset)
             is Issue.ManifestProblem -> openProjectFile(project, ".acadus/manifest.yaml")
@@ -449,13 +506,19 @@ private class IssuesPanel(private val project: Project, private val parent: Disp
 
     private fun showPopup(e: MouseEvent) {
         if (!e.isPopupTrigger) return
-        val index = list.locationToIndex(e.point).takeIf { it >= 0 } ?: return
-        list.selectedIndex = index
-        val issue = model.getElementAt(index) as? Issue.Stale ?: return
-        val producerId = project.service<ProvenanceGraphService>().producerForArtifact(issue.status.artifactId)?.id ?: return
+        val path = tree.getPathForLocation(e.x, e.y) ?: return
+        tree.selectionPath = path
+        val issue = selected()
+        val producerId = when (issue) {
+            is Issue.Stale -> project.service<ProvenanceGraphService>().producerForArtifact(issue.status.artifactId)?.id
+            is Issue.StaleGroup -> issue.group.producerId
+            else -> null
+        } ?: return
         JBPopupMenu().apply {
             add(menuItem(AcadusBundle.message("toolWindow.explainFreshness")) { ExplainFreshnessDialog(project, producerId).show() })
-            add(menuItem(AcadusBundle.message("toolWindow.goToManuscript")) { navigateToArtifact(project, issue.status.artifactId) })
+            if (issue is Issue.Stale) {
+                add(menuItem(AcadusBundle.message("toolWindow.goToManuscript")) { navigateToArtifact(project, issue.status.artifactId) })
+            }
             add(menuItem(AcadusBundle.message("toolWindow.propagateFromOutputs")) { PropagateFromOutputsAction.propagate(project, producerId) })
         }.show(e.component, e.x, e.y)
     }

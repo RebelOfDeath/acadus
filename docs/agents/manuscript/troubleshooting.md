@@ -46,7 +46,7 @@ A project last run in PyCharm can show artifacts as changed in VS Code although 
 
 | Symptom | Cause and fix |
 |---|---|
-| acadus-exp is not found | VS Code: **Acadus: Detect acadus-exp** shows where Acadus looked, then **Acadus: Install acadus-exp**, or set `acadus.runner.acadusExpExecutable`. PyCharm: **Detect** and **Install acadus-exp** in **Settings > Tools > Acadus > Runner**. **Use the built-in runner** in the notification switches this project to the local runner |
+| acadus-exp is not found | VS Code: **Acadus: Detect acadus-exp** shows where Acadus looked, then **Acadus: Install acadus-exp**, or set `acadus.runner.acadusExpExecutable`. PyCharm: **Detect** and **Install acadus-exp** in **Settings > Tools > Acadus > Runner**. **Use built-in runner** in the notification (or **Use the built-in runner** in the Experiments tab) switches this project to the local runner |
 | A configured acadus-exp path does not run | Acadus does not replace a configured path with another executable. Fix or clear the setting |
 | The producer ran with the wrong Python | PyCharm uses the IDE's project interpreter. VS Code uses the Python extension's selection for the folder, then `.venv` or `venv` in the project |
 | A producer is killed after a few minutes | The execution timeout (`acadus.execution.timeoutSeconds`, default 300, up to 3600) bounds a run on a local target |

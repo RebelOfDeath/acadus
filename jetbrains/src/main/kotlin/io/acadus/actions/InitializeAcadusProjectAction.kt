@@ -60,12 +60,8 @@ class InitializeAcadusProjectAction : AnAction("Initialize Research Project…",
         // First load of the (re-)initialized manuscript: open it and get a PDF compiling right away.
         project.service<LaTeXPdfSyncService>().openManuscriptAndCompile()
 
-        val summary = buildString {
-            if (result.created.isNotEmpty()) append("Created ${result.created.size} item(s). ")
-            if (result.skipped.isNotEmpty()) append("Skipped ${result.skipped.size} existing item(s). ")
-        }
-        AcadusNotifications.notifyRunSuccess(project, 0, result.created.size, 0)
-
-        com.intellij.openapi.ui.Messages.showInfoMessage(project, summary.ifBlank { "Nothing to create." }, "Acadus: Project Initialized")
+        // A notification, not a modal: the manuscript and its PDF open at the same moment, and a modal on top
+        // of them had to be dismissed before they could be read.
+        AcadusNotifications.notifyProjectInitialized(project, result.created.size, result.skipped.size)
     }
 }

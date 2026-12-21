@@ -30,7 +30,10 @@ class LaTeXStaleArtifactInspectionTest : ExperimentProjectTestCase() {
         myFixture.configureByText("paper.tex", "\\documentclass{article}\n\\begin{document}\nAccuracy \\acadusvalue{acc}.\n\\end{document}\n")
         myFixture.enableInspections(LaTeXStaleArtifactInspection::class.java)
 
-        val found = warnings().filter { it == "Artifact is out of date with its producing code" }
+        // It says which value, why, and from which producer; it used to be "Artifact is out of date with its producing code".
+        val found = warnings().filter {
+            it == "acc is out of date: never produced. Its producer is train; regenerate it from the Acadus tool window or the Tools > Acadus menu."
+        }
 
         assertEquals(warnings().toString(), 1, found.size)
     }

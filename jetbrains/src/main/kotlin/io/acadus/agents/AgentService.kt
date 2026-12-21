@@ -117,7 +117,9 @@ class AgentService(private val project: Project) {
     ) {
         try {
             val dir = recordsDir() ?: return
-            val secrets = secrets()
+            // Only an error text can carry a secret. A job that succeeded never reads the password store, which
+            // on a desktop without a keyring logged an IDE error blamed on Acadus at every regeneration.
+            val secrets = if (result.error.isNullOrBlank()) emptyList() else secrets()
             val record = AgentJobRecord(
                 id = job.id,
                 role = job.role,

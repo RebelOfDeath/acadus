@@ -17,6 +17,7 @@ import com.intellij.openapi.project.guessProjectDir
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.ui.components.ActionLink
 import com.intellij.util.ui.JBUI
+import com.intellij.util.ui.UIUtil
 import io.acadus.engine.AcadusEvents
 import io.acadus.engine.ProvenanceGraphService
 import io.acadus.engine.kb.KnowledgeBaseService
@@ -94,6 +95,8 @@ class GetStartedPanel(private val project: Project, parent: com.intellij.openapi
     )
 
     private val checkLabels = steps.map { JLabel() }
+    private val stepLabels = steps.mapIndexed { i, step -> JLabel("${i + 1}. ${step.label}") }
+    private val links = arrayOfNulls<ActionLink>(steps.size)
 
     init {
         layout = BorderLayout()
@@ -105,7 +108,7 @@ class GetStartedPanel(private val project: Project, parent: com.intellij.openapi
 
         val header = JPanel(BorderLayout())
         header.isOpaque = false
-        val title = JLabel("Get Started with Acadus")
+        val title = JLabel("Get started")
         title.font = title.font.deriveFont(Font.BOLD)
         header.add(title, BorderLayout.CENTER)
 
@@ -132,8 +135,7 @@ class GetStartedPanel(private val project: Project, parent: com.intellij.openapi
             checkLabels[i].preferredSize = Dimension(16, 16)
             row.add(checkLabels[i])
 
-            val lbl = JLabel("${i + 1}. ${step.label}")
-            row.add(lbl)
+            row.add(stepLabels[i])
 
             if (!step.actionId.isNullOrBlank()) {
                 val capturedActionId = step.actionId
@@ -153,6 +155,7 @@ class GetStartedPanel(private val project: Project, parent: com.intellij.openapi
                     )
                     ActionUtil.performAction(action, event)
                 }
+                links[i] = link
                 row.add(link)
             }
 
@@ -208,9 +211,16 @@ class GetStartedPanel(private val project: Project, parent: com.intellij.openapi
                 val done = step.isDone()
                 checkLabels[i].text = if (done) "✓" else "○"
                 checkLabels[i].foreground = if (done) DONE_COLOR else JBUI.CurrentTheme.ContextHelp.FOREGROUND
+                // A done step keeps its check and loses its link: "Initialize the project Initialize..." next to a
+                // check mark offered to do again what was done.
+                stepLabels[i].foreground = if (done) JBUI.CurrentTheme.ContextHelp.FOREGROUND else UIUtil.getLabelForeground()
+                links[i]?.isVisible = !done
             }
         }
     }
+
+    /** The labels of the step links on show, for tests. */
+    internal fun shownLinks(): List<String> = links.filterNotNull().filter { it.isVisible }.map { it.text }
 
     private companion object {
         val DONE_COLOR = com.intellij.ui.JBColor(0x208A3C, 0x5FB865)

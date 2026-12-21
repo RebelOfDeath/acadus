@@ -44,13 +44,16 @@ class ExperimentsPanelTest : FakeExpTestCase() {
         assertEquals("the comparison has a row per configuration and metric", 2, tables(panel)[2].rowCount)
     }
 
-    fun testAMissingAcadusExpShowsItsMessageInTheEmptyList() {
+    /** The error used to be one line in the empty list, cut off at both edges, under a disabled toolbar. */
+    fun testAMissingAcadusExpShowsWhatToDoInsteadOfTheList() {
         AcadusRunnerSettings.getInstance(project).state.acadusExpExecutablePath = java.io.File(fake.dir, "gone").path
         val panel = ExperimentsPanel(project, testRootDisposable)
-        val list = tables(panel).first() as com.intellij.ui.table.JBTable
 
-        waitFor { list.emptyText.text.contains("not installed") }
+        waitFor { panel.getComponent(2).isVisible }
 
-        assertTrue(list.emptyText.text, list.emptyText.text.contains("acadus-exp is not installed"))
+        assertTrue("the missing-runner card is shown", panel.getComponent(2).isVisible)
+        assertFalse("the list and its toolbar are not", panel.getComponent(1).isVisible)
+        val texts = com.intellij.util.ui.UIUtil.uiTraverser(panel.getComponent(2)).filter(javax.swing.AbstractButton::class.java).map { it.text }.toList()
+        assertTrue(texts.toString(), "Install acadus-exp" in texts)
     }
 }

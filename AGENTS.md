@@ -66,8 +66,8 @@ Run only what your change touches, then the package's full test run before you f
 Do not launch GUI applications on a developer's machine as part of checking work: the VS Code
 integration tests (`npm run test:integration` and the screenshot suites) and `./gradlew runIde` open
 windows that take the focus. Run them in a Linux container with Xvfb on the same machine, not in CI,
-which costs minutes: `npm run test:integration:docker` in `vscode/` (see `vscode/DEVELOPMENT.md`), and for
-the JetBrains IDE the container setup in `jetbrains/`. The Gradle test tasks set `apple.awt.UIElement` and run headless, so `./gradlew test`
+which costs minutes: `npm run test:integration:docker` in `vscode/` (see `vscode/DEVELOPMENT.md`), and
+`jetbrains/scripts/ui-screenshots.sh` for the JetBrains plugin. The Gradle test tasks set `apple.awt.UIElement` and run headless, so `./gradlew test`
 stays in the background.
 
 ## Conventions that apply everywhere

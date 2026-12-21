@@ -67,7 +67,7 @@ The run kinds `r`, `julia`, `matlab`, `octave` and `stata`, and the fields `buil
 | 3 | `~/.local/bin/acadus-exp` (uv tool) | `uv tool` |
 | 4 | The project's `.venv/bin` or `venv/bin` (`Scripts` on Windows) | `project venv` |
 
-`acadus-exp --version` prints `acadus-exp X`. When nothing is found the run fails with the code `acadus-exp-missing` and the message `acadus-exp is the selected runner, but no acadus-exp executable was found. Install it (uv tool install acadus-exp) or choose the built-in runner in the Acadus settings (acadus.runner.kind).` The notification **acadus-exp is not installed** offers **Install acadus-exp**, **Use the built-in runner** and **Open Acadus Settings**.
+`acadus-exp --version` prints `acadus-exp X`. When nothing is found the run fails with the code `acadus-exp-missing` and the message `acadus-exp is the selected runner, but no acadus-exp executable was found. Install it (uv tool install acadus-exp) or choose the built-in runner in the Acadus settings (acadus.runner.kind).` The notification **acadus-exp is not installed** offers **Install**, **Use built-in runner** and **Settings**, and shows once however many producers a regeneration tried.
 
 ### Watching a run
 

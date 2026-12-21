@@ -1,0 +1,4 @@
+#!/bin/bash
+# Starts PyCharm on the display with the container's config, detached; logs go to /ide/log.
+export PYCHARM_PROPERTIES=/ide/idea.properties PYCHARM_VM_OPTIONS=/ide/pycharm.vmoptions
+nohup /opt/pycharm/bin/pycharm "$@" >/ide/log/stdout.log 2>&1 &
