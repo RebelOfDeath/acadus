@@ -4,7 +4,7 @@ The two WebAssembly files that artifact detection (`src/python/`) loads, copied 
 
 | File | Package | Version | Licence |
 |---|---|---|---|
-| `web-tree-sitter.wasm` | `web-tree-sitter` | 0.27.2 | MIT |
+| `web-tree-sitter.wasm` | `web-tree-sitter` | 0.27.3 | MIT |
 | `tree-sitter-python.wasm` | `tree-sitter-python` | 0.25.0 | MIT |
 
 Pin both versions and upgrade them together: a grammar built with a newer ABI than the runtime supports fails at `Language.load`. A test (`packages/core/test/python/wasmFiles.test.ts`) compares these copies with the installed packages, so a version bump that forgets the copy fails.

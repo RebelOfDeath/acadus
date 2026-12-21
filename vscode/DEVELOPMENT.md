@@ -10,7 +10,7 @@ below from the `vscode/` folder.
 npm ci
 ```
 
-Node 22 or newer. npm workspaces are used; pnpm is not.
+Node 22 or newer (the integration tests, which use `@vscode/test-electron` 4, need Node 24.5 or newer). npm workspaces are used; pnpm is not.
 
 ## Commands
 

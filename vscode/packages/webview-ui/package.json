@@ -13,13 +13,13 @@
   },
   "devDependencies": {
     "happy-dom": "^21.0.4",
-    "playwright-core": "^1.65.1"
+    "playwright-core": "^1.66.0"
   },
   "dependencies": {
     "@vscode-elements/elements": "^2.5.1",
     "@vscode/codicons": "^0.0.45",
     "pdfjs-dist": "^6.5.438",
-    "preact": "^11.2.0"
+    "preact": "^11.3.0"
   },
   "exports": {
     "./protocol": "./src/protocol/index.ts",
