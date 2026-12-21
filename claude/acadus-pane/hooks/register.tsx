@@ -148,13 +148,23 @@ function lastLine(text: string): string {
 // ---------------------------------------------------------------------------------------------------------
 // Talking to the Acadus CLI. Every tool goes through `acadus tool <name> <json>`.
 
+/** Most tools answer with JSON; a few (the run log) answer with plain text, kept as `{ text }`. */
+export function parseResult(stdout: string): Json {
+  try {
+    const value = JSON.parse(stdout) as unknown
+    return value !== null && typeof value === 'object' && !Array.isArray(value) ? (value as Json) : { text: String(value) }
+  } catch {
+    return { text: stdout }
+  }
+}
+
 async function tool($: EngineInterface, cfg: Cfg, name: string, args: Json = {}, timeoutMs = 120_000): Promise<Outcome> {
   try {
     const res = await $.process.run([...cfg.cli, 'tool', name, JSON.stringify(args), ...cfg.project], { timeoutMs })
     if (res.exitCode !== 0) {
       return { ok: false, error: lastLine(res.stderr).replace(/^acadus: /, '') || `acadus exited with ${res.exitCode}` }
     }
-    return { ok: true, data: JSON.parse(res.stdout) as Json }
+    return { ok: true, data: parseResult(res.stdout) }
   } catch {
     return {
       ok: false,

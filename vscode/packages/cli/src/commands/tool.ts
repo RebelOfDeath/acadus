@@ -11,7 +11,8 @@ export interface ToolOptions {
 }
 
 /**
- * Runs one of the MCP tools and prints its JSON result on stdout. This is how scripts and the Claude Code
+ * Runs one of the MCP tools and prints its result on stdout: JSON, or plain text for the few tools that answer
+ * with text (`read_run_log`). This is how scripts and the Claude Code
  * pane reach every tool without speaking MCP. A tool that reports an error exits with 1 and prints the
  * message on stderr.
  */
@@ -49,9 +50,18 @@ export async function runTool(
     }
     args = parsed as Record<string, unknown>;
   }
-  const result = await tools.call<unknown>(name, args);
-  io.out(JSON.stringify(result, null, 2));
+  const text = await tools.callText(name, args);
+  io.out(pretty(text));
   return { code: 0 };
+}
+
+/** JSON results are indented for reading; a tool that answers with plain text (a run log) is printed as it is. */
+function pretty(text: string): string {
+  try {
+    return JSON.stringify(JSON.parse(text), null, 2);
+  } catch {
+    return text;
+  }
 }
 
 function firstSentence(text: string): string {

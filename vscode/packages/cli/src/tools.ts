@@ -41,9 +41,14 @@ export class LocalTools {
 
   /** Call a tool and return its JSON result. Throws {@link ToolFailure} when the tool reports an error. */
   async call<T>(name: string, args: Record<string, unknown> = {}): Promise<T> {
+    return JSON.parse(await this.callText(name, args)) as T;
+  }
+
+  /** Call a tool and return its result as the agent reads it: JSON for most tools, plain text for a few (run logs). */
+  async callText(name: string, args: Record<string, unknown> = {}): Promise<string> {
     const outcome = await this.toolbox.call(name, args, this.signal ? { signal: this.signal } : {});
     if (outcome.isError) throw new ToolFailure(name, outcome.text);
-    return JSON.parse(outcome.text) as T;
+    return outcome.text;
   }
 }
 
