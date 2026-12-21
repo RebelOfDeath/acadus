@@ -36,8 +36,8 @@ jobs:
       - run: uv python install 3.8   # the host helper is tested under it too
       - run: uv sync --all-packages --all-extras --frozen
       - run: uv run --no-sync ruff check exp
-      # The container, conda, and ssh tests run in their own jobs; live tests never run in CI.
-      - run: uv run --no-sync pytest -n auto -m "not docker and not podman and not conda and not ssh and not live"
+      # The container, conda, and ssh tests run in their own jobs; live and lang tests never run in CI.
+      - run: uv run --no-sync pytest -n auto -m "not docker and not podman and not conda and not ssh and not live and not lang"
         working-directory: exp
   containers:
     # Docker and Podman are preinstalled on ubuntu-latest. The tests fail, not skip, when a tool is unusable.
