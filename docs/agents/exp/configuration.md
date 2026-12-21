@@ -104,7 +104,7 @@ agree when both are given.
 
 All eight kinds are built. `bare`, `venv`, `uv`, and `conda` report an identity of the form
 `lock=<hash>;python=<version>` (the `lock=` part only when known); a container (`docker`, `podman`, `apptainer`) reports `image=<digest>`;
-`modules` reports `lock=...;modules=<list>;python=...`. The identity
+`modules` reports `lock=...;modules=<list>;python=...`. A producer of kind `r`, `julia`, `matlab`, `octave`, or `stata` has `<lang>=<version>` in place of `python=<version>`, and a `command` producer with `toolchain` adds `tool1=...`, `tool2=...` ([Running a producer](running.md#other-languages-and-builds)). The identity
 enters the run record and the inputs hash ([Run format](run-format.md#environment-identity)).
 
 - `bare` runs the configured `interpreter`, or `python3`, with nothing around it. Identity: the interpreter's version.

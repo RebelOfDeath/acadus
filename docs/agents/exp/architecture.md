@@ -17,7 +17,7 @@ nest: the scheduler starts the environment, which runs the producer.
 
 | Layer | Options | Entry point group | Status |
 |---|---|---|---|
-| Runner | `python`, `command` | `acadus_exp.runners` | built |
+| Runner | `python`, `r`, `julia`, `matlab`, `octave`, `stata`, `command` | `acadus_exp.runners` | built |
 | Host | `local`, `ssh` | `acadus_exp.hosts` | built |
 | Scheduler | `direct`, `slurm` | `acadus_exp.schedulers` | both built |
 | Environment | `bare`, `venv`, `uv`, `conda`, `modules`, `docker`, `podman`, `apptainer` | `acadus_exp.environments` | all built |
@@ -114,7 +114,8 @@ Everything in the acadus-exp parts of Phases 0 to 3 is built, with these excepti
 | `acadus_exp.compute` | The configuration layers, the merge, the target model, and its validation |
 | `acadus_exp.interfaces` | The Runner, Host, Scheduler, Environment, and Tracker protocols and their value types |
 | `acadus_exp.registry` | Discovery of built-in and entry point implementations |
-| `acadus_exp.runners` | The `python` and `command` runners |
+| `acadus_exp.runners` | The `python`, `r`, `julia`, `matlab`, `octave`, `stata`, and `command` runners |
+| `acadus_exp.languages` | The language table (default interpreter, version probe, lock files) and the probes behind the identity of the non-Python kinds and of `toolchain` |
 | `acadus_exp.tracking`, `acadus_exp.trackers` | The mirror to trackers (notes, `track` commands) and the adapters, `mlflow` among them |
 | `acadus_exp.runs` | The run pipeline: start, track, finalize, cancel, logs |
 | `acadus_exp.runstore` | Records, job files, and producer locks under `.acadus/` |

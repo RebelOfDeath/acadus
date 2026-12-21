@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+### Added
+
+- Run kinds `r`, `julia`, `matlab`, `octave`, and `stata`, each with `script`, `args`, and `interpreter` (default `Rscript`, `julia`, `matlab`, `octave`, and `stata-mp`, then `stata-se`, then `stata`). The producer's `script` is the run block's `script`, so it is a fingerprint input as for `python`. `matlab` and `stata` take parameters through the environment only: `params_style` defaults to `env` for them, `args` and `both` are manifest problems, and a `matlab` block cannot have `args`. `stata` also accepts `interpreter_version`.
+- The environment identity of these kinds is `<lang>=<version>` (`r`, `julia`, `matlab`, `octave`, `stata`) plus `lock=<hash>` of `renv.lock` for R and `Manifest.toml` (else `JuliaManifest.toml`) for Julia. The version comes from a probe run through the target's environment; an unreadable version gives `<lang>=unknown` and a `problem` in `details`. Containers keep `image=<digest>`. The identity of Python producers and of `command` producers without `toolchain` is unchanged, and the run-format fixtures are byte-identical.
+- `kind: command` has two optional fields. `build` (an argv list or a shell string) runs on the target, in the working directory and environment of the command, before it. A failing build fails the run with the code `build-failed`, and the command does not start. `toolchain` (a list of argv lists) runs before the build, and the first output line of each command joins the identity as `tool1=...`, `tool2=...`. Both work on a local host, over ssh, under Slurm, and in containers.
+- A Stata run fails with the code `stata-error` when `<script stem>.log` has a line `r(N);` on its own or is missing, because Stata exits 0 when a do file fails. The log is appended to the run's stdout.
+- The host helper accepts `--build` and `--stata-log`, and writes `failure` and `error` to `status.json`. The record gets the optional keys `failure` and `failure_detail`. It stays compatible with Python 3.8.
+- `manifest-2.schema.json` lists the new kinds and fields. `languages.py` holds the language table and the probes.
+- Documentation of every kind, field, command line, identity pair, and failure reason, with an example for each language, for CMake, Cargo, Gradle, Maven, fpm, and Make builds, and for Snakemake and Nextflow.
+- Tests with fake interpreters (`tests/langfakes.py`), and the pytest marker `lang` for tests with real tools (`Rscript` on PATH, Julia, Octave, Cargo, and a C build in Docker images). The marker is excluded in CI.
+
 ### Changed
 
 - The package is licensed under Apache-2.0, with the copyright of Roham Koohestani and the Acadus contributors. Package metadata and the wheel say `Apache-2.0`.

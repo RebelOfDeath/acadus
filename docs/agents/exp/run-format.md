@@ -211,11 +211,15 @@ machine. It is an object `{kind, identity, details?}`.
   | Kind | Identity |
   |---|---|
   | `bare`, `venv`, `uv`, `conda` | `python=<version>`, and `lock=<hash of the lockfile or pip freeze>` when known, for example `lock=sha256:3f...;python=3.12.4` |
-  | `modules` | `modules=<name/version,...>` sorted, then `python=<version>` |
+  | `bare`, `venv`, `uv`, `conda`, for a producer of kind `r`, `julia`, `matlab`, `octave`, or `stata` | `<lang>=<version>` with `<lang>` the kind, and `lock=<hash of the language's lock file>` when the file exists: `renv.lock` for `r`, `Manifest.toml` (else `JuliaManifest.toml`) for `julia`, none for the others. For example `lock=sha256:3f...;r=4.4.1` or `matlab=24.2.0.2740171 (R2024b) Update 1`. When the version cannot be read, `<lang>=unknown` and `details.problem` says why |
+  | `bare`, `venv`, `uv`, `conda`, for a `command` producer with `toolchain` | the pairs of a Python producer, then `tool1=<line>`, `tool2=<line>`, ... for the first output line of each toolchain command, in order (`;` in a line becomes `_`). Without `toolchain` the identity is the one of a Python producer |
+  | `modules` | `modules=<name/version,...>` sorted, then `python=<version>` (or `<lang>=<version>` as above) |
   | `docker`, `podman`, `apptainer` | `image=<digest>`, for example `image=sha256:ab...`. A tag is not an identity: resolve it to a digest |
 
 - `details` is informational (an interpreter path, an image tag, a lockfile
   name) and is never hashed or exported.
+
+Pairs are sorted by key, so `tool10` sorts before `tool2`; the order is fixed and the same everywhere.
 
 Only `kind` and `identity` enter the inputs hash, as
 `NUL "environment:" kind ";" identity`. A version 2 inputs hash cannot be
@@ -445,7 +449,7 @@ installed on a host.
 ```sh
 python3 acadus_helper.py --run-dir RUN_DIR [--cwd DIR] [--root DIR] \
     [--env K=V ...] [--artifact ID=PATH ...] [--timeout SECONDS] [--grace SECONDS] \
-    [--detach] -- ARGV...
+    [--build JSON_ARGV] [--stata-log NAME.log] [--detach] -- ARGV...
 python3 acadus_helper.py --hash-files [--root DIR] [--since-ms N] PATH...
 ```
 
@@ -467,6 +471,20 @@ change, and captures the streams into `RUN_DIR/stdout.log` and
 | `stdout_file`, `stderr_file`, `stdout_hash`, `stderr_hash`, `stdout_bytes`, `stderr_bytes` | the logs and their hashes |
 | `file_hashes` | artifact id to the hash of the file's bytes, for each `--artifact` file modified at or after `started_at_ms` |
 | `not_written` | artifact ids with no file or an older file |
+| `build` | the build argv, when `--build` was given |
+| `failure`, `error` | `build-failed` or `stata-error`, with a sentence, when the helper failed the run for that reason (see below) |
+
+`--build` takes a JSON list: the argv of a build step. The helper runs it before `ARGV`, in the same working
+directory and with the same environment and log files. A build that exits non-zero ends the run as `failed` with the build's
+exit code and `failure: build-failed`, and `ARGV` does not start. A build that cannot start gives 127. `--timeout` and the cancel
+signals cover the build and the command together; the state is `running` from the start of the build.
+
+`--stata-log NAME` names the log that Stata writes in batch mode, relative to `--cwd`. The helper removes it before the
+command starts. After the command ends it appends the log to `stdout.log` (before `stdout_hash` is taken). When the command
+exited 0 and was not cancelled, a log with a line that matches `^r\(\d+\);$` after trimming whitespace, or no log at all, ends the run
+as `failed` with exit code 1 and `failure: stata-error`.
+
+The record gets `failure` and `failure_detail` (the `error` text) as extra keys when `status.json` has a `failure`. Readers ignore keys they do not know.
 
 SIGTERM and SIGINT send SIGTERM to the command's process group, wait `--grace`
 seconds (default 10), send SIGKILL, and record `cancelled`. `--timeout` does the
