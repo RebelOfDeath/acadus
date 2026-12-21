@@ -44,6 +44,7 @@ export async function reviewResults(
     if (rewrite.originalSentence === rewrite.proposedSentence) continue;
     const accepted = await prompts.approveDiff({
       title: rewriteReviewTitle(rewrite),
+      path: rewrite.manuscriptPath,
       original: rewrite.originalSentence,
       proposed: rewrite.proposedSentence,
       originalLabel: 'Current',

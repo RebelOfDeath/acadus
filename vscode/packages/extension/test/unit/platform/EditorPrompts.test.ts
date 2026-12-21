@@ -15,7 +15,7 @@ import type {
   QuickPickRequest,
   WindowPort,
 } from '../../../src/platform/WindowPort';
-import type { CancellationToken } from '@acadus/core';
+import type { CancellationToken, ReviewRequest } from '@acadus/core';
 
 class FakeWindow implements WindowPort {
   readonly messages: MessageRequest[] = [];
@@ -310,6 +310,51 @@ describe('EditorPrompts.approveDiff', () => {
     expect(await prompts.approveDiff(options)).toBe(false);
     expect(window.diffs[0]?.original.label).toBe('Before');
     expect(window.diffs[0]?.proposed.label).toBe('After');
+  });
+});
+
+describe('EditorPrompts.approveDiff with the review editor', () => {
+  it('shows the change in the review editor, with no modal, and approves only an accepted change', async () => {
+    const { window, prompts } = create();
+    const requests: ReviewRequest[] = [];
+    let accept = true;
+    prompts.setReviewer((request) => {
+      requests.push(request);
+      const file = request.files[0]!;
+      return Promise.resolve({
+        files: [
+          {
+            path: file.path,
+            content: accept ? file.incoming : file.current,
+            hunks: [],
+            accepted: accept,
+          },
+        ],
+      });
+    });
+    const options = {
+      title: 'Review rewrite in paper/main.tex',
+      path: 'paper/main.tex',
+      original: 'old',
+      proposed: 'new',
+    };
+    expect(await prompts.approveDiff(options)).toBe(true);
+    accept = false;
+    expect(await prompts.approveDiff(options)).toBe(false);
+    expect(requests[0]).toMatchObject({
+      title: 'Review rewrite in paper/main.tex',
+      files: [{ path: 'paper/main.tex', current: 'old\n', incoming: 'new\n' }],
+      applyLabel: 'Approve',
+      discardLabel: 'Reject',
+    });
+    expect(window.messages).toEqual([]);
+    expect(window.diffs).toEqual([]);
+  });
+
+  it('rejects when the review editor is closed without a decision', async () => {
+    const { prompts } = create();
+    prompts.setReviewer(() => Promise.resolve(undefined));
+    expect(await prompts.approveDiff({ title: 'T', original: 'a', proposed: 'b' })).toBe(false);
   });
 });
 

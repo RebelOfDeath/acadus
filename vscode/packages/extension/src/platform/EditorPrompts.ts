@@ -54,7 +54,8 @@ export function notificationText(options: { message: string; detail?: string }):
  * - `notify` shows a notification with action buttons and resolves with the id of the clicked action. An
  *   action whose id is `command:<id>` also runs that editor command when it is clicked (only commands of
  *   Acadus, `acadus.*`), which lets core offer a button such as "Open Acadus Settings" without a command seam.
- * - `approveDiff` opens the editor's diff view and asks in a modal.
+ * - `approveDiff` opens the review editor with the one change when it is plugged in (nothing modal, so the
+ *   user can scroll and compare), and otherwise the editor's diff view with a modal question.
  * - `review` opens the review editor (`setReviewer`, plugged in by `src/review`). Until one is set, a temporary
  *   fallback opens a diff per file and asks to accept all changes or discard.
  * - `withProgress` shows a notification (or the status bar) and passes a cancellation token to the work.
@@ -161,13 +162,26 @@ export class EditorPrompts implements Prompts {
   }
 
   async approveDiff(options: ApproveDiffOptions): Promise<boolean> {
+    const approve = options.approveLabel ?? 'Approve';
+    const reject = options.rejectLabel ?? 'Reject';
+    if (this.reviewer) {
+      // The texts get a final line break so the review editor shows one changed line, not a missing newline.
+      const incoming = `${options.proposed}\n`;
+      const result = await this.reviewer({
+        title: options.title,
+        summary:
+          'Acadus proposes this wording because numbers in the sentence changed. Accept the change and apply it, or discard it to keep the current text.',
+        files: [{ path: options.path ?? 'text.tex', current: `${options.original}\n`, incoming }],
+        applyLabel: approve,
+        discardLabel: reject,
+      });
+      return result?.files[0]?.content === incoming;
+    }
     await this.window.showDiff(
       options.title,
       { label: options.originalLabel ?? 'Current', text: options.original, fileName: 'text.tex' },
       { label: options.proposedLabel ?? 'Proposed', text: options.proposed, fileName: 'text.tex' },
     );
-    const approve = options.approveLabel ?? 'Approve';
-    const reject = options.rejectLabel ?? 'Reject';
     const answer = await this.window.showMessage({
       severity: 'info',
       modal: true,
