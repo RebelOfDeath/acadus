@@ -4,6 +4,7 @@ import type { EngineInterface, Register, RenderChildren } from 'claude-code'
 import type { Artifact, Citations, CiteEntry, Experiment, Literature, Overview, PaneData, Run, StaleGroup, Tab } from '../types'
 
 const PANE = 'acadus'
+const LOADING = 'loading'
 const TITLE = 'Acadus'
 
 const TABS: { id: Tab; label: string }[] = [
@@ -18,7 +19,7 @@ const TABS: { id: Tab; label: string }[] = [
 
 // Change the tag when PaneData changes: it declines what an earlier version stored.
 const pane = atom({ plugin: 'acadus-pane', key: 'pane' } as const, { tab: 'overview', errors: {} } as PaneData, {
-  shape: 'pane-2',
+  shape: 'pane-3',
 })
 
 type Cfg = { cli: string[]; project: string[] }
@@ -119,6 +120,32 @@ export function reasonText(reasons: string[]): string {
   return reasons.map(r => REASONS[r] ?? r.replace(/_/g, ' ')).join(', ')
 }
 
+/**
+ * A next step as a person reads it: the tool names the agent needs are cut off ("The PDF is out of date with
+ * the manuscript: acadus_compile_manuscript." becomes "The PDF is out of date with the manuscript.").
+ */
+export function stepText(step: string): string {
+  const lead = step.match(/^(?:call\s+)?acadus_[a-z_]+\s+(?:to\s+)?(.+)$/i)
+  if (lead) return lead[1]![0]!.toUpperCase() + lead[1]!.slice(1)
+  const cut = step.search(/(?::|;|,)?\s*(?:call\s+)?acadus_[a-z_]+/i)
+  const text = (cut === -1 ? step : step.slice(0, cut))
+    .trim()
+    .replace(/[:;,]$/, '')
+    .replace(/\s+(?:with|using|via|by|run)$/i, '')
+  return text === '' ? step : /[.!?]$/.test(text) ? text : `${text}.`
+}
+
+/** The sync estimate in words. */
+export function planText(p: Json): string {
+  const parts: string[] = []
+  if (typeof p.papers === 'number') parts.push(`${p.papers} new papers`)
+  if (typeof p.cards === 'number') parts.push(`${p.cards} cards to compute`)
+  let text = parts.join(', ') || 'Nothing to sync'
+  if (typeof p.estimatedCostUsd === 'number') text += `, about $${p.estimatedCostUsd.toFixed(2)}`
+  if (typeof p.budgetUsd === 'number') text += ` (budget $${p.budgetUsd})`
+  return `${text}.`
+}
+
 function staleCount(o: Overview | undefined): number {
   return (o?.stale ?? []).reduce((sum, g) => sum + g.artifactIds.length, 0)
 }
@@ -168,7 +195,7 @@ async function tool($: EngineInterface, cfg: Cfg, name: string, args: Json = {},
   } catch {
     return {
       ok: false,
-      error: `Could not run "${cfg.cli.join(' ')}". Install the Acadus CLI (npm install -g @acadus/cli) or set the Acadus command in this mod's settings.`,
+      error: `Could not run "${cfg.cli.join(' ')}". Install the Acadus CLI (npm install -g @acadus/cli, or npm link in vscode/packages/cli of a checkout), or set the Acadus command in this mod's settings to, for example, node /path/to/acadus.cjs.`,
     }
   }
 }
@@ -244,18 +271,32 @@ async function act(
   await update($, pane, d => ({ ...d, busy: label, message: undefined }))
   $.ui.status(`Acadus: ${label}`)
   const r = await tool($, cfg, name, args, timeoutMs)
-  const message = r.ok ? done(r.data) : `${label} failed: ${r.error}`
+  const message = r.ok ? done(r.data) : `${label[0]!.toUpperCase()}${label.slice(1)} failed: ${r.error}`
   await update($, pane, d => ({ ...d, busy: undefined, message }))
   $.ui.toast(message)
   for (const tab of new Set<Tab>(['overview', ...after])) await load($, cfg, tab)
   return r.ok ? r.data : undefined
 }
 
+/** What a regeneration report says in one line, and which results it changed. */
+export function regenSummary(d: Json): { message: string; producers: string[]; artifacts: string[] } {
+  const runs = (d.runs ?? []) as Json[]
+  const failed = runs.filter(r => r.succeeded === false).map(r => String(r.producerId))
+  const ok = runs.filter(r => r.succeeded !== false)
+  const artifacts = ok.flatMap(r => ((r.changedArtifacts ?? []) as unknown[]).map(String))
+  const producers = ok.filter(r => ((r.changedArtifacts ?? []) as unknown[]).length > 0).map(r => String(r.producerId))
+  const names = ok.map(r => String(r.producerId)).join(', ') || 'nothing'
+  let message = `Regenerated ${names}: ${artifacts.length === 0 ? 'no result changed' : `${artifacts.length} results changed`}.`
+  if (failed.length > 0) message += ` ${failed.join(', ')} failed; see Runs.`
+  return { message, producers, artifacts }
+}
+
 async function regenerate($: EngineInterface, cfg: Cfg, producerId: string | null): Promise<void> {
-  if (producerId === null) {
-    await act($, cfg, 'regenerating', 'regenerate_all_stale', {}, d => `Regenerated ${((d.runs ?? []) as unknown[]).length} producers.`, ['results', 'runs'])
-  } else {
-    await act($, cfg, `regenerating ${producerId}`, 'regenerate', { producerId }, () => `Regenerated ${producerId}.`, ['results', 'runs'])
+  const [label, name, args] = producerId === null ? ['regenerating', 'regenerate_all_stale', {}] : [`regenerating ${producerId}`, 'regenerate', { producerId }]
+  const data = await act($, cfg, label, name, args, d => regenSummary(d).message, ['results', 'runs'])
+  if (data) {
+    const { producers, artifacts } = regenSummary(data)
+    await update($, pane, d => ({ ...d, changed: artifacts.length ? { producers, artifacts } : undefined }))
   }
 }
 
@@ -306,10 +347,7 @@ async function runExperiment($: EngineInterface, cfg: Cfg, id: string, cancel: b
 async function planSync($: EngineInterface, cfg: Cfg): Promise<void> {
   const data = await act($, cfg, 'estimating a sync', 'kb_plan_sync', {}, () => 'Estimated the knowledge base sync.', ['literature'])
   if (data) {
-    const parts = Object.entries(data)
-      .filter(([, v]) => typeof v === 'number' || typeof v === 'string')
-      .map(([k, v]) => `${k}: ${v}`)
-    await update($, pane, d => ({ ...d, literature: d.literature ? { ...d.literature, plan: parts.join(', ') } : d.literature }))
+    await update($, pane, d => ({ ...d, literature: d.literature ? { ...d.literature, plan: planText(data) } : d.literature }))
   }
 }
 
@@ -373,15 +411,18 @@ export const register: Register = (on, options) => {
         <Button key="refresh" onPress={() => load($, cfg, d.tab)}>Refresh</Button>
       </Box>
     )
-    const frame = (body: RenderChildren) => (
+    const frame = (content: RenderChildren) => {
+      const body = content === LOADING ? <Text dimColor>Loading...</Text> : content
+      return (
       <Box flexDirection="column" gap={1}>
         {header}
         {tabs}
         {d.message && <Text color={d.message.includes('failed') ? 'error' : 'success'}>{d.message}</Text>}
         {err && <Text color="error">{err}</Text>}
-        {body}
+        {err && content === LOADING ? null : body}
       </Box>
-    )
+      )
+    }
 
     if (o && !o.initialized && d.tab === 'overview') {
       return frame(
@@ -399,7 +440,7 @@ export const register: Register = (on, options) => {
 
     switch (d.tab) {
       case 'overview': {
-        if (!o) return frame(<Text dimColor>Loading...</Text>)
+        if (!o) return frame(LOADING)
         const total = staleCount(o)
         return frame(
           <Box flexDirection="column" gap={1}>
@@ -437,6 +478,19 @@ export const register: Register = (on, options) => {
                 </Box>
               </Box>
             ))}
+            {d.changed && (
+              <Box flexDirection="row" justifyContent="space-between" gap={1}>
+                <Text dimColor wrap="truncate-end">
+                  Changed: {d.changed.artifacts.slice(0, 6).join(', ')}{d.changed.artifacts.length > 6 ? `, and ${d.changed.artifacts.length - 6} more` : ''}
+                </Text>
+                <Button key="checktext" variant="primary" onPress={async () => {
+                  await ask($, `I regenerated ${d.changed!.producers.join(', ')} and these results changed: ${d.changed!.artifacts.join(', ')}. Find where the manuscript uses them (acadus_list_artifacts), read each sentence, and propose a fix for any claim the new values no longer support. Do not edit before I agree.`)
+                  await update($, pane, x => ({ ...x, changed: undefined }))
+                }}>
+                  Ask Claude to check the text
+                </Button>
+              </Box>
+            )}
             {o.problems.length > 0 && (
               <Box flexDirection="column">
                 <Text bold color="warning">Problems</Text>
@@ -449,7 +503,7 @@ export const register: Register = (on, options) => {
               <Box flexDirection="column">
                 <Text bold>Next steps</Text>
                 {o.nextSteps.slice(0, 5).map((s, i) => (
-                  <Text key={`ns-${i}`} dimColor>{s}</Text>
+                  <Text key={`ns-${i}`} dimColor>{stepText(s)}</Text>
                 ))}
               </Box>
             )}
@@ -459,7 +513,7 @@ export const register: Register = (on, options) => {
 
       case 'results': {
         const list = d.results
-        if (!list) return frame(<Text dimColor>Loading...</Text>)
+        if (!list) return frame(LOADING)
         const room = Math.max(5, (e.viewport?.rows ?? 40) - 12)
         const sorted = [...list].sort((a, b) => Number(a.status === 'fresh') - Number(b.status === 'fresh'))
         return frame(
@@ -482,7 +536,7 @@ export const register: Register = (on, options) => {
 
       case 'runs': {
         const runs = d.runs
-        if (!runs) return frame(<Text dimColor>Loading...</Text>)
+        if (!runs) return frame(LOADING)
         return frame(
           <Box flexDirection="column" gap={1}>
             {runs.length === 0 && <Text dimColor>No runs yet. Regenerate a producer to make one.</Text>}
@@ -512,7 +566,7 @@ export const register: Register = (on, options) => {
 
       case 'citations': {
         const c = d.citations
-        if (!c) return frame(<Text dimColor>Loading...</Text>)
+        if (!c) return frame(LOADING)
         const problems = (c.check?.entries ?? []).filter(x => x.status === 'mismatch' || x.status === 'not_found')
         const counts = new Map<string, number>()
         for (const x of c.check?.entries ?? []) counts.set(x.status, (counts.get(x.status) ?? 0) + 1)
@@ -551,7 +605,7 @@ export const register: Register = (on, options) => {
       }
 
       case 'overleaf': {
-        if (!o) return frame(<Text dimColor>Loading...</Text>)
+        if (!o) return frame(LOADING)
         if (!o.overleafConnected) {
           return frame(
             <Box flexDirection="column" gap={1}>
@@ -597,7 +651,7 @@ export const register: Register = (on, options) => {
 
       case 'experiments': {
         const list = d.experiments
-        if (!list) return frame(<Text dimColor>Loading...</Text>)
+        if (!list) return frame(LOADING)
         return frame(
           <Box flexDirection="column" gap={1}>
             {list.length === 0 && (
@@ -640,7 +694,7 @@ export const register: Register = (on, options) => {
 
       case 'literature': {
         const k = d.literature
-        if (!k) return frame(<Text dimColor>Loading...</Text>)
+        if (!k) return frame(LOADING)
         if (!k.present) {
           return frame(
             <Box flexDirection="row" justifyContent="space-between" gap={1}>
@@ -669,7 +723,7 @@ export const register: Register = (on, options) => {
             </Box>
             {k.plan && <Text dimColor>{k.plan}</Text>}
             {k.nextSteps.map((s, i) => (
-              <Text key={`kn-${i}`} dimColor>{s}</Text>
+              <Text key={`kn-${i}`} dimColor>{stepText(s)}</Text>
             ))}
             <Button key="kbask" onPress={() => ask($, 'What does my knowledge base say about ')}>Ask the literature</Button>
           </Box>,
