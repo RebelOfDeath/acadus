@@ -17,7 +17,11 @@ name: release
 #                             `pypi-kb`, and of acadus-exp with the environment `pypi-exp`. PyPI accepts one
 #                             pending publisher per repository, workflow and environment, so each package
 #                             has an environment of its own.
-#   VSCE_PAT                  VS Code Marketplace
+#   VS Code Marketplace       trusted publishing, no token. On marketplace.visualstudio.com/manage, add a
+#                             Trusted Publishing policy to the publisher `acadus` for this repository and
+#                             `release.yml` (no environment), then set the repository variable
+#                             VSCODE_TRUSTED_PUBLISHING to `true`. For a private repository the first run
+#                             must come within 48 hours of creating the policy.
 #   OVSX_PAT                  Open VSX
 #   JETBRAINS_MARKETPLACE_TOKEN   JetBrains Marketplace
 #   npm                       trusted publishing, no token. Publish the first version of `acadus` by hand
@@ -44,7 +48,6 @@ jobs:
     timeout-minutes: 5
     outputs:
       version: ${{ steps.check.outputs.version }}
-      vsce: ${{ steps.secrets.outputs.vsce }}
       ovsx: ${{ steps.secrets.outputs.ovsx }}
       jetbrains: ${{ steps.secrets.outputs.jetbrains }}
     steps:
@@ -69,12 +72,10 @@ jobs:
       - name: Find the secrets that exist
         id: secrets
         env:
-          VSCE_PAT: ${{ secrets.VSCE_PAT }}
           OVSX_PAT: ${{ secrets.OVSX_PAT }}
           JETBRAINS_MARKETPLACE_TOKEN: ${{ secrets.JETBRAINS_MARKETPLACE_TOKEN }}
         run: |
           flag() { if [ -n "$2" ]; then echo "$1=true" >> "$GITHUB_OUTPUT"; else echo "$1=false" >> "$GITHUB_OUTPUT"; fi; }
-          flag vsce "$VSCE_PAT"
           flag ovsx "$OVSX_PAT"
           flag jetbrains "$JETBRAINS_MARKETPLACE_TOKEN"
 
@@ -222,13 +223,15 @@ jobs:
 
   publish-vscode:
     name: Publish to the VS Code Marketplace
-    if: github.event_name == 'push' && needs.versions.outputs.vsce == 'true'
+    if: github.event_name == 'push' && vars.VSCODE_TRUSTED_PUBLISHING == 'true'
     needs: [versions, build-python, build-vscode, build-cli, build-jetbrains]
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write
     env:
       VERSION: ${{ needs.versions.outputs.version }}
-      VSCE_PAT: ${{ secrets.VSCE_PAT }}
     steps:
       - uses: actions/download-artifact@v8
         with:
@@ -237,7 +240,8 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 24
-      - run: npx --yes @vscode/vsce@4 publish --packagePath "artifacts/acadus-$VERSION.vsix" --pat "$VSCE_PAT"
+      # Trusted publishing (OIDC) needs @vscode/vsce 4 and Node 22 or later.
+      - run: npx --yes @vscode/vsce@4 publish --packagePath "artifacts/acadus-$VERSION.vsix" --oidc
 
   publish-openvsx:
     name: Publish to Open VSX
