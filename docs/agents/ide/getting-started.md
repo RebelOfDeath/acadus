@@ -27,7 +27,7 @@ In a VS Code workspace that is not trusted, the extension reads the project and 
 
 ## Install
 
-Acadus is not published on JetBrains Marketplace or the VS Code Marketplace. Each release attaches the plugin ZIP and the extension VSIX to its GitHub release at `https://github.com/RebelOfDeath/acadus/releases`.
+The VS Code extension is on the VS Code Marketplace as `acadus.acadus`. The JetBrains plugin (`io.acadus`, Marketplace plugin 37586) is waiting for JetBrains' review, and the extension for Open VSX is waiting for the namespace `acadus` to be verified. Each release also attaches the plugin ZIP and the extension VSIX to its GitHub release at `https://github.com/RebelOfDeath/acadus/releases`, which is how to install either until its listing appears.
 
 ### PyCharm
 

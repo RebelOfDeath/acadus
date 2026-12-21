@@ -69,11 +69,11 @@ To use the checkout as the marketplace, start Claude Code in any project and run
 To load one plugin for a single session without installing it, run `claude --plugin-dir claude/acadus`.
 Run `/reload-plugins` after you edit a file.
 
-## Use the CLI from the checkout until `@acadus-io/cli` is on npm
+## Use the CLI from a checkout
 
 The `acadus` plugin starts its server with `bin/acadus-mcp.mjs`, which looks for the CLI in this order: the
-plugin option "Acadus command", an `acadus` command on your `PATH`, then `npx -y @acadus-io/cli`. Until the package
-is published, build the CLI and put it on your `PATH`:
+plugin option "Acadus command", an `acadus` command on your `PATH`, then `npx -y @acadus-io/cli`. To run a build of your own,
+build the CLI and put it on your `PATH`:
 
 ```
 cd vscode

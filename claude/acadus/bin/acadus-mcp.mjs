@@ -99,7 +99,7 @@ function attempt(list) {
   child.on('error', (error) => failed(error.code === 'ENOENT' ? 'not found' : error.message));
   child.on('exit', (code) => {
     if (!answered) {
-      if (/E404|404 Not Found/.test(stderrTail)) return failed('@acadus-io/cli is not on the npm registry yet');
+      if (/E404|404 Not Found/.test(stderrTail)) return failed('@acadus-io/cli was not found on the npm registry');
       const lines = stderrTail.trim().split('\n').filter(Boolean);
       const last = (lines.find((l) => /error/i.test(l)) ?? lines.pop() ?? '').trim();
       return failed(`exited with ${code}${last ? `: ${last}` : ''}`);

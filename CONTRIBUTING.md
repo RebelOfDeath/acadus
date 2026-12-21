@@ -151,7 +151,7 @@ is `v` plus the version of every package and then publishes:
 | JetBrains Marketplace (vendor `acadus`) | the plugin | secret `JETBRAINS_MARKETPLACE_TOKEN` in the environment `jetbrains-marketplace`, and the variable `JETBRAINS_PUBLISHING` set to `true`; the first version is uploaded by hand |
 | GitHub release | every artifact, with the changelog sections of the version | none |
 
-A publish job is skipped when its secret is missing. Nothing is published unless every package builds.
+A publish job whose repository variable is not `true` is skipped, and the npm, VS Code Marketplace and Open VSX jobs skip a version that is already published. Nothing is published unless every package builds.
 Run the workflow by hand (workflow_dispatch) to build everything without publishing.
 
 To release, raise the version in every place that records it (`kb` and `exp`: `pyproject.toml`,

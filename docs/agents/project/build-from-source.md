@@ -1,11 +1,11 @@
 ---
 title: Install from source
 order: 650
-description: How to install every part of Acadus from a clone of the repository before the first release, with the exact commands, the output files and what does not work until the packages are published.
+description: How to install every part of Acadus from a clone of the repository, to run the current main or a change of your own, with the exact commands, the output files and how it differs from the published packages.
 section: Project
 ---
 
-Nothing is published yet. There is no listing on PyPI, npm, the VS Code Marketplace, Open VSX or the JetBrains Marketplace, and no GitHub release. The commands in the [install guide](https://acadus.io/docs/install.html) (`uv tool install acadus-kb`, `npm install -g @acadus-io/cli`, `code --install-extension acadus.acadus`) work after the first release. Until then every part installs from a clone. This page lists the commands, the files they produce and the limits.
+Acadus 3.0.0 is published: acadus-kb and acadus-exp on PyPI, the CLI as `@acadus-io/cli` on npm, and the extension as `acadus.acadus` on the VS Code Marketplace. The JetBrains plugin and Open VSX are waiting for review. The [install guide](https://acadus.io/docs/install.html) uses the published packages. This page is for running the current `main` or a change of your own from a clone: the commands, the files they produce and how a build from source differs.
 
 ```sh
 git clone https://github.com/RebelOfDeath/acadus.git
@@ -84,8 +84,8 @@ The `acadus` plugin starts its server through `claude/acadus/bin/acadus-mcp.mjs`
 
 | Part | Works | Limits |
 |---|---|---|
-| acadus-kb, acadus-exp | Fully. | `pipx` and `pip install acadus-kb` do not work until PyPI has the package. |
-| `acadus` command line | Fully. | `npx @acadus-io/cli` does not work until npm has the package. |
+| acadus-kb, acadus-exp | Fully. | `uv tool upgrade` does not update a build from source. Install it again. |
+| `acadus` command line | Fully. | A linked build shadows the npm package on `PATH`. Run `npm unlink` in `vscode/packages/cli` to go back. |
 | VS Code extension | Fully. | No updates through the Marketplace. Build and install again. |
 | JetBrains plugin | Fully. | No updates through the Marketplace. Build and install again. |
 | Claude Code plugins | All five. | The `acadus` plugin needs the linked `acadus` command or the plugin option above. |

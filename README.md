@@ -70,14 +70,7 @@ npm install -g @acadus-io/cli
 pipx install acadus-kb acadus-exp
 ```
 
-Nothing is published yet: there is no PyPI, npm, VS Code Marketplace, Open VSX or JetBrains Marketplace listing, so the commands above work after the first release. Until then, install from a clone:
-
-```sh
-uv tool install ./kb && uv tool install ./exp                 # acadus-kb and acadus-exp
-cd vscode && npm ci && npm run build -w packages/cli && npm link -w packages/cli   # the acadus command
-npm run package                                                # vscode/artifacts/acadus-<version>.vsix
-cd ../jetbrains && ./gradlew buildPlugin                       # build/distributions/Acadus-<version>.zip
-```
+The JetBrains Marketplace listing and Open VSX are waiting for review. Until they show Acadus, install the plugin ZIP or the VSIX from the [3.0.0 release](https://github.com/RebelOfDeath/acadus/releases/tag/v3.0.0). To run the current `main` or a change of your own, see [Install from source](docs/agents/project/build-from-source.md).
 
 In Claude Code, `/plugin marketplace add ./` adds the clone as the marketplace. [Install from source](https://acadus.io/docs/agents/project/build-from-source.html) lists the steps and the limits.
 

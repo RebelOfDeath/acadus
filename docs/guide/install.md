@@ -9,15 +9,7 @@ section: Start
 
 Pick the editor you use. You can install more than one. They read the same project files.
 
-> **Before the first release.** Nothing is published yet, so the commands below that name a store or a package registry do not work today. Install from a clone of the repository instead:
->
-> - Python tools: `uv tool install ./kb` and `uv tool install ./exp`
-> - Command line: in `vscode/`, run `npm ci`, `npm run build -w packages/cli` and `npm link -w packages/cli`
-> - VS Code: in `vscode/`, run `npm run package`, then install `vscode/artifacts/acadus-<version>.vsix`
-> - JetBrains IDEs: in `jetbrains/`, run `./gradlew buildPlugin`, then install the ZIP from `build/distributions/`
-> - Claude Code: `/plugin marketplace add ./` from the clone. The `acadus` plugin also needs the command line from the step above, because its server comes from npm after the first release
->
-> The [agent docs](../agents/project/build-from-source.md) have the details and the limits.
+> The JetBrains Marketplace listing is waiting for JetBrains' review. Until it appears, install the ZIP from the [releases page](https://github.com/RebelOfDeath/acadus/releases), as described below.
 
 ## What you need
 
@@ -49,8 +41,13 @@ Install the others the same way, for example `/plugin install acadus-kb@acadus`.
 
 You need VS Code 1.101 or later.
 
-1. Download `acadus-<version>.vsix` from the [releases page](https://github.com/RebelOfDeath/acadus/releases).
-2. Run `code --install-extension acadus-<version>.vsix`, or choose **Install from VSIX** in the Extensions view.
+Search for **Acadus** in the Extensions view and click **Install**, or run:
+
+```
+code --install-extension acadus.acadus
+```
+
+In VSCodium, Cursor and other editors that use Open VSX, install the VSIX from the [releases page](https://github.com/RebelOfDeath/acadus/releases) with **Install from VSIX** until Acadus appears on Open VSX.
 
 An Acadus icon appears in the Activity Bar. Run **Acadus: Get Started** to open the walkthrough.
 
