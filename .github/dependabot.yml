@@ -18,6 +18,17 @@ updates:
     groups:
       npm:
         patterns: ["*"]
+    ignore:
+      # The types follow engines.vscode in packages/extension/package.json (^1.101.0). Newer types would
+      # let the code use APIs that VS Code 1.101 does not have. Raise both together, by hand.
+      - dependency-name: "@types/vscode"
+      # The types follow the Node of the oldest supported VS Code (1.101 runs Electron 35 with Node 22).
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
+      # typescript-eslint does not accept TypeScript 7 yet (the install fails with ERESOLVE).
+      # Remove this entry when a typescript-eslint release lists it as a supported version.
+      - dependency-name: "typescript"
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: uv
     directory: /
@@ -36,3 +47,12 @@ updates:
     groups:
       gradle:
         patterns: ["*"]
+    ignore:
+      # The plugin must use the Kotlin and kotlinx.serialization versions of the IntelliJ Platform it
+      # targets. 2025.3 (build 253, the oldest target) bundles Kotlin 2.2.20 and kotlinx.serialization
+      # 1.8.1, and kotlinx.serialization is compileOnly because the IDE supplies it. Raise these by
+      # hand when sinceBuild moves to a platform that bundles newer versions. Patch releases still come.
+      - dependency-name: "org.jetbrains.kotlin.*"
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
+      - dependency-name: "org.jetbrains.kotlinx:kotlinx-serialization-json"
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
