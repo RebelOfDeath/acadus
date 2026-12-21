@@ -22,8 +22,11 @@ name: release
 #                             `release.yml` (no environment), then set the repository variable
 #                             VSCODE_TRUSTED_PUBLISHING to `true`. For a private repository the first run
 #                             must come within 48 hours of creating the policy.
-#   Open VSX                  the secret OVSX_PAT in the GitHub environment `open-vsx`, and the repository
-#                             variable OPENVSX_PUBLISHING set to `true`.
+#   Open VSX                  trusted publishing, no token. On open-vsx.org, add a trusted publisher for the
+#                             namespace `acadus` with this repository, `release.yml` and the environment
+#                             `open-vsx`, and set the repository variable OPENVSX_PUBLISHING to `true`. While
+#                             the repository is private, put the registration code Open VSX shows into the
+#                             secret OVSX_REGISTRATION_CODE of the environment `open-vsx`.
 #   JetBrains Marketplace     the secret JETBRAINS_MARKETPLACE_TOKEN in the GitHub environment
 #                             `jetbrains-marketplace`, and the repository variable JETBRAINS_PUBLISHING set
 #                             to `true`. The first version is uploaded by hand on plugins.jetbrains.com.
@@ -244,9 +247,12 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     environment: open-vsx
+    permissions:
+      id-token: write
     env:
       VERSION: ${{ needs.versions.outputs.version }}
-      OVSX_PAT: ${{ secrets.OVSX_PAT }}
+      # Only for a trusted publisher registered while the repository is private: completes it on the first publish.
+      OVSX_REGISTRATION_CODE: ${{ secrets.OVSX_REGISTRATION_CODE }}
     steps:
       - uses: actions/download-artifact@v8
         with:
@@ -255,7 +261,11 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 24
-      - run: npx --yes ovsx publish "artifacts/acadus-$VERSION.vsix" --pat "$OVSX_PAT" --skip-duplicate
+      # Trusted publishing (OIDC) needs ovsx 1.5 or later.
+      - run: |
+          extra=()
+          if [ -n "$OVSX_REGISTRATION_CODE" ]; then extra=(--registrationCode "$OVSX_REGISTRATION_CODE"); fi
+          npx --yes ovsx@1.5 publish "artifacts/acadus-$VERSION.vsix" --trusted-publishing --skip-duplicate "${extra[@]}"
 
   publish-npm:
     name: Publish the CLI to npm as @acadus-io/cli
