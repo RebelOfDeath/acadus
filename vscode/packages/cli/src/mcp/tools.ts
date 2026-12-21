@@ -33,7 +33,10 @@ const REWORDING: readonly (readonly [RegExp, string])[] = [
     / ?The IDE asks the user first unless MCP brave mode is on, since this publishes to a shared project\./g,
     ' It publishes to a shared project, so ask the user first.',
   ],
-  [/, so the IDE asks the user first(?:, showing how many runs will start,)? unless MCP brave mode is on\./g, '.'],
+  [
+    /, so the IDE asks the user first(?:, showing how many runs will start,)? unless MCP brave mode is on\./g,
+    '.',
+  ],
   [/ ?The IDE asks the user first unless MCP brave mode is on\./g, ''],
   [/ unless MCP brave mode is on/g, ''],
   [/ of the Acadus research project open in the IDE:/g, ' of the Acadus research project:'],
@@ -42,7 +45,10 @@ const REWORDING: readonly (readonly [RegExp, string])[] = [
   [/, what approving it in the review dialog does\./g, '.'],
   [/ in the IDE password safe\./g, ' in ~/.acadus/secrets.json.'],
   [/ outlives this call and the IDE\./g, ' outlives this call and the session.'],
-  [/ide: Settings > Tools > Acadus for all projects/g, 'ide: ~/.acadus/settings.json for all projects'],
+  [
+    /ide: Settings > Tools > Acadus for all projects/g,
+    'ide: ~/.acadus/settings.json for all projects',
+  ],
   [/ and opens it in the IDE's knowledge base tab\./g, '.'],
   [/ With open true the trajectory also opens in the IDE\./g, ''],
   [
@@ -83,7 +89,7 @@ export function adaptNextSteps(result: unknown): unknown {
   for (const [key, value] of Object.entries(record)) {
     if (key === 'nextSteps' && Array.isArray(value)) {
       out[key] = value
-        .map((step) => (typeof step === 'string' ? adaptStep(step) : step))
+        .map((step: unknown) => (typeof step === 'string' ? adaptStep(step) : step))
         .filter((step) => step !== null);
     } else if (value !== null && typeof value === 'object' && !Array.isArray(value)) {
       out[key] = adaptNextSteps(value);
@@ -95,7 +101,10 @@ export function adaptNextSteps(result: unknown): unknown {
 const KB_REVIEW = /: acadus_kb_open with view 'review'\.$/;
 
 function adaptStep(step: string): string | null {
-  const reviewed = step.replace(KB_REVIEW, ': open the Review page of the acadus-kb web UI (acadus-kb serve web --open).');
+  const reviewed = step.replace(
+    KB_REVIEW,
+    ': open the Review page of the acadus-kb web UI (acadus-kb serve web --open).',
+  );
   const kept = reviewed
     .split('; ')
     .filter((part) => !Object.keys(EXCLUDED_TOOLS).some((name) => part.includes(name)));

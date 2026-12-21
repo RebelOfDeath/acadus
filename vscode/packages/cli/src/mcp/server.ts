@@ -93,7 +93,7 @@ interface ArtifactRow {
 
 /** What the manuscript shows for a value: the text last written to the generated values file. */
 function shown(row: ArtifactRow | undefined): string | null {
-  return row?.bindings?.find((b) => b.renderedText != null)?.renderedText ?? null;
+  return row?.bindings?.find((b) => typeof b.renderedText === 'string')?.renderedText ?? null;
 }
 
 async function valueSnapshot(context: ToolContext): Promise<Map<string, ArtifactRow>> {
@@ -101,7 +101,9 @@ async function valueSnapshot(context: ToolContext): Promise<Map<string, Artifact
   if (list === undefined) return new Map();
   try {
     const result = (await list(context, {})) as { artifacts?: ArtifactRow[] };
-    return new Map((result.artifacts ?? []).filter((a) => a.kind === 'value').map((a) => [a.id, a]));
+    return new Map(
+      (result.artifacts ?? []).filter((a) => a.kind === 'value').map((a) => [a.id, a]),
+    );
   } catch {
     return new Map();
   }
@@ -134,7 +136,9 @@ export function withValueChanges(handlers: ToolHandlers, names: readonly string[
           artifactId: id,
           before: then,
           after: current,
-          usedAt: (now.bindings ?? []).map((b) => (b.line === null ? b.file : `${b.file}:${b.line}`)),
+          usedAt: (now.bindings ?? []).map((b) =>
+            b.line === null ? b.file : `${b.file}:${b.line}`,
+          ),
         });
       }
       return { ...(result as Record<string, unknown>), valueChanges };
@@ -203,7 +207,9 @@ export function createMcpServer(host: CliHost, options: { version: string }): Cr
         ...(progress ? { progress } : {}),
       });
       return {
-        content: [{ type: 'text' as const, text: outcome.isError ? outcome.text : forAgent(outcome.text) }],
+        content: [
+          { type: 'text' as const, text: outcome.isError ? outcome.text : forAgent(outcome.text) },
+        ],
         ...(outcome.isError ? { isError: true } : {}),
       };
     } catch (error) {

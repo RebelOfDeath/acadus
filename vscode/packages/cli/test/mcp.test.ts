@@ -220,9 +220,12 @@ describe('acadus mcp over an in-memory transport', () => {
       ]);
       expect(report.remainingStale).toEqual([]);
       expect(await readFile(project.resolve('acadus-values.tex'), 'utf8')).toContain('93.00');
-      const changes = (report as unknown as { valueChanges: { artifactId: string; after: string }[] })
-        .valueChanges;
-      expect(changes).toMatchObject([{ artifactId: 'accuracy', before: null, after: '93.00%', usedAt: ['main.tex:4'] }]);
+      const changes = (
+        report as unknown as { valueChanges: { artifactId: string; after: string }[] }
+      ).valueChanges;
+      expect(changes).toMatchObject([
+        { artifactId: 'accuracy', before: null, after: '93.00%', usedAt: ['main.tex:4'] },
+      ]);
     },
   );
 });
