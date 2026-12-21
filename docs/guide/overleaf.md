@@ -38,7 +38,7 @@ With it, Claude can list your projects, read and edit files, and compile on Over
 Limits to know about:
 
 - It needs an individual Overleaf premium plan. Group plans and Overleaf Commons are not supported, and the rollout is gradual.
-- Only certain clients are allowed. Claude Code and Codex work, but the VS Code and PyCharm plugins cannot call it directly.
+- Only certain clients are allowed. Claude Code and Codex work, but the VS Code and JetBrains plugins cannot call it directly.
 - It reaches only projects you own, and lists at most ten.
 - It cannot upload figures or other binary files. Use git sync for those.
 

@@ -48,7 +48,7 @@ Acadus keeps the parts of a research project from drifting apart: the papers you
   <img alt="The Acadus panel in PyCharm next to a LaTeX manuscript and its PDF" src="docs/images/jetbrains/overview.png" width="900">
 </p>
 
-The screenshot shows the PyCharm plugin: the manuscript with bound values on the left, its PDF in the middle and the Acadus panel on the right.
+The screenshot shows the JetBrains plugin in PyCharm: the manuscript with bound values on the left, its PDF in the middle and the Acadus panel on the right.
 
 ## Install
 

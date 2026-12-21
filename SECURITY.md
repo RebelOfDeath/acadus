@@ -7,7 +7,7 @@ Please report security problems privately, so a fix can be ready before the deta
 1. Open the [Security tab](https://github.com/RebelOfDeath/acadus/security) of this repository.
 2. Choose **Report a vulnerability** and describe the problem.
 
-Include the package (acadus-kb, acadus-exp, the VS Code extension, the PyCharm plugin, the `acadus`
+Include the package (acadus-kb, acadus-exp, the VS Code extension, the JetBrains plugin, the `acadus`
 CLI or a Claude Code plugin), its version, and the steps to reproduce. Do not open a public issue
 for a vulnerability.
 

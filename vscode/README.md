@@ -5,7 +5,7 @@ which script produced each figure and number in the paper, marks them stale when
 change, reruns the script, writes the new value into the manuscript, and proposes a rewrite of the sentence
 around it for you to approve.
 
-The extension is part of the [Acadus monorepo](https://github.com/RebelOfDeath/acadus). The PyCharm plugin
+The extension is part of the [Acadus monorepo](https://github.com/RebelOfDeath/acadus). The JetBrains plugin
 in the same repository reads and writes the same `.acadus/` folder and `acadus.conf`, so a project made in one
 IDE opens in the other.
 
