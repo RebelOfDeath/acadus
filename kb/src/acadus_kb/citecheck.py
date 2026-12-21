@@ -261,7 +261,7 @@ def title_similarity(a: str | None, b: str | None, subtitle: bool = True) -> flo
     ra, rb = tex(a).lower(), tex(b).lower()           # Crossref keeps a subtitle apart: "Optuna" and "A Next-generation ..."
     rshort, rlong = sorted((ra, rb), key=len)
     rshort = rshort.rstrip(" :.-")
-    if rshort and rlong.startswith(rshort) and rlong[len(rshort):].lstrip(" ")[:1] in (":", "-", "–", "—", "?", "!"):
+    if rshort and rlong.startswith(rshort) and rlong[len(rshort):].lstrip(" ")[:1] in (":", "-", "\u2013", "\u2014", "?", "!"):
         return 0.97
     return difflib.SequenceMatcher(None, na, nb).ratio()
 

@@ -53,7 +53,7 @@ def as_date(value) -> str | None:
 
 def normalize_label(text: str) -> str:
     """The registry key normalization: lower case, punctuation to spaces,
-    and unicode folding so 'Human–AI' and 'Human-AI' meet."""
+    and unicode folding so an en dash and a hyphen meet."""
     text = unicodedata.normalize("NFKD", text or "")
     text = "".join(c for c in text if not unicodedata.combining(c))
     return re.sub(r"\s+", " ", re.sub(r"[^a-z0-9\s]", " ", text.lower())).strip()
@@ -66,7 +66,7 @@ def slugify(label: str) -> str:
 _QUOTES = str.maketrans({
     "‘": "'", "’": "'", "‚": "'", "‛": "'",
     "“": '"', "”": '"', "„": '"', "‟": '"',
-    "‐": "-", "‑": "-", "‒": "-", "–": "-", "—": "-", "―": "-",
+    "‐": "-", "‑": "-", "‒": "-", "\u2013": "-", "\u2014": "-", "―": "-",
     " ": " ", "­": "",
 })
 

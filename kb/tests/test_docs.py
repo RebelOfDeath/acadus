@@ -162,7 +162,7 @@ def test_the_index_links_every_page():
 
 # Prose -------------------------------------------------------------------------------
 
-DASHES = ("—", "–")
+DASHES = ("\u2014", "\u2013")
 
 
 def prose_files() -> list[Path]:
