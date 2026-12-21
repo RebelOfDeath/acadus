@@ -17,16 +17,17 @@ import shutil
 import tempfile
 import time
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass
+import re
+from dataclasses import dataclass, replace
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-from . import codeship, fingerprint, runformat, runstore
+from . import codeship, fingerprint, languages, runformat, runstore
 from .compute import IMPLICIT_TARGET, ComputeConfig, HostSpec, Target
 from .errors import ExpError
 from .interfaces import AcadusExpPluginError, Command, HostError, JobError, JobHandle, JobSpec, JobState
-from .manifest import ParamError, Producer, resolve_params
+from .manifest import LANGUAGE_KINDS, SCRIPT_KINDS, ParamError, Producer, RunSpec, resolve_params
 from .problems import errors as error_problems
 
 TERMINAL = runformat.TERMINAL
@@ -160,27 +161,32 @@ def _iso_ms(ms: int) -> str:
 CONTAINER_KINDS = ("docker", "podman", "apptainer")
 
 
-def identity_record(kind: str, ident: Mapping[str, str | None]) -> dict:
+_TOOL_KEY = re.compile(r"tool\d+\Z")
+
+
+def identity_record(kind: str, ident: Mapping[str, str | None], lang: str = "python") -> dict:
     """The record's `environment_identity` from an environment's `identity()` map.
 
     A container kind has the identity `image=<digest>` (the image's content pins the interpreter and
-    the packages); its Python version stays in `details`. The other kinds have `python=<version>` and
-    `lock=<hash>`."""
+    the packages); its Python version stays in `details`. The other kinds have `<lang>=<version>` (`lang` is
+    `python`, or `r`, `julia`, `matlab`, `octave`, `stata` for a producer of that kind) and `lock=<hash>`, and
+    the `toolN` entries of `ident` (the toolchain lines of a `command` producer) as pairs of their own."""
     if kind in CONTAINER_KINDS and ident.get("image_digest"):
         out: dict = {"kind": kind, "identity": fingerprint.identity_string({"image": str(ident["image_digest"])})}
         details = {k: v for k, v in ident.items() if k not in ("image_digest", "lockfile_hash") and v}
         if details:
             out["details"] = details
         return out
-    pairs = {"python": ident.get("interpreter_version") or "unknown"}
+    pairs = {lang: ident.get("interpreter_version") or "unknown"}
     if ident.get("lockfile_hash"):
         pairs["lock"] = ident["lockfile_hash"]
     if kind == "modules":
         pairs["modules"] = str(ident.get("modules") or "none")
+    pairs.update({k: str(v) for k, v in ident.items() if _TOOL_KEY.match(k) and v})
     out = {"kind": kind, "identity": fingerprint.identity_string(pairs)}
-    details = {k: v for k, v in ident.items() if k not in ("interpreter_version", "lockfile_hash", "modules") and v}
+    details = {k: v for k, v in ident.items() if k not in ("interpreter_version", "lockfile_hash", "modules") and not _TOOL_KEY.match(k) and v}
     if not ident.get("interpreter_version") and "problem" not in details:
-        details["problem"] = "the Python version could not be determined"
+        details["problem"] = f"the {languages.LANGUAGES[lang].label if lang in languages.LANGUAGES else 'Python'} version could not be determined"
     if details:
         out["details"] = details
     return out
@@ -253,13 +259,13 @@ def _preflight(backend: Backend, producer: Producer, command: Command, *, local_
     cwd = posixpath.join(code_dir, command.cwd) if command.cwd else code_dir
     if not host.exists(cwd):
         raise ExpError(f"the working directory '{command.cwd}' of producer '{producer.id}' does not exist (looked for {cwd})", code="cwd-missing")
-    if producer.run.kind == "python":
+    if producer.run.kind in SCRIPT_KINDS:
         script = producer.run.options["script"]
         full = script if posixpath.isabs(script) else posixpath.join(cwd, script)
         if not host.exists(full):
             raise ExpError(f"the script '{script}' of producer '{producer.id}' does not exist (looked for {full})", code="script-missing")
         interpreter = command.argv[0]
-        own = getattr(backend.env, "project_python", None)
+        own = getattr(backend.env, "project_python", None) if producer.run.kind == "python" else None
         if local_view is not None:
             return  # the interpreter is looked for in the code directory the run gets, once it exists
         if "/" in interpreter and not (own and interpreter == own()):  # the environment reports its own interpreter's absence
@@ -410,10 +416,17 @@ def start_run(root: Path, producer_id: str, *, reg, manifest, cfg: ComputeConfig
     ship = ships_code(target)
     workdir = prepare_host(backend, root)
 
+    chosen: dict[str, str] = {}
+
     def make_command() -> Command:
         python = backend.env.project_python() if hasattr(backend.env, "project_python") else "python3"
+        used = producer
+        if producer.run.kind == "stata" and not producer.run.options.get("interpreter"):
+            if "stata" not in chosen:  # `stata-mp`, else `stata-se`, else `stata`: whichever the target has
+                chosen["stata"] = languages.find_stata(backend, None)
+            used = replace(producer, run=RunSpec("stata", {**producer.run.options, "interpreter": chosen["stata"]}))
         try:
-            return runner.command(producer, params, project_python=python)
+            return runner.command(used, params, project_python=python)
         except AcadusExpPluginError as e:
             raise ExpError(str(e), code="runner-error") from e
 
@@ -425,18 +438,39 @@ def start_run(root: Path, producer_id: str, *, reg, manifest, cfg: ComputeConfig
     run_id: str | None = None
     submitted = False
     try:
+        def probe_cwd() -> str | None:
+            return posixpath.join(backend.code_dir, command.cwd) if command.cwd else backend.code_dir
+
         def probe_environment() -> dict:
+            kind = producer.run.kind
+            in_container = target.env.kind in CONTAINER_KINDS
             try:
-                ident = backend.env.identity()
+                if kind in LANGUAGE_KINDS:
+                    if in_container:  # the image digest is the identity; Python inside the image says nothing about this language
+                        full = backend.env.identity()
+                        return {k: v for k, v in full.items() if k in ("image_digest", "image", "tool_version", "digest_source", "registry_problem")}
+                    ident = languages.probe_language(backend, kind, command.argv[0], version_override=producer.run.options.get("interpreter_version"), cwd=probe_cwd())
+                    if hasattr(backend.env, "modules_identity"):
+                        ident.update(backend.env.modules_identity())
+                    return ident
+                ident = dict(backend.env.identity())
             except AcadusExpPluginError as e:
                 raise ExpError(str(e), code=getattr(e, "code", None) or "environment-error") from e
-            if producer.run.kind == "python" and not ident.get("interpreter_version"):
+            if kind == "python" and not ident.get("interpreter_version"):
                 raise ExpError(f"cannot run producer '{producer.id}': {ident.get('problem') or 'the interpreter does not run'}", code="interpreter-missing")
+            toolchain = producer.run.options.get("toolchain")
+            if toolchain and not in_container:  # a container image pins its compilers
+                tools, problems = languages.probe_toolchain(backend, toolchain, cwd=probe_cwd())
+                ident.update(tools)
+                if problems:
+                    ident["problem"] = "; ".join(filter(None, [ident.get("problem"), *problems]))
             return ident
+
+        lang = producer.run.kind if producer.run.kind in LANGUAGE_KINDS else "python"
 
         if not ship:
             ident = probe_environment()
-            identity = identity_record(target.env.kind, ident)
+            identity = identity_record(target.env.kind, ident, lang)
 
         script = producer.script
         own = ([script] if script else []) + list(producer.inputs) + [a for a in producer.args if not a.startswith("-") and (root / a).exists()]
@@ -472,7 +506,7 @@ def start_run(root: Path, producer_id: str, *, reg, manifest, cfg: ComputeConfig
                 warnings.append(f"the code on the host is the {shipped.describe()}")
             command = make_command()  # the interpreter of an environment may depend on the code directory
             ident = probe_environment()
-            identity = identity_record(target.env.kind, ident)
+            identity = identity_record(target.env.kind, ident, lang)
         warnings += list(getattr(backend.host, "warnings", ()))
         if ship and target.data and hasattr(backend.env, "data_mounts"):
             # The code directory holds links to the mapped host paths. A container sees a link's target only
@@ -493,6 +527,14 @@ def start_run(root: Path, producer_id: str, *, reg, manifest, cfg: ComputeConfig
         except AcadusExpPluginError as e:
             raise ExpError(str(e), code="environment-error") from e
         job_command = Command(tuple(wrapped.argv), {**forwarded, **command.env, **extra_env, **wrapped.env}, command.cwd, command.inputs)
+        build_argv: tuple[str, ...] = ()
+        build = producer.run.options.get("build")
+        if build:  # runs on the target before the command, in the same environment and directory
+            plain = ("bash", "-c", build) if isinstance(build, str) else tuple(build)
+            try:
+                build_argv = tuple(backend.env.wrap(Command(plain, {**forwarded, **command.env}, command.cwd, ()), run_dir=run_dir).argv)
+            except AcadusExpPluginError as e:
+                raise ExpError(str(e), code="environment-error") from e
 
         record = runformat.RunRecord.new(run_id, producer.id, "acadus-exp", at=runformat._time_from_run_id(run_id))
         record.script = script
@@ -505,7 +547,7 @@ def start_run(root: Path, producer_id: str, *, reg, manifest, cfg: ComputeConfig
         record.target = target_record(target)
         record.environment_identity = identity
         sig = {}
-        if ident.get("interpreter_version"):
+        if ident.get("interpreter_version") and lang == "python":
             sig["python_version"] = ident["interpreter_version"]
         if ident.get("lockfile_hash"):
             sig["deps_hash"] = ident["lockfile_hash"]
@@ -540,7 +582,8 @@ def start_run(root: Path, producer_id: str, *, reg, manifest, cfg: ComputeConfig
         }
         runstore.save_job(root, run_id, job)
         spec = JobSpec(job_command, run_dir, run_id, (*target.setup, *wrapped.prelude), backend.code_dir,
-                       tuple((a.id, a.path) for a in producer.artifacts), timeout)
+                       tuple((a.id, a.path) for a in producer.artifacts), timeout, build_argv,
+                       f"{posixpath.splitext(posixpath.basename(script))[0]}.log" if producer.run.kind == "stata" and script else None)
         if batch is not None:
             batch.jobs.append(PreparedJob(run_id, record, job, spec, backend))
             submitted = True  # from here the batch owns the run: `submit_batch` submits it or fails it
@@ -694,6 +737,10 @@ def _finalize(root: Path, rec: runformat.RunRecord, job: dict, backend: Backend,
         changes.pop("exit_code", None)
     if state == "cancelled":
         changes["timed_out"] = False
+    if state == "failed" and data.get("failure"):  # why the helper failed a run whose command did not (a build, a Stata log)
+        rec.extra["failure"] = str(data["failure"])
+        if data.get("error"):
+            rec.extra["failure_detail"] = str(data["error"])
     problems: list[str] = []
     unfetched: set[str] = set()
     runs = runstore.runs_dir(root)

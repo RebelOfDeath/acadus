@@ -310,6 +310,9 @@ def _reason(rec) -> str:
         return "the run exceeded its time limit" + slurm
     if rec.state == "lost":
         return "the run is lost: its job is gone and its outcome is unknown"
+    if rec.state == "failed" and rec.extra.get("failure"):
+        detail = rec.extra.get("failure_detail")
+        return f"{rec.extra['failure']}: {detail}" if detail else str(rec.extra["failure"])
     if rec.state == "failed":
         return (f"the run failed with exit code {rec.exit_code}" if rec.exit_code is not None else "the run failed") + slurm
     return f"the run is {rec.state}"
@@ -368,6 +371,8 @@ def cmd_run(args) -> dict:
     out = {"status": "success" if rec.state == "finished" else "failure", **runs.summary(rec, root)}
     if rec.state != "finished":
         out["reason"] = _reason(rec)
+        if rec.state == "failed" and rec.extra.get("failure"):
+            out["code"] = rec.extra["failure"]
         tail = _tail(root, rec)
         if tail:
             say("stderr (last lines):\n" + tail)

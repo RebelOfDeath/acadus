@@ -206,16 +206,30 @@ class ModulesEnvironment:
                                        f"`targets check` tests each module")
         return parse_module_list(res.stdout)
 
-    def identity(self) -> Mapping[str, str | None]:
+    def _module_details(self, det: dict, listing: list[str]) -> dict[str, str | None]:
+        return {"modules": identity_modules(listing), "module_order": ",".join(listing),
+                "module_system": f"{det['system']}", "inner_kind": self._inner().kind}
+
+    def modules_identity(self) -> Mapping[str, str | None]:
+        """Only the module part of the identity (`modules` and its details), for a producer whose language is not Python:
+        the inner environment's Python version and lock do not describe it."""
         det = self.detect()
+        listing = self._checked_listing(det)
+        return self._module_details(det, listing)
+
+    def _checked_listing(self, det: dict) -> list[str]:
         listing = self.listing()
         missing = [m for m in self.load if not any(x == m or x.startswith(m + "/") or m.startswith(x + "/") for x in listing)]
         if missing:
             raise AcadusExpPluginError(f"the module(s) {', '.join(missing)} are not in `module list` after loading (loaded: {', '.join(listing) or 'none'})")
+        return listing
+
+    def identity(self) -> Mapping[str, str | None]:
+        det = self.detect()
+        listing = self._checked_listing(det)
         inner = dict(self._inner().identity())
         out: dict[str, str | None] = {"interpreter_version": inner.get("interpreter_version"), "lockfile_hash": inner.get("lockfile_hash"),
-                                      "modules": identity_modules(listing), "module_order": ",".join(listing),
-                                      "module_system": f"{det['system']}", "inner_kind": self._inner().kind}
+                                      **self._module_details(det, listing)}
         for key in ("problem", "lock_source"):
             if inner.get(key):
                 out[key] = inner[key]
