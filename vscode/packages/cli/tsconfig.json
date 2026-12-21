@@ -3,5 +3,7 @@
   "compilerOptions": {
     "types": ["node"]
   },
-  "include": ["src", "test"]
+  "include": ["src", "test"],
+  // The cards and their test host run in a browser and have their own projects with the DOM types.
+  "exclude": ["src/mcp/apps/view", "test/cards"]
 }

@@ -4,6 +4,7 @@ import { build } from 'esbuild';
 import { chmodSync, cpSync, existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
+import { buildCardAssets } from './scripts/build-cards.mjs';
 
 const version = JSON.parse(readFileSync('package.json', 'utf8')).version;
 
@@ -27,6 +28,8 @@ copyResources();
 const require = createRequire(import.meta.url);
 const webTreeSitter = require.resolve('web-tree-sitter');
 
+const cards = buildCardAssets();
+
 const outfile = 'dist/acadus.cjs';
 await build({
   entryPoints: ['src/main.ts'],
@@ -39,6 +42,9 @@ await build({
   define: {
     'import.meta.dirname': '__dirname',
     __ACADUS_CLI_VERSION__: JSON.stringify(version),
+    // The MCP Apps cards, bundled for the browser (src/mcp/apps).
+    __ACADUS_CARD_SCRIPT__: JSON.stringify(cards.script),
+    __ACADUS_CARD_CSS__: JSON.stringify(cards.css),
   },
   banner: { js: '#!/usr/bin/env node' },
   minify: production,

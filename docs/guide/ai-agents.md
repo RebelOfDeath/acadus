@@ -52,6 +52,8 @@ Agents talk to Acadus through MCP, a standard way for AI tools to call programs.
 | VS Code | Run **Acadus: Connect Agents**. It also works with Copilot and Codex |
 | JetBrains IDEs | Turn on the bundled MCP Server plugin in **Settings > Tools > MCP Server** |
 
+In apps that show interactive cards for MCP tools, such as ChatGPT and Claude, the status and the proposed rewrites appear as cards with buttons to regenerate, approve or reject ([MCP Apps cards](../agents/integrations/mcp-apps.md)).
+
 The tools that run code or publish ask you first, unless you turn on brave mode in your user settings. It is off by default.
 
 Starting a project also writes a `CLAUDE.md` section and an `acadus` skill. They teach agents the rules, such as how to bind a number.

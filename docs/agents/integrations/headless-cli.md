@@ -86,6 +86,10 @@ The tool `acadus_check_citations` is served. It runs `acadus-kb cite-check` on t
 
 Two defaults differ from the IDEs. Brave mode is on, so tools that run code do not ask a second time. Prose rewrites are plain value substitutions, so the calling agent writes the prose. Set `ACADUS_MCP_BRAVE_MODE=false` to have the server ask through MCP elicitation, and `ACADUS_AI_BACKEND=claude-cli` to let Acadus call a model for rewrites. Changing a setting that chooses which program runs always needs the person to answer a question or to edit the settings file.
 
+## Cards in hosts that render MCP Apps
+
+In a host that renders MCP Apps, `acadus_status` shows a status card with buttons to regenerate stale results and explain them, and `acadus_list_pending_rewrites`, `acadus_regenerate` and `acadus_regenerate_all_stale` show a card to approve or reject each proposed rewrite. Hosts that show text, such as Claude Code in a terminal, get the same text results as before ([MCP Apps cards](mcp-apps.md)).
+
 ## Use with Claude Code
 
 ```sh

@@ -32,15 +32,17 @@
     "node": ">=20"
   },
   "scripts": {
-    "typecheck": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json && tsc -p src/mcp/apps/view/tsconfig.json && tsc -p test/cards/tsconfig.json",
     "build": "node esbuild.mjs",
     "build:prod": "node esbuild.mjs --production",
     "watch": "node esbuild.mjs --watch",
-    "prepack": "node scripts/prepack.mjs"
+    "prepack": "node scripts/prepack.mjs",
+    "screenshots:cards": "node esbuild.mjs && node scripts/card-screenshots.mjs"
   },
   "devDependencies": {
     "@acadus/core": "*",
     "@acadus/test-fixtures": "*",
+    "@modelcontextprotocol/ext-apps": "^1.7.5",
     "@modelcontextprotocol/sdk": "^1.32.3"
   }
 }
