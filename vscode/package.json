@@ -33,6 +33,7 @@
     "test:tools": "vitest run --config vitest.tools.config.mjs",
     "test:forms": "npm run build && node packages/extension/test/screenshots/forms-e2e.mjs",
     "test:integration": "npm run build && npm run test:integration -w packages/extension",
+    "test:integration:docker": "bash scripts/docker-integration.sh",
     "build": "npm run build --workspaces --if-present",
     "build:prod": "npm run build:prod --workspaces --if-present",
     "watch": "node scripts/watch.mjs",

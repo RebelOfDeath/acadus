@@ -123,7 +123,26 @@ The folder scan is the only awaited work in `activate()`; everything else is cre
 
 Node 22 or newer (CI and development use Node 24) and npm are needed to build. The extension itself needs VS Code 1.101 or newer. That is the first release whose API contains `vscode.lm.registerMcpServerDefinitionProvider` and `McpHttpServerDefinition`, which the extension uses to hand its MCP server to VS Code's agents (1.100.0 has neither, 1.101.0 has both, checked against `@types/vscode`). The extension's `engines.vscode`, the `@types/vscode` version, and a unit test all hold this value, so changing it means changing all three.
 
-The integration tests start a real VS Code. On Linux without a display, run them as `xvfb-run -a npm run test:integration`. To use the VS Code you already have, or another version:
+The integration tests start a real VS Code. `npm run test:integration` on a Mac or Windows machine opens real windows that take the focus, so use the Docker route below for everyday runs.
+
+### Integration tests in Docker
+
+`npm run test:integration:docker` runs the same tests in a Linux container with Xvfb: no window opens on your machine, and no CI minutes are used. It needs Docker only.
+
+```bash
+npm run test:integration:docker                                   # build, then all suites
+ACADUS_SUITES=active,compile npm run test:integration:docker      # only some suites
+npm run test:integration:docker -- bash                           # a shell in the container
+npm run test:integration:docker -- node packages/extension/test/screenshots/run.mjs --theme dark
+```
+
+Every command after `--` runs in the container on the virtual display with `VSCODE_BIN` set to the VS Code the tests downloaded. Checked there: `screenshots/run.mjs` (about 40 s per theme), `screenshots/study/study.mjs` and `screenshots/forms-e2e.mjs` (20 s). `screenshots/capture.mjs` does not finish in the container yet: its scenario never reaches the first screenshot (it waits for stale diagnostics after the edit of `scripts/eda.py`), and is being fixed; do not run it on a host where someone is working, since it opens a window. `pdf/runPdfTests.mjs` and `pdf/screenshots.mjs` were not tried. Their images land in the usual folders of the repository, because the repository is mounted. Run the command once without arguments first, so the VS Code download exists.
+
+- The image (`docker/integration.Dockerfile`, Node 24 on Debian) holds Xvfb, the libraries of Electron, git, Python 3 (the `exp` suite) and latexmk with TeX Live (the `pdf` and `compile` suites), so no suite is skipped. It is built for the architecture of your machine (linux/arm64 on Apple silicon); set `ACADUS_DOCKER_PLATFORM=linux/amd64` to emulate x86.
+- `node_modules` and the downloaded VS Code live in the Docker volumes `acadus-vscode-node-modules` and `acadus-vscode-test-cache`, so the macOS binaries in your own `node_modules` are not touched. `docker volume rm` them to start clean.
+- First run: about 3 minutes (image build, `npm ci`, VS Code download). Later runs: about 2 minutes for all 17 suites.
+
+To run them directly (on Linux without a display: `xvfb-run -a npm run test:integration`), with the VS Code you already have, or another version:
 
 ```bash
 ACADUS_VSCODE_PATH="/Applications/Visual Studio Code.app/Contents/MacOS/Code" npm run test:integration
