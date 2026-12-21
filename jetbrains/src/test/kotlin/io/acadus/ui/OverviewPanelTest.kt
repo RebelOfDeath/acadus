@@ -29,7 +29,9 @@ class OverviewPanelTest : BasePlatformTestCase() {
         writeManifestOnDisk()
         val shown = texts(OverviewPanel(project, testRootDisposable))
         assertTrue(shown.toString(), "Features" in shown)
-        assertTrue(shown.toString(), "Not connected" in shown)
+        // The light project is shared between tests (one may have connected Overleaf); the knowledge base
+        // state is not known yet when the panel is first built.
+        assertTrue(shown.toString(), "Not set up" in shown)
         assertTrue(shown.toString(), "Register producer…" in shown)
         // The long descriptions are tooltips now, not text on the page.
         assertFalse(shown.toString(), shown.any { it.startsWith("Declare which script produces") })

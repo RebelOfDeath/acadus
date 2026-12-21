@@ -49,7 +49,8 @@ class AgentSettingsPanelTest : BasePlatformTestCase() {
         assertEquals("a role starts on the default", null, roleCombo.selectedItem)
 
         val checks = UIUtil.findComponentsOfType(panel, JButton::class.java).filter { it.text == "Check" }
-        assertEquals(ids.size, checks.size)
+        // One per engine, and the LaTeX engine's.
+        assertEquals(ids.size + 1, checks.size)
     }
 
     fun testASavedEngineThatIsNotInstalledStaysSelectable() {

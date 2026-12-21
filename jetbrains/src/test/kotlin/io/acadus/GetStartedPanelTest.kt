@@ -34,7 +34,9 @@ class GetStartedPanelTest : BasePlatformTestCase() {
 
         val shown = panel.shownLinks()
         assertFalse(shown.toString(), "Initialize…" in shown)
-        assertTrue(shown.toString(), "Register…" in shown)
+        // The light test project is shared between tests, so other steps may be done by now; the
+        // knowledge base step is not (the project has none) and keeps its link.
+        assertTrue(shown.toString(), "Set up…" in shown)
     }
 
     /** The checks read the disk at the project's base path, which a light test project does not write to. */
