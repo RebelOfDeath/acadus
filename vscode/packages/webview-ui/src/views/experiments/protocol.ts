@@ -74,6 +74,8 @@ export interface ExperimentDetail {
 
 export type ExperimentsState =
   | { readonly kind: 'needsExp' }
+  /** The runner is acadus-exp, and no acadus-exp executable was found. */
+  | { readonly kind: 'expMissing' }
   | {
       readonly kind: 'ready';
       readonly experiments: readonly ExperimentRow[];

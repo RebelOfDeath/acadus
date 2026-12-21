@@ -79,6 +79,8 @@ export interface RunsPort {
 export interface ExperimentListResult {
   readonly entries: readonly ExperimentEntry[];
   readonly error?: string;
+  /** The list failed because no acadus-exp executable was found. */
+  readonly expMissing?: boolean;
 }
 
 /** C5 `ExperimentService` (acadus-exp `experiment` commands) and `ExecutionService.runnerKind`. */

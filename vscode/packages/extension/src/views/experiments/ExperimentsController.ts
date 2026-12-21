@@ -115,6 +115,11 @@ export class ExperimentsController extends ViewController<ExperimentsProtocol> {
       return;
     }
     const listed = await ports.list();
+    if (listed.expMissing) {
+      this.lastRunning = false;
+      await this.endpoint.emit('state', { kind: 'expMissing' });
+      return;
+    }
     this.lastRunning = listed.entries.some((e) => e.state === 'running');
     const reveal = this.pendingReveal;
     this.pendingReveal = undefined;

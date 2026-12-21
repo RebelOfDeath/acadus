@@ -391,6 +391,19 @@ describe('Experiments page', () => {
     });
   });
 
+  it('offers to install acadus-exp or use the built-in runner when acadus-exp is missing', async () => {
+    const host = await start(ExperimentsApp);
+    await push(host, 'state', { kind: 'expMissing' } satisfies ExperimentsState);
+    expect(text()).toContain('acadus-exp is not installed');
+    expect(root.querySelector('[role="toolbar"]')).toBeNull();
+    const links = [...root.querySelectorAll<HTMLElement>('button.acadus-link')];
+    await click(links[1] as HTMLElement);
+    expect(host.lastRequest('command')?.params).toEqual({
+      id: 'acadus.useBuiltInRunner',
+      args: [],
+    });
+  });
+
   it('shows the empty text, or the error of the list as the empty text', async () => {
     const host = await start(ExperimentsApp);
     await push(host, 'state', ready([]));
