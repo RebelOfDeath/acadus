@@ -50,7 +50,7 @@ DOMAIN = "https://acadus.io"
 REPO = "https://github.com/RebelOfDeath/acadus"
 BRANCH = "main"
 
-TAGLINE = "From a thought to a published result"
+TAGLINE = "From papers you read to the paper you write"
 SUMMARY = (
     "Acadus keeps the research loop in one place: the papers you read, the ideas they shape, the code "
     "and runs that test them, and the manuscript that reports them. Every number in the paper links back "

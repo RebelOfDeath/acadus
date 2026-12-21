@@ -44,7 +44,7 @@ code { font: 500 .86em/1 var(--f-mono); background: var(--paper-2); padding: 2px
 .hero > * { min-width: 0; }
 .hero { min-height: calc(100svh - 54px); padding: clamp(40px, 10vh, 120px) var(--pad) clamp(40px, 8vh, 96px); display: flex; flex-direction: column; justify-content: center; gap: 6vh; border-bottom: var(--rule); }
 .hero-title { margin: 0; font-weight: 900; text-transform: uppercase; letter-spacing: .015em; word-spacing: .34em; line-height: .94; }
-.hero-title .line { display: block; font-size: clamp(3rem, 9.4vw, 11rem); font-stretch: calc(74% + 30% * (1 - var(--in, 1))); transform: translateX(calc(var(--squeeze) * var(--i) * -4vw)); opacity: var(--in, 1); transition: font-stretch 1.1s cubic-bezier(.2,.7,.1,1), opacity .8s ease; transition-delay: calc(var(--i) * 120ms); white-space: nowrap; }
+.hero-title .line { display: block; font-size: clamp(2.6rem, 7.4vw, 9rem); font-stretch: calc(74% + 30% * (1 - var(--in, 1))); transform: translateX(calc(var(--squeeze) * var(--i) * -4vw)); opacity: var(--in, 1); transition: font-stretch 1.1s cubic-bezier(.2,.7,.1,1), opacity .8s ease; transition-delay: calc(var(--i) * 120ms); white-space: nowrap; }
 .hero-title em { font-style: normal; color: var(--signal); }
 .js .hero-title .line { --in: 0; }
 .js.ready .hero-title .line { --in: 1; }
