@@ -24,4 +24,23 @@ class GetStartedPanelTest : BasePlatformTestCase() {
 
         assertSame(script, CommonDataKeys.VIRTUAL_FILE.getData(context))
     }
+
+    /** A done step offered its action again ("1. Initialize the project Initialize..." next to its check). */
+    fun testDoneStepsHideTheirLinks() {
+        writeManifestOnDisk()
+        val panel = GetStartedPanel(project, testRootDisposable)
+        panel.refresh()
+        com.intellij.testFramework.PlatformTestUtil.dispatchAllEventsInIdeEventQueue()
+
+        val shown = panel.shownLinks()
+        assertFalse(shown.toString(), "Initialize…" in shown)
+        assertTrue(shown.toString(), "Register…" in shown)
+    }
+
+    /** The checks read the disk at the project's base path, which a light test project does not write to. */
+    private fun writeManifestOnDisk() {
+        val dir = java.io.File(project.basePath!!, ".acadus").apply { mkdirs() }
+        java.io.File(dir, "manifest.yaml").writeText("version: 1\nproducers: []\n")
+        com.intellij.openapi.util.Disposer.register(testRootDisposable) { dir.deleteRecursively() }
+    }
 }
