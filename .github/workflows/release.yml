@@ -235,7 +235,7 @@ jobs:
         with:
           node-version: 24
       # Trusted publishing (OIDC) needs @vscode/vsce 4 and Node 22 or later.
-      - run: npx --yes @vscode/vsce@4 publish --packagePath "artifacts/acadus-$VERSION.vsix" --oidc
+      - run: npx --yes @vscode/vsce@4 publish --packagePath "artifacts/acadus-$VERSION.vsix" --oidc --skip-duplicate
 
   publish-openvsx:
     name: Publish to Open VSX
