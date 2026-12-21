@@ -34,9 +34,12 @@ from __future__ import annotations
 
 import argparse
 import html
+import json
 import posixpath
 import re
 import shutil
+import struct
+import subprocess
 import sys
 from dataclasses import dataclass, field
 from html.parser import HTMLParser
@@ -51,11 +54,15 @@ REPO = "https://github.com/RebelOfDeath/acadus"
 BRANCH = "main"
 
 TAGLINE = "From papers you read to the paper you write"
+SOCIAL_IMAGE = f"{DOMAIN}/og.png"  # 1200x630, made by site/og.html
+# Crawlers named in robots.txt so that a site-wide rule elsewhere cannot shut them out by accident.
+CRAWLERS = ["Googlebot", "Bingbot", "Google-Extended", "GPTBot", "OAI-SearchBot", "ChatGPT-User", "ClaudeBot",
+            "Claude-User", "Claude-SearchBot", "PerplexityBot", "Perplexity-User", "Applebot-Extended", "CCBot"]
 SUMMARY = (
     "Acadus keeps the research loop in one place: the papers you read, the ideas they shape, the code "
     "and runs that test them, and the manuscript that reports them. Every number in the paper links back "
-    "to the run that produced it. It ships as a Claude Code plugin, a VS Code extension, a PyCharm "
-    "plugin and a command line, on top of two Python tools, acadus-kb (literature knowledge base) and "
+    "to the run that produced it. It ships as a Claude Code plugin, a VS Code extension, a plugin "
+    "for JetBrains IDEs and a command line, on top of two Python tools, acadus-kb (literature knowledge base) and "
     "acadus-exp (experiment runner). It is open source under Apache-2.0."
 )
 
@@ -85,6 +92,7 @@ class Page:
     body: str                # Markdown without front matter
     html: str = ""
     toc: list[tuple[str, str]] = field(default_factory=list)
+    modified: str = ""       # YYYY-MM-DD of the last commit that touched the source, or the file's date
 
     @property
     def url(self) -> str:
@@ -157,6 +165,30 @@ def load_pages(docs: Path, problems: list[str]) -> list[Page]:
             problems.append(f"{p.src}: same page address as {seen[p.url]}")
         seen[p.url] = p.src
     return pages
+
+
+def last_modified(files: list[Path]) -> dict[Path, str]:
+    """The date of the last commit that touched each file, from one git call; the file's own date if git
+    does not know it."""
+    dates: dict[Path, str] = {}
+    try:
+        log = subprocess.run(["git", "log", "--format=@%cs", "--name-only", "--", *[str(f) for f in files]],
+                             cwd=ROOT, capture_output=True, text=True, timeout=60, check=True).stdout
+        top = Path(subprocess.run(["git", "rev-parse", "--show-toplevel"], cwd=ROOT, capture_output=True,
+                                  text=True, timeout=10, check=True).stdout.strip())
+        date = ""
+        for line in log.splitlines():
+            if line.startswith("@"):
+                date = line[1:]
+            elif line.strip():
+                dates.setdefault((top / line.strip()).resolve(), date)
+    except (OSError, subprocess.SubprocessError):
+        pass
+    import datetime
+    out = {}
+    for f in files:
+        out[f] = dates.get(f.resolve()) or datetime.date.fromtimestamp(f.stat().st_mtime).isoformat()
+    return out
 
 
 def pages_of(pages: list[Page], kind: str) -> list[Page]:
@@ -299,6 +331,9 @@ def render(page: Page, linker: Linker, problems: list[str]) -> None:
     )
     # GitHub shows an escaped pipe inside a table's code span as a pipe; python-markdown keeps the backslash.
     out = md.convert(body).replace("\\|", "|")
+    out = wrap_tables(out)
+    out = name_anchors(out)
+    out = size_images(out, page, linker)
     page.html = rewrite_html_links(out, linker, page.src, page.url, problems)
 
     def walk(tokens):
@@ -307,6 +342,59 @@ def render(page: Page, linker: Linker, problems: list[str]) -> None:
                 yield t["id"], re.sub(r"<[^>]+>", "", html.unescape(t["name"]))
             yield from walk(t.get("children", []))
     page.toc = list(walk(md.toc_tokens))
+
+
+def wrap_tables(body: str) -> str:
+    """A wide table scrolls sideways inside a box that takes the focus, so the keyboard can scroll it too.
+    The box is named after the table's header cells, and numbered when two tables share them."""
+    seen: dict[str, int] = {}
+    def sub(m: re.Match) -> str:
+        heads = [re.sub(r"<[^>]+>", "", html.unescape(h)).strip() for h in re.findall(r"<th[^>]*>(.*?)</th>", m.group(0), re.S)]
+        label = "Table: " + ", ".join(h for h in heads if h) if heads else "Table"
+        seen[label] = seen.get(label, 0) + 1
+        if seen[label] > 1:
+            label += f" ({seen[label]})"
+        return f'<div class="table" role="region" tabindex="0" aria-label="{esc(label)}">{m.group(0)}</div>'
+    return re.sub(r"<table>.*?</table>", sub, body, flags=re.S)
+
+
+def name_anchors(body: str) -> str:
+    """The # after each heading is a link; screen readers hear which section it links to."""
+    def sub(m: re.Match) -> str:
+        title = re.sub(r"<[^>]+>", "", html.unescape(m.group(2))).strip()
+        return f'{m.group(1)}{m.group(2)}<a class="anchor" href="{m.group(3)}" aria-label="Link to the section {esc(title)}">#</a>'
+    return re.sub(r'(<h[1-6][^>]*>)(.*?)<a class="anchor" href="([^"]*)" title="Link to this section">#</a>', sub, body, flags=re.S)
+
+
+def png_size(path: Path) -> tuple[int, int] | None:
+    try:
+        with path.open("rb") as f:
+            head_ = f.read(24)
+    except OSError:
+        return None
+    if head_[:8] != b"\x89PNG\r\n\x1a\n":
+        return None
+    return struct.unpack(">II", head_[16:24])
+
+
+def size_images(body: str, page: Page, linker: Linker) -> str:
+    """Gives each PNG its width and height, so the page does not move when it loads, and loads it lazily."""
+    def sub(m: re.Match) -> str:
+        tag = m.group(0)
+        src = re.search(r'src="([^"]*)"', tag)
+        if not src or "width=" in tag:
+            return tag
+        kind, value = linker.resolve(html.unescape(src.group(1)), page.src)
+        size = None
+        if kind == "asset":
+            src_path = next((k for k, v in linker.assets.items() if v == value.split("#")[0]), None)
+            if src_path:
+                size = png_size(linker.repo_path(src_path))
+        attrs = ' loading="lazy" decoding="async"'
+        if size:
+            attrs = f' width="{size[0]}" height="{size[1]}"' + attrs
+        return re.sub(r"\s*/?>$", attrs + ">", tag)
+    return re.sub(r"<img\b[^>]*>", sub, body)
 
 
 def esc(s: str) -> str:
@@ -341,13 +429,41 @@ def head(title: str, description: str, canonical: str, from_out: str, extra: str
 <meta name="description" content="{esc(description)}">
 <link rel="canonical" href="{esc(canonical)}">
 <link rel="icon" href="{r('favicon.svg')}" type="image/svg+xml">
+<meta property="og:type" content="article">
 <meta property="og:title" content="{esc(title)}">
 <meta property="og:description" content="{esc(description)}">
 <meta property="og:url" content="{esc(canonical)}">
 <meta property="og:site_name" content="Acadus">
-<meta name="twitter:card" content="summary">
+<meta property="og:image" content="{SOCIAL_IMAGE}">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="{esc(title)}">
+<meta name="twitter:description" content="{esc(description)}">
+<meta name="twitter:image" content="{SOCIAL_IMAGE}">
+<link rel="preload" href="{r('fonts/archivo.woff2')}" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="{r('fonts/fonts.css')}">
 <link rel="stylesheet" href="{r('docs.css')}">{extra}"""
+
+
+def article_ld(page: Page, title: str) -> str:
+    """schema.org TechArticle for a documentation page."""
+    data = {
+        "@context": "https://schema.org", "@type": "TechArticle",
+        "headline": page.title, "name": title, "description": page.description, "url": page.public,
+        "inLanguage": "en", "image": SOCIAL_IMAGE,
+        "isPartOf": {"@type": "WebSite", "name": "Acadus", "url": f"{DOMAIN}/"},
+        "about": {"@type": "SoftwareApplication", "name": "Acadus", "url": f"{DOMAIN}/"},
+        "author": {"@type": "Person", "name": "Roham Koohestani"},
+        "publisher": {"@type": "Organization", "name": "Acadus", "url": f"{DOMAIN}/"},
+        "license": "https://www.apache.org/licenses/LICENSE-2.0",
+        "encodingFormat": "text/html",
+    }
+    if page.modified:
+        data["dateModified"] = page.modified
+    if page.section:
+        data["articleSection"] = page.section
+    return json.dumps(data, ensure_ascii=False).replace("</", "<\\/")
 
 
 def page_html(page: Page, pages: list[Page]) -> str:
@@ -366,10 +482,10 @@ def page_html(page: Page, pages: list[Page]) -> str:
     kinds = "".join(
         f'<a href="{r(KINDS[k]["home"])}"{" aria-current=\"true\"" if k == page.kind else ""}>{KINDS[k]["label"]}</a>' for k in KINDS)
     eyebrow = [f"<b>{kind['label']}</b>"]
+    eyebrow.append(f'<a href="{r(page.md_url)}" type="text/markdown">Markdown</a>')
     if page.kind == "agents":
-        eyebrow.append(f'<a href="{r(page.md_url)}">Markdown</a>')
         eyebrow.append(f'<a href="{r("llms-full.txt")}">llms-full.txt</a>')
-    eyebrow.append(f'<a href="{REPO}/blob/{BRANCH}/{page.src}">Source</a>')
+    eyebrow.append(f'<a href="{REPO}/blob/{BRANCH}/{page.src}">Source on GitHub</a>')
     foot = [f'<a href="{r("index.html")}">acadus.io</a>', f'<a href="{REPO}">Source on GitHub</a>']
     if page.kind == "agents":
         foot.append(f'<a href="{r("llms.txt")}">llms.txt</a>')
@@ -378,7 +494,9 @@ def page_html(page: Page, pages: list[Page]) -> str:
     return f"""<!doctype html>
 <html lang="en">
 <head>
-{head(title, page.description, page.public, page.url)}
+{head(title, page.description, page.public, page.url,
+       f'\n<link rel="alternate" type="text/markdown" href="{r(page.md_url)}" title="{esc(page.title)} as Markdown">'
+       f'\n<script type="application/ld+json">{article_ld(page, title)}</script>')}
 </head>
 <body class="kind-{page.kind}">
 <div class="page">
@@ -434,10 +552,11 @@ def not_found_html() -> str:
 
 def llms_txt(pages: list[Page]) -> str:
     lines = ["# Acadus", "", f"> {SUMMARY}", "",
-             "Acadus is a monorepo: a Claude Code plugin marketplace, a VS Code extension, a PyCharm plugin, "
+             "Acadus is a monorepo: a Claude Code plugin marketplace, a VS Code extension, a plugin for JetBrains IDEs, "
              "a headless CLI (`acadus`), and the Python packages acadus-kb and acadus-exp. The agent reference "
-             "below is the detailed documentation. Each page is also published as Markdown at the same address "
-             "with the extension .md, and llms-full.txt holds all of them in one file.", ""]
+             "below is the detailed documentation; the guide under Optional is the short version for people. "
+             "Every page is also published as Markdown at the same address with the extension .md, and "
+             "llms-full.txt holds every agent reference page in one file.", ""]
     agents = pages_of(pages, "agents")
     groups: dict[str, list[Page]] = {}
     for p in agents:
@@ -447,7 +566,7 @@ def llms_txt(pages: list[Page]) -> str:
         lines += [f"- [{p.title}]({DOMAIN}/{p.md_url}): {p.description}" for p in members]
         lines.append("")
     lines += ["## Optional", ""]
-    lines += [f"- [{p.title}]({p.public}): {p.description}" for p in pages_of(pages, "guide")]
+    lines += [f"- [Guide: {p.title}]({DOMAIN}/{p.md_url}): {p.description}" for p in pages_of(pages, "guide")]
     lines += [f"- [Full agent reference in one file]({DOMAIN}/llms-full.txt): every agent page as Markdown",
               f"- [Source code]({REPO}): the repository, Apache-2.0", ""]
     return "\n".join(lines)
@@ -467,10 +586,29 @@ def markdown_copy(p: Page, linker: Linker, problems: list[str], with_header: boo
     return head_ + body.strip("\n") + "\n"
 
 
-def sitemap(pages: list[Page]) -> str:
-    urls = [f"{DOMAIN}/"] + [p.public for p in sorted(pages, key=lambda p: p.public)]
-    rows = "\n".join(f"  <url><loc>{esc(u)}</loc></url>" for u in urls)
+def sitemap(pages: list[Page], home_modified: str) -> str:
+    urls = [(f"{DOMAIN}/", home_modified)] + [(p.public, p.modified) for p in sorted(pages, key=lambda p: p.public)]
+    rows = "\n".join(f"  <url><loc>{esc(u)}</loc><lastmod>{d}</lastmod></url>" for u, d in urls)
     return f'<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n{rows}\n</urlset>\n'
+
+
+def robots() -> str:
+    named = "".join(f"User-agent: {c}\n" for c in CRAWLERS)
+    return f"# Every crawler, search engines and AI agents alike, may read the whole site.\n{named}User-agent: *\nAllow: /\n\nSitemap: {DOMAIN}/sitemap.xml\n"
+
+
+def version() -> str:
+    m = re.search(r'^version\s*=\s*"([^"]+)"', (ROOT / "kb" / "pyproject.toml").read_text(encoding="utf-8"), re.M)
+    return m.group(1) if m else ""
+
+
+def landing() -> str:
+    """The landing page as written, with the release version in its structured data."""
+    text = (SITE / "index.html").read_text(encoding="utf-8")
+    v = version()
+    if v:
+        text = re.sub(r'("softwareVersion":\s*")[^"]*(")', lambda m: m.group(1) + v + m.group(2), text)
+    return text
 
 
 # Check ---------------------------------------------------------------------------------------------
@@ -544,21 +682,23 @@ def build(out: Path, docs: Path, check: bool, default_docs: bool) -> int:
         problems += [f"docs/guide/{s}.md is missing (other places link to it)" for s in REQUIRED_GUIDE if ("guide", s) not in have]
         problems += [f"docs/agents/{s}.md is missing" for s in REQUIRED_AGENTS if ("agents", s) not in have]
     linker = Linker(pages, docs)
+    dates = last_modified([p.file for p in pages] + [SITE / "index.html"])
     for p in pages:
+        p.modified = dates[p.file]
         render(p, linker, problems)
 
     if out.exists():
         shutil.rmtree(out)
     out.mkdir(parents=True)
     shutil.copytree(SITE / "fonts", out / "fonts")
-    for name in ("index.html", "site.css", "site.js", "docs.css", "favicon.svg"):
+    for name in ("site.css", "site.js", "docs.css", "favicon.svg", "og.png"):
         shutil.copy(SITE / name, out / name)
+    (out / "index.html").write_text(landing(), encoding="utf-8")
     for p in pages:
         dest = out / p.url
         dest.parent.mkdir(parents=True, exist_ok=True)
         dest.write_text(page_html(p, pages), encoding="utf-8")
-        if p.kind == "agents":
-            (out / p.md_url).write_text(markdown_copy(p, linker, problems), encoding="utf-8")
+        (out / p.md_url).write_text(markdown_copy(p, linker, problems), encoding="utf-8")
     for src, dest in linker.assets.items():
         target = out / dest
         target.parent.mkdir(parents=True, exist_ok=True)
@@ -567,8 +707,8 @@ def build(out: Path, docs: Path, check: bool, default_docs: bool) -> int:
     (out / "llms-full.txt").write_text(llms_full(pages, linker, problems), encoding="utf-8")
     (out / "404.html").write_text(not_found_html(), encoding="utf-8")
     (out / "CNAME").write_text("acadus.io\n", encoding="utf-8")
-    (out / "robots.txt").write_text(f"User-agent: *\nAllow: /\n\nSitemap: {DOMAIN}/sitemap.xml\n", encoding="utf-8")
-    (out / "sitemap.xml").write_text(sitemap(pages), encoding="utf-8")
+    (out / "robots.txt").write_text(robots(), encoding="utf-8")
+    (out / "sitemap.xml").write_text(sitemap(pages, dates[SITE / "index.html"]), encoding="utf-8")
     (out / ".nojekyll").write_text("")
 
     problems += check_output(out)
