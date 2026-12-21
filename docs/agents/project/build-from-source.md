@@ -50,7 +50,7 @@ Needs Node 22 or later and VS Code 1.101 or later.
 cd vscode
 npm ci
 npm run package                     # writes artifacts/acadus-<version>.vsix
-code --install-extension artifacts/acadus-0.1.0.vsix
+code --install-extension artifacts/acadus-0.2.0.vsix
 ```
 
 The file is `vscode/artifacts/acadus-<version>.vsix`, where the version is the one in `vscode/packages/extension/package.json`. Instead of the command, choose **Install from VSIX** in the Extensions view. For development, press F5 with `vscode/` open to start an Extension Development Host.

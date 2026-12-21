@@ -13,7 +13,7 @@ form coding agents need, plus the conventions in more detail. Please read the
 | `kb/` | acadus-kb, the literature knowledge base (CLI, web UI, MCP server, org server) | Python 3.12+, uv |
 | `exp/` | acadus-exp, the experiment runner (CLI, MCP server) | Python 3.12+, uv |
 | `vscode/` | The VS Code extension, its webviews, the shared TypeScript core and the `acadus` CLI | TypeScript, npm workspaces |
-| `jetbrains/` | The PyCharm plugin | Kotlin, IntelliJ Platform, Gradle |
+| `jetbrains/` | The JetBrains plugin | Kotlin, IntelliJ Platform, Gradle |
 | `claude/` | The Claude Code plugins and the marketplace | Markdown, JSON |
 | `examples/` | Demo projects | |
 | `docs/guide/`, `docs/agents/` | The human guide and the agent reference | Markdown |
@@ -64,7 +64,7 @@ npm run package        # builds artifacts/acadus-<version>.vsix
 `npm test` runs vitest in every package, and `npm run test:tools` runs the opt-in tests that need real
 external tools. Press F5 in VS Code with `vscode/` open to start an Extension Development Host.
 
-### PyCharm plugin (`jetbrains/`)
+### JetBrains plugin (`jetbrains/`)
 
 JDK 21 and the Gradle wrapper. A full build needs about 3 GB of memory, so run one Gradle build at a time.
 

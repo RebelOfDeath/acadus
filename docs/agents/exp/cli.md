@@ -55,7 +55,7 @@ The JSON line:
 
 ```json
 {"status": "success", "python": "3.12.8", "interpreter": "/usr/bin/python3",
- "acadus_exp": "0.1.0", "project": "/home/me/my-project",
+ "acadus_exp": "0.3.0", "project": "/home/me/my-project",
  "tools": {"ssh": {"found": true, "path": "/usr/bin/ssh"},
            "sbatch": {"found": false, "path": null}}}
 ```

@@ -15,7 +15,7 @@ Apache-2.0, owned by Roham Koohestani.
 kb/          acadus-kb: knowledge base of papers (Python 3.12+, uv). CLI, web UI, MCP server, org server
 exp/         acadus-exp: experiment runner (Python 3.12+, uv). CLI, MCP server, run format
 vscode/      VS Code extension (TypeScript, npm workspaces): packages/core, extension, webview-ui, cli, test-fixtures
-jetbrains/   PyCharm plugin (Kotlin, IntelliJ Platform, Gradle)
+jetbrains/   JetBrains plugin (Kotlin, IntelliJ Platform, Gradle)
 claude/      Claude Code plugins and the marketplace (marketplace name `acadus`)
 examples/    demo projects (iris)
 docs/        guide/ (human, short), agents/ (detailed), images/<package>/
@@ -45,7 +45,7 @@ npm test             # vitest only
 npm run package      # the VSIX
 ```
 
-PyCharm plugin (`cd jetbrains`, one Gradle build at a time on a small machine, it needs about 3 GB):
+JetBrains plugin (`cd jetbrains`, one Gradle build at a time on a small machine, it needs about 3 GB):
 
 ```sh
 ./gradlew build            # compile and test
