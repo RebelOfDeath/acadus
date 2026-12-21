@@ -45,7 +45,7 @@ code { font: 500 .86em/1 var(--f-mono); background: var(--paper-2); padding: 2px
 .hero { min-height: calc(100svh - 54px); padding: clamp(40px, 8vh, 96px) var(--pad) clamp(40px, 7vh, 80px); display: grid; grid-template-columns: minmax(0, 55fr) minmax(0, 45fr); align-items: center; gap: clamp(16px, 3vw, 48px); border-bottom: var(--rule); }
 .hero-main { display: flex; flex-direction: column; gap: 5vh; }
 .hero-title { margin: 0; font-weight: 900; text-transform: uppercase; letter-spacing: .015em; word-spacing: .34em; line-height: .94; }
-.hero-title .line { display: block; font-size: clamp(2.2rem, 4.5vw, 5.6rem); font-stretch: calc(74% + 30% * (1 - var(--in, 1))); transform: translateX(calc(var(--squeeze) * var(--i) * -4vw)); opacity: var(--in, 1); transition: font-stretch 1.1s cubic-bezier(.2,.7,.1,1), opacity .8s ease; transition-delay: calc(var(--i) * 120ms); white-space: nowrap; }
+.hero-title .line { display: block; font-size: clamp(2.2rem, 4.5vw, 5.6rem); font-stretch: calc(74% + 30% * (1 - var(--in, 1))); transform: translateX(calc(var(--squeeze) * var(--i) * -4vw)); opacity: var(--in, 1); transition: font-stretch 1.6s cubic-bezier(.2,.7,.1,1), opacity 1.2s ease; transition-delay: calc(var(--i) * 180ms); white-space: nowrap; }
 .hero-title em { font-style: normal; color: var(--signal); }
 .js .hero-title .line { --in: 0; }
 .js.ready .hero-title .line { --in: 1; }
@@ -80,6 +80,9 @@ html:not(.js) .hero-globe { display: none; }
 }
 @media (max-width: 720px) {
   .hero-title .line { font-size: 11vw; white-space: normal; }
+  .hero { min-height: 0; align-content: start; padding-top: 44px; padding-bottom: 32px; gap: 8px; }
+  .hero-main { gap: 28px; }
+  .hero-globe { min-height: 0; max-height: none; max-width: 440px; aspect-ratio: 1 / 0.86; }
 }
 
 /* The loop */
@@ -113,6 +116,16 @@ html:not(.js) .hero-globe { display: none; }
   .stage-name { display: none; }
   .step { min-height: 70svh; }
 }
+/* On a phone the pinned ring would cover half the screen: the stages read as a plain list. */
+@media (max-width: 720px) {
+  .loop-stage { display: none; }
+  .step { min-height: 0; padding: 56px 0; }
+  .install { padding: 72px var(--pad); }
+  .vision { padding: 72px var(--pad) 64px; }
+  .panel { padding: 18px 14px 4px; }
+  .panel pre { padding: 46px 14px 14px; }
+  .tabs button { padding: 12px 14px 10px; }
+}
 
 /* Section titles */
 .section-title { margin: 0 0 18px; font: 900 clamp(2.6rem, 6.6vw, 6.4rem)/.9 var(--f-display); font-stretch: var(--w-cond); letter-spacing: -.01em; }
@@ -131,9 +144,12 @@ html:not(.js) .hero-globe { display: none; }
 marker path { fill: var(--ink); }
 marker path.sig { fill: var(--signal); }
 .diagram { margin-top: 30px; }
+/* Phones get the loop map drawn top to bottom. */
+.loopmap.tall { display: none; }
+.loopmap.tall .row text { text-anchor: start; }
 @media (max-width: 720px) {
-  .diagram { overflow-x: auto; margin-left: calc(-1 * var(--pad)); margin-right: calc(-1 * var(--pad)); padding: 0 var(--pad) 10px; scrollbar-width: thin; }
-  .diagram svg { min-width: 760px; }
+  .loopmap.wide { display: none; }
+  .loopmap.tall { display: block; max-width: 440px; }
 }
 
 /* The loop map */
@@ -344,4 +360,10 @@ html:not(.js) .demo { display: none; }
   .demo-tabs button:nth-child(2) { border-right: 0; }
   .demo-tabs button:nth-child(-n+2) { border-bottom: var(--hairline); }
   .status .hide-s { display: none; }
+  /* A phone shows the paper and the panel only, so the window is taller and the paper's text smaller: the paragraph
+     that changes has to fit. */
+  .win-main { height: 640px; }
+  .ed { grid-template-rows: minmax(0, 1fr) 168px; }
+  .pdf { padding: 10px; }
+  .page { padding: 14px 14px; font-size: .74rem; }
 }

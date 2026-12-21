@@ -146,10 +146,10 @@
   <section class="vision" id="loop" aria-label="The research loop">
     <h2 class="section-title">The research loop</h2>
     <p class="section-lede">Each stage passes its output to the next. Building, running, and analysing can each change the idea, and a finished paper usually leads to a new question.</p>
-    <div class="diagram" role="group" aria-label="Diagram of the research loop"><svg class="loopmap" viewBox="0 0 1200 340" role="img" aria-label="Literature, ideation, implementation, experimentation, analysis, and writing in a row. Implementation, experimentation, and analysis feed back into ideation, and writing leads back to literature as new questions.">
+    <div class="diagram" role="group" aria-label="Diagram of the research loop"><svg class="loopmap wide" viewBox="0 0 1200 340" role="img" aria-label="Literature, ideation, implementation, experimentation, analysis, and writing in a row. Implementation, experimentation, and analysis feed back into ideation, and writing leads back to literature as new questions.">
       <defs>
-        <marker id="ah" viewBox="0 0 10 10" refX="8" refY="5" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="11" orient="auto"><path d="M0 0 L10 5 L0 10 z"/></marker>
-        <marker id="ahs" viewBox="0 0 10 10" refX="8" refY="5" markerUnits="userSpaceOnUse" markerWidth="13" markerHeight="13" orient="auto"><path class="sig" d="M0 0 L10 5 L0 10 z"/></marker>
+        <marker id="ah" viewBox="0 0 10 10" refX="8" refY="5" markerUnits="userSpaceOnUse" markerWidth="15" markerHeight="15" orient="auto"><path d="M0 0 L10 5 L0 10 z"/></marker>
+        <marker id="ahs" viewBox="0 0 10 10" refX="8" refY="5" markerUnits="userSpaceOnUse" markerWidth="18" markerHeight="18" orient="auto"><path class="sig" d="M0 0 L10 5 L0 10 z"/></marker>
       </defs>
       <g class="row">
         <text x="80" y="62">Literature</text>
@@ -174,6 +174,35 @@
       <text class="note" x="316" y="203">what the experiments showed</text>
       <text class="note" x="316" y="248">what the analysis revealed</text>
       <text class="note signal" x="606" y="324">new questions</text>
+    </svg>
+    <svg class="loopmap tall" viewBox="0 0 360 520" role="img" aria-label="Literature, ideation, implementation, experimentation, analysis, and writing, one after the other. Implementation, experimentation, and analysis feed back into ideation, and writing leads back to literature as new questions.">
+      <defs>
+        <marker id="ahT" viewBox="0 0 10 10" refX="8" refY="5" markerUnits="userSpaceOnUse" markerWidth="14" markerHeight="14" orient="auto"><path d="M0 0 L10 5 L0 10 z"/></marker>
+        <marker id="ahsT" viewBox="0 0 10 10" refX="8" refY="5" markerUnits="userSpaceOnUse" markerWidth="16" markerHeight="16" orient="auto"><path class="sig" d="M0 0 L10 5 L0 10 z"/></marker>
+      </defs>
+      <g class="row">
+        <text x="48" y="48">Literature</text>
+        <text x="48" y="132">Ideation</text>
+        <text x="48" y="216">Implementation</text>
+        <text x="48" y="300">Experiments</text>
+        <text x="48" y="384">Analysis</text>
+        <text x="48" y="468">Writing</text>
+      </g>
+      <g class="flow">
+        <path class="draw" d="M62 60 V98" marker-end="url(#ahT)"/>
+        <path class="draw" d="M62 144 V182" marker-end="url(#ahT)"/>
+        <path class="draw" d="M62 228 V266" marker-end="url(#ahT)"/>
+        <path class="draw" d="M62 312 V350" marker-end="url(#ahT)"/>
+        <path class="draw" d="M62 396 V434" marker-end="url(#ahT)"/>
+        <path class="draw back" d="M218 207 H312 Q318 207 318 201 V117 Q318 111 312 111 H146" marker-end="url(#ahT)"/>
+        <path class="draw back" d="M186 291 H328 Q334 291 334 285 V129 Q334 123 328 123 H146" marker-end="url(#ahT)"/>
+        <path class="draw back" d="M144 375 H344 Q350 375 350 369 V141 Q350 135 344 135 H146" marker-end="url(#ahT)"/>
+        <path class="draw new" d="M90 480 V496 Q90 502 84 502 H26 Q20 502 20 496 V45 Q20 39 26 39 H38" marker-end="url(#ahsT)"/>
+      </g>
+      <text class="note" x="80" y="242">what was hard to build</text>
+      <text class="note" x="80" y="326">what the experiments showed</text>
+      <text class="note" x="80" y="410">what the analysis revealed</text>
+      <text class="note signal" x="170" y="507">new questions</text>
     </svg></div>
   </section>
 

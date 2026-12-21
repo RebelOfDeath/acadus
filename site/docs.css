@@ -113,10 +113,26 @@ main { padding: 34px var(--pad) 120px; min-width: 0; display: grid; grid-templat
 .pager a:hover { color: var(--signal-ink); }
 .pager-wrap { grid-column: 1; }
 
+/* The bar with the Menu button exists only on narrow screens with JavaScript. */
+.docbar, .scrim { display: none; }
 @media (max-width: 860px) {
   .page { grid-template-columns: 1fr; }
   .rail { position: static; height: auto; border-right: 0; border-bottom: var(--rule); }
   .rail-foot { margin-top: 18px; }
+  .js .docbar { display: flex; position: sticky; top: 0; z-index: 50; height: 52px; align-items: center; justify-content: space-between; padding: 0 18px; background: var(--paper); border-bottom: var(--rule); }
+  .brand-sm { text-decoration: none; font: 900 1.7rem/1 var(--f-display); font-stretch: 62%; letter-spacing: -.02em; text-transform: uppercase; }
+  .brand-sm span { color: var(--signal); }
+  .menu { appearance: none; min-height: 40px; padding: 0 16px; border: var(--rule); background: none; color: var(--ink); cursor: pointer; font: 700 .72rem/1 var(--f-mono); text-transform: uppercase; letter-spacing: .08em; }
+  .menu[aria-expanded="true"] { background: var(--ink); color: var(--paper); }
+  .js .rail { position: fixed; top: 52px; left: 0; bottom: 0; width: min(86vw, 340px); height: auto; z-index: 40; background: var(--paper); border-right: var(--rule); border-bottom: 0; transform: translateX(-100%); visibility: hidden; transition: transform .3s cubic-bezier(.2,.7,.1,1), visibility 0s linear .3s; overscroll-behavior: contain; }
+  .js.menu-open .rail { transform: none; visibility: visible; transition: transform .3s cubic-bezier(.2,.7,.1,1); }
+  .js .rail .brand { display: none; }
+  .js .rail { padding-top: 16px; }
+  .js.menu-open .scrim { display: block; position: fixed; inset: 52px 0 0; z-index: 35; background: rgb(0 0 0 / .45); }
+  .js.menu-open body { overflow: hidden; }
+}
+@media (max-width: 860px) and (prefers-reduced-motion: reduce) {
+  .js .rail, .js.menu-open .rail { transition: none; }
 }
 
 /* The 404 page */

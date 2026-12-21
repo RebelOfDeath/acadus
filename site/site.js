@@ -63,9 +63,11 @@
   // The research loop diagram draws itself as it scrolls through the screen: the stages from left to
   // right with the arrows between them, then the three lines back to Ideation with their labels, then
   // "new questions" back to Literature. Scrolling back undraws it. With reduced motion it stays drawn.
-  const map = document.querySelector(".loopmap");
-  const mapParts = [];
-  if (map && !reduced) {
+  // Two versions of the map exist (wide, and top to bottom for phones); CSS shows one, and the one with a size
+  // is the one drawn.
+  const maps = [...document.querySelectorAll(".loopmap")].map((map) => ({ map, parts: [] }));
+  for (const { map, parts: mapParts } of maps) {
+    if (reduced) break;
     const words = [...map.querySelectorAll(".row text")];
     const forward = [...map.querySelectorAll(".flow .draw:not(.back):not(.new)")];
     const backs = [...map.querySelectorAll(".flow .back")];
@@ -93,8 +95,8 @@
     if (fresh) add(fresh, 0.78, 0.95);
     if (signal) add(signal, 0.92, 1);
   }
-  function drawMap(r) {
-    if (!mapParts.length) return;
+  function drawMap(r, mapParts) {
+    if (!r || !mapParts.length) return;
     const vh = innerHeight;
     // 0 when the diagram's top reaches 90% of the screen height, 1 when it reaches 30%.
     const p = Math.min(1, Math.max(0, (vh * 0.9 - r.top) / (vh * 0.6)));
@@ -119,7 +121,8 @@
     ticking = false;
     const vh = innerHeight;
     const r = loop.getBoundingClientRect();
-    const mapRect = map ? map.getBoundingClientRect() : null;
+    const shown = maps.find(({ map }) => map.getBoundingClientRect().width > 0);
+    const mapRect = shown ? shown.map.getBoundingClientRect() : null;
     let best = 0, bestDist = Infinity;
     steps.forEach((s, k) => {
       const b = s.getBoundingClientRect();
@@ -130,7 +133,7 @@
     const span = r.height - vh;
     loop.style.setProperty("--loop", Math.min(1, Math.max(0, -r.top / (span > 0 ? span : 1))).toFixed(4));
     setStage(best);
-    drawMap(mapRect);
+    drawMap(mapRect, shown ? shown.parts : []);
   }
   const schedule = () => { if (!ticking) { ticking = true; requestAnimationFrame(frame); } };
   addEventListener("scroll", schedule, { passive: true });
@@ -216,10 +219,11 @@
     dpr = Math.min(2, devicePixelRatio || 1);
     W = b.width; H = b.height;
     canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
-    R = Math.min(W * 0.32, (H - 30) * 0.42); cx = W / 2; cy = (H - 24) / 2;
+    // A narrow screen leaves less room beside the sphere for the names, so the sphere is smaller there.
+    R = Math.min(W * (W < 520 ? 0.25 : 0.32), (H - 30) * 0.42); cx = W / 2; cy = (H - 24) / 2;
   };
 
-  let yaw = 0.4, pitch = -0.32, spin = 0.00011, paused = false, turnTo = null;
+  let yaw = 0.4, pitch = -0.32, spin = 0.00006, paused = false, turnTo = null;
   const project = (v) => {
     const cy_ = Math.cos(yaw), sy = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch);
     const x = v[0] * cy_ + v[2] * sy, z0 = -v[0] * sy + v[2] * cy_;
@@ -240,8 +244,8 @@
     ctx.globalAlpha = 1;
   };
 
-  // Trace timing: 3.2 s drawing, 1.4 s holding, 0.8 s fading, 2 s waiting.
-  const CYCLE = 7400, DRAW = 3200, HOLD = 1400, FADE = 800;
+  // Trace timing: 4.8 s drawing, 2.2 s holding, 1.2 s fading, 3 s waiting.
+  const CYCLE = 11200, DRAW = 4800, HOLD = 2200, FADE = 1200;
   let hover = null, placed = [];
 
   function draw(time) {
@@ -654,7 +658,9 @@
         [4400, null] ] },
     },
   ];
-  const length = (steps) => steps.reduce((t, [w]) => t + w, 0);
+  // The scenes play at 1.5 times the durations written in SCENES, so there is time to read each step.
+  const PACE = 1.5;
+  const length = (steps) => steps.reduce((t, [w]) => t + w * PACE, 0);
 
   let current = 0, timers = [], visible = false;
   let auto = !reduced;
@@ -686,7 +692,7 @@
     render();
     let t = 0;
     sc.steps.forEach(([wait, f]) => {
-      t += wait;
+      t += wait * PACE;
       if (f) timers.push(setTimeout(() => { if (f() !== "dom") render(); }, t));
     });
     if (auto && visible) timers.push(setTimeout(() => play((i + 1) % SCENES.length), t));

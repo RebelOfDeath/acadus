@@ -108,6 +108,21 @@ class Page:
         return DOMAIN + "/" + (self.url[: -len("index.html")] if self.url.endswith("/index.html") else self.url)
 
 
+
+# On a narrow screen the documentation menu is a panel that slides in from the left. Without JavaScript the
+# page keeps the menu above the text.
+MENU_JS = (
+    "(()=>{const d=document.documentElement,b=document.querySelector('.menu'),n=document.getElementById('rail');"
+    "if(!b||!n)return;d.classList.add('js');"
+    "const set=o=>{d.classList.toggle('menu-open',o);b.setAttribute('aria-expanded',String(o));"
+    "b.textContent=o?'Close':'Menu';if(o){const c=n.querySelector('[aria-current=page]');"
+    "if(c)c.scrollIntoView({block:'center'});(c||n.querySelector('a')).focus({preventScroll:true});}};"
+    "b.addEventListener('click',()=>set(!d.classList.contains('menu-open')));"
+    "document.querySelector('.scrim').addEventListener('click',()=>set(false));"
+    "addEventListener('keydown',e=>{if(e.key==='Escape'&&d.classList.contains('menu-open')){set(false);b.focus();}});"
+    "matchMedia('(min-width: 861px)').addEventListener('change',e=>{if(e.matches)set(false);});})();"
+)
+
 def parse_front_matter(text: str) -> tuple[dict, str]:
     m = re.match(r"\A---[ \t]*\n(.*?)\n---[ \t]*(?:\n|\Z)", text, re.S)
     if not m:
@@ -499,8 +514,12 @@ def page_html(page: Page, pages: list[Page]) -> str:
        f'\n<script type="application/ld+json">{article_ld(page, title)}</script>')}
 </head>
 <body class="kind-{page.kind}">
+<header class="docbar">
+  <a class="brand-sm" href="{r('index.html')}">Acadus<span>.</span></a>
+  <button class="menu" type="button" aria-controls="rail" aria-expanded="false">Menu</button>
+</header>
 <div class="page">
-<nav class="rail" aria-label="Documentation">
+<nav class="rail" id="rail" aria-label="Documentation">
   <a class="brand" href="{r('index.html')}"><span class="word">Acadus<span>.</span></span></a>
   <div class="kinds">{kinds}</div>
   {sidebar(pages, page)}
@@ -515,6 +534,8 @@ def page_html(page: Page, pages: list[Page]) -> str:
   {pager}
 </main>
 </div>
+<div class="scrim"></div>
+<script>{MENU_JS}</script>
 </body>
 </html>
 """
