@@ -42,6 +42,11 @@ acadus-exp = "acadus_exp.cli:main"
 # their implementations under the same group names. See docs/agents/exp/architecture.md.
 [project.entry-points."acadus_exp.runners"]       # producer to command
 python = "acadus_exp.runners:PythonRunner"
+r = "acadus_exp.runners:RRunner"
+julia = "acadus_exp.runners:JuliaRunner"
+matlab = "acadus_exp.runners:MatlabRunner"
+octave = "acadus_exp.runners:OctaveRunner"
+stata = "acadus_exp.runners:StataRunner"
 command = "acadus_exp.runners:CommandRunner"
 
 [project.entry-points."acadus_exp.hosts"]         # where commands run and files go
@@ -82,4 +87,5 @@ markers = [
   "ssh: needs an sshd to talk to (ACADUS_EXP_SSH_ALIAS), started by the CI job or by hand; skipped otherwise",
   "mlflow: mirrors runs to a local MLflow file store; skipped without the mlflow extra",
   "live: runs against a real host named by ACADUS_EXP_LIVE_HOST; skipped otherwise, never in CI",
+  "lang: runs a producer with a real R, Julia, Octave, or build tool (Rscript here, the others through Docker); skipped when it is missing, never in CI",
 ]

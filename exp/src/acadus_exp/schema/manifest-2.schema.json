@@ -266,6 +266,153 @@
               {
                 "type": "object",
                 "required": [
+                  "kind",
+                  "script"
+                ],
+                "properties": {
+                  "kind": {
+                    "const": "r"
+                  },
+                  "script": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "interpreter": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "Executable path or name."
+                  },
+                  "args": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "required": [
+                  "kind",
+                  "script"
+                ],
+                "properties": {
+                  "kind": {
+                    "const": "julia"
+                  },
+                  "script": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "interpreter": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "Executable path or name."
+                  },
+                  "args": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "required": [
+                  "kind",
+                  "script"
+                ],
+                "properties": {
+                  "kind": {
+                    "const": "matlab"
+                  },
+                  "script": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "interpreter": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "Executable path or name."
+                  },
+                  "args": {
+                    "type": "array",
+                    "maxItems": 0,
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "MATLAB takes no arguments; parameters reach the script as environment variables."
+                  }
+                },
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "required": [
+                  "kind",
+                  "script"
+                ],
+                "properties": {
+                  "kind": {
+                    "const": "octave"
+                  },
+                  "script": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "interpreter": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "Executable path or name."
+                  },
+                  "args": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "required": [
+                  "kind",
+                  "script"
+                ],
+                "properties": {
+                  "kind": {
+                    "const": "stata"
+                  },
+                  "script": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "interpreter": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "Executable path or name."
+                  },
+                  "args": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "interpreter_version": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "The Stata version to record in the environment identity (Stata does not print it in batch mode)."
+                  }
+                },
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "required": [
                   "kind"
                 ],
                 "properties": {
@@ -283,6 +430,33 @@
                     "type": "string",
                     "minLength": 1,
                     "description": "Run with bash -c."
+                  },
+                  "build": {
+                    "description": "A build step that runs on the target before the command: an argv list or a shell string.",
+                    "oneOf": [
+                      {
+                        "type": "array",
+                        "minItems": 1,
+                        "items": {
+                          "type": "string"
+                        }
+                      },
+                      {
+                        "type": "string",
+                        "minLength": 1
+                      }
+                    ]
+                  },
+                  "toolchain": {
+                    "type": "array",
+                    "description": "Commands whose first output line joins the environment identity as tool1=..., tool2=...",
+                    "items": {
+                      "type": "array",
+                      "minItems": 1,
+                      "items": {
+                        "type": "string"
+                      }
+                    }
                   }
                 },
                 "oneOf": [

@@ -30,6 +30,11 @@ GROUPS: dict[str, str] = {
 BUILTINS: dict[str, dict[str, str]] = {
     "runner": {
         "python": "acadus_exp.runners:PythonRunner",
+        "r": "acadus_exp.runners:RRunner",
+        "julia": "acadus_exp.runners:JuliaRunner",
+        "matlab": "acadus_exp.runners:MatlabRunner",
+        "octave": "acadus_exp.runners:OctaveRunner",
+        "stata": "acadus_exp.runners:StataRunner",
         "command": "acadus_exp.runners:CommandRunner",
     },
     "host": {
