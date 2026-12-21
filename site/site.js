@@ -338,3 +338,39 @@
   canvas.addEventListener("pointercancel", () => { dragging = false; canvas.classList.remove("dragging"); });
   canvas.addEventListener("pointerleave", () => { if (!dragging && hover) { hover = null; canvas.classList.remove("over"); } });
 })();
+
+// The install panel: one tab per place you work, arrow keys move between tabs, and every command
+// block gets a copy button. Without JavaScript all panels show one after another.
+(() => {
+  const tabs = [...document.querySelectorAll('.tabs [role="tab"]')];
+  if (!tabs.length) return;
+  const select = (tab, focus) => {
+    tabs.forEach((t) => {
+      const on = t === tab;
+      t.setAttribute("aria-selected", String(on));
+      t.tabIndex = on ? 0 : -1;
+      document.getElementById(t.getAttribute("aria-controls")).hidden = !on;
+    });
+    if (focus) tab.focus();
+  };
+  tabs.forEach((t, i) => {
+    t.addEventListener("click", () => select(t, false));
+    t.addEventListener("keydown", (e) => {
+      const k = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
+      if (k) { e.preventDefault(); select(tabs[(i + k + tabs.length) % tabs.length], true); }
+      if (e.key === "Home") { e.preventDefault(); select(tabs[0], true); }
+      if (e.key === "End") { e.preventDefault(); select(tabs[tabs.length - 1], true); }
+    });
+  });
+  select(tabs[0], false);
+  document.querySelectorAll(".panel pre").forEach((pre) => {
+    const b = document.createElement("button");
+    b.className = "copy"; b.type = "button"; b.textContent = "Copy";
+    b.addEventListener("click", async () => {
+      try { await navigator.clipboard.writeText(pre.querySelector("code").textContent); b.textContent = "Copied"; }
+      catch { b.textContent = "Select and copy"; }
+      setTimeout(() => { b.textContent = "Copy"; }, 1600);
+    });
+    pre.append(b);
+  });
+})();

@@ -113,14 +113,6 @@ html:not(.js) .hero-globe { display: none; }
 .section-lede { margin: 0 0 40px; font: 400 1.2rem/1.55 var(--f-text); max-width: 44rem; color: var(--ink-2); }
 
 /* Pieces */
-.pieces { padding: 14vh var(--pad); border-bottom: var(--rule); }
-.section-lede + .rows { margin-top: 8px; }
-.rows { margin: 0; border-top: var(--rule); }
-.rows .row { display: grid; grid-template-columns: minmax(10rem, 18rem) minmax(9rem, 14rem) minmax(0, 40rem); gap: 24px; align-items: baseline; padding: 26px 0; border-bottom: var(--hairline); }
-.rows dt { font: 900 clamp(2rem, 3.6vw, 3.2rem)/.9 var(--f-display); font-stretch: var(--w-cond); }
-.rows dd { margin: 0; font: 400 1.08rem/1.6 var(--f-text); color: var(--ink-2); }
-.rows dd.role { font: var(--label); font-size: .95rem; font-stretch: var(--w-wide); color: var(--signal-ink); }
-@media (max-width: 860px) { .rows .row { grid-template-columns: 1fr; gap: 8px; } }
 
 /* Drawn lines: JavaScript sets --len, and .drawn on an ancestor draws them in */
 .draw { fill: none; stroke: var(--ink); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
@@ -171,17 +163,27 @@ marker path.sig { fill: var(--signal); }
 
 /* Install */
 .install { padding: 14vh var(--pad); border-bottom: var(--rule); }
-.install .rows dd { min-width: 0; }
-.install pre { margin: 0; padding: 14px 16px; background: var(--ink); color: var(--paper); overflow-x: auto; }
-.install pre code { background: none; padding: 0; font: 400 .88rem/1.6 var(--f-mono); color: inherit; }
-.install .more { margin: 10px 0 0; font: 400 1.02rem/1.5 var(--f-text); color: var(--ink-2); }
-.install dd > .more:first-child { margin-top: 0; }
-.install .after { margin: 36px 0 0; max-width: 44rem; font: 400 1.08rem/1.6 var(--f-text); color: var(--ink-2); }
-.install .after a { text-underline-offset: 3px; }
 
-/* What you approve */
-.approve { padding: 14vh var(--pad) 16vh; }
-.approve .rows dt { font-size: clamp(1.7rem, 2.8vw, 2.5rem); }
+
+/* Install: one panel with a tab per place you work */
+.island { margin-top: 34px; max-width: 52rem; border: var(--rule); background: var(--paper); }
+.tabs { display: flex; flex-wrap: wrap; border-bottom: var(--rule); }
+.tabs button { appearance: none; border: 0; background: none; color: var(--ink-2); cursor: pointer; padding: 14px 20px 12px; font: var(--label); font-stretch: var(--w-wide); font-size: .9rem; border-bottom: 3px solid transparent; margin-bottom: -1.5px; }
+.tabs button:hover { color: var(--ink); }
+.tabs button[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--signal); }
+.panel { padding: 22px 22px 6px; }
+.panel[hidden] { display: none; }
+.panel p { margin: 0 0 16px; max-width: 42rem; font: 400 1.02rem/1.55 var(--f-text); color: var(--ink-2); }
+.panel pre { position: relative; margin: 0 0 16px; padding: 14px 16px; padding-right: 84px; background: var(--ink); color: var(--paper); overflow-x: auto; }
+.panel pre code { background: none; padding: 0; font: 400 .88rem/1.6 var(--f-mono); color: inherit; }
+.copy { position: absolute; top: 10px; right: 10px; appearance: none; border: 1px solid color-mix(in srgb, var(--paper) 35%, transparent); background: none; color: var(--paper); cursor: pointer; padding: 4px 10px; font: 600 .75rem/1.2 var(--f-display); }
+.copy:hover { border-color: var(--paper); }
+.island-foot { margin: 0; padding: 14px 22px; border-top: var(--hairline); font: 400 .98rem/1.5 var(--f-text); color: var(--ink-2); }
+.island-foot a { text-underline-offset: 3px; }
+.approve-note { margin: 34px 0 0; max-width: 46rem; font: 400 1.08rem/1.6 var(--f-text); color: var(--ink-2); }
+html:not(.js) .panel { display: block !important; }
+html:not(.js) .tabs { display: none; }
+
 
 /* Footer */
 .foot { display: flex; flex-wrap: wrap; gap: 14px 28px; align-items: baseline; padding: 22px var(--pad); background: var(--ink); color: var(--paper); font: var(--label); font-stretch: var(--w-wide); }

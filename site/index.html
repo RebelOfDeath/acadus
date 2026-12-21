@@ -24,7 +24,6 @@
   <nav aria-label="Site">
     <a class="sec" href="#loop">The loop</a>
     <a class="sec" href="#stages">Stages</a>
-    <a class="sec" href="#pieces">Pieces</a>
     <a class="sec" href="#install">Install</a>
     <a href="docs/">Docs</a>
     <a href="docs/agents/">For agents</a>
@@ -192,39 +191,37 @@
     </div>
   </section>
 
-  <section class="pieces" id="pieces" aria-label="The pieces">
-    <h2 class="section-title">The pieces</h2>
-    <p class="section-lede">Each piece is useful alone, and each one stores plain files in git, so a person can read, edit, and review everything the tools write.</p>
-    <dl class="rows">
-      <div class="row"><dt>Acadus</dt><dd class="role">JetBrains IDEs, VS Code, and a command line</dd><dd>Provenance from code to paper, the plan and implementation flow, the Experiments and Runs views, the idea trajectory, and agent tools over MCP. The command line and the Claude Code plugin share their engine with the VS Code extension. The JetBrains plugin installs in PyCharm, IntelliJ IDEA, CLion, RustRover and other IntelliJ-based IDEs.</dd></div>
-      <div class="row"><dt>acadus-kb</dt><dd class="role">The knowledge base</dd><dd>Papers, concepts, claims, and challenges, with ideation, sessions, and results. A command line, a web UI, an MCP server, and an org server for shared knowledge bases.</dd></div>
-      <div class="row"><dt>acadus-exp</dt><dd class="role">The experiment runner</dd><dd>Runs and sweeps on any combination of host, scheduler, and environment, with the run format that the other two read. It runs Python, R, Julia, MATLAB, Octave and Stata scripts, and compiled programs in C, C++, Fortran, Rust and Java after a build step (<a href="docs/languages.html">the language guide</a>).</dd></div>
-      <div class="row"><dt>Claude Code</dt><dd class="role">A plugin marketplace</dd><dd>Skills, commands, and MCP servers for Acadus, acadus-kb, acadus-exp, and Overleaf, so Claude Code works from the same files you do.</dd></div>
-    </dl>
-  </section>
-
   <section class="install" id="install" aria-label="Install">
     <h2 class="section-title">Install</h2>
-    <p class="section-lede">Pick the tool you work in. All three read the same project folder, so you can switch later.</p>
-    <dl class="rows">
-      <div class="row"><dt>Claude Code</dt><dd class="role">A plugin marketplace</dd><dd><pre><code>/plugin marketplace add RebelOfDeath/acadus
-/plugin install acadus@acadus</code></pre></dd></div>
-      <div class="row"><dt>VS Code</dt><dd class="role">An extension</dd><dd><pre><code>code --install-extension acadus.acadus</code></pre><p class="more">Or search for Acadus in the Extensions view.</p></dd></div>
-      <div class="row"><dt>JetBrains IDEs</dt><dd class="role">A plugin</dd><dd><p class="more">In PyCharm, IntelliJ IDEA, CLion, RustRover or another IntelliJ-based IDE, open Settings, then Plugins, then Marketplace, and search for Acadus.</p></dd></div>
-    </dl>
-    <p class="after">The literature and experiment tools install with <code>pipx install acadus-kb acadus-exp</code>, and the command line with <code>npm install -g @acadus/cli</code>. The <a href="docs/install.html">install guide</a> has the details, and <a href="docs/quickstart.html">the quickstart</a> walks through a first project.</p>
-  </section>
-
-  <section class="approve" id="approve" aria-label="What you approve">
-    <h2 class="section-title">What you approve</h2>
-    <p class="section-lede">Acadus and its agents prepare the work, and these steps wait for you. Nothing here happens on its own.</p>
-    <dl class="rows">
-      <div class="row"><dt>A plan</dt><dd class="role">drafted from an idea</dd><dd>You edit it and approve it before an agent writes any code.</dd></div>
-      <div class="row"><dt>The agent's code</dt><dd class="role">built on its own branch</dd><dd>You review the diff and merge it yourself. The agent never pushes or merges.</dd></div>
-      <div class="row"><dt>A result</dt><dd class="role">recorded from the runs</dd><dd>You write what the runs showed. Acadus attaches the runs and their fingerprints.</dd></div>
-      <div class="row"><dt>An idea's status</dt><dd class="role">proposed after a result</dd><dd>You decide whether the idea now counts as tested or needs revising.</dd></div>
-      <div class="row"><dt>A sentence</dt><dd class="role">reworded when its number changes</dd><dd>You accept or reject each rewrite in the paper.</dd></div>
-    </dl>
+    <p class="section-lede">Pick the tool you work in. They all read the same project folder, so you can switch later.</p>
+    <div class="island">
+      <div class="tabs" role="tablist" aria-label="Where you work">
+        <button role="tab" id="t-claude" aria-controls="p-claude" aria-selected="true">Claude Code</button>
+        <button role="tab" id="t-vscode" aria-controls="p-vscode" aria-selected="false" tabindex="-1">VS Code</button>
+        <button role="tab" id="t-jetbrains" aria-controls="p-jetbrains" aria-selected="false" tabindex="-1">JetBrains IDEs</button>
+        <button role="tab" id="t-cli" aria-controls="p-cli" aria-selected="false" tabindex="-1">Command line</button>
+      </div>
+      <div class="panel" role="tabpanel" id="p-claude" aria-labelledby="t-claude">
+        <pre><code>/plugin marketplace add RebelOfDeath/acadus
+/plugin install acadus@acadus</code></pre>
+        <p>Run these in Claude Code. The marketplace also has plugins for the knowledge base, experiments, Overleaf, and a pane for the Claude desktop app.</p>
+      </div>
+      <div class="panel" role="tabpanel" id="p-vscode" aria-labelledby="t-vscode">
+        <pre><code>code --install-extension acadus.acadus</code></pre>
+        <p>Or search for Acadus in the Extensions view.</p>
+      </div>
+      <div class="panel" role="tabpanel" id="p-jetbrains" aria-labelledby="t-jetbrains">
+        <p>In PyCharm, IntelliJ IDEA, CLion, RustRover or another IntelliJ-based IDE, open Settings, then Plugins, then Marketplace, and search for Acadus.</p>
+      </div>
+      <div class="panel" role="tabpanel" id="p-cli" aria-labelledby="t-cli">
+        <pre><code>npm install -g @acadus/cli
+uv tool install acadus-kb
+uv tool install acadus-exp</code></pre>
+        <p>The <code>acadus</code> command works without an editor. acadus-kb is the knowledge base and acadus-exp the experiment runner; the editors use them when they are installed.</p>
+      </div>
+      <p class="island-foot">The <a href="docs/install.html">install guide</a> has the details, and <a href="docs/quickstart.html">the quickstart</a> walks through a first project.</p>
+    </div>
+    <p class="approve-note">Acadus and its agents prepare the work; you decide. You approve each plan before code is written, merge the agent's branch yourself, write what a result showed, set an idea's status, and accept or reject every rewrite of a sentence in your paper.</p>
   </section>
 
 </main>
