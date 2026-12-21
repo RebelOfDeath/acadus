@@ -1,7 +1,7 @@
 ---
 title: Install
 order: 2
-description: How to install Acadus in Claude Code, VS Code or PyCharm, plus the Python tools.
+description: How to install Acadus in Claude Code, VS Code or a JetBrains IDE, plus the Python tools.
 section: Start
 ---
 
@@ -14,14 +14,14 @@ Pick the editor you use. You can install more than one. They read the same proje
 > - Python tools: `uv tool install ./kb` and `uv tool install ./exp`
 > - Command line: in `vscode/`, run `npm ci`, `npm run build -w packages/cli` and `npm link -w packages/cli`
 > - VS Code: in `vscode/`, run `npm run package`, then install `vscode/artifacts/acadus-<version>.vsix`
-> - PyCharm: in `jetbrains/`, run `./gradlew buildPlugin`, then install the ZIP from `build/distributions/`
+> - JetBrains IDEs: in `jetbrains/`, run `./gradlew buildPlugin`, then install the ZIP from `build/distributions/`
 > - Claude Code: `/plugin marketplace add ./` from the clone. The `acadus` plugin also needs the command line from the step above, because its server comes from npm after the first release
 >
 > The [agent docs](../agents/project/build-from-source.md) have the details and the limits.
 
 ## What you need
 
-- Python 3.12 or later, and git.
+- Python 3.12 or later, and git. Python 3.12 is for the Acadus tools. Your own scripts can use any language in [Languages](languages.md).
 - A TeX distribution (TeX Live, MacTeX or MiKTeX) with `latexmk`, to compile the paper.
 - The Claude Code CLI (`claude`), logged in, if you want reworded sentences. Without it, Acadus only swaps the number.
 
@@ -54,9 +54,9 @@ You need VS Code 1.101 or later.
 
 An Acadus icon appears in the Activity Bar. Run **Acadus: Get Started** to open the walkthrough.
 
-## PyCharm
+## JetBrains IDEs
 
-You need PyCharm Professional 2025.3 to 2026.2.
+The plugin installs in IntelliJ-based IDEs from 2025.3 to 2026.3. It is checked against IntelliJ IDEA, PyCharm, CLion and RustRover, and it does not need the Python plugin. Python scripts get extra support when that plugin is present, as in PyCharm.
 
 1. Download `Acadus-<version>.zip` from the [releases page](https://github.com/RebelOfDeath/acadus/releases).
 2. Open **Settings > Plugins**, click the gear icon and choose **Install Plugin from Disk**. Pick the ZIP and restart.

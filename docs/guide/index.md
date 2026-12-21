@@ -25,11 +25,11 @@ Each extra is optional. You can start with the first two and add the rest later.
 
 | Piece | What it is |
 |---|---|
-| Acadus for VS Code and PyCharm | The editor plugins. They show what is stale and update the paper. |
+| Acadus for VS Code and JetBrains IDEs | The editor plugins. They show what is stale and update the paper. The JetBrains plugin installs in PyCharm, IntelliJ IDEA, CLion, RustRover and other IntelliJ-based IDEs. |
 | `acadus` command line | The same checks from a terminal or a script. |
 | Claude Code plugins | Let Claude Code check, regenerate and explain results. |
 | `acadus-kb` | A searchable knowledge base built from your papers. |
-| `acadus-exp` | Runs scripts and parameter sweeps on your laptop or a cluster. |
+| `acadus-exp` | Runs scripts and parameter sweeps on your laptop or a cluster. Scripts can be Python, R, Julia, MATLAB, Octave or Stata, and compiled programs work through a build step. |
 
 Everything is stored as plain files in your project and in git. You can read, edit and review all of it.
 
@@ -41,5 +41,6 @@ Acadus and its agents prepare the work, and you approve it. Rewritten sentences,
 
 - [Install Acadus](install.md)
 - [Try the ten minute quickstart](quickstart.md)
+- [See which languages run](languages.md)
 
 Full reference: [agent docs](../agents/index.md)

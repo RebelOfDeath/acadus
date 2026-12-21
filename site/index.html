@@ -8,7 +8,7 @@
 <link rel="canonical" href="https://acadus.io/">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <meta property="og:title" content="Acadus">
-<meta property="og:description" content="From a thought to a published result, with every step traceable. Claude Code, VS Code and PyCharm.">
+<meta property="og:description" content="From a thought to a published result, with every step traceable. Claude Code, VS Code and JetBrains IDEs.">
 <meta property="og:url" content="https://acadus.io/">
 <meta property="og:site_name" content="Acadus">
 <meta name="twitter:card" content="summary">
@@ -189,9 +189,9 @@
     <h2 class="section-title">The pieces</h2>
     <p class="section-lede">Each piece is useful alone, and each one stores plain files in git, so a person can read, edit, and review everything the tools write.</p>
     <dl class="rows">
-      <div class="row"><dt>Acadus</dt><dd class="role">PyCharm, VS Code, and a command line</dd><dd>Provenance from code to paper, the plan and implementation flow, the Experiments and Runs views, the idea trajectory, and agent tools over MCP. The command line and the Claude Code plugin share their engine with the VS Code extension.</dd></div>
+      <div class="row"><dt>Acadus</dt><dd class="role">JetBrains IDEs, VS Code, and a command line</dd><dd>Provenance from code to paper, the plan and implementation flow, the Experiments and Runs views, the idea trajectory, and agent tools over MCP. The command line and the Claude Code plugin share their engine with the VS Code extension. The JetBrains plugin installs in PyCharm, IntelliJ IDEA, CLion, RustRover and other IntelliJ-based IDEs.</dd></div>
       <div class="row"><dt>acadus-kb</dt><dd class="role">The knowledge base</dd><dd>Papers, concepts, claims, and challenges, with ideation, sessions, and results. A command line, a web UI, an MCP server, and an org server for shared knowledge bases.</dd></div>
-      <div class="row"><dt>acadus-exp</dt><dd class="role">The experiment runner</dd><dd>Runs and sweeps on any combination of host, scheduler, and environment, with the run format that the other two read.</dd></div>
+      <div class="row"><dt>acadus-exp</dt><dd class="role">The experiment runner</dd><dd>Runs and sweeps on any combination of host, scheduler, and environment, with the run format that the other two read. It runs Python, R, Julia, MATLAB, Octave and Stata scripts, and compiled programs in C, C++, Fortran, Rust and Java after a build step (<a href="docs/languages.html">the language guide</a>).</dd></div>
       <div class="row"><dt>Claude Code</dt><dd class="role">A plugin marketplace</dd><dd>Skills, commands, and MCP servers for Acadus, acadus-kb, acadus-exp, and Overleaf, so Claude Code works from the same files you do.</dd></div>
     </dl>
   </section>
@@ -203,7 +203,7 @@
       <div class="row"><dt>Claude Code</dt><dd class="role">A plugin marketplace</dd><dd><pre><code>/plugin marketplace add RebelOfDeath/acadus
 /plugin install acadus@acadus</code></pre></dd></div>
       <div class="row"><dt>VS Code</dt><dd class="role">An extension</dd><dd><pre><code>code --install-extension acadus.acadus</code></pre><p class="more">Or search for Acadus in the Extensions view.</p></dd></div>
-      <div class="row"><dt>PyCharm</dt><dd class="role">A plugin</dd><dd><p class="more">Open Settings, then Plugins, then Marketplace, and search for Acadus.</p></dd></div>
+      <div class="row"><dt>JetBrains IDEs</dt><dd class="role">A plugin</dd><dd><p class="more">In PyCharm, IntelliJ IDEA, CLion, RustRover or another IntelliJ-based IDE, open Settings, then Plugins, then Marketplace, and search for Acadus.</p></dd></div>
     </dl>
     <p class="after">The literature and experiment tools install with <code>pipx install acadus-kb acadus-exp</code>, and the command line with <code>npm install -g @acadus/cli</code>. The <a href="docs/install.html">install guide</a> has the details, and <a href="docs/quickstart.html">the quickstart</a> walks through a first project.</p>
   </section>

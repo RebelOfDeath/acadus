@@ -38,11 +38,11 @@
   <a href="https://marketplace.visualstudio.com/items?itemName=acadus.acadus"><img alt="VS Code Marketplace" src="https://img.shields.io/visual-studio-marketplace/v/acadus.acadus?label=VS%20Code"></a>
   <a href="https://open-vsx.org/extension/acadus/acadus"><img alt="Open VSX" src="https://img.shields.io/open-vsx/v/acadus/acadus?label=Open%20VSX"></a>
   <!-- JetBrains Marketplace: shields.io needs the numeric plugin id (plugin id io.acadus), available after the first listing.
-  <a href="https://plugins.jetbrains.com/plugin/NUMERIC_ID"><img alt="JetBrains Marketplace" src="https://img.shields.io/jetbrains/plugin/v/NUMERIC_ID?label=PyCharm"></a> -->
-  <a href="https://acadus.io/docs/install.html"><img alt="PyCharm plugin" src="https://img.shields.io/badge/PyCharm-plugin-21D789"></a>
+  <a href="https://plugins.jetbrains.com/plugin/NUMERIC_ID"><img alt="JetBrains Marketplace" src="https://img.shields.io/jetbrains/plugin/v/NUMERIC_ID?label=JetBrains"></a> -->
+  <a href="https://acadus.io/docs/install.html"><img alt="JetBrains plugin" src="https://img.shields.io/badge/JetBrains-plugin-21D789"></a>
 </p>
 
-Acadus keeps the parts of a research project from drifting apart: the papers you read, the ideas they lead to, the code and experiment runs that test those ideas, and the LaTeX manuscript that reports the results. Each number and figure in the paper is bound to the run that produced it. When an input changes, Acadus marks the affected values as stale, regenerates them on request, and proposes a rewrite of the sentence around a changed number for you to accept or reject. It works from Claude Code, VS Code and PyCharm, and everything it writes is plain files in your git repository.
+Acadus keeps the parts of a research project from drifting apart: the papers you read, the ideas they lead to, the code and experiment runs that test those ideas, and the LaTeX manuscript that reports the results. Each number and figure in the paper is bound to the run that produced it. When an input changes, Acadus marks the affected values as stale, regenerates them on request, and proposes a rewrite of the sentence around a changed number for you to accept or reject. It works from Claude Code, VS Code and JetBrains IDEs, and everything it writes is plain files in your git repository. The code behind the results can be Python, R, Julia, MATLAB, Octave or Stata scripts, or programs in C, C++, Fortran, Rust, Java and other compiled languages that Acadus builds first.
 
 <p align="center">
   <img alt="The Acadus panel in PyCharm next to a LaTeX manuscript and its PDF" src="docs/images/jetbrains/overview.png" width="900">
@@ -63,7 +63,7 @@ The literature and experiment plugins are `acadus-kb@acadus` and `acadus-exp@aca
 
 VS Code: `code --install-extension acadus.acadus`, or search for Acadus in the Extensions view.
 
-PyCharm: Settings, Plugins, Marketplace, then search for Acadus.
+JetBrains IDEs (PyCharm, IntelliJ IDEA, CLion, RustRover and other IntelliJ-based IDEs): Settings, Plugins, Marketplace, then search for Acadus.
 
 Command line and Python tools:
 
@@ -83,7 +83,7 @@ cd ../jetbrains && ./gradlew buildPlugin                       # build/distribut
 
 In Claude Code, `/plugin marketplace add ./` adds the clone as the marketplace. [Install from source](https://acadus.io/docs/agents/project/build-from-source.html) lists the steps and the limits.
 
-The [install guide](https://acadus.io/docs/install.html) covers requirements, and the [quickstart](https://acadus.io/docs/quickstart.html) walks through a first project. The [iris example](examples/iris-classification) is a small project to try things on.
+The [install guide](https://acadus.io/docs/install.html) covers requirements, and the [quickstart](https://acadus.io/docs/quickstart.html) walks through a first project. The [iris example](examples/iris-classification) is a small Python project to try things on. [`r-regression`](examples/r-regression) has an R producer and [`rust-simulation`](examples/rust-simulation) a Rust one that is built before it runs.
 
 ## The research loop
 
@@ -106,9 +106,9 @@ Each piece works alone. They share one on-disk format, so a project can be opene
 |---|---|---|---|
 | Claude Code plugins | `claude/` | Skills, commands and MCP servers that let Claude Code work on the manuscript, the literature and the experiments | [AI agents](https://acadus.io/docs/ai-agents.html) |
 | VS Code extension | `vscode/` | Manuscript provenance, staleness, regeneration, rewrites, experiments, the PDF viewer | [Manuscript](https://acadus.io/docs/manuscript.html) |
-| PyCharm plugin | `jetbrains/` | The same features inside PyCharm | [Manuscript](https://acadus.io/docs/manuscript.html) |
+| JetBrains plugin | `jetbrains/` | The same features inside PyCharm, IntelliJ IDEA, CLion, RustRover and other IntelliJ-based IDEs | [Manuscript](https://acadus.io/docs/manuscript.html) |
 | acadus-kb | `kb/` | A knowledge base of the papers you have read: concepts, claims and open challenges with quotes, ideation, a citation check | [Literature](https://acadus.io/docs/literature.html) |
-| acadus-exp | `exp/` | Runs and sweeps on a laptop, over SSH or on Slurm, with a record of every run | [Experiments](https://acadus.io/docs/experiments.html) |
+| acadus-exp | `exp/` | Runs and sweeps on a laptop, over SSH or on Slurm, with a record of every run. Runs Python, R, Julia, MATLAB, Octave and Stata scripts and compiled programs | [Languages](https://acadus.io/docs/languages.html) |
 | `acadus` command line | `vscode/packages/cli/` | `init`, `status`, `regenerate` and an MCP server, without an IDE | [Install](https://acadus.io/docs/install.html) |
 
 ## Documentation

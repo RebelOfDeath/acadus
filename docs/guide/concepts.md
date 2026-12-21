@@ -21,7 +21,7 @@ script (scripts/train.py)  writes  result (fig_loss, acc)
 
 | Word | Meaning | Example |
 |---|---|---|
-| Producer | A script, with the files it reads | `scripts/train.py` and `data/iris.csv` |
+| Producer | A script or program, with the files it reads | `scripts/train.py` and `data/iris.csv` |
 | Artifact | One result a producer writes. Either a figure, or a value such as a number | `fig_loss`, `acc` |
 | Binding | A place in the paper that shows an artifact | `\acadusvalue{acc}` in `main.tex` |
 | Fingerprint | A short code for what a producer read and wrote the last time it ran | A hash of `train.py` and the data |
@@ -29,7 +29,7 @@ script (scripts/train.py)  writes  result (fig_loss, acc)
 
 ## Where the map lives
 
-You declare producers in `.acadus/manifest.yaml`. In both editors, right-click a Python script and choose **Register as Producer**. Acadus finds the lines that write files and offers to declare them.
+You declare producers in `.acadus/manifest.yaml`. In both editors, right-click a script and choose **Register as Producer**. Acadus finds the lines that write files and offers to declare them. It reads Python, R, Julia, MATLAB, Octave and Stata scripts. The producer can also be a compiled program, see [Languages](languages.md).
 
 Each run is stored in `.acadus/runs/` with the git commit it ran on. These files go into git with your project, and both editors and the command line read them.
 

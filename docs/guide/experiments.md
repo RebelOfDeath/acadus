@@ -14,7 +14,8 @@ Install it once with `uv tool install acadus-exp`.
 ## What it does
 
 - Runs a script on your laptop, on another machine over SSH, or on a cluster through Slurm.
-- Uses a plain Python interpreter, a virtual environment, conda or a container.
+- Runs Python, R, Julia, MATLAB, Octave and Stata scripts, and compiled programs after a build step. See [Languages](languages.md).
+- Uses a plain interpreter, a virtual environment, conda, environment modules or a container.
 - Keeps a record of each run: the git commit, the environment, the settings and a hash of every file read and written.
 - Keeps running when you close the editor.
 
@@ -56,6 +57,7 @@ Targets such as a lab server or a Slurm cluster live in `.acadus/compute.yaml`. 
 
 ## Next
 
+- [Languages](languages.md)
 - [Ideas and results](ideas.md)
 - [Troubleshooting](troubleshooting.md)
 
