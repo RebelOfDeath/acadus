@@ -1,0 +1,104 @@
+---
+name: acadus
+description: Keep a LaTeX manuscript in step with the code that produced its results. Use when a project has a .acadus/ folder and the user changes a script, data or setting that feeds the paper, asks whether the paper or its numbers are up to date, wants results rerun or regenerated, or wants a new number or figure tied to the text. Covers finding stale results, rerunning them, checking the sentences whose numbers changed, binding new values and figures, and when to ask the person first.
+---
+
+# Keeping the manuscript in step with the code
+
+Acadus links three things. A producer is a script. An artifact is a file the script writes, either a value
+(one number in a JSON or CSV file) or a figure. A binding is the place in the manuscript that uses an artifact:
+`\acadusvalue{id}` in the text or a `% acadus:figure id=...` comment above an `\includegraphics`. The links live
+in `.acadus/manifest.yaml`. Acadus hashes each producer's script and inputs, so it knows when a result no longer
+matches the code and data behind it. Such a result is stale.
+
+The tools of the `acadus` MCP server start with `acadus_`. Use them instead of editing generated files or
+recomputing numbers yourself, because they keep the provenance graph current. A project set up by Acadus may also
+have its own `acadus` skill in `.claude/skills/`; it covers the manifest syntax, and this skill covers the loop.
+
+## Files you do not edit
+
+- `acadus-values.tex` (or the path in the setting `generatedValuesPath`). Acadus writes it on every regeneration.
+- Anything in `.acadus/` except `manifest.yaml` and `acadus.conf`. These are caches and run records.
+- A number in the text that comes from a producer. Write `\acadusvalue{id}` and let Acadus fill it.
+
+## The loop
+
+1. **Look.** `acadus_status` lists stale artifacts with a reason, problems and suggested next steps. Pass
+   `reindex: true` after changes made outside the tools (a git pull, an editor).
+2. **Explain.** For "why is this stale", `acadus_explain_freshness` with the producer id says whether the script
+   or an input changed. Say which file, in plain words; leave out the hashes.
+3. **Say what will run.** Regenerating executes the person's scripts. Name the producers. Ask first when a run
+   is slow, uses a GPU, spends API credits or runs on a remote target; `acadus_list_runs` shows past durations.
+4. **Regenerate.** `acadus_regenerate` with `producerId` (or `artifactId`) for one producer,
+   `acadus_regenerate_all_stale` for everything stale in dependency order. A failed run comes back with
+   `stderrTail`; `acadus_read_run_log` shows more. Fix the script or data and rerun. Never edit a result file to
+   make a number appear. For results produced elsewhere (a cluster, CI) and already on disk, use
+   `acadus_propagate_from_outputs`.
+5. **Check the sentences.** The result's `valueChanges` lists each value the manuscript uses whose text
+   changed, with `before`, `after` and `usedAt` (`file:line`). The PDF picks up the new number by itself, so
+   your job is the words around it. Read each line in `usedAt` and the sentence it is in. When the claim still
+   holds, leave it. When it does not (a drop from 93% to 71% makes "improves on the baseline" false), rewrite
+   the sentence and keep `\acadusvalue{id}` in it. Text that quoted a number literally comes back in
+   `proposedRewrites`: apply with `acadus_apply_rewrite` (pass `replacementText` for your own wording) or
+   discard with `acadus_discard_rewrite`. Proposals live in the server's memory and are lost when it restarts.
+6. **Verify.** `acadus_verify_values` should list no mismatches. `acadus_compile_manuscript` returns LaTeX
+   errors with file and line.
+7. **Report.** Each changed value as old and new, the sentences you rewrote and why, and anything left for the
+   person.
+
+A rewrite that flips the direction of a finding, removes a claim or touches the abstract needs the person's
+decision. Show the old sentence, the new value and your proposed text, and wait.
+
+## Binding a new value or figure
+
+1. Make the script write the result to a file: a JSON file with one key per number, or a CSV.
+2. `acadus_detect_artifacts` with the script path suggests ids and kinds from the output calls it finds.
+   Detection works on names, so review the suggestions.
+3. `acadus_register_producer` registers the script with its artifacts; `acadus_declare_artifact` adds one. A
+   value needs a selector (`$.accuracy` for JSON, `csv:col=accuracy,row=last` for CSV) and takes a format such
+   as `.2%` or `.3f`. Ids are unique across the manifest. Do not rename one, since that orphans its bindings.
+4. Bind it. For a value, write `\acadusvalue{id}` where the number belongs (the preamble needs
+   `\usepackage{acadus}`). For a figure, `acadus_bind_figure` with the `.tex` file, the line of the
+   `\includegraphics` and the id.
+5. `acadus_regenerate` the producer, then compile. `acadus_list_bindings` shows results nothing uses and
+   bindings with an unknown id.
+
+## When to ask the person first
+
+- Before a run that is slow, uses a GPU, spends API credits or runs on a remote target (`acadus_targets` lists
+  the targets when the project uses acadus-exp).
+- Before a rewrite that changes what a sentence claims.
+- Before registering a script whose outputs are unclear.
+- Before pushing to Overleaf (`acadus_overleaf_push`, or the `overleaf` skill).
+- Before changing a setting that chooses which program Acadus runs. The server refuses these without the
+  person's approval.
+
+Ask once, with the concrete choice, and carry on with the rest of the work meanwhile.
+
+## Tools in short
+
+| Question | Tool |
+|---|---|
+| Is the paper up to date? | `acadus_status`, `acadus_verify_values` |
+| Why is this stale? | `acadus_explain_freshness` |
+| What produces what, and where is it used? | `acadus_list_producers`, `acadus_list_artifacts`, `acadus_list_bindings` |
+| Rerun | `acadus_regenerate`, `acadus_regenerate_all_stale`, `acadus_propagate_from_outputs` |
+| Proposed rewrites | `acadus_list_pending_rewrites`, `acadus_apply_rewrite`, `acadus_discard_rewrite` |
+| Add a result | `acadus_detect_artifacts`, `acadus_register_producer`, `acadus_declare_artifact`, `acadus_bind_figure` |
+| Build the PDF | `acadus_compile_manuscript` |
+| Past runs | `acadus_list_runs`, `acadus_read_run_log` |
+| References | `acadus_bib_status`, `acadus_check_citations` (see the `citations` skill), `acadus_zotero_search`, `acadus_bib_add_references` |
+| Overleaf | `acadus_overleaf_pull`, `acadus_overleaf_push`, `acadus_overleaf_show_conflict`, `acadus_overleaf_resolve_conflicts` |
+| Set up | `acadus_initialize_project`, `acadus_list_templates`, `acadus_get_settings`, `acadus_check_environment` |
+
+In Codex, pass `projectPath`, the absolute path of the folder you work in, on every `acadus_*` call. The plugin's server starts in the plugin's own folder and does not know the project.
+
+## If something does not work
+
+- The only Acadus tool is `acadus_status`, and it answers that the CLI could not be started. Show the person
+  the steps from its answer and stop. Nothing else works until the `acadus` command is installed.
+- A tool answers that the folder is not an Acadus project. Offer `$acadus:init`.
+- Regeneration fails with `acadus-exp-missing`. A setting names acadus-exp as the runner and it is not
+  installed. Install it (`uv tool install acadus-exp`) or set `ACADUS_RUNNER_KIND=built-in`.
+- The compile fails because LaTeX is missing. `acadus_check_environment` names the missing tool.
+- Every setting and its current value: `acadus_get_settings`. Documentation: https://acadus.io/docs/ai-agents.html

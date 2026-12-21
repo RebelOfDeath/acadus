@@ -42,6 +42,9 @@ claude/
   overleaf/
 ```
 
+The Codex plugins in `../codex/` are generated from these folders by `scripts/sync-codex-plugins.py`, so run it
+after you edit a skill, a command or `acadus/bin/acadus-mcp.mjs` (see `../codex/README.md`).
+
 The `acadus` plugin calls the CLI in `vscode/packages/cli`. The CLI and the VS Code extension share one
 engine, `vscode/packages/core`, so the tools behave the same in both.
 

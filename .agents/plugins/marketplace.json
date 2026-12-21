@@ -1,0 +1,56 @@
+{
+  "name": "acadus",
+  "interface": {
+    "displayName": "Acadus"
+  },
+  "plugins": [
+    {
+      "name": "acadus",
+      "source": {
+        "source": "local",
+        "path": "./codex/acadus"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Research"
+    },
+    {
+      "name": "acadus-kb",
+      "source": {
+        "source": "local",
+        "path": "./codex/acadus-kb"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Research"
+    },
+    {
+      "name": "acadus-exp",
+      "source": {
+        "source": "local",
+        "path": "./codex/acadus-exp"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Research"
+    },
+    {
+      "name": "overleaf",
+      "source": {
+        "source": "local",
+        "path": "./codex/overleaf"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Research"
+    }
+  ]
+}

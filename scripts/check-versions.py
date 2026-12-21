@@ -78,7 +78,8 @@ def sources() -> list[tuple[str, object]]:
         ("vscode/package-lock.json (cli)", lambda: npm_lock("packages/cli")),
         ("jetbrains/gradle.properties", lambda: gradle_properties("jetbrains/gradle.properties")),
     ]
-    for manifest in sorted((ROOT / "claude").glob("*/.claude-plugin/plugin.json")):
+    manifests = [*(ROOT / "claude").glob("*/.claude-plugin/plugin.json"), *(ROOT / "codex").glob("*/plugin.json")]
+    for manifest in sorted(manifests):
         rel = manifest.relative_to(ROOT).as_posix()
         items.append((rel, lambda rel=rel: json_version(rel)))
     return items

@@ -1,0 +1,33 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "overleaf",
+  "version": "3.0.0",
+  "description": "Overleaf's official MCP server and a skill that pushes Acadus values and prose rewrites to an Overleaf project. Needs an individual Overleaf premium plan, and Overleaf decides which clients may sign in.",
+  "author": {
+    "name": "Roham Koohestani",
+    "url": "https://acadus.io"
+  },
+  "homepage": "https://acadus.io",
+  "repository": "https://github.com/RebelOfDeath/acadus",
+  "license": "Apache-2.0",
+  "keywords": [
+    "overleaf",
+    "latex",
+    "mcp"
+  ],
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "displayName": "Overleaf for Acadus",
+        "shortDescription": "Push Acadus values and rewrites to Overleaf as tracked changes",
+        "longDescription": "Overleaf's official MCP server and a skill that pushes Acadus values and prose rewrites to an Overleaf project. Needs an individual Overleaf premium plan, and Overleaf decides which clients may sign in.",
+        "developerName": "Roham Koohestani",
+        "category": "Research",
+        "websiteURL": "https://acadus.io",
+        "brandColor": "#f2431b",
+        "composerIcon": "./assets/icon.png",
+        "logo": "./assets/icon.png"
+      }
+    }
+  }
+}

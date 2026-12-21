@@ -1,7 +1,7 @@
 ---
 title: AI agents
 order: 9
-description: Let Claude Code or another agent use Acadus, and see which jobs agents run for you.
+description: Let Claude Code, Codex or another agent use Acadus, and see which jobs agents run for you.
 section: Connect
 ---
 
@@ -21,6 +21,26 @@ The plugin runs the `acadus` command, so install it first with `npm install -g @
 
 In the Claude desktop app, `/plugin install acadus-pane@acadus` adds a pane next to the chat. It shows stale results, runs and their logs, citations, Overleaf, experiments and your knowledge base, with buttons for the common actions. Type `/acadus` to open it.
 
+## Codex
+
+Codex installs the same plugins from the same repository:
+
+```sh
+codex plugin marketplace add RebelOfDeath/acadus
+codex plugin add acadus@acadus
+```
+
+The `acadus` plugin gives Codex the Acadus tools and the skills `acadus:init`, `acadus:status` and `acadus:regenerate`. Type `$` in Codex and pick one. It needs the `acadus` command too (`npm install -g @acadus-io/cli`).
+
+The `acadus-kb` and `acadus-exp` plugins add their skills. Codex cannot tell their servers which folder to use, so you add each server once:
+
+```sh
+codex mcp add acadus-kb -- acadus-kb --kb /path/to/knowledge-base serve mcp
+codex mcp add acadus-exp -- acadus-exp serve mcp
+```
+
+Start Codex in your project folder. The details are in the [Codex plugin](../agents/integrations/codex-plugin.md) reference.
+
 ## The tools behind it
 
 Agents talk to Acadus through MCP, a standard way for AI tools to call programs. All Acadus tools start with `acadus_`, for example `acadus_status`.
@@ -28,6 +48,7 @@ Agents talk to Acadus through MCP, a standard way for AI tools to call programs.
 | Where | How to connect |
 |---|---|
 | Claude Code | Install the plugin, or run `acadus mcp` |
+| Codex | Install the plugin, or `codex mcp add acadus -- acadus mcp` |
 | VS Code | Run **Acadus: Connect Agents**. It also works with Copilot and Codex |
 | JetBrains IDEs | Turn on the bundled MCP Server plugin in **Settings > Tools > MCP Server** |
 

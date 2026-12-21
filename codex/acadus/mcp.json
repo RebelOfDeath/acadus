@@ -1,0 +1,15 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/mcp.schema.json",
+  "mcpServers": {
+    "acadus": {
+      "type": "stdio",
+      "command": "node",
+      "args": [
+        "${PLUGIN_ROOT}/bin/acadus-mcp.mjs"
+      ],
+      "env": {
+        "ACADUS_MCP_CLIENT": "codex"
+      }
+    }
+  }
+}

@@ -15,6 +15,7 @@ form coding agents need, plus the conventions in more detail. Please read the
 | `vscode/` | The VS Code extension, its webviews, the shared TypeScript core and the `acadus` CLI | TypeScript, npm workspaces |
 | `jetbrains/` | The JetBrains plugin | Kotlin, IntelliJ Platform, Gradle |
 | `claude/` | The Claude Code plugins and the marketplace | Markdown, JSON |
+| `codex/` | The Codex plugins, generated from `claude/` (marketplace in `.agents/plugins/`) | Markdown, JSON |
 | `examples/` | Demo projects | |
 | `docs/guide/`, `docs/agents/` | The human guide and the agent reference | Markdown |
 | `site/` | acadus.io: the landing page and the generator for `docs/` | Python, static |
@@ -104,6 +105,19 @@ jetbrains/scripts/ui-screenshots.sh --zip jetbrains/build/distributions/Acadus-*
 cp /tmp/shots/*.png docs/images/jetbrains/       # after looking at each one
 ```
 
+### Plugins (`claude/`, `codex/`)
+
+Edit the skills, commands and the MCP launcher in `claude/`. `codex/` is generated from them, so rewrite it
+after each change and commit both:
+
+```sh
+python3 scripts/sync-codex-plugins.py           # writes codex/ and .agents/plugins/marketplace.json
+python3 scripts/sync-codex-plugins.py --check   # what CI runs
+claude plugin validate claude/acadus            # and the other plugins
+```
+
+[Codex plugin](docs/agents/integrations/codex-plugin.md) explains what the script changes for Codex.
+
 ### Documentation and the site
 
 ```sh
@@ -121,7 +135,7 @@ There is one workflow per package in `.github/workflows/`, and each runs only wh
 shared files it depends on, or the workflow itself changes. Documentation-only changes skip the
 package tests. `site.yml` builds and checks the site on every change under `docs/` or `site/`, and
 deploys it to GitHub Pages from `main`. `versions.yml` runs on every push and pull request and checks
-that the packages have one version. A pull request should be green in the workflows that apply to
+that the packages have one version and that `codex/` matches `claude/`. A pull request should be green in the workflows that apply to
 the folders it touches.
 
 ## Changes
@@ -138,8 +152,8 @@ the folders it touches.
 ## Releases
 
 All packages share one version, and one tag `vX.Y.Z` releases all of them from the same commit.
-The packages are acadus-kb, acadus-exp, the VS Code extension, the CLI (`@acadus-io/cli` on npm), the JetBrains plugin and
-the Claude Code plugins. The tag triggers `.github/workflows/release.yml`, which checks that the tag
+The packages are acadus-kb, acadus-exp, the VS Code extension, the CLI (`@acadus-io/cli` on npm), the JetBrains plugin,
+the Claude Code plugins and the Codex plugins. The tag triggers `.github/workflows/release.yml`, which checks that the tag
 is `v` plus the version of every package and then publishes:
 
 | Target | What is published | Needs |
@@ -157,7 +171,7 @@ Run the workflow by hand (workflow_dispatch) to build everything without publish
 To release, raise the version in every place that records it (`kb` and `exp`: `pyproject.toml`,
 `__init__.py` and `uv.lock` through `uv lock`; `vscode`: the root, `packages/extension` and
 `packages/cli` `package.json` and `package-lock.json` through `npm install`; `jetbrains/gradle.properties`;
-the `plugin.json` of each plugin in `claude/`), give each `CHANGELOG.md` a section for the new version
+the `plugin.json` of each plugin in `claude/`, then `python3 scripts/sync-codex-plugins.py` for `codex/`), give each `CHANGELOG.md` a section for the new version
 and move the Unreleased notes under it, merge, and push the tag.
 
 `python3 scripts/check-versions.py` reads every one of those places and exits 1 when they differ or a

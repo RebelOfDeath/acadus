@@ -17,6 +17,7 @@ exp/         acadus-exp: experiment runner (Python 3.12+, uv). CLI, MCP server, 
 vscode/      VS Code extension (TypeScript, npm workspaces): packages/core, extension, webview-ui, cli, test-fixtures
 jetbrains/   JetBrains plugin (Kotlin, IntelliJ Platform, Gradle)
 claude/      Claude Code plugins and the marketplace (marketplace name `acadus`)
+codex/       Codex plugins, generated from claude/ (marketplace .agents/plugins/marketplace.json)
 examples/    demo projects (iris)
 docs/        guide/ (human, short), agents/ (detailed), images/<package>/
 site/        acadus.io landing page and build.py, the only docs generator
@@ -156,6 +157,20 @@ stays in the background.
   (TypeScript, a pane for the Claude desktop app) that runs `acadus tool`; check it with
   `claude plugin validate claude/acadus-pane` and `claude plugin test claude/acadus-pane`. The MCP servers are the ones the packages ship
   (`acadus mcp`, `acadus-kb serve mcp`, `acadus-exp serve mcp`) and Overleaf's own server.
+
+### codex/ (Codex plugins)
+
+- Generated. `python3 scripts/sync-codex-plugins.py` writes `codex/*/plugin.json`, `mcp.json`, `skills/`,
+  `bin/`, `assets/` and `.agents/plugins/marketplace.json` from `claude/`, and `--check` fails in CI when they
+  are stale. Edit the source in `claude/` (or the substitutions in the script), then rerun it. Only the
+  `README.md` files in `codex/` are written by hand.
+- The plugins are `acadus`, `acadus-kb`, `acadus-exp` and `overleaf`, in the Agent Plugins 1.0.0 layout. Codex
+  starts a plugin's stdio server in the plugin's folder without the session's folder, so the `acadus` launcher
+  runs with `ACADUS_MCP_CLIENT=codex` and requires `projectPath` on each call, and the `acadus-kb` and
+  `acadus-exp` servers are registered by the user with `codex mcp add`. See
+  `docs/agents/integrations/codex-plugin.md`.
+- Never run `codex` itself in a test or a check. `codex plugin` and `codex mcp` commands are safe with a
+  scratch `CODEX_HOME`.
 
 ### docs/ and site/
 

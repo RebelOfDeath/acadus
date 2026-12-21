@@ -1,5 +1,6 @@
 name: versions
-# Every Acadus package has the same version and each changelog has a section for it. Runs on every push
+# Every Acadus package has the same version, each changelog has a section for it, and codex/ is what
+# scripts/sync-codex-plugins.py writes from claude/. Runs on every push
 # to main and every pull request, with no path filter, since it takes a few seconds.
 on:
   push:
@@ -25,5 +26,7 @@ jobs:
           python-version: "3.12"
       - name: Check that every package has the same version
         run: python3 scripts/check-versions.py
-      - name: Test the release scripts
+      - name: Check that the Codex plugins match the Claude Code plugins
+        run: python3 scripts/sync-codex-plugins.py --check
+      - name: Test the release and plugin scripts
         run: python3 -m unittest discover -s scripts

@@ -62,6 +62,11 @@ class CheckVersions(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertIn("the versions differ", err)
 
+    def test_the_plugin_manifests_are_checked(self):
+        labels = [label for label, _ in check.sources()]
+        self.assertIn("claude/acadus/.claude-plugin/plugin.json", labels)
+        self.assertIn("codex/acadus/plugin.json", labels)
+
     def test_every_changelog_has_a_section_for_the_version(self):
         version = run(["--quiet"])[1].strip()
         for rel in check.CHANGELOGS:
