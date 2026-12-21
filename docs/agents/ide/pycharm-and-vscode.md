@@ -63,10 +63,12 @@ Both IDEs compute the same environment identity as acadus-exp for producers of k
 | In PyCharm | In VS Code |
 |---|---|
 | **Tools > Acadus** menu | The Command Palette (`Acadus: ...`) and the **Acadus** submenu in the Overview view's `...` menu |
-| Acadus tool window with tabs (Overview, Provenance, Issues, Runs, Experiments, Zotero) | The Acadus view container in the Activity Bar with the same six views. The knowledge base and the idea trajectory are editor tabs |
+| Acadus tool window with tabs (Overview, Provenance, Issues, Runs, Experiments, Zotero) | The Acadus view container in the Activity Bar with the same six views. Runs, Experiments and Zotero start folded in a new workspace. The knowledge base and the idea trajectory are editor tabs |
+| Overview tab: the Get Started checklist and a block of text per feature | The Overview view: the checklist titled **Get started**, then one row per feature with its links and a short state (`Not connected`, `6 papers`). The longer text is the row's tooltip, and **Learn more** is the `?` button of the row |
+| Issues tab: one row per stale artifact | The Issues view folds the stale artifacts of a producer into one row when it has two or more |
 | Dialogs for Initialize, Register Producer, Declare Artifact, Explain Freshness, Skill Registry | Webview forms |
 | Partial-accept diff dialog with an editable current side and transfer arrows | The review editor, a webview with per-change Accept and Reject. It does not let you type into the current text. Edit the file afterwards. Closing the tab counts as Discard |
-| Rewrite approval dialog | A diff in the editor with a modal to approve or reject it as a whole |
+| Rewrite approval dialog | The review editor with the sentence as one change, approved or rejected as a whole. Nothing is modal |
 | Alt+Enter intentions (Declare as artifact, Regenerate and Propagate, Update to the latest result) | Quick fixes and CodeLens (`Cmd+.` or `Ctrl+.`) |
 | Gutter markers, inspections and hover through TeXiFy IDEA | Part of the extension. No other extension is needed |
 | The IDE's PDF preview split (source and PDF side by side in one editor) | Acadus's own PDF viewer in a side panel that you open, with SyncTeX |
@@ -74,7 +76,9 @@ Both IDEs compute the same environment identity as acadus-exp for producers of k
 | F1 opens the page for the current tab | F1 is the Command Palette. Each Acadus view has a help button in its title bar |
 | Compile from the banner and notifications only | **Acadus: Compile Manuscript** is also a command, and LaTeX errors with a line go to the Problems panel |
 | The Welcome wizard at first run, the **New Project** wizard | The **Get Started** walkthrough (**Acadus: Get Started**) and welcome content in the Acadus view when a folder has no project. Initialize runs in the open folder |
-| Settings page **Settings > Tools > Acadus** with Apply | The Settings editor, saved at once. Buttons such as Test connection, Validate, Check and Download / Install are commands |
+| Settings page **Settings > Tools > Acadus** with Apply | The Settings editor, saved at once. Buttons such as Test connection, Validate, Check and Download / Install are commands. The sections are in the PyCharm order, except that Runner, Execution and LaTeX come before Implementation |
+| Notifications as the plugin shows them | The same notifications with fewer repeats: a regeneration shows one notification per distinct failure, leaves out the summary next to a failure when nothing changed, and shows no second PDF out-of-date notification while one is open. The acadus-exp missing notification has the buttons **Install**, **Use built-in runner** and **Settings** |
+| **Open PDF Preview** needs a `.tex` editor | With no `.tex` editor active it opens the folder's root document (a file with `\documentclass`, `main.tex` first) and its preview |
 | Python interpreter from the IDE's Python SDK, else `.venv` or `venv` in the project, else `python3` or `python` on `PATH` | The Python extension's selection for the folder, or `.venv` or `venv` in the project |
 | Help button opens the documentation | `Acadus: Open Acadus Documentation` and `Acadus: Open Documentation for This View` |
 
