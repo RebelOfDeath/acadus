@@ -9,6 +9,7 @@ configuration.
 - Used by `packages/core/test/config/typesafeSnapshot.test.ts`, which runs every case through the
   `ConfigReader` and lists the known divergences.
 
-The Kotlin plugin uses Typesafe Config 1.4.10. Running the 115 cases against 1.4.10 gives the same
-resolved configuration, layer failures, api-key handling and typed reads as 1.4.3 for every case, so
-the snapshot keeps its name. Regenerate it, and rename it, if a later release changes a case.
+The Kotlin plugin stays on Typesafe Config 1.4.3, the version of this snapshot. Running the 115 cases
+against 1.4.10 gives the same results for every case, but 1.4.10 also rejects text after objects and
+arrays, which no case covers. Before moving the plugin to a newer release, add cases for what changed,
+regenerate the snapshot with that release, rename it, and make the TypeScript reader match.
