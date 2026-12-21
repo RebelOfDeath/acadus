@@ -3,6 +3,7 @@ import * as vscode from 'vscode';
 import type { ViewState } from '@acadus/webview-ui/pdf/protocol';
 import type { PdfContext } from './context';
 import { pdfPathFor } from './PdfBackend';
+import { pickRootDocument } from './texRoot';
 import { ViewerSession } from './ViewerSession';
 
 export const PREVIEW_VIEW_TYPE = 'acadus.pdfPreview';
@@ -32,9 +33,11 @@ export async function openPreview(
   texEditor?: vscode.TextEditor,
   preserveFocus = true,
 ): Promise<ViewerSession | undefined> {
-  const editor = texEditor ?? vscode.window.activeTextEditor;
-  if (!editor || !isTex(editor.document)) {
-    void vscode.window.showInformationMessage('Open a .tex file first.');
+  const editor = texEditor ?? (await texEditorToPreview(ctx));
+  if (!editor) {
+    void vscode.window.showInformationMessage(
+      'No LaTeX document with a \\documentclass was found in this folder.',
+    );
     return undefined;
   }
   const target = await resolvePdf(ctx, editor);
@@ -55,6 +58,38 @@ export async function openPreview(
   );
   panel.title = 'PDF Preview';
   return new ViewerSession(ctx, panel, target.pdf, 'preview');
+}
+
+/**
+ * The `.tex` editor a preview without one starts from: the active one, the last one that is still open, a
+ * visible one, or else the folder's root document (see {@link pickRootDocument}), which it opens.
+ */
+async function texEditorToPreview(ctx: PdfContext): Promise<vscode.TextEditor | undefined> {
+  const active = vscode.window.activeTextEditor;
+  if (active && isTex(active.document)) return active;
+  const last = ctx.lastTexEditor;
+  if (last && !last.document.isClosed) {
+    return vscode.window.showTextDocument(last.document, { preserveFocus: true, preview: false });
+  }
+  const visible = vscode.window.visibleTextEditors.find((e) => isTex(e.document));
+  if (visible) return visible;
+  const uris = await vscode.workspace.findFiles(
+    '**/*.tex',
+    '**/{node_modules,.git,.acadus,.venv}/**',
+    200,
+  );
+  const files = await Promise.all(
+    uris.map(async (uri) => ({
+      path: uri.fsPath,
+      text: new TextDecoder().decode(await vscode.workspace.fs.readFile(uri)),
+    })),
+  );
+  const root = pickRootDocument(files);
+  if (root === undefined) return undefined;
+  return vscode.window.showTextDocument(vscode.Uri.file(root), {
+    preserveFocus: true,
+    preview: false,
+  });
 }
 
 /** Restores a preview after a restart from the state the viewer saved with `setState`. */
