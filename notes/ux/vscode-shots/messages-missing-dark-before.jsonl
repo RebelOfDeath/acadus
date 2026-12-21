@@ -1,0 +1,5 @@
+{"kind":"progress","payload":{"title":"Regenerating stale artifacts","cancellable":true,"location":"notification"}}
+{"kind":"message","payload":{"severity":"error","modal":false,"message":"acadus-exp is not installed\nThe runner is set to acadus-exp, and Acadus found no acadus-exp executable (PATH, ~/.local/bin, the project's .venv/bin), so nothing was run.","buttons":[{"title":"Install acadus-exp"},{"title":"Use the built-in runner"},{"title":"Open Acadus Settings"}]}}
+{"kind":"message","payload":{"severity":"error","modal":false,"message":"acadus-exp is not installed\nThe runner is set to acadus-exp, and Acadus found no acadus-exp executable (PATH, ~/.local/bin, the project's .venv/bin), so nothing was run.","buttons":[{"title":"Install acadus-exp"},{"title":"Use the built-in runner"},{"title":"Open Acadus Settings"}]}}
+{"kind":"progress","payload":{"title":"Compiling LaTeX manuscript","cancellable":true,"location":"notification"}}
+{"kind":"message","payload":{"severity":"info","modal":false,"message":"LaTeX compiled successfully","buttons":[{"title":"Open PDF"}]}}

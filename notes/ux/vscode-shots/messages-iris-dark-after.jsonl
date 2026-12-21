@@ -1,0 +1,13 @@
+{"kind":"progress","payload":{"title":"Regenerating stale artifacts","cancellable":true,"location":"notification"}}
+{"kind":"message","payload":{"severity":"info","modal":false,"message":"Manuscript PDF is out of date with propagated values. Run LaTeX to get the updated numbers in the PDF.","buttons":[{"title":"Compile now"},{"title":"Always compile automatically"}]}}
+{"kind":"message","payload":{"severity":"info","modal":false,"message":"Regenerated 2 producers, 26 artifacts updated, 1 rewrite proposed","buttons":[]}}
+{"kind":"progress","payload":{"title":"Checking acadus-kb","cancellable":false,"location":"notification"}}
+{"kind":"progress","payload":{"title":"Starting the knowledge base","cancellable":false,"location":"window"}}
+{"kind":"progress","payload":{"title":"Listing ideas","cancellable":true,"location":"notification"}}
+{"kind":"input","payload":{"title":"Idea trajectory","prompt":"The knowledge base lists no ideas. Idea id (the project's own files are still read):","placeholder":"idea-<slug>-<six characters>","password":false}}
+{"kind":"progress","payload":{"title":"Compiling LaTeX manuscript","cancellable":true,"location":"notification"}}
+{"kind":"message","payload":{"severity":"warning","modal":false,"message":"LaTeX compiled with errors (2 errors), PDF updated. Line 117: LaTeX Error: Command \\guillemetleft unavailable in encoding OT1.","buttons":[{"title":"Open PDF"}]}}
+{"kind":"progress","payload":{"title":"Regenerating stale artifacts","cancellable":true,"location":"notification"}}
+{"kind":"message","payload":{"severity":"info","modal":false,"message":"Manuscript PDF is out of date with propagated values. Run LaTeX to get the updated numbers in the PDF.","buttons":[{"title":"Compile now"},{"title":"Always compile automatically"}]}}
+{"kind":"message","payload":{"severity":"error","modal":false,"message":"train failed (exit 1). See stderr for details","buttons":[{"title":"Open stderr"}]}}
+{"kind":"input","payload":{"title":"Connect to Overleaf","prompt":"The project's git URL or id (Overleaf menu, Git).","value":"","password":false}}
