@@ -1385,19 +1385,19 @@
         },
         {
           "command": "acadus.experiments.refresh",
-          "when": "acadus.hasManifest"
+          "when": "acadus.hasManifest && acadus.runnerIsExp"
         },
         {
           "command": "acadus.experiments.run",
-          "when": "acadus.hasManifest"
+          "when": "acadus.hasManifest && acadus.runnerIsExp"
         },
         {
           "command": "acadus.experiments.cancel",
-          "when": "acadus.hasManifest"
+          "when": "acadus.hasManifest && acadus.runnerIsExp"
         },
         {
           "command": "acadus.experiments.aggregate",
-          "when": "acadus.hasManifest"
+          "when": "acadus.hasManifest && acadus.runnerIsExp"
         },
         {
           "command": "acadus.experiments.openFile",
@@ -1409,11 +1409,11 @@
         },
         {
           "command": "acadus.experiments.openLogs",
-          "when": "acadus.hasManifest"
+          "when": "acadus.hasManifest && acadus.runnerIsExp"
         },
         {
           "command": "acadus.experiments.promote",
-          "when": "acadus.hasManifest"
+          "when": "acadus.hasManifest && acadus.runnerIsExp"
         },
         {
           "command": "acadus.experiments.recordResult",
@@ -1457,7 +1457,7 @@
         },
         {
           "command": "acadus.useBuiltInRunner",
-          "when": "acadus.hasManifest"
+          "when": "acadus.hasManifest && acadus.runnerIsExp"
         },
         {
           "command": "acadus.mcp.connectAgents",

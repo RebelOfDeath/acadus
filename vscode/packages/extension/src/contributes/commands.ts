@@ -20,6 +20,8 @@ export interface CommandSpec {
   readonly act: string;
 }
 
+/** For commands that only work with the acadus-exp runner. */
+const HAS_EXP_RUNNER = 'acadus.hasManifest && acadus.runnerIsExp';
 const HAS_MANIFEST = 'acadus.hasManifest';
 const HAS_DIR = 'acadus.hasAcadusDir';
 
@@ -293,28 +295,28 @@ export const COMMANDS: readonly CommandSpec[] = [
     id: 'acadus.experiments.refresh',
     title: 'Experiments: Refresh',
     icon: '$(refresh)',
-    palette: HAS_MANIFEST,
+    palette: HAS_EXP_RUNNER,
     act: 'ACT-59',
   },
   {
     id: 'acadus.experiments.run',
     title: 'Experiments: Run',
     icon: '$(play)',
-    palette: HAS_MANIFEST,
+    palette: HAS_EXP_RUNNER,
     act: 'ACT-60',
   },
   {
     id: 'acadus.experiments.cancel',
     title: 'Experiments: Cancel',
     icon: '$(debug-stop)',
-    palette: HAS_MANIFEST,
+    palette: HAS_EXP_RUNNER,
     act: 'ACT-61',
   },
   {
     id: 'acadus.experiments.aggregate',
     title: 'Experiments: Aggregate',
     icon: '$(symbol-structure)',
-    palette: HAS_MANIFEST,
+    palette: HAS_EXP_RUNNER,
     act: 'ACT-62',
   },
   {
@@ -333,13 +335,13 @@ export const COMMANDS: readonly CommandSpec[] = [
   {
     id: 'acadus.experiments.openLogs',
     title: 'Experiments: Open Logs',
-    palette: HAS_MANIFEST,
+    palette: HAS_EXP_RUNNER,
     act: 'ACT-64',
   },
   {
     id: 'acadus.experiments.promote',
     title: 'Experiments: Promote to Manuscript',
-    palette: HAS_MANIFEST,
+    palette: HAS_EXP_RUNNER,
     act: 'ACT-65',
   },
   {
@@ -409,7 +411,7 @@ export const COMMANDS: readonly CommandSpec[] = [
   {
     id: 'acadus.useBuiltInRunner',
     title: 'Use the Built-in Runner',
-    palette: HAS_MANIFEST,
+    palette: HAS_EXP_RUNNER,
     act: 'ACT-87',
   },
   { id: 'acadus.mcp.connectAgents', title: 'Connect Agents', palette: HAS_MANIFEST, act: 'L16' },

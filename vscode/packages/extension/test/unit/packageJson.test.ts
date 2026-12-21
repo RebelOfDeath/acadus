@@ -238,6 +238,15 @@ describe('extension package.json', () => {
       expect(ids).not.toContain('acadus.initializeProject');
     });
 
+    it('offer the acadus-exp commands only when the runner is acadus-exp', () => {
+      const when = (id: string) =>
+        (MENUS['commandPalette'] ?? []).find((i) => i.command === id)?.when ?? '';
+      for (const id of ['acadus.experiments.run', 'acadus.experiments.aggregate']) {
+        expect(when(id), id).toContain('acadus.runnerIsExp');
+      }
+      expect(when('acadus.experiments.openFile')).not.toContain('acadus.runnerIsExp');
+    });
+
     it('always offer Initialize Research Project when a folder is open (SUP-18)', () => {
       const entry = (MENUS['commandPalette'] ?? []).find(
         (i) => i.command === 'acadus.initializeProject',
