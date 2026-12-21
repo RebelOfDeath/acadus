@@ -103,7 +103,7 @@ A fresh or stale icon appears in the gutter, once per line, with stale taking pr
 | A figure binding | `Figure from <path>` |
 | An unknown id | `Unknown artifact, check manifest.yaml` |
 
-A provenance block follows: `Produced by: <script or run summary>`, `Inputs: ...`, `Output: <path>`, `Last produced at commit: <sha or unknown>`, `Timestamp: <iso>`, and the reason label as the last line if the artifact is stale. VS Code adds the links Regenerate and Propagate, Use current outputs, Update to the latest result, Explain Freshness and Go to Producer. PyCharm provides the documentation popup, which also works in plain text files without TeXiFy.
+A provenance block follows: `Produced by: <script or run summary>`, `Inputs: ...`, `Output: <path>`, `Last produced at commit: <short sha or unknown>`, `Produced: <local date and time>`, and the reason label as the last line if the artifact is stale. VS Code adds the links Regenerate and Propagate, Use current outputs, Update to the latest result, Explain Freshness and Go to Producer. PyCharm provides the documentation popup, which also works in plain text files without TeXiFy.
 
 ### Inlay hint
 
@@ -116,7 +116,7 @@ In the editor, stale bindings and unknown ids are warnings. In VS Code they appe
 | Message in VS Code | Code | When |
 |---|---|---|
 | `Unknown artifact id: <id>` | `unknown_artifact` | The id is not in the manifest |
-| `Artifact is out of date with its producing code: <id> (producer <P>)` (in PyCharm's editor: `<id> is out of date: <reason>. Its producer is <P>; regenerate it from the Acadus tool window or the Tools > Acadus menu.`) | `input_changed`, `fingerprint_version`, `output_missing`, `never_produced` | The matching reason |
+| `<id> is out of date: <reason>. Its producer is <P>; regenerate it from ...` (PyCharm ends with `the Acadus tool window or the Tools > Acadus menu.`, VS Code with `the Acadus view or the Regenerate code lens.`) | `input_changed`, `fingerprint_version`, `output_missing`, `never_produced` | The matching reason |
 | `Value does not match its source artifact: <id> (producer <P>)` | `value_mismatch` | `VALUE_MISMATCH` |
 | `Output changed outside Acadus: <id> (producer <P>)` | `output_drifted` | `OUTPUT_DRIFTED` |
 | A superseded-result warning | | A value of an experiment has newer finished runs of the same configuration (see [../ide/experiments.md](../ide/experiments.md)) |

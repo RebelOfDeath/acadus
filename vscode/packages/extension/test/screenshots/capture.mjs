@@ -9,7 +9,15 @@
 // Needs: the VS Code binary (VSCODE_BIN, default the macOS location), `playwright-core`, and the repository root
 // (the parent of the vscode folder; ACADUS_REPO_ROOT overrides).
 import { spawn } from 'node:child_process';
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -158,7 +166,9 @@ async function capture(theme) {
   }
   if (!existsSync(path.join(shots, 'marker-done'))) {
     const log = path.join(shots, 'steps.log');
-    console.log(`  timed out; the scenario's last steps:\n${existsSync(log) ? readFileSync(log, 'utf8') : '  (none)'}`);
+    console.log(
+      `  timed out; the scenario's last steps:\n${existsSync(log) ? readFileSync(log, 'utf8') : '  (none)'}`,
+    );
   }
   child.kill();
   await browser.close().catch(() => undefined);

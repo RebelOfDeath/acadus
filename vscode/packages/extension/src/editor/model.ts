@@ -75,6 +75,34 @@ export function staleMessage(reason: StaleReason): string | undefined {
 }
 
 /**
+ * The problem text of a stale binding. Kotlin: `staleMessage` in `LaTeXStaleArtifactInspection`. Reasons that mean the
+ * producer has to run again name the reason and the way out; a mismatch or drift keeps its own sentence.
+ */
+export function staleProblemMessage(
+  id: string,
+  reason: StaleReason,
+  producerId: string | undefined,
+  fallback: string,
+): string {
+  const producer = producerId ?? 'unknown';
+  if (fallback !== 'Artifact is out of date with its producing code')
+    return `${fallback}: ${id} (producer ${producer})`;
+  const why = staleReasonLabel(reason);
+  return `${id} is out of date: ${why.charAt(0).toLowerCase()}${why.slice(1)}. Its producer is ${producer}; regenerate it from the Acadus view or the Regenerate code lens.`;
+}
+
+/** An ISO instant as a short local date and time ("21 Dec 2026, 14:48"); the ISO text when it does not parse. */
+export function readableTime(iso: string, locale?: string, timeZone?: string): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return iso;
+  return new Intl.DateTimeFormat(locale, {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+    timeZone,
+  }).format(date);
+}
+
+/**
  * The problems of the bindings in a document: the stale artifact inspection (MAN-25) and the superseded
  * result inspection (MAN-26). One span can have both: a stale value of an experiment that a newer run
  * supersedes. Superseded results concern value macros only.
@@ -105,9 +133,9 @@ export function problemsFor(
       problems.push({
         kind: 'stale',
         severity: 'warning',
-        // The Kotlin text, then which artifact and producer it is: ten stale numbers are ten rows in the
-        // Problems panel, and the rows must tell them apart.
-        message: `${message}: ${artifact.id} (producer ${artifact.producerId})`,
+        // Which result, why, and from which producer, as the Kotlin inspection says it: ten stale numbers are
+        // ten rows in the Problems panel, and the rows must tell them apart.
+        message: staleProblemMessage(artifact.id, artifact.reason, artifact.producerId, message),
         code: staleReasonWireName(artifact.reason),
         span,
         artifactId: span.id,
@@ -139,9 +167,9 @@ export function provenanceLines(artifact: ArtifactView): string[] {
   lines.push(`Inputs: ${artifact.inputs.join(', ')}`);
   lines.push(`Output: ${artifact.path}`);
   if (artifact.fingerprint) {
-    lines.push(`Last produced at commit: ${artifact.fingerprint.commit ?? 'unknown'}`);
+    lines.push(`Last produced at commit: ${artifact.fingerprint.commit?.slice(0, 7) ?? 'unknown'}`);
     if (artifact.fingerprint.producedAt !== null) {
-      lines.push(`Timestamp: ${artifact.fingerprint.producedAt}`);
+      lines.push(`Produced: ${readableTime(artifact.fingerprint.producedAt)}`);
     }
   }
   if (artifact.reason !== 'NONE') lines.push('', staleReasonLabel(artifact.reason));

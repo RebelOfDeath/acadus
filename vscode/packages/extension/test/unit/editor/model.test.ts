@@ -12,6 +12,7 @@ import {
   provenanceLines,
   staleMessage,
   staleValueSpans,
+  readableTime,
 } from '../../../src/editor/model';
 import { type BindingSpan, scanBindings } from '../../../src/editor/scan';
 
@@ -55,9 +56,9 @@ describe('problemsFor (MAN-25, LaTeXStaleArtifactInspectionTest)', () => {
       scanBindings('Accuracy \\acadusvalue{acc}.'),
       snapshot(artifact({ id: 'acc', reason: 'NEVER_PRODUCED' })),
     );
-    // The Kotlin text, then the artifact and its producer, so rows in the Problems panel differ.
+    // Which result, why and from which producer, so rows in the Problems panel differ.
     expect(problems.map((p) => p.message)).toEqual([
-      'Artifact is out of date with its producing code: acc (producer train)',
+      'acc is out of date: never produced. Its producer is train; regenerate it from the Acadus view or the Regenerate code lens.',
     ]);
     expect(problems[0]?.code).toBe('never_produced');
   });
@@ -71,7 +72,7 @@ describe('problemsFor (MAN-25, LaTeXStaleArtifactInspectionTest)', () => {
       (p) => p.message,
     );
     expect(new Set(messages).size).toBe(2);
-    expect(messages[1]).toContain('b (producer p2)');
+    expect(messages[1]).toContain('Its producer is p2');
   });
 
   it('testAFigureCommentWithAnUnknownIdIsStillReported', () => {
@@ -161,9 +162,18 @@ describe('hoverFor (MAN-21, MAN-22, MAN-23)', () => {
       'Inputs: data/iris.csv, scripts/train.py',
       'Output: results/metrics.json',
       'Last produced at commit: abc123',
-      'Timestamp: 2026-11-20T10:00:00Z',
+      `Produced: ${readableTime('2026-11-20T10:00:00Z')}`,
     ]);
     expect(provenanceLines(stale).slice(-2)).toEqual(['', 'Input changed']);
+  });
+
+  it('shows a produced time as a date and a commit by its short hash', () => {
+    expect(readableTime('2026-11-20T10:00:00Z', 'en-GB', 'UTC')).toBe('20 Nov 2026, 10:00');
+    expect(readableTime('not a date')).toBe('not a date');
+    const lines = provenanceLines(
+      artifact({ id: 'acc', fingerprint: { commit: '0123456789abcdef', producedAt: null } }),
+    );
+    expect(lines).toContain('Last produced at commit: 0123456');
   });
 
   it('writes unknown for a missing commit and leaves the timestamp out when there is none', () => {
@@ -171,7 +181,7 @@ describe('hoverFor (MAN-21, MAN-22, MAN-23)', () => {
       artifact({ id: 'acc', fingerprint: { commit: null, producedAt: null } }),
     );
     expect(lines).toContain('Last produced at commit: unknown');
-    expect(lines.some((l) => l.startsWith('Timestamp'))).toBe(false);
+    expect(lines.some((l) => l.startsWith('Produced:'))).toBe(false);
   });
 
   it('describes a figure by its provenance only', () => {

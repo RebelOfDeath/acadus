@@ -151,14 +151,14 @@ describe('Editor features on the iris-classification example', function () {
     it('warns on a value that was never produced, on the whole macro (MAN-25)', () => {
       const text = mainTex.document.getText();
       const warnings = acadusDiagnostics(mainTex.document.uri).filter((d) =>
-        d.message.startsWith('Artifact is out of date with its producing code: '),
+        / is out of date: never produced\. /.test(d.message),
       );
       assert.ok(warnings.length >= 5, `${warnings.length} warnings`);
       const acc = warnings.find((d) => mainTex.document.getText(d.range) === '\\acadusvalue{acc}');
       assert.ok(acc, 'the warning on \\acadusvalue{acc}');
       assert.equal(
         acc.message,
-        'Artifact is out of date with its producing code: acc (producer train)',
+        'acc is out of date: never produced. Its producer is train; regenerate it from the Acadus view or the Regenerate code lens.',
       );
       assert.equal(acc.severity, vscode.DiagnosticSeverity.Warning);
       assert.equal(acc.code, 'never_produced');
