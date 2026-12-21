@@ -138,3 +138,203 @@
   if (at >= 0 && at <= 1) { root.style.scrollBehavior = "auto"; scrollTo(0, at * (root.scrollHeight - innerHeight)); }
   frame();
 })();
+
+// The globe beside the hero: a turning sphere of points with the stages of the research loop and the
+// tools Acadus works with. Every few seconds a red line traces a number in the paper back through the
+// run, the code and the idea to the literature, which is what Acadus keeps linked. Drag to turn it;
+// click a name to open its page in the guide. With reduced motion it stands still.
+(() => {
+  const canvas = document.querySelector(".globe");
+  if (!canvas || !canvas.getContext) return;
+  const ctx = canvas.getContext("2d");
+  const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const TAU = Math.PI * 2;
+
+  const STAGES = [
+    ["Literature", "docs/literature.html"], ["Ideas", "docs/ideas.html"], ["Code", "docs/languages.html"],
+    ["Runs", "docs/experiments.html"], ["Analysis", "docs/experiments.html"], ["Paper", "docs/manuscript.html"],
+  ];
+  const TOOLS = [
+    ["Claude Code", "docs/ai-agents.html"], ["VS Code", "docs/install.html"], ["JetBrains IDEs", "docs/install.html"],
+    ["Overleaf", "docs/overleaf.html"], ["Zotero", "docs/literature.html"], ["arXiv", "docs/literature.html"],
+    ["Slurm", "docs/experiments.html"], ["Docker", "docs/experiments.html"], ["Python", "docs/languages.html"],
+    ["R", "docs/languages.html"], ["Julia", "docs/languages.html"], ["LaTeX", "docs/manuscript.html"],
+  ];
+  // The trace: from the paper back to where its numbers came from.
+  const TRACE = ["Paper", "Analysis", "Runs", "Code", "Ideas", "Literature"];
+
+  // Points spread evenly over the sphere (a Fibonacci lattice).
+  const N = 460;
+  const dots = [];
+  for (let i = 0; i < N; i++) {
+    const y = 1 - (i + 0.5) * 2 / N, r = Math.sqrt(1 - y * y), a = i * Math.PI * (3 - Math.sqrt(5));
+    dots.push([r * Math.cos(a), y, r * Math.sin(a)]);
+  }
+  // Named points: stages on a band around the equator, tools above and below it.
+  const fromAngles = (lat, lon) => [Math.cos(lat) * Math.cos(lon), Math.sin(lat), Math.cos(lat) * Math.sin(lon)];
+  const nodes = [];
+  STAGES.forEach(([name, href], i) => nodes.push({ name, href, stage: true, v: fromAngles(0.12 * Math.sin(i * 2.1), i / STAGES.length * TAU) }));
+  TOOLS.forEach(([name, href], i) => {
+    const up = i % 2 === 0 ? 1 : -1;
+    nodes.push({ name, href, stage: false, v: fromAngles(up * (0.62 + 0.22 * ((i >> 1) % 3) / 2), (i + 0.5) / TOOLS.length * TAU + 0.3) });
+  });
+  const byName = Object.fromEntries(nodes.map((n) => [n.name, n]));
+
+  // Points along the great circle from a to b.
+  const arc = (a, b, steps = 28) => {
+    const dot = Math.min(1, Math.max(-1, a[0] * b[0] + a[1] * b[1] + a[2] * b[2]));
+    const w = Math.acos(dot), s = Math.sin(w) || 1, out = [];
+    for (let k = 0; k <= steps; k++) {
+      const t = k / steps, p = Math.sin((1 - t) * w) / s, q = Math.sin(t * w) / s;
+      out.push([a[0] * p + b[0] * q, a[1] * p + b[1] * q, a[2] * p + b[2] * q]);
+    }
+    return out;
+  };
+  const ring = STAGES.map((s, i) => arc(byName[s[0]].v, byName[STAGES[(i + 1) % STAGES.length][0]].v));
+  const trace = TRACE.slice(1).map((name, i) => arc(byName[TRACE[i]].v, byName[name].v, 36));
+
+  let colors = {};
+  const readColors = () => {
+    const cs = getComputedStyle(document.documentElement);
+    const v = (n) => cs.getPropertyValue(n).trim();
+    colors = { ink: v("--ink"), ink2: v("--ink-2"), ink3: v("--ink-3"), hair: v("--hair"), signal: v("--signal"), paper: v("--paper"),
+      font: v("--f-display") };
+  };
+  readColors();
+  matchMedia("(prefers-color-scheme: dark)").addEventListener("change", readColors);
+
+  let W = 0, H = 0, R = 0, cx = 0, cy = 0, dpr = 1;
+  const resize = () => {
+    const b = canvas.getBoundingClientRect();
+    dpr = Math.min(2, devicePixelRatio || 1);
+    W = b.width; H = b.height;
+    canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
+    R = Math.min(W * 0.32, (H - 30) * 0.42); cx = W / 2; cy = (H - 24) / 2;
+  };
+
+  let yaw = 0.4, pitch = -0.32, spin = 0.00011;
+  const project = (v) => {
+    const cy_ = Math.cos(yaw), sy = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch);
+    const x = v[0] * cy_ + v[2] * sy, z0 = -v[0] * sy + v[2] * cy_;
+    const y = v[1] * cp - z0 * sp, z = v[1] * sp + z0 * cp;
+    return [cx + x * R, cy - y * R, z];
+  };
+  const alpha = (z, lo = 0.08) => lo + (1 - lo) * Math.max(0, (z + 1) / 2) ** 1.6;
+
+  const strokePath = (pts, color, width, fade, upto = 1) => {
+    const n = Math.max(1, Math.floor((pts.length - 1) * upto));
+    ctx.lineWidth = width; ctx.strokeStyle = color; ctx.lineCap = "round";
+    for (let k = 0; k < n; k++) {
+      const a = project(pts[k]), b = project(pts[k + 1]);
+      if (a[2] < -0.05 && b[2] < -0.05) continue;
+      ctx.globalAlpha = fade * alpha((a[2] + b[2]) / 2, 0.02);
+      ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
+  };
+
+  // Trace timing: 3.2 s drawing, 1.4 s holding, 0.8 s fading, 2 s waiting.
+  const CYCLE = 7400, DRAW = 3200, HOLD = 1400, FADE = 800;
+  let hover = null, placed = [];
+
+  function draw(time) {
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, W, H);
+    // The sphere's dots, back ones faint.
+    for (const d of dots) {
+      const [x, y, z] = project(d);
+      ctx.globalAlpha = alpha(z, 0.05) * 0.85;
+      ctx.fillStyle = colors.ink3;
+      ctx.beginPath(); ctx.arc(x, y, 0.7 + 0.9 * (z + 1) / 2, 0, TAU); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+    // The loop of stages.
+    for (const pts of ring) strokePath(pts, colors.ink2, 1, 0.55);
+    // The trace back from the paper.
+    const t = reduced ? DRAW + 1 : time % CYCLE;
+    const fade = t < DRAW + HOLD ? 1 : t < DRAW + HOLD + FADE ? 1 - (t - DRAW - HOLD) / FADE : 0;
+    const reach = Math.min(1, t / DRAW) * trace.length;
+    if (fade > 0) trace.forEach((pts, i) => { if (reach > i) strokePath(pts, colors.signal, 2.4, fade, Math.min(1, reach - i)); });
+    // Names, front ones on top.
+    placed = nodes.map((n) => ({ n, p: project(n.v) })).sort((a, b) => a.p[2] - b.p[2]);
+    const lit = new Set(fade > 0 ? TRACE.slice(0, Math.floor(reach) + 1) : []);
+    for (const { n, p } of placed) {
+      const [x, y, z] = p;
+      const a = alpha(z, 0);
+      if (a < 0.04) continue;
+      const on = lit.has(n.name), isHover = hover === n;
+      ctx.globalAlpha = a;
+      ctx.fillStyle = on ? colors.signal : n.stage ? colors.ink : colors.ink2;
+      ctx.beginPath(); ctx.arc(x, y, n.stage ? 4.2 : 3, 0, TAU); ctx.fill();
+      const size = n.stage ? 15 : 12.5;
+      ctx.font = `${n.stage ? 700 : 500} ${size}px ${colors.font}`;
+      ctx.textBaseline = "middle";
+      const right = x >= cx - 4;
+      ctx.textAlign = right ? "left" : "right";
+      const tx = x + (right ? 9 : -9);
+      // A halo in the paper colour keeps names readable over the dots.
+      ctx.lineWidth = 4; ctx.strokeStyle = colors.paper; ctx.lineJoin = "round";
+      ctx.strokeText(n.name, tx, y);
+      ctx.fillStyle = isHover ? colors.signal : on ? colors.signal : n.stage ? colors.ink : colors.ink2;
+      ctx.fillText(n.name, tx, y);
+      if (isHover) {
+        const w = ctx.measureText(n.name).width;
+        ctx.fillRect(right ? tx : tx - w, y + size * 0.62, w, 1.5);
+      }
+      n.box = { x: right ? tx - 12 : tx - ctx.measureText(n.name).width - 4, y: y - size * 0.7, w: ctx.measureText(n.name).width + 16, h: size * 1.4, z };
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  // Animation runs only while the globe is on screen and the tab is visible.
+  let visible = true, last = 0, raf = 0, dragging = false;
+  const tick = (time) => {
+    raf = 0;
+    if (!dragging && !reduced) yaw += spin * Math.min(64, time - (last || time));
+    last = time;
+    draw(time);
+    if (visible && !reduced && !document.hidden) raf = requestAnimationFrame(tick);
+  };
+  const start = () => { if (!raf) { last = 0; raf = requestAnimationFrame(tick); } };
+  new IntersectionObserver(([e]) => { visible = e.isIntersecting; if (visible) start(); }).observe(canvas);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) start(); });
+  new ResizeObserver(() => { resize(); draw(performance.now()); }).observe(canvas);
+  resize();
+  draw(performance.now());
+  start();
+
+  // Pointer: drag to turn, hover a name to highlight it, click to open its page.
+  const at = (e) => {
+    const b = canvas.getBoundingClientRect(), x = e.clientX - b.left, y = e.clientY - b.top;
+    for (let i = placed.length - 1; i >= 0; i--) {
+      const n = placed[i].n, box = n.box;
+      if (box && box.z > -0.1 && x >= box.x && x <= box.x + box.w && y >= box.y && y <= box.y + box.h) return n;
+    }
+    return null;
+  };
+  let downX = 0, downY = 0, moved = false;
+  canvas.addEventListener("pointerdown", (e) => {
+    dragging = true; moved = false; downX = e.clientX; downY = e.clientY;
+    canvas.setPointerCapture(e.pointerId); canvas.classList.add("dragging");
+  });
+  canvas.addEventListener("pointermove", (e) => {
+    if (dragging) {
+      const dx = e.clientX - downX, dy = e.clientY - downY;
+      if (Math.abs(dx) + Math.abs(dy) > 3) moved = true;
+      yaw += dx * 0.006; pitch = Math.max(-1.1, Math.min(1.1, pitch + dy * 0.004));
+      downX = e.clientX; downY = e.clientY;
+      if (reduced) draw(performance.now());
+      return;
+    }
+    const n = at(e);
+    if (n !== hover) { hover = n; canvas.classList.toggle("over", !!n); if (reduced) draw(performance.now()); }
+  });
+  const end = (e) => {
+    if (!dragging) return;
+    dragging = false; canvas.classList.remove("dragging");
+    if (!moved) { const n = at(e); if (n) location.href = n.href; }
+  };
+  canvas.addEventListener("pointerup", end);
+  canvas.addEventListener("pointercancel", () => { dragging = false; canvas.classList.remove("dragging"); });
+  canvas.addEventListener("pointerleave", () => { if (!dragging && hover) { hover = null; canvas.classList.remove("over"); } });
+})();
