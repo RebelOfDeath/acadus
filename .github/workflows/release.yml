@@ -298,7 +298,7 @@ jobs:
             echo "::notice::@acadus-io/cli $VERSION is already on npm."
             exit 0
           fi
-          npm publish npm-dist/*.tgz --access public
+          npm publish ./npm-dist/*.tgz --access public
 
   publish-jetbrains:
     name: Publish to JetBrains Marketplace
