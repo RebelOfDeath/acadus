@@ -1,7 +1,7 @@
 {
   "name": "overleaf",
   "displayName": "Overleaf for Acadus",
-  "version": "3.0.0",
+  "version": "3.1.0",
   "description": "Overleaf's official MCP server and a skill that pushes Acadus values and prose rewrites to an Overleaf project. Needs an individual Overleaf premium plan. Group subscriptions and Overleaf Commons are not supported by Overleaf's server.",
   "author": { "name": "Roham Koohestani", "url": "https://acadus.io" },
   "homepage": "https://acadus.io",

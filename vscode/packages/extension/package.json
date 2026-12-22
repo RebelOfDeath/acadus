@@ -3,7 +3,7 @@
   "displayName": "Acadus",
   "icon": "media/icon.png",
   "description": "Keeps a LaTeX research manuscript in step with the code that produced its results.",
-  "version": "3.0.0",
+  "version": "3.1.0",
   "publisher": "acadus",
   "author": {
     "name": "Roham Koohestani",

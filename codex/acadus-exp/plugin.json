@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "acadus-exp",
-  "version": "3.0.0",
+  "version": "3.1.0",
   "description": "Run a research project's experiments locally or on remote machines and read the results: a skill for starting, following and comparing runs with the acadus-exp MCP server. Needs acadus-exp with its mcp extra and its server registered with codex mcp add.",
   "author": {
     "name": "Roham Koohestani",

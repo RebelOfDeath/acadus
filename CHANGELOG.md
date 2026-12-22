@@ -15,7 +15,7 @@ to the repository as a whole.
 Releases before 3.0.0 were tagged per package (`kb-v*`, `exp-v*`, `vscode-v*`, `jetbrains-v*`). Those
 tags stay in the history.
 
-## Unreleased
+## 3.1.0 (2026-12-22)
 
 ### Added
 

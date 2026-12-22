@@ -1,7 +1,7 @@
 {
   "name": "acadus",
   "displayName": "Acadus",
-  "version": "3.0.0",
+  "version": "3.1.0",
   "description": "Keeps a LaTeX manuscript in step with the code that produced its results: the Acadus MCP server, a skill for the regenerate and review loop, and the commands /acadus:init, /acadus:status and /acadus:regenerate.",
   "author": {
     "name": "Roham Koohestani",

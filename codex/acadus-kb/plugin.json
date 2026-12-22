@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "acadus-kb",
-  "version": "3.0.0",
+  "version": "3.1.0",
   "description": "Answer from your research paper knowledge base with cited claims: the skill for the acadus-kb MCP server. Needs acadus-kb installed (uv tool install acadus-kb) and its server registered with codex mcp add.",
   "author": {
     "name": "Roham Koohestani",

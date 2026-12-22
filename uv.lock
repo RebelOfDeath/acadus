@@ -15,7 +15,7 @@ members = [
 
 [[package]]
 name = "acadus-exp"
-version = "3.0.0"
+version = "3.1.0"
 source = { editable = "exp" }
 dependencies = [
     { name = "jsonschema" },
@@ -41,7 +41,7 @@ provides-extras = ["mcp", "mlflow"]
 
 [[package]]
 name = "acadus-kb"
-version = "3.0.0"
+version = "3.1.0"
 source = { editable = "kb" }
 dependencies = [
     { name = "jsonschema" },
