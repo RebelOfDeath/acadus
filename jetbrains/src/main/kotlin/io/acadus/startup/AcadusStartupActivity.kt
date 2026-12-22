@@ -119,7 +119,7 @@ class AcadusStartupActivity : ProjectActivity {
 
         val basePath = project.basePath ?: return
         val baseDir = File(basePath)
-        if (AcadusProjectDetector.isEnabled(baseDir)) return  // already initialised
+        if (AcadusProjectDetector.hasManifest(project)) return  // already initialised; a linked knowledge base alone also creates .acadus/
 
         val hasPy = baseDir.walkTopDown().maxDepth(3).any { it.extension == "py" }
         val hasMsDoc = baseDir.walkTopDown().maxDepth(3).any { it.extension == "tex" }

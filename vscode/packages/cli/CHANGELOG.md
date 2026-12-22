@@ -10,6 +10,10 @@ All notable changes to `@acadus-io/cli`, the `acadus` command, are listed here. 
 
 - `acadus mcp` serves two MCP Apps cards for hosts that render them, such as ChatGPT and Claude. `acadus_status` shows a status card with stale results by producer and buttons to regenerate them or explain why they are stale. `acadus_list_pending_rewrites`, `acadus_regenerate` and `acadus_regenerate_all_stale` show a card that highlights the changed numbers of each proposed rewrite, with Approve and Reject buttons. The cards are `ui://` resources with no network access, and tool results and descriptions are unchanged for hosts that show text.
 
+### Changed
+
+- `acadus_kb_create` and `acadus_kb_link` work in a folder that is not an Acadus project.
+
 ## [3.0.0] - 2026-12-21
 
 All Acadus packages now share one version and are released together, starting with 3.0.0. `@acadus-io/cli` had no earlier release.

@@ -86,12 +86,10 @@ describe('checking acadus-kb (KB-26)', () => {
 describe('Open Knowledge Base (KB-27)', () => {
   it('runs set up when there is no knowledge base', async () => {
     const t = await kbWorkspace();
-    t.prompts.willConfirm(false);
+    t.prompts.willPick(undefined);
     const env = recordedEnvironment(t.workspace);
     await openKnowledgeBase(env);
-    expect(t.prompts.callsOf('confirm')[0]?.args).toMatchObject({
-      message: 'A knowledge base belongs to an Acadus project. Initialize this project first.',
-    });
+    expect(t.prompts.callsOf('pick')).toHaveLength(1);
     expect(env.tabs).toEqual([]);
   });
 
@@ -150,13 +148,31 @@ describe('Open Knowledge Base (KB-27)', () => {
 describe('Set Up Literature Knowledge Base (KB-25)', () => {
   const acadusProject = { files: { '.acadus/manifest.yaml': 'version: 1\n' } };
 
-  it('asks to initialize first outside an Acadus project, and runs the command on yes', async () => {
+  it('creates one in a folder that is no Acadus project, and does not make it one', async () => {
     const t = await kbWorkspace();
-    t.prompts.willConfirm(true);
+    t.prompts.willPick('create');
     const env = recordedEnvironment(t.workspace);
     await setUpKnowledgeBase(env);
-    expect(env.commands).toEqual([{ id: 'acadus.initializeProject', args: [] }]);
-    expect(t.prompts.callsOf('confirm')[0]?.args).toMatchObject({ confirmLabel: 'Initialize…' });
+    expect(await t.kb.isPresent()).toBe(true);
+    expect(env.commands).toEqual([]);
+    expect(t.prompts.callsOf('confirm')).toHaveLength(0);
+    expect(await t.workspace.platform.fs.stat(path.join(t.root, '.acadus'))).toBeUndefined();
+  });
+
+  it('links a folder inside a folder that is no Acadus project, and remembers it', async () => {
+    const t = await kbWorkspace();
+    const inside = path.join(t.root, 'papers');
+    await mkdir(inside, { recursive: true });
+    await writeFile(path.join(inside, 'acadus-kb.toml'), '[kb]\nname = "p"\n');
+    t.prompts.willPick('link');
+    const env = recordedEnvironment(t.workspace);
+    env.folder = inside;
+    await setUpKnowledgeBase(env);
+    expect(await t.kb.isPresent()).toBe(true);
+    expect(await t.kb.displayPath()).toBe('papers/');
+    expect(
+      await t.workspace.platform.fs.stat(path.join(t.root, '.acadus', 'manifest.yaml')),
+    ).toBeUndefined();
   });
 
   it('creates the knowledge base, connects agents and offers Open Knowledge Base', async () => {

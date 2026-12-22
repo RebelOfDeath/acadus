@@ -7,8 +7,9 @@ import type { CommandTarget } from './arguments';
 /**
  * The workspace a command of this workstream acts on. The root named by the caller (a CodeLens or the knowledge
  * base tab knows its folder) wins; then the usual choice of the shell (URI, active editor, the only folder, a
- * pick). With `allowUntracked`, a window with no tracked folder offers the folders themselves, for the commands
- * that run before a manifest exists (Set Up Literature Knowledge Base).
+ * pick). With `allowUntracked`, a folder without a manifest counts too: the caller may name it, and a window with no
+ * tracked folder offers the folders themselves. The knowledge base commands use it, since a knowledge base needs no
+ * Acadus project.
  */
 export async function workspaceFor(
   shell: AcadusShell,
@@ -18,11 +19,12 @@ export async function workspaceFor(
 ): Promise<AcadusWorkspace | undefined> {
   const tracked = shell.workspaces.list();
   if (target.root !== undefined) {
-    const named = tracked.find((workspace) => workspace.root === target.root);
+    const known = options.allowUntracked === true ? shell.workspaces.listAll() : tracked;
+    const named = known.find((workspace) => workspace.root === target.root);
     if (named) return named;
   }
   if (options.allowUntracked === true && tracked.length === 0) {
-    const folder = await targetFolder(shell, argument);
+    const folder = await targetFolder(shell, argument, 'Choose the folder of the knowledge base');
     return folder ? await shell.workspaces.ensure(folder) : undefined;
   }
   return await targetWorkspace(shell, target.uri ? vscode.Uri.file(target.uri.fsPath) : argument);

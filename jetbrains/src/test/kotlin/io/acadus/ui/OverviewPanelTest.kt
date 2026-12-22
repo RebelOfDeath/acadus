@@ -25,6 +25,15 @@ class OverviewPanelTest : BasePlatformTestCase() {
         assertFalse(shown.toString(), shown.any { it == "Regenerate stale" })
     }
 
+    /** Linking a knowledge base creates `.acadus/acadus.conf`, which does not make the project an Acadus project. */
+    fun testAnAcadusFolderWithoutAManifestStillOffersInitializeAndTheKnowledgeBase() {
+        val dir = java.io.File(project.basePath!!, ".acadus").apply { mkdirs() }
+        com.intellij.openapi.util.Disposer.register(testRootDisposable) { dir.deleteRecursively() }
+        val shown = texts(OverviewPanel(project, testRootDisposable))
+        assertTrue(shown.toString(), shown.any { it.startsWith("Initialize Research Project") })
+        assertTrue(shown.toString(), shown.any { it.startsWith("Set up or open a knowledge base") })
+    }
+
     fun testFeaturesAreOneLineEachWithAState() {
         writeManifestOnDisk()
         val shown = texts(OverviewPanel(project, testRootDisposable))

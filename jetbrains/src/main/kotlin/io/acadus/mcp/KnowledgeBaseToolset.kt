@@ -185,13 +185,11 @@ internal class KnowledgeBaseOps(private val project: Project) {
     }
 
     fun create(indicator: ProgressIndicator?): KnowledgeBaseSetupResult = guarded {
-        project.requireAcadusProject()
         kb.create(indicator)
         connect(indicator)
     }
 
     fun link(path: String, indicator: ProgressIndicator?): KnowledgeBaseSetupResult = guarded {
-        project.requireAcadusProject()
         val folder = File(path).let { if (it.isAbsolute) it else project.resolveInProject(path) }
         kb.link(folder)
         connect(indicator)

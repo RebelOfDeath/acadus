@@ -4,14 +4,9 @@ import com.intellij.icons.AllIcons
 import com.intellij.notification.NotificationAction
 import com.intellij.notification.NotificationGroupManager
 import com.intellij.notification.NotificationType
-import com.intellij.openapi.actionSystem.ActionManager
-import com.intellij.openapi.actionSystem.ActionPlaces
-import com.intellij.openapi.actionSystem.ActionUiKind
 import com.intellij.openapi.actionSystem.ActionUpdateThread
 import com.intellij.openapi.actionSystem.AnActionEvent
 import com.intellij.openapi.actionSystem.CommonDataKeys
-import com.intellij.openapi.actionSystem.ex.ActionUtil
-import com.intellij.openapi.actionSystem.impl.SimpleDataContext
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.fileChooser.FileChooser
 import com.intellij.openapi.fileChooser.FileChooserDescriptorFactory
@@ -27,7 +22,6 @@ import com.intellij.openapi.ui.popup.JBPopupFactory
 import com.intellij.ui.SimpleListCellRenderer
 import com.intellij.openapi.vfs.VirtualFile
 import io.acadus.adapters.kb.AcadusKbCli
-import io.acadus.engine.AcadusProjectDetector
 import io.acadus.engine.kb.HostedKb
 import io.acadus.engine.kb.KbConnectionKind
 import io.acadus.engine.kb.KnowledgeBasePlan
@@ -99,7 +93,7 @@ private fun confirmPlan(project: Project, what: String, plan: KnowledgeBasePlan,
     return Messages.showOkCancelDialog(project, text, TITLE, "Run", "Cancel", Messages.getQuestionIcon()) == Messages.OK
 }
 
-/** Creates a knowledge base in the project, or links an existing one, then connects agents to it. */
+/** Creates a knowledge base in the project, or links an existing one, then connects agents to it. The project need not be an Acadus project. */
 class SetUpKnowledgeBaseAction : DumbAwareAction("Set Up Literature Knowledge Base…", "Create or link an acadus-kb knowledge base for this project", AllIcons.Nodes.PpLib) {
 
     override fun getActionUpdateThread() = ActionUpdateThread.BGT
@@ -118,22 +112,6 @@ class SetUpKnowledgeBaseAction : DumbAwareAction("Set Up Literature Knowledge Ba
             val kb = service(project)
             if (kb.isPresent()) {
                 KnowledgeBaseTab.open(project)
-                return
-            }
-            if (!AcadusProjectDetector.isEnabled(kb.baseDir())) {
-                val init = Messages.showOkCancelDialog(
-                    project, "A knowledge base belongs to an Acadus project. Initialize this project first.",
-                    TITLE, "Initialize…", "Cancel", Messages.getInformationIcon()
-                )
-                if (init == Messages.OK) {
-                    ActionManager.getInstance().getAction("Acadus.InitializeProject")?.let { action ->
-                        val event = AnActionEvent.createEvent(
-                            SimpleDataContext.getProjectContext(project), action.templatePresentation.clone(),
-                            ActionPlaces.UNKNOWN, ActionUiKind.NONE, null
-                        )
-                        ActionUtil.performAction(action, event)
-                    }
-                }
                 return
             }
             if (!checkTool(project)) return

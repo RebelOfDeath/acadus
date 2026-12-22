@@ -49,6 +49,7 @@ export async function targetWorkspace(
 export async function targetFolder(
   shell: AcadusShell,
   argument?: unknown,
+  title = 'Choose the folder to initialize',
 ): Promise<vscode.WorkspaceFolder | undefined> {
   const folders = vscode.workspace.workspaceFolders ?? [];
   if (folders.length === 0) {
@@ -71,6 +72,6 @@ export async function targetFolder(
       label: folder.name,
       description: folder.uri.fsPath,
     })),
-    { title: 'Choose the folder to initialize' },
+    { title },
   );
 }

@@ -32,7 +32,6 @@ import io.acadus.engine.latex.LaTeXPdfSyncService
 import io.acadus.settings.AcadusProjectSettings
 import io.acadus.settings.AcadusWebHelpProvider
 import java.awt.BorderLayout
-import java.io.File
 import javax.swing.Icon
 import javax.swing.JComponent
 import javax.swing.JPanel
@@ -93,8 +92,8 @@ internal class OverviewPanel(private val project: Project, parent: com.intellij.
     }
 
     private fun build(): JComponent {
-        val base = project.basePath?.let(::File)
-        val enabled = base != null && AcadusProjectDetector.isEnabled(base)
+        // The manifest, not .acadus/: linking a knowledge base in a folder that is no Acadus project creates that folder.
+        val enabled = AcadusProjectDetector.hasManifest(project)
         return panel {
             if (enabled) {
                 status()
@@ -131,6 +130,10 @@ internal class OverviewPanel(private val project: Project, parent: com.intellij.
                 maxLineLength = MAX_LINE_LENGTH_WORD_WRAP
             )
         }.topGap(com.intellij.ui.dsl.builder.TopGap.SMALL)
+        row {
+            label("Only want a knowledge base of your papers? It needs no Acadus project.")
+        }.topGap(com.intellij.ui.dsl.builder.TopGap.SMALL)
+        row { link("Set up or open a knowledge base…") { runAction("Acadus.KnowledgeBase.SetUp") } }
     }
 
     private fun Panel.status() {

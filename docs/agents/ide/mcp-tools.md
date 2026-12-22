@@ -765,7 +765,7 @@ Arguments: none.
 
 Result: `KnowledgeBaseSetupResult` with `knowledgeBase`, `agentSteps`, `agentError`.
 
-Behavior: asks the user first (skipped in brave mode); changes the project, settings or an external system; needs an initialized project.
+Behavior: asks the user first (skipped in brave mode); changes the project, settings or an external system.
 
 Errors:
 - The user declined: create a knowledge base.
@@ -781,7 +781,7 @@ Points the project at an existing knowledge base folder (one with `acadus-kb.tom
 
 Result: `KnowledgeBaseSetupResult` with `knowledgeBase`, `agentSteps`, `agentError`.
 
-Behavior: asks the user first (skipped in brave mode); changes the project, settings or an external system; needs an initialized project.
+Behavior: asks the user first (skipped in brave mode); changes the project, settings or an external system.
 
 Errors:
 - The user declined: link a knowledge base.

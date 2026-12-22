@@ -1,5 +1,5 @@
 import * as assert from 'node:assert/strict';
-import { mkdir, writeFile } from 'node:fs/promises';
+import { mkdir, rm, writeFile } from 'node:fs/promises';
 import * as vscode from 'vscode';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
@@ -21,6 +21,7 @@ describe('in a folder without .acadus/manifest.yaml', () => {
       (w) => w.view === 'acadus.provenance' && w.when.includes('!acadus.hasManifest'),
     );
     assert.ok(welcome?.contents.includes('command:acadus.initializeProject'));
+    assert.ok(welcome?.contents.includes('command:acadus.knowledgeBase.setUp'));
   });
 
   it('activates when one of its commands runs, and then does nothing in the background', async () => {
@@ -107,6 +108,25 @@ describe('in a folder without .acadus/manifest.yaml', () => {
       assert.deepEqual(changes.items, [], 'no file events without a manifest');
     } finally {
       changes.dispose();
+    }
+  });
+
+  it('offers the knowledge base commands for a knowledge base in the folder, without tracking the folder', async () => {
+    const { shell } = getExtension().exports;
+    const folder = vscode.workspace.workspaceFolders?.[0];
+    assert.ok(folder);
+    const workspace = await shell.workspaces.ensure(folder);
+    const literature = vscode.Uri.joinPath(folder.uri, 'literature').fsPath;
+    await mkdir(literature, { recursive: true });
+    await writeFile(`${literature}/acadus-kb.toml`, '[kb]\nname = "papers"\n');
+    try {
+      workspace.platform.events.emit('knowledgeBaseChanged');
+      await waitFor(() => shell.contextKeys.get('acadus.kbPresent') === true, 8_000);
+      assert.equal(shell.workspaces.list().length, 0, 'the folder is still no Acadus project');
+      assert.equal(shell.contextKeys.get('acadus.hasManifest'), false);
+    } finally {
+      await rm(literature, { recursive: true, force: true });
+      workspace.platform.events.emit('knowledgeBaseChanged');
     }
   });
 

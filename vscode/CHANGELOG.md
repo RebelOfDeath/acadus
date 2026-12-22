@@ -4,6 +4,12 @@ All notable changes to the extension are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Changed
+
+- **Acadus: Set Up Literature Knowledge Base** and the other knowledge base commands work in a folder that is not an Acadus project. They used to ask you to initialize one first. The Acadus view links to the set-up in such a folder. The MCP tools `acadus_kb_create` and `acadus_kb_link` no longer need an initialized project either.
+
 ## [3.0.0] - 2026-12-21
 
 All Acadus packages now share one version and are released together, starting with 3.0.0. The previous versions were acadus-kb 2.1.0, acadus-exp 0.2.0, the PyCharm plugin 0.2.0 and the VS Code extension 0.1.0.

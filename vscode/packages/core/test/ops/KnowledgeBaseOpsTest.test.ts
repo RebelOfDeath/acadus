@@ -127,10 +127,12 @@ describe('KnowledgeBaseOpsTest', () => {
     expect(status.nextSteps[0]).toContain('acadus_kb_create');
   });
 
-  it('testCreateNeedsAnAcadusProject', async () => {
-    const { ops } = await setup();
-    const error = await toolFailure(() => ops.create());
-    expect(error.message).toContain('not an Acadus project yet');
+  it('testCreateWorksWithoutAnAcadusProject', async () => {
+    const { t, ops } = await setup();
+    const result = await ops.create();
+    expect(result.knowledgeBase.present).toBe(true);
+    expect(result.agentError).toBeNull();
+    expect(await t.workspace.platform.fs.stat(path.join(t.root, '.acadus'))).toBeUndefined();
   });
 
   it('testCreateConnectsAgentsAndPointsAtTheKnowledgeBaseServer', async () => {
@@ -181,9 +183,10 @@ describe('KnowledgeBaseOpsTest', () => {
       "Path '../../escape' is outside the project directory.",
     );
     const bare = await setup();
-    expect((await toolFailure(() => bare.ops.link('x'))).message).toContain(
-      'not an Acadus project yet',
-    );
+    const kb = path.join(bare.t.root, 'kb');
+    await mkdir(kb, { recursive: true });
+    await writeFile(path.join(kb, 'acadus-kb.toml'), '[kb]\nname = "n"\n');
+    expect((await bare.ops.link('kb')).knowledgeBase.path).toBe('kb/');
   });
 
   it('open shows a record through the opener and refuses when there is no knowledge base', async () => {
@@ -499,7 +502,7 @@ describe('Knowledge base tools through the toolbox', () => {
     }
   });
 
-  it('acadus_kb_create in a folder without .acadus gives the not-an-Acadus-project text after Allow', async () => {
+  it('acadus_kb_create works in a folder without .acadus', async () => {
     const s = await setup();
     const toolbox = new Toolbox({
       specs: TOOL_SPECS,
@@ -511,9 +514,7 @@ describe('Knowledge base tools through the toolbox', () => {
       braveMode: () => true,
     });
     const outcome = await toolbox.call('acadus_kb_create', {});
-    expect(outcome.isError).toBe(true);
-    expect(outcome.text).toBe(
-      'This project is not an Acadus project yet (no .acadus/ directory). Call acadus_initialize_project first.',
-    );
+    expect(outcome.isError).toBe(false);
+    expect(outcome.text).toContain('"present":true');
   });
 });

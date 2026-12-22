@@ -1,6 +1,5 @@
 import {
   type AcadusWorkspace,
-  AcadusProjectDetector,
   type HostedKb,
   hostedKbUrl,
   KB_INSTALL_COMMAND,
@@ -113,21 +112,14 @@ export async function openKnowledgeBase(env: KbFlowEnvironment): Promise<void> {
   if (await checkTool(env)) await env.openTab();
 }
 
-/** Set Up Literature Knowledge Base (parity item KB-25): create one in the project or link an existing folder. */
+/**
+ * Set Up Literature Knowledge Base (parity item KB-25): create one in the folder or link an existing one. The folder
+ * need not be an Acadus project.
+ */
 export async function setUpKnowledgeBase(env: KbFlowEnvironment): Promise<void> {
   const { kb, prompts, notifier } = parts(env);
   if (await kb.isPresent()) {
     await env.openTab();
-    return;
-  }
-  const { workspace } = env;
-  if (!(await AcadusProjectDetector.isEnabled(workspace.platform.fs, workspace.root))) {
-    const initialize = await prompts.confirm({
-      title: KB_TITLE,
-      message: 'A knowledge base belongs to an Acadus project. Initialize this project first.',
-      confirmLabel: 'Initialize…',
-    });
-    if (initialize) await env.runCommand('acadus.initializeProject');
     return;
   }
   if (!(await checkTool(env))) return;

@@ -1,5 +1,12 @@
 # Acadus Changelog
 
+## [Unreleased]
+
+### Changed
+
+- **Set Up Literature Knowledge Base** works in a project that is not an Acadus project. It used to ask you to initialize one first. The Overview links to the set-up in such a project. The MCP tools `acadus_kb_create` and `acadus_kb_link` no longer need an initialized project either.
+- The Overview and the prompt to initialize a research project look for `.acadus/manifest.yaml`. A `.acadus/` folder without a manifest, which linking a knowledge base can create, no longer counts as an initialized project.
+
 ## [3.0.0] - 2026-12-21
 
 All Acadus packages now share one version and are released together, starting with 3.0.0. The previous versions were acadus-kb 2.1.0, acadus-exp 0.2.0, the PyCharm plugin 0.2.0 and the VS Code extension 0.1.0.

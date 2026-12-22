@@ -104,6 +104,6 @@ export const VIEWS_WELCOME: readonly WelcomeSpec[] = [
     contents:
       'Acadus keeps a LaTeX manuscript in step with the code that produced its results. This folder has no Acadus project yet.\n[Initialize Research Project](command:acadus.initializeProject)\nNew to Acadus? Follow the [walkthrough](' +
       WALKTHROUGH_LINK +
-      ') or [read the documentation](command:acadus.openDocs). If you used Acadus in PyCharm, [import its settings](command:acadus.importPyCharmSettings).',
+      ') or [read the documentation](command:acadus.openDocs). If you used Acadus in PyCharm, [import its settings](command:acadus.importPyCharmSettings).\nOnly want a knowledge base of your papers? It needs no Acadus project: [set one up or open it](command:acadus.knowledgeBase.setUp).',
   },
 ];

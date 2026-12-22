@@ -36,29 +36,45 @@ async function withWorkspace<T>(
   return workspace ? await work(workspace) : undefined;
 }
 
+/** {@link withWorkspace} for the knowledge base commands, which also work in a folder that is no Acadus project. */
+function withKnowledgeBaseFolder<T>(
+  shell: AcadusShell,
+  argument: unknown,
+  rest: readonly unknown[],
+  work: (workspace: AcadusWorkspace) => Promise<T>,
+): Promise<T | undefined> {
+  return withWorkspace(shell, argument, rest, work, { allowUntracked: true });
+}
+
 /** The handlers of the knowledge base commands, the trajectory commands and Discuss Result. */
 export const KB_HANDLERS = {
   'acadus.knowledgeBase.open': (shell: AcadusShell, argument?: unknown) =>
-    withWorkspace(shell, argument, [], (ws) => openKnowledgeBase(kbEnvironment(shell, ws)), {
-      allowUntracked: true,
-    }),
+    withKnowledgeBaseFolder(shell, argument, [], (ws) =>
+      openKnowledgeBase(kbEnvironment(shell, ws)),
+    ),
   'acadus.knowledgeBase.setUp': (shell: AcadusShell, argument?: unknown) =>
-    withWorkspace(shell, argument, [], (ws) => setUpKnowledgeBase(kbEnvironment(shell, ws)), {
-      allowUntracked: true,
-    }),
+    withKnowledgeBaseFolder(shell, argument, [], (ws) =>
+      setUpKnowledgeBase(kbEnvironment(shell, ws)),
+    ),
   'acadus.knowledgeBase.openHosted': (shell: AcadusShell, argument?: unknown) =>
-    withWorkspace(shell, argument, [], (ws) => openHostedKnowledgeBase(kbEnvironment(shell, ws))),
+    withKnowledgeBaseFolder(shell, argument, [], (ws) =>
+      openHostedKnowledgeBase(kbEnvironment(shell, ws)),
+    ),
   'acadus.knowledgeBase.sync': (shell: AcadusShell, argument?: unknown) =>
-    withWorkspace(shell, argument, [], (ws) => syncKnowledgeBase(kbEnvironment(shell, ws))),
+    withKnowledgeBaseFolder(shell, argument, [], (ws) =>
+      syncKnowledgeBase(kbEnvironment(shell, ws)),
+    ),
   'acadus.knowledgeBase.pull': (shell: AcadusShell, argument?: unknown) =>
-    withWorkspace(shell, argument, [], (ws) => pullKnowledgeBases(kbEnvironment(shell, ws))),
+    withKnowledgeBaseFolder(shell, argument, [], (ws) =>
+      pullKnowledgeBases(kbEnvironment(shell, ws)),
+    ),
   'acadus.knowledgeBase.connectAgents': (shell: AcadusShell, argument?: unknown) =>
-    withWorkspace(shell, argument, [], (ws) =>
+    withKnowledgeBaseFolder(shell, argument, [], (ws) =>
       connectAgentsToKnowledgeBase(kbEnvironment(shell, ws)),
     ),
   /** The explorer passes the clicked file and then every selected one. */
   'acadus.knowledgeBase.add': (shell: AcadusShell, clicked?: unknown, selected?: unknown) =>
-    withWorkspace(shell, clicked, [selected], async (ws) => {
+    withKnowledgeBaseFolder(shell, clicked, [selected], async (ws) => {
       const target = commandTarget(clicked, [selected]);
       const files = target.uris.filter((uri) => uri.scheme === 'file').map((uri) => uri.fsPath);
       await addToKnowledgeBase(kbEnvironment(shell, ws), files);
@@ -74,15 +90,15 @@ export const KB_HANDLERS = {
     else await vscode.commands.executeCommand('acadus.knowledgeBase.open');
   },
   'acadus.knowledgeBase.signIn': (shell: AcadusShell, argument?: unknown) =>
-    withWorkspace(shell, argument, [], (ws) => signInToServer(ws)),
+    withKnowledgeBaseFolder(shell, argument, [], (ws) => signInToServer(ws)),
   'acadus.knowledgeBase.signOut': (shell: AcadusShell, argument?: unknown) =>
-    withWorkspace(shell, argument, [], (ws) => signOutOfServer(ws)),
+    withKnowledgeBaseFolder(shell, argument, [], (ws) => signOutOfServer(ws)),
   'acadus.knowledgeBase.manageSubscriptions': (shell: AcadusShell, argument?: unknown) =>
-    withWorkspace(shell, argument, [], (ws) => manageSubscriptions(ws)),
+    withKnowledgeBaseFolder(shell, argument, [], (ws) => manageSubscriptions(ws)),
   'acadus.knowledgeBase.testConnection': (shell: AcadusShell, argument?: unknown) =>
-    withWorkspace(shell, argument, [], (ws) => testServerConnection(ws)),
+    withKnowledgeBaseFolder(shell, argument, [], (ws) => testServerConnection(ws)),
   'acadus.knowledgeBase.refreshList': (shell: AcadusShell, argument?: unknown) =>
-    withWorkspace(shell, argument, [], (ws) => refreshServerList(ws)),
+    withKnowledgeBaseFolder(shell, argument, [], (ws) => refreshServerList(ws)),
 
   /**
    * Idea Trajectory. With an idea id (the knowledge base tab, an agent) it shows that idea. Otherwise it uses the

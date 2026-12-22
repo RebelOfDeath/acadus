@@ -49,9 +49,10 @@ export const KEYS_DEBOUNCE_MS = 250;
 
 /**
  * Keeps the context keys `acadus.kbPresent`, `acadus.kbIsServer`, `acadus.kbHasHosted` and `acadus.kbHasUpstreams`
- * in step with the knowledge bases of the tracked folders (parity items ACT-11 to ACT-17). It reads on start, when
- * a folder is tracked or removed, and when the knowledge base is created or linked, its settings change, or its
- * `acadus-kb.toml` or the project's `acadus.conf` change. Nothing runs without a tracked folder.
+ * in step with the knowledge bases of the window's folders, Acadus projects or not (parity items ACT-11 to ACT-17). It
+ * reads on start, after the first scan of the folders, when a folder is tracked or removed, and when the knowledge
+ * base is created or linked or its settings change. In a tracked folder it also follows changes to `acadus-kb.toml`
+ * and `acadus.conf`.
  */
 export class KbContextKeys implements Disposable {
   private readonly subscriptions: Disposable[] = [];
@@ -69,13 +70,17 @@ export class KbContextKeys implements Disposable {
     const subscription = this.shell.workspaces.onDidChange(() => this.sync());
     this.subscriptions.push(toDisposable(() => void subscription.dispose()));
     this.sync();
+    // A folder without a manifest raises no change event, so look again when the scan has found them all.
+    void this.shell.workspaces.ready.then(() => {
+      if (!this.disposed) this.sync();
+    });
     return this;
   }
 
-  /** Subscribe to the events of the folders that are tracked now, then read the facts. */
+  /** Subscribe to the events of the folders that are known now, then read the facts. */
   private sync(): void {
     const roots = new Set<string>();
-    for (const workspace of this.shell.workspaces.list()) {
+    for (const workspace of this.shell.workspaces.listAll()) {
       roots.add(workspace.root);
       if (this.watched.has(workspace.root)) continue;
       const bus = workspace.platform.events;
@@ -108,7 +113,7 @@ export class KbContextKeys implements Disposable {
 
   /** Read the facts and set the keys. */
   async refresh(): Promise<KbFacts> {
-    const facts = await readKbFacts(this.shell.workspaces.list());
+    const facts = await readKbFacts(this.shell.workspaces.listAll());
     if (!this.disposed) {
       const keys = this.shell.contextKeys;
       await Promise.all([

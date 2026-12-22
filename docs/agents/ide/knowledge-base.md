@@ -5,7 +5,7 @@ description: How the JetBrains plugin and the VS Code extension set up, connect,
 section: IDE plugins
 ---
 
-An Acadus project can have a knowledge base of the papers behind it, built by acadus-kb. acadus-kb turns papers into a graph of concepts, claims, open challenges and typed links between them, each backed by a quote from the paper that it checks against the text. The IDE opens that graph in an editor tab and connects the project's agents to it, so they can ground answers and manuscript claims in your literature. The knowledge base format, the command line and the server are described in the acadus-kb pages, starting at [Getting started](../kb/getting-started.md). This page covers the IDE side.
+A project can have a knowledge base of the papers behind it, built by acadus-kb. It does not have to be an Acadus project. acadus-kb turns papers into a graph of concepts, claims, open challenges and typed links between them, each backed by a quote from the paper that it checks against the text. The IDE opens that graph in an editor tab and connects the project's agents to it, so they can ground answers and manuscript claims in your literature. The knowledge base format, the command line and the server are described in the acadus-kb pages, starting at [Getting started](../kb/getting-started.md). This page covers the IDE side.
 
 The knowledge base is optional. A project without one runs no acadus-kb code. A knowledge base that has the ideation extension can also hold the results of a project's runs, linked to the idea versions they tested ([Ideas and results](ideation.md)).
 
@@ -42,10 +42,12 @@ In VS Code, Acadus runs acadus-kb in the workspace extension host. In a remote w
 
 ## Setting one up
 
-Run **Set Up Literature Knowledge Base**. The project must be an Acadus project already (in VS Code a prompt offers to initialize it first). You choose between:
+Run **Set Up Literature Knowledge Base**. The folder does not have to be an Acadus project: the knowledge base commands, and the tools `acadus_kb_create` and `acadus_kb_link`, work in any folder and do not create a manifest or a manuscript. Plans, trajectories and results that link a knowledge base to a paper do need an Acadus project. Without one, the VS Code extension starts when you run one of its commands, so after you reopen the window run **Acadus: Open Knowledge Base** first. Sync, pull and the other knowledge base commands then appear in the Command Palette.
+
+You choose between:
 
 - **Create** a knowledge base in the project. It goes in `literature/`, or wherever `acadus.knowledge-base.path` in `.acadus/acadus.conf` points (relative to the project root). In a git repository it is created without a repository of its own, so its files are tracked with the project and a sync leaves its changes for you to commit.
-- **Link** an existing knowledge base folder (one with `acadus-kb.toml`). A folder inside the project is saved in `.acadus/acadus.conf` for everyone. A folder outside it is saved for you only: PyCharm keeps it in the IDE's project settings, VS Code in the workspace setting `acadus.knowledgeBase.externalPath`, which lives in `.vscode/settings.json`, so keep that file out of git when you link an absolute path. A linked knowledge base keeps its own git history.
+- **Link** an existing knowledge base folder (one with `acadus-kb.toml`). A folder inside the project is saved in `.acadus/acadus.conf` for everyone (the file is created when the project has none, which does not make it an Acadus project). A folder outside it is saved for you only: PyCharm keeps it in the IDE's project settings, VS Code in the workspace setting `acadus.knowledgeBase.externalPath`, which lives in `.vscode/settings.json`, so keep that file out of git when you link an absolute path. A linked knowledge base keeps its own git history.
 
 Either way Acadus then connects Claude Code to it ([Agents](#agents)) and keeps the derived `.acadus-kb/` folder (index, text cache, PDFs) out of indexing. PyCharm excludes the folder. VS Code adds one entry each to `files.watcherExclude` and `search.exclude` of the workspace folder and leaves an entry for the same pattern that you already set as it is.
 

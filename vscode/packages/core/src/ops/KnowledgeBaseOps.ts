@@ -14,7 +14,7 @@ import {
   type KnowledgeBasePlan,
 } from '../kb/KnowledgeBaseService';
 import { KbTabOpenerKey } from './seams';
-import { requireAcadusProject, resolveInProject, toolError } from './support';
+import { resolveInProject, toolError } from './support';
 
 /** Kotlin: `KnowledgeBaseUpstreamInfo`. */
 export interface KnowledgeBaseUpstreamInfo {
@@ -311,7 +311,6 @@ export class KnowledgeBaseOps {
 
   async create(operation: Operation = NO_OPERATION): Promise<KnowledgeBaseSetupResult> {
     return this.guarded(async () => {
-      await requireAcadusProject(this.workspace);
       await this.kb.create(operation);
       return this.connect(operation);
     });
@@ -322,7 +321,6 @@ export class KnowledgeBaseOps {
     operation: Operation = NO_OPERATION,
   ): Promise<KnowledgeBaseSetupResult> {
     return this.guarded(async () => {
-      await requireAcadusProject(this.workspace);
       const folder = path.isAbsolute(path_) ? path_ : await resolveInProject(this.workspace, path_);
       await this.kb.link(folder);
       return this.connect(operation);

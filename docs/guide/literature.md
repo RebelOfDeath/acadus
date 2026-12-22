@@ -36,7 +36,7 @@ Models are called through the Claude Code CLI by default. Zotero libraries can f
 - **In VS Code,** run **Acadus: Set Up Literature Knowledge Base**.
 - **In PyCharm,** use **Tools > Acadus > Literature Knowledge Base**.
 
-Both create a `literature/` folder in the project, open the knowledge base in an editor tab and connect your AI agents to it.
+This works in any folder. You do not need to set up an Acadus project first. Both create a `literature/` folder in the project, open the knowledge base in an editor tab and connect your AI agents to it.
 
 ## Ask an agent
 

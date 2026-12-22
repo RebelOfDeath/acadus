@@ -2226,7 +2226,7 @@
       },
       {
         "view": "acadus.provenance",
-        "contents": "Acadus keeps a LaTeX manuscript in step with the code that produced its results. This folder has no Acadus project yet.\n[Initialize Research Project](command:acadus.initializeProject)\nNew to Acadus? Follow the [walkthrough](command:workbench.action.openWalkthrough?%22acadus.acadus%23acadus.getStarted%22) or [read the documentation](command:acadus.openDocs). If you used Acadus in PyCharm, [import its settings](command:acadus.importPyCharmSettings).",
+        "contents": "Acadus keeps a LaTeX manuscript in step with the code that produced its results. This folder has no Acadus project yet.\n[Initialize Research Project](command:acadus.initializeProject)\nNew to Acadus? Follow the [walkthrough](command:workbench.action.openWalkthrough?%22acadus.acadus%23acadus.getStarted%22) or [read the documentation](command:acadus.openDocs). If you used Acadus in PyCharm, [import its settings](command:acadus.importPyCharmSettings).\nOnly want a knowledge base of your papers? It needs no Acadus project: [set one up or open it](command:acadus.knowledgeBase.setUp).",
         "when": "workspaceFolderCount > 0 && !acadus.hasManifest"
       },
       {

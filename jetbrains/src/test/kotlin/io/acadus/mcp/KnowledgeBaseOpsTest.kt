@@ -70,8 +70,22 @@ class KnowledgeBaseOpsTest : BasePlatformTestCase() {
         assertTrue(status.nextSteps.single(), status.nextSteps.single().contains("acadus_kb_create"))
     }
 
-    fun testCreateNeedsAnAcadusProject() {
-        assertThrows(AcadusToolException::class.java) { KnowledgeBaseOps(project).create(null) }
+    fun testCreateWorksWithoutAnAcadusProject() {
+        val result = KnowledgeBaseOps(project).create(null)
+
+        assertTrue(result.knowledgeBase.present)
+        assertFalse(File(base, ".acadus/manifest.yaml").exists())
+    }
+
+    fun testLinkWorksWithoutAnAcadusProject() {
+        // Outside the project: the light project's own folder is in memory, so its acadus.conf cannot be written.
+        val papers = File(toolDir, "papers").apply { mkdirs() }
+        File(papers, "acadus-kb.toml").writeText("[kb]\nname = \"p\"\n")
+
+        val result = KnowledgeBaseOps(project).link(papers.path, null)
+
+        assertTrue(result.knowledgeBase.present)
+        assertFalse(File(base, ".acadus/manifest.yaml").exists())
     }
 
     fun testCreateConnectsAgentsAndPointsAtTheKnowledgeBaseServer() {
