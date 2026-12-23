@@ -249,15 +249,16 @@ export class TikzSession {
     if (!snapshot) return { ok: false, reason: 'No picture is open.' };
     const full = snapshot.parse.source;
     const evaluateOptions = this.#evaluation.get(snapshot);
-    const handles = snapshot.semantic.editHandles.filter(writesCoordinate);
-    if (handles.length < snapshot.semantic.editHandles.length) {
+    const all = snapshot.semantic.editHandles;
+    const handles = all.filter(writesCoordinate);
+    if (handles.length < all.length) {
       const targets = targetsOf(action);
-      const lost = snapshot.semantic.editHandles.some(
+      const lost = all.some(
         (h) => !writesCoordinate(h) && (targets.has(h.sourceRef.sourceId) || targets.has(h.id)),
       );
       if (lost) return { ok: false, reason: NOT_WRITTEN_HERE };
     }
-    const result = applyEditAction(full, handles, action, {
+    const result = applyEditAction(full, handles.map(onCoordinate), action, {
       ...(evaluateOptions ? { evaluateOptions } : {}),
       ...options,
       parseOptions: this.parseOptions(snapshot),
@@ -294,10 +295,31 @@ const NOT_WRITTEN_HERE =
  * decorated path, a tree child) that text is not a coordinate, and writing there destroys source. A node
  * without `at` has an empty handle where one is inserted.
  */
-function writesCoordinate(handle: EvaluateTikzResult['editHandles'][number]): boolean {
+function writesCoordinate(handle: EditHandle): boolean {
   if (handle.handleType !== 'coordinate') return true;
   const { from, to } = handle.sourceRef.sourceSpan;
-  return from === to || /^\s*(\+{1,2}\s*)?\([\s\S]*\)\s*$/.test(handle.sourceText);
+  return from === to || AT_OPTION.test(handle.sourceText) || COORDINATE.test(handle.sourceText);
+}
+
+const COORDINATE = /^\s*(\+{1,2}\s*)?\([\s\S]*\)\s*$/;
+const AT_OPTION = /^(\s*at\s*=\s*\{?\s*)(\([\s\S]*\))\s*\}?\s*$/;
+
+type EditHandle = EvaluateTikzResult['editHandles'][number];
+
+/**
+ * A handle of `at={(x,y)}` covers the whole option, and the engine would replace the option by the bare
+ * coordinate (`\node[(2,3)]`). Narrowed to the coordinate, the option stays.
+ */
+function onCoordinate(handle: EditHandle): EditHandle {
+  const option = handle.handleType === 'coordinate' ? AT_OPTION.exec(handle.sourceText) : null;
+  if (!option) return handle;
+  const from = handle.sourceRef.sourceSpan.from + (option[1] as string).length;
+  const text = option[2] as string;
+  return {
+    ...handle,
+    sourceText: text,
+    sourceRef: { ...handle.sourceRef, sourceSpan: { from, to: from + text.length } },
+  } as EditHandle;
 }
 
 /** The elements and handles an action names. */

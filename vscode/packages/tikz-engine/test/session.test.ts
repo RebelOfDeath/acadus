@@ -100,3 +100,47 @@ describe('smallestChange', () => {
     expect(smallestChange('a😀b', 'a😁b')).toEqual({ range: { from: 1, to: 3 }, text: '😁' });
   });
 });
+
+describe('moves that must not destroy source', () => {
+  const move = async (body: string, id = 'path:0') => {
+    const source = `\\begin{tikzpicture}\n${body}\n\\end{tikzpicture}\n`;
+    const { session } = await open(source);
+    const cm = 28.4527559055;
+    return session.apply({
+      kind: 'moveElements',
+      elementIds: [id],
+      delta: worldPoint(pt(cm), pt(cm)),
+    });
+  };
+
+  it.each([
+    [
+      'a decorated path',
+      String.raw`  \draw decorate[decoration=zigzag] {(0,0) -- (2,0)};`,
+      'path:0',
+    ],
+    [
+      'a macro call',
+      String.raw`  \newcommand{\mark}[1]{\node at (#1,0) {X};}` + '\n' + String.raw`  \mark{2}`,
+      'unknown-statement:1',
+    ],
+    [
+      'a fitted node',
+      String.raw`  \node (a) {a};` + '\n' + String.raw`  \node[fit=(a)] (b) {};`,
+      'path:1',
+    ],
+  ])('refuses %s', async (_, body, id) => {
+    expect(await move(body, id)).toMatchObject({ ok: false });
+  });
+
+  it.each([
+    String.raw`\node[draw,at={(1,2)}] {x};`,
+    String.raw`\node[at=(1,2), draw] {x};`,
+    String.raw`\node[node contents=x,at={(1,2)}];`,
+  ])('keeps the at option of %s', async (statement) => {
+    expect(await move(statement)).toMatchObject({
+      ok: true,
+      source: `\\begin{tikzpicture}\n${statement.replace('(1,2)', '(2,3)')}\n\\end{tikzpicture}\n`,
+    });
+  });
+});
