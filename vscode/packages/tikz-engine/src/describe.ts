@@ -153,7 +153,10 @@ function statementIndex(snapshot: SessionSnapshot): Map<string, StatementInfo> {
   return out;
 }
 
-type Point = { x: number; y: number };
+interface Point {
+  x: number;
+  y: number;
+}
 
 function flatten(element: SceneElement): Point[][] {
   if (element.kind !== 'Path') return [];
@@ -306,7 +309,7 @@ export function describePicture(snapshot: SessionSnapshot): PictureDescription {
   }
 
   const errors = [...snapshot.parse.diagnostics, ...snapshot.semantic.diagnostics].filter(
-    (d) => d.severity !== 'info',
+    (d) => d.severity === 'error' || d.severity === 'warning',
   );
   // A name the engine could not place puts whatever leans on it somewhere else, here or further down.
   const unplaced = errors.some((d) =>
