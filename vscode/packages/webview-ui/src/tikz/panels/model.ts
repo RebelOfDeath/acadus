@@ -12,7 +12,7 @@ import type {
 } from '@acadus/tikz-engine';
 import type { EngineModule } from '../engine';
 import { parseOptionsOf } from './engine';
-import { formatNumber } from './units';
+import { formatNumber, parseQuantity, UNIT_PT } from './units';
 
 type SetProperty = Extract<EditAction, { kind: 'setProperty' }>;
 
@@ -245,6 +245,33 @@ function sameOrigin(a: Origin, b: Origin): boolean {
   );
 }
 
+/** Lengths the engine reads from the element's own options only, so a value from a style has to be read here. */
+const INHERITED_LENGTHS: Record<string, string> = {
+  'node-inner-sep': 'inner sep',
+  'node-text-width': 'text width',
+  'node-minimum-width': 'minimum width',
+  'node-minimum-height': 'minimum height',
+};
+
+/** The property with the value the element has, where a style or an enclosing option list sets it. */
+function inEffect(target: Target, property: InspectorProperty, origin: Origin): InspectorProperty {
+  const key = INHERITED_LENGTHS[property.id];
+  if (!key || origin.kind === 'own' || origin.kind === 'default') return property;
+  const keys = key.startsWith('minimum ') ? [key, 'minimum size'] : [key];
+  let raw: string | undefined;
+  for (const entry of target.element.styleChain) {
+    for (const list of entry.rawOptions) {
+      for (const option of list.entries) {
+        if (option.kind === 'kv' && keys.includes(normalize(option.key))) raw = option.valueRaw;
+      }
+    }
+  }
+  const quantity = raw === undefined ? undefined : parseQuantity(raw.replace(/[{}]/g, ''), 'pt');
+  const scale = quantity && UNIT_PT[quantity.unit];
+  if (!quantity || scale === undefined) return property;
+  return { ...property, value: quantity.value * scale } as InspectorProperty;
+}
+
 /** The properties every target has, in sections. */
 export function sectionsOf(
   engine: EngineModule,
@@ -264,11 +291,14 @@ export function sectionsOf(
       if (HIDDEN.has(property.id)) continue;
       const properties = [property, ...rest.map((target) => lookup(target, property.id))];
       if (properties.some((other) => !other || other.kind !== property.kind)) continue;
-      const items: Item[] = properties.map((other, index) => ({
-        target: targets[index]!,
-        property: other!,
-        origin: originOf(engine, snapshot, targets[index]!, other!),
-      }));
+      const items: Item[] = properties.map((other, index) => {
+        const origin = originOf(engine, snapshot, targets[index]!, other!);
+        return {
+          target: targets[index]!,
+          property: inEffect(targets[index]!, other!, origin),
+          origin,
+        };
+      });
       const id = TEXT_STYLE.has(property.id) ? 'text' : source.id;
       let section = bySection.get(id);
       if (!section) {

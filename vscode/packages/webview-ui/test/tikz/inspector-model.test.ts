@@ -64,6 +64,18 @@ describe('inspector fields', () => {
     });
   });
 
+  it('shows the lengths a style sets, not the defaults of TikZ', async () => {
+    const { fields } = await setup(
+      String.raw`\begin{tikzpicture}[big/.style={draw, inner sep=1mm, minimum width=2.4cm, minimum size=1cm}]
+\node[big] {A};
+\end{tikzpicture}`,
+    );
+    const one = fields('A');
+    expect(one.field('node-minimum-width').value).toBeCloseTo(28.45, 1);
+    expect(one.field('node-minimum-height').value).toBeCloseTo(28.45, 1);
+    expect(one.field('node-inner-sep').value).toBeCloseTo(2.845, 2);
+  });
+
   it('lets an option written before the style lose to it', async () => {
     const { fields } = await setup(
       String.raw`\begin{tikzpicture}[box/.style={fill=blue}]

@@ -1,6 +1,6 @@
 import type { WorldPoint } from '@acadus/tikz-engine';
 import type { Editor } from '../editor';
-import { missingLibraries } from '../model/source';
+import { missingLibraries, renameClashingStyles } from '../model/source';
 import { BLOCKS } from './library';
 
 export { BLOCKS };
@@ -20,7 +20,10 @@ export async function insertBlock(editor: Editor, id: string, at?: WorldPoint): 
     editor.notify('There is no block with that name.');
     return false;
   }
-  const { statements, styles, libraries } = block;
+  const { libraries } = block;
+  const before = editor.state.open;
+  const known = `${before?.context ?? ''}\n${editor.state.snapshot?.source ?? before?.source ?? ''}`;
+  const { statements, styles } = renameClashingStyles(block.statements, block.styles, known);
   const inserted = await editor.insert(
     { statements, styles },
     `Insert ${block.name.toLowerCase()}`,

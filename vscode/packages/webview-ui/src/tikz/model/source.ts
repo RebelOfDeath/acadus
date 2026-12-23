@@ -103,3 +103,55 @@ export const lineAt = (source: string, line: number): { from: number; to: number
   const from = lines.slice(0, index).reduce((n, l) => n + l.length + 1, 0);
   return { from, to: from + lines[index]!.length };
 };
+
+const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/** What the text defines a style as, without spaces, or undefined when it does not define it. The last one wins. */
+function styleDefinition(text: string, name: string): string | undefined {
+  const uncommented = text.replace(/(^|[^\\])%.*$/gm, '$1');
+  const head = new RegExp(`(?:^|[\\[{,\\s])${escapeRegExp(name)}\\s*/\\.style\\s*=\\s*`, 'g');
+  let found: string | undefined;
+  for (const match of uncommented.matchAll(head)) {
+    const from = match.index + match[0].length;
+    let depth = 0;
+    let at = from;
+    for (; at < uncommented.length; at++) {
+      const c = uncommented[at];
+      if (c === '{') depth++;
+      else if (depth === 0 && (c === ',' || c === ']' || c === '}')) break;
+      else if (c === '}') depth--;
+    }
+    const value = uncommented.slice(from, at).trim();
+    found = (value.startsWith('{') ? value.slice(1, -1) : value).replace(/\s+/g, '');
+  }
+  return found;
+}
+
+/**
+ * A snippet must look as its author drew it. A style name the document already uses for something else gets a number
+ * in the snippet; a definition that is the same is shared.
+ */
+export function renameClashingStyles(
+  statements: string,
+  styles: Readonly<Record<string, string>>,
+  known: string,
+): { statements: string; styles: Record<string, string> } {
+  const out: Record<string, string> = {};
+  let text = statements;
+  for (const [name, value] of Object.entries(styles)) {
+    const wanted = value.replace(/\s+/g, '');
+    let next = name;
+    for (let n = 2; ; n++) {
+      const defined = styleDefinition(known, next);
+      if (defined === undefined || defined === wanted) break;
+      next = `${name}${n}`;
+    }
+    out[next] = value;
+    if (next !== name) {
+      // Only where it stands as an option of its own: after `[` or `,` and before `,` or `]`.
+      const use = new RegExp(`([\\[,]\\s*)${escapeRegExp(name)}(?=\\s*[,\\]])`, 'g');
+      text = text.replace(use, `$1${next}`);
+    }
+  }
+  return { statements: text, styles: out };
+}

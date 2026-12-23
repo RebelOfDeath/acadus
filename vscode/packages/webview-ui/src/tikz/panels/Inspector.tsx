@@ -6,7 +6,7 @@ import { ColorField, NumberField } from './controls';
 import { useEditorState, useEngine } from './engine';
 import { FieldRow } from './fields';
 import { PT_PER_CM, boundsOf, moveAction, resizeAction } from './geometry';
-import { type Section, type Target, paintAction, sectionsOf, targetsOf } from './model';
+import { type Section, type Target, originOf, paintAction, sectionsOf, targetsOf } from './model';
 import { PictureInspector } from './picture';
 import { drawnIds, findLayer, layerTree, type Layer } from './tree';
 
@@ -121,6 +121,7 @@ function Geometry(props: {
     sizeProperty && 'write' in sizeProperty && sizeProperty.write?.writable
       ? { writeTargetId: sizeProperty.write.elementId }
       : undefined;
+  const origin = single && sizeProperty && originOf(engine, snapshot, single, sizeProperty);
   const run = (action: EditAction | undefined, label: string) => {
     if (action) void editor.run(action, label);
   };
@@ -165,7 +166,14 @@ function Geometry(props: {
         {size('width')}
         {size('height')}
       </div>
-      {node ? <p class="tikz-fact">Width and height set the smallest size of the node.</p> : null}
+      {node ? (
+        <p class="tikz-fact">
+          Width and height set the smallest size of the node.
+          {origin?.kind === 'style'
+            ? ` Style ${origin.name} sets one, and a size typed here applies to this element only.`
+            : ''}
+        </p>
+      ) : null}
     </details>
   );
 }
@@ -288,6 +296,9 @@ function GroupStyle(props: { editor: Editor; snapshot: SessionSnapshot; id: stri
   );
 }
 
+/** Width and height stand under Position and size, so the node's minimum sizes are not listed a second time. */
+const SHOWN_AS_SIZE = new Set(['node-minimum-width', 'node-minimum-height']);
+
 function Properties(props: {
   editor: Editor;
   engine: EngineModule;
@@ -333,16 +344,18 @@ function Properties(props: {
               {section.paint.mixed ? `${section.title} (mixed)` : `Show ${section.id}`}
             </label>
           ) : null}
-          {section.fields.map((field) => (
-            <FieldRow
-              key={`${props.selectionKey}:${field.key}`}
-              editor={editor}
-              engine={engine}
-              field={field}
-              documentColors={snapshot.semantic.colorAliases}
-              toStyle={toStyle}
-            />
-          ))}
+          {section.fields
+            .filter((field) => !SHOWN_AS_SIZE.has(field.key))
+            .map((field) => (
+              <FieldRow
+                key={`${props.selectionKey}:${field.key}`}
+                editor={editor}
+                engine={engine}
+                field={field}
+                documentColors={snapshot.semantic.colorAliases}
+                toStyle={toStyle}
+              />
+            ))}
         </details>
       ))}
     </>
@@ -425,7 +438,16 @@ export function Inspector({ editor }: { editor: Editor }) {
               targets={targets}
             />
             {only?.startsWith('scope:') ? (
-              <GroupStyle editor={editor} snapshot={snapshot} id={only} />
+              <>
+                <p class="tikz-fact">Double-click the group to edit what is inside it.</p>
+                <GroupStyle editor={editor} snapshot={snapshot} id={only} />
+              </>
+            ) : null}
+            {selection.length > 1 && selection.some((id) => id.startsWith('scope:')) ? (
+              <p class="tikz-fact">
+                The selection holds a group, so element properties are not shown. Select elements
+                without the group, or double-click the group to edit what is inside it.
+              </p>
             ) : null}
             <Properties
               editor={editor}
