@@ -216,6 +216,15 @@ const tests = {
     assert.match(await h.source(), /\\draw\[->\] \(enc\.east\) -- \(dec\.south\);/);
   },
 
+  async 'connecting reaches a node under the arrows that already end on it'() {
+    await h.open(FIGURE.replace('\\end{tikzpicture}', '  \\draw (-3,0) -- (dec);\n  \\draw (8,1) -- (dec);\n\\end{tikzpicture}'));
+    await page.keyboard.press('c');
+    // Both ends are dropped on top of a line that runs into the node.
+    await h.drag(await h.on('enc'), await h.client(5.4, 1));
+    await h.settle();
+    assert.match(await h.source(), /\\draw\[->\] \(enc\) -- \(dec\);/);
+  },
+
   async 'an unnamed node is named when an arrow attaches to it'() {
     await h.open('\\begin{tikzpicture}\n  \\node[draw] at (0,0) {A};\n  \\node[draw] at (3,0) {B};\n\\end{tikzpicture}\n');
     await page.keyboard.press('c');

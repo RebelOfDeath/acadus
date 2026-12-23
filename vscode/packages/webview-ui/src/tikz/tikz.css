@@ -596,7 +596,7 @@ body.vscode-high-contrast-light {
     z-index: 3;
     box-shadow: -4px 0 12px rgba(0, 0, 0, 0.2);
   }
-  .tz-header__file,
+  .tz-header__name,
   .tz-status__note {
     display: none;
   }

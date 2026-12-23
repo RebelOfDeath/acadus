@@ -204,12 +204,12 @@ export class SceneIndex {
   }
 
   /** The element drawn last within `tolerance` pt of the point. */
-  hit(point: Point, tolerance: number): string | undefined {
+  hit(point: Point, tolerance: number, accept?: (item: Item) => boolean): string | undefined {
     const elements = this.snapshot.semantic.scene.elements;
     for (let i = elements.length - 1; i >= 0; i--) {
       const element = elements[i]!;
       const item = this.items.get(element.sourceRef.sourceId);
-      if (!item || element.overlayCovered) continue;
+      if (!item || element.overlayCovered || (accept && !accept(item))) continue;
       if (this.#hits(element, item, point, tolerance)) return item.id;
     }
     return undefined;

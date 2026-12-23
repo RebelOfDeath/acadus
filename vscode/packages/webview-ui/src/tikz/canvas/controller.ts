@@ -158,7 +158,19 @@ export class CanvasController {
     on('dragover', (e) => this.#dragOver(e));
     on('drop', (e) => this.#drop(e));
 
+    let size = { width: root.clientWidth, height: root.clientHeight };
     const resize = new ResizeObserver(() => {
+      const next = { width: this.width, height: this.height };
+      // Keep what is in the middle of the canvas there when a pane opens or closes.
+      if (this.#fitted && next.width > 0 && size.width > 0) {
+        const { tx, ty } = this.camera;
+        this.#setCamera({
+          ...this.camera,
+          tx: tx + (next.width - size.width) / 2,
+          ty: ty + (next.height - size.height) / 2,
+        });
+      }
+      if (next.width > 0) size = next;
       if (!this.#fitted) this.#tryFit();
       this.schedule();
     });
@@ -329,8 +341,8 @@ export class CanvasController {
   #nodeAt(world: Point): string | undefined {
     const index = this.#index;
     if (!index) return undefined;
-    const hit = index.hit(world, ANCHOR_PX / this.camera.scale);
-    return hit && index.items.get(hit)?.kind === 'node' ? hit : undefined;
+    // Arrows that end on a node lie over it, so only nodes count here.
+    return index.hit(world, ANCHOR_PX / this.camera.scale, (item) => item.kind === 'node');
   }
 
   /** The end an arrow would get at this pointer: an anchor of a node, the node itself, or the snapped point. */
