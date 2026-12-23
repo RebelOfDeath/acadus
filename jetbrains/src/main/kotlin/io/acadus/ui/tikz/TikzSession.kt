@@ -70,6 +70,9 @@ interface TikzHostUi {
     /** Called on the EDT. */
     fun history(redo: Boolean)
 
+    /** A field of the page that takes typing gained or lost the focus. Any thread. */
+    fun textFocus(field: Boolean) {}
+
     /** The diagram's file is gone. Called on the EDT. */
     fun close()
 
@@ -158,6 +161,7 @@ class TikzSession(
             is TikzMessages.Message.Selection -> edt { selectInSource(message.ranges) }
             is TikzMessages.Message.OpenSource -> edt { openSource(message.range) }
             is TikzMessages.Message.Figure -> edt { showFigure(message.index) }
+            is TikzMessages.Message.TextFocus -> ui.textFocus(message.field)
             TikzMessages.Message.Undo -> edt { ui.history(redo = false) }
             TikzMessages.Message.Redo -> edt { ui.history(redo = true) }
             is TikzMessages.Message.SetSettings -> edt { saveSettings(message.settings) }

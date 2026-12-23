@@ -2,6 +2,10 @@ package io.acadus.ui.tikz
 
 import com.intellij.ide.BrowserUtil
 import com.intellij.ide.ui.LafManagerListener
+import com.intellij.openapi.actionSystem.ActionManager
+import com.intellij.openapi.actionSystem.ActionUpdateThread
+import com.intellij.openapi.actionSystem.AnActionEvent
+import com.intellij.openapi.actionSystem.IdeActions
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.application.ModalityState
 import com.intellij.openapi.command.undo.DocumentReference
@@ -23,6 +27,7 @@ import com.intellij.openapi.fileEditor.FileEditorState
 import com.intellij.openapi.fileEditor.OpenFileDescriptor
 import com.intellij.openapi.fileEditor.ex.FileEditorManagerEx
 import com.intellij.openapi.project.DumbAware
+import com.intellij.openapi.project.DumbAwareAction
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.ui.Messages
 import com.intellij.openapi.util.Disposer
@@ -86,6 +91,10 @@ class TikzDiagramEditor(private val project: Project, private val tab: TikzDiagr
     private val query = JBCefJSQuery.create(browser as JBCefBrowserBase)
     private val nonce = Base64.getEncoder().encodeToString(ByteArray(18).also { SecureRandom().nextBytes(it) })
 
+    /** Whether a text field of the page has the focus. */
+    @Volatile
+    private var typing = false
+
     val session = TikzSession(
         project, tab.source, document, tab.figureIndex,
         TikzProjectService.getInstance(project).services, IdeUi(),
@@ -103,10 +112,39 @@ class TikzDiagramEditor(private val project: Project, private val tab: TikzDiagr
             null
         }
         serve()
+        keepShortcutsInFields()
         val connection = ApplicationManager.getApplication().messageBus.connect(this)
         connection.subscribe(LafManagerListener.TOPIC, LafManagerListener { applyTheme() })
         connection.subscribe(EditorColorsManager.TOPIC, EditorColorsListener { applyTheme() })
         browser.loadURL(TikzPage.INDEX_URL)
+    }
+
+    /**
+     * The IDE takes its shortcuts before the page sees them, and its Undo would act on the document while the
+     * person types in a field. These actions shadow them on this component, only while a field has the focus,
+     * and do the same thing in the field.
+     */
+    private fun keepShortcutsInFields() {
+        val commands: List<Pair<String, (CefFrame) -> Unit>> = listOf(
+            IdeActions.ACTION_UNDO to CefFrame::undo,
+            IdeActions.ACTION_REDO to CefFrame::redo,
+            IdeActions.ACTION_SELECT_ALL to CefFrame::selectAll,
+            IdeActions.ACTION_COPY to CefFrame::copy,
+            IdeActions.ACTION_CUT to CefFrame::cut,
+            IdeActions.ACTION_PASTE to CefFrame::paste,
+        )
+        for ((id, command) in commands) {
+            val shortcuts = ActionManager.getInstance().getAction(id)?.shortcutSet ?: continue
+            object : DumbAwareAction() {
+                override fun getActionUpdateThread() = ActionUpdateThread.EDT
+                override fun update(e: AnActionEvent) {
+                    e.presentation.isEnabled = typing
+                }
+                override fun actionPerformed(e: AnActionEvent) {
+                    (browser.cefBrowser.focusedFrame ?: browser.cefBrowser.mainFrame)?.let(command)
+                }
+            }.registerCustomShortcutSet(shortcuts, browser.component, this)
+        }
     }
 
     private fun execute(script: String) {
@@ -218,6 +256,10 @@ class TikzDiagramEditor(private val project: Project, private val tab: TikzDiagr
             val descriptor = FileSaverDescriptor("Export Diagram", "", extension)
             val saver = FileChooserFactory.getInstance().createSaveFileDialog(descriptor, project)
             saver.save(LocalFileSystem.getInstance().findFileByNioFile(folder), name)?.file?.toPath()
+        }
+
+        override fun textFocus(field: Boolean) {
+            typing = field
         }
 
         override fun error(message: String) = AcadusNotifications.tikzError(project, message)

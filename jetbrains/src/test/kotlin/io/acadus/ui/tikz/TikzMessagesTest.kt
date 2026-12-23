@@ -54,6 +54,14 @@ class TikzMessagesTest : TestCase() {
         assertEquals(Regex("<(script|style|link)\\b").findAll(html).count(), Regex("nonce=\"abc\"").findAll(html).count())
     }
 
+    fun testTextFocusOfTheHostScript() {
+        val sent = TikzMessages.parse("""{"type":"notify","name":"textFocus","payload":{"field":true}}""")
+        assertEquals(TikzMessages.Message.TextFocus(true), sent)
+        assertNull(TikzMessages.parse("""{"type":"notify","name":"textFocus","payload":{"field":"yes"}}"""))
+        val theme = TikzTheme.Theme(dark = false, highContrast = false, variables = emptyMap())
+        assertTrue(TikzPage.html("n", "a", theme, "post(message);").contains("name: 'textFocus'"))
+    }
+
     fun testThemeColorsAsCss() {
         assertEquals("#010203", TikzTheme.css(Color(1, 2, 3)))
         assertEquals("rgba(1, 2, 3, 0.5)", TikzTheme.css(Color(1, 2, 3, 128)))

@@ -67,6 +67,24 @@ object TikzPage {
         s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;")
 
     /**
+     * Tells the IDE whether a field that takes typing has the focus, so that Undo, Select All and the clipboard
+     * shortcuts act in the field and not on the document. The rule is that of the page's `isTextField`.
+     */
+    private val FOCUS_REPORT = """(() => {
+  let typing = false;
+  const report = () => {
+    let field = document.activeElement;
+    while (field && field.shadowRoot && field.shadowRoot.activeElement) field = field.shadowRoot.activeElement;
+    const now = !!field && (field.isContentEditable || field.tagName === 'TEXTAREA' || field.tagName === 'SELECT' ||
+      (field.tagName === 'INPUT' && !['checkbox', 'radio', 'button', 'range'].includes(field.type)));
+    if (now === typing) return;
+    typing = now;
+    window.acadusHost.postMessage({ type: 'notify', name: 'textFocus', payload: { field: now } });
+  };
+  for (const type of ['focusin', 'focusout', 'keydown', 'keyup', 'pointerup']) window.addEventListener(type, () => setTimeout(report), true);
+})();"""
+
+    /**
      * The document. [post] is JavaScript that sends the string `message` to the IDE; [theme] is the current one,
      * so that the page never shows another first.
      */
@@ -81,7 +99,8 @@ object TikzPage {
 </head>
 <body class="${theme.bodyClass}">
 <div id="root"></div>
-<script nonce="$nonce">window.acadusHost = { postMessage: (value) => { const message = JSON.stringify(value); $post } };</script>
+<script nonce="$nonce">window.acadusHost = { postMessage: (value) => { const message = JSON.stringify(value); $post } };
+$FOCUS_REPORT</script>
 <script type="module" nonce="$nonce" src="editor.js"></script>
 </body>
 </html>"""

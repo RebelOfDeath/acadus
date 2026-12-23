@@ -53,6 +53,9 @@ object TikzMessages {
         data object Redo : Message
         data class SetSettings(val settings: Settings) : Message
         data class Error(val message: String) : Message
+
+        /** Not part of the protocol: this host's own script says whether a field that takes typing has the focus. */
+        data class TextFocus(val field: Boolean) : Message
     }
 
     private fun JsonElement?.obj(): JsonObject? = this as? JsonObject
@@ -127,6 +130,7 @@ object TikzMessages {
 
     private fun notification(name: String, payload: JsonObject?): Message? = when (name) {
         "ready" -> Message.Ready
+        "textFocus" -> payload?.get("field").bool()?.let { Message.TextFocus(it) }
         "undo" -> Message.Undo
         "redo" -> Message.Redo
         "selection" -> (payload?.get("ranges") as? JsonArray)
