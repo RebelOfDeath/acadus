@@ -96,10 +96,12 @@ describe('a picture that would expand without end', () => {
     async (_name, [code, source]) => {
       const started = Date.now();
       const snapshot = await new TikzSession().update({ source });
-      expect(Date.now() - started).toBeLessThan(2000);
+      // The diagnostic shows that a limit stopped the expansion. The time is a wide bound, about ten times
+      // what a laptop needs, because a busy CI runner is several times slower.
       expect(snapshot.diagnostics.map((d) => d.code)).toContain(code);
+      expect(Date.now() - started).toBeLessThan(10_000);
     },
-    10_000,
+    30_000,
   );
 
   it('names the macro', async () => {
