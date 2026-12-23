@@ -67,6 +67,8 @@ Without TeX the canvas still works and the preview says which program it could n
 
 Some TikZ code has no drawing in the canvas, or only a partial one. The editor lists it above the picture, with **Show in source**. Such code stays in your file, and the TeX preview shows its result. A `\foreach` loop is moved or deleted as a whole.
 
+Before a move is written, the editor checks that the element lands where you dropped it. When it cannot, the source stays as it was and a message says why. Matrix cells, tree children, plot data and arrows that only join nodes have no position of their own, so change their node or edit the source.
+
 ## Ask a coding agent
 
 Claude Code and Codex have the `acadus:tikz-diagrams` skill, which makes and fixes figures using tools that report sizes, overlaps and small text. In VS Code the tools come with the extension. With the `acadus` command line they need a second package:
