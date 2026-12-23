@@ -55,7 +55,7 @@ These fail the build when broken.
 - Nothing outside `packages/extension/src/import/` mentions `.idea`, and nothing writes the runner setting except the Use the Built-in Runner command (`guards.test.ts`).
 - `packages/extension/package.json` is current: `contributes` and the untrusted workspace capability are generated, and `packageJson.test.ts` fails when the file differs from the generator's output.
 - `activate()` takes under 50 ms on the tiny fixture (the `active` integration suite).
-- `npm run package` fails when the VSIX contains a file that is not on its allow list, or grows past 6 MB.
+- `npm run package` fails when the VSIX contains a file that is not on its allow list, or grows past 9 MB, or when a license notice of the diagram engine is missing.
 
 ## The extension shell
 
