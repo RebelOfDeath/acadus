@@ -52,3 +52,15 @@ export {
 } from '@tikz-editor/core/edit/property-write-builders';
 export { setIncludegraphicsOption } from '@tikz-editor/core/beamer/deck-edit-actions';
 export { TIKZPICTURE_GLOBAL_TARGET_ID, makeStyleSourceTargetId } from '@tikz-editor/core/edit/property-target';
+export { PT_PER_CM, describePicture, unionBox } from './describe';
+export type {
+  Box,
+  DescribedElement,
+  DescribedNode,
+  DescribedPath,
+  ElementKind,
+  ElementStyle,
+  PictureDescription,
+} from './describe';
+export { checkPicture } from './checks';
+export type { CheckOptions, Finding, FixOperation } from './checks';
