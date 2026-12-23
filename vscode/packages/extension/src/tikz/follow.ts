@@ -32,8 +32,10 @@ export function followPicture(
     else if (change.rangeOffset <= anchor) anchor = undefined;
   }
   let index = anchor === undefined ? -1 : starts.indexOf(anchor);
-  if (index < 0) index = Math.max(0, Math.min(before.index, starts.length - 1));
-  return { index, anchor: starts[index] ?? 0 };
+  if (index >= 0) return { index, anchor: anchor as number };
+  index = Math.max(0, Math.min(before.index, starts.length - 1));
+  // A `\begin` that no change touched is still there: the picture is half typed and will be one again.
+  return { index, anchor: starts.length === 0 ? 0 : (anchor ?? (starts[index] as number)) };
 }
 
 /** The picture that holds `offset`, else the next one, else the last. */

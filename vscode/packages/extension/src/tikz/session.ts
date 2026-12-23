@@ -58,6 +58,10 @@ const PREAMBLE_FILE = /\.(tex|sty|cls|tikz)$/i;
 /** The document text as the page sees it: with `\n` only. */
 const textOf = (document: vscode.TextDocument): string => normalizeEol(document.getText());
 
+/** Everything of the preamble that a compile reads. */
+const texInputs = (context: TikzContext): string =>
+  [context.preamble, ...context.dependencies.map((d) => d.content)].join('\0');
+
 function normalizedOffset(document: vscode.TextDocument, position: vscode.Position): number {
   return normalizeEol(document.getText(new vscode.Range(new vscode.Position(0, 0), position)))
     .length;
@@ -265,13 +269,15 @@ export class TikzEditorSession implements vscode.Disposable {
     try {
       const context = await this.loadContext();
       const document = await this.current();
+      const editable = await this.isEditable(document);
+      // No `await` from here on: a change in between would be reported before this older text.
       const state: OpenState = {
         source: textOf(document),
         version: this.version(document),
         title: path.basename(document.uri.fsPath),
         figureIndex: this.followed.index,
         context: context.context,
-        editable: await this.isEditable(document),
+        editable,
         settings: this.ctx.settings(),
         paperWidths: [...context.paperWidths],
       };
@@ -368,7 +374,12 @@ export class TikzEditorSession implements vscode.Disposable {
     const before = this.context;
     try {
       const context = await this.loadContext();
-      if (context.context === before?.context && context.rootFile === before.rootFile) return;
+      if (context.context === before?.context && context.rootFile === before.rootFile) {
+        // A file that only TeX reads, such as a class or style of a document with its own preamble.
+        if (before && texInputs(context) !== texInputs(before))
+          this.emit('graphicsChanged', { names: [] });
+        return;
+      }
       const document = await this.current();
       this.emit('document', {
         source: textOf(document),

@@ -76,6 +76,16 @@ describe('following a picture', () => {
     expect(followPicture(second, [], [])).toEqual({ index: 0, anchor: 0 });
   });
 
+  it('returns to its picture after the \\end is retyped', () => {
+    const at = source.lastIndexOf('\\end{tikzpicture}');
+    const cut = { rangeOffset: at, rangeLength: 4, text: '' };
+    const half = apply(source, [cut]);
+    const meanwhile = followPicture(second, [cut], starts(half));
+    expect(meanwhile.index).toBe(0);
+    const typed = { rangeOffset: at, rangeLength: 0, text: '\\end' };
+    expect(followPicture(meanwhile, [typed], starts(apply(half, [typed])))).toEqual(second);
+  });
+
   it('opens the picture at the caret, else the next one', () => {
     const pictures = findTikzPictures(`text\n${source}after\n`);
     expect(pictureAt(pictures, 0)).toBe(0);
