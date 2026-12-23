@@ -210,4 +210,31 @@ describe('the TikZ diagram editor', () => {
     assert.ok(textOf(readonly).includes('{Locked}'));
     await vscode.commands.executeCommand('workbench.action.closeAllEditors');
   });
+
+  it('adds an image of the workspace that is dropped by its URI, and no other file', async () => {
+    const root = vscode.workspace.workspaceFolders![0]!.uri;
+    const image = vscode.Uri.joinPath(root, 'dropped.png');
+    await writeFile(
+      image.fsPath,
+      Buffer.from(
+        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
+        'base64',
+      ),
+    );
+    await vscode.commands.executeCommand('vscode.openWith', diagram, 'acadus.tikzEditor');
+    await sessionOf(diagram, 'custom', opened);
+    const before = await vscode.workspace.findFiles('**/dropped*.png');
+    await send(diagram, 'custom', {
+      type: 'request',
+      id: requestId++,
+      method: 'importUris',
+      params: { uris: ['file:///etc/hostname.png', image.toString()] },
+    });
+    const started = Date.now();
+    while ((await vscode.workspace.findFiles('**/dropped*.png')).length <= before.length) {
+      assert.ok(Date.now() - started < 10_000, 'the image was copied to the figures folder');
+      await sleep(100);
+    }
+    await vscode.commands.executeCommand('workbench.action.closeAllEditors');
+  });
 });

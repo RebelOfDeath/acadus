@@ -134,6 +134,7 @@ class FakeHost {
         return { ok: true, image };
       }
       case 'pickImages':
+      case 'importUris':
         return [];
       case 'renderPreview': {
         const { version } = params as { version: number };

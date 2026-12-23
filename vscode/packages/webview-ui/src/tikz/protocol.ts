@@ -91,6 +91,8 @@ export interface TikzProtocol extends ProtocolSpec {
     };
     /** Show the host's file dialog for images. An empty list when the person cancels. */
     pickImages: { params: Record<string, never>; result: ImportResult[] };
+    /** Files of the workspace dragged from the editor's file list, by their URI. */
+    importUris: { params: { uris: string[] }; result: ImportResult[] };
     renderPreview: { params: { version: number }; result: PreviewResult };
     /** Add `\usetikzlibrary` lines where the preamble is, after asking. False when declined. */
     addLibraries: { params: { libraries: string[] }; result: boolean };

@@ -153,7 +153,7 @@ describe('the page', () => {
 
 describe('the engine stays out of the extension bundle', () => {
   it('is imported by the host for its types only', async () => {
-    const folder = path.resolve(import.meta.dirname, '../../../src');
+    const folder = path.resolve(__dirname, '../../../src');
     const files = (await readdir(folder, { recursive: true })).filter((f) => f.endsWith('.ts'));
     for (const file of files) {
       const text = await readFile(path.join(folder, file), 'utf8');

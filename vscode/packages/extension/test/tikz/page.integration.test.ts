@@ -7,7 +7,7 @@ import { type Browser, chromium } from 'playwright-core';
 import { afterAll, describe, expect, it } from 'vitest';
 import { tikzHtml } from '../../src/tikz/html';
 
-const media = path.resolve(import.meta.dirname, '../../media/webview/tikz');
+const media = path.resolve(__dirname, '../../media/webview/tikz');
 const PAGE = 'https://page.test';
 const ASSETS = 'https://assets.test';
 

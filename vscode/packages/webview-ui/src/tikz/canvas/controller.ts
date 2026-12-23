@@ -1100,7 +1100,7 @@ export class CanvasController {
 
   #dragOver(event: DragEvent): void {
     const types = event.dataTransfer?.types ?? [];
-    if (types.includes('Files') || types.includes(BLOCK_DRAG_TYPE)) {
+    if (types.includes('Files') || types.includes('text/uri-list') || types.includes(BLOCK_DRAG_TYPE)) {
       event.preventDefault();
       event.dataTransfer!.dropEffect = 'copy';
     }
@@ -1117,6 +1117,15 @@ export class CanvasController {
     } else if (data.files.length > 0) {
       event.preventDefault();
       void this.store.insertImages([...data.files], at);
+    } else {
+      // The editor's file list gives URIs and no file contents, so the host reads them.
+      const uris = data
+        .getData('text/uri-list')
+        .split(/\r?\n/)
+        .filter((line) => line && !line.startsWith('#'));
+      if (uris.length === 0) return;
+      event.preventDefault();
+      void this.store.dropUris(uris, at);
     }
   }
 

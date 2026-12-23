@@ -51,6 +51,7 @@ export interface TikzHostContext {
 const CONTEXT_DELAY_MS = 400;
 const GRAPHICS_DELAY_MS = 300;
 const IMAGE_FILTERS = { Images: ['png', 'jpg', 'jpeg', 'pdf', 'svg'] };
+const IMAGE_FILE = /\.(png|jpe?g|pdf|svg)$/i;
 const PREAMBLE_FILE = /\.(tex|sty|cls|tikz)$/i;
 
 /** The document text as the page sees it: with `\n` only. */
@@ -120,6 +121,7 @@ export class TikzEditorSession implements vscode.Disposable {
         loadGraphics: ({ names }) => this.loadGraphics(names),
         importImage: (p) => this.importImage(p.name, p.dataBase64),
         pickImages: () => this.pickImages(),
+        importUris: ({ uris }) => this.importUris(uris),
         renderPreview: () => this.renderPreview(),
         addLibraries: ({ libraries }) => this.addLibraries(libraries),
         exportPicture: ({ format }) => this.exportPicture(format),
@@ -555,24 +557,63 @@ export class TikzEditorSession implements vscode.Disposable {
       openLabel: 'Add to diagram',
       defaultUri: vscode.Uri.file(path.dirname(this.document.uri.fsPath)),
     });
+    return await this.importFiles(picked ?? []);
+  }
+
+  /** Images dragged from the Explorer. Only files of the folders of this window are read. */
+  private async importUris(uris: string[]): Promise<ImportResult[]> {
+    if (!Array.isArray(uris)) return [];
     const results: ImportResult[] = [];
-    for (const uri of picked ?? []) {
-      const name = path.basename(uri.path);
-      const stat = await vscode.workspace.fs.stat(uri);
-      if (stat.size > MAX_IMAGE_BYTES) {
-        results.push(
-          refusedImport(`${name} is larger than ${MAX_IMAGE_BYTES / (1024 * 1024)} MB.`),
-        );
+    const files: vscode.Uri[] = [];
+    for (const text of uris.slice(0, 20)) {
+      let uri: vscode.Uri;
+      try {
+        uri = vscode.Uri.parse(String(text), true);
+      } catch {
+        results.push(refusedImport('What was dropped is not a file.'));
         continue;
       }
-      const result = await this.importBytes(name, await vscode.workspace.fs.readFile(uri));
-      results.push(
-        !result.ok && result.needsRaster
-          ? refusedImport(
-              `No program here converts ${name} to PDF (rsvg-convert, inkscape or cairosvg). Drag it from the file manager onto the canvas to add it as a PNG.`,
-            )
-          : result,
-      );
+      const name = path.posix.basename(uri.path);
+      if (!IMAGE_FILE.test(name))
+        results.push(refusedImport(`${name} is not a PNG, JPG, PDF or SVG file.`));
+      else if (!vscode.workspace.getWorkspaceFolder(uri)) {
+        results.push(
+          refusedImport(
+            `${name} is outside the folders of this window. Add it with the image button.`,
+          ),
+        );
+      } else files.push(uri);
+    }
+    return [...results, ...(await this.importFiles(files))];
+  }
+
+  private async importFiles(uris: readonly vscode.Uri[]): Promise<ImportResult[]> {
+    const results: ImportResult[] = [];
+    for (const uri of uris) {
+      const name = path.posix.basename(uri.path);
+      try {
+        const stat = await vscode.workspace.fs.stat(uri);
+        if (stat.size > MAX_IMAGE_BYTES) {
+          results.push(
+            refusedImport(`${name} is larger than ${MAX_IMAGE_BYTES / (1024 * 1024)} MB.`),
+          );
+          continue;
+        }
+        const result = await this.importBytes(name, await vscode.workspace.fs.readFile(uri));
+        results.push(
+          !result.ok && result.needsRaster
+            ? refusedImport(
+                `No program here converts ${name} to PDF (rsvg-convert, inkscape or cairosvg). Drag it from the file manager onto the canvas to add it as a PNG.`,
+              )
+            : result,
+        );
+      } catch (error) {
+        results.push(
+          refusedImport(
+            `${name} could not be read: ${error instanceof Error ? error.message : String(error)}`,
+          ),
+        );
+      }
     }
     return results;
   }

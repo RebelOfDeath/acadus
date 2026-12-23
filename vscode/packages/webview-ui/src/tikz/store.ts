@@ -655,6 +655,15 @@ export class Store implements Editor {
     await this.#place(results, target);
   }
 
+  async dropUris(uris: string[], at?: WorldPoint): Promise<void> {
+    const target = at ?? this.#center();
+    try {
+      await this.#place(await this.client.request('importUris', { uris }), target);
+    } catch (error) {
+      this.notify(error instanceof Error ? error.message : String(error));
+    }
+  }
+
   async pickImages(at?: WorldPoint): Promise<void> {
     const target = at ?? this.#center();
     try {
