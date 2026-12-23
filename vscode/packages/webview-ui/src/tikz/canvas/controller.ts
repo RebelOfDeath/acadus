@@ -1074,7 +1074,7 @@ export class CanvasController {
   editText(id: string | undefined, selectAll = false): void {
     const index = this.#index;
     const found = id && index?.nodeText(id);
-    if (!id || !found || !found.bounds || !this.store.state.open?.editable) return;
+    if (!index || !id || !found || !found.bounds || !this.store.state.open?.editable) return;
     this.#closeEditor();
     const box = document.createElement('textarea');
     box.className = 'tz-text-editor';

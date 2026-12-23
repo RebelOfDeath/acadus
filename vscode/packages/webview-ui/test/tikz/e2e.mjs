@@ -154,6 +154,25 @@ const tests = {
     assert.equal(await h.source(), typed.replace('(b) at (4,0) {Layer}', '(b) at (4,0) {Head}'));
   },
 
+  async 'text typed in the inspector stays with its node when statements are added above it'() {
+    const source = String.raw`\begin{tikzpicture}
+  \node[draw] (a) at (0,0) {Layer};
+  \node[draw] (b) at (4,0) {Layer};
+\end{tikzpicture}
+`;
+    await h.open(source);
+    const at = await h.on('b');
+    await page.mouse.click(at.x, at.y);
+    const box = page.getByLabel('Text in TeX');
+    await box.fill('Head');
+    const typed = source.replace('  \\node[draw] (a)', '  \\node at (2,2) {Layer};\n  \\node[draw] (a)');
+    await page.evaluate((s) => window.fakeHost.type(s), typed);
+    await h.settle();
+    await page.evaluate(() => document.activeElement.blur());
+    await h.settle();
+    assert.equal(await h.source(), typed.replace('(b) at (4,0) {Layer}', '(b) at (4,0) {Head}'));
+  },
+
   async 'multi-move moves both'() {
     await h.open(FIGURE);
     await h.snap(false);

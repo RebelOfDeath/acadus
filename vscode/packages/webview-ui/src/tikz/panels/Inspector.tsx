@@ -2,6 +2,8 @@ import type { EditAction, SessionSnapshot } from '@acadus/tikz-engine';
 import { useMemo, useState } from 'preact/hooks';
 import type { Editor } from '../editor';
 import type { EngineModule } from '../engine';
+import { remapId } from '../model/remap';
+import { SceneIndex } from '../model/scene';
 import { ColorField, NumberField } from './controls';
 import { useEditorState, useEngine } from './engine';
 import { FieldRow } from './fields';
@@ -23,18 +25,40 @@ export function nodeText(snapshot: SessionSnapshot, id: string): string | undefi
   return undefined;
 }
 
-function TextEditor(props: { editor: Editor; id: string; text: string; readOnly?: string }) {
-  const { editor, id, text } = props;
-  const [draft, setDraft] = useState<string>();
+function TextEditor(props: {
+  editor: Editor;
+  snapshot: SessionSnapshot;
+  id: string;
+  text: string;
+  readOnly?: string;
+}) {
+  const { editor, snapshot, id, text } = props;
+  // Ids are positions, so a draft remembers the picture it was typed on to find its node again.
+  const [typed, setTyped] = useState<{ value: string; on: SessionSnapshot; id: string }>();
+  const draft = typed?.value;
   const [seen, setSeen] = useState(text);
   if (seen !== text) {
     setSeen(text);
-    setDraft(undefined);
+    setTyped(undefined);
   }
+  const setDraft = (value: string | undefined) =>
+    setTyped(
+      value === undefined ? undefined : { value, on: typed?.on ?? snapshot, id: typed?.id ?? id },
+    );
   const commit = () => {
-    if (draft !== undefined && draft !== text) {
-      void editor.run({ kind: 'updateNodeText', elementId: id, text: draft }, 'Change text');
-    }
+    if (!typed) return;
+    const now = editor.state.snapshot ?? snapshot;
+    const target =
+      now === typed.on
+        ? typed.id
+        : remapId(new SceneIndex(typed.on), new SceneIndex(now), typed.id);
+    if (target === undefined)
+      editor.notify('The node changed in the source, so the text was not set.');
+    else if (typed.value !== nodeText(now, target))
+      void editor.run(
+        { kind: 'updateNodeText', elementId: target, text: typed.value },
+        'Change text',
+      );
   };
   return (
     <details class="tikz-section" open>
@@ -420,6 +444,7 @@ export function Inspector({ editor }: { editor: Editor }) {
                 <TextEditor
                   key={only}
                   editor={editor}
+                  snapshot={snapshot}
                   id={only}
                   text={text}
                   {...(only.startsWith('foreach:')
