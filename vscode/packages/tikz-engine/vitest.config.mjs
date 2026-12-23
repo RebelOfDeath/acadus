@@ -15,5 +15,10 @@ export default defineConfig({
       { find: '@tikz-editor/lezer-tikz', replacement: vendor('lezer-tikz') },
     ],
   },
-  test: { name: 'tikz-engine', include: ['test/**/*.test.ts'] },
+  test: {
+    name: 'tikz-engine',
+    // No test may reach a real model (DEVELOPMENT.md).
+    env: { ACADUS_FORBID_REAL_ENGINES: '1' },
+    include: ['test/**/*.test.ts'],
+  },
 });
