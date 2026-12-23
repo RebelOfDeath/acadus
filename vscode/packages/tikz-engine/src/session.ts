@@ -149,6 +149,11 @@ export class TikzSession {
   #textEngine: Promise<NodeTextEngine> | undefined;
   #snapshot: SessionSnapshot | undefined;
   #generation = 0;
+  /** What each snapshot was evaluated with, so that edits measure nodes and images the way the picture does. */
+  readonly #evaluation = new WeakMap<
+    SessionSnapshot,
+    NonNullable<EditActionApplyOptions['evaluateOptions']>
+  >();
 
   get snapshot(): SessionSnapshot | undefined {
     return this.#snapshot;
@@ -187,7 +192,7 @@ export class TikzSession {
       }),
     );
     const all = [...result.parse.diagnostics, ...result.semantic.diagnostics];
-    return {
+    const snapshot: SessionSnapshot = {
       source: input.source,
       figures,
       figureIndex,
@@ -207,6 +212,8 @@ export class TikzSession {
       missingGraphics: [...missing],
       contextLength: prefix.length,
     };
+    this.#evaluation.set(snapshot, { textEngine, graphicsResolver });
+    return snapshot;
   }
 
   /** Parse options that make the engine's edit functions act on the open picture. */
@@ -227,7 +234,9 @@ export class TikzSession {
     const snapshot = this.#snapshot;
     if (!snapshot) return { ok: false, reason: 'No picture is open.' };
     const full = snapshot.parse.source;
+    const evaluateOptions = this.#evaluation.get(snapshot);
     const result = applyEditAction(full, snapshot.semantic.editHandles, action, {
+      ...(evaluateOptions ? { evaluateOptions } : {}),
       ...options,
       parseOptions: this.parseOptions(snapshot),
     });
