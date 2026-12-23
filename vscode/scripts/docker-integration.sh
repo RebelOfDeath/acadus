@@ -7,13 +7,15 @@
 #   npm run test:integration:docker -- <command>          for example: bash, or node ...screenshots/run.mjs
 #
 # The container keeps its own node_modules and downloaded VS Code in Docker volumes, so the macOS binaries in
-# the host's node_modules are never touched. Files the tests write into the repository (builds, screenshots)
+# the host's node_modules are never touched. node_modules are installed again when package-lock.json differs
+# from the one they were installed from. ACADUS_DOCKER_MODULES_VOLUME names another volume for them. Files the tests write into the repository (builds, screenshots)
 # land on the host.
 set -euo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 root="$(cd "$here/.." && pwd)"
 image="${ACADUS_DOCKER_IMAGE:-acadus-vscode-integration}"
+modules_volume="${ACADUS_DOCKER_MODULES_VOLUME:-acadus-vscode-node-modules}"
 platform_args=()
 [ -n "${ACADUS_DOCKER_PLATFORM:-}" ] && platform_args=(--platform "$ACADUS_DOCKER_PLATFORM")
 
@@ -31,11 +33,15 @@ fi
 
 exec docker run --rm ${platform_args[@]+"${platform_args[@]}"} \
   -v "$root:/work" \
-  -v acadus-vscode-node-modules:/work/vscode/node_modules \
+  -v "$modules_volume:/work/vscode/node_modules" \
   -v acadus-vscode-test-cache:/work/vscode/.vscode-test \
   -e ACADUS_SUITES -e ACADUS_VSCODE_VERSION \
   ${extra_env[@]+"${extra_env[@]}"} \
   -e ACADUS_IN_DOCKER=1 \
   --shm-size=2g \
   "$image" \
-  bash -c '[ -f node_modules/.package-lock.json ] || npm ci --no-audit --no-fund; exec "$@"' _ "${inner[@]}"
+  bash -c 'lock="$(sha256sum package-lock.json)"
+    if [ "$(cat node_modules/.acadus-lock 2>/dev/null)" != "$lock" ]; then
+      npm ci --no-audit --no-fund && printf "%s\n" "$lock" >node_modules/.acadus-lock || exit 1
+    fi
+    exec "$@"' _ "${inner[@]}"
