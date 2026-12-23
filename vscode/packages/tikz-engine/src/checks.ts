@@ -20,7 +20,11 @@ export interface Finding {
     | 'uneven-gaps'
     | 'small-text'
     | 'too-wide'
-    | 'greyscale';
+    | 'greyscale'
+    | 'thin-line'
+    | 'tight-padding'
+    | 'crowded'
+    | 'small-arrowhead';
   severity: 'problem' | 'warning' | 'note';
   message: string;
   /** Node names, or element ids for unnamed ones. */
@@ -63,6 +67,19 @@ const GROUP_RATIO = 1.6;
 const ADJACENT_PT = PT_PER_CM;
 const MIN_LIGHTNESS_STEP = 4;
 const MIN_HUE_STEP = 40;
+// From the same survey, all as printed: connectors below 0.4 pt (TikZ's default, so only thinner settings or a
+// scaled picture; its least certain measurement, hence a note), padding in a bordered box below 2 pt at the sides
+// or 1.5 pt above and below (the narrowest tenth of published figures), bordered boxes less than 5 pt apart (the
+// closest tenth) and arrowheads shorter than 3 pt (the shortest quarter).
+const MIN_LINE_PT = 0.39;
+const MIN_PADDING_X_PT = 1.95;
+const MIN_PADDING_Y_PT = 1.45;
+const MIN_GAP_PT = 4.9;
+const MIN_HEAD_PT = 2.95;
+/** Boxes closer than this touch on purpose, as cells of one bar do. */
+const TOUCHING_PT = 0.6;
+/** Lighter strokes than this are guides and decoration, where a fine line is a choice. */
+const GUIDE_LIGHTNESS = 65;
 
 const cm = (pt: number): number => Math.round((pt / PT_PER_CM) * 100) / 100;
 const ref = (node: DescribedNode): string => node.name ?? node.elementId;
@@ -456,6 +473,103 @@ function smallText(picture: PictureDescription, scale: number): Finding[] {
   }));
 }
 
+const tenth = (pt: number): number => Math.round(pt * 10) / 10;
+
+function thinLines(picture: PictureDescription, scale: number): Finding[] {
+  const thin = picture.elements.filter((element) => {
+    const { draw, lineWidthPt } = element.style;
+    // Fine borders and the dividers of grids are a style; a connector that fades loses the meaning.
+    const connector = element.kind === 'arrow' || element.from !== undefined;
+    if (!connector || !draw || lineWidthPt === undefined) return false;
+    const color = rgb(draw);
+    if (color && lightness(color) > GUIDE_LIGHTNESS) return false;
+    return lineWidthPt * scale < MIN_LINE_PT;
+  });
+  if (thin.length === 0) return [];
+  const least = Math.min(...thin.map((e) => e.style.lineWidthPt! * scale));
+  const names = thin.map((e) => e.name ?? e.id);
+  return [
+    {
+      check: 'thin-line',
+      severity: 'note',
+      message: `${names.join(', ')} ${thin.length === 1 ? 'has a line' : 'have lines'} thinner than 0.4 pt in print, down to ${Math.round(least * 100) / 100} pt, which may fade.`,
+      elements: names,
+      amount: Math.round(least * 100) / 100,
+    },
+  ];
+}
+
+function tightPadding(picture: PictureDescription, scale: number): Finding[] {
+  const out: Finding[] = [];
+  for (const node of picture.nodes) {
+    // Without a border, as with a highlighted line of code, the text has no edge to run into.
+    if (!node.drawn || !node.text || node.image || node.circle || node.onPath) continue;
+    if (node.generated || node.textWidthPt <= 0 || node.textHeightPt <= 0) continue;
+    const x = ((width(node.box) - node.textWidthPt) / 2) * scale;
+    const y = ((height(node.box) - node.textHeightPt) / 2) * scale;
+    // A negative value means the box does not hold its text, which is for another check or a rotation.
+    const sides = x >= 0 && x < MIN_PADDING_X_PT;
+    const ends = y >= 0 && y < MIN_PADDING_Y_PT;
+    if (!sides && !ends) continue;
+    const least = tenth(sides ? x : y);
+    out.push({
+      check: 'tight-padding',
+      severity: 'warning',
+      message: `The text of ${shown(node)} is ${least} pt from the ${sides ? 'sides' : 'top and bottom'} of its box.`,
+      elements: [ref(node)],
+      amount: least,
+      fix: { op: 'setStyle', element: ref(node), set: { 'inner sep': '3pt' } },
+    });
+  }
+  return out;
+}
+
+function crowded(picture: PictureDescription, scale: number): Finding[] {
+  const boxes = placed(picture).filter((n) => n.drawn && n.text !== '');
+  // Equal boxes set close are one list or one bar, on purpose.
+  const equal = (a: DescribedNode, b: DescribedNode): boolean =>
+    a.fill === b.fill &&
+    Math.abs(width(a.box) - width(b.box)) <= 1 &&
+    Math.abs(height(a.box) - height(b.box)) <= 1;
+  const out: Finding[] = [];
+  for (let i = 0; i < boxes.length; i++) {
+    for (let j = i + 1; j < boxes.length; j++) {
+      const a = boxes[i]!;
+      const b = boxes[j]!;
+      const x = Math.max(a.box.minX - b.box.maxX, b.box.minX - a.box.maxX);
+      const y = Math.max(a.box.minY - b.box.maxY, b.box.minY - a.box.maxY);
+      // Neighbours face each other: they are apart along one axis and share a stretch of the other.
+      const gap = x > 0 && y < 0 ? x : y > 0 && x < 0 ? y : 0;
+      if (gap <= TOUCHING_PT || gap * scale >= MIN_GAP_PT || equal(a, b)) continue;
+      out.push({
+        check: 'crowded',
+        severity: 'warning',
+        message: `${shown(a)} and ${shown(b)} are only ${tenth(gap * scale)} pt apart.`,
+        elements: [ref(a), ref(b)],
+        amount: tenth(gap * scale),
+      });
+    }
+  }
+  return out;
+}
+
+function smallArrowheads(picture: PictureDescription, scale: number): Finding[] {
+  const small = picture.paths.filter(
+    (p) => p.headPt !== undefined && p.headPt * scale < MIN_HEAD_PT,
+  );
+  if (small.length === 0) return [];
+  const least = tenth(Math.min(...small.map((p) => p.headPt! * scale)));
+  return [
+    {
+      check: 'small-arrowhead',
+      severity: 'warning',
+      message: `${small.length === 1 ? 'An arrowhead prints' : `${small.length} arrows have heads that print`} ${least} pt long, which is hard to see. Use 4 pt, for example >={Latex[length=4pt]}.`,
+      elements: [...new Set(small.map((p) => p.elementId))],
+      amount: least,
+    },
+  ];
+}
+
 function tooWide(picture: PictureDescription, options: CheckOptions): Finding[] {
   const column = options.columnWidthPt;
   const printed = picture.widthPt * (options.printScale ?? 1);
@@ -526,6 +640,10 @@ export function checkPicture(picture: PictureDescription, options: CheckOptions 
     ...textOverflow(picture),
     ...linesThroughNodes(picture),
     ...smallText(picture, options.printScale ?? 1),
+    ...tightPadding(picture, options.printScale ?? 1),
+    ...crowded(picture, options.printScale ?? 1),
+    ...smallArrowheads(picture, options.printScale ?? 1),
+    ...thinLines(picture, options.printScale ?? 1),
     ...nearlyAligned(picture),
     ...unevenGaps(picture),
     ...greyscale(picture),

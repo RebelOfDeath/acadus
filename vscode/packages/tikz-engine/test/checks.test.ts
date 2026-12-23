@@ -144,4 +144,35 @@ describe('checkPicture', () => {
       ),
     ).not.toContain('greyscale');
   });
+
+  it('reports connectors thinner than 0.4 pt in print, but not TikZ defaults, borders or grids', async () => {
+    expect(await kinds('\\draw[->, very thin] (0,0) -- (1,0);')).toEqual(['thin-line']);
+    expect(await kinds('\\draw[->] (0,0) -- (1,0);')).toEqual([]);
+    expect(await kinds('\\draw[->, very thin, gray!40] (0,0) -- (1,0);')).toEqual([]);
+    expect(await kinds('\\draw[very thin] (0,0) grid (3,2);')).toEqual([]);
+    expect(await kinds('\\node[draw, very thin] (a) {Text};')).toEqual([]);
+    expect(await kinds('\\draw[->] (0,0) -- (1,0);', { printScale: 0.8 })).toEqual(['thin-line']);
+  });
+
+  it('reports text that almost touches its box', async () => {
+    expect(await kinds('\\node[draw, inner sep=1pt] (a) {Text};')).toEqual(['tight-padding']);
+    expect(await kinds('\\node[draw] (a) {Text};')).toEqual([]);
+    expect(await kinds('\\node[inner sep=0pt] (a) {Text};')).toEqual([]);
+  });
+
+  it('reports neighbours less than 5 pt apart, but not equal or touching boxes', async () => {
+    const row = (x: string, style = 'box, minimum width=3cm'): string =>
+      `\\node[box] (a) at (0,0) {A};\n\\node[${style}] (b) at (${x},0) {B};`;
+    expect(await findings(row('2.6'))).toMatchObject([{ check: 'crowded', elements: ['a', 'b'] }]);
+    expect(await kinds(row('2.9'))).toEqual([]);
+    expect(await kinds(row('2.5'))).toEqual([]);
+    expect(await kinds(row('2.1', 'box'))).toEqual([]);
+  });
+
+  it('reports arrowheads shorter than 3 pt', async () => {
+    const arrow = (head: string): string => `\\draw[-{${head}}] (0,0) -- (2,0);`;
+    expect(await kinds(arrow('Latex[length=2pt]'))).toEqual(['small-arrowhead']);
+    expect(await kinds(arrow('Latex[length=4pt]'))).toEqual([]);
+    expect(await kinds('\\draw[-stealth] (0,0) -- (2,0);')).toEqual([]);
+  });
 });

@@ -46,8 +46,8 @@ export const SOFTWARE: readonly Block[] = [
     String.raw`
 \node[card, anchor=north west, text width=3.6cm] at (0,0) {Why does the build fail?};
 \node[roletag, anchor=west] at (0.2,0) {User};
-\node[card, anchor=north west, text width=3.6cm] at (0.5,-1.1) {A dependency is missing from the lock file.};
-\node[roletag, anchor=west] at (0.7,-1.1) {Assistant};
+\node[card, anchor=north west, text width=3.6cm] at (0.5,-1.2) {A dependency is missing from the lock file.};
+\node[roletag, anchor=west] at (0.7,-1.2) {Assistant};
 `,
   ),
   block(

@@ -475,6 +475,10 @@ A finding has `check`, `severity` (`problem`, `warning` or `note`), `message`, `
 | `nearly-aligned` | Two nodes are less than 1.5 mm off one row or column. |
 | `uneven-gaps` | The gaps of a row or column differ without separating groups. |
 | `greyscale` | Neighbouring fills of different hue look alike in greyscale. |
+| `tight-padding` | The text of a bordered box is less than 2 pt from its sides or 1.5 pt from its top or bottom, as printed. |
+| `crowded` | Two bordered boxes of different size or fill are less than 5 pt apart. |
+| `small-arrowhead` | An arrowhead such as `Latex` or `Stealth` prints shorter than 3 pt. TikZ's `->` is not judged. |
+| `thin-line` | A connector prints below 0.4 pt. Borders, grids and light guide lines are not judged. |
 
 #### `acadus_tikz_edit`
 

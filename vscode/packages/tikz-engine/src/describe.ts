@@ -66,6 +66,7 @@ export interface DescribedNode {
   /** Set for `text width` nodes, whose box does not grow with a long word. */
   fixedWidth: boolean;
   textWidthPt: number;
+  textHeightPt: number;
   fontSizePt: number;
   /** A label placed on a path, such as `node[above]{$z$}`. */
   onPath: boolean;
@@ -78,6 +79,8 @@ export interface DescribedPath {
   /** Flattened, one list per subpath. */
   lines: { x: number; y: number }[][];
   arrow: boolean;
+  /** Length of the smallest filled or open arrowhead with a size of its own (`Latex`, `Stealth`, `Triangle`). */
+  headPt?: number;
   closed: boolean;
   drawn: boolean;
   fill: string | null;
@@ -227,6 +230,8 @@ const PLAIN_WHITE = new Set(['#ffffff', 'white']);
 const visibleFill = (fill: string | null | undefined): string | null =>
   fill && fill !== 'none' && !PLAIN_WHITE.has(fill.toLowerCase()) ? fill : null;
 
+const HEADS: ReadonlySet<string> = new Set(['latex', 'stealth', 'triangle', 'kite']);
+
 const IMAGE = /\\includegraphics\s*(?:\[[^\]]*\])?\s*\{([^}]*)\}/;
 
 export function describePicture(snapshot: SessionSnapshot): PictureDescription {
@@ -302,6 +307,7 @@ export function describePicture(snapshot: SessionSnapshot): PictureDescription {
       image: IMAGE.test(element.text),
       fixedWidth: element.textHasFixedWidth === true,
       textWidthPt: textWidth,
+      textHeightPt: textHeight,
       fontSizePt: element.style.fontSize * scale,
       onPath: !!element.pathAttachment || (!!itemId && elementId === itemId),
       generated: !!element.origin || !!element.matrixCell || !!element.treeChild,
@@ -325,8 +331,14 @@ export function describePicture(snapshot: SessionSnapshot): PictureDescription {
     const refs = info ? references(full.slice(info.from, info.to), nodeNames) : [];
     const tipped = (marker: typeof element.style.markerStart): boolean =>
       !!marker && marker.tips.length > 0;
+    // Computer Modern's `->`, bars and hooks are excluded: their `length` is not what a reader sees.
+    const heads = [element.style.markerStart, element.style.markerEnd]
+      .flatMap((marker) => marker?.tips ?? [])
+      .filter((tip) => HEADS.has(tip.kind))
+      .map((tip) => tip.length);
     paths.push({
       elementId,
+      ...(heads.length > 0 ? { headPt: Math.min(...heads) } : {}),
       lines: flatten(element),
       arrow: tipped(element.style.markerStart) || tipped(element.style.markerEnd),
       closed: element.commands.some((c) => c.kind === 'Z'),
