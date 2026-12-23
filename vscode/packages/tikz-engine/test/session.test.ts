@@ -44,7 +44,11 @@ describe('TikzSession', () => {
     expect(snapshot.figures).toMatchObject([
       { index: 0, startLine: 1, endLine: 3, range: { from: 0 } },
     ]);
-    const outcome = session.apply({ kind: 'updateNodeText', elementId: 'path:0', text: 'B' });
+    const outcome = session.apply({
+      kind: 'updateNodeText',
+      elementId: [...snapshot.bounds.keys()][0]!,
+      text: 'B',
+    });
     expect(outcome).toMatchObject({ ok: true, source: source.replace('{A}', '{B}') });
   });
 
