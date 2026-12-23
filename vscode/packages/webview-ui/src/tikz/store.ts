@@ -52,6 +52,7 @@ export interface StoreOptions {
 }
 
 const MESSAGE_MS = 8000;
+const NOT_DRAWN = 'The source cannot be drawn right now, so the picture cannot be edited.';
 const DRAG_LOST = 'The source changed under the drag, so the drag was cancelled.';
 
 export function smallestChange(before: string, after: string) {
@@ -494,6 +495,10 @@ export class Store implements Editor {
   beginGesture(): Gesture | undefined {
     const index = this.#index;
     if (!index || this.#stale || this.#gesture || !this.#state.open?.editable) return undefined;
+    if (index.snapshot.source !== this.#doc.source) {
+      this.notify(NOT_DRAWN);
+      return undefined;
+    }
     const gesture = new ActiveGesture(index, [...this.#state.selection], {
       apply: (action, tolerance) =>
         this.#session.apply(
@@ -542,6 +547,13 @@ export class Store implements Editor {
         await this.sync();
         const index = this.#index;
         if (!index || !planned) return false;
+        // Offsets of the change count from this picture, so it must show the document as it is now.
+        if (index.snapshot.source !== this.#doc.source) {
+          this.notify(NOT_DRAWN);
+          this.#dropTemp();
+          return false;
+        }
+        const baseVersion = this.#doc.version;
         const map: IdMap = (id) => (index === planned ? id : remapId(planned, index, id));
         const result = await change(map);
         if (!result.ok) {
@@ -549,7 +561,6 @@ export class Store implements Editor {
           this.#dropTemp();
           return false;
         }
-        const baseVersion = this.#doc.version;
         const replacement = smallestChange(index.snapshot.source, result.source);
         if (replacement.text === '' && replacement.range.from === replacement.range.to) {
           if (result.note) this.notify(result.note);
