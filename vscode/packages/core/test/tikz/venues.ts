@@ -1,8 +1,21 @@
 // The venue templates that Acadus ships and the common classes of TeX Live, each as a project whose paper inputs
 // one small figure.
 import { readdirSync, readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import {
+  createWorkspace,
+  DirectoryResources,
+  FileDocuments,
+  NodeEnvironment,
+  NodeFileSystem,
+  NodeProcessRunner,
+  registerLatexServices,
+  registerTikzServices,
+  SystemClock,
+  type PlatformServices,
+} from '../../src';
+import { createTestWorkspace } from '../../src/testing';
 
 export const resources = fileURLToPath(new URL('../../resources', import.meta.url));
 
@@ -58,4 +71,27 @@ export function venueProjects(): Record<string, Record<string, string>> {
     projects[`template ${name}`] = files;
   }
   return projects;
+}
+
+/** A workspace on the files of a project on disk, with the real file system and processes. */
+export function venueWorkspace(root: string, cacheDir: string) {
+  const fs = new NodeFileSystem();
+  const env = new NodeEnvironment({
+    homeDir: cacheDir,
+    env: { ...process.env, XDG_CACHE_HOME: cacheDir },
+  });
+  const platform: PlatformServices = {
+    ...createTestWorkspace().platform,
+    fs,
+    documents: new FileDocuments(fs),
+    process: new NodeProcessRunner(env),
+    env,
+    clock: new SystemClock(),
+    resources: new DirectoryResources(resources),
+  };
+  return createWorkspace({
+    root,
+    platform,
+    registrations: [registerLatexServices, registerTikzServices],
+  });
 }

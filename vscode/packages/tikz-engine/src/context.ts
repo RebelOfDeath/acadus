@@ -45,3 +45,64 @@ export function engineContext(context: string): string {
   }
   return out;
 }
+
+/** The sizes LaTeX's standard classes give the size commands in pt, by class option. */
+const CLASS_SIZES: Record<'11pt' | '12pt', Record<string, number>> = {
+  '11pt': {
+    tiny: 6,
+    scriptsize: 8,
+    footnotesize: 9,
+    small: 10,
+    normalsize: 10.95,
+    large: 12,
+    Large: 14.4,
+    LARGE: 17.28,
+    huge: 20.74,
+    Huge: 24.88,
+  },
+  '12pt': {
+    tiny: 6,
+    scriptsize: 8,
+    footnotesize: 10,
+    small: 10.95,
+    normalsize: 12,
+    large: 14.4,
+    Large: 17.28,
+    LARGE: 20.74,
+    huge: 24.88,
+    Huge: 24.88,
+  },
+};
+
+export interface DocumentFont {
+  initialFont: string;
+  namedFontSizes: Record<string, number>;
+  /** The same sizes with their line heights, for the size commands inside node text. */
+  textSizes: Record<string, { sizePt: number; baselineSkipPt: number }>;
+}
+
+/**
+ * The text sizes of a document whose class is set in 11 or 12 pt, so that nodes have the size TeX gives them.
+ * Undefined for 10 pt, which the engine assumes. `beamer` sets 11 pt unless told otherwise.
+ */
+export function documentFont(document: string): DocumentFont | undefined {
+  const found = /^[^%\n]*?\\documentclass\s*(?:\[([^\]]*)\])?\s*\{([^}]*)\}/m.exec(document);
+  if (!found) return undefined;
+  const options = (found[1] ?? '').split(',').map((option) => option.trim());
+  const size =
+    options.find((option) => option === '10pt' || option === '11pt' || option === '12pt') ??
+    (found[2]?.trim() === 'beamer' ? '11pt' : '10pt');
+  if (size !== '11pt' && size !== '12pt') return undefined;
+  const namedFontSizes = CLASS_SIZES[size];
+  const normal = namedFontSizes['normalsize'] as number;
+  return {
+    initialFont: `\\fontsize{${normal}}{${size === '11pt' ? 13.6 : 14.5}}\\selectfont`,
+    namedFontSizes,
+    textSizes: Object.fromEntries(
+      Object.entries(namedFontSizes).map(([name, sizePt]) => [
+        name,
+        { sizePt, baselineSkipPt: Math.round(sizePt * 12) / 10 },
+      ]),
+    ),
+  };
+}

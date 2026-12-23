@@ -17,7 +17,7 @@ import type { SvgRenderModel } from '@tikz-editor/core/svg/types';
 import { withTexGlyphOutlines } from '@tikz-editor/core/text/tex/fonts/glyph-outlines';
 import { createTexNodeTextEngine } from '@tikz-editor/core/text/tex-node-text-engine';
 import type { NodeTextEngine } from '@tikz-editor/core/text/types';
-import { engineContext } from './context';
+import { documentFont, engineContext } from './context';
 import { withLibrariesTexNeeds } from './libraries';
 
 /** Offsets into the document text (UTF-16 units), end exclusive. */
@@ -148,7 +148,8 @@ function figureInfos(parse: ParseTikzResult, offset: number): FigureInfo[] {
  * therefore belongs to the owner, and edits of the canvas, the source and a model share one history.
  */
 export class TikzSession {
-  #textEngine: Promise<NodeTextEngine> | undefined;
+  /** One per table of class sizes; the empty key is 10 pt. */
+  readonly #textEngines = new Map<string, Promise<NodeTextEngine>>();
   #snapshot: SessionSnapshot | undefined;
   #generation = 0;
   /** What each snapshot was evaluated with, so that edits measure nodes and images the way the picture does. */
@@ -175,8 +176,14 @@ export class TikzSession {
   async #render(input: SessionInput): Promise<SessionSnapshot> {
     const prefix = input.context ? `${engineContext(input.context).trimEnd()}\n` : '';
     const source = prefix + input.source;
-    this.#textEngine ??= Promise.resolve(createTexNodeTextEngine());
-    const textEngine = await this.#textEngine;
+    const font = documentFont(source);
+    const sizes = font?.initialFont ?? '';
+    let engine = this.#textEngines.get(sizes);
+    if (!engine) {
+      engine = createTexNodeTextEngine(font ? { namedFontSizes: font.textSizes } : {});
+      this.#textEngines.set(sizes, engine);
+    }
+    const textEngine = await engine;
     const missing = new Set<string>();
     const graphicsResolver = resolverFor(
       input.graphics ?? new Map<string, GraphicAsset>(),
@@ -186,11 +193,16 @@ export class TikzSession {
     const figures = figureInfos(parseTikz(source, { recover: true }), prefix.length);
     const figureIndex = Math.max(0, Math.min(input.figureIndex ?? 0, figures.length - 1));
     const activeFigureId = figures[figureIndex]?.id ?? null;
+    const evaluate = font && {
+      initialFont: font.initialFont,
+      namedFontSizes: font.namedFontSizes,
+    };
     const result = await withTexGlyphOutlines(() =>
       renderTikzToSvgAsync(source, {
         parse: { recover: true, activeFigureId, includeContextDefinitions: true },
         textEngine,
         graphicsResolver,
+        ...(evaluate ? { evaluate } : {}),
       }),
     );
     const all = [...result.parse.diagnostics, ...result.semantic.diagnostics];
@@ -214,7 +226,7 @@ export class TikzSession {
       missingGraphics: [...missing],
       contextLength: prefix.length,
     };
-    this.#evaluation.set(snapshot, { textEngine, graphicsResolver });
+    this.#evaluation.set(snapshot, { textEngine, graphicsResolver, ...evaluate });
     return snapshot;
   }
 
@@ -237,7 +249,15 @@ export class TikzSession {
     if (!snapshot) return { ok: false, reason: 'No picture is open.' };
     const full = snapshot.parse.source;
     const evaluateOptions = this.#evaluation.get(snapshot);
-    const result = applyEditAction(full, snapshot.semantic.editHandles, action, {
+    const handles = snapshot.semantic.editHandles.filter(writesCoordinate);
+    if (handles.length < snapshot.semantic.editHandles.length) {
+      const targets = targetsOf(action);
+      const lost = snapshot.semantic.editHandles.some(
+        (h) => !writesCoordinate(h) && (targets.has(h.sourceRef.sourceId) || targets.has(h.id)),
+      );
+      if (lost) return { ok: false, reason: NOT_WRITTEN_HERE };
+    }
+    const result = applyEditAction(full, handles, action, {
       ...(evaluateOptions ? { evaluateOptions } : {}),
       ...options,
       parseOptions: this.parseOptions(snapshot),
@@ -264,6 +284,30 @@ export class TikzSession {
       ...(result.kind === 'partial' ? { note: result.reason } : {}),
     };
   }
+}
+
+const NOT_WRITTEN_HERE =
+  'A macro, loop or other construct writes this position, so change it in the source.';
+
+/**
+ * The engine replaces the text of a handle with a new coordinate. For some constructs (a macro call, a loop, a
+ * decorated path, a tree child) that text is not a coordinate, and writing there destroys source. A node
+ * without `at` has an empty handle where one is inserted.
+ */
+function writesCoordinate(handle: EvaluateTikzResult['editHandles'][number]): boolean {
+  if (handle.handleType !== 'coordinate') return true;
+  const { from, to } = handle.sourceRef.sourceSpan;
+  return from === to || /^\s*(\+{1,2}\s*)?\([\s\S]*\)\s*$/.test(handle.sourceText);
+}
+
+/** The elements and handles an action names. */
+function targetsOf(action: EditAction): Set<string> {
+  const { elementId, elementIds, handleId } = action as {
+    elementId?: string;
+    elementIds?: string[];
+    handleId?: string;
+  };
+  return new Set([elementId, handleId, ...(elementIds ?? [])].filter((id) => id !== undefined));
 }
 
 function resolverFor(
