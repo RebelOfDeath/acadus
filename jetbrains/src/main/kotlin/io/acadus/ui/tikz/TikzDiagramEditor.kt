@@ -79,8 +79,8 @@ class TikzDiagramEditor(private val project: Project, private val tab: TikzDiagr
     private val document = requireNotNull(FileDocumentManager.getInstance().getDocument(tab.source)) {
         "${tab.source.name} is not a text file"
     }
-    // The query below is registered after the browser may already exist, which needs a pool set up before it:
-    // without one the page of every diagram but the first of a session gets no way to send messages.
+    // Once JCEF is running the native browser can exist before the query below is registered, and a query
+    // registered late needs a pool that was set up before the browser.
     private val client = JBCefApp.getInstance().createClient().apply { setProperty(JBCefClient.Properties.JS_QUERY_POOL_SIZE, 1) }
     private val browser = JBCefBrowser.createBuilder().setClient(client).build()
     private val query = JBCefJSQuery.create(browser as JBCefBrowserBase)

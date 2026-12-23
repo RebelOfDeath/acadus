@@ -172,6 +172,11 @@ jobs:
           sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup
           sudo docker image prune --all --force >/dev/null || true
       - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: vscode/package-lock.json
       - uses: actions/setup-java@v6
         with:
           distribution: zulu
@@ -181,7 +186,7 @@ jobs:
           cache-provider: basic
           cache-read-only: true
       - name: Build the plugin
-        run: scripts/gradle-retry-resolution.sh buildPlugin
+        run: scripts/gradle-retry-resolution.sh buildPlugin -Pacadus.tikzPage=require
       - uses: actions/upload-artifact@v7
         with:
           name: jetbrains-plugin
@@ -324,6 +329,11 @@ jobs:
           sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup
           sudo docker image prune --all --force >/dev/null || true
       - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: vscode/package-lock.json
       - uses: actions/setup-java@v6
         with:
           distribution: zulu
@@ -335,7 +345,7 @@ jobs:
       - name: Publish the plugin
         env:
           PUBLISH_TOKEN: ${{ secrets.JETBRAINS_MARKETPLACE_TOKEN }}
-        run: scripts/gradle-retry-resolution.sh publishPlugin
+        run: scripts/gradle-retry-resolution.sh publishPlugin -Pacadus.tikzPage=require
 
   release:
     name: GitHub release

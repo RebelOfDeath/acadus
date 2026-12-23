@@ -9,12 +9,20 @@ on:
       - "jetbrains/**"
       - "examples/**"
       - "spec/**"
+      # The plugin carries the diagram editor page, built from these.
+      - "vscode/package-lock.json"
+      - "vscode/packages/tikz-engine/**"
+      - "vscode/packages/webview-ui/**"
       - ".github/workflows/jetbrains.yml"
   pull_request:
     paths:
       - "jetbrains/**"
       - "examples/**"
       - "spec/**"
+      # The plugin carries the diagram editor page, built from these.
+      - "vscode/package-lock.json"
+      - "vscode/packages/tikz-engine/**"
+      - "vscode/packages/webview-ui/**"
       - ".github/workflows/jetbrains.yml"
   workflow_dispatch:
 
@@ -40,6 +48,11 @@ jobs:
           sudo docker image prune --all --force >/dev/null || true
           df -h /
       - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: vscode/package-lock.json
       - uses: actions/setup-java@v6
         with:
           distribution: zulu
@@ -52,7 +65,7 @@ jobs:
       - name: Test the Gradle retry script
         run: scripts/test-gradle-retry-resolution.sh
       - name: Run tests and checks
-        run: scripts/gradle-retry-resolution.sh check buildPlugin
+        run: scripts/gradle-retry-resolution.sh check buildPlugin -Pacadus.tikzPage=require
       - name: Upload the plugin
         uses: actions/upload-artifact@v7
         with:
@@ -79,6 +92,11 @@ jobs:
           sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup
           sudo docker image prune --all --force >/dev/null || true
       - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: vscode/package-lock.json
       - uses: actions/setup-java@v6
         with:
           distribution: zulu
@@ -88,7 +106,7 @@ jobs:
           cache-provider: basic
           cache-read-only: true
       - name: Run the IntelliJ Plugin Verifier on IntelliJ IDEA, PyCharm, CLion and RustRover
-        run: scripts/gradle-retry-resolution.sh verifyPlugin
+        run: scripts/gradle-retry-resolution.sh verifyPlugin -Pacadus.tikzPage=require
       - name: Run the tests that need an IDE without the Python plugin (IntelliJ IDEA)
         run: scripts/gradle-retry-resolution.sh testWithoutPython
       - name: Upload verifier reports
