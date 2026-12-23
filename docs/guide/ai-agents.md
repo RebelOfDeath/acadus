@@ -30,7 +30,7 @@ codex plugin marketplace add RebelOfDeath/acadus
 codex plugin add acadus@acadus
 ```
 
-The `acadus` plugin gives Codex the Acadus tools and the skills `acadus:init`, `acadus:status` and `acadus:regenerate`. Type `$` in Codex and pick one. It needs the `acadus` command too (`npm install -g @acadus-io/cli`).
+The `acadus` plugin gives Codex the Acadus tools and the skills `acadus:init`, `acadus:status`, `acadus:regenerate` and `acadus:tikz-diagrams`, which makes and fixes TikZ figures. Type `$` in Codex and pick one. It needs the `acadus` command too (`npm install -g @acadus-io/cli`).
 
 The `acadus-kb` and `acadus-exp` plugins add their skills. Codex cannot tell their servers which folder to use, so you add each server once:
 

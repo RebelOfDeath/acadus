@@ -65,7 +65,7 @@ Other variables: `ACADUS_PROJECT_DIR`, `ACADUS_LOG_LEVEL` (`trace` to `error`, d
 
 ## MCP defaults
 
-`acadus mcp` serves 65 tools. They are the 76 tools of the IDE MCP servers under the same names, with the same arguments and results ([IDE MCP tools](../ide/mcp-tools.md)). Eleven are left out, and the list is `EXCLUDED_TOOLS` in `vscode/packages/cli/src/mcp/tools.ts`.
+`acadus mcp` serves 70 tools. They are the tools of the IDE MCP servers under the same names, with the same arguments and results ([IDE MCP tools](../ide/mcp-tools.md)), including the 5 [diagram tools](../ide/mcp-tools.md#diagrams) that only VS Code has among the IDEs. Eleven of the 81 are left out, and the list is `EXCLUDED_TOOLS` in `vscode/packages/cli/src/mcp/tools.ts`.
 
 | Left out | Reason |
 |---|---|

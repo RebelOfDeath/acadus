@@ -4,6 +4,12 @@ All notable changes to `@acadus-io/cli`, the `acadus` command, are listed here. 
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- `acadus mcp` serves five tools for TikZ figures, `acadus_tikz_list`, `acadus_tikz_inspect`, `acadus_tikz_edit`, `acadus_tikz_render` and `acadus_tikz_import_image`, which makes 70. The package includes the diagram engine and its license notices, so it is about 7.6 MB where it was 0.9 MB.
+
 ## [3.1.0] - 2026-12-22
 
 ### Added

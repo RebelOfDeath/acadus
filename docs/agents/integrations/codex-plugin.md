@@ -43,7 +43,7 @@ So the `acadus` server comes with its plugin and asks for the project on each ca
 
 ## The acadus plugin
 
-The server is the headless CLI in MCP mode, with the same 65 tools as the Claude Code plugin ([Headless CLI](headless-cli.md)). `bin/acadus-mcp.mjs` is a copy of the Claude Code launcher, and `mcp.json` sets `ACADUS_MCP_CLIENT=codex`. The launcher tries an `acadus` command on `PATH`, then `npx -y @acadus-io/cli`, and serves one tool, `acadus_status`, with the install steps when neither starts. `ACADUS_CLI` is honored too, but Codex passes it only to a server you register yourself.
+The server is the headless CLI in MCP mode, with the same 70 tools as the Claude Code plugin ([Headless CLI](headless-cli.md)). `bin/acadus-mcp.mjs` is a copy of the Claude Code launcher, and `mcp.json` sets `ACADUS_MCP_CLIENT=codex`. The launcher tries an `acadus` command on `PATH`, then `npx -y @acadus-io/cli`, and serves one tool, `acadus_status`, with the install steps when neither starts. `ACADUS_CLI` is honored too, but Codex passes it only to a server you register yourself.
 
 In Codex the launcher does not know the project, so every tool call must carry `projectPath`, the absolute path of the project folder. Every `acadus_*` tool accepts it. A call without it gets an error result that says so, without reaching the CLI, and the server's MCP `instructions` end with the same rule. The skills tell the agent to pass it on every call. The CLI behind the launcher runs with `--project ${PLUGIN_DATA}`, a folder no call reaches.
 
@@ -54,7 +54,7 @@ codex mcp add acadus -- acadus mcp
 codex mcp add acadus -- node /path/to/acadus/vscode/packages/cli/dist/acadus.cjs mcp   # a build of your own
 ```
 
-The skills `acadus:acadus` and `acadus:citations` are the Claude Code skills. The skills `acadus:init`, `acadus:status` and `acadus:regenerate` are the Claude Code commands, with front matter for a skill and the wording changed where a command took arguments.
+The skills `acadus:acadus`, `acadus:citations` and `acadus:tikz-diagrams` are the Claude Code skills. The skills `acadus:init`, `acadus:status` and `acadus:regenerate` are the Claude Code commands, with front matter for a skill and the wording changed where a command took arguments.
 
 ## The acadus-kb and acadus-exp plugins
 

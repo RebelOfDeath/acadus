@@ -38,6 +38,8 @@ Skill `acadus` teaches the loop for a project with a `.acadus/` folder: look (`a
 
 Skill `citations` checks a `.bib` file and explains the result ([Citation check](../kb/citation-check.md)). It can use the tool `acadus_check_citations` of the `acadus` server, which checks the manuscript's bibliography (or `bibPath`) and returns the acadus-kb report, the tool `cite_check` of the `acadus-kb` plugin, or the command `acadus-kb cite-check`. All three run `acadus-kb`, so it must be installed (version 3.0.0 or later for the `acadus` tool).
 
+Skill `tikz-diagrams` makes and fixes TikZ figures with the [diagram tools](../ide/mcp-tools.md#diagrams): inspect the picture, edit it, compile it, look at the PNG and fix what is off. It also gives default sizes, spacing and colours for paper figures.
+
 Commands:
 
 | Command | What it does |
