@@ -335,7 +335,7 @@ describe('acadus_tikz_edit', () => {
     const b = seen.find((e) => e.name === 'b')!;
     const move = (element: string, by: { x?: number; y?: number }) =>
       call('acadus_tikz_edit', { file: 'v.tikz', operations: [{ op: 'move', element, by }] });
-    const line = seen.find((e) => e.line === 4)!;
+    const line = seen.find((e) => e.id === 'path:3')!;
     expect((await move(line.id, { x: 1 })).text).toContain('Only part of this would move');
     const plot = seen.find((e) => e.id.includes(':plot:'))!;
     expect((await move(plot.id, { x: 1 })).text).toContain('plot data');
