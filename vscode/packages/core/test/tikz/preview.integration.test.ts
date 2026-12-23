@@ -157,6 +157,12 @@ describe.skipIf(!tex)('TikZ preview with real TeX', () => {
     }
     const formats = await readdir(cache.dir, { recursive: true });
     expect(formats.filter((f) => f.endsWith('.fmt'))).toHaveLength(1);
+    // Every recorded file is still there, so the next preview uses the format again.
+    const inputs = formats.find((f) => f.endsWith('.inputs.json')) as string;
+    const recorded = JSON.parse(await readFile(path.join(cache.dir, inputs), 'utf8')) as string[][];
+    expect(recorded.length).toBeGreaterThan(10);
+    console.log('recorded', recorded.length);
+    expect(recorded.filter(([file]) => !existsSync(file as string))).toEqual([]);
     expect((await readdir(project.dir, { recursive: true })).sort()).toEqual(before);
   });
 
@@ -248,6 +254,27 @@ describe.skipIf(!tex)('TikZ preview with real TeX', () => {
     const again = await preview.preview(request);
     expect(again).toMatchObject({ ok: true });
     if (again.ok) console.log('neurips ms', again.durationMs);
+  });
+
+  it('does not reuse a dumped preamble when a local class it loaded has changed', async () => {
+    const cls = (word: string): string =>
+      `\\ProvidesClass{house}\\LoadClass{article}\\def\\word{${word}}\n`;
+    const source = `\\documentclass{house}
+\\usepackage{tikz}
+\\begin{document}
+\\begin{tikzpicture}\\node{\\word};\\end{tikzpicture}
+\\end{document}
+`;
+    const { project, preview } = await setup({ 'a.tex': source, 'house.cls': cls('i') });
+    const request = { file: project.resolve('a.tex'), source, figureIndex: 0 };
+    const width = async (): Promise<number> => {
+      const result = await preview.preview(request);
+      if (!result.ok) throw new Error(result.problems[0]?.message);
+      return Number(/width=["']([\d.]+)/.exec(result.svg)?.[1]);
+    };
+    const narrow = await width();
+    await writeFile(project.resolve('house.cls'), cls('wwwwwwwwww'));
+    expect(await width()).toBeGreaterThan(narrow + 20);
   });
 
   it('falls back to a full compile with fontspec under lualatex', async () => {

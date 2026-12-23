@@ -416,7 +416,8 @@ export class TikzPreviewService {
     const failed = path.join(folder, `${name}.failed`);
     if (await this.fs.stat(failed)) return undefined;
     run.formats = folder;
-    if (await this.fs.stat(file)) return { name, failed };
+    const inputs = path.join(folder, `${name}.inputs.json`);
+    if ((await this.fs.stat(file)) && (await this.unchanged(inputs))) return { name, failed };
 
     await this.fs.writeFile(path.join(run.dir, DUMP), `${preamble}\\dump\n`);
     const result = await run.process(
@@ -428,6 +429,7 @@ export class TikzPreviewService {
         '-interaction=nonstopmode',
         '-halt-on-error',
         '-no-shell-escape',
+        '-recorder',
         `&${program}`,
         DUMP,
       ],
@@ -444,8 +446,51 @@ export class TikzPreviewService {
     const partial = path.join(folder, `${name}.${path.basename(run.dir)}.tmp`);
     await this.fs.copy(dumped, partial);
     await this.fs.rename(partial, file);
+    await this.fs.writeFileAtomic(
+      inputs,
+      Buffer.from(JSON.stringify(await this.inputsOf(run, path.join(run.dir, `${name}.fls`)))),
+    );
     await this.prune(folder);
     return { name, failed };
+  }
+
+  /**
+   * The files a dump read, each with its time and size. They include what the preamble loads that is not part of
+   * the hash, such as a class or a TikZ library of the project.
+   */
+  private async inputsOf(run: Run, recorded: string): Promise<[string, string][]> {
+    const files = new Set<string>();
+    for (const line of (await this.fs.readText(recorded).catch(() => '')).split(/\r?\n/)) {
+      if (!line.startsWith('INPUT ')) continue;
+      const file = path.resolve(run.job.context.rootDir, line.slice('INPUT '.length));
+      // The files of this compile are gone after it.
+      if (
+        path.relative(run.dir, file).startsWith('..') ||
+        path.isAbsolute(path.relative(run.dir, file))
+      )
+        files.add(file);
+    }
+    const stamped = await Promise.all(
+      [...files].map(async (file): Promise<[string, string]> => [file, await this.stamp(file)]),
+    );
+    return stamped.filter(([, stamp]) => stamp !== '');
+  }
+
+  private async stamp(file: string): Promise<string> {
+    const stat = await this.fs.stat(file).catch(() => undefined);
+    return stat ? `${stat.mtimeMs}:${stat.size}` : '';
+  }
+
+  private async unchanged(inputs: string): Promise<boolean> {
+    try {
+      const recorded = JSON.parse(await this.fs.readText(inputs)) as [string, string][];
+      const same = await Promise.all(
+        recorded.map(async ([file, stamp]) => (await this.stamp(file)) === stamp),
+      );
+      return same.every(Boolean);
+    } catch {
+      return false;
+    }
   }
 
   private async prune(folder: string): Promise<void> {
@@ -456,7 +501,10 @@ export class TikzPreviewService {
       formats.push({ file, mtime: (await this.fs.stat(file))?.mtimeMs ?? 0 });
     }
     formats.sort((a, b) => b.mtime - a.mtime);
-    for (const old of formats.slice(KEPT_FORMATS)) await this.fs.remove(old.file, { force: true });
+    for (const old of formats.slice(KEPT_FORMATS)) {
+      await this.fs.remove(old.file, { force: true });
+      await this.fs.remove(old.file.replace(/\.fmt$/, '.inputs.json'), { force: true });
+    }
   }
 }
 
