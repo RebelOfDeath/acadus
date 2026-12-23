@@ -24,6 +24,7 @@ import {
   registerScaffoldServices,
   registerSkillServices,
   registerStalenessServices,
+  registerTikzServices,
   registerTrajectoryServices,
   registerAiServices,
   registerConfigServices,
@@ -86,6 +87,8 @@ export const CORE_REGISTRATIONS: readonly ServiceRegistration[] = [
   observingCompilation(registerLatexServices),
   registerPropagationServices,
   registerGroundingServices,
+  // The host side of the TikZ diagram editor.
+  registerTikzServices,
   // C7: references, Overleaf, scaffold, migration, skills.
   registerReferencesServices,
   registerOverleafServices,
