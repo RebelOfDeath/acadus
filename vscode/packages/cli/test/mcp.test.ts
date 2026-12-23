@@ -9,6 +9,7 @@ import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { TOOL_SPECS } from '@acadus/core';
 import type { TempProject } from '@acadus/core/testing';
+import { isTikzTool } from '../src/tikzEngine';
 import { runMcp } from '../src/mcp/run';
 import { adaptNextSteps, EXCLUDED_TOOLS, forCodingAgent, servedSpecs } from '../src/mcp/tools';
 import { hasPython, makeHome, type Sandbox, tinyProject } from './helpers';
@@ -21,6 +22,10 @@ interface TextResult {
 function textOf(result: unknown): string {
   return (result as TextResult).content.map((c) => c.text).join('');
 }
+
+/** The diagram tools depend on whether the engine is built or installed here; `tikzEngine.test.ts` covers both. */
+const alwaysServed = (tools: readonly { name: string }[]): string[] =>
+  tools.map((tool) => tool.name).filter((name) => !isTikzTool(name));
 
 describe('the tool table', () => {
   it('serves every tool of the IDE server except the listed ones', () => {
@@ -124,7 +129,7 @@ describe('acadus mcp over an in-memory transport', () => {
   it('identifies itself and lists the served tools with the IDE schemas', async () => {
     expect(client.getServerVersion()).toMatchObject({ name: 'acadus', version: '9.9.9' });
     const { tools } = await client.listTools();
-    expect(tools.map((t) => t.name)).toEqual(servedSpecs().map((s) => s.name));
+    expect(alwaysServed(tools)).toEqual(alwaysServed(servedSpecs()));
     const status = tools.find((t) => t.name === 'acadus_status');
     const spec = TOOL_SPECS.find((s) => s.name === 'acadus_status');
     expect(status?.description).toBe(forCodingAgent(spec?.description ?? ''));
@@ -262,7 +267,7 @@ describe('acadus mcp over stdio', () => {
     try {
       await client.connect(transport);
       const { tools } = await client.listTools();
-      expect(tools).toHaveLength(servedSpecs().length);
+      expect(alwaysServed(tools)).toEqual(alwaysServed(servedSpecs()));
       const result = await client.callTool({ name: 'acadus_status', arguments: {} });
       expect(JSON.parse(textOf(result))).toMatchObject({ acadusEnabled: true, producerCount: 1 });
     } finally {
